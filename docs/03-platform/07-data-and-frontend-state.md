@@ -304,7 +304,6 @@ flowchart TD
 | Agent capability catalog | Last response in page memory, keyed by normalized user plus host/project scope; backend process memory owns TTL freshness |
 | Service-worker offline cache | Only the versioned, self-contained `/offline.html`; navigation and application data remain network-first |
 | Frontend build | Page's own stamp from `<meta name="remote-build">`; the served stamp from `/build.json` in `frontendBuildStore`. `useFrontendBuildSync` reloads onto a newer build (see [deployment](../04-operations/09-deployment-and-operations.md#frontend-build-after-a-deploy)). The last build this tab reloaded for is kept in per-tab `sessionStorage`. |
-| Browser drawer width | Browser `localStorage` |
 | Answered interactive question state | Browser storage used by the question renderer |
 
 ## Agent capability cache ownership

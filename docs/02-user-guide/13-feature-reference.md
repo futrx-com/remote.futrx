@@ -112,7 +112,6 @@ separately from `/root/.codex`. Its key remains in the project secret store.
 | Open Terminal | Install the **Terminal** application, then choose **Container terminal** | Resizable pane; one shell per chat that survives closing the pane, reloads, and dropped connections; ended after 10 minutes with no viewer |
 | Open History | Choose **History** | Git repositories only |
 | Open Files | Choose **Files** | Lazy workspace tree |
-| Open Browser | Choose **Open Browser** | App preview |
 | Refresh Files | Use the drawer refresh control | Reloads root |
 | Expand folder | Select folder row | Lazy-loads children |
 | Open file | Select a file or search result | Supported media opens in-app; an installed application can open source files, otherwise they download; unsupported media/archives download |
@@ -135,19 +134,12 @@ The application’s clock action lists, pauses, resumes, runs and deletes tasks.
 Every occurrence wakes a normal turn in the same chat. Stop/start retain tasks;
 uninstall removes them. See [Scheduled tasks](09-scheduled-tasks.md).
 
-## App preview and inspection
+## App previews
 
 | Feature | How to use it | Boundary |
 | --- | --- | --- |
-| Discover apps | Open Browser or choose refresh | Non-loopback listeners, ports 1024–65535 |
-| Select app | Use the process/port picker | One preview target at a time |
-| Remember mentioned URL | Agent mentions a matching project preview URL | UI prefers the recent matching URL |
-| Resize drawer | Drag the divider | Persists in browser local storage |
-| Reload | Use the reload control | Reloads selected frame |
-| Open externally | Use the external-link control | New authenticated tab |
-| Inspect element | Toggle crosshair, then click the element | Same-origin inspector wrapper |
-| Insert element context | Happens after selection | Selector, text, HTML, bounds, styles, parents |
-| Preview authentication | Sign in to Remote | Admin or project member |
+| Open a preview | Visit `slug--port.dev.<host>` | Ports 1024–65535, non-loopback listeners |
+| Preview authentication | Sign in to Remote | Admin or project member, or a share link |
 | Preview hostname | `slug--port.dev.<host>` | On-demand TLS and known-project check |
 
 ## Browser application
@@ -213,7 +205,7 @@ Resource defaults are 6 CPUs, 4 GiB memory, and 2,000 processes. Admins alone ma
 | Composer draft | Yes, in the same browser tab session | Not applicable |
 | Prompt queue | Yes, in the same browser tab session | Not applicable |
 | Active chat and open drawers | No | Not applicable |
-| Sidebar width/collapse, Browser drawer width, and Terminal pane width | Yes, in the same browser | Yes, in the same browser |
+| Sidebar width/collapse and Terminal pane width | Yes, in the same browser | Yes, in the same browser |
 | Project-group collapsed state | No | Recomputed from unread state rather than stored |
 
 ## Features Remote does not currently provide

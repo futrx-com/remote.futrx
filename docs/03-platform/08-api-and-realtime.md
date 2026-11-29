@@ -210,7 +210,6 @@ and [agent runtime guide](../dev/installable-applications/25-application-agent-r
 | Method | Route | Purpose |
 | --- | --- | --- |
 | POST, HEAD, PATCH, GET, DELETE | `/api/uploads[/<upload-id>]` | tus resumable upload lifecycle |
-| GET | `/__remote_inspector` | Same-origin preview inspection wrapper |
 
 The upload access check happens when the random upload URL is created. Later chunk requests rely on possession of that URL.
 

@@ -220,21 +220,15 @@ container may reach application sockets directly; see the
 
 ## Preview and browser
 
-### Open Browser says “No running apps”
+### The preview URL does not load
 
 1. Start the development server inside the project.
 2. Bind it to `0.0.0.0`, not `127.0.0.1`.
 3. Use a port from 1024 through 65535.
-4. Choose the refresh control in the Browser drawer.
-5. Select the discovered process and port.
 
-### The preview URL exists but does not load
+### The preview URL still does not load
 
 Check project membership, project IPv4 state, Caddy, DNS, and the process listener. The first request for a new project/port hostname may wait for on-demand TLS issuance.
-
-### Inspect mode does not select anything
-
-Reload the preview, confirm the app is loading on the expected project preview origin, then toggle the crosshair again.
 
 ### The Browser drawer does not connect
 

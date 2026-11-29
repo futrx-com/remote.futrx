@@ -5,9 +5,8 @@ session shared by a person and an agent. Use it when the work depends on a
 real website, a visual login, consent, or another step that cannot be
 completed through the local app preview.
 
-It is separate from the app preview drawer, which only shows an app already
-running in the project. See
-[Previews and element inspector](06-previews-and-inspector.md).
+To see an app running in the project, open its preview URL instead; see
+[Previews](06-previews.md).
 
 ## Before you begin
 
@@ -65,6 +64,6 @@ whose scope is appropriate for every trusted agent and project collaborator.
 
 - [Application README](../../applications/browser/README.md)
 - [Previews and browser architecture](../03-platform/06-previews-and-browser.md)
-- [Previews and element inspector](06-previews-and-inspector.md)
+- [Previews](06-previews.md)
 - [Threat model](../threat-model.md)
 - [Known limitations](../known-limitations.md)

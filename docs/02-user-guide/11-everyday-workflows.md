@@ -11,26 +11,12 @@ These recipes combine the individual controls into complete ways of working.
 5. In the prompt, state the outcome, constraints, and how the result should be verified.
 6. Ask the agent to start the development server on `0.0.0.0` using a port from 1024 through 65535.
 7. Watch streamed text and tool cards; expand a tool card when you need exact command or file details.
-8. Choose **Open Browser**, refresh app discovery, and select the process and port.
-9. Inspect the result in the split view.
+8. Open the app's preview URL in your browser.
+9. Inspect the result.
 10. Ask for tests and a Git commit.
 11. Open **History** or **Open in IDE** for independent verification.
 
 ![A completed implementation visible beside the agent conversation](/assets/docs/screenshots/live-preview.webp)
-
-## Improve a visible UI element
-
-1. Open the project chat and choose **Open Browser**.
-2. Select the running application.
-3. Choose the crosshair **Inspect element** control.
-4. Hover until the intended element is highlighted.
-5. Click the element.
-6. Confirm that the structured **Browser element** context appeared in the composer.
-7. Add the desired change in plain language.
-8. Send the prompt.
-9. Reload the preview and inspect the result again.
-
-This workflow gives the agent selector, text, HTML, bounding-box, style, and parent context without asking you to describe the element from memory.
 
 ## Run several agents in parallel
 

@@ -18,7 +18,7 @@ If this is your first session:
 3. [Create a chat and choose an agent](03-chat-and-agent-controls.md).
 4. [Send work, attach context, queue a follow-up, or answer an agent question](04-prompts-context-and-conversation.md).
 5. Open the result through [Files, Terminal, or application editors](05-files-terminal-and-application-editors.md).
-6. For a web app, use [Preview and Inspect](06-previews-and-inspector.md).
+6. For a web app, use [Previews](06-previews.md).
 7. For a real signed-in website, use the [Browser application](07-browser.md).
 8. Use [Git History](08-git-history-and-restore.md) before or after risky changes.
 9. Use [Scheduled tasks](09-scheduled-tasks.md) when a project chat should work
@@ -38,7 +38,7 @@ If this is your first session:
 | Browse or download files | [Files, Terminal, and application editors](05-files-terminal-and-application-editors.md) |
 | Run a command manually | [Files, Terminal, and application editors](05-files-terminal-and-application-editors.md) |
 | Open the browser IDE | [Files, Terminal, and application editors](05-files-terminal-and-application-editors.md) |
-| Preview a local web app or select an element | [Previews and inspector](06-previews-and-inspector.md) |
+| Preview a local web app | [Previews](06-previews.md) |
 | Let an agent use a website where I am signed in | [Browser application](07-browser.md) |
 | Inspect commits, prepare a recovery point, or switch clean versions | [Git history and restore](08-git-history-and-restore.md) |
 | Schedule, pause, edit, run, or delete future agent work | [Scheduled tasks](09-scheduled-tasks.md) |
@@ -55,7 +55,7 @@ flowchart LR
     Sidebar["Projects and chats"] --> Chat["Agent chat"]
     Chat --> Work["Files, Terminal, IDE, and Git"]
     Chat --> Schedules["Scheduled tasks"]
-    Chat --> Web["Preview, inspector, and Browser application"]
+    Chat --> Web["Preview URLs and Browser application"]
     Sidebar --> Project["Project settings"]
     Sidebar --> Global["Global settings"]
 ```

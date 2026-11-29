@@ -199,7 +199,7 @@ Fleet CPU, memory, and process defaults are reapplied best-effort: an applicatio
 
 ## Port discovery
 
-The backend runs `ss` inside a running container and returns non-loopback TCP listeners on allowed ports from 1024 through 65535. The browser drawer turns a selected listener into a `slug--port.dev` URL.
+The backend runs `ss` inside a running container and returns non-loopback TCP listeners on allowed ports from 1024 through 65535. Each listener is reachable at its `slug--port.dev` URL, and the discovered ports feed the project sharing settings.
 
 ## Deletion
 

@@ -135,7 +135,6 @@ flowchart TD
     Main --> Launch["/apps/slug/app → redirect to installation origin"]
     Caddy --> AppWeb["label--project.host → Go gateway → declared project web port"]
     Caddy --> Preview["slug--port.dev.host → slug.lxd:port"]
-    Caddy --> Inspector["preview /__remote_inspector → Go backend"]
 
     Preview --> Auth["forward_auth /auth/verify"]
     AppWeb --> Membership["project membership and running install"]

@@ -1,13 +1,14 @@
 # Previews and browser features
 
-There are two browser systems:
+There are two systems:
 
 | System | Purpose | Browser process |
 | --- | --- | --- |
-| App preview | Show a web app already running in the project | The user's normal browser loads the project app in an iframe |
+| App preview URLs | Reach a web app already running in the project | The user's normal browser opens `slug--port.dev.<host>` |
 | Browser application | Share a signed-in browser between user and agent | Chromium runs inside the project container, installed by the [`browser` application](../../applications/browser/README.md) |
 
-Core owns app preview. The Browser application owns everything about the shared
+Core owns preview URLs and public share links; it has no preview drawer or
+element inspector. The Browser application owns everything about the shared
 Chromium: its install, launcher, idle shutdown, drawer, and agent skill.
 
 ## App discovery and preview URLs
@@ -16,14 +17,14 @@ Chromium: its install, launcher, idle shutdown, drawer, and agent skill.
 flowchart LR
     App["Project process listens on TCP port"] --> Scan["Backend scans with ss"]
     Scan --> Filter["Exclude loopback-only listeners and deduplicate ports"]
-    Filter --> Picker["Browser drawer app picker"]
-    Picker --> URL["https://slug--port.dev.host"]
+    Filter --> Shares["Project sharing port list"]
+    Filter --> URL["https://slug--port.dev.host"]
     URL --> Caddy["Caddy authenticates request"]
     Caddy --> DNS["slug.lxd:port"]
     DNS --> App
 ```
 
-The UI prefers a preview URL recently mentioned in chat when it matches the current project and a discovered port. Otherwise it selects a discovered listener.
+The discovered ports feed the project sharing settings; a preview URL can also be opened directly for any listening port.
 
 Preview host rules:
 
@@ -78,30 +79,6 @@ Operators create and revoke links under **Project settings → Sharing → Publi
 
 Changing the cookie-strip list means the Caddyfile template changed, so an existing box needs `sudo bash infra/install.sh` (step `03-caddy.sh`) or `infra/update.sh` before share cookies stop reaching containers.
 
-## Preview inspection
-
-Inspect mode wraps the selected app with `/__remote_inspector` on the same preview origin. Same-origin access lets the wrapper inspect the inner app iframe.
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant UI as Main chat UI
-    participant Wrapper as Inspector wrapper
-    participant App as Project app iframe
-
-    User->>UI: Enable inspect mode
-    UI->>Wrapper: Load wrapper with app URL
-    Wrapper->>App: Load app on the same preview origin
-    Wrapper-->>UI: remote-inspector:ready
-    UI->>Wrapper: Enable selection
-    User->>App: Hover and click element
-    Wrapper->>Wrapper: Collect selector, text, HTML, box, styles, parents
-    Wrapper-->>UI: element-selected payload
-    UI->>UI: Insert Browser element block into composer
-```
-
-The payload is bounded and includes enough layout and accessibility context for an agent to identify the selected element. Selecting an element exits inspect mode.
-
 ## Browser application architecture
 
 ```mermaid
@@ -153,8 +130,6 @@ Preview apps may set and receive their own cookies. Caddy removes only the platf
 ## Code map
 
 - App scanning: [`backend/internal/integration/containers/listeners/scanner.go`](../../backend/internal/integration/containers/listeners/scanner.go)
-- Browser drawer: [`frontend/src/ui/chat/browser/BrowserDrawer.tsx`](../../frontend/src/ui/chat/browser/BrowserDrawer.tsx)
-- Inspector handler: [`backend/internal/transport/http/handlers/browser_inspector_handler.go`](../../backend/internal/transport/http/handlers/browser_inspector_handler.go)
 - Browser application: [`applications/browser`](../../applications/browser/)
 - Caddy routes: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)
 - Share links service: [`backend/internal/service/share/service.go`](../../backend/internal/service/share/service.go)
