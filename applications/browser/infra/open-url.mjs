@@ -7,6 +7,6 @@ try {
   });
   if (!response.ok) throw new Error('Chromium could not open the link.');
 } catch (error) {
-  console.error(error.message === 'fetch failed' ? 'Connect Browser first.' : error.message);
+  console.error(error.message === 'fetch failed' ? 'Open the Browser drawer first.' : error.message);
   process.exitCode = 1;
 }

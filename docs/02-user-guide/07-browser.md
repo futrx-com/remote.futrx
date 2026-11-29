@@ -36,15 +36,16 @@ asks you to finish the login in the drawer.
 
 - Chromium runs in the project container as the unprivileged `browser` user
   with its sandbox on, together with a virtual display. There is no VNC.
-- The drawer streams the active tab as images and sends your clicks and keys
-  back. Chromium's own toolbar never appears; the drawer has its own tabs and
-  address bar.
+- The drawer is part of Remote's own page, not a separate site. It streams the
+  active tab as images and sends your clicks and keys back through Remote's
+  authenticated application routes. Chromium's own toolbar never appears; the
+  drawer has its own tabs and address bar. A closed drawer stops streaming.
 - The DevTools port listens on `127.0.0.1:9222` inside the container only.
 - The profile, with saved logins, lives in `/workspace/.browser/profile`, so it
   survives container replacement.
 
-Chromium stops by itself after 20 minutes with no request to the application
-and no open DevTools connection. Uninstalling the application stops it and
+Chromium stops by itself after 20 minutes with no request to the browser
+service and no open DevTools connection. Uninstalling the application stops it and
 keeps the profile.
 
 ## Security and operating boundaries

@@ -1,19 +1,26 @@
+// Browser service. Runs inside the project container and drives the shared
+// Chromium. It serves no page: Remote's host backend (applications/browser/
+// backend) relays the drawer's calls here over the LXD bridge, and the drawer's
+// UI is part of the Remote page (applications/browser/ui).
+//
+// Live view uses a session per viewer. The drawer posts DevTools commands to
+// /api/session/<id>/send and long-polls /api/session/<id>/recv for events and
+// the newest screencast frame, because backend routes carry no WebSocket.
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
-const chrome = 'http://127.0.0.1:9222';
-const files = new Map([
-  ['/', ['index.html', 'text/html']],
-  ['/app.js', ['app.js', 'text/javascript']],
-  ['/style.css', ['style.css', 'text/css']],
-]);
-const launcher = '/opt/remote-browser/browser-up.sh';
-const idleLimitMs = 20 * 60_000;
+const cdpPort = Number(process.env.BROWSER_CDP_PORT) || 9222;
+const chrome = `http://127.0.0.1:${cdpPort}`;
+const port = Number(process.env.BROWSER_PORT) || 8856;
+const launcher = process.env.BROWSER_LAUNCHER || '/opt/remote-browser/browser-up.sh';
+const idleLimitMs = Number(process.env.BROWSER_IDLE_MS) || 20 * 60_000;
+// The host backend authenticates with this token. It is set at install time;
+// without one only callers inside the container are accepted.
+const token = Buffer.from(process.env.BROWSER_ACCESS_TOKEN_B64 ?? '', 'base64');
 let starting;
 let lastActivity = Date.now();
 
@@ -26,7 +33,7 @@ function startBrowser() {
 
 function command(id, method, params = {}) {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(`ws://127.0.0.1:9222/devtools/page/${id}`);
+    const socket = new WebSocket(`ws://127.0.0.1:${cdpPort}/devtools/page/${id}`);
     const timeout = setTimeout(() => finish(new Error('Chromium command timed out.')), 8000);
     function finish(error, result) {
       clearTimeout(timeout);
@@ -81,7 +88,7 @@ async function ports() {
     const [, , , local, , users = ''] = line.trim().split(/\s+/);
     const port = Number(local?.slice(local.lastIndexOf(':') + 1));
     // Chromium's own debugging port is not an application.
-    if (!port || port === 9222 || found.has(port)) continue;
+    if (!port || port === cdpPort || found.has(port)) continue;
     found.set(port, /\("([^"]+)"/.exec(users)?.[1] ?? 'unknown');
   }
   const checked = await Promise.all([...found].map(async ([port, name]) => (await speaksHttp(port)) && { port, name }));
@@ -147,198 +154,214 @@ async function action(body) {
   }
 }
 
+// ---- Live sessions ---------------------------------------------------------
+
+// Server-issued DevTools command ids; replies to them are not forwarded.
+const serverIds = 1e9;
+const maxSessions = 8;
+const maxEvents = 1000;
+const maxPollMs = 25_000;
+const sessionIdleMs = 20_000;
+const maxSendBytes = 256 * 1024;
+const sessions = new Map();
+
+class Session {
+  constructor(id, tab) {
+    this.id = id;
+    this.events = [];
+    this.eventSeq = 0;
+    this.frame = undefined;
+    this.frameSeq = 0;
+    this.deliveredFrame = 0;
+    this.waiters = new Set();
+    this.nextId = serverIds;
+    this.closed = false;
+    this.lastPoll = Date.now();
+    // Node's client sends no Origin header, so the page socket needs no
+    // --remote-allow-origins change.
+    this.chromium = new WebSocket(`ws://127.0.0.1:${cdpPort}/devtools/page/${tab}`);
+    this.ready = new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => { reject(new Error('Chromium tab did not respond.')); this.close(); }, 5000);
+      this.chromium.onopen = () => { clearTimeout(timeout); resolve(); };
+      this.chromium.onerror = () => { clearTimeout(timeout); reject(new Error('Chromium tab disconnected.')); };
+    });
+    this.ready.catch(() => {});
+    this.chromium.onclose = () => this.close();
+    this.chromium.onmessage = ({ data }) => this.fromChromium(String(data));
+  }
+
+  fromChromium(data) {
+    if (data.slice(0, 64).includes('"Page.screencastFrame"')) {
+      const params = JSON.parse(data).params;
+      // A frame nobody collected is stale. Acknowledging it lets Chromium
+      // paint the next one; the newest frame is acknowledged when delivered.
+      if (this.frame) this.acknowledge(this.frame.sessionId);
+      this.frame = { seq: ++this.frameSeq, sessionId: params.sessionId, bytes: Buffer.from(params.data, 'base64') };
+      return this.wake();
+    }
+    if (data.startsWith('{"id":') && Number(/^\{"id":(\d+)/.exec(data)?.[1]) >= serverIds) return;
+    this.events.push({ seq: ++this.eventSeq, message: data });
+    if (this.events.length > maxEvents) this.events.splice(0, this.events.length - maxEvents);
+    this.wake();
+  }
+
+  acknowledge(sessionId) {
+    if (this.chromium.readyState !== WebSocket.OPEN) return;
+    this.chromium.send(JSON.stringify({ id: this.nextId++, method: 'Page.screencastFrameAck', params: { sessionId } }));
+  }
+
+  async send(messages) {
+    await this.ready;
+    for (const message of messages) {
+      if (!Number.isInteger(message?.id) || message.id <= 0 || message.id >= serverIds ||
+          typeof message.method !== 'string' || (message.params && typeof message.params !== 'object')) {
+        throw new Error('Invalid DevTools command.');
+      }
+      this.chromium.send(JSON.stringify({ id: message.id, method: message.method, params: message.params ?? {} }));
+    }
+  }
+
+  pending(after) {
+    return this.closed || this.events.some(event => event.seq > after) ||
+      (this.frame && this.frame.seq > this.deliveredFrame);
+  }
+
+  wake() {
+    for (const wake of [...this.waiters]) wake();
+  }
+
+  // Resolves with whatever is newer than `after`, waiting up to waitMs for
+  // something to arrive. Several polls may be outstanding so a round trip
+  // never leaves the view without a frame on the way.
+  async poll(after, waitMs) {
+    this.lastPoll = Date.now();
+    const deadline = Date.now() + Math.min(waitMs, maxPollMs);
+    // Every outstanding poll is woken by a new frame, but only one can have
+    // it; the others go back to waiting so each frame goes to a different
+    // poll and the round trips overlap.
+    while (!this.pending(after) && Date.now() < deadline) {
+      await new Promise(resolve => {
+        const finish = () => { clearTimeout(timer); this.waiters.delete(finish); resolve(); };
+        const timer = setTimeout(finish, deadline - Date.now());
+        this.waiters.add(finish);
+      });
+    }
+    this.lastPoll = Date.now();
+    const events = this.events.filter(event => event.seq > after).slice(0, 200);
+    const frame = this.frame && this.frame.seq > this.deliveredFrame ? this.frame : undefined;
+    if (frame) {
+      this.deliveredFrame = frame.seq;
+      this.frame = undefined;
+      this.acknowledge(frame.sessionId);
+    }
+    return { closed: this.closed, events, frame };
+  }
+
+  close() {
+    if (this.closed) return;
+    this.closed = true;
+    sessions.delete(this.id);
+    try { this.chromium.close(); } catch { /* Already closed. */ }
+    this.wake();
+  }
+}
+
+// head: JSON { closed, events, frame: { seq } | null }, then the JPEG bytes.
+function encodeEnvelope({ closed, events, frame }) {
+  const head = Buffer.from(JSON.stringify({ closed, events, frame: frame ? { seq: frame.seq } : null }));
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(head.length);
+  return Buffer.concat([length, head, frame?.bytes ?? Buffer.alloc(0)]);
+}
+
+setInterval(() => {
+  for (const session of sessions.values()) {
+    if (Date.now() - session.lastPoll > sessionIdleMs) session.close();
+  }
+}, 5000).unref();
+
+async function openSession(tab) {
+  if (!/^[a-f0-9]{32}$/i.test(tab ?? '') || !(await tabs()).some(page => page.id === tab)) {
+    throw new Error('This tab is no longer available.');
+  }
+  if (sessions.size >= maxSessions) throw new Error('Too many open views.');
+  const id = crypto.randomUUID();
+  const session = new Session(id, tab);
+  sessions.set(id, session);
+  await session.ready;
+  return session;
+}
+
+// ---- HTTP ------------------------------------------------------------------
+
+function authorized(request) {
+  const address = request.socket.remoteAddress ?? '';
+  if (address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') return true;
+  const given = Buffer.from(String(request.headers['x-browser-token'] ?? ''));
+  return token.length > 0 && given.length === token.length && timingSafeEqual(given, token);
+}
+
+async function readJson(request, limit = 16_384) {
+  let body = '';
+  for await (const chunk of request) {
+    body += chunk;
+    if (body.length > limit) throw Object.assign(new Error('Request too large.'), { status: 413 });
+  }
+  return JSON.parse(body || '{}');
+}
+
 const server = createServer(async (request, response) => {
   lastActivity = Date.now();
   response.setHeader('X-Content-Type-Options', 'nosniff');
-  response.setHeader('Referrer-Policy', 'no-referrer');
-  // The application gateway preserves the authenticated app hostname. Only
-  // the Remote origin for this installation may embed its browser controls.
-  const host = /^browser--[a-z0-9-]+\.([a-z0-9.-]+(?::[0-9]+)?)$/i.exec(request.headers.host ?? '');
-  const parent = host ? `https://${host[1]}` : "'none'";
-  response.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; frame-ancestors " + parent + "; form-action 'none'; base-uri 'none'");
   try {
-    if (request.method === 'GET' && files.has(request.url)) {
-      const [file, type] = files.get(request.url);
-      const content = await readFile(new URL(file, import.meta.url));
-      response.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
-      response.end(content);
-      return;
+    if (!authorized(request)) return send(response, 401, { error: 'Not authorized.' });
+    const url = new URL(request.url ?? '/', 'http://service');
+    const path = url.pathname;
+    if (request.method === 'GET' && path === '/api/ports') return send(response, 200, await ports());
+    if (request.method === 'GET' && path === '/api/tabs') return send(response, 200, await tabs());
+    if (request.method === 'POST' && path === '/api/action') {
+      return send(response, 200, await action(await readJson(request)));
     }
-    if (request.method === 'GET' && request.url === '/api/ports') return send(response, 200, await ports());
-    if (request.method === 'GET' && request.url === '/api/tabs') return send(response, 200, await tabs());
-    if (request.method === 'POST' && request.url === '/api/action' &&
-        request.headers['content-type'] === 'application/json' &&
-        !['cross-site', 'same-site'].includes(request.headers['sec-fetch-site'])) {
-      let json = '';
-      for await (const chunk of request) {
-        json += chunk;
-        if (json.length > 16_384) return send(response, 413, { error: 'Request too large.' });
+    if (request.method === 'POST' && path === '/api/session') {
+      const session = await openSession((await readJson(request)).tab);
+      return send(response, 200, { session: session.id });
+    }
+    const match = /^\/api\/session\/([0-9a-f-]{36})(?:\/(send|recv))?$/.exec(path);
+    if (match) {
+      const session = sessions.get(match[1]);
+      if (!session) return send(response, 404, { error: 'This view has ended.' });
+      if (request.method === 'DELETE' && !match[2]) {
+        session.close();
+        return send(response, 200, {});
       }
-      return send(response, 200, await action(JSON.parse(json)));
+      if (request.method === 'POST' && match[2] === 'send') {
+        const { messages } = await readJson(request, maxSendBytes);
+        if (!Array.isArray(messages) || messages.length > 200) throw new Error('Invalid DevTools command.');
+        await session.send(messages);
+        return send(response, 200, {});
+      }
+      if (request.method === 'GET' && match[2] === 'recv') {
+        const after = Number(url.searchParams.get('after')) || 0;
+        const wait = Number(url.searchParams.get('wait')) || 0;
+        const result = await session.poll(after, wait);
+        response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' });
+        return response.end(encodeEnvelope(result));
+      }
     }
     send(response, 404, { error: 'Route not found.' });
   } catch (error) {
     const message = error.message === 'fetch failed' ? 'Chromium is offline. Choose Try again to start it.' : error.message;
-    send(response, 503, { error: message });
+    send(response, error.status ?? 503, { error: message });
   }
 });
 
-// The viewer's DevTools socket ends here instead of being piped through.
-// Chromium paints the next screencast frame only after the previous one is
-// acknowledged; acknowledging over the network capped the view at one frame
-// per round trip. The server acknowledges itself, keeps at most frameWindow
-// frames on the wire to the viewer, and sends them as binary JPEG instead
-// of base64 JSON. When the window is full the newest frame waits and older
-// ones are dropped, so lag never builds up.
-const frameWindow = 3;
-const maxViewerMessage = 1 << 20;
-// Server-issued command ids; replies to them are not forwarded.
-const serverIds = 1e9;
+server.listen(port, process.env.BROWSER_BIND || '0.0.0.0');
 
-function writeFrame(socket, opcode, payload) {
-  const length = payload.length;
-  const header = Buffer.alloc(length < 126 ? 2 : length < 65536 ? 4 : 10);
-  header[0] = 0x80 | opcode;
-  if (length < 126) header[1] = length;
-  else if (length < 65536) {
-    header[1] = 126;
-    header.writeUInt16BE(length, 2);
-  } else {
-    header[1] = 127;
-    header.writeBigUInt64BE(BigInt(length), 2);
-  }
-  socket.cork();
-  socket.write(header);
-  socket.write(payload);
-  socket.uncork();
-}
-
-// Reads masked browser frames and reports each complete message.
-function readMessages(socket, head, onMessage) {
-  let buffer = Buffer.alloc(0);
-  let fragments = [];
-  let fragmentBytes = 0;
-  let messageOpcode = 0;
-  function receive(chunk) {
-    buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk;
-    while (buffer.length >= 2) {
-      const fin = buffer[0] & 0x80;
-      const opcode = buffer[0] & 0x0f;
-      let length = buffer[1] & 0x7f;
-      let offset = 2;
-      if (length === 126) {
-        if (buffer.length < 4) return;
-        length = buffer.readUInt16BE(2);
-        offset = 4;
-      } else if (length === 127) {
-        if (buffer.length < 10) return;
-        length = Number(buffer.readBigUInt64BE(2));
-        offset = 10;
-      }
-      if (!(buffer[1] & 0x80) || fragmentBytes + length > maxViewerMessage) return socket.destroy();
-      if (buffer.length < offset + 4 + length) return;
-      const mask = buffer.subarray(offset, offset + 4);
-      const payload = Buffer.from(buffer.subarray(offset + 4, offset + 4 + length));
-      for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
-      buffer = buffer.subarray(offset + 4 + length);
-      if (opcode === 8) {
-        writeFrame(socket, 8, Buffer.alloc(0));
-        socket.end();
-        return;
-      }
-      if (opcode === 9) writeFrame(socket, 10, payload);
-      if (opcode >= 8) continue;
-      if (opcode) messageOpcode = opcode;
-      fragments.push(payload);
-      fragmentBytes += length;
-      if (fin) {
-        const message = Buffer.concat(fragments);
-        fragments = [];
-        fragmentBytes = 0;
-        onMessage(messageOpcode, message);
-      }
-    }
-  }
-  if (head.length) receive(head);
-  socket.on('data', receive);
-}
-
-server.on('upgrade', (request, socket, head) => {
-  lastActivity = Date.now();
-  const origin = request.headers.origin;
-  const site = request.headers['sec-fetch-site'];
-  const key = request.headers['sec-websocket-key'];
-  const page = /^\/cdp\/([a-f0-9]{32})$/i.exec(request.url ?? '');
-  if (!page || !key || !origin || !URL.canParse(origin) ||
-      new URL(origin).host !== request.headers.host ||
-      (site && site !== 'same-origin')) {
-    socket.destroy();
-    return;
-  }
-  socket.on('error', () => socket.destroy());
-  // Node's client sends no Origin header, so the page socket needs no
-  // --remote-allow-origins change.
-  const chromium = new WebSocket(`ws://127.0.0.1:9222/devtools/page/${page[1]}`);
-  const timeout = setTimeout(() => chromium.close(), 5000);
-  let held = [];
-  let inFlight = 0;
-  let nextId = serverIds;
-
-  function acknowledge(frame) {
-    chromium.send(JSON.stringify({ id: nextId++, method: 'Page.screencastFrameAck', params: { sessionId: frame.sessionId } }));
-  }
-  function flush() {
-    if (inFlight >= frameWindow) {
-      // Two unacknowledged frames pause Chromium's painting until the viewer
-      // catches up; anything beyond that is stale.
-      while (held.length > 2) acknowledge(held.shift());
-      return;
-    }
-    const frame = held.at(-1);
-    if (!frame) return;
-    for (const item of held) acknowledge(item);
-    held = [];
-    inFlight++;
-    writeFrame(socket, 2, Buffer.from(frame.data, 'base64'));
-  }
-
-  socket.on('close', () => chromium.close());
-  chromium.onclose = chromium.onerror = () => {
-    clearTimeout(timeout);
-    socket.destroy();
-  };
-  chromium.onopen = () => {
-    clearTimeout(timeout);
-    if (socket.destroyed) return chromium.close();
-    const accept = createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
-    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-    readMessages(socket, head, (opcode, payload) => {
-      // An empty binary message means the viewer received a frame.
-      if (opcode === 2) {
-        inFlight = Math.max(0, inFlight - 1);
-        flush();
-      } else if (opcode === 1) chromium.send(payload.toString());
-    });
-  };
-  chromium.onmessage = ({ data }) => {
-    if (socket.destroyed) return;
-    if (data.slice(0, 64).includes('"Page.screencastFrame"')) {
-      held.push(JSON.parse(data).params);
-      flush();
-      return;
-    }
-    if (data.startsWith('{"id":') && Number(/^\{"id":(\d+)/.exec(data)?.[1]) >= serverIds) return;
-    writeFrame(socket, 1, Buffer.from(data));
-  };
-});
-
-server.listen(8856, process.env.BROWSER_BIND || '0.0.0.0');
-
-// Stop Chromium after it has been idle: no request to this app, and no client
-// (viewer tab or agent) holding a DevTools connection.
+// Stop Chromium after it has been idle: no request to this service, and no
+// client (live view or agent) holding a DevTools connection.
 async function stopWhenIdle() {
   try {
-    const { stdout } = await run('ss', ['-H', '-tn', 'state', 'established', '( sport = :9222 )']);
+    const { stdout } = await run('ss', ['-H', '-tn', 'state', 'established', `( sport = :${cdpPort} )`]);
     if (stdout.trim()) lastActivity = Date.now();
     else if (Date.now() - lastActivity > idleLimitMs) {
       await run(launcher, ['stop']);

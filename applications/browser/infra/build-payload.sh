@@ -3,4 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner \
-    -cf - infra/app.js infra/browser-up.sh infra/cli.mjs infra/index.html infra/open-url.mjs infra/server.mjs infra/style.css | gzip -n > infra/payload.tar.gz
+    -cf - infra/browser-up.sh infra/cli.mjs infra/open-url.mjs infra/server.mjs | gzip -n > infra/payload.tar.gz

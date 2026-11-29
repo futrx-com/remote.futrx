@@ -95,7 +95,7 @@ migrate_profile() {
 
 install_app() {
   install -d "$APP_DIR"
-  install -m 0644 "${APP_PACKAGE_DIR:?}/infra/"{server.mjs,index.html,app.js,style.css} "$APP_DIR/"
+  install -m 0644 "${APP_PACKAGE_DIR:?}/infra/server.mjs" "$APP_DIR/"
   install -m 0755 "$APP_PACKAGE_DIR/infra/"{open-url.mjs,cli.mjs,browser-up.sh} "$APP_DIR/"
   ln -sf "$APP_DIR/cli.mjs" /usr/local/bin/browser
 }

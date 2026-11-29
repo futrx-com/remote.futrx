@@ -8,13 +8,10 @@ test("shipped installer payload matches the reviewable source files", () => {
   const payload = fileURLToPath(new URL("./payload.tar.gz", import.meta.url));
   const entries = execFileSync("tar", ["-tzf", payload], { encoding: "utf8" }).trim().split("\n");
   assert.deepEqual(entries, [
-    "infra/app.js",
     "infra/browser-up.sh",
     "infra/cli.mjs",
-    "infra/index.html",
     "infra/open-url.mjs",
     "infra/server.mjs",
-    "infra/style.css",
   ]);
   for (const entry of entries) {
     const packed = execFileSync("tar", ["-xOzf", payload, entry]);

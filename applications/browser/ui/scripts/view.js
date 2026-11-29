@@ -1,9 +1,101 @@
-const el = id => document.getElementById(id);
+// The Browser drawer's viewer. It runs inside Remote's page, so every id and
+// style is prefixed, nothing listens on the document, and it stops streaming
+// while its pane is closed. All traffic goes through `api` (JSON calls) and
+// `openPipe` (a live DevTools session), which the extension supplies.
+const TEMPLATE = `<div class="rb">
+<header>
+    <div class="strip">
+      <div id="rb-tabs" role="tablist" aria-label="Browser tabs"></div>
+      <button id="rb-new" class="icon" title="New tab (Alt+T)" aria-label="New tab">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <span class="spacer"></span>
+      <button id="rb-fullscreen" class="icon" title="Full screen" aria-label="Full screen">
+        <svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"/></svg>
+      </button>
+    </div>
+    <div class="toolbar">
+      <div class="pill">
+        <button id="rb-back" class="icon" title="Back" aria-label="Back">
+          <svg viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+        </button>
+        <button id="rb-forward" class="icon" title="Forward" aria-label="Forward">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <div class="pill">
+        <button id="rb-reload" class="icon" title="Reload" aria-label="Reload">
+          <svg class="reload" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+          <svg class="stop" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <form id="rb-navigate" autocomplete="off">
+        <img id="rb-site-icon" alt="" hidden>
+        <input id="rb-address" type="text" spellcheck="false" aria-label="Address or search query" placeholder="Search or enter address">
+        <button id="rb-go" class="icon" type="submit" title="Go" aria-label="Go">
+          <svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg>
+        </button>
+      </form>
+      <details id="rb-ports" class="pill">
+        <summary class="icon" aria-label="Local web servers" title="Local web servers">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>
+        </summary>
+        <div id="rb-port-list" class="menu-items"></div>
+      </details>
+      <details id="rb-menu" class="pill">
+        <summary class="icon" aria-label="Browser actions" title="Browser actions">
+          <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
+        </summary>
+        <div class="menu-items">
+          <button id="rb-find">Find in page</button>
+          <button id="rb-capture">Save screenshot</button>
+          <button id="rb-history">Tab history</button>
+          <button id="rb-reconnect">Reconnect</button>
+        </div>
+      </details>
+    </div>
+    <div id="rb-progress" hidden></div>
+  </header>
+  <main id="rb-stage">
+    <canvas id="rb-screen" tabindex="0" aria-label="Page content" hidden></canvas>
+    <div id="rb-agent-cursor" aria-hidden="true" hidden>
+      <svg viewBox="0 0 24 24"><path d="M5 3l14 7.5-6 1.8-2.2 6.2z"/></svg>
+      <span>Agent</span>
+    </div>
+    <section id="rb-blank" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+      <p>Search or enter an address above.</p>
+    </section>
+    <section id="rb-welcome">
+      <p id="rb-welcome-text">Connecting to the browser…</p>
+      <button id="rb-connect" hidden>Try again</button>
+    </section>
+    <aside id="rb-panel" hidden aria-label="Browser tools">
+      <button id="rb-dismiss" class="icon" aria-label="Close browser tools">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <form id="rb-find-form" hidden>
+        <input id="rb-query" aria-label="Find in page" placeholder="Find in page" required>
+        <button>Find next</button>
+      </form>
+      <div id="rb-history-list" hidden></div>
+    </aside>
+  </main>
+  <footer id="rb-message" role="status"></footer>
+</div>`;
+
+export function mountBrowserView(host, { api, openPipe, setStatus }) {
+host.innerHTML = TEMPLATE;
+const root = host.querySelector('.rb');
+const el = id => root.querySelector('#rb-' + id);
 const address = el('address');
 const message = el('message');
 const canvas = el('screen');
 const stage = el('stage');
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+let disposed = false;
+// False while the pane is closed or the tab is hidden: nothing streams then.
+let visible = true;
 let active;
 let connected = false;
 let pages = [];
@@ -18,17 +110,6 @@ let linkOpenedAt = 0;
 let pinned;
 let refreshVersion = 0;
 
-async function api(path, data) {
-  const response = await fetch('/api/' + path, data && {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Browser request failed.');
-  return result;
-}
-
 // One DevTools session on the active tab. Chromium paints the page into
 // screencast frames sized to this pane, so its own window chrome and
 // infobars never reach the view. Overrides end with the session.
@@ -36,58 +117,65 @@ async function api(path, data) {
 // maxWidth/maxHeight scale them down for 1x displays.
 const screen = {
   id: undefined,
-  socket: undefined,
+  pipe: undefined,
+  opening: false,
+  generation: 0,
   seq: 0,
   pending: new Map(),
   loading: false,
 
   attach(id) {
-    if (id === this.id && this.socket) return;
+    if (id === this.id && (this.pipe || this.opening)) return;
     this.detach();
     this.id = id;
-    if (!id) return;
-    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(`${protocol}//${location.host}/cdp/${id}`);
-    this.socket = socket;
-    socket.binaryType = 'arraybuffer';
-    socket.onopen = () => {
+    if (!id || !visible) return;
+    const generation = ++this.generation;
+    this.opening = true;
+    const current = () => generation === this.generation;
+    openPipe(id, {
+      onEvent: event => { if (current()) this.receive(event); },
+      onFrame: bytes => { if (current()) draw(bytes); },
+      onClose: () => {
+        if (!current()) return;
+        this.pipe = undefined;
+        this.id = undefined;
+        setLoading(false);
+      },
+    }).then(pipe => {
+      if (!current()) return pipe.close();
+      this.opening = false;
+      this.pipe = pipe;
       void this.call('Page.enable');
       void agentCursor.watch(this);
       void this.call('Inspector.enable');
       void this.call('Emulation.setFocusEmulationEnabled', { enabled: true });
       void this.start();
       void this.syncHistory();
-    };
-    socket.onmessage = ({ data }) => {
-      if (typeof data === 'string') return this.receive(JSON.parse(data));
-      // The server acknowledges frames to Chromium; this receipt only frees
-      // a slot in its window of frames on the wire.
-      socket.send(new ArrayBuffer(0));
-      draw(data);
-    };
-    socket.onclose = () => {
-      if (this.socket !== socket) return;
-      this.socket = undefined;
+    }).catch(() => {
+      if (!current()) return;
+      this.opening = false;
       this.id = undefined;
-      setLoading(false);
-    };
+    });
   },
 
   detach() {
-    const socket = this.socket;
-    this.socket = undefined;
+    const pipe = this.pipe;
+    this.generation++;
+    this.pipe = undefined;
+    this.opening = false;
     this.id = undefined;
     for (const { reject } of this.pending.values()) reject(new Error('Tab closed.'));
     this.pending.clear();
     agentCursor.hide();
-    socket?.close();
+    pipe?.close();
   },
 
   call(method, params = {}) {
-    if (this.socket?.readyState !== WebSocket.OPEN) return Promise.reject(new Error('Not connected.'));
+    if (!this.pipe) return Promise.reject(new Error('Not connected.'));
     const id = ++this.seq;
-    this.socket.send(JSON.stringify({ id, method, params }));
-    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+    const reply = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+    this.pipe.send({ id, method, params });
+    return reply;
   },
 
   async start() {
@@ -234,10 +322,29 @@ function setLoading(on) {
 }
 
 let resizeTimer;
-new ResizeObserver(() => {
+const sizeObserver = new ResizeObserver(() => {
+  const { width, height } = stage.getBoundingClientRect();
+  const shown = width >= 1 && height >= 1 && !document.hidden;
+  if (shown !== visible) {
+    visible = shown;
+    // A closed pane stops its live view; opening it again resumes.
+    if (!visible) screen.detach();
+    else screen.attach(active);
+    return;
+  }
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => screen.start(), 120);
-}).observe(stage);
+});
+sizeObserver.observe(stage);
+const onVisibility = () => {
+  const { width, height } = stage.getBoundingClientRect();
+  const shown = width >= 1 && height >= 1 && !document.hidden;
+  if (shown === visible) return;
+  visible = shown;
+  if (!visible) screen.detach();
+  else screen.attach(active);
+};
+document.addEventListener('visibilitychange', onVisibility);
 
 // Input: pane coordinates equal page CSS pixels because the page viewport
 // is overridden to the pane size.
@@ -480,7 +587,7 @@ function render() {
 async function refresh() {
   const version = ++refreshVersion;
   const current = await api('tabs');
-  if (!connected || version !== refreshVersion) return;
+  if (disposed || !connected || version !== refreshVersion) return;
   const previous = active;
   let frontmost = current[0]?.id;
   const added = known.size ? current.filter(page => !known.has(page.id)).map(page => page.id) : [];
@@ -514,7 +621,9 @@ async function connect() {
   el('welcome-text').textContent = 'Connecting to the browser…';
   try {
     await api('action', { action: 'start' });
+    if (disposed) return;
     connected = true;
+    setStatus?.({ label: 'Connected', active: true });
     el('welcome').hidden = true;
     message.textContent = '';
     await refresh();
@@ -522,6 +631,7 @@ async function connect() {
     if (!pages.length) await perform('new');
   } catch (error) {
     connected = false;
+    setStatus?.({ label: 'Not connected', active: false });
     el('welcome-text').textContent = error.message;
     el('connect').hidden = false;
     render();
@@ -583,7 +693,7 @@ el('reload').onclick = () => screen.loading
 el('fullscreen').onclick = async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
+    else await root.requestFullscreen();
   } catch { message.textContent = 'Full screen is unavailable.'; }
 };
 
@@ -659,7 +769,7 @@ async function loadPorts() {
 el('ports').addEventListener('toggle', () => { if (el('ports').open) { el('menu').open = false; void loadPorts(); } });
 el('menu').addEventListener('toggle', () => { if (el('menu').open) el('ports').open = false; });
 
-document.addEventListener('keydown', event => {
+root.addEventListener('keydown', event => {
   if (event.altKey && !event.ctrlKey && !event.metaKey && connected) {
     if (event.code === 'KeyL') { event.preventDefault(); address.focus(); address.select(); }
     if (event.code === 'KeyT') { event.preventDefault(); el('new').click(); }
@@ -668,6 +778,17 @@ document.addEventListener('keydown', event => {
 });
 render();
 void connect();
-setInterval(() => {
-  if (connected && !document.hidden) void refresh().catch(error => { message.textContent = error.message; });
+const refreshTimer = setInterval(() => {
+  if (connected && visible) void refresh().catch(error => { message.textContent = error.message; });
 }, 1200);
+
+return () => {
+  disposed = true;
+  clearInterval(refreshTimer);
+  clearTimeout(resizeTimer);
+  sizeObserver.disconnect();
+  document.removeEventListener('visibilitychange', onVisibility);
+  screen.detach();
+  host.replaceChildren();
+};
+}
