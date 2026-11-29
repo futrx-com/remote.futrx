@@ -83,17 +83,15 @@ complete its current schedule after the goal is terminal. See
 
 ## Give an agent a signed-in website
 
-Use the Agent Browser when the task needs a real login, consent screen, anti-bot checkpoint, or visual interaction that the project preview cannot provide.
+Use the Browser application when the task needs a real login, consent screen, anti-bot checkpoint, or visual interaction that the project preview cannot provide.
 
-1. Open **Open Browser**.
-2. Toggle the key-shaped **Agent browser** control.
-3. Wait for the live browser pane.
-4. Sign in yourself.
-5. Return to the composer.
-6. Select the `browser` skill for Claude, Codex, or MiniMax.
-7. Describe the permitted website task and the stopping condition.
-8. Watch the shared browser and intervene when needed.
-9. Use the square **Stop the agent browser** control when finished.
+1. Install **Browser** from Settings → Applications, if it is not installed.
+2. Open the **Browser** drawer (globe).
+3. Sign in yourself.
+4. Return to the composer.
+5. Select the `browser` skill.
+6. Describe the permitted website task and the stopping condition.
+7. Watch the shared browser and intervene when needed.
 
 The agent and human share one browser profile and one window. Never sign in to an account whose authority you are unwilling to expose to the agent.
 

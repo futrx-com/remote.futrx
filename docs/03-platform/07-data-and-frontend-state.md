@@ -28,7 +28,7 @@ The application does not use an external database service. Durable metadata is s
 ├── workspace/                          durable project files
 │   ├── .env                             generated project secrets
 │   ├── .uploads/                        chat attachments
-│   ├── .browser-gui/                    browser launch assets and profile data
+│   ├── .browser/                        Browser application profile and log
 │   └── ...                              user source and generated files
 └── agent-home/                         durable provider-owned state
     ├── codex/                           mounted at /root/.codex
@@ -364,7 +364,6 @@ The initial snapshot is filtered to permitted projects for members. Current live
 | Delete project | Does not currently cascade to separate chat records that reference it |
 | Delete secret | Authoritative secret entry; removal from generated `.env` and LXD environment is attempted best-effort, so stale copies are possible on sync failure |
 | Delete user | User-directory entry; project access records are not globally swept |
-| Stop Agent Browser | Processes stop; persistent profile remains in the workspace |
 
 ## Code map
 

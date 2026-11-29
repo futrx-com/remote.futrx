@@ -127,8 +127,7 @@ contract errors:
 - unknown auth or skill modes, auth instructions inconsistent with the mode,
   external auth claiming to satisfy the access gate, or fork without resume;
 - a nil factory option, project-preparation policy on a host-only module,
-  Browser MCP preparation without `BrowserTools`, or credential hooks/error
-  overrides without a credential policy;
+  or credential hooks/error overrides without a credential policy;
 - a missing build callback.
 
 `module.NewCatalog` then checks relationships between factories: duplicate

@@ -244,7 +244,6 @@ export function ChatContainer({
         />
         <BrowserDrawer
           open={browser.browserOpen}
-          projectId={browser.browserProject?.id || ""}
           projectName={browser.browserProject?.name || ""}
           projectSlug={browser.browserProject?.slug || ""}
           apps={browser.containerApps}

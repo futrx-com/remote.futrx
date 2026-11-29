@@ -31,9 +31,6 @@ func TestLoadUsesGlobalAgentPolicyDefaults(t *testing.T) {
 	if options.CredentialSyncTimeout != 30*time.Second {
 		t.Fatalf("credential sync timeout = %s, want 30s", options.CredentialSyncTimeout)
 	}
-	if options.BrowserIdleTTL != 20*time.Minute {
-		t.Fatalf("browser idle TTL = %s, want 20m", options.BrowserIdleTTL)
-	}
 }
 
 func TestLoadUsesAuthPolicyDefaults(t *testing.T) {

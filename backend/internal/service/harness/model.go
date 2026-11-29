@@ -116,9 +116,6 @@ type RunRequest struct {
 	ProjectID      string
 	Fork           bool
 	Preferences    RunPreferences
-	// EnableBrowser wires the Agent Browser MCP tools into the agent launch.
-	// Set when the `browser` skill is selected for the prompt.
-	EnableBrowser bool
 	// RuntimeEnv carries short-lived, backend-issued capabilities into a run.
 	// Provider adapters must not persist these values in project configuration.
 	RuntimeEnv map[string]string

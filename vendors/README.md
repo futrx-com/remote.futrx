@@ -22,11 +22,11 @@ configuration from self-hosters:
    downloads Chrome and FFmpeg from their official upstreams on a GitHub runner, verifies the sha256
    pins, uploads, and round-trips the published URLs.
 3. **The installer falls back automatically.**
-   [`agent-browser-install.sh`](../backend/internal/integration/containers/browser/assets/agent-browser-install.sh)
+   [`applications/browser/infra/install.sh`](../applications/browser/infra/install.sh)
    tries the normal direct download first; on failure it fetches the vendored
    assets and **verifies them against the sha256 pins in `versions.env`**.
-   Chrome is pinned independently of Playwright and used by both the live
-   browser and headless helper. Archives for Linux x64 and ARM64 are included.
+   Chrome is pinned independently of Playwright and used by the Browser
+   application. Archives for Linux x64 and ARM64 are included.
 
 
 The binaries are byte-identical to the upstream ones (the release notes and

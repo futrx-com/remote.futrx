@@ -238,7 +238,6 @@ sequenceDiagram
     Builder->>LXD: Delete leftover builder if present
     Builder->>Ubuntu: Launch temporary container
     Builder->>Ubuntu: Install system tools, Node, GitHub CLI, catalog-declared project CLIs
-    Builder->>Ubuntu: Install Chromium and Agent Browser
     Builder->>Ubuntu: Stop container
     Builder->>Alias: Publish reusable image
     Builder->>LXD: Remove temporary builder
@@ -324,9 +323,8 @@ When the backend starts, it:
 3. compares project metadata with LXD state;
 4. updates stored project status;
 5. reapplies the fleet resource profile and project overrides;
-6. starts the Agent Browser idle reaper;
-7. starts the scheduled-task loop and restores persisted deadlines/claims;
-8. begins serving the embedded SPA, API, and WebSockets.
+6. starts the scheduled-task loop and restores persisted deadlines/claims;
+7. begins serving the embedded SPA, API, and WebSockets.
 
 ## Pseudonymous version telemetry
 
@@ -502,7 +500,7 @@ The server-info settings page reports host, CPU, memory, storage, network, and G
 - SSH password and keyboard-interactive authentication are disabled after install.
 - On-demand TLS issuance is restricted to valid, existing project hosts.
 - Project containers are unprivileged and receive host workspaces through mapped ownership.
-- Project containers currently share the LXD bridge without lateral ACLs; application web services and noVNC rely on Remote for public authentication and do not independently authenticate direct bridge traffic.
+- Project containers currently share the LXD bridge without lateral ACLs; application web services rely on Remote for public authentication and do not independently authenticate direct bridge traffic.
 
 ## Operational commands
 

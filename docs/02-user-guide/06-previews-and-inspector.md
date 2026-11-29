@@ -94,15 +94,14 @@ context, not a full-page source export.
 | Platform cookies | Remote session, OAuth-state, and return-location cookies are removed before proxying to project code |
 | Inspector origin | Same project preview origin through `/__remote_inspector` |
 | Selected target | One preview process and port at a time |
-| Browser modes | Inspect mode and Agent Browser mode are mutually exclusive |
 
 Project code can still set and receive its own cookies. The cookie stripping
 protects Remote's control-plane cookies from being forwarded into the
 untrusted project application; it does not make that application trusted.
 
 Inspect mode depends on the Remote same-origin wrapper. It is for the local app
-preview, not for arbitrary internet sites and not for the shared Agent Browser.
-Use [Agent Browser](07-agent-browser.md) when the task requires a real website
+preview, not for arbitrary internet sites and not for the Browser application.
+Use the [Browser application](07-browser.md) when the task requires a real website
 or a signed-in browser profile.
 
 ## When no app appears
@@ -124,6 +123,6 @@ project membership, and on-demand TLS. See
 
 - [Previews and browser architecture](../03-platform/06-previews-and-browser.md)
 - [Files, Terminal, and application editors](05-files-terminal-and-application-editors.md)
-- [Agent Browser](07-agent-browser.md)
+- [Browser application](07-browser.md)
 - [Projects and containers](../02-workspaces/03-projects-and-containers.md)
 - [Threat model](../threat-model.md)

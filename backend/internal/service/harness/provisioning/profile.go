@@ -114,15 +114,6 @@ type WorkspaceSkills struct {
 	HomeSkillsDir string
 }
 
-type TemplateFile struct {
-	Content       []byte
-	Path          string
-	HashPath      string
-	Mode          string
-	Directory     string
-	DirectoryMode string
-}
-
 // RuntimeAsset is a non-secret file published for the selected provider before
 // each project run. It is distinct from a browser MCP template because runtime
 // assets default to a provider-private directory.
@@ -240,17 +231,16 @@ func validPersistentName(value string) bool {
 
 // Profile is the provisioning policy supplied by one harness. CLI policy may be
 // consumed for host and project execution; credential, mount, instruction,
-// skill, and browser policy applies to project containers. No LXC, process,
+// and skill policy applies to project containers. No LXC, process,
 // or filesystem operation lives here.
 type Profile struct {
-	ID                  string
-	CLI                 CLISpec
-	Credentials         CredentialSpec
-	PersistentState     []PersistentDirectory
-	Instructions        *InstructionTarget
-	WorkspaceSkills     *WorkspaceSkills
-	RuntimeAssets       []RuntimeAsset
-	BrowserMCPTemplates []TemplateFile
+	ID              string
+	CLI             CLISpec
+	Credentials     CredentialSpec
+	PersistentState []PersistentDirectory
+	Instructions    *InstructionTarget
+	WorkspaceSkills *WorkspaceSkills
+	RuntimeAssets   []RuntimeAsset
 }
 
 func (p Profile) Clone() Profile {
@@ -266,20 +256,11 @@ func (p Profile) Clone() Profile {
 		p.WorkspaceSkills = &skills
 	}
 	p.RuntimeAssets = cloneRuntimeAssets(p.RuntimeAssets)
-	p.BrowserMCPTemplates = cloneTemplateFiles(p.BrowserMCPTemplates)
 	return p
 }
 
 func cloneRuntimeAssets(assets []RuntimeAsset) []RuntimeAsset {
 	cloned := append([]RuntimeAsset(nil), assets...)
-	for i := range cloned {
-		cloned[i].Content = append([]byte(nil), cloned[i].Content...)
-	}
-	return cloned
-}
-
-func cloneTemplateFiles(templates []TemplateFile) []TemplateFile {
-	cloned := append([]TemplateFile(nil), templates...)
 	for i := range cloned {
 		cloned[i].Content = append([]byte(nil), cloned[i].Content...)
 	}

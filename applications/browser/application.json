@@ -1,0 +1,29 @@
+{
+  "id": "browser",
+  "name": "Browser",
+  "description": "Browse in the Chromium session shared with agents in this project.",
+  "category": "development",
+  "version": "0.2.0",
+  "icon": "globe",
+  "scopes": [
+    "project"
+  ],
+  "uninstall": "infra/uninstall.sh",
+  "service": {
+    "name": "remote-browser",
+    "description": "Browser",
+    "command": [
+      "/usr/bin/node",
+      "/opt/remote-browser/server.mjs"
+    ],
+    "restart": "on-failure",
+    "restartSec": 2
+  },
+  "web": {
+    "port": 8856,
+    "subdomain": "browser"
+  },
+  "ui": {
+    "entry": "scripts/main.js"
+  }
+}

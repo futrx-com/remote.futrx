@@ -21,7 +21,7 @@ var (
 )
 
 func (p *Provider) args(req harness.RunRequest) []string {
-	return codexharness.AppServerArgs(miniMaxConfigArgs(req.Model), req.EnableBrowser)
+	return codexharness.AppServerArgs(miniMaxConfigArgs(req.Model))
 }
 
 func miniMaxConfigArgs(model string) []string {
@@ -55,7 +55,6 @@ func (p *Provider) buildCmd(
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
 		ProjectID:      harness.ProjectID(req.ProjectID),
 		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
 	}, emit)
 	if err != nil {
 		return nil, err

@@ -181,13 +181,6 @@ func TestBuildCmdRequiresRuntimeCatalogProvisioner(t *testing.T) {
 	}
 }
 
-func TestArgsWireBrowserThroughCodexHarness(t *testing.T) {
-	args := (&Provider{}).args(harness.RunRequest{Model: "MiniMax-M3", EnableBrowser: true})
-	if !slices.Contains(args, `mcp_servers.browser.command="npx"`) {
-		t.Fatalf("browser config = %#v", args)
-	}
-}
-
 type miniMaxTestAPIKeys struct {
 	key string
 }

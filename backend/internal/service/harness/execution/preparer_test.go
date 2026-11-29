@@ -17,10 +17,8 @@ func TestPreparerAppliesSharedWorkflowInOrder(t *testing.T) {
 		preparationProjects{recorder: recorder},
 		preparationDependencies(recorder),
 		Options{
-			Provider:          "future-agent",
-			Profile:           profile,
-			BrowserAssets:     true,
-			BrowserMCPRuntime: true,
+			Provider: "future-agent",
+			Profile:  profile,
 			BeforeCredentials: func(provisioning.Profile) error {
 				recorder.calls = append(recorder.calls, "before-credentials")
 				return nil
@@ -33,7 +31,6 @@ func TestPreparerAppliesSharedWorkflowInOrder(t *testing.T) {
 	prepared, err := preparer.Prepare(context.Background(), harness.ProjectPreparationRequest{
 		ProjectID:      "project-id",
 		ConversationID: "conversation-id",
-		EnableBrowser:  true,
 	}, func(event harness.Event) {
 		events = append(events, string(event.Provider)+":"+event.ConversationID+":"+event.Subtype)
 	})
@@ -42,8 +39,7 @@ func TestPreparerAppliesSharedWorkflowInOrder(t *testing.T) {
 	}
 	wantCalls := []string{
 		"get", "start", "cli:future", "before-credentials", "credentials",
-		"instructions", "runtime-assets", "skill-links", "browser-skill", "browser-script",
-		"browser-mcp", "browser-core", "lifecycle", "secrets",
+		"instructions", "runtime-assets", "skill-links", "lifecycle", "secrets",
 	}
 	if !slices.Equal(recorder.calls, wantCalls) {
 		t.Fatalf("preparation calls\n got: %v\nwant: %v", recorder.calls, wantCalls)
@@ -203,28 +199,6 @@ func (p preparationRuntimeAssets) Ensure(
 	return p.recorder.runtimeAssetError
 }
 
-type preparationBrowser struct{ recorder *preparationRecorder }
-
-func (p preparationBrowser) EnsureSkill(context.Context, string) error {
-	p.recorder.calls = append(p.recorder.calls, "browser-skill")
-	return nil
-}
-
-func (p preparationBrowser) EnsureScript(context.Context, string) error {
-	p.recorder.calls = append(p.recorder.calls, "browser-script")
-	return nil
-}
-
-func (p preparationBrowser) EnsureMCP(context.Context, string) error {
-	p.recorder.calls = append(p.recorder.calls, "browser-mcp")
-	return nil
-}
-
-func (p preparationBrowser) EnsureCore(context.Context, string) error {
-	p.recorder.calls = append(p.recorder.calls, "browser-core")
-	return nil
-}
-
 type preparationLifecycle struct{ recorder *preparationRecorder }
 
 func (p preparationLifecycle) EnsureBootAutostart(context.Context, string) error {
@@ -238,7 +212,6 @@ func preparationDependencies(recorder *preparationRecorder) provisioning.Contain
 		Credentials:   preparationCredentials{recorder},
 		Workspace:     preparationWorkspace{recorder},
 		RuntimeAssets: preparationRuntimeAssets{recorder},
-		Browser:       preparationBrowser{recorder},
 		Lifecycle:     preparationLifecycle{recorder},
 	}
 }

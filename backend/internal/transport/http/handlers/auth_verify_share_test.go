@@ -117,8 +117,8 @@ func TestVerifyRejectsShareAttempts(t *testing.T) {
 			host: verifyPreviewHost, uri: "/",
 		},
 		{
-			name: "agent browser port is never shareable",
-			host: verifyProjectSlug + "--6080.dev." + verifyBaseHost,
+			name: "browser DevTools port is never shareable",
+			host: verifyProjectSlug + "--9222.dev." + verifyBaseHost,
 			uri:  "/vnc.html?share=good-token", validToken: "good-token",
 		},
 		{

@@ -33,10 +33,6 @@ type ProjectResolver interface {
 	ListSecrets(ctx context.Context, id serviceproject.ID) ([]serviceproject.Secret, error)
 }
 
-type agentBrowserActivityRecorder interface {
-	TouchAgentBrowserActivity(ctx context.Context, id serviceproject.ID)
-}
-
 var ErrPromptAlreadyRunning = errors.New("a previous prompt is still running")
 var ErrUnsupportedHarnessScope = errors.New("agent does not support this chat execution scope")
 var ErrMaintenance = errors.New("an infrastructure update is recycling workspaces; prompts will be available when it finishes")
@@ -427,11 +423,6 @@ func (rnr *Service) runPromptAs(
 		forkSession = false
 	}
 	effectivePrompt := prompt
-	enableBrowser := descriptor.Features.BrowserTools && hasBrowserSkill(meta.SelectedSkills)
-	if enableBrowser && meta.ProjectID != "" {
-		stopBrowserKeepalive := rnr.keepAgentBrowserActivity(ctx, serviceproject.ID(meta.ProjectID))
-		defer stopBrowserKeepalive()
-	}
 	if resumeID == "" {
 		effectivePrompt = promptWithVisibleHistory(priorEvents, effectivePrompt)
 	}
@@ -490,7 +481,6 @@ func (rnr *Service) runPromptAs(
 				ApprovalPolicy:  servicechat.NormalizeApprovalPolicy(meta.ApprovalPolicy),
 				SandboxPolicy:   servicechat.NormalizeSandboxPolicy(meta.SandboxPolicy),
 			},
-			EnableBrowser:        enableBrowser,
 			RuntimeEnv:           runtimeEnv,
 			InteractionResponses: interactionResponses,
 		}, func(event harness.Event) {
@@ -565,28 +555,6 @@ func clearSessionIDForProvider(meta *ChatMeta, provider harness.ProviderID) {
 	meta.SetSessionID(servicechat.Provider(provider), "")
 }
 
-func (rnr *Service) keepAgentBrowserActivity(ctx context.Context, projectID serviceproject.ID) func() {
-	recorder, ok := rnr.projects.(agentBrowserActivityRecorder)
-	if !ok || recorder == nil {
-		return func() {}
-	}
-	recorder.TouchAgentBrowserActivity(ctx, projectID)
-	keepaliveCtx, cancel := context.WithCancel(ctx)
-	go func() {
-		ticker := time.NewTicker(time.Minute)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-keepaliveCtx.Done():
-				return
-			case <-ticker.C:
-				recorder.TouchAgentBrowserActivity(keepaliveCtx, projectID)
-			}
-		}
-	}()
-	return cancel
-}
-
 func providerIDFromChatProvider(provider servicechat.Provider) harness.ProviderID {
 	return servicechat.NormalizeProvider(provider)
 }
@@ -608,19 +576,6 @@ func promptWithVisibleHistory(events []ChatEvent, prompt string) string {
 		transcript +
 		"\n\nCurrent user request:\n" +
 		prompt
-}
-
-const browserSkillName = "browser"
-
-// hasBrowserSkill reports whether the user selected the `browser` skill. The
-// module descriptor must also enable browser tools before they are wired in.
-func hasBrowserSkill(skills []servicechat.SkillRef) bool {
-	for _, s := range skills {
-		if skillTriggerName(s.Command) == browserSkillName || skillTriggerName(s.Name) == browserSkillName {
-			return true
-		}
-	}
-	return false
 }
 
 func promptWithSelectedSkills(

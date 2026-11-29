@@ -103,10 +103,10 @@ controls switch ports, resize or reload the pane, and open the app in a new tab.
       Select an element in the preview and Remote inserts its selector, text, HTML, bounds, parents, and computed styles directly into the composer.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/assets/readme/feature-agent-browser.webp" alt="A connected headed Chromium session in Remote Agent Browser">
+      <img src="docs/assets/readme/feature-agent-browser.webp" alt="A shared Chromium session in the Remote Browser application">
       <br>
       <strong>One browser for agents and humans</strong><br>
-      Start a headed Chromium session with a durable profile, sign in yourself when needed, watch the agent work, and take over the same page at any moment.
+      Install the Browser application for a shared Chromium session with a durable profile: sign in yourself when needed, watch the agent work, and take over the same page at any moment.
     </td>
   </tr>
 </table>

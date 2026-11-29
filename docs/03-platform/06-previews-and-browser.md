@@ -5,7 +5,10 @@ There are two browser systems:
 | System | Purpose | Browser process |
 | --- | --- | --- |
 | App preview | Show a web app already running in the project | The user's normal browser loads the project app in an iframe |
-| Agent Browser | Share a signed-in, headed browser between user and agent | Chromium runs inside the project container |
+| Browser application | Share a signed-in browser between user and agent | Chromium runs inside the project container, installed by the [`browser` application](../../applications/browser/README.md) |
+
+Core owns app preview. The Browser application owns everything about the shared
+Chromium: its install, launcher, idle shutdown, drawer, and agent skill.
 
 ## App discovery and preview URLs
 
@@ -55,7 +58,7 @@ sequenceDiagram
 
 Properties that make this safe to hand out:
 
-- **One port, one project.** The token is bound to the project slug and the port. It is refused on any other host, on port 6080 (Agent Browser noVNC), on ports declared by application web services, and on the main application.
+- **One port, one project.** The token is bound to the project slug and the port. It is refused on any other host, on Chromium's DevTools port (9222), on ports declared by application web services, and on the main application.
 - **Nothing replayable is stored.** `DATA_DIR/projectshares/<projectId>.json` holds only a SHA-256 digest of each token, plus port, label, creator, timestamps, and a revocation stamp.
 - **Time-boxed.** Default lifetime 24 hours; the UI offers 1 hour, 24 hours, and 7 days; the service refuses anything under 1 hour or over 30 days.
 - **Revocable immediately.** Every request re-reads the link from the store, so revoking one stops the next request, cookie or not.
@@ -99,49 +102,27 @@ sequenceDiagram
 
 The payload is bounded and includes enough layout and accessibility context for an agent to identify the selected element. Selecting an element exits inspect mode.
 
-## Agent Browser architecture
+## Browser application architecture
 
 ```mermaid
 flowchart LR
-    User["User"] -->|"noVNC iframe"| View["VNC and noVNC view"]
-    Agent["Selected agent CLI"] -->|"MCP over CDP"| Chrome["Headed Chromium"]
-    View --> Display["Shared virtual display"]
-    Chrome --> Display
-    Chrome --> Profile["Persistent browser profile in workspace"]
-    Display --> Xvfb["Xvfb and window manager"]
+    User["User"] -->|"Browser drawer"| App["Browser app server :8856"]
+    Agent["Agent: browser command"] -->|"CDP, loopback"| Chrome["Chromium (unprivileged, sandboxed)"]
+    App -->|"CDP screencast and input"| Chrome
+    Chrome --> Profile["Persistent profile in workspace"]
+    Chrome --> Xvfb["Xvfb virtual display"]
 ```
 
-The user can sign in visually while the agent controls the same Chromium session. Browser profile data lives under the project workspace, so site logins survive container replacement.
+The user can sign in visually while the agent controls the same Chromium
+session. The profile lives under `/workspace/.browser/profile`, so site logins
+survive container replacement. Chromium runs as the `browser` user with its
+sandbox on, as supervised services with memory and CPU caps. Its DevTools port
+listens on `127.0.0.1:9222` only. The container needs `security.nesting`, which
+the managed resource profile sets.
 
-## Agent Browser lifecycle
-
-```mermaid
-stateDiagram-v2
-    [*] --> Stopped
-    Stopped --> Starting: open Agent Browser or select browser skill
-    Starting --> CoreReady: Chromium and CDP ready, no human view
-    Starting --> Ready: core and noVNC ready
-    CoreReady --> Ready: start human view
-    Ready --> CoreReady: close drawer, stop view only
-    CoreReady --> Stopped: explicit stop or idle reaper
-    Ready --> Stopped: explicit stop or idle reaper
-    Starting --> Error: provision or start failure
-    Error --> Starting: retry
-```
-
-Frontend behavior:
-
-- Opening Agent Browser calls the start endpoint, polls every 1.5 seconds, and sends a status heartbeat every 15 seconds.
-- Closing the drawer stops only the noVNC view; the agent-facing core stays available.
-- Explicit Stop tears down the complete browser stack but keeps the profile.
-
-Backend behavior:
-
-- Starting the browser first ensures the project container is running.
-- Provisioning installs missing browser packages and republishes versioned scripts.
-- A selected `browser` skill enables the provider's browser MCP config.
-- Active browser-enabled prompts send a keepalive every minute.
-- A reaper checks every minute and stops a browser after 20 minutes without pane or agent activity, unless a viewer is connected.
+The application stops Chromium after 20 minutes with no request to the app and
+no open DevTools connection. Core has no browser-specific lifecycle, API, or
+agent integration.
 
 ## URL and proxy layout
 
@@ -151,7 +132,6 @@ flowchart TD
     AppLaunch["https://host/apps/slug/app/"] -->|302| AppWeb["https://label--project.host/"]
     AppWeb --> WebProxy["Authorized Go web proxy → declared app port"]
     Preview["https://slug--port.dev.host"] --> ProjectApp["slug.lxd:port"]
-    AgentView["https://slug--6080.dev.host"] --> NoVNC["slug.lxd:6080"]
 ```
 
 The installer configures host DNS resolution for `.lxd` names through the LXD bridge. Caddy handles public HTTPS and routes to private container addresses.
@@ -165,7 +145,7 @@ flowchart LR
     Auth -->|"preview hosts only"| Share["Share link or share cookie check"]
     Auth --> Strip["Strip platform cookies"]
     Share --> Strip
-    Strip --> Container["Untrusted project app or noVNC"]
+    Strip --> Container["Untrusted project app"]
 ```
 
 Preview apps may set and receive their own cookies. Caddy removes only the platform's session, OAuth-state, return-location, and share cookies from preview traffic. Application web routes remove all cookies and upstream `Set-Cookie` headers.
@@ -175,7 +155,7 @@ Preview apps may set and receive their own cookies. Caddy removes only the platf
 - App scanning: [`backend/internal/integration/containers/listeners/scanner.go`](../../backend/internal/integration/containers/listeners/scanner.go)
 - Browser drawer: [`frontend/src/ui/chat/browser/BrowserDrawer.tsx`](../../frontend/src/ui/chat/browser/BrowserDrawer.tsx)
 - Inspector handler: [`backend/internal/transport/http/handlers/browser_inspector_handler.go`](../../backend/internal/transport/http/handlers/browser_inspector_handler.go)
-- Agent Browser service: [`backend/internal/service/container/browser/service.go`](../../backend/internal/service/container/browser/service.go)
+- Browser application: [`applications/browser`](../../applications/browser/)
 - Caddy routes: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)
 - Share links service: [`backend/internal/service/share/service.go`](../../backend/internal/service/share/service.go)
 - Share links store: [`backend/internal/stores/fileprojectshares/store.go`](../../backend/internal/stores/fileprojectshares/store.go)

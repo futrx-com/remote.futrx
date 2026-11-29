@@ -1,0 +1,76 @@
+# Browser
+
+The Browser application displays the same Chromium instance agents access
+through CDP. Each project has its own app
+origin, Chromium profile, tabs, and cookies.
+
+## Install and open
+
+1. In Remote, open **Settings → Applications** and install **Browser**
+   in a project. The installer downloads the pinned Chrome for Testing build,
+   creates the unprivileged `browser` user, and sets up a virtual display.
+2. Click the **Browser drawer** globe in a chat in that project. The
+   drawer starts Chromium on first use and connects automatically.
+
+The drawer shows only the page: Chromium streams the active tab through a
+DevTools screencast sized to the drawer, and clicks, scrolling, typing, and
+paste are forwarded back. Chromium's own toolbar and infobars never appear.
+The toolbar offers tabs, address entry and search, navigation, full screen,
+find in page, PNG capture, and current-tab history. Cmd/Ctrl+L selects the
+address, Cmd/Ctrl+R reloads, and Alt+T opens a new tab.
+
+The app's server acknowledges frames to Chromium itself and keeps at most
+three on the wire to the viewer, sent as binary JPEG; when the link is
+busy the newest frame waits and older ones are dropped.
+
+The stream is sharp on high-density displays because the launcher starts
+Chromium at 2x device scale; 1x displays receive downscaled frames.
+
+Cmd/Ctrl-click, middle-click, and links that open a new tab all move to the
+new tab. A tab opened by an agent stays in the background unless it is still
+frontmost a moment later.
+
+Closing the last tab leaves a blank one, because Chromium exits when its last
+tab closes and would end the agents' session too.
+
+While the drawer is open, the active tab's viewport matches the drawer size;
+it returns to the window size when the drawer disconnects.
+
+## Open links from the project terminal
+
+With the drawer open, run:
+
+```bash
+/opt/remote-browser/open-url.mjs https://example.com/
+BROWSER=/opt/remote-browser/open-url.mjs claude auth login
+```
+
+The second command depends on Claude honoring `BROWSER`. If Claude prints a
+link, paste it into the app's address field.
+
+## Chromium, sandbox, and profile
+
+Chromium runs as the unprivileged `browser` user with its sandbox **on**, as
+two supervised services (`browser-xvfb` and `browser-chrome`)
+with a 1.5 GB memory cap and a two-core CPU cap. Its DevTools port listens on
+`127.0.0.1:9222` only, and agents drive the same instance through it.
+
+The profile, with saved logins, is `/workspace/.browser/profile`, so it
+survives container replacement. Remote re-owns the workspace to container root
+whenever a project container launches, so the launcher gives the profile back
+to the `browser` user on every start. On first install a profile left by the retired
+built-in Agent Browser (`/workspace/.browser-gui/profile`) is copied there.
+
+If Chromium's sandbox cannot start on a host (for example unprivileged user
+namespaces are disabled), the launcher logs the reason to
+`/workspace/.browser/browser.log`. Running
+`touch /workspace/.browser/allow-no-sandbox` then starts Chromium
+without the sandbox; do this only where the container is the sole boundary.
+
+## Lifecycle
+
+Remote supervises the application as `remote-browser.service` on
+port 8856. The launcher is `/opt/remote-browser/browser-up.sh`
+(`start|stop|restart|status`). The app stops Chromium after 20 minutes with no
+request to the app and no open DevTools connection. Uninstalling stops it and
+removes application files and the Chrome install; the profile is preserved.

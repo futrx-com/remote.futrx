@@ -43,14 +43,6 @@ type RuntimeAssetProvisioner interface {
 	Ensure(context.Context, string, []RuntimeAsset) error
 }
 
-// BrowserProvisioner publishes browser tooling and starts its shared core.
-type BrowserProvisioner interface {
-	EnsureSkill(context.Context, string) error
-	EnsureScript(context.Context, string) error
-	EnsureMCP(context.Context, string) error
-	EnsureCore(context.Context, string) error
-}
-
 // ContainerLifecycle owns lifecycle settings needed by harness runs.
 type ContainerLifecycle interface {
 	EnsureBootAutostart(context.Context, string) error
@@ -64,7 +56,6 @@ type ContainerDependencies struct {
 	Credentials   CredentialSynchronizer
 	Workspace     WorkspaceProvisioner
 	RuntimeAssets RuntimeAssetProvisioner
-	Browser       BrowserProvisioner
 	Lifecycle     ContainerLifecycle
 }
 
@@ -74,7 +65,6 @@ func (d ContainerDependencies) IsZero() bool {
 		d.Credentials == nil &&
 		d.Workspace == nil &&
 		d.RuntimeAssets == nil &&
-		d.Browser == nil &&
 		d.Lifecycle == nil
 }
 
@@ -98,9 +88,6 @@ func (d ContainerDependencies) Validate() error {
 	}
 	if d.RuntimeAssets == nil {
 		missing = append(missing, "runtime assets")
-	}
-	if d.Browser == nil {
-		missing = append(missing, "browser")
 	}
 	if d.Lifecycle == nil {
 		missing = append(missing, "lifecycle")

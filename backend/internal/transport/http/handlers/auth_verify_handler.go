@@ -107,7 +107,7 @@ func previewCapability(port int) string {
 		return "terminal"
 	case 8844:
 		return "files"
-	case 6080, 9222:
+	case 8856, 9222:
 		return "browser"
 	}
 	return ""

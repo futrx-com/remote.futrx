@@ -135,7 +135,7 @@ flowchart TB
         Agent["Selected agent CLI as container root"]
         Tools["Linux, packages, Git, runtimes, skills"]
         Apps["Project processes and app ports"]
-        Browser["Shared headed Chromium and noVNC"]
+        Browser["Browser application: shared Chromium"]
         WebApp["Optional application web service"]
         Terminal["Terminal PTY"]
         Durable["Workspace and provider homes"]
@@ -149,10 +149,10 @@ flowchart TB
     API -->|"authenticated terminal WebSocket"| Terminal
     Edge -->|"authenticated project URLs"| Apps
     Go -->|"authenticated app web route"| WebApp
-    Edge -->|"forward-authenticated noVNC URL"| Browser
+    Edge -->|"forward-authenticated application route"| Browser
 ```
 
-The main UI, API, and WebSockets authenticate in the Go backend. Caddy's forward-authentication and platform-cookie stripping apply to project-facing preview and noVNC routes. The control plane is intentionally not another tool available to container root. The agent may be root **inside** the project, but it does not receive the host's LXD controls, platform session store, other project mounts, or arbitrary host filesystem access beyond the project paths explicitly mounted into its container.
+The main UI, API, and WebSockets authenticate in the Go backend. Caddy's forward-authentication and platform-cookie stripping apply to project-facing preview and application routes. The control plane is intentionally not another tool available to container root. The agent may be root **inside** the project, but it does not receive the host's LXD controls, platform session store, other project mounts, or arbitrary host filesystem access beyond the project paths explicitly mounted into its container.
 
 The separation is the core safety mechanism:
 
@@ -245,7 +245,7 @@ The capability envelope should be complete enough that the agent can move from i
 | Network | Outbound networking and project app listeners; the current project instructions describe network access as open |
 | Web applications | Any non-loopback TCP listener on an allowed preview port from 1024 through 65535 can be discovered and exposed through an authenticated project URL |
 | Browser automation | A headless Playwright utility plus a shared headed Chromium. Claude, Codex, and MiniMax can receive per-run MCP/CDP preparation; Kimi and Antigravity do not yet have equivalent browser enablement |
-| Human-visible desktop | noVNC lets the user view and take over the same headed browser session |
+| Human-visible browser | The Browser application lets the user view and take over the same Chromium session |
 | Development surfaces | Terminal, browser IDE, files and media, uploads, Git history, app preview, element inspection, and scheduled tasks over the same workspace |
 | Project credentials | Agent runs receive project secrets as environment values; persistable single-line values also reach new container processes, and all values are mirrored to `/workspace/.env` for dotenv-aware tools |
 | Concurrency | Several chats may work concurrently; the execution lock is per chat, so agents sharing files, Git state, ports, and processes can race and must coordinate |
@@ -265,7 +265,7 @@ Broad agent authority is paired with a complete control envelope. The human shou
 | Agent selection | Choose provider, model, reasoning effort, service tier or speed, mode, and selected skills |
 | Run control | Send, queue, cancel, fork, rewind, mark read or unread, or delete conversations; create schedules through the agent, then arm, pause, edit, run, or delete them in the drawer |
 | Transparency | See provider-emitted text, reasoning, tool inputs, tool outputs, errors, sessions, and usage as normalized events |
-| Direct intervention | Project members can inspect the same work in the terminal, IDE, file manager, Git history, app preview, or Agent Browser |
+| Direct intervention | Project members can inspect the same work in the terminal, IDE, file manager, Git history, app preview, or the Browser application |
 | Change recovery | Inspect Git diffs and return a clean repository to an earlier commit while usable local history or a remote copy survives; the backend checkpoint path exists, but its dirty-tree form is not rendered in the current UI |
 | Runtime lifecycle | Project members can start, stop, and force-restart; administrators can delete a project, and host upgrades can rebuild its runtime |
 | Resource governance | Administrators set per-project CPU, memory, and optional root-disk overrides; host configuration defines fleet CPU, memory, and fixed process ceilings |
@@ -353,7 +353,7 @@ flowchart TB
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `/workspace` files and skills | Survive | Survive | Survive | Survive | Removed |
 | Provider homes | Survive | Survive | Survive | Survive | Removed with the project root |
-| Browser profile in the workspace | Survive | Survive | Survive | Survive | Removed |
+| Browser profile in the workspace (`/workspace/.browser/profile`) | Survive | Survive | Survive | Survive | Removed |
 | Root-filesystem packages and ad-hoc files | Survive | Survive | Survive | Lost | Removed |
 | Background processes | May continue | Stop | Stop | Stop | Stop |
 | Chat metadata and event history | Survive | Survive | Survive | Survive | Stored separately; current project deletion does not cascade chat deletion |
@@ -402,7 +402,7 @@ fleet and other projects. MiniMax's installation-wide named keys also cross proj
 boundaries: Remote injects the chat-selected key into each MiniMax run, where that process can
 read it even though the Settings API never returns it.
 
-Likewise, a persistent authenticated browser is deliberately powerful. Web content may be hostile, prompt injection can influence the agent, and a logged-in session can perform external actions. Human confirmation rules in the browser skill are an agent policy; they are not a universal transaction gate enforced by the platform.
+Likewise, a persistent authenticated browser is deliberately powerful. Web content may be hostile, prompt injection can influence the agent, and a logged-in session can perform external actions. Human confirmation rules in the `browser` skill are an agent policy; they are not a universal transaction gate enforced by the platform.
 
 The design principle is:
 
@@ -457,7 +457,7 @@ The philosophy is also an acceptance test. The following current behaviors narro
 | Gap | Consequence |
 | --- | --- |
 | Loose chats run approval-free provider CLIs directly as the production host service user, currently root, and are visible to all registered users | A loose chat can reach platform data, provider credentials, project roots, and host controls such as `lxc`; it is outside the project-isolation promise and is the highest-priority boundary violation |
-| Project containers share the default LXD bridge without repository-defined inter-project network policy; application web sockets and noVNC listen on non-loopback interfaces without their own authentication | A sibling project can potentially bypass Caddy and reach another project's application or browser directly, crossing from network reach into files, processes, or browser identity |
+| Project containers share the default LXD bridge without repository-defined inter-project network policy; application web sockets listen on non-loopback interfaces without their own authentication | A sibling project can potentially bypass Caddy and reach another project's application or browser directly, crossing from network reach into files, processes, or browser identity |
 | Incremental workspace-hub events are broadly broadcast after the initial filtered snapshot | Metadata synchronization does not yet have uniform per-event project filtering |
 | Membership is checked when chat and terminal WebSockets open, but active sockets are not revoked when membership changes | Removing a member blocks future checked connections but may not immediately stop an already-open control channel |
 | Provider login is host-wide and the application has no logout or credential-revoke control | Removing a connected identity requires operator-side file removal or revocation at the provider |
@@ -472,7 +472,7 @@ The philosophy is also an acceptance test. The following current behaviors narro
 | The durable event stream covers provider-emitted run events, not every terminal, IDE, background process, browser, network, or secret action | Remote does not yet provide a comprehensive project audit log |
 | Run ownership and cancellation state are in memory while provider children may survive a backend restart | The control plane may lose visibility and cancellation authority over a surviving process and accept a new concurrent run |
 | Upgrade busy detection does not currently match the argument order used by provider `lxc exec` commands | An active project may be recycled during an upgrade instead of being safely skipped |
-| The Agent Browser runs without its own Chromium sandbox inside the container | Its primary containment boundary is the outer LXD project container |
+| Chromium runs with its own sandbox as an unprivileged user inside the container | Its containment boundaries are the Chromium sandbox and the outer LXD project container; a host that cannot start the sandbox needs an explicit opt-in file to run without it |
 | Containers share the host kernel | This is container isolation, not a VM or physical-machine boundary |
 | Irreversible browser confirmation is instruction policy | The platform does not yet enforce a universal approval gate for every external side effect |
 
@@ -547,7 +547,7 @@ If those questions have no concrete answers, the feature is not yet compatible w
 - [Projects and containers](../02-workspaces/03-projects-and-containers.md) documents lifecycle, mounts, limits, secrets, and inspection.
 - [Chat and agents](../02-workspaces/04-chat-and-agents.md) explains provider-neutral execution, modes, events, skills, and conversation controls.
 - [Workspace tools](../02-workspaces/05-workspace-tools.md) covers the human control surfaces over the project.
-- [Previews and browser features](../03-platform/06-previews-and-browser.md) defines app preview, inspection, and the shared Agent Browser.
+- [Previews and browser features](../03-platform/06-previews-and-browser.md) defines app preview, inspection, and the Browser application.
 - [Data and frontend state](../03-platform/07-data-and-frontend-state.md) maps durable host and project state.
 - [API and realtime](../03-platform/08-api-and-realtime.md) maps HTTP, WebSocket, access, and event boundaries.
 - [Deployment and operations](../04-operations/09-deployment-and-operations.md) documents the host, proxy, LXD fleet, updates, and recovery.

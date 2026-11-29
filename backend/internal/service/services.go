@@ -125,7 +125,6 @@ type HarnessOptions struct {
 	CapabilityCacheTTL         time.Duration
 	DegradedCapabilityCacheTTL time.Duration
 	CredentialSyncTimeout      time.Duration
-	BrowserIdleTTL             time.Duration
 }
 
 // AuthOptions mirrors application-wide account security policy without
@@ -242,7 +241,6 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		return Services{}, fmt.Errorf("build agent modules: %w", err)
 	}
 	accountAccess := harnessaccountaccess.New(permissionService, harnessRuntime.Bindings())
-	projectService.StartAgentBrowserReaper(ctx, deps.HarnessOptions.BrowserIdleTTL)
 	runs = runhub.New(chats)
 	runs.SetRunningSubscriber(func(id servicechat.ID, _ bool) {
 		chats.publishChat(context.Background(), id)

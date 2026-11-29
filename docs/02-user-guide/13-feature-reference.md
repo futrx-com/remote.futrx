@@ -112,7 +112,7 @@ separately from `/root/.codex`. Its key remains in the project secret store.
 | Open Terminal | Install the **Terminal** application, then choose **Container terminal** | Resizable pane; one shell per chat that survives closing the pane, reloads, and dropped connections; ended after 10 minutes with no viewer |
 | Open History | Choose **History** | Git repositories only |
 | Open Files | Choose **Files** | Lazy workspace tree |
-| Open Browser | Choose **Open Browser** | Preview or Agent Browser |
+| Open Browser | Choose **Open Browser** | App preview |
 | Refresh Files | Use the drawer refresh control | Reloads root |
 | Expand folder | Select folder row | Lazy-loads children |
 | Open file | Select a file or search result | Supported media opens in-app; an installed application can open source files, otherwise they download; unsupported media/archives download |
@@ -150,20 +150,15 @@ uninstall removes them. See [Scheduled tasks](09-scheduled-tasks.md).
 | Preview authentication | Sign in to Remote | Admin or project member |
 | Preview hostname | `slug--port.dev.<host>` | On-demand TLS and known-project check |
 
-## Agent Browser
+## Browser application
 
 | Feature | How to use it | Boundary |
 | --- | --- | --- |
-| Start human browser view | Toggle the key control in Browser | Starts project Chromium/noVNC as needed |
-| Share login with agent | Sign in visually, then select `browser` skill | Claude, Codex, and MiniMax share the same profile/window |
-| Human intervention | Type or click in the live pane | Same session as agent |
-| Reload view | Use reload while ready | Reloads noVNC iframe |
-| Close drawer | Close Browser | Stops only the human view |
-| Stop complete stack | Use the square stop control | Stops browser core and view; keeps profile |
-| Persist site sessions | Reopen the project browser | Profile lives in workspace |
-| Automatic reaping | Leave view and agent inactive | Stops after roughly 20 minutes |
-
-There is one fixed 1366×768 browser session per project, unrestricted network egress, and no per-task browser isolation.
+| Open the shared browser | Open the **Browser** drawer (globe) | Starts the project's Chromium as needed |
+| Share login with agent | Sign in in the drawer, then select the `browser` skill | One profile for the whole project |
+| Human intervention | Click and type in the drawer | Same session as the agent |
+| Persist site sessions | Reopen the drawer later | Profile lives in `/workspace/.browser/profile` |
+| Automatic stop | Leave the drawer and agent idle | Stops after 20 minutes with no activity |
 
 ## Git history
 
@@ -209,7 +204,7 @@ Resource defaults are 6 CPUs, 4 GiB memory, and 2,000 processes. Admins alone ma
 | `/workspace` | Yes | Yes |
 | Provider homes | Yes | Yes |
 | Project secrets | Yes | Yes |
-| Agent Browser profile | Yes | Yes |
+| Browser application profile | Yes | Yes |
 | Scheduled-task definitions and run state | Yes | Yes |
 | Antigravity sign-in and conversation state | Yes | Yes |
 | Container root filesystem additions | Yes until replacement | No |

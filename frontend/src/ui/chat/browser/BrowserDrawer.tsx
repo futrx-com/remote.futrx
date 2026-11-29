@@ -3,10 +3,8 @@ import { PUBLIC_HOSTNAME } from "../../../config/runtime";
 import type { BrowserElementCapture } from "../../../models/browser";
 import type { ContainerApp } from "../../../models/project";
 import { projectPreviewUrlService } from "../../../services/projects/projectPreviewUrlService.ts";
-import { useAgentBrowserSession } from "../../../state/hooks/chat/useAgentBrowserSession";
 import { BrowserDrawerHeader } from "./BrowserDrawerHeader";
 import { BrowserFrame } from "./BrowserFrame";
-import { BrowserGuiView } from "./BrowserGuiView";
 import { BrowserResizeHandle } from "./BrowserResizeHandle";
 import { buildInspectorUrl } from "./browserUrls";
 
@@ -28,7 +26,6 @@ function readBrowserWidth(): number {
 
 export function BrowserDrawer({
   open,
-  projectId,
   projectName,
   projectSlug,
   apps,
@@ -40,7 +37,6 @@ export function BrowserDrawer({
   onClose,
 }: {
   open: boolean;
-  projectId: string;
   projectName: string;
   projectSlug: string;
   apps: ContainerApp[];
@@ -56,12 +52,9 @@ export function BrowserDrawer({
   const [resizing, setResizing] = useState(false);
   const [inspectMode, setInspectMode] = useState(false);
   const [useInspectorFrame, setUseInspectorFrame] = useState(false);
-  const [guiMode, setGuiMode] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const guiIframeRef = useRef<HTMLIFrameElement>(null);
 
-  const gui = useAgentBrowserSession({ projectId, enabled: open && guiMode });
 
   const url = useMemo(
     () => projectPreviewUrlService.build(projectSlug, selectedPort, PUBLIC_HOSTNAME),
@@ -88,13 +81,8 @@ export function BrowserDrawer({
     if (!open) {
       setInspectMode(false);
       setUseInspectorFrame(false);
-      setGuiMode(false);
     }
   }, [open]);
-
-  useEffect(() => {
-    setGuiMode(false);
-  }, [projectId]);
 
   useEffect(() => {
     if (!canLoad) {
@@ -197,20 +185,8 @@ export function BrowserDrawer({
   // apps and reload the active frame together, so there is a single refresh
   // control instead of two look-alike buttons.
   function handleRefresh() {
-    if (!guiMode) onRefreshApps();
+    onRefreshApps();
     setReloadKey((value) => value + 1);
-  }
-
-  // Agent Browser is mutually exclusive with the app preview's inspect mode.
-  function toggleGuiMode() {
-    setGuiMode((on) => {
-      const next = !on;
-      if (next) {
-        setInspectMode(false);
-        setUseInspectorFrame(false);
-      }
-      return next;
-    });
   }
 
   return (
@@ -237,37 +213,21 @@ export function BrowserDrawer({
           url={url}
           canLoad={canLoad}
           inspectMode={inspectMode}
-          guiMode={guiMode}
-          guiStatus={gui.status}
           onSelectPort={onSelectPort}
           onToggleInspectMode={toggleInspectMode}
-          onToggleGuiMode={toggleGuiMode}
-          onStopGui={gui.stop}
           onRefresh={handleRefresh}
           onClose={onClose}
         />
-        {guiMode ? (
-          <BrowserGuiView
-            status={gui.status}
-            url={gui.guiUrl}
-            error={gui.error}
-            reloadKey={reloadKey}
-            projectName={projectName}
-            resizing={resizing}
-            iframeRef={guiIframeRef}
-          />
-        ) : (
-          <BrowserFrame
-            canLoad={canLoad}
-            iframeRef={iframeRef}
-            iframeUrl={iframeUrl}
-            reloadKey={reloadKey}
-            projectName={projectName}
-            resizing={resizing}
-            inspectMode={inspectMode}
-            onFrameLoad={postInspectState}
-          />
-        )}
+        <BrowserFrame
+          canLoad={canLoad}
+          iframeRef={iframeRef}
+          iframeUrl={iframeUrl}
+          reloadKey={reloadKey}
+          projectName={projectName}
+          resizing={resizing}
+          inspectMode={inspectMode}
+          onFrameLoad={postInspectState}
+        />
       </div>
     </aside>
   );

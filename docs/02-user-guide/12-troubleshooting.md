@@ -158,7 +158,7 @@ retrying the prompt. Its `/root/.gemini/antigravity-cli` state is durable
 across container replacement.
 
 Antigravity also differs from Claude, Codex, and MiniMax: it streams plain text rather
-than structured tool/usage events, the Browser skill is not wired, and a fork
+than structured tool/usage events, the `browser` skill is not installed, and a fork
 starts fresh. Selected skills are injected as canonical `SKILL.md` instruction
 paths, and Scheduled Tasks also receives its scoped capability.
 
@@ -234,17 +234,17 @@ Check project membership, project IPv4 state, Caddy, DNS, and the process listen
 
 ### Inspect mode does not select anything
 
-Reload the preview, confirm the app is loading on the expected project preview origin, then toggle the crosshair again. Agent Browser mode and app-inspection mode are mutually exclusive.
+Reload the preview, confirm the app is loading on the expected project preview origin, then toggle the crosshair again.
 
-### Agent Browser stays on starting
+### The Browser drawer does not connect
 
-1. Confirm the project is running.
-2. Wait for Chromium, CDP, and noVNC provisioning.
-3. Reload the pane.
-4. Stop the Agent Browser explicitly and start it again.
-5. Check container capacity and browser-service logs.
-
-Closing the drawer stops only the human view. The browser core can stay running until explicit stop or the idle reaper.
+1. Confirm the project is running and the Browser application is installed and running.
+2. Open the drawer again; it starts Chromium on first use.
+3. Read `/workspace/.browser/browser.log` in the project for Chromium start-up errors.
+4. If Chromium's sandbox cannot start on the host, create
+   `/workspace/.browser/allow-no-sandbox` to opt in to running without it,
+   then reopen the drawer.
+5. Check container capacity; Chromium is capped at 1.5 GB.
 
 ### The website asks for consent or blocks automation
 

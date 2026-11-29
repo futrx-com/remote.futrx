@@ -275,116 +275,20 @@ canonical name (e.g. `GITHUB_SSH_KEY`, `GOOGLE_APPLICATION_CREDENTIALS_JSON`)
 and that they should paste the value — including newlines — into the
 project's **Containers → Secrets** UI.
 
-## Browser automation
+## Browser
 
-There are two browser modes:
+Browsing a site, testing a page, or working in a site the user is logged in to
+is done with the **Browser application**, when it is installed in the project
+(Settings → Applications). It runs one shared Chromium that the user watches in
+the Browser drawer and that you drive with the `browser` command; use the
+`browser` skill for the commands and the rules about logins and risky actions.
 
-- **Live Agent Browser**: use the `browser` skill for sites where the user
-  logs in through the Browser pane and the agent drives that same Chromium
-  session through MCP/CDP.
-- **Headless utility browser**: use `/workspace/scripts/browser.mjs` for
-  public URLs or sites authenticated by copied cookies.
+If `browser` is not found, the application is not installed. Tell the user to
+install it; do not install a browser yourself.
 
-### Headless utility browser
-
-The platform ships a generic Playwright wrapper at
-**`/workspace/scripts/browser.mjs`**. Use it to screenshot or record public /
-cookie-authenticated pages:
-
-```bash
-node /workspace/scripts/browser.mjs screenshot https://app.example.com/dashboard
-node /workspace/scripts/browser.mjs record     https://app.example.com/flow --duration 8000
-```
-
-Output paths print on stdout; files land in `/workspace/.browser/`. Use
-your `Read` tool on PNGs; videos are `.webm`.
-
-The script reads **`/workspace/.agents/browser-auth.json`** to know which
-cookie to attach for each host. To add a new site:
-
-1. Add one entry to the JSON yourself (the file is empty by default):
-   ```json
-   {
-     "app.example.com": {
-       "cookies": [
-         { "name": "<cookie-name>", "domain": "<cookie-domain>",
-           "secret": "<ENV_VAR>", "path": "/",
-           "httpOnly": true, "secure": true, "sameSite": "None" }
-       ]
-     }
-   }
-   ```
-   `secret` is the **name** of an env-var (e.g. `LINEAR_SESSION`) — never
-   put the cookie value into this file.
-2. Ask the user to paste the cookie value into **Containers → Secrets**
-   under the env-var name you chose. Tell them which cookie to copy:
-   *DevTools → Application → Cookies → `<cookie-domain>` →
-   `<cookie-name>` → copy the Value column.*
-
-**Don't type passwords or complete "Sign in with Google / Apple" flows
-headlessly** — automated browsers are detected and refused. For sites that
-need a real login, use the **Live Agent Browser** below: the user logs in by
-hand once, then you drive that same authenticated session.
-
-**If a script suddenly returns a logged-out page**, the cookie has
-rotated. Tell the user to re-paste a fresh value — don't silently retry.
-
-### Live Agent Browser — driving the browser the user logs into
-
-For tasks that need a **real browser the user logs into** (social media,
-dashboards, any authenticated site), use the **`browser` skill**: it gives
-you `browser_*` tools wired to a live Chromium the user can watch and log
-into, and carries the full playbook (reading via snapshots, the login
-handoff, the write-approval policy). The user selects it for the request.
-This is the only path for login flows that need passwords, 2FA, or provider
-OAuth pages.
-
-### Recording headless flows (clicking, filling, multi-step)
-
-When the user asks you to record a click sequence, fill out a form, or
-demonstrate a multi-step interaction, write a recipe and let the generic
-script drive it:
-
-```js
-// /workspace/.browser/recipes/<scenario>.mjs
-export default async function (page, context) {
-    await page.goto('https://app.example.com/dashboard');
-    await page.waitForLoadState('networkidle');
-    await page.click('text=Analytics');
-    await page.waitForTimeout(1500);
-    await page.click('text=Reports');
-    await page.waitForTimeout(1500);
-    // optional: return a value, it'll print as JSON on stdout
-    // return { title: await page.title() };
-};
-```
-
-Then invoke it via the **`run`** subcommand:
-
-```bash
-node /workspace/scripts/browser.mjs run /workspace/.browser/recipes/dashboard-tour.mjs --record
-```
-
-The generic script handles the cookie setup, viewport, video recording,
-cleanup, and path-printing. **Every cookie from every entry in
-`browser-auth.json` whose secret is set gets attached up-front**, so the
-recipe can navigate to any registered site without you having to specify
-which.
-
-Flags:
-- `--record`        record a `.webm` of the run (omit for headless action only)
-- `--out <path>`    where to write the video (default: `/workspace/.browser/<auto>.webm`)
-- `--timeout <ms>`  abort the recipe if it runs longer (default 300000 = 5 min)
-
-Recipes are throwaway — put them in `/workspace/.browser/recipes/` and
-delete them when you're done with the scenario. **Don't reach for a
-recipe for a single screenshot** — that's what the `screenshot` and
-`record` subcommands are for.
-
-### Playwright install
-
-If Playwright isn't installed yet, `scripts/browser.mjs` will print the
-one-time install command — run it, then retry.
+**Never type a password, 2FA code, or complete a "Sign in with Google / Apple"
+flow for the user.** Stop and ask the user to finish the login in the Browser
+drawer, then continue in the same session.
 
 ## Project skills
 
