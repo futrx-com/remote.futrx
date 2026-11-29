@@ -19,7 +19,10 @@ find in page, PNG capture, and current-tab history. Cmd/Ctrl+L selects the
 address, Cmd/Ctrl+R reloads, and Alt+T opens a new tab.
 
 The stream is sharp on high-density displays because the launcher starts
-Chromium at 2x device scale; 1x displays receive downscaled frames.
+Chromium at 2x device scale; 1x displays receive downscaled frames. While you
+scroll, drag or page through a page, the stream switches to smaller,
+lower-quality frames (about a third of the size) and returns to full quality
+shortly after the input stops.
 
 Cmd/Ctrl-click, middle-click, and links that open a new tab all move to the
 new tab. A tab opened by an agent stays in the background unless it is still

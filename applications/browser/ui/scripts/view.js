@@ -115,7 +115,15 @@ let refreshVersion = 0;
 // infobars never reach the view. Overrides end with the session.
 // Frames follow Chromium's real device scale, which the launcher sets to 2x;
 // maxWidth/maxHeight scale them down for 1x displays.
+// While the page moves under the pointer, frames are smaller and lower quality
+// so more of them fit through each round trip; a sharp frame follows once the
+// input has stopped.
+const CAST = { sharp: { quality: 80 }, fast: { quality: 45 } };
+const SETTLE_MS = 350;
+
 const screen = {
+  mode: 'sharp',
+  pixelRatio: 1,
   id: undefined,
   pipe: undefined,
   opening: false,
@@ -145,6 +153,7 @@ const screen = {
       if (!current()) return pipe.close();
       this.opening = false;
       message.textContent = '';
+      this.mode = 'sharp';
       this.pipe = pipe;
       void this.call('Page.enable');
       void agentCursor.watch(this);
@@ -191,11 +200,29 @@ const screen = {
       await this.call('Emulation.setDeviceMetricsOverride', {
         width: Math.round(width), height: Math.round(height), deviceScaleFactor: scale, mobile: false,
       });
-      await this.call('Page.stopScreencast');
-      await this.call('Page.startScreencast', {
-        format: 'jpeg', quality: 80, maxWidth: canvas.width, maxHeight: canvas.height,
-      });
+      this.pixelRatio = scale;
+      await this.restartCast();
     } catch { /* The session closed while resizing. */ }
+  },
+
+  // (Re)starts the screencast in the current mode. Moving frames drop to one
+  // CSS pixel per pixel (or three quarters on a 1x display) as well as lower
+  // quality; the canvas scales them back up.
+  async restartCast() {
+    const shrink = this.mode === 'fast' ? (this.pixelRatio > 1 ? 1 / this.pixelRatio : 0.75) : 1;
+    await this.call('Page.stopScreencast');
+    await this.call('Page.startScreencast', {
+      format: 'jpeg',
+      quality: CAST[this.mode].quality,
+      maxWidth: Math.round(canvas.width * shrink),
+      maxHeight: Math.round(canvas.height * shrink),
+    });
+  },
+
+  setMode(mode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    if (this.pipe) void this.restartCast().catch(() => {});
   },
 
   async syncHistory() {
@@ -349,6 +376,16 @@ const onVisibility = () => {
 };
 document.addEventListener('visibilitychange', onVisibility);
 
+// Scrolling, dragging and paging keys put the stream in its fast mode until
+// the input has been quiet for a moment.
+let settleTimer;
+function motion() {
+  screen.setMode('fast');
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => screen.setMode('sharp'), SETTLE_MS);
+}
+const scrollKeys = new Set(['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' ']);
+
 // Input: pane coordinates equal page CSS pixels because the page viewport
 // is overridden to the pane size.
 function modifiers(event) {
@@ -388,6 +425,7 @@ async function updateCursor(event) {
 // claims the gesture for its own scrolling and cancels the pointer.
 const touch = { id: undefined, x: 0, y: 0, startX: 0, startY: 0, moved: false, velocity: 0, at: 0, glide: 0 };
 function wheel(event, deltaY, deltaX = 0) {
+  motion();
   void screen.call('Input.dispatchMouseEvent', {
     type: 'mouseWheel', ...point(event), deltaX, deltaY,
   }).catch(() => {});
@@ -472,6 +510,7 @@ canvas.addEventListener('pointermove', event => {
 canvas.addEventListener('contextmenu', event => event.preventDefault());
 canvas.addEventListener('wheel', event => {
   event.preventDefault();
+  motion();
   const unit = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? canvas.clientHeight : 1;
   void screen.call('Input.dispatchMouseEvent', {
     type: 'mouseWheel', ...point(event), deltaX: event.deltaX * unit, deltaY: event.deltaY * unit,
@@ -480,6 +519,7 @@ canvas.addEventListener('wheel', event => {
 
 const textKeys = { Enter: '\r', Tab: '\t' };
 function key(type, event) {
+  if (type === 'keyDown' && scrollKeys.has(event.key)) motion();
   const command = event.ctrlKey || event.metaKey;
   const text = !command && (event.key.length === 1 ? event.key : textKeys[event.key]);
   void screen.call('Input.dispatchKeyEvent', {
@@ -789,6 +829,7 @@ return () => {
   disposed = true;
   clearInterval(refreshTimer);
   clearTimeout(resizeTimer);
+  clearTimeout(settleTimer);
   sizeObserver.disconnect();
   document.removeEventListener('visibilitychange', onVisibility);
   screen.detach();
