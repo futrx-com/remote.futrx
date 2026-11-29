@@ -162,6 +162,10 @@ const maxSessions = 8;
 const maxEvents = 1000;
 const maxPollMs = 25_000;
 const sessionIdleMs = 20_000;
+// A poll that has only command replies to return waits this long for a frame
+// to travel with them; a poll spent on replies alone leaves the next frame with
+// nobody waiting for it.
+const coalesceMs = 30;
 const maxSendBytes = 256 * 1024;
 const sessions = new Map();
 
@@ -175,6 +179,9 @@ class Session {
     this.deliveredFrame = 0;
     this.waiters = new Set();
     this.nextId = serverIds;
+    // Command batches are numbered by the viewer and may arrive out of order.
+    this.nextSend = 1;
+    this.heldSends = new Map();
     this.closed = false;
     this.lastPoll = Date.now();
     // Node's client sends no Origin header, so the page socket needs no
@@ -210,13 +217,41 @@ class Session {
     this.chromium.send(JSON.stringify({ id: this.nextId++, method: 'Page.screencastFrameAck', params: { sessionId } }));
   }
 
-  async send(messages) {
+  // Validates a batch, then applies it once every earlier batch has been.
+  async send(seq, messages) {
     await this.ready;
+    // A batch without a number comes from a viewer older than numbering.
+    if (seq !== undefined && (!Number.isInteger(seq) || seq < 1)) throw new Error('Invalid DevTools command.');
     for (const message of messages) {
       if (!Number.isInteger(message?.id) || message.id <= 0 || message.id >= serverIds ||
           typeof message.method !== 'string' || (message.params && typeof message.params !== 'object')) {
         throw new Error('Invalid DevTools command.');
       }
+    }
+    if (seq === undefined) return this.dispatch(messages);
+    if (seq < this.nextSend) return;
+    if (this.heldSends.size >= 50) throw new Error('Too many pending commands.');
+    this.heldSends.set(seq, { messages, at: Date.now() });
+    this.drainSends();
+  }
+
+  drainSends() {
+    for (;;) {
+      let batch = this.heldSends.get(this.nextSend);
+      if (!batch) {
+        // A batch that never arrives must not stall the ones behind it.
+        const [seq, oldest] = [...this.heldSends].sort(([a], [b]) => a - b)[0] ?? [];
+        if (!oldest || Date.now() - oldest.at < 3000) return;
+        this.nextSend = seq;
+        batch = oldest;
+      }
+      this.heldSends.delete(this.nextSend++);
+      this.dispatch(batch.messages);
+    }
+  }
+
+  dispatch(messages) {
+    for (const message of messages) {
       this.chromium.send(JSON.stringify({ id: message.id, method: message.method, params: message.params ?? {} }));
     }
   }
@@ -243,6 +278,15 @@ class Session {
       await new Promise(resolve => {
         const finish = () => { clearTimeout(timer); this.waiters.delete(finish); resolve(); };
         const timer = setTimeout(finish, deadline - Date.now());
+        this.waiters.add(finish);
+      });
+    }
+    const hasFrame = () => this.frame && this.frame.seq > this.deliveredFrame;
+    const coalesceUntil = Date.now() + coalesceMs;
+    while (!this.closed && !hasFrame() && Date.now() < coalesceUntil) {
+      await new Promise(resolve => {
+        const finish = () => { clearTimeout(timer); this.waiters.delete(finish); resolve(); };
+        const timer = setTimeout(finish, coalesceUntil - Date.now());
         this.waiters.add(finish);
       });
     }
@@ -277,6 +321,7 @@ function encodeEnvelope({ closed, events, frame }) {
 setInterval(() => {
   for (const session of sessions.values()) {
     if (Date.now() - session.lastPoll > sessionIdleMs) session.close();
+    else session.drainSends();
   }
 }, 5000).unref();
 
@@ -335,9 +380,9 @@ const server = createServer(async (request, response) => {
         return send(response, 200, {});
       }
       if (request.method === 'POST' && match[2] === 'send') {
-        const { messages } = await readJson(request, maxSendBytes);
+        const { seq, messages } = await readJson(request, maxSendBytes);
         if (!Array.isArray(messages) || messages.length > 200) throw new Error('Invalid DevTools command.');
-        await session.send(messages);
+        await session.send(seq, messages);
         return send(response, 200, {});
       }
       if (request.method === 'GET' && match[2] === 'recv') {

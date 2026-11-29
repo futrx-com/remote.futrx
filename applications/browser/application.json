@@ -3,7 +3,7 @@
   "name": "Browser",
   "description": "Browse in the Chromium session shared with agents in this project.",
   "category": "development",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "icon": "globe",
   "scopes": [
     "project"

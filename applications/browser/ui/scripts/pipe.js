@@ -10,6 +10,11 @@
 const POLLERS = 3;
 const POLL_WAIT_MS = 20_000;
 const MAX_BATCH = 200;
+// Command batches in flight at once. Each carries a sequence number and the
+// service applies them in that order, so sending them in parallel keeps input
+// (a scroll, say) from advancing only once per round trip.
+const MAX_SENDS = 3;
+const SEND_ATTEMPTS = 3;
 const MAX_FAILURES = 5;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -37,34 +42,48 @@ export class Pipe {
     this.frameSeq = 0;
     this.nonce = 0;
     this.queue = [];
-    this.sending = false;
+    this.sendSeq = 0;
+    this.sending = 0;
     for (let i = 0; i < POLLERS; i++) void this.poll();
   }
 
-  /** Queues one DevTools command. Commands are sent in order, in batches. */
+  /** Queues one DevTools command. Batches are numbered and applied in order. */
   send(message) {
     if (this.closed) return;
     this.queue.push(message);
     void this.flush();
   }
 
-  async flush() {
-    if (this.sending || !this.queue.length || this.closed) return;
-    this.sending = true;
-    const messages = this.queue.splice(0, MAX_BATCH);
-    try {
-      await this.backend.call(`session/${this.session}/send`, {
-        method: "POST",
-        body: { messages },
-        signal: this.abort.signal,
-        ...this.target,
+  flush() {
+    while (!this.closed && this.queue.length && this.sending < MAX_SENDS) {
+      const messages = this.queue.splice(0, MAX_BATCH);
+      const seq = ++this.sendSeq;
+      this.sending++;
+      void this.post(seq, messages).finally(() => {
+        this.sending--;
+        this.flush();
       });
-    } catch (error) {
-      if (!this.closed && /ended/i.test(String(error?.message))) this.end();
-    } finally {
-      this.sending = false;
-      if (this.queue.length) void this.flush();
     }
+  }
+
+  /** Posts one numbered batch, retrying so a lost one cannot stall the rest. */
+  async post(seq, messages) {
+    for (let attempt = 1; attempt <= SEND_ATTEMPTS; attempt++) {
+      try {
+        await this.backend.call(`session/${this.session}/send`, {
+          method: "POST",
+          body: { seq, messages },
+          signal: this.abort.signal,
+          ...this.target,
+        });
+        return;
+      } catch (error) {
+        if (this.closed) return;
+        if (/ended/i.test(String(error?.message))) return this.end();
+        if (attempt < SEND_ATTEMPTS) await sleep(150 * attempt);
+      }
+    }
+    this.end();
   }
 
   async poll() {

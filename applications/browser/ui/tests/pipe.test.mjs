@@ -98,23 +98,39 @@ test("a closed envelope or an unknown session ends the pipe once", async () => {
   assert.equal(seen.closed, 1);
 });
 
-test("commands are sent in order and batched while one is in flight", async () => {
+test("sends up to three numbered batches at once and queues the rest", async () => {
   const backend = fakeBackend();
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
   const original = backend.call;
-  let calls = 0;
-  backend.call = async (path, options) => { const first = ++calls === 1; const result = await original(path, options); if (first) await gate; return result; };
+  backend.call = async (path, options) => { const result = await original(path, options); await gate; return result; };
   const { pipe } = open(backend);
-  pipe.send({ id: 1, method: "A" });
-  pipe.send({ id: 2, method: "B" });
-  pipe.send({ id: 3, method: "C" });
-  await tick();
-  assert.equal(backend.state.sent.length, 1);
+  for (const method of ["A", "B", "C", "D", "E"]) {
+    pipe.send({ id: 1, method });
+    await tick();
+  }
+  // Three batches are out, numbered 1-3; D and E wait for a free slot.
+  assert.deepEqual(backend.state.sent.map((s) => s.body.seq), [1, 2, 3]);
   release();
   await tick(); await tick();
-  assert.deepEqual(backend.state.sent[0].body.messages.map((m) => m.method), ["A"]);
-  assert.deepEqual(backend.state.sent[1].body.messages.map((m) => m.method), ["B", "C"]);
+  assert.deepEqual(backend.state.sent.map((s) => s.body.seq), [1, 2, 3, 4]);
+  assert.deepEqual(backend.state.sent[3].body.messages.map((m) => m.method), ["D", "E"]);
+});
+
+test("a failed batch is retried with the same number, then the pipe ends", async () => {
+  const backend = fakeBackend();
+  let calls = 0;
+  backend.call = async (path, options) => {
+    calls++;
+    backend.state.sent.push({ path, body: options.body });
+    throw new Error("network down");
+  };
+  const { pipe, seen } = open(backend);
+  pipe.send({ id: 1, method: "A" });
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.equal(calls, 3);
+  assert.deepEqual(backend.state.sent.map((s) => s.body.seq), [1, 1, 1]);
+  assert.equal(seen.closed, 1);
 });
 
 test("closing stops the polls and ends the service's session without calling onClose", async () => {

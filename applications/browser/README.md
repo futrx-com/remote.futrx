@@ -75,8 +75,15 @@ flowchart LR
   install's access token, which Remote generates at install time.
 
 Measured with the real service and viewer behind a relay that adds network
-delay: about 60 frames/s with no delay, 44 at a 64 ms round trip, and 19 at a
-150 ms round trip.
+delay (frames per second on an animating page / while scrolling a text-heavy
+page): no delay 60 / 58, a 64 ms round trip 44 / 39, a 150 ms round trip
+19 / 13.
+
+Two details keep scrolling smooth. Command batches are numbered and sent up to
+three at a time, and the service applies them in order, so input does not
+advance once per round trip. And a poll that only has command replies waits a
+moment for a frame to join them: otherwise polls are spent on replies while
+Chromium's frames arrive with nobody waiting and are dropped.
 
 ## Chromium, sandbox, and profile
 
