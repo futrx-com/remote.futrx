@@ -144,6 +144,7 @@ const screen = {
     }).then(pipe => {
       if (!current()) return pipe.close();
       this.opening = false;
+      message.textContent = '';
       this.pipe = pipe;
       void this.call('Page.enable');
       void agentCursor.watch(this);
@@ -151,10 +152,12 @@ const screen = {
       void this.call('Emulation.setFocusEmulationEnabled', { enabled: true });
       void this.start();
       void this.syncHistory();
-    }).catch(() => {
+    }).catch((error) => {
       if (!current()) return;
       this.opening = false;
       this.id = undefined;
+      // Say why the page area stays empty instead of leaving it blank.
+      message.textContent = error?.message || 'The live view could not start.';
     });
   },
 

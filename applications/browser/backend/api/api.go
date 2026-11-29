@@ -147,6 +147,12 @@ func (a *api) relay(method, path string, query map[string][]string, body []byte)
 	if err != nil {
 		return applications.Errorf(http.StatusBadGateway, "read the browser service response: %v", err)
 	}
+	// A service from before live views existed answers 404 to this route and
+	// nothing newer ever does: the container side was not updated with the
+	// application (Remote re-runs the container install on install or start).
+	if method == http.MethodPost && path == "api/session" && resp.StatusCode == http.StatusNotFound {
+		return applications.Errorf(http.StatusConflict, "the browser service in this project is out of date; stop and start the Browser application, or reinstall it, to update it")
+	}
 	contentType := resp.Header.Get("Content-Type")
 	if contentType == "" {
 		contentType = "application/octet-stream"

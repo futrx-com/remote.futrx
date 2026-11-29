@@ -143,3 +143,17 @@ func TestDescribeListsTheRoutes(t *testing.T) {
 		t.Fatalf("descriptor = %+v, %v", descriptor, err)
 	}
 }
+
+func TestAServiceWithoutLiveViewsIsReportedAsOutOfDate(t *testing.T) {
+	s := newService(t, 404, "application/json", `{"error":"Route not found."}`)
+	response := call(t, backendFor(t, s), "POST", "session", "", `{"tab":"abc"}`)
+	if response.Status != http.StatusConflict || !strings.Contains(string(response.Body), "out of date") {
+		t.Fatalf("response = %d %s", response.Status, response.Body)
+	}
+	// A view that has ended is still an ordinary 404.
+	ended := newService(t, 404, "application/json", `{"error":"This view has ended."}`)
+	response = call(t, backendFor(t, ended), "GET", "session/0123456789abcdef0123456789abcdef0123/recv", "", "")
+	if response.Status != 404 {
+		t.Fatalf("an ended view answered %d", response.Status)
+	}
+}
