@@ -333,7 +333,8 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 					return false
 				}
 				for _, application := range deps.AppRegistry.List() {
-					if application.Web != nil && application.Web.Port == port {
+					if (application.Web != nil && application.Web.Port == port) ||
+						(application.Socket != nil && application.Socket.Port == port) {
 						return true
 					}
 				}

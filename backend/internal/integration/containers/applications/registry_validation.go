@@ -85,6 +85,12 @@ func validateApplication(application svc.Application) error {
 			return fmt.Errorf("web.port requires a project-scoped service and a non-privileged port")
 		}
 	}
+	if application.Socket != nil {
+		if application.Socket.Port < 1024 || application.Socket.Port > 65535 ||
+			!webScopesReachProjects(application) || application.Service == nil {
+			return fmt.Errorf("socket.port requires a project-scoped service and a non-privileged port")
+		}
+	}
 	if err := validateApplicationEvents(application); err != nil {
 		return err
 	}

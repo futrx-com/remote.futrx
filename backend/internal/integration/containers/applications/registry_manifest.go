@@ -45,6 +45,7 @@ type applicationManifestSchema struct {
 	Env           []svc.EnvVar                          `json:"env,omitempty"`
 	Service       *svc.ApplicationService               `json:"service,omitempty"`
 	Web           *svc.ApplicationWeb                   `json:"web,omitempty"`
+	Socket        *svc.ApplicationSocket                `json:"socket,omitempty"`
 	Install       string                                `json:"install"`
 	Uninstall     string                                `json:"uninstall,omitempty"`
 	Healthcheck   svc.Healthcheck                       `json:"healthcheck,omitempty"`
