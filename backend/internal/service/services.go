@@ -368,6 +368,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			host.SetAgentTurns(applicationsService)
 		}
 		promptService.SetApplicationToolIssuer(applicationsService)
+		promptService.SetBrowserContextResolver(applicationsService)
 		applicationsService.StartBackground(ctx)
 	}
 

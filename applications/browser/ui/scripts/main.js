@@ -1,5 +1,7 @@
 import { mountBrowserView } from "./view.js";
-import { createTransport } from "./transport.js";
+import { createLinkFactory } from "./transport.js";
+
+const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
 
 const GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">' +
   '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>';
@@ -15,9 +17,16 @@ export default function activate(remote) {
     minWidth: 320,
     when: (target) => Boolean(target.projectId) && remote.backend.available,
     mount(body, context) {
-      const { api, openPipe } = createTransport(remote.backend, context.projectId);
+      const openLink = createLinkFactory(remote.backend, context.projectId, context.browserDeviceId, (id) => {
+        context.setActions([{
+          id: "copy-context",
+          label: "Copy Browser context ID for agent",
+          icon: COPY,
+          onClick: () => void navigator.clipboard.writeText(id),
+        }]);
+      });
       context.setStatus({ label: "Connecting", active: false });
-      return mountBrowserView(body, { api, openPipe, setStatus: context.setStatus });
+      return mountBrowserView(body, { openLink, setStatus: context.setStatus });
     },
   });
 }

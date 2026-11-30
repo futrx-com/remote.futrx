@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path"
 	"strings"
@@ -45,6 +46,7 @@ type Actor struct {
 type StartInput struct {
 	ChatID                servicechat.ID
 	Prompt                string
+	BrowserDevice         string
 	Actor                 Actor
 	ApplicationInstanceID string
 	ApplicationID         string
@@ -77,6 +79,10 @@ type ApplicationToolAccess struct {
 	Skills []servicechat.SkillRef
 	Revoke func()
 }
+type BrowserContextResolver interface {
+	BrowserContext(ctx context.Context, projectID, email, device string) (string, error)
+}
+
 type ApplicationToolIssuer interface {
 	IssueApplicationTools(context.Context, ApplicationToolRequest) (ApplicationToolAccess, error)
 }
@@ -110,6 +116,10 @@ func WithStartGate(gate StartGate) Option {
 	return func(service *Service) {
 		service.startGate = gate
 	}
+}
+
+func (s *Service) SetBrowserContextResolver(resolver BrowserContextResolver) {
+	s.browserContexts = resolver
 }
 
 func (s *Service) SetApplicationToolIssuer(issuer ApplicationToolIssuer) { s.applicationTools = issuer }
@@ -157,6 +167,7 @@ type Service struct {
 	harnesses        HarnessRegistry
 	harnessPolicy    HarnessPolicy
 	applicationTools ApplicationToolIssuer
+	browserContexts  BrowserContextResolver
 	usage            UsageRecorder
 	quota            QuotaRecorder
 	startGate        StartGate
@@ -412,6 +423,18 @@ func (rnr *Service) runPromptAs(
 				skill.Provider = servicechat.Provider(providerID)
 				promptSkills = append(promptSkills, skill)
 			}
+		}
+	}
+	if rnr.browserContexts != nil && input.BrowserDevice != "" && meta.ProjectID != "" {
+		browserContext, err := rnr.browserContexts.BrowserContext(ctx, string(meta.ProjectID), input.Actor.Email, input.BrowserDevice)
+		if err != nil {
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: "Could not resolve the Browser context for this message."})
+			return err
+		}
+		if browserContext != "" {
+			env := map[string]string{"REMOTE_BROWSER_CONTEXT": browserContext}
+			maps.Copy(env, runtimeEnv)
+			runtimeEnv = env
 		}
 	}
 	resumeID := sessionIDForProvider(meta, providerID)

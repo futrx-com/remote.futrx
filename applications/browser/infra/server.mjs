@@ -1,16 +1,21 @@
 // Browser service. Runs inside the project container and drives the shared
-// Chromium. It serves no page: Remote's host backend (applications/browser/
-// backend) relays the drawer's calls here over the LXD bridge, and the drawer's
-// UI is part of the Remote page (applications/browser/ui).
+// Chromium. It serves no page: the drawer's UI is part of the Remote page
+// (applications/browser/ui) and talks to this service over one WebSocket that
+// Remote relays (the application's `socket` declaration), authenticated by a
+// short-lived ticket the application's host backend mints.
 //
-// Live view uses a session per viewer. The drawer posts DevTools commands to
-// /api/session/<id>/send and long-polls /api/session/<id>/recv for events and
-// the newest screencast frame, because backend routes carry no WebSocket.
+// One socket per viewer carries everything, so nothing polls: DevTools
+// commands and events for the viewed tab, screencast frames (binary), tab list
+// updates pushed as Chromium reports them, and the small requests the toolbar
+// makes (open a tab, navigate, list local web servers).
 import { execFile } from 'node:child_process';
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { promisify } from 'node:util';
+import { saveScreenshot } from './screenshot.mjs';
+import { readMessages, writeFrame } from './websocket.mjs';
+import { createBrowserHttpHandler } from './http_api.mjs';
 
 const run = promisify(execFile);
 const cdpPort = Number(process.env.BROWSER_CDP_PORT) || 9222;
@@ -18,8 +23,8 @@ const chrome = `http://127.0.0.1:${cdpPort}`;
 const port = Number(process.env.BROWSER_PORT) || 8856;
 const launcher = process.env.BROWSER_LAUNCHER || '/opt/remote-browser/browser-up.sh';
 const idleLimitMs = Number(process.env.BROWSER_IDLE_MS) || 20 * 60_000;
-// The host backend authenticates with this token. It is set at install time;
-// without one only callers inside the container are accepted.
+// Shared with the host backend, which mints tickets with it. Without one only
+// callers inside the container are accepted.
 const token = Buffer.from(process.env.BROWSER_ACCESS_TOKEN_B64 ?? '', 'base64');
 let starting;
 let lastActivity = Date.now();
@@ -32,12 +37,16 @@ function startBrowser() {
 }
 
 function command(id, method, params = {}) {
+  return devToolsCommand(new WebSocket(`ws://127.0.0.1:${cdpPort}/devtools/page/${id}`), method, params);
+}
+
+function devToolsCommand(socket, method, params = {}, keepOpen = false) {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(`ws://127.0.0.1:${cdpPort}/devtools/page/${id}`);
     const timeout = setTimeout(() => finish(new Error('Chromium command timed out.')), 8000);
     function finish(error, result) {
       clearTimeout(timeout);
-      socket.close();
+      socket.onclose = socket.onerror = socket.onmessage = null;
+      if (!keepOpen || error) socket.close();
       if (error) reject(error);
       else resolve(result);
     }
@@ -57,10 +66,62 @@ async function browserRequest(path, method = 'GET') {
   return response;
 }
 
-async function tabs() {
+async function browserSocket() {
+  const { webSocketDebuggerUrl } = await (await browserRequest('/json/version')).json();
+  return new WebSocket(webSocketDebuggerUrl);
+}
+
+// Each user and viewer gets a Chromium context in the same process. Keep it alive
+// across transient transport failures, and let Chromium dispose of it when
+// the owning DevTools connection closes.
+const browserSessions = new Map();
+
+function browserSession(key) {
+  let session = browserSessions.get(key);
+  if (session) return session;
+  session = { viewers: 0 };
+  browserSessions.set(key, session);
+  session.ready = (async () => {
+    const socket = await browserSocket();
+    const { browserContextId } = await devToolsCommand(socket, 'Target.createBrowserContext', {
+      disposeOnDetach: true,
+    }, true);
+    session.context = browserContextId;
+    session.socket = socket;
+    socket.onclose = () => {
+      if (browserSessions.get(key) === session) browserSessions.delete(key);
+    };
+    await newTab(browserContextId);
+  })().catch(error => {
+    session.socket?.close();
+    if (browserSessions.get(key) === session) browserSessions.delete(key);
+    throw error;
+  });
+  return session;
+}
+
+function releaseBrowserSession(key, session) {
+  if (--session.viewers) return;
+  session.timer = setTimeout(() => {
+    session.socket?.close();
+    if (!session.socket && browserSessions.get(key) === session) browserSessions.delete(key);
+  }, 120_000);
+}
+
+async function tabs(context) {
   const pages = await (await browserRequest('/json/list')).json();
-  return pages.filter(page => page.type === 'page')
+  const { targetInfos } = await devToolsCommand(await browserSocket(), 'Target.getTargets');
+  const scoped = new Set(targetInfos.filter(target => target.browserContextId === context).map(target => target.targetId));
+  return pages.filter(page => page.type === 'page' && scoped.has(page.id))
     .map(({ id, title, url, faviconUrl }) => ({ id, title, url, favicon: /^https?:/.test(faviconUrl ?? '') ? faviconUrl : '' }));
+}
+
+async function newTab(context, value) {
+  const url = value === undefined ? 'about:blank' : httpUrl(value);
+  const { targetId } = await devToolsCommand(await browserSocket(), 'Target.createTarget', {
+    url, browserContextId: context,
+  });
+  return targetId;
 }
 
 // Whether something on this port answers HTTP. SSH and other protocols
@@ -95,12 +156,13 @@ async function ports() {
   return checked.filter(Boolean).sort((a, b) => a.port - b.port);
 }
 
-function send(response, status, data) {
-  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-  response.end(JSON.stringify(data));
+function httpUrl(value) {
+  const url = new URL(value);
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Enter an HTTP or HTTPS address.');
+  return url.href;
 }
 
-async function action(body) {
+async function action(body, context) {
   const { action, id, value } = body;
   if (action === 'start') {
     try { await startBrowser(); }
@@ -108,10 +170,9 @@ async function action(body) {
     return {};
   }
   if (action === 'new') {
-    const page = await (await browserRequest('/json/new?about:blank', 'PUT')).json();
-    return { id: page.id };
+    return { id: await newTab(context, value) };
   }
-  if (!/^[a-f0-9]{32}$/i.test(id ?? '') || !(await tabs()).some(page => page.id === id)) {
+  if (!/^[a-f0-9]{32}$/i.test(id ?? '') || !(await tabs(context)).some(page => page.id === id)) {
     throw new Error('This tab is no longer available.');
   }
   switch (action) {
@@ -121,20 +182,21 @@ async function action(body) {
     case 'close':
       // Chromium exits when its last tab closes, which would also end the
       // agents' session, so a blank tab takes the closed tab's place.
-      if ((await tabs()).length === 1) await browserRequest('/json/new?about:blank', 'PUT');
+      if ((await tabs(context)).length === 1) await newTab(context);
       await browserRequest('/json/close/' + id);
       return {};
     case 'navigate': {
-      const url = new URL(value);
-      if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Enter an HTTP or HTTPS address.');
-      const result = await command(id, 'Page.navigate', { url: url.href });
+      const result = await command(id, 'Page.navigate', { url: httpUrl(value) });
       if (result.errorText) throw new Error(result.errorText);
       return {};
     }
     case 'reload':
       return command(id, 'Page.reload');
-    case 'screenshot':
-      return command(id, 'Page.captureScreenshot', { format: 'png' });
+    case 'screenshot': {
+      const { data } = await command(id, 'Page.captureScreenshot', { format: 'png' });
+      await saveScreenshot(data);
+      return { data };
+    }
     case 'find':
       return command(id, 'Runtime.evaluate', {
         expression: `window.find(${JSON.stringify(String(value).slice(0, 300))}, false, false, true)`,
@@ -154,260 +216,356 @@ async function action(body) {
   }
 }
 
-// ---- Live sessions ---------------------------------------------------------
+// ---- Authorization ---------------------------------------------------------
+
+function loopback(request) {
+  const address = request.socket.remoteAddress ?? '';
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+}
+
+// A ticket is "<expiry ms>.<nonce>.<scope>.<signature>", good for
+// one connection before its expiry.
+const usedTickets = new Map();
+function validTicket(ticket) {
+  if (!token.length || typeof ticket !== 'string') return false;
+  const parts = ticket.split('.');
+  if (parts.length !== 4) return false;
+  const [expires, nonce, scope, signature] = parts;
+  if (!/^[A-Z2-7]{26}$/.test(nonce) || !/^[0-9a-f]{64}$/.test(scope)) return false;
+  const expiry = Number(expires);
+  if (!Number.isInteger(expiry) || expiry < Date.now() || expiry > Date.now() + 120_000) return false;
+  const expected = createHmac('sha256', token).update(`ws:${expires}.${nonce}.${scope}`).digest('hex');
+  const given = Buffer.from(signature);
+  if (given.length !== expected.length || !timingSafeEqual(given, Buffer.from(expected))) return false;
+  for (const [used, until] of usedTickets) if (until < Date.now()) usedTickets.delete(used);
+  if (usedTickets.has(ticket)) return false;
+  usedTickets.set(ticket, expiry);
+  return scope;
+}
+
+function authorizedHttp(request) {
+  if (loopback(request)) return true;
+  const given = Buffer.from(String(request.headers['x-browser-token'] ?? ''));
+  return token.length > 0 && given.length === token.length && timingSafeEqual(given, token);
+}
+
+// ---- WebSocket framing -----------------------------------------------------
 
 // Server-issued DevTools command ids; replies to them are not forwarded.
 const serverIds = 1e9;
-const maxSessions = 8;
-const maxEvents = 1000;
-const maxPollMs = 25_000;
-const sessionIdleMs = 20_000;
-// A poll that has only command replies to return waits this long for a frame
-// to travel with them; a poll spent on replies alone leaves the next frame with
-// nobody waiting for it.
-const coalesceMs = 30;
-const maxSendBytes = 256 * 1024;
-const sessions = new Map();
+// Screencast frames on the wire to a viewer at once.
+const fastFrameWindow = 3;
+// ---- Tab discovery ----------------------------------------------------------
 
-class Session {
-  constructor(id, tab) {
-    this.id = id;
-    this.events = [];
-    this.eventSeq = 0;
-    this.frame = undefined;
-    this.frameSeq = 0;
-    this.deliveredFrame = 0;
-    this.waiters = new Set();
-    this.nextId = serverIds;
-    // Command batches are numbered by the viewer and may arrive out of order.
-    this.nextSend = 1;
-    this.heldSends = new Map();
+// Chromium reports tab changes on its browser-level socket; one connection
+// serves every viewer, and the list is pushed only when it changes.
+const viewers = new Set();
+let discovery;
+let discovering = false;
+let publishTimer;
+let publishVersion = 0;
+
+async function publishTabs() {
+  const version = ++publishVersion;
+  const viewersByContext = Map.groupBy([...viewers].filter(viewer => viewer.session?.context), viewer => viewer.session.context);
+  await Promise.all([...viewersByContext].map(async ([context, group]) => {
+    const list = await tabs(context).catch(() => undefined);
+    if (version !== publishVersion) return;
+    const encoded = JSON.stringify(list ?? null);
+    for (const viewer of group) {
+      if (viewer.session?.context !== context || viewer.lastTabs === encoded) continue;
+      viewer.lastTabs = encoded;
+      viewer.send({ t: 'tabs', tabs: list ?? [], down: !list });
+    }
+  }));
+}
+
+function schedulePublish() {
+  clearTimeout(publishTimer);
+  publishTimer = setTimeout(() => void publishTabs(), 100);
+}
+
+async function ensureDiscovery() {
+  if (discovery || discovering || !viewers.size) return;
+  discovering = true;
+  try {
+    const { webSocketDebuggerUrl } = await (await browserRequest('/json/version')).json();
+    if (!viewers.size) return;
+    const socket = new WebSocket(webSocketDebuggerUrl);
+    discovery = socket;
+    socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Target.setDiscoverTargets', params: { discover: true } }));
+    socket.onmessage = ({ data }) => {
+      if (/"method":"Target\.target(Created|Destroyed|InfoChanged)"/.test(String(data).slice(0, 80))) schedulePublish();
+    };
+    socket.onclose = socket.onerror = () => {
+      if (discovery !== socket) return;
+      discovery = undefined;
+      schedulePublish();
+    };
+    schedulePublish();
+  } catch { /* Chromium is not running yet; a start retries. */ }
+  finally { discovering = false; }
+}
+
+// ---- Viewers ----------------------------------------------------------------
+
+// The drawer controls its attached page. Browser-level commands could use
+// the same DevTools connection to reach targets in a different context.
+const drawerMethods = new Set([
+  'Emulation.setDeviceMetricsOverride', 'Emulation.setFocusEmulationEnabled',
+  'Input.dispatchKeyEvent', 'Input.dispatchMouseEvent', 'Input.insertText',
+  'Inspector.enable', 'Page.enable', 'Page.getNavigationHistory',
+  'Page.handleJavaScriptDialog', 'Page.startScreencast', 'Page.stopLoading', 'Page.stopScreencast',
+  'Runtime.callFunctionOn', 'Runtime.evaluate', 'Runtime.releaseObject',
+]);
+
+class Viewer {
+  constructor(socket, head, scope) {
+    this.scope = scope;
+    this.socket = socket;
     this.closed = false;
-    this.lastPoll = Date.now();
+    this.page = undefined;
+    this.generation = 0;
+    this.held = [];
+    this.inFlight = 0;
+    this.sentAt = [];
+    this.ackMs = 0;
+    this.lastLinkReport = 0;
+    this.nextId = serverIds;
+    viewers.add(this);
+    socket.setTimeout(75_000, () => socket.destroy());
+    socket.on('error', () => socket.destroy());
+    socket.on('close', () => this.close());
+    socket.on('drain', () => this.flush());
+    this.pings = setInterval(() => { if (!this.closed) writeFrame(socket, 9, Buffer.alloc(0)); }, 25_000);
+    readMessages(socket, head, (opcode, payload) => this.receive(opcode, payload));
+    this.send({ t: 'hello' });
+    void ensureDiscovery();
+  }
+
+  send(value) {
+    if (!this.closed && !this.socket.destroyed) writeFrame(this.socket, 1, Buffer.from(JSON.stringify(value)));
+  }
+
+  // How long the viewer takes to acknowledge a frame is the link's round trip
+  // plus the time to carry it; the viewer lowers quality when it grows.
+  reportLink() {
+    const now = Date.now();
+    if (now - this.lastLinkReport < 500) return;
+    this.lastLinkReport = now;
+    this.send({ t: 'link', ackMs: Math.round(this.ackMs) });
+  }
+
+  receive(opcode, payload) {
+    lastActivity = Date.now();
+    if (opcode === 2 && payload.length === 0) {
+      const sent = this.sentAt.shift();
+      if (sent === undefined) return;
+      const elapsed = Date.now() - sent;
+      this.ackMs = this.ackMs ? this.ackMs * 0.7 + elapsed * 0.3 : elapsed;
+      this.reportLink();
+      this.inFlight--;
+      return this.flush();
+    }
+    let message;
+    try { message = JSON.parse(payload.toString()); } catch { return; }
+    if (message.op === 'cdp') this.forward(message.m);
+    else if (message.op === 'attach') void this.attach(message.tab);
+    else if (message.op === 'detach') this.detach();
+    else if (message.op === 'rpc') void this.rpc(message);
+  }
+
+  async rpc({ rid, name, args }) {
+    try {
+      let result;
+      if (name === 'ports') result = await ports();
+      else if (name === 'action' && args?.action === 'start') {
+        result = await action(args);
+        if (this.closed) return;
+        if (this.session !== browserSessions.get(this.scope) || !this.session) {
+          if (this.session) releaseBrowserSession(this.scope, this.session);
+          this.detach();
+          this.session = browserSession(this.scope);
+          this.session.viewers++;
+          clearTimeout(this.session.timer);
+        }
+        await this.session.ready;
+        this.lastTabs = undefined;
+        void ensureDiscovery();
+        schedulePublish();
+      } else if (!this.session?.context) {
+        throw new Error('Start the browser before accessing its tabs.');
+      } else if (name === 'tabs') result = await tabs(this.session.context);
+      else if (name === 'action') {
+        result = await action(args ?? {}, this.session.context);
+        schedulePublish();
+      } else throw new Error('Unknown request.');
+      this.send({ t: 'rpc', rid, ok: true, result });
+    } catch (error) {
+      const text = error.message === 'fetch failed' ? 'Chromium is offline. Choose Try again to start it.' : error.message;
+      this.send({ t: 'rpc', rid, ok: false, error: text });
+    }
+  }
+
+  async attach(tab) {
+    this.detach();
+    const generation = ++this.generation;
+    const available = this.session?.context && typeof tab === 'string' && /^[a-f0-9]{32}$/i.test(tab) &&
+      (await tabs(this.session?.context).catch(() => [])).some(page => page.id === tab);
+    if (generation !== this.generation) return;
+    if (!available) return this.send({ t: 'attached', tab, error: 'This tab is no longer available.' });
     // Node's client sends no Origin header, so the page socket needs no
     // --remote-allow-origins change.
-    this.chromium = new WebSocket(`ws://127.0.0.1:${cdpPort}/devtools/page/${tab}`);
-    this.ready = new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => { reject(new Error('Chromium tab did not respond.')); this.close(); }, 5000);
-      this.chromium.onopen = () => { clearTimeout(timeout); resolve(); };
-      this.chromium.onerror = () => { clearTimeout(timeout); reject(new Error('Chromium tab disconnected.')); };
-    });
-    this.ready.catch(() => {});
-    this.chromium.onclose = () => this.close();
-    this.chromium.onmessage = ({ data }) => this.fromChromium(String(data));
+    const page = new WebSocket(`ws://127.0.0.1:${cdpPort}/devtools/page/${tab}`);
+    this.page = page;
+    this.tab = tab;
+    const timeout = setTimeout(() => page.close(), 5000);
+    page.onopen = () => {
+      clearTimeout(timeout);
+      if (generation === this.generation) this.send({ t: 'attached', tab });
+      else page.close();
+    };
+    page.onclose = page.onerror = () => {
+      clearTimeout(timeout);
+      if (this.page === page) {
+        this.page = undefined;
+        this.send({ t: 'detached', tab });
+      }
+    };
+    page.onmessage = ({ data }) => this.fromPage(String(data), page);
   }
 
-  fromChromium(data) {
+  detach() {
+    this.generation++;
+    const page = this.page;
+    this.page = undefined;
+    this.held = [];
+    this.tab = undefined;
+    try { page?.close(); } catch { /* Already closed. */ }
+  }
+
+  forward(message) {
+    if (!Number.isInteger(message?.id) || message.id <= 0 || message.id >= serverIds ||
+        typeof message.method !== 'string' || (message.params && typeof message.params !== 'object')) return;
+    if (!drawerMethods.has(message.method)) {
+      return this.send({ t: 'cdp', m: { id: message.id, error: { message: 'Unsupported drawer command.' } } });
+    }
+    if (this.page?.readyState !== WebSocket.OPEN) {
+      return this.send({ t: 'cdp', m: { id: message.id, error: { message: 'Not connected.' } } });
+    }
+    this.page.send(JSON.stringify({ id: message.id, method: message.method, params: message.params ?? {} }));
+  }
+
+  fromPage(data, page) {
+    if (this.closed || page !== this.page) return;
     if (data.slice(0, 64).includes('"Page.screencastFrame"')) {
-      const params = JSON.parse(data).params;
-      // A frame nobody collected is stale. Acknowledging it lets Chromium
-      // paint the next one; the newest frame is acknowledged when delivered.
-      if (this.frame) this.acknowledge(this.frame.sessionId);
-      this.frame = { seq: ++this.frameSeq, sessionId: params.sessionId, bytes: Buffer.from(params.data, 'base64') };
-      return this.wake();
+      this.held.push(JSON.parse(data).params);
+      return this.flush();
     }
     if (data.startsWith('{"id":') && Number(/^\{"id":(\d+)/.exec(data)?.[1]) >= serverIds) return;
-    this.events.push({ seq: ++this.eventSeq, message: data });
-    if (this.events.length > maxEvents) this.events.splice(0, this.events.length - maxEvents);
-    this.wake();
+    writeFrame(this.socket, 1, Buffer.from(`{"t":"cdp","m":${data}}`));
   }
 
-  acknowledge(sessionId) {
-    if (this.chromium.readyState !== WebSocket.OPEN) return;
-    this.chromium.send(JSON.stringify({ id: this.nextId++, method: 'Page.screencastFrameAck', params: { sessionId } }));
-  }
-
-  // Validates a batch, then applies it once every earlier batch has been.
-  async send(seq, messages) {
-    await this.ready;
-    // A batch without a number comes from a viewer older than numbering.
-    if (seq !== undefined && (!Number.isInteger(seq) || seq < 1)) throw new Error('Invalid DevTools command.');
-    for (const message of messages) {
-      if (!Number.isInteger(message?.id) || message.id <= 0 || message.id >= serverIds ||
-          typeof message.method !== 'string' || (message.params && typeof message.params !== 'object')) {
-        throw new Error('Invalid DevTools command.');
-      }
-    }
-    if (seq === undefined) return this.dispatch(messages);
-    if (seq < this.nextSend) return;
-    if (this.heldSends.size >= 50) throw new Error('Too many pending commands.');
-    this.heldSends.set(seq, { messages, at: Date.now() });
-    this.drainSends();
-  }
-
-  drainSends() {
-    for (;;) {
-      let batch = this.heldSends.get(this.nextSend);
-      if (!batch) {
-        // A batch that never arrives must not stall the ones behind it.
-        const [seq, oldest] = [...this.heldSends].sort(([a], [b]) => a - b)[0] ?? [];
-        if (!oldest || Date.now() - oldest.at < 3000) return;
-        this.nextSend = seq;
-        batch = oldest;
-      }
-      this.heldSends.delete(this.nextSend++);
-      this.dispatch(batch.messages);
+  acknowledge(frame) {
+    if (this.page?.readyState === WebSocket.OPEN) {
+      this.page.send(JSON.stringify({ id: this.nextId++, method: 'Page.screencastFrameAck', params: { sessionId: frame.sessionId } }));
     }
   }
 
-  dispatch(messages) {
-    for (const message of messages) {
-      this.chromium.send(JSON.stringify({ id: message.id, method: message.method, params: message.params ?? {} }));
+  // At most frameWindow frames are on the wire; the newest waits and older
+  // ones are dropped, so a slow link never builds a backlog.
+  flush() {
+    const frameWindow = this.ackMs > 0 && this.ackMs < 180 ? fastFrameWindow : 1;
+    if (this.inFlight >= frameWindow || this.socket.writableNeedDrain) {
+      // Two unacknowledged frames pause Chromium's painting until the viewer
+      // catches up; anything beyond that is stale.
+      while (this.held.length > 2) this.acknowledge(this.held.shift());
+      return;
     }
-  }
-
-  pending(after) {
-    return this.closed || this.events.some(event => event.seq > after) ||
-      (this.frame && this.frame.seq > this.deliveredFrame);
-  }
-
-  wake() {
-    for (const wake of [...this.waiters]) wake();
-  }
-
-  // Resolves with whatever is newer than `after`, waiting up to waitMs for
-  // something to arrive. Several polls may be outstanding so a round trip
-  // never leaves the view without a frame on the way.
-  async poll(after, waitMs) {
-    this.lastPoll = Date.now();
-    const deadline = Date.now() + Math.min(waitMs, maxPollMs);
-    // Every outstanding poll is woken by a new frame, but only one can have
-    // it; the others go back to waiting so each frame goes to a different
-    // poll and the round trips overlap.
-    while (!this.pending(after) && Date.now() < deadline) {
-      await new Promise(resolve => {
-        const finish = () => { clearTimeout(timer); this.waiters.delete(finish); resolve(); };
-        const timer = setTimeout(finish, deadline - Date.now());
-        this.waiters.add(finish);
-      });
-    }
-    const hasFrame = () => this.frame && this.frame.seq > this.deliveredFrame;
-    const coalesceUntil = Date.now() + coalesceMs;
-    while (!this.closed && !hasFrame() && Date.now() < coalesceUntil) {
-      await new Promise(resolve => {
-        const finish = () => { clearTimeout(timer); this.waiters.delete(finish); resolve(); };
-        const timer = setTimeout(finish, coalesceUntil - Date.now());
-        this.waiters.add(finish);
-      });
-    }
-    this.lastPoll = Date.now();
-    const events = this.events.filter(event => event.seq > after).slice(0, 200);
-    const frame = this.frame && this.frame.seq > this.deliveredFrame ? this.frame : undefined;
-    if (frame) {
-      this.deliveredFrame = frame.seq;
-      this.frame = undefined;
-      this.acknowledge(frame.sessionId);
-    }
-    return { closed: this.closed, events, frame };
+    const frame = this.held.at(-1);
+    if (!frame) return;
+    for (const item of this.held) this.acknowledge(item);
+    this.held = [];
+    this.inFlight++;
+    this.sentAt.push(Date.now());
+    writeFrame(this.socket, 2, Buffer.from(frame.data, 'base64'));
   }
 
   close() {
     if (this.closed) return;
     this.closed = true;
-    sessions.delete(this.id);
-    try { this.chromium.close(); } catch { /* Already closed. */ }
-    this.wake();
+    clearInterval(this.pings);
+    this.detach();
+    viewers.delete(this);
+    if (this.session) releaseBrowserSession(this.scope, this.session);
+    if (!viewers.size) {
+      try { discovery?.close(); } catch { /* Already closed. */ }
+      discovery = undefined;
+    }
+    this.socket.destroy();
   }
 }
 
-// head: JSON { closed, events, frame: { seq } | null }, then the JPEG bytes.
-function encodeEnvelope({ closed, events, frame }) {
-  const head = Buffer.from(JSON.stringify({ closed, events, frame: frame ? { seq: frame.seq } : null }));
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(head.length);
-  return Buffer.concat([length, head, frame?.bytes ?? Buffer.alloc(0)]);
-}
-
-setInterval(() => {
-  for (const session of sessions.values()) {
-    if (Date.now() - session.lastPoll > sessionIdleMs) session.close();
-    else session.drainSends();
+// The project-local CLI can select a context explicitly. With multiple active
+// drawers it must avoid guessing which user or device the agent is helping.
+async function agentContext(scope, tab) {
+  if (scope) {
+    const session = browserSessions.get(scope);
+    if (!session) throw new Error('Open the Browser drawer in the same browser you sent the message from, then try again.');
+    await session.ready;
+    return session.context;
   }
-}, 5000).unref();
-
-async function openSession(tab) {
-  if (!/^[a-f0-9]{32}$/i.test(tab ?? '') || !(await tabs()).some(page => page.id === tab)) {
+  if (tab) {
+    const { targetInfos } = await devToolsCommand(await browserSocket(), 'Target.getTargets');
+    const target = targetInfos.find(item => item.targetId === tab && item.type === 'page');
+    if (target && [...browserSessions.values()].some(session => session.context === target.browserContextId)) {
+      return target.browserContextId;
+    }
     throw new Error('This tab is no longer available.');
   }
-  if (sessions.size >= maxSessions) throw new Error('Too many open views.');
-  const id = crypto.randomUUID();
-  const session = new Session(id, tab);
-  sessions.set(id, session);
-  await session.ready;
-  return session;
+  const active = [...browserSessions.values()].filter(session => session.viewers);
+  if (active.length > 1) throw new Error('Multiple Browser contexts are open. Use --context with the ID copied from the intended Browser drawer.');
+  if (!active.length) throw new Error('Open the Browser drawer before using the Browser CLI.');
+  await active[0].ready;
+  return active[0].context;
 }
 
 // ---- HTTP ------------------------------------------------------------------
 
-function authorized(request) {
-  const address = request.socket.remoteAddress ?? '';
-  if (address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') return true;
-  const given = Buffer.from(String(request.headers['x-browser-token'] ?? ''));
-  return token.length > 0 && given.length === token.length && timingSafeEqual(given, token);
-}
+const server = createServer(createBrowserHttpHandler({
+  isAuthorized: authorizedHttp,
+  isLoopback: loopback,
+  listPorts: ports,
+  listTabs: tabs,
+  resolveAgentContext: agentContext,
+  performAction: action,
+  viewers,
+  touchActivity: () => { lastActivity = Date.now(); },
+}));
 
-async function readJson(request, limit = 16_384) {
-  let body = '';
-  for await (const chunk of request) {
-    body += chunk;
-    if (body.length > limit) throw Object.assign(new Error('Request too large.'), { status: 413 });
-  }
-  return JSON.parse(body || '{}');
-}
-
-const server = createServer(async (request, response) => {
+server.on('upgrade', (request, socket, head) => {
   lastActivity = Date.now();
-  response.setHeader('X-Content-Type-Options', 'nosniff');
-  try {
-    if (!authorized(request)) return send(response, 401, { error: 'Not authorized.' });
-    const url = new URL(request.url ?? '/', 'http://service');
-    const path = url.pathname;
-    if (request.method === 'GET' && path === '/api/ports') return send(response, 200, await ports());
-    if (request.method === 'GET' && path === '/api/tabs') return send(response, 200, await tabs());
-    if (request.method === 'POST' && path === '/api/action') {
-      return send(response, 200, await action(await readJson(request)));
-    }
-    if (request.method === 'POST' && path === '/api/session') {
-      const session = await openSession((await readJson(request)).tab);
-      return send(response, 200, { session: session.id });
-    }
-    const match = /^\/api\/session\/([0-9a-f-]{36})(?:\/(send|recv))?$/.exec(path);
-    if (match) {
-      const session = sessions.get(match[1]);
-      if (!session) return send(response, 404, { error: 'This view has ended.' });
-      if (request.method === 'DELETE' && !match[2]) {
-        session.close();
-        return send(response, 200, {});
-      }
-      if (request.method === 'POST' && match[2] === 'send') {
-        const { seq, messages } = await readJson(request, maxSendBytes);
-        if (!Array.isArray(messages) || messages.length > 200) throw new Error('Invalid DevTools command.');
-        await session.send(seq, messages);
-        return send(response, 200, {});
-      }
-      if (request.method === 'GET' && match[2] === 'recv') {
-        const after = Number(url.searchParams.get('after')) || 0;
-        const wait = Number(url.searchParams.get('wait')) || 0;
-        const result = await session.poll(after, wait);
-        response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' });
-        return response.end(encodeEnvelope(result));
-      }
-    }
-    send(response, 404, { error: 'Route not found.' });
-  } catch (error) {
-    const message = error.message === 'fetch failed' ? 'Chromium is offline. Choose Try again to start it.' : error.message;
-    send(response, error.status ?? 503, { error: message });
+  const url = new URL(request.url ?? '/', 'http://service');
+  const key = request.headers['sec-websocket-key'];
+  const ticket = url.searchParams.get('ticket');
+  const scope = ticket ? validTicket(ticket) : loopback(request) && randomUUID();
+  if (url.pathname !== '/ws' || !key || !scope) {
+    socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+    return;
   }
+  const accept = createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  new Viewer(socket, head, scope);
 });
 
 server.listen(port, process.env.BROWSER_BIND || '0.0.0.0');
 
-// Stop Chromium after it has been idle: no request to this service, and no
-// client (live view or agent) holding a DevTools connection.
+// Stop Chromium after it has been idle: no viewer connected, no request to
+// this service, and no other client (an agent) holding a DevTools connection.
 async function stopWhenIdle() {
   try {
     const { stdout } = await run('ss', ['-H', '-tn', 'state', 'established', `( sport = :${cdpPort} )`]);
-    if (stdout.trim()) lastActivity = Date.now();
+    if (stdout.trim() || viewers.size) lastActivity = Date.now();
     else if (Date.now() - lastActivity > idleLimitMs) {
       await run(launcher, ['stop']);
       lastActivity = Date.now();

@@ -135,6 +135,8 @@ export interface ExtensionDrawerAction {
 }
 
 export interface ExtensionDrawerContext extends ExtensionDrawerTarget {
+  /** Stable browser profile ID shared with prompts sent from this profile. */
+  browserDeviceId: string;
   /** Replace the header's status line; `null` removes it. */
   setStatus: (status: ExtensionDrawerStatus | null) => void;
   /** Replace the header's buttons; `null` removes them. */

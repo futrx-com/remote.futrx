@@ -92,3 +92,18 @@
 .rb #rb-agent-cursor.click::after { content: ""; position: absolute; left: -9px; top: -9px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--accent); animation: rb-ripple .45s ease-out; }
 @keyframes rb-ripple { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
 
+
+.rb #rb-date-picker {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 8px;
+  max-width: calc(100vw - 16px);
+  color: inherit;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color-scheme: dark;
+}
+.rb #rb-date-picker:popover-open { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rb #rb-date-picker input { min-width: 0; }

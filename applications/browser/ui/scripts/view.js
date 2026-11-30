@@ -1,7 +1,8 @@
 // The Browser drawer's viewer. It runs inside Remote's page, so every id and
 // style is prefixed, nothing listens on the document, and it stops streaming
-// while its pane is closed. All traffic goes through `api` (JSON calls) and
-// `openPipe` (a live DevTools session), which the extension supplies.
+// while its pane is closed. The extension supplies the shared WebSocket link.
+import { connectCanvasInput } from './input.js';
+
 const TEMPLATE = `<div class="rb">
 <header>
     <div class="strip">
@@ -58,6 +59,11 @@ const TEMPLATE = `<div class="rb">
   </header>
   <main id="rb-stage">
     <canvas id="rb-screen" tabindex="0" aria-label="Page content" hidden></canvas>
+    <form id="rb-date-picker" popover aria-label="Choose date">
+      <input id="rb-date-value" type="date" aria-label="Date">
+      <button type="submit">Apply</button>
+      <button id="rb-date-cancel" type="button">Cancel</button>
+    </form>
     <div id="rb-agent-cursor" aria-hidden="true" hidden>
       <svg viewBox="0 0 24 24"><path d="M5 3l14 7.5-6 1.8-2.2 6.2z"/></svg>
       <span>Agent</span>
@@ -84,7 +90,7 @@ const TEMPLATE = `<div class="rb">
   <footer id="rb-message" role="status"></footer>
 </div>`;
 
-export function mountBrowserView(host, { api, openPipe, setStatus }) {
+export function mountBrowserView(host, { openLink, setStatus }) {
 host.innerHTML = TEMPLATE;
 const root = host.querySelector('.rb');
 const el = id => root.querySelector('#rb-' + id);
@@ -93,12 +99,14 @@ const message = el('message');
 const canvas = el('screen');
 const stage = el('stage');
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-let disposed = false;
+let link;
+const api = (name, args) => link.rpc(name, args);
 // False while the pane is closed or the tab is hidden: nothing streams then.
-let visible = true;
+let visible = !document.hidden;
 let active;
 let connected = false;
 let pages = [];
+let input;
 // Chromium lists tabs by recent use; the strip keeps the order they opened in.
 let order = [];
 // Tabs the app has already seen. Chromium lists a newly opened tab first
@@ -109,88 +117,82 @@ const known = new Set();
 let linkOpenedAt = 0;
 let pinned;
 let refreshVersion = 0;
+let frontmostTimer;
 
 // One DevTools session on the active tab. Chromium paints the page into
 // screencast frames sized to this pane, so its own window chrome and
 // infobars never reach the view. Overrides end with the session.
 // Frames follow Chromium's real device scale, which the launcher sets to 2x;
 // maxWidth/maxHeight scale them down for 1x displays.
-// While the page moves under the pointer, frames are smaller and lower quality
-// so more of them fit through each round trip; a sharp frame follows once the
-// input has stopped.
-const CAST = { sharp: { quality: 80 }, fast: { quality: 45 } };
-const SETTLE_MS = 350;
+const CAST = {
+  low: { quality: 35, maxEdge: 480, density: 0.75 },
+  sharp: { quality: 80, maxEdge: Infinity, density: 2 },
+};
 
 const screen = {
-  mode: 'sharp',
+  lowBandwidth: true,
+  fastSamples: 0,
   pixelRatio: 1,
   id: undefined,
-  pipe: undefined,
-  opening: false,
+  attached: false,
   generation: 0,
+  resizeVersion: 0,
   seq: 0,
   pending: new Map(),
   loading: false,
 
   attach(id) {
-    if (id === this.id && (this.pipe || this.opening)) return;
+    if (id === this.id) return;
     this.detach();
+    if (!id || !visible || !link.attach(id)) return;
     this.id = id;
-    if (!id || !visible) return;
-    const generation = ++this.generation;
-    this.opening = true;
-    const current = () => generation === this.generation;
-    openPipe(id, {
-      onEvent: event => { if (current()) this.receive(event); },
-      onFrame: bytes => { if (current()) draw(bytes); },
-      onClose: () => {
-        if (!current()) return;
-        this.pipe = undefined;
-        this.id = undefined;
-        setLoading(false);
-      },
-    }).then(pipe => {
-      if (!current()) return pipe.close();
-      this.opening = false;
-      message.textContent = '';
-      this.mode = 'sharp';
-      this.pipe = pipe;
-      void this.call('Page.enable');
-      void agentCursor.watch(this);
-      void this.call('Inspector.enable');
-      void this.call('Emulation.setFocusEmulationEnabled', { enabled: true });
-      void this.start();
-      void this.syncHistory();
-    }).catch((error) => {
-      if (!current()) return;
-      this.opening = false;
-      this.id = undefined;
-      // Say why the page area stays empty instead of leaving it blank.
-      message.textContent = error?.message || 'The live view could not start.';
-    });
+  },
+
+  onAttached(id, error) {
+    if (id !== this.id) return;
+    if (error) {
+      this.reset();
+      message.textContent = error;
+      return;
+    }
+    this.attached = true;
+    message.textContent = '';
+    void this.call('Page.enable').catch(() => {});
+    void this.call('Inspector.enable').catch(() => {});
+    void this.call('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
+    void this.start();
+    void this.syncHistory();
+  },
+
+  reset() {
+    closeDatePicker();
+    this.generation++;
+    this.id = undefined;
+    this.attached = false;
+    input?.cancelMomentum();
+    for (const { reject } of this.pending.values()) reject(new Error('Tab closed.'));
+    this.pending.clear();
+    setLoading(false);
+    agentCursor.hide();
   },
 
   detach() {
-    const pipe = this.pipe;
-    this.generation++;
-    this.pipe = undefined;
-    this.opening = false;
-    this.id = undefined;
-    for (const { reject } of this.pending.values()) reject(new Error('Tab closed.'));
-    this.pending.clear();
-    agentCursor.hide();
-    pipe?.close();
+    if (this.id) link?.detach();
+    this.reset();
   },
 
   call(method, params = {}) {
-    if (!this.pipe) return Promise.reject(new Error('Not connected.'));
     const id = ++this.seq;
-    const reply = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
-    this.pipe.send({ id, method, params });
-    return reply;
+    if (!this.attached || !link.cdp({ id, method, params })) {
+      return Promise.reject(new Error('Not connected.'));
+    }
+    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
   },
 
   async start() {
+    if (!this.attached) return;
+    const generation = this.generation;
+    const resizeVersion = ++this.resizeVersion;
     const { width, height } = stage.getBoundingClientRect();
     if (width < 1 || height < 1) return;
     const scale = Math.min(window.devicePixelRatio || 1, 2);
@@ -200,29 +202,32 @@ const screen = {
       await this.call('Emulation.setDeviceMetricsOverride', {
         width: Math.round(width), height: Math.round(height), deviceScaleFactor: scale, mobile: false,
       });
+      if (generation !== this.generation || resizeVersion !== this.resizeVersion) return;
       this.pixelRatio = scale;
       await this.restartCast();
     } catch { /* The session closed while resizing. */ }
   },
 
-  // (Re)starts the screencast in the current mode. Moving frames drop to one
-  // CSS pixel per pixel (or three quarters on a 1x display) as well as lower
-  // quality; the canvas scales them back up.
   async restartCast() {
-    const shrink = this.mode === 'fast' ? (this.pixelRatio > 1 ? 1 / this.pixelRatio : 0.75) : 1;
-    await this.call('Page.stopScreencast');
-    await this.call('Page.startScreencast', {
-      format: 'jpeg',
-      quality: CAST[this.mode].quality,
-      maxWidth: Math.round(canvas.width * shrink),
-      maxHeight: Math.round(canvas.height * shrink),
-    });
+    const { quality, maxEdge, density } = CAST[this.lowBandwidth ? 'low' : 'sharp'];
+    const scale = Math.min(1, maxEdge / Math.max(canvas.width, canvas.height), density / this.pixelRatio);
+    // Both commands travel in order on the same socket, with no round trip between them.
+    await Promise.all([
+      this.call('Page.stopScreencast'),
+      this.call('Page.startScreencast', {
+        format: 'jpeg', quality,
+        maxWidth: Math.max(1, Math.round(canvas.width * scale)),
+        maxHeight: Math.max(1, Math.round(canvas.height * scale)),
+      }),
+    ]);
   },
 
-  setMode(mode) {
-    if (mode === this.mode) return;
-    this.mode = mode;
-    if (this.pipe) void this.restartCast().catch(() => {});
+  measureLink(ackMs) {
+    this.fastSamples = ackMs < 180 ? this.fastSamples + 1 : 0;
+    const lowBandwidth = this.lowBandwidth ? this.fastSamples < 3 : ackMs > 450;
+    if (lowBandwidth === this.lowBandwidth) return;
+    this.lowBandwidth = lowBandwidth;
+    if (this.attached) void this.restartCast().catch(() => {});
   },
 
   async syncHistory() {
@@ -244,14 +249,12 @@ const screen = {
     const { method, params } = message;
     if (method === 'Page.frameStartedLoading' || method === 'Page.frameStoppedLoading') {
       setLoading(method === 'Page.frameStartedLoading');
-      if (!this.loading) void refresh().catch(() => {});
     } else if (method === 'Page.frameNavigated' && !params.frame.parentId) {
+      closeDatePicker();
       const page = pages.find(item => item.id === this.id);
       if (page) page.url = params.frame.url;
       render();
       void this.syncHistory();
-    } else if (method === 'Runtime.bindingCalled' && params.name === agentCursor.binding) {
-      agentCursor.move(params.payload);
     } else if (method === 'Inspector.targetCrashed') {
       setLoading(false);
       message.textContent = 'This page crashed. Reload to try again.';
@@ -268,44 +271,13 @@ const screen = {
   },
 };
 
-// The page reports every pointer event it receives, whether it came from an
-// agent driving Chromium or from this view. Events that follow the viewer's
-// own input are ignored; the rest move a cursor drawn over the canvas.
-let localInputAt = 0;
-for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown']) {
-  canvas.addEventListener(type, () => { localInputAt = performance.now(); }, true);
-}
+// Only explicit agent input is displayed as an agent cursor.
 const agentCursor = {
-  binding: '__browserCursor',
   element: el('agent-cursor'),
   timer: undefined,
-  script: `(() => {
-    if (window !== window.top || window.__browserCursorOn) return;
-    window.__browserCursorOn = true;
-    let last = 0;
-    const send = (type, event) => {
-      if (typeof window.__browserCursor !== 'function') return;
-      const now = performance.now();
-      if (type === 'move' && now - last < 30) return;
-      last = now;
-      window.__browserCursor(type + ',' + Math.round(event.clientX) + ',' + Math.round(event.clientY));
-    };
-    addEventListener('mousemove', event => send('move', event), true);
-    addEventListener('mousedown', event => send('down', event), true);
-  })()`,
 
-  async watch(session) {
-    try {
-      await session.call('Runtime.enable');
-      await session.call('Runtime.addBinding', { name: this.binding });
-      await session.call('Page.addScriptToEvaluateOnNewDocument', { source: this.script });
-      await session.call('Runtime.evaluate', { expression: this.script });
-    } catch { /* The session closed. */ }
-  },
-
-  move(payload) {
-    if (performance.now() - localInputAt < 600) return;
-    const [type, x, y] = String(payload).split(',');
+  move({ type, x, y }) {
+    if (!screen.attached || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const { element } = this;
     element.hidden = false;
     element.style.transform = `translate(${Number(x)}px, ${Number(y)}px)`;
@@ -329,15 +301,15 @@ const agentCursor = {
 let nextFrame;
 let decoding = false;
 async function draw(data) {
-  nextFrame = data;
+  nextFrame = { data, generation: screen.generation };
   if (decoding) return;
   decoding = true;
   while (nextFrame) {
     const frame = nextFrame;
     nextFrame = undefined;
     try {
-      const image = await createImageBitmap(new Blob([frame], { type: 'image/jpeg' }));
-      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      const image = await createImageBitmap(new Blob([frame.data], { type: 'image/jpeg' }));
+      if (frame.generation === screen.generation) canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
       image.close();
     } catch { /* A truncated frame; the next one replaces it. */ }
   }
@@ -376,16 +348,6 @@ const onVisibility = () => {
 };
 document.addEventListener('visibilitychange', onVisibility);
 
-// Scrolling, dragging and paging keys put the stream in its fast mode until
-// the input has been quiet for a moment.
-let settleTimer;
-function motion() {
-  screen.setMode('fast');
-  clearTimeout(settleTimer);
-  settleTimer = setTimeout(() => screen.setMode('sharp'), SETTLE_MS);
-}
-const scrollKeys = new Set(['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' ']);
-
 // Input: pane coordinates equal page CSS pixels because the page viewport
 // is overridden to the pane size.
 function modifiers(event) {
@@ -396,15 +358,96 @@ function point(event) {
   const box = canvas.getBoundingClientRect();
   return { x: event.clientX - box.left, y: event.clientY - box.top, modifiers: modifiers(event) };
 }
-const buttonNames = ['left', 'middle', 'right'];
-function mouse(type, event) {
-  void screen.call('Input.dispatchMouseEvent', {
-    type, ...point(event),
-    button: type === 'mouseMoved' ? (event.buttons & 1 ? 'left' : 'none') : buttonNames[event.button] ?? 'none',
-    buttons: event.buttons,
-    clickCount: type === 'mouseMoved' ? 0 : Math.max(event.detail, 1),
-  }).catch(() => {});
+const datePicker = el('date-picker');
+const dateValue = el('date-value');
+let dateTarget;
+
+function closeDatePicker() {
+  const target = dateTarget;
+  dateTarget = undefined;
+  datePicker.hidePopover();
+  if (target?.generation === screen.generation) {
+    void screen.call('Runtime.releaseObject', { objectId: target.objectId }).catch(() => {});
+  }
 }
+
+async function openDatePicker(event) {
+  const { x, y } = point(event);
+  const { clientX, clientY } = event;
+  const generation = screen.generation;
+  let objectId;
+  try {
+    const { result } = await screen.call('Runtime.evaluate', {
+      expression: `(() => {
+        const field = document.activeElement;
+        return field.matches('input[type=date]:enabled:not([readonly])') &&
+          field.contains(document.elementFromPoint(${x}, ${y})) ? field : null;
+      })()`,
+    });
+    objectId = result.objectId;
+    if (!objectId || generation !== screen.generation || document.activeElement !== canvas) return;
+    const { result: { value: field } } = await screen.call('Runtime.callFunctionOn', {
+      objectId,
+      functionDeclaration: `function () {
+        return { value: this.value, min: this.min, max: this.max, step: this.step, open: this.matches(':open') };
+      }`,
+      returnByValue: true,
+    });
+    if (generation !== screen.generation || document.activeElement !== canvas || !field) return;
+    if (field.open) {
+      const escape = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
+      void screen.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...escape }).catch(() => {});
+      void screen.call('Input.dispatchKeyEvent', { type: 'keyUp', ...escape }).catch(() => {});
+    }
+    closeDatePicker();
+    dateTarget = { objectId, generation };
+    for (const name of ['value', 'min', 'max', 'step']) dateValue[name] = field[name];
+    datePicker.style.left = Math.max(8, Math.min(clientX, window.innerWidth - 300)) + 'px';
+    datePicker.style.top = Math.max(8, Math.min(clientY + 8, window.innerHeight - 64)) + 'px';
+    datePicker.showPopover();
+    dateValue.focus();
+    try { dateValue.showPicker(); } catch { /* The visible date input can also open its picker directly. */ }
+  } catch { /* The page navigated or disconnected. */ }
+  finally {
+    if (objectId && generation === screen.generation && dateTarget?.objectId !== objectId) {
+      void screen.call('Runtime.releaseObject', { objectId }).catch(() => {});
+    }
+  }
+}
+
+datePicker.addEventListener('toggle', () => {
+  if (!datePicker.matches(':popover-open')) closeDatePicker();
+});
+el('date-cancel').onclick = () => { closeDatePicker(); canvas.focus(); };
+datePicker.addEventListener('submit', async event => {
+  event.preventDefault();
+  const target = dateTarget;
+  if (!target) return;
+  try {
+    const { result } = await screen.call('Runtime.callFunctionOn', {
+      objectId: target.objectId,
+      functionDeclaration: `function (value) {
+        if (!this.isConnected || !this.matches('input[type=date]:enabled:not([readonly])')) return false;
+        if (this.value === value) return true;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(this, value);
+        this.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        this.dispatchEvent(new Event('change', { bubbles: true }));
+        return this.value === value;
+      }`,
+      arguments: [{ value: dateValue.value }],
+      returnByValue: true,
+    });
+    if (dateTarget !== target) return;
+    if (!result.value) throw new Error('Date rejected.');
+    closeDatePicker();
+    canvas.focus();
+  } catch {
+    if (dateTarget === target) {
+      closeDatePicker();
+      message.textContent = 'Could not set the date on this page.';
+    }
+  }
+});
 
 let cursorTimer = 0;
 async function updateCursor(event) {
@@ -421,152 +464,20 @@ async function updateCursor(event) {
   } catch { /* Page busy. */ }
 }
 
-// Touch: a drag scrolls the page and a tap clicks. Without this the browser
-// claims the gesture for its own scrolling and cancels the pointer.
-const touch = { id: undefined, x: 0, y: 0, startX: 0, startY: 0, moved: false, velocity: 0, at: 0, glide: 0 };
-function wheel(event, deltaY, deltaX = 0) {
-  motion();
-  void screen.call('Input.dispatchMouseEvent', {
-    type: 'mouseWheel', ...point(event), deltaX, deltaY,
-  }).catch(() => {});
-}
-function touchDown(event) {
-  cancelAnimationFrame(touch.glide);
-  canvas.setPointerCapture(event.pointerId);
-  Object.assign(touch, { id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false, velocity: 0, at: performance.now() });
-}
-function touchMove(event) {
-  if (event.pointerId !== touch.id) return;
-  const dx = touch.x - event.clientX;
-  const dy = touch.y - event.clientY;
-  if (!touch.moved && Math.hypot(event.clientX - touch.startX, event.clientY - touch.startY) < 8) return;
-  touch.moved = true;
-  const now = performance.now();
-  touch.velocity = dy / Math.max(now - touch.at, 1);
-  touch.at = now;
-  touch.x = event.clientX;
-  touch.y = event.clientY;
-  wheel(event, dy, dx);
-}
-function touchUp(event) {
-  if (event.pointerId !== touch.id) return;
-  touch.id = undefined;
-  if (!touch.moved) {
-    canvas.focus();
-    const tap = { clientX: event.clientX, clientY: event.clientY, button: 0, detail: 1 };
-    mouse('mouseMoved', { ...tap, buttons: 0 });
-    mouse('mousePressed', { ...tap, buttons: 1 });
-    mouse('mouseReleased', { ...tap, buttons: 0 });
-    return;
-  }
-  // Let the page coast after a flick.
-  let velocity = performance.now() - touch.at < 80 ? touch.velocity : 0;
-  let last = performance.now();
-  const coast = time => {
-    velocity *= Math.pow(0.995, time - last);
-    if (Math.abs(velocity) < 0.03) return;
-    wheel(event, velocity * (time - last));
-    last = time;
-    touch.glide = requestAnimationFrame(coast);
-  };
-  touch.glide = requestAnimationFrame(coast);
-}
-canvas.addEventListener('pointercancel', event => { if (event.pointerId === touch.id) touch.id = undefined; });
-
-canvas.addEventListener('pointerdown', event => {
-  if (event.pointerType === 'touch') return touchDown(event);
-  if (event.button === 2) return;
-  canvas.focus();
-  canvas.setPointerCapture(event.pointerId);
-  flushMove();
-  mouse('mousePressed', event);
-});
-canvas.addEventListener('pointerup', event => {
-  if (event.pointerType === 'touch') return touchUp(event);
-  if (event.button === 2) return;
-  if (event.button === 1 || event.button === 0 && (mac ? event.metaKey : event.ctrlKey)) {
-    linkOpenedAt = Date.now();
-    for (const delay of [250, 700, 1500]) setTimeout(() => void refresh().catch(() => {}), delay);
-  }
-  flushMove();
-  mouse('mouseReleased', event);
-});
-// Moves are coalesced to one per display frame so a click never waits
-// behind a backlog of them.
-let pendingMove;
-function flushMove() {
-  if (!pendingMove) return;
-  const event = pendingMove;
-  pendingMove = undefined;
-  mouse('mouseMoved', event);
-  if (!event.buttons) void updateCursor(event);
-}
-canvas.addEventListener('pointermove', event => {
-  if (event.pointerType === 'touch') return touchMove(event);
-  if (!pendingMove) requestAnimationFrame(flushMove);
-  pendingMove = event;
-});
-// Chromium's native context menu would open in the hidden window.
-canvas.addEventListener('contextmenu', event => event.preventDefault());
-canvas.addEventListener('wheel', event => {
-  event.preventDefault();
-  motion();
-  const unit = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? canvas.clientHeight : 1;
-  void screen.call('Input.dispatchMouseEvent', {
-    type: 'mouseWheel', ...point(event), deltaX: event.deltaX * unit, deltaY: event.deltaY * unit,
-  }).catch(() => {});
-}, { passive: false });
-
-const textKeys = { Enter: '\r', Tab: '\t' };
-function key(type, event) {
-  if (type === 'keyDown' && scrollKeys.has(event.key)) motion();
-  const command = event.ctrlKey || event.metaKey;
-  const text = !command && (event.key.length === 1 ? event.key : textKeys[event.key]);
-  void screen.call('Input.dispatchKeyEvent', {
-    type: type === 'keyDown' && !text ? 'rawKeyDown' : type,
-    modifiers: modifiers(event),
-    key: event.key,
-    code: event.code,
-    windowsVirtualKeyCode: event.keyCode,
-    ...(type === 'keyDown' && text && { text, unmodifiedText: text }),
-    autoRepeat: event.repeat,
-  }).catch(() => {});
-}
-canvas.addEventListener('keydown', event => {
-  const command = mac ? event.metaKey : event.ctrlKey;
-  if (command && event.code === 'KeyL') { event.preventDefault(); address.focus(); address.select(); return; }
-  if (command && event.code === 'KeyR') { event.preventDefault(); el('reload').click(); return; }
-  if (command && event.code === 'BracketLeft') { event.preventDefault(); el('back').click(); return; }
-  if (command && event.code === 'BracketRight') { event.preventDefault(); el('forward').click(); return; }
-  // Paste arrives through the paste event with the user's clipboard.
-  if (command && event.code === 'KeyV') return;
-  if (event.isComposing) return;
-  event.preventDefault();
-  key('keyDown', event);
-});
-canvas.addEventListener('keyup', event => {
-  if (event.isComposing) return;
-  event.preventDefault();
-  key('keyUp', event);
-});
-canvas.addEventListener('paste', event => {
-  event.preventDefault();
-  const text = event.clipboardData?.getData('text/plain');
-  if (text) void screen.call('Input.insertText', { text }).catch(() => {});
-});
-canvas.addEventListener('compositionend', event => {
-  if (event.data) void screen.call('Input.insertText', { text: event.data }).catch(() => {});
-});
-// Copy and cut read the page selection into the user's clipboard.
-canvas.addEventListener('keydown', async event => {
-  if (!(mac ? event.metaKey : event.ctrlKey) || !['KeyC', 'KeyX'].includes(event.code)) return;
-  try {
-    const { result } = await screen.call('Runtime.evaluate', {
-      expression: `(() => { const node = document.activeElement; if (node && 'selectionStart' in node && node.value) return node.value.slice(node.selectionStart, node.selectionEnd); return String(getSelection()); })()`,
-      returnByValue: true,
-    });
-    if (result.value) await navigator.clipboard.writeText(result.value);
-  } catch { message.textContent = 'Copy is unavailable in this view.'; }
+input = connectCanvasInput({
+  canvas,
+  screen,
+  point,
+  modifiers,
+  mac,
+  address,
+  reload: el('reload'),
+  back: el('back'),
+  forward: el('forward'),
+  openDatePicker,
+  updateCursor,
+  onLinkOpened: () => { linkOpenedAt = Date.now(); },
+  onCopyError: () => { message.textContent = 'Copy is unavailable in this view.'; },
 });
 
 function hostOf(url) {
@@ -587,35 +498,65 @@ function tabIcon(page) {
   return dot;
 }
 
+const tabRows = new Map();
+
+function createTabRow(id) {
+  const row = document.createElement('div');
+  const tab = document.createElement('button');
+  tab.type = 'button';
+  tab.role = 'tab';
+  tab.className = 'title';
+  tab.onclick = () => perform('activate', id);
+
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'icon close';
+  close.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  close.onclick = () => perform('close', id);
+  row.append(tabIcon({}), tab, close);
+  return { row, tab, close, favicon: '' };
+}
+
+function renderTabs() {
+  const list = el('tabs');
+  const current = new Set(pages.map(page => page.id));
+  for (const [id, { row }] of tabRows) {
+    if (current.has(id)) continue;
+    row.remove();
+    tabRows.delete(id);
+  }
+  // Keep buttons mounted during focus changes and tab updates. Replacing a
+  // pressed button before pointerup prevents the browser from firing click.
+  let next = list.firstElementChild;
+  for (const page of pages) {
+    let entry = tabRows.get(page.id);
+    if (!entry) {
+      entry = createTabRow(page.id);
+      tabRows.set(page.id, entry);
+    }
+    const { row, tab, close } = entry;
+    const selected = page.id === active;
+    row.className = selected ? 'tab active' : 'tab';
+    tab.ariaSelected = String(selected);
+    const title = page.url === 'about:blank' ? 'New tab' : page.title || hostOf(page.url);
+    if (tab.textContent !== title) {
+      tab.textContent = title;
+      tab.title = title;
+      close.ariaLabel = 'Close ' + title;
+    }
+    const favicon = page.favicon || '';
+    if (entry.favicon !== favicon) {
+      entry.favicon = favicon;
+      row.firstElementChild.replaceWith(tabIcon(page));
+    }
+    if (row !== next) list.insertBefore(row, next);
+    next = row.nextElementSibling;
+  }
+}
+
 function render() {
   const selected = pages.find(page => page.id === active);
-  const list = el('tabs');
-  const focused = document.activeElement?.dataset.tabKey;
-  const offset = list.scrollLeft;
-  list.replaceChildren(...pages.map(page => {
-    const row = document.createElement('div');
-    row.className = page.id === active ? 'tab active' : 'tab';
-    const tab = document.createElement('button');
-    tab.type = 'button';
-    tab.role = 'tab';
-    tab.className = 'title';
-    tab.dataset.tabKey = page.id;
-    tab.ariaSelected = String(page.id === active);
-    tab.textContent = page.url === 'about:blank' ? 'New tab' : page.title || hostOf(page.url);
-    tab.title = tab.textContent;
-    tab.onclick = () => perform('activate', page.id);
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'icon close';
-    close.dataset.tabKey = 'close-' + page.id;
-    close.ariaLabel = 'Close ' + tab.textContent;
-    close.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-    close.onclick = () => perform('close', page.id);
-    row.append(tabIcon(page), tab, close);
-    return row;
-  }));
-  list.scrollLeft = offset;
-  if (focused) [...list.querySelectorAll('button')].find(item => item.dataset.tabKey === focused)?.focus();
+  renderTabs();
   const blank = !selected || selected.url === 'about:blank';
   if (document.activeElement !== address) address.value = blank ? '' : hostOf(selected.url);
   el('site-icon').hidden = blank || !selected.favicon;
@@ -630,7 +571,12 @@ function render() {
 async function refresh() {
   const version = ++refreshVersion;
   const current = await api('tabs');
-  if (disposed || !connected || version !== refreshVersion) return;
+  if (version === refreshVersion) updateTabs(current);
+}
+
+function updateTabs(current) {
+  if (!connected) return;
+  ++refreshVersion;
   const previous = active;
   let frontmost = current[0]?.id;
   const added = known.size ? current.filter(page => !known.has(page.id)).map(page => page.id) : [];
@@ -642,7 +588,10 @@ async function refresh() {
     // Chromium lists any new tab first for a moment, even one opened in the
     // background; it only takes over if it is still frontmost next time.
     frontmost = previous;
-    setTimeout(() => void refresh().catch(() => {}), 600);
+    clearTimeout(frontmostTimer);
+    frontmostTimer = setTimeout(() => {
+      if (connected && visible) void refresh().catch(() => {});
+    }, 600);
   }
   if (pinned && Date.now() < pinned.until && current.some(page => page.id === pinned.id)) frontmost = pinned.id;
   active = frontmost;
@@ -656,29 +605,59 @@ async function refresh() {
   }
 }
 
-async function connect() {
-  connected = false;
-  screen.detach();
-  el('connect').hidden = true;
-  el('welcome').hidden = false;
-  el('welcome-text').textContent = 'Connecting to the browser…';
+function showConnection(label, detail, retry = false) {
+  setStatus?.({ label, active: connected });
+  el('welcome').hidden = connected;
+  el('welcome-text').textContent = detail;
+  el('connect').hidden = !retry;
+  render();
+}
+
+async function startBrowser(connection) {
   try {
-    await api('action', { action: 'start' });
-    if (disposed) return;
+    await connection.rpc('action', { action: 'start' });
+    const current = await connection.rpc('tabs');
+    if (connection !== link || !connection.open) return;
     connected = true;
-    setStatus?.({ label: 'Connected', active: true });
-    el('welcome').hidden = true;
-    message.textContent = '';
-    await refresh();
-    render();
+    updateTabs(current);
+    showConnection('Connected', '');
     if (!pages.length) await perform('new');
   } catch (error) {
-    connected = false;
-    setStatus?.({ label: 'Not connected', active: false });
-    el('welcome-text').textContent = error.message;
-    el('connect').hidden = false;
-    render();
+    if (connection !== link || !connection.open) return;
+    showConnection('Not connected', error.message, true);
   }
+}
+
+function connect() {
+  link?.close();
+  link = openLink({
+    onState(state, error) {
+      if (state === 'open') return;
+      connected = false;
+      ++refreshVersion;
+      screen.reset();
+      screen.lowBandwidth = true;
+      screen.fastSamples = 0;
+      if (state === 'error') showConnection('Reconnecting', error.message, true);
+      else if (state === 'reconnecting') showConnection('Reconnecting', 'Reconnecting to the browser…', true);
+      else showConnection('Connecting', 'Connecting to the browser…');
+    },
+    onOpen: () => void startBrowser(link),
+    onTabs: (current, down) => {
+      if (!connected) return;
+      if (down) {
+        connected = false;
+        screen.reset();
+        showConnection('Not connected', 'Chromium is offline.', true);
+      } else updateTabs(current);
+    },
+    onAttached: (id, error) => screen.onAttached(id, error),
+    onDetached: id => { if (id === screen.id) screen.reset(); },
+    onCdp: event => { if (screen.attached) screen.receive(event); },
+    onFrame: bytes => { if (screen.attached) void draw(bytes); },
+    onLink: ackMs => screen.measureLink(ackMs),
+    onAgentCursor: event => agentCursor.move(event),
+  });
 }
 
 async function perform(action, id = active, value) {
@@ -687,7 +666,7 @@ async function perform(action, id = active, value) {
     message.textContent = '';
     // A tab the user asked for is theirs to see at once.
     if (result.id) known.add(result.id);
-    await refresh();
+    if (['new', 'activate', 'close'].includes(action)) await refresh();
     return result;
   } catch (error) {
     message.textContent = error.message;
@@ -820,19 +799,17 @@ root.addEventListener('keydown', event => {
   if (event.key === 'Escape') { el('menu').open = false; el('ports').open = false; showPanel(); }
 });
 render();
-void connect();
-const refreshTimer = setInterval(() => {
-  if (connected && visible) void refresh().catch(error => { message.textContent = error.message; });
-}, 1200);
+connect();
 
 return () => {
-  disposed = true;
-  clearInterval(refreshTimer);
+  connected = false;
+  link.close();
+  clearTimeout(frontmostTimer);
   clearTimeout(resizeTimer);
-  clearTimeout(settleTimer);
   sizeObserver.disconnect();
   document.removeEventListener('visibilitychange', onVisibility);
   screen.detach();
+  input.dispose();
   host.replaceChildren();
 };
 }

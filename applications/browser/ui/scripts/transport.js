@@ -1,15 +1,23 @@
-import { createPipeFactory } from "./pipe.js";
+import { Link, socketUrl } from "./link.js";
 
 /**
- * The viewer's two ways to reach the browser service: JSON calls and a live
- * DevTools session. Both go through the application's backend routes for one
- * project, so they carry Remote's own session and membership checks.
+ * Opens the viewer's link for one project. The socket is Remote's own relay
+ * (`/api/projects/<project>/applications/<install>/socket`), which applies
+ * Remote's session and membership checks; the ticket, minted by this
+ * application's backend, is what the service itself verifies.
  */
-export function createTransport(backend, projectId) {
+export function createLinkFactory(backend, projectId, deviceId, onContext) {
   const target = { projectId };
-  return {
-    /** A JSON call: GET without data, POST with it. */
-    api: (path, data) => backend.call(path, data === undefined ? { ...target } : { method: "POST", body: data, ...target }),
-    openPipe: createPipeFactory(backend, target),
-  };
+  return (handlers) =>
+    new Link(
+      {
+        ticket: async () => {
+          const { ticket, context } = await backend.call("ticket", { ...target, query: { device: deviceId } });
+          onContext(context);
+          return ticket;
+        },
+        url: socketUrl(backend.url("ticket", target), window.location.origin),
+      },
+      handlers,
+    );
 }

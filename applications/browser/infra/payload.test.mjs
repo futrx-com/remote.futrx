@@ -11,7 +11,10 @@ test("shipped installer payload matches the reviewable source files", () => {
     "infra/browser-up.sh",
     "infra/cli.mjs",
     "infra/open-url.mjs",
+    "infra/screenshot.mjs",
     "infra/server.mjs",
+    "infra/websocket.mjs",
+    "infra/http_api.mjs",
   ]);
   for (const entry of entries) {
     const packed = execFileSync("tar", ["-xOzf", payload, entry]);

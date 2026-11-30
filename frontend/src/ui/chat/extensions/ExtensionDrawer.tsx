@@ -11,6 +11,7 @@ import type {
 } from "../../../models/extension";
 import { EXTENSION_DRAWER_WIDTH } from "../../../config/extensions";
 import { extensionDrawerState } from "../../../state/hooks/chat/extensionDrawerState";
+import { browserDeviceId } from "../../../services/browser/browserDeviceService";
 import { Loader, X } from "../../primitives/icons";
 import { ExtensionDrawerResizeHandle } from "./ExtensionDrawerResizeHandle";
 
@@ -62,6 +63,7 @@ export function ExtensionDrawer({
         chatId,
         projectId,
         cwd,
+        browserDeviceId: browserDeviceId() ?? "",
         setStatus: (next) => {
           if (!disposed) setStatus(next ? { label: next.label, active: next.active } : null);
         },

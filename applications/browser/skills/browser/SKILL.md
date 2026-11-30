@@ -3,7 +3,7 @@ name: browser
 description: Use the shared Chromium browser for this project. Open pages, click with a visible agent cursor, fill fields, read page text, take screenshots, and work inside sites the user has logged in to (Facebook, dashboards, admin panels). Use when asked to go to a site, check a page, click something, fill a form, test a localhost dev server, or act in the user's logged-in browser session.
 ---
 
-Drive the browser with the `browser` command. It controls the same Chromium the user watches in the Browser drawer, and the user sees an "Agent" cursor move, click and type.
+Drive the browser with the `browser` command. It controls tabs in the user’s Browser context. The Browser drawer shows an “Agent” cursor for clicks.
 
 ## Commands
 
@@ -16,21 +16,21 @@ browser --tab ID click --text "Log in"   (or --selector CSS, or X Y)
 browser --tab ID fill --text "Search" -- some words
 browser --tab ID type "text"          type into the focused element
 browser --tab ID key Enter            Enter Tab Escape Backspace Arrow* PageDown ...
-browser --tab ID scroll 600
-browser --tab ID text                 visible page text
-browser --tab ID screenshot FILE      then Read the PNG
+browser --tab ID scroll 600 [X Y]
+browser --tab ID text                 visible page text when needed
+browser --tab ID screenshot          save a viewport PNG to /tmp/browser/
+browser --tab ID --screenshot click --text "Sign in"
+browser --tab ID --screenshot fill --selector 'input[type=date]' -- 2000-01-02
 ```
-
-Always pass `--tab ID` with the id printed by `open`. Without it the command acts on the first tab, which may be one the user is using.
 
 ## How to work
 
-1. Open your own tab with `open`. Do not navigate or close tabs you did not open unless the user asked.
-2. Look before you act: run `text` or `screenshot`, then `elements`. Pick targets from what is on the page, not from guesses.
-3. After every click or fill that matters, check the result with `text` or `screenshot`. Do not report a step as done without checking it.
-4. Prefer `--text` or `--selector` over raw coordinates. Use coordinates only when the page has no usable labels.
-5. If an action fails twice, stop and tell the user what you saw. Do not retry blindly or try workarounds.
-6. `localhost` in the browser is this project's own servers, so use `http://localhost:PORT` for dev servers.
+1. Run `browser tabs` once in the current chat turn, even if it failed on an earlier turn. Remote binds the sender’s Browser context separately for each turn. If you already tried an unsupported command such as `browser contexts`, run `browser tabs` before reporting a problem. If the context is unavailable, ask the user to open the Browser drawer on the device they sent the message from. For terminal or background runs without a bound context, use `browser --context ID tabs` if the command asks you to choose one. If the user refers to a page they already have open, use the existing tab. Open a tab only when the requested page needs one. Pass its ID with `--tab ID`.
+2. Take a screenshot and open the returned PNG with your image-reading tool when you need to see the page. The screenshot uses viewport CSS pixels, so you can click the pictured coordinates if your image viewer shows the original size or you account for its scaling. Use a fresh image after scrolling or layout changes.
+3. If the user gave a clear button or link name, try that exact label directly with `--screenshot click --text`. The command performs the action and takes a screenshot in one call. Inspect the result before making another change. If the action completed and only the capture failed, take a standalone screenshot. Use `elements` or `text` only when you need additional details.
+4. Fill only fields the user requested, and use `YYYY-MM-DD` for date inputs. Verify the result visually or from the field value before reporting it. If a target is ambiguous or the action fails, inspect the current screenshot before a targeted retry. Stop after two failed attempts at the same action.
+5. Stop when the requested action is verified. A request to click Sign in ends when the sign-in screen opens.
+6. `localhost` in the browser refers to the project container.
 
 ## Logged-in sites
 
@@ -61,4 +61,4 @@ Close tabs you opened for a one-off check. Leave the user's tabs as they were. R
 
 - "Chromium is not running": ask the user to open the Browser drawer once, or run `/opt/remote-browser/browser-up.sh start`. If it still fails, read `/workspace/.browser/browser.log`.
 - `browser: command not found`: the Browser application is not installed in this project.
-- Clicks land in the wrong place: run `screenshot` and `elements` again. The page layout may have changed after scrolling or resizing the drawer.
+- Clicks land in the wrong place: capture a fresh screenshot and check the target. The page layout may have changed after scrolling or resizing the drawer.

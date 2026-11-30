@@ -1,12 +1,13 @@
 {
   "id": "browser",
   "name": "Browser",
-  "description": "Browse in the Chromium session shared with agents in this project.",
+  "description": "Browse in your own Chromium context and let agents act in it.",
   "category": "development",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "icon": "globe",
   "scopes": [
-    "project"
+    "project",
+    "global"
   ],
   "uninstall": "infra/uninstall.sh",
   "env": [
@@ -33,6 +34,9 @@
         "encoding": "base64"
       }
     ]
+  },
+  "socket": {
+    "port": 8856
   },
   "backend": {
     "background": true,

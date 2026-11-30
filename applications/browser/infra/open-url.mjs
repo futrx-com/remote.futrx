@@ -1,12 +1,8 @@
 #!/usr/bin/node
-try {
-  const url = new URL(process.argv[2]);
-  if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Expected an HTTP or HTTPS URL.');
-  const response = await fetch('http://127.0.0.1:9222/json/new?' + encodeURIComponent(url.href), {
-    method: 'PUT', signal: AbortSignal.timeout(5000),
-  });
-  if (!response.ok) throw new Error('Chromium could not open the link.');
-} catch (error) {
-  console.error(error.message === 'fetch failed' ? 'Open the Browser drawer first.' : error.message);
-  process.exitCode = 1;
-}
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('./cli.mjs', import.meta.url));
+const { status, error } = spawnSync(process.execPath, [cli, 'open', ...process.argv.slice(2)], { stdio: 'inherit' });
+if (error) console.error(error.message);
+process.exitCode = status ?? 1;

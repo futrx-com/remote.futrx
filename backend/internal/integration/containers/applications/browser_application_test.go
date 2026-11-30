@@ -29,7 +29,7 @@ func TestBrowserApplicationInstallScriptStagesItsFiles(t *testing.T) {
 		t.Fatalf("run staging: %v\n%s", err, output)
 	}
 	staged := strings.Fields(string(output))
-	for _, want := range []string{"browser-up.sh", "cli.mjs", "open-url.mjs", "server.mjs"} {
+	for _, want := range []string{"browser-up.sh", "cli.mjs", "open-url.mjs", "screenshot.mjs", "server.mjs"} {
 		found := false
 		for _, name := range staged {
 			if name == want {
