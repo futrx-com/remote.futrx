@@ -25,7 +25,7 @@ var (
 	ErrNoSession      = errors.New("no login session in progress - call /api/claude/login/start first")
 	ErrClaudeNotFound = errors.New("claude CLI not found on PATH - install it first")
 
-	claudeAuthURLRE = regexp.MustCompile(`https://claude\.com/cai/oauth/authorize\?[^\s]+`)
+	claudeAuthURLRE = regexp.MustCompile(`https://(?:claude\.ai|claude\.com/cai)/oauth/authorize\?[^[:space:][:cntrl:]]+`)
 )
 
 type AuthStatus = agentauth.CodeStatus
@@ -65,12 +65,8 @@ func NewAuth(vault *agentauth.AccountVault) (*Auth, error) {
 			PTYStart: func(err error) error {
 				return fmt.Errorf("pty start: %w", err)
 			},
-			URLReadTimeout: func(wait time.Duration, output string) error {
-				return fmt.Errorf(
-					"did not see Anthropic OAuth URL within %s; first 500 bytes of claude output: %s",
-					wait,
-					output,
-				)
+			URLReadTimeout: func(wait time.Duration, _ string) error {
+				return fmt.Errorf("Claude did not provide a recognized sign-in link within %s. Start sign-in again", wait)
 			},
 			ExitBeforeURL: func(err error, output string) error {
 				message := "claude exited before printing OAuth URL"

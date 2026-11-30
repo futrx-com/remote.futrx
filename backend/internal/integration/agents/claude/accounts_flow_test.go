@@ -21,7 +21,8 @@ import (
 const fakeClaudeLogin = `
 if [ "$1 $2" = "auth login" ]; then
   printf 'Opening browser to sign in...\n'
-  printf "If the browser didn't open, visit: \033]8;;https://claude.com/cai/oauth/authorize?code=true&state=test\007https://claude.com/cai/oauth/authorize?code=true&state=test\033]8;;\007\n"
+  url='https://claude.ai/oauth/authorize?z-test-token'
+  printf 'Visit: \033]8;;%s\033\\%s\033]8;;\033\\\n' "$url" "$url"
   printf 'Paste code here if prompted > '
   if [ -n "$FAKE_CLAUDE_BROWSER_LOGIN" ]; then
     # The browser the CLI opened completed the login via its local callback.
@@ -87,7 +88,7 @@ func (h *claudeLoginHarness) login(t *testing.T, code, label, accountID string) 
 	if err != nil {
 		t.Fatalf("start account login: %v", err)
 	}
-	if !snapshot.Active || !snapshot.AwaitingCode || !strings.HasPrefix(snapshot.URL, "https://claude.com/cai/oauth/authorize") {
+	if !snapshot.Active || !snapshot.AwaitingCode || snapshot.URL != "https://claude.ai/oauth/authorize?z-test-token" {
 		t.Fatalf("login snapshot = %#v", snapshot)
 	}
 	root := h.pendingLoginRoot(t)

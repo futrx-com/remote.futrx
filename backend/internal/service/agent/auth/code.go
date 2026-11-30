@@ -470,15 +470,15 @@ func (s *CodeService) readLoginOutput(sess *codeLoginSession, urlFound chan<- st
 	buf := make([]byte, 4096)
 	for {
 		n, readErr := reader.Read(buf)
-		if n > 0 {
-			output := sess.AppendOutput(string(buf[:n]))
-			if sess.URL() == "" && s.config.URLPattern != nil {
-				if match := s.config.URLPattern.FindString(output); match != "" {
-					sess.SetURL(match)
-					select {
-					case urlFound <- match:
-					default:
-					}
+		output := sess.AppendOutput(string(buf[:n]))
+		if sess.URL() == "" && s.config.URLPattern != nil {
+			// A PTY read can end in the middle of the query string.
+			if loc := s.config.URLPattern.FindStringIndex(output); loc != nil && (loc[1] < len(output) || readErr != nil) {
+				match := output[loc[0]:loc[1]]
+				sess.SetURL(match)
+				select {
+				case urlFound <- match:
+				default:
 				}
 			}
 		}
