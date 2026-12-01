@@ -157,6 +157,7 @@ func WithConversationRuntime(runtime servicechat.ConversationRuntime) Option {
 }
 
 type Service struct {
+	handoffBudgets      handoffBudgets
 	conversationRuntime servicechat.ConversationRuntime
 	accountAccess       AccountAccess
 	store               servicechat.Repository
@@ -477,7 +478,7 @@ func (rnr *Service) runPromptAs(
 
 	// The handoff range was captured before this append, so the current user
 	// request is delivered exactly once and never inserted into history twice.
-	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, AccountID: meta.AccountID})
+	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, Model: meta.Model, AccountID: meta.AccountID})
 
 	ledger := ledgerRun{
 		runID:                ledgerRunID,
@@ -520,7 +521,7 @@ func (rnr *Service) runPromptAs(
 	}
 
 	err = rnr.runAttempt(ctx, attempt, prepared, emit)
-	if (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)) && resumeID != "" {
+	if (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable) || errors.Is(err, errHandoffNeedsFreshSession)) && resumeID != "" {
 		_, _ = rnr.store.Update(ctx, id, func(m *ChatMeta) {
 			clearSessionIDForProvider(m, providerID)
 			m.ForkPending = false

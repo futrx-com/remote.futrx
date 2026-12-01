@@ -148,7 +148,37 @@ func (c *Service) List(ctx context.Context, query ListQuery) ([]harness.Capabili
 		scope = harnessmodule.ScopeProject
 	}
 
-	if !query.Refresh {
+	return c.listScope(ctx, containerName, flightKey, scope, query.Refresh)
+}
+
+// HandoffBudget reads the same cached catalog as the model selector. The
+// runner has already authorized the chat and resolves its container itself.
+func (c *Service) HandoffBudget(ctx context.Context, projectID, container string, provider harness.ProviderID, model string) (int, error) {
+	scope, key := harnessmodule.ScopeHost, "host"
+	if projectID != "" {
+		if container == "" {
+			return 0, errors.New("project container unavailable for model discovery")
+		}
+		scope, key = harnessmodule.ScopeProject, "project:"+projectID+":"+container
+	}
+	catalogs, err := c.listScope(ctx, container, key, scope, false)
+	if err != nil {
+		return 0, err
+	}
+	for _, caps := range catalogs {
+		if caps.Provider == provider {
+			for _, m := range caps.Models {
+				if m.ID == model {
+					return m.HandoffInputTokens, nil
+				}
+			}
+		}
+	}
+	return harness.HandoffBudgetTokens(0), nil
+}
+
+func (c *Service) listScope(ctx context.Context, containerName, flightKey string, scope harnessmodule.ExecutionScope, refresh bool) ([]harness.Capabilities, error) {
+	if !refresh {
 		if cached, ok := c.cache.load(flightKey); ok {
 			return cached, nil
 		}
@@ -157,7 +187,7 @@ func (c *Service) List(ctx context.Context, query ListQuery) ([]harness.Capabili
 	return c.flights.do(ctx, flightKey, func(discoveryCtx context.Context) ([]harness.Capabilities, error) {
 		// A catalog may have completed between the optimistic cache check and
 		// this caller becoming the flight leader.
-		if !query.Refresh {
+		if !refresh {
 			if cached, ok := c.cache.load(flightKey); ok {
 				return cached, nil
 			}
@@ -181,6 +211,9 @@ func (c *Service) List(ctx context.Context, query ListQuery) ([]harness.Capabili
 				)
 				caps.Provider = provider.ID()
 				c.decorate(&caps)
+				for i, m := range caps.Models {
+					caps.Models[i].HandoffInputTokens = harness.HandoffBudgetTokens(m.ContextWindowTokens)
+				}
 				if caps.Source == "" {
 					caps.Source = harness.CapabilitySourceFallback
 				}

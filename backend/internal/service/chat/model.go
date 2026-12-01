@@ -83,6 +83,7 @@ type Event struct {
 	KimiSessionID        string          `json:"kimiSessionId,omitempty"`
 	AntigravitySessionID string          `json:"antigravitySessionId,omitempty"`
 	Provider             Provider        `json:"provider,omitempty"`
+	Model                string          `json:"model,omitempty"`
 	AccountID            string          `json:"accountId,omitempty"`
 	Raw                  json.RawMessage `json:"raw,omitempty"`
 	Usage                json.RawMessage `json:"usage,omitempty"`

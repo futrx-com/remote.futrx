@@ -136,6 +136,9 @@ func (parser *appServerEventParser) turnCompleted(now int64, method string, raw 
 		return []harness.Event{parser.event(now, method, harness.EventRunCompleted, raw, func(event *harness.Event) {
 			event.Status = status
 			event.Usage = cloneRaw(parser.lastUsage)
+			if usage, ok := harness.ParseUsage(parser.lastUsage); ok && usage.InputTokens+usage.CacheReadTokens+usage.CacheWriteTokens > 0 {
+				event.ContextTokens = usage.TotalTokens()
+			}
 			event.NativeCheckpoint = strings.TrimSpace(params.Turn.ID)
 		})}
 	case "interrupted":

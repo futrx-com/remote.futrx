@@ -41,6 +41,7 @@ type appServerThreadRequest struct {
 }
 
 type appServerThreadParams struct {
+	Ephemeral      bool   `json:"ephemeral,omitempty"`
 	ApprovalPolicy string `json:"approvalPolicy"`
 	LastTurnID     string `json:"lastTurnId,omitempty"`
 	ExcludeTurns   bool   `json:"excludeTurns,omitempty"`

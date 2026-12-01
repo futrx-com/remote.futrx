@@ -311,3 +311,76 @@ func TestQAVerifierChecksMigratedHistoryAndUnchangedBackup(t *testing.T) {
 		t.Fatal("QA verifier accepted changed backup")
 	}
 }
+
+func TestMigrationPersistsSenderFieldsForHandoff(t *testing.T) {
+	for _, existing := range []bool{false, true} {
+		name := "new import"
+		if existing {
+			name = "completed SQLite without legacy files"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			root := t.TempDir()
+			const id = "abcd"
+			const user = `{"type":"user","turnId":"one","text":"old question"}`
+			legacyChat(t, root, id, `{"id":"abcd"}`, strings.Join([]string{
+				user,
+				`{"type":"assistant_text","turnId":"one","text":"answer"}`,
+				`{"type":"tool_use_start","turnId":"one","provider":"kimi","accountId":"other"}`,
+				`{"type":"complete","turnId":"one","provider":"claude","accountId":"alice","usage":{"model":"a"}}`,
+				`{"type":"user","turnId":"two","text":"unknown sender"}`,
+				`{"type":"complete","turnId":"two"}`,
+				`{"type":"user","turnId":"three","provider":"codex","model":"selected"}`,
+				`{"type":"complete","turnId":"three","provider":"codex","accountId":"bob","usage":{"model":"reported"}}`,
+			}, "\n")+"\n")
+			if _, err := Run(ctx, root, Options{BatchEvents: 1}); err != nil {
+				t.Fatal(err)
+			}
+			store, err := sqlitechat.New(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if existing {
+				// Reproduce a completed v2 installation predating this column.
+				if _, err := store.DB().Exec("ALTER TABLE events DROP COLUMN sender_fields"); err != nil {
+					t.Fatal(err)
+				}
+				if err := store.Close(); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.RemoveAll(filepath.Join(root, "chats")); err != nil {
+					t.Fatal(err)
+				}
+				for i := 0; i < 2; i++ {
+					result, err := Run(ctx, root, Options{})
+					if err != nil || !result.AlreadyComplete {
+						t.Fatalf("rerun %d: %+v, %v", i, result, err)
+					}
+				}
+				store, err = sqlitechat.New(root)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			defer store.Close()
+			var raw, canonical string
+			var patched int
+			if err := store.DB().QueryRow(`SELECT raw_json,payload_json,(SELECT count(*) FROM events WHERE sender_fields IS NOT NULL) FROM events WHERE seq=1`).Scan(&raw, &canonical, &patched); err != nil {
+				t.Fatal(err)
+			}
+			if raw != user || strings.Contains(canonical, "provider") || patched != 3 {
+				t.Fatalf("unexpected event or backfill count: %q, %q, %d", raw, canonical, patched)
+			}
+			prepared, err := store.PrepareRun(ctx, servicechat.RunPreparation{ChatID: id, RunID: "handoff", Provider: "codex"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			records := prepared.History.Records
+			if len(records) != 5 || records[0].Provider != "claude" || records[0].AccountID != "alice" || records[0].Model != "a" ||
+				records[1].Provider != "claude" || records[1].AccountID != "alice" || records[2].Provider != "kimi" ||
+				records[2].AccountID != "other" || records[3].Provider != "" || records[4].Model != "selected" || records[4].AccountID != "bob" {
+				t.Fatalf("unexpected portable history: %+v", records)
+			}
+		})
+	}
+}

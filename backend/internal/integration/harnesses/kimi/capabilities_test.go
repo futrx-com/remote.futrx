@@ -18,6 +18,7 @@ func TestParseCapabilitiesFromProviderJSON(t *testing.T) {
     "fast": {
       "provider": "custom",
       "model": "kimi-k2.5",
+      "max_context_size": 32768, "overrides":{"maxContextSize":24576},
       "displayName": "Kimi K2.5",
       "supportEfforts": ["low", "medium", "high"],
       "defaultEffort": "medium"
@@ -29,6 +30,9 @@ func TestParseCapabilitiesFromProviderJSON(t *testing.T) {
 	}
 	if len(caps.Models) != 3 || caps.Models[1].ID != "fast" || caps.Models[2].ID != "moonshot/kimi-k2" {
 		t.Fatalf("models = %+v", caps.Models)
+	}
+	if caps.Models[0].ContextWindowTokens != 24576 || caps.Models[1].ContextWindowTokens != 24576 {
+		t.Fatal("model context override lost")
 	}
 	if caps.Models[1].Label != "Kimi K2.5" || !caps.Models[1].ProviderDefault {
 		t.Fatalf("fast model = %+v", caps.Models[1])

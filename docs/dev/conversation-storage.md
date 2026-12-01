@@ -134,6 +134,13 @@ unfinished or uncertain delivery remains unsafe to resume. Historical attempt
 ledgers and composed prompt copies are deliberately removed; the pre-upgrade
 snapshot retains them if needed for investigation.
 
+During JSONL cutover and on the first offline upgrade of an existing SQLite
+store, `migrate-chats` fills missing sender metadata from a completion on the
+same branch and turn. The nullable `events.sender_fields` column stores the
+recovered fields alongside the byte-verified event. Existing sender fields
+take precedence. Turns without evidence keep their original metadata.
+Handoffs read the prepared event fields directly.
+
 ## Existing native sessions
 
 The migration keeps the native session of the chat's last selected provider
@@ -164,9 +171,47 @@ Kimi requires assistant output and its session resume hint; Antigravity exposes
 a completed `user_input` step and native conversation identity. These signals
 are not a universal guarantee of native filesystem fsync. Failed, interrupted
 or uncertain runs leave the mapping unsafe and start fresh on the next attempt.
-History is never silently truncated or summarized by Remote. Kimi's current
-argument transport rejects inputs above 120 KiB before launch; other harness
-or model limits can also reject large history transfers.
+On a harness switch, Remote delivers the complete missing range when the
+destination can accept it. Otherwise the outgoing harness summarizes that range
+in a separate text-generation turn under its original account and model selection.
+Older records can use the sender default. Native commands such as Codex
+`thread/compact/start` operate on a native thread. The separate turn can produce
+portable text for an arbitrary retained range. SQLite retains the original records.
+
+The model catalog exposes `contextWindowTokens` when known and
+`handoffInputTokens` for every selection. Remote reserves a quarter of the
+advertised window for instructions, tools and output. An unknown window gets
+a 4,096-token input allowance. The receiver budget includes the serialized
+history, the current request and, for resumed sessions, the occupied context.
+Codex and MiniMax report their last inference usage. Claude supplies usage on
+the last main-thread assistant message. When no such measurement is recorded,
+Remote estimates the retained portable prefix, which can differ from the
+native thread after compaction. If the receiver has too little space for a
+summary, Remote can start it fresh using the full retained branch.
+
+Remote estimates new text with the model's known tiktoken encoding or
+`o200k_base` as a fallback. Counts may differ from the provider's tokenizer,
+especially for non-OpenAI models. The sender reads consecutive token-budgeted
+excerpts and the receiver checks the final serialized input. Kimi also has a
+120 KiB single-argument transport ceiling, independent of its model window.
+
+The upstream references describe the units and when native compaction triggers.
+Codex exposes a token threshold, which also applies to Remote's Codex-based
+MiniMax adapter. Claude Code exposes a per-model auto-compact window.
+[Codex configuration](https://developers.openai.com/codex/config-reference/)
+and [Claude Code model configuration](https://code.claude.com/docs/en/model-config#set-the-auto-compact-window).
+
+Kimi combines reported token usage with local estimates. Antigravity tracks
+context in tokens and compacts older turns as its window fills.
+[Kimi token counting](https://moonshotai.github.io/kimi-code/en/configuration/config-files.html#token-counting)
+and [Antigravity context windows](https://antigravity.google/docs/learn/context-and-tokens/).
+
+Long histories are processed in order with bounded sender prompts carrying the
+previous summary forward. Compaction uses additional sender turns and can lose
+detail. The current request is sent only to the destination. If summarization
+fails, is cancelled, or exceeds its budget, the destination does not run and
+its delivery bookmark does not advance.
+
 
 ## Native forks and rewinds
 

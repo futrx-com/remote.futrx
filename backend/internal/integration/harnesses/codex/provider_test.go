@@ -99,6 +99,15 @@ func TestArgsUseCodexAppServer(t *testing.T) {
 	}
 }
 
+func TestSummaryLaunchConfig(t *testing.T) {
+	provider := newTestProvider(nil, provisioning.ContainerDependencies{})
+	args := provider.args(harness.RunRequest{SummaryOnly: true, EnableBrowser: true})
+	want := []string{"app-server", "-c", "mcp_servers={}", "-c", "features.shell_tool=false", "-c", "features.unified_exec=false", "-c", "features.apps=false", "-c", "features.hooks=false", "-c", "features.multi_agent=false", "-c", `web_search="disabled"`}
+	if !slices.Equal(args, want) {
+		t.Fatalf("summary launch: %q", args)
+	}
+}
+
 func TestCodexEnvStripsOpenAIAPIKey(t *testing.T) {
 	env := codexEnv([]string{
 		"HOME=/root",

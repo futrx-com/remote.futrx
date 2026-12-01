@@ -14,6 +14,7 @@ import (
 // One entry per provider/account describes only the current branch's resumable
 // native session. Attempts and delivered prompts are not separate stored history.
 type sessionState struct {
+	ContextTokens        int64  `json:"contextTokens,omitempty"`
 	NativeSessionID      string `json:"nativeSessionId,omitempty"`
 	NativeConversationID string `json:"nativeConversationId,omitempty"`
 	ForkFromSessionID    string `json:"forkFromSessionId,omitempty"`
@@ -82,11 +83,16 @@ func (s *Store) PrepareRun(ctx context.Context, input chat.RunPreparation) (chat
 		return chat.PreparedRun{}, err
 	}
 	events, err := readPortableHistoryRange(ctx, s.db, prepared.History.BranchID, prepared.History.AfterSeq, prepared.History.ThroughSeq)
+	prepared.History.Records = chat.ConversationRecords(events)
+	if err == nil && len(prepared.History.Records) > 0 && prepared.History.AfterSeq > 0 && prepared.ContextTokens == 0 {
+		var prefix []chat.Event
+		prefix, err = readPortableHistoryRange(ctx, s.db, prepared.History.BranchID, 0, prepared.History.AfterSeq)
+		prepared.RetainedRecords = chat.ConversationRecords(prefix)
+	}
 	if err != nil {
 		finishErr := s.FinishRun(context.WithoutCancel(ctx), prepared.RunReference, chat.RunOutcome{Status: "failed"})
 		return chat.PreparedRun{}, errors.Join(err, finishErr)
 	}
-	prepared.History.Records = chat.ConversationRecords(events)
 	return prepared, nil
 }
 
@@ -128,7 +134,7 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 			if saved.Cursor != "" {
 				checkpoint = saved.Cursor
 				session = sessionState{NativeSessionID: saved.SessionID, NativeConversationID: saved.ConversationID,
-					HistoryThroughSeq: saved.ThroughSeq, State: "ready", ForkFromSessionID: saved.SessionID}
+					ContextTokens: saved.ContextTokens, HistoryThroughSeq: saved.ThroughSeq, State: "ready", ForkFromSessionID: saved.SessionID}
 			}
 		}
 	}
@@ -146,6 +152,7 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 	}
 	prepared := chat.PreparedRun{
 		RunReference:         chat.RunReference{ChatID: input.ChatID, BranchID: branch, RunID: input.RunID, Provider: input.Provider, AccountID: input.AccountID},
+		ContextTokens:        session.ContextTokens,
 		ResumeID:             session.NativeSessionID,
 		NativeCheckpoint:     checkpoint,
 		NativeConversationID: session.NativeConversationID,
@@ -239,6 +246,7 @@ func (s *Store) FinishRun(ctx context.Context, run chat.RunReference, outcome ch
 			session.NativeSessionID = outcome.NativeSessionID
 		}
 		if outcome.Status == "completed" && session.State == "accepted" && session.NativeSessionID != "" && session.NativeSessionID != session.ForkFromSessionID {
+			session.ContextTokens = outcome.ContextTokens
 			if outcome.NativeCheckpoint != "" {
 				var err error
 				tail, err = s.saveNativeCheckpoint(ctx, tx, run, *session, tail, outcome.NativeCheckpoint)
@@ -260,7 +268,9 @@ func (s *Store) FinishRun(ctx context.Context, run chat.RunReference, outcome ch
 // Select portable records before decoding. Provider telemetry/native-only rows
 // can dwarf the visible conversation and must not be read into the handoff.
 func readPortableHistoryRange(ctx context.Context, q sqlQuerier, branch string, after, through int64) ([]chat.Event, error) {
-	rows, err := q.QueryContext(ctx, lineageSQL+`SELECT e.seq,json_remove(e.payload_json,'$.raw','$.native')
+	rows, err := q.QueryContext(ctx, lineageSQL+`SELECT e.seq,
+ json_remove(CASE WHEN e.sender_fields IS NULL THEN e.payload_json
+ ELSE json_patch(e.payload_json,e.sender_fields) END,'$.raw','$.native')
  FROM lineage l JOIN events e ON e.branch_id=l.id
  WHERE e.seq<=l.max_seq AND e.seq>?
  AND e.event_type IN ('user','assistant_text','tool_use_start','tool_use_end','attachment')

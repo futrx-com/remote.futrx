@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
+	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -18,6 +20,10 @@ import (
 type switchingProvider struct {
 	id                    harness.ProviderID
 	requests              []harness.RunRequest
+	summaries             []harness.RunRequest
+	summaryErr            error
+	summaryText           string
+	contextTokens         int64
 	histories             []conversation.History
 	fail                  bool
 	interrupt             bool
@@ -39,6 +45,19 @@ func (p *switchingProvider) HistoryInput(h conversation.History, input string) (
 	return harness.PromptWithHistory(h, input)
 }
 func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	if req.SummaryOnly {
+		p.summaries = append(p.summaries, req)
+		if p.summaryErr != nil {
+			return p.summaryErr
+		}
+		text := p.summaryText
+		if text == "" {
+			text = string(p.id) + " portable summary"
+		}
+		emit(harness.Event{Type: harness.EventAssistantTextDelta, Text: text})
+		emit(harness.Event{Type: harness.EventRunCompleted})
+		return nil
+	}
 	p.requests = append(p.requests, req)
 	if p.missing && req.ResumeID != "" {
 		p.missing = false
@@ -76,7 +95,7 @@ func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emi
 	if p.fail {
 		return errors.New("transport failed after output")
 	}
-	completion := harness.Event{Type: harness.EventRunCompleted}
+	completion := harness.Event{Type: harness.EventRunCompleted, ContextTokens: p.contextTokens}
 	if p.nativeCheckpoints {
 		completion.NativeCheckpoint = fmt.Sprintf("%s-turn-%d", p.id, len(p.requests))
 	}
@@ -149,6 +168,9 @@ func TestHandoffClaudeCodexClaudeKeepsOnlyMissingHistory(t *testing.T) {
 		if !strings.Contains(back.Prompt, want) {
 			t.Fatalf("missing %s from %s", want, back.Prompt)
 		}
+	}
+	if len(f.claude.summaries) != 0 || len(f.codex.summaries) != 0 {
+		t.Fatal("compaction ran for a handoff that fits")
 	}
 	if strings.Count(back.Prompt, "third request") != 1 {
 		t.Fatal(back.Prompt)
@@ -296,5 +318,149 @@ func TestHandoffAfterRewindUsesRetainedBranchOnly(t *testing.T) {
 	}
 	if !strings.Contains(req.Prompt, "retained question") || strings.Contains(req.Prompt, "discarded question") {
 		t.Fatal(req.Prompt)
+	}
+}
+
+func TestOversizedSwitchCompactsEveryExcerptBeforeDelivery(t *testing.T) {
+	f := newHandoffFixture(t)
+	input := strings.Repeat("测试🙂", 6000) + "final-marker"
+	if err := f.run(t, harness.ProviderClaude, "source", input); err != nil {
+		t.Fatal(err)
+	}
+	f.claude.summaryErr = errors.New("compactor unavailable")
+	if err := f.run(t, harness.ProviderCodex, "destination", "failed request"); err == nil || len(f.codex.requests) != 0 {
+		t.Fatal("failed compaction delivered input")
+	}
+	f.claude.summaryErr = nil
+	f.claude.summaries = nil
+	if err := f.run(t, harness.ProviderCodex, "destination", "current request"); err != nil {
+		t.Fatal(err)
+	}
+	var excerpts strings.Builder
+	for _, q := range f.claude.summaries {
+		tokens, err := countTokens(handoffCodec(q.Model), q.Prompt)
+		if err != nil || q.AccountID != "source" || q.ResumeID != "" || tokens > harness.HandoffBudgetTokens(0) || !utf8.ValidString(q.Prompt) {
+			t.Fatalf("invalid source invocation (%d bytes)", len(q.Prompt))
+		}
+		_, part, ok := strings.Cut(q.Prompt, "\n\nNext consecutive excerpt:\n")
+		if !ok {
+			t.Fatal("excerpt missing")
+		}
+		excerpts.WriteString(part)
+	}
+	if len(f.claude.summaries) < 2 || !strings.Contains(excerpts.String(), input) {
+		t.Fatal("history did not survive chunk boundaries")
+	}
+	got := f.codex.requests[0]
+	if got.AccountID != "destination" || strings.Count(got.Prompt, "current request") != 1 || !strings.Contains(got.Prompt, "claude portable summary") || strings.Contains(got.Prompt, "final-marker") {
+		t.Fatal("incorrect destination input")
+	}
+}
+
+type fixedBudgets map[harness.ProviderID]int
+
+func (b fixedBudgets) HandoffBudget(_ context.Context, _, _ string, p harness.ProviderID, _ string) (int, error) {
+	return b[p], nil
+}
+
+func TestSwitchChecksDestinationBudgetBeforeCallingSender(t *testing.T) {
+	f := newHandoffFixture(t)
+	f.service.handoffBudgets = fixedBudgets{harness.ProviderCodex: 500, harness.ProviderClaude: 8192}
+	if err := f.run(t, harness.ProviderClaude, "", "first"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.run(t, harness.ProviderCodex, "", strings.Repeat(" token", 500)); err == nil {
+		t.Fatal("oversized current request accepted")
+	}
+	if len(f.claude.summaries) != 0 || len(f.codex.requests) != 0 {
+		t.Fatal("invoked provider despite known budget failure")
+	}
+}
+
+func TestSwitchReservesPreviouslyMeasuredContext(t *testing.T) {
+	for _, test := range []struct {
+		name                   string
+		occupied               int64
+		wantSummary, wantFresh bool
+	}{
+		{"fits", 500, false, false},
+		{"only summary fits", 2900, true, false},
+		{"full receiver needs fresh session", 3980, false, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f := newHandoffFixture(t)
+			f.service.handoffBudgets = fixedBudgets{harness.ProviderCodex: 4000, harness.ProviderClaude: 8192}
+			f.codex.contextTokens = test.occupied
+			for _, step := range []struct {
+				provider harness.ProviderID
+				prompt   string
+			}{
+				{harness.ProviderCodex, "initial marker"},
+				{harness.ProviderClaude, strings.Repeat(" station", 1300)},
+				{harness.ProviderCodex, "new request"},
+			} {
+				if err := f.run(t, step.provider, "", step.prompt); err != nil {
+					t.Fatal(err)
+				}
+			}
+			last := f.codex.requests[len(f.codex.requests)-1]
+			if (last.ResumeID == "") != test.wantFresh || (len(f.claude.summaries) > 0) != test.wantSummary ||
+				strings.Contains(last.Prompt, "initial marker") != test.wantFresh || strings.Count(last.Prompt, "new request") != 1 {
+				t.Fatalf("resume=%q sender turns=%d", last.ResumeID, len(f.claude.summaries))
+			}
+		})
+	}
+}
+
+func TestHandoffAcceptsSummaryLargerThanFormerByteCap(t *testing.T) {
+	f := newHandoffFixture(t)
+	f.service.handoffBudgets = fixedBudgets{harness.ProviderCodex: 4000, harness.ProviderClaude: 16000}
+	f.claude.summaryText = strings.Repeat(" mountain", 1500)
+	if err := f.run(t, harness.ProviderClaude, "", strings.Repeat(" river", 5000)); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.run(t, harness.ProviderCodex, "", "continue"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.claude.summaries) != 1 || !strings.Contains(f.codex.requests[0].Prompt, strings.TrimSpace(f.claude.summaryText)) {
+		t.Fatal("token-fitting summary was not delivered intact")
+	}
+}
+
+func TestHandoffRejectsSummaryOverTokenTarget(t *testing.T) {
+	f := newHandoffFixture(t)
+	f.service.handoffBudgets = fixedBudgets{harness.ProviderCodex: 600, harness.ProviderClaude: 4000}
+	f.claude.summaryText = strings.Repeat(" river", 1000)
+	if err := f.run(t, harness.ProviderClaude, "", strings.Repeat(" station", 2000)); err != nil {
+		t.Fatal(err)
+	}
+	err := f.run(t, harness.ProviderCodex, "", "continue")
+	if err == nil || !strings.Contains(err.Error(), "summary token budget") || len(f.codex.requests) != 0 {
+		t.Fatalf("err=%v destination calls=%d", err, len(f.codex.requests))
+	}
+}
+
+func TestSenderExcerptRespectsKimiTransportAndTokenBudget(t *testing.T) {
+	codec := handoffCodec("")
+	history := strings.Repeat(" compact🙂", 16000)
+	part, err := nextExcerpt(codec, "summarize", history, 200000, harness.KimiPromptArgumentBytes)
+	if err != nil || len(part) >= len(history) || len("summarize")+len(part) > harness.KimiPromptArgumentBytes || !utf8.ValidString(part) || !strings.HasPrefix(history, part) {
+		t.Fatalf("invalid Kimi excerpt (%d bytes): %v", len(part), err)
+	}
+}
+
+func TestKimiReceiverCompactsWhenOnlyArgvLimitIsExceeded(t *testing.T) {
+	f := newHandoffFixture(t)
+	f.service.handoffBudgets = fixedBudgets{harness.ProviderKimi: 100000, harness.ProviderClaude: 8192}
+	text := strings.Repeat(" station", 16000)
+	history := conversation.History{Records: []conversation.Record{
+		{Kind: "user", Provider: "claude", Text: text},
+		{Kind: "assistant", Provider: "claude", Text: "ready"},
+	}}
+	req := harness.RunRequest{Provider: harness.ProviderKimi, Prompt: "continue"}
+	input, method, err := f.service.handoffInput(context.Background(), providerAttempt{request: req},
+		chat.PreparedRun{History: history}, &kimi.Provider{})
+	if err != nil || method != "sender_summary_v1" || !strings.Contains(input, "claude portable summary") || len(input) > harness.KimiPromptArgumentBytes {
+		t.Fatalf("method=%q bytes=%d err=%v", method, len(input), err)
 	}
 }

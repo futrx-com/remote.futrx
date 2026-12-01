@@ -18,6 +18,7 @@ type Parser struct {
 	messageUUID        string
 	streamMessageID    string
 	nativeCheckpoint   string
+	contextTokens      int64
 }
 
 func NewParser(req harness.RunRequest) *Parser {
@@ -105,6 +106,12 @@ func (p *Parser) ParseLine(line []byte) ([]harness.Event, error) {
 		if err := json.Unmarshal(raw.Message, &msg); err != nil {
 			return events, nil
 		}
+		if raw.ParentToolUseID == "" {
+			p.contextTokens = 0
+			if u, ok := harness.ParseUsage(msg.Usage); ok && u.InputTokens+u.CacheReadTokens+u.CacheWriteTokens > 0 {
+				p.contextTokens = u.TotalTokens()
+			}
+		}
 		if raw.ParentToolUseID == "" && raw.UUID != "" && raw.Error == "" && terminalAssistantMessage(msg) {
 			p.nativeCheckpoint = raw.UUID
 		}
@@ -164,6 +171,7 @@ func (p *Parser) ParseLine(line []byte) ([]harness.Event, error) {
 		events = append(events, p.event(now, harness.EventRunCompleted, rawLine, func(ev *harness.Event) {
 			ev.Usage = p.normalizeUsage(raw).Raw()
 			ev.NativeCheckpoint = p.nativeCheckpoint
+			ev.ContextTokens = p.contextTokens
 		}))
 	}
 	return events, nil
@@ -271,10 +279,11 @@ type streamInner struct {
 }
 
 type message struct {
-	ID         string         `json:"id,omitempty"`
-	Role       string         `json:"role,omitempty"`
-	Content    []contentBlock `json:"content,omitempty"`
-	StopReason string         `json:"stop_reason,omitempty"`
+	Usage      json.RawMessage `json:"usage,omitempty"`
+	ID         string          `json:"id,omitempty"`
+	Role       string          `json:"role,omitempty"`
+	Content    []contentBlock  `json:"content,omitempty"`
+	StopReason string          `json:"stop_reason,omitempty"`
 }
 
 type contentBlock struct {
