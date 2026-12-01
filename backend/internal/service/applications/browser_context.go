@@ -14,7 +14,7 @@ func (s *Service) BrowserContext(ctx context.Context, projectID, email, device s
 	for _, instance := range instances {
 		if instance.ApplicationID == "browser" && instance.ProjectID == projectID &&
 			instance.Scope == ScopeProject && instance.Status == StatusRunning {
-			return api.BrowserContextID(instance.Env[api.BrowserAccessTokenKey], email, device), nil
+			return api.BrowserViewerID(instance.Env[api.BrowserAccessTokenKey], email, device), nil
 		}
 	}
 	return "", nil

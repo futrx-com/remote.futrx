@@ -86,7 +86,7 @@ func (a *api) ticket(request applications.Request) applications.Response {
 	if len(device) != 1 {
 		return applications.Errorf(http.StatusBadRequest, "Browser requires a valid device ID")
 	}
-	scope := applications.BrowserContextID(token, request.Caller.Email, device[0])
+	scope := applications.BrowserViewerID(token, request.Caller.Email, device[0])
 	if scope == "" {
 		return applications.Errorf(http.StatusBadRequest, "Browser requires a valid device ID")
 	}

@@ -11,9 +11,9 @@ const BrowserAccessTokenKey = "BROWSER_ACCESS_TOKEN"
 
 var browserDeviceID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
-// BrowserContextID derives the same per-user, per-profile ID for the Browser
-// ticket and the agent turn. The device ID is never used as an identity.
-func BrowserContextID(token, email, device string) string {
+// BrowserViewerID derives a viewer ID from the install token, user, and device.
+// The Browser ticket and agent turn use it to identify the same viewer.
+func BrowserViewerID(token, email, device string) string {
 	if token == "" || !browserDeviceID.MatchString(device) {
 		return ""
 	}
