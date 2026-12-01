@@ -153,8 +153,8 @@ async function ports() {
   for (const line of stdout.split('\n')) {
     const [, , , local, , users = ''] = line.trim().split(/\s+/);
     const port = Number(local?.slice(local.lastIndexOf(':') + 1));
-    // Chromium's own debugging port is not an application.
-    if (!port || port === cdpPort || found.has(port)) continue;
+    // Keep Chromium's debugging port and the workspace editor out of discovery.
+    if (!port || port === cdpPort || port === 8842 || found.has(port)) continue;
     found.set(port, /\("([^"]+)"/.exec(users)?.[1] ?? 'unknown');
   }
   const checked = await Promise.all([...found].map(async ([port, name]) => (await speaksHttp(port)) && { port, name }));
