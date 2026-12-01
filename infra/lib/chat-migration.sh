@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Conversation migration is an explicit offline phase, outside startup's
-# HTTP health deadline. The backend is stopped before conversion begins.
+# Run migration outside startup's health deadline with the chat store offline.
 
 remote_storage_version() {
     "$1" storage-version 2>/dev/null
@@ -20,16 +19,42 @@ remote_check_storage_compatibility() {
     esac
 }
 
-remote_migrate_conversations() {
+remote_migrate_conversations() (
     local binary="$1" data_dir="$2" service_name="$3"
     remote_check_storage_compatibility "$binary" "$data_dir" || return 1
     if [ "$(remote_storage_version "$binary" || true)" != "conversations-sqlite-v2" ]; then
         return 0
     fi
-    echo "==> Migrating conversation storage (backend stopped; resumable)"
-    systemctl stop "$service_name" || return 1
-    DATA_DIR="$data_dir" "$binary" migrate-chats
-}
+    if [ "$(DATA_DIR="$data_dir" "$binary" migration-screen-version 2>/dev/null || true)" != "1" ]; then
+        systemctl stop "$service_name" || return 1
+        DATA_DIR="$data_dir" "$binary" migrate-chats
+        return $?
+    fi
+
+    local screen="$data_dir/conversation-migration"
+    mkdir -p "$data_dir" || return 1
+    exec 9>"$data_dir/.conversation-migration.lock" || return 1
+    flock -n 9 || { echo "Another migration is running" >&2; return 1; }
+    mkdir -p -m 0700 "$screen" || return 1
+    rm -f -- "$screen/ready" "$screen/progress" || return 1
+    # Keep failures visible across restarts. A retry clears the previous status.
+    trap 'if [ -d "$screen" ]; then printf failed > "$screen/progress"; fi' EXIT
+    echo "==> Starting the migration progress screen (chat writes paused)"
+    systemctl restart "$service_name" || return 1
+    local attempt
+    for ((attempt=0; attempt<150; attempt++)); do
+        [ ! -e "$screen/ready" ] || break
+        sleep 0.2
+    done
+    if [ ! -e "$screen/ready" ]; then
+        echo "Service did not acknowledge maintenance mode within 30 seconds" >&2
+        return 1
+    fi
+    FUTRX_MIGRATION_SCREEN=1 DATA_DIR="$data_dir" "$binary" migrate-chats || return 1
+    rm -f -- "$screen/ready" "$screen/progress" "$screen/progress.tmp" || return 1
+    rmdir "$screen" || return 1
+    trap - EXIT
+)
 
 remote_storage_rollback_safe() {
     local candidate="$1" previous="$2" data_dir="$3" status schema previous_version

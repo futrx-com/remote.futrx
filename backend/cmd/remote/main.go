@@ -67,6 +67,10 @@ func main() {
 		cancel()
 		return
 	}
+	// Maintenance serves HTTP without initializing chat stores, workers or auth.
+	if err := serveMigrationScreen(cfg.Addr(), cfg.DataDir); err != nil {
+		log.Fatalf("migration screen: %v", err)
+	}
 	publicHostname, err := config.PublicHostname(cfg.BaseURL)
 	if err != nil {
 		log.Fatalf("configure public hostname: %v", err)

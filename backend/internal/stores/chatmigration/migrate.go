@@ -16,7 +16,8 @@ type Options struct {
 	BatchEvents int
 	BatchBytes  int
 	// Progress runs after a committed checkpoint. Cancellation is safe here.
-	Progress func(sqlitechat.ImportProgress) error
+	Progress      func(sqlitechat.ImportProgress) error
+	ChatsImported func(done, total int)
 }
 
 type Result struct {
@@ -62,6 +63,9 @@ func Run(ctx context.Context, root string, options Options) (result Result, err 
 	if err := store.BeginImport(ctx, manifest); err != nil {
 		return result, err
 	}
+	if options.ChatsImported != nil {
+		options.ChatsImported(0, len(sources))
+	}
 	for _, src := range sources {
 		if err := ctx.Err(); err != nil {
 			return result, err
@@ -72,6 +76,9 @@ func Run(ctx context.Context, root string, options Options) (result Result, err 
 		}
 		result.Chats++
 		result.Events += p.EventCount
+		if options.ChatsImported != nil {
+			options.ChatsImported(result.Chats, len(sources))
+		}
 	}
 	// Recheck the complete source set, including files already imported by a
 	// previous attempt. Stat includes ctime/inode so same-size replacements and
