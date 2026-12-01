@@ -107,3 +107,27 @@
 }
 .rb #rb-date-picker:popover-open { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .rb #rb-date-picker input { min-width: 0; }
+
+.rb #rb-clipboard {
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 24px));
+  padding: 12px;
+  color: inherit;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.rb #rb-clipboard:popover-open { display: grid; gap: 8px; }
+.rb #rb-clipboard textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 16px;
+  color: inherit;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px;
+  user-select: text;
+}
+.rb #rb-clipboard button { min-height: 44px; }
+.rb #rb-menu .menu-items button:is(#rb-copy, #rb-paste) { min-height: 44px; }

@@ -26,6 +26,7 @@ export function connectCanvasInput({
   }).catch(() => {});
 
   const touch = { id: undefined, x: 0, y: 0, startX: 0, startY: 0, moved: false, velocity: 0, at: 0, glide: 0 };
+  let lastTap;
   let primaryDown;
   let pendingMove;
 
@@ -56,6 +57,7 @@ export function connectCanvasInput({
     const dy = touch.y - event.clientY;
     if (!touch.moved && Math.hypot(event.clientX - touch.startX, event.clientY - touch.startY) < 8) return;
     touch.moved = true;
+    lastTap = undefined;
     const now = performance.now();
     touch.velocity = dy / Math.max(now - touch.at, 1);
     touch.at = now;
@@ -69,7 +71,12 @@ export function connectCanvasInput({
     touch.id = undefined;
     if (!touch.moved) {
       canvas.focus();
-      const tap = { clientX: event.clientX, clientY: event.clientY, button: 0, detail: 1 };
+      const { clientX, clientY } = event;
+      const at = performance.now();
+      const doubleTap = lastTap && at - lastTap.at < 350 &&
+        Math.hypot(clientX - lastTap.x, clientY - lastTap.y) < 16;
+      lastTap = doubleTap ? undefined : { x: clientX, y: clientY, at };
+      const tap = { clientX, clientY, button: 0, detail: doubleTap ? 2 : 1 };
       onLinkOpened();
       mouse('mouseMoved', { ...tap, buttons: 0 });
       mouse('mousePressed', { ...tap, buttons: 1 });
@@ -178,11 +185,8 @@ export function connectCanvasInput({
   listen('keydown', async event => {
     if (!(mac ? event.metaKey : event.ctrlKey) || !['KeyC', 'KeyX'].includes(event.code)) return;
     try {
-      const { result } = await screen.call('Runtime.evaluate', {
-        expression: `(() => { const node = document.activeElement; if (node && 'selectionStart' in node && node.value) return node.value.slice(node.selectionStart, node.selectionEnd); return String(getSelection()); })()`,
-        returnByValue: true,
-      });
-      if (result.value) await navigator.clipboard.writeText(result.value);
+      const text = await readPageSelection(screen);
+      if (text) await navigator.clipboard.writeText(text);
     } catch {
       onCopyError();
     }
@@ -201,3 +205,18 @@ export function connectCanvasInput({
 }
 
 const buttonNames = ['left', 'middle', 'right'];
+
+export async function readPageSelection(screen) {
+  const { result, exceptionDetails } = await screen.call('Runtime.evaluate', {
+    expression: `(() => {
+      const field = document.activeElement;
+      if (typeof field?.selectionStart === 'number') {
+        return field.value.slice(field.selectionStart, field.selectionEnd);
+      }
+      return String(getSelection());
+    })()`,
+    returnByValue: true,
+  });
+  if (exceptionDetails) throw new Error('Could not read the page selection.');
+  return result.value;
+}

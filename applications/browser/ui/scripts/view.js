@@ -1,7 +1,7 @@
 // The Browser drawer's viewer. It runs inside Remote's page, so every id and
 // style is prefixed, nothing listens on the document, and it stops streaming
 // while its pane is closed. The extension supplies the shared WebSocket link.
-import { connectCanvasInput } from './input.js';
+import { connectCanvasInput, readPageSelection } from './input.js';
 
 const TEMPLATE = `<div class="rb">
 <header>
@@ -48,6 +48,8 @@ const TEMPLATE = `<div class="rb">
           <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
         </summary>
         <div class="menu-items">
+          <button id="rb-copy">Copy selected text</button>
+          <button id="rb-paste">Paste text</button>
           <button id="rb-find">Find in page</button>
           <button id="rb-capture">Save screenshot</button>
           <button id="rb-history">Tab history</button>
@@ -59,6 +61,12 @@ const TEMPLATE = `<div class="rb">
   </header>
   <main id="rb-stage">
     <canvas id="rb-screen" tabindex="0" aria-label="Page content" hidden></canvas>
+    <form id="rb-clipboard" popover aria-label="Browser clipboard">
+      <label id="rb-clipboard-label" for="rb-clipboard-text"></label>
+      <textarea id="rb-clipboard-text" rows="3" spellcheck="false" autocomplete="off"></textarea>
+      <button id="rb-clipboard-send" type="submit">Paste into page</button>
+      <button id="rb-clipboard-close" type="button">Close</button>
+    </form>
     <form id="rb-date-picker" popover aria-label="Choose date">
       <input id="rb-date-value" type="date" aria-label="Date">
       <button type="submit">Apply</button>
@@ -593,7 +601,7 @@ function render() {
   if (selected?.favicon && el('site-icon').getAttribute('src') !== selected.favicon) el('site-icon').src = selected.favicon;
   el('blank').hidden = !connected || !blank;
   canvas.hidden = !connected || !selected;
-  for (const id of ['reload', 'find', 'capture', 'history']) el(id).disabled = !active;
+  for (const id of ['reload', 'find', 'capture', 'history', 'copy', 'paste']) el(id).disabled = !active;
   if (!active) el('back').disabled = el('forward').disabled = true;
   el('new').disabled = address.disabled = !connected;
 }
@@ -783,6 +791,56 @@ el('capture').onclick = async () => {
   download.click();
   setTimeout(() => URL.revokeObjectURL(href), 1000);
 };
+const clipboard = el('clipboard');
+const clipboardText = el('clipboard-text');
+let clipboardGeneration;
+
+function showClipboard(copy, text = '') {
+  clipboardGeneration = screen.generation;
+  clipboardText.readOnly = copy;
+  clipboardText.value = text;
+  el('clipboard-label').textContent = copy ? 'Touch and hold the text, then choose Copy.' : 'Touch and hold the field, then choose Paste.';
+  el('clipboard-send').hidden = copy;
+  clipboard.showPopover();
+  clipboardText.focus();
+  if (copy) clipboardText.select();
+}
+
+el('copy').onclick = async () => {
+  const generation = screen.generation;
+  try {
+    const text = await readPageSelection(screen);
+    if (generation !== screen.generation) return;
+    if (text) showClipboard(true, text);
+    else message.textContent = 'Select text on the page first. Double-tap to select a word.';
+  } catch {
+    message.textContent = 'Could not read the selected text.';
+  }
+};
+el('paste').onclick = () => showClipboard(false);
+el('clipboard-close').onclick = () => clipboard.hidePopover();
+clipboard.addEventListener('toggle', () => {
+  if (!clipboard.matches(':popover-open')) clipboardText.value = '';
+});
+clipboard.onsubmit = async event => {
+  event.preventDefault();
+  if (clipboardText.readOnly || !clipboardText.value) return;
+  if (clipboardGeneration !== screen.generation) {
+    clipboard.hidePopover();
+    message.textContent = 'The viewed tab changed. Open Paste text again.';
+    return;
+  }
+  el('clipboard-send').disabled = true;
+  try {
+    await screen.call('Input.insertText', { text: clipboardText.value });
+    clipboard.hidePopover();
+  } catch {
+    message.textContent = 'Could not paste into this page.';
+  } finally {
+    el('clipboard-send').disabled = false;
+  }
+};
+
 el('menu').querySelectorAll('button').forEach(button => {
   button.addEventListener('click', () => { el('menu').open = false; });
 });
