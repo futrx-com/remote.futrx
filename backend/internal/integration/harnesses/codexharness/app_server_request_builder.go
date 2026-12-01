@@ -19,15 +19,6 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 	}
 	if req.SummaryOnly {
 		request.Params.Ephemeral = true
-		request.Params.Config = map[string]any{
-			"mcp_servers":           map[string]any{},
-			"features.shell_tool":   false,
-			"features.unified_exec": false,
-			"features.apps":         false,
-			"features.hooks":        false,
-			"features.multi_agent":  false,
-			"web_search":            "disabled",
-		}
 	}
 	if cwd := strings.TrimSpace(req.Cwd); cwd != "" {
 		request.Params.Cwd = cwd

@@ -15,7 +15,7 @@ import (
 )
 
 func (p *Provider) args(req harness.RunRequest) []string {
-	return codexharness.AppServerArgs(nil, req.EnableBrowser)
+	return codexharness.AppServerArgs(nil, req)
 }
 
 func (p *Provider) buildCmd(

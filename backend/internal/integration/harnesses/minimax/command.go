@@ -21,7 +21,7 @@ var (
 )
 
 func (p *Provider) args(req harness.RunRequest) []string {
-	return codexharness.AppServerArgs(miniMaxConfigArgs(req.Model), req.EnableBrowser)
+	return codexharness.AppServerArgs(miniMaxConfigArgs(req.Model), req)
 }
 
 func miniMaxConfigArgs(model string) []string {
