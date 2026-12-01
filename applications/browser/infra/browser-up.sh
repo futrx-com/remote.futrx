@@ -1,9 +1,8 @@
 #!/bin/sh
 # Browser launcher - runs inside the project container as root.
 #
-# Starts a virtual display (Xvfb) and headed Chromium as the unprivileged
-# `browser` user with Chromium's sandbox ON, each as a supervised transient
-# systemd service. Chromium exposes CDP on loopback only.
+# Starts sandboxed headless Chromium as the unprivileged browser user in a
+# supervised transient systemd service. Chromium exposes CDP on loopback.
 #
 # Usage: browser-up.sh start|stop|restart|status
 set -u
@@ -15,12 +14,8 @@ PROFILE="$STATE_DIR/profile"
 LOG="$STATE_DIR/browser.log"
 CHROME="${BROWSER_CHROME:-/opt/remote-browser/chrome/chrome}"
 BROWSER_USER="${BROWSER_USER_NAME:-browser}"
-DISPLAY_NUM="${BROWSER_DISPLAY_NUM:-99}"
 CDP_PORT="${BROWSER_CDP_PORT:-9222}"
-# Chromium renders at 2x so screencasts stay sharp on high-density displays;
-# the 1366x768 window in CSS pixels fills this 2x framebuffer.
-SCREEN=2732x1536x24
-XVFB_UNIT="${BROWSER_UNIT_PREFIX:-browser}-xvfb"
+LEGACY_XVFB_UNIT="${BROWSER_UNIT_PREFIX:-browser}-xvfb"
 CHROME_UNIT="${BROWSER_UNIT_PREFIX:-browser}-chrome"
 # Opt-in escape hatch for hosts where Chromium's sandbox cannot start (for
 # example user namespaces disabled). Creating this file turns the sandbox off.
@@ -49,22 +44,9 @@ prepare_state() {
       [ ! -L "$PROFILE/$lock" ] || rm -f -- "$PROFILE/$lock"
     done
   fi
-}
-
-start_xvfb() {
-  unit_active "$XVFB_UNIT" && return 0
-  systemctl reset-failed "$XVFB_UNIT.service" >/dev/null 2>&1 || true
-  systemd-run --quiet --collect --unit="$XVFB_UNIT" --service-type=exec \
-    --uid="$BROWSER_USER" \
-    -p "StandardOutput=append:$LOG" -p "StandardError=append:$LOG" \
-    /usr/bin/Xvfb ":$DISPLAY_NUM" -screen 0 "$SCREEN" -ac -nolisten tcp
-  i=0
-  while [ "$i" -lt 30 ]; do
-    [ -S "/tmp/.X11-unix/X$DISPLAY_NUM" ] && return 0
-    i=$((i + 1)); sleep 0.2
-  done
-  log "virtual display did not come up"
-  return 1
+  install -d -o "$BROWSER_USER" -g "$BROWSER_USER" -m 0700 "$PROFILE/Default"
+  /usr/bin/node /opt/remote-browser/profile-preferences.mjs "$PROFILE/Default/Preferences"
+  chown "$BROWSER_USER:$BROWSER_USER" "$PROFILE/Default/Preferences"
 }
 
 start_chrome() {
@@ -77,14 +59,16 @@ start_chrome() {
   systemctl reset-failed "$CHROME_UNIT.service" >/dev/null 2>&1 || true
   # TasksMax counts threads: Chromium passes the 300-task systemd default with
   # a few tabs, and its zygote cannot launch renderers again after one failure.
+  # The drawer sets the viewed tab’s size through DevTools. Keep the
+  # default surface small for tabs without a viewer.
   # shellcheck disable=SC2086
   systemd-run --quiet --collect --unit="$CHROME_UNIT" --service-type=exec \
-    --uid="$BROWSER_USER" --setenv=DISPLAY=":$DISPLAY_NUM" --setenv=HOME="$STATE_DIR" \
+    --uid="$BROWSER_USER" --setenv=HOME="$STATE_DIR" \
     -p MemoryMax=1536M -p CPUQuota=200% -p TasksMax=1200 \
     -p "StandardOutput=append:$LOG" -p "StandardError=append:$LOG" \
     "$CHROME" \
     --user-data-dir="$PROFILE" \
-    $sandbox_flag --no-first-run --no-default-browser-check \
+    $sandbox_flag --headless --no-first-run --no-default-browser-check \
     --disable-dev-shm-usage \
     --use-gl=angle --use-angle=swiftshader-webgl \
     --renderer-process-limit=4 \
@@ -94,8 +78,7 @@ start_chrome() {
     --mute-audio \
     --remote-debugging-port="$CDP_PORT" \
     --force-device-scale-factor=2 \
-    --window-position=0,0 --window-size=1366,768 \
-    about:blank
+    --window-position=0,0 --window-size=400,300
 }
 
 start() {
@@ -103,8 +86,12 @@ start() {
     log "Chromium is not installed at $CHROME; reinstall the Browser application"
     return 1
   fi
+  # Running installations may still have the headed browser from before
+  # the upgrade. Restart it once so the new launcher takes effect.
+  if unit_active "$LEGACY_XVFB_UNIT"; then
+    systemctl stop "$CHROME_UNIT.service" "$LEGACY_XVFB_UNIT.service" || return 1
+  fi
   prepare_state
-  start_xvfb || return 1
   start_chrome || return 1
   i=0
   while [ "$i" -lt 30 ]; do
@@ -126,7 +113,7 @@ start() {
 }
 
 stop() {
-  systemctl stop "$CHROME_UNIT.service" "$XVFB_UNIT.service" >/dev/null 2>&1 || true
+  systemctl stop "$CHROME_UNIT.service" "$LEGACY_XVFB_UNIT.service" >/dev/null 2>&1 || true
 }
 
 status() {

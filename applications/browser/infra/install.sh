@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Browser installer. Runs as root inside the project container.
-# Installs the pinned Chrome for Testing build, a virtual display, and an
+# Installs the pinned Chrome for Testing build, and an
 # unprivileged `browser` user so Chromium runs with its sandbox enabled.
 
 CHROME_VERSION=156.0.8078.80
@@ -39,7 +39,7 @@ install_packages() {
   local apt="apt-get -o DPkg::Lock::Timeout=300"
   $apt update -qq
   $apt install -y -qq \
-    xvfb libgtk-3-0t64 libgbm1 libasound2t64 libnss3 libxshmfence1 \
+    libgtk-3-0t64 libgbm1 libasound2t64 libnss3 libxshmfence1 \
     curl unzip iproute2 fonts-liberation fonts-noto-core fonts-noto-color-emoji
 
   # Ubuntu 24.04 ships AppArmor profiles for browser binaries whose network
@@ -95,7 +95,7 @@ migrate_profile() {
 
 install_app() {
   install -d "$APP_DIR"
-  install -m 0644 "${APP_PACKAGE_DIR:?}/infra/"{server.mjs,screenshot.mjs,websocket.mjs,http_api.mjs} "$APP_DIR/"
+  install -m 0644 "${APP_PACKAGE_DIR:?}/infra/"{server.mjs,screenshot.mjs,websocket.mjs,http_api.mjs,profile-preferences.mjs} "$APP_DIR/"
   install -m 0755 "$APP_PACKAGE_DIR/infra/"{open-url.mjs,cli.mjs,browser-up.sh} "$APP_DIR/"
   ln -sf "$APP_DIR/cli.mjs" /usr/local/bin/browser
 }

@@ -71,49 +71,54 @@ async function browserSocket() {
   return new WebSocket(webSocketDebuggerUrl);
 }
 
-// Each user and viewer gets a Chromium context in the same process. Keep it alive
-// across transient transport failures, and let Chromium dispose of it when
-// the owning DevTools connection closes.
-const browserSessions = new Map();
+// The shared context is Chromium's on-disk default profile, so site storage
+// survives viewer disconnects and Chromium restarts.
+let sharedSession;
 
-function browserSession(key) {
-  let session = browserSessions.get(key);
-  if (session) return session;
-  session = { viewers: 0 };
-  browserSessions.set(key, session);
+function browserSession() {
+  if (sharedSession) return sharedSession;
+  const session = { viewers: 0 };
+  sharedSession = session;
+  const clear = () => {
+    if (sharedSession !== session) return;
+    sharedSession = undefined;
+    for (const viewer of viewers) {
+      if (viewer.session === session) viewer.send({ t: 'tabs', tabs: [], down: true });
+    }
+  };
   session.ready = (async () => {
     const socket = await browserSocket();
-    const { browserContextId } = await devToolsCommand(socket, 'Target.createBrowserContext', {
-      disposeOnDetach: true,
-    }, true);
-    session.context = browserContextId;
     session.socket = socket;
-    socket.onclose = () => {
-      if (browserSessions.get(key) === session) browserSessions.delete(key);
-    };
-    await newTab(browserContextId);
+    socket.onclose = clear;
+    const { defaultBrowserContextId } = await devToolsCommand(await browserSocket(), 'Target.getBrowserContexts');
+    if (!defaultBrowserContextId) throw new Error('Chromium did not report its default browser context.');
+    session.context = defaultBrowserContextId;
+    if (!(await tabs(session.context)).length) await newTab(session.context);
   })().catch(error => {
     session.socket?.close();
-    if (browserSessions.get(key) === session) browserSessions.delete(key);
+    clear();
     throw error;
   });
   return session;
 }
 
-function releaseBrowserSession(key, session) {
+function releaseBrowserSession(session) {
   if (--session.viewers) return;
   session.timer = setTimeout(() => {
+    if (sharedSession === session) sharedSession = undefined;
     session.socket?.close();
-    if (!session.socket && browserSessions.get(key) === session) browserSessions.delete(key);
   }, 120_000);
 }
 
 async function tabs(context) {
   const pages = await (await browserRequest('/json/list')).json();
   const { targetInfos } = await devToolsCommand(await browserSocket(), 'Target.getTargets');
-  const scoped = new Set(targetInfos.filter(target => target.browserContextId === context).map(target => target.targetId));
+  const scoped = new Map(targetInfos.filter(target => target.browserContextId === context).map(target => [target.targetId, target]));
   return pages.filter(page => page.type === 'page' && scoped.has(page.id))
-    .map(({ id, title, url, faviconUrl }) => ({ id, title, url, favicon: /^https?:/.test(faviconUrl ?? '') ? faviconUrl : '' }));
+    .map(({ id, title, url, faviconUrl }) => ({
+      id, title, url, openerId: scoped.get(id).openerId,
+      favicon: /^https?:/.test(faviconUrl ?? '') ? faviconUrl : '',
+    }));
 }
 
 async function newTab(context, value) {
@@ -162,6 +167,21 @@ function httpUrl(value) {
   return url.href;
 }
 
+let closingTab = Promise.resolve();
+
+function closeTab(context, id) {
+  const close = closingTab.then(async () => {
+    const list = await tabs(context);
+    if (!list.some(page => page.id === id)) throw new Error('This tab is no longer available.');
+    // Leave a blank tab even when multiple viewers close tabs together.
+    if (list.length === 1) await newTab(context);
+    await browserRequest('/json/close/' + id);
+    return {};
+  });
+  closingTab = close.catch(() => {});
+  return close;
+}
+
 async function action(body, context) {
   const { action, id, value } = body;
   if (action === 'start') {
@@ -172,18 +192,12 @@ async function action(body, context) {
   if (action === 'new') {
     return { id: await newTab(context, value) };
   }
+  if (action === 'close') return closeTab(context, id);
   if (!/^[a-f0-9]{32}$/i.test(id ?? '') || !(await tabs(context)).some(page => page.id === id)) {
     throw new Error('This tab is no longer available.');
   }
   switch (action) {
     case 'activate':
-      await browserRequest('/json/activate/' + id);
-      return {};
-    case 'close':
-      // Chromium exits when its last tab closes, which would also end the
-      // agents' session, so a blank tab takes the closed tab's place.
-      if ((await tabs(context)).length === 1) await newTab(context);
-      await browserRequest('/json/close/' + id);
       return {};
     case 'navigate': {
       const result = await command(id, 'Page.navigate', { url: httpUrl(value) });
@@ -267,17 +281,16 @@ let publishVersion = 0;
 
 async function publishTabs() {
   const version = ++publishVersion;
-  const viewersByContext = Map.groupBy([...viewers].filter(viewer => viewer.session?.context), viewer => viewer.session.context);
-  await Promise.all([...viewersByContext].map(async ([context, group]) => {
-    const list = await tabs(context).catch(() => undefined);
-    if (version !== publishVersion) return;
-    const encoded = JSON.stringify(list ?? null);
-    for (const viewer of group) {
-      if (viewer.session?.context !== context || viewer.lastTabs === encoded) continue;
-      viewer.lastTabs = encoded;
-      viewer.send({ t: 'tabs', tabs: list ?? [], down: !list });
-    }
-  }));
+  const session = sharedSession;
+  if (!session?.context) return;
+  const list = await tabs(session.context).catch(() => undefined);
+  if (version !== publishVersion || session !== sharedSession) return;
+  const encoded = JSON.stringify(list ?? null);
+  for (const viewer of viewers) {
+    if (viewer.session !== session || viewer.lastTabs === encoded) continue;
+    viewer.lastTabs = encoded;
+    viewer.send({ t: 'tabs', tabs: list ?? [], down: !list });
+  }
 }
 
 function schedulePublish() {
@@ -318,6 +331,18 @@ const drawerMethods = new Set([
   'Page.handleJavaScriptDialog', 'Page.startScreencast', 'Page.stopLoading', 'Page.stopScreencast',
   'Runtime.callFunctionOn', 'Runtime.evaluate', 'Runtime.releaseObject',
 ]);
+
+// A page has one layout viewport. The latest attachment controls the viewport.
+// Other viewers remember their size for handoff.
+let nextViewportOrder = 0;
+function viewportOwner(tab) {
+  let owner;
+  for (const viewer of viewers) {
+    if (viewer.tab !== tab || !viewer.viewport || viewer.page?.readyState !== WebSocket.OPEN) continue;
+    if (!owner || viewer.viewportOrder > owner.viewportOrder) owner = viewer;
+  }
+  return owner;
+}
 
 class Viewer {
   constructor(socket, head, scope) {
@@ -382,10 +407,10 @@ class Viewer {
       else if (name === 'action' && args?.action === 'start') {
         result = await action(args);
         if (this.closed) return;
-        if (this.session !== browserSessions.get(this.scope) || !this.session) {
-          if (this.session) releaseBrowserSession(this.scope, this.session);
+        if (this.session !== sharedSession || !this.session) {
+          if (this.session) releaseBrowserSession(this.session);
           this.detach();
-          this.session = browserSession(this.scope);
+          this.session = browserSession();
           this.session.viewers++;
           clearTimeout(this.session.timer);
         }
@@ -410,6 +435,7 @@ class Viewer {
   async attach(tab) {
     this.detach();
     const generation = ++this.generation;
+    const viewportOrder = ++nextViewportOrder;
     const available = this.session?.context && typeof tab === 'string' && /^[a-f0-9]{32}$/i.test(tab) &&
       (await tabs(this.session?.context).catch(() => [])).some(page => page.id === tab);
     if (generation !== this.generation) return;
@@ -419,6 +445,7 @@ class Viewer {
     const page = new WebSocket(`ws://127.0.0.1:${cdpPort}/devtools/page/${tab}`);
     this.page = page;
     this.tab = tab;
+    this.viewportOrder = viewportOrder;
     const timeout = setTimeout(() => page.close(), 5000);
     page.onopen = () => {
       clearTimeout(timeout);
@@ -428,7 +455,7 @@ class Viewer {
     page.onclose = page.onerror = () => {
       clearTimeout(timeout);
       if (this.page === page) {
-        this.page = undefined;
+        this.detach();
         this.send({ t: 'detached', tab });
       }
     };
@@ -437,10 +464,24 @@ class Viewer {
 
   detach() {
     this.generation++;
-    const page = this.page;
+    const { page, tab, viewport } = this;
     this.page = undefined;
     this.held = [];
     this.tab = undefined;
+    this.viewport = undefined;
+    this.viewportOrder = undefined;
+    this.frameViewport = undefined;
+    if (viewport && page) {
+      const restore = () => {
+        const owner = viewportOwner(tab);
+        if (owner) owner.page.send(JSON.stringify({
+          id: owner.nextId++, method: 'Emulation.setDeviceMetricsOverride', params: owner.viewport,
+        }));
+      };
+      // Chromium clears a session's override when its socket closes.
+      if (page.readyState === WebSocket.CLOSED) restore();
+      else page.addEventListener('close', restore, { once: true });
+    }
     try { page?.close(); } catch { /* Already closed. */ }
   }
 
@@ -452,6 +493,12 @@ class Viewer {
     }
     if (this.page?.readyState !== WebSocket.OPEN) {
       return this.send({ t: 'cdp', m: { id: message.id, error: { message: 'Not connected.' } } });
+    }
+    if (message.method === 'Emulation.setDeviceMetricsOverride') {
+      this.viewport = message.params ?? {};
+      if (viewportOwner(this.tab) !== this) {
+        return this.send({ t: 'cdp', m: { id: message.id, result: {} } });
+      }
     }
     this.page.send(JSON.stringify({ id: message.id, method: message.method, params: message.params ?? {} }));
   }
@@ -488,6 +535,11 @@ class Viewer {
     this.held = [];
     this.inFlight++;
     this.sentAt.push(Date.now());
+    const { deviceWidth: width, deviceHeight: height } = frame.metadata;
+    if (this.frameViewport?.width !== width || this.frameViewport?.height !== height) {
+      this.frameViewport = { width, height };
+      this.send({ t: 'frame-viewport', tab: this.tab, width, height });
+    }
     writeFrame(this.socket, 2, Buffer.from(frame.data, 'base64'));
   }
 
@@ -497,7 +549,7 @@ class Viewer {
     clearInterval(this.pings);
     this.detach();
     viewers.delete(this);
-    if (this.session) releaseBrowserSession(this.scope, this.session);
+    if (this.session) releaseBrowserSession(this.session);
     if (!viewers.size) {
       try { discovery?.close(); } catch { /* Already closed. */ }
       discovery = undefined;
@@ -506,28 +558,22 @@ class Viewer {
   }
 }
 
-// The project-local CLI can select a context explicitly. With multiple active
-// drawers it must avoid guessing which user or device the agent is helping.
-async function agentContext(scope, tab) {
-  if (scope) {
-    const session = browserSessions.get(scope);
-    if (!session) throw new Error('Open the Browser drawer in the same browser you sent the message from, then try again.');
-    await session.ready;
-    return session.context;
-  }
-  if (tab) {
-    const { targetInfos } = await devToolsCommand(await browserSocket(), 'Target.getTargets');
-    const target = targetInfos.find(item => item.targetId === tab && item.type === 'page');
-    if (target && [...browserSessions.values()].some(session => session.context === target.browserContextId)) {
-      return target.browserContextId;
-    }
-    throw new Error('This tab is no longer available.');
-  }
-  const active = [...browserSessions.values()].filter(session => session.viewers);
-  if (active.length > 1) throw new Error('Multiple Browser contexts are open. Use --context with the ID copied from the intended Browser drawer.');
-  if (!active.length) throw new Error('Open the Browser drawer before using the Browser CLI.');
-  await active[0].ready;
-  return active[0].context;
+// The CLI can use the sender's selected tab as its default while seeing
+// every tab in the shared context.
+async function agentContext() {
+  const session = sharedSession;
+  if (!session) throw new Error('Open the Browser drawer before using the Browser CLI.');
+  await session.ready;
+  return session.context;
+}
+
+async function agentTabs(context, scope) {
+  const list = await tabs(context);
+  const selected = scope && [...viewers].find(viewer =>
+    viewer.scope === scope && viewer.session === sharedSession && viewer.tab)?.tab;
+  const index = list.findIndex(page => page.id === selected);
+  if (index > 0) list.unshift(...list.splice(index, 1));
+  return list;
 }
 
 // ---- HTTP ------------------------------------------------------------------
@@ -536,7 +582,7 @@ const server = createServer(createBrowserHttpHandler({
   isAuthorized: authorizedHttp,
   isLoopback: loopback,
   listPorts: ports,
-  listTabs: tabs,
+  listTabs: agentTabs,
   resolveAgentContext: agentContext,
   performAction: action,
   viewers,

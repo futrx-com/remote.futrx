@@ -109,30 +109,25 @@ let pages = [];
 let input;
 // Chromium lists tabs by recent use; the strip keeps the order they opened in.
 let order = [];
-// Tabs the app has already seen. Chromium lists a newly opened tab first
-// for a moment even when it opens in the background.
-const known = new Set();
-// A link opened with Cmd/Ctrl-click or middle-click: the tab it creates is
-// brought to the front, and the choice holds while Chromium catches up.
-let linkOpenedAt = 0;
-let pinned;
+// Follow a new tab only when it was opened by a link in this drawer.
+let pendingPopup;
 let refreshVersion = 0;
-let frontmostTimer;
 
 // One DevTools session on the active tab. Chromium paints the page into
 // screencast frames sized to this pane, so its own window chrome and
 // infobars never reach the view. Overrides end with the session.
-// Frames follow Chromium's real device scale, which the launcher sets to 2x;
-// maxWidth/maxHeight scale them down for 1x displays.
+// Render at the controlling viewer’s density, capped at 2x.
+const renderDensity = 2;
 const CAST = {
-  low: { quality: 35, maxEdge: 480, density: 0.75 },
-  sharp: { quality: 80, maxEdge: Infinity, density: 2 },
+  low: { quality: 65, maxEdge: 960, density: 1 },
+  sharp: { quality: 80, maxEdge: Infinity, density: renderDensity },
 };
 
 const screen = {
-  lowBandwidth: true,
-  fastSamples: 0,
-  pixelRatio: 1,
+  lowBandwidth: false,
+  qualitySamples: 0,
+  viewport: undefined,
+  castSize: undefined,
   id: undefined,
   attached: false,
   generation: 0,
@@ -169,6 +164,9 @@ const screen = {
     this.generation++;
     this.id = undefined;
     this.attached = false;
+    this.viewport = undefined;
+    this.castSize = undefined;
+    canvas.width = canvas.height = 1;
     input?.cancelMomentum();
     for (const { reject } of this.pending.values()) reject(new Error('Tab closed.'));
     this.pending.clear();
@@ -195,38 +193,40 @@ const screen = {
     const resizeVersion = ++this.resizeVersion;
     const { width, height } = stage.getBoundingClientRect();
     if (width < 1 || height < 1) return;
-    const scale = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
+    const scale = Math.min(window.devicePixelRatio || 1, renderDensity);
+    this.castSize = { width, height, scale };
+    fitCanvas();
     try {
       await this.call('Emulation.setDeviceMetricsOverride', {
         width: Math.round(width), height: Math.round(height), deviceScaleFactor: scale, mobile: false,
       });
       if (generation !== this.generation || resizeVersion !== this.resizeVersion) return;
-      this.pixelRatio = scale;
       await this.restartCast();
     } catch { /* The session closed while resizing. */ }
   },
 
   async restartCast() {
     const { quality, maxEdge, density } = CAST[this.lowBandwidth ? 'low' : 'sharp'];
-    const scale = Math.min(1, maxEdge / Math.max(canvas.width, canvas.height), density / this.pixelRatio);
+    if (!this.castSize) return;
+    const { width, height, scale } = this.castSize;
+    const pixels = Math.min(scale, maxEdge / Math.max(width, height), density);
     // Both commands travel in order on the same socket, with no round trip between them.
     await Promise.all([
       this.call('Page.stopScreencast'),
       this.call('Page.startScreencast', {
         format: 'jpeg', quality,
-        maxWidth: Math.max(1, Math.round(canvas.width * scale)),
-        maxHeight: Math.max(1, Math.round(canvas.height * scale)),
+        maxWidth: Math.max(1, Math.round(width * pixels)),
+        maxHeight: Math.max(1, Math.round(height * pixels)),
       }),
     ]);
   },
 
   measureLink(ackMs) {
-    this.fastSamples = ackMs < 180 ? this.fastSamples + 1 : 0;
-    const lowBandwidth = this.lowBandwidth ? this.fastSamples < 3 : ackMs > 450;
-    if (lowBandwidth === this.lowBandwidth) return;
-    this.lowBandwidth = lowBandwidth;
+    const shouldSwitch = this.lowBandwidth ? ackMs < 180 : ackMs > 450;
+    this.qualitySamples = shouldSwitch ? this.qualitySamples + 1 : 0;
+    if (this.qualitySamples < 3) return;
+    this.qualitySamples = 0;
+    this.lowBandwidth = !this.lowBandwidth;
     if (this.attached) void this.restartCast().catch(() => {});
   },
 
@@ -249,6 +249,9 @@ const screen = {
     const { method, params } = message;
     if (method === 'Page.frameStartedLoading' || method === 'Page.frameStoppedLoading') {
       setLoading(method === 'Page.frameStartedLoading');
+    } else if (method === 'Page.loadEventFired') {
+      // A navigation can replace the surface while a screencast is running.
+      void this.start();
     } else if (method === 'Page.frameNavigated' && !params.frame.parentId) {
       closeDatePicker();
       const page = pages.find(item => item.id === this.id);
@@ -277,10 +280,12 @@ const agentCursor = {
   timer: undefined,
 
   move({ type, x, y }) {
-    if (!screen.attached || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (!screen.viewport || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const { element } = this;
+    const box = canvas.getBoundingClientRect();
+    const stageBox = stage.getBoundingClientRect();
     element.hidden = false;
-    element.style.transform = `translate(${Number(x)}px, ${Number(y)}px)`;
+    element.style.transform = `translate(${box.left - stageBox.left + x * box.width / screen.viewport.width}px, ${box.top - stageBox.top + y * box.height / screen.viewport.height}px)`;
     if (type === 'down') {
       element.classList.remove('click');
       void element.offsetWidth;
@@ -300,8 +305,16 @@ const agentCursor = {
 // decoding replace each other instead of queueing behind it.
 let nextFrame;
 let decoding = false;
-async function draw(data) {
-  nextFrame = { data, generation: screen.generation };
+function fitCanvas() {
+  const { width, height } = screen.viewport ?? screen.castSize;
+  const scale = Math.min(stage.clientWidth / width, stage.clientHeight / height);
+  canvas.style.width = `${width * scale}px`;
+  canvas.style.height = `${height * scale}px`;
+}
+
+async function draw(data, viewport) {
+  if (viewport && viewport.tab !== screen.id) return;
+  nextFrame = { data, viewport, generation: screen.generation };
   if (decoding) return;
   decoding = true;
   while (nextFrame) {
@@ -309,7 +322,17 @@ async function draw(data) {
     nextFrame = undefined;
     try {
       const image = await createImageBitmap(new Blob([frame.data], { type: 'image/jpeg' }));
-      if (frame.generation === screen.generation) canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      if (frame.generation === screen.generation) {
+        const viewport = frame.viewport ?? screen.castSize;
+        if (viewport !== screen.viewport) {
+          screen.viewport = viewport;
+          agentCursor.hide();
+          fitCanvas();
+        }
+        if (canvas.width !== image.width) canvas.width = image.width;
+        if (canvas.height !== image.height) canvas.height = image.height;
+        canvas.getContext('2d').drawImage(image, 0, 0);
+      }
       image.close();
     } catch { /* A truncated frame; the next one replaces it. */ }
   }
@@ -348,15 +371,19 @@ const onVisibility = () => {
 };
 document.addEventListener('visibilitychange', onVisibility);
 
-// Input: pane coordinates equal page CSS pixels because the page viewport
-// is overridden to the pane size.
+// Map coordinates in the fitted canvas back to the shared page's CSS pixels.
 function modifiers(event) {
   const meta = mac ? event.metaKey : false;
   return (event.altKey ? 1 : 0) | (event.ctrlKey || meta ? 2 : 0) | (!mac && event.metaKey ? 4 : 0) | (event.shiftKey ? 8 : 0);
 }
 function point(event) {
   const box = canvas.getBoundingClientRect();
-  return { x: event.clientX - box.left, y: event.clientY - box.top, modifiers: modifiers(event) };
+  const viewport = screen.viewport ?? box;
+  return {
+    x: (event.clientX - box.left) * viewport.width / box.width,
+    y: (event.clientY - box.top) * viewport.height / box.height,
+    modifiers: modifiers(event),
+  };
 }
 const datePicker = el('date-picker');
 const dateValue = el('date-value');
@@ -476,7 +503,7 @@ input = connectCanvasInput({
   forward: el('forward'),
   openDatePicker,
   updateCursor,
-  onLinkOpened: () => { linkOpenedAt = Date.now(); },
+  onLinkOpened: () => { pendingPopup = { opener: active, until: Date.now() + 3000 }; },
   onCopyError: () => { message.textContent = 'Copy is unavailable in this view.'; },
 });
 
@@ -506,7 +533,10 @@ function createTabRow(id) {
   tab.type = 'button';
   tab.role = 'tab';
   tab.className = 'title';
-  tab.onclick = () => perform('activate', id);
+  tab.onclick = () => {
+    pendingPopup = undefined;
+    updateTabs([...pages], id);
+  };
 
   const close = document.createElement('button');
   close.type = 'button';
@@ -568,33 +598,26 @@ function render() {
   el('new').disabled = address.disabled = !connected;
 }
 
-async function refresh() {
+async function refresh(selected) {
   const version = ++refreshVersion;
   const current = await api('tabs');
-  if (version === refreshVersion) updateTabs(current);
+  if (version === refreshVersion) updateTabs(current, selected);
+  else if (selected) updateTabs([...pages], selected);
 }
 
-function updateTabs(current) {
+function updateTabs(current, selected) {
   if (!connected) return;
   ++refreshVersion;
   const previous = active;
-  let frontmost = current[0]?.id;
-  const added = known.size ? current.filter(page => !known.has(page.id)).map(page => page.id) : [];
-  for (const page of current) known.add(page.id);
-  if (added.length && Date.now() - linkOpenedAt < 3000) {
-    pinned = { id: added[0], until: Date.now() + 2000 };
-    void api('action', { action: 'activate', id: pinned.id }).catch(() => {});
-  } else if (added.includes(frontmost) && current.some(page => page.id === previous)) {
-    // Chromium lists any new tab first for a moment, even one opened in the
-    // background; it only takes over if it is still frontmost next time.
-    frontmost = previous;
-    clearTimeout(frontmostTimer);
-    frontmostTimer = setTimeout(() => {
-      if (connected && visible) void refresh().catch(() => {});
-    }, 600);
+  if (pendingPopup && Date.now() < pendingPopup.until && active === pendingPopup.opener) {
+    const popup = current.find(page => page.openerId === pendingPopup.opener &&
+      !pages.some(existing => existing.id === page.id));
+    if (popup) {
+      selected ??= popup.id;
+      pendingPopup = undefined;
+    }
   }
-  if (pinned && Date.now() < pinned.until && current.some(page => page.id === pinned.id)) frontmost = pinned.id;
-  active = frontmost;
+  active = [selected, previous].find(id => current.some(page => page.id === id)) ?? current[0]?.id;
   screen.attach(active);
   order = order.filter(id => current.some(page => page.id === id));
   for (const page of [...current].reverse()) if (!order.includes(page.id)) order.push(page.id);
@@ -636,8 +659,8 @@ function connect() {
       connected = false;
       ++refreshVersion;
       screen.reset();
-      screen.lowBandwidth = true;
-      screen.fastSamples = 0;
+      screen.lowBandwidth = false;
+      screen.qualitySamples = 0;
       if (state === 'error') showConnection('Reconnecting', error.message, true);
       else if (state === 'reconnecting') showConnection('Reconnecting', 'Reconnecting to the browser…', true);
       else showConnection('Connecting', 'Connecting to the browser…');
@@ -654,7 +677,7 @@ function connect() {
     onAttached: (id, error) => screen.onAttached(id, error),
     onDetached: id => { if (id === screen.id) screen.reset(); },
     onCdp: event => { if (screen.attached) screen.receive(event); },
-    onFrame: bytes => { if (screen.attached) void draw(bytes); },
+    onFrame: (bytes, viewport) => { if (screen.attached) void draw(bytes, viewport); },
     onLink: ackMs => screen.measureLink(ackMs),
     onAgentCursor: event => agentCursor.move(event),
   });
@@ -664,9 +687,10 @@ async function perform(action, id = active, value) {
   try {
     const result = await api('action', { action, id, value });
     message.textContent = '';
-    // A tab the user asked for is theirs to see at once.
-    if (result.id) known.add(result.id);
-    if (['new', 'activate', 'close'].includes(action)) await refresh();
+    if (action === 'new') {
+      pendingPopup = undefined;
+      await refresh(result.id);
+    } else if (action === 'close') await refresh();
     return result;
   } catch (error) {
     message.textContent = error.message;
@@ -804,7 +828,6 @@ connect();
 return () => {
   connected = false;
   link.close();
-  clearTimeout(frontmostTimer);
   clearTimeout(resizeTimer);
   sizeObserver.disconnect();
   document.removeEventListener('visibilitychange', onVisibility);

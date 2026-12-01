@@ -40,8 +40,9 @@ async function routeRequest(request, response, url, dependencies) {
     return true;
   }
   if (request.method === 'GET' && path === '/api/tabs' && isLoopback(request)) {
-    const context = await resolveAgentContext(url.searchParams.get('context'), url.searchParams.get('tab'));
-    send(response, 200, await listTabs(context));
+    const scope = url.searchParams.get('context');
+    const context = await resolveAgentContext();
+    send(response, 200, await listTabs(context, scope));
     return true;
   }
   if (request.method === 'POST' && path === '/api/agent-cursor' && isLoopback(request) &&
@@ -75,7 +76,7 @@ function publishAgentCursor(request, response, url, viewers) {
 
 async function postAction(request, response, resolveAgentContext, performAction) {
   const body = await readJsonBody(request);
-  const context = body.action === 'start' ? undefined : await resolveAgentContext(body.context, body.id);
+  const context = body.action === 'start' ? undefined : await resolveAgentContext();
   send(response, 200, await performAction(body, context));
 }
 

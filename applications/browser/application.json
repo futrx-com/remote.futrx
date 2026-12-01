@@ -1,9 +1,9 @@
 {
   "id": "browser",
   "name": "Browser",
-  "description": "Browse in your own Chromium context and let agents act in it.",
+  "description": "Share Chromium tabs and site sign-ins with your project and its agents.",
   "category": "development",
-  "version": "0.5.0",
+  "version": "0.6.7",
   "icon": "globe",
   "scopes": [
     "project",

@@ -20,7 +20,7 @@ export default function activate(remote) {
       const openLink = createLinkFactory(remote.backend, context.projectId, context.browserDeviceId, (id) => {
         context.setActions([{
           id: "copy-context",
-          label: "Copy Browser context ID for agent",
+          label: "Copy Browser viewer ID for agent",
           icon: COPY,
           onClick: () => void navigator.clipboard.writeText(id),
         }]);

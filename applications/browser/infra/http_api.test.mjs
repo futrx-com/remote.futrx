@@ -9,8 +9,8 @@ async function serve(t, overrides = {}) {
     isAuthorized: request => request.headers.authorization === 'Bearer test',
     isLoopback: request => request.headers['x-loopback'] === 'yes',
     listPorts: async () => [{ port: 9222 }],
-    listTabs: async context => [{ id: 'tab-1', context }],
-    resolveAgentContext: async (context, tab) => ({ context, tab }),
+    listTabs: async (context, scope) => [{ id: 'tab-1', context, scope }],
+    resolveAgentContext: async () => 'shared-context',
     performAction: async (body, context) => {
       events.actions.push({ body, context });
       return { ok: true };
@@ -48,7 +48,7 @@ test('HTTP handler routes ports and loopback-only tabs requests', async t => {
 
   assert.deepEqual(await ports.json(), [{ port: 9222 }]);
   assert.equal(deniedTabs.status, 404);
-  assert.deepEqual(await tabs.json(), [{ id: 'tab-1', context: { context: 'profile-1', tab: 'tab-1' } }]);
+  assert.deepEqual(await tabs.json(), [{ id: 'tab-1', context: 'shared-context', scope: 'profile-1' }]);
 });
 
 test('HTTP handler applies actions with the resolved context and skips it for start', async t => {
@@ -62,7 +62,7 @@ test('HTTP handler applies actions with the resolved context and skips it for st
   assert.equal((await request({ action: 'close', context: 'profile-2', id: 'tab-2' })).status, 200);
   assert.equal((await request({ action: 'start' })).status, 200);
   assert.deepEqual(events.actions, [
-    { body: { action: 'close', context: 'profile-2', id: 'tab-2' }, context: { context: 'profile-2', tab: 'tab-2' } },
+    { body: { action: 'close', context: 'profile-2', id: 'tab-2' }, context: 'shared-context' },
     { body: { action: 'start' }, context: undefined },
   ]);
 });

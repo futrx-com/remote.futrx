@@ -62,7 +62,7 @@
 .rb #rb-progress { position: absolute; left: 0; bottom: 0; height: 2px; width: 40%; background: var(--accent); animation: rb-load 1.1s ease-in-out infinite; }
 @keyframes rb-load { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 .rb main { position: relative; min-height: 0; overflow: hidden; background: #181818; }
-.rb #rb-screen { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; position: absolute; inset: 0; width: 100%; height: 100%; outline: none; background: #fff; }
+.rb #rb-screen { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; outline: none; }
 .rb #rb-blank, .rb #rb-welcome { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; color: var(--muted); text-align: center; padding: 24px; background: #181818; }
 .rb #rb-blank svg { width: 40px; height: 40px; stroke-width: 1.2; color: #5a5a5a; }
 .rb #rb-blank p, .rb #rb-welcome p { margin: 0; }

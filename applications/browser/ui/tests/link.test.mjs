@@ -27,13 +27,17 @@ test('toolbar requests, tab updates and frame acknowledgments share one socket',
   let tickets = 0;
   let receivedTabs;
   let receivedFrame;
+  let receivedViewport;
   const link = new Link({
     url: socketUrl('/api/projects/p/applications/a/backend/ticket', 'https://remote.example'),
     ticket: async () => 'ticket-' + ++tickets,
     WebSocketImpl: ViewerSocket,
   }, {
     onTabs: tabs => { receivedTabs = tabs; },
-    onFrame: frame => { receivedFrame = frame; },
+    onFrame: (frame, viewport) => {
+      receivedFrame = frame;
+      receivedViewport = viewport;
+    },
   });
   t.after(() => link.close());
   await setImmediate();
@@ -47,7 +51,10 @@ test('toolbar requests, tab updates and frame acknowledgments share one socket',
 
   socket.onmessage({ data: '{"t":"tabs","tabs":[{"id":"tab"}]}' });
   assert.deepEqual(receivedTabs, [{ id: 'tab' }]);
+  const viewport = { t: 'frame-viewport', tab: 'tab', width: 390, height: 640 };
+  socket.onmessage({ data: JSON.stringify(viewport) });
   socket.onmessage({ data: Uint8Array.of(1, 2, 3).buffer });
+  assert.deepEqual(receivedViewport, viewport);
   assert.deepEqual(receivedFrame, Uint8Array.of(1, 2, 3));
   assert.equal(socket.sent.shift().byteLength, 0);
   assert.equal(tickets, 1);

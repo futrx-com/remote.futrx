@@ -3,7 +3,7 @@ name: browser
 description: Use the shared Chromium browser for this project. Open pages, click with a visible agent cursor, fill fields, read page text, take screenshots, and work inside sites the user has logged in to (Facebook, dashboards, admin panels). Use when asked to go to a site, check a page, click something, fill a form, test a localhost dev server, or act in the user's logged-in browser session.
 ---
 
-Drive the browser with the `browser` command. It controls tabs in the user’s Browser context. The Browser drawer shows an “Agent” cursor for clicks.
+Drive the browser with the `browser` command. It controls tabs in the project’s shared Browser context. The Browser drawer shows an “Agent” cursor for clicks.
 
 ## Commands
 
@@ -25,7 +25,7 @@ browser --tab ID --screenshot fill --selector 'input[type=date]' -- 2000-01-02
 
 ## How to work
 
-1. Run `browser tabs` once in the current chat turn, even if it failed on an earlier turn. Remote binds the sender’s Browser context separately for each turn. If you already tried an unsupported command such as `browser contexts`, run `browser tabs` before reporting a problem. If the context is unavailable, ask the user to open the Browser drawer on the device they sent the message from. For terminal or background runs without a bound context, use `browser --context ID tabs` if the command asks you to choose one. If the user refers to a page they already have open, use the existing tab. Open a tab only when the requested page needs one. Pass its ID with `--tab ID`.
+1. Run `browser tabs` once in the current chat turn, even if it failed on an earlier turn. If the context is unavailable, ask the user to open the project's Browser drawer. Tabs are shared with other project members. If the user refers to a page they already have open, use the existing tab. Pass its ID with `--tab ID`. Open a tab only when the requested page needs one.
 2. Take a screenshot and open the returned PNG with your image-reading tool when you need to see the page. The screenshot uses viewport CSS pixels, so you can click the pictured coordinates if your image viewer shows the original size or you account for its scaling. Use a fresh image after scrolling or layout changes.
 3. If the user gave a clear button or link name, try that exact label directly with `--screenshot click --text`. The command performs the action and takes a screenshot in one call. Inspect the result before making another change. If the action completed and only the capture failed, take a standalone screenshot. Use `elements` or `text` only when you need additional details.
 4. Fill only fields the user requested, and use `YYYY-MM-DD` for date inputs. Verify the result visually or from the field value before reporting it. If a target is ambiguous or the action fails, inspect the current screenshot before a targeted retry. Stop after two failed attempts at the same action.

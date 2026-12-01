@@ -70,6 +70,7 @@ export function connectCanvasInput({
     if (!touch.moved) {
       canvas.focus();
       const tap = { clientX: event.clientX, clientY: event.clientY, button: 0, detail: 1 };
+      onLinkOpened();
       mouse('mouseMoved', { ...tap, buttons: 0 });
       mouse('mousePressed', { ...tap, buttons: 1 });
       void mouse('mouseReleased', { ...tap, buttons: 0 }).then(() => openDatePicker(tap));
@@ -110,13 +111,14 @@ export function connectCanvasInput({
   listen('pointerup', event => {
     if (event.pointerType === 'touch') return touchUp(event);
     if (event.button === 2) return;
-    if (event.button === 1 || event.button === 0 && (mac ? event.metaKey : event.ctrlKey)) onLinkOpened();
-    flushMove();
-    const released = mouse('mouseReleased', event);
     const down = primaryDown;
     primaryDown = undefined;
-    if (event.button === 0 && !modifiers(event) && down &&
-        Math.hypot(event.clientX - down.x, event.clientY - down.y) < 5) {
+    const clicked = event.button === 0 && down &&
+      Math.hypot(event.clientX - down.x, event.clientY - down.y) < 5;
+    if (event.button === 1 || clicked) onLinkOpened();
+    flushMove();
+    const released = mouse('mouseReleased', event);
+    if (clicked && !modifiers(event)) {
       void released.then(() => openDatePicker(event));
     }
   });

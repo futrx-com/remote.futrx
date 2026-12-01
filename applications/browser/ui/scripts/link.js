@@ -49,6 +49,7 @@ export class Link {
     }
     socket.binaryType = "arraybuffer";
     this.socket = socket;
+    this.frameViewport = undefined;
     socket.onmessage = (event) => {
       if (this.socket === socket) this.receive(event.data, socket);
     };
@@ -83,7 +84,7 @@ export class Link {
     if (typeof data !== "string") {
       // A screencast frame. Acknowledge it so the service sends the next.
       socket.send(new ArrayBuffer(0));
-      this.handlers.onFrame?.(new Uint8Array(data));
+      this.handlers.onFrame?.(new Uint8Array(data), this.frameViewport);
       return;
     }
     const message = JSON.parse(data);
@@ -107,6 +108,9 @@ export class Link {
         break;
       case "agent-cursor":
         this.handlers.onAgentCursor?.(message);
+        break;
+      case "frame-viewport":
+        this.frameViewport = message;
         break;
       case "link":
         this.handlers.onLink?.(message.ackMs);

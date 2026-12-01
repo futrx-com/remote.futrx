@@ -1,15 +1,20 @@
 # Browser
 
-Each signed-in user and browser profile gets a separate context in the project's
-Chromium process. Tabs, site sign-ins, input, and viewport changes stay inside
-that context. The context survives a reload or reconnect within two minutes.
-After the last connection has been closed for two minutes, Chromium discards it.
+Everyone with access to the project's Browser drawer shares one Chromium
+context, including its open tabs and website sign-ins. Each drawer keeps its
+own selected tab. Select an existing tab to see the same page someone else is
+using, or open a new tab to browse alongside them. Navigation and closing a
+tab affect everyone viewing that tab.
+
+The shared context uses Chromium's on-disk profile. Tabs and site sign-ins
+survive viewer disconnects and the Browser's idle shutdown. Everyone with
+access to this Browser can use the same signed-in sites.
 
 ## Install and open
 
 1. In Remote, open **Settings → Applications** and install **Browser**
    in a project. The installer downloads the pinned Chrome for Testing build,
-   creates the unprivileged `browser` user, and sets up a virtual display.
+   and creates the unprivileged `browser` user.
 2. Click the **Browser drawer** globe in a chat in that project. The
    drawer starts Chromium on first use and connects automatically.
 
@@ -20,29 +25,26 @@ The toolbar offers tabs, address entry and search, navigation, full screen,
 find in page, PNG capture, and current-tab history. Cmd/Ctrl+L selects the
 address, Cmd/Ctrl+R reloads, and Alt+T opens a new tab.
 
-The stream starts with smaller JPEG frames. It increases quality as frames
-arrive quickly and reduces it when acknowledgments slow down. The stream
-keeps its current quality while scrolling, dragging, and paging.
+Each viewer starts with sharp JPEG frames sized for their display. Sustained
+slow acknowledgments lower that viewer’s stream quality, and sustained fast
+acknowledgments restore it.
 
-Cmd/Ctrl-click, middle-click, and links that open a new tab all move to the
-new tab. A tab opened by an agent stays in the background unless it is still
-frontmost a moment later.
+A link that opens a new tab selects it in the drawer that opened it. Tabs
+opened from another drawer or by an agent appear in the tab strip while you
+keep viewing your current tab.
 
 Closing the last tab leaves a blank one, so the context remains ready to use.
 
-While the drawer is open, the active tab's viewport matches the drawer size;
-it returns to the window size when the drawer disconnects.
+The device that most recently opens a tab sets its viewport and rendering
+density, up to 2×. Other viewers see the live page scaled to fit their drawer.
+When the latest viewer leaves, control returns to the most recent viewer still
+on that tab. Tabs without a viewer use a small default viewport.
 
 ## Open links from the project terminal
 
-Chat turns automatically use the Browser context of the user and browser
-profile that sent the message. Open the Browser drawer on that profile before
-asking the agent to interact with a page.
-
-For commands run directly in the project terminal, open the drawer first.
-If several contexts are open, use **Copy Browser context ID for agent** in
-the intended drawer header and set `REMOTE_BROWSER_CONTEXT` or pass
-`--context ID` to `browser`.
+Open the Browser drawer before using the CLI. Agents and terminal commands
+see all shared tabs. Use `browser tabs` and `browser --tab ID` to target the
+intended page. Chat turns can use the sender's selected tab as the CLI default.
 
 ```bash
 /opt/remote-browser/open-url.mjs https://example.com/
@@ -78,16 +80,18 @@ flowchart LR
 
 ## Chromium, sandbox, and profile
 
-Chromium runs as the unprivileged `browser` user with its sandbox **on**, as
-two supervised services (`browser-xvfb` and `browser-chrome`)
-with a 1.5 GB memory cap and a two-core CPU cap. Its DevTools port listens on
+Headless Chromium runs as the unprivileged `browser` user with its sandbox
+**on**, supervised by `browser-chrome` with a 1.5 GB memory cap and a two-core
+CPU cap. Its DevTools port listens on
 `127.0.0.1:9222` only, and agents drive the same instance through it.
 
-The profile, with saved logins, is `/workspace/.browser/profile`, so it
-survives container replacement. Remote re-owns the workspace to container root
-whenever a project container launches, so the launcher gives the profile back
-to the `browser` user on every start. On first install a profile left by the retired
-built-in Agent Browser (`/workspace/.browser-gui/profile`) is copied there.
+Chromium's default profile is `/workspace/.browser/profile` and survives
+container replacement. Browser restores the last session on startup so session
+cookies and open tabs survive the idle shutdown. Remote re-owns the workspace
+to container root whenever a project container launches, so the launcher gives
+the profile back to the `browser` user on every start. On first install a
+profile left by the retired built-in Agent Browser
+(`/workspace/.browser-gui/profile`) is copied there.
 
 If Chromium's sandbox cannot start on a host (for example unprivileged user
 namespaces are disabled), the launcher logs the reason to

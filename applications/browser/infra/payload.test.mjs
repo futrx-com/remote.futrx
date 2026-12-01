@@ -11,6 +11,7 @@ test("shipped installer payload matches the reviewable source files", () => {
     "infra/browser-up.sh",
     "infra/cli.mjs",
     "infra/open-url.mjs",
+    "infra/profile-preferences.mjs",
     "infra/screenshot.mjs",
     "infra/server.mjs",
     "infra/websocket.mjs",
@@ -21,4 +22,6 @@ test("shipped installer payload matches the reviewable source files", () => {
     const source = fs.readFileSync(new URL(`../${entry}`, import.meta.url));
     assert.deepEqual(packed, source, `${entry}: run bash applications/browser/infra/build-payload.sh`);
   }
+  const installer = fs.readFileSync(new URL('./install.sh', import.meta.url), 'utf8');
+  assert.match(installer, /profile-preferences\.mjs/);
 });
