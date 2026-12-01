@@ -61,7 +61,7 @@ INSERT INTO runs(id,branch_id,turn_id,harness_session_id,provider,account_id,mod
 		{"root", 3, `{"seq":3,"t":33,"type":"tool_use_end","turnId":"first","id":"tool-1","output":"fruit"}`},
 		{"root", 4, `{"seq":4,"t":44,"type":"assistant_text","turnId":"first","text":"kiwi is fruit"}`},
 		{"root", 5, `{"seq":5,"t":55,"type":"user","turnId":"second","text":"discarded in fork"}`},
-		{"root", 6, `{"seq":6,"t":66,"type":"complete","turnId":"second"}`},
+		{"root", 6, `{"seq":6,"t":66,"type":"complete","turnId":"second","provider":"claude","usage":{"model":"a"}}`},
 		{"fork", 4, `{"seq":4,"t":44,"type":"user","turnId":"fork-turn","text":"fork only"}`},
 		{"fork", 5, `{"seq":5,"t":55,"type":"assistant_text","turnId":"fork-turn","text":"isolated"}`},
 	}
@@ -161,6 +161,10 @@ func TestUpgradeSchemaPreservesCanonicalDataAndCurrentSessions(t *testing.T) {
 	}
 	if len(sessions) != 1 || sessions[sessionKey("codex", "main")].State != "uncertain" {
 		t.Fatalf("pending/retired states: %s", raw)
+	}
+	var recovered string
+	if err := store.DB().QueryRow(`SELECT sender_fields FROM events WHERE branch_id='root' AND seq=5`).Scan(&recovered); err != nil || recovered != `{"provider":"claude","model":"a"}` {
+		t.Fatalf("sender fields after v1 upgrade: %q, %v", recovered, err)
 	}
 	var ordinal, start, itemStart int64
 	var key, item string

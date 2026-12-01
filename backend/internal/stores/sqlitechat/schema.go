@@ -24,7 +24,7 @@ CREATE TABLE events (
  turn_id TEXT NOT NULL, payload_json BLOB NOT NULL, raw_json BLOB,
  turn_ordinal INTEGER NOT NULL, turn_start_seq INTEGER NOT NULL, turn_key TEXT NOT NULL,
  item_key TEXT NOT NULL, item_mode INTEGER NOT NULL, item_start_seq INTEGER NOT NULL,
- visible INTEGER NOT NULL,
+ visible INTEGER NOT NULL, sender_fields TEXT,
  PRIMARY KEY(branch_id,seq)
 ) WITHOUT ROWID;
 ` + eventIndexSchema

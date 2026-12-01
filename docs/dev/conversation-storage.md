@@ -134,6 +134,13 @@ unfinished or uncertain delivery remains unsafe to resume. Historical attempt
 ledgers and composed prompt copies are deliberately removed; the pre-upgrade
 snapshot retains them if needed for investigation.
 
+During JSONL cutover and on the first offline upgrade of an existing SQLite
+store, `migrate-chats` fills missing sender metadata from a completion on the
+same branch and turn. The nullable `events.sender_fields` column stores the
+recovered fields alongside the byte-verified event. Existing sender fields
+take precedence. Turns without evidence keep their original metadata.
+Handoffs read the prepared event fields directly.
+
 ## Existing native sessions
 
 The migration keeps the native session of the chat's last selected provider

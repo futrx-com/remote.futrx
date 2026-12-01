@@ -268,43 +268,16 @@ func (s *Store) FinishRun(ctx context.Context, run chat.RunReference, outcome ch
 // Select portable records before decoding. Provider telemetry/native-only rows
 // can dwarf the visible conversation and must not be read into the handoff.
 func readPortableHistoryRange(ctx context.Context, q sqlQuerier, branch string, after, through int64) ([]chat.Event, error) {
-	rows, err := q.QueryContext(ctx, lineageSQL+`SELECT e.seq,CASE WHEN e.event_type='complete' THEN
- json_object('type','complete','turnId',e.turn_id,'provider',json_extract(e.payload_json,'$.provider'),
- 'accountId',json_extract(e.payload_json,'$.accountId'),'model',json_extract(e.payload_json,'$.usage.model'))
- ELSE json_remove(e.payload_json,'$.raw','$.native') END
+	rows, err := q.QueryContext(ctx, lineageSQL+`SELECT e.seq,
+ json_remove(CASE WHEN e.sender_fields IS NULL THEN e.payload_json
+ ELSE json_patch(e.payload_json,e.sender_fields) END,'$.raw','$.native')
  FROM lineage l JOIN events e ON e.branch_id=l.id
  WHERE e.seq<=l.max_seq AND e.seq>?
- AND e.event_type IN ('user','assistant_text','tool_use_start','tool_use_end','attachment','complete')
+ AND e.event_type IN ('user','assistant_text','tool_use_start','tool_use_end','attachment')
  ORDER BY e.seq`, branch, through, after)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	events, err := decodeEventRows(rows)
-	if err != nil {
-		return nil, err
-	}
-	// Older JSONL writers sometimes attributed only the completion. Backfill
-	// within that turn in memory; ConversationRecords excludes completions.
-	var completed chat.Event
-	for i := len(events) - 1; i >= 0; i-- {
-		e := &events[i]
-		if e.Type == "complete" {
-			completed = *e
-			continue
-		}
-		if completed.Provider != "" && completed.TurnID == e.TurnID {
-			if e.Provider == "" {
-				e.Provider = completed.Provider
-				e.AccountID = completed.AccountID
-			}
-			if e.Type == "user" && e.Model == "" && e.Provider == completed.Provider {
-				e.Model = completed.Model
-			}
-		}
-		if e.Type == "user" {
-			completed = chat.Event{}
-		}
-	}
-	return events, nil
+	return decodeEventRows(rows)
 }

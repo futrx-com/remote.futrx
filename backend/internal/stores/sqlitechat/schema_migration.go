@@ -41,8 +41,11 @@ func UpgradeSchema(ctx context.Context, root string) (result SchemaUpgradeResult
 		return result, err
 	}
 	result.ToVersion = result.FromVersion
-	if result.FromVersion == 0 || result.FromVersion == schemaVersion {
+	if result.FromVersion == 0 {
 		return result, nil
+	}
+	if result.FromVersion == schemaVersion {
+		return result, upgradeSenderFields(ctx, db)
 	}
 	if result.FromVersion != 1 {
 		return result, fmt.Errorf("unsupported conversation schema %d", result.FromVersion)

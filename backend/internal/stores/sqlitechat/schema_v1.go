@@ -67,6 +67,9 @@ DROP INDEX events_by_time;
 `+eventIndexSchema+searchSchema); err != nil {
 		return err
 	}
+	if err = addSenderFields(ctx, tx); err != nil {
+		return err
+	}
 	if err = verifySchemaDatabase(ctx, tx); err != nil {
 		return err
 	}
