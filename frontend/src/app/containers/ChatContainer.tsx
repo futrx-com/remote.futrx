@@ -229,6 +229,7 @@ export function ChatContainer({
             key={drawer.id}
             drawer={drawer}
             target={extensionDrawerTarget}
+            projectSlug={project?.slug}
             open={drawer === openExtensionDrawer}
             onClose={drawers.closeExtensionDrawer}
           />

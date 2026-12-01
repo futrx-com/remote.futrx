@@ -10,6 +10,8 @@ import type {
   ExtensionDrawerTarget,
 } from "../../../models/extension";
 import { EXTENSION_DRAWER_WIDTH } from "../../../config/extensions";
+import { PROJECT_PREVIEW_PORT_RANGE, PROJECT_PREVIEW_URL } from "../../../config/project";
+import { PUBLIC_HOSTNAME } from "../../../config/runtime";
 import { extensionDrawerState } from "../../../state/hooks/chat/extensionDrawerState";
 import { browserDeviceId } from "../../../services/browser/browserDeviceService";
 import { Loader, X } from "../../primitives/icons";
@@ -18,11 +20,13 @@ import { ExtensionDrawerResizeHandle } from "./ExtensionDrawerResizeHandle";
 export function ExtensionDrawer({
   drawer,
   target,
+  projectSlug,
   open,
   onClose,
 }: {
   drawer: ExtensionDrawerContribution;
   target: ExtensionDrawerTarget;
+  projectSlug?: string;
   open: boolean;
   onClose: () => void;
 }) {
@@ -64,6 +68,14 @@ export function ExtensionDrawer({
         projectId,
         cwd,
         browserDeviceId: browserDeviceId() ?? "",
+        projectPreviewUrl: (port) => {
+          const { min, max } = PROJECT_PREVIEW_PORT_RANGE;
+          if (!projectSlug || !PUBLIC_HOSTNAME || !Number.isInteger(port) || port < min || port > max) {
+            return undefined;
+          }
+          const { scheme, portSeparator, subdomain } = PROJECT_PREVIEW_URL;
+          return `${scheme}://${projectSlug}${portSeparator}${port}.${subdomain}.${PUBLIC_HOSTNAME}/`;
+        },
         setStatus: (next) => {
           if (!disposed) setStatus(next ? { label: next.label, active: next.active } : null);
         },
@@ -85,7 +97,7 @@ export function ExtensionDrawer({
       setStatus(null);
       setActions([]);
     };
-  }, [drawer, mounted, chatId, projectId, cwd]);
+  }, [drawer, mounted, chatId, projectId, projectSlug, cwd]);
 
   useEffect(() => {
     window.localStorage.setItem(extensionDrawerState.widthStorageKey(drawer.id), String(width));

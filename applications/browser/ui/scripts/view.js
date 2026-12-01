@@ -100,7 +100,7 @@ const TEMPLATE = `<div class="rb">
   <footer id="rb-message" role="status"></footer>
 </div>`;
 
-export function mountBrowserView(host, { openLink, setStatus }) {
+export function mountBrowserView(host, { openLink, setStatus, projectPreviewUrl }) {
 host.innerHTML = TEMPLATE;
 const root = host.querySelector('.rb');
 const el = id => root.querySelector('#rb-' + id);
@@ -931,15 +931,18 @@ async function loadPorts() {
     const current = pages.find(page => page.id === active)?.url ?? '';
     const items = found.map(({ port, name }) => {
       const item = document.createElement('button');
+      const previewUrl = projectPreviewUrl?.(port);
+      const targetUrl = previewUrl ?? `http://localhost:${port}/`;
       item.role = 'menuitemradio';
       item.textContent = `${name} · :${port}`;
-      item.setAttribute('aria-checked', /^https?:\/\/(localhost|127\.0\.0\.1):/.test(current) && new URL(current).port === String(port));
+      item.setAttribute('aria-checked', Boolean(current && (new URL(current).origin === new URL(targetUrl).origin ||
+        (/^https?:\/\/(localhost|127\.0\.0\.1):/.test(current) && new URL(current).port === String(port)))));
       item.onclick = async () => {
         el('ports').open = false;
         // A tab that already has a page keeps it; only an empty tab is reused.
         const url = pages.find(page => page.id === active)?.url;
         const id = active && (!url || url === 'about:blank') ? active : (await perform('new'))?.id;
-        if (id) await perform('navigate', id, `http://localhost:${port}/`);
+        if (id) await perform('navigate', id, targetUrl);
       };
       return item;
     });

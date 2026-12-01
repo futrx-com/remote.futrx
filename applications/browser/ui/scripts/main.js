@@ -26,7 +26,11 @@ export default function activate(remote) {
         }]);
       });
       context.setStatus({ label: "Connecting", active: false });
-      return mountBrowserView(body, { openLink, setStatus: context.setStatus });
+      return mountBrowserView(body, {
+        openLink,
+        setStatus: context.setStatus,
+        projectPreviewUrl: context.projectPreviewUrl,
+      });
     },
   });
 }
