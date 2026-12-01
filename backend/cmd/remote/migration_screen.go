@@ -38,6 +38,9 @@ func serveMigrationScreen(address, root string) error {
 }
 
 func migrationHandler(dir string) http.HandlerFunc {
+	// A tab remembers the last build it reloaded for. Use a distinct stamp
+	// each time the service enters maintenance, including a retry.
+	build := migrationBuild + "-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -48,7 +51,7 @@ func migrationHandler(dir string) http.HandlerFunc {
 				value = -1
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"build": migrationBuild, "percent": value, "failed": string(progress) == "failed"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"build": build, "maintenance": true, "percent": value, "failed": string(progress) == "failed"})
 			return
 		}
 		// In particular, forward_auth, TLS admission, WebSockets and API

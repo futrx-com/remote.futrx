@@ -17,7 +17,7 @@ async function refresh() {
     const response = await fetch("/build.json", {cache: "no-store"});
     if (response.ok) {
       const state = await response.json();
-      if (state.build && state.build !== "conversation-migration") {
+      if (state.build && !state.maintenance) {
         location.reload();
         return;
       }
