@@ -81,32 +81,7 @@ Changing the cookie-strip list means the Caddyfile template changed, so an exist
 
 ## Browser application architecture
 
-```mermaid
-flowchart LR
-    User["User"] -->|"drawer UI in Remote's page"| Remote["Remote: session and membership"]
-    Remote -->|"application backend routes"| Backend["Browser host backend"]
-    Backend -->|"HTTP over the LXD bridge, access token"| Service["Browser service in the container"]
-    Service -->|"CDP screencast and input"| Chrome["Chromium (unprivileged, sandboxed)"]
-    Agent["Agent: browser command"] -->|"CDP, loopback"| Chrome
-    Chrome --> Profile["Persistent profile in workspace"]
-    Chrome --> Xvfb["Xvfb virtual display"]
-```
-
-The viewer is drawn by the application's UI extension inside Remote's page, so
-it has no hostname, iframe or certificate of its own. Backend routes carry no
-WebSocket, so the live view uses batched command posts and overlapping long
-polls that return the newest frame. The user can sign in visually while the
-agent controls the same Chromium session. The profile lives under
-`/workspace/.browser/profile`, so site logins survive container replacement.
-Chromium runs as the `browser` user with its sandbox on, as supervised services
-with memory and CPU caps. Its DevTools port listens on `127.0.0.1:9222` only;
-the service that relays to it listens on the container's bridge address and
-accepts only the install's access token (or callers inside the container). The
-container needs `security.nesting`, which the managed resource profile sets.
-
-The service stops Chromium after 20 minutes with no request to it and no open
-DevTools connection. Core has no browser-specific lifecycle, API, or agent
-integration.
+See the [Browser app overview](../../applications/browser/OVERVIEW.md) for the shared profile, WebSocket streaming, and agent tab targeting.
 
 ## URL and proxy layout
 

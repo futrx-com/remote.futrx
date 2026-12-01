@@ -1,5 +1,7 @@
 # Browser
 
+See the [user guide](USER-GUIDE.md) and [architecture overview](OVERVIEW.md).
+
 Everyone with access to the project's Browser drawer shares one Chromium
 context, including its open tabs and website sign-ins. Each drawer keeps its
 own selected tab. Select an existing tab to see the same page someone else is

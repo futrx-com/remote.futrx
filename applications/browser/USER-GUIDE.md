@@ -6,7 +6,7 @@ real website, a visual login, consent, or another step that cannot be
 completed through the local app preview.
 
 To see an app running in the project, open its preview URL instead; see
-[Previews](06-previews.md).
+[Previews](../../docs/02-user-guide/06-previews.md).
 
 ## Before you begin
 
@@ -34,8 +34,8 @@ asks you to finish the login in the drawer.
 
 ## What runs where
 
-- Chromium runs in the project container as the unprivileged `browser` user
-  with its sandbox on, together with a virtual display. There is no VNC.
+- Headless Chromium runs in the project container as the unprivileged
+  `browser` user with its sandbox on.
 - The drawer is part of Remote's own page, not a separate site. It streams the
   active tab as images and sends your clicks and keys back through Remote's
   authenticated application routes. Chromium's own toolbar never appears; the
@@ -61,10 +61,36 @@ keeps the profile.
 Treat the profile like a project credential store: only sign in to accounts
 whose scope is appropriate for every trusted agent and project collaborator.
 
+## Feature reference
+
+| Feature | How to use it | Boundary |
+| --- | --- | --- |
+| Open the shared browser | Open the **Browser** drawer (globe) | Starts the project's Chromium as needed |
+| Share login with agent | Sign in in the drawer, then select the `browser` skill | One profile for the whole project |
+| Human intervention | Click and type in the drawer | Same session as the agent |
+| Persist site sessions | Reopen the drawer later | Profile lives in `/workspace/.browser/profile` |
+| Automatic stop | Leave the drawer and agent idle | Stops after 20 minutes with no activity |
+
+## Troubleshooting
+
+### The Browser drawer does not connect
+
+1. Confirm the project is running and the Browser application is installed and running.
+2. Open the drawer again; it starts Chromium on first use.
+3. Read `/workspace/.browser/browser.log` in the project for Chromium start-up errors.
+4. If Chromium's sandbox cannot start on the host, create
+   `/workspace/.browser/allow-no-sandbox` to opt in to running without it,
+   then reopen the drawer.
+5. Check container capacity; Chromium is capped at 1.5 GB.
+
+### The website asks for consent or blocks automation
+
+Take control in the shared browser, complete the permitted human step, then let the agent continue. Some sites prohibit automation; follow the site's terms and never bypass an access-control challenge.
+
 ## Related documentation
 
-- [Application README](../../applications/browser/README.md)
-- [Previews and browser architecture](../03-platform/06-previews-and-browser.md)
-- [Previews](06-previews.md)
-- [Threat model](../threat-model.md)
-- [Known limitations](../known-limitations.md)
+- [Application README](README.md)
+- [Browser architecture](OVERVIEW.md)
+- [Previews](../../docs/02-user-guide/06-previews.md)
+- [Threat model](../../docs/threat-model.md)
+- [Known limitations](../../docs/known-limitations.md)

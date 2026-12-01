@@ -157,7 +157,7 @@ These are the constraints worth understanding before you deploy or rely on remot
 - **Preview ports must be 4–5 digits.** The dev-URL scheme only routes ports 1024–65535 (`<slug>--<port>.dev.<host>`). A server on port 80/443/999 inside the container cannot be exposed without rebinding higher.
 - **Loopback-bound apps can't be previewed.** Port discovery deliberately excludes `127.0.0.1` binds, because Caddy proxies to the container's bridge address. Bind to `0.0.0.0` to get a preview URL.
 - **On-demand TLS means first-hit latency and CA dependency.** Each new project/port triggers an individual Let's Encrypt certificate at first visit, with a hard dependency on the CA being reachable and exposure to per-domain rate limits as projects × ports grow. There is no DNS-challenge wildcard option.
-- **One shared browser session per project.** The user and the agent drive the same Chromium profile and window (fixed 1366×768) — there is no per-agent or per-task browser isolation. The Browser application stops Chromium after 20 minutes with no request to the app and no open DevTools connection.
+- [Browser limits and shared profile behavior](../applications/browser/USER-GUIDE.md#security-and-operating-boundaries).
 - **Launch provisioning is best-effort.** Credential seeding and skill links swallow their errors, so a container can come up missing credentials. Project applications are installed explicitly; install errors surface through their application status.
 
 ## Workspace tools and files

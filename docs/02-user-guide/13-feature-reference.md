@@ -144,13 +144,7 @@ uninstall removes them. See [Scheduled tasks](09-scheduled-tasks.md).
 
 ## Browser application
 
-| Feature | How to use it | Boundary |
-| --- | --- | --- |
-| Open the shared browser | Open the **Browser** drawer (globe) | Starts the project's Chromium as needed |
-| Share login with agent | Sign in in the drawer, then select the `browser` skill | One profile for the whole project |
-| Human intervention | Click and type in the drawer | Same session as the agent |
-| Persist site sessions | Reopen the drawer later | Profile lives in `/workspace/.browser/profile` |
-| Automatic stop | Leave the drawer and agent idle | Stops after 20 minutes with no activity |
+See the [Browser feature reference](../../applications/browser/USER-GUIDE.md#feature-reference).
 
 ## Git history
 

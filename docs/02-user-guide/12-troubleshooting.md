@@ -230,19 +230,7 @@ container may reach application sockets directly; see the
 
 Check project membership, project IPv4 state, Caddy, DNS, and the process listener. The first request for a new project/port hostname may wait for on-demand TLS issuance.
 
-### The Browser drawer does not connect
-
-1. Confirm the project is running and the Browser application is installed and running.
-2. Open the drawer again; it starts Chromium on first use.
-3. Read `/workspace/.browser/browser.log` in the project for Chromium start-up errors.
-4. If Chromium's sandbox cannot start on the host, create
-   `/workspace/.browser/allow-no-sandbox` to opt in to running without it,
-   then reopen the drawer.
-5. Check container capacity; Chromium is capped at 1.5 GB.
-
-### The website asks for consent or blocks automation
-
-Take control in the shared browser, complete the permitted human step, then let the agent continue. Some sites prohibit automation; follow the site's terms and never bypass an access-control challenge.
+See [Browser troubleshooting](../../applications/browser/USER-GUIDE.md#troubleshooting) for the Browser drawer and sites that need human input.
 
 ## Git history
 
