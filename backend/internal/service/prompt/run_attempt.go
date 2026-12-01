@@ -61,7 +61,7 @@ func (rnr *Service) runAttempt(
 		}
 		var method string
 		var err error
-		request.Prompt, method, err = adapter.HistoryInput(prepared.History, request.Prompt)
+		request.Prompt, method, err = rnr.handoffInput(ctx, attempt, prepared.History, adapter)
 		if err != nil {
 			return err
 		}

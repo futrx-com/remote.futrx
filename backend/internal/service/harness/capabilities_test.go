@@ -64,3 +64,16 @@ func TestWithAutoModelUsesProviderDefaultControls(t *testing.T) {
 		t.Fatalf("unexpected auto model: %+v", got[0])
 	}
 }
+
+func TestHandoffBudgetReservesHeadroomAndRespectsTransport(t *testing.T) {
+	for _, tc := range []struct {
+		p            ProviderID
+		window, want int
+	}{
+		{ProviderCodex, 1000, 750}, {ProviderClaude, 0, 16 * 1024}, {ProviderKimi, 1_000_000, 120 * 1024}, {ProviderKimi, 4096, 3072},
+	} {
+		if got := HandoffBudgetBytes(tc.p, tc.window); got != tc.want {
+			t.Errorf("%s window %d: got %d want %d", tc.p, tc.window, got, tc.want)
+		}
+	}
+}

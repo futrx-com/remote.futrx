@@ -148,6 +148,7 @@ func parseModel(
 		defaultEffort = ""
 	}
 	return harness.ModelCapability{
+		ContextWindowTokens:    kimiContextWindow(overrides, object),
 		ID:                     alias,
 		Label:                  displayName,
 		Description:            description,
@@ -237,4 +238,16 @@ func capabilityLabel(value string) string {
 		return value
 	}
 	return strings.Join(parts, " ")
+}
+
+func kimiContextWindow(sources ...rawObject) int {
+	for _, obj := range sources {
+		for _, key := range []string{"max_context_size", "maxContextSize", "max_context_tokens", "context_length", "context_window", "contextWindow"} {
+			var n int
+			if json.Unmarshal(obj[key], &n) == nil && n > 0 {
+				return n
+			}
+		}
+	}
+	return 0
 }

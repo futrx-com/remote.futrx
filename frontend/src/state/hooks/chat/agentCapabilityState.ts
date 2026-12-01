@@ -121,11 +121,13 @@ class AgentCapabilityState {
 
 	private modelSubtitle(model: {
 		description?: string;
+		contextWindowTokens?: number;
 		providerDefault?: boolean;
 		multiAgentVersion?: string;
 		inputModalities?: string[];
 	}): string {
 		const metadata = [
+			model.contextWindowTokens ? `${model.contextWindowTokens.toLocaleString()} token context` : "",
 			model.multiAgentVersion ? `multi-agent ${model.multiAgentVersion}` : "",
 			model.inputModalities?.length ? model.inputModalities.join(" + ") : "",
 		].filter(Boolean).join(" · ");

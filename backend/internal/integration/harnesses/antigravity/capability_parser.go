@@ -23,11 +23,11 @@ func parseCLIOutputCatalog(modelsOutput, help string) harness.Capabilities {
 			reasoning = append(reasoning, harness.CapabilityOption{Value: effort, Label: capabilityLabel(effort)})
 		}
 	}
-	modelIDs := parseCLIModelIDs(modelsOutput)
+	modelIDs, windows := parseCLIModels(modelsOutput)
 	models := make([]harness.ModelCapability, 0, len(modelIDs))
 	for _, id := range modelIDs {
 		models = append(models, harness.ModelCapability{
-			ID: id, Label: id, ReasoningEfforts: append([]harness.CapabilityOption(nil), reasoning...),
+			ID: id, Label: id, ContextWindowTokens: windows[id], ReasoningEfforts: append([]harness.CapabilityOption(nil), reasoning...),
 		})
 	}
 	modes := parseCLIChoices(cliModeChoicesPattern, help)
@@ -41,28 +41,35 @@ func parseCLIOutputCatalog(modelsOutput, help string) harness.Capabilities {
 	}
 }
 
-func parseCLIModelIDs(output string) []string {
+func parseCLIModels(output string) ([]string, map[string]int) {
 	trimmed := strings.TrimSpace(output)
 	if trimmed == "" {
-		return nil
+		return nil, nil
 	}
 	var jsonObject struct {
 		Models []struct {
-			ID          string `json:"id"`
-			Model       string `json:"model"`
-			Name        string `json:"name"`
-			DisplayName string `json:"displayName"`
+			ID              string `json:"id"`
+			Model           string `json:"model"`
+			Name            string `json:"name"`
+			DisplayName     string `json:"displayName"`
+			ContextWindow   int    `json:"contextWindow"`
+			InputTokenLimit int    `json:"inputTokenLimit"`
 		} `json:"models"`
 	}
 	if strings.HasPrefix(trimmed, "{") && json.Unmarshal([]byte(trimmed), &jsonObject) == nil {
 		ids := make([]string, 0, len(jsonObject.Models))
+		windows := make(map[string]int)
 		for _, model := range jsonObject.Models {
 			id := firstCLIModelID(model.DisplayName, model.Name, model.Model, model.ID)
 			if id != "" {
 				ids = append(ids, id)
+				windows[id] = model.ContextWindow
+				if windows[id] == 0 {
+					windows[id] = model.InputTokenLimit
+				}
 			}
 		}
-		return uniqueCLIModels(ids)
+		return uniqueCLIModels(ids), windows
 	}
 
 	ids := make([]string, 0)
@@ -79,7 +86,7 @@ func parseCLIModelIDs(output string) []string {
 			ids = append(ids, id)
 		}
 	}
-	return uniqueCLIModels(ids)
+	return uniqueCLIModels(ids), nil
 }
 
 func parseCLIChoices(pattern *regexp.Regexp, input string) []string {

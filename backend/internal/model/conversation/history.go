@@ -10,6 +10,7 @@ type Record struct {
 	TurnID     string          `json:"turnId,omitempty"`
 	Kind       string          `json:"kind"`
 	Provider   string          `json:"provider,omitempty"`
+	Model      string          `json:"model,omitempty"`
 	AccountID  string          `json:"accountId,omitempty"`
 	MessageID  string          `json:"messageId,omitempty"`
 	ToolCallID string          `json:"toolCallId,omitempty"`

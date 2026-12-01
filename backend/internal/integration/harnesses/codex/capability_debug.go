@@ -14,6 +14,7 @@ type debugCatalog struct {
 }
 
 type debugModelItem struct {
+	ContextWindow         int                  `json:"context_window"`
 	Slug                  string               `json:"slug"`
 	DisplayName           string               `json:"display_name"`
 	Description           string               `json:"description"`
@@ -51,7 +52,7 @@ func queryDebugModels(ctx context.Context, req harness.CapabilityRequest) (model
 			continue
 		}
 		item := modelListItem{
-			ID: model.Slug, Model: model.Slug, DisplayName: model.DisplayName,
+			ContextWindow: model.ContextWindow, ID: model.Slug, Model: model.Slug, DisplayName: model.DisplayName,
 			Description: model.Description, DefaultReasoningEffort: model.DefaultReasoningLevel,
 			IsDefault: len(result.Data) == 0,
 		}

@@ -76,7 +76,7 @@ func ConversationRecords(events []Event) []conversation.Record {
 	for _, event := range events {
 		record := conversation.Record{
 			Seq: event.Seq, EndSeq: event.Seq, TurnID: event.TurnID, Provider: string(event.Provider),
-			MessageID: event.MessageID, AccountID: event.AccountID,
+			Model: event.Model, MessageID: event.MessageID, AccountID: event.AccountID,
 		}
 		switch event.Type {
 		case "user":

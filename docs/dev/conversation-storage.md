@@ -164,9 +164,30 @@ Kimi requires assistant output and its session resume hint; Antigravity exposes
 a completed `user_input` step and native conversation identity. These signals
 are not a universal guarantee of native filesystem fsync. Failed, interrupted
 or uncertain runs leave the mapping unsafe and start fresh on the next attempt.
-History is never silently truncated or summarized by Remote. Kimi's current
-argument transport rejects inputs above 120 KiB before launch; other harness
-or model limits can also reject large history transfers.
+On a harness switch, Remote asks the outgoing harness to summarize the retained
+range the destination still needs. The sender runs under its authorized account
+and original model selection (older records can use the sender default). This
+is a separate text-generation turn. Native commands such as Codex
+`thread/compact/start` operate on a native thread and do not return a portable
+summary of an arbitrary retained range. Remote keeps the original SQLite records
+and delivers the summary as historical JSON followed by the new request.
+Same-harness resumes, and older ranges without identifiable sender provenance,
+keep their existing portable replay behavior.
+
+Each model in capability discovery exposes a handoff input budget in bytes.
+Models with published limits also expose their context window in tokens. The
+budget charges one byte per token and reserves a quarter of the advertised
+window for instructions, tools and output. Unknown models use a 16 KiB
+transfer allowance. Kimi additionally caps each prompt at 120 KiB. These
+are admission estimates; the provider controls its tokenizer and the space
+already occupied by a resumed session.
+
+Long histories are processed in order with bounded sender prompts carrying the
+previous summary forward. Compaction uses additional sender turns and can lose
+detail. The current request is sent only to the destination. If summarization
+fails, is cancelled, or exceeds its budget, the destination does not run and
+its delivery bookmark does not advance.
+
 
 ## Native forks and rewinds
 

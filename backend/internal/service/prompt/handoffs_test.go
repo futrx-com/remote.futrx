@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -18,6 +19,9 @@ import (
 type switchingProvider struct {
 	id                    harness.ProviderID
 	requests              []harness.RunRequest
+	summaries             []harness.RunRequest
+	summaryErr            error
+	summaryText           string
 	histories             []conversation.History
 	fail                  bool
 	interrupt             bool
@@ -39,6 +43,19 @@ func (p *switchingProvider) HistoryInput(h conversation.History, input string) (
 	return harness.PromptWithHistory(h, input)
 }
 func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	if req.SummaryOnly {
+		p.summaries = append(p.summaries, req)
+		if p.summaryErr != nil {
+			return p.summaryErr
+		}
+		text := p.summaryText
+		if text == "" {
+			text = string(p.id) + " portable summary"
+		}
+		emit(harness.Event{Type: harness.EventAssistantTextDelta, Text: text})
+		emit(harness.Event{Type: harness.EventRunCompleted})
+		return nil
+	}
 	p.requests = append(p.requests, req)
 	if p.missing && req.ResumeID != "" {
 		p.missing = false
@@ -146,9 +163,15 @@ func TestHandoffClaudeCodexClaudeKeepsOnlyMissingHistory(t *testing.T) {
 		t.Fatalf("already-covered history was replayed: %s", back.Prompt)
 	}
 	for _, want := range []string{"second request", "codex reply", "codex tests passed", `"toolCallId":"call-1"`, `"provider":"codex"`} {
-		if !strings.Contains(back.Prompt, want) {
+		if len(f.codex.summaries) != 1 || !strings.Contains(f.codex.summaries[0].Prompt, want) {
 			t.Fatalf("missing %s from %s", want, back.Prompt)
 		}
+	}
+	if !strings.Contains(back.Prompt, "codex portable summary") || strings.Contains(back.Prompt, "codex tests passed") {
+		t.Fatal(back.Prompt)
+	}
+	if strings.Contains(f.codex.summaries[0].Prompt, "third request") {
+		t.Fatal("receiver request reached sender")
 	}
 	if strings.Count(back.Prompt, "third request") != 1 {
 		t.Fatal(back.Prompt)
@@ -296,5 +319,60 @@ func TestHandoffAfterRewindUsesRetainedBranchOnly(t *testing.T) {
 	}
 	if !strings.Contains(req.Prompt, "retained question") || strings.Contains(req.Prompt, "discarded question") {
 		t.Fatal(req.Prompt)
+	}
+}
+
+func TestOversizedSwitchCompactsEveryExcerptBeforeDelivery(t *testing.T) {
+	f := newHandoffFixture(t)
+	input := strings.Repeat("测试🙂", 6000) + "final-marker"
+	if err := f.run(t, harness.ProviderClaude, "source", input); err != nil {
+		t.Fatal(err)
+	}
+	f.claude.summaryErr = errors.New("compactor unavailable")
+	if err := f.run(t, harness.ProviderCodex, "destination", "failed request"); err == nil || len(f.codex.requests) != 0 {
+		t.Fatal("failed compaction delivered input")
+	}
+	f.claude.summaryErr = nil
+	f.claude.summaries = nil
+	if err := f.run(t, harness.ProviderCodex, "destination", "current request"); err != nil {
+		t.Fatal(err)
+	}
+	var excerpts strings.Builder
+	for _, q := range f.claude.summaries {
+		if q.AccountID != "source" || q.ResumeID != "" || len(q.Prompt) > 16*1024 || !utf8.ValidString(q.Prompt) {
+			t.Fatalf("invalid source invocation (%d bytes)", len(q.Prompt))
+		}
+		_, part, ok := strings.Cut(q.Prompt, "\n\nNext consecutive excerpt:\n")
+		if !ok {
+			t.Fatal("excerpt missing")
+		}
+		excerpts.WriteString(part)
+	}
+	if len(f.claude.summaries) < 2 || !strings.Contains(excerpts.String(), input) {
+		t.Fatal("history did not survive chunk boundaries")
+	}
+	got := f.codex.requests[0]
+	if got.AccountID != "destination" || strings.Count(got.Prompt, "current request") != 1 || !strings.Contains(got.Prompt, "claude portable summary") || strings.Contains(got.Prompt, "final-marker") {
+		t.Fatal("incorrect destination input")
+	}
+}
+
+type fixedBudgets map[harness.ProviderID]int
+
+func (b fixedBudgets) HandoffBudget(_ context.Context, _, _ string, p harness.ProviderID, _ string) (int, error) {
+	return b[p], nil
+}
+
+func TestSwitchChecksDestinationBudgetBeforeCallingSender(t *testing.T) {
+	f := newHandoffFixture(t)
+	f.service.handoffBudgets = fixedBudgets{harness.ProviderCodex: 500, harness.ProviderClaude: 8192}
+	if err := f.run(t, harness.ProviderClaude, "", "first"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.run(t, harness.ProviderCodex, "", strings.Repeat("x", 500)); err == nil {
+		t.Fatal("oversized current request accepted")
+	}
+	if len(f.claude.summaries) != 0 || len(f.codex.requests) != 0 {
+		t.Fatal("invoked provider despite known budget failure")
 	}
 }

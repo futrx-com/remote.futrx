@@ -35,6 +35,7 @@ func (p *Provider) Capabilities(ctx context.Context, _ harness.CapabilityRequest
 			ID:                     id,
 			Label:                  id,
 			Description:            configconstants.MiniMaxLabel,
+			ContextWindowTokens:    miniMaxModelContextWindow(id),
 			ProviderDefault:        index == 0,
 			ReasoningEfforts:       reasoning,
 			DefaultReasoningEffort: string(defaultReasoning),

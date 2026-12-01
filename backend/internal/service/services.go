@@ -310,6 +310,18 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	harnessQuotaService := harnessquota.New(ctx, deps.HarnessQuota, harnessRuntime.PlanUsageReaders()...)
 	promptOptions = append(promptOptions, prompt.WithQuotaRecorder(harnessQuotaService))
 	promptOptions = append(promptOptions, prompt.WithAccountAccess(accountAccess))
+	harnessCapabilities := harnesscapability.New(
+		harnessRuntime,
+		projectService,
+		authService,
+		harnesscapability.Settings{
+			CapabilityTimeout:          deps.HarnessOptions.CapabilityTimeout,
+			CapabilityCacheTTL:         deps.HarnessOptions.CapabilityCacheTTL,
+			DegradedCapabilityCacheTTL: deps.HarnessOptions.DegradedCapabilityCacheTTL,
+		},
+		harnesscapability.WithModulePolicy(harnessRuntime),
+	)
+	promptOptions = append(promptOptions, prompt.WithHandoffBudgets(harnessCapabilities))
 	promptService := prompt.New(
 		chats,
 		deps.TmuxClient,
@@ -324,17 +336,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	)
 	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
 	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
-	harnessCapabilities := harnesscapability.New(
-		harnessRuntime,
-		projectService,
-		authService,
-		harnesscapability.Settings{
-			CapabilityTimeout:          deps.HarnessOptions.CapabilityTimeout,
-			CapabilityCacheTTL:         deps.HarnessOptions.CapabilityCacheTTL,
-			DegradedCapabilityCacheTTL: deps.HarnessOptions.DegradedCapabilityCacheTTL,
-		},
-		harnesscapability.WithModulePolicy(harnessRuntime),
-	)
+
 	var accessVerifier *serviceauth.AccessVerifier
 	if authService != nil {
 		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAuthorizer(permissionService)

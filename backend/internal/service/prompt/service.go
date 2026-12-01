@@ -157,6 +157,7 @@ func WithConversationRuntime(runtime servicechat.ConversationRuntime) Option {
 }
 
 type Service struct {
+	handoffBudgets      handoffBudgets
 	conversationRuntime servicechat.ConversationRuntime
 	accountAccess       AccountAccess
 	store               servicechat.Repository
@@ -477,7 +478,7 @@ func (rnr *Service) runPromptAs(
 
 	// The handoff range was captured before this append, so the current user
 	// request is delivered exactly once and never inserted into history twice.
-	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, AccountID: meta.AccountID})
+	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, Model: meta.Model, AccountID: meta.AccountID})
 
 	ledger := ledgerRun{
 		runID:                ledgerRunID,

@@ -18,7 +18,9 @@ func (p *Provider) args(req harness.RunRequest) []string {
 		"--include-partial-messages",
 		"--verbose",
 	}
-	if req.Mode == harness.RunModePlan {
+	if req.SummaryOnly {
+		args = append(args, "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence")
+	} else if req.Mode == harness.RunModePlan {
 		args = append(args, "--permission-mode", string(harness.RunModePlan))
 	} else {
 		args = append(args, "--dangerously-skip-permissions")

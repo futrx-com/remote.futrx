@@ -24,4 +24,4 @@ func (p *Provider) HistoryInput(history conversation.History, prompt string) (st
 
 var _ harness.HistoryInputAdapter = (*Provider)(nil)
 
-const maxPromptArgumentBytes = 120 * 1024
+const maxPromptArgumentBytes = harness.KimiPromptArgumentBytes

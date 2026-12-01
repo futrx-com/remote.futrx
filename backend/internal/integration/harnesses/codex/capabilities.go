@@ -16,6 +16,7 @@ type modelListResponse struct {
 }
 
 type modelListItem struct {
+	ContextWindow             int                   `json:"contextWindow"`
 	ID                        string                `json:"id"`
 	Model                     string                `json:"model"`
 	DisplayName               string                `json:"displayName"`
@@ -84,6 +85,24 @@ func (item *collaborationModeItem) UnmarshalJSON(data []byte) error {
 func (p *Provider) Capabilities(ctx context.Context, req harness.CapabilityRequest) (harness.Capabilities, error) {
 	models, modes, err := queryAppServerCapabilities(ctx, req)
 	if err == nil {
+		// model/list provides selections; debug models also advertises the
+		// effective account catalog window on CLI versions omitting it here.
+		for _, item := range models.Data {
+			if item.ContextWindow > 0 {
+				continue
+			}
+			details, _ := queryDebugModels(ctx, req)
+			windows := make(map[string]int, len(details.Data))
+			for _, d := range details.Data {
+				windows[d.Model] = d.ContextWindow
+			}
+			for i, d := range models.Data {
+				if d.ContextWindow == 0 {
+					models.Data[i].ContextWindow = windows[firstNonEmpty(d.Model, d.ID)]
+				}
+			}
+			break
+		}
 		return buildCapabilities(models, modes), nil
 	}
 
@@ -113,10 +132,10 @@ func buildCapabilities(models modelListResponse, providerModes collaborationMode
 			continue
 		}
 		model := harness.ModelCapability{
-			ID:                     id,
-			Label:                  firstNonEmpty(raw.DisplayName, id),
-			Description:            raw.Description,
-			ProviderDefault:        raw.IsDefault,
+			ID:              id,
+			Label:           firstNonEmpty(raw.DisplayName, id),
+			Description:     raw.Description,
+			ProviderDefault: raw.IsDefault, ContextWindowTokens: raw.ContextWindow,
 			DefaultReasoningEffort: raw.DefaultReasoningEffort,
 			DefaultServiceTier:     raw.DefaultServiceTier,
 			InputModalities:        append([]string(nil), raw.InputModalities...),
