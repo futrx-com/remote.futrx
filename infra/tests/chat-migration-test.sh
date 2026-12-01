@@ -68,6 +68,22 @@ fi
 if MIGRATION_FAIL=1 remote_migrate_conversations "$TEST_DIR/current" "$TEST_DIR/data" test.service; then
  fail "migration failure swallowed"
 fi
+# A screen-capable binary enters maintenance before the importer starts.
+sed -e '/case "\$1" in/a\ migration-screen-version) echo 1 ;;' \
+    -e "s/stop test.service/restart test.service/" "$TEST_DIR/current" > "$TEST_DIR/with-screen"
+chmod +x "$TEST_DIR/with-screen"
+systemctl() {
+ printf '%s\n' "$*" >> "$TEST_DIR/calls"
+ [ -d "$TEST_DIR/data/conversation-migration" ] || fail "screen missing at restart"
+ touch "$TEST_DIR/data/conversation-migration/ready"
+}
+if MIGRATION_FAIL=1 remote_migrate_conversations "$TEST_DIR/with-screen" "$TEST_DIR/data" test.service; then
+ fail "screen hid an import failure"
+fi
+[ "$(cat "$TEST_DIR/data/conversation-migration/progress")" = failed ] || fail "missing failure screen"
+remote_migrate_conversations "$TEST_DIR/with-screen" "$TEST_DIR/data" test.service
+[ ! -d "$TEST_DIR/data/conversation-migration" ] || fail "retry left application frozen"
+
 echo 3 > "$TEST_DIR/data/schema"
 if remote_check_storage_compatibility "$TEST_DIR/current" "$TEST_DIR/data" 2>"$TEST_DIR/error"; then
  fail "future schema accepted by older candidate"
