@@ -80,7 +80,7 @@ export function connectCanvasInput({
       onLinkOpened();
       mouse('mouseMoved', { ...tap, buttons: 0 });
       mouse('mousePressed', { ...tap, buttons: 1 });
-      void mouse('mouseReleased', { ...tap, buttons: 0 }).then(() => openDatePicker(tap));
+      void mouse('mouseReleased', { ...tap, buttons: 0 }).then(() => openDatePicker(tap, { touch: !doubleTap }));
       return;
     }
     let velocity = performance.now() - touch.at < 80 ? touch.velocity : 0;

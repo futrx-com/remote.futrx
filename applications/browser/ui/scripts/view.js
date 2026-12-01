@@ -11,6 +11,7 @@ const TEMPLATE = `<div class="rb">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
       <span class="spacer"></span>
+      <button id="rb-keyboard" disabled title="Open keyboard">Keyboard</button>
       <button id="rb-fullscreen" class="icon" title="Full screen" aria-label="Full screen">
         <svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6"/></svg>
       </button>
@@ -60,6 +61,7 @@ const TEMPLATE = `<div class="rb">
     <div id="rb-progress" hidden></div>
   </header>
   <main id="rb-stage">
+    <textarea id="rb-keyboard-input" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type into the browser page" tabindex="-1"></textarea>
     <canvas id="rb-screen" tabindex="0" aria-label="Page content" hidden></canvas>
     <form id="rb-clipboard" popover aria-label="Browser clipboard">
       <label id="rb-clipboard-label" for="rb-clipboard-text"></label>
@@ -105,6 +107,66 @@ const el = id => root.querySelector('#rb-' + id);
 const address = el('address');
 const message = el('message');
 const canvas = el('screen');
+const keyboard = el('keyboard-input');
+const keyboardButton = el('keyboard');
+const keyboardMarker = '\u200b';
+
+function openKeyboard(mode = 'text') {
+  if (!screen.attached) return;
+  keyboard.inputMode = mode;
+  keyboard.value = keyboardMarker;
+  keyboard.focus({ preventScroll: true });
+  keyboard.setSelectionRange(1, 1);
+}
+
+keyboardButton.onclick = () => {
+  keyboard.blur();
+  openKeyboard(keyboard.inputMode || 'text');
+};
+
+function sendKeyboardInput(method, params) {
+  void screen.call(method, params).catch(() => {
+    message.textContent = 'Could not send keyboard input to the page.';
+  });
+}
+
+function sendEditingKey(key, keyCode) {
+  const params = { key, code: key, windowsVirtualKeyCode: keyCode };
+  sendKeyboardInput('Input.dispatchKeyEvent', {
+    ...params, type: key === 'Enter' ? 'keyDown' : 'rawKeyDown',
+    ...(key === 'Enter' && { text: '\r' }),
+  });
+  sendKeyboardInput('Input.dispatchKeyEvent', { ...params, type: 'keyUp' });
+}
+
+keyboard.addEventListener('keydown', event => {
+  if (event.isComposing || event.keyCode === 229) return;
+  if (event.key !== 'Enter' && event.key !== 'Backspace') return;
+  event.preventDefault();
+  sendEditingKey(event.key, event.key === 'Enter' ? 13 : 8);
+});
+
+keyboard.addEventListener('input', event => {
+  if (event.isComposing) return;
+  if (event.inputType === 'deleteContentBackward') sendEditingKey('Backspace', 8);
+  else if (event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph') sendEditingKey('Enter', 13);
+  else return flushKeyboardText();
+  keyboard.value = keyboardMarker;
+  keyboard.setSelectionRange(1, 1);
+});
+function flushKeyboardText() {
+  const text = keyboard.value.startsWith(keyboardMarker) ? keyboard.value.slice(1) : keyboard.value;
+  if (text) sendKeyboardInput('Input.insertText', { text });
+  keyboard.value = keyboardMarker;
+  keyboard.setSelectionRange(1, 1);
+}
+
+keyboard.addEventListener('compositionend', () => {
+  setTimeout(() => {
+    if (document.activeElement === keyboard && keyboard.value !== keyboardMarker) flushKeyboardText();
+  }, 0);
+});
+keyboard.addEventListener('blur', () => { keyboard.value = ''; });
 const stage = el('stage');
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 let link;
@@ -159,6 +221,7 @@ const screen = {
       return;
     }
     this.attached = true;
+    keyboardButton.disabled = false;
     message.textContent = '';
     void this.call('Page.enable').catch(() => {});
     void this.call('Inspector.enable').catch(() => {});
@@ -169,6 +232,9 @@ const screen = {
 
   reset() {
     closeDatePicker();
+    keyboard.blur();
+    keyboard.inputMode = 'text';
+    keyboardButton.disabled = true;
     this.generation++;
     this.id = undefined;
     this.attached = false;
@@ -406,7 +472,7 @@ function closeDatePicker() {
   }
 }
 
-async function openDatePicker(event) {
+async function openDatePicker(event, { touch = false } = {}) {
   const { x, y } = point(event);
   const { clientX, clientY } = event;
   const generation = screen.generation;
@@ -414,11 +480,23 @@ async function openDatePicker(event) {
   try {
     const { result } = await screen.call('Runtime.evaluate', {
       expression: `(() => {
-        const field = document.activeElement;
-        return field.matches('input[type=date]:enabled:not([readonly])') &&
-          field.contains(document.elementFromPoint(${x}, ${y})) ? field : null;
+        let field = document.activeElement;
+        while (field?.shadowRoot?.activeElement) field = field.shadowRoot.activeElement;
+        if (field?.matches('input[type=date]:enabled:not([readonly])') &&
+            field.contains(document.elementFromPoint(${x}, ${y}))) return field;
+        if (!${touch} || !field || field.matches(':disabled, [readonly]')) return null;
+        const textInput = field instanceof HTMLInputElement &&
+          ['text', 'search', 'email', 'url', 'tel', 'number', 'password'].includes(field.type);
+        if (!textInput && !(field instanceof HTMLTextAreaElement) && !field.isContentEditable) return null;
+        return field.inputMode || ({ number: 'decimal', tel: 'tel', email: 'email', url: 'url', search: 'search' })[field.type] || 'text';
       })()`,
     });
+    if (typeof result.value === 'string') {
+      if (result.value !== 'none' && generation === screen.generation && document.activeElement === canvas) {
+        openKeyboard(result.value);
+      }
+      return;
+    }
     objectId = result.objectId;
     if (!objectId || generation !== screen.generation || document.activeElement !== canvas) return;
     const { result: { value: field } } = await screen.call('Runtime.callFunctionOn', {
