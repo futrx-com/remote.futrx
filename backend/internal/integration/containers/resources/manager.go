@@ -40,7 +40,7 @@ var profileConfig = [...][2]string{
 	{"limits.cpu", "6"},
 	// Fork-bomb guard; the kernel PID table is shared with the host.
 	{"limits.processes", "2000"},
-	// Chrome's own sandbox (nested user namespaces) for the Agent Browser.
+	// Chrome's own sandbox (nested user namespaces) for the Browser application.
 	{"security.nesting", "true"},
 }
 

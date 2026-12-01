@@ -31,9 +31,6 @@ const (
 	ActionProjectContainerRepair  = "project.container.repair-network"
 	ActionProjectContainerLimits  = "project.container.limits"
 
-	ActionProjectBrowserStart = "project.browser.start"
-	ActionProjectBrowserStop  = "project.browser.stop"
-
 	ActionChatCreate = "chat.create"
 	ActionChatDelete = "chat.delete"
 

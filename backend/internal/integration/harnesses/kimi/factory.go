@@ -36,9 +36,7 @@ func NewFactory() (harnessmodule.Factory, error) {
 			),
 			Auth: &binding,
 		}, nil
-	}, harnessmodule.WithProjectPreparation(harnessmodule.ProjectPreparationPolicy{
-		BrowserAssets: true,
-	}))
+	}, harnessmodule.WithProjectPreparation(harnessmodule.ProjectPreparationPolicy{}))
 }
 
 var (

@@ -29,7 +29,6 @@ flowchart TB
             AgentA["Agent CLI (root, skip-permissions)"]
             AppWeb["Optional installed application web service"]
             AppA["Project dev servers"]
-            BrowA["Agent Browser — Chromium + noVNC :6080"]
         end
         subgraph C2["Project container B ..."]
         end
@@ -39,7 +38,6 @@ flowchart TB
     Caddy -->|"main host → loopback"| Go
     Go -->|"authenticated label--project.host gateway"| AppWeb
     Caddy -->|"&lt;slug&gt;--&lt;port&gt;.dev.host → :port"| AppA
-    Caddy -->|"&lt;slug&gt;--6080.dev.host → :6080"| BrowA
     Go -->|reads/writes| Stores
     Go -->|lxc CLI| LXD
     LXD --> C1
@@ -63,7 +61,6 @@ Caddy ([`infra/templates/Caddyfile.tmpl`](infra/templates/Caddyfile.tmpl)) termi
 | `remote.example.com` (main) | Go backend on loopback | App session middleware; `/internal/*` blocked externally |
 | `<slug>--<port>.dev.<host>` | Project dev server on `<slug>.lxd:<port>` | `forward_auth` → `/auth/verify` (**project membership enforced**, or a valid public share link for that exact slug+port) |
 | `<label>--<project-slug>.<host>` | Go application gateway → declared project app port | Session, registered account, project membership and running installation |
-| `<slug>--6080.dev.<host>` | Agent Browser noVNC on `:6080` | `forward_auth` → `/auth/verify` (project membership, via the dev pattern) |
 
 Two properties of this table are load-bearing and both are analyzed in the threat model:
 
@@ -310,13 +307,13 @@ See [Application agent runtime](docs/dev/installable-applications/25-application
 for execution authority and recovery, and [Scheduled tasks](docs/02-workspaces/06-scheduled-tasks.md)
 for the application-owned workflow.
 
-## Previews, installed applications, and the Agent Browser
+## Previews and installed applications
 
 Project containers expose these capabilities ([deep dive](docs/03-platform/06-previews-and-browser.md)):
 
 - **App previews:** the backend runs `ss` inside the container to discover listening ports ([`listeners/scanner.go`](backend/internal/integration/containers/listeners/scanner.go), loopback binds excluded), and each becomes a `<slug>--<port>.dev.<host>` URL. No per-app proxy config is written — DNS + Caddy regex do the routing.
 - **Installed application web services:** an application can declare a project port and a required `web.subdomain` label. The backend checks membership and installation status on every `<label>--<project-slug>.<host>` request. `/apps/<slug>/<application-id>/` only redirects to that isolated origin. No editor is installed by core.
-- **Agent Browser:** one shared headed Chromium per project, driven by the user via noVNC (`:6080`) and by the agent via MCP-over-CDP (`127.0.0.1:9222`) — the *same* browser session, so the agent inherits whatever sites the user logged into. The human UI can start and view it directly; selecting the `browser` skill enables agent MCP access for Claude, Codex, or MiniMax.
+- **Browser application:** an installable application ([`applications/browser`](applications/browser/)) that runs one shared Chromium per project as an unprivileged user with its sandbox on, shown in a drawer and driven by agents over loopback CDP (`127.0.0.1:9222`). Core has no browser-specific code; the application owns its install, launcher, idle shutdown, and `browser` skill.
 
 ## Frontend
 

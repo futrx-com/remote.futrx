@@ -23,10 +23,6 @@ func TestCapabilitiesDenyBeforeRepositoryOrContainerIO(t *testing.T) {
 			return e
 		}},
 		{"upgrade", PermissionControlsManage, func(s *Service) error { _, e := s.Upgrade(context.Background(), "abcd", false); return e }},
-		{"browser start", "workspace.browser.use", func(s *Service) error { _, e := s.StartAgentBrowser(context.Background(), "abcd"); return e }},
-		{"browser status", "workspace.browser.use", func(s *Service) error { _, e := s.AgentBrowserStatus(context.Background(), "abcd"); return e }},
-		{"browser stop", "workspace.browser.use", func(s *Service) error { return s.StopAgentBrowser(context.Background(), "abcd") }},
-		{"browser view stop", "workspace.browser.use", func(s *Service) error { return s.StopAgentBrowserView(context.Background(), "abcd") }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			policy := &recordingAuthorizer{err: rbac.ErrDenied}

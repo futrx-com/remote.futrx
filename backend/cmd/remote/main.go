@@ -201,7 +201,6 @@ func main() {
 			CapabilityCacheTTL:         cfg.Harness.CapabilityCacheTTL,
 			DegradedCapabilityCacheTTL: cfg.Harness.DegradedCapabilityCacheTTL,
 			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
-			BrowserIdleTTL:             cfg.Harness.BrowserIdleTTL,
 		},
 		TmuxClient:           tmuxClient,
 		ValidTmuxName:        tmuxcli.ValidName,

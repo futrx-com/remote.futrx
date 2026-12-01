@@ -151,6 +151,7 @@ func (s *ChatSocket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, 
 			Type          string          `json:"type"`
 			Text          string          `json:"text,omitempty"`
 			ClientID      string          `json:"clientId,omitempty"`
+			BrowserDevice string          `json:"browserDevice,omitempty"`
 			InteractionID string          `json:"interactionId,omitempty"`
 			Result        json.RawMessage `json:"result,omitempty"`
 			Error         json.RawMessage `json:"error,omitempty"`
@@ -167,7 +168,7 @@ func (s *ChatSocket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, 
 					Email:   email,
 					IsAdmin: isAdmin,
 				},
-				ParentContext: runCtx,
+				ParentContext: runCtx, BrowserDevice: msg.BrowserDevice,
 			}, sub.SendTransient)
 			if msg.ClientID != "" {
 				sub.SendTransient(promptAckEvent(msg.ClientID, err == nil))

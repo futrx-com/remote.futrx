@@ -27,17 +27,10 @@ func NewCLISpec(name, imageLabel string) provisioning.CLISpec {
 	}
 }
 
-// AppServerArgs builds the shared app-server and optional Browser MCP
-// arguments around provider-specific Codex configuration arguments.
-func AppServerArgs(providerConfig []string, enableBrowser bool) []string {
-	args := make([]string, 1, 1+len(providerConfig)+4)
+// AppServerArgs builds the shared app-server arguments around
+// provider-specific Codex configuration arguments.
+func AppServerArgs(providerConfig []string) []string {
+	args := make([]string, 1, 1+len(providerConfig))
 	args[0] = configconstants.CodexHarnessAppServer
-	args = append(args, providerConfig...)
-	if enableBrowser {
-		args = append(args,
-			"-c", configconstants.CodexHarnessBrowserCommand,
-			"-c", configconstants.CodexHarnessBrowserArgs,
-		)
-	}
-	return args
+	return append(args, providerConfig...)
 }

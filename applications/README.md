@@ -16,6 +16,9 @@ application-owned workflows using the shared agent runtime.
 container, reached through its web route and shown in a drawer beside the chat.
 [`file-manager/`](file-manager/) provides optional project workspace browsing,
 search, and downloads through its container service and chat drawer.
+[`browser/`](browser/) shows the project's shared Chromium in a
+drawer and lets agents drive it, with Chromium running sandboxed as a
+non-root user.
 Real apps — MySQL, PostgreSQL, Redis, s3disk — live in their own
 repositories and reach a server as uploaded packages, so the catalog format can
 change here without a database application riding along in the same review.

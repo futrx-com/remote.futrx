@@ -1,21 +1,11 @@
 package claude
 
 import (
-	_ "embed"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
-
-const (
-	browserMCPConfigPath = "/workspace/.browser-gui/mcp-claude.json"
-	browserMCPConfigHash = "/workspace/.browser-gui/.mcp-claude.sha256"
-	browserGUIDir        = "/workspace/.browser-gui"
-)
-
-//go:embed assets/mcp.json
-var browserMCPConfig []byte
 
 // Profile defines Claude-owned CLI and project-container provisioning policy.
 // Environment integrations apply it without knowing Claude's package,
@@ -70,16 +60,6 @@ func Profile() provisioning.Profile {
 		},
 		WorkspaceSkills: &provisioning.WorkspaceSkills{
 			WorkspaceHome: "/workspace/.claude",
-		},
-		BrowserMCPTemplates: []provisioning.TemplateFile{
-			{
-				Content:       append([]byte(nil), browserMCPConfig...),
-				Path:          browserMCPConfigPath,
-				HashPath:      browserMCPConfigHash,
-				Mode:          "644",
-				Directory:     browserGUIDir,
-				DirectoryMode: "755",
-			},
 		},
 	}
 }

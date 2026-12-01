@@ -38,7 +38,6 @@ func codexTestHarnessPolicy() testHarnessPolicy {
 		Label: "Codex",
 		Features: harnessmodule.Features{
 			Skills:           harnessmodule.SkillsDollarMention,
-			BrowserTools:     true,
 			ApplicationTools: true,
 		},
 	}}
@@ -115,14 +114,5 @@ func TestPromptWithSelectedSkillsSupportsFutureInstructionAgent(t *testing.T) {
 	)
 	if !strings.Contains(got, "/root/.agents/skills/review/SKILL.md") {
 		t.Fatalf("future-agent prompt missing skill instructions: %q", got)
-	}
-}
-
-func TestHasBrowserSkill(t *testing.T) {
-	if !hasBrowserSkill([]servicechat.SkillRef{{Name: "Browser", Command: "browser"}}) {
-		t.Fatal("expected browser skill command to enable browser tools")
-	}
-	if hasBrowserSkill([]servicechat.SkillRef{{Name: "Review", Command: "review"}}) {
-		t.Fatal("non-browser skill should not enable browser tools")
 	}
 }

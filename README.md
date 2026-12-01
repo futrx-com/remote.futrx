@@ -88,25 +88,18 @@ mark it read or unread, fork its history, or delete it.
   </tr>
 </table>
 
-### See the application and point the agent at details
+### See the application
 
-The live preview above is not a mockup: Remote found the demo server listening
-on port 4173 and opened its authenticated project URL beside the chat. Preview
-controls switch ports, resize or reload the pane, and open the app in a new tab.
+Every app a project serves is reachable at an authenticated project URL, and a
+project member can hand out a time-boxed public link to one preview.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/assets/readme/feature-element-inspector.webp" alt="Remote element inspector adding selected UI context to a prompt">
-      <br>
-      <strong>Visual element inspector</strong><br>
-      Select an element in the preview and Remote inserts its selector, text, HTML, bounds, parents, and computed styles directly into the composer.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/assets/readme/feature-agent-browser.webp" alt="A connected headed Chromium session in Remote Agent Browser">
+      <img src="docs/assets/readme/feature-agent-browser.webp" alt="A shared Chromium session in the Remote Browser application">
       <br>
       <strong>One browser for agents and humans</strong><br>
-      Start a headed Chromium session with a durable profile, sign in yourself when needed, watch the agent work, and take over the same page at any moment.
+      Install the Browser application for a shared Chromium session with a durable profile: sign in yourself when needed, watch the agent work, and take over the same page at any moment.
     </td>
   </tr>
 </table>
