@@ -163,7 +163,9 @@ printf 'second process\n'
 
 func TestCodeLoginPassesFinalOutputToCompletion(t *testing.T) {
 	script := writeScript(t, `
-printf 'visit: https://code.test/authorize?x=1\n'
+printf 'visit: https://code.test/authorize?x=1'
+sleep 0.05
+printf '&state=test\n'
 printf 'Paste code here if prompted > '
 read code
 printf '\033[32mLogin successful for %s.\033[0m\n' "$code"
@@ -188,8 +190,12 @@ printf '\033[32mLogin successful for %s.\033[0m\n' "$code"
 			return true, nil
 		},
 	})
-	if _, err := service.Start(context.Background()); err != nil {
+	login, err := service.Start(context.Background())
+	if err != nil {
 		t.Fatal(err)
+	}
+	if login.URL != "https://code.test/authorize?x=1&state=test" {
+		t.Fatalf("login URL = %q", login.URL)
 	}
 	if err := service.SubmitCode(context.Background(), "pasted"); err != nil {
 		t.Fatal(err)
