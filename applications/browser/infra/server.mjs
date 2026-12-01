@@ -237,24 +237,24 @@ function loopback(request) {
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
-// A ticket is "<expiry ms>.<nonce>.<scope>.<signature>", good for
+// A ticket is "<expiry ms>.<nonce>.<viewer ID>.<signature>", good for
 // one connection before its expiry.
 const usedTickets = new Map();
 function validTicket(ticket) {
   if (!token.length || typeof ticket !== 'string') return false;
   const parts = ticket.split('.');
   if (parts.length !== 4) return false;
-  const [expires, nonce, scope, signature] = parts;
-  if (!/^[A-Z2-7]{26}$/.test(nonce) || !/^[0-9a-f]{64}$/.test(scope)) return false;
+  const [expires, nonce, viewerId, signature] = parts;
+  if (!/^[A-Z2-7]{26}$/.test(nonce) || !/^[0-9a-f]{64}$/.test(viewerId)) return false;
   const expiry = Number(expires);
   if (!Number.isInteger(expiry) || expiry < Date.now() || expiry > Date.now() + 120_000) return false;
-  const expected = createHmac('sha256', token).update(`ws:${expires}.${nonce}.${scope}`).digest('hex');
+  const expected = createHmac('sha256', token).update(`ws:${expires}.${nonce}.${viewerId}`).digest('hex');
   const given = Buffer.from(signature);
   if (given.length !== expected.length || !timingSafeEqual(given, Buffer.from(expected))) return false;
   for (const [used, until] of usedTickets) if (until < Date.now()) usedTickets.delete(used);
   if (usedTickets.has(ticket)) return false;
   usedTickets.set(ticket, expiry);
-  return scope;
+  return viewerId;
 }
 
 function authorizedHttp(request) {
@@ -345,8 +345,8 @@ function viewportOwner(tab) {
 }
 
 class Viewer {
-  constructor(socket, head, scope) {
-    this.scope = scope;
+  constructor(socket, head, viewerId) {
+    this.viewerId = viewerId;
     this.socket = socket;
     this.closed = false;
     this.page = undefined;
@@ -560,17 +560,17 @@ class Viewer {
 
 // The CLI can use the sender's selected tab as its default while seeing
 // every tab in the shared context.
-async function agentContext() {
+async function sharedBrowserContext() {
   const session = sharedSession;
   if (!session) throw new Error('Open the Browser drawer before using the Browser CLI.');
   await session.ready;
   return session.context;
 }
 
-async function agentTabs(context, scope) {
+async function agentTabs(context, viewerId) {
   const list = await tabs(context);
-  const selected = scope && [...viewers].find(viewer =>
-    viewer.scope === scope && viewer.session === sharedSession && viewer.tab)?.tab;
+  const selected = viewerId && [...viewers].find(viewer =>
+    viewer.viewerId === viewerId && viewer.session === sharedSession && viewer.tab)?.tab;
   const index = list.findIndex(page => page.id === selected);
   if (index > 0) list.unshift(...list.splice(index, 1));
   return list;
@@ -583,7 +583,7 @@ const server = createServer(createBrowserHttpHandler({
   isLoopback: loopback,
   listPorts: ports,
   listTabs: agentTabs,
-  resolveAgentContext: agentContext,
+  resolveSharedBrowserContext: sharedBrowserContext,
   performAction: action,
   viewers,
   touchActivity: () => { lastActivity = Date.now(); },
@@ -594,14 +594,14 @@ server.on('upgrade', (request, socket, head) => {
   const url = new URL(request.url ?? '/', 'http://service');
   const key = request.headers['sec-websocket-key'];
   const ticket = url.searchParams.get('ticket');
-  const scope = ticket ? validTicket(ticket) : loopback(request) && randomUUID();
-  if (url.pathname !== '/ws' || !key || !scope) {
+  const viewerId = ticket ? validTicket(ticket) : loopback(request) && randomUUID();
+  if (url.pathname !== '/ws' || !key || !viewerId) {
     socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
     return;
   }
   const accept = createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-  new Viewer(socket, head, scope);
+  new Viewer(socket, head, viewerId);
 });
 
 server.listen(port, process.env.BROWSER_BIND || '0.0.0.0');

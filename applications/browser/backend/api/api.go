@@ -67,8 +67,8 @@ func (a *api) Handle(request applications.Request) (applications.Response, error
 
 // signTicket binds the random nonce to the expiry so each connection can
 // consume a separate ticket, even when two viewers connect at the same time.
-func signTicket(token string, expires time.Time, nonce, scope string) string {
-	claims := strconv.FormatInt(expires.UnixMilli(), 10) + "." + nonce + "." + scope
+func signTicket(token string, expires time.Time, nonce, viewerID string) string {
+	claims := strconv.FormatInt(expires.UnixMilli(), 10) + "." + nonce + "." + viewerID
 	mac := hmac.New(sha256.New, []byte(token))
 	mac.Write([]byte("ws:" + claims))
 	return claims + "." + hex.EncodeToString(mac.Sum(nil))
@@ -86,13 +86,14 @@ func (a *api) ticket(request applications.Request) applications.Response {
 	if len(device) != 1 {
 		return applications.Errorf(http.StatusBadRequest, "Browser requires a valid device ID")
 	}
-	scope := applications.BrowserViewerID(token, request.Caller.Email, device[0])
-	if scope == "" {
+	viewerID := applications.BrowserViewerID(token, request.Caller.Email, device[0])
+	if viewerID == "" {
 		return applications.Errorf(http.StatusBadRequest, "Browser requires a valid device ID")
 	}
 	response := applications.JSON(http.StatusOK, map[string]string{
-		"ticket":  signTicket(token, a.now().Add(ticketLifetime), rand.Text(), scope),
-		"context": scope,
+		"ticket":   signTicket(token, a.now().Add(ticketLifetime), rand.Text(), viewerID),
+		"viewerId": viewerID,
+		"context":  viewerID, // Older drawers read this field.
 	})
 	response.Headers["Cache-Control"] = []string{"no-store"}
 	return response

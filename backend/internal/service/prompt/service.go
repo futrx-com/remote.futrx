@@ -79,8 +79,8 @@ type ApplicationToolAccess struct {
 	Skills []servicechat.SkillRef
 	Revoke func()
 }
-type BrowserContextResolver interface {
-	BrowserContext(ctx context.Context, projectID, email, device string) (string, error)
+type BrowserViewerResolver interface {
+	BrowserViewer(ctx context.Context, projectID, email, device string) (string, error)
 }
 
 type ApplicationToolIssuer interface {
@@ -118,8 +118,8 @@ func WithStartGate(gate StartGate) Option {
 	}
 }
 
-func (s *Service) SetBrowserContextResolver(resolver BrowserContextResolver) {
-	s.browserContexts = resolver
+func (s *Service) SetBrowserViewerResolver(resolver BrowserViewerResolver) {
+	s.browserViewers = resolver
 }
 
 func (s *Service) SetApplicationToolIssuer(issuer ApplicationToolIssuer) { s.applicationTools = issuer }
@@ -167,7 +167,7 @@ type Service struct {
 	harnesses        HarnessRegistry
 	harnessPolicy    HarnessPolicy
 	applicationTools ApplicationToolIssuer
-	browserContexts  BrowserContextResolver
+	browserViewers   BrowserViewerResolver
 	usage            UsageRecorder
 	quota            QuotaRecorder
 	startGate        StartGate
@@ -425,14 +425,14 @@ func (rnr *Service) runPromptAs(
 			}
 		}
 	}
-	if rnr.browserContexts != nil && input.BrowserDevice != "" && meta.ProjectID != "" {
-		browserContext, err := rnr.browserContexts.BrowserContext(ctx, string(meta.ProjectID), input.Actor.Email, input.BrowserDevice)
+	if rnr.browserViewers != nil && input.BrowserDevice != "" && meta.ProjectID != "" {
+		browserViewer, err := rnr.browserViewers.BrowserViewer(ctx, string(meta.ProjectID), input.Actor.Email, input.BrowserDevice)
 		if err != nil {
-			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: "Could not resolve the Browser context for this message."})
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: "Could not resolve the Browser viewer for this message."})
 			return err
 		}
-		if browserContext != "" {
-			env := map[string]string{"REMOTE_BROWSER_CONTEXT": browserContext}
+		if browserViewer != "" {
+			env := map[string]string{"REMOTE_BROWSER_VIEWER_ID": browserViewer, "REMOTE_BROWSER_CONTEXT": browserViewer}
 			maps.Copy(env, runtimeEnv)
 			runtimeEnv = env
 		}

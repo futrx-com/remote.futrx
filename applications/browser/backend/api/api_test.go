@@ -50,18 +50,18 @@ func TestTicketRouteReturnsDistinctShortLivedTickets(t *testing.T) {
 	if first == second {
 		t.Fatal("two requests issued at the same time shared a ticket")
 	}
-	scope := func(ticket string) string { return strings.Split(ticket, ".")[2] }
-	if scope(first) != scope(second) {
-		t.Fatal("reconnecting the same user and device changed contexts")
+	viewerID := func(ticket string) string { return strings.Split(ticket, ".")[2] }
+	if viewerID(first) != viewerID(second) {
+		t.Fatal("reconnecting the same user and device changed viewer IDs")
 	}
 	request.Caller.Email = "second@example.com"
 	otherUser := ticket()
-	if scope(otherUser) == scope(first) {
-		t.Fatal("two users on the same device shared a context")
+	if viewerID(otherUser) == viewerID(first) {
+		t.Fatal("two users on the same device shared a viewer ID")
 	}
 	request.Query["device"][0] = "a033d3d2-892d-47b3-a395-f37442d6e38a"
-	if scope(ticket()) == scope(otherUser) {
-		t.Fatal("two devices for the same user shared a context")
+	if viewerID(ticket()) == viewerID(otherUser) {
+		t.Fatal("two devices for the same user shared a viewer ID")
 	}
 }
 

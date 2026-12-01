@@ -5,7 +5,7 @@ export function createBrowserHttpHandler({
   isLoopback,
   listPorts,
   listTabs,
-  resolveAgentContext,
+  resolveSharedBrowserContext,
   performAction,
   viewers,
   touchActivity,
@@ -20,7 +20,7 @@ export function createBrowserHttpHandler({
         isLoopback,
         listPorts,
         listTabs,
-        resolveAgentContext,
+        resolveSharedBrowserContext,
         performAction,
         viewers,
       });
@@ -33,16 +33,16 @@ export function createBrowserHttpHandler({
 }
 
 async function routeRequest(request, response, url, dependencies) {
-  const { isLoopback, listPorts, listTabs, resolveAgentContext, performAction, viewers } = dependencies;
+  const { isLoopback, listPorts, listTabs, resolveSharedBrowserContext, performAction, viewers } = dependencies;
   const path = url.pathname;
   if (request.method === 'GET' && path === '/api/ports') {
     send(response, 200, await listPorts());
     return true;
   }
   if (request.method === 'GET' && path === '/api/tabs' && isLoopback(request)) {
-    const scope = url.searchParams.get('context');
-    const context = await resolveAgentContext();
-    send(response, 200, await listTabs(context, scope));
+    const viewerId = url.searchParams.get('viewerId') ?? url.searchParams.get('context');
+    const context = await resolveSharedBrowserContext();
+    send(response, 200, await listTabs(context, viewerId));
     return true;
   }
   if (request.method === 'POST' && path === '/api/agent-cursor' && isLoopback(request) &&
@@ -51,7 +51,7 @@ async function routeRequest(request, response, url, dependencies) {
     return true;
   }
   if (request.method === 'POST' && path === '/api/action' && isLoopback(request)) {
-    await postAction(request, response, resolveAgentContext, performAction);
+    await postAction(request, response, resolveSharedBrowserContext, performAction);
     return true;
   }
   return false;
@@ -74,9 +74,9 @@ function publishAgentCursor(request, response, url, viewers) {
   response.end();
 }
 
-async function postAction(request, response, resolveAgentContext, performAction) {
+async function postAction(request, response, resolveSharedBrowserContext, performAction) {
   const body = await readJsonBody(request);
-  const context = body.action === 'start' ? undefined : await resolveAgentContext();
+  const context = body.action === 'start' ? undefined : await resolveSharedBrowserContext();
   send(response, 200, await performAction(body, context));
 }
 

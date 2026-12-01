@@ -9,8 +9,8 @@ async function serve(t, overrides = {}) {
     isAuthorized: request => request.headers.authorization === 'Bearer test',
     isLoopback: request => request.headers['x-loopback'] === 'yes',
     listPorts: async () => [{ port: 9222 }],
-    listTabs: async (context, scope) => [{ id: 'tab-1', context, scope }],
-    resolveAgentContext: async () => 'shared-context',
+    listTabs: async (context, viewerId) => [{ id: 'tab-1', context, viewerId }],
+    resolveSharedBrowserContext: async () => 'shared-context',
     performAction: async (body, context) => {
       events.actions.push({ body, context });
       return { ok: true };
@@ -41,14 +41,14 @@ test('HTTP handler authorizes requests and touches activity before returning', a
 test('HTTP handler routes ports and loopback-only tabs requests', async t => {
   const { url } = await serve(t);
   const ports = await fetch(`${url}/api/ports`, { headers: authorized });
-  const deniedTabs = await fetch(`${url}/api/tabs?context=profile-1`, { headers: authorized });
-  const tabs = await fetch(`${url}/api/tabs?context=profile-1&tab=tab-1`, {
+  const deniedTabs = await fetch(`${url}/api/tabs?viewerId=viewer-1`, { headers: authorized });
+  const tabs = await fetch(`${url}/api/tabs?viewerId=viewer-1&tab=tab-1`, {
     headers: { ...authorized, 'x-loopback': 'yes' },
   });
 
   assert.deepEqual(await ports.json(), [{ port: 9222 }]);
   assert.equal(deniedTabs.status, 404);
-  assert.deepEqual(await tabs.json(), [{ id: 'tab-1', context: 'shared-context', scope: 'profile-1' }]);
+  assert.deepEqual(await tabs.json(), [{ id: 'tab-1', context: 'shared-context', viewerId: 'viewer-1' }]);
 });
 
 test('HTTP handler applies actions with the resolved context and skips it for start', async t => {

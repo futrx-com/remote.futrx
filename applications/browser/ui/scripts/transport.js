@@ -6,14 +6,14 @@ import { Link, socketUrl } from "./link.js";
  * Remote's session and membership checks; the ticket, minted by this
  * application's backend, is what the service itself verifies.
  */
-export function createLinkFactory(backend, projectId, deviceId, onContext) {
+export function createLinkFactory(backend, projectId, deviceId, onViewerId) {
   const target = { projectId };
   return (handlers) =>
     new Link(
       {
         ticket: async () => {
-          const { ticket, context } = await backend.call("ticket", { ...target, query: { device: deviceId } });
-          onContext(context);
+          const { ticket, viewerId, context } = await backend.call("ticket", { ...target, query: { device: deviceId } });
+          onViewerId(viewerId ?? context);
           return ticket;
         },
         url: socketUrl(backend.url("ticket", target), window.location.origin),

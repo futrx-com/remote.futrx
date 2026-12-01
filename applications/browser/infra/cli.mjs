@@ -4,7 +4,7 @@ import { saveScreenshot } from './screenshot.mjs';
 
 const cdpPort = Number(process.env.BROWSER_CDP_PORT) || 9222;
 const service = `http://127.0.0.1:${Number(process.env.BROWSER_PORT) || 8856}`;
-const usage = `Usage: browser [--context ID] [--tab ID] <command>
+const usage = `Usage: browser [--viewer ID] [--tab ID] <command>
   tabs                          List open tabs
   open URL                      Open a URL in a new tab
   goto URL                      Navigate the tab
@@ -33,7 +33,10 @@ function option(name) {
 }
 
 const tabId = option('--tab');
-const contextId = option('--context') ?? process.env.REMOTE_BROWSER_CONTEXT;
+const viewerOption = option('--viewer');
+const legacyViewerOption = option('--context');
+const viewerId = viewerOption ?? legacyViewerOption ??
+  process.env.REMOTE_BROWSER_VIEWER_ID ?? process.env.REMOTE_BROWSER_CONTEXT;
 const capture = args[0] === '--screenshot';
 if (capture) args.shift();
 const [command, ...rest] = args;
@@ -49,7 +52,10 @@ async function browserApi(path, options) {
 
 function pages() {
   const query = new URLSearchParams();
-  if (contextId) query.set('context', contextId);
+  if (viewerId) {
+    query.set('viewerId', viewerId);
+    query.set('context', viewerId); // Older Browser services read this parameter.
+  }
   if (tabId) query.set('tab', tabId);
   return browserApi('/api/tabs?' + query);
 }
@@ -206,7 +212,7 @@ async function main() {
     const page = await browserApi('/api/action', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'new', id: tabId, context: contextId, value: new URL(rest[0]).href }),
+      body: JSON.stringify({ action: 'new', id: tabId, value: new URL(rest[0]).href }),
     });
     return console.log(page.id);
   }

@@ -6,7 +6,7 @@ import (
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
-func (s *Service) BrowserContext(ctx context.Context, projectID, email, device string) (string, error) {
+func (s *Service) BrowserViewer(ctx context.Context, projectID, email, device string) (string, error) {
 	instances, err := s.store.ListProject(ctx, projectID)
 	if err != nil {
 		return "", err

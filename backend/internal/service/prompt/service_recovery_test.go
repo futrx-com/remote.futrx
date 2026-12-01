@@ -156,13 +156,13 @@ func TestRunPromptDoesNotResumeWhenModuleDisablesSessions(t *testing.T) {
 	}
 }
 
-type browserContextResolverFunc func(context.Context, string, string, string) (string, error)
+type browserViewerResolverFunc func(context.Context, string, string, string) (string, error)
 
-func (f browserContextResolverFunc) BrowserContext(ctx context.Context, projectID, email, device string) (string, error) {
+func (f browserViewerResolverFunc) BrowserViewer(ctx context.Context, projectID, email, device string) (string, error) {
 	return f(ctx, projectID, email, device)
 }
 
-func TestProjectRunUsesContainerWorkspaceAndSendersBrowserContext(t *testing.T) {
+func TestProjectRunUsesContainerWorkspaceAndSendersBrowserViewer(t *testing.T) {
 	ctx := context.Background()
 	store, err := filechat.New(t.TempDir())
 	if err != nil {
@@ -189,11 +189,11 @@ func TestProjectRunUsesContainerWorkspaceAndSendersBrowserContext(t *testing.T) 
 		ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeProject},
 	}}
 	service := New(store, nil, nil, runhub.New(store), registry, WithHarnessPolicy(policy))
-	service.SetBrowserContextResolver(browserContextResolverFunc(func(_ context.Context, projectID, email, device string) (string, error) {
+	service.SetBrowserViewerResolver(browserViewerResolverFunc(func(_ context.Context, projectID, email, device string) (string, error) {
 		if projectID != "project-1" || email != "sender@example.com" || device != "sender-device" {
 			t.Fatalf("unexpected Browser identity: %q %q %q", projectID, email, device)
 		}
-		return "sender-context", nil
+		return "sender-viewer", nil
 	}))
 	input := StartInput{
 		ChatID: meta.ID, Prompt: "use the browser", BrowserDevice: "sender-device",
@@ -206,8 +206,8 @@ func TestProjectRunUsesContainerWorkspaceAndSendersBrowserContext(t *testing.T) 
 	if len(provider.requests) != 1 {
 		t.Fatalf("requests = %d, want 1", len(provider.requests))
 	}
-	if got := provider.requests[0].RuntimeEnv["REMOTE_BROWSER_CONTEXT"]; got != "sender-context" {
-		t.Fatalf("agent Browser context = %q, want sender-context", got)
+	if got := provider.requests[0].RuntimeEnv["REMOTE_BROWSER_VIEWER_ID"]; got != "sender-viewer" {
+		t.Fatalf("agent Browser context = %q, want sender-viewer", got)
 	}
 	if got := provider.requests[0].Cwd; got != harness.ProjectWorkspacePath {
 		t.Fatalf("project run cwd = %q, want %q", got, harness.ProjectWorkspacePath)
