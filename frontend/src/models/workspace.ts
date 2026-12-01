@@ -30,7 +30,7 @@ export interface WorkspaceStoreActions {
 export type WorkspaceView = "chat" | "settings" | "project-containers";
 
 export type SettingsTab =
-  | "appearance" | "notifications" | "agents" | "users" | "security"
+  | "appearance" | "notifications" | "harnesses" | "users" | "security"
   | "applications" | "updates" | "info" | "usage" | "permissions" | "audit" | "email";
 
 export interface WorkspaceUiState {

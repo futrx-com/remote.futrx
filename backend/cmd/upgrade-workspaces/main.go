@@ -19,7 +19,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceapps "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 )
 
 func main() {
@@ -29,12 +29,12 @@ func main() {
 	flag.Parse()
 
 	cfg := config.Load()
-	storeSet, err := stores.New(cfg.DataDir)
+	storeSet, err := newWorkspaceStores(cfg.DataDir, fileproject.WorkspaceRoot)
 	if err != nil {
 		log.Fatalf("init stores: %v", err)
 	}
 	lxcClient := lxc.New()
-	agentModules, err := config.NewAgentModules()
+	harnessModules, err := config.NewHarnessModules()
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}
@@ -48,7 +48,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("load application catalog: %v", err)
 	}
-	containerStack := config.NewContainerStack(lxcClient, agentModules.Profiles(), config.ContainerStackOptions{
+	containerStack := config.NewContainerStack(lxcClient, harnessModules.Profiles(), config.ContainerStackOptions{
 		AppRegistry: registry, DataDir: cfg.DataDir,
 	})
 	projects := serviceproject.New(

@@ -59,7 +59,7 @@ test("auth display state follows the declared flow before generic status", () =>
       [provider("minimax", "managed-api-key", false)],
       true,
     ),
-    { minimax: "Sign in to MiniMax in Settings → Agents, then refresh models." },
+    { minimax: "Sign in to MiniMax in Settings → Harnesses, then refresh models." },
   );
 });
 

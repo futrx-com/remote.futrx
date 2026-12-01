@@ -6,28 +6,33 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
+	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filechat"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 type collaborationPromptProvider struct {
-	events []agent.Event
+	events []harness.Event
 }
 
-func (p *collaborationPromptProvider) ID() agent.ProviderID { return agent.ProviderCodex }
+func (*collaborationPromptProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+	return harness.PromptWithHistory(history, prompt)
+}
 
-func (p *collaborationPromptProvider) Parser(agent.RunRequest) agent.LineParser { return nil }
+func (p *collaborationPromptProvider) ID() harness.ProviderID { return harness.ProviderCodex }
 
-func (p *collaborationPromptProvider) Capabilities(context.Context, agent.CapabilityRequest) (agent.Capabilities, error) {
-	return agent.Capabilities{Provider: agent.ProviderCodex}, nil
+func (p *collaborationPromptProvider) Parser(harness.RunRequest) harness.LineParser { return nil }
+
+func (p *collaborationPromptProvider) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
+	return harness.Capabilities{Provider: harness.ProviderCodex}, nil
 }
 
 func (p *collaborationPromptProvider) Run(
 	_ context.Context,
-	_ agent.RunRequest,
-	emit func(agent.Event),
+	_ harness.RunRequest,
+	emit func(harness.Event),
 ) error {
 	for _, ev := range p.events {
 		emit(ev)
@@ -144,26 +149,27 @@ func TestStripSubagentNotificationSummariesKeepsMalformedPayloadBytes(t *testing
 
 func TestRelayStripsNotificationSummaryFromSubagentMessages(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	chat, err := store.Create(ctx, servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider := &collaborationPromptProvider{events: []agent.Event{
+	provider := &collaborationPromptProvider{events: []harness.Event{
 		{
-			Type:     agent.EventCollaboration,
+			Type:     harness.EventCollaboration,
 			ItemID:   "subagent:child-1",
-			ItemKind: agent.ItemToolCall,
+			ItemKind: harness.ItemToolCall,
 			ToolName: "Researcher",
 			Status:   "completed",
 			Data:     marshalSubagentThread(t),
 		},
-		{Type: agent.EventRunCompleted},
+		{Type: harness.EventRunCompleted},
 	}}
-	registry := agent.NewRegistry()
+	registry := harness.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}

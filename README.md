@@ -332,9 +332,9 @@ for cadence and counting limitations.
    this is the login you'll use to manage the server. Only someone who can
    read that link on the server (not just visit the page) can do this, so a
    stranger who finds the URL cannot claim the server before you do.
-3. Open **Settings → Agents** and connect Codex, Claude Code, or Kimi.
+3. Open **Settings → Harnesses** and connect Codex, Claude Code, or Kimi.
 4. Select **New project**.
-5. To use MiniMax, open **Settings → Agents**, add a named MiniMax account, and save its Token Plan subscription key. Pay-as-you-go MiniMax API keys are not supported.
+5. To use MiniMax, open **Settings → Harnesses**, add a named MiniMax account, and save its Token Plan subscription key. Pay-as-you-go MiniMax API keys are not supported.
 6. Start a chat and describe what you want in normal language.
 7. To send email from this server, open **Settings → Email** and choose the Gmail preset
    (address plus an app password; the Google account needs 2-Step Verification

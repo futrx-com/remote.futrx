@@ -10,33 +10,38 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
+	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filechat"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 type applicationPromptProvider struct {
 	mu       sync.Mutex
-	requests []agent.RunRequest
+	requests []harness.RunRequest
 	started  chan struct{}
 	release  <-chan struct{}
 	once     sync.Once
 	output   []string
 }
 
-func (p *applicationPromptProvider) ID() agent.ProviderID { return agent.ProviderCodex }
+func (*applicationPromptProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+	return harness.PromptWithHistory(history, prompt)
+}
 
-func (p *applicationPromptProvider) Parser(agent.RunRequest) agent.LineParser { return nil }
+func (p *applicationPromptProvider) ID() harness.ProviderID { return harness.ProviderCodex }
 
-func (p *applicationPromptProvider) Capabilities(context.Context, agent.CapabilityRequest) (agent.Capabilities, error) {
-	return agent.Capabilities{Provider: agent.ProviderCodex}, nil
+func (p *applicationPromptProvider) Parser(harness.RunRequest) harness.LineParser { return nil }
+
+func (p *applicationPromptProvider) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
+	return harness.Capabilities{Provider: harness.ProviderCodex}, nil
 }
 
 func (p *applicationPromptProvider) Run(
 	ctx context.Context,
-	req agent.RunRequest,
-	emit func(agent.Event),
+	req harness.RunRequest,
+	emit func(harness.Event),
 ) error {
 	p.mu.Lock()
 	p.requests = append(p.requests, req)
@@ -52,13 +57,13 @@ func (p *applicationPromptProvider) Run(
 		}
 	}
 	for _, text := range p.output {
-		emit(agent.Event{Type: agent.EventAssistantTextDelta, Text: text})
+		emit(harness.Event{Type: harness.EventAssistantTextDelta, Text: text})
 	}
-	emit(agent.Event{Type: agent.EventRunCompleted})
+	emit(harness.Event{Type: harness.EventRunCompleted})
 	return nil
 }
 
-func (p *applicationPromptProvider) request(t *testing.T, index int) agent.RunRequest {
+func (p *applicationPromptProvider) request(t *testing.T, index int) harness.RunRequest {
 	t.Helper()
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -96,10 +101,11 @@ func (i *recordingApplicationIssuer) request(t *testing.T, index int) Applicatio
 
 func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(ctx, servicechat.Meta{
 		ID:        "aabbcc11",
 		Title:     "watch deploy",
@@ -118,7 +124,7 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 	}
 
 	provider := &applicationPromptProvider{output: []string{"deployment healthy\n", "TASK_COMPLETE"}}
-	registry := agent.NewRegistry()
+	registry := harness.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +142,7 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 		runhub.New(store),
 		registry,
 		WithApplicationToolIssuer(issuer),
-		WithAgentPolicy(codexTestAgentPolicy()),
+		WithHarnessPolicy(codexTestHarnessPolicy()),
 	)
 
 	actor := Actor{Email: "owner@example.com", IsAdmin: true}
@@ -185,10 +191,11 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 
 func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(ctx, servicechat.Meta{
 		ID:        "aabbcc22",
 		Title:     "scheduled run",
@@ -201,7 +208,7 @@ func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 	}
 
 	provider := &applicationPromptProvider{}
-	registry := agent.NewRegistry()
+	registry := harness.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +222,7 @@ func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 		runhub.New(store),
 		registry,
 		WithApplicationToolIssuer(issuer),
-		WithAgentPolicy(codexTestAgentPolicy()),
+		WithHarnessPolicy(codexTestHarnessPolicy()),
 	)
 
 	const scheduledTaskID = "task-123"
@@ -255,10 +262,11 @@ func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 
 func TestStartReturnsBusyWhilePriorRunIsActive(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(ctx, servicechat.Meta{
 		ID:       "aabbcc33",
 		Title:    "busy",
@@ -274,7 +282,7 @@ func TestStartReturnsBusyWhilePriorRunIsActive(t *testing.T) {
 		started: make(chan struct{}),
 		release: release,
 	}
-	registry := agent.NewRegistry()
+	registry := harness.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -302,10 +310,11 @@ func TestStartReturnsBusyWhilePriorRunIsActive(t *testing.T) {
 
 func TestStartCancelsRunWithParentContext(t *testing.T) {
 	t.Parallel()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(context.Background(), servicechat.Meta{
 		ID:       "aabbcc44",
 		Title:    "scheduled cancellation",
@@ -320,7 +329,7 @@ func TestStartCancelsRunWithParentContext(t *testing.T) {
 		started: make(chan struct{}),
 		release: make(chan struct{}),
 	}
-	registry := agent.NewRegistry()
+	registry := harness.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -376,21 +385,22 @@ func TestInstalledSchedulerInjectsAccessWithoutSelectedSkill(t *testing.T) {
 	for _, installed := range []bool{true, false} {
 		t.Run(fmt.Sprintf("installed=%t", installed), func(t *testing.T) {
 			ctx := context.Background()
-			store, err := filechat.New(t.TempDir())
+			store, err := sqlitechat.New(t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
+			t.Cleanup(func() { _ = store.Close() })
 			meta, err := store.Create(ctx, servicechat.Meta{ID: "aabbcc66", Provider: servicechat.ProviderCodex, ProjectID: "project"})
 			if err != nil {
 				t.Fatal(err)
 			}
 			provider := &applicationPromptProvider{}
-			registry := agent.NewRegistry()
+			registry := harness.NewRegistry()
 			if err := registry.Register(provider); err != nil {
 				t.Fatal(err)
 			}
 			issuer := installedScheduleIssuer{recordingApplicationIssuer: &recordingApplicationIssuer{access: ApplicationToolAccess{Env: map[string]string{"REMOTE_APPLICATION_API": "https://remote.test/agent-api/applications", "REMOTE_APPLICATION_GRANT": "grant"}, Skills: []servicechat.SkillRef{{Name: "Example App", Command: "example-app", Source: "remote"}}}}, available: installed}
-			service := New(store, nil, nil, runhub.New(store), registry, WithApplicationToolIssuer(issuer), WithAgentPolicy(codexTestAgentPolicy()))
+			service := New(store, nil, nil, runhub.New(store), registry, WithApplicationToolIssuer(issuer), WithHarnessPolicy(codexTestHarnessPolicy()))
 			handle, err := service.Start(StartInput{ChatID: meta.ID, Prompt: "notify me daily at 15:00 UTC", Actor: Actor{Email: "owner@example.com"}}, nil)
 			if err != nil {
 				t.Fatal(err)

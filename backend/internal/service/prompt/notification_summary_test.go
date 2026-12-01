@@ -6,10 +6,10 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filechat"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 func TestNotificationSummaryIsRemovedAcrossStreamingBoundaries(t *testing.T) {
@@ -67,10 +67,11 @@ func TestStripNotificationSummaryFromCompleteMessage(t *testing.T) {
 
 func TestPromptPersistsOnlyVisibleAnswerAndCompletionSummary(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	chat, err := store.Create(ctx, servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +81,7 @@ func TestPromptPersistsOnlyVisibleAnswerAndCompletionSummary(t *testing.T) {
 		"cation_summary>Chat links survive refresh.</notification_",
 		"summary>",
 	}}
-	registry := agent.NewRegistry()
+	registry := harness.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}

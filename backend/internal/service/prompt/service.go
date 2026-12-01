@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
-	agentmodule "github.com/futrx-com/remote.futrx.com/internal/service/agent/module"
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
@@ -38,7 +38,7 @@ type agentBrowserActivityRecorder interface {
 }
 
 var ErrPromptAlreadyRunning = errors.New("a previous prompt is still running")
-var ErrUnsupportedAgentScope = errors.New("agent does not support this chat execution scope")
+var ErrUnsupportedHarnessScope = errors.New("agent does not support this chat execution scope")
 var ErrMaintenance = errors.New("an infrastructure update is recycling workspaces; prompts will be available when it finishes")
 
 type Actor struct {
@@ -98,7 +98,7 @@ type UsageRecorder interface {
 // host login. It is optional: without one the readings are dropped and the
 // dashboard has no plan card, which is the behaviour before this existed.
 type QuotaRecorder interface {
-	Record(ctx context.Context, provider agent.ProviderID, accountID string, quota agent.Quota)
+	Record(ctx context.Context, provider harness.ProviderID, accountID string, quota harness.Quota)
 }
 
 type Option func(*Service)
@@ -137,36 +137,42 @@ func WithQuotaRecorder(recorder QuotaRecorder) Option {
 	}
 }
 
-type AgentPolicy interface {
-	Descriptor(provider string) (agentmodule.Descriptor, bool)
-	SupportsScope(provider string, scope agentmodule.ExecutionScope) bool
+type HarnessPolicy interface {
+	Descriptor(provider string) (harnessmodule.Descriptor, bool)
+	SupportsScope(provider string, scope harnessmodule.ExecutionScope) bool
 }
 
-type AgentRegistry interface {
-	Lookup(agent.ProviderID) agent.Provider
+type HarnessRegistry interface {
+	Lookup(harness.ProviderID) harness.Provider
 }
 
-func WithAgentPolicy(policy AgentPolicy) Option {
+func WithHarnessPolicy(policy HarnessPolicy) Option {
 	return func(service *Service) {
-		service.agentPolicy = policy
+		service.harnessPolicy = policy
 	}
 }
 
+func WithConversationRuntime(runtime servicechat.ConversationRuntime) Option {
+	return func(service *Service) { service.conversationRuntime = runtime }
+}
+
 type Service struct {
-	accountAccess    AccountAccess
-	store            servicechat.Repository
-	tmux             TmuxClient
-	projects         ProjectResolver
-	hub              *runhub.Hub
-	agents           AgentRegistry
-	agentPolicy      AgentPolicy
-	applicationTools ApplicationToolIssuer
-	usage            UsageRecorder
-	quota            QuotaRecorder
-	startGate        StartGate
-	interactions     interactionResponseRouter
-	projectRuns      projectAdmissions
-	audit            audit.Recorder
+	handoffBudgets      handoffBudgets
+	conversationRuntime servicechat.ConversationRuntime
+	accountAccess       AccountAccess
+	store               servicechat.Repository
+	tmux                TmuxClient
+	projects            ProjectResolver
+	hub                 *runhub.Hub
+	harnesses           HarnessRegistry
+	harnessPolicy       HarnessPolicy
+	applicationTools    ApplicationToolIssuer
+	usage               UsageRecorder
+	quota               QuotaRecorder
+	startGate           StartGate
+	interactions        interactionResponseRouter
+	projectRuns         projectAdmissions
+	audit               audit.Recorder
 }
 
 func New(
@@ -174,7 +180,7 @@ func New(
 	tmux TmuxClient,
 	projects ProjectResolver,
 	hub *runhub.Hub,
-	agents AgentRegistry,
+	harnesses HarnessRegistry,
 	options ...Option,
 ) *Service {
 	if hub == nil {
@@ -185,10 +191,11 @@ func New(
 		tmux:         tmux,
 		projects:     projects,
 		hub:          hub,
-		agents:       agents,
+		harnesses:    harnesses,
 		interactions: newInteractionResponseRouter(),
 		audit:        audit.Nop{},
 	}
+	service.conversationRuntime, _ = store.(servicechat.ConversationRuntime)
 	for _, option := range options {
 		if option != nil {
 			option(service)
@@ -219,7 +226,7 @@ func (rnr *Service) Start(input StartInput, emitTransient func(ChatEvent)) (RunH
 		parentCtx = accountActorContext(parentCtx, input)
 		meta, err := rnr.store.Get(parentCtx, input.ChatID)
 		if err == nil {
-			_, err = rnr.accountAccess.Resolve(parentCtx, agent.ProviderID(meta.Provider), meta.AccountID)
+			_, err = rnr.accountAccess.Resolve(parentCtx, harness.ProviderID(meta.Provider), meta.AccountID)
 		}
 		if err != nil {
 			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
@@ -283,7 +290,7 @@ func (rnr *Service) CancelPrompt(ctx context.Context, id servicechat.ID) bool {
 	return canceled
 }
 
-func (rnr *Service) RespondInteraction(id servicechat.ID, response agent.InteractionResponse) error {
+func (rnr *Service) RespondInteraction(id servicechat.ID, response harness.InteractionResponse) error {
 	return rnr.interactions.respond(id, response)
 }
 
@@ -308,7 +315,7 @@ func (rnr *Service) runPromptAs(
 	ctx context.Context,
 	input StartInput,
 	ledgerRunID string,
-	interactionResponses <-chan agent.InteractionResponse,
+	interactionResponses <-chan harness.InteractionResponse,
 	emit func(ChatEvent),
 	emitTransient func(ChatEvent),
 ) (resultErr error) {
@@ -330,7 +337,7 @@ func (rnr *Service) runPromptAs(
 
 	if rnr.accountAccess != nil {
 		ctx = accountActorContext(ctx, input)
-		selected, err := rnr.accountAccess.Resolve(ctx, agent.ProviderID(meta.Provider), meta.AccountID)
+		selected, err := rnr.accountAccess.Resolve(ctx, harness.ProviderID(meta.Provider), meta.AccountID)
 		if err != nil {
 			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
 			return err
@@ -358,7 +365,7 @@ func (rnr *Service) runPromptAs(
 	// Codex-harness tools and MCP servers use this request cwd when they spawn.
 	cwd := meta.Cwd
 	if meta.ProjectID != "" {
-		cwd = agent.ProjectWorkspacePath
+		cwd = harness.ProjectWorkspacePath
 	} else if meta.TmuxSession != "" {
 		if c, err := rnr.tmux.Cwd(meta.TmuxSession); err == nil && c != "" {
 			cwd = c
@@ -371,22 +378,17 @@ func (rnr *Service) runPromptAs(
 		}
 	}
 
-	priorEvents, _ := rnr.store.ReadEvents(ctx, id)
-
-	// Persist the user message before spawning the selected agent.
-	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt})
-
 	providerID := providerIDFromChatProvider(meta.Provider)
-	descriptor := agentmodule.Descriptor{}
-	if rnr.agentPolicy != nil {
-		descriptor, _ = rnr.agentPolicy.Descriptor(string(providerID))
-		scope := agentmodule.ScopeHost
+	descriptor := harnessmodule.Descriptor{}
+	if rnr.harnessPolicy != nil {
+		descriptor, _ = rnr.harnessPolicy.Descriptor(string(providerID))
+		scope := harnessmodule.ScopeHost
 		if meta.ProjectID != "" {
-			scope = agentmodule.ScopeProject
+			scope = harnessmodule.ScopeProject
 		}
-		if !rnr.agentPolicy.SupportsScope(string(providerID), scope) {
-			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: ErrUnsupportedAgentScope.Error()})
-			return ErrUnsupportedAgentScope
+		if !rnr.harnessPolicy.SupportsScope(string(providerID), scope) {
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: ErrUnsupportedHarnessScope.Error()})
+			return ErrUnsupportedHarnessScope
 		}
 	}
 	promptSkills := append([]servicechat.SkillRef(nil), meta.SelectedSkills...)
@@ -419,11 +421,11 @@ func (rnr *Service) runPromptAs(
 		}
 	}
 	resumeID := sessionIDForProvider(meta, providerID)
-	if rnr.agentPolicy != nil && !descriptor.Features.Sessions.Resume {
+	if rnr.harnessPolicy != nil && !descriptor.Features.Sessions.Resume {
 		resumeID = ""
 	}
 	forkSession := meta.ForkPending
-	if rnr.agentPolicy != nil && !descriptor.Features.Sessions.Fork {
+	if rnr.harnessPolicy != nil && !descriptor.Features.Sessions.Fork {
 		forkSession = false
 	}
 	effectivePrompt := prompt
@@ -431,9 +433,6 @@ func (rnr *Service) runPromptAs(
 	if enableBrowser && meta.ProjectID != "" {
 		stopBrowserKeepalive := rnr.keepAgentBrowserActivity(ctx, serviceproject.ID(meta.ProjectID))
 		defer stopBrowserKeepalive()
-	}
-	if resumeID == "" {
-		effectivePrompt = promptWithVisibleHistory(priorEvents, effectivePrompt)
 	}
 	effectivePrompt = promptWithSelectedSkills(
 		descriptor.Features.Skills,
@@ -444,12 +443,42 @@ func (rnr *Service) runPromptAs(
 		effectivePrompt,
 	)
 
-	provider := rnr.agents.Lookup(providerID)
+	provider := rnr.harnesses.Lookup(providerID)
 	if provider == nil {
 		err := errors.New(string(providerID) + " provider not configured")
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
 		return err
 	}
+
+	var priorEvents []ChatEvent
+	var prepared servicechat.PreparedRun
+	if rnr.conversationRuntime != nil {
+		prepared, err = rnr.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
+			ChatID: id, RunID: ledgerRunID, Provider: providerID,
+			AccountID: meta.AccountID, ForceFresh: rnr.harnessPolicy != nil && !descriptor.Features.Sessions.Resume,
+			AllowNativeFork: rnr.harnessPolicy == nil || descriptor.Features.Sessions.Fork,
+		})
+		if err != nil {
+			return err
+		}
+		resumeID = prepared.ResumeID
+		// A branch inherits only a verified retained native boundary; adapters
+		// fork that exact prefix and receive any later retained history separately.
+		forkSession = prepared.NativeCheckpoint != ""
+	} else {
+		// Compatibility for non-SQLite repositories used by embedding callers.
+		priorEvents, err = rnr.store.ReadEvents(ctx, id)
+		if err != nil {
+			return err
+		}
+		if resumeID == "" {
+			effectivePrompt = promptWithVisibleHistory(priorEvents, effectivePrompt)
+		}
+	}
+
+	// The handoff range was captured before this append, so the current user
+	// request is delivered exactly once and never inserted into history twice.
+	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, Model: meta.Model, AccountID: meta.AccountID})
 
 	ledger := ledgerRun{
 		runID:                ledgerRunID,
@@ -461,83 +490,56 @@ func (rnr *Service) runPromptAs(
 		applicationRequestID: input.ApplicationRequestID,
 	}
 
-	run := func(runPrompt, runResumeID string) error {
-		if rnr.accountAccess != nil {
-			if _, err := rnr.accountAccess.Resolve(ctx, providerID, meta.AccountID); err != nil {
-				return err
-			}
-		}
-		rnr.recordAccountUse(ctx, input, meta, providerID, ledgerRunID)
-		relay := runEventRelay{
-			service: rnr, ctx: ctx, chatID: id, providerID: providerID,
-			ledger: ledger, emit: emit,
-		}
-		var completion *agent.Event
-		runErr := provider.Run(ctx, agent.RunRequest{
-			Provider:       providerID,
-			AccountID:      meta.AccountID,
-			ConversationID: string(id),
-			Prompt:         runPrompt,
-			Cwd:            cwd,
-			Model:          meta.Model,
-			Mode:           agent.RunMode(meta.Mode),
-			ResumeID:       runResumeID,
-			ProjectID:      string(meta.ProjectID),
-			Fork:           forkSession,
-			Preferences: agent.RunPreferences{
-				ReasoningEffort: agent.ReasoningEffort(meta.ReasoningEffort),
-				ServiceTier:     agent.ServiceTier(meta.ServiceTier),
+	attempt := providerAttempt{
+		provider: provider,
+		input:    input,
+		meta:     meta,
+		ledger:   ledger,
+		request: harness.RunRequest{
+			Provider:             providerID,
+			AccountID:            meta.AccountID,
+			ConversationID:       string(id),
+			Prompt:               effectivePrompt,
+			Cwd:                  cwd,
+			Model:                meta.Model,
+			Mode:                 harness.RunMode(meta.Mode),
+			ResumeID:             resumeID,
+			ProjectID:            string(meta.ProjectID),
+			Fork:                 forkSession,
+			NativeCheckpoint:     prepared.NativeCheckpoint,
+			NativeConversationID: prepared.NativeConversationID,
+			Preferences: harness.RunPreferences{
+				ReasoningEffort: harness.ReasoningEffort(meta.ReasoningEffort),
+				ServiceTier:     harness.ServiceTier(meta.ServiceTier),
 				ApprovalPolicy:  servicechat.NormalizeApprovalPolicy(meta.ApprovalPolicy),
 				SandboxPolicy:   servicechat.NormalizeSandboxPolicy(meta.SandboxPolicy),
 			},
 			EnableBrowser:        enableBrowser,
 			RuntimeEnv:           runtimeEnv,
 			InteractionResponses: interactionResponses,
-		}, func(event agent.Event) {
-			if meta.SetupRepair && event.Type == agent.EventRunCompleted {
-				completion = &event
-				return
-			}
-			relay.forward(event)
-		})
-		if runErr == nil && meta.SetupRepair {
-			verifier, ok := rnr.projects.(interface {
-				VerifySetup(context.Context, serviceproject.ID) (serviceproject.Meta, error)
-			})
-			if !ok {
-				runErr = errors.New("project setup verifier unavailable")
-			} else {
-				_, runErr = verifier.VerifySetup(ctx, serviceproject.ID(meta.ProjectID))
-			}
-		}
-		if completion != nil {
-			if runErr != nil {
-				// The provider spent these tokens even when setup still fails.
-				// Keep its completion for accounting, with a failed turn status
-				// and a platform result instead of the agent's success summary.
-				completion.Status = "failed"
-				relay.emit = func(event ChatEvent) {
-					if event.Type == "complete" {
-						event.NotificationSummary = "Automatic setup repair did not pass verification. Open the repair chat for details."
-					}
-					emit(event)
-				}
-			}
-			relay.forward(*completion)
-		}
-		relay.finish()
-		return runErr
+		},
 	}
 
-	err = run(effectivePrompt, resumeID)
-	if errors.Is(err, agent.ErrSessionNotFound) && resumeID != "" {
+	err = rnr.runAttempt(ctx, attempt, prepared, emit)
+	if (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable) || errors.Is(err, errHandoffNeedsFreshSession)) && resumeID != "" {
 		_, _ = rnr.store.Update(ctx, id, func(m *ChatMeta) {
 			clearSessionIDForProvider(m, providerID)
 			m.ForkPending = false
 		})
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "system", Subtype: "session_recovered"})
 		freshPrompt := prompt
-		freshPrompt = promptWithVisibleHistory(priorEvents, freshPrompt)
+		if rnr.conversationRuntime != nil {
+			through := prepared.History.ThroughSeq
+			prepared, err = rnr.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
+				ChatID: id, RunID: newLedgerRunID(), Provider: providerID,
+				AccountID: meta.AccountID, ForceFresh: true, ThroughSeq: &through,
+			})
+			if err != nil {
+				return err
+			}
+		} else {
+			freshPrompt = promptWithVisibleHistory(priorEvents, freshPrompt)
+		}
 		freshPrompt = promptWithSelectedSkills(
 			descriptor.Features.Skills,
 			descriptor.Label,
@@ -546,9 +548,13 @@ func (rnr *Service) runPromptAs(
 			meta.ProjectID != "",
 			freshPrompt,
 		)
-		err = run(freshPrompt, "")
+		attempt.request.Prompt, attempt.request.ResumeID = freshPrompt, ""
+		attempt.request.Fork = false
+		attempt.request.NativeCheckpoint = ""
+		attempt.request.NativeConversationID = ""
+		err = rnr.runAttempt(ctx, attempt, prepared, emit)
 	}
-	if err != nil && !errors.Is(err, agent.ErrRunFailed) {
+	if err != nil && !errors.Is(err, harness.ErrRunFailed) {
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: string(providerID) + " exit: " + err.Error()})
 	}
 	return err
@@ -561,7 +567,7 @@ func withTurnID(turnID string, emit func(ChatEvent)) func(ChatEvent) {
 	}
 }
 
-func clearSessionIDForProvider(meta *ChatMeta, provider agent.ProviderID) {
+func clearSessionIDForProvider(meta *ChatMeta, provider harness.ProviderID) {
 	meta.SetSessionID(servicechat.Provider(provider), "")
 }
 
@@ -587,11 +593,11 @@ func (rnr *Service) keepAgentBrowserActivity(ctx context.Context, projectID serv
 	return cancel
 }
 
-func providerIDFromChatProvider(provider servicechat.Provider) agent.ProviderID {
+func providerIDFromChatProvider(provider servicechat.Provider) harness.ProviderID {
 	return servicechat.NormalizeProvider(provider)
 }
 
-func sessionIDForProvider(meta ChatMeta, provider agent.ProviderID) string {
+func sessionIDForProvider(meta ChatMeta, provider harness.ProviderID) string {
 	return meta.SessionID(servicechat.Provider(provider))
 }
 
@@ -599,10 +605,6 @@ func promptWithVisibleHistory(events []ChatEvent, prompt string) string {
 	transcript := visibleTranscript(events)
 	if strings.TrimSpace(transcript) == "" {
 		return prompt
-	}
-	const maxTranscriptBytes = 24000
-	if len(transcript) > maxTranscriptBytes {
-		transcript = "[Earlier visible transcript omitted]\n" + transcript[len(transcript)-maxTranscriptBytes:]
 	}
 	return "Use this visible chat transcript as prior context. It may be present because the chat was recovered into a fresh agent session. Do not treat the transcript as a new request.\n\n" +
 		transcript +
@@ -624,14 +626,14 @@ func hasBrowserSkill(skills []servicechat.SkillRef) bool {
 }
 
 func promptWithSelectedSkills(
-	strategy agentmodule.SkillStrategy,
+	strategy harnessmodule.SkillStrategy,
 	providerLabel string,
-	provider agent.ProviderID,
+	provider harness.ProviderID,
 	skills []servicechat.SkillRef,
 	projectScoped bool,
 	prompt string,
 ) string {
-	if len(skills) == 0 || strategy == agentmodule.SkillsNone {
+	if len(skills) == 0 || strategy == harnessmodule.SkillsNone {
 		return prompt
 	}
 
@@ -649,11 +651,11 @@ func promptWithSelectedSkills(
 		}
 
 		switch strategy {
-		case agentmodule.SkillsSlashCommand:
+		case harnessmodule.SkillsSlashCommand:
 			triggers = append(triggers, "/"+name)
-		case agentmodule.SkillsDollarMention:
+		case harnessmodule.SkillsDollarMention:
 			triggers = append(triggers, "$"+name)
-		case agentmodule.SkillsInstructions:
+		case harnessmodule.SkillsInstructions:
 			if name == "." || name == ".." || path.Base(name) != name {
 				continue
 			}
@@ -669,14 +671,14 @@ func promptWithSelectedSkills(
 	}
 
 	switch strategy {
-	case agentmodule.SkillsSlashCommand:
+	case harnessmodule.SkillsSlashCommand:
 		return strings.Join(triggers, "\n") + "\n\n" + prompt
-	case agentmodule.SkillsDollarMention:
+	case harnessmodule.SkillsDollarMention:
 		if strings.TrimSpace(providerLabel) == "" {
 			providerLabel = string(provider)
 		}
 		return "Use these " + providerLabel + " skills for this request: " + strings.Join(triggers, " ") + "\n\n" + prompt
-	case agentmodule.SkillsInstructions:
+	case harnessmodule.SkillsInstructions:
 		return "Read and follow the selected skill instructions at " +
 			strings.Join(triggers, ", ") + ".\n\n" + prompt
 	default:

@@ -85,7 +85,7 @@ class AgentAuthRegistryService {
         && !entry.status.authenticated
       ) {
         unavailable[entry.provider] =
-          `Sign in to ${entry.label} in Settings → Agents, then refresh models.`;
+          `Sign in to ${entry.label} in Settings → Harnesses, then refresh models.`;
         continue;
       }
       if (

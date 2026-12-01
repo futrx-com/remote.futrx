@@ -21,7 +21,7 @@ The ledger can only record what a provider CLI prints. The five adapters differ 
 
 Kimi and Antigravity runs therefore appear in the ledger with a provider, a model, and zero tokens. They still count toward **Runs**, and their share shows up in the "unpriced runs" note. MiniMax reports tokens, but its runs remain unpriced until a matching price row exists. The Kimi parser forwards a `usage` object opportunistically if a future CLI release starts emitting one, so no change beyond a CLI upgrade would be needed to start counting those tokens.
 
-Normalization happens in the provider adapters ([`internal/agent/usage.go`](../../backend/internal/agent/usage.go)), so the `usage` blob persisted on each `complete` chat event already carries tokens, cost, duration, turns, and model in one shared vocabulary. The input, cache-read, and cache-write buckets are disjoint: the Codex app-server harness used by Codex and MiniMax reports cache tokens as subsets of `input_tokens`, so its parser subtracts those subsets before emitting the normalized event. Each normalized payload carries a schema version, allowing rebuilds to migrate older Codex events without adding provider conditions to the live ledger. That keeps aggregation and pricing provider-neutral and makes an offline rebuild possible.
+Normalization happens in the provider adapters ([`internal/service/harness/usage.go`](../../backend/internal/service/harness/usage.go)), so the `usage` blob persisted on each `complete` chat event already carries tokens, cost, duration, turns, and model in one shared vocabulary. The input, cache-read, and cache-write buckets are disjoint: the Codex app-server harness used by Codex and MiniMax reports cache tokens as subsets of `input_tokens`, so its parser subtracts those subsets before emitting the normalized event. Each normalized payload carries a schema version, allowing rebuilds to migrate older Codex events without adding provider conditions to the live ledger. That keeps aggregation and pricing provider-neutral and makes an offline rebuild possible.
 
 ## Data model
 
@@ -156,7 +156,10 @@ When an account cannot be read, for example because its sign-in has expired, it 
 
 ## Rebuilding
 
-A rebuild re-derives the entire ledger from `DATA_DIR/chats/*/events.jsonl`. Use it to backfill an install that upgraded into this feature with existing chat history, or to reprice history after editing `prices.json`.
+A rebuild re-derives the ledger from the chat repository backed by
+`DATA_DIR/conversations.sqlite`. It does not read the inactive legacy JSONL
+backup after migration. Use it to backfill an install with existing chat
+history or to reprice history after editing `prices.json`.
 
 ```bash
 # Online, as an administrator
@@ -168,11 +171,15 @@ sudo systemctl stop remote.futrx
 cd /opt/remote.futrx/backend && sudo DATA_DIR=/opt/remote.futrx/data go run ./cmd/usage-rebuild
 sudo systemctl start remote.futrx
 
-# See what a rebuild would produce, without writing
+# See what a rebuild would produce, without changing the ledger; also offline
+sudo systemctl stop remote.futrx
 cd /opt/remote.futrx/backend && go run ./cmd/usage-rebuild -data-dir /opt/remote.futrx/data -dry-run
+sudo systemctl start remote.futrx
 ```
 
 The CLI is built from [`backend/cmd/usage-rebuild`](../../backend/cmd/usage-rebuild/main.go) and reads `DATA_DIR` from the environment when `-data-dir` is omitted.
+It requires the conversation database lease even with `-dry-run`, and refuses
+an incomplete migration. Use the authenticated API for an online rebuild.
 
 **A rebuild is idempotent.** Runs are keyed by `(chatId, event timestamp)` — the same pair a live record carries — so running it twice produces identical files. New completion events preserve `userEmail`, the turn ID, and application/request identity. Rebuilds use those durable values, with matching live ledger records as a fallback for older events. Legacy scheduled attribution is retained when there is no application origin; if an older ledger incorrectly marked an application turn as scheduled, rebuilding repairs that flag from the persisted application identity.
 
