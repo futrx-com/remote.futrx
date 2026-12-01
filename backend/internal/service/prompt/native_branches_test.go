@@ -53,11 +53,7 @@ func TestNativeRewindUsesRetainedCheckpointAndMissingHarnessHistory(t *testing.T
 	if !req.Fork || req.NativeCheckpoint != "claude-turn-1" || req.ResumeID != "claude-native-1" || req.NativeConversationID != string(f.id) {
 		t.Fatalf("wrong native rewind: %+v", req)
 	}
-	suffix := f.codex.summaries[len(f.codex.summaries)-1].Prompt
-	if strings.Contains(suffix, "retained Claude turn") || strings.Contains(suffix, "discarded Claude turn") || !strings.Contains(suffix, "retained Codex turn") {
-		t.Fatal("wrong range supplied to sender")
-	}
-	if strings.Contains(req.Prompt, "retained Claude turn") || strings.Contains(req.Prompt, "discarded Claude turn") || !strings.Contains(req.Prompt, "codex portable summary") || strings.Count(req.Prompt, "replacement turn") != 1 {
+	if strings.Contains(req.Prompt, "retained Claude turn") || strings.Contains(req.Prompt, "discarded Claude turn") || !strings.Contains(req.Prompt, "retained Codex turn") || strings.Count(req.Prompt, "replacement turn") != 1 {
 		t.Fatalf("wrong suffix: %s", req.Prompt)
 	}
 	if err = f.run(t, harness.ProviderClaude, "account-a", "continue branch"); err != nil {

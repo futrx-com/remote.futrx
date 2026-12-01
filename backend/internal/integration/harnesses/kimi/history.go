@@ -17,7 +17,7 @@ func (p *Provider) HistoryInput(history conversation.History, prompt string) (st
 	// Keep a conservative margin below Linux's single-argument limit rather
 	// than silently truncating history or failing later with opaque E2BIG.
 	if len(input) > maxPromptArgumentBytes {
-		return "", "", fmt.Errorf("Kimi prompt requires %d bytes, exceeding the current command transport limit of %d bytes; no conversation history was truncated or delivered", len(input), maxPromptArgumentBytes)
+		return "", "", fmt.Errorf("%w: Kimi prompt requires %d bytes, limit %d bytes; no conversation history was truncated or delivered", harness.ErrPromptTransportLimit, len(input), maxPromptArgumentBytes)
 	}
 	return input, method, nil
 }

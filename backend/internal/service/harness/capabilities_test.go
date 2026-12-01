@@ -65,15 +65,10 @@ func TestWithAutoModelUsesProviderDefaultControls(t *testing.T) {
 	}
 }
 
-func TestHandoffBudgetReservesHeadroomAndRespectsTransport(t *testing.T) {
-	for _, tc := range []struct {
-		p            ProviderID
-		window, want int
-	}{
-		{ProviderCodex, 1000, 750}, {ProviderClaude, 0, 16 * 1024}, {ProviderKimi, 1_000_000, 120 * 1024}, {ProviderKimi, 4096, 3072},
-	} {
-		if got := HandoffBudgetBytes(tc.p, tc.window); got != tc.want {
-			t.Errorf("%s window %d: got %d want %d", tc.p, tc.window, got, tc.want)
+func TestHandoffBudgetTokens(t *testing.T) {
+	for window, want := range map[int]int{1000: 750, 0: 4096, 1_000_000: 750_000, 4096: 3072} {
+		if got := HandoffBudgetTokens(window); got != want {
+			t.Errorf("window %d: got %d want %d", window, got, want)
 		}
 	}
 }

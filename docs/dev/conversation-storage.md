@@ -164,23 +164,40 @@ Kimi requires assistant output and its session resume hint; Antigravity exposes
 a completed `user_input` step and native conversation identity. These signals
 are not a universal guarantee of native filesystem fsync. Failed, interrupted
 or uncertain runs leave the mapping unsafe and start fresh on the next attempt.
-On a harness switch, Remote asks the outgoing harness to summarize the retained
-range the destination still needs. The sender runs under its authorized account
-and original model selection (older records can use the sender default). This
-is a separate text-generation turn. Native commands such as Codex
-`thread/compact/start` operate on a native thread and do not return a portable
-summary of an arbitrary retained range. Remote keeps the original SQLite records
-and delivers the summary as historical JSON followed by the new request.
-Same-harness resumes, and older ranges without identifiable sender provenance,
-keep their existing portable replay behavior.
+On a harness switch, Remote delivers the complete missing range when the
+destination can accept it. Otherwise the outgoing harness summarizes that range
+in a separate text-generation turn under its original account and model selection.
+Older records can use the sender default. Native commands such as Codex
+`thread/compact/start` operate on a native thread. The separate turn can produce
+portable text for an arbitrary retained range. SQLite retains the original records.
 
-Each model in capability discovery exposes a handoff input budget in bytes.
-Models with published limits also expose their context window in tokens. The
-budget charges one byte per token and reserves a quarter of the advertised
-window for instructions, tools and output. Unknown models use a 16 KiB
-transfer allowance. Kimi additionally caps each prompt at 120 KiB. These
-are admission estimates; the provider controls its tokenizer and the space
-already occupied by a resumed session.
+The model catalog exposes `contextWindowTokens` when known and
+`handoffInputTokens` for every selection. Remote reserves a quarter of the
+advertised window for instructions, tools and output. An unknown window gets
+a 4,096-token input allowance. The receiver budget includes the serialized
+history, the current request and, for resumed sessions, the occupied context.
+Codex and MiniMax report their last inference usage. Claude supplies usage on
+the last main-thread assistant message. When no such measurement is recorded,
+Remote estimates the retained portable prefix, which can differ from the
+native thread after compaction. If the receiver has too little space for a
+summary, Remote can start it fresh using the full retained branch.
+
+Remote estimates new text with the model's known tiktoken encoding or
+`o200k_base` as a fallback. Counts may differ from the provider's tokenizer,
+especially for non-OpenAI models. The sender reads consecutive token-budgeted
+excerpts and the receiver checks the final serialized input. Kimi also has a
+120 KiB single-argument transport ceiling, independent of its model window.
+
+The upstream references describe the units and when native compaction triggers.
+Codex exposes a token threshold, which also applies to Remote's Codex-based
+MiniMax adapter. Claude Code exposes a per-model auto-compact window.
+[Codex configuration](https://developers.openai.com/codex/config-reference/)
+and [Claude Code model configuration](https://code.claude.com/docs/en/model-config#set-the-auto-compact-window).
+
+Kimi combines reported token usage with local estimates. Antigravity tracks
+context in tokens and compacts older turns as its window fills.
+[Kimi token counting](https://moonshotai.github.io/kimi-code/en/configuration/config-files.html#token-counting)
+and [Antigravity context windows](https://antigravity.google/docs/learn/context-and-tokens/).
 
 Long histories are processed in order with bounded sender prompts carrying the
 previous summary forward. Compaction uses additional sender turns and can lose

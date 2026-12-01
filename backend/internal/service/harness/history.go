@@ -2,6 +2,7 @@ package harness
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
@@ -18,6 +19,8 @@ type HistoryInputAdapter interface {
 // Its Status describes the provider-specific evidence, SessionID identifies the
 // native session when exposed, and Native.TurnID identifies the accepted turn.
 const EventInputAccepted EventType = "input.accepted"
+
+var ErrPromptTransportLimit = errors.New("prompt exceeds command transport limit")
 
 const PromptContextDelivery = "prompt_context_v1"
 

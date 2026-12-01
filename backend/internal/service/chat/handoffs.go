@@ -32,6 +32,10 @@ type RunReference struct {
 
 type PreparedRun struct {
 	RunReference
+	// ContextTokens is the last measured native inference. With no measurement,
+	// RetainedRecords supplies the prefix for a local token estimate on handoff.
+	ContextTokens        int64
+	RetainedRecords      []conversation.Record
 	ResumeID             string
 	NativeCheckpoint     string
 	NativeConversationID string
@@ -44,6 +48,7 @@ type InputAcceptance struct {
 }
 
 type RunOutcome struct {
+	ContextTokens    int64
 	Status           string // completed, failed, interrupted, or uncertain
 	NativeSessionID  string
 	NativeCheckpoint string

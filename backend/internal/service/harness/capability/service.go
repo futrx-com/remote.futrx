@@ -169,12 +169,12 @@ func (c *Service) HandoffBudget(ctx context.Context, projectID, container string
 		if caps.Provider == provider {
 			for _, m := range caps.Models {
 				if m.ID == model {
-					return m.HandoffInputBytes, nil
+					return m.HandoffInputTokens, nil
 				}
 			}
 		}
 	}
-	return harness.HandoffBudgetBytes(provider, 0), nil
+	return harness.HandoffBudgetTokens(0), nil
 }
 
 func (c *Service) listScope(ctx context.Context, containerName, flightKey string, scope harnessmodule.ExecutionScope, refresh bool) ([]harness.Capabilities, error) {
@@ -212,7 +212,7 @@ func (c *Service) listScope(ctx context.Context, containerName, flightKey string
 				caps.Provider = provider.ID()
 				c.decorate(&caps)
 				for i, m := range caps.Models {
-					caps.Models[i].HandoffInputBytes = harness.HandoffBudgetBytes(caps.Provider, m.ContextWindowTokens)
+					caps.Models[i].HandoffInputTokens = harness.HandoffBudgetTokens(m.ContextWindowTokens)
 				}
 				if caps.Source == "" {
 					caps.Source = harness.CapabilitySourceFallback

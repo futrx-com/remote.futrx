@@ -521,7 +521,7 @@ func (rnr *Service) runPromptAs(
 	}
 
 	err = rnr.runAttempt(ctx, attempt, prepared, emit)
-	if (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)) && resumeID != "" {
+	if (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable) || errors.Is(err, errHandoffNeedsFreshSession)) && resumeID != "" {
 		_, _ = rnr.store.Update(ctx, id, func(m *ChatMeta) {
 			clearSessionIDForProvider(m, providerID)
 			m.ForkPending = false

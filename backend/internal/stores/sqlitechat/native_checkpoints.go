@@ -15,6 +15,7 @@ const nativeCheckpointSubtype = "native_checkpoint"
 // history it covers. The cursor is interpreted only by its harness adapter.
 // Keeping it in that history makes normal branch cutoffs apply automatically.
 type nativeCheckpoint struct {
+	ContextTokens  int64  `json:"contextTokens,omitempty"`
 	Version        int    `json:"version"`
 	SessionID      string `json:"sessionId"`
 	ConversationID string `json:"conversationId"`
@@ -29,7 +30,7 @@ func (s *Store) saveNativeCheckpoint(ctx context.Context, tx *sql.Tx, run chat.R
 		return 0, err
 	}
 	checkpoint := nativeCheckpoint{Version: 1, SessionID: session.NativeSessionID,
-		ConversationID: session.NativeConversationID, Cursor: cursor, ThroughSeq: tail}
+		ContextTokens: session.ContextTokens, ConversationID: session.NativeConversationID, Cursor: cursor, ThroughSeq: tail}
 	raw, err := json.Marshal(checkpoint)
 	if err != nil {
 		return 0, err

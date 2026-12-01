@@ -15,7 +15,7 @@ func TestAppServerNormalizesInclusiveInputUsage(t *testing.T) {
 		Model:          "gpt-5.6-sol",
 	}, "Codex")
 	parser.ParseNotification("thread/tokenUsage/updated", json.RawMessage(`{
-		"tokenUsage":{"last":{
+		"tokenUsage":{"total":{"inputTokens":10000},"last":{
 			"inputTokens":10,
 			"cachedInputTokens":3,
 			"cacheWriteInputTokens":2,
@@ -39,6 +39,9 @@ func TestAppServerNormalizesInclusiveInputUsage(t *testing.T) {
 	}
 	if usage.Model != "gpt-5.6-sol" {
 		t.Fatalf("model = %q, want gpt-5.6-sol", usage.Model)
+	}
+	if events[0].ContextTokens != 14 {
+		t.Fatalf("last context = %d, want 14", events[0].ContextTokens)
 	}
 	if usage.TotalTokens() != 14 {
 		t.Fatalf("total tokens = %d, want 14", usage.TotalTokens())
