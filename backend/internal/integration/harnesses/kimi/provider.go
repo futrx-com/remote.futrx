@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"log"
 	"strings"
 	"time"
@@ -113,5 +114,5 @@ func kimiContextOverflow(stderr string) bool {
 	line, _, _ := strings.Cut(strings.TrimSpace(stderr), "\n")
 	diagnostic, ok := strings.CutPrefix(line, "error: failed to run prompt: ")
 	diagnostic = strings.TrimPrefix(diagnostic, "compaction.failed: ")
-	return (ok && strings.HasPrefix(diagnostic, "APIContextOverflowError:")) || harness.ContextLimitError(line)
+	return (ok && strings.HasPrefix(diagnostic, "APIContextOverflowError:")) || compaction.LimitDiagnostic(line)
 }

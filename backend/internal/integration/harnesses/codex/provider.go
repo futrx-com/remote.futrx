@@ -95,7 +95,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 				home = run.containerHome
 			}
 		}
-		err = codexharness.Compact(ctx, cmd, req, "Codex", emit, containerName, home)
+		err = codexharness.ExportContext(ctx, cmd, req, "Codex", emit, containerName, home)
 	} else {
 		err = codexharness.Run(ctx, cmd, req, "Codex", emit)
 	}

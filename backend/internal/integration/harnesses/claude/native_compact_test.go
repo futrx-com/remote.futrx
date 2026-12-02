@@ -49,7 +49,7 @@ print(json.dumps(dict(type="system",subtype="compact_boundary",uuid="boundary",s
 			if err != nil {
 				t.Fatalf("export: %v: %.1000s", err, out)
 			}
-			parser := NewParser(harness.RunRequest{CompactSession: true})
+			parser := NewParser(harness.RunRequest{ContextOperation: harness.CompactContext})
 			var items []struct {
 				UUID       string
 				Attachment struct{ Text string }

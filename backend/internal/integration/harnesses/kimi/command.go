@@ -52,7 +52,7 @@ func (p *Provider) buildCmd(
 			return nil, "", errors.New("Kimi compaction requires a current, completed source session")
 		}
 		args = []string{"-I", "-c", nativeCompactCommand, binary, req.ResumeID}
-		if req.ReadSession {
+		if req.ContextOperation == harness.ReadContext {
 			args = append(args, "--export")
 		}
 		binary = "python3"

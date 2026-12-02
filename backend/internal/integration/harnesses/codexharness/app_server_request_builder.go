@@ -18,7 +18,7 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 		},
 	}
 	if req.ExportsContext() {
-		if req.CompactSession {
+		if req.ContextOperation == harness.CompactContext {
 			request.Params.ModelProvider = compactModelProvider(req.Provider)
 		}
 		request.Params.ExcludeTurns = true

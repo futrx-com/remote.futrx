@@ -4,17 +4,21 @@ import (
 	"context"
 	"errors"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	"strings"
 )
 
 // Delivery observes one receiver attempt. Its state is discarded on retry.
 type Delivery struct {
-	direct      bool
-	workStarted bool
-	rejected    bool
-	completed   bool
+	isContextLimit func(harness.Event) bool
+	direct         bool
+	workStarted    bool
+	rejected       bool
+	completed      bool
 }
 
-func (h *Handoff) NewDelivery() Delivery { return Delivery{direct: h.directDelivery} }
+func (h *Handoff) NewDelivery() Delivery {
+	return Delivery{direct: h.directDelivery, isContextLimit: h.receiver.IsContextLimit}
+}
 
 // Observe returns true for a native capacity rejection handled internally.
 func (d *Delivery) Observe(e harness.Event) bool {
@@ -27,7 +31,7 @@ func (d *Delivery) Observe(e harness.Event) bool {
 	case harness.EventAssistantTextDelta, harness.EventReasoningDelta, harness.EventToolStarted, harness.EventToolCompleted, harness.EventInteractionRequest, harness.EventCollaboration:
 		d.workStarted = true
 	case harness.EventError, harness.EventRunFailed:
-		if !d.workStarted && e.Status != "retrying" && (e.Subtype == "context_limit" || harness.ContextLimitError(e.Message)) {
+		if !d.workStarted && e.Status != "retrying" && d.isContextLimit != nil && d.isContextLimit(e) {
 			d.rejected = true
 			return true
 		}
@@ -53,4 +57,21 @@ func (h *Handoff) RetryAfterOverflow(err error) bool {
 	}
 	h.retryCompacted = true
 	return true
+}
+
+// NativeLimit recognizes normalized protocol errors and common terminal CLI diagnostics.
+func NativeLimit(e harness.Event) bool {
+	return e.Subtype == "context_limit" || LimitDiagnostic(e.Message)
+}
+
+// Match terminal provider diagnostics only. User content and tool output never
+// enter this classifier.
+func LimitDiagnostic(message string) bool {
+	m := strings.ToLower(strings.TrimSpace(message))
+	for _, prefix := range []string{"prompt is too long", "prompt too long", "context_length_exceeded", "context length exceeded", "maximum context length", "context window exceeded", "context window limit exceeded", "your input exceeds the context window", "the input exceeds the context window", "your input exceeds the context length", "this model's maximum context length"} {
+		if strings.HasPrefix(m, prefix) || strings.HasPrefix(m, "api error: "+prefix) {
+			return true
+		}
+	}
+	return false
 }

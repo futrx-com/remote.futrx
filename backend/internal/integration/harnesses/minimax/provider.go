@@ -94,7 +94,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		return err
 	}
 	if req.ExportsContext() {
-		return codexharness.Compact(ctx, cmd, req, configconstants.MiniMaxLabel, emit, container, configconstants.MiniMaxContainerHome)
+		return codexharness.ExportContext(ctx, cmd, req, configconstants.MiniMaxLabel, emit, container, configconstants.MiniMaxContainerHome)
 	}
 	return codexharness.Run(ctx, cmd, req, configconstants.MiniMaxLabel, emit)
 }

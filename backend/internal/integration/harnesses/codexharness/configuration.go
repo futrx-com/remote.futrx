@@ -35,7 +35,7 @@ func AppServerArgs(providerConfig []string, req harness.RunRequest) []string {
 	args[0] = configconstants.CodexHarnessAppServer
 	args = append(args, providerConfig...)
 	// Set process-wide policy at launch, before app-server initializes its tools.
-	if req.CompactSession {
+	if req.ContextOperation == harness.CompactContext {
 		provider := compactModelProvider(req.Provider)
 		if provider == localOpenAIProvider {
 			args = append(args,

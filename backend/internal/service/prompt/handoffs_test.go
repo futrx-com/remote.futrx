@@ -45,19 +45,19 @@ func (p *switchingProvider) HistoryInput(h conversation.History, input string) (
 	return harness.PromptWithHistory(h, input)
 }
 func (p *switchingProvider) CompactionConfig() compaction.Config {
-	return compaction.Config{NewCompactor: compaction.NativeSession(p.Run)}
+	return compaction.Config{IsContextLimit: compaction.NativeLimit, NewCompactor: compaction.NativeSession(p.Run)}
 }
 func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
 	if req.ExportsContext() {
 		p.exports = append(p.exports, req)
-		if p.summaryErr != nil && (!p.rejectDirect || req.CompactSession) {
+		if p.summaryErr != nil && (!p.rejectDirect || req.ContextOperation == harness.CompactContext) {
 			return p.summaryErr
 		}
 		text := p.summaryText
 		if text == "" {
 			text = string(p.id) + " native history"
 		}
-		if !req.CompactSession && p.rejectDirect {
+		if req.ContextOperation != harness.CompactContext && p.rejectDirect {
 			text = "direct export"
 		}
 		items, _ := json.Marshal([]map[string]string{{"role": "developer", "content": "project instructions"}, {"role": "user", "content": "retained user input"}, {"role": "user", "content": text}})
@@ -238,7 +238,7 @@ func TestHandoffExportsWithoutCompactingAndResumesReturningReceiver(t *testing.T
 			t.Fatal("native compactions", pair.giver.exports)
 		}
 		src := pair.giver.exports[0]
-		if src.CompactSession || !src.ReadSession || src.Prompt != "" || !src.Fork || src.ResumeID != string(pair.giver.id)+"-native-1" || src.NativeConversationID != string(f.id) {
+		if src.ContextOperation != harness.ReadContext || src.Prompt != "" || !src.Fork || src.ResumeID != string(pair.giver.id)+"-native-1" || src.NativeConversationID != string(f.id) {
 			t.Fatalf("unexpected native request: %+v", src)
 		}
 		delivered := pair.receiver.requests[len(pair.receiver.requests)-1].Prompt
@@ -486,7 +486,7 @@ func TestNativeOverflowCompactsOnceBeforeRetry(t *testing.T) {
 	if err := f.run(t, harness.ProviderClaude, "", "next question"); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.codex.exports) != 2 || f.codex.exports[0].CompactSession || !f.codex.exports[1].CompactSession {
+	if len(f.codex.exports) != 2 || f.codex.exports[0].ContextOperation == harness.CompactContext || f.codex.exports[1].ContextOperation != harness.CompactContext {
 		t.Fatalf("wrong export sequence: %+v", f.codex.exports)
 	}
 	if got := f.claude.requests[len(f.claude.requests)-1]; strings.Count(got.Prompt, "next question") != 1 || !strings.Contains(got.Prompt, "codex native history") {
@@ -505,7 +505,7 @@ func TestOverflowAfterToolExecutionNeverRetries(t *testing.T) {
 	if err := f.run(t, harness.ProviderClaude, "", "run once"); err == nil {
 		t.Fatal("expected terminal error")
 	}
-	if len(f.codex.exports) != 1 || f.codex.exports[0].CompactSession {
+	if len(f.codex.exports) != 1 || f.codex.exports[0].ContextOperation == harness.CompactContext {
 		t.Fatal("retried a turn that already executed tools")
 	}
 }

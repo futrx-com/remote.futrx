@@ -64,9 +64,9 @@ for line in sys.stdin:
  send({'id':frame['id'],'result':result})
 `
 			cmd := exec.CommandContext(ctx, "python3", "-I", "-c", script, path, fork, compactModelProvider(tc.provider), tc.message)
-			req := harness.RunRequest{Provider: tc.provider, ResumeID: "source", NativeCheckpoint: "source-turn", Fork: true, CompactSession: true}
+			req := harness.RunRequest{Provider: tc.provider, ResumeID: "source", NativeCheckpoint: "source-turn", Fork: true, ContextOperation: harness.CompactContext}
 			var items json.RawMessage
-			err := Compact(ctx, cmd, req, string(tc.provider), func(e harness.Event) {
+			err := ExportContext(ctx, cmd, req, string(tc.provider), func(e harness.Event) {
 				if e.Type == harness.EventNativeContext {
 					items = e.Data
 				}

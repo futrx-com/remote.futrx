@@ -5,5 +5,8 @@ import (
 )
 
 func (p *Provider) CompactionConfig() compaction.Config {
-	return compaction.Config{NewCompactor: compaction.NativeSession(p.Run)}
+	return compaction.Config{
+		IsContextLimit: compaction.NativeLimit,
+		NewCompactor:   compaction.NativeSession(p.Run),
+	}
 }

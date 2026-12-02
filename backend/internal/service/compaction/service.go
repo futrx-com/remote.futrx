@@ -47,10 +47,11 @@ type Usage func(context.Context, chat.NativeSource) func(harness.Event)
 func (s *Service) NewHandoff(usage Usage) *Handoff { return &Handoff{service: s, usage: usage} }
 
 type Handoff struct {
+	receiver          Config
 	service           *Service
 	usage             Usage
 	source            chat.NativeSource
-	child             Child
+	child             Compactor
 	direct, compacted json.RawMessage
 	retryCompacted    bool
 	directDelivery    bool
@@ -62,18 +63,19 @@ const directDelivery = "native_context_direct"
 // overflow on the actual outgoing prompt or a safe native rejection on delivery.
 func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst harness.RunRequest, adapter harness.HistoryInputAdapter) (string, string, error) {
 	h.directDelivery = false
+	h.receiver = configFor(adapter)
 	if run.Source == nil {
 		return adapter.HistoryInput(run.History, dst.Prompt)
 	}
 	if h.child == nil || h.source != *run.Source {
-		child, err := h.service.newChild(ctx, dst, *run.Source)
+		child, err := h.service.newCompactor(ctx, dst, *run.Source)
 		if err != nil {
 			return "", "", err
 		}
 		h.child, h.source, h.direct, h.compacted = child, *run.Source, nil, nil
 	}
 	fits := func(input string) bool {
-		return !h.service.exceedsReceiverWindow(ctx, dst, run.ContextTokens, input, ConfigFor(adapter))
+		return !h.service.exceedsReceiverWindow(ctx, dst, run.ContextTokens, input, h.receiver)
 	}
 	render := func(items json.RawMessage) (string, error) {
 		history := run.History
@@ -112,7 +114,7 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst harness
 	return input, "native_context_v2", err
 }
 
-func (s *Service) newChild(ctx context.Context, dst harness.RunRequest, src chat.NativeSource) (Child, error) {
+func (s *Service) newCompactor(ctx context.Context, dst harness.RunRequest, src chat.NativeSource) (Compactor, error) {
 	if src.SessionID == "" {
 		return nil, fmt.Errorf("%s has no retained native session at this handoff boundary", src.Provider)
 	}
@@ -120,7 +122,7 @@ func (s *Service) newChild(ctx context.Context, dst harness.RunRequest, src chat
 	if sender == nil {
 		return nil, fmt.Errorf("handoff giver %q is unavailable", src.Provider)
 	}
-	factory := ConfigFor(sender).NewCompactor
+	factory := configFor(sender).NewCompactor
 	if factory == nil {
 		return nil, fmt.Errorf("%s cannot export retained native context through its headless interface", src.Provider)
 	}

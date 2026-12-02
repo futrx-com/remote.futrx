@@ -41,7 +41,7 @@ type appServerRun struct {
 	eventParser        *appServerEventParser
 	subagents          *appServerSubagentTracker
 	requestHandler     *appServerRequestHandler
-	rollout            *compactRollout
+	rollout            *exportRollout
 	threadID           string
 	turnID             string
 	cancelRequested    bool
@@ -324,7 +324,7 @@ func (run *appServerRun) beginTerminal(event harness.Event) {
 	}
 	if run.req.ExportsContext() && event.Type == harness.EventRunCompleted {
 		if run.rollout.completion == nil {
-			run.protocolErr = run.archiveCompactedFork(event)
+			run.protocolErr = run.archiveExportedFork(event)
 		}
 		return
 	}
@@ -462,7 +462,7 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 		}
 		run.threadID = result.Thread.ID
 		if run.req.ExportsContext() {
-			if run.threadID == run.req.ResumeID || (run.req.CompactSession && result.Thread.ModelProvider != compactModelProvider(run.req.Provider)) {
+			if run.threadID == run.req.ResumeID || (run.req.ContextOperation == harness.CompactContext && result.Thread.ModelProvider != compactModelProvider(run.req.Provider)) {
 				run.protocolErr = fmt.Errorf("native compaction fork did not select the local compaction provider")
 				return
 			}

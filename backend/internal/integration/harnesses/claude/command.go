@@ -95,7 +95,7 @@ func (p *Provider) buildCmdForAccount(
 			return nil, "", fmt.Errorf("Claude native compaction requires a retained session and fork")
 		}
 		args = append([]string{"-I", "-c", nativeCompactCommand, binary, req.ResumeID}, args...)
-		if req.ReadSession {
+		if req.ContextOperation == harness.ReadContext {
 			args = []string{"-I", "-c", nativeCompactCommand, binary, req.ResumeID, "--export-at", req.NativeCheckpoint}
 		}
 		binary = "python3"

@@ -21,18 +21,18 @@ func compactModelProvider(id harness.ProviderID) string {
 	return localOpenAIProvider
 }
 
-// Compact drives the same authenticated app-server as an ordinary fork, then
+// ExportContext drives the same authenticated app-server as an ordinary fork, then
 // extracts only the checkpoint appended by its native compact operation.
-func Compact(ctx context.Context, cmd *exec.Cmd, req harness.RunRequest, label string, emit func(harness.Event), container, home string) error {
+func ExportContext(ctx context.Context, cmd *exec.Cmd, req harness.RunRequest, label string, emit func(harness.Event), container, home string) error {
 	run := newAppServerRun(ctx, cmd, req, label, emit)
-	run.rollout = &compactRollout{container: container, home: home, cursor: req.NativeCheckpoint}
+	run.rollout = &exportRollout{container: container, home: home, cursor: req.NativeCheckpoint}
 	return run.execute()
 }
 
 //go:embed rollout_checkpoint.py
 var checkpointReader string
 
-type compactRollout struct {
+type exportRollout struct {
 	container, home, path string
 	offset                int64
 	cursor                string
@@ -40,7 +40,7 @@ type compactRollout struct {
 	exportErr             error
 }
 
-func (r *compactRollout) read(ctx context.Context, thread, operation string) (string, error) {
+func (r *exportRollout) read(ctx context.Context, thread, operation string) (string, error) {
 	args := []string{"-I", "-c", checkpointReader, r.home, r.path, thread, operation, strconv.FormatInt(r.offset, 10)}
 	if operation == "snapshot" && r.cursor != "" {
 		args = append(args, r.cursor)
@@ -56,7 +56,7 @@ func (r *compactRollout) read(ctx context.Context, thread, operation string) (st
 	return string(output), nil
 }
 
-func (r *compactRollout) mark(ctx context.Context, thread string) error {
+func (r *exportRollout) mark(ctx context.Context, thread string) error {
 	size, err := r.read(ctx, thread, "locate")
 	if err != nil {
 		return err
@@ -65,9 +65,9 @@ func (r *compactRollout) mark(ctx context.Context, thread string) error {
 	return err
 }
 
-func (run *appServerRun) archiveCompactedFork(event harness.Event) error {
+func (run *appServerRun) archiveExportedFork(event harness.Event) error {
 	operation := "read"
-	if run.req.ReadSession {
+	if run.req.ContextOperation == harness.ReadContext {
 		operation = "snapshot"
 	}
 	items, err := run.rollout.read(run.ctx, run.threadID, operation)

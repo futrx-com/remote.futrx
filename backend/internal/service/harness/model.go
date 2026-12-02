@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 )
 
 var ErrRunFailed = errors.New("agent run failed")
@@ -105,13 +104,18 @@ type NativeEnvelope struct {
 	Payload       json.RawMessage `json:"payload,omitempty"`
 }
 
+// ContextOperation is empty for normal prompts.
+type ContextOperation string
+
+const (
+	ReadContext    ContextOperation = "read"
+	CompactContext ContextOperation = "compact"
+)
+
 // RunRequest is provider-neutral. Provider adapters translate it into the
 // concrete CLI flags and runtime setup required by Claude Code, Codex, etc.
 type RunRequest struct {
-	// CompactSession asks the harness to compact a fork of its retained session using its native command.
-	CompactSession bool
-	// ReadSession exports the retained native context without starting a model turn.
-	ReadSession bool
+	ContextOperation ContextOperation
 	// TrackInputAcceptance asks the adapter for evidence the native run consumed input.
 	TrackInputAcceptance bool
 	Provider             ProviderID
@@ -144,7 +148,7 @@ type RunRequest struct {
 	InteractionResponses <-chan InteractionResponse
 }
 
-func (r RunRequest) ExportsContext() bool { return r.ReadSession || r.CompactSession }
+func (r RunRequest) ExportsContext() bool { return r.ContextOperation != "" }
 
 // Event is the normalized backend event shape emitted by headless harness
 // providers. Transport-specific chat events are derived from this at the edge.
@@ -204,15 +208,3 @@ type Provider interface {
 }
 
 var ErrContextLimit = errors.New("recipient rejected the handoff because its context window is full")
-
-// Match terminal provider diagnostics only. User content and tool output never
-// enter this classifier.
-func ContextLimitError(message string) bool {
-	m := strings.ToLower(strings.TrimSpace(message))
-	for _, prefix := range []string{"prompt is too long", "prompt too long", "context_length_exceeded", "context length exceeded", "maximum context length", "context window exceeded", "context window limit exceeded", "your input exceeds the context window", "the input exceeds the context window", "your input exceeds the context length", "this model's maximum context length"} {
-		if strings.HasPrefix(m, prefix) || strings.HasPrefix(m, "api error: "+prefix) {
-			return true
-		}
-	}
-	return false
-}

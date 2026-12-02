@@ -7,7 +7,11 @@ import (
 )
 
 func (p *Provider) CompactionConfig() compaction.Config {
-	return compaction.Config{NewCompactor: compaction.NativeSession(p.Run), Tokenizer: modelTokenizer}
+	return compaction.Config{
+		IsContextLimit: compaction.NativeLimit,
+		NewCompactor:   compaction.NativeSession(p.Run),
+		Tokenizer:      modelTokenizer,
+	}
 }
 
 func modelTokenizer(model string) compaction.TokenCounter {

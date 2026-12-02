@@ -41,10 +41,10 @@ func (run *appServerRun) handleForkCheckpoint(raw json.RawMessage) error {
 }
 
 func (run *appServerRun) startThreadTurn() error {
-	if run.req.ReadSession {
-		return run.archiveCompactedFork(harness.Event{Type: harness.EventRunCompleted, Provider: run.req.Provider})
+	if run.req.ContextOperation == harness.ReadContext {
+		return run.archiveExportedFork(harness.Event{Type: harness.EventRunCompleted, Provider: run.req.Provider})
 	}
-	if run.req.CompactSession {
+	if run.req.ContextOperation == harness.CompactContext {
 		if err := run.rollout.mark(run.ctx, run.threadID); err != nil {
 			return err
 		}
