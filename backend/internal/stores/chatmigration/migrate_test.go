@@ -3,6 +3,7 @@ package chatmigration
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,7 +14,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
-func legacyChat(t *testing.T, root, id, meta, events string) {
+func legacyChat(t testing.TB, root, id, meta, events string) {
 	t.Helper()
 	dir := filepath.Join(root, "chats", id)
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -26,6 +27,38 @@ func legacyChat(t *testing.T, root, id, meta, events string) {
 		if err := os.WriteFile(filepath.Join(dir, "events.jsonl"), []byte(events), 0600); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func BenchmarkChatImport(b *testing.B) {
+	for _, size := range []int{128, 768 * 1024} {
+		b.Run(fmt.Sprintf("tool-output-%dB", size), func(b *testing.B) {
+			const chats, turns, chunks = 8, 32, 64
+			var events strings.Builder
+			output := strings.Repeat("z", size)
+			for turn := range turns {
+				fmt.Fprintf(&events, `{"type":"user","turnId":"t%d","text":"hello"}`+"\n", turn)
+				fmt.Fprintf(&events, `{"type":"tool_use_end","turnId":"t%d","output":"%s"}`+"\n", turn, output)
+				for range chunks {
+					fmt.Fprintf(&events, `{"type":"assistant_text","turnId":"t%d","text":"some streamed text"}`+"\n", turn)
+				}
+				fmt.Fprintf(&events, `{"type":"complete","turnId":"t%d"}`+"\n", turn)
+			}
+			b.SetBytes(int64(chats * events.Len()))
+			for b.Loop() {
+				b.StopTimer()
+				root := b.TempDir()
+				for chat := range chats {
+					id := fmt.Sprintf("%012x", chat+1)
+					legacyChat(b, root, id, fmt.Sprintf(`{"id":%q}`, id), events.String())
+				}
+				b.StartTimer()
+				result, err := Run(b.Context(), root, Options{})
+				if err != nil || result.Events != chats*turns*(chunks+3) {
+					b.Fatalf("migrated %d events: %v", result.Events, err)
+				}
+			}
+		})
 	}
 }
 
