@@ -160,8 +160,10 @@ last safe event sequence, state, and a pending run token/delivery method while
 a run is active. Preparing
 a run persists the pending marker before contacting the harness. Input must
 have provider acceptance evidence, and the run must complete successfully,
-before the safe bookmark advances. Failure, interruption, or a process restart
-with pending input causes the next attempt to start a fresh native session.
+before the safe bookmark advances. After a failed or interrupted run, the next
+send forks at the latest retained checkpoint for that provider and account and
+sends only the history recorded after it. Recovery starts fresh when a native
+fork or checkpoint is unavailable, or a process restart leaves input pending.
 Callbacks identify both the branch and pending run; a late callback cannot
 advance a replacement session. Fork and rewind begin with an empty session map;
 next-run preparation can inherit a safe native checkpoint from retained history
@@ -173,8 +175,7 @@ not inserted as native historical turns. Delivery evidence is provider-specific:
 Codex acknowledges `turn/start`; Claude exposes an assistant UUID/session;
 Kimi requires assistant output and its session resume hint; Antigravity exposes
 a completed `user_input` step and native conversation identity. These signals
-are not a universal guarantee of native filesystem fsync. Failed, interrupted
-or uncertain runs leave the mapping unsafe and start fresh on the next attempt.
+are not a universal guarantee of native filesystem fsync.
 On a provider or account switch, Remote finds the giver from the last retained turn
 with assistant or tool output. It uses the original account and conversation
 home. For a historical branch, the giver must have a native checkpoint that

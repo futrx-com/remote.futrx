@@ -122,24 +122,16 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 	}
 	var checkpoint string
 	var imported *chat.ImportedTurn
-	if !exists && input.AllowNativeFork && !input.ForceFresh {
-		// Only a new branch can inherit a native session. An uncertain run on an
-		// existing branch must still use the normal fresh-session recovery path.
-		var parent sql.NullString
-		if err = tx.QueryRowContext(ctx, "SELECT parent_branch_id FROM branches WHERE id=?", branch).Scan(&parent); err != nil {
+	if (!exists || session.State == "uncertain") && input.AllowNativeFork && !input.ForceFresh {
+		// Fork at a completed turn so input accepted after it is replayed only as history.
+		saved, err := retainedNativeCheckpoint(ctx, tx, branch, tail, input.Provider, input.AccountID)
+		if err != nil {
 			return chat.PreparedRun{}, err
 		}
-		if parent.Valid || input.RestoreCheckpoint {
-			var saved nativeCheckpoint
-			saved, err = retainedNativeCheckpoint(ctx, tx, branch, tail, input.Provider, input.AccountID)
-			if err != nil {
-				return chat.PreparedRun{}, err
-			}
-			if saved.Cursor != "" {
-				checkpoint = saved.Cursor
-				session = sessionState{NativeSessionID: saved.SessionID, NativeConversationID: saved.ConversationID,
-					ContextTokens: saved.ContextTokens, HistoryThroughSeq: saved.ThroughSeq, State: "ready", ForkFromSessionID: saved.SessionID}
-			}
+		if saved.Cursor != "" {
+			checkpoint = saved.Cursor
+			session = sessionState{NativeSessionID: saved.SessionID, NativeConversationID: saved.ConversationID,
+				ContextTokens: saved.ContextTokens, HistoryThroughSeq: saved.ThroughSeq, State: "ready", ForkFromSessionID: saved.SessionID}
 		}
 	}
 	if !input.ForceFresh && checkpoint == "" && input.AccountID != "" &&
@@ -152,8 +144,7 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 			session, checkpoint, imported = recovered, cursor, turn
 		}
 	}
-	// Pending/accepted input may already have reached the native harness. After
-	// an interrupted run, start fresh instead of replaying into that session.
+	// Pending or accepted input may have reached the harness. Only resume known-good state.
 	if input.ForceFresh || session.RunID != "" ||
 		(session.State != "ready" && session.State != "legacy_assumed") || session.NativeSessionID == "" {
 		session = sessionState{}

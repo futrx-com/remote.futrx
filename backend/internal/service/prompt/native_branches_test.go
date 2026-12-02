@@ -137,6 +137,30 @@ func TestNativeForkUnavailableReconstructsOnceWithAllRetainedHistory(t *testing.
 	}
 }
 
+func TestInterruptedCodexRecoversWithoutReplayingOversizedHistory(t *testing.T) {
+	f := newHandoffFixture(t)
+	f.codex.nativeCheckpoints = true
+	// The first prompt fits on its own. Replaying it inside a history envelope exceeds the limit.
+	if err := f.run(t, harness.ProviderCodex, "account-a", strings.Repeat(".", 1<<20)); err != nil {
+		t.Fatal(err)
+	}
+	f.codex.interrupt = true
+	if err := f.run(t, harness.ProviderCodex, "account-a", "interrupted request"); err != nil {
+		t.Fatal(err)
+	}
+	f.codex.interrupt = false
+	if err := f.run(t, harness.ProviderCodex, "account-a", "continue work"); err != nil {
+		t.Fatal(err)
+	}
+	req := f.codex.requests[2]
+	if !req.Fork || req.ResumeID != "codex-native-1" || req.NativeCheckpoint != "codex-turn-1" {
+		t.Fatal("retry did not fork the last completed Codex turn")
+	}
+	if !strings.Contains(req.Prompt, "interrupted request") || !strings.Contains(req.Prompt, "codex tests passed") || strings.Count(req.Prompt, "continue work") != 1 {
+		t.Fatal("retry lost the interrupted turn or duplicated the new request")
+	}
+}
+
 func TestNativeRecoveryNeverRetriesAcceptedInput(t *testing.T) {
 	for _, recoveryError := range []error{harness.ErrNativeCheckpointUnavailable, harness.ErrSessionNotFound} {
 		t.Run(recoveryError.Error(), func(t *testing.T) {
@@ -157,8 +181,8 @@ func TestNativeRecoveryNeverRetriesAcceptedInput(t *testing.T) {
 			if err := f.run(t, harness.ProviderClaude, "", "user retry"); err != nil {
 				t.Fatal(err)
 			}
-			if req := f.claude.requests[2]; req.ResumeID != "" || req.Fork || !strings.Contains(req.Prompt, "accepted request") {
-				t.Fatalf("uncertain native session reused: %+v", req)
+			if req := f.claude.requests[2]; !req.Fork || req.ResumeID != "claude-native-1" || req.NativeCheckpoint != "claude-turn-1" || !strings.Contains(req.Prompt, "accepted request") {
+				t.Fatalf("user retry did not fork the last completed turn: %+v", req)
 			}
 		})
 	}
