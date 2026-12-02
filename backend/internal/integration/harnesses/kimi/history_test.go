@@ -58,3 +58,17 @@ func TestLargeNativeContextReachesKimiPrintWithoutOSArgument(t *testing.T) {
 		t.Fatal("Kimi CLI input changed")
 	}
 }
+
+func (p *Provider) buildCmd(
+	ctx context.Context,
+	req harness.RunRequest,
+	args []string,
+	emit func(harness.Event),
+) (*exec.Cmd, string, error) {
+	target, binary, err := p.prepareCommand(ctx, req, emit)
+	if err != nil {
+		return nil, "", err
+	}
+	cmd := kimiPrintCommand(ctx, target, binary, req, args)
+	return cmd, target.ContainerName(), nil
+}

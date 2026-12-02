@@ -2,8 +2,6 @@ package kimi
 
 import (
 	"context"
-	_ "embed"
-	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -28,35 +26,9 @@ func (p *Provider) args(req harness.RunRequest) []string {
 	return args
 }
 
-func (p *Provider) buildCmd(
-	ctx context.Context,
-	req harness.RunRequest,
-	args []string,
-	emit func(harness.Event),
-) (*exec.Cmd, string, error) {
-	cwd := req.Cwd
-	if cwd == "" {
-		cwd = os.Getenv("HOME")
-		if cwd == "" {
-			cwd = "/root"
-		}
-	}
-
+func kimiPrintCommand(ctx context.Context, target harnessruntime.Target, binary string, req harness.RunRequest, args []string) *exec.Cmd {
 	var input io.Reader
-	binary := "kimi"
-	if req.ProjectID != "" && p.projectPreparer != nil {
-		binary = p.profile.CLI.Binary
-	}
-	if req.ExportsContext() {
-		if !req.Fork || req.ResumeID == "" || req.Prompt != "" || req.NativeCheckpoint != "" {
-			return nil, "", errors.New("Kimi compaction requires a current, completed source session")
-		}
-		args = []string{"-I", "-c", nativeCompactCommand, binary, req.ResumeID}
-		if req.ContextOperation == harness.ReadContext {
-			args = append(args, "--export")
-		}
-		binary = "python3"
-	} else if len(req.Prompt) > 120<<10 {
+	if len(req.Prompt) > 120<<10 {
 		// Switch transport before reaching Linux MAX_ARG_STRLEN. Ordinary short
 		// prompts keep using the configured kimi executable directly.
 		// The pinned npm CLI reads -p from process.argv. Populate it inside
@@ -65,13 +37,29 @@ func (p *Provider) buildCmd(
 		binary = "sh"
 		input = strings.NewReader(req.Prompt)
 	}
+	cmd := target.Command(ctx, binary, args...)
+	cmd.Stdin = input
+	return cmd
+}
+
+func (p *Provider) prepareCommand(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) (harnessruntime.Target, string, error) {
+	var target harnessruntime.Target
+	cwd := req.Cwd
+	if cwd == "" {
+		cwd = os.Getenv("HOME")
+		if cwd == "" {
+			cwd = "/root"
+		}
+	}
+
+	binary := "kimi"
+	if req.ProjectID != "" && p.projectPreparer != nil {
+		binary = p.profile.CLI.Binary
+	}
 	if req.ProjectID == "" || p.projectPreparer == nil {
-		cmd := exec.CommandContext(ctx, binary, args...)
-		cmd.Dir = cwd
-		cmd.Stdin = input
-		cmd.Env = append(os.Environ(), "KIMI_CODE_HOME="+hostKimiHome())
-		cmd.Env = harness.WithRuntimeEnvironment(cmd.Env, req.RuntimeEnv)
-		return cmd, "", nil
+		target.Dir = cwd
+		target.Env = harness.WithRuntimeEnvironment(append(os.Environ(), "KIMI_CODE_HOME="+hostKimiHome()), req.RuntimeEnv)
+		return target, binary, nil
 	}
 
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
@@ -80,18 +68,15 @@ func (p *Provider) buildCmd(
 		EnableBrowser:  req.EnableBrowser,
 	}, emit)
 	if err != nil {
-		return nil, "", err
+		return target, "", err
 	}
-	cmd := harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{
+	target.Container = &harnessruntime.ContainerCommandSpec{
 		ContainerName:      project.ContainerName,
 		PrefixEnvironment:  []string{"HOME=/root", "KIMI_CODE_HOME=" + containerKimiHome},
 		Secrets:            project.Secrets,
 		RuntimeEnvironment: req.RuntimeEnv,
-		Binary:             binary,
-		Arguments:          args,
-	})
-	cmd.Stdin = input
-	return cmd, project.ContainerName, nil
+	}
+	return target, binary, nil
 }
 
 func hostKimiHome() string {
@@ -103,9 +88,6 @@ func hostKimiHome() string {
 	}
 	return "/root/.kimi-code"
 }
-
-//go:embed native_compact.py
-var nativeCompactCommand string
 
 const kimiPrintLauncher = `entry=$(command -v "$0") || exit 1
 module=$1

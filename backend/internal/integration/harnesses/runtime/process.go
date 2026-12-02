@@ -39,8 +39,8 @@ func ErrorStderr(err error) string {
 	return ""
 }
 
-// TerminateOnCancel lets a native export helper unwind its CLI child on the
-// host or through lxc's signal forwarding before CommandContext force-kills it.
+// TerminateOnCancel lets the native process exit on SIGTERM, including when
+// LXD forwards the signal into a workspace.
 func TerminateOnCancel(cmd *exec.Cmd) {
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = 3 * time.Second

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
@@ -71,17 +71,17 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		req.ResumeID = ""
 	}
 
-	cmd, containerName, err := p.buildCmd(ctx, req, p.args(req), emit)
+	target, binary, err := p.prepareCommand(ctx, req, emit)
 	if err != nil {
 		return err
 	}
 	if err := harnessauth.RequireAccountUse(ctx, p.accountAuthorizer, harness.ProviderKimi, ""); err != nil {
 		return err
 	}
+	containerName := target.ContainerName()
 	if req.ExportsContext() {
-		harnessruntime.TerminateOnCancel(cmd)
 		var result []byte
-		result, err = cmd.Output()
+		result, err = exportKimiContext(ctx, target, binary, req)
 		if err != nil {
 			err = fmt.Errorf("Kimi did not complete its native compaction export: %w", err)
 		}
@@ -90,6 +90,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 			emit(harness.Event{Type: harness.EventRunCompleted})
 		}
 	} else {
+		cmd := kimiPrintCommand(ctx, target, binary, req, p.args(req))
 		err = harnessruntime.RunProcess(ctx, cmd, p.Parser(req), emit, harnessruntime.ProcessOptions{
 			Name:           "kimi",
 			LogID:          req.ConversationID,

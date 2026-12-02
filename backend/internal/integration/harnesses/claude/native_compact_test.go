@@ -4,68 +4,101 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
-// Exercise the actual hook, fork transcript reader, and chunked event parser.
+func TestClaudeHandoffCLI(t *testing.T) {
+	i := slices.Index(os.Args, "--")
+	if i < 0 || os.Getenv("HANDOFF_TEST_EXE") == "" {
+		return
+	}
+	args := os.Args[i+1:]
+	input, err := io.ReadAll(os.Stdin)
+	if err != nil || string(input) != "/compact\n" {
+		t.Fatal("missing native compact command")
+	}
+	fork := args[slices.Index(args, "--session-id")+1]
+	path := filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "projects", "scope", fork+".jsonl")
+	rows := []string{
+		`{"type":"user","uuid":"old","parentUuid":null}`,
+		`{"type":"user","uuid":"a","parentUuid":"old"}`,
+		`{"type":"assistant","uuid":"b","parentUuid":"a"}`,
+	}
+	preserved := `"preservedMessages":{"anchorUuid":"summary","uuids":["a","b"]}`
+	if os.Getenv("TEST_PRESERVE") == "segment" {
+		preserved = `"preservedSegment":{"anchorUuid":"summary","headUuid":"a","tailUuid":"b"}`
+	}
+	rows = append(rows, `{"type":"system","uuid":"boundary","parentUuid":null,"subtype":"compact_boundary","compactMetadata":{"trigger":"manual",`+preserved+`}}`,
+		`{"type":"user","uuid":"summary","parentUuid":"boundary","isCompactSummary":true,"message":{"content":"new compact summary"}}`,
+		`{"type":"attachment","uuid":"tail","parentUuid":"summary","attachment":{"text":"`+strings.Repeat("x", 170000)+`"}}`)
+	if err = os.WriteFile(path, []byte(strings.Join(rows, "\n")+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var settings struct {
+		Hooks struct {
+			PostCompact []struct{ Hooks []struct{ Command string } }
+		}
+	}
+	if err = json.Unmarshal([]byte(args[slices.Index(args, "--settings")+1]), &settings); err != nil {
+		t.Fatal(err)
+	}
+	hook := exec.Command("sh", "-c", settings.Hooks.PostCompact[0].Hooks[0].Command)
+	receipt, err := json.Marshal(map[string]string{"session_id": fork, "hook_event_name": "PostCompact", "trigger": "manual", "transcript_path": path, "compact_summary": "new compact summary"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hook.Stdin = bytes.NewReader(receipt)
+	if err = hook.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if err = json.NewEncoder(os.Stdout).Encode(map[string]string{"type": "system", "subtype": "compact_boundary", "uuid": "boundary", "session_id": fork}); err != nil {
+		t.Fatal(err)
+	}
+	os.Exit(0)
+}
+
 func TestNativeCompactionExportsOnlyActiveForkChain(t *testing.T) {
-	const fakeCLI = `#!/usr/bin/env python3
-import json,os,shlex,sys
-from pathlib import Path
-args=sys.argv[1:]
-assert sys.stdin.read()=="/compact\n"
-fork=args[args.index("--session-id")+1]
-path=Path(os.environ["CLAUDE_CONFIG_DIR"])/"projects"/"scope"/(fork+".jsonl")
-path.parent.mkdir(parents=True,exist_ok=True)
-def row(kind,uid,parent,**data):return dict(type=kind,uuid=uid,parentUuid=parent,sessionId=fork,**data)
-mode=os.environ["TEST_PRESERVE"]
-preserve={"anchorUuid":"summary","uuids":["a","b"]} if mode=="list" else {"anchorUuid":"summary","headUuid":"a","tailUuid":"b"}
-meta={"trigger":"manual",("preservedMessages" if mode=="list" else "preservedSegment"):preserve}
-rows=[row("user","old",None,message={"role":"user","content":"obsolete"}),row("user","a","old",message={"role":"user","content":"kept A"}),row("assistant","b","a",message={"role":"assistant","content":"kept B"}),row("system","boundary",None,subtype="compact_boundary",compactMetadata=meta),row("user","summary","boundary",isCompactSummary=True,message={"role":"user","content":"new compact summary"}),row("attachment","tail","summary",attachment={"type":"environment","text":"x"*170000})]
-path.write_text("".join(json.dumps(r)+"\n" for r in rows))
-settings=json.loads(args[args.index("--settings")+1])
-receipt=Path(shlex.split(settings["hooks"]["PostCompact"][0]["hooks"][0]["command"])[-1])
-receipt.write_text(json.dumps(dict(session_id=fork,hook_event_name="PostCompact",trigger="manual",transcript_path=str(path),compact_summary="new compact summary")))
-print(json.dumps(dict(type="system",subtype="compact_boundary",uuid="boundary",session_id=fork)))
-`
 	for _, mode := range []string{"list", "segment"} {
 		t.Run(mode, func(t *testing.T) {
 			dir := t.TempDir()
-			cli := filepath.Join(dir, "claude")
-			if err := os.WriteFile(cli, []byte(fakeCLI), 0700); err != nil {
+			if err := os.MkdirAll(filepath.Join(dir, "projects", "scope"), 0700); err != nil {
 				t.Fatal(err)
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
-			defer cancel()
-			cmd := exec.CommandContext(ctx, "python3", "-I", "-c", nativeCompactCommand, cli, "source")
-			cmd.Env = append(os.Environ(), "CLAUDE_CONFIG_DIR="+dir, "TEST_PRESERVE="+mode)
-			out, err := cmd.CombinedOutput()
-			if err != nil {
-				t.Fatalf("export: %v: %.1000s", err, out)
+			cli := filepath.Join(dir, "claude")
+			if err := os.WriteFile(cli, []byte("#!/bin/sh\nexec \"$HANDOFF_TEST_EXE\" -test.run='^TestClaudeHandoffCLI$' -- \"$@\"\n"), 0700); err != nil {
+				t.Fatal(err)
 			}
-			parser := NewParser(harness.RunRequest{ContextOperation: harness.CompactContext})
+			exe, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			target := harnessruntime.Target{Env: append(os.Environ(), "CLAUDE_CONFIG_DIR="+dir, "HANDOFF_TEST_EXE="+exe, "TEST_PRESERVE="+mode)}
+			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+			defer cancel()
 			var items []struct {
 				UUID       string
 				Attachment struct{ Text string }
 			}
-			for _, line := range bytes.Split(bytes.TrimSpace(out), []byte{'\n'}) {
-				events, err := parser.ParseLine(line)
-				if err != nil {
-					t.Fatal(err)
-				}
-				for _, e := range events {
-					if e.Type == harness.EventNativeContext {
-						if err := json.Unmarshal(e.Data, &items); err != nil {
-							t.Fatal(err)
-						}
+			req := harness.RunRequest{Provider: harness.ProviderClaude, ContextOperation: harness.CompactContext, Fork: true, ResumeID: "source"}
+			err = exportClaudeContext(ctx, target, cli, req, nil, func(e harness.Event) {
+				if e.Type == harness.EventNativeContext {
+					if err := json.Unmarshal(e.Data, &items); err != nil {
+						t.Fatal(err)
 					}
 				}
+			}, harnessruntime.ProcessOptions{})
+			if err != nil {
+				t.Fatal(err)
 			}
 			if len(items) != 4 || items[0].UUID != "summary" || items[1].UUID != "a" || items[2].UUID != "b" || items[3].UUID != "tail" || len(items[3].Attachment.Text) != 170000 {
 				t.Fatal("incomplete or misordered native context")
@@ -85,16 +118,20 @@ func TestReadClaudeContextAtCheckpointWithoutStartingCLI(t *testing.T) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	content := `{"type":"user","uuid":"input","parentUuid":null,"message":{"role":"user","content":"kept input"}}
-{"type":"assistant","uuid":"checkpoint","parentUuid":"input","message":{"role":"assistant","content":"kept response"}}
-{"type":"user","uuid":"later","parentUuid":"checkpoint","message":{"role":"user","content":"discarded prompt"}}
+	content := `{"type":"user","uuid":"input","parentUuid":null,"message":{"content":"kept input"}}
+{"type":"assistant","uuid":"checkpoint","parentUuid":"input","message":{"content":"kept response"}}
+{"type":"user","uuid":"later","parentUuid":"checkpoint","message":{"content":"discarded prompt"}}
 `
 	if err := os.WriteFile(filepath.Join(dir, id+".jsonl"), []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("python3", "-I", "-c", nativeCompactCommand, "nonexistent-claude", id, "--export-at", "checkpoint")
-	cmd.Env = append(os.Environ(), "CLAUDE_CONFIG_DIR="+root)
-	out, err := cmd.CombinedOutput()
+	var out []byte
+	req := harness.RunRequest{ContextOperation: harness.ReadContext, Fork: true, ResumeID: id, NativeCheckpoint: "checkpoint"}
+	err := exportClaudeContext(context.Background(), harnessruntime.Target{Env: append(os.Environ(), "CLAUDE_CONFIG_DIR="+root)}, "nonexistent-claude", req, nil, func(e harness.Event) {
+		if e.Type == harness.EventNativeContext {
+			out = e.Data
+		}
+	}, harnessruntime.ProcessOptions{})
 	if err != nil || !bytes.Contains(out, []byte("kept response")) || !bytes.Contains(out, []byte("kept input")) || bytes.Contains(out, []byte("discarded prompt")) {
 		t.Fatalf("native read: %v: %s", err, out)
 	}

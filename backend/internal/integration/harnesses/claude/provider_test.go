@@ -2,6 +2,7 @@ package claude
 
 import (
 	"context"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -530,4 +531,14 @@ func requireClaudeArgPair(t *testing.T, args []string, first, second string) {
 		}
 	}
 	t.Fatalf("command args missing pair %q %q: %#v", first, second, args)
+}
+
+func (p *Provider) buildCmd(ctx context.Context, req harness.RunRequest, args []string, emit func(harness.Event)) (*exec.Cmd, string, error) {
+	target, binary, err := p.prepareCommand(ctx, req, emit, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	cmd := target.Command(ctx, binary, args...)
+	cmd.Stdin = strings.NewReader(req.Prompt)
+	return cmd, target.ContainerName(), nil
 }

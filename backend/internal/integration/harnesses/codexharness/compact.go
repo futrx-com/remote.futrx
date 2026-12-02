@@ -2,13 +2,8 @@ package codexharness
 
 import (
 	"context"
-	_ "embed"
-	"fmt"
 	"os/exec"
-	"strconv"
-	"strings"
 
-	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -29,9 +24,6 @@ func ExportContext(ctx context.Context, cmd *exec.Cmd, req harness.RunRequest, l
 	return run.execute()
 }
 
-//go:embed rollout_checkpoint.py
-var checkpointReader string
-
 type exportRollout struct {
 	container, home, path string
 	offset                int64
@@ -40,28 +32,12 @@ type exportRollout struct {
 	exportErr             error
 }
 
-func (r *exportRollout) read(ctx context.Context, thread, operation string) (string, error) {
-	args := []string{"-I", "-c", checkpointReader, r.home, r.path, thread, operation, strconv.FormatInt(r.offset, 10)}
-	if operation == "snapshot" && r.cursor != "" {
-		args = append(args, r.cursor)
-	}
-	cmd := exec.CommandContext(ctx, "python3", args...)
-	if r.container != "" {
-		cmd = harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{ContainerName: r.container, Binary: "python3", Arguments: args})
-	}
-	output, err := cmd.Output()
-	if err != nil {
-		return "", fmt.Errorf("cannot %s the native compaction checkpoint in the fork: %w", operation, err)
-	}
-	return string(output), nil
-}
-
 func (r *exportRollout) mark(ctx context.Context, thread string) error {
-	size, err := r.read(ctx, thread, "locate")
+	target, path, err := r.file(ctx, thread)
 	if err != nil {
 		return err
 	}
-	r.offset, err = strconv.ParseInt(strings.TrimSpace(size), 10, 64)
+	r.offset, err = target.Size(ctx, path)
 	return err
 }
 

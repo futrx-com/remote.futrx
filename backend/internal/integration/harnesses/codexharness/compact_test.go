@@ -3,9 +3,11 @@ package codexharness
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -35,38 +37,14 @@ func TestNativeCompactExportsOnlyFreshForkCheckpoint(t *testing.T) {
 			if err := os.WriteFile(path, []byte("{\"type\":\"compacted\",\"payload\":{\"message\":\"stale inherited checkpoint\"}}\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			script := `
-import json,sys
-path,fork,provider,message=sys.argv[1:]
-def send(obj): print(json.dumps(obj),flush=True)
-for line in sys.stdin:
- frame=json.loads(line)
- method=frame['method']
- if method=='initialized':continue
- params=frame['params']
- if method=='initialize':result={}
- elif method=='thread/fork':
-  assert params['modelProvider']==provider and params['lastTurnId']=='source-turn' and params['deferGoalContinuation']
-  result={'thread':{'id':fork,'path':path,'modelProvider':provider},'model':'source-model'}
- elif method=='thread/turns/list':result={'data':[{'id':'source-turn','status':'completed'}]}
- elif method=='thread/compact/start':
-  assert params=={'threadId':fork}
-  payload={'message':'receipt only'}
-  if message:payload['replacement_history']=[{'type':'additional_tools','tools':[{'name':'read'}]}, {'type':'message','role':'developer','content':[{'type':'input_text','text':'source instructions'}]}, {'type':'message','role':'user','content':[{'type':'input_text','text':message}]}]
-  with open(path,'a') as out:print(json.dumps({'type':'compacted','payload':payload}),file=out)
-  send({'id':frame['id'],'result':{}})
-  send({'method':'turn/completed','params':{'threadId':fork,'turn':{'id':'compact-turn','status':'completed'}}})
-  continue
- elif method=='thread/archive':
-  assert params['threadId']==fork
-  result={}
- else:raise RuntimeError('unexpected request: '+method)
- send({'id':frame['id'],'result':result})
-`
-			cmd := exec.CommandContext(ctx, "python3", "-I", "-c", script, path, fork, compactModelProvider(tc.provider), tc.message)
+			exe, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.CommandContext(ctx, exe, "-test.run=^TestHandoffAppServer$", "--", path, fork, compactModelProvider(tc.provider), tc.message)
 			req := harness.RunRequest{Provider: tc.provider, ResumeID: "source", NativeCheckpoint: "source-turn", Fork: true, ContextOperation: harness.CompactContext}
 			var items json.RawMessage
-			err := ExportContext(ctx, cmd, req, string(tc.provider), func(e harness.Event) {
+			err = ExportContext(ctx, cmd, req, string(tc.provider), func(e harness.Event) {
 				if e.Type == harness.EventNativeContext {
 					items = e.Data
 				}
@@ -111,9 +89,83 @@ func TestReadPaginatedForkStopsAtImmutableParentBoundary(t *testing.T) {
 	if err = os.WriteFile(filename(fork), append(data, '\n'), 0600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("python3", "-I", "-c", checkpointReader, home, filename(fork), fork, "snapshot", "0")
-	result, err := cmd.CombinedOutput()
+	reader := exportRollout{home: home, path: filename(fork)}
+	result, err := reader.read(context.Background(), fork, "snapshot")
 	if err != nil || !strings.Contains(string(result), "retained") || strings.Contains(string(result), "discarded") {
 		t.Fatalf("read fork: %s, %v", result, err)
+	}
+}
+
+func TestHandoffAppServer(t *testing.T) {
+	i := slices.Index(os.Args, "--")
+	if i < 0 {
+		return
+	}
+	args := os.Args[i+1:]
+	if len(args) != 4 {
+		t.Fatal("invalid test server arguments")
+	}
+	path, fork, provider, message := args[0], args[1], args[2], args[3]
+	in, out := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
+	for {
+		var f struct {
+			Method string
+			ID     int
+			Params struct {
+				ModelProvider, LastTurnID, ThreadID string
+				DeferGoalContinuation               bool
+			}
+		}
+		if err := in.Decode(&f); err == io.EOF {
+			os.Exit(0)
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		var result any = map[string]any{}
+		switch f.Method {
+		case "initialized":
+			continue
+		case "initialize":
+		case "thread/fork":
+			if f.Params.ModelProvider != provider || f.Params.LastTurnID != "source-turn" || !f.Params.DeferGoalContinuation {
+				t.Fatal("invalid native fork")
+			}
+			result = map[string]any{"model": "source-model", "thread": map[string]string{"id": fork, "path": path, "modelProvider": provider}}
+		case "thread/turns/list":
+			result = map[string]any{"data": []map[string]string{{"id": "source-turn", "status": "completed"}}}
+		case "thread/compact/start":
+			if f.Params.ThreadID != fork {
+				t.Fatal("wrong compact session")
+			}
+			payload := map[string]any{"message": "receipt only"}
+			if message != "" {
+				payload["replacement_history"] = []map[string]any{{"type": "additional_tools", "tools": []any{map[string]string{"name": "read"}}}, {"type": "message", "role": "developer", "content": "source instructions"}, {"type": "message", "role": "user", "content": message}}
+			}
+			file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = json.NewEncoder(file).Encode(map[string]any{"type": "compacted", "payload": payload})
+			file.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = out.Encode(map[string]any{"id": f.ID, "result": result}); err != nil {
+				t.Fatal(err)
+			}
+			if err = out.Encode(map[string]any{"method": "turn/completed", "params": map[string]any{"threadId": fork, "turn": map[string]string{"id": "compact-turn", "status": "completed"}}}); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		case "thread/archive":
+			if f.Params.ThreadID != fork {
+				t.Fatal("wrong archive session")
+			}
+		default:
+			t.Fatalf("unexpected request %s", f.Method)
+		}
+		if err := out.Encode(map[string]any{"id": f.ID, "result": result}); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
