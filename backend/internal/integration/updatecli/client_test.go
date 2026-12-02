@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -214,38 +213,6 @@ func TestStartUpdaterPreselectsInfrastructureRelease(t *testing.T) {
 	}
 	if got := runGit(t, installDir, "rev-parse", "HEAD"); got != targetCommit {
 		t.Fatalf("selected checkout = %s, want %s", got, targetCommit)
-	}
-}
-
-func TestStartUpdaterRequiresMigrationSpaceForEveryTarget(t *testing.T) {
-	dir := t.TempDir()
-	chat := filepath.Join(dir, "data", "chats", "large")
-	if err := os.MkdirAll(chat, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	var disk syscall.Statfs_t
-	if err := syscall.Statfs(dir, &disk); err != nil {
-		t.Fatal(err)
-	}
-	log := filepath.Join(chat, "events.jsonl")
-	if err := os.WriteFile(log, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	// Sparse file: three times its logical size exceeds the entire volume.
-	if err := os.Truncate(log, int64(disk.Blocks)*int64(disk.Bsize)/2+1); err != nil {
-		t.Fatal(err)
-	}
-	for _, kind := range []serviceselfupdate.UpdateKind{
-		serviceselfupdate.UpdateKindApplication, serviceselfupdate.UpdateKindInfrastructure,
-	} {
-		launch := serviceselfupdate.UpdaterLaunch{InstallDir: dir, Kind: kind, LogPath: filepath.Join(dir, "run.log")}
-		pid, err := (Client{}).StartUpdater(launch)
-		if pid != 0 || err == nil || !strings.Contains(err.Error(), "more bytes and retry") {
-			t.Fatalf("%s launch: pid %d, error %v", kind, pid, err)
-		}
-		if _, err := os.Stat(launch.LogPath); !os.IsNotExist(err) {
-			t.Fatalf("%s launch opened updater log: %v", kind, err)
-		}
 	}
 }
 

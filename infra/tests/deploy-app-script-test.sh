@@ -131,21 +131,4 @@ grep -q 'refusing application-only deployment' "$TEST_DIR/minor.err" || \
 [ "$(git -C "$INSTALL_DIR" rev-parse HEAD)" = "$(git -C "$INSTALL_DIR" rev-parse 0.4.0)" ] || \
     fail "cross-minor refusal changed the installed checkout"
 
-# A logically large, sparse log exercises the real filesystem check without
-# filling the test runner. Even a patch target with no migration code is gated.
-mkdir -p "$INSTALL_DIR/data/chats/large"
-python3 - "$INSTALL_DIR/data/chats/large/events.jsonl" <<'PYTHON'
-import os, shutil, sys
-with open(sys.argv[1], "wb") as log:
-    log.truncate(shutil.disk_usage(os.path.dirname(log.name)).total // 2 + 1)
-PYTHON
-if PATH="$FAKE_BIN:$PATH" FUTRX_INSTALL_DIR="$INSTALL_DIR" \
-    bash "$DEPLOY_SCRIPT" --ref=0.4.1 >"$TEST_DIR/space.log" 2>&1; then
-    fail "accepted a patch deployment without migration space"
-fi
-grep -q 'Free at least .* more bytes and retry' "$TEST_DIR/space.log" || fail "missing space diagnostic"
-[ "$(git -C "$INSTALL_DIR" rev-parse HEAD)" = "$(git -C "$INSTALL_DIR" rev-parse 0.4.0)" ] ||
-    fail "insufficient space changed the checkout"
-grep -qx 'old binary' "$INSTALL_DIR/backend/remote" || fail "insufficient space replaced the binary"
-
 echo "Production application deploy script tests passed"

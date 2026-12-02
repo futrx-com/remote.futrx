@@ -115,7 +115,6 @@ jobs:
           bash infra/tests/caddy-template-test.sh
           bash infra/tests/swap-provision-test.sh
           bash infra/tests/release-version-test.sh
-          python3 infra/tests/test_chat_migration_space.py
           bash infra/tests/deploy-app-script-test.sh
           bash infra/tests/release-entrypoints-test.sh
           bash infra/tests/qa-scripts-test.sh

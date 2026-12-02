@@ -1,16 +1,5 @@
 #!/usr/bin/env bash
 
-# Check the active data path while the invoking scripts are still available.
-# A pre-rename installation may be moved and re-executed at an older ref.
-check_installed_chat_space() {
-    local infra_dir="$1" install_dir="$2" legacy_dir="$3"
-    if [ ! -L "$legacy_dir" ] && [ -d "$legacy_dir/.git" ]; then
-        install_dir="$legacy_dir"
-    fi
-    [ -d "$install_dir/data/chats" ] || return 0
-    python3 "$infra_dir/migrationcheck/check.py" "$install_dir/data"
-}
-
 # Moves the pre-rename checkout to its canonical path without copying or
 # overwriting data. A compatibility symlink keeps the legacy systemd unit
 # runnable until the new unit has passed its health check.

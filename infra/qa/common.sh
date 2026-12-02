@@ -145,7 +145,7 @@ qa_prepare_connection() {
 # Check with the local candidate before QA replaces its installed checkout.
 qa_check_chat_migration_space() {
     ssh "${QA_SSH_ARGS[@]}" "$QA_SSH_USER@$QA_SSH_HOST" \
-        python3 - /opt/remote.futrx/data < "$QA_DIR/../migrationcheck/check.py"
+        bash -s -- --check-chat-space /opt/remote.futrx/data < "$QA_DIR/../install.sh"
 }
 
 qa_prepare() {

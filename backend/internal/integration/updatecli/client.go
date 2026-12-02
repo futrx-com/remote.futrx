@@ -14,8 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"futrx.local/catalog/infra/migrationcheck"
-
+	"futrx.local/catalog/infra"
 	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
 )
 
@@ -139,7 +138,7 @@ func (Client) StartUpdater(launch serviceselfupdate.UpdaterLaunch) (int, error) 
 	}
 	// Check before either deployment path can replace the checkout. Use the
 	// running binary's copy even if the selected release predates this check.
-	if err := migrationcheck.Check(context.Background(), filepath.Join(launch.InstallDir, "data")); err != nil {
+	if err := infra.CheckChatSpace(context.Background(), filepath.Join(launch.InstallDir, "data")); err != nil {
 		return 0, err
 	}
 	logFile, err := os.OpenFile(launch.LogPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)

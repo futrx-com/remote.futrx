@@ -202,7 +202,7 @@ main() {
     remote_load_configuration
     remote_parse_deploy_arguments "$@"
     remote_validate_deploy
-    python3 "$SCRIPT_INFRA_DIR/migrationcheck/check.py" "$INSTALL_DIR/data"
+    bash "$SCRIPT_INFRA_DIR/install.sh" --check-chat-space "$INSTALL_DIR/data"
     remote_build_application
     remote_verify_deployment
 }

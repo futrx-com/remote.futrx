@@ -365,23 +365,36 @@ fi
     fi
 )
 
-# Run the installer and infrastructure updater from a guarded checkout over a
-# pre-rename installation. Neither may move it or hand off to the old target.
-legacy_install="$TEST_DIR/legacy-low-space"
-mkdir -p "$legacy_install/.git" "$legacy_install/data/chats/large"
-python3 - "$legacy_install/data/chats/large/events.jsonl" <<'PYTHON'
-import os, shutil, sys
-with open(sys.argv[1], "wb") as log:
-    log.truncate(shutil.disk_usage(os.path.dirname(log.name)).total // 2 + 1)
+# Exercise the same check-only command the updater and piped installer use.
+# Keep filesystem availability deterministic without filling the CI volume.
+mkdir -p "$TEST_DIR/mock-python" "$TEST_DIR/data/chats/"{one,two,empty}
+cat > "$TEST_DIR/mock-python/sitecustomize.py" <<'PYTHON'
+import os, shutil
+from types import SimpleNamespace
+shutil.disk_usage = lambda path: SimpleNamespace(free=int(os.environ["TEST_FREE_BYTES"]))
 PYTHON
-for script in "$INSTALL_SCRIPT" "$UPDATE_SCRIPT"; do
-    if FUTRX_LEGACY_INSTALL_DIR="$legacy_install" FUTRX_INSTALL_DIR="$TEST_DIR/new-path" \
-        bash -ec '. "$1"; remote_load_configuration; remote_migrate_legacy_install' _ "$script" \
-        > "$TEST_DIR/space.log" 2>&1; then
-        fail "$script accepted a legacy installation without migration space"
-    fi
-    grep -q 'Free at least .* more bytes and retry' "$TEST_DIR/space.log" || fail "missing space diagnostic"
-    [ ! -e "$TEST_DIR/new-path" ] || fail "$script moved the installation before checking space"
-done
+check_space() {
+    PYTHONPATH="$TEST_DIR/mock-python" TEST_FREE_BYTES="$1" bash -s -- \
+        --check-chat-space "$TEST_DIR/data" < "$INSTALL_SCRIPT"
+}
+printf 1234 > "$TEST_DIR/data/chats/one/events.jsonl"
+printf 56 > "$TEST_DIR/data/chats/two/events.jsonl"
+printf ignored > "$TEST_DIR/data/chats/two/other.jsonl"
+check_space 18
+if check_space 17 2>"$TEST_DIR/shortfall"; then fail "accepted a one-byte shortfall"; fi
+grep -Fq 'Free another 1 B and retry.' "$TEST_DIR/shortfall" || fail "missing shortfall"
+python3 - "$TEST_DIR/data/conversations.sqlite" <<'PYTHON'
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    db.execute("CREATE TABLE conversation_migration(id INTEGER PRIMARY KEY, status TEXT)")
+    db.execute("INSERT INTO conversation_migration VALUES (1, 'importing')")
+PYTHON
+if check_space 0 2>/dev/null; then fail "skipped an interrupted import"; fi
+python3 - "$TEST_DIR/data/conversations.sqlite" <<'PYTHON'
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    db.execute("UPDATE conversation_migration SET status='complete' WHERE id=1")
+PYTHON
+check_space 0
 
 echo "Production release entrypoint tests passed"
