@@ -24,6 +24,7 @@ type CheckResult struct {
 	CheckedAt       int64      `json:"checkedAt"`
 	LatestTag       string     `json:"latestTag,omitempty"`
 	UpdateAvailable bool       `json:"updateAvailable"`
+	BlockedReason   string     `json:"blockedReason,omitempty"`
 	UpdateKind      UpdateKind `json:"updateKind,omitempty"`
 	Error           string     `json:"error,omitempty"`
 }

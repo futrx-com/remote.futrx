@@ -106,6 +106,8 @@ func (h *SelfUpdateHandler) handleApply(w http.ResponseWriter, r *http.Request) 
 	}
 	status, err := h.updates.Apply(r.Context(), email, body.Tag)
 	switch {
+	case errors.Is(err, serviceselfupdate.ErrMigrationSpace):
+		httptransport.SendErr(w, http.StatusInsufficientStorage, err.Error())
 	case errors.Is(err, serviceselfupdate.ErrUpdateInProgress):
 		httptransport.SendErr(w, http.StatusConflict, err.Error())
 	case errors.Is(err, serviceselfupdate.ErrNoReleaseTag),

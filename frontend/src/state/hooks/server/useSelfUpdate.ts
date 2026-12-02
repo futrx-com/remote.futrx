@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { ApiError } from "../../../api/apiError";
 import { selfUpdateApi } from "../../../api/selfUpdateApi";
 import { SELF_UPDATE_CHECK_INTERVAL_MS, SELF_UPDATE_RUNNING_POLL_INTERVAL_MS } from "../../../config/server";
 import type { SelfUpdateStatus } from "../../../models/selfUpdate";
@@ -65,7 +66,13 @@ export function useSelfUpdate(enabled: boolean) {
       setStatus(next);
       setError(null);
     } catch (cause) {
-      if (currentSession === session.current) setError((cause as Error).message);
+      if (currentSession !== session.current) return;
+      setError((cause as Error).message);
+      if (cause instanceof ApiError && cause.status === 507) {
+        setStatus(previous => previous?.lastCheck
+          ? { ...previous, lastCheck: { ...previous.lastCheck, blockedReason: cause.message } }
+          : previous);
+      }
     } finally {
       if (currentSession === session.current) {
         requestInFlight.current = false;

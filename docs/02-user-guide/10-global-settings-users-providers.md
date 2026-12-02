@@ -209,12 +209,6 @@ Use **Check for updates** for an immediate check. Installing still requires an
 administrator to select the update action; discovery never starts an update.
 The notice is hidden while an update is running.
 
-If your server still uses JSONL chat storage, every upgrade requires free
-space on the data volume equal to at least three times the combined size of
-`data/chats/*/events.jsonl`. If an upgrade is blocked, free the additional
-space reported in the error and retry. This requirement ends when the SQLite
-migration completes, even if you keep the original JSONL files.
-
 The Updates screen displays the release notes recorded in the offered
 version's tagged commit—the same text used by the release workflow. Opening
 the screen reads that commit locally, fetching the tag from the installation's

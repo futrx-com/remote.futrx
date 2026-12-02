@@ -49,7 +49,6 @@ esac
 }
 
 qa_prepare_connection
-qa_check_chat_migration_space
 
 for command_name in git tar scp ssh; do
     command -v "$command_name" >/dev/null 2>&1 || \

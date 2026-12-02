@@ -9,6 +9,7 @@ export interface SelfUpdateCheck {
   checkedAt: number;
   latestTag?: string;
   updateAvailable: boolean;
+  blockedReason?: string;
   updateKind?: SelfUpdateKind;
   error?: string;
 }

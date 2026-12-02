@@ -34,7 +34,6 @@ case "${1:-}" in
 esac
 
 qa_prepare "$1"
-qa_check_chat_migration_space
 
 printf '==> Updating QA to %s on %s@%s\n' \
     "$QA_CANDIDATE_SHA" "$QA_SSH_USER" "$QA_SSH_HOST"

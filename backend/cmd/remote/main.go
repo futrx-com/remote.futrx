@@ -237,6 +237,7 @@ func main() {
 		updatecli.New(),
 		updateLifecycle,
 		serviceselfupdate.WithAudit(serviceSet.Audit),
+		serviceselfupdate.WithChatStore(storeSet.Chats),
 	)
 	if err := selfUpdateService.StartLifecycleReconciler(ctx); err != nil {
 		log.Printf("self-update: lifecycle reconcile warning: %v", err)

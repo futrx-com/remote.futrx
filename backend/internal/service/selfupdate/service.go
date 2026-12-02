@@ -31,6 +31,8 @@ type Service struct {
 	audit          audit.Recorder
 	currentVersion string
 	installDir     string
+	dataDir        string
+	migration      migrationStatus
 	host           HostClient
 	lifecycle      UpdateLifecyclePublisher
 	runs           runState
@@ -62,6 +64,7 @@ func New(
 		audit:          audit.Nop{},
 		currentVersion: currentVersion,
 		installDir:     installDir,
+		dataDir:        dataDir,
 		host:           host,
 		lifecycle:      lifecycle,
 		runs:           newRunState(dataDir),
@@ -112,6 +115,9 @@ func (s *Service) Check(ctx context.Context) Status {
 			}
 		}
 	}
+	if err := s.checkMigrationSpace(ctx); err != nil {
+		result.BlockedReason = err.Error()
+	}
 	s.mu.Lock()
 	s.lastCheck = &result
 	s.mu.Unlock()
@@ -152,6 +158,9 @@ func (s *Service) Apply(ctx context.Context, startedBy, tag string) (status Stat
 	currentVersion := s.currentVersion
 	if resolved, _, resolveErr := s.resolveCurrentRelease(ctx, tags); resolveErr == nil {
 		currentVersion = resolved
+	}
+	if err := s.checkMigrationSpace(ctx); err != nil {
+		return s.Status(ctx), err
 	}
 	status, err = s.startUpdate(ctx, startedBy, currentVersion, tag)
 	if err != nil {

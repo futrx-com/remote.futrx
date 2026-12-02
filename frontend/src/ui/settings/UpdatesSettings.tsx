@@ -40,6 +40,8 @@ export function UpdatesSettings({
   const runActive = run?.state === "running";
   const latestTag = lastCheck?.latestTag ?? "";
   const updateAvailable = selfUpdateService.availableTag(status) !== null;
+  const blockedReason = (updateAvailable || run?.state === "failed") && lastCheck?.blockedReason;
+  const alert = error || blockedReason;
   const updateKind = lastCheck?.updateKind ?? "infrastructure";
   const infrastructureUpdate = updateKind === "infrastructure";
 
@@ -80,9 +82,9 @@ export function UpdatesSettings({
             The release check failed: {lastCheck.error}
           </div>
         )}
-        {error && (
-          <div class="border-t border-accent-red/20 bg-accent-red/[0.05] px-4 py-2 text-[12px] text-accent-red">
-            {error}
+        {alert && (
+          <div role="alert" class="border-t border-accent-red/20 bg-accent-red/[0.05] px-4 py-2 text-[12px] text-accent-red">
+            {alert}
           </div>
         )}
       </section>
@@ -94,7 +96,7 @@ export function UpdatesSettings({
       {updateAvailable && (
         <section class="rounded-lg border border-accent-blue/25 bg-accent-blue/[0.06] p-4">
           <div class="text-[13.5px] font-semibold text-ink-50">
-            {infrastructureUpdate ? "Infrastructure" : "Application"} release {latestTag} is ready
+            {infrastructureUpdate ? "Infrastructure" : "Application"} release {latestTag}{!blockedReason && " is ready"}
           </div>
           <p class="mt-1 text-[12.5px] leading-relaxed text-ink-300">
             {infrastructureUpdate ? (
@@ -115,7 +117,7 @@ export function UpdatesSettings({
           <button
             type="button"
             onClick={() => void onApply(latestTag)}
-            disabled={applying}
+            disabled={applying || checking || Boolean(blockedReason)}
             class="btn btn-primary mt-3 disabled:opacity-50"
           >
             {applying
@@ -134,7 +136,7 @@ export function UpdatesSettings({
           run={run}
           restarting={restarting}
           applying={applying}
-          onRetry={onApply}
+          onRetry={blockedReason ? undefined : onApply}
         />
       )}
     </div>

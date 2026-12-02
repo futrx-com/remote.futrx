@@ -365,36 +365,4 @@ fi
     fi
 )
 
-# Exercise the same check-only command the updater and piped installer use.
-# Keep filesystem availability deterministic without filling the CI volume.
-mkdir -p "$TEST_DIR/mock-python" "$TEST_DIR/data/chats/"{one,two,empty}
-cat > "$TEST_DIR/mock-python/sitecustomize.py" <<'PYTHON'
-import os, shutil
-from types import SimpleNamespace
-shutil.disk_usage = lambda path: SimpleNamespace(free=int(os.environ["TEST_FREE_BYTES"]))
-PYTHON
-check_space() {
-    PYTHONPATH="$TEST_DIR/mock-python" TEST_FREE_BYTES="$1" bash -s -- \
-        --check-chat-space "$TEST_DIR/data" < "$INSTALL_SCRIPT"
-}
-printf 1234 > "$TEST_DIR/data/chats/one/events.jsonl"
-printf 56 > "$TEST_DIR/data/chats/two/events.jsonl"
-printf ignored > "$TEST_DIR/data/chats/two/other.jsonl"
-check_space 18
-if check_space 17 2>"$TEST_DIR/shortfall"; then fail "accepted a one-byte shortfall"; fi
-grep -Fq 'Free another 1 B and retry.' "$TEST_DIR/shortfall" || fail "missing shortfall"
-python3 - "$TEST_DIR/data/conversations.sqlite" <<'PYTHON'
-import sqlite3, sys
-with sqlite3.connect(sys.argv[1]) as db:
-    db.execute("CREATE TABLE conversation_migration(id INTEGER PRIMARY KEY, status TEXT)")
-    db.execute("INSERT INTO conversation_migration VALUES (1, 'importing')")
-PYTHON
-if check_space 0 2>/dev/null; then fail "skipped an interrupted import"; fi
-python3 - "$TEST_DIR/data/conversations.sqlite" <<'PYTHON'
-import sqlite3, sys
-with sqlite3.connect(sys.argv[1]) as db:
-    db.execute("UPDATE conversation_migration SET status='complete' WHERE id=1")
-PYTHON
-check_space 0
-
 echo "Production release entrypoint tests passed"

@@ -18,9 +18,6 @@
 # Usage (from a clone):
 #   sudo bash infra/install.sh <hostname> [flags]
 #
-# Check upgrade disk space only:
-#   bash infra/install.sh --check-chat-space <data-dir>
-#
 # Usage (fresh box, curl|bash):
 #   curl -fsSL https://remote.futrx.com/get | sudo bash -s -- <hostname> [flags]
 #   (https://remote.futrx.com/get is a 301 to this file's raw.githubusercontent
@@ -99,58 +96,6 @@ remote_receive_reexec_secrets() {
     FUTRX_INSTALL_REEXEC_HAS_SECRETS=1
 }
 
-# Self-contained so a piped installer can check an existing host before fetching
-# or selecting any release. Fresh installs can run before Python is installed.
-remote_check_chat_space() {
-    local data_dir="$1"
-    if [ ! -d "$data_dir/chats" ] && [ -n "${2:-}" ]; then
-        data_dir="$2"
-    fi
-    [ -d "$data_dir/chats" ] || return 0
-    python3 - "$data_dir" <<'PYTHON'
-import os
-import shutil
-import sqlite3
-import stat
-import sys
-from pathlib import Path
-
-data = Path(sys.argv[1]).absolute()
-database = data / "conversations.sqlite"
-if database.exists():
-    try:
-        with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
-            # An interrupted import can leave a database before the marker exists.
-            marker = db.execute("SELECT 1 FROM sqlite_master WHERE name='conversation_migration'")
-            if marker.fetchone():
-                status = db.execute("SELECT status FROM conversation_migration WHERE id=1")
-                if status.fetchone() == ("complete",):
-                    sys.exit(0)
-    except sqlite3.Error as error:
-        sys.exit(f"Upgrade blocked. Cannot read migration status: {error}")
-
-total = 0
-with os.scandir(data / "chats") as chats:
-    for chat in chats:
-        if not chat.is_dir(follow_symlinks=False):
-            continue
-        log = Path(chat.path) / "events.jsonl"
-        try:
-            source = log.lstat()
-        except FileNotFoundError:
-            continue  # A new chat may contain only metadata.
-        if not stat.S_ISREG(source.st_mode):
-            sys.exit(f"Upgrade blocked. Expected a regular file at {log}")
-        total += source.st_size
-required = 3 * total
-available = shutil.disk_usage(data).free
-if available < required:
-    sys.exit(f"Upgrade blocked. SQLite migration requires {required:,} free bytes "
-             f"(3 × {total:,} bytes of chat JSONL). {data} has {available:,} bytes available. "
-             f"Free another {required - available:,} B and retry.")
-PYTHON
-}
-
 remote_self_bootstrap() {
 # ───────────────── self-bootstrap (curl|bash mode) ─────────────────
 # When piped from curl, BASH_SOURCE points at /dev/stdin and there are no
@@ -189,7 +134,6 @@ if [ -z "$INFRA_DIR_PROBE" ] || [ ! -d "${INFRA_DIR_PROBE}/steps" ]; then
 
     TARGET="${FUTRX_INSTALL_DIR:-/opt/remote.futrx}"
     LEGACY_TARGET="${FUTRX_LEGACY_INSTALL_DIR:-/opt/remote.futrx.dev}"
-    remote_check_chat_space "$TARGET/data" "$LEGACY_TARGET/data"
     MAIN_REFSPEC="+refs/heads/main:refs/remotes/origin/main"
 
     # A pre-rename checkout can update itself in place, then the checked-out
@@ -386,7 +330,6 @@ remote_migrate_legacy_install() {
 # ───────────────── pre-rename installation migration ─────────────────
 # shellcheck source=lib/install-migration.sh
 . "$INFRA_DIR/lib/install-migration.sh"
-remote_check_chat_space "$INSTALL_DIR/data" "$LEGACY_INSTALL_DIR/data"
 migrate_legacy_install_dir "$INSTALL_DIR" "$LEGACY_INSTALL_DIR"
 if [ "$FUTRX_INSTALL_PATH_MIGRATED" -eq 1 ]; then
     INFRA_DIR="$INSTALL_DIR/infra"
@@ -525,11 +468,6 @@ EOF
 }
 
 main() {
-    if [ "${1:-}" = "--check-chat-space" ]; then
-        shift
-        remote_check_chat_space "$@"
-        return
-    fi
     remote_receive_reexec_secrets
     remote_self_bootstrap "$@"
     remote_load_configuration
