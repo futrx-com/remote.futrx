@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"io"
 	"log"
 	"os/exec"
@@ -40,13 +41,10 @@ func streamPrintRun(
 	stderrDone := make(chan struct{})
 	go func() {
 		defer close(stderrDone)
-		scanner := bufio.NewScanner(stderr)
-		scanner.Buffer(make([]byte, 0, 8192), 1<<20)
-		for scanner.Scan() {
-			line := scanner.Text()
+		harnessruntime.DrainStderr(stderr, 1<<20, func(line string) {
 			log.Printf("agy[%s] stderr: %s", req.ConversationID, line)
 			tail.append(line + "\n")
-		}
+		})
 	}()
 
 	var decoder UTF8StreamDecoder

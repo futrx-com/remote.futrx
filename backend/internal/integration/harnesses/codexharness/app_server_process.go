@@ -4,10 +4,10 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"io"
 	"log"
 	"os/exec"
-	"strings"
 
 	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -128,19 +128,5 @@ func (process *appServerProcess) abort() {
 }
 
 func captureAppServerStderr(reader io.Reader, provider harness.ProviderID, logID string, done chan<- string) {
-	scanner := bufio.NewScanner(reader)
-	scanner.Buffer(
-		make([]byte, configconstants.CodexHarnessStderrInitialBufferSize),
-		configconstants.CodexHarnessStderrMaxBufferSize,
-	)
-	var captured strings.Builder
-	for scanner.Scan() {
-		line := scanner.Text()
-		log.Printf("%s[%s] stderr: %s", provider, logID, line)
-		if captured.Len() < configconstants.CodexHarnessStderrCaptureLimit {
-			captured.WriteString(line)
-			captured.WriteByte('\n')
-		}
-	}
-	done <- captured.String()
+	done <- harnessruntime.CaptureStderr(reader, string(provider), logID, configconstants.CodexHarnessStderrMaxBufferSize, configconstants.CodexHarnessStderrCaptureLimit)
 }
