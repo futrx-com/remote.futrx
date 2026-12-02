@@ -356,9 +356,10 @@ envelope as a user event, resumes the chat's selected provider session, and
 broadcasts ordinary chat events.
 
 Interactive project turns receive a short-lived `manage` capability when the
-Scheduled Tasks application is installed and running, without manual skill
-selection. Scheduled turns receive a narrower `complete-self` capability tied
-to one task and run. Newly created tasks are active immediately. See
+Scheduled Tasks application is installed and running. Select the
+`scheduled-tasks` skill to include its instructions. Scheduled turns receive a
+narrower `complete-self` capability tied to one task and run. Newly created tasks
+are active immediately. See
 [Scheduled tasks](06-scheduled-tasks.md).
 
 ## Harness switching, rewind, and native continuation

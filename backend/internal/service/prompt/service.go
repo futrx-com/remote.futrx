@@ -79,7 +79,6 @@ type ApplicationToolRequest struct {
 }
 type ApplicationToolAccess struct {
 	Env    map[string]string
-	Skills []servicechat.SkillRef
 	Revoke func()
 }
 type ApplicationToolIssuer interface {
@@ -398,7 +397,6 @@ func (rnr *Service) runPromptAs(
 			return ErrUnsupportedHarnessScope
 		}
 	}
-	promptSkills := append([]servicechat.SkillRef(nil), meta.SelectedSkills...)
 	runtimeEnv := map[string]string(nil)
 	if descriptor.Features.ApplicationTools && rnr.applicationTools != nil {
 		access, err := rnr.applicationTools.IssueApplicationTools(ctx, ApplicationToolRequest{
@@ -413,19 +411,6 @@ func (rnr *Service) runPromptAs(
 			defer access.Revoke()
 		}
 		runtimeEnv = access.Env
-		for _, skill := range access.Skills {
-			found := false
-			for _, selected := range promptSkills {
-				if skillTriggerName(selected.Command) == skillTriggerName(skill.Command) {
-					found = true
-					break
-				}
-			}
-			if !found {
-				skill.Provider = servicechat.Provider(providerID)
-				promptSkills = append(promptSkills, skill)
-			}
-		}
 	}
 	resumeID := sessionIDForProvider(meta, providerID)
 	if rnr.harnessPolicy != nil && !descriptor.Features.Sessions.Resume {
@@ -445,7 +430,7 @@ func (rnr *Service) runPromptAs(
 		descriptor.Features.Skills,
 		descriptor.Label,
 		providerID,
-		promptSkills,
+		meta.SelectedSkills,
 		meta.ProjectID != "",
 		effectivePrompt,
 	)
@@ -567,7 +552,7 @@ func (rnr *Service) runPromptAs(
 			descriptor.Features.Skills,
 			descriptor.Label,
 			providerID,
-			promptSkills,
+			meta.SelectedSkills,
 			meta.ProjectID != "",
 			freshPrompt,
 		)

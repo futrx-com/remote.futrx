@@ -5,12 +5,10 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
-	"sort"
 	"strings"
 	"sync"
 	"time"
 
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -95,18 +93,6 @@ func (s *Service) IssueApplicationTools(ctx context.Context, request prompt.Appl
 	}
 	if len(grant.instances) == 0 {
 		return access, nil
-	}
-	ids := make([]string, 0, len(grant.instances))
-	for id := range grant.instances {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		if app, ok := s.registry.Get(id); ok {
-			for _, name := range app.Skills {
-				access.Skills = append(access.Skills, servicechat.SkillRef{Name: name, Command: name, Source: "remote"})
-			}
-		}
 	}
 	var raw [32]byte
 	if _, err := rand.Read(raw[:]); err != nil {

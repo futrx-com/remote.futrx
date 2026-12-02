@@ -10,10 +10,10 @@ application tool capabilities available to other applications.
 
 1. Installing the app publishes `/workspace/scripts/remote-schedule` and its
    `scheduled-tasks` skill through normal application provisioning.
-2. Supported turns with an eligible running installation receive the app's
-   skill and `REMOTE_APPLICATION_API` / `REMOTE_APPLICATION_GRANT`. Explicit
-   skill selection is unnecessary. The grant is scoped to the turn and revoked
-   after it, with a four-hour expiry as a fallback.
+2. Supported turns with an eligible running installation receive
+   `REMOTE_APPLICATION_API` and `REMOTE_APPLICATION_GRANT`. Select the
+   `scheduled-tasks` skill to include its instructions. The grant is scoped to
+   the turn and revoked after it, with a four-hour expiry as a fallback.
 3. The CLI calls `/agent-api/applications/scheduled-tasks/tasks`. Remote stamps
    caller and chat context; the application restricts task management to that
    owner and chat. Newly created tasks are active.

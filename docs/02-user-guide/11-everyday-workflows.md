@@ -76,8 +76,8 @@ provider-home mounts.
 
 1. Install and start **Scheduled Tasks** in the project’s Applications page.
 2. Open the chat that should own future work.
-3. Ask the agent to schedule a check with an explicit timezone, completion
-   condition and maximum run count.
+3. Select the `scheduled-tasks` skill and ask the agent to schedule a check
+   with an explicit timezone, completion condition and maximum run count.
 4. Wait for the active task’s ID and timing, then close the browser if desired.
 5. Return to the same chat to read its ordinary agent turns.
 
