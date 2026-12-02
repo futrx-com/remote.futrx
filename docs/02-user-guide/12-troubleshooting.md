@@ -127,12 +127,9 @@ open, use [Scheduled tasks](09-scheduled-tasks.md).
 
 Rewinds and forks prefer a native fork at a saved checkpoint. Missing or
 unsupported checkpoints and missing sessions use a fresh provider session.
-Provider or account switches can do the same if there is no safe session to
-resume. Remote
-supplies retained user and assistant messages, tool records and attachments as
-historical context without truncating or summarizing them. This cannot recreate
-hidden provider state, reasoning or native compaction state. Large history
-transfers can exceed the provider's input limit and fail. Restate crucial
+A provider or account switch uses a native compacted fork and passes its
+retained context to the receiver. Check the error for an unavailable giver
+export or a receiver input limit. Restate crucial
 requirements when needed, or keep them in project files such as `README.md`
 or `AGENTS.md`.
 

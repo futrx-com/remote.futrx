@@ -55,7 +55,8 @@ func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emi
 		if text == "" {
 			text = string(p.id) + " portable summary"
 		}
-		emit(harness.Event{Type: harness.EventCompactionSummary, Text: text})
+		items, _ := json.Marshal([]map[string]string{{"role": "developer", "content": "project instructions"}, {"role": "user", "content": "retained user input"}, {"role": "user", "content": text}})
+		emit(harness.Event{Type: harness.EventCompactionContext, Data: items})
 		emit(harness.Event{Type: harness.EventRunCompleted})
 		return nil
 	}
@@ -228,6 +229,16 @@ func TestHandoffCompactsNativeGiverAndResumesReturningReceiver(t *testing.T) {
 		}
 		delivered := pair.receiver.requests[len(pair.receiver.requests)-1].Prompt
 		if !strings.Contains(delivered, string(pair.giver.id)+" portable summary") || strings.Contains(delivered, "tests passed") {
+			t.Fatal(delivered)
+		}
+		before, rest, found := strings.Cut(delivered, "BEGIN_REMOTE_HISTORY\n")
+		raw, _, ended := strings.Cut(rest, "\nEND_REMOTE_HISTORY")
+		var transfer conversation.History
+		if !found || !ended || before == "" || json.Unmarshal([]byte(raw), &transfer) != nil || len(transfer.Records) != 1 || transfer.Records[0].Kind != "handoff_context" {
+			t.Fatal("missing native context envelope")
+		}
+		var entries []struct{ Role, Content string }
+		if json.Unmarshal(transfer.Records[0].Data, &entries) != nil || len(entries) != 3 || entries[0].Role != "developer" || entries[0].Content != "project instructions" || entries[1].Content != "retained user input" || entries[2].Content != string(pair.giver.id)+" portable summary" {
 			t.Fatal(delivered)
 		}
 	}

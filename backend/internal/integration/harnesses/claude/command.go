@@ -24,7 +24,7 @@ func (p *Provider) args(req harness.RunRequest) []string {
 		"--verbose",
 	}
 	if req.CompactSession {
-		args = append(args, "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence")
+		args = append(args, "--tools", "", "--strict-mcp-config", "--setting-sources", "")
 	} else if req.Mode == harness.RunModePlan {
 		args = append(args, "--permission-mode", string(harness.RunModePlan))
 	} else {

@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -12,13 +13,13 @@ import (
 // providerAttempt contains the inputs for one provider invocation. The caller
 // passes the prepared history explicitly again when a missing session is retried.
 type providerAttempt struct {
-	provider        harness.Provider
-	input           StartInput
-	meta            ChatMeta
-	ledger          ledgerRun
-	request         harness.RunRequest
-	compactedSource servicechat.NativeSource
-	summary         string
+	provider         harness.Provider
+	input            StartInput
+	meta             ChatMeta
+	ledger           ledgerRun
+	request          harness.RunRequest
+	compactedSource  servicechat.NativeSource
+	compactedContext json.RawMessage
 }
 
 func (rnr *Service) runAttempt(

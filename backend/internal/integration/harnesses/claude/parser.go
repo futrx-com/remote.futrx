@@ -19,6 +19,7 @@ type Parser struct {
 	streamMessageID    string
 	nativeCheckpoint   string
 	contextTokens      int64
+	compactedContext   strings.Builder
 }
 
 func NewParser(req harness.RunRequest) *Parser {
@@ -50,9 +51,14 @@ func (p *Parser) ParseLine(line []byte) ([]harness.Event, error) {
 	}
 
 	switch raw.Type {
-	case "remote_native_compaction":
+	case "remote_compaction_chunk":
 		if p.req.CompactSession {
-			events = append(events, harness.Event{Type: harness.EventCompactionSummary, Text: raw.Result, Provider: p.req.Provider})
+			p.compactedContext.WriteString(raw.Result)
+		}
+	case "remote_compaction_end":
+		if p.req.CompactSession {
+			events = append(events, harness.Event{Type: harness.EventCompactionContext, Data: []byte(p.compactedContext.String()), Provider: p.req.Provider})
+			p.compactedContext.Reset()
 		}
 	case "rate_limit_event":
 		// The CLI volunteers one window per line, unprompted. Claude reports a

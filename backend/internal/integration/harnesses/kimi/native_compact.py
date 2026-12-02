@@ -1,13 +1,18 @@
 """Request the built-in ACP /compact and export its fresh main-agent checkpoint."""
+import base64
+import http.client
 import json
 import os
 from pathlib import Path
 from queue import Queue
 import re
+import secrets
 import signal
 import subprocess
 import sys
+import tempfile
 import time
+from urllib.parse import parse_qs, urlsplit
 from threading import Thread
 
 def terminate(_signal, _frame):
@@ -53,7 +58,7 @@ def request(server, number, method, params):
 
 
 def checkpoint(server, journal):
-    summary = None
+    applied = None
     while server.poll() is None:
         position = journal.tell()
         line = journal.readline()
@@ -66,17 +71,83 @@ def checkpoint(server, journal):
         if kind == "full_compaction.cancel":
             raise RuntimeError("Kimi cancelled native compaction")
         if kind == "context.apply_compaction":
-            summary = event.get("summary")
-            if isinstance(summary, dict):
-                summary = "".join(part["text"] for part in summary.get("content", [])
-                                  if part.get("type") == "text")
-            if not summary:
-                summary = event.get("contextSummary")
+            applied = event["time"]
         if kind == "full_compaction.complete":
-            if isinstance(summary, str) and summary.strip():
-                return summary
-            raise RuntimeError("Kimi returned no portable checkpoint")
+            if applied is None:
+                raise RuntimeError("Kimi completed without applying a new checkpoint")
+            return applied
     raise RuntimeError("Kimi exited before compaction completed")
+
+
+def portable_media(messages, origin, fork, blobs):
+    for message in messages:
+        content = message.get("content", [])
+        if not isinstance(content, list):
+            continue
+        for part in content:
+            key = {"image_url": "imageUrl", "audio_url": "audioUrl", "video_url": "videoUrl"}.get(part["type"])
+            if not key:
+                continue
+            url = part[key]["url"]
+            prefix = f"{origin}/api/sessions/{fork}/blobs/"
+            if url.startswith(prefix):
+                parsed = urlsplit(url)
+                digest = parsed.path.rsplit("/", 1)[1]
+                mime = parse_qs(parsed.query)["mime"][0]
+            elif url.startswith("blobref:"):
+                mime, digest = url[len("blobref:"):].split(";", 1)
+            else:
+                continue
+            if not re.fullmatch("[0-9a-f]{64}", digest):
+                raise ValueError("Invalid Kimi attachment reference")
+            encoded = base64.b64encode((blobs / digest).read_bytes()).decode("ascii")
+            part[key]["url"] = f"data:{mime};base64,{encoded}"
+
+
+def stop(process):
+    process.terminate()
+    try:
+        process.wait(timeout=1)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def model_context(binary, fork, directory, applied):
+    # Use Kimi's own model-history projection. Its journal also contains
+    # superseded turns, undo records and full pre-compaction tool outputs.
+    with tempfile.TemporaryDirectory(prefix="remote-kimi-context-") as private:
+        bucket = Path(private) / "sessions" / "fork"
+        bucket.mkdir(parents=True)
+        (bucket / fork).symlink_to(directory, target_is_directory=True)
+        token = secrets.token_urlsafe()
+        vis = subprocess.Popen([binary, "vis", "--no-open", "--host", "127.0.0.1", "--port", "0"],
+                               env={**os.environ, "KIMI_CODE_HOME": private, "VIS_AUTH_TOKEN": token},
+                               stdout=subprocess.PIPE, text=True)
+        try:
+            banner = vis.stdout.readline().strip()
+            match = re.fullmatch(r"kimi vis is running at (http://127\.0\.0\.1:(\d+))/", banner)
+            if not match:
+                raise RuntimeError("Kimi did not open its native model-context view")
+            conn = http.client.HTTPConnection("127.0.0.1", int(match[2]))
+            try:
+                conn.request("GET", f"/api/sessions/{fork}/context?agent=main&history=model",
+                             headers={"Authorization": "Bearer " + token})
+                response = conn.getresponse()
+                if response.status != 200:
+                    raise RuntimeError(f"Kimi context export failed ({response.status})")
+                view = json.load(response)
+            finally:
+                conn.close()
+            rows = view["messages"]
+            if (view["sessionId"] != fork or view["agentId"] != "main" or
+                    not any(row["source"] == "compaction_summary" and row["time"] == applied for row in rows)):
+                raise RuntimeError("Kimi model view does not contain the fresh checkpoint")
+            messages = [row["message"] for row in rows]
+            portable_media(messages, match[1], fork, directory / "agents" / "main" / "blobs")
+            return messages
+        finally:
+            stop(vis)
 
 
 server = subprocess.Popen([binary, "acp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -103,18 +174,12 @@ try:
             "sessionId": fork, "prompt": [{"type": "text", "text": "/compact"}]})
         if result.get("stopReason") != "end_turn" or not receipt.startswith("Context compaction started"):
             raise RuntimeError("Kimi did not start manual compaction")
-        summary = checkpoint(server, journal)
-except Exception:
-    if fork is not None and server.poll() is None:
-        request(server, 4, "session/delete", {"sessionId": fork})
-    raise
-else:
-    request(server, 4, "session/delete", {"sessionId": fork})
-    sys.stdout.write(summary)
+        applied = checkpoint(server, journal)
+    items = model_context(binary, fork, paths[0].parents[2], applied)
 finally:
-    server.terminate()
     try:
-        server.wait(timeout=1)
-    except subprocess.TimeoutExpired:
-        server.kill()
-        server.wait()
+        if fork is not None and server.poll() is None:
+            request(server, 4, "session/delete", {"sessionId": fork})
+    finally:
+        stop(server)
+json.dump(items, sys.stdout, separators=(",", ":"))

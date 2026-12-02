@@ -60,16 +60,16 @@ func (r *compactRollout) mark(ctx context.Context, thread string) error {
 	return err
 }
 
-func (r *compactRollout) summary(ctx context.Context, thread string) (string, error) {
+func (r *compactRollout) contextItems(ctx context.Context, thread string) (string, error) {
 	return r.read(ctx, thread, "read")
 }
 
 func (run *appServerRun) archiveCompactedFork(event harness.Event) error {
-	summary, err := run.rollout.summary(run.ctx, run.threadID)
+	items, err := run.rollout.contextItems(run.ctx, run.threadID)
 	if err != nil {
 		return err
 	}
-	run.emit(harness.Event{Type: harness.EventCompactionSummary, Text: summary, Provider: run.req.Provider})
+	run.emit(harness.Event{Type: harness.EventCompactionContext, Data: []byte(items), Provider: run.req.Provider})
 	// Keep stdin open until the server acknowledges the archive. Closing it
 	// after the compacted turn can abandon cleanup before the fork is moved.
 	run.rollout.completion = &event

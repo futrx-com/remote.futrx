@@ -2,9 +2,9 @@ package prompt
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -18,40 +18,40 @@ func (s *Service) handoffInput(ctx context.Context, a *providerAttempt, prepared
 	}
 	// A missing receiver session can retry the same boundary with a fresh
 	// receiver. Reuse the already completed native operation for that attempt.
-	if a.summary == "" || a.compactedSource != *src {
-		summary, err := s.compactSource(ctx, dst, *src, a.ledger)
+	if len(a.compactedContext) == 0 || a.compactedSource != *src {
+		items, err := s.compactSource(ctx, dst, *src, a.ledger)
 		if err != nil {
 			return "", "", err
 		}
-		a.summary, a.compactedSource = summary, *src
+		a.compactedContext, a.compactedSource = items, *src
 	}
 	h.Records = []conversation.Record{{
-		Kind: "handoff_summary", Provider: string(src.Provider),
-		Seq: h.ThroughSeq, Text: a.summary,
+		Kind: "handoff_context", Provider: string(src.Provider),
+		Seq: h.ThroughSeq, Data: a.compactedContext,
 	}}
 	input, _, err := adapter.HistoryInput(h, dst.Prompt)
-	return input, "native_compaction_v1", err
+	return input, "native_context_v2", err
 }
 
-func (s *Service) compactSource(ctx context.Context, dst harness.RunRequest, src chat.NativeSource, ledger ledgerRun) (string, error) {
+func (s *Service) compactSource(ctx context.Context, dst harness.RunRequest, src chat.NativeSource, ledger ledgerRun) (json.RawMessage, error) {
 	if src.SessionID == "" {
-		return "", fmt.Errorf("%s has no retained native session at this handoff boundary", src.Provider)
+		return nil, fmt.Errorf("%s has no retained native session at this handoff boundary", src.Provider)
 	}
 	sender := s.harnesses.Lookup(src.Provider)
 	if sender == nil {
-		return "", fmt.Errorf("handoff giver %q is unavailable", src.Provider)
+		return nil, fmt.Errorf("handoff giver %q is unavailable", src.Provider)
 	}
 	compactor, ok := sender.(harness.NativeCompactor)
 	if !ok {
-		return "", fmt.Errorf("%s cannot export a compacted native session", src.Provider)
+		return nil, fmt.Errorf("%s cannot export retained post-compaction context through its headless interface", src.Provider)
 	}
 	if s.accountAccess != nil {
 		account, err := s.accountAccess.Resolve(ctx, src.Provider, src.AccountID)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		if account != src.AccountID {
-			return "", errors.New("the original handoff account is unavailable")
+			return nil, errors.New("the original handoff account is unavailable")
 		}
 	}
 	req := harness.RunRequest{
@@ -68,7 +68,7 @@ func (s *Service) compactSource(ctx context.Context, dst harness.RunRequest, src
 		Preferences:          harness.RunPreferences{SandboxPolicy: "readOnly", ApprovalPolicy: "never"},
 	}
 	ledger.runID, ledger.model = newLedgerRunID(), req.Model
-	var summary strings.Builder
+	var items json.RawMessage
 	var complete, failed bool
 	finishHandoff := s.hub.BeginHandoffCompaction(ledger.chatID, src.Provider, dst.Provider)
 	defer finishHandoff()
@@ -80,8 +80,11 @@ func (s *Service) compactSource(ctx context.Context, dst harness.RunRequest, src
 		s.recordQuota(ctx, e)
 		s.recordRunUsage(ctx, ledger, e)
 		switch e.Type {
-		case harness.EventCompactionSummary:
-			summary.WriteString(e.Text)
+		case harness.EventCompactionContext:
+			if items != nil || len(e.Data) == 0 {
+				failed = true
+			}
+			items = e.Data
 		case harness.EventRunCompleted:
 			complete = true
 		case harness.EventRunInterrupted, harness.EventRunFailed, harness.EventInteractionRequest, harness.EventToolStarted:
@@ -89,14 +92,20 @@ func (s *Service) compactSource(ctx context.Context, dst harness.RunRequest, src
 		}
 	})
 	if ctx.Err() != nil {
-		return "", ctx.Err()
+		return nil, ctx.Err()
 	}
 	// A missing giver session must never trigger recovery of the receiver.
 	if err != nil {
-		return "", fmt.Errorf("%s native handoff compaction: %v", src.Provider, err)
+		return nil, fmt.Errorf("%s native handoff compaction: %v", src.Provider, err)
 	}
-	if failed || !complete || strings.TrimSpace(summary.String()) == "" {
-		return "", fmt.Errorf("%s did not produce a completed native compaction summary", src.Provider)
+	var entries []map[string]json.RawMessage
+	if failed || !complete || json.Unmarshal(items, &entries) != nil || len(entries) == 0 {
+		return nil, fmt.Errorf("%s did not export a complete post-compaction context", src.Provider)
 	}
-	return summary.String(), nil
+	for _, entry := range entries {
+		if len(entry) == 0 {
+			return nil, fmt.Errorf("%s returned an empty post-compaction item", src.Provider)
+		}
+	}
+	return items, nil
 }

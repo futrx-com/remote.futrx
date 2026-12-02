@@ -85,7 +85,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 			err = fmt.Errorf("Kimi did not complete its native compaction export: %w", err)
 		}
 		if err == nil {
-			emit(harness.Event{Type: harness.EventCompactionSummary, Text: string(result)})
+			emit(harness.Event{Type: harness.EventCompactionContext, Data: result})
 			emit(harness.Event{Type: harness.EventRunCompleted})
 		}
 	} else {

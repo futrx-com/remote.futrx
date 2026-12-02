@@ -3,7 +3,6 @@ package harness
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
@@ -26,10 +25,9 @@ type NativeCompactor interface {
 // native session when exposed, and Native.TurnID identifies the accepted turn.
 const EventInputAccepted EventType = "input.accepted"
 
-// EventCompactionSummary carries only a freshly completed native checkpoint.
-const EventCompactionSummary EventType = "context.compaction_summary"
-
-var ErrPromptTransportLimit = errors.New("prompt exceeds command transport limit")
+// EventCompactionContext carries the ordered native items retained by a fresh
+// compaction in Data. They are historical input under the source provider.
+const EventCompactionContext EventType = "context.compaction_context"
 
 const PromptContextDelivery = "prompt_context_v1"
 

@@ -29,10 +29,10 @@ with path.open("rb") as stream:
                 continue
             row = json.loads(line)
             if row.get("type") == "compacted":
-                message = row["payload"].get("message")
-                if not isinstance(message, str) or not message.strip():
-                    sys.exit("Native compaction checkpoint contains no portable text")
-                sys.stdout.write(message)
+                items = row["payload"].get("replacement_history")
+                if not isinstance(items, list) or not items:
+                    sys.exit("Native compaction checkpoint has no replacement history")
+                json.dump(items, sys.stdout, separators=(",", ":"))
                 break
         else:
             sys.exit("No new compacted checkpoint appeared in the fork")

@@ -2,6 +2,7 @@ package codexharness
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -50,7 +51,9 @@ for line in sys.stdin:
  elif method=='thread/turns/list':result={'data':[{'id':'source-turn','status':'completed'}]}
  elif method=='thread/compact/start':
   assert params=={'threadId':fork}
-  with open(path,'a') as out:print(json.dumps({'type':'compacted','payload':{'message':message}}),file=out)
+  payload={'message':'receipt only'}
+  if message:payload['replacement_history']=[{'type':'additional_tools','tools':[{'name':'read'}]}, {'type':'message','role':'developer','content':[{'type':'input_text','text':'source instructions'}]}, {'type':'message','role':'user','content':[{'type':'input_text','text':message}]}]
+  with open(path,'a') as out:print(json.dumps({'type':'compacted','payload':payload}),file=out)
   send({'id':frame['id'],'result':{}})
   send({'method':'turn/completed','params':{'threadId':fork,'turn':{'id':'compact-turn','status':'completed'}}})
   continue
@@ -62,20 +65,21 @@ for line in sys.stdin:
 `
 			cmd := exec.CommandContext(ctx, "python3", "-I", "-c", script, path, fork, compactModelProvider(tc.provider), tc.message)
 			req := harness.RunRequest{Provider: tc.provider, ResumeID: "source", NativeCheckpoint: "source-turn", Fork: true, CompactSession: true}
-			var summary string
+			var items json.RawMessage
 			err := Compact(ctx, cmd, req, string(tc.provider), func(e harness.Event) {
-				if e.Type == harness.EventCompactionSummary {
-					summary = e.Text
+				if e.Type == harness.EventCompactionContext {
+					items = e.Data
 				}
 			}, "", home)
 			if tc.message == "" {
-				if err == nil || summary != "" {
-					t.Fatalf("accepted an opaque checkpoint: %q, %v", summary, err)
+				if err == nil || items != nil {
+					t.Fatalf("accepted an opaque checkpoint: %q, %v", items, err)
 				}
 				return
 			}
-			if err != nil || strings.TrimSpace(summary) != tc.message {
-				t.Fatalf("summary=%q err=%v", summary, err)
+			var entries []map[string]any
+			if err != nil || json.Unmarshal(items, &entries) != nil || len(entries) != 3 || entries[0]["type"] != "additional_tools" || entries[1]["role"] != "developer" || entries[2]["role"] != "user" || !strings.Contains(string(items), tc.message) || strings.Contains(string(items), "receipt only") {
+				t.Fatalf("context=%q err=%v", items, err)
 			}
 		})
 	}

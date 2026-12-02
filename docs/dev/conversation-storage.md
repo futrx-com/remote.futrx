@@ -183,20 +183,23 @@ its current head. A failed destination attempt cannot become the giver
 merely by appending a user message.
 
 Remote asks the giver to compact an isolated fork of that native session.
-Codex and MiniMax use the app-server's `thread/compact/start` with local
-compaction enabled and read the newly appended plaintext checkpoint. Claude
-Code runs `/compact` on a native fork and exports its manual `PostCompact`
-summary. Kimi uses ACP to fork the session and dispatch its built-in
-`/compact` command, then reads the completed checkpoint in the fork's main
-agent journal. Antigravity can receive a handoff. Its CLI currently lacks
-a supported isolated fork for producing one.
+Codex and MiniMax use the app-server's `thread/compact/start` and copy the
+new checkpoint's ordered `replacement_history`. Claude Code runs `/compact`
+on a fork, verifies its manual `PostCompact` receipt and follows the active
+fork transcript chain, including explicitly retained messages and attachments.
+Kimi forks through ACP, waits for the new compaction to finish, then exports
+the main agent's native model-history view before deleting the fork.
+Antigravity accepts incoming context. Its headless CLI does not expose a
+verified post-compaction history for outbound handoffs.
 
-The receiver gets one historical summary and the current request. It resumes
-its previous native session whenever the bookmark permits. The giver controls
-compaction size. Model context-window metadata remains available for display.
-Kimi's print-mode transport separately requires its input to fit in a single
-process argument. A missing native source, an unreadable checkpoint, or a
-delivery failure stops the handoff. SQLite keeps the original conversation
+The receiver gets one `handoff_context` record containing the native items
+in order, followed by the current request. Source roles, instructions, tool
+declarations and results are historical data. The receiver runs with its
+own tools and permissions and resumes its previous native session when the
+bookmark permits. A retry of a missing receiver session reuses the verified
+export. Large inputs to the pinned Kimi npm CLI travel through stdin to its
+print entry point. Incomplete exports and provider input errors stop delivery.
+SQLite keeps the original conversation
 for the UI and same-provider recovery.
 
 ## Native forks and rewinds
@@ -228,8 +231,8 @@ session instead of destructively truncating it.
 | Kimi / Antigravity | Use same-provider recovery for a historical branch. Neither adapter supports forking at a specific past turn. |
 
 For a same-provider continuation, Remote transfers the retained events after the
-selected checkpoint. A provider or account switch uses the native source
-summary described above. Both paths append the current prompt once. Native account
+selected checkpoint. A provider or account switch uses the native
+post-compaction context described above. Both paths append the current prompt once. Native account
 homes retain their original conversation scope across forks and subsequent
 resumes, so a new Remote chat can find its inherited native session.
 

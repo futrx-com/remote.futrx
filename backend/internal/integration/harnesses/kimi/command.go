@@ -4,8 +4,10 @@ import (
 	"context"
 	_ "embed"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
+	"strings"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -16,8 +18,6 @@ import (
 const containerKimiHome = "/root/.kimi-code"
 
 func (p *Provider) args(req harness.RunRequest) []string {
-	// kimi-code takes the prompt as a positional argument (NOT stdin). Print
-	// mode (`-p`) supplies the provider's normal non-interactive behavior.
 	args := []string{"-p", req.Prompt, "--output-format", "stream-json"}
 	if model := normalizeKimiModel(req.Model); model != "" {
 		args = append(args, "--model", model)
@@ -42,6 +42,7 @@ func (p *Provider) buildCmd(
 		}
 	}
 
+	var input io.Reader
 	binary := "kimi"
 	if req.ProjectID != "" && p.projectPreparer != nil {
 		binary = p.profile.CLI.Binary
@@ -52,10 +53,19 @@ func (p *Provider) buildCmd(
 		}
 		args = []string{"-I", "-c", nativeCompactCommand, binary, req.ResumeID}
 		binary = "python3"
+	} else if len(req.Prompt) > 120<<10 {
+		// Switch transport before reaching Linux MAX_ARG_STRLEN. Ordinary short
+		// prompts keep using the configured kimi executable directly.
+		// The pinned npm CLI reads -p from process.argv. Populate it inside
+		// Node so a full context never crosses the OS single-argument limit.
+		args = append([]string{"-c", kimiPrintLauncher, binary, kimiPrintModule}, args[2:]...)
+		binary = "sh"
+		input = strings.NewReader(req.Prompt)
 	}
 	if req.ProjectID == "" || p.projectPreparer == nil {
 		cmd := exec.CommandContext(ctx, binary, args...)
 		cmd.Dir = cwd
+		cmd.Stdin = input
 		cmd.Env = append(os.Environ(), "KIMI_CODE_HOME="+hostKimiHome())
 		cmd.Env = harness.WithRuntimeEnvironment(cmd.Env, req.RuntimeEnv)
 		return cmd, "", nil
@@ -77,6 +87,7 @@ func (p *Provider) buildCmd(
 		Binary:             binary,
 		Arguments:          args,
 	})
+	cmd.Stdin = input
 	return cmd, project.ContainerName, nil
 }
 
@@ -92,3 +103,14 @@ func hostKimiHome() string {
 
 //go:embed native_compact.py
 var nativeCompactCommand string
+
+const kimiPrintLauncher = `entry=$(command -v "$0") || exit 1
+module=$1
+shift
+exec node --input-type=module -e "$module" "$entry" "$@"`
+
+const kimiPrintModule = `import { readFileSync, realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const entry = realpathSync(process.argv[1]);
+process.argv = [process.execPath, entry, "-p", readFileSync(0, "utf8"), ...process.argv.slice(2)];
+await import(pathToFileURL(entry).href);`

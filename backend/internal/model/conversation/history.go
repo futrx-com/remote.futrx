@@ -24,7 +24,7 @@ type Record struct {
 }
 
 // History identifies a delivery boundary on a branch. It can carry portable
-// recovery records or the native summary produced at a handoff.
+// recovery records or the ordered context exported from the giver’s native compaction.
 type History struct {
 	BranchID   string   `json:"branchId"`
 	AfterSeq   int64    `json:"afterSeq"`
