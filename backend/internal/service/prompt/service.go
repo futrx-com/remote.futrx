@@ -157,7 +157,6 @@ func WithConversationRuntime(runtime servicechat.ConversationRuntime) Option {
 }
 
 type Service struct {
-	handoffBudgets      handoffBudgets
 	conversationRuntime servicechat.ConversationRuntime
 	accountAccess       AccountAccess
 	store               servicechat.Repository
@@ -520,8 +519,8 @@ func (rnr *Service) runPromptAs(
 		},
 	}
 
-	err = rnr.runAttempt(ctx, attempt, prepared, emit)
-	if (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable) || errors.Is(err, errHandoffNeedsFreshSession)) && resumeID != "" {
+	err = rnr.runAttempt(ctx, &attempt, prepared, emit)
+	if (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)) && resumeID != "" {
 		_, _ = rnr.store.Update(ctx, id, func(m *ChatMeta) {
 			clearSessionIDForProvider(m, providerID)
 			m.ForkPending = false
@@ -552,7 +551,7 @@ func (rnr *Service) runPromptAs(
 		attempt.request.Fork = false
 		attempt.request.NativeCheckpoint = ""
 		attempt.request.NativeConversationID = ""
-		err = rnr.runAttempt(ctx, attempt, prepared, emit)
+		err = rnr.runAttempt(ctx, &attempt, prepared, emit)
 	}
 	if err != nil && !errors.Is(err, harness.ErrRunFailed) {
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: string(providerID) + " exit: " + err.Error()})

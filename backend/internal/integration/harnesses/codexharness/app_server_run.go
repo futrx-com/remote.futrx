@@ -27,6 +27,8 @@ const (
 	appServerTurnRequestID
 	appServerInterruptRequestID
 	appServerCheckpointRequestID
+	appServerCompactRequestID
+	appServerArchiveRequestID
 )
 
 type appServerRun struct {
@@ -39,6 +41,7 @@ type appServerRun struct {
 	eventParser        *appServerEventParser
 	subagents          *appServerSubagentTracker
 	requestHandler     *appServerRequestHandler
+	rollout            *compactRollout
 	threadID           string
 	turnID             string
 	cancelRequested    bool
@@ -85,6 +88,9 @@ func newAppServerRun(
 }
 
 func (run *appServerRun) execute() error {
+	if run.req.CompactSession && (run.rollout == nil || !run.req.Fork || run.req.ResumeID == "" || run.req.Prompt != "") {
+		return fmt.Errorf("native compaction requires a retained source session and an isolated fork")
+	}
 	if run.req.NativeCheckpoint != "" && (!run.req.Fork || run.req.ResumeID == "") {
 		return fmt.Errorf("%w: native checkpoint requires a source session and fork", harness.ErrNativeCheckpointUnavailable)
 	}
@@ -196,6 +202,10 @@ func (run *appServerRun) consumeOutput() {
 			}
 
 		case <-ctxDone:
+			if run.req.CompactSession {
+				run.protocolErr = run.ctx.Err()
+				return
+			}
 			ctxDone = nil
 			run.cancelRequested = true
 			if err := run.maybeInterrupt(); err != nil {
@@ -312,6 +322,16 @@ func (run *appServerRun) beginTerminal(event harness.Event) {
 	if run.terminal {
 		return
 	}
+	if run.req.CompactSession && event.Type == harness.EventRunCompleted {
+		if run.rollout.completion == nil {
+			run.protocolErr = run.archiveCompactedFork(event)
+		}
+		return
+	}
+	run.endTurn(event)
+}
+
+func (run *appServerRun) endTurn(event harness.Event) {
 	run.terminal = true
 	run.runFailed = event.Type == harness.EventRunFailed
 	run.interrupted = event.Type == harness.EventRunInterrupted
@@ -441,6 +461,13 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 			return
 		}
 		run.threadID = result.Thread.ID
+		if run.req.CompactSession {
+			if run.threadID == run.req.ResumeID || result.Thread.ModelProvider != compactModelProvider(run.req.Provider) {
+				run.protocolErr = fmt.Errorf("native compaction fork did not select the local compaction provider")
+				return
+			}
+			run.rollout.path = result.Thread.Path
+		}
 		// The server resolves aliases such as "auto" to the concrete model.
 		// Carry that model into the completion usage persisted for rebuilds.
 		run.eventParser.req.Model = result.Model
@@ -450,6 +477,10 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 		}
 		run.protocolErr = run.startThreadTurn()
 
+	case appServerArchiveRequestID:
+		if run.rollout != nil && run.rollout.completion != nil {
+			run.endTurn(*run.rollout.completion)
+		}
 	case appServerCheckpointRequestID:
 		run.protocolErr = run.handleForkCheckpoint(resultJSON)
 

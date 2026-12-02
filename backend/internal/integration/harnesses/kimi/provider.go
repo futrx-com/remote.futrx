@@ -3,6 +3,7 @@ package kimi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -63,8 +64,9 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	if req.Provider == "" {
 		req.Provider = harness.ProviderKimi
 	}
-	// kimi-code has no fork primitive; a forked chat simply starts fresh.
-	if req.Fork {
+	// ACP forks the current head for compaction. Ordinary branch recovery
+	// needs a historical turn cursor, which Kimi does not expose.
+	if req.Fork && !req.CompactSession {
 		req.ResumeID = ""
 	}
 
@@ -75,12 +77,25 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	if err := harnessauth.RequireAccountUse(ctx, p.accountAuthorizer, harness.ProviderKimi, ""); err != nil {
 		return err
 	}
-	err = harnessruntime.RunProcess(ctx, cmd, p.Parser(req), emit, harnessruntime.ProcessOptions{
-		Name:           "kimi",
-		LogID:          req.ConversationID,
-		Provider:       harness.ProviderKimi,
-		ConversationID: req.ConversationID,
-	})
+	if req.CompactSession {
+		harnessruntime.TerminateOnCancel(cmd)
+		var result []byte
+		result, err = cmd.Output()
+		if err != nil {
+			err = fmt.Errorf("Kimi did not complete its native compaction export: %w", err)
+		}
+		if err == nil {
+			emit(harness.Event{Type: harness.EventCompactionSummary, Text: string(result)})
+			emit(harness.Event{Type: harness.EventRunCompleted})
+		}
+	} else {
+		err = harnessruntime.RunProcess(ctx, cmd, p.Parser(req), emit, harnessruntime.ProcessOptions{
+			Name:           "kimi",
+			LogID:          req.ConversationID,
+			Provider:       harness.ProviderKimi,
+			ConversationID: req.ConversationID,
+		})
+	}
 	if err == nil && containerName != "" && p.credentialCollector != nil {
 		syncCtx, cancel := context.WithTimeout(context.Background(), p.credentialSyncTimeout)
 		defer cancel()
@@ -89,4 +104,9 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		}
 	}
 	return err
+}
+
+func (p *Provider) CompactNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	req.CompactSession = true
+	return p.Run(ctx, req, emit)
 }

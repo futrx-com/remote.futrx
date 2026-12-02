@@ -90,6 +90,9 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	if err != nil {
 		return err
 	}
+	if req.CompactSession {
+		harnessruntime.TerminateOnCancel(cmd)
+	}
 	missingSession := false
 	missingCheckpoint := false
 	inputStarted := false
@@ -187,4 +190,9 @@ func isUnavailableCheckpointMessage(message, checkpoint string) bool {
 	// Older CLIs reject an unsupported flag before launching the run. Never
 	// retry by dropping just the boundary: that would restore discarded turns.
 	return strings.Contains(message, "unknown option '--resume-session-at")
+}
+
+func (p *Provider) CompactNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	req.CompactSession = true
+	return p.Run(ctx, req, emit)
 }

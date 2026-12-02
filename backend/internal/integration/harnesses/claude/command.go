@@ -2,6 +2,8 @@ package claude
 
 import (
 	"context"
+	_ "embed"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -11,6 +13,9 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
+//go:embed native_compact.py
+var nativeCompactCommand string
+
 func (p *Provider) args(req harness.RunRequest) []string {
 	args := []string{
 		"-p",
@@ -18,8 +23,8 @@ func (p *Provider) args(req harness.RunRequest) []string {
 		"--include-partial-messages",
 		"--verbose",
 	}
-	if req.SummaryOnly {
-		args = append(args, "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence")
+	if req.CompactSession {
+		args = append(args, "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence")
 	} else if req.Mode == harness.RunModePlan {
 		args = append(args, "--permission-mode", string(harness.RunModePlan))
 	} else {
@@ -81,8 +86,19 @@ func (p *Provider) buildCmdForAccount(
 		}
 	}
 
+	binary := "claude"
+	if req.ProjectID != "" && p.projectPreparer != nil {
+		binary = p.profile.CLI.Binary
+	}
+	if req.CompactSession {
+		if !req.Fork || req.ResumeID == "" || req.Prompt != "" {
+			return nil, "", fmt.Errorf("Claude native compaction requires a retained session and fork")
+		}
+		args = append([]string{"-I", "-c", nativeCompactCommand, binary, req.ResumeID}, args...)
+		binary = "python3"
+	}
 	if req.ProjectID == "" || p.projectPreparer == nil {
-		cmd := exec.CommandContext(ctx, "claude", args...)
+		cmd := exec.CommandContext(ctx, binary, args...)
 		cmd.Dir = cwd
 		// IS_SANDBOX=1 lets `claude --dangerously-skip-permissions` run under
 		// uid 0. The box is single-user and the UI is auto-approve.
@@ -113,14 +129,13 @@ func (p *Provider) buildCmdForAccount(
 	prefixEnvironment := []string{"IS_SANDBOX=1", "HOME=/root"}
 	var excludedSecrets []string
 	var suffixEnvironment []string
-	binary := p.profile.CLI.Binary
 	arguments := args
 	if run != nil {
 		prefixEnvironment = append(prefixEnvironment, "CLAUDE_CONFIG_DIR="+run.containerHome)
 		excludedSecrets = []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"}
 		suffixEnvironment = []string{"ANTHROPIC_API_KEY=", "ANTHROPIC_AUTH_TOKEN=", "CLAUDE_CODE_OAUTH_TOKEN="}
+		arguments = claudeAccountContainerArgs(run.containerHome, binary, args)
 		binary = "sh"
-		arguments = claudeAccountContainerArgs(run.containerHome, p.profile.CLI.Binary, args)
 	}
 	cmd := harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{
 		ContainerName:      project.ContainerName,

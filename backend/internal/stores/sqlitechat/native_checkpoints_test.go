@@ -186,13 +186,16 @@ func TestNativeCheckpointNestedBranchesKeepHarnessAndAccountBoundaries(t *testin
 		after    int64
 		records  int
 	}{
-		{chat.ProviderClaude, "one", "claude-one", "claude:first", first, 2},
+		{chat.ProviderClaude, "one", "claude-one", "claude:first", first, 0},
 		{chat.ProviderCodex, "one", "codex-one", "codex:first", second, 0},
-		{chat.ProviderClaude, "two", "", "", 0, 4},
+		{chat.ProviderClaude, "two", "", "", 0, 0},
 	} {
 		run := prepareNativeTestRun(t, s, "cccc", test.provider, test.account, string(test.provider)+test.account)
 		if run.ResumeID != test.session || run.NativeCheckpoint != test.cursor || run.History.AfterSeq != test.after || len(run.History.Records) != test.records {
 			t.Fatalf("%s/%s inherited wrong native history: %+v", test.provider, test.account, run)
+		}
+		if test.provider == chat.ProviderClaude && (run.Source == nil || run.Source.SessionID != "codex-one" || run.Source.Checkpoint != "codex:first" || run.Source.ConversationID != "aaaa" || run.Source.AccountID != "one") {
+			t.Fatalf("incorrect source boundary: %+v", run.Source)
 		}
 		if run.History.ThroughSeq != second {
 			t.Fatalf("nested branch escaped ancestor cutoff: %+v", run.History)

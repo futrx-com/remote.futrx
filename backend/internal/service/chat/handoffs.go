@@ -30,12 +30,19 @@ type RunReference struct {
 	AccountID string
 }
 
+// NativeSource identifies the giver's retained state at the selected branch boundary.
+type NativeSource struct {
+	Provider       Provider
+	AccountID      string
+	Model          string
+	SessionID      string
+	ConversationID string
+	Checkpoint     string
+}
+
 type PreparedRun struct {
 	RunReference
-	// ContextTokens is the last measured native inference. With no measurement,
-	// RetainedRecords supplies the prefix for a local token estimate on handoff.
-	ContextTokens        int64
-	RetainedRecords      []conversation.Record
+	Source               *NativeSource
 	ResumeID             string
 	NativeCheckpoint     string
 	NativeConversationID string

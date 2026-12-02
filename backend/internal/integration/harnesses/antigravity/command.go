@@ -24,9 +24,7 @@ func (p *Provider) args(req harness.RunRequest) []string {
 	if req.TrackInputAcceptance {
 		args = []string{"--input-format", "stream-json", "--output-format", "stream-json", "--print-timeout", printTimeout}
 	}
-	if req.SummaryOnly {
-		args = append(args, "--mode", "plan", "--sandbox", "--disable-slash-commands")
-	} else if req.Mode == harness.RunModePlan {
+	if req.Mode == harness.RunModePlan {
 		args = append(args, "--mode", string(harness.RunModePlan))
 	} else {
 		args = append(args, "--dangerously-skip-permissions")

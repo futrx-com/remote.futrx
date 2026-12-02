@@ -50,6 +50,10 @@ func (p *Parser) ParseLine(line []byte) ([]harness.Event, error) {
 	}
 
 	switch raw.Type {
+	case "remote_native_compaction":
+		if p.req.CompactSession {
+			events = append(events, harness.Event{Type: harness.EventCompactionSummary, Text: raw.Result, Provider: p.req.Provider})
+		}
 	case "rate_limit_event":
 		// The CLI volunteers one window per line, unprompted. Claude reports a
 		// status and a reset time rather than a percentage, so a reading with

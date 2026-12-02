@@ -12,16 +12,18 @@ import (
 // providerAttempt contains the inputs for one provider invocation. The caller
 // passes the prepared history explicitly again when a missing session is retried.
 type providerAttempt struct {
-	provider harness.Provider
-	input    StartInput
-	meta     ChatMeta
-	ledger   ledgerRun
-	request  harness.RunRequest
+	provider        harness.Provider
+	input           StartInput
+	meta            ChatMeta
+	ledger          ledgerRun
+	request         harness.RunRequest
+	compactedSource servicechat.NativeSource
+	summary         string
 }
 
 func (rnr *Service) runAttempt(
 	ctx context.Context,
-	attempt providerAttempt,
+	attempt *providerAttempt,
 	prepared servicechat.PreparedRun,
 	emit func(ChatEvent),
 ) (runErr error) {

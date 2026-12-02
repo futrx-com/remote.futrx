@@ -8,6 +8,7 @@ import (
 	"log"
 	"os/exec"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -36,6 +37,13 @@ func ErrorStderr(err error) string {
 		return processErr.Stderr
 	}
 	return ""
+}
+
+// TerminateOnCancel lets a native export helper unwind its CLI child on the
+// host or through lxc's signal forwarding before CommandContext force-kills it.
+func TerminateOnCancel(cmd *exec.Cmd) {
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.WaitDelay = 3 * time.Second
 }
 
 func RunProcess(

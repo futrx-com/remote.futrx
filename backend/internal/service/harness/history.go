@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -15,10 +16,18 @@ type HistoryInputAdapter interface {
 	HistoryInput(conversation.History, string) (string, string, error)
 }
 
+// NativeCompactor exports a checkpoint from an isolated fork under the giver's account.
+type NativeCompactor interface {
+	CompactNative(context.Context, RunRequest, func(Event)) error
+}
+
 // EventInputAccepted is internal delivery evidence, not a UI history record.
 // Its Status describes the provider-specific evidence, SessionID identifies the
 // native session when exposed, and Native.TurnID identifies the accepted turn.
 const EventInputAccepted EventType = "input.accepted"
+
+// EventCompactionSummary carries only a freshly completed native checkpoint.
+const EventCompactionSummary EventType = "context.compaction_summary"
 
 var ErrPromptTransportLimit = errors.New("prompt exceeds command transport limit")
 

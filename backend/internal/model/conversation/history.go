@@ -23,8 +23,8 @@ type Record struct {
 	Data       json.RawMessage `json:"data,omitempty"`
 }
 
-// History is a bounded, ordered part of a branch. Records contain the original
-// exposed conversation, not a Remote-created summary or native history import.
+// History identifies a delivery boundary on a branch. It can carry portable
+// recovery records or the native summary produced at a handoff.
 type History struct {
 	BranchID   string   `json:"branchId"`
 	AfterSeq   int64    `json:"afterSeq"`

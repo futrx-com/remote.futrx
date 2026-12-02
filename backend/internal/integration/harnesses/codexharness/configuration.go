@@ -35,7 +35,16 @@ func AppServerArgs(providerConfig []string, req harness.RunRequest) []string {
 	args[0] = configconstants.CodexHarnessAppServer
 	args = append(args, providerConfig...)
 	// Set process-wide policy at launch, before app-server initializes its tools.
-	if req.SummaryOnly {
+	if req.CompactSession {
+		provider := compactModelProvider(req.Provider)
+		if provider == localOpenAIProvider {
+			args = append(args,
+				"-c", `model_providers.openai_local_compact.name="OpenAI"`,
+				"-c", `model_providers.openai_local_compact.wire_api="responses"`,
+				"-c", "model_providers.openai_local_compact.requires_openai_auth=true",
+			)
+		}
+		args = append(args, "-c", "model_providers."+provider+`.capabilities.remote_compaction="unsupported"`, "-c", "features.token_budget=false")
 		return append(args,
 			"-c", "mcp_servers={}",
 			"-c", "features.shell_tool=false",

@@ -321,7 +321,6 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
 	)
-	promptOptions = append(promptOptions, prompt.WithHandoffBudgets(harnessCapabilities))
 	promptService := prompt.New(
 		chats,
 		deps.TmuxClient,

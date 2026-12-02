@@ -107,8 +107,8 @@ type NativeEnvelope struct {
 // RunRequest is provider-neutral. Provider adapters translate it into the
 // concrete CLI flags and runtime setup required by Claude Code, Codex, etc.
 type RunRequest struct {
-	// SummaryOnly requests a separate, restricted turn producing portable handoff text.
-	SummaryOnly bool
+	// CompactSession asks the harness to compact a fork of its retained session using its native command.
+	CompactSession bool
 	// TrackInputAcceptance asks the adapter for evidence the native run consumed input.
 	TrackInputAcceptance bool
 	Provider             ProviderID

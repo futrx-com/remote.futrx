@@ -84,7 +84,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		return err
 	}
 
-	cmd, err := p.buildCmd(ctx, req, p.args(req), key, catalog, emit)
+	cmd, container, err := p.buildCmd(ctx, req, p.args(req), key, catalog, emit)
 	if err != nil {
 		return err
 	}
@@ -92,6 +92,9 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	// pinned account before starting the process with its acquired credential.
 	if err := p.apiKeys.RequireRunAccess(ctx, req.AccountID); err != nil {
 		return err
+	}
+	if req.CompactSession {
+		return codexharness.Compact(ctx, cmd, req, configconstants.MiniMaxLabel, emit, container, configconstants.MiniMaxContainerHome)
 	}
 	return codexharness.Run(ctx, cmd, req, configconstants.MiniMaxLabel, emit)
 }
@@ -116,4 +119,9 @@ func (p *Provider) apiKey(accountIDs ...string) (string, error) {
 		return "", ErrMiniMaxAPIKeyMissing
 	}
 	return key, nil
+}
+
+func (p *Provider) CompactNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	req.CompactSession = true
+	return p.Run(ctx, req, emit)
 }
