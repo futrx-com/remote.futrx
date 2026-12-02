@@ -8,15 +8,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 type switchingProvider struct {
+	children                int
 	id                      harness.ProviderID
 	requests                []harness.RunRequest
 	exports                 []harness.RunRequest
@@ -45,7 +46,11 @@ func (p *switchingProvider) HistoryInput(h conversation.History, input string) (
 	return harness.PromptWithHistory(h, input)
 }
 func (p *switchingProvider) CompactionConfig() compaction.Config {
-	return compaction.Config{IsContextLimit: compaction.NativeLimit, NewCompactor: compaction.NativeSession(p.Run)}
+	return compaction.Config{IsContextLimit: compaction.NativeLimit, NewCompactor: func(source harness.RunRequest) compaction.Compactor {
+		p.children++
+		return compaction.NativeSession(p.Run)(source)
+	}}
+
 }
 func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
 	if req.ExportsContext() {
@@ -485,6 +490,9 @@ func TestNativeOverflowCompactsOnceBeforeRetry(t *testing.T) {
 	f.claude.rejectDirect = true
 	if err := f.run(t, harness.ProviderClaude, "", "next question"); err != nil {
 		t.Fatal(err)
+	}
+	if f.codex.children != 1 {
+		t.Fatalf("created %d children for the same source checkpoint", f.codex.children)
 	}
 	if len(f.codex.exports) != 2 || f.codex.exports[0].ContextOperation == harness.CompactContext || f.codex.exports[1].ContextOperation != harness.CompactContext {
 		t.Fatalf("wrong export sequence: %+v", f.codex.exports)

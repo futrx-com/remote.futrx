@@ -84,3 +84,36 @@ for line in sys.stdin:
 		})
 	}
 }
+
+func TestReadPaginatedForkStopsAtImmutableParentBoundary(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, "sessions", "2026", "12", "02")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	parent := "18180a0a-d025-4d4d-b5d0-a4b6b9bc7124"
+	fork := "51d4fb2f-cc9d-4c2b-aae5-73182d0b8a21"
+	filename := func(id string) string { return filepath.Join(dir, "rollout-sample-"+id+".jsonl") }
+	prefix := `{"type":"session_meta","payload":{"id":"` + parent + `"}}
+{"type":"response_item","payload":{"type":"message","role":"user","text":"retained"}}
+{"type":"event_msg","payload":{"type":"task_complete","turn_id":"kept-turn"}}
+`
+	future := `{"type":"response_item","payload":{"type":"message","text":"discarded"}}
+`
+	if err := os.WriteFile(filename(parent), []byte(prefix+future), 0600); err != nil {
+		t.Fatal(err)
+	}
+	header := map[string]any{"type": "session_meta", "payload": map[string]any{"id": fork, "history_base": map[string]any{"thread_id": parent, "end_byte_offset": len(prefix)}}}
+	data, err := json.Marshal(header)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filename(fork), append(data, '\n'), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("python3", "-I", "-c", checkpointReader, home, filename(fork), fork, "snapshot", "0")
+	result, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(result), "retained") || strings.Contains(string(result), "discarded") {
+		t.Fatalf("read fork: %s, %v", result, err)
+	}
+}

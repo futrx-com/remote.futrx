@@ -77,3 +77,25 @@ print(json.dumps(dict(type="system",subtype="compact_boundary",uuid="boundary",s
 		})
 	}
 }
+
+func TestReadClaudeContextAtCheckpointWithoutStartingCLI(t *testing.T) {
+	root := t.TempDir()
+	id := "2866fff8-9db0-40aa-8dff-609e23c381ce"
+	dir := filepath.Join(root, "projects", "workspace")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	content := `{"type":"user","uuid":"input","parentUuid":null,"message":{"role":"user","content":"kept input"}}
+{"type":"assistant","uuid":"checkpoint","parentUuid":"input","message":{"role":"assistant","content":"kept response"}}
+{"type":"user","uuid":"later","parentUuid":"checkpoint","message":{"role":"user","content":"discarded prompt"}}
+`
+	if err := os.WriteFile(filepath.Join(dir, id+".jsonl"), []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("python3", "-I", "-c", nativeCompactCommand, "nonexistent-claude", id, "--export-at", "checkpoint")
+	cmd.Env = append(os.Environ(), "CLAUDE_CONFIG_DIR="+root)
+	out, err := cmd.CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte("kept response")) || !bytes.Contains(out, []byte("kept input")) || bytes.Contains(out, []byte("discarded prompt")) {
+		t.Fatalf("native read: %v: %s", err, out)
+	}
+}
