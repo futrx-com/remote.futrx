@@ -407,6 +407,10 @@ fi
 }
 
 remote_converge_host() {
+# Check before building over the running server's binary or pausing chat.
+. "$INFRA_DIR/lib/chat-migration.sh"
+remote_check_chat_migration_space "$INSTALL_DIR/data" || return 1
+
 # ───────────────── run the convergence steps ─────────────────
 # shellcheck source=steps/01-host-deps.sh
 . "$INFRA_DIR/steps/01-host-deps.sh"

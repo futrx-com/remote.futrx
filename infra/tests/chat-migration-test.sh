@@ -37,6 +37,42 @@ EOF
 chmod +x "$TEST_DIR/v1"
 systemctl() { printf '%s\n' "$*" >> "$TEST_DIR/calls"; }
 
+# Sparse logs exercise a low-space upgrade without consuming the test host's disk.
+space_dir="$TEST_DIR/candidate/data"
+mkdir -p "$space_dir/chats/one" "$space_dir/chats/two"
+python3 - "$space_dir" <<'PY'
+import shutil, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+for chat in (root / "chats").iterdir():
+    with (chat / "events.jsonl").open("wb") as log:
+        log.truncate(shutil.disk_usage(root).total // 6 + 1)
+PY
+mkdir -p "$TEST_DIR/candidate/infra"
+ln -s "$INFRA_DIR/lib" "$TEST_DIR/candidate/infra/lib"
+if (
+ . "$INFRA_DIR/install.sh"
+ INSTALL_DIR="$TEST_DIR/candidate"
+ INFRA_DIR="$INSTALL_DIR/infra"  # No host convergence steps in this fixture.
+ remote_converge_host
+) 2>"$TEST_DIR/error"; then
+ fail "low-space installer reached host convergence"
+fi
+grep -Eq 'Free another [0-9]+\.[0-9] GB' "$TEST_DIR/error" || fail "installer missed disk shortfall"
+touch "$space_dir/conversations.sqlite"  # An interrupted migration can leave a database.
+if remote_migrate_conversations "$TEST_DIR/current" "$space_dir" test.service 2>"$TEST_DIR/error"; then
+ fail "low disk space allowed migration"
+fi
+grep -Eq 'Free another [0-9]+\.[0-9] GB' "$TEST_DIR/error" || fail "missing disk shortfall in GB"
+[ ! -e "$TEST_DIR/calls" ] && [ ! -d "$space_dir/conversation-migration" ] || fail "chat was paused"
+python3 - "$space_dir/conversations.sqlite" <<'PY'
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    db.execute("CREATE TABLE conversation_migration(id INTEGER, status TEXT)")
+    db.execute("INSERT INTO conversation_migration VALUES(1, 'complete')")
+PY
+remote_check_chat_migration_space "$space_dir" || fail "completed import checked retained backups"
+
 # Legacy deployments without a database retain their pre-migration behavior.
 remote_migrate_conversations "$TEST_DIR/previous" "$TEST_DIR/data" test.service
 [ ! -e "$TEST_DIR/calls" ] || fail "legacy candidate unexpectedly stopped service"

@@ -5,13 +5,40 @@ remote_storage_version() {
     "$1" storage-version 2>/dev/null
 }
 
+remote_check_chat_migration_space() {
+    [ -d "$1/chats" ] || return 0
+    python3 - "$1" <<'PY'
+import math
+import shutil
+import sqlite3
+import sys
+from pathlib import Path
+
+data = Path(sys.argv[1]).resolve()
+database = data / "conversations.sqlite"
+if database.exists():
+    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
+        marker = db.execute("SELECT 1 FROM sqlite_master WHERE name='conversation_migration'").fetchone()
+        if marker and db.execute("SELECT status FROM conversation_migration WHERE id=1").fetchone() == ("complete",):
+            sys.exit(0)  # Completed imports retain their JSONL backups.
+
+required = 3 * sum(log.stat().st_size for log in (data / "chats").glob("*/events.jsonl"))
+shortfall = required - shutil.disk_usage(data).free
+if shortfall > 0:
+    gb = math.ceil(shortfall / 100_000_000) / 10
+    sys.exit(f"Chat migration needs more disk space. Free another {gb:.1f} GB on the server and retry the update.")
+PY
+}
+
 remote_check_storage_compatibility() {
     local binary="$1" data_dir="$2" schema
-    [ -e "$data_dir/conversations.sqlite" ] || return 0
     if [ "$(remote_storage_version "$binary" || true)" != "conversations-sqlite-v2" ]; then
+        [ -e "$data_dir/conversations.sqlite" ] || return 0
         echo "Refusing an application without SQLite schema-v2 compatibility over an existing conversation database." >&2
         return 1
     fi
+    remote_check_chat_migration_space "$data_dir" || return 1
+    [ -e "$data_dir/conversations.sqlite" ] || return 0
     schema="$(DATA_DIR="$data_dir" "$binary" storage-schema 2>/dev/null)" || return 1
     case "$schema" in
         0|1|2) return 0 ;;
