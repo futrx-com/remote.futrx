@@ -13,7 +13,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"github.com/futrx-com/remote.futrx.com/internal/rbac"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -66,16 +65,13 @@ type gate struct{ blocked bool }
 func (g *gate) Blocked() bool { return g.blocked }
 
 type repairAgent struct {
+	harness.PortableHistory
 	projects          *serviceproject.Service
 	workspace         string
 	requests          []harness.RunRequest
 	fail, leaveBroken bool
 	entered           chan struct{}
 	resume            <-chan struct{}
-}
-
-func (*repairAgent) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
 }
 
 func (*repairAgent) ID() harness.ProviderID                       { return harness.ProviderCodex }

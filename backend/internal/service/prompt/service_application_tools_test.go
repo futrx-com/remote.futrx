@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
@@ -18,16 +17,13 @@ import (
 )
 
 type applicationPromptProvider struct {
+	harness.PortableHistory
 	mu       sync.Mutex
 	requests []harness.RunRequest
 	started  chan struct{}
 	release  <-chan struct{}
 	once     sync.Once
 	output   []string
-}
-
-func (*applicationPromptProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
 }
 
 func (p *applicationPromptProvider) ID() harness.ProviderID { return harness.ProviderCodex }

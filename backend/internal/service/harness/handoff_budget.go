@@ -9,6 +9,3 @@ func HandoffBudgetTokens(contextWindow int) int {
 	}
 	return contextWindow/4*3 + contextWindow%4*3/4
 }
-
-// Kimi transports its entire prompt in one process argument.
-const KimiPromptArgumentBytes = 120 * 1024

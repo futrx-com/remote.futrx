@@ -12,6 +12,7 @@ import (
 )
 
 type Provider struct {
+	harness.PortableHistory
 	projectPreparer harness.ProjectPreparer
 	apiKeys         apiKeySource
 	models          modelCatalogSource

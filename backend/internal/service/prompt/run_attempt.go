@@ -55,13 +55,9 @@ func (rnr *Service) runAttempt(
 		ledger: attempt.ledger, emit: emit,
 	}
 	if rnr.conversationRuntime != nil {
-		adapter, ok := attempt.provider.(harness.HistoryInputAdapter)
-		if !ok {
-			return errors.New(string(providerID) + " does not implement conversation history delivery")
-		}
 		var method string
 		var err error
-		request.Prompt, method, err = rnr.handoffInput(ctx, attempt, prepared, adapter)
+		request.Prompt, method, err = rnr.handoffInput(ctx, attempt, prepared)
 		if err != nil {
 			return err
 		}

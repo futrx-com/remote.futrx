@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
@@ -15,12 +14,9 @@ import (
 )
 
 type recoveryProvider struct {
+	harness.PortableHistory
 	requests  []harness.RunRequest
 	failFirst bool
-}
-
-func (*recoveryProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
 }
 
 func (p *recoveryProvider) ID() harness.ProviderID                       { return harness.ProviderCodex }

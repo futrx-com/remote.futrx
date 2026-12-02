@@ -14,6 +14,7 @@ import (
 )
 
 type testProvider struct {
+	harness.PortableHistory
 	id harness.ProviderID
 }
 

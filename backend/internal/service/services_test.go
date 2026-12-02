@@ -21,6 +21,7 @@ type stubCLIProvisioner struct{}
 func (stubCLIProvisioner) Ensure(context.Context, string, provisioning.CLISpec) error { return nil }
 
 type serviceTestProvider struct {
+	harness.PortableHistory
 	id harness.ProviderID
 }
 

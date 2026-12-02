@@ -55,11 +55,11 @@ func sendingTurn(records []conversation.Record) conversation.Record {
 // history boundary. No provider has accepted this attempt's new input.
 var errHandoffNeedsFreshSession = errors.New("retained native context leaves insufficient handoff space")
 
-func (s *Service) handoffInput(ctx context.Context, a providerAttempt, prepared chat.PreparedRun, adapter harness.HistoryInputAdapter) (string, string, error) {
+func (s *Service) handoffInput(ctx context.Context, a providerAttempt, prepared chat.PreparedRun) (string, string, error) {
 	dst, history := a.request, prepared.History
 	origin := sendingTurn(history.Records)
 	if origin.Provider == "" || origin.Provider == string(dst.Provider) {
-		return adapter.HistoryInput(history, dst.Prompt)
+		return a.provider.HistoryInput(history, dst.Prompt)
 	}
 	var container string
 	if dst.ProjectID != "" && s.handoffBudgets != nil {
@@ -88,7 +88,7 @@ func (s *Service) handoffInput(ctx context.Context, a providerAttempt, prepared 
 		return "", "", err
 	}
 	receiver := handoffReceiver{
-		adapter: adapter, codec: dstCodec, prompt: dst.Prompt,
+		adapter: a.provider, codec: dstCodec, prompt: dst.Prompt,
 		available: dstBudget - int(min(int64(dstBudget), occupied)),
 	}
 	input, method, fits, err := receiver.input(history)
@@ -98,7 +98,7 @@ func (s *Service) handoffInput(ctx context.Context, a providerAttempt, prepared 
 
 	packed := history
 	packed.Records = []conversation.Record{{Kind: "handoff_summary", Provider: origin.Provider, Seq: history.Records[0].Seq, EndSeq: history.ThroughSeq}}
-	envelope, _, err := adapter.HistoryInput(packed, dst.Prompt)
+	envelope, _, err := a.provider.HistoryInput(packed, dst.Prompt)
 	if err != nil {
 		return "", "", err
 	}
@@ -142,10 +142,7 @@ func (s *Service) handoffInput(ctx context.Context, a providerAttempt, prepared 
 		return "", "", err
 	}
 	srcCodec := handoffCodec(src.Model)
-	wireLimit := 0
-	if src.Provider == harness.ProviderKimi {
-		wireLimit = harness.KimiPromptArgumentBytes
-	}
+	wireLimit := sender.PromptByteLimit()
 	remaining := string(data)
 	for {
 		summary, err := s.summarizeExcerpts(ctx, sender, src, a.ledger, srcCodec, remaining, srcBudget, target, wireLimit)
@@ -214,7 +211,7 @@ func (s *Service) summarizeExcerpts(ctx context.Context, sender harness.Provider
 			if target == minSummaryTokens {
 				return "", harness.ErrPromptTransportLimit
 			}
-			// A Kimi response can be larger than a single input argument.
+			// A summary can exceed the sender’s prompt transport limit.
 			// Feed it back in excerpts before continuing the unread history.
 			remaining = summary + "\n\n" + remaining
 			summary = ""

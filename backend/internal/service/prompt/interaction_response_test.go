@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
@@ -14,12 +13,9 @@ import (
 )
 
 type interactionResponseProvider struct {
+	harness.PortableHistory
 	started  chan struct{}
 	received chan harness.InteractionResponse
-}
-
-func (*interactionResponseProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
 }
 
 func (p *interactionResponseProvider) ID() harness.ProviderID { return harness.ProviderCodex }

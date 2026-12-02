@@ -15,6 +15,7 @@ import (
 const signInHint = "antigravity is not signed in — open this chat's Terminal application, run `agy`, and complete the sign-in URL + code flow, then retry"
 
 type Provider struct {
+	harness.PortableHistory
 	accountAuthorizer harnessauth.AccountAuthorizer
 	projectPreparer   harness.ProjectPreparer
 	binary            string

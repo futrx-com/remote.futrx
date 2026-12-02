@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
@@ -17,12 +16,9 @@ import (
 // usageProvider emits one turn's worth of events, ending in the completion
 // event that carries the provider's usage payload.
 type usageProvider struct {
+	harness.PortableHistory
 	usage json.RawMessage
 	fail  bool
-}
-
-func (*usageProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
 }
 
 func (p *usageProvider) ID() harness.ProviderID                       { return harness.ProviderClaude }

@@ -12,7 +12,18 @@ import (
 // input is a pure operation; the prompt service records the exact result before
 // launching the harness. No adapter reads the database or rewrites native files.
 type HistoryInputAdapter interface {
+	// PromptByteLimit bounds the encoded prompt for tracked runs and handoffs. Zero means no adapter-defined limit.
+	PromptByteLimit() int
 	HistoryInput(conversation.History, string) (string, string, error)
+}
+
+// PortableHistory delivers history through the standard prompt envelope.
+type PortableHistory struct{}
+
+func (PortableHistory) PromptByteLimit() int { return 0 }
+
+func (PortableHistory) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+	return PromptWithHistory(history, prompt)
 }
 
 // EventInputAccepted is internal delivery evidence, not a UI history record.

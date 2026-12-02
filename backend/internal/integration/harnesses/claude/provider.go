@@ -13,6 +13,7 @@ import (
 )
 
 type Provider struct {
+	harness.PortableHistory
 	projectPreparer       harness.ProjectPreparer
 	credentialCollector   provisioning.CredentialCollector
 	profile               provisioning.Profile

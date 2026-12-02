@@ -18,6 +18,7 @@ import (
 )
 
 type switchingProvider struct {
+	promptByteLimit       int
 	id                    harness.ProviderID
 	requests              []harness.RunRequest
 	summaries             []harness.RunRequest
@@ -36,6 +37,7 @@ type switchingProvider struct {
 	reuseForkSession      bool
 }
 
+func (p *switchingProvider) PromptByteLimit() int   { return p.promptByteLimit }
 func (p *switchingProvider) ID() harness.ProviderID { return p.id }
 func (p *switchingProvider) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
 	return harness.Capabilities{}, nil
@@ -327,6 +329,7 @@ func TestOversizedSwitchCompactsEveryExcerptBeforeDelivery(t *testing.T) {
 	if err := f.run(t, harness.ProviderClaude, "source", input); err != nil {
 		t.Fatal(err)
 	}
+	f.claude.promptByteLimit = 2048
 	f.claude.summaryErr = errors.New("compactor unavailable")
 	if err := f.run(t, harness.ProviderCodex, "destination", "failed request"); err == nil || len(f.codex.requests) != 0 {
 		t.Fatal("failed compaction delivered input")
@@ -339,7 +342,7 @@ func TestOversizedSwitchCompactsEveryExcerptBeforeDelivery(t *testing.T) {
 	var excerpts strings.Builder
 	for _, q := range f.claude.summaries {
 		tokens, err := countTokens(handoffCodec(q.Model), q.Prompt)
-		if err != nil || q.AccountID != "source" || q.ResumeID != "" || tokens > harness.HandoffBudgetTokens(0) || !utf8.ValidString(q.Prompt) {
+		if err != nil || q.AccountID != "source" || q.ResumeID != "" || tokens > harness.HandoffBudgetTokens(0) || len(q.Prompt) > f.claude.promptByteLimit || !utf8.ValidString(q.Prompt) {
 			t.Fatalf("invalid source invocation (%d bytes)", len(q.Prompt))
 		}
 		_, part, ok := strings.Cut(q.Prompt, "\n\nNext consecutive excerpt:\n")
@@ -443,8 +446,8 @@ func TestHandoffRejectsSummaryOverTokenTarget(t *testing.T) {
 func TestSenderExcerptRespectsKimiTransportAndTokenBudget(t *testing.T) {
 	codec := handoffCodec("")
 	history := strings.Repeat(" compact🙂", 16000)
-	part, err := nextExcerpt(codec, "summarize", history, 200000, harness.KimiPromptArgumentBytes)
-	if err != nil || len(part) >= len(history) || len("summarize")+len(part) > harness.KimiPromptArgumentBytes || !utf8.ValidString(part) || !strings.HasPrefix(history, part) {
+	part, err := nextExcerpt(codec, "summarize", history, 200000, (&kimi.Provider{}).PromptByteLimit())
+	if err != nil || len(part) >= len(history) || len("summarize")+len(part) > (&kimi.Provider{}).PromptByteLimit() || !utf8.ValidString(part) || !strings.HasPrefix(history, part) {
 		t.Fatalf("invalid Kimi excerpt (%d bytes): %v", len(part), err)
 	}
 }
@@ -458,9 +461,9 @@ func TestKimiReceiverCompactsWhenOnlyArgvLimitIsExceeded(t *testing.T) {
 		{Kind: "assistant", Provider: "claude", Text: "ready"},
 	}}
 	req := harness.RunRequest{Provider: harness.ProviderKimi, Prompt: "continue"}
-	input, method, err := f.service.handoffInput(context.Background(), providerAttempt{request: req},
-		chat.PreparedRun{History: history}, &kimi.Provider{})
-	if err != nil || method != "sender_summary_v1" || !strings.Contains(input, "claude portable summary") || len(input) > harness.KimiPromptArgumentBytes {
+	input, method, err := f.service.handoffInput(context.Background(), providerAttempt{request: req, provider: &kimi.Provider{}},
+		chat.PreparedRun{History: history})
+	if err != nil || method != "sender_summary_v1" || !strings.Contains(input, "claude portable summary") || len(input) > (&kimi.Provider{}).PromptByteLimit() {
 		t.Fatalf("method=%q bytes=%d err=%v", method, len(input), err)
 	}
 }

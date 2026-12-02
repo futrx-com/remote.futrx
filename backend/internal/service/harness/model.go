@@ -194,6 +194,7 @@ type CapabilityProvider interface {
 }
 
 type Provider interface {
+	HistoryInputAdapter
 	CapabilityProvider
 	Run(ctx context.Context, req RunRequest, emit func(Event)) error
 }
