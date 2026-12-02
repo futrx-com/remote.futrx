@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"errors"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
@@ -67,4 +68,26 @@ type PreparedProject struct {
 // Providers retain responsibility for their CLI arguments and wire protocol.
 type ProjectPreparer interface {
 	Prepare(context.Context, ProjectPreparationRequest, func(Event)) (PreparedProject, error)
+}
+
+// ResolveRunProject returns nil for a host run. An explicit project must have
+// a prepared container before a provider can construct its command.
+func ResolveRunProject(ctx context.Context, preparer ProjectPreparer, req RunRequest, credentials *provisioning.CredentialSpec, emit func(Event)) (*PreparedProject, error) {
+	if req.ProjectID == "" {
+		return nil, nil
+	}
+	if preparer == nil {
+		return nil, errors.New("project execution requires a project preparer")
+	}
+	project, err := preparer.Prepare(ctx, ProjectPreparationRequest{
+		ProjectID: ProjectID(req.ProjectID), ConversationID: req.ConversationID,
+		EnableBrowser: req.EnableBrowser, Credentials: credentials,
+	}, emit)
+	if err != nil {
+		return nil, err
+	}
+	if project.ContainerName == "" {
+		return nil, errors.New("prepared project has no container")
+	}
+	return &project, nil
 }

@@ -40,8 +40,12 @@ func (p *Provider) buildCmd(
 		}
 	}
 
+	project, err := harness.ResolveRunProject(ctx, p.projectPreparer, req, nil, emit)
+	if err != nil {
+		return nil, "", err
+	}
 	binary := "kimi"
-	if req.ProjectID != "" && p.projectPreparer != nil {
+	if project != nil {
 		binary = p.profile.CLI.Binary
 	}
 	if req.SummaryOnly {
@@ -50,7 +54,7 @@ func (p *Provider) buildCmd(
 		args = append([]string{"-c", summaryAgentCommand, "kimi-summary", binary}, args...)
 		binary = "sh"
 	}
-	if req.ProjectID == "" || p.projectPreparer == nil {
+	if project == nil {
 		cmd := exec.CommandContext(ctx, binary, args...)
 		cmd.Dir = cwd
 		cmd.Env = append(os.Environ(), "KIMI_CODE_HOME="+hostKimiHome())
@@ -58,14 +62,6 @@ func (p *Provider) buildCmd(
 		return cmd, "", nil
 	}
 
-	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
-		ProjectID:      harness.ProjectID(req.ProjectID),
-		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
-	}, emit)
-	if err != nil {
-		return nil, "", err
-	}
 	cmd := harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{
 		ContainerName:      project.ContainerName,
 		PrefixEnvironment:  []string{"HOME=/root", "KIMI_CODE_HOME=" + containerKimiHome},

@@ -52,11 +52,7 @@ func (p *Provider) buildCmd(
 	if apiKey == "" {
 		return nil, ErrMiniMaxAPIKeyMissing
 	}
-	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
-		ProjectID:      harness.ProjectID(req.ProjectID),
-		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
-	}, emit)
+	project, err := harness.ResolveRunProject(ctx, p.projectPreparer, req, nil, emit)
 	if err != nil {
 		return nil, err
 	}

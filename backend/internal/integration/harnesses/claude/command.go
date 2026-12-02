@@ -81,7 +81,16 @@ func (p *Provider) buildCmdForAccount(
 		}
 	}
 
-	if req.ProjectID == "" || p.projectPreparer == nil {
+	var credentials *provisioning.CredentialSpec
+	if run != nil {
+		value := run.credentials.Clone()
+		credentials = &value
+	}
+	project, err := harness.ResolveRunProject(ctx, p.projectPreparer, req, credentials, emit)
+	if err != nil {
+		return nil, "", err
+	}
+	if project == nil {
 		cmd := exec.CommandContext(ctx, "claude", args...)
 		cmd.Dir = cwd
 		// IS_SANDBOX=1 lets `claude --dangerously-skip-permissions` run under
@@ -96,20 +105,6 @@ func (p *Provider) buildCmdForAccount(
 		return cmd, "", nil
 	}
 
-	var credentials *provisioning.CredentialSpec
-	if run != nil {
-		value := run.credentials.Clone()
-		credentials = &value
-	}
-	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
-		ProjectID:      harness.ProjectID(req.ProjectID),
-		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
-		Credentials:    credentials,
-	}, emit)
-	if err != nil {
-		return nil, "", err
-	}
 	prefixEnvironment := []string{"IS_SANDBOX=1", "HOME=/root"}
 	var excludedSecrets []string
 	var suffixEnvironment []string

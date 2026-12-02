@@ -42,7 +42,16 @@ func (p *Provider) buildCmdForAccount(
 		}
 	}
 
-	if req.ProjectID == "" || p.projectPreparer == nil {
+	var credentials *provisioning.CredentialSpec
+	if run != nil {
+		value := run.credentials.Clone()
+		credentials = &value
+	}
+	project, err := harness.ResolveRunProject(ctx, p.projectPreparer, req, credentials, emit)
+	if err != nil {
+		return nil, "", err
+	}
+	if project == nil {
 		authPath := codexCredentialPath()
 		env := codexEnv(os.Environ())
 		if run != nil {
@@ -60,20 +69,6 @@ func (p *Provider) buildCmdForAccount(
 		return cmd, "", nil
 	}
 
-	var credentials *provisioning.CredentialSpec
-	if run != nil {
-		value := run.credentials.Clone()
-		credentials = &value
-	}
-	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
-		ProjectID:      harness.ProjectID(req.ProjectID),
-		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
-		Credentials:    credentials,
-	}, emit)
-	if err != nil {
-		return nil, "", err
-	}
 	prefixEnvironment := []string{"HOME=/root", "CODEX_HOME=/root/.codex"}
 	binary := p.profile.CLI.Binary
 	arguments := args

@@ -72,7 +72,11 @@ func (p *Provider) buildCmd(
 		}
 	}
 
-	if req.ProjectID == "" || p.projectPreparer == nil {
+	project, err := harness.ResolveRunProject(ctx, p.projectPreparer, req, nil, emit)
+	if err != nil {
+		return nil, "", err
+	}
+	if project == nil {
 		cmd := exec.CommandContext(ctx, "agy", args...)
 		cmd.Dir = cwd
 		cmd.Env = harness.WithRuntimeEnvironment(os.Environ(), req.RuntimeEnv)
@@ -80,14 +84,6 @@ func (p *Provider) buildCmd(
 		return cmd, "", nil
 	}
 
-	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
-		ProjectID:      harness.ProjectID(req.ProjectID),
-		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
-	}, emit)
-	if err != nil {
-		return nil, "", err
-	}
 	cmd := harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{
 		ContainerName:      project.ContainerName,
 		PrefixEnvironment:  []string{"HOME=" + containerAgentHome},
