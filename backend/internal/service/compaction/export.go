@@ -1,0 +1,53 @@
+package compaction
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+)
+
+func readExport(ctx context.Context, src chat.NativeSource, export func(context.Context, func(harness.Event)) error, observe func(harness.Event)) (json.RawMessage, error) {
+	var items json.RawMessage
+	var complete, failed bool
+	err := export(ctx, func(e harness.Event) {
+		if observe != nil {
+			if e.Provider == "" {
+				e.Provider = src.Provider
+			}
+			if e.AccountID == "" {
+				e.AccountID = src.AccountID
+			}
+			observe(e)
+		}
+		switch e.Type {
+		case harness.EventNativeContext:
+			if items != nil || len(e.Data) == 0 {
+				failed = true
+			}
+			items = e.Data
+		case harness.EventRunCompleted:
+			complete = true
+		case harness.EventRunInterrupted, harness.EventRunFailed, harness.EventInteractionRequest, harness.EventToolStarted:
+			failed = true
+		}
+	})
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	// A missing giver session must never trigger recovery of the receiver.
+	if err != nil {
+		return nil, fmt.Errorf("%s native handoff export: %v", src.Provider, err)
+	}
+	var entries []map[string]json.RawMessage
+	if failed || !complete || json.Unmarshal(items, &entries) != nil || len(entries) == 0 {
+		return nil, fmt.Errorf("%s did not export a complete native context", src.Provider)
+	}
+	for _, entry := range entries {
+		if len(entry) == 0 {
+			return nil, fmt.Errorf("%s returned an empty post-compaction item", src.Provider)
+		}
+	}
+	return items, nil
+}

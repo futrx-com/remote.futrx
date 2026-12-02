@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"os"
 	"path"
 	"strings"
@@ -152,12 +153,15 @@ func WithHarnessPolicy(policy HarnessPolicy) Option {
 	}
 }
 
+func WithCompactionService(s *compaction.Service) Option {
+	return func(p *Service) { p.compactions = s }
+}
 func WithConversationRuntime(runtime servicechat.ConversationRuntime) Option {
 	return func(service *Service) { service.conversationRuntime = runtime }
 }
 
 type Service struct {
-	contextWindows      contextWindows
+	compactions         *compaction.Service
 	conversationRuntime servicechat.ConversationRuntime
 	accountAccess       AccountAccess
 	store               servicechat.Repository
@@ -200,6 +204,9 @@ func New(
 		if option != nil {
 			option(service)
 		}
+	}
+	if service.compactions == nil {
+		service.compactions = compaction.New(compaction.Dependencies{Providers: harnesses, Accounts: service.accountAccess, Progress: hub, Projects: projects})
 	}
 	return service
 }
@@ -491,6 +498,7 @@ func (rnr *Service) runPromptAs(
 	}
 
 	attempt := providerAttempt{
+		handoff:  rnr.compactions.NewHandoff(rnr.handoffUsage(ledger)),
 		provider: provider,
 		input:    input,
 		meta:     meta,
@@ -522,13 +530,10 @@ func (rnr *Service) runPromptAs(
 
 	err = rnr.runAttempt(ctx, &attempt, prepared, emit)
 	for {
-		overflow := errors.Is(err, harness.ErrContextLimit) && !attempt.overflow && prepared.Source != nil
+		overflow := attempt.handoff.RetryAfterOverflow(err)
 		missing := (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)) && attempt.request.ResumeID != ""
 		if !overflow && !missing {
 			break
-		}
-		if overflow {
-			attempt.overflow = true
 		}
 		_, _ = rnr.store.Update(ctx, id, func(m *ChatMeta) {
 			clearSessionIDForProvider(m, providerID)
