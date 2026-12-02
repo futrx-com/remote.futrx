@@ -49,6 +49,10 @@ func (p *Provider) ID() harness.ProviderID {
 }
 
 func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	if req.RequireAccountHome {
+		// MiniMax uses one project-wide CLI home for all saved accounts.
+		return harness.ErrUnverifiedSession
+	}
 	req.Provider = harness.ProviderMiniMax
 	if p.apiKeys == nil {
 		return ErrMiniMaxAPIKeyMissing

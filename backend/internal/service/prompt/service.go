@@ -459,6 +459,7 @@ func (rnr *Service) runPromptAs(
 			AllowNativeFork: rnr.harnessPolicy == nil || descriptor.Features.Sessions.Fork,
 		})
 		if err != nil {
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
 			return err
 		}
 		resumeID = prepared.ResumeID
@@ -521,7 +522,10 @@ func (rnr *Service) runPromptAs(
 	}
 
 	err = rnr.runAttempt(ctx, attempt, prepared, emit)
-	if (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable) || errors.Is(err, errHandoffNeedsFreshSession)) && resumeID != "" {
+	missingSession := errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)
+	if prepared.ImportedTurn != nil && missingSession {
+		err = harness.ErrUnverifiedSession
+	} else if prepared.ImportedTurn == nil && (missingSession || errors.Is(err, errHandoffNeedsFreshSession)) && resumeID != "" {
 		_, _ = rnr.store.Update(ctx, id, func(m *ChatMeta) {
 			clearSessionIDForProvider(m, providerID)
 			m.ForkPending = false
