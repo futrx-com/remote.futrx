@@ -21,6 +21,13 @@ test("stops activity when the turn ends or a visible thinking part takes over", 
   assert.equal(showTurnActivity("streaming", [{ type: "error", message: "failed", t: 3 }], false), false);
 });
 
+test("shows a live handoff after reconnect even if the transcript ends on a completed turn", () => {
+  const handoff = { from: "codex", to: "claude" };
+  assert.equal(showTurnActivity("streaming", [completed], false, handoff), true);
+  assert.equal(showTurnActivity("ready", [completed], false, handoff), false);
+  assert.equal(showTurnActivity("streaming", [completed], false, null), false);
+});
+
 test("hides routine and interrupted provider status rows while retaining failures", () => {
   assert.equal(hasVisibleAssistantContent(running), false);
   assert.equal(showTerminalTurnStatus("completed"), false);

@@ -56,6 +56,11 @@ type SkillRef struct {
 	Source   string   `json:"source,omitempty"`
 }
 
+type HandoffCompaction struct {
+	From Provider `json:"from"`
+	To   Provider `json:"to"`
+}
+
 type Event struct {
 	Seq    int64  `json:"seq,omitempty"`
 	T      int64  `json:"t"`
@@ -90,9 +95,10 @@ type Event struct {
 	Message              string          `json:"message,omitempty"`
 	// NotificationSummary is transient notification metadata. It is neither
 	// written to the event log nor exposed in the chat event wire format.
-	NotificationSummary string `json:"-"`
-	Running             bool   `json:"running,omitempty"`
-	HistoryVersion      string `json:"historyVersion,omitempty"`
+	NotificationSummary string             `json:"-"`
+	Running             bool               `json:"running,omitempty"`
+	Handoff             *HandoffCompaction `json:"handoff,omitempty"`
+	HistoryVersion      string             `json:"historyVersion,omitempty"`
 	// ScheduledTaskID marks events produced by a scheduled run rather than an
 	// interactive one, so consumers can tell "your turn finished" from "a task
 	// ran while you were away".

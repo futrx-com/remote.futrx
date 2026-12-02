@@ -70,6 +70,8 @@ func (s *Service) compactSource(ctx context.Context, dst harness.RunRequest, src
 	ledger.runID, ledger.model = newLedgerRunID(), req.Model
 	var summary strings.Builder
 	var complete, failed bool
+	finishHandoff := s.hub.BeginHandoffCompaction(ledger.chatID, src.Provider, dst.Provider)
+	defer finishHandoff()
 	err := compactor.CompactNative(ctx, req, func(e harness.Event) {
 		e = withDefaultProvider(e, src.Provider)
 		if e.AccountID == "" {

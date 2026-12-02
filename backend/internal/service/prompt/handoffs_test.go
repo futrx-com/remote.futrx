@@ -148,6 +148,59 @@ func (f *handoffFixture) run(t *testing.T, provider harness.ProviderID, account,
 	}, func(ChatEvent) {})
 }
 
+func TestNativeHandoffPublishesTransientCompactionStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{{"success", nil}, {"failure", errors.New("compaction failed")}, {"interruption", context.Canceled}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newHandoffFixture(t)
+			if err := f.run(t, harness.ProviderCodex, "", "first"); err != nil {
+				t.Fatal(err)
+			}
+			hub := f.service.hub
+			sub, err := hub.Subscribe(context.Background(), f.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer sub.Close()
+			id, _ := hub.StartRun(f.id, func() {})
+			f.codex.summaryErr = tc.err
+			if err := f.run(t, harness.ProviderClaude, "", "next"); (err != nil) != (tc.err != nil) {
+				t.Fatalf("unexpected run result: %v", err)
+			}
+			hub.FinishRun(f.id, id)
+			sub.Close()
+			var snapshots []chat.Event
+			for ev := range sub.Events() {
+				if ev.Type == "sync" {
+					snapshots = append(snapshots, ev)
+				}
+			}
+			// Initial sync, run start, compaction start and end, then run end.
+			if len(snapshots) != 5 {
+				t.Fatalf("got %d snapshots", len(snapshots))
+			}
+			active, cleared := snapshots[2], snapshots[3]
+			if !active.Running || active.Handoff == nil || active.Handoff.From != harness.ProviderCodex || active.Handoff.To != harness.ProviderClaude {
+				t.Fatalf("missing active handoff: %+v", active)
+			}
+			if !cleared.Running || cleared.Handoff != nil || snapshots[4].Running {
+				t.Fatal("compaction status outlived the native operation")
+			}
+			events, err := f.store.ReadEvents(context.Background(), f.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, ev := range events {
+				if ev.Handoff != nil {
+					t.Fatal("persisted live handoff status")
+				}
+			}
+		})
+	}
+}
+
 func TestHandoffCompactsNativeGiverAndResumesReturningReceiver(t *testing.T) {
 	f := newHandoffFixture(t)
 	for _, step := range []struct {
