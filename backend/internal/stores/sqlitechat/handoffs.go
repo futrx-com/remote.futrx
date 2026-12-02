@@ -21,6 +21,7 @@ type sessionState struct {
 	ForkFromSessionID    string `json:"forkFromSessionId,omitempty"`
 	HistoryThroughSeq    int64  `json:"historyThroughSeq"`
 	State                string `json:"state"`
+	BeforeHandoff        string `json:"beforeHandoff,omitempty"`
 	RunID                string `json:"runId,omitempty"`
 	DeliveryMethod       string `json:"deliveryMethod,omitempty"`
 }
@@ -83,13 +84,11 @@ func (s *Store) PrepareRun(ctx context.Context, input chat.RunPreparation) (chat
 	if err != nil {
 		return chat.PreparedRun{}, err
 	}
+	if prepared.Source != nil {
+		return prepared, nil
+	}
 	events, err := readPortableHistoryRange(ctx, s.db, prepared.History.BranchID, prepared.History.AfterSeq, prepared.History.ThroughSeq)
 	prepared.History.Records = chat.ConversationRecords(events)
-	if err == nil && len(prepared.History.Records) > 0 && prepared.History.AfterSeq > 0 && prepared.ContextTokens == 0 {
-		var prefix []chat.Event
-		prefix, err = readPortableHistoryRange(ctx, s.db, prepared.History.BranchID, 0, prepared.History.AfterSeq)
-		prepared.RetainedRecords = chat.ConversationRecords(prefix)
-	}
 	if err != nil {
 		finishErr := s.FinishRun(context.WithoutCancel(ctx), prepared.RunReference, chat.RunOutcome{Status: "failed"})
 		return chat.PreparedRun{}, errors.Join(err, finishErr)
@@ -118,6 +117,9 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 	}
 	key := sessionKey(input.Provider, input.AccountID)
 	session, exists := sessions[key]
+	if input.RestoreCheckpoint {
+		session, exists = sessionState{}, false
+	}
 	var checkpoint string
 	var imported *chat.ImportedTurn
 	if !exists && input.AllowNativeFork && !input.ForceFresh {
@@ -127,7 +129,7 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 		if err = tx.QueryRowContext(ctx, "SELECT parent_branch_id FROM branches WHERE id=?", branch).Scan(&parent); err != nil {
 			return chat.PreparedRun{}, err
 		}
-		if parent.Valid {
+		if parent.Valid || input.RestoreCheckpoint {
 			var saved nativeCheckpoint
 			saved, err = retainedNativeCheckpoint(ctx, tx, branch, tail, input.Provider, input.AccountID)
 			if err != nil {
@@ -165,11 +167,37 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 	prepared := chat.PreparedRun{
 		RunReference:         chat.RunReference{ChatID: input.ChatID, BranchID: branch, RunID: input.RunID, Provider: input.Provider, AccountID: input.AccountID},
 		ImportedTurn:         imported,
-		ContextTokens:        session.ContextTokens,
 		ResumeID:             session.NativeSessionID,
+		ContextTokens:        session.ContextTokens,
 		NativeCheckpoint:     checkpoint,
 		NativeConversationID: session.NativeConversationID,
 		History:              conversation.History{BranchID: branch, AfterSeq: session.HistoryThroughSeq, ThroughSeq: tail},
+	}
+	prepared.Source, err = handoffSource(ctx, tx, prepared, sessions)
+	if err != nil {
+		return chat.PreparedRun{}, err
+	}
+	if prepared.Source != nil && prepared.History.AfterSeq > 0 {
+		// Verify the first user input after the receiver's bookmark before eliding
+		// a history envelope embedded in the giver's native session.
+		var first chat.Event
+		var raw []byte
+		err = tx.QueryRowContext(ctx, lineageSQL+`SELECT e.payload_json FROM lineage l JOIN events e ON e.branch_id=l.id
+            WHERE e.seq<=l.max_seq AND e.seq>? AND e.event_type='user' ORDER BY e.seq LIMIT 1`, branch, tail, prepared.History.AfterSeq).Scan(&raw)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return chat.PreparedRun{}, err
+		}
+		if err == nil {
+			if err = json.Unmarshal(raw, &first); err != nil {
+				return chat.PreparedRun{}, err
+			}
+			if first.Provider == prepared.Source.Provider && first.AccountID == prepared.Source.AccountID {
+				prepared.FirstUnseenPrompt = first.Text
+			}
+		}
+	}
+	if prepared.Source != nil {
+		session.BeforeHandoff = session.State
 	}
 	session.State, session.RunID, session.DeliveryMethod = "pending", input.RunID, ""
 	sessions[key] = session
@@ -205,11 +233,15 @@ func (s *Store) updateRunSession(ctx context.Context, run chat.RunReference, upd
 	if err = update(tx, &session, tail); err != nil {
 		return false, err
 	}
-	if session.Recovering && session.State == "ready" {
+	if session.Recovering && sessions[key].State == "accepted" && session.State == "ready" {
 		delete(sessions, sessionKey(run.Provider, ""))
 		session.Recovering = false
 	}
-	sessions[key] = session
+	if session == (sessionState{}) {
+		delete(sessions, key)
+	} else {
+		sessions[key] = session
+	}
 	if err = writeSessionsTx(ctx, tx, run.ChatID, sessions); err != nil {
 		return false, err
 	}
@@ -259,6 +291,18 @@ func (s *Store) AcceptRunInput(ctx context.Context, run chat.RunReference, evide
 
 func (s *Store) FinishRun(ctx context.Context, run chat.RunReference, outcome chat.RunOutcome) error {
 	_, err := s.updateRunSession(ctx, run, func(tx *sql.Tx, session *sessionState, tail int64) error {
+		// A failed export never contacted the receiver. Preserve its safe bookmark,
+		// or let a new branch inherit its checkpoint again on retry.
+		if session.State == "pending" && session.BeforeHandoff != "" && session.DeliveryMethod == "" {
+			if session.ForkFromSessionID != "" {
+				*session = sessionState{}
+			} else {
+				session.State = session.BeforeHandoff
+				session.BeforeHandoff, session.RunID = "", ""
+			}
+			return nil
+		}
+		session.BeforeHandoff = ""
 		if outcome.NativeSessionID != "" {
 			session.NativeSessionID = outcome.NativeSessionID
 		}
@@ -300,4 +344,98 @@ func readPortableHistoryRange(ctx context.Context, q sqlQuerier, branch string, 
 	}
 	defer rows.Close()
 	return decodeEventRows(rows)
+}
+
+// Resolve only provenance and the native boundary. A switch never needs to
+// decode tool outputs or replay the full event range to discover its giver.
+func handoffSource(ctx context.Context, q sqlQuerier, run chat.PreparedRun, sessions map[string]sessionState) (*chat.NativeSource, error) {
+	h := run.History
+	if h.AfterSeq == h.ThroughSeq {
+		return nil, nil
+	}
+	var seq int64
+	var src chat.NativeSource
+	var userProvider chat.Provider
+	var userAccount, userModel string
+	err := q.QueryRowContext(ctx, lineageSQL+`
+ , last_output AS (
+   SELECT e.branch_id, e.seq FROM lineage l JOIN events e ON e.branch_id=l.id
+   WHERE e.seq<=l.max_seq AND e.seq>? AND e.event_type IN ('assistant_text','tool_use_start','tool_use_end')
+   ORDER BY e.seq DESC LIMIT 1
+ ), last_user AS (
+   SELECT e.branch_id, e.seq FROM lineage l JOIN events e ON e.branch_id=l.id
+   WHERE e.seq<=l.max_seq AND e.seq<=(SELECT seq FROM last_output) AND e.event_type='user'
+   ORDER BY e.seq DESC LIMIT 1
+ )
+ SELECT o.seq,
+  coalesce(json_extract(o.sender_fields,'$.provider'),json_extract(o.payload_json,'$.provider'),''),
+  coalesce(json_extract(o.sender_fields,'$.accountId'),json_extract(o.payload_json,'$.accountId'),''),
+  coalesce(json_extract(u.sender_fields,'$.provider'),json_extract(u.payload_json,'$.provider'),''),
+  coalesce(json_extract(u.sender_fields,'$.accountId'),json_extract(u.payload_json,'$.accountId'),''),
+  coalesce(json_extract(u.sender_fields,'$.model'),json_extract(u.payload_json,'$.model'),'')
+ FROM last_output JOIN events o USING(branch_id,seq)
+ LEFT JOIN last_user ON true LEFT JOIN events u ON u.branch_id=last_user.branch_id AND u.seq=last_user.seq`, h.BranchID, h.ThroughSeq, h.AfterSeq).Scan(
+		&seq, &src.Provider, &src.AccountID, &userProvider, &userAccount, &userModel)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if src.Provider == "" {
+		src.Provider = userProvider
+	}
+	if src.Provider == userProvider {
+		if src.AccountID == "" {
+			src.AccountID = userAccount
+		}
+		if src.AccountID == userAccount {
+			src.Model = userModel
+		}
+	}
+	if src.Provider == "" {
+		// Old event logs may have no sender fields. The migration explicitly
+		// assigned their imported prefix to one session. Use that association
+		// only when one saved mapping covers this boundary.
+		for key, state := range sessions {
+			if state.NativeSessionID == "" || state.HistoryThroughSeq < seq || state.HistoryThroughSeq > h.ThroughSeq {
+				continue
+			}
+			var owner [2]string
+			if err = json.Unmarshal([]byte(key), &owner); err != nil {
+				return nil, err
+			}
+			if src.Provider != "" {
+				return nil, errors.New("multiple native sessions cover unattributed history")
+			}
+			src.Provider, src.AccountID = chat.Provider(owner[0]), owner[1]
+		}
+		if src.Provider == "" {
+			// Pre-bookmark, single-harness chats can still recover their own visible history.
+			meta, _, err := readMeta(ctx, q, run.ChatID)
+			if err != nil {
+				return nil, err
+			}
+			if len(meta.Sessions) == 1 && meta.SessionID(run.Provider) != "" && meta.AccountID == run.AccountID {
+				return nil, nil
+			}
+			return nil, errors.New("cannot identify the native giver for the retained conversation")
+		}
+	}
+	if src.Provider == run.Provider && src.AccountID == run.AccountID {
+		return nil, nil
+	}
+	saved, err := retainedNativeCheckpoint(ctx, q, h.BranchID, h.ThroughSeq, src.Provider, src.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	if saved.ThroughSeq >= seq {
+		src.SessionID, src.ConversationID, src.Checkpoint = saved.SessionID, saved.ConversationID, saved.Cursor
+	} else if session := sessions[sessionKey(src.Provider, src.AccountID)]; (session.State == "ready" || session.State == "legacy_assumed") && session.RunID == "" && session.HistoryThroughSeq >= seq && session.HistoryThroughSeq <= h.ThroughSeq {
+		src.SessionID, src.ConversationID = session.NativeSessionID, session.NativeConversationID
+		if src.ConversationID == "" {
+			src.ConversationID = string(run.ChatID)
+		}
+	}
+	return &src, nil
 }

@@ -34,6 +34,7 @@ type room struct {
 
 type runState struct {
 	id              uint64
+	handoff         *servicechat.HandoffCompaction
 	cancel          context.CancelFunc
 	cancelRequested bool
 }
@@ -120,12 +121,9 @@ func (h *Hub) SubscribeAfter(
 	for _, ev := range replay {
 		sub.events <- ev
 	}
-	sub.events <- servicechat.Event{
-		T:              time.Now().UnixMilli(),
-		Type:           "sync",
-		Running:        r.running != nil,
-		HistoryVersion: historyVersion,
-	}
+	snapshot := r.syncEventLocked()
+	snapshot.HistoryVersion = historyVersion
+	sub.events <- snapshot
 	r.subs[sub] = struct{}{}
 	return sub, nil
 }
@@ -226,6 +224,36 @@ func (r *room) broadcastLocked(ev servicechat.Event) {
 	}
 }
 
+func (r *room) syncEventLocked() servicechat.Event {
+	ev := servicechat.Event{T: time.Now().UnixMilli(), Type: "sync", Running: r.running != nil}
+	if r.running != nil {
+		ev.Handoff = r.running.handoff
+	}
+	return ev
+}
+
+// BeginHandoffCompaction publishes the native operation to current and reconnecting clients.
+func (h *Hub) BeginHandoffCompaction(chatID servicechat.ID, from, to servicechat.Provider) func() {
+	r := h.room(chatID)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	run := r.running
+	if run == nil {
+		return func() {}
+	}
+	handoff := &servicechat.HandoffCompaction{From: from, To: to}
+	run.handoff = handoff
+	r.broadcastLocked(r.syncEventLocked())
+	return func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.running == run && run.handoff == handoff {
+			run.handoff = nil
+			r.broadcastLocked(r.syncEventLocked())
+		}
+	}
+}
+
 func (h *Hub) StartRun(chatID servicechat.ID, cancel context.CancelFunc) (uint64, bool) {
 	r := h.room(chatID)
 	r.lifecycleMu.Lock()
@@ -239,11 +267,7 @@ func (h *Hub) StartRun(chatID servicechat.ID, cancel context.CancelFunc) (uint64
 	r.persistenceErr = nil
 	id := r.nextRun
 	r.running = &runState{id: id, cancel: cancel}
-	r.broadcastLocked(servicechat.Event{
-		T:       time.Now().UnixMilli(),
-		Type:    "sync",
-		Running: true,
-	})
+	r.broadcastLocked(r.syncEventLocked())
 	r.mu.Unlock()
 	h.publishRunning(chatID, true)
 	return id, true
@@ -269,10 +293,7 @@ func (h *Hub) FinishRun(chatID servicechat.ID, runID uint64) {
 	changed := false
 	if r.running != nil && r.running.id == runID {
 		r.running = nil
-		r.broadcastLocked(servicechat.Event{
-			T:    time.Now().UnixMilli(),
-			Type: "sync",
-		})
+		r.broadcastLocked(r.syncEventLocked())
 		changed = true
 	}
 	r.mu.Unlock()

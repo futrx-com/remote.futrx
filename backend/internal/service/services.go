@@ -7,8 +7,8 @@ import (
 	"log"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
-
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/smtp"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
@@ -36,7 +36,6 @@ import (
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/service/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
-
 	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 )
 
@@ -321,7 +320,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
 	)
-	promptOptions = append(promptOptions, prompt.WithHandoffBudgets(harnessCapabilities))
+	promptOptions = append(promptOptions, prompt.WithCompactionService(compaction.New(compaction.Dependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
 	promptService := prompt.New(
 		chats,
 		deps.TmuxClient,

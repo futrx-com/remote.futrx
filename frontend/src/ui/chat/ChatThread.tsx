@@ -1,5 +1,5 @@
 import type { ComponentChildren, RefObject } from "preact";
-import type { ChatMeta, ChatStatus } from "../../models/chat";
+import type { ChatMeta, ChatStatus, HandoffCompaction } from "../../models/chat";
 import type { ChatMessageBlock, HydratedTextPart } from "../../models/chatMessage";
 import type { ChatFind } from "../../state/hooks/chat/useChatFind";
 import { ChatComposer, type ChatComposerProps } from "./composer/ChatComposer";
@@ -18,6 +18,7 @@ export function ChatThread({
   loadingOlder,
   status,
   locallyStartedTurn,
+  handoff,
   error,
   composer,
   showJump,
@@ -47,6 +48,7 @@ export function ChatThread({
   loadingOlder: boolean;
   status: ChatStatus;
   locallyStartedTurn: boolean;
+  handoff: HandoffCompaction | null;
   error: string | null;
   composer: ChatComposerProps;
   showJump: boolean;
@@ -90,6 +92,7 @@ export function ChatThread({
           <MessageList
             status={status}
             locallyStartedTurn={locallyStartedTurn}
+            handoff={handoff}
             streamingPresentation={streamingPresentation}
             blocks={blocks}
             hydratedTextPart={hydratedTextPart}

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
@@ -201,4 +202,11 @@ func newLedgerRunID() string {
 		return strconv.FormatInt(time.Now().UnixNano(), 16)
 	}
 	return hex.EncodeToString(raw[:])
+}
+
+func (s *Service) handoffUsage(ledger ledgerRun) compaction.Usage {
+	return func(ctx context.Context, src servicechat.NativeSource) func(harness.Event) {
+		ledger.runID, ledger.model = newLedgerRunID(), src.Model
+		return func(event harness.Event) { s.recordQuota(ctx, event); s.recordRunUsage(ctx, ledger, event) }
+	}
 }

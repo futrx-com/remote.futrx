@@ -92,10 +92,11 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		req.Provider = harness.ProviderClaude
 	}
 
-	cmd, containerName, err := p.buildCmdForAccount(ctx, req, p.args(req), emit, run)
+	target, binary, err := p.prepareCommand(ctx, req, emit, run)
 	if err != nil {
 		return err
 	}
+	containerName := target.ContainerName()
 	if req.RequireAccountHome {
 		if err := harnessruntime.VerifyAccountSession(ctx, req.Provider, req.ResumeID, containerName, run.hostHome, run.containerHome); err != nil {
 			return err
@@ -117,12 +118,14 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		}
 		emit(event)
 	}
-	err = harnessruntime.RunProcess(ctx, cmd, p.Parser(req), runEmit, harnessruntime.ProcessOptions{
-		Name:           "claude",
-		LogID:          req.ConversationID,
-		Provider:       harness.ProviderClaude,
-		ConversationID: req.ConversationID,
-	})
+	opts := harnessruntime.ProcessOptions{Name: "claude", LogID: req.ConversationID, Provider: req.Provider, ConversationID: req.ConversationID}
+	if req.ExportsContext() {
+		err = exportClaudeContext(ctx, target, binary, req, p.args(req), runEmit, opts)
+	} else {
+		cmd := target.Command(ctx, binary, p.args(req)...)
+		cmd.Stdin = strings.NewReader(req.Prompt)
+		err = harnessruntime.RunProcess(ctx, cmd, p.Parser(req), runEmit, opts)
+	}
 	if !inputStarted && (missingCheckpoint || isUnavailableCheckpointMessage(harnessruntime.ErrorStderr(err), req.NativeCheckpoint)) {
 		return fmt.Errorf("%w: Claude cannot fork at the selected message", harness.ErrNativeCheckpointUnavailable)
 	}

@@ -151,9 +151,7 @@ func (c *Service) List(ctx context.Context, query ListQuery) ([]harness.Capabili
 	return c.listScope(ctx, containerName, flightKey, scope, query.Refresh)
 }
 
-// HandoffBudget reads the same cached catalog as the model selector. The
-// runner has already authorized the chat and resolves its container itself.
-func (c *Service) HandoffBudget(ctx context.Context, projectID, container string, provider harness.ProviderID, model string) (int, error) {
+func (c *Service) ContextWindow(ctx context.Context, projectID, container string, provider harness.ProviderID, model string) (int, error) {
 	scope, key := harnessmodule.ScopeHost, "host"
 	if projectID != "" {
 		if container == "" {
@@ -169,12 +167,12 @@ func (c *Service) HandoffBudget(ctx context.Context, projectID, container string
 		if caps.Provider == provider {
 			for _, m := range caps.Models {
 				if m.ID == model {
-					return m.HandoffInputTokens, nil
+					return m.ContextWindowTokens, nil
 				}
 			}
 		}
 	}
-	return harness.HandoffBudgetTokens(0), nil
+	return 0, nil
 }
 
 func (c *Service) listScope(ctx context.Context, containerName, flightKey string, scope harnessmodule.ExecutionScope, refresh bool) ([]harness.Capabilities, error) {
@@ -211,9 +209,6 @@ func (c *Service) listScope(ctx context.Context, containerName, flightKey string
 				)
 				caps.Provider = provider.ID()
 				c.decorate(&caps)
-				for i, m := range caps.Models {
-					caps.Models[i].HandoffInputTokens = harness.HandoffBudgetTokens(m.ContextWindowTokens)
-				}
 				if caps.Source == "" {
 					caps.Source = harness.CapabilitySourceFallback
 				}

@@ -17,8 +17,12 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 			ServiceName:    "remote-futrx",
 		},
 	}
-	if req.SummaryOnly {
-		request.Params.Ephemeral = true
+	if req.ExportsContext() {
+		if req.ContextOperation == harness.CompactContext {
+			request.Params.ModelProvider = compactModelProvider(req.Provider)
+		}
+		request.Params.ExcludeTurns = true
+		request.Params.DeferGoalContinuation = true
 	}
 	if cwd := strings.TrimSpace(req.Cwd); cwd != "" {
 		request.Params.Cwd = cwd

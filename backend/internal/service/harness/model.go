@@ -105,11 +105,18 @@ type NativeEnvelope struct {
 	Payload       json.RawMessage `json:"payload,omitempty"`
 }
 
+// ContextOperation is empty for normal prompts.
+type ContextOperation string
+
+const (
+	ReadContext    ContextOperation = "read"
+	CompactContext ContextOperation = "compact"
+)
+
 // RunRequest is provider-neutral. Provider adapters translate it into the
 // concrete CLI flags and runtime setup required by Claude Code, Codex, etc.
 type RunRequest struct {
-	// SummaryOnly requests a separate, restricted turn producing portable handoff text.
-	SummaryOnly bool
+	ContextOperation ContextOperation
 	// TrackInputAcceptance asks the adapter for evidence the native run consumed input.
 	TrackInputAcceptance bool
 	// RequireAccountHome permits a resume only inside the selected account's isolated CLI home.
@@ -143,6 +150,8 @@ type RunRequest struct {
 	// requests while the provider turn remains active.
 	InteractionResponses <-chan InteractionResponse
 }
+
+func (r RunRequest) ExportsContext() bool { return r.ContextOperation != "" }
 
 // Event is the normalized backend event shape emitted by headless harness
 // providers. Transport-specific chat events are derived from this at the edge.
@@ -200,3 +209,5 @@ type Provider interface {
 	CapabilityProvider
 	Run(ctx context.Context, req RunRequest, emit func(Event)) error
 }
+
+var ErrContextLimit = errors.New("recipient rejected the handoff because its context window is full")

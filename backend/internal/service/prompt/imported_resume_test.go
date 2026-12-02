@@ -128,23 +128,15 @@ func TestRecoverAlreadyRewoundImport(t *testing.T) {
 	}
 }
 
-func TestSameProviderFreshHistoryFitsTransport(t *testing.T) {
+func TestOversizedFreshHistoryNeedsANativeSource(t *testing.T) {
 	f := newHandoffFixture(t)
-	f.service.handoffBudgets = fixedBudgets{harness.ProviderCodex: 2_000_000}
-	// A long repeated string can fit a model's token budget while exceeding the wire limit.
-	if _, err := f.store.AppendEvent(context.Background(), f.id, chat.Event{Type: "tool_use_end", Provider: harness.ProviderCodex, Output: strings.Repeat("a", (1<<20)+1)}); err != nil {
+	// With no retained CLI session there is nothing to compact natively.
+	if _, err := f.store.AppendEvent(context.Background(), f.id, chat.Event{Type: "tool_use_end", Provider: harness.ProviderCodex, AccountID: "owner", Output: strings.Repeat("a", (1<<20)+1)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.run(t, harness.ProviderCodex, "owner", "continue"); err != nil {
-		t.Fatal(err)
-	}
-	if len(f.codex.summaries) < 2 || len(f.codex.requests) != 1 || !strings.Contains(f.codex.requests[0].Prompt, "portable summary") {
-		t.Fatal("oversized same-provider replay did not compact")
-	}
-	for _, r := range f.codex.summaries {
-		if len(r.Prompt) > 1<<20 || r.AccountID != "owner" {
-			t.Fatal("invalid summary request")
-		}
+	err := f.run(t, harness.ProviderCodex, "owner", "continue")
+	if !errors.Is(err, harness.ErrPromptTransportLimit) || len(f.codex.requests) != 0 || len(f.codex.exports) != 0 {
+		t.Fatalf("oversized history sent without a native source: %v", err)
 	}
 }
 

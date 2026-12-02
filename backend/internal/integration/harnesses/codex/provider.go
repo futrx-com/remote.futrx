@@ -3,6 +3,7 @@ package codex
 import (
 	"context"
 	"log"
+	"path/filepath"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codexharness"
@@ -94,7 +95,21 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 			return err
 		}
 	}
-	err = codexharness.Run(ctx, cmd, req, "Codex", emit)
+	if req.ExportsContext() {
+		home := filepath.Dir(codexCredentialPath())
+		if containerName != "" {
+			home = containerCodexDir
+		}
+		if run != nil {
+			home = run.hostHome
+			if containerName != "" {
+				home = run.containerHome
+			}
+		}
+		err = codexharness.ExportContext(ctx, cmd, req, "Codex", emit, containerName, home)
+	} else {
+		err = codexharness.Run(ctx, cmd, req, "Codex", emit)
+	}
 	// An isolated account run refreshes only its private home. Pull that exact
 	// home back from a project container, then offer it to the matching vault
 	// record without changing another chat's credential files.

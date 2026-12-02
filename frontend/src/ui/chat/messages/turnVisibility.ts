@@ -1,4 +1,4 @@
-import type { ChatStatus } from "../../../models/chat";
+import type { ChatStatus, HandoffCompaction } from "../../../models/chat";
 import type { AssistantMessageBlock, ChatMessageBlock } from "../../../models/chatMessage";
 
 export function showTerminalTurnStatus(status: string): boolean {
@@ -13,9 +13,10 @@ export function showTurnActivity(
   status: ChatStatus,
   blocks: ChatMessageBlock[],
   locallyStartedTurn: boolean,
+  handoff: HandoffCompaction | null = null,
 ): boolean {
   if (status !== "streaming") return false;
-  if (locallyStartedTurn) return true;
+  if (handoff || locallyStartedTurn) return true;
   const last = blocks.at(-1);
   if (!last || last.type === "user") return true;
   if (last.type !== "assistant" || last.isComplete) return false;

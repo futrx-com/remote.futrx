@@ -441,6 +441,14 @@ func TestMigrationPersistsSenderFieldsForHandoff(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if src := prepared.Source; src == nil || src.Provider != "kimi" || src.AccountID != "other" || src.Model != "" || src.SessionID != "" || len(prepared.History.Records) != 0 {
+				t.Fatalf("cross-provider handoff used incorrect provenance: %+v", src)
+			}
+			// The giver's own recovery path still reads migrated portable rows.
+			prepared, err = store.PrepareRun(ctx, servicechat.RunPreparation{ChatID: id, RunID: "recover", Provider: "kimi", AccountID: "other"})
+			if err != nil {
+				t.Fatal(err)
+			}
 			records := prepared.History.Records
 			if len(records) != 5 || records[0].Provider != "claude" || records[0].AccountID != "alice" || records[0].Model != "a" ||
 				records[1].Provider != "claude" || records[1].AccountID != "alice" || records[2].Provider != "kimi" ||

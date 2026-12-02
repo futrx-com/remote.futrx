@@ -25,6 +25,7 @@ func forkHandoffFixture(t *testing.T, f *handoffFixture) chat.ID {
 func TestNativeRewindUsesRetainedCheckpointAndMissingHarnessHistory(t *testing.T) {
 	f := newHandoffFixture(t)
 	f.claude.nativeCheckpoints = true
+	f.codex.nativeCheckpoints = true
 	for _, step := range []struct {
 		provider harness.ProviderID
 		text     string
@@ -53,7 +54,7 @@ func TestNativeRewindUsesRetainedCheckpointAndMissingHarnessHistory(t *testing.T
 	if !req.Fork || req.NativeCheckpoint != "claude-turn-1" || req.ResumeID != "claude-native-1" || req.NativeConversationID != string(f.id) {
 		t.Fatalf("wrong native rewind: %+v", req)
 	}
-	if strings.Contains(req.Prompt, "retained Claude turn") || strings.Contains(req.Prompt, "discarded Claude turn") || !strings.Contains(req.Prompt, "retained Codex turn") || strings.Count(req.Prompt, "replacement turn") != 1 {
+	if strings.Contains(req.Prompt, "retained Claude turn") || strings.Contains(req.Prompt, "discarded Claude turn") || !strings.Contains(req.Prompt, "codex native history") || f.codex.exports[len(f.codex.exports)-1].NativeCheckpoint != "codex-turn-1" || strings.Count(req.Prompt, "replacement turn") != 1 {
 		t.Fatalf("wrong suffix: %s", req.Prompt)
 	}
 	if err = f.run(t, harness.ProviderClaude, "account-a", "continue branch"); err != nil {

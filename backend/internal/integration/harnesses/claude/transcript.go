@@ -1,0 +1,184 @@
+package claude
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
+)
+
+type retainedSegment struct {
+	AnchorUUID, HeadUUID, TailUUID string
+	UUIDs                          []string
+}
+type claudeRecord struct {
+	Type, Subtype, UUID, TeamName string
+	Parent                        json.RawMessage `json:"parentUuid"`
+	IsSidechain                   bool
+	CompactMetadata               struct {
+		Trigger                             string
+		PreservedMessages, PreservedSegment *retainedSegment
+	}
+}
+type claudeChain struct {
+	parents    map[string]string
+	rows       map[string]json.RawMessage
+	boundaries map[string]claudeRecord
+}
+
+func (c claudeChain) walk(start, stop string) ([]string, error) {
+	var keys []string
+	seen := map[string]bool{}
+	for key := start; key != stop; {
+		parent, ok := c.parents[key]
+		if !ok || seen[key] {
+			return nil, errors.New("broken Claude transcript ancestry")
+		}
+		keys = append(keys, key)
+		seen[key] = true
+		key = parent
+	}
+	return keys, nil
+}
+
+func (c claudeChain) preserve(segment *retainedSegment) error {
+	kept := segment.UUIDs
+	if kept == nil {
+		keys, err := c.walk(segment.TailUUID, segment.HeadUUID)
+		if err != nil {
+			return err
+		}
+		kept = append(keys, segment.HeadUUID)
+		slices.Reverse(kept)
+	}
+	if len(kept) == 0 || c.rows[segment.AnchorUUID] == nil {
+		return errors.New("incomplete Claude preserved segment")
+	}
+	seen := map[string]bool{segment.AnchorUUID: true}
+	for _, k := range kept {
+		if seen[k] || c.rows[k] == nil {
+			return errors.New("invalid preserved Claude message")
+		}
+		seen[k] = true
+	}
+	for k, parent := range c.parents {
+		if parent == segment.AnchorUUID && !seen[k] {
+			c.parents[k] = kept[len(kept)-1]
+		}
+	}
+	prev := segment.AnchorUUID
+	for _, k := range kept {
+		c.parents[k] = prev
+		prev = k
+	}
+	return nil
+}
+
+func activeClaudeContext(ctx context.Context, target harnessruntime.Target, path, through, boundary, summary string) ([]byte, error) {
+	c := claudeChain{map[string]string{}, map[string]json.RawMessage{}, map[string]claudeRecord{}}
+	var order []string
+	usedAsParent := map[string]bool{}
+	err := target.Lines(ctx, path, -1, func(line []byte) (bool, error) {
+		var r claudeRecord
+		if err := json.Unmarshal(line, &r); err != nil {
+			return false, err
+		}
+		if r.UUID == "" || r.Parent == nil || r.IsSidechain || r.TeamName != "" {
+			return false, nil
+		}
+		var parent string
+		if err := json.Unmarshal(r.Parent, &parent); err != nil {
+			return false, err
+		}
+		order = append(order, r.UUID)
+		usedAsParent[parent] = true
+		c.parents[r.UUID] = parent
+		c.rows[r.UUID] = line
+		if r.Subtype == "compact_boundary" {
+			c.boundaries[r.UUID] = r
+		}
+		return through != "" && through == r.UUID, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	leaf := through
+	if leaf == "" {
+		for i := len(order) - 1; i >= 0; i-- {
+			if !usedAsParent[order[i]] {
+				leaf = order[i]
+				break
+			}
+		}
+	}
+	if leaf == "" || c.rows[leaf] == nil {
+		return nil, errors.New("missing retained Claude turn")
+	}
+	key := leaf
+	seen := map[string]bool{}
+	for key != "" && c.boundaries[key].UUID == "" {
+		parent, ok := c.parents[key]
+		if !ok || seen[key] {
+			return nil, errors.New("broken Claude transcript ancestry")
+		}
+		seen[key] = true
+		key = parent
+	}
+	meta := c.boundaries[key].CompactMetadata
+	if boundary != "" && (key != boundary || meta.Trigger != "manual") {
+		return nil, errors.New("active Claude turn does not reach the manual compact boundary")
+	}
+	seg := meta.PreservedMessages
+	if seg == nil {
+		seg = meta.PreservedSegment
+	}
+	if seg != nil {
+		if err := c.preserve(seg); err != nil {
+			return nil, err
+		}
+	}
+	keys, err := c.walk(leaf, key)
+	if err != nil {
+		return nil, err
+	}
+	slices.Reverse(keys)
+	var rows []json.RawMessage
+	matched := summary == ""
+	for _, k := range keys {
+		var r struct {
+			Type             string
+			IsCompactSummary bool
+			Message          struct{ Content json.RawMessage }
+		}
+		if err := json.Unmarshal(c.rows[k], &r); err != nil {
+			return nil, err
+		}
+		if r.Type == "progress" {
+			continue
+		}
+		rows = append(rows, c.rows[k])
+		if r.IsCompactSummary && !matched {
+			var text string
+			if json.Unmarshal(r.Message.Content, &text) == nil {
+				matched = strings.Contains(text, summary)
+			} else {
+				var blocks []struct{ Text string }
+				if json.Unmarshal(r.Message.Content, &blocks) == nil {
+					for _, b := range blocks {
+						if strings.Contains(b.Text, summary) {
+							matched = true
+							break
+						}
+					}
+				}
+			}
+		}
+	}
+	if !matched || len(rows) == 0 {
+		return nil, errors.New("Claude retained history is missing its context or fresh summary")
+	}
+	return json.Marshal(rows)
+}

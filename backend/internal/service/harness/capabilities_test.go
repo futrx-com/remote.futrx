@@ -64,11 +64,3 @@ func TestWithAutoModelUsesProviderDefaultControls(t *testing.T) {
 		t.Fatalf("unexpected auto model: %+v", got[0])
 	}
 }
-
-func TestHandoffBudgetTokens(t *testing.T) {
-	for window, want := range map[int]int{1000: 750, 0: 4096, 1_000_000: 750_000, 4096: 3072} {
-		if got := HandoffBudgetTokens(window); got != want {
-			t.Errorf("window %d: got %d want %d", window, got, want)
-		}
-	}
-}
