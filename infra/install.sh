@@ -96,6 +96,23 @@ remote_receive_reexec_secrets() {
     FUTRX_INSTALL_REEXEC_HAS_SECRETS=1
 }
 
+# curl | bash has no sibling files. On existing hosts use the installed
+# check, or read it from main before handing off to an unguarded older ref.
+remote_check_bootstrap_space() {
+    local checkout="$1" check=infra/migrationcheck/check.py
+    [ -d "$checkout/data/chats" ] || return 0
+    if [ -f "$checkout/$check" ]; then
+        python3 "$checkout/$check" "$checkout/data"
+    else
+        git -C "$checkout" fetch --quiet --no-tags origin "${BOOTSTRAP_REF:-main}" || return 1
+        if [ -n "$BOOTSTRAP_REF" ] && ! git -C "$checkout" cat-file -e "FETCH_HEAD:$check" 2>/dev/null; then
+            # An explicitly requested historical release may predate the check.
+            git -C "$checkout" fetch --quiet --no-tags origin main || return 1
+        fi
+        git -C "$checkout" show "FETCH_HEAD:$check" | python3 - "$checkout/data"
+    fi
+}
+
 remote_self_bootstrap() {
 # ───────────────── self-bootstrap (curl|bash mode) ─────────────────
 # When piped from curl, BASH_SOURCE points at /dev/stdin and there are no
@@ -144,6 +161,7 @@ if [ -z "$INFRA_DIR_PROBE" ] || [ ! -d "${INFRA_DIR_PROBE}/steps" ]; then
             exit 1
         fi
         if [ ! -e "$TARGET" ] || { [ -d "$TARGET" ] && [ -z "$(ls -A "$TARGET" 2>/dev/null)" ]; }; then
+            remote_check_bootstrap_space "$LEGACY_TARGET"
             echo "==> bootstrapping from legacy checkout at $LEGACY_TARGET"
             if [ -n "$BOOTSTRAP_REF" ]; then
                 git -C "$LEGACY_TARGET" fetch --quiet --depth=1 origin "$BOOTSTRAP_REF"
@@ -194,6 +212,7 @@ if [ -z "$INFRA_DIR_PROBE" ] || [ ! -d "${INFRA_DIR_PROBE}/steps" ]; then
             git -C "$TARGET" reset --hard "$BOOTSTRAP_REF"
         fi
     else
+        remote_check_bootstrap_space "$TARGET"
         if [ -n "$BOOTSTRAP_REF" ]; then
             echo "==> repo already at $TARGET, selecting candidate commit $BOOTSTRAP_REF"
             git -C "$TARGET" fetch --quiet --depth=1 origin "$BOOTSTRAP_REF"
@@ -330,6 +349,7 @@ remote_migrate_legacy_install() {
 # ───────────────── pre-rename installation migration ─────────────────
 # shellcheck source=lib/install-migration.sh
 . "$INFRA_DIR/lib/install-migration.sh"
+check_installed_chat_space "$INFRA_DIR" "$INSTALL_DIR" "$LEGACY_INSTALL_DIR"
 migrate_legacy_install_dir "$INSTALL_DIR" "$LEGACY_INSTALL_DIR"
 if [ "$FUTRX_INSTALL_PATH_MIGRATED" -eq 1 ]; then
     INFRA_DIR="$INSTALL_DIR/infra"

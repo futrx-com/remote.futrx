@@ -10,11 +10,17 @@ import (
 	"strconv"
 	"time"
 
+	"futrx.local/catalog/infra/migrationcheck"
+
 	"github.com/futrx-com/remote.futrx.com/internal/stores/chatmigration"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 func runChatMigration(ctx context.Context, root string, out io.Writer) error {
+	// Builds and live chat writes can consume space after the upgrade preflight.
+	if err := migrationcheck.Check(ctx, root); err != nil {
+		return err
+	}
 	var lastChat string
 	var lastReport time.Time
 	var report func(int, int)

@@ -365,4 +365,23 @@ fi
     fi
 )
 
+# Run the installer and infrastructure updater from a guarded checkout over a
+# pre-rename installation. Neither may move it or hand off to the old target.
+legacy_install="$TEST_DIR/legacy-low-space"
+mkdir -p "$legacy_install/.git" "$legacy_install/data/chats/large"
+python3 - "$legacy_install/data/chats/large/events.jsonl" <<'PYTHON'
+import os, shutil, sys
+with open(sys.argv[1], "wb") as log:
+    log.truncate(shutil.disk_usage(os.path.dirname(log.name)).total // 2 + 1)
+PYTHON
+for script in "$INSTALL_SCRIPT" "$UPDATE_SCRIPT"; do
+    if FUTRX_LEGACY_INSTALL_DIR="$legacy_install" FUTRX_INSTALL_DIR="$TEST_DIR/new-path" \
+        bash -ec '. "$1"; remote_load_configuration; remote_migrate_legacy_install' _ "$script" \
+        > "$TEST_DIR/space.log" 2>&1; then
+        fail "$script accepted a legacy installation without migration space"
+    fi
+    grep -q 'Free at least .* more bytes and retry' "$TEST_DIR/space.log" || fail "missing space diagnostic"
+    [ ! -e "$TEST_DIR/new-path" ] || fail "$script moved the installation before checking space"
+done
+
 echo "Production release entrypoint tests passed"

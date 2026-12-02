@@ -83,6 +83,7 @@ done
 remote_migrate_legacy_install() {
 # shellcheck source=lib/install-migration.sh
 . "$SCRIPT_INFRA_DIR/lib/install-migration.sh"
+check_installed_chat_space "$SCRIPT_INFRA_DIR" "$INSTALL_DIR" "$LEGACY_INSTALL_DIR"
 migrate_legacy_install_dir "$INSTALL_DIR" "$LEGACY_INSTALL_DIR"
 }
 

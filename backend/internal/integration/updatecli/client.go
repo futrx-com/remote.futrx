@@ -9,9 +9,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
+
+	"futrx.local/catalog/infra/migrationcheck"
 
 	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
 )
@@ -133,6 +136,11 @@ func listRemoteTagRefs(ctx context.Context, installDir string) ([]remoteTagRef, 
 func (Client) StartUpdater(launch serviceselfupdate.UpdaterLaunch) (int, error) {
 	if launch.Kind != serviceselfupdate.UpdateKindApplication && launch.Kind != serviceselfupdate.UpdateKindInfrastructure {
 		return 0, fmt.Errorf("unknown update kind: %s", launch.Kind)
+	}
+	// Check before either deployment path can replace the checkout. Use the
+	// running binary's copy even if the selected release predates this check.
+	if err := migrationcheck.Check(context.Background(), filepath.Join(launch.InstallDir, "data")); err != nil {
+		return 0, err
 	}
 	logFile, err := os.OpenFile(launch.LogPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
