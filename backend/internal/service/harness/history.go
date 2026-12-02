@@ -1,7 +1,6 @@
 package harness
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 
@@ -13,11 +12,6 @@ import (
 // launching the harness. No adapter reads the database or rewrites native files.
 type HistoryInputAdapter interface {
 	HistoryInput(conversation.History, string) (string, string, error)
-}
-
-// NativeContextExporter reads the giver at a verified boundary. CompactSession requests native compaction first.
-type NativeContextExporter interface {
-	ExportNative(context.Context, RunRequest, func(Event)) error
 }
 
 // EventInputAccepted is internal delivery evidence, not a UI history record.

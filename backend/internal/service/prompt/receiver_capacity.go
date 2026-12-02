@@ -2,11 +2,10 @@ package prompt
 
 import (
 	"context"
-	"strings"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/tiktoken-go/tokenizer"
 )
 
 type contextWindows interface {
@@ -17,12 +16,12 @@ func WithContextWindows(w contextWindows) Option { return func(s *Service) { s.c
 
 // Only make a preflight decision when the recipient tokenizer and model window
 // are known. Other recipients get the direct input and can report native overflow.
-func (s *Service) exceedsReceiverWindow(ctx context.Context, req harness.RunRequest, occupied int64, input string) bool {
-	if s.contextWindows == nil || req.Provider != harness.ProviderCodex {
+func (s *Service) exceedsReceiverWindow(ctx context.Context, req harness.RunRequest, occupied int64, input string, cfg compaction.Config) bool {
+	if s.contextWindows == nil || cfg.Tokenizer == nil {
 		return false
 	}
-	codec, err := tokenizer.ForModel(tokenizer.Model(strings.TrimPrefix(req.Model, "openai/")))
-	if err != nil {
+	codec := cfg.Tokenizer(req.Model)
+	if codec == nil {
 		return false
 	}
 	var container string

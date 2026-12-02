@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"strings"
 	"testing"
 
@@ -43,9 +44,8 @@ func (p *switchingProvider) HistoryInput(h conversation.History, input string) (
 	p.histories = append(p.histories, h)
 	return harness.PromptWithHistory(h, input)
 }
-func (p *switchingProvider) ExportNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
-	req.ReadSession = !req.CompactSession
-	return p.Run(ctx, req, emit)
+func (p *switchingProvider) CompactionConfig() compaction.Config {
+	return compaction.Config{NewCompactor: compaction.NativeSession(p.Run)}
 }
 func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
 	if req.ExportsContext() {
@@ -479,20 +479,30 @@ func (w testModelWindow) ContextWindow(context.Context, string, string, harness.
 	return int(w), nil
 }
 
+type wordCounter struct{}
+
+func (wordCounter) Count(s string) (int, error) { return len(strings.Fields(s)), nil }
+
 func TestReceiverCapacityUsesSelectedWindowAndOccupancy(t *testing.T) {
 	s := Service{contextWindows: testModelWindow(100)}
+	cfg := compaction.Config{Tokenizer: func(model string) compaction.TokenCounter {
+		if model == "gpt-4o" {
+			return wordCounter{}
+		}
+		return nil
+	}}
 	req := harness.RunRequest{Provider: harness.ProviderCodex, Model: "gpt-4o"}
 	for _, c := range []struct {
 		name     string
 		occupied int64
 		full     bool
 	}{{"empty", 0, false}, {"exact fit", 99, false}, {"full", 100, true}} {
-		if got := s.exceedsReceiverWindow(context.Background(), req, c.occupied, "word"); got != c.full {
+		if got := s.exceedsReceiverWindow(context.Background(), req, c.occupied, "word", cfg); got != c.full {
 			t.Errorf("%s: overflow=%v", c.name, got)
 		}
 	}
 	req.Model = "unreported"
-	if s.exceedsReceiverWindow(context.Background(), req, 100, "word") {
+	if s.exceedsReceiverWindow(context.Background(), req, 100, "word", cfg) {
 		t.Fatal("unknown tokenizer triggered compaction")
 	}
 }

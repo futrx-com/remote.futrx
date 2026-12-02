@@ -191,8 +191,3 @@ func isUnavailableCheckpointMessage(message, checkpoint string) bool {
 	// retry by dropping just the boundary: that would restore discarded turns.
 	return strings.Contains(message, "unknown option '--resume-session-at")
 }
-
-func (p *Provider) ExportNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
-	req.ReadSession = !req.CompactSession
-	return p.Run(ctx, req, emit)
-}

@@ -120,8 +120,3 @@ func (p *Provider) apiKey(accountIDs ...string) (string, error) {
 	}
 	return key, nil
 }
-
-func (p *Provider) ExportNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
-	req.ReadSession = !req.CompactSession
-	return p.Run(ctx, req, emit)
-}

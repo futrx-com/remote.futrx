@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -38,7 +39,7 @@ func (s *Service) handoffInput(ctx context.Context, a *providerAttempt, prepared
 		if err != nil {
 			return "", "", err
 		}
-		if !s.exceedsReceiverWindow(ctx, dst, prepared.ContextTokens, input) {
+		if !s.exceedsReceiverWindow(ctx, dst, prepared.ContextTokens, input, compaction.ConfigFor(adapter)) {
 			return input, directContextDelivery, nil
 		}
 	}
@@ -50,7 +51,7 @@ func (s *Service) handoffInput(ctx context.Context, a *providerAttempt, prepared
 		a.compactedContext = items
 	}
 	input, err := render(a.compactedContext)
-	if err == nil && s.exceedsReceiverWindow(ctx, dst, prepared.ContextTokens, input) {
+	if err == nil && s.exceedsReceiverWindow(ctx, dst, prepared.ContextTokens, input, compaction.ConfigFor(adapter)) {
 		return "", "", errors.New("native compacted handoff still exceeds the recipient's available context")
 	}
 	return input, "native_context_v2", err
@@ -64,8 +65,8 @@ func (s *Service) exportSource(ctx context.Context, dst harness.RunRequest, src 
 	if sender == nil {
 		return nil, fmt.Errorf("handoff giver %q is unavailable", src.Provider)
 	}
-	compactor, ok := sender.(harness.NativeContextExporter)
-	if !ok {
+	factory := compaction.ConfigFor(sender).NewCompactor
+	if factory == nil {
 		return nil, fmt.Errorf("%s cannot export retained native context through its headless interface", src.Provider)
 	}
 	if s.accountAccess != nil {
@@ -88,8 +89,8 @@ func (s *Service) exportSource(ctx context.Context, dst harness.RunRequest, src 
 		ResumeID:             src.SessionID,
 		NativeCheckpoint:     src.Checkpoint,
 		Fork:                 true,
-		CompactSession:       compact,
-		Preferences:          harness.RunPreferences{SandboxPolicy: "readOnly", ApprovalPolicy: "never"},
+
+		Preferences: harness.RunPreferences{SandboxPolicy: "readOnly", ApprovalPolicy: "never"},
 	}
 	ledger.runID, ledger.model = newLedgerRunID(), req.Model
 	var items json.RawMessage
@@ -98,7 +99,12 @@ func (s *Service) exportSource(ctx context.Context, dst harness.RunRequest, src 
 		finishHandoff := s.hub.BeginHandoffCompaction(ledger.chatID, src.Provider, dst.Provider)
 		defer finishHandoff()
 	}
-	err := compactor.ExportNative(ctx, req, func(e harness.Event) {
+	child := factory(req)
+	export := child.Read
+	if compact {
+		export = child.Compact
+	}
+	err := export(ctx, func(e harness.Event) {
 		e = withDefaultProvider(e, src.Provider)
 		if e.AccountID == "" {
 			e.AccountID = src.AccountID
