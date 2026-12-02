@@ -26,7 +26,7 @@ func TestNativeForkKeepsSourceAccountHomeAcrossTargetResumes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if run.hostHome != source.hostHome || run.containerHome != source.containerHome {
+		if run.HostHome != source.HostHome || run.ContainerHome != source.ContainerHome {
 			t.Fatalf("native session home changed: source=%#v target=%#v", source, run)
 		}
 		if request.ConversationID != "target" {

@@ -2,6 +2,7 @@ package claude
 
 import (
 	"context"
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -181,11 +182,11 @@ func TestAccountRunHomesSeparateChats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.hostHome == second.hostHome || first.containerHome == second.containerHome {
+	if first.HostHome == second.HostHome || first.ContainerHome == second.ContainerHome {
 		t.Fatalf("chat account homes overlap: first %#v, second %#v", first, second)
 	}
-	for _, run := range []*accountRun{first, second} {
-		credential, err := run.hostCredential()
+	for _, run := range []*harnessruntime.AccountHome{first, second} {
+		credential, err := run.ReadCredential()
 		if err != nil {
 			t.Fatal(err)
 		}

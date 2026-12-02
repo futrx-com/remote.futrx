@@ -24,14 +24,7 @@ for name in AGENTS.md config.toml skills; do
 done
 exec "$@"`
 
-type accountRun struct {
-	saved         harnessauth.RunCredential
-	hostHome      string
-	containerHome string
-	credentials   provisioning.CredentialSpec
-}
-
-func newAccountRun(req harness.RunRequest, saved harnessauth.RunCredential) (*accountRun, error) {
+func newAccountRun(req harness.RunRequest, saved harnessauth.RunCredential) (*harnessruntime.AccountHome, error) {
 	nativeConversationID := req.NativeConversationID
 	if nativeConversationID == "" {
 		nativeConversationID = req.ConversationID
@@ -51,9 +44,12 @@ func newAccountRun(req harness.RunRequest, saved harnessauth.RunCredential) (*ac
 	if err := linkCodexSharedState(hostHome, codexHomeDir()); err != nil {
 		return nil, err
 	}
-	return &accountRun{
-		saved: saved, hostHome: hostHome, containerHome: containerHome,
-		credentials: provisioning.CredentialSpec{
+	return &harnessruntime.AccountHome{
+		HostHome: hostHome, ContainerHome: containerHome,
+		ReadCredential: func() ([]byte, error) {
+			return os.ReadFile(filepath.Join(hostHome, "auth.json"))
+		},
+		Credentials: provisioning.CredentialSpec{
 			Name: "codex-run-account", HostDir: hostHome, ContainerDir: containerHome,
 			Files: []provisioning.CredentialFile{{
 				HostPath: filepath.Join(hostHome, "auth.json"), ContainerPath: filepath.Join(containerHome, "auth.json"),
@@ -83,10 +79,6 @@ func linkCodexSharedState(runHome, sharedHome string) error {
 		}
 	}
 	return nil
-}
-
-func (r *accountRun) hostCredential() ([]byte, error) {
-	return os.ReadFile(filepath.Join(r.hostHome, "auth.json"))
 }
 
 func codexAccountContainerArgs(runHome, binary string, args []string) []string {

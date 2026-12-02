@@ -32,7 +32,7 @@ func (p *Provider) buildCmdForAccount(
 	req harness.RunRequest,
 	args []string,
 	emit func(harness.Event),
-	run *accountRun,
+	run *harnessruntime.AccountHome,
 ) (*exec.Cmd, string, error) {
 	cwd := req.Cwd
 	if cwd == "" {
@@ -44,7 +44,7 @@ func (p *Provider) buildCmdForAccount(
 
 	var credentials *provisioning.CredentialSpec
 	if run != nil {
-		value := run.credentials.Clone()
+		value := run.Credentials.Clone()
 		credentials = &value
 	}
 	project, err := harness.ResolveRunProject(ctx, p.projectPreparer, req, credentials, emit)
@@ -55,8 +55,8 @@ func (p *Provider) buildCmdForAccount(
 		authPath := codexCredentialPath()
 		env := codexEnv(os.Environ())
 		if run != nil {
-			authPath = filepath.Join(run.hostHome, "auth.json")
-			env = isolatedCodexAuthEnvFor(os.Environ(), run.hostHome)
+			authPath = filepath.Join(run.HostHome, "auth.json")
+			env = isolatedCodexAuthEnvFor(os.Environ(), run.HostHome)
 		}
 		if err := ensureSubscriptionAuth(authPath); err != nil {
 			return nil, "", err
@@ -73,9 +73,9 @@ func (p *Provider) buildCmdForAccount(
 	binary := p.profile.CLI.Binary
 	arguments := args
 	if run != nil {
-		prefixEnvironment = []string{"HOME=" + filepath.Dir(run.containerHome), "CODEX_HOME=" + run.containerHome}
+		prefixEnvironment = []string{"HOME=" + filepath.Dir(run.ContainerHome), "CODEX_HOME=" + run.ContainerHome}
 		binary = "sh"
-		arguments = codexAccountContainerArgs(run.containerHome, p.profile.CLI.Binary, args)
+		arguments = codexAccountContainerArgs(run.ContainerHome, p.profile.CLI.Binary, args)
 	}
 	cmd := harnessruntime.BuildContainerCommand(context.WithoutCancel(ctx), harnessruntime.ContainerCommandSpec{
 		ContainerName:      project.ContainerName,

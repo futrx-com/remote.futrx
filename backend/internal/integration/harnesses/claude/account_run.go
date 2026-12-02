@@ -27,14 +27,7 @@ done
 exec "$@"`
 )
 
-type accountRun struct {
-	saved         harnessauth.RunCredential
-	hostHome      string
-	containerHome string
-	credentials   provisioning.CredentialSpec
-}
-
-func newAccountRun(req harness.RunRequest, saved harnessauth.RunCredential) (*accountRun, error) {
+func newAccountRun(req harness.RunRequest, saved harnessauth.RunCredential) (*harnessruntime.AccountHome, error) {
 	nativeConversationID := req.NativeConversationID
 	if nativeConversationID == "" {
 		nativeConversationID = req.ConversationID
@@ -58,9 +51,15 @@ func newAccountRun(req harness.RunRequest, saved harnessauth.RunCredential) (*ac
 	if err := linkClaudeSharedState(hostHome, claudeHomeDir()); err != nil {
 		return nil, err
 	}
-	return &accountRun{
-		saved: saved, hostHome: hostHome, containerHome: containerHome,
-		credentials: provisioning.CredentialSpec{
+	return &harnessruntime.AccountHome{
+		HostHome: hostHome, ContainerHome: containerHome,
+		ReadCredential: func() ([]byte, error) {
+			return readAccountCredential(
+				filepath.Join(hostHome, ".credentials.json"),
+				filepath.Join(hostHome, ".claude.json"),
+			)
+		},
+		Credentials: provisioning.CredentialSpec{
 			Name: "claude-run-account", HostDir: hostHome, ContainerDir: containerHome,
 			Files: []provisioning.CredentialFile{
 				{
@@ -96,13 +95,6 @@ func linkClaudeSharedState(runHome, sharedHome string) error {
 		}
 	}
 	return nil
-}
-
-func (r *accountRun) hostCredential() ([]byte, error) {
-	return readAccountCredential(
-		filepath.Join(r.hostHome, ".credentials.json"),
-		filepath.Join(r.hostHome, ".claude.json"),
-	)
 }
 
 func claudeAccountContainerArgs(runHome, binary string, args []string) []string {

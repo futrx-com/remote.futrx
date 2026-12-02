@@ -21,8 +21,8 @@ func TestNativeForkAndResumeRetainSourceAccountHome(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if run.hostHome != source.hostHome || run.containerHome != source.containerHome {
-			t.Fatalf("native %t home = %q / %q, source home = %q / %q", fork, run.hostHome, run.containerHome, source.hostHome, source.containerHome)
+		if run.HostHome != source.HostHome || run.ContainerHome != source.ContainerHome {
+			t.Fatalf("native %t home = %q / %q, source home = %q / %q", fork, run.HostHome, run.ContainerHome, source.HostHome, source.ContainerHome)
 		}
 	}
 	other, err := newAccountRun(harness.RunRequest{
@@ -31,7 +31,7 @@ func TestNativeForkAndResumeRetainSourceAccountHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if other.hostHome == source.hostHome || other.containerHome == source.containerHome {
+	if other.HostHome == source.HostHome || other.ContainerHome == source.ContainerHome {
 		t.Fatal("native source scope crossed account isolation")
 	}
 }

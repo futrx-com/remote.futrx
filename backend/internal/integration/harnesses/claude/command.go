@@ -71,7 +71,7 @@ func (p *Provider) buildCmdForAccount(
 	req harness.RunRequest,
 	args []string,
 	emit func(harness.Event),
-	run *accountRun,
+	run *harnessruntime.AccountHome,
 ) (*exec.Cmd, string, error) {
 	cwd := req.Cwd
 	if cwd == "" {
@@ -83,7 +83,7 @@ func (p *Provider) buildCmdForAccount(
 
 	var credentials *provisioning.CredentialSpec
 	if run != nil {
-		value := run.credentials.Clone()
+		value := run.Credentials.Clone()
 		credentials = &value
 	}
 	project, err := harness.ResolveRunProject(ctx, p.projectPreparer, req, credentials, emit)
@@ -97,7 +97,7 @@ func (p *Provider) buildCmdForAccount(
 		// uid 0. The box is single-user and the UI is auto-approve.
 		env := os.Environ()
 		if run != nil {
-			env = isolatedClaudeAuthEnvFor(env, run.hostHome)
+			env = isolatedClaudeAuthEnvFor(env, run.HostHome)
 		}
 		cmd.Env = append(env, "IS_SANDBOX=1")
 		cmd.Env = harness.WithRuntimeEnvironment(cmd.Env, req.RuntimeEnv)
@@ -111,11 +111,11 @@ func (p *Provider) buildCmdForAccount(
 	binary := p.profile.CLI.Binary
 	arguments := args
 	if run != nil {
-		prefixEnvironment = append(prefixEnvironment, "CLAUDE_CONFIG_DIR="+run.containerHome)
+		prefixEnvironment = append(prefixEnvironment, "CLAUDE_CONFIG_DIR="+run.ContainerHome)
 		excludedSecrets = []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"}
 		suffixEnvironment = []string{"ANTHROPIC_API_KEY=", "ANTHROPIC_AUTH_TOKEN=", "CLAUDE_CODE_OAUTH_TOKEN="}
 		binary = "sh"
-		arguments = claudeAccountContainerArgs(run.containerHome, p.profile.CLI.Binary, args)
+		arguments = claudeAccountContainerArgs(run.ContainerHome, p.profile.CLI.Binary, args)
 	}
 	cmd := harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{
 		ContainerName:      project.ContainerName,

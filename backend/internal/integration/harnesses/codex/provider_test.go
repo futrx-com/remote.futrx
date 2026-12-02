@@ -455,11 +455,11 @@ func TestAccountRunHomesSeparateChats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.hostHome == second.hostHome || first.containerHome == second.containerHome {
+	if first.HostHome == second.HostHome || first.ContainerHome == second.ContainerHome {
 		t.Fatalf("chat account homes overlap: first %#v, second %#v", first, second)
 	}
-	requireCodexHostCredential(t, filepath.Join(first.hostHome, "auth.json"), saved.Credential)
-	requireCodexHostCredential(t, filepath.Join(second.hostHome, "auth.json"), saved.Credential)
+	requireCodexHostCredential(t, filepath.Join(first.HostHome, "auth.json"), saved.Credential)
+	requireCodexHostCredential(t, filepath.Join(second.HostHome, "auth.json"), saved.Credential)
 }
 
 func TestBuildCmdUsesTheSelectedChatsPrivateAccountHome(t *testing.T) {
@@ -478,11 +478,11 @@ func TestBuildCmdUsesTheSelectedChatsPrivateAccountHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if credentials.ensured.ContainerDir != run.containerHome ||
-		credentials.ensured.Files[0].ContainerPath != filepath.Join(run.containerHome, "auth.json") {
+	if credentials.ensured.ContainerDir != run.ContainerHome ||
+		credentials.ensured.Files[0].ContainerPath != filepath.Join(run.ContainerHome, "auth.json") {
 		t.Fatalf("prepared credential spec = %#v, run = %#v", credentials.ensured, run)
 	}
-	requireCodexArgPair(t, cmd.Args, "--env", "CODEX_HOME="+run.containerHome)
+	requireCodexArgPair(t, cmd.Args, "--env", "CODEX_HOME="+run.ContainerHome)
 	if !slices.Contains(cmd.Args, codexAccountCommand) {
 		t.Fatalf("container command does not initialize the private account home: %#v", cmd.Args)
 	}
