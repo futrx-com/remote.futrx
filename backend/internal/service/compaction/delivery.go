@@ -3,8 +3,9 @@ package compaction
 import (
 	"context"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"strings"
+
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // Delivery observes one receiver attempt. Its state is discarded on retry.

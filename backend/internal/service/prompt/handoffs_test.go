@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"

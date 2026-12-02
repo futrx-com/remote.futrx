@@ -2,9 +2,10 @@ package compaction
 
 import (
 	"context"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"strings"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 type testModelWindow int

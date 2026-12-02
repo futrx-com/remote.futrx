@@ -4,12 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"log"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
-
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/smtp"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
@@ -37,7 +36,6 @@ import (
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/service/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
-
 	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 )
 

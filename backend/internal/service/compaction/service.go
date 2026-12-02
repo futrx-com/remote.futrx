@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -91,7 +92,7 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst harness
 			}
 			h.direct = items
 		}
-		input, err := render(harness.UnseenNativeContext(h.direct, run.History, dst.Provider, run.FirstUnseenPrompt))
+		input, err := render(unseenNativeContext(h.direct, run.History, dst.Provider, run.FirstUnseenPrompt))
 		if err != nil {
 			return "", "", err
 		}

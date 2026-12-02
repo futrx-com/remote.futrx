@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"log"
 	"strings"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"

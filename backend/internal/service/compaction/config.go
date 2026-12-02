@@ -3,6 +3,7 @@ package compaction
 
 import (
 	"context"
+
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 

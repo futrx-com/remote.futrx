@@ -1,9 +1,11 @@
 package codex
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
-	"github.com/tiktoken-go/tokenizer"
 	"strings"
+
+	"github.com/tiktoken-go/tokenizer"
+
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 )
 
 func (p *Provider) CompactionConfig() compaction.Config {

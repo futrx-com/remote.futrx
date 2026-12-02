@@ -1,15 +1,17 @@
-package harness
+package compaction
 
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 func TestReturnHistoryElidesOnlyVerifiedReceiverPrefix(t *testing.T) {
 	old := conversation.History{BranchID: "branch", ThroughSeq: 22, Records: []conversation.Record{{Kind: "handoff_context", Provider: "codex", Data: json.RawMessage(`[{"role":"user","content":"previously delivered"}]`)}}}
-	wrapped, _, err := PromptWithHistory(old, "/scheduled-tasks\n\ndelete task")
+	wrapped, _, err := harness.PromptWithHistory(old, "/scheduled-tasks\n\ndelete task")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +21,7 @@ func TestReturnHistoryElidesOnlyVerifiedReceiverPrefix(t *testing.T) {
 		map[string]any{"role": "user", "content": []any{map[string]string{"type": "input_text", "text": wrapped}, map[string]string{"type": "image", "url": "attachment"}}},
 	} {
 		items, _ := json.Marshal([]any{map[string]string{"role": "assistant", "content": "previously delivered"}, row, map[string]string{"role": "assistant", "content": "404"}})
-		result := UnseenNativeContext(items, after, ProviderCodex, "delete task")
+		result := unseenNativeContext(items, after, harness.ProviderCodex, "delete task")
 		if bytes.Contains(result, []byte("previously delivered")) || bytes.Count(result, []byte("delete task")) != 1 || !bytes.Contains(result, []byte("404")) {
 			t.Fatal("lost unseen content or repeated the prefix")
 		}
@@ -27,11 +29,11 @@ func TestReturnHistoryElidesOnlyVerifiedReceiverPrefix(t *testing.T) {
 			t.Fatal("dropped attachment from new user input")
 		}
 		for _, history := range []conversation.History{{BranchID: "branch"}, {BranchID: "other", AfterSeq: 22}, {BranchID: "branch", AfterSeq: 21}} {
-			if !bytes.Equal(UnseenNativeContext(items, history, ProviderCodex, "delete task"), items) {
+			if !bytes.Equal(unseenNativeContext(items, history, harness.ProviderCodex, "delete task"), items) {
 				t.Fatal("unverified overlap removed")
 			}
 		}
-		if !bytes.Equal(UnseenNativeContext(items, after, ProviderClaude, "delete task"), items) || !bytes.Equal(UnseenNativeContext(items, after, ProviderCodex, "other question"), items) {
+		if !bytes.Equal(unseenNativeContext(items, after, harness.ProviderClaude, "delete task"), items) || !bytes.Equal(unseenNativeContext(items, after, harness.ProviderCodex, "other question"), items) {
 			t.Fatal("unverified sender or user input")
 		}
 	}
