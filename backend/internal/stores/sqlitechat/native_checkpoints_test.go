@@ -298,10 +298,10 @@ func TestNativeCheckpointStaleFinishCannotAppendCheckpoint(t *testing.T) {
 	}
 }
 
-func TestNativeCheckpointUncertainRunDoesNotReuseInheritedSource(t *testing.T) {
+func TestInterruptedForkRecoversFromInheritedCheckpoint(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "", "native", "claude:first", 10)
+	cutoff := completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "", "native", "claude:first", 10)
 	forkNativeTestChat(t, s, "aaaa", "bbbb", -1)
 	run := prepareNativeTestRun(t, s, "bbbb", chat.ProviderClaude, "", "fork")
 	appendEvents(t, s, "bbbb", chat.Event{T: 20, Type: "user", Text: "uncertain delivery"})
@@ -310,8 +310,8 @@ func TestNativeCheckpointUncertainRunDoesNotReuseInheritedSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	next := prepareNativeTestRun(t, s, "bbbb", chat.ProviderClaude, "", "retry")
-	if next.ResumeID != "" || next.NativeCheckpoint != "" || next.History.AfterSeq != 0 || len(next.History.Records) != 3 {
-		t.Fatalf("uncertain branch reused source checkpoint instead of fresh recovery: %+v", next)
+	if next.ResumeID != "native" || next.NativeCheckpoint != "claude:first" || next.History.AfterSeq != cutoff || len(next.History.Records) != 1 {
+		t.Fatalf("retry did not recover the completed checkpoint and interrupted suffix: %+v", next)
 	}
 }
 
