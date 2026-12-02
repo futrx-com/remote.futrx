@@ -14,6 +14,7 @@ import (
 // One entry per provider/account describes only the current branch's resumable
 // native session. Attempts and delivered prompts are not separate stored history.
 type sessionState struct {
+	Recovering           bool   `json:"recovering,omitempty"`
 	ContextTokens        int64  `json:"contextTokens,omitempty"`
 	NativeSessionID      string `json:"nativeSessionId,omitempty"`
 	NativeConversationID string `json:"nativeConversationId,omitempty"`
@@ -120,6 +121,7 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 		session, exists = sessionState{}, false
 	}
 	var checkpoint string
+	var imported *chat.ImportedTurn
 	if !exists && input.AllowNativeFork && !input.ForceFresh {
 		// Only a new branch can inherit a native session. An uncertain run on an
 		// existing branch must still use the normal fresh-session recovery path.
@@ -140,6 +142,16 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 			}
 		}
 	}
+	if !input.ForceFresh && checkpoint == "" && input.AccountID != "" &&
+		(!exists || session.Recovering || (session.State == "uncertain" && session.HistoryThroughSeq == 0)) {
+		recovered, cursor, turn, err := importedResume(ctx, tx, input, branch, tail, sessions)
+		if err != nil {
+			return chat.PreparedRun{}, err
+		}
+		if turn != nil {
+			session, checkpoint, imported = recovered, cursor, turn
+		}
+	}
 	// Pending/accepted input may already have reached the native harness. After
 	// an interrupted run, start fresh instead of replaying into that session.
 	if input.ForceFresh || session.RunID != "" ||
@@ -154,6 +166,7 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 	}
 	prepared := chat.PreparedRun{
 		RunReference:         chat.RunReference{ChatID: input.ChatID, BranchID: branch, RunID: input.RunID, Provider: input.Provider, AccountID: input.AccountID},
+		ImportedTurn:         imported,
 		ResumeID:             session.NativeSessionID,
 		ContextTokens:        session.ContextTokens,
 		NativeCheckpoint:     checkpoint,
@@ -219,6 +232,10 @@ func (s *Store) updateRunSession(ctx context.Context, run chat.RunReference, upd
 	}
 	if err = update(tx, &session, tail); err != nil {
 		return false, err
+	}
+	if session.Recovering && sessions[key].State == "accepted" && session.State == "ready" {
+		delete(sessions, sessionKey(run.Provider, ""))
+		session.Recovering = false
 	}
 	if session == (sessionState{}) {
 		delete(sessions, key)
@@ -301,6 +318,9 @@ func (s *Store) FinishRun(ctx context.Context, run chat.RunReference, outcome ch
 			session.State, session.HistoryThroughSeq = "ready", tail
 		} else {
 			session.State = "uncertain"
+			if session.Recovering && session.ForkFromSessionID == "" && outcome.Status == "unverified" {
+				session.State = "unverified"
+			}
 		}
 		session.RunID, session.DeliveryMethod = "", ""
 		session.ForkFromSessionID = ""

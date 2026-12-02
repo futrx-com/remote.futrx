@@ -41,9 +41,17 @@ type NativeSource struct {
 	Checkpoint     string
 }
 
+// ImportedTurn identifies the original provider run whose saved thread is being recovered.
+type ImportedTurn struct {
+	AccountID   string
+	TurnID      string
+	CompletedAt int64
+}
+
 type PreparedRun struct {
 	ContextTokens     int64
 	FirstUnseenPrompt string
+	ImportedTurn      *ImportedTurn
 	RunReference
 	Source               *NativeSource
 	ResumeID             string

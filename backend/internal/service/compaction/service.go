@@ -93,13 +93,16 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst harness
 			h.direct = items
 		}
 		input, err := render(unseenNativeContext(h.direct, run.History, dst.Provider, run.FirstUnseenPrompt))
-		if err != nil {
+		if err != nil && !errors.Is(err, harness.ErrPromptTransportLimit) {
 			return "", "", err
 		}
-		if fits(input) {
+		if err == nil && fits(input) {
 			h.directDelivery = true
 			return input, directDelivery, nil
 		}
+	}
+	if dst.RequireAccountHome {
+		return "", "", harness.ErrUnverifiedSession
 	}
 	if h.compacted == nil {
 		items, err := h.compact(ctx, run.ChatID, dst.Provider)

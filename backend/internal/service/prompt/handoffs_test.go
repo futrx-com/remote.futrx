@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
@@ -24,6 +25,7 @@ type switchingProvider struct {
 	rejectDirect            bool
 	sideEffectsBeforeReject bool
 	summaryErr              error
+	directText              string
 	summaryText             string
 	histories               []conversation.History
 	fail                    bool
@@ -43,6 +45,9 @@ func (p *switchingProvider) Capabilities(context.Context, harness.CapabilityRequ
 }
 func (p *switchingProvider) HistoryInput(h conversation.History, input string) (string, string, error) {
 	p.histories = append(p.histories, h)
+	if p.id == harness.ProviderCodex || p.id == harness.ProviderMiniMax {
+		return codexharness.HistoryInput(h, input)
+	}
 	return harness.PromptWithHistory(h, input)
 }
 func (p *switchingProvider) CompactionConfig() compaction.Config {
@@ -62,8 +67,12 @@ func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emi
 		if text == "" {
 			text = string(p.id) + " native history"
 		}
-		if req.ContextOperation != harness.CompactContext && p.rejectDirect {
-			text = "direct export"
+		if req.ContextOperation == harness.ReadContext {
+			if p.directText != "" {
+				text = p.directText
+			} else if p.rejectDirect {
+				text = "direct export"
+			}
 		}
 		items, _ := json.Marshal([]map[string]string{{"role": "developer", "content": "project instructions"}, {"role": "user", "content": "retained user input"}, {"role": "user", "content": text}})
 		emit(harness.Event{Type: harness.EventNativeContext, Data: items})
@@ -475,6 +484,23 @@ func TestInterruptedGiverCannotHandOffOlderCheckpoint(t *testing.T) {
 	}
 	if len(f.claude.exports) != 0 || len(f.codex.requests) != 0 {
 		t.Fatal("used a native cursor older than the retained output")
+	}
+}
+
+func TestCodexWireLimitCompactsOnlyTheVerifiedGiver(t *testing.T) {
+	f := newHandoffFixture(t)
+	if err := f.run(t, harness.ProviderClaude, "giver", "first"); err != nil {
+		t.Fatal(err)
+	}
+	f.claude.directText = strings.Repeat("a", (1<<20)+1)
+	if err := f.run(t, harness.ProviderCodex, "receiver", "continue"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.claude.exports) != 2 || f.claude.exports[0].ContextOperation != harness.ReadContext || f.claude.exports[1].ContextOperation != harness.CompactContext {
+		t.Fatal("expected one native read then one native compact")
+	}
+	if f.claude.exports[1].AccountID != "giver" || f.claude.exports[1].Prompt != "" || len(f.codex.requests) != 1 || !strings.Contains(f.codex.requests[0].Prompt, "claude native history") {
+		t.Fatal("native context was not delivered from the original account")
 	}
 }
 

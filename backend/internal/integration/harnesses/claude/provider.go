@@ -55,10 +55,16 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	}
 	var run *accountRun
 	var releaseAccount func()
+	if req.RequireAccountHome && p.accounts == nil {
+		return harness.ErrUnverifiedSession
+	}
 	if p.accounts != nil {
 		saved, isolated, err := p.accounts.CredentialForRun(ctx, req.AccountID)
 		if err != nil {
 			return err
+		}
+		if req.RequireAccountHome && (!isolated || saved.AccountID != req.AccountID) {
+			return harness.ErrUnverifiedSession
 		}
 		if isolated {
 			run, err = newAccountRun(req, saved)
@@ -91,6 +97,11 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		return err
 	}
 	containerName := target.ContainerName()
+	if req.RequireAccountHome {
+		if err := harnessruntime.VerifyAccountSession(ctx, req.Provider, req.ResumeID, containerName, run.hostHome, run.containerHome); err != nil {
+			return err
+		}
+	}
 	missingSession := false
 	missingCheckpoint := false
 	inputStarted := false

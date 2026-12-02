@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
@@ -466,6 +466,7 @@ func (rnr *Service) runPromptAs(
 			AllowNativeFork: rnr.harnessPolicy == nil || descriptor.Features.Sessions.Fork,
 		})
 		if err != nil {
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
 			return err
 		}
 		resumeID = prepared.ResumeID
@@ -530,8 +531,15 @@ func (rnr *Service) runPromptAs(
 
 	err = rnr.runAttempt(ctx, &attempt, prepared, emit)
 	for {
+		missing := errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)
+		if prepared.ImportedTurn != nil {
+			if missing {
+				err = harness.ErrUnverifiedSession
+			}
+			break
+		}
+		missing = missing && attempt.request.ResumeID != ""
 		overflow := attempt.handoff.RetryAfterOverflow(err)
-		missing := (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)) && attempt.request.ResumeID != ""
 		if !overflow && !missing {
 			break
 		}

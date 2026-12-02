@@ -2,6 +2,7 @@ package harness
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
@@ -21,6 +22,8 @@ const EventInputAccepted EventType = "input.accepted"
 
 // EventNativeContext carries the ordered items exported by the source harness.
 const EventNativeContext EventType = "context.compaction_context"
+
+var ErrPromptTransportLimit = errors.New("prompt exceeds the harness input transport limit")
 
 const PromptContextDelivery = "prompt_context_v1"
 

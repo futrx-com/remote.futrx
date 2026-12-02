@@ -59,6 +59,8 @@ func (d *runDelivery) finish(ctx context.Context, cancellation, errorFromRun err
 	switch {
 	case cancellation != nil || d.interrupted:
 		status = "interrupted"
+	case !d.inputObserved && (errors.Is(err, harness.ErrUnverifiedSession) || errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)):
+		status = "unverified"
 	case err != nil || d.failed:
 		status = "failed"
 	case d.completed:

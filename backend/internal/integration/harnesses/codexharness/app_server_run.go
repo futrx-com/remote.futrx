@@ -460,6 +460,10 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 			run.protocolErr = fmt.Errorf("%s app-server returned an incomplete thread", run.providerLabel)
 			return
 		}
+		if run.req.ResumeID != "" && !run.req.Fork && result.Thread.ID != run.req.ResumeID {
+			run.protocolErr = harness.ErrSessionNotFound
+			return
+		}
 		run.threadID = result.Thread.ID
 		if run.req.ExportsContext() {
 			if run.threadID == run.req.ResumeID || (run.req.ContextOperation == harness.CompactContext && result.Thread.ModelProvider != compactModelProvider(run.req.Provider)) {

@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
@@ -61,6 +61,13 @@ func (rnr *Service) runAttempt(
 		adapter, ok := attempt.provider.(harness.HistoryInputAdapter)
 		if !ok {
 			return errors.New(string(providerID) + " does not implement conversation history delivery")
+		}
+		if prepared.ImportedTurn != nil {
+			verified, err := rnr.importedAccount(ctx, prepared)
+			if err != nil {
+				return err
+			}
+			request.RequireAccountHome = !verified
 		}
 		var method string
 		var err error
