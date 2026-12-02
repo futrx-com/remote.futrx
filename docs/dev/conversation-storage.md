@@ -110,11 +110,13 @@ foreign keys. A durable completion record makes subsequent upgrades skip the
 import. Incomplete migration prevents backend startup; there is no automatic
 fallback to JSONL and no runtime dual writing.
 
-After successful validation the old `transcript-index.sqlite`, `-wal` and
-`-shm` files are removed. The legacy chat directory stays untouched as an
-inactive migration backup. It is not updated with new messages. Retire it
-deliberately after validation and a verified SQLite backup; do not mistake it
-for current history.
+After cutover, the importer removes the old `transcript-index.sqlite` and its
+sidecars. The first update keeps `chats/<id>/meta.json` and `events.jsonl`
+available for independent verification. The next update compares the sources
+with the completed import manifest and removes the matching files under the
+exclusive store lease. Changed sources are retained and reported in the update
+log. Other files in chat directories are left in place. Back up the SQLite
+database for current history.
 
 ## Upgrading an existing SQLite database
 

@@ -13,14 +13,16 @@ import (
 )
 
 type Options struct {
-	BatchEvents int
-	BatchBytes  int
+	CleanupCompletedSources bool
+	BatchEvents             int
+	BatchBytes              int
 	// Progress runs after a committed checkpoint. Cancellation is safe here.
 	Progress      func(sqlitechat.ImportProgress) error
 	ChatsImported func(done, total int)
 }
 
 type Result struct {
+	CleanupWarning  string                          `json:"cleanupWarning,omitempty"`
 	Chats           int                             `json:"chats"`
 	Events          int64                           `json:"events"`
 	AlreadyComplete bool                            `json:"alreadyComplete"`
@@ -54,6 +56,11 @@ func Run(ctx context.Context, root string, options Options) (result Result, err 
 	}
 	if complete {
 		result.AlreadyComplete = true
+		if options.CleanupCompletedSources {
+			if err := cleanupSources(ctx, root, store); err != nil {
+				result.CleanupWarning = err.Error()
+			}
+		}
 		return result, removeLegacyProjection(root)
 	}
 	sources, manifest, err := discover(root)

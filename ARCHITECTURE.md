@@ -262,7 +262,7 @@ A chat with **no project** ("loose chat") runs the CLI directly on the host inst
 | Conversations | `DATA_DIR/conversations.sqlite` | SQLite | authoritative metadata, events, branches and current native-session state; WAL transactions |
 | Agent quota snapshots | `DATA_DIR/agent-quota.json` | JSON | latest provider-reported plan windows per provider account, mode 0600 |
 | Conversation search index | `transcript_search` in `DATA_DIR/conversations.sqlite` | SQLite/FTS5 | rebuildable cache derived from saved events when search is requested |
-| Legacy chat backup | `DATA_DIR/chats/<id>/` after migration | JSON/JSONL | inactive pre-cutover backup; never receives new writes |
+| Legacy chat backup | `DATA_DIR/chats/<id>/` after migration | JSON/JSONL | frozen import sources retained until the next update |
 | Application agent receipts | `DATA_DIR/application-turns/<instance-hash>/<request-hash>.json` | JSON | accepted input, turn identity and execution results |
 | Application workflow state | each backend instance's `DataDir` | application-owned | Scheduled Tasks stores definitions, deadlines and claims in `tasks.json` |
 | Push subscriptions | `DATA_DIR/push-subscriptions/sha256-<hash>.json` | JSON | one file per user, filename hashes the email |

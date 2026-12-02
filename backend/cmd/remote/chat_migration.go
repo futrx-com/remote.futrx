@@ -18,7 +18,8 @@ func runChatMigration(ctx context.Context, root string, out io.Writer) error {
 	var lastChat string
 	var lastReport time.Time
 	var report func(int, int)
-	if os.Getenv("FUTRX_MIGRATION_SCREEN") == "1" {
+	updating := os.Getenv("FUTRX_MIGRATION_SCREEN") == "1"
+	if updating {
 		path := filepath.Join(root, migrationBuild, "progress")
 		last := -1
 		report = func(done, total int) {
@@ -37,7 +38,8 @@ func runChatMigration(ctx context.Context, root string, out io.Writer) error {
 		}
 	}
 	result, err := chatmigration.Run(ctx, root, chatmigration.Options{
-		ChatsImported: report,
+		CleanupCompletedSources: updating,
+		ChatsImported:           report,
 		Progress: func(p sqlitechat.ImportProgress) error {
 			if lastChat == string(p.ChatID) && time.Since(lastReport) < time.Second {
 				return nil
