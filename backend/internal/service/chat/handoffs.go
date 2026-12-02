@@ -30,7 +30,15 @@ type RunReference struct {
 	AccountID string
 }
 
+// ImportedTurn identifies the original provider run whose saved thread is being recovered.
+type ImportedTurn struct {
+	AccountID   string
+	TurnID      string
+	CompletedAt int64
+}
+
 type PreparedRun struct {
+	ImportedTurn *ImportedTurn
 	RunReference
 	// ContextTokens is the last measured native inference. With no measurement,
 	// RetainedRecords supplies the prefix for a local token estimate on handoff.

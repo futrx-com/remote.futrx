@@ -58,8 +58,25 @@ var errHandoffNeedsFreshSession = errors.New("retained native context leaves ins
 func (s *Service) handoffInput(ctx context.Context, a providerAttempt, prepared chat.PreparedRun, adapter harness.HistoryInputAdapter) (string, string, error) {
 	dst, history := a.request, prepared.History
 	origin := sendingTurn(history.Records)
-	if origin.Provider == "" || origin.Provider == string(dst.Provider) {
-		return adapter.HistoryInput(history, dst.Prompt)
+	// An empty range is a native continuation. A fresh session, including a
+	// same-provider one, must budget everything we send as portable history.
+	sameProvider := prepared.ImportedTurn != nil || origin.Provider == "" || origin.Provider == string(dst.Provider)
+	if len(history.Records) == 0 || (sameProvider && dst.ResumeID != "") {
+		input, method, err := adapter.HistoryInput(history, dst.Prompt)
+		if err == nil && fitsPromptTransport(dst.Provider, input) {
+			return input, method, nil
+		}
+		if err != nil && !errors.Is(err, harness.ErrPromptTransportLimit) {
+			return "", "", err
+		}
+		if len(history.Records) == 0 {
+			return "", "", harness.ErrPromptTransportLimit
+		}
+	}
+	if sameProvider {
+		// The selected, authorized account can summarize this chat's portable
+		// history without opening another account's native session.
+		origin.Provider, origin.AccountID, origin.Model = string(dst.Provider), dst.AccountID, dst.Model
 	}
 	var container string
 	if dst.ProjectID != "" && s.handoffBudgets != nil {
@@ -88,7 +105,7 @@ func (s *Service) handoffInput(ctx context.Context, a providerAttempt, prepared 
 		return "", "", err
 	}
 	receiver := handoffReceiver{
-		adapter: adapter, codec: dstCodec, prompt: dst.Prompt,
+		adapter: adapter, codec: dstCodec, prompt: dst.Prompt, provider: dst.Provider,
 		available: dstBudget - int(min(int64(dstBudget), occupied)),
 	}
 	input, method, fits, err := receiver.input(history)
@@ -96,6 +113,11 @@ func (s *Service) handoffInput(ctx context.Context, a providerAttempt, prepared 
 		return input, method, err
 	}
 
+	// Verification in an isolated CLI home happens before the recovered turn.
+	// Do not dispatch a separate summary under an as-yet unverified account.
+	if dst.RequireAccountHome {
+		return "", "", errors.New("cannot verify the saved conversation before summarizing its remaining history; select the original account or start a new chat")
+	}
 	packed := history
 	packed.Records = []conversation.Record{{Kind: "handoff_summary", Provider: origin.Provider, Seq: history.Records[0].Seq, EndSeq: history.ThroughSeq}}
 	envelope, _, err := adapter.HistoryInput(packed, dst.Prompt)
@@ -142,10 +164,7 @@ func (s *Service) handoffInput(ctx context.Context, a providerAttempt, prepared 
 		return "", "", err
 	}
 	srcCodec := handoffCodec(src.Model)
-	wireLimit := 0
-	if src.Provider == harness.ProviderKimi {
-		wireLimit = harness.KimiPromptArgumentBytes
-	}
+	wireLimit := promptTransportLimit(src.Provider)
 	remaining := string(data)
 	for {
 		summary, err := s.summarizeExcerpts(ctx, sender, src, a.ledger, srcCodec, remaining, srcBudget, target, wireLimit)
@@ -170,7 +189,29 @@ func (s *Service) handoffInput(ctx context.Context, a providerAttempt, prepared 
 	}
 }
 
+// Codex and MiniMax both use the Codex app-server. Its text limit is in
+// characters; using bytes for summary excerpts is a conservative upper bound.
+func promptTransportLimit(provider harness.ProviderID) int {
+	switch provider {
+	case harness.ProviderCodex, harness.ProviderMiniMax:
+		return 1 << 20
+	case harness.ProviderKimi:
+		return harness.KimiPromptArgumentBytes
+	default:
+		return 0
+	}
+}
+
+func fitsPromptTransport(provider harness.ProviderID, input string) bool {
+	limit := promptTransportLimit(provider)
+	if limit == 0 || len(input) <= limit {
+		return true
+	}
+	return provider != harness.ProviderKimi && utf8.RuneCountInString(input) <= limit
+}
+
 type handoffReceiver struct {
+	provider  harness.ProviderID
 	adapter   harness.HistoryInputAdapter
 	codec     tokenizer.Codec
 	prompt    string
@@ -186,6 +227,9 @@ func (r handoffReceiver) input(history conversation.History) (input, method stri
 	}
 	if err != nil {
 		return "", "", false, err
+	}
+	if !fitsPromptTransport(r.provider, input) {
+		return "", "", false, nil
 	}
 	n, err := countTokens(r.codec, input)
 	return input, method, n <= r.available, err

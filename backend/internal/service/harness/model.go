@@ -8,6 +8,7 @@ import (
 
 var ErrRunFailed = errors.New("agent run failed")
 var ErrSessionNotFound = errors.New("agent session not found")
+var ErrUnverifiedSession = errors.New("could not verify the saved conversation for this account; select its original account or start a new chat")
 
 // ErrNativeCheckpointUnavailable means native branching failed before the
 // current prompt was delivered. Callers may reconstruct a fresh session.
@@ -111,7 +112,9 @@ type RunRequest struct {
 	SummaryOnly bool
 	// TrackInputAcceptance asks the adapter for evidence the native run consumed input.
 	TrackInputAcceptance bool
-	Provider             ProviderID
+	// RequireAccountHome permits a resume only inside the selected account's isolated CLI home.
+	RequireAccountHome bool
+	Provider           ProviderID
 	// AccountID selects a saved provider account for this run. An empty value
 	// keeps the provider's current active account for backwards compatibility.
 	AccountID      string

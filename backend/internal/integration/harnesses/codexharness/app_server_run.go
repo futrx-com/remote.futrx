@@ -440,6 +440,10 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 			run.protocolErr = fmt.Errorf("%s app-server returned an incomplete thread", run.providerLabel)
 			return
 		}
+		if run.req.ResumeID != "" && !run.req.Fork && result.Thread.ID != run.req.ResumeID {
+			run.protocolErr = harness.ErrSessionNotFound
+			return
+		}
 		run.threadID = result.Thread.ID
 		// The server resolves aliases such as "auto" to the concrete model.
 		// Carry that model into the completion usage persisted for rebuilds.
