@@ -30,9 +30,13 @@ implementation details of that one index.
 
 Turns, tool-call grouping, and display items are located through indexed fields
 on events. There are no stored transcript snapshots, separate content blobs,
-or run/handoff audit tables. Imported `raw_json` remains an exact copy of the
-legacy source record alongside the normalized event; the simplification does
-not remove that preservation copy.
+or run/handoff audit tables. The importer stores the source record in
+`raw_json` only when it differs byte-for-byte from `payload_json`. To verify an imported event, read
+`COALESCE(raw_json, payload_json)` within the recorded import boundary.
+Resuming an import keeps previously written rows as they are. Once the new
+importer writes a single-copy event, resume with this importer or a compatible
+newer release: the 0.39.0 importer expects a separate source record. Completed
+databases do not need a rewrite.
 
 An event append commits its original payload, grouping fields, branch counters,
 and any metadata change in one transaction.

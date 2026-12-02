@@ -182,6 +182,9 @@ func (s *Store) FinishImportChat(ctx context.Context, meta servicechat.Meta, raw
 			rows.Close()
 			return err
 		}
+		if raw == nil {
+			raw = payload
+		}
 		if seq <= last {
 			rows.Close()
 			return errors.New("imported sequence is not strictly increasing")
