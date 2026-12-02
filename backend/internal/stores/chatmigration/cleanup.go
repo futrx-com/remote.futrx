@@ -2,9 +2,7 @@ package chatmigration
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -12,18 +10,11 @@ import (
 	"path/filepath"
 	"syscall"
 
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
-// Keep the original event stat alongside the fingerprint so a retry can still
-// verify meta.json if the process stopped just after unlinking events.jsonl.
-type cleanupEntry struct {
-	ID          servicechat.ID
-	Fingerprint string
-	EventStamp  string
-}
-
+// The store lease covers planning and unlinking. SQLite commits the verified
+// file identities together so a later update can finish an interrupted cleanup.
 func cleanupSources(ctx context.Context, root string, store *sqlitechat.Store) error {
 	path := filepath.Join(root, "chats")
 	info, err := os.Lstat(path)
@@ -34,7 +25,7 @@ func cleanupSources(ctx context.Context, root string, store *sqlitechat.Store) e
 		return err
 	}
 	if !info.IsDir() {
-		return errors.New("chat source directory changed; keeping source files")
+		return errors.New("chat source directory changed")
 	}
 	chats, err := os.OpenRoot(path)
 	if err != nil {
@@ -42,101 +33,79 @@ func cleanupSources(ctx context.Context, root string, store *sqlitechat.Store) e
 	}
 	defer chats.Close()
 
+	db := store.DB()
 	var manifest string
-	if err := store.DB().QueryRowContext(ctx, "SELECT source_manifest FROM conversation_migration WHERE id=1 AND status='complete'").Scan(&manifest); err != nil {
+	var pending bool
+	const cleanupState = `SELECT source_manifest, EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='chat_source_cleanup')
+		FROM conversation_migration WHERE id=1 AND status='complete'`
+	if err := db.QueryRowContext(ctx, cleanupState).Scan(&manifest, &pending); err != nil || manifest == "fresh" {
 		return err
 	}
-	if manifest == "fresh" {
-		return nil
-	}
-	journal := filepath.Join(root, ".chat-source-cleanup.json")
-	entries, err := cleanupEntries(root, journal, manifest)
-	if err != nil || len(entries) == 0 {
-		return err
-	}
-	for _, entry := range entries {
-		if err := ctx.Err(); err != nil {
+	if !pending {
+		metadata, err := fs.Glob(chats.FS(), "*/meta.json")
+		if err != nil || len(metadata) == 0 {
 			return err
 		}
-		if err := entry.remove(chats); err != nil {
-			return fmt.Errorf("cleaning chat %s: %w", entry.ID, err)
+		if err := prepareCleanup(ctx, db, root, manifest); err != nil {
+			return err
 		}
 	}
-	if err := os.Remove(journal); err != nil {
+	rows, err := db.QueryContext(ctx, "SELECT chat_id, metadata, events FROM chat_source_cleanup ORDER BY chat_id")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, meta, events string
+		if err := rows.Scan(&id, &meta, &events); err != nil {
+			return err
+		}
+		if err := removeChatFiles(chats, id, meta, events); err != nil {
+			return fmt.Errorf("cleaning chat %s: %w", id, err)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if _, err := db.ExecContext(ctx, "DROP TABLE chat_source_cleanup"); err != nil {
 		return err
 	}
 	return ignoreNonemptyDir(syscall.Rmdir(path))
 }
 
-func cleanupEntries(root, journal, manifest string) ([]cleanupEntry, error) {
-	var entries []cleanupEntry
-	info, err := os.Lstat(journal)
-	if errors.Is(err, os.ErrNotExist) {
-		// A chat directory may still contain files the importer never owned.
-		metadata, err := fs.Glob(os.DirFS(root), "chats/*/meta.json")
-		if err != nil || len(metadata) == 0 {
-			return nil, err
-		}
-		sources, current, err := discover(root)
-		if err != nil || len(sources) == 0 {
-			return nil, err
-		}
-		if current != manifest {
-			return nil, errors.New("chat sources differ from the completed import; keeping source files")
-		}
-		for _, src := range sources {
-			entries = append(entries, cleanupEntry{src.id, src.fingerprint, src.eventStamp})
-		}
-		f, err := os.CreateTemp(root, ".chat-source-cleanup-*.tmp")
-		if err != nil {
-			return nil, err
-		}
-		defer os.Remove(f.Name())
-		err = json.NewEncoder(f).Encode(entries)
-		if err == nil {
-			err = f.Sync()
-		}
-		if err := errors.Join(err, f.Close()); err != nil {
-			return nil, err
-		}
-		if err := os.Rename(f.Name(), journal); err != nil {
-			return nil, err
-		}
-		parent, err := os.Open(root)
-		if err != nil {
-			return nil, err
-		}
-		defer parent.Close()
-		return entries, parent.Sync()
-	}
+func prepareCleanup(ctx context.Context, db *sql.DB, root, manifest string) error {
+	sources, current, err := discover(root)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if !info.Mode().IsRegular() {
-		return nil, errors.New("unexpected file type for chat cleanup record")
+	if current != manifest {
+		return errors.New("chat sources differ from the completed import")
 	}
-	data, err := os.ReadFile(journal)
+	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if err := json.Unmarshal(data, &entries); err != nil {
-		return nil, err
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "CREATE TABLE chat_source_cleanup (chat_id TEXT PRIMARY KEY, metadata TEXT NOT NULL, events TEXT NOT NULL)"); err != nil {
+		return err
 	}
-	h := sha256.New()
-	for _, e := range entries {
-		if !servicechat.ValidID(e.ID) {
-			return nil, errors.New("invalid chat ID in cleanup record")
+	for _, src := range sources {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO chat_source_cleanup VALUES (?,?,?)", src.id, fileIdentity(src.metaInfo), fileIdentity(src.eventsInfo)); err != nil {
+			return err
 		}
-		fmt.Fprintf(h, "%s:%s\n", e.ID, e.Fingerprint)
 	}
-	if hex.EncodeToString(h.Sum(nil)) != manifest {
-		return nil, errors.New("cleanup record differs from the completed import")
-	}
-	return entries, nil
+	return tx.Commit()
 }
 
-func (e cleanupEntry) remove(chats *os.Root) error {
-	id := string(e.ID)
+func fileIdentity(info os.FileInfo) string {
+	if info == nil {
+		return ""
+	}
+	st := info.Sys().(*syscall.Stat_t)
+	return fmt.Sprintf("%d:%d:%d:%d:%d:%d", st.Dev, st.Ino, st.Ctim.Sec, st.Ctim.Nsec, info.Size(), info.ModTime().UnixNano())
+}
+
+func removeChatFiles(chats *os.Root, id, meta, events string) error {
 	info, err := chats.Lstat(id)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -152,44 +121,28 @@ func (e cleanupEntry) remove(chats *os.Root) error {
 		return err
 	}
 	defer dir.Close()
-	meta, err := dir.Lstat("meta.json")
-	if errors.Is(err, os.ErrNotExist) {
-		if _, err := dir.Lstat("events.jsonl"); !errors.Is(err, os.ErrNotExist) {
-			return errors.New("cannot verify events without source metadata")
+	var files []string
+	for name, want := range map[string]string{"meta.json": meta, "events.jsonl": events} {
+		info, err := dir.Lstat(name)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
 		}
-		return ignoreNonemptyDir(chats.Remove(id))
-	}
-	if err != nil {
-		return err
-	}
-	if !meta.Mode().IsRegular() || meta.Size() > 4*1024*1024 {
-		return errors.New("source metadata changed")
-	}
-	raw, err := dir.ReadFile("meta.json")
-	if err != nil {
-		return err
-	}
-	if sourceFingerprint(raw, e.EventStamp) != e.Fingerprint {
-		return errors.New("source metadata changed")
-	}
-	events, err := dir.Lstat("events.jsonl")
-	if err == nil {
-		if !events.Mode().IsRegular() || eventStamp(events) != e.EventStamp {
-			return errors.New("source events changed")
-		}
-		if err := dir.Remove("events.jsonl"); err != nil {
+		if err != nil {
 			return err
 		}
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
+		if !info.Mode().IsRegular() || fileIdentity(info) != want {
+			return fmt.Errorf("%s changed", name)
+		}
+		files = append(files, name)
 	}
-	if err := dir.Remove("meta.json"); err != nil {
-		return err
+	for _, name := range files {
+		if err := dir.Remove(name); err != nil {
+			return err
+		}
 	}
 	return ignoreNonemptyDir(chats.Remove(id))
 }
 
-// Unrelated files in a chat directory stay where they are.
 func ignoreNonemptyDir(err error) error {
 	if errors.Is(err, syscall.ENOTEMPTY) || errors.Is(err, os.ErrNotExist) {
 		return nil

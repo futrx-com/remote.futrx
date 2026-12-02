@@ -19,9 +19,10 @@ type source struct {
 	meta          servicechat.Meta
 	rawMeta       []byte
 	path          string
-	eventStamp    string
 	fingerprint   string
 	missingEvents bool
+	metaInfo      os.FileInfo
+	eventsInfo    os.FileInfo
 }
 
 func discover(root string) ([]source, string, error) {
@@ -76,29 +77,20 @@ func discover(root string) ([]source, string, error) {
 		} else if !eventsStat.Mode().IsRegular() {
 			return nil, "", fmt.Errorf("chat %s events must be a regular file", id)
 		}
-		src.eventStamp = eventStamp(eventsStat)
-		src.fingerprint = sourceFingerprint(rawMeta, src.eventStamp)
+		src.metaInfo, src.eventsInfo = stat, eventsStat
+		fingerprint := sha256.New()
+		_, _ = fingerprint.Write(rawMeta)
+		if src.missingEvents {
+			_, _ = fingerprint.Write([]byte("\x00missing-events"))
+		} else {
+			_, _ = fmt.Fprintf(fingerprint, "\x00%d:%d:%d", eventsStat.Size(), eventsStat.ModTime().UnixNano(), eventsStat.Mode())
+			if st, ok := eventsStat.Sys().(*syscall.Stat_t); ok {
+				_, _ = fmt.Fprintf(fingerprint, ":%d:%d:%d:%d", st.Dev, st.Ino, st.Ctim.Sec, st.Ctim.Nsec)
+			}
+		}
+		src.fingerprint = hex.EncodeToString(fingerprint.Sum(nil))
 		_, _ = fmt.Fprintf(manifest, "%s:%s\n", id, src.fingerprint)
 		sources = append(sources, src)
 	}
 	return sources, hex.EncodeToString(manifest.Sum(nil)), nil
-}
-
-// Keep the import fingerprint stable across releases and cleanup retries.
-func eventStamp(info os.FileInfo) string {
-	if info == nil {
-		return "\x00missing-events"
-	}
-	stamp := fmt.Sprintf("\x00%d:%d:%d", info.Size(), info.ModTime().UnixNano(), info.Mode())
-	if st, ok := info.Sys().(*syscall.Stat_t); ok {
-		stamp += fmt.Sprintf(":%d:%d:%d:%d", st.Dev, st.Ino, st.Ctim.Sec, st.Ctim.Nsec)
-	}
-	return stamp
-}
-
-func sourceFingerprint(metadata []byte, stamp string) string {
-	h := sha256.New()
-	h.Write(metadata)
-	h.Write([]byte(stamp))
-	return hex.EncodeToString(h.Sum(nil))
 }

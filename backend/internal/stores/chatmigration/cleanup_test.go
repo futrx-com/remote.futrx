@@ -1,7 +1,6 @@
 package chatmigration
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -74,7 +73,7 @@ func TestUpdateCleansSourcesOnlyAfterCompletedImport(t *testing.T) {
 }
 
 func TestCleanupRetriesWithoutRemovingChangedSources(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	root := t.TempDir()
 	for _, id := range []string{"abcd", "bcde"} {
 		legacyChat(t, root, id, `{"id":"`+id+`"}`, `{"type":"user"}`)
@@ -86,7 +85,13 @@ func TestCleanupRetriesWithoutRemovingChangedSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cleanupEntries(root, filepath.Join(root, ".chat-source-cleanup.json"), manifest); err != nil {
+	store, err := sqlitechat.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = prepareCleanup(ctx, store.DB(), root, manifest)
+	store.Close()
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(filepath.Join(root, "chats", "abcd", "events.jsonl")); err != nil {
