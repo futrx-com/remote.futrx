@@ -16,21 +16,23 @@ import (
 )
 
 type switchingProvider struct {
-	id                    harness.ProviderID
-	requests              []harness.RunRequest
-	summaries             []harness.RunRequest
-	summaryErr            error
-	summaryText           string
-	histories             []conversation.History
-	fail                  bool
-	interrupt             bool
-	missing               bool
-	noAcceptance          bool
-	nextSession           int
-	nativeCheckpoints     bool
-	unavailableCheckpoint bool
-	errorAfterInput       error
-	reuseForkSession      bool
+	id                      harness.ProviderID
+	requests                []harness.RunRequest
+	exports                 []harness.RunRequest
+	rejectDirect            bool
+	sideEffectsBeforeReject bool
+	summaryErr              error
+	summaryText             string
+	histories               []conversation.History
+	fail                    bool
+	interrupt               bool
+	missing                 bool
+	noAcceptance            bool
+	nextSession             int
+	nativeCheckpoints       bool
+	unavailableCheckpoint   bool
+	errorAfterInput         error
+	reuseForkSession        bool
 }
 
 func (p *switchingProvider) ID() harness.ProviderID { return p.id }
@@ -41,24 +43,34 @@ func (p *switchingProvider) HistoryInput(h conversation.History, input string) (
 	p.histories = append(p.histories, h)
 	return harness.PromptWithHistory(h, input)
 }
-func (p *switchingProvider) CompactNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
-	req.CompactSession = true
+func (p *switchingProvider) ExportNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	req.ReadSession = !req.CompactSession
 	return p.Run(ctx, req, emit)
 }
 func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
-	if req.CompactSession {
-		p.summaries = append(p.summaries, req)
-		if p.summaryErr != nil {
+	if req.ExportsContext() {
+		p.exports = append(p.exports, req)
+		if p.summaryErr != nil && (!p.rejectDirect || req.CompactSession) {
 			return p.summaryErr
 		}
 		text := p.summaryText
 		if text == "" {
-			text = string(p.id) + " portable summary"
+			text = string(p.id) + " native history"
+		}
+		if !req.CompactSession && p.rejectDirect {
+			text = "direct export"
 		}
 		items, _ := json.Marshal([]map[string]string{{"role": "developer", "content": "project instructions"}, {"role": "user", "content": "retained user input"}, {"role": "user", "content": text}})
-		emit(harness.Event{Type: harness.EventCompactionContext, Data: items})
+		emit(harness.Event{Type: harness.EventNativeContext, Data: items})
 		emit(harness.Event{Type: harness.EventRunCompleted})
 		return nil
+	}
+	if p.rejectDirect && strings.Contains(req.Prompt, "direct export") {
+		if p.sideEffectsBeforeReject {
+			emit(harness.Event{Type: harness.EventToolStarted, ToolName: "used"})
+		}
+		emit(harness.Event{Type: harness.EventRunFailed, Message: "prompt is too long: 1080 > 1000 tokens"})
+		return harness.ErrRunFailed
 	}
 	p.requests = append(p.requests, req)
 	if p.missing && req.ResumeID != "" {
@@ -167,6 +179,8 @@ func TestNativeHandoffPublishesTransientCompactionStatus(t *testing.T) {
 			defer sub.Close()
 			id, _ := hub.StartRun(f.id, func() {})
 			f.codex.summaryErr = tc.err
+			f.codex.rejectDirect = true
+			f.claude.rejectDirect = true
 			if err := f.run(t, harness.ProviderClaude, "", "next"); (err != nil) != (tc.err != nil) {
 				t.Fatalf("unexpected run result: %v", err)
 			}
@@ -202,7 +216,7 @@ func TestNativeHandoffPublishesTransientCompactionStatus(t *testing.T) {
 	}
 }
 
-func TestHandoffCompactsNativeGiverAndResumesReturningReceiver(t *testing.T) {
+func TestHandoffExportsWithoutCompactingAndResumesReturningReceiver(t *testing.T) {
 	f := newHandoffFixture(t)
 	for _, step := range []struct {
 		provider harness.ProviderID
@@ -220,15 +234,15 @@ func TestHandoffCompactsNativeGiverAndResumesReturningReceiver(t *testing.T) {
 		t.Fatalf("already-covered history was replayed: %s", back.Prompt)
 	}
 	for _, pair := range []struct{ giver, receiver *switchingProvider }{{f.claude, f.codex}, {f.codex, f.claude}} {
-		if len(pair.giver.summaries) != 1 {
-			t.Fatal("native compactions", pair.giver.summaries)
+		if len(pair.giver.exports) != 1 {
+			t.Fatal("native compactions", pair.giver.exports)
 		}
-		src := pair.giver.summaries[0]
-		if src.Prompt != "" || !src.Fork || src.ResumeID != string(pair.giver.id)+"-native-1" || src.NativeConversationID != string(f.id) {
+		src := pair.giver.exports[0]
+		if src.CompactSession || !src.ReadSession || src.Prompt != "" || !src.Fork || src.ResumeID != string(pair.giver.id)+"-native-1" || src.NativeConversationID != string(f.id) {
 			t.Fatalf("unexpected native request: %+v", src)
 		}
 		delivered := pair.receiver.requests[len(pair.receiver.requests)-1].Prompt
-		if !strings.Contains(delivered, string(pair.giver.id)+" portable summary") || strings.Contains(delivered, "tests passed") {
+		if !strings.Contains(delivered, string(pair.giver.id)+" native history") || strings.Contains(delivered, "tests passed") {
 			t.Fatal(delivered)
 		}
 		before, rest, found := strings.Cut(delivered, "BEGIN_REMOTE_HISTORY\n")
@@ -238,7 +252,7 @@ func TestHandoffCompactsNativeGiverAndResumesReturningReceiver(t *testing.T) {
 			t.Fatal("missing native context envelope")
 		}
 		var entries []struct{ Role, Content string }
-		if json.Unmarshal(transfer.Records[0].Data, &entries) != nil || len(entries) != 3 || entries[0].Role != "developer" || entries[0].Content != "project instructions" || entries[1].Content != "retained user input" || entries[2].Content != string(pair.giver.id)+" portable summary" {
+		if json.Unmarshal(transfer.Records[0].Data, &entries) != nil || len(entries) != 3 || entries[0].Role != "developer" || entries[0].Content != "project instructions" || entries[1].Content != "retained user input" || entries[2].Content != string(pair.giver.id)+" native history" {
 			t.Fatal(delivered)
 		}
 	}
@@ -350,7 +364,7 @@ func TestHandoffAccountsHaveIndependentNativeSessions(t *testing.T) {
 	if f.claude.requests[2].ResumeID != "claude-native-1" {
 		t.Fatal("original account mapping lost")
 	}
-	if !strings.Contains(f.claude.requests[2].Prompt, "claude portable summary") || len(f.claude.summaries) != 2 || f.claude.summaries[1].AccountID != "account-b" {
+	if !strings.Contains(f.claude.requests[2].Prompt, "claude native history") || len(f.claude.exports) != 2 || f.claude.exports[1].AccountID != "account-b" {
 		t.Fatal("other account conversation missing")
 	}
 }
@@ -404,7 +418,7 @@ func TestFailedNativeHandoffPreservesReceiverAndRetriesOriginalGiver(t *testing.
 	if err := f.run(t, harness.ProviderCodex, "", "failed delivery"); err == nil {
 		t.Fatal("unavailable giver did not stop delivery")
 	}
-	if len(f.codex.requests) != 1 || len(f.claude.summaries) != 1 {
+	if len(f.codex.requests) != 1 || len(f.claude.exports) != 1 {
 		t.Fatal("receiver contacted or giver retried after failed native export")
 	}
 	f.claude.summaryErr = nil
@@ -412,13 +426,13 @@ func TestFailedNativeHandoffPreservesReceiverAndRetriesOriginalGiver(t *testing.
 		t.Fatal(err)
 	}
 	receiver := f.codex.requests[1]
-	source := f.claude.summaries[1]
+	source := f.claude.exports[1]
 	if receiver.ResumeID != "codex-native-1" || source.NativeCheckpoint != "claude-turn-1" || source.AccountID != "source" || source.Prompt != "" {
 		t.Fatalf("receiver=%q source=%+v", receiver.ResumeID, source)
 	}
 }
 
-func TestMissingReceiverReusesOneNativeSummaryWithoutTokenBudget(t *testing.T) {
+func TestMissingReceiverReusesOneDirectNativeExport(t *testing.T) {
 	f := newHandoffFixture(t)
 	if err := f.run(t, harness.ProviderCodex, "", "old recipient state"); err != nil {
 		t.Fatal(err)
@@ -431,8 +445,8 @@ func TestMissingReceiverReusesOneNativeSummaryWithoutTokenBudget(t *testing.T) {
 	if err := f.run(t, harness.ProviderCodex, "", "current request"); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.claude.summaries) != 1 || len(f.codex.requests) != 3 {
-		t.Fatalf("compactions=%d receiver attempts=%d", len(f.claude.summaries), len(f.codex.requests))
+	if len(f.claude.exports) != 1 || len(f.codex.requests) != 3 {
+		t.Fatalf("compactions=%d receiver attempts=%d", len(f.claude.exports), len(f.codex.requests))
 	}
 	for _, req := range f.codex.requests[1:] {
 		if !strings.Contains(req.Prompt, f.claude.summaryText) || strings.Count(req.Prompt, "current request") != 1 {
@@ -454,7 +468,68 @@ func TestInterruptedGiverCannotHandOffOlderCheckpoint(t *testing.T) {
 	if err := f.run(t, harness.ProviderCodex, "", "switch"); err == nil || !strings.Contains(err.Error(), "no retained native session") {
 		t.Fatal(err)
 	}
-	if len(f.claude.summaries) != 0 || len(f.codex.requests) != 0 {
+	if len(f.claude.exports) != 0 || len(f.codex.requests) != 0 {
 		t.Fatal("used a native cursor older than the retained output")
+	}
+}
+
+type testModelWindow int
+
+func (w testModelWindow) ContextWindow(context.Context, string, string, harness.ProviderID, string) (int, error) {
+	return int(w), nil
+}
+
+func TestReceiverCapacityUsesSelectedWindowAndOccupancy(t *testing.T) {
+	s := Service{contextWindows: testModelWindow(100)}
+	req := harness.RunRequest{Provider: harness.ProviderCodex, Model: "gpt-4o"}
+	for _, c := range []struct {
+		name     string
+		occupied int64
+		full     bool
+	}{{"empty", 0, false}, {"exact fit", 99, false}, {"full", 100, true}} {
+		if got := s.exceedsReceiverWindow(context.Background(), req, c.occupied, "word"); got != c.full {
+			t.Errorf("%s: overflow=%v", c.name, got)
+		}
+	}
+	req.Model = "unreported"
+	if s.exceedsReceiverWindow(context.Background(), req, 100, "word") {
+		t.Fatal("unknown tokenizer triggered compaction")
+	}
+}
+
+func TestNativeOverflowCompactsOnceBeforeRetry(t *testing.T) {
+	f := newHandoffFixture(t)
+	if err := f.run(t, harness.ProviderClaude, "", "prior recipient turn"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.run(t, harness.ProviderCodex, "", "giver turn"); err != nil {
+		t.Fatal(err)
+	}
+	f.codex.rejectDirect = true
+	f.claude.rejectDirect = true
+	if err := f.run(t, harness.ProviderClaude, "", "next question"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.codex.exports) != 2 || f.codex.exports[0].CompactSession || !f.codex.exports[1].CompactSession {
+		t.Fatalf("wrong export sequence: %+v", f.codex.exports)
+	}
+	if got := f.claude.requests[len(f.claude.requests)-1]; strings.Count(got.Prompt, "next question") != 1 || !strings.Contains(got.Prompt, "codex native history") {
+		t.Fatal("incorrect compacted retry")
+	}
+}
+
+func TestOverflowAfterToolExecutionNeverRetries(t *testing.T) {
+	f := newHandoffFixture(t)
+	if err := f.run(t, harness.ProviderCodex, "", "giver"); err != nil {
+		t.Fatal(err)
+	}
+	f.codex.rejectDirect = true
+	f.claude.rejectDirect = true
+	f.claude.sideEffectsBeforeReject = true
+	if err := f.run(t, harness.ProviderClaude, "", "run once"); err == nil {
+		t.Fatal("expected terminal error")
+	}
+	if len(f.codex.exports) != 1 || f.codex.exports[0].CompactSession {
+		t.Fatal("retried a turn that already executed tools")
 	}
 }

@@ -60,7 +60,7 @@ print(json.dumps(dict(type="system",subtype="compact_boundary",uuid="boundary",s
 					t.Fatal(err)
 				}
 				for _, e := range events {
-					if e.Type == harness.EventCompactionContext {
+					if e.Type == harness.EventNativeContext {
 						if err := json.Unmarshal(e.Data, &items); err != nil {
 							t.Fatal(err)
 						}

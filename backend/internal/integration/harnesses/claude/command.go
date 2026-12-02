@@ -23,7 +23,7 @@ func (p *Provider) args(req harness.RunRequest) []string {
 		"--include-partial-messages",
 		"--verbose",
 	}
-	if req.CompactSession {
+	if req.ExportsContext() {
 		args = append(args, "--tools", "", "--strict-mcp-config", "--setting-sources", "")
 	} else if req.Mode == harness.RunModePlan {
 		args = append(args, "--permission-mode", string(harness.RunModePlan))
@@ -90,11 +90,14 @@ func (p *Provider) buildCmdForAccount(
 	if req.ProjectID != "" && p.projectPreparer != nil {
 		binary = p.profile.CLI.Binary
 	}
-	if req.CompactSession {
+	if req.ExportsContext() {
 		if !req.Fork || req.ResumeID == "" || req.Prompt != "" {
 			return nil, "", fmt.Errorf("Claude native compaction requires a retained session and fork")
 		}
 		args = append([]string{"-I", "-c", nativeCompactCommand, binary, req.ResumeID}, args...)
+		if req.ReadSession {
+			args = []string{"-I", "-c", nativeCompactCommand, binary, req.ResumeID, "--export-at", req.NativeCheckpoint}
+		}
 		binary = "python3"
 	}
 	if req.ProjectID == "" || p.projectPreparer == nil {

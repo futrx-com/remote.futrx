@@ -88,7 +88,7 @@ func newAppServerRun(
 }
 
 func (run *appServerRun) execute() error {
-	if run.req.CompactSession && (run.rollout == nil || !run.req.Fork || run.req.ResumeID == "" || run.req.Prompt != "") {
+	if run.req.ExportsContext() && (run.rollout == nil || !run.req.Fork || run.req.ResumeID == "" || run.req.Prompt != "") {
 		return fmt.Errorf("native compaction requires a retained source session and an isolated fork")
 	}
 	if run.req.NativeCheckpoint != "" && (!run.req.Fork || run.req.ResumeID == "") {
@@ -202,7 +202,7 @@ func (run *appServerRun) consumeOutput() {
 			}
 
 		case <-ctxDone:
-			if run.req.CompactSession {
+			if run.req.ExportsContext() {
 				run.protocolErr = run.ctx.Err()
 				return
 			}
@@ -322,7 +322,7 @@ func (run *appServerRun) beginTerminal(event harness.Event) {
 	if run.terminal {
 		return
 	}
-	if run.req.CompactSession && event.Type == harness.EventRunCompleted {
+	if run.req.ExportsContext() && event.Type == harness.EventRunCompleted {
 		if run.rollout.completion == nil {
 			run.protocolErr = run.archiveCompactedFork(event)
 		}
@@ -461,8 +461,8 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 			return
 		}
 		run.threadID = result.Thread.ID
-		if run.req.CompactSession {
-			if run.threadID == run.req.ResumeID || result.Thread.ModelProvider != compactModelProvider(run.req.Provider) {
+		if run.req.ExportsContext() {
+			if run.threadID == run.req.ResumeID || (run.req.CompactSession && result.Thread.ModelProvider != compactModelProvider(run.req.Provider)) {
 				run.protocolErr = fmt.Errorf("native compaction fork did not select the local compaction provider")
 				return
 			}
@@ -479,6 +479,10 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 
 	case appServerArchiveRequestID:
 		if run.rollout != nil && run.rollout.completion != nil {
+			if run.rollout.exportErr != nil {
+				run.protocolErr = run.rollout.exportErr
+				return
+			}
 			run.endTurn(*run.rollout.completion)
 		}
 	case appServerCheckpointRequestID:

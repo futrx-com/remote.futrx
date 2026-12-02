@@ -84,7 +84,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	if err != nil {
 		return err
 	}
-	if req.CompactSession {
+	if req.ExportsContext() {
 		home := filepath.Dir(codexCredentialPath())
 		if containerName != "" {
 			home = containerCodexDir
@@ -151,7 +151,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	return err
 }
 
-func (p *Provider) CompactNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
-	req.CompactSession = true
+func (p *Provider) ExportNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	req.ReadSession = !req.CompactSession
 	return p.Run(ctx, req, emit)
 }

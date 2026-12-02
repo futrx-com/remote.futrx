@@ -90,7 +90,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	if err != nil {
 		return err
 	}
-	if req.CompactSession {
+	if req.ExportsContext() {
 		harnessruntime.TerminateOnCancel(cmd)
 	}
 	missingSession := false
@@ -192,7 +192,7 @@ func isUnavailableCheckpointMessage(message, checkpoint string) bool {
 	return strings.Contains(message, "unknown option '--resume-session-at")
 }
 
-func (p *Provider) CompactNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
-	req.CompactSession = true
+func (p *Provider) ExportNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	req.ReadSession = !req.CompactSession
 	return p.Run(ctx, req, emit)
 }

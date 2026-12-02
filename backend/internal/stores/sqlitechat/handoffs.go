@@ -116,6 +116,9 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 	}
 	key := sessionKey(input.Provider, input.AccountID)
 	session, exists := sessions[key]
+	if input.RestoreCheckpoint {
+		session, exists = sessionState{}, false
+	}
 	var checkpoint string
 	if !exists && input.AllowNativeFork && !input.ForceFresh {
 		// Only a new branch can inherit a native session. An uncertain run on an
@@ -124,7 +127,7 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 		if err = tx.QueryRowContext(ctx, "SELECT parent_branch_id FROM branches WHERE id=?", branch).Scan(&parent); err != nil {
 			return chat.PreparedRun{}, err
 		}
-		if parent.Valid {
+		if parent.Valid || input.RestoreCheckpoint {
 			var saved nativeCheckpoint
 			saved, err = retainedNativeCheckpoint(ctx, tx, branch, tail, input.Provider, input.AccountID)
 			if err != nil {
@@ -152,6 +155,7 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 	prepared := chat.PreparedRun{
 		RunReference:         chat.RunReference{ChatID: input.ChatID, BranchID: branch, RunID: input.RunID, Provider: input.Provider, AccountID: input.AccountID},
 		ResumeID:             session.NativeSessionID,
+		ContextTokens:        session.ContextTokens,
 		NativeCheckpoint:     checkpoint,
 		NativeConversationID: session.NativeConversationID,
 		History:              conversation.History{BranchID: branch, AfterSeq: session.HistoryThroughSeq, ThroughSeq: tail},
@@ -159,6 +163,25 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 	prepared.Source, err = handoffSource(ctx, tx, prepared, sessions)
 	if err != nil {
 		return chat.PreparedRun{}, err
+	}
+	if prepared.Source != nil && prepared.History.AfterSeq > 0 {
+		// Verify the first user input after the receiver's bookmark before eliding
+		// a history envelope embedded in the giver's native session.
+		var first chat.Event
+		var raw []byte
+		err = tx.QueryRowContext(ctx, lineageSQL+`SELECT e.payload_json FROM lineage l JOIN events e ON e.branch_id=l.id
+            WHERE e.seq<=l.max_seq AND e.seq>? AND e.event_type='user' ORDER BY e.seq LIMIT 1`, branch, tail, prepared.History.AfterSeq).Scan(&raw)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return chat.PreparedRun{}, err
+		}
+		if err == nil {
+			if err = json.Unmarshal(raw, &first); err != nil {
+				return chat.PreparedRun{}, err
+			}
+			if first.Provider == prepared.Source.Provider && first.AccountID == prepared.Source.AccountID {
+				prepared.FirstUnseenPrompt = first.Text
+			}
+		}
 	}
 	if prepared.Source != nil {
 		session.BeforeHandoff = session.State

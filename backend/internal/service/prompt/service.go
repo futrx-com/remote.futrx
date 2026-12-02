@@ -157,6 +157,7 @@ func WithConversationRuntime(runtime servicechat.ConversationRuntime) Option {
 }
 
 type Service struct {
+	contextWindows      contextWindows
 	conversationRuntime servicechat.ConversationRuntime
 	accountAccess       AccountAccess
 	store               servicechat.Repository
@@ -520,18 +521,28 @@ func (rnr *Service) runPromptAs(
 	}
 
 	err = rnr.runAttempt(ctx, &attempt, prepared, emit)
-	if (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)) && resumeID != "" {
+	for {
+		overflow := errors.Is(err, harness.ErrContextLimit) && !attempt.overflow && prepared.Source != nil
+		missing := (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)) && attempt.request.ResumeID != ""
+		if !overflow && !missing {
+			break
+		}
+		if overflow {
+			attempt.overflow = true
+		}
 		_, _ = rnr.store.Update(ctx, id, func(m *ChatMeta) {
 			clearSessionIDForProvider(m, providerID)
 			m.ForkPending = false
 		})
-		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "system", Subtype: "session_recovered"})
+		if missing {
+			emit(ChatEvent{T: time.Now().UnixMilli(), Type: "system", Subtype: "session_recovered"})
+		}
 		freshPrompt := prompt
 		if rnr.conversationRuntime != nil {
 			through := prepared.History.ThroughSeq
 			prepared, err = rnr.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
 				ChatID: id, RunID: newLedgerRunID(), Provider: providerID,
-				AccountID: meta.AccountID, ForceFresh: true, ThroughSeq: &through,
+				AccountID: meta.AccountID, ForceFresh: !overflow, RestoreCheckpoint: overflow, AllowNativeFork: overflow && descriptor.Features.Sessions.Fork, ThroughSeq: &through,
 			})
 			if err != nil {
 				return err
@@ -547,10 +558,13 @@ func (rnr *Service) runPromptAs(
 			meta.ProjectID != "",
 			freshPrompt,
 		)
-		attempt.request.Prompt, attempt.request.ResumeID = freshPrompt, ""
-		attempt.request.Fork = false
-		attempt.request.NativeCheckpoint = ""
+		attempt.request.Prompt, attempt.request.ResumeID = freshPrompt, prepared.ResumeID
+		attempt.request.Fork = prepared.NativeCheckpoint != ""
+		attempt.request.NativeCheckpoint = prepared.NativeCheckpoint
 		attempt.request.NativeConversationID = ""
+		if prepared.ResumeID != "" {
+			attempt.request.NativeConversationID = prepared.NativeConversationID
+		}
 		err = rnr.runAttempt(ctx, &attempt, prepared, emit)
 	}
 	if err != nil && !errors.Is(err, harness.ErrRunFailed) {

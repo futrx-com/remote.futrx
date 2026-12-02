@@ -15,8 +15,9 @@ type appServerEnvelope struct {
 }
 
 type appServerError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
+	CodexErrorInfo json.RawMessage `json:"codexErrorInfo,omitempty"`
+	Code           int             `json:"code"`
+	Message        string          `json:"message"`
 }
 
 type appServerThreadResult struct {

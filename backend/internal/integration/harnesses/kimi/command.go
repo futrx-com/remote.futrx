@@ -47,11 +47,14 @@ func (p *Provider) buildCmd(
 	if req.ProjectID != "" && p.projectPreparer != nil {
 		binary = p.profile.CLI.Binary
 	}
-	if req.CompactSession {
+	if req.ExportsContext() {
 		if !req.Fork || req.ResumeID == "" || req.Prompt != "" || req.NativeCheckpoint != "" {
 			return nil, "", errors.New("Kimi compaction requires a current, completed source session")
 		}
 		args = []string{"-I", "-c", nativeCompactCommand, binary, req.ResumeID}
+		if req.ReadSession {
+			args = append(args, "--export")
+		}
 		binary = "python3"
 	} else if len(req.Prompt) > 120<<10 {
 		// Switch transport before reaching Linux MAX_ARG_STRLEN. Ordinary short

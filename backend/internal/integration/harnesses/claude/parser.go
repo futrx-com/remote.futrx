@@ -52,12 +52,12 @@ func (p *Parser) ParseLine(line []byte) ([]harness.Event, error) {
 
 	switch raw.Type {
 	case "remote_compaction_chunk":
-		if p.req.CompactSession {
+		if p.req.ExportsContext() {
 			p.compactedContext.WriteString(raw.Result)
 		}
 	case "remote_compaction_end":
-		if p.req.CompactSession {
-			events = append(events, harness.Event{Type: harness.EventCompactionContext, Data: []byte(p.compactedContext.String()), Provider: p.req.Provider})
+		if p.req.ExportsContext() {
+			events = append(events, harness.Event{Type: harness.EventNativeContext, Data: []byte(p.compactedContext.String()), Provider: p.req.Provider})
 			p.compactedContext.Reset()
 		}
 	case "rate_limit_event":
@@ -100,6 +100,14 @@ func (p *Parser) ParseLine(line []byte) ([]harness.Event, error) {
 		}
 
 	case "assistant":
+		if raw.Error == "prompt_too_long" {
+			events = append(events, p.event(now, harness.EventRunFailed, rawLine, func(e *harness.Event) {
+				e.Subtype = "context_limit"
+				e.IsError = true
+				e.Message = "Prompt is too long"
+			}))
+			return events, nil
+		}
 		// Only main-thread transcript messages can identify a continuation
 		// boundary. Stream envelopes and subagent messages have unrelated UUIDs.
 		if raw.ParentToolUseID == "" {
@@ -172,6 +180,9 @@ func (p *Parser) ParseLine(line []byte) ([]harness.Event, error) {
 				message = "Claude returned an error"
 			}
 			events = append(events, p.event(now, harness.EventRunFailed, rawLine, func(ev *harness.Event) {
+				if raw.TerminalReason == "prompt_too_long" {
+					ev.Subtype = "context_limit"
+				}
 				ev.Message = message
 				ev.IsError = true
 				ev.Usage = p.normalizeUsage(raw).Raw()
@@ -249,6 +260,7 @@ func (p *Parser) event(
 // stream-json --include-partial-messages --verbose`. We parse the relevant
 // subset; unknown fields are allowed.
 type streamMsg struct {
+	TerminalReason  string          `json:"terminal_reason,omitempty"`
 	Type            string          `json:"type"`
 	UUID            string          `json:"uuid,omitempty"`
 	Subtype         string          `json:"subtype,omitempty"`

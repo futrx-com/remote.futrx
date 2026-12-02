@@ -11,13 +11,14 @@ import (
 // missing-session retry ThroughSeq keeps the same history boundary so that the
 // new user message is never also replayed as historical context.
 type RunPreparation struct {
-	ChatID          ID
-	RunID           string
-	Provider        Provider
-	AccountID       string
-	ForceFresh      bool
-	AllowNativeFork bool
-	ThroughSeq      *int64
+	ChatID            ID
+	RunID             string
+	Provider          Provider
+	AccountID         string
+	ForceFresh        bool
+	RestoreCheckpoint bool
+	AllowNativeFork   bool
+	ThroughSeq        *int64
 }
 
 // RunReference identifies the current delivery without keeping an attempt ledger.
@@ -41,6 +42,8 @@ type NativeSource struct {
 }
 
 type PreparedRun struct {
+	ContextTokens     int64
+	FirstUnseenPrompt string
 	RunReference
 	Source               *NativeSource
 	ResumeID             string

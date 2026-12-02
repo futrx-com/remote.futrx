@@ -66,7 +66,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	}
 	// ACP forks the current head for compaction. Ordinary branch recovery
 	// needs a historical turn cursor, which Kimi does not expose.
-	if req.Fork && !req.CompactSession {
+	if req.Fork && !req.ExportsContext() {
 		req.ResumeID = ""
 	}
 
@@ -77,7 +77,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	if err := harnessauth.RequireAccountUse(ctx, p.accountAuthorizer, harness.ProviderKimi, ""); err != nil {
 		return err
 	}
-	if req.CompactSession {
+	if req.ExportsContext() {
 		harnessruntime.TerminateOnCancel(cmd)
 		var result []byte
 		result, err = cmd.Output()
@@ -85,7 +85,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 			err = fmt.Errorf("Kimi did not complete its native compaction export: %w", err)
 		}
 		if err == nil {
-			emit(harness.Event{Type: harness.EventCompactionContext, Data: result})
+			emit(harness.Event{Type: harness.EventNativeContext, Data: result})
 			emit(harness.Event{Type: harness.EventRunCompleted})
 		}
 	} else {
@@ -95,6 +95,9 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 			Provider:       harness.ProviderKimi,
 			ConversationID: req.ConversationID,
 		})
+	}
+	if err != nil && kimiContextOverflow(harnessruntime.ErrorStderr(err)) {
+		return harness.ErrContextLimit
 	}
 	if err == nil && containerName != "" && p.credentialCollector != nil {
 		syncCtx, cancel := context.WithTimeout(context.Background(), p.credentialSyncTimeout)
@@ -106,7 +109,14 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	return err
 }
 
-func (p *Provider) CompactNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
-	req.CompactSession = true
+func (p *Provider) ExportNative(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	req.ReadSession = !req.CompactSession
 	return p.Run(ctx, req, emit)
+}
+
+func kimiContextOverflow(stderr string) bool {
+	line, _, _ := strings.Cut(strings.TrimSpace(stderr), "\n")
+	diagnostic, ok := strings.CutPrefix(line, "error: failed to run prompt: ")
+	diagnostic = strings.TrimPrefix(diagnostic, "compaction.failed: ")
+	return (ok && strings.HasPrefix(diagnostic, "APIContextOverflowError:")) || harness.ContextLimitError(line)
 }

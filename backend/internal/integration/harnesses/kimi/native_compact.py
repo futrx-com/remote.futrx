@@ -20,7 +20,7 @@ def terminate(_signal, _frame):
 
 
 signal.signal(signal.SIGTERM, terminate)
-binary, source = sys.argv[1:]
+binary, source, *options = sys.argv[1:]
 
 
 # ACP can send notifications while background compaction writes its journal.
@@ -141,7 +141,7 @@ def model_context(binary, fork, directory, applied):
                 conn.close()
             rows = view["messages"]
             if (view["sessionId"] != fork or view["agentId"] != "main" or
-                    not any(row["source"] == "compaction_summary" and row["time"] == applied for row in rows)):
+                    (applied is not None and not any(row["source"] == "compaction_summary" and row["time"] == applied for row in rows))):
                 raise RuntimeError("Kimi model view does not contain the fresh checkpoint")
             messages = [row["message"] for row in rows]
             portable_media(messages, match[1], fork, directory / "agents" / "main" / "blobs")
@@ -168,13 +168,15 @@ try:
     paths = list(sessions.glob(f"*/{fork}/agents/main/wire.jsonl"))
     if len(paths) != 1 or sessions not in paths[0].resolve().parents:
         raise RuntimeError("Cannot locate the fork's main-agent journal")
-    with paths[0].open("rb") as journal:
-        journal.seek(0, 2)
-        result, receipt = request(server, 3, "session/prompt", {
-            "sessionId": fork, "prompt": [{"type": "text", "text": "/compact"}]})
-        if result.get("stopReason") != "end_turn" or not receipt.startswith("Context compaction started"):
-            raise RuntimeError("Kimi did not start manual compaction")
-        applied = checkpoint(server, journal)
+    applied = None
+    if options != ["--export"]:
+        with paths[0].open("rb") as journal:
+            journal.seek(0, 2)
+            result, receipt = request(server, 3, "session/prompt", {
+                "sessionId": fork, "prompt": [{"type": "text", "text": "/compact"}]})
+            if result.get("stopReason") != "end_turn" or not receipt.startswith("Context compaction started"):
+                raise RuntimeError("Kimi did not start manual compaction")
+            applied = checkpoint(server, journal)
     items = model_context(binary, fork, paths[0].parents[2], applied)
 finally:
     try:

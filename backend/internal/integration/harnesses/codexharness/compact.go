@@ -25,7 +25,7 @@ func compactModelProvider(id harness.ProviderID) string {
 // extracts only the checkpoint appended by its native compact operation.
 func Compact(ctx context.Context, cmd *exec.Cmd, req harness.RunRequest, label string, emit func(harness.Event), container, home string) error {
 	run := newAppServerRun(ctx, cmd, req, label, emit)
-	run.rollout = &compactRollout{container: container, home: home}
+	run.rollout = &compactRollout{container: container, home: home, cursor: req.NativeCheckpoint}
 	return run.execute()
 }
 
@@ -35,11 +35,16 @@ var checkpointReader string
 type compactRollout struct {
 	container, home, path string
 	offset                int64
+	cursor                string
 	completion            *harness.Event
+	exportErr             error
 }
 
 func (r *compactRollout) read(ctx context.Context, thread, operation string) (string, error) {
 	args := []string{"-I", "-c", checkpointReader, r.home, r.path, thread, operation, strconv.FormatInt(r.offset, 10)}
+	if operation == "snapshot" && r.cursor != "" {
+		args = append(args, r.cursor)
+	}
 	cmd := exec.CommandContext(ctx, "python3", args...)
 	if r.container != "" {
 		cmd = harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{ContainerName: r.container, Binary: "python3", Arguments: args})
@@ -60,16 +65,16 @@ func (r *compactRollout) mark(ctx context.Context, thread string) error {
 	return err
 }
 
-func (r *compactRollout) contextItems(ctx context.Context, thread string) (string, error) {
-	return r.read(ctx, thread, "read")
-}
-
 func (run *appServerRun) archiveCompactedFork(event harness.Event) error {
-	items, err := run.rollout.contextItems(run.ctx, run.threadID)
-	if err != nil {
-		return err
+	operation := "read"
+	if run.req.ReadSession {
+		operation = "snapshot"
 	}
-	run.emit(harness.Event{Type: harness.EventCompactionContext, Data: []byte(items), Provider: run.req.Provider})
+	items, err := run.rollout.read(run.ctx, run.threadID, operation)
+	run.rollout.exportErr = err
+	if err == nil {
+		run.emit(harness.Event{Type: harness.EventNativeContext, Data: []byte(items), Provider: run.req.Provider})
+	}
 	// Keep stdin open until the server acknowledges the archive. Closing it
 	// after the compacted turn can abandon cleanup before the fork is moved.
 	run.rollout.completion = &event

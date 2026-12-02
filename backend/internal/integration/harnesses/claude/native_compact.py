@@ -14,11 +14,11 @@ def terminate(_signal, _frame):
     raise SystemExit("Native compaction cancelled")
 
 
-def active_context(path, boundary_id, summary):
+def active_context(path, boundary_id=None, summary=None, through=None):
     # Fork transcripts can contain the entire original chat. Keep offsets for
     # ancestry resolution and load payloads only for the retained chain.
     parents, offsets = {}, {}
-    boundary = {}
+    boundaries = {}
     with path.open("rb") as stream:
         offset = 0
         for line in stream:
@@ -27,11 +27,29 @@ def active_context(path, boundary_id, summary):
             if key and "parentUuid" in row and not row.get("isSidechain") and not row.get("teamName"):
                 offsets[key] = offset
                 parents[key] = row["parentUuid"]
-                if key == boundary_id:
-                    boundary = row
+                if row.get("subtype") == "compact_boundary":
+                    boundaries[key] = row
+                if through and key == through:
+                    break
             offset += len(line)
+    leaves = set(offsets).difference(parents.values())
+    leaf = through or next(key for key in reversed(offsets) if key in leaves)
+    if leaf not in offsets:
+        raise ValueError("Missing retained Claude turn")
+    # A transcript may contain abandoned branches. Select the compaction
+    # boundary on the requested leaf's parent chain before applying its anchors.
+    cursor = leaf
+    visited = set()
+    while cursor is not None and cursor not in boundaries:
+        if cursor in visited:
+            raise ValueError("Cycle in Claude transcript ancestry")
+        visited.add(cursor)
+        cursor = parents[cursor]
+    boundary = boundaries.get(cursor, {})
+    if boundary_id and cursor != boundary_id:
+        raise ValueError("Claude's active chain does not reach the manual compact")
     meta = boundary.get("compactMetadata", {})
-    if boundary.get("subtype") != "compact_boundary" or meta.get("trigger") != "manual":
+    if boundary_id and (boundary.get("subtype") != "compact_boundary" or meta.get("trigger") != "manual"):
         raise ValueError("Missing manual compact boundary in Claude fork")
 
     preserved = meta.get("preservedMessages") or meta.get("preservedSegment")
@@ -63,11 +81,10 @@ def active_context(path, boundary_id, summary):
 
     # Claude's fork has one writer. Walk its final active leaf to the new
     # boundary, including any older messages explicitly retained at an anchor.
-    leaves = set(offsets).difference(parents.values())
-    cursor = next(key for key in reversed(offsets) if key in leaves)
+    cursor = leaf
     chain = []
     seen = set()
-    while cursor != boundary["uuid"]:
+    while cursor != boundary.get("uuid"):
         if cursor in seen or cursor not in offsets:
             raise ValueError("Claude's active chain does not reach its new boundary")
         seen.add(cursor)
@@ -80,7 +97,7 @@ def active_context(path, boundary_id, summary):
             row = json.loads(stream.readline())
             if row.get("type") != "progress":
                 rows.append(row)
-    if not any(row.get("isCompactSummary") and summary in str(row.get("message", {}).get("content", "")) for row in rows):
+    if summary is not None and not any(row.get("isCompactSummary") and summary in str(row.get("message", {}).get("content", "")) for row in rows):
         raise ValueError("Claude's retained history does not contain the new compact summary")
     return rows
 
@@ -105,10 +122,27 @@ def compact(cmd, fork):
     return boundary_id
 
 
+def write_items(rows):
+    items = json.dumps(rows, separators=(",", ":"))
+    for start in range(0, len(items), 65536):
+        print(json.dumps({"type": "remote_compaction_chunk", "result": items[start:start + 65536]}))
+    print(json.dumps({"type": "remote_compaction_end"}))
+
+
 signal.signal(signal.SIGTERM, terminate)
 binary, source, *args = sys.argv[1:]
 fork = str(uuid.uuid4())
 projects = (Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects").resolve()
+if args[:1] == ["--export-at"]:
+    if str(uuid.UUID(source)) != source:
+        sys.exit("Invalid Claude source session")
+    paths = list(projects.glob("*/" + source + ".jsonl"))
+    if len(paths) != 1 or paths[0].resolve().parent.parent != projects:
+        sys.exit("Cannot locate the native Claude source transcript")
+    write_items(active_context(paths[0], through=args[1] or None))
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": False}))
+    sys.exit(0)
+
 with tempfile.TemporaryDirectory(prefix="remote-claude-compact-") as private:
     receipt = Path(private) / "post-compact.json"
     hook = {"type": "command", "command": "cat > " + shlex.quote(str(receipt))}
@@ -126,12 +160,7 @@ with tempfile.TemporaryDirectory(prefix="remote-claude-compact-") as private:
         summary = event.get("compact_summary")
         if not isinstance(summary, str) or not summary.strip():
             sys.exit("Claude returned an empty compaction receipt")
-        items = json.dumps(active_context(path, boundary_id, summary), separators=(",", ":"))
-        # Bound each stream-json frame even when an attachment exceeds the
-        # ordinary provider line reader's buffer. The context itself is whole.
-        for start in range(0, len(items), 65536):
-            print(json.dumps({"type": "remote_compaction_chunk", "result": items[start:start + 65536]}))
-        print(json.dumps({"type": "remote_compaction_end"}))
+        write_items(active_context(path, boundary_id, summary))
     finally:
         # Remove only the transcript created for this one-use UUID, including
         # when Claude exits before writing its PostCompact receipt.

@@ -182,7 +182,18 @@ covers that turn. A completed session on the active branch can also supply
 its current head. A failed destination attempt cannot become the giver
 merely by appending a user message.
 
-Remote asks the giver to compact an isolated fork of that native session.
+Remote first reads the giver’s retained native context without invoking compaction.
+When a returning receiver’s bookmark covers the handoff embedded in the giver’s
+first unseen user turn, Remote transfers that turn and the native records that
+follow it. It verifies the branch, sequence, original provider and user prompt.
+A fresh receiver receives the full readable snapshot. Where the selected
+Codex model advertises a window and its tokenizer is known, Remote checks
+the serialized input against that window minus the receiver’s recorded occupancy.
+With an unknown window or tokenizer, it tries direct delivery. A terminal native
+context-limit rejection before assistant output or tool work permits one retry
+from a safe checkpoint or a fresh receiver. Other failures do not trigger compaction.
+
+Only an oversized handoff triggers native compaction on a fork.
 Codex and MiniMax use the app-server's `thread/compact/start` and copy the
 new checkpoint's ordered `replacement_history`. Claude Code runs `/compact`
 on a fork, verifies its manual `PostCompact` receipt and follows the active

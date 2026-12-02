@@ -151,6 +151,30 @@ func (c *Service) List(ctx context.Context, query ListQuery) ([]harness.Capabili
 	return c.listScope(ctx, containerName, flightKey, scope, query.Refresh)
 }
 
+func (c *Service) ContextWindow(ctx context.Context, projectID, container string, provider harness.ProviderID, model string) (int, error) {
+	scope, key := harnessmodule.ScopeHost, "host"
+	if projectID != "" {
+		if container == "" {
+			return 0, errors.New("project container unavailable for model discovery")
+		}
+		scope, key = harnessmodule.ScopeProject, "project:"+projectID+":"+container
+	}
+	catalogs, err := c.listScope(ctx, container, key, scope, false)
+	if err != nil {
+		return 0, err
+	}
+	for _, caps := range catalogs {
+		if caps.Provider == provider {
+			for _, m := range caps.Models {
+				if m.ID == model {
+					return m.ContextWindowTokens, nil
+				}
+			}
+		}
+	}
+	return 0, nil
+}
+
 func (c *Service) listScope(ctx context.Context, containerName, flightKey string, scope harnessmodule.ExecutionScope, refresh bool) ([]harness.Capabilities, error) {
 	if !refresh {
 		if cached, ok := c.cache.load(flightKey); ok {

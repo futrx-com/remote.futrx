@@ -20,6 +20,8 @@ type providerAttempt struct {
 	request          harness.RunRequest
 	compactedSource  servicechat.NativeSource
 	compactedContext json.RawMessage
+	directContext    json.RawMessage
+	overflow         bool
 }
 
 func (rnr *Service) runAttempt(
@@ -57,6 +59,7 @@ func (rnr *Service) runAttempt(
 		service: rnr, ctx: ctx, chatID: id, providerID: providerID,
 		ledger: attempt.ledger, emit: emit,
 	}
+	directHandoff := false
 	if rnr.conversationRuntime != nil {
 		adapter, ok := attempt.provider.(harness.HistoryInputAdapter)
 		if !ok {
@@ -68,6 +71,7 @@ func (rnr *Service) runAttempt(
 		if err != nil {
 			return err
 		}
+		directHandoff = method == directContextDelivery
 		if err = rnr.conversationRuntime.RecordRunInput(ctx, prepared.RunReference, method); err != nil {
 			return err
 		}
@@ -78,11 +82,22 @@ func (rnr *Service) runAttempt(
 	runCtx, cancelRun := context.WithCancel(ctx)
 	defer cancelRun()
 	var completion *harness.Event
+	var workStarted, contextRejected bool
 	request.TrackInputAcceptance = tracking != nil
 	runErr = attempt.provider.Run(runCtx, request, func(event harness.Event) {
 		event = withDefaultProvider(event, providerID)
 		if event.AccountID == "" {
 			event.AccountID = meta.AccountID
+		}
+		switch event.Type {
+		case harness.EventAssistantTextDelta, harness.EventReasoningDelta, harness.EventToolStarted, harness.EventToolCompleted, harness.EventInteractionRequest, harness.EventCollaboration:
+			workStarted = true
+		}
+		if directHandoff && !workStarted && (event.Type == harness.EventRunFailed || (event.Type == harness.EventError && event.Status != "retrying")) &&
+			(event.Subtype == "context_limit" || harness.ContextLimitError(event.Message)) {
+			contextRejected = true
+			rnr.recordRunUsage(ctx, attempt.ledger, event)
+			return
 		}
 		if tracking != nil {
 			tracking.observe(context.WithoutCancel(ctx), event)
@@ -96,6 +111,12 @@ func (rnr *Service) runAttempt(
 		}
 		relay.forward(event)
 	})
+	if directHandoff && !workStarted && ctx.Err() == nil && ((contextRejected && (runErr != nil || tracking == nil || !tracking.completed)) || errors.Is(runErr, harness.ErrContextLimit)) {
+		return harness.ErrContextLimit
+	}
+	if errors.Is(runErr, harness.ErrContextLimit) {
+		return errors.New(runErr.Error())
+	}
 	if runErr == nil && meta.SetupRepair {
 		verifier, ok := rnr.projects.(interface {
 			VerifySetup(context.Context, serviceproject.ID) (serviceproject.Meta, error)
