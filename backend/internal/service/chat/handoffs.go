@@ -11,13 +11,14 @@ import (
 // missing-session retry ThroughSeq keeps the same history boundary so that the
 // new user message is never also replayed as historical context.
 type RunPreparation struct {
-	ChatID          ID
-	RunID           string
-	Provider        Provider
-	AccountID       string
-	ForceFresh      bool
-	AllowNativeFork bool
-	ThroughSeq      *int64
+	ChatID            ID
+	RunID             string
+	Provider          Provider
+	AccountID         string
+	ForceFresh        bool
+	RestoreCheckpoint bool
+	AllowNativeFork   bool
+	ThroughSeq        *int64
 }
 
 // RunReference identifies the current delivery without keeping an attempt ledger.
@@ -30,12 +31,29 @@ type RunReference struct {
 	AccountID string
 }
 
+// NativeSource identifies the giver's retained state at the selected branch boundary.
+type NativeSource struct {
+	Provider       Provider
+	AccountID      string
+	Model          string
+	SessionID      string
+	ConversationID string
+	Checkpoint     string
+}
+
+// ImportedTurn identifies the original provider run whose saved thread is being recovered.
+type ImportedTurn struct {
+	AccountID   string
+	TurnID      string
+	CompletedAt int64
+}
+
 type PreparedRun struct {
+	ContextTokens     int64
+	FirstUnseenPrompt string
+	ImportedTurn      *ImportedTurn
 	RunReference
-	// ContextTokens is the last measured native inference. With no measurement,
-	// RetainedRecords supplies the prefix for a local token estimate on handoff.
-	ContextTokens        int64
-	RetainedRecords      []conversation.Record
+	Source               *NativeSource
 	ResumeID             string
 	NativeCheckpoint     string
 	NativeConversationID string

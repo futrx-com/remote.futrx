@@ -40,21 +40,19 @@ the provider session are related but not identical.
 
 - A normal continuation sends the current prompt with the stored provider
   session identifier.
-- Switching provider or account supplies the history that its saved session
-  has not received. If there is no safe session to resume, Remote starts fresh
-  with the retained conversation history.
+- Switching provider or account asks the previous provider to compact a fork
+  of its session. Remote sends the retained native items in order along with
+  your new request. The receiver resumes its own session when possible.
 - Rewind and fork prefer a native fork at a saved checkpoint within the
   retained history, then supply any missing history after it. If the provider
   cannot fork safely, Remote starts fresh with the retained history.
 - Missing-session recovery uses the same retained-history path.
 
-Transferred history includes user and assistant messages, exposed tool calls
-and results, and attachments. Remote sends it as historical context with the
-current prompt, preserving its original provider attribution. It does not
-insert native historical turns or replay old tool calls. Remote does not
-truncate or summarize that history, but a provider's input limit can reject a
-large transfer. Reasoning, hidden provider state and native compaction state
-are not transferred.
+Codex, MiniMax, Claude Code and Kimi can provide post-compaction context.
+All five providers can receive it. Source instructions, messages, attachments
+and tool records travel as historical context under their original provider.
+The receiver uses its own tools and permissions. A provider input limit or
+an unavailable source export can stop a handoff.
 
 ## Attachments
 

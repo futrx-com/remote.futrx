@@ -97,15 +97,16 @@ if ! prepare_legacy_service_migration "$LEGACY_SERVICE_NAME" "$LEGACY_SERVICE_UN
     exit 1
 fi
 
-# The backend must be fully stopped before reading the legacy source. This
+# Chat writers must be stopped before reading the legacy source. This
 # phase has its own lifetime; the 30-second HTTP deadline starts only below.
 log "Migrating conversation storage"
 if ! remote_migrate_conversations "$INSTALL_DIR/backend/remote" "$INSTALL_DIR/data" "$SERVICE_NAME"; then
-    err "Conversation migration failed; service remains stopped. Fix the reported source issue and rerun the upgrade to resume."
+    err "Conversation migration failed; chat remains paused. Fix the reported source issue and rerun the upgrade to resume."
     exit 1
 fi
 
 if systemctl is-active --quiet "$SERVICE_NAME"; then
+    systemctl enable "$SERVICE_NAME" || return 1
     log "Restarting $SERVICE_NAME"
     SERVICE_ACTION="restart"
 else

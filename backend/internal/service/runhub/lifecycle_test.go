@@ -90,3 +90,26 @@ func TestIdleMutationBlocksNewRunUntilHistoryResetCompletes(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSubscribeDuringHandoffCompaction(t *testing.T) {
+	hub := New(nil)
+	id, _ := hub.StartRun("abcd", func() {})
+	finish := hub.BeginHandoffCompaction("abcd", "codex", "claude")
+	sub, err := hub.Subscribe(context.Background(), "abcd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Close()
+	ev := receiveEvent(t, sub)
+	if ev.Type != "sync" || !ev.Running || ev.Handoff == nil || ev.Handoff.From != "codex" || ev.Handoff.To != "claude" {
+		t.Fatalf("snapshot during compaction: %+v", ev)
+	}
+	finish()
+	if ev := receiveEvent(t, sub); ev.Type != "sync" || !ev.Running || ev.Handoff != nil {
+		t.Fatalf("snapshot after compaction: %+v", ev)
+	}
+	hub.FinishRun("abcd", id)
+	if ev := receiveEvent(t, sub); ev.Type != "sync" || ev.Running || ev.Handoff != nil {
+		t.Fatalf("snapshot after run: %+v", ev)
+	}
+}

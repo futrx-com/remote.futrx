@@ -49,6 +49,10 @@ func (p *Provider) ID() harness.ProviderID {
 }
 
 func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	if req.RequireAccountHome {
+		// MiniMax uses one project-wide CLI home for all saved accounts.
+		return harness.ErrUnverifiedSession
+	}
 	req.Provider = harness.ProviderMiniMax
 	if p.apiKeys == nil {
 		return ErrMiniMaxAPIKeyMissing
@@ -84,7 +88,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		return err
 	}
 
-	cmd, err := p.buildCmd(ctx, req, p.args(req), key, catalog, emit)
+	cmd, container, err := p.buildCmd(ctx, req, p.args(req), key, catalog, emit)
 	if err != nil {
 		return err
 	}
@@ -92,6 +96,9 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	// pinned account before starting the process with its acquired credential.
 	if err := p.apiKeys.RequireRunAccess(ctx, req.AccountID); err != nil {
 		return err
+	}
+	if req.ExportsContext() {
+		return codexharness.ExportContext(ctx, cmd, req, configconstants.MiniMaxLabel, emit, container, configconstants.MiniMaxContainerHome)
 	}
 	return codexharness.Run(ctx, cmd, req, configconstants.MiniMaxLabel, emit)
 }

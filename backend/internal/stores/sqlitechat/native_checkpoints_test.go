@@ -186,13 +186,16 @@ func TestNativeCheckpointNestedBranchesKeepHarnessAndAccountBoundaries(t *testin
 		after    int64
 		records  int
 	}{
-		{chat.ProviderClaude, "one", "claude-one", "claude:first", first, 2},
+		{chat.ProviderClaude, "one", "claude-one", "claude:first", first, 0},
 		{chat.ProviderCodex, "one", "codex-one", "codex:first", second, 0},
-		{chat.ProviderClaude, "two", "", "", 0, 4},
+		{chat.ProviderClaude, "two", "", "", 0, 0},
 	} {
 		run := prepareNativeTestRun(t, s, "cccc", test.provider, test.account, string(test.provider)+test.account)
 		if run.ResumeID != test.session || run.NativeCheckpoint != test.cursor || run.History.AfterSeq != test.after || len(run.History.Records) != test.records {
 			t.Fatalf("%s/%s inherited wrong native history: %+v", test.provider, test.account, run)
+		}
+		if test.provider == chat.ProviderClaude && (run.Source == nil || run.Source.SessionID != "codex-one" || run.Source.Checkpoint != "codex:first" || run.Source.ConversationID != "aaaa" || run.Source.AccountID != "one") {
+			t.Fatalf("incorrect source boundary: %+v", run.Source)
 		}
 		if run.History.ThroughSeq != second {
 			t.Fatalf("nested branch escaped ancestor cutoff: %+v", run.History)
@@ -295,10 +298,10 @@ func TestNativeCheckpointStaleFinishCannotAppendCheckpoint(t *testing.T) {
 	}
 }
 
-func TestNativeCheckpointUncertainRunDoesNotReuseInheritedSource(t *testing.T) {
+func TestInterruptedForkRecoversFromInheritedCheckpoint(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "", "native", "claude:first", 10)
+	cutoff := completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "", "native", "claude:first", 10)
 	forkNativeTestChat(t, s, "aaaa", "bbbb", -1)
 	run := prepareNativeTestRun(t, s, "bbbb", chat.ProviderClaude, "", "fork")
 	appendEvents(t, s, "bbbb", chat.Event{T: 20, Type: "user", Text: "uncertain delivery"})
@@ -307,8 +310,8 @@ func TestNativeCheckpointUncertainRunDoesNotReuseInheritedSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	next := prepareNativeTestRun(t, s, "bbbb", chat.ProviderClaude, "", "retry")
-	if next.ResumeID != "" || next.NativeCheckpoint != "" || next.History.AfterSeq != 0 || len(next.History.Records) != 3 {
-		t.Fatalf("uncertain branch reused source checkpoint instead of fresh recovery: %+v", next)
+	if next.ResumeID != "native" || next.NativeCheckpoint != "claude:first" || next.History.AfterSeq != cutoff || len(next.History.Records) != 1 {
+		t.Fatalf("retry did not recover the completed checkpoint and interrupted suffix: %+v", next)
 	}
 }
 

@@ -26,7 +26,6 @@ type CapabilityOption struct {
 type ModelCapability struct {
 	// Zero indicates the model list did not report a context window.
 	ContextWindowTokens    int                `json:"contextWindowTokens,omitempty"`
-	HandoffInputTokens     int                `json:"handoffInputTokens,omitempty"`
 	ID                     string             `json:"id"`
 	Label                  string             `json:"label"`
 	Description            string             `json:"description,omitempty"`

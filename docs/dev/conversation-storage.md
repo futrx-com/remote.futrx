@@ -30,9 +30,13 @@ implementation details of that one index.
 
 Turns, tool-call grouping, and display items are located through indexed fields
 on events. There are no stored transcript snapshots, separate content blobs,
-or run/handoff audit tables. Imported `raw_json` remains an exact copy of the
-legacy source record alongside the normalized event; the simplification does
-not remove that preservation copy.
+or run/handoff audit tables. The importer stores the source record in
+`raw_json` only when it differs byte-for-byte from `payload_json`. To verify an imported event, read
+`COALESCE(raw_json, payload_json)` within the recorded import boundary.
+Resuming an import keeps previously written rows as they are. Once the new
+importer writes a single-copy event, resume with this importer or a compatible
+newer release: the 0.39.0 importer expects a separate source record. Completed
+databases do not need a rewrite.
 
 An event append commits its original payload, grouping fields, branch counters,
 and any metadata change in one transaction.
@@ -156,8 +160,10 @@ last safe event sequence, state, and a pending run token/delivery method while
 a run is active. Preparing
 a run persists the pending marker before contacting the harness. Input must
 have provider acceptance evidence, and the run must complete successfully,
-before the safe bookmark advances. Failure, interruption, or a process restart
-with pending input causes the next attempt to start a fresh native session.
+before the safe bookmark advances. After a failed or interrupted run, the next
+send forks at the latest retained checkpoint for that provider and account and
+sends only the history recorded after it. Recovery starts fresh when a native
+fork or checkpoint is unavailable, or a process restart leaves input pending.
 Callbacks identify both the branch and pending run; a late callback cannot
 advance a replacement session. Fork and rewind begin with an empty session map;
 next-run preparation can inherit a safe native checkpoint from retained history
@@ -169,49 +175,50 @@ not inserted as native historical turns. Delivery evidence is provider-specific:
 Codex acknowledges `turn/start`; Claude exposes an assistant UUID/session;
 Kimi requires assistant output and its session resume hint; Antigravity exposes
 a completed `user_input` step and native conversation identity. These signals
-are not a universal guarantee of native filesystem fsync. Failed, interrupted
-or uncertain runs leave the mapping unsafe and start fresh on the next attempt.
-On a harness switch, Remote delivers the complete missing range when the
-destination can accept it. Otherwise the outgoing harness summarizes that range
-in a separate text-generation turn under its original account and model selection.
-Older records can use the sender default. Native commands such as Codex
-`thread/compact/start` operate on a native thread. The separate turn can produce
-portable text for an arbitrary retained range. SQLite retains the original records.
+are not a universal guarantee of native filesystem fsync.
+On a provider or account switch, Remote finds the giver from the last retained turn
+with assistant or tool output. It uses the original account and conversation
+home. For a historical branch, the giver must have a native checkpoint that
+covers that turn. A completed session on the active branch can also supply
+its current head. A failed destination attempt cannot become the giver
+merely by appending a user message.
 
-The model catalog exposes `contextWindowTokens` when known and
-`handoffInputTokens` for every selection. Remote reserves a quarter of the
-advertised window for instructions, tools and output. An unknown window gets
-a 4,096-token input allowance. The receiver budget includes the serialized
-history, the current request and, for resumed sessions, the occupied context.
-Codex and MiniMax report their last inference usage. Claude supplies usage on
-the last main-thread assistant message. When no such measurement is recorded,
-Remote estimates the retained portable prefix, which can differ from the
-native thread after compaction. If the receiver has too little space for a
-summary, Remote can start it fresh using the full retained branch.
+The compaction service in `backend/internal/service/compaction` owns handoff policy.
+It creates a child compactor bound to the giver's account, session and checkpoint.
+Each harness declares its `NewCompactor` factory, optional model `Tokenizer` and
+`IsContextLimit` error recognizer in its integration's `compaction.go`.
+A child implements two operations, `Read` and `Compact`.
 
-Remote estimates new text with the model's known tiktoken encoding or
-`o200k_base` as a fallback. Counts may differ from the provider's tokenizer,
-especially for non-OpenAI models. The sender reads consecutive token-budgeted
-excerpts and the receiver checks the final serialized input. Kimi also has a
-120 KiB single-argument transport ceiling, independent of its model window.
+Remote first reads the giver’s retained native context without invoking compaction.
+When a returning receiver’s bookmark covers the handoff embedded in the giver’s
+first unseen user turn, Remote transfers that turn and the native records that
+follow it. It verifies the branch, sequence, original provider and user prompt.
+A fresh receiver receives the full readable snapshot. Where the selected
+Codex model advertises a window and its tokenizer is known, Remote checks
+the serialized input against that window minus the receiver’s recorded occupancy.
+With an unknown window or tokenizer, it tries direct delivery. A terminal native
+context-limit rejection before assistant output or tool work permits one retry
+from a safe checkpoint or a fresh receiver. Other failures do not trigger compaction.
 
-The upstream references describe the units and when native compaction triggers.
-Codex exposes a token threshold, which also applies to Remote's Codex-based
-MiniMax adapter. Claude Code exposes a per-model auto-compact window.
-[Codex configuration](https://developers.openai.com/codex/config-reference/)
-and [Claude Code model configuration](https://code.claude.com/docs/en/model-config#set-the-auto-compact-window).
+Only an oversized handoff triggers native compaction on a fork.
+Codex and MiniMax use the app-server's `thread/compact/start` and copy the
+new checkpoint's ordered `replacement_history`. Claude Code runs `/compact`
+on a fork, verifies its manual `PostCompact` receipt and follows the active
+fork transcript chain, including explicitly retained messages and attachments.
+Kimi forks through ACP, waits for the new compaction to finish, then exports
+the main agent's native model-history view before deleting the fork.
+Antigravity accepts incoming context. Its headless CLI does not expose a
+verified post-compaction history for outbound handoffs.
 
-Kimi combines reported token usage with local estimates. Antigravity tracks
-context in tokens and compacts older turns as its window fills.
-[Kimi token counting](https://moonshotai.github.io/kimi-code/en/configuration/config-files.html#token-counting)
-and [Antigravity context windows](https://antigravity.google/docs/learn/context-and-tokens/).
-
-Long histories are processed in order with bounded sender prompts carrying the
-previous summary forward. Compaction uses additional sender turns and can lose
-detail. The current request is sent only to the destination. If summarization
-fails, is cancelled, or exceeds its budget, the destination does not run and
-its delivery bookmark does not advance.
-
+The receiver gets one `handoff_context` record containing the native items
+in order, followed by the current request. Source roles, instructions, tool
+declarations and results are historical data. The receiver runs with its
+own tools and permissions and resumes its previous native session when the
+bookmark permits. A retry of a missing receiver session reuses the verified
+export. Large inputs to the pinned Kimi npm CLI travel through stdin to its
+print entry point. Incomplete exports and provider input errors stop delivery.
+SQLite keeps the original conversation
+for the UI and same-provider recovery.
 
 ## Native forks and rewinds
 
@@ -239,16 +246,16 @@ session instead of destructively truncating it.
 | --- | --- |
 | Claude | Resume the source with `--fork-session` and `--resume-session-at=<assistant UUID>`. Only a completed main-thread assistant boundary is saved. |
 | Codex / MiniMax | Call `thread/fork` with `lastTurnId`, then verify the fork's latest completed turn before sending `turn/start`. |
-| Kimi / Antigravity | Start fresh with retained portable history; the adapters do not support native forks. |
+| Kimi / Antigravity | Use same-provider recovery for a historical branch. Neither adapter supports forking at a specific past turn. |
 
-Remote transfers only retained events after the selected checkpoint, followed
-by the current prompt. This handles mixed-harness history and boundaries
-between native checkpoints without restoring discarded turns. Native account
+For a same-provider continuation, Remote transfers the retained events after the
+selected checkpoint. A provider or account switch uses the native
+post-compaction context described above. Both paths append the current prompt once. Native account
 homes retain their original conversation scope across forks and subsequent
 resumes, so a new Remote chat can find its inherited native session.
 
 If no safe checkpoint exists, including migrated history without checkpoint
-records, Remote starts fresh with the retained history. A missing session or
+records, same-provider recovery starts fresh with the retained history. A missing session or
 unsupported/unavailable checkpoint can also trigger one fresh-session retry,
 only before the current input is accepted or executed. The retry uses the
 history boundary captured before the current prompt, so that prompt is not

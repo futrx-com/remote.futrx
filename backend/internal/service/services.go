@@ -7,16 +7,16 @@ import (
 	"log"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
-
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/smtp"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
+	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/service/email"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
@@ -29,6 +29,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
+	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 	servicetmux "github.com/futrx-com/remote.futrx.com/internal/service/tmux"
@@ -36,8 +37,6 @@ import (
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/service/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
-
-	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 )
 
 type AuthStore interface {
@@ -321,7 +320,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
 	)
-	promptOptions = append(promptOptions, prompt.WithHandoffBudgets(harnessCapabilities))
+	promptOptions = append(promptOptions, prompt.WithCompactionService(compaction.New(compaction.Dependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
 	promptService := prompt.New(
 		chats,
 		deps.TmuxClient,

@@ -91,7 +91,10 @@ def validate(root):
             if isinstance(stored_meta[0], str):
                 stored_meta = (stored_meta[0].encode(),)
             require(stored_meta[0] == raw_meta, "metadata changed since import; rerun verification before live mutations")
-            stored = connection.execute("SELECT seq,raw_json FROM events WHERE branch_id=? AND raw_json IS NOT NULL ORDER BY seq", (branch,))
+            stored = connection.execute(
+                "SELECT seq,coalesce(raw_json,payload_json) FROM events WHERE branch_id=? AND seq<=? ORDER BY seq",
+                (branch, last_seq),
+            )
             local_count = local_last = 0
             for source_record, stored_record in itertools.zip_longest(source_records(directory / "events.jsonl"), stored):
                 require(source_record is not None and stored_record is not None, "source/import event counts differ")

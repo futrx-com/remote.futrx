@@ -15,8 +15,9 @@ type appServerEnvelope struct {
 }
 
 type appServerError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
+	CodexErrorInfo json.RawMessage `json:"codexErrorInfo,omitempty"`
+	Code           int             `json:"code"`
+	Message        string          `json:"message"`
 }
 
 type appServerThreadResult struct {
@@ -25,6 +26,8 @@ type appServerThreadResult struct {
 }
 
 type appServerThread struct {
+	Path           string  `json:"path"`
+	ModelProvider  string  `json:"modelProvider"`
 	ID             string  `json:"id"`
 	ParentThreadID *string `json:"parentThreadId,omitempty"`
 	AgentNickname  *string `json:"agentNickname,omitempty"`
@@ -41,7 +44,7 @@ type appServerThreadRequest struct {
 }
 
 type appServerThreadParams struct {
-	Ephemeral      bool   `json:"ephemeral,omitempty"`
+	ModelProvider  string `json:"modelProvider,omitempty"`
 	ApprovalPolicy string `json:"approvalPolicy"`
 	LastTurnID     string `json:"lastTurnId,omitempty"`
 	ExcludeTurns   bool   `json:"excludeTurns,omitempty"`

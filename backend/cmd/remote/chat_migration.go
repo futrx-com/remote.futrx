@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/stores/chatmigration"
@@ -14,7 +17,27 @@ import (
 func runChatMigration(ctx context.Context, root string, out io.Writer) error {
 	var lastChat string
 	var lastReport time.Time
+	var report func(int, int)
+	if os.Getenv("FUTRX_MIGRATION_SCREEN") == "1" {
+		path := filepath.Join(root, migrationBuild, "progress")
+		last := -1
+		report = func(done, total int) {
+			if total == 0 {
+				return
+			}
+			value := done * 100 / total
+			if value == last {
+				return
+			}
+			if err := os.WriteFile(path+".tmp", []byte(strconv.Itoa(value)), 0600); err == nil {
+				if os.Rename(path+".tmp", path) == nil {
+					last = value
+				}
+			}
+		}
+	}
 	result, err := chatmigration.Run(ctx, root, chatmigration.Options{
+		ChatsImported: report,
 		Progress: func(p sqlitechat.ImportProgress) error {
 			if lastChat == string(p.ChatID) && time.Since(lastReport) < time.Second {
 				return nil

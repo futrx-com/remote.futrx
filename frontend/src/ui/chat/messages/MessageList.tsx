@@ -1,7 +1,7 @@
 import type { RefObject } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { CHAT_BLOCK_TIME_ATTRIBUTE } from "../../../config/chat.ts";
-import type { ChatStatus } from "../../../models/chat";
+import type { ChatStatus, HandoffCompaction } from "../../../models/chat";
 import type { ChatMessageBlock, HydratedTextPart } from "../../../models/chatMessage";
 import { MessageBlock } from "./MessageBlock";
 import { MessageSkeleton } from "./MessageSkeleton";
@@ -16,6 +16,7 @@ const LOAD_MORE_BLOCKS = 80;
 export function MessageList({
   status,
   locallyStartedTurn,
+  handoff,
   blocks,
   hydratedTextPart,
   hasOlder,
@@ -39,6 +40,7 @@ export function MessageList({
 }: {
   status: ChatStatus;
   locallyStartedTurn: boolean;
+  handoff: HandoffCompaction | null;
   blocks: ChatMessageBlock[];
   hydratedTextPart?: HydratedTextPart | null;
   hasOlder: boolean;
@@ -162,7 +164,7 @@ export function MessageList({
           </div>
         )}
 
-        {!hasNewer && showTurnActivity(status, blocks, locallyStartedTurn) && <TurnActivity />}
+        {!hasNewer && showTurnActivity(status, blocks, locallyStartedTurn, handoff) && <TurnActivity handoff={handoff} />}
 
         {error && (
           <div class="rounded-card border border-accent-red/25 bg-accent-red/[0.08] p-3 text-[13px] text-accent-red [overflow-wrap:anywhere]">

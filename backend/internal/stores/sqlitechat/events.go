@@ -1,6 +1,7 @@
 package sqlitechat
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -216,6 +217,10 @@ func (s *Store) appendEventTx(ctx context.Context, tx *sql.Tx, branch string, ev
 	payload, err := json.Marshal(ev)
 	if err != nil {
 		return ev, err
+	}
+	// Imported events need a separate source record only when normalization changed its bytes.
+	if bytes.Equal(raw, payload) {
+		raw = nil
 	}
 	fresh := start == 0 || servicechat.EventStartsTranscriptTurn(turnID, hasUser, true, ev)
 	if fresh {
