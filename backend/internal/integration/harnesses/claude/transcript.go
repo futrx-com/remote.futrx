@@ -44,7 +44,14 @@ func (c claudeChain) walk(start, stop string) ([]string, error) {
 	return keys, nil
 }
 
-func (c claudeChain) preserve(segment *retainedSegment) error {
+func (c claudeChain) restorePreserved(boundary claudeRecord) error {
+	segment := boundary.CompactMetadata.PreservedMessages
+	if segment == nil {
+		segment = boundary.CompactMetadata.PreservedSegment
+	}
+	if segment == nil {
+		return nil
+	}
 	kept := segment.UUIDs
 	if kept == nil {
 		keys, err := c.walk(segment.TailUUID, segment.HeadUUID)
@@ -80,7 +87,6 @@ func (c claudeChain) preserve(segment *retainedSegment) error {
 func activeClaudeContext(ctx context.Context, target harnessruntime.Target, path, through, boundary, summary string) ([]byte, error) {
 	c := claudeChain{map[string]string{}, map[string]json.RawMessage{}, map[string]claudeRecord{}}
 	var order []string
-	usedAsParent := map[string]bool{}
 	err := target.Lines(ctx, path, -1, func(line []byte) (bool, error) {
 		var r claudeRecord
 		if err := json.Unmarshal(line, &r); err != nil {
@@ -94,7 +100,6 @@ func activeClaudeContext(ctx context.Context, target harnessruntime.Target, path
 			return false, err
 		}
 		order = append(order, r.UUID)
-		usedAsParent[parent] = true
 		c.parents[r.UUID] = parent
 		c.rows[r.UUID] = line
 		if r.Subtype == "compact_boundary" {
@@ -105,8 +110,19 @@ func activeClaudeContext(ctx context.Context, target harnessruntime.Target, path
 	if err != nil {
 		return nil, err
 	}
+	if boundary != "" {
+		// The last attachment can still point into the pre-compact history.
+		// Restore the reported boundary's links before selecting and verifying the leaf.
+		if err := c.restorePreserved(c.boundaries[boundary]); err != nil {
+			return nil, err
+		}
+	}
 	leaf := through
 	if leaf == "" {
+		usedAsParent := make(map[string]bool, len(c.parents))
+		for _, parent := range c.parents {
+			usedAsParent[parent] = true
+		}
 		for i := len(order) - 1; i >= 0; i-- {
 			if !usedAsParent[order[i]] {
 				leaf = order[i]
@@ -127,16 +143,11 @@ func activeClaudeContext(ctx context.Context, target harnessruntime.Target, path
 		seen[key] = true
 		key = parent
 	}
-	meta := c.boundaries[key].CompactMetadata
-	if boundary != "" && (key != boundary || meta.Trigger != "manual") {
+	if boundary != "" && (key != boundary || c.boundaries[key].CompactMetadata.Trigger != "manual") {
 		return nil, errors.New("active Claude turn does not reach the manual compact boundary")
 	}
-	seg := meta.PreservedMessages
-	if seg == nil {
-		seg = meta.PreservedSegment
-	}
-	if seg != nil {
-		if err := c.preserve(seg); err != nil {
+	if boundary == "" {
+		if err := c.restorePreserved(c.boundaries[key]); err != nil {
 			return nil, err
 		}
 	}

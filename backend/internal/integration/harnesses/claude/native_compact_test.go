@@ -38,9 +38,17 @@ func TestClaudeHandoffCLI(t *testing.T) {
 	if os.Getenv("TEST_PRESERVE") == "segment" {
 		preserved = `"preservedSegment":{"anchorUuid":"summary","headUuid":"a","tailUuid":"b"}`
 	}
+	tailParent := "summary"
+	switch os.Getenv("TEST_PRESERVE") {
+	case "retained-tail":
+		// Claude Code can append attachments to the last preserved message.
+		tailParent = "b"
+	case "unrelated-tail":
+		tailParent = "old"
+	}
 	rows = append(rows, `{"type":"system","uuid":"boundary","parentUuid":null,"subtype":"compact_boundary","compactMetadata":{"trigger":"manual",`+preserved+`}}`,
 		`{"type":"user","uuid":"summary","parentUuid":"boundary","isCompactSummary":true,"message":{"content":"new compact summary"}}`,
-		`{"type":"attachment","uuid":"tail","parentUuid":"summary","attachment":{"text":"`+strings.Repeat("x", 170000)+`"}}`)
+		`{"type":"attachment","uuid":"tail","parentUuid":"`+tailParent+`","attachment":{"text":"`+strings.Repeat("x", 170000)+`"}}`)
 	if err = os.WriteFile(path, []byte(strings.Join(rows, "\n")+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +76,7 @@ func TestClaudeHandoffCLI(t *testing.T) {
 }
 
 func TestNativeCompactionExportsOnlyActiveForkChain(t *testing.T) {
-	for _, mode := range []string{"list", "segment"} {
+	for _, mode := range []string{"list", "segment", "retained-tail", "unrelated-tail"} {
 		t.Run(mode, func(t *testing.T) {
 			dir := t.TempDir()
 			if err := os.MkdirAll(filepath.Join(dir, "projects", "scope"), 0700); err != nil {
@@ -97,10 +105,13 @@ func TestNativeCompactionExportsOnlyActiveForkChain(t *testing.T) {
 					}
 				}
 			}, harnessruntime.ProcessOptions{})
-			if err != nil {
+			if mode == "unrelated-tail" {
+				if err == nil || !strings.Contains(err.Error(), "does not reach the manual compact boundary") || len(items) != 0 {
+					t.Fatalf("expected an unrelated leaf to be rejected, got %d items and %v", len(items), err)
+				}
+			} else if err != nil {
 				t.Fatal(err)
-			}
-			if len(items) != 4 || items[0].UUID != "summary" || items[1].UUID != "a" || items[2].UUID != "b" || items[3].UUID != "tail" || len(items[3].Attachment.Text) != 170000 {
+			} else if len(items) != 4 || items[0].UUID != "summary" || items[1].UUID != "a" || items[2].UUID != "b" || items[3].UUID != "tail" || len(items[3].Attachment.Text) != 170000 {
 				t.Fatal("incomplete or misordered native context")
 			}
 			files, err := filepath.Glob(filepath.Join(dir, "projects", "*", "*.jsonl"))
