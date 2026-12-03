@@ -480,8 +480,6 @@ type fakeClaudeWorkspace struct{}
 
 func (fakeClaudeWorkspace) HarnessInstructions() string { return "" }
 
-func (fakeClaudeWorkspace) RetireHarnessInstructions(context.Context, string) error { return nil }
-
 func (fakeClaudeWorkspace) EnsureSkillLinks(context.Context, string) error { return nil }
 
 type fakeClaudeRuntimeAssets struct{}

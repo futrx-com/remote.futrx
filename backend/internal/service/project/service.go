@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
 
 type Service struct {
@@ -234,10 +235,12 @@ func (s *Service) create(ctx context.Context, in CreateInput, callerEmail string
 		}
 	}
 
+	release, _ := version.ParseRelease(version.Version)
 	m, err := s.repo.Create(ctx, Meta{
-		Name:   name,
-		Slug:   Slugify(name),
-		Status: StatusProvisioning,
+		CreatedRelease: release.String(),
+		Name:           name,
+		Slug:           Slugify(name),
+		Status:         StatusProvisioning,
 	})
 	if err != nil {
 		return Meta{}, err

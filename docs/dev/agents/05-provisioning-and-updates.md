@@ -281,12 +281,9 @@ They read it through `harness.ProjectInstructions`, which returns nothing for
 host runs; provider command code does not embed instruction text itself. Kimi
 and Antigravity do not receive it yet.
 
-Earlier releases published the template into provider homes instead
-(`/root/.claude/CLAUDE.md`, `/root/.codex/AGENTS.md`,
-`/root/.minimax/AGENTS.md`), where the CLIs loaded it as user memory. Profiles
-keep those paths as `LegacyInstructions`, and shared project preparation removes
-a copy only while its bytes still match the hash marker written next to it, so
-an edited file is kept.
+To add a workspace migration, create `backend/cmd/migrate/releases/<version>/`
+with a `meta.json` containing a unique `id` and a retry-safe `migrate.sh`.
+See [Versioned workspace migrations](../../04-operations/09-deployment-and-operations.md#versioned-workspace-migrations).
 
 The [`runtimeassets.Adapter`](../../../backend/internal/integration/containers/runtimeassets/adapter.go)
 separately publishes only the selected profile's

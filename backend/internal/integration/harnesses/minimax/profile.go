@@ -19,10 +19,6 @@ var miniMaxProfile = provisioning.Profile{
 		HostDirectory: configconstants.MiniMaxHostDirectory,
 		ContainerPath: configconstants.MiniMaxContainerHome,
 	}},
-	LegacyInstructions: &provisioning.InstructionTarget{
-		Path:     configconstants.MiniMaxContainerInstructions,
-		HashPath: configconstants.MiniMaxContainerInstructionsHash,
-	},
 	WorkspaceSkills: &provisioning.WorkspaceSkills{
 		WorkspaceHome: configconstants.MiniMaxWorkspaceHome,
 		HomeSkillsDir: configconstants.MiniMaxContainerSkills,
