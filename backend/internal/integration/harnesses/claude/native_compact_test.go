@@ -122,6 +122,26 @@ func TestNativeCompactionExportsOnlyActiveForkChain(t *testing.T) {
 	}
 }
 
+func TestCompactCommandReportsReasonWithoutBoundary(t *testing.T) {
+	const detail = "Error during compaction: API Error: 400 test rejection"
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "projects"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	// Claude Code can report a failed slash command in a successful result frame.
+	script := `printf '{"type":"result","subtype":"success","is_error":false,"session_id":"%s","result":"%s"}\n' "$1" "$TEST_RESULT"`
+	target := harnessruntime.Target{Env: append(os.Environ(), "CLAUDE_CONFIG_DIR="+dir, "TEST_RESULT="+detail)}
+	req := harness.RunRequest{Provider: harness.ProviderClaude, ContextOperation: harness.CompactContext, Fork: true, ResumeID: "source"}
+	err := exportClaudeContext(context.Background(), target, "sh", req, []string{"-c", script}, func(e harness.Event) {
+		if e.Type == harness.EventNativeContext || e.Type == harness.EventRunCompleted {
+			t.Fatal("failed compact was exported")
+		}
+	}, harnessruntime.ProcessOptions{})
+	if err == nil || !strings.Contains(err.Error(), detail) {
+		t.Fatalf("expected Claude's compact error, got %v", err)
+	}
+}
+
 func TestReadClaudeContextAtCheckpointWithoutStartingCLI(t *testing.T) {
 	root := t.TempDir()
 	id := "2866fff8-9db0-40aa-8dff-609e23c381ce"

@@ -87,6 +87,13 @@ func exportClaudeContext(ctx context.Context, target harnessruntime.Target, bina
 			return err
 		}
 		if boundary == "" {
+			// The CLI can return a slash-command error in a successful result frame.
+			var result streamMsg
+			if json.Unmarshal(completion.Raw, &result) == nil && result.SessionID == fork {
+				if detail := strings.TrimSpace(result.Result); strings.HasPrefix(detail, "Error during compaction:") {
+					return errors.New(detail)
+				}
+			}
 			return errors.New("Claude did not complete a fresh native compact boundary")
 		}
 		b, e := target.Read(ctx, receipt)
