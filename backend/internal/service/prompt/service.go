@@ -370,8 +370,15 @@ func (rnr *Service) runPromptAs(
 	// mounted at /workspace. Never pass the host path into an in-container CLI:
 	// Codex-harness tools and MCP servers use this request cwd when they spawn.
 	cwd := meta.Cwd
+	var projectSlug string
 	if meta.ProjectID != "" {
 		cwd = harness.ProjectWorkspacePath
+		if rnr.projects != nil {
+			project, err := rnr.projects.Get(ctx, serviceproject.ID(meta.ProjectID))
+			if err == nil && serviceproject.ValidSlug(project.Slug) {
+				projectSlug = project.Slug
+			}
+		}
 	} else if meta.TmuxSession != "" {
 		if c, err := rnr.tmux.Cwd(meta.TmuxSession); err == nil && c != "" {
 			cwd = c
@@ -499,6 +506,7 @@ func (rnr *Service) runPromptAs(
 			Mode:                 harness.RunMode(meta.Mode),
 			ResumeID:             resumeID,
 			ProjectID:            string(meta.ProjectID),
+			ProjectSlug:          projectSlug,
 			Fork:                 forkSession,
 			NativeCheckpoint:     prepared.NativeCheckpoint,
 			NativeConversationID: prepared.NativeConversationID,

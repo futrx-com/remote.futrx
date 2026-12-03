@@ -27,6 +27,8 @@
 #   --dry-run        show what would happen, change nothing
 #   --no-rebake      skip step 1, only recycle containers
 #   --include-busy   also replace containers with an active agent process
+#   --target-version=X.Y.Z  run migrations through this release on an untagged
+#                    QA checkout. Tagged updates use their selected release.
 set -euo pipefail
 
 begin_maintenance() {
@@ -46,6 +48,8 @@ remote_load_configuration() {
 INFRA_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 # shellcheck source=lib/common.sh
 . "$INFRA_DIR/lib/common.sh"
+# shellcheck source=lib/release-version.sh
+. "$INFRA_DIR/lib/release-version.sh"
 DATA_DIR="${FUTRX_DATA_DIR:-/opt/remote.futrx/data}"
 MAINTENANCE_FILE="${FUTRX_MAINTENANCE_FILE:-$DATA_DIR/self-update/maintenance.json}"
 }
@@ -54,14 +58,48 @@ remote_parse_workspace_arguments() {
 DRY_RUN=0
 REBAKE=1
 INCLUDE_BUSY=0
+TARGET_VERSION=""
 for a in "$@"; do
     case "$a" in
         --dry-run)      DRY_RUN=1 ;;
         --no-rebake)    REBAKE=0 ;;
         --include-busy) INCLUDE_BUSY=1 ;;
+        --target-version=*)
+            TARGET_VERSION="${a#*=}"
+            if ! release_version_train "$TARGET_VERSION" >/dev/null; then
+                err "expected a numeric release in --target-version"
+                return 1
+            fi
+            TARGET_VERSION="${TARGET_VERSION#v}"
+            ;;
         *) err "unknown flag: $a"; exit 1 ;;
     esac
 done
+}
+
+# update.sh exports the selected checkout ref. A numeric tag wins even if
+# several tags identify this commit. Manual runs use an exact tag on HEAD.
+remote_select_migration_target() {
+    local selected_ref="${FUTRX_CHECKOUT_REF:-}" checkout_version
+    if ! release_version_train "$selected_ref" >/dev/null; then
+        selected_ref=""
+    fi
+    checkout_version="$(release_build_version "$INFRA_DIR/.." "$selected_ref")" || {
+        err "cannot determine migration release from the selected checkout"
+        return 1
+    }
+    if [ "$checkout_version" = "dev" ]; then
+        if [ -z "$TARGET_VERSION" ]; then
+            log "Untagged checkout: skipping versioned workspace migrations (use --target-version to test a release)"
+        fi
+        return 0
+    fi
+    checkout_version="${checkout_version#v}"
+    if [ -n "$TARGET_VERSION" ] && [ "$TARGET_VERSION" != "$checkout_version" ]; then
+        err "migration target $TARGET_VERSION conflicts with checkout release $checkout_version"
+        return 1
+    fi
+    TARGET_VERSION="$checkout_version"
 }
 
 remote_validate_host() {
@@ -104,6 +142,13 @@ if [ "$DRY_RUN" -eq 0 ]; then
 fi
 (
     cd "$INFRA_DIR/../backend"
+    if [ -n "$TARGET_VERSION" ] && [ "$DRY_RUN" -eq 0 ]; then
+        local build_dir
+        build_dir="$(mktemp -d)"
+        trap 'rm -rf -- "$build_dir"' EXIT
+        go build -o "$build_dir/migrate" ./cmd/migrate
+        GO_ARGS+=(-- "$build_dir/migrate" "--target-version=$TARGET_VERSION")
+    fi
     DATA_DIR="$DATA_DIR" go run ./cmd/upgrade-workspaces "${GO_ARGS[@]}"
 )
 if [ "$DRY_RUN" -eq 0 ]; then
@@ -118,6 +163,7 @@ main() {
     remote_parse_workspace_arguments "$@"
     require_root "upgrade-workspaces"
     remote_validate_host
+    remote_select_migration_target
     remote_rebake_base_image
     remote_migrate_containers
 }

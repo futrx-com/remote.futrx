@@ -274,12 +274,16 @@ into an error. Antigravity has no sync step.
 ## Instructions, runtime assets, skills, Browser, and schedules
 
 Remote renders one embedded instruction template with the installation's public
-hostname. The workspace provisioner publishes it idempotently to every
-profile-declared instruction target, grouping targets that share a hash marker.
-Claude currently targets `/root/.claude/CLAUDE.md`; Codex targets
-`/root/.codex/AGENTS.md`; MiniMax targets `/root/.minimax/AGENTS.md`. Shared project preparation asks the workspace
-provisioner to converge the configured targets; provider command code does not
-embed instruction text itself.
+hostname. Providers pass it to the agent as system instructions when a project
+run starts: Claude with `--append-system-prompt`, Codex and MiniMax with
+`developerInstructions` on `thread/start`, `thread/resume`, and `thread/fork`.
+They read it through `harness.ProjectInstructions`, which returns nothing for
+host runs; provider command code does not embed instruction text itself. Kimi
+and Antigravity do not receive it yet.
+
+To add a workspace migration, create `backend/cmd/migrate/releases/<version>/`
+with a `meta.json` containing a unique `id` and a retry-safe `migrate.sh`.
+See [Versioned workspace migrations](../../04-operations/09-deployment-and-operations.md#versioned-workspace-migrations).
 
 The [`runtimeassets.Adapter`](../../../backend/internal/integration/containers/runtimeassets/adapter.go)
 separately publishes only the selected profile's

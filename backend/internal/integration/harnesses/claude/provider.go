@@ -91,6 +91,7 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	if req.Provider == "" {
 		req.Provider = harness.ProviderClaude
 	}
+	req.SystemInstructions = harness.ProjectInstructions(p.projectPreparer, req.ProjectID, req.ProjectSlug)
 
 	target, binary, err := p.prepareCommand(ctx, req, emit, run)
 	if err != nil {

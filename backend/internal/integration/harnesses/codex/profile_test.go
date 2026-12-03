@@ -46,10 +46,6 @@ func TestProfileMatchesCodexProvisioningPolicy(t *testing.T) {
 			HostDirectory: "codex",
 			ContainerPath: "/root/.codex",
 		}},
-		Instructions: &provisioning.InstructionTarget{
-			Path:     "/root/.codex/AGENTS.md",
-			HashPath: "/root/.claude/.agents-md.sha256",
-		},
 		WorkspaceSkills: &provisioning.WorkspaceSkills{
 			WorkspaceHome: "/workspace/.codex",
 			HomeSkillsDir: "/root/.codex/skills",
