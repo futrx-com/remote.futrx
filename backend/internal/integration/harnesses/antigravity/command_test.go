@@ -128,7 +128,7 @@ func TestBuildCmdUsesAntigravityProjectPreparationPolicy(t *testing.T) {
 	if !slices.Equal(subtypes, []string{"container_starting", "container_preparing"}) {
 		t.Fatalf("preparation events = %v", subtypes)
 	}
-	if calls.start != 1 || calls.cli != 1 || calls.instructions != 1 ||
+	if calls.start != 1 || calls.cli != 1 ||
 		calls.skillLinks != 1 || calls.lifecycle != 1 {
 		t.Fatalf("required preparation calls = %#v", calls)
 	}
@@ -151,7 +151,6 @@ type antigravityPreparationCalls struct {
 	start         int
 	cli           int
 	credentials   int
-	instructions  int
 	skillLinks    int
 	browserSkill  int
 	browserScript int
@@ -200,11 +199,6 @@ func (f antigravityTestCredentials) SyncFromContainer(context.Context, string, p
 type antigravityTestWorkspace struct{ calls *antigravityPreparationCalls }
 
 func (antigravityTestWorkspace) HarnessInstructions() string { return "" }
-
-func (f antigravityTestWorkspace) RetireHarnessInstructions(context.Context, string) error {
-	f.calls.instructions++
-	return nil
-}
 
 func (f antigravityTestWorkspace) EnsureSkillLinks(context.Context, string) error {
 	f.calls.skillLinks++

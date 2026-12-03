@@ -31,12 +31,9 @@ type CredentialSynchronizer interface {
 	CredentialCollector
 }
 
-// WorkspaceProvisioner supplies the shared harness instructions, removes the
-// copies earlier releases wrote into provider homes, and publishes workspace
-// links.
+// WorkspaceProvisioner supplies shared instructions and publishes workspace skill links.
 type WorkspaceProvisioner interface {
 	HarnessInstructions() string
-	RetireHarnessInstructions(context.Context, string) error
 	EnsureSkillLinks(context.Context, string) error
 }
 

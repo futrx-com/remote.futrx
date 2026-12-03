@@ -564,8 +564,6 @@ type fakeCodexWorkspace struct{}
 
 func (fakeCodexWorkspace) HarnessInstructions() string { return "" }
 
-func (fakeCodexWorkspace) RetireHarnessInstructions(context.Context, string) error { return nil }
-
 func (fakeCodexWorkspace) EnsureSkillLinks(context.Context, string) error { return nil }
 
 type fakeCodexRuntimeAssets struct{}

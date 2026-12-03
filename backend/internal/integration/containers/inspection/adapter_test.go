@@ -121,10 +121,6 @@ Filesystem 1B-blocks Used Available Capacity MountedOn
 	profiles := serviceprofiles.NewCatalog([]provisioning.Profile{{
 		ID:  "claude",
 		CLI: provisioning.CLISpec{Name: "Claude Code", Binary: "claude", VersionArgs: []string{"version", "--short"}},
-		LegacyInstructions: &provisioning.InstructionTarget{
-			Path:     "/workspace/CLAUDE.md",
-			HashPath: "/workspace/.claude.hash",
-		},
 	}})
 	adapter := NewAdapter(runner, profiles)
 

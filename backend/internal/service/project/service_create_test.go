@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
 
 func TestCreateRefusesBeforeRecordingWhenTheHostIsFull(t *testing.T) {
@@ -49,6 +50,23 @@ func TestProjectNameRejectsReservedSeparator(t *testing.T) {
 		}
 		if repo.meta.Name != "original" || lifecycle.launchCalls != 0 {
 			t.Fatal("invalid name caused a mutation")
+		}
+	}
+}
+
+func TestCreateRecordsWorkspaceMigrationBaseline(t *testing.T) {
+	original := version.Version
+	t.Cleanup(func() { version.Version = original })
+	for _, tc := range []struct{ build, want string }{
+		{"v0.40.0", "0.40.0"},
+		{"qa-0.39.0-abcdef", ""},
+	} {
+		version.Version = tc.build
+		repo := &startTestRepository{}
+		service := New(repo, ContainerDependencies{}, nil, nil)
+		meta, err := service.Create(rbac.ContextWithSystemActor(context.Background()), CreateInput{Name: "demo"}, "")
+		if err != nil || meta.CreatedRelease != tc.want {
+			t.Fatalf("build %s: createdRelease=%q err=%v", tc.build, meta.CreatedRelease, err)
 		}
 	}
 }
