@@ -1,10 +1,10 @@
-import type { RbacRole } from "../../models/rbac";
-import { ADMIN_ROLE_ID, MEMBER_ROLE_ID, USER_ROLES } from "../../config/constants/user-roles";
+import type { RbacRole } from "@/models/rbac.ts";
+import { ADMIN_ROLE_ID, MEMBER_ROLE_ID, USER_ROLES } from "@/config/constants/user-roles.ts";
 import {
   decodeRoleChoice,
   encodeRoleChoice,
   type RoleChoice,
-} from "./roleChoice";
+} from "@/ui/account/roleChoice.ts";
 
 // Lists every base role and every custom role known to the system.
 export function RoleSelect({

@@ -1,10 +1,10 @@
-import { MAX_PALETTE_RESULTS } from "../../config/search";
-import type { WorkspaceSearch } from "../../state/hooks/workspace/useWorkspaceSearch";
-import { ActiveFilterChips } from "./ActiveFilterChips";
-import { useSearchPaletteController } from "../../state/hooks/workspace/useSearchPaletteController.ts";
-import { FilterPanelBody } from "./FilterPanel";
-import { PaletteResultRow } from "./PaletteResultRow";
-import { Search, SlidersHorizontal } from "../primitives/icons";
+import { MAX_PALETTE_RESULTS } from "@/config/search.ts";
+import type { WorkspaceSearch } from "@/state/hooks/workspace/useWorkspaceSearch.ts";
+import { ActiveFilterChips } from "@/ui/search/ActiveFilterChips.tsx";
+import { useSearchPaletteController } from "@/state/hooks/workspace/useSearchPaletteController.ts";
+import { FilterPanelBody } from "@/ui/search/FilterPanel.tsx";
+import { PaletteResultRow } from "@/ui/search/PaletteResultRow.tsx";
+import { Search, SlidersHorizontal } from "@/ui/primitives/icons.tsx";
 
 /**
  * Centered spotlight search, opened with Cmd/Ctrl+P or Cmd/Ctrl+K.

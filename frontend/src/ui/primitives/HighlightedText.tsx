@@ -1,4 +1,4 @@
-import type { MatchSpan } from "../../models/search";
+import type { MatchSpan } from "@/models/search.ts";
 
 /**
  * Render text with the matched ranges emphasized. Spans are offsets into the

@@ -7,11 +7,11 @@ import type {
   SelectedSkill,
   ServiceTier,
   SandboxPolicy,
-} from "../../../models/chat";
-import type { RegisteredSkill } from "../../../models/skill";
-import { useUserSettingsContext } from "../../context/UserSettingsContext";
-import { chatPreferenceState } from "./chatPreferenceState";
-import { useChatMetaActions } from "./useChatMetaActions";
+} from "@/models/chat.ts";
+import type { RegisteredSkill } from "@/models/skill.ts";
+import { useUserSettingsContext } from "@/state/context/UserSettingsContext.tsx";
+import { chatPreferenceState } from "@/state/hooks/chat/chatPreferenceState.ts";
+import { useChatMetaActions } from "@/state/hooks/chat/useChatMetaActions.ts";
 
 export function useChatPreferences({
   chat,

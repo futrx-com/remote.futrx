@@ -1,18 +1,18 @@
-import { requestJson } from "../apiRequest";
-import { sendHttpRequest } from "../../transport/http";
+import { requestJson } from "@/api/apiRequest.ts";
+import { sendHttpRequest } from "@/transport/http.ts";
 import {
   DirtyWorkingTreeError,
   type GitHistoryCheckoutResponse,
   type GitHistoryCommitsResponse,
   type GitHistoryDiffResponse,
   type GitHistoryReposResponse,
-} from "../../models/history";
-import { API_ROUTES } from "../../config/routes";
+} from "@/models/history.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 import {
   API_RESPONSE_STATUS,
   DEFAULT_CHAT_HISTORY_COMMIT_LIMIT,
   DIRTY_WORKING_TREE_FALLBACK_MESSAGE,
-} from "../../config/api";
+} from "@/config/api.ts";
 
 export const chatHistoryApi = {
   fetchHistoryRepos: (id: string) =>

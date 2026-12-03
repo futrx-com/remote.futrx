@@ -1,20 +1,20 @@
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
 import { useCallback, useContext, useEffect, useMemo } from "preact/hooks";
-import type { ChatMeta } from "../../models/chat";
-import type { ProjectMeta } from "../../models/project";
-import { chatApi } from "../../api/chatApi";
-import { createChatInput } from "./createChatInput";
-import { projectApi } from "../../api/projectApi";
-import { useWorkspaceData } from "../hooks/workspace/useWorkspaceData";
-import { useWorkspacePushLifecycle } from "../hooks/push/useWorkspacePushLifecycle";
-import { useWorkspaceTitle } from "../hooks/workspace/useWorkspaceTitle";
-import { useWorkspaceNavigation } from "../hooks/workspace/useWorkspaceNavigation";
-import { useUserSettingsContext } from "./UserSettingsContext";
-import type { SettingsTab, WorkspaceUiState } from "../../models/workspace";
-import { workspaceSidebarService } from "../../services/workspace/workspaceSidebarService.ts";
-import { agentCapabilityCatalogStore } from "../stores/agents/agentCapabilityCatalogStore";
-import { useAuthContext } from "./AuthContext";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import { chatApi } from "@/api/chatApi.ts";
+import { createChatInput } from "@/state/context/createChatInput.ts";
+import { projectApi } from "@/api/projectApi.ts";
+import { useWorkspaceData } from "@/state/hooks/workspace/useWorkspaceData.ts";
+import { useWorkspacePushLifecycle } from "@/state/hooks/push/useWorkspacePushLifecycle.ts";
+import { useWorkspaceTitle } from "@/state/hooks/workspace/useWorkspaceTitle.ts";
+import { useWorkspaceNavigation } from "@/state/hooks/workspace/useWorkspaceNavigation.ts";
+import { useUserSettingsContext } from "@/state/context/UserSettingsContext.tsx";
+import type { SettingsTab, WorkspaceUiState } from "@/models/workspace.ts";
+import { workspaceSidebarService } from "@/services/workspace/workspaceSidebarService.ts";
+import { agentCapabilityCatalogStore } from "@/state/stores/agents/agentCapabilityCatalogStore.ts";
+import { useAuthContext } from "@/state/context/AuthContext.tsx";
 
 interface WorkspaceContextValue {
   chats: ChatMeta[];

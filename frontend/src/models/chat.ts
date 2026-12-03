@@ -1,5 +1,5 @@
-import type { ChatMessageBlock } from "./chatMessage";
-import type { ChatUsagePayload, ChatUsageTotals } from "./chatUsage";
+import type { ChatMessageBlock } from "@/models/chatMessage.ts";
+import type { ChatUsagePayload, ChatUsageTotals } from "@/models/chatUsage.ts";
 
 // Provider identifiers come from the backend module catalog. Built-in string
 // literals remain valid, but future modules do not require a frontend type edit.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { chatApi } from "../../../api/chatApi";
-import type { ChatStatus } from "../../../models/chat";
+import { chatApi } from "@/api/chatApi.ts";
+import type { ChatStatus } from "@/models/chat.ts";
 
 // Whether the chat's workspace contains at least one git repository. Drives
 // the History button: it only appears once a repo is confirmed. Re-checked

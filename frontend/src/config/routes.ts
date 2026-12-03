@@ -1,5 +1,5 @@
-import type { RbacAssignmentTarget, RbacBindingTarget, RbacScope } from "../models/rbac";
-import type { ApplicationPath } from "../types/transport";
+import type { RbacAssignmentTarget, RbacBindingTarget, RbacScope } from "@/models/rbac.ts";
+import type { ApplicationPath } from "@/types/transport.ts";
 
 function applicationPath(path: ApplicationPath): ApplicationPath {
   return path;

@@ -1,5 +1,5 @@
-import type { Attachment } from "../../../models/upload";
-import { AttachmentChip } from "./AttachmentChip";
+import type { Attachment } from "@/models/upload.ts";
+import { AttachmentChip } from "@/ui/chat/composer/AttachmentChip.tsx";
 
 export function AttachmentTray({
   attachments,

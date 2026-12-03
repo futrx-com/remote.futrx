@@ -1,11 +1,11 @@
-import { requestJson } from "../apiRequest";
-import { API_ROUTES } from "../../config/routes";
+import { requestJson } from "@/api/apiRequest.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 import type {
   AppCredentials,
   AppInstance,
   AppInstallRequest,
   AppInstallRun,
-} from "../../models/application";
+} from "@/models/application.ts";
 
 // Project-scoped application management. Spread into projectApi.
 export const projectApplicationsApi = {

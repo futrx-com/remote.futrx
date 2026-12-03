@@ -1,8 +1,8 @@
-import type { ChatMessageBlock } from "../../../models/chatMessage";
-import { AssistantMessage } from "./AssistantMessage";
-import { ErrorMessage } from "./ErrorMessage";
-import { UserMessage } from "./UserMessage";
-import type { ChatInteractionResponder } from "../../../types/chatApi";
+import type { ChatMessageBlock } from "@/models/chatMessage.ts";
+import { AssistantMessage } from "@/ui/chat/messages/AssistantMessage.tsx";
+import { ErrorMessage } from "@/ui/chat/messages/ErrorMessage.tsx";
+import { UserMessage } from "@/ui/chat/messages/UserMessage.tsx";
+import type { ChatInteractionResponder } from "@/types/chatApi.ts";
 
 export function MessageBlock({
   block,

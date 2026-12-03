@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { CHAT_TITLE_MAX_LENGTH } from "../../config/chat";
-import type { ChatMeta } from "../../models/chat";
-import { relativeTimeService } from "../../services/platform/relativeTimeService.ts";
-import { shortcutService } from "../../services/platform/shortcutService.ts";
-import { Edit, Eye, EyeOff, GitFork, Loader, MessageSquare, X } from "../primitives/icons";
+import { CHAT_TITLE_MAX_LENGTH } from "@/config/chat.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import { relativeTimeService } from "@/services/platform/relativeTimeService.ts";
+import { shortcutService } from "@/services/platform/shortcutService.ts";
+import { Edit, Eye, EyeOff, GitFork, Loader, MessageSquare, X } from "@/ui/primitives/icons.tsx";
 
 const rowActionClass =
   "w-7 grid place-items-center rounded-control text-ink-400 transition-colors " +

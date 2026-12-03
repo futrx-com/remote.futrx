@@ -1,4 +1,4 @@
-import type { ShortcutChord } from "../../models/shortcuts.ts";
+import type { ShortcutChord } from "@/models/shortcuts.ts";
 
 /** Decide which keyboard chords the app claims; callers own binding and effects. */
 class ShortcutService {

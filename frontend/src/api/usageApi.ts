@@ -1,12 +1,12 @@
-import { API_ROUTES } from "../config/routes";
+import { API_ROUTES } from "@/config/routes.ts";
 import type {
   UsageGroupBy,
   UsagePriceTable,
   UsageRebuildResult,
   UsageRecordPage,
   UsageSummary,
-} from "../models/usage";
-import { requestJson } from "./apiRequest";
+} from "@/models/usage.ts";
+import { requestJson } from "@/api/apiRequest.ts";
 
 export interface UsageSummaryQuery {
   from: number;

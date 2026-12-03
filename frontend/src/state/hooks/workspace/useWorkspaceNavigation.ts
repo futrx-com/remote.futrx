@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer } from "preact/hooks";
-import type { ChatMeta } from "../../../models/chat";
-import type { SettingsTab } from "../../../models/workspace";
-import { workspaceSidebarService } from "../../../services/workspace/workspaceSidebarService.ts";
-import { currentWorkspaceRoute, navigateWorkspace } from "../../context/workspaceNavigation";
-import { workspaceUiState } from "../../context/workspaceUiState";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { SettingsTab } from "@/models/workspace.ts";
+import { workspaceSidebarService } from "@/services/workspace/workspaceSidebarService.ts";
+import { currentWorkspaceRoute, navigateWorkspace } from "@/state/context/workspaceNavigation.ts";
+import { workspaceUiState } from "@/state/context/workspaceUiState.ts";
 
 /** Keeps workspace UI state and the browser address in sync. */
 export function useWorkspaceNavigation(chats: ChatMeta[], loaded: boolean, enabled: boolean) {

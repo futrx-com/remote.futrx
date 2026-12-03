@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
-import type { ChatInteractionQuestion } from "../../../models/chatInteraction";
-import { DecisionButton } from "./InteractionControls";
-import type { InteractionFormProps } from "./types";
+import type { ChatInteractionQuestion } from "@/models/chatInteraction.ts";
+import { DecisionButton } from "@/ui/chat/interactions/InteractionControls.tsx";
+import type { InteractionFormProps } from "@/ui/chat/interactions/types.ts";
 
 export function UserInputInteractionForm({
   input,

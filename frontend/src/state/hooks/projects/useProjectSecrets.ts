@@ -1,10 +1,10 @@
 import { useCallback, useState } from "preact/hooks";
-import { projectApi } from "../../../api/projectApi";
+import { projectApi } from "@/api/projectApi.ts";
 import type {
   ProjectDataLoadSignal,
   ProjectMeta,
   SecretsRecord,
-} from "../../../models/project";
+} from "@/models/project.ts";
 
 export function useProjectSecrets(project: ProjectMeta | null) {
   const [record, setRecord] = useState<SecretsRecord>({ loading: false });

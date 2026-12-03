@@ -1,5 +1,5 @@
 import { useEffect } from "preact/hooks";
-import { extensionHost } from "./extensionHost";
+import { extensionHost } from "@/app/extensions/extensionHost.ts";
 
 /**
  * Binds the extension host to the signed-in session: it syncs while watched

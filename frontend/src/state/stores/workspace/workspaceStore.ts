@@ -1,14 +1,14 @@
 import { createStore } from "zustand/vanilla";
-import type { ChatMeta } from "../../../models/chat";
-import type { ProjectMeta } from "../../../models/project";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
 import type {
   SubscribeToWorkspace,
   WorkspaceStoreActions,
   WorkspaceStoreState,
-} from "../../../models/workspace";
-import type { WorkspaceMessage } from "../../../types/workspaceApi";
-import { EMPTY_WORKSPACE_SNAPSHOT } from "../../../config/workspace.ts";
-import { workspaceDataProjector } from "../../../services/workspace/workspaceDataProjector.ts";
+} from "@/models/workspace.ts";
+import type { WorkspaceMessage } from "@/types/workspaceApi.ts";
+import { EMPTY_WORKSPACE_SNAPSHOT } from "@/config/workspace.ts";
+import { workspaceDataProjector } from "@/services/workspace/workspaceDataProjector.ts";
 
 /**
  * The chats and projects the server is pushing, held outside the component

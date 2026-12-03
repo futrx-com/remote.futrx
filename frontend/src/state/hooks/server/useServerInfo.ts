@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { serverInfoApi } from "../../../api/serverInfoApi";
-import { SERVER_INFO_REFRESH_INTERVAL_MS } from "../../../config/server";
-import type { ServerInfo } from "../../../models/serverInfo";
+import { serverInfoApi } from "@/api/serverInfoApi.ts";
+import { SERVER_INFO_REFRESH_INTERVAL_MS } from "@/config/server.ts";
+import type { ServerInfo } from "@/models/serverInfo.ts";
 
 export function useServerInfo(enabled: boolean) {
   const [info, setInfo] = useState<ServerInfo | null>(null);

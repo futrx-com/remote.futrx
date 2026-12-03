@@ -1,5 +1,5 @@
-import type { ChatStatus } from "../../../models/chat";
-import type { AssistantMessageBlock, ChatMessageBlock } from "../../../models/chatMessage";
+import type { ChatStatus } from "@/models/chat.ts";
+import type { AssistantMessageBlock, ChatMessageBlock } from "@/models/chatMessage.ts";
 
 export function showTerminalTurnStatus(status: string): boolean {
   return status === "failed";

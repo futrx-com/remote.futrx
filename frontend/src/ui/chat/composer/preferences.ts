@@ -5,7 +5,7 @@ import type {
   ReasoningEffort,
   ServiceTier,
   SandboxPolicy,
-} from "../../../models/chat";
+} from "@/models/chat.ts";
 
 export interface ComposerPreferences {
   provider: ChatProvider;

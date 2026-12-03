@@ -1,5 +1,5 @@
-import { QrCode } from "../../primitives/QrCode";
-import { Loader } from "../../primitives/icons";
+import { QrCode } from "@/ui/primitives/QrCode.tsx";
+import { Loader } from "@/ui/primitives/icons.tsx";
 
 export function TwoFactorEnrollForm({
   otpauthUrl,

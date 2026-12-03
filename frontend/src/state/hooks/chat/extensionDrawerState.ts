@@ -1,5 +1,5 @@
-import { EXTENSION_DRAWER_WIDTH } from "../../../config/extensions.ts";
-import type { ExtensionDrawerAction } from "../../../models/extension.ts";
+import { EXTENSION_DRAWER_WIDTH } from "@/config/extensions.ts";
+import type { ExtensionDrawerAction } from "@/models/extension.ts";
 
 const ACTION_ID = /^[a-z0-9-]+$/;
 

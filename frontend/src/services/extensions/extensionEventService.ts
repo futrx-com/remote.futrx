@@ -12,7 +12,7 @@ import type {
   ExtensionEventHandler,
   ExtensionEventMap,
   ExtensionEventName,
-} from "../../models/extension.ts";
+} from "@/models/extension.ts";
 
 interface Subscription {
   applicationId: string;

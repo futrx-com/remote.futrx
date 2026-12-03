@@ -1,9 +1,9 @@
-import type { SecuritySettingsController } from "../../state/hooks/auth/useSecuritySettings";
-import { SecurityAlertBanner } from "./security/SecurityAlertBanner";
-import { SecurityPreferenceToggle } from "./security/SecurityPreferenceToggle";
-import { SessionHistoryList } from "./security/SessionHistoryList";
-import { TwoFactorSettings } from "./security/TwoFactorSettings";
-import { Loader } from "../primitives/icons";
+import type { SecuritySettingsController } from "@/state/hooks/auth/useSecuritySettings.ts";
+import { SecurityAlertBanner } from "@/ui/settings/security/SecurityAlertBanner.tsx";
+import { SecurityPreferenceToggle } from "@/ui/settings/security/SecurityPreferenceToggle.tsx";
+import { SessionHistoryList } from "@/ui/settings/security/SessionHistoryList.tsx";
+import { TwoFactorSettings } from "@/ui/settings/security/TwoFactorSettings.tsx";
+import { Loader } from "@/ui/primitives/icons.tsx";
 
 export function SecuritySettings({ controller }: { controller: SecuritySettingsController }) {
   const { settings, loading, error } = controller;

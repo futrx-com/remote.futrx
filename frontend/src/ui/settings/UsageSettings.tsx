@@ -1,12 +1,12 @@
-import { USAGE_RANGE_PRESETS } from "../../config/usage";
-import type { UsageGroupBy } from "../../models/usage";
-import type { UsageDashboard } from "../../state/hooks/usage/useUsageDashboard";
-import { usageFormatService } from "../../services/usage/usageFormatService.ts";
-import { usageRangeService } from "../../services/usage/usageRangeService.ts";
-import { AlertCircle, Loader, RotateCcw } from "../primitives/icons";
-import { PlanQuotaSection } from "./usage/PlanQuotaSection";
-import { UsageBarChart } from "./usage/UsageBarChart";
-import { UsageGroupTable, UsageRecordsTable } from "./usage/UsageTables";
+import { USAGE_RANGE_PRESETS } from "@/config/usage.ts";
+import type { UsageGroupBy } from "@/models/usage.ts";
+import type { UsageDashboard } from "@/state/hooks/usage/useUsageDashboard.ts";
+import { usageFormatService } from "@/services/usage/usageFormatService.ts";
+import { usageRangeService } from "@/services/usage/usageRangeService.ts";
+import { AlertCircle, Loader, RotateCcw } from "@/ui/primitives/icons.tsx";
+import { PlanQuotaSection } from "@/ui/settings/usage/PlanQuotaSection.tsx";
+import { UsageBarChart } from "@/ui/settings/usage/UsageBarChart.tsx";
+import { UsageGroupTable, UsageRecordsTable } from "@/ui/settings/usage/UsageTables.tsx";
 
 const GROUP_OPTIONS: Array<{ id: UsageGroupBy; label: string }> = [
   { id: "project", label: "Project" },

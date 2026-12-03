@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { ChatProvider } from "../../../models/chat";
-import type { RegisteredSkill } from "../../../models/skill";
-import { skillSearchService } from "../../../services/chat/skillSearchService.ts";
-import { useAvailableSkills } from "../../../state/hooks/chat/useAvailableSkills";
-import { ChevronDown, Code, Search } from "../../primitives/icons";
+import type { ChatProvider } from "@/models/chat.ts";
+import type { RegisteredSkill } from "@/models/skill.ts";
+import { skillSearchService } from "@/services/chat/skillSearchService.ts";
+import { useAvailableSkills } from "@/state/hooks/chat/useAvailableSkills.ts";
+import { ChevronDown, Code, Search } from "@/ui/primitives/icons.tsx";
 
 const MENU_MAX_WIDTH = 460;
 const MENU_MAX_HEIGHT = 360;

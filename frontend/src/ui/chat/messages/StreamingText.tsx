@@ -1,9 +1,9 @@
 import { useMemo } from "preact/hooks";
-import { useStreamingTextState } from "../../../state/hooks/chat/useStreamingTextState";
-import { MarkdownBlocks } from "../markdown/Markdown";
-import { parseMarkdown } from "../markdown/blockParser";
-import { BlockStreamingText } from "./BlockStreamingText";
-import { TokenStreamingText } from "./TokenStreamingText";
+import { useStreamingTextState } from "@/state/hooks/chat/useStreamingTextState.ts";
+import { MarkdownBlocks } from "@/ui/chat/markdown/Markdown.tsx";
+import { parseMarkdown } from "@/ui/chat/markdown/blockParser.ts";
+import { BlockStreamingText } from "@/ui/chat/messages/BlockStreamingText.tsx";
+import { TokenStreamingText } from "@/ui/chat/messages/TokenStreamingText.tsx";
 
 interface Props {
   text: string;

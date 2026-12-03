@@ -1,11 +1,11 @@
 import { useCallback, useState } from "preact/hooks";
-import { projectApi } from "../../../api/projectApi";
+import { projectApi } from "@/api/projectApi.ts";
 import type {
   ContainerLimits,
   ProjectContainerRecord,
   ProjectDataLoadSignal,
   ProjectMeta,
-} from "../../../models/project";
+} from "@/models/project.ts";
 
 export function useProjectContainerInfo(project: ProjectMeta | null) {
   const [record, setRecord] = useState<ProjectContainerRecord>({ loading: false });

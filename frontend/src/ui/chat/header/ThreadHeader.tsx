@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
-import type { ChatMeta } from "../../../models/chat";
-import { providerDisplayLabel } from "../../../config/chat";
-import { ChevronRight, Menu } from "../../primitives/icons";
+import type { ChatMeta } from "@/models/chat.ts";
+import { providerDisplayLabel } from "@/config/chat.ts";
+import { ChevronRight, Menu } from "@/ui/primitives/icons.tsx";
 
 export function ThreadHeader({
   chat,

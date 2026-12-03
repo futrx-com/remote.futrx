@@ -1,7 +1,7 @@
-import { DEFAULT_PERMISSION_CATEGORY, PERMISSION_BASELINE_LABELS } from "../../config/constants/permissions.ts";
+import { DEFAULT_PERMISSION_CATEGORY, PERMISSION_BASELINE_LABELS } from "@/config/constants/permissions.ts";
 import type {
   PermissionBranch, PermissionEntry, RuleState, RbacDefinition, RbacRoleRule,
-} from "../../models/rbac.ts";
+} from "@/models/rbac.ts";
 
 class PermissionBranchService {
   /**

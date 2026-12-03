@@ -2,15 +2,15 @@ import { useCallback, useState } from "preact/hooks";
 import {
   ProjectContainersPage,
   type ProjectSettingsTab,
-} from "../../ui/projects/ProjectContainersPage";
-import type { ProjectMeta } from "../../models/project";
-import { useProjectContainersController } from "../../state/hooks/projects/useProjectContainersController";
-import { useAuthContext } from "../../state/context/AuthContext";
-import { useServerInfo } from "../../state/hooks/server/useServerInfo";
-import { useProjectUsage } from "../../state/hooks/usage/useProjectUsage";
-import { useProjectApplications } from "../../state/hooks/applications/useApplications";
-import { extensionHost } from "../extensions/extensionHost";
-import { projectApi } from "../../api/projectApi";
+} from "@/ui/projects/ProjectContainersPage.tsx";
+import type { ProjectMeta } from "@/models/project.ts";
+import { useProjectContainersController } from "@/state/hooks/projects/useProjectContainersController.ts";
+import { useAuthContext } from "@/state/context/AuthContext.tsx";
+import { useServerInfo } from "@/state/hooks/server/useServerInfo.ts";
+import { useProjectUsage } from "@/state/hooks/usage/useProjectUsage.ts";
+import { useProjectApplications } from "@/state/hooks/applications/useApplications.ts";
+import { extensionHost } from "@/app/extensions/extensionHost.ts";
+import { projectApi } from "@/api/projectApi.ts";
 
 export function ProjectContainersContainer({
   projects,

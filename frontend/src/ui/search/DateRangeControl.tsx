@@ -1,5 +1,5 @@
-import { DATE_FIELD_OPTIONS, DATE_PRESET_OPTIONS } from "../../config/search";
-import type { DateFilter, DatePresetId } from "../../models/search";
+import { DATE_FIELD_OPTIONS, DATE_PRESET_OPTIONS } from "@/config/search.ts";
+import type { DateFilter, DatePresetId } from "@/models/search.ts";
 
 /**
  * Date presets plus a custom range, and a choice of which timestamp to test.

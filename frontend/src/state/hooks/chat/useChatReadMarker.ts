@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
-import type { ChatStatus } from "../../../models/chat";
-import { chatApi } from "../../../api/chatApi";
-import { isPushPageFocused } from "../../stores/push/pushPageFocus";
+import type { ChatStatus } from "@/models/chat.ts";
+import { chatApi } from "@/api/chatApi.ts";
+import { isPushPageFocused } from "@/state/stores/push/pushPageFocus.ts";
 
 export function useChatReadMarker({
   chatId,

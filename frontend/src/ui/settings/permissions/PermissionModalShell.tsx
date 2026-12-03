@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
-import { useDismissShortcut } from "../../../state/hooks/shared/useDismissShortcut";
-import { X } from "../../primitives/icons";
+import { useDismissShortcut } from "@/state/hooks/shared/useDismissShortcut.ts";
+import { X } from "@/ui/primitives/icons.tsx";
 
 export function PermissionModalShell({
   titleId,

@@ -1,20 +1,20 @@
-import { useAuthContext } from "../../state/context/AuthContext";
-import { useSelfUpdate } from "../../state/hooks/server/useSelfUpdate";
-import { selfUpdateService } from "../../services/server/selfUpdateService";
-import { AppShell } from "../../ui/layout/AppShell";
-import { NoChatSelected } from "../../ui/layout/NoChatSelected";
-import { ChatSkeleton } from "../../ui/chat/ChatSkeleton";
-import { CreateProjectModal } from "../../ui/projects/CreateProjectModal";
-import { useWorkspaceContext } from "../../state/context/WorkspaceContext";
-import { useCommandPalette } from "../../state/hooks/workspace/useCommandPalette";
-import { usePaletteSearch } from "../../state/hooks/workspace/useWorkspaceSearch";
-import { CommandPalette } from "../../ui/search/CommandPalette";
-import { useWorkspaceCommands } from "../../state/hooks/workspace/useWorkspaceCommands";
-import { ChatContainer } from "./ChatContainer";
-import { useActiveProjectExtensions } from "../../state/hooks/extensions/useActiveProjectExtensions";
-import { ProjectContainersContainer } from "./ProjectContainersContainer";
-import { SettingsContainer } from "./SettingsContainer";
-import { SidebarContainer } from "./SidebarContainer";
+import { useAuthContext } from "@/state/context/AuthContext.tsx";
+import { useSelfUpdate } from "@/state/hooks/server/useSelfUpdate.ts";
+import { selfUpdateService } from "@/services/server/selfUpdateService.ts";
+import { AppShell } from "@/ui/layout/AppShell.tsx";
+import { NoChatSelected } from "@/ui/layout/NoChatSelected.tsx";
+import { ChatSkeleton } from "@/ui/chat/ChatSkeleton.tsx";
+import { CreateProjectModal } from "@/ui/projects/CreateProjectModal.tsx";
+import { useWorkspaceContext } from "@/state/context/WorkspaceContext.tsx";
+import { useCommandPalette } from "@/state/hooks/workspace/useCommandPalette.ts";
+import { usePaletteSearch } from "@/state/hooks/workspace/useWorkspaceSearch.ts";
+import { CommandPalette } from "@/ui/search/CommandPalette.tsx";
+import { useWorkspaceCommands } from "@/state/hooks/workspace/useWorkspaceCommands.ts";
+import { ChatContainer } from "@/app/containers/ChatContainer.tsx";
+import { useActiveProjectExtensions } from "@/state/hooks/extensions/useActiveProjectExtensions.ts";
+import { ProjectContainersContainer } from "@/app/containers/ProjectContainersContainer.tsx";
+import { SettingsContainer } from "@/app/containers/SettingsContainer.tsx";
+import { SidebarContainer } from "@/app/containers/SidebarContainer.tsx";
 
 export function WorkspaceContainer() {
   const workspace = useWorkspaceContext();

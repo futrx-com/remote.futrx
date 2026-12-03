@@ -5,8 +5,8 @@ import type {
   ComposerSessionStorage,
   PersistedComposerSession,
   QueuedPrompt,
-} from "../../../models/chat";
-import { SESSION_STORAGE_KEYS } from "../../../config/storageKeys.ts";
+} from "@/models/chat.ts";
+import { SESSION_STORAGE_KEYS } from "@/config/storageKeys.ts";
 
 // Composer state is mirrored to sessionStorage so drafts and queued prompts
 // survive a reload or navigation while an agent run (often a long stretch of

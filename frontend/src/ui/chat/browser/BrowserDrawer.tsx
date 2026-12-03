@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { PUBLIC_HOSTNAME } from "../../../config/runtime";
-import type { BrowserElementCapture } from "../../../models/browser";
-import type { ContainerApp } from "../../../models/project";
-import { projectPreviewUrlService } from "../../../services/projects/projectPreviewUrlService.ts";
-import { useAgentBrowserSession } from "../../../state/hooks/chat/useAgentBrowserSession";
-import { BrowserDrawerHeader } from "./BrowserDrawerHeader";
-import { BrowserFrame } from "./BrowserFrame";
-import { BrowserGuiView } from "./BrowserGuiView";
-import { BrowserResizeHandle } from "./BrowserResizeHandle";
-import { buildInspectorUrl } from "./browserUrls";
+import { PUBLIC_HOSTNAME } from "@/config/runtime.ts";
+import type { BrowserElementCapture } from "@/models/browser.ts";
+import type { ContainerApp } from "@/models/project.ts";
+import { projectPreviewUrlService } from "@/services/projects/projectPreviewUrlService.ts";
+import { useAgentBrowserSession } from "@/state/hooks/chat/useAgentBrowserSession.ts";
+import { BrowserDrawerHeader } from "@/ui/chat/browser/BrowserDrawerHeader.tsx";
+import { BrowserFrame } from "@/ui/chat/browser/BrowserFrame.tsx";
+import { BrowserGuiView } from "@/ui/chat/browser/BrowserGuiView.tsx";
+import { BrowserResizeHandle } from "@/ui/chat/browser/BrowserResizeHandle.tsx";
+import { buildInspectorUrl } from "@/ui/chat/browser/browserUrls.ts";
 
 const browserWidthKey = "remote.futrx.browserDrawerWidth";
 const defaultBrowserWidth = 720;

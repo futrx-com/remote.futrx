@@ -1,6 +1,6 @@
-import { ReconnectingJsonWebSocket } from "./reconnectingJsonSocket";
-import { webSocketUrl } from "./webSocketUrl";
-import type { ApplicationPath } from "../types/transport";
+import { ReconnectingJsonWebSocket } from "@/transport/reconnectingJsonSocket.ts";
+import { webSocketUrl } from "@/transport/webSocketUrl.ts";
+import type { ApplicationPath } from "@/types/transport.ts";
 
 export function subscribeToJsonMessages<TMessage>(
   path: ApplicationPath,

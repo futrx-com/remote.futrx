@@ -1,6 +1,6 @@
-import { requestJson } from "./apiRequest";
-import { API_ROUTES } from "../config/routes";
-import type { SelfUpdateReleaseNotes, SelfUpdateStatus } from "../models/selfUpdate";
+import { requestJson } from "@/api/apiRequest.ts";
+import { API_ROUTES } from "@/config/routes.ts";
+import type { SelfUpdateReleaseNotes, SelfUpdateStatus } from "@/models/selfUpdate.ts";
 
 export const selfUpdateApi = {
   status: () => requestJson<SelfUpdateStatus>("GET", API_ROUTES.selfUpdate.status),

@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "preact/hooks";
-import { VIEWPORT_FOCUS_SETTLE_DELAY_MS } from "../../../config/viewport.ts";
-import { viewportHeightService } from "../../../services/platform/viewportHeightService.ts";
+import { VIEWPORT_FOCUS_SETTLE_DELAY_MS } from "@/config/viewport.ts";
+import { viewportHeightService } from "@/services/platform/viewportHeightService.ts";
 
 /** Keeps the app-shell CSS variables aligned with a keyboard-covered viewport. */
 export function useViewportHeightSync(): void {

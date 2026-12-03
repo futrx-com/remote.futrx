@@ -4,8 +4,8 @@ import type {
   AppApplication,
   AppInstance,
   AppScope,
-} from "./application";
-import type { FileOpenRequest, FileOpenResult } from "./files";
+} from "@/models/application.ts";
+import type { FileOpenRequest, FileOpenResult } from "@/models/files.ts";
 
 export interface ExtensionSlotCatalog {
   sidebarHeaderActions: "sidebar.header.actions";

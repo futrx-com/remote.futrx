@@ -1,4 +1,4 @@
-import type { AgentCapabilityCatalogSnapshot } from "../models/agentCapabilities";
+import type { AgentCapabilityCatalogSnapshot } from "@/models/agentCapabilities.ts";
 
 /** How often the drawer asks the backend how the agent browser is coming up. */
 export const AGENT_BROWSER_POLL_INTERVAL_MS = 1_500;

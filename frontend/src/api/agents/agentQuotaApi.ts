@@ -1,6 +1,6 @@
-import { API_ROUTES } from "../../config/routes.ts";
-import type { AccountQuota, QuotaWindow, QuotaWindowKind } from "../../models/agentQuota.ts";
-import { sendHttpRequest } from "../../transport/http.ts";
+import { API_ROUTES } from "@/config/routes.ts";
+import type { AccountQuota, QuotaWindow, QuotaWindowKind } from "@/models/agentQuota.ts";
+import { sendHttpRequest } from "@/transport/http.ts";
 
 export const agentQuotaApi = {
   /** Reads stored plan windows by provider account. A response that cannot be

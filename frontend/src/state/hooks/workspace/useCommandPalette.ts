@@ -1,7 +1,7 @@
 import { useStore } from "zustand";
-import { shortcutService } from "../../../services/platform/shortcutService.ts";
-import { commandPaletteStore } from "../../stores/workspace/commandPaletteStore.ts";
-import { useShortcut } from "../shared/useShortcut.ts";
+import { shortcutService } from "@/services/platform/shortcutService.ts";
+import { commandPaletteStore } from "@/state/stores/workspace/commandPaletteStore.ts";
+import { useShortcut } from "@/state/hooks/shared/useShortcut.ts";
 
 /**
  * Whether the palette is on screen, plus the chord that toggles it.

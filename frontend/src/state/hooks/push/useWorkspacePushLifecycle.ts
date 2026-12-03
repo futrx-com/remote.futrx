@@ -1,10 +1,10 @@
 import { useEffect } from "preact/hooks";
 
-import type { WorkspaceView } from "../../../models/workspace";
-import { pushNotificationStore } from "../../stores/push/pushNotificationStore";
-import { pushPresenceStore } from "../../stores/push/pushPresenceStore";
-import { closeNotificationsOfWatchedChat } from "../../stores/push/pushTrayCleanup";
-import { usePushDeviceRestore } from "./usePushDeviceRestore";
+import type { WorkspaceView } from "@/models/workspace.ts";
+import { pushNotificationStore } from "@/state/stores/push/pushNotificationStore.ts";
+import { pushPresenceStore } from "@/state/stores/push/pushPresenceStore.ts";
+import { closeNotificationsOfWatchedChat } from "@/state/stores/push/pushTrayCleanup.ts";
+import { usePushDeviceRestore } from "@/state/hooks/push/usePushDeviceRestore.ts";
 
 interface WorkspacePushLifecycleOptions {
   /** The signed-in account, or "" while the session is not established. */

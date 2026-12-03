@@ -4,11 +4,11 @@ import type {
   ChatProvider,
   ReasoningEffort,
   ServiceTier,
-} from "../../../models/chat";
-import { agentCapabilityState } from "./agentCapabilityState";
-import { agentAuthRegistryService } from "../../../services/auth/agentAuthRegistryService.ts";
-import { useAuthContext } from "../../context/AuthContext";
-import { useAgentCapabilities } from "./useAgentCapabilities";
+} from "@/models/chat.ts";
+import { agentCapabilityState } from "@/state/hooks/chat/agentCapabilityState.ts";
+import { agentAuthRegistryService } from "@/services/auth/agentAuthRegistryService.ts";
+import { useAuthContext } from "@/state/context/AuthContext.tsx";
+import { useAgentCapabilities } from "@/state/hooks/chat/useAgentCapabilities.ts";
 
 interface CapabilityPreferenceActions {
   changeMode: (mode: ChatMode, modelPreset?: string, reasoningPreset?: string) => void;

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from "preact/hooks";
-import { diffService } from "../../../../services/platform/diffService.ts";
-import { Edit as EditIcon } from "../../../primitives/icons";
-import type { ToolCallProps } from "../ToolCallTypes";
-import { ToolShell } from "../ToolShell";
-import { shortPath } from "../utils";
+import { diffService } from "@/services/platform/diffService.ts";
+import { Edit as EditIcon } from "@/ui/primitives/icons.tsx";
+import type { ToolCallProps } from "@/ui/chat/tool-calls/ToolCallTypes.ts";
+import { ToolShell } from "@/ui/chat/tool-calls/ToolShell.tsx";
+import { shortPath } from "@/ui/chat/tool-calls/utils.ts";
 
 export function EditCall({ input, output, outputRef, outputExpanded, status, isError, onOpen, loadingResponse }: Omit<ToolCallProps, "name">) {
   const path = (input?.file_path as string) ?? "";

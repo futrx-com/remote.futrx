@@ -1,4 +1,4 @@
-import { Loader } from "../../primitives/icons";
+import { Loader } from "@/ui/primitives/icons.tsx";
 
 export function TwoFactorRegenerateForm({
   code,

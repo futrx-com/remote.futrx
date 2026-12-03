@@ -1,16 +1,16 @@
 import { useEffect, useState } from "preact/hooks";
-import { emailApi } from "../../../api/emailApi";
+import { emailApi } from "@/api/emailApi.ts";
 import {
   smtpSettingsForm,
   type EmailProviderChoice,
   type SMTPFormInput,
-} from "../../../model/email/application/smtpSettingsForm";
+} from "@/models/email/application/smtpSettingsForm.ts";
 import type {
   AuthenticationMode,
   TLSMode,
-} from "../../../config/constants/email-providers";
-import type { PublicSMTPConfiguration } from "../../../model/email/api/smtpSettings";
-import type { EmailSettingsGateway } from "../../../port/email/outbound/emailSettingsGateway";
+} from "@/config/constants/email-providers.ts";
+import type { PublicSMTPConfiguration } from "@/models/email/api/smtpSettings.ts";
+import type { EmailSettingsGateway } from "@/port/email/outbound/emailSettingsGateway.ts";
 
 export function useEmailSettingsController(gateway: EmailSettingsGateway = emailApi) {
   ////////////////////

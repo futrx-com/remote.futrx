@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "preact/hooks";
-import { CHAT_FIND_SKIP_ATTRIBUTE } from "../../../config/chat.ts";
-import type { ChatFind } from "../../../state/hooks/chat/useChatFind";
-import { shortcutService } from "../../../services/platform/shortcutService.ts";
-import { ChatFindResults } from "./ChatFindResults";
-import { ArrowDown, ArrowUp, Search, X } from "../../primitives/icons";
+import { CHAT_FIND_SKIP_ATTRIBUTE } from "@/config/chat.ts";
+import type { ChatFind } from "@/state/hooks/chat/useChatFind.ts";
+import { shortcutService } from "@/services/platform/shortcutService.ts";
+import { ChatFindResults } from "@/ui/chat/find/ChatFindResults.tsx";
+import { ArrowDown, ArrowUp, Search, X } from "@/ui/primitives/icons.tsx";
 
 const stepButtonClass =
   "grid h-6 w-6 flex-none place-items-center rounded text-ink-300 transition-colors " +

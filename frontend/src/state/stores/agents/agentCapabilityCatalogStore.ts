@@ -7,9 +7,9 @@ import type {
   AgentCapabilityCatalogStoreActions,
   AgentCapabilityCatalogStoreState,
   ObservedAgentCapabilityScope,
-} from "../../../models/agentCapabilities";
-import { capabilitiesApi } from "../../../api/agents/capabilitiesApi.ts";
-import { EMPTY_AGENT_CAPABILITY_CATALOG_SNAPSHOT } from "../../../config/agents.ts";
+} from "@/models/agentCapabilities.ts";
+import { capabilitiesApi } from "@/api/agents/capabilitiesApi.ts";
+import { EMPTY_AGENT_CAPABILITY_CATALOG_SNAPSHOT } from "@/config/agents.ts";
 
 // This store keeps the last response for each normalized user and host/project
 // scope only for the lifetime of the open application. The process-local

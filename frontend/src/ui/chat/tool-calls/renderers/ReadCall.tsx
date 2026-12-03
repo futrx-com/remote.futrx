@@ -1,9 +1,9 @@
-import { File } from "../../../primitives/icons";
-import type { ToolCallProps } from "../ToolCallTypes";
-import { CodeBlock } from "../CodeBlock";
-import { ToolShell } from "../ToolShell";
-import { READ_TOOL_OUTPUT_PREVIEW_CHARS } from "../../../../config/chat";
-import { shortPath, truncate } from "../utils";
+import { File } from "@/ui/primitives/icons.tsx";
+import type { ToolCallProps } from "@/ui/chat/tool-calls/ToolCallTypes.ts";
+import { CodeBlock } from "@/ui/chat/tool-calls/CodeBlock.tsx";
+import { ToolShell } from "@/ui/chat/tool-calls/ToolShell.tsx";
+import { READ_TOOL_OUTPUT_PREVIEW_CHARS } from "@/config/chat.ts";
+import { shortPath, truncate } from "@/ui/chat/tool-calls/utils.ts";
 
 export function ReadCall({ input, output, outputExpanded, status, isError, onOpen, loadingResponse }: Omit<ToolCallProps, "name">) {
   const path = (input?.file_path as string) ?? "";

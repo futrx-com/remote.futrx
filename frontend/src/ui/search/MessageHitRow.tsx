@@ -1,8 +1,8 @@
-import type { ConversationSearchHit } from "../../api/chat/chatTranscriptApi";
-import { chatFindSenderService, type ChatFindSenderRole } from "../../services/chat/chatFindSenderService.ts";
-import { searchExcerptService } from "../../services/chat/searchExcerptService.ts";
-import { HighlightedText } from "../primitives/HighlightedText";
-import { AlertCircle, Bot, MessageSquare, Terminal } from "../primitives/icons";
+import type { ConversationSearchHit } from "@/api/chat/chatTranscriptApi.ts";
+import { chatFindSenderService, type ChatFindSenderRole } from "@/services/chat/chatFindSenderService.ts";
+import { searchExcerptService } from "@/services/chat/searchExcerptService.ts";
+import { HighlightedText } from "@/ui/primitives/HighlightedText.tsx";
+import { AlertCircle, Bot, MessageSquare, Terminal } from "@/ui/primitives/icons.tsx";
 
 const avatarClass: Record<ChatFindSenderRole, string> = {
   user: "bg-accent-blue/15 text-accent-blue",

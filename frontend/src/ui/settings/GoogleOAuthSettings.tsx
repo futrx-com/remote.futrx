@@ -1,5 +1,5 @@
-import { useGoogleOAuthSettingsController } from "../../state/hooks/auth/useGoogleOAuthSettingsController";
-import { Check, ExternalLink, Key, Loader } from "../primitives/icons";
+import { useGoogleOAuthSettingsController } from "@/state/hooks/auth/useGoogleOAuthSettingsController.ts";
+import { Check, ExternalLink, Key, Loader } from "@/ui/primitives/icons.tsx";
 
 export function GoogleOAuthSettings() {
   const {

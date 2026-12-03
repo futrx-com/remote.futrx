@@ -1,4 +1,4 @@
-import { approvalSummaryFields } from "./approvalSummary";
+import { approvalSummaryFields } from "@/ui/chat/interactions/approvalSummary.ts";
 
 export function RequestDetails({ input }: { input: Record<string, unknown> }) {
   const fields = approvalSummaryFields(input);

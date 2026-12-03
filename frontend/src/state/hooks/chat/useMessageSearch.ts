@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { chatApi } from "../../../api/chatApi";
-import type { ChatSearchHit } from "../../../api/chat/chatTranscriptApi";
-import type { WorkspaceSearchSelection } from "../../../api/chat/workspaceSearchApi";
-import { CHAT_SEARCH_PAGE_LIMIT } from "../../../config/api.ts";
-import { WORKSPACE_SEARCH_DEBOUNCE_MS } from "../../../config/search.ts";
+import { chatApi } from "@/api/chatApi.ts";
+import type { ChatSearchHit } from "@/api/chat/chatTranscriptApi.ts";
+import type { WorkspaceSearchSelection } from "@/api/chat/workspaceSearchApi.ts";
+import { CHAT_SEARCH_PAGE_LIMIT } from "@/config/api.ts";
+import { WORKSPACE_SEARCH_DEBOUNCE_MS } from "@/config/search.ts";
 
 export interface MessageSearch {
   hits: ChatSearchHit[];

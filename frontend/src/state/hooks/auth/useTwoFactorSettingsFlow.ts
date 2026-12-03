@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import type { TwoFactorSettingsActions } from "./useSecuritySettings";
+import type { TwoFactorSettingsActions } from "@/state/hooks/auth/useSecuritySettings.ts";
 
 export function useTwoFactorSettingsFlow(actions: TwoFactorSettingsActions) {
   const [enrolling, setEnrolling] = useState(false);

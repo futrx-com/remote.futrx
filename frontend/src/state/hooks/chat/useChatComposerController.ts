@@ -1,16 +1,16 @@
 import { useStore } from "zustand";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { ChatStatus, PromptOutcome } from "../../../models/chat";
-import { useConfirm } from "../../context/ConfirmContext";
-import { chatAttachmentService } from "../../../services/chat/chatAttachmentService.ts";
-import { chatComposerSessionStore } from "../../stores/chat/composerSessionStore";
-import { promptQueueState } from "./promptQueueState";
-import { runChatRewind } from "./chatRewindFlow";
-import { useAttachmentUpload } from "./useAttachmentUpload";
-import { useAutosizeTextarea } from "./useAutosizeTextarea";
-import { useDragUpload } from "./useDragUpload";
-import { usePromptQueue } from "./usePromptQueue";
-import { useThreadScroll } from "./useThreadScroll";
+import type { ChatStatus, PromptOutcome } from "@/models/chat.ts";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
+import { chatAttachmentService } from "@/services/chat/chatAttachmentService.ts";
+import { chatComposerSessionStore } from "@/state/stores/chat/composerSessionStore.ts";
+import { promptQueueState } from "@/state/hooks/chat/promptQueueState.ts";
+import { runChatRewind } from "@/state/hooks/chat/chatRewindFlow.ts";
+import { useAttachmentUpload } from "@/state/hooks/chat/useAttachmentUpload.ts";
+import { useAutosizeTextarea } from "@/state/hooks/chat/useAutosizeTextarea.ts";
+import { useDragUpload } from "@/state/hooks/chat/useDragUpload.ts";
+import { usePromptQueue } from "@/state/hooks/chat/usePromptQueue.ts";
+import { useThreadScroll } from "@/state/hooks/chat/useThreadScroll.ts";
 
 export function useChatComposerController({
   chatId,

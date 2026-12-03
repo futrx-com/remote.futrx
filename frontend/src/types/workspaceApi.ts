@@ -1,5 +1,5 @@
-import type { ChatMeta } from "../models/chat";
-import type { ProjectMeta } from "../models/project";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
 
 export type WorkspaceMessage =
   | { type: "workspace.snapshot"; chats: ChatMeta[]; projects: ProjectMeta[] }

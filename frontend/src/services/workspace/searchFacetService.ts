@@ -2,16 +2,16 @@
 // The registry keeps a facet's metadata and value rules together so matching
 // and presentation cannot disagree about what a facet means.
 
-import { modelShortLabel, providerDisplayLabel } from "../../config/chat.ts";
-import { capitalize } from "../../config/text.ts";
+import { modelShortLabel, providerDisplayLabel } from "@/config/chat.ts";
+import { capitalize } from "@/config/text.ts";
 import {
   FACET_IDS,
   STATUS_RUNNING,
   STATUS_UNREAD,
   UNASSIGNED_PROJECT,
   UNSET_FACET_VALUE,
-} from "../../config/search.ts";
-import type { ProjectMeta } from "../../models/project.ts";
+} from "@/config/search.ts";
+import type { ProjectMeta } from "@/models/project.ts";
 import type {
   ChatSearchDoc,
   FacetCounts,
@@ -21,7 +21,7 @@ import type {
   FacetView,
   SearchFilters,
   SearchOutcome,
-} from "../../models/search.ts";
+} from "@/models/search.ts";
 
 /** One filter: how to read a doc's values for it, and how to name them. */
 interface FacetDefinition {

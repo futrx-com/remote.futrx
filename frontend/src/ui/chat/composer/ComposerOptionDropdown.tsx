@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Check, ChevronDown } from "../../primitives/icons";
+import { Check, ChevronDown } from "@/ui/primitives/icons.tsx";
 
 export interface ComposerOption<T extends string> {
   value: T;

@@ -1,4 +1,4 @@
-import type { AgentBrowserInfo, AgentBrowserView } from "../../../models/project";
+import type { AgentBrowserInfo, AgentBrowserView } from "@/models/project.ts";
 
 // Reads a backend status report as the three values the drawer renders. Kept
 // apart from the session hook so the rules — a ready browser without an address

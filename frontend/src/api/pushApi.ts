@@ -1,12 +1,12 @@
-import { requestJson } from "./apiRequest.ts";
-import { API_ROUTES } from "../config/routes.ts";
-import { sendHttpRequest } from "../transport/http.ts";
+import { requestJson } from "@/api/apiRequest.ts";
+import { API_ROUTES } from "@/config/routes.ts";
+import { sendHttpRequest } from "@/transport/http.ts";
 import type {
   PushConfig,
   PushPresencePayload,
   PushSubscriptionPayload,
   PushSubscriptionStatus,
-} from "../models/push";
+} from "@/models/push.ts";
 
 export const pushApi = {
   config: () => requestJson<PushConfig>("GET", API_ROUTES.push.config),

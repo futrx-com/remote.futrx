@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { capitalize } from "../../../config/text.ts";
+import { capitalize } from "@/config/text.ts";
 import type {
 	AgentContainerStatus,
   AuthBundleFileStatus,
@@ -12,16 +12,16 @@ import type {
   ProjectMeta,
   ResourceInfo,
   WorkspaceInfo,
-} from "../../../models/project";
-import type { ProjectContainerRecord } from "../../../models/project";
-import { AlertCircle } from "../../primitives/icons";
-import { Field, Grid, Loading, Panel } from "./ProjectContainerPrimitives";
+} from "@/models/project.ts";
+import type { ProjectContainerRecord } from "@/models/project.ts";
+import { AlertCircle } from "@/ui/primitives/icons.tsx";
+import { Field, Grid, Loading, Panel } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 import {
   formatBytes,
   formatDate,
   formatDuration,
   formatUnixTime,
-} from "./projectContainerFormat";
+} from "@/ui/projects/project-containers/projectContainerFormat.ts";
 
 export function ProjectInfoSection({
   project,

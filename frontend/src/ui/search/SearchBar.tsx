@@ -2,14 +2,14 @@ import { useRef, useState } from "preact/hooks";
 import type {
   FilterControl,
   QueryControl,
-} from "../../state/hooks/workspace/useWorkspaceSearch";
-import { useDismissKeyDown } from "../../state/hooks/shared/useDismissKeyDown.ts";
-import { useDismissOnOutside } from "../primitives/popover";
-import { ExtensionSlot } from "../primitives/ExtensionSlot";
-import { EXTENSION_SLOTS } from "../../config/extensions";
-import { ActiveFilterChips } from "./ActiveFilterChips";
-import { FilterPanel } from "./FilterPanel";
-import { Search, SlidersHorizontal, X } from "../primitives/icons";
+} from "@/state/hooks/workspace/useWorkspaceSearch.ts";
+import { useDismissKeyDown } from "@/state/hooks/shared/useDismissKeyDown.ts";
+import { useDismissOnOutside } from "@/ui/primitives/popover.ts";
+import { ExtensionSlot } from "@/ui/primitives/ExtensionSlot.tsx";
+import { EXTENSION_SLOTS } from "@/config/extensions.ts";
+import { ActiveFilterChips } from "@/ui/search/ActiveFilterChips.tsx";
+import { FilterPanel } from "@/ui/search/FilterPanel.tsx";
+import { Search, SlidersHorizontal, X } from "@/ui/primitives/icons.tsx";
 
 /**
  * The sidebar search row: a plain keyword input plus the filter menu trigger.

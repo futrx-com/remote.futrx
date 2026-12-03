@@ -1,5 +1,5 @@
-import type { ChatMeta, SelectedSkill } from "../../models/chat";
-import type { ProjectMeta } from "../../models/project";
+import type { ChatMeta, SelectedSkill } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
 
 class WorkspaceDataProjector {
   replaceChats(next: ChatMeta[], current: ChatMeta[]): ChatMeta[] {

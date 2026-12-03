@@ -2,7 +2,7 @@ import { createStore } from "zustand/vanilla";
 import type {
   WorkspaceSearchStoreActions,
   WorkspaceSearchStoreState,
-} from "../../../models/search.ts";
+} from "@/models/search.ts";
 
 /** One surface's input state. Search results remain derived in the hook. */
 export function createWorkspaceSearchStore(

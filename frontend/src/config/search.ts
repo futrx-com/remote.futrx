@@ -2,14 +2,14 @@
 // Model unions derive from these ordered catalogs, so label tables and service
 // registries remain exhaustive without duplicating the accepted ids.
 
-import { DAY_MS } from "./time.ts";
+import { DAY_MS } from "@/config/time.ts";
 import type {
   DateField,
   DateFilter,
   DatePresetId,
   SearchFieldId,
   SortId,
-} from "../models/search.ts";
+} from "@/models/search.ts";
 
 // ---------------------------------------------------------------------------
 // Ordered catalogs and sentinel values

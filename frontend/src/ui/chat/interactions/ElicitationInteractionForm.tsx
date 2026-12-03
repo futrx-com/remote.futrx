@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
-import { DecisionButton, RequestDetails } from "./InteractionControls";
-import type { InteractionFormProps } from "./types";
+import { DecisionButton, RequestDetails } from "@/ui/chat/interactions/InteractionControls.tsx";
+import type { InteractionFormProps } from "@/ui/chat/interactions/types.ts";
 
 export function ElicitationInteractionForm({
   input,

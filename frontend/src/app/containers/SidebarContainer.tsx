@@ -1,16 +1,16 @@
 import { useCallback, useMemo } from "preact/hooks";
-import type { ChatSearchHit } from "../../api/chat/chatTranscriptApi";
-import { chatJumpRequestService } from "../../services/chat/chatJumpRequestService.ts";
-import { useMessageSearch } from "../../state/hooks/chat/useMessageSearch";
-import { Sidebar } from "../../ui/sidebar/Sidebar";
-import { useAuthContext } from "../../state/context/AuthContext";
-import { useWorkspaceContext } from "../../state/context/WorkspaceContext";
-import { useSidebarState } from "../../state/hooks/workspace/useSidebarState";
-import { useOpenCommandPalette } from "../../state/hooks/workspace/useCommandPalette";
-import { useSidebarSearch } from "../../state/hooks/workspace/useWorkspaceSearch";
-import { useWorkspaceCommands } from "../../state/hooks/workspace/useWorkspaceCommands";
-import { workspaceSidebarService } from "../../services/workspace/workspaceSidebarService.ts";
-import { useAccountSignOut } from "../../state/hooks/auth/useAccountSignOut";
+import type { ChatSearchHit } from "@/api/chat/chatTranscriptApi.ts";
+import { chatJumpRequestService } from "@/services/chat/chatJumpRequestService.ts";
+import { useMessageSearch } from "@/state/hooks/chat/useMessageSearch.ts";
+import { Sidebar } from "@/ui/sidebar/Sidebar.tsx";
+import { useAuthContext } from "@/state/context/AuthContext.tsx";
+import { useWorkspaceContext } from "@/state/context/WorkspaceContext.tsx";
+import { useSidebarState } from "@/state/hooks/workspace/useSidebarState.ts";
+import { useOpenCommandPalette } from "@/state/hooks/workspace/useCommandPalette.ts";
+import { useSidebarSearch } from "@/state/hooks/workspace/useWorkspaceSearch.ts";
+import { useWorkspaceCommands } from "@/state/hooks/workspace/useWorkspaceCommands.ts";
+import { workspaceSidebarService } from "@/services/workspace/workspaceSidebarService.ts";
+import { useAccountSignOut } from "@/state/hooks/auth/useAccountSignOut.ts";
 
 export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
   const { auth } = useAuthContext();

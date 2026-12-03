@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
-import { googleOAuthApi } from "../../../api/authApi";
-import type { GoogleOAuthSettings } from "../../../models/auth";
-import { useAuthContext } from "../../context/AuthContext";
+import { googleOAuthApi } from "@/api/authApi.ts";
+import type { GoogleOAuthSettings } from "@/models/auth.ts";
+import { useAuthContext } from "@/state/context/AuthContext.tsx";
 
 export function useGoogleOAuthSettingsController() {
   ////////////////////

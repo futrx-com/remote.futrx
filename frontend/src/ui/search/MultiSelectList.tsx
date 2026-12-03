@@ -1,7 +1,7 @@
 import { useMemo, useState } from "preact/hooks";
-import { FACET_INLINE_FILTER_THRESHOLD } from "../../config/search";
-import type { FacetOption } from "../../models/search";
-import { Check, Search } from "../primitives/icons";
+import { FACET_INLINE_FILTER_THRESHOLD } from "@/config/search.ts";
+import type { FacetOption } from "@/models/search.ts";
+import { Check, Search } from "@/ui/primitives/icons.tsx";
 
 /**
  * Checkbox list for one facet. Options carry the number of chats they would

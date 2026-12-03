@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { useDismissShortcut } from "../shared/useDismissShortcut.ts";
+import { useDismissShortcut } from "@/state/hooks/shared/useDismissShortcut.ts";
 
 export function useDeleteProjectConfirmation({
   open,

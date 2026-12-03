@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { usageApi } from "../../../api/usageApi";
-import type { UsageGroupBy, UsageRange, UsageSummary } from "../../../models/usage";
+import { usageApi } from "@/api/usageApi.ts";
+import type { UsageGroupBy, UsageRange, UsageSummary } from "@/models/usage.ts";
 
 /**
  * The aggregate query for the selected window and grouping.

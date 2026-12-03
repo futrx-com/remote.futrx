@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
-import type { PermissionAdministrationState } from "../../../models/rbac.ts";
-import type { PermissionAdministrationStateActions } from "../../../port/permissions.ts";
+import type { PermissionAdministrationState } from "@/models/rbac.ts";
+import type { PermissionAdministrationStateActions } from "@/port/permissions.ts";
 
 /** Per-mount view data. Failed refreshes retain the last successfully loaded collections. */
 export function createPermissionAdministrationStore() {

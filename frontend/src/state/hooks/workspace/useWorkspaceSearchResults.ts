@@ -3,10 +3,10 @@ import {
   searchWorkspace,
   type WorkspaceSearchOutcome,
   type WorkspaceSearchRequest,
-} from "../../../api/chat/workspaceSearchApi.ts";
-import { WORKSPACE_SEARCH_DEBOUNCE_MS } from "../../../config/search.ts";
-import type { ChatMeta } from "../../../models/chat.ts";
-import type { ProjectMeta } from "../../../models/project.ts";
+} from "@/api/chat/workspaceSearchApi.ts";
+import { WORKSPACE_SEARCH_DEBOUNCE_MS } from "@/config/search.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
 
 const emptyOutcome: WorkspaceSearchOutcome = {
   facetValues: { project: [], provider: [], model: [], mode: [], status: [], effort: [], tier: [], skill: [] },

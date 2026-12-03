@@ -1,5 +1,5 @@
 import type { ComponentChildren, ComponentType } from "preact";
-import type { ServerInfo } from "../../models/serverInfo";
+import type { ServerInfo } from "@/models/serverInfo.ts";
 import {
   AlertCircle,
   Cpu,
@@ -9,7 +9,7 @@ import {
   Network,
   RotateCcw,
   Server,
-} from "../primitives/icons";
+} from "@/ui/primitives/icons.tsx";
 
 export function ServerInfoSettings({
   currentEmail,

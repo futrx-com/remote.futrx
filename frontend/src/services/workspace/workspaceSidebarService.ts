@@ -1,6 +1,6 @@
-import type { ChatMeta } from "../../models/chat.ts";
-import type { ProjectMeta } from "../../models/project.ts";
-import type { DropPosition, WorkspaceSidebarModel } from "../../models/workspace.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import type { DropPosition, WorkspaceSidebarModel } from "@/models/workspace.ts";
 
 interface ChatBuckets {
   byProject: Map<string, ChatMeta[]>;

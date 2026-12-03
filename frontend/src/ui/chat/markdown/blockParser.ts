@@ -1,4 +1,4 @@
-import type { ListItem, MarkdownBlock } from "./types";
+import type { ListItem, MarkdownBlock } from "@/ui/chat/markdown/types.ts";
 
 const fencePattern = /^(`{3,}|~{3,})\s*([A-Za-z0-9_+.-]*)?.*$/;
 const headingPattern = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;

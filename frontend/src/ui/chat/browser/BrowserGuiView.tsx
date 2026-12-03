@@ -1,5 +1,5 @@
 import type { RefObject } from "preact";
-import type { AgentBrowserStatus } from "../../../models/project";
+import type { AgentBrowserStatus } from "@/models/project.ts";
 
 // BrowserGuiView renders the Agent Browser pane: a status placeholder while the
 // in-container session starts, then the live noVNC view as an iframe. The view

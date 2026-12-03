@@ -1,11 +1,11 @@
-import { usePermissionEditor } from "../../../state/hooks/permissions/usePermissionEditor";
+import { usePermissionEditor } from "@/state/hooks/permissions/usePermissionEditor.ts";
 import { useState } from "preact/hooks";
 import type {
   PermissionBranch,
   PermissionEntry,
   RuleState,
-} from "../../../models/rbac";
-import { ChevronLeft, Lock, Search } from "../../primitives/icons";
+} from "@/models/rbac.ts";
+import { ChevronLeft, Lock, Search } from "@/ui/primitives/icons.tsx";
 
 const STATE_OPTIONS: { state: RuleState; label: string; active: string }[] = [
   { state: "inherit", label: "Inherit", active: "bg-tint-strong text-ink-50" },

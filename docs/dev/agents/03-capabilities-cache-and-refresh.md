@@ -204,5 +204,5 @@ layer:
 - HTTP query/error mapping in
   `backend/internal/transport/http/handlers/agent_capabilities_handler_test.go`;
 - page-memory coalescing and invalidation in
-  `frontend/src/state/stores/agents/agentCapabilityCatalogStore.test.ts`;
-- selector correction in `frontend/src/state/hooks/chat/agentCapabilityState.test.ts`.
+  `frontend/tests/state/stores/agents/agentCapabilityCatalogStore.test.ts`;
+- selector correction in `frontend/tests/state/hooks/chat/agentCapabilityState.test.ts`.

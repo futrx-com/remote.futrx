@@ -1,5 +1,5 @@
-import { useDeleteProjectConfirmation } from "../../state/hooks/projects/useDeleteProjectConfirmation";
-import { AlertCircle, Loader, X } from "../primitives/icons";
+import { useDeleteProjectConfirmation } from "@/state/hooks/projects/useDeleteProjectConfirmation.ts";
+import { AlertCircle, Loader, X } from "@/ui/primitives/icons.tsx";
 
 export function DeleteProjectModal({
   open,

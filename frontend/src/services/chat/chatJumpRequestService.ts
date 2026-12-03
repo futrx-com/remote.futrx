@@ -1,7 +1,7 @@
 // A request, made outside a chat, to open it at a message: the sidebar's
 // message search asks, and the chat consumes it once its history is ready.
 
-import type { ConversationSearchHit } from "../../api/chat/chatTranscriptApi";
+import type { ConversationSearchHit } from "@/api/chat/chatTranscriptApi.ts";
 
 export interface ChatJumpRequest {
   chatId: string;

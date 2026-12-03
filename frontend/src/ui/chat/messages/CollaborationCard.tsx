@@ -1,9 +1,9 @@
-import type { AssistantMessagePart } from "../../../models/chatMessage";
+import type { AssistantMessagePart } from "@/models/chatMessage.ts";
 import { useState } from "preact/hooks";
-import { ChevronDown, ChevronRight, Loader } from "../../primitives/icons";
-import { Markdown } from "../markdown/Markdown";
-import { CodeBlock } from "../tool-calls/CodeBlock";
-import { useTranscriptContent } from "../../../state/hooks/chat/useTranscriptContent";
+import { ChevronDown, ChevronRight, Loader } from "@/ui/primitives/icons.tsx";
+import { Markdown } from "@/ui/chat/markdown/Markdown.tsx";
+import { CodeBlock } from "@/ui/chat/tool-calls/CodeBlock.tsx";
+import { useTranscriptContent } from "@/state/hooks/chat/useTranscriptContent.ts";
 
 type CollaborationPart = Extract<AssistantMessagePart, { kind: "collaboration" }>;
 type SubagentTool = {

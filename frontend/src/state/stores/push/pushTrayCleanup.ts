@@ -1,5 +1,5 @@
-import { pushServiceWorkerApi } from "../../../api/pushServiceWorkerApi.ts";
-import { pushPresenceStore } from "./pushPresenceStore.ts";
+import { pushServiceWorkerApi } from "@/api/pushServiceWorkerApi.ts";
+import { pushPresenceStore } from "@/state/stores/push/pushPresenceStore.ts";
 
 /**
  * Closes a chat's notifications once the user is watching it. iOS never

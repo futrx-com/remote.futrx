@@ -1,4 +1,4 @@
-import type { ChatStatus, PromptOutcome, QueuedPrompt } from "../../../models/chat";
+import type { ChatStatus, PromptOutcome, QueuedPrompt } from "@/models/chat.ts";
 
 // Delivery policy for queued prompts. A queued prompt is only removed once the
 // server acknowledges that a run accepted it; a rejected or unacknowledged

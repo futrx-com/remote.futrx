@@ -1,4 +1,4 @@
-import { Upload } from "../../primitives/icons";
+import { Upload } from "@/ui/primitives/icons.tsx";
 
 export function ComposerDropOverlay() {
   return (

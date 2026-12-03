@@ -1,8 +1,8 @@
 import { useEffect } from "preact/hooks";
-import { FRONTEND_BUILD } from "../../../config/build.ts";
-import { SESSION_STORAGE_KEYS } from "../../../config/storageKeys.ts";
-import { frontendBuildStore } from "../../stores/server/frontendBuildStore.ts";
-import { frontendBuildReloadState } from "./frontendBuildReloadState.ts";
+import { FRONTEND_BUILD } from "@/config/build.ts";
+import { SESSION_STORAGE_KEYS } from "@/config/storageKeys.ts";
+import { frontendBuildStore } from "@/state/stores/server/frontendBuildStore.ts";
+import { frontendBuildReloadState } from "@/state/hooks/server/frontendBuildReloadState.ts";
 
 /**
  * Reloads the page onto the frontend the server serves once a deploy has

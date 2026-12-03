@@ -1,4 +1,4 @@
-import { ROLE_NAME_MAX, ROLE_DESCRIPTION_MAX } from "../../config/constants/permissions.ts";
+import { ROLE_NAME_MAX, ROLE_DESCRIPTION_MAX } from "@/config/constants/permissions.ts";
 import type {
   FormResult, AssignmentDraft, BindingDraft, RoleDraft,
   RbacAssignmentInput,
@@ -8,8 +8,8 @@ import type {
   RbacRoleInput,
   RbacScope,
   RbacScopeKind,
-} from "../../models/rbac.ts";
-import { permissionBranchService } from "./permissionBranchService.ts";
+} from "@/models/rbac.ts";
+import { permissionBranchService } from "@/services/permissions/permissionBranchService.ts";
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 

@@ -1,7 +1,7 @@
-import type { CreateChatInput } from "../../models/chat";
-import type { AgentAuthProvider } from "../../models/auth";
-import type { UserSettings } from "../../models/settings";
-import { resolveRememberedAccountId } from "../../services/auth/agentAccountSelectionService.ts";
+import type { CreateChatInput } from "@/models/chat.ts";
+import type { AgentAuthProvider } from "@/models/auth.ts";
+import type { UserSettings } from "@/models/settings.ts";
+import { resolveRememberedAccountId } from "@/services/auth/agentAccountSelectionService.ts";
 
 /**
  * The create-chat payload seeded from the user's saved chat preferences. A

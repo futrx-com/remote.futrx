@@ -1,7 +1,7 @@
-import { useLocalAuthController } from "../../state/hooks/auth/useLocalAuthController";
-import type { LoginMode } from "../../models/auth";
-import { Key, Loader, MessageSquare } from "../primitives/icons";
-import { TwoFactorChallengeStep } from "./TwoFactorChallengeStep";
+import { useLocalAuthController } from "@/state/hooks/auth/useLocalAuthController.ts";
+import type { LoginMode } from "@/models/auth.ts";
+import { Key, Loader, MessageSquare } from "@/ui/primitives/icons.tsx";
+import { TwoFactorChallengeStep } from "@/ui/auth/TwoFactorChallengeStep.tsx";
 
 export function LoginScreen({
   mode,

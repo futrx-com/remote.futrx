@@ -1,8 +1,8 @@
 import { useCallback, useEffect } from "preact/hooks";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
-import type { AuditEntry, AuditFilters, AuditLogState } from "../../../models/audit";
-import type { AuditLogCommands, AuditLogStateActions } from "../../../port/audit";
+import type { AuditEntry, AuditFilters, AuditLogState } from "@/models/audit.ts";
+import type { AuditLogCommands, AuditLogStateActions } from "@/port/audit.ts";
 
 export interface AuditLog {
   entries: AuditEntry[];

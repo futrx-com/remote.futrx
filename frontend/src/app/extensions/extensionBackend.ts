@@ -11,13 +11,13 @@ import type {
   AppBackendDescriptor,
   AppBackendInstance,
   AppApplication,
-} from "../../models/application.ts";
+} from "@/models/application.ts";
 import type {
   ExtensionBackendApi,
   ExtensionBackendCallOptions,
   ExtensionBackendTarget,
-} from "../../models/extension.ts";
-import { ExtensionBackendTargets } from "./extensionBackendTarget.ts";
+} from "@/models/extension.ts";
+import { ExtensionBackendTargets } from "@/app/extensions/extensionBackendTarget.ts";
 
 export function createBackendApi(
   application: AppApplication,

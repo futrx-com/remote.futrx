@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { chatApi } from "../../../api/chatApi";
-import { CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT } from "../../../config/api.ts";
+import { chatApi } from "@/api/chatApi.ts";
+import { CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT } from "@/config/api.ts";
 import type {
   ChatInteractionResponder,
   ChatStream,
-} from "../../../types/chatApi";
+} from "@/types/chatApi.ts";
 import type {
   ChatEvent,
   ChatEventPage,
@@ -12,12 +12,12 @@ import type {
   ChatRenderState,
   ChatStatus,
   PromptOutcome,
-} from "../../../models/chat";
-import { chatEventStateProjector } from "./chatEventStateProjector";
-import type { ChatMessageBlock, HydratedTextPart } from "../../../models/chatMessage";
-import { isTerminalTurnStatus } from "../../../services/chat/turnStatus.ts";
-import { stopRunningChat } from "./stopRunningChat";
-import { useChatTranscriptWindow } from "./useChatTranscriptWindow";
+} from "@/models/chat.ts";
+import { chatEventStateProjector } from "@/state/hooks/chat/chatEventStateProjector.ts";
+import type { ChatMessageBlock, HydratedTextPart } from "@/models/chatMessage.ts";
+import { isTerminalTurnStatus } from "@/services/chat/turnStatus.ts";
+import { stopRunningChat } from "@/state/hooks/chat/stopRunningChat.ts";
+import { useChatTranscriptWindow } from "@/state/hooks/chat/useChatTranscriptWindow.ts";
 
 interface UseChatResult {
   meta: ChatMeta | null;

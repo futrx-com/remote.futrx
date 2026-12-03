@@ -1,6 +1,6 @@
-import { permissionErrors } from "../../../api/permissionErrors";
-import { permissionBranchService } from "../../../services/permissions/permissionBranchService";
-import { permissionFormService } from "../../../services/permissions/permissionFormService";
+import { permissionErrors } from "@/api/permissionErrors.ts";
+import { permissionBranchService } from "@/services/permissions/permissionBranchService.ts";
+import { permissionFormService } from "@/services/permissions/permissionFormService.ts";
 
 /** UI gateway to permission validation, role rules, and server error mapping. */
 export function usePermissionEditor() {

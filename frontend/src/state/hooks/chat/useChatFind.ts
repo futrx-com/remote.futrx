@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { RefObject } from "preact";
-import { CHAT_SEARCH_PAGE_LIMIT } from "../../../config/api.ts";
-import { shortcutService } from "../../../services/platform/shortcutService.ts";
-import { chatFindHighlightService } from "../../../services/chat/chatFindHighlightService.ts";
-import { chatApi } from "../../../api/chatApi";
-import type { ConversationSearchHit } from "../../../api/chat/chatTranscriptApi";
-import { useDismissShortcut } from "../shared/useDismissShortcut.ts";
-import { useShortcut } from "../shared/useShortcut.ts";
-import { useChatFindHighlights } from "./useChatFindHighlights";
+import { CHAT_SEARCH_PAGE_LIMIT } from "@/config/api.ts";
+import { shortcutService } from "@/services/platform/shortcutService.ts";
+import { chatFindHighlightService } from "@/services/chat/chatFindHighlightService.ts";
+import { chatApi } from "@/api/chatApi.ts";
+import type { ConversationSearchHit } from "@/api/chat/chatTranscriptApi.ts";
+import { useDismissShortcut } from "@/state/hooks/shared/useDismissShortcut.ts";
+import { useShortcut } from "@/state/hooks/shared/useShortcut.ts";
+import { useChatFindHighlights } from "@/state/hooks/chat/useChatFindHighlights.ts";
 
 /**
  * Search state distinguishes pending and failed requests from empty results.

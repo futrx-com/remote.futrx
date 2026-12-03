@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { pushApi } from "../../../api/pushApi";
-import { pushSubscriptionApi } from "../../../api/pushSubscriptionApi";
-import type { PushDeviceState } from "../../../api/pushDeviceRegistration.ts";
-import type { PushBlocker, PushStatus } from "../../../models/push";
+import { pushApi } from "@/api/pushApi.ts";
+import { pushSubscriptionApi } from "@/api/pushSubscriptionApi.ts";
+import type { PushDeviceState } from "@/api/pushDeviceRegistration.ts";
+import type { PushBlocker, PushStatus } from "@/models/push.ts";
 
 export interface PushNotifications {
   status: PushStatus;

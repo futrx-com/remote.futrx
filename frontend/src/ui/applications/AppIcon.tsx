@@ -9,8 +9,8 @@
 // anything to the SPA's icon set; it is served through the same authenticated
 // asset route as the rest of the extension.
 
-import { API_ROUTES } from "../../config/routes";
-import type { AppApplication } from "../../models/application";
+import { API_ROUTES } from "@/config/routes.ts";
+import type { AppApplication } from "@/models/application.ts";
 import {
   Activity,
   Archive,
@@ -31,7 +31,7 @@ import {
   ShieldCheck,
   Terminal,
   Users,
-} from "../primitives/icons";
+} from "@/ui/primitives/icons.tsx";
 
 type IconComponent = typeof Server;
 

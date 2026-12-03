@@ -1,12 +1,12 @@
 import {
   PROJECT_PREVIEW_PORT_RANGE,
   PROJECT_RESERVED_PREVIEW_PORTS,
-} from "../../config/project.ts";
+} from "@/config/project.ts";
 import type {
   ContainerApp,
   ProjectShare,
   SharePortRow,
-} from "../../models/project.ts";
+} from "@/models/project.ts";
 
 class ProjectShareService {
   private readonly reservedPorts = new Set<number>(

@@ -1,5 +1,5 @@
-import { AgentAuthSettingsList } from "../settings/AgentAuthSettings";
-import { Key } from "../primitives/icons";
+import { AgentAuthSettingsList } from "@/ui/settings/AgentAuthSettings.tsx";
+import { Key } from "@/ui/primitives/icons.tsx";
 
 export function ProviderLoginScreen() {
   return (

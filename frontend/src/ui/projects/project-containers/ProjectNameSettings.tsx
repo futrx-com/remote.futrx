@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import type { ProjectMeta } from "../../../models/project";
-import { Loader } from "../../primitives/icons";
+import type { ProjectMeta } from "@/models/project.ts";
+import { Loader } from "@/ui/primitives/icons.tsx";
 
 // Renames only the display name. The slug, and with it the container and the
 // workspace path, stays as it was created.

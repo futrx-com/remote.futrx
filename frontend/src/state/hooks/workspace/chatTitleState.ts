@@ -1,4 +1,4 @@
-import { CHAT_TITLE_MAX_LENGTH } from "../../../config/chat.ts";
+import { CHAT_TITLE_MAX_LENGTH } from "@/config/chat.ts";
 
 class ChatTitleState {
   /**

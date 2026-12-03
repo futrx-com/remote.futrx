@@ -3,9 +3,9 @@ import {
   TLS_MODE_OPTIONS,
   type AuthenticationMode,
   type TLSMode,
-} from "../../../config/constants/email-providers";
-import type { SMTPFormInput } from "../../../model/email/application/smtpSettingsForm";
-import { ExternalLink } from "../../primitives/icons";
+} from "@/config/constants/email-providers.ts";
+import type { SMTPFormInput } from "@/models/email/application/smtpSettingsForm.ts";
+import { ExternalLink } from "@/ui/primitives/icons.tsx";
 
 const inputClass =
   "w-full h-10 rounded-md bg-inset border border-line px-3 text-sm text-ink-100 focus:outline-none focus:border-accent-blue";

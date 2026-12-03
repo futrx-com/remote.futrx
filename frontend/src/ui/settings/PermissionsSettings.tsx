@@ -1,11 +1,11 @@
-import type { ProjectMeta } from "../../models/project";
-import type { PermissionsController } from "../../state/hooks/permissions/usePermissionAdministration";
-import { permissionsViewState } from "./permissions/permissionsView";
-import { AlertCircle, Loader } from "../primitives/icons";
-import { AssignmentsList } from "./permissions/AssignmentsList";
-import { BindingsList } from "./permissions/BindingsList";
-import { DefinitionsList } from "./permissions/DefinitionsList";
-import { RolesList } from "./permissions/RolesList";
+import type { ProjectMeta } from "@/models/project.ts";
+import type { PermissionsController } from "@/state/hooks/permissions/usePermissionAdministration.ts";
+import { permissionsViewState } from "@/ui/settings/permissions/permissionsView.ts";
+import { AlertCircle, Loader } from "@/ui/primitives/icons.tsx";
+import { AssignmentsList } from "@/ui/settings/permissions/AssignmentsList.tsx";
+import { BindingsList } from "@/ui/settings/permissions/BindingsList.tsx";
+import { DefinitionsList } from "@/ui/settings/permissions/DefinitionsList.tsx";
+import { RolesList } from "@/ui/settings/permissions/RolesList.tsx";
 
 export function PermissionsSettings({
   permissions,

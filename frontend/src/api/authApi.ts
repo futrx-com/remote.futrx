@@ -1,8 +1,8 @@
-import { sendHttpRequest } from "../transport/http";
-import { requestJson } from "./apiRequest";
-import type { AuthSession, GoogleOAuthSettings } from "../models/auth";
-import { API_ROUTES } from "../config/routes";
-import { UNAUTHENTICATED_SESSION } from "../config/auth";
+import { sendHttpRequest } from "@/transport/http.ts";
+import { requestJson } from "@/api/apiRequest.ts";
+import type { AuthSession, GoogleOAuthSettings } from "@/models/auth.ts";
+import { API_ROUTES } from "@/config/routes.ts";
+import { UNAUTHENTICATED_SESSION } from "@/config/auth.ts";
 
 export async function fetchAuthSession(): Promise<AuthSession> {
   try {

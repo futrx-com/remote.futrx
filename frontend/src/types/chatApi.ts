@@ -1,5 +1,5 @@
-import type { ChatEvent } from "../models/chat";
-import type { ChatInteractionIntent } from "../models/chatInteraction";
+import type { ChatEvent } from "@/models/chat.ts";
+import type { ChatInteractionIntent } from "@/models/chatInteraction.ts";
 
 export type ChatInteractionResponder = (
   interactionId: string,

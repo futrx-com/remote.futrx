@@ -1,14 +1,14 @@
 import type { ComponentChildren } from "preact";
-import { providerDisplayLabel } from "../../../config/chat";
-import type { AssistantMessagePart } from "../../../models/chatMessage";
-import { ToolCall } from "../tool-calls/ToolCall";
-import { StreamingText } from "./StreamingText";
-import { ThinkingBlock } from "./ThinkingBlock";
-import { ToolGroup } from "./ToolGroup";
-import { InteractionCard } from "../interactions/InteractionCard";
-import { CollaborationCard } from "./CollaborationCard";
-import type { ChatInteractionResponder } from "../../../types/chatApi";
-import { showTerminalTurnStatus } from "./turnVisibility";
+import { providerDisplayLabel } from "@/config/chat.ts";
+import type { AssistantMessagePart } from "@/models/chatMessage.ts";
+import { ToolCall } from "@/ui/chat/tool-calls/ToolCall.tsx";
+import { StreamingText } from "@/ui/chat/messages/StreamingText.tsx";
+import { ThinkingBlock } from "@/ui/chat/messages/ThinkingBlock.tsx";
+import { ToolGroup } from "@/ui/chat/messages/ToolGroup.tsx";
+import { InteractionCard } from "@/ui/chat/interactions/InteractionCard.tsx";
+import { CollaborationCard } from "@/ui/chat/messages/CollaborationCard.tsx";
+import type { ChatInteractionResponder } from "@/types/chatApi.ts";
+import { showTerminalTurnStatus } from "@/ui/chat/messages/turnVisibility.ts";
 
 type ToolPart = Extract<AssistantMessagePart, { kind: "tool" }>;
 

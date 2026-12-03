@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
-import type { ProjectMeta } from "../../../models/project";
-import { useProjectAccess } from "./useProjectAccess";
-import { useProjectContainerInfo } from "./useProjectContainerInfo";
-import { useProjectSecrets } from "./useProjectSecrets";
-import { useProjectShares } from "./useProjectShares";
+import type { ProjectMeta } from "@/models/project.ts";
+import { useProjectAccess } from "@/state/hooks/projects/useProjectAccess.ts";
+import { useProjectContainerInfo } from "@/state/hooks/projects/useProjectContainerInfo.ts";
+import { useProjectSecrets } from "@/state/hooks/projects/useProjectSecrets.ts";
+import { useProjectShares } from "@/state/hooks/projects/useProjectShares.ts";
 
 export function useProjectContainersController(
   projects: ProjectMeta[],

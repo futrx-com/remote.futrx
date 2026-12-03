@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
-import type { ProjectMeta } from "../../../models/project";
-import type { RbacAssignmentInput, RbacDefinition, RbacEffect, RbacScopeKind } from "../../../models/rbac";
-import { usePermissionEditor } from "../../../state/hooks/permissions/usePermissionEditor";
-import { INPUT_CLASS, SELECT_CLASS, ScopeFields } from "./PermissionFormFields";
+import type { ProjectMeta } from "@/models/project.ts";
+import type { RbacAssignmentInput, RbacDefinition, RbacEffect, RbacScopeKind } from "@/models/rbac.ts";
+import { usePermissionEditor } from "@/state/hooks/permissions/usePermissionEditor.ts";
+import { INPUT_CLASS, SELECT_CLASS, ScopeFields } from "@/ui/settings/permissions/PermissionFormFields.tsx";
 
 export function AddAssignmentForm({
   definitions,

@@ -1,6 +1,6 @@
-import type { ChatMeta } from "./chat";
-import type { ProjectMeta } from "./project";
-import type { WorkspaceMessage } from "../types/workspaceApi";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import type { WorkspaceMessage } from "@/types/workspaceApi.ts";
 
 /** What the workspace feed has delivered so far. */
 export interface WorkspaceSnapshot {

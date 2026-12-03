@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
-import type { RbacRole } from "../../../models/rbac";
-import { usePermissionEditor } from "../../../state/hooks/permissions/usePermissionEditor";
-import { Loader } from "../../primitives/icons";
-import { PermissionModalShell } from "./PermissionModalShell";
+import type { RbacRole } from "@/models/rbac.ts";
+import { usePermissionEditor } from "@/state/hooks/permissions/usePermissionEditor.ts";
+import { Loader } from "@/ui/primitives/icons.tsx";
+import { PermissionModalShell } from "@/ui/settings/permissions/PermissionModalShell.tsx";
 
 export function DeleteRoleModal({
   role,

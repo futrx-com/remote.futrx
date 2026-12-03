@@ -1,7 +1,7 @@
-import { requestJson } from "./apiRequest";
-import { API_ROUTES } from "../config/routes";
-import type { AuditFilters, AuditPage } from "../models/audit";
-import { auditQuery } from "./auditQuery";
+import { requestJson } from "@/api/apiRequest.ts";
+import { API_ROUTES } from "@/config/routes.ts";
+import type { AuditFilters, AuditPage } from "@/models/audit.ts";
+import { auditQuery } from "@/api/auditQuery.ts";
 
 export const auditApi = {
   list: (filters: AuditFilters, options: { limit?: number; cursor?: string } = {}) =>

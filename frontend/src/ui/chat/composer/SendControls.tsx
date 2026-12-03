@@ -1,4 +1,4 @@
-import { ArrowUp, Clock, Square } from "../../primitives/icons";
+import { ArrowUp, Clock, Square } from "@/ui/primitives/icons.tsx";
 
 export function SendControls({
   streaming,

@@ -1,4 +1,4 @@
-import { MessageSquare } from "../../primitives/icons";
+import { MessageSquare } from "@/ui/primitives/icons.tsx";
 
 export function ThreadEmptyState({ cwd }: { cwd?: string }) {
   return (

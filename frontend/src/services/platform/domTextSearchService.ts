@@ -13,7 +13,7 @@
 //
 // Leaf service: it knows about the document, never about chats.
 
-import { textFoldService } from "./textFoldService.ts";
+import { textFoldService } from "@/services/platform/textFoldService.ts";
 
 /** A rendered text node and where its text starts in the concatenated string. */
 interface TextChunk {

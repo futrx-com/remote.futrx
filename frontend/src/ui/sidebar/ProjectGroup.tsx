@@ -1,12 +1,12 @@
-import { useEffectivePermissions } from "../../state/hooks/permissions/useEffectivePermissions";
+import { useEffectivePermissions } from "@/state/hooks/permissions/useEffectivePermissions.ts";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { ChatMeta } from "../../models/chat";
-import type { ProjectMeta } from "../../models/project";
-import type { DropPosition } from "../../models/workspace";
-import { ChevronDown, ChevronRight, Loader, Plus, Settings } from "../primitives/icons";
-import { ExtensionSlot } from "../primitives/ExtensionSlot";
-import { EXTENSION_SLOTS } from "../../config/extensions";
-import { ChatRow } from "./ChatRow";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import type { DropPosition } from "@/models/workspace.ts";
+import { ChevronDown, ChevronRight, Loader, Plus, Settings } from "@/ui/primitives/icons.tsx";
+import { ExtensionSlot } from "@/ui/primitives/ExtensionSlot.tsx";
+import { EXTENSION_SLOTS } from "@/config/extensions.ts";
+import { ChatRow } from "@/ui/sidebar/ChatRow.tsx";
 
 const projectActionClass =
   "grid h-7 w-7 place-items-center rounded-control text-ink-400 transition-colors " +

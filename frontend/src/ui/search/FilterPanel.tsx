@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { FacetView, SortId } from "../../models/search";
-import type { FilterControl } from "../../state/hooks/workspace/useWorkspaceSearch";
-import { SORT_OPTIONS } from "../../config/search";
-import { DateRangeControl } from "./DateRangeControl";
-import { FilterSection } from "./FilterSection";
-import { MultiSelectList } from "./MultiSelectList";
-import { X } from "../primitives/icons";
+import type { FacetView, SortId } from "@/models/search.ts";
+import type { FilterControl } from "@/state/hooks/workspace/useWorkspaceSearch.ts";
+import { SORT_OPTIONS } from "@/config/search.ts";
+import { DateRangeControl } from "@/ui/search/DateRangeControl.tsx";
+import { FilterSection } from "@/ui/search/FilterSection.tsx";
+import { MultiSelectList } from "@/ui/search/MultiSelectList.tsx";
+import { X } from "@/ui/primitives/icons.tsx";
 
 /** One facet rendered as a collapsible checkbox list. */
 function FacetFilterSection({

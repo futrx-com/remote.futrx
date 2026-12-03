@@ -1,10 +1,10 @@
 import { createStore } from "zustand/vanilla";
-import { pushServiceWorkerApi } from "../../../api/pushServiceWorkerApi.ts";
+import { pushServiceWorkerApi } from "@/api/pushServiceWorkerApi.ts";
 import type {
   PushNotificationStoreActions,
   PushNotificationStoreState,
-} from "../../../models/push";
-import { isPushPageFocused } from "./pushPageFocus.ts";
+} from "@/models/push.ts";
+import { isPushPageFocused } from "@/state/stores/push/pushPageFocus.ts";
 
 export const pushNotificationStore = createStore<
   PushNotificationStoreState & PushNotificationStoreActions

@@ -1,5 +1,5 @@
-import { AlertCircle } from "../../primitives/icons";
-import { limitResetText } from "./limitResetText";
+import { AlertCircle } from "@/ui/primitives/icons.tsx";
+import { limitResetText } from "@/ui/chat/messages/limitResetText.ts";
 
 export function ErrorMessage({ message, t }: { message: string; t?: number }) {
   const nowMs = Date.now();

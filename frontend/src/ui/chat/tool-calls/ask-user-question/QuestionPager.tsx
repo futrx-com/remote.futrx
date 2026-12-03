@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "../../../primitives/icons";
+import { ChevronLeft, ChevronRight } from "@/ui/primitives/icons.tsx";
 
 export function QuestionPager({
   page,

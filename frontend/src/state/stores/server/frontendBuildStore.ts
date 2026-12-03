@@ -5,11 +5,11 @@
 // from there saves the admin waiting out the next minute's check.
 
 import { createStore } from "zustand/vanilla";
-import { frontendBuildApi } from "../../../api/frontendBuildApi.ts";
+import { frontendBuildApi } from "@/api/frontendBuildApi.ts";
 import type {
   FrontendBuildStoreActions,
   FrontendBuildStoreState,
-} from "../../../models/frontendBuild";
+} from "@/models/frontendBuild.ts";
 
 export function createFrontendBuildStore(
   fetchServed: () => Promise<string | null> = frontendBuildApi.served,

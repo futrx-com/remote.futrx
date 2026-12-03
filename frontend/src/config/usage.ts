@@ -1,4 +1,4 @@
-import type { UsageRangePreset } from "../models/usage";
+import type { UsageRangePreset } from "@/models/usage.ts";
 
 /**
  * Inclusive day spans for the fixed-length windows: "7 days" is today plus the

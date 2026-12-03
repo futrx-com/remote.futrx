@@ -1,6 +1,6 @@
 import { useMemo, useRef } from "preact/hooks";
-import { MarkdownBlocks } from "../markdown/Markdown";
-import { parseStreamingMarkdown } from "../markdown/blockParser";
+import { MarkdownBlocks } from "@/ui/chat/markdown/Markdown.tsx";
+import { parseStreamingMarkdown } from "@/ui/chat/markdown/blockParser.ts";
 
 interface BlockStreamingTextProps {
   text: string;

@@ -1,5 +1,5 @@
-import type { FilterControl } from "../../state/hooks/workspace/useWorkspaceSearch";
-import { X } from "../primitives/icons";
+import type { FilterControl } from "@/state/hooks/workspace/useWorkspaceSearch.ts";
+import { X } from "@/ui/primitives/icons.tsx";
 
 /**
  * Active filters shown beneath the input, so the current selection is legible

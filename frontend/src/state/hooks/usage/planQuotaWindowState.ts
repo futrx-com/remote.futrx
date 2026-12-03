@@ -3,13 +3,13 @@ import {
   PLAN_QUOTA_STALE_AFTER_MS,
   PLAN_QUOTA_TONE_LABELS,
   PLAN_QUOTA_WARNING_PERCENT,
-} from "../../../config/planQuota.ts";
-import type { QuotaWindow, QuotaWindowKind } from "../../../models/agentQuota.ts";
+} from "@/config/planQuota.ts";
+import type { QuotaWindow, QuotaWindowKind } from "@/models/agentQuota.ts";
 import type {
   PlanQuotaPresentation,
   PlanQuotaWindow,
   QuotaTone,
-} from "../../../models/planQuota.ts";
+} from "@/models/planQuota.ts";
 
 /** Where reset times are shown: the browser's own locale and time zone
  *  unless a caller, such as a test, pins them. */

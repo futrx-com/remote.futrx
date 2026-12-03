@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { agentBrowserApi } from "../../../api/agents/agentBrowserApi";
+import { agentBrowserApi } from "@/api/agents/agentBrowserApi.ts";
 import {
   AGENT_BROWSER_HEARTBEAT_INTERVAL_MS,
   AGENT_BROWSER_POLL_INTERVAL_MS,
-} from "../../../config/agents";
-import type { AgentBrowserInfo, AgentBrowserStatus } from "../../../models/project";
-import { agentBrowserStatusState } from "./agentBrowserStatusState.ts";
+} from "@/config/agents.ts";
+import type { AgentBrowserInfo, AgentBrowserStatus } from "@/models/project.ts";
+import { agentBrowserStatusState } from "@/state/hooks/chat/agentBrowserStatusState.ts";
 
 // useAgentBrowserSession asks the backend to bring up the in-container Agent
 // Browser and tracks its status over project REST endpoints. Pixels do NOT

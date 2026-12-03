@@ -1,11 +1,11 @@
 import { useState } from "preact/hooks";
-import type { RbacBinding, RbacRole } from "../../models/rbac";
-import type { User, UserRole } from "../../models/user";
-import { DEFAULT_USER_ROLE } from "../../config/constants/user-roles";
-import { useConfirm } from "../../state/context/ConfirmContext";
-import { AlertCircle, Check, Loader, X } from "../primitives/icons";
-import { RoleSelect } from "./RoleSelect";
-import { appliesMemberRole, boundCustomRoles, type RoleChoice } from "./roleChoice";
+import type { RbacBinding, RbacRole } from "@/models/rbac.ts";
+import type { User, UserRole } from "@/models/user.ts";
+import { DEFAULT_USER_ROLE } from "@/config/constants/user-roles.ts";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
+import { AlertCircle, Check, Loader, X } from "@/ui/primitives/icons.tsx";
+import { RoleSelect } from "@/ui/account/RoleSelect.tsx";
+import { appliesMemberRole, boundCustomRoles, type RoleChoice } from "@/ui/account/roleChoice.ts";
 
 interface UsersPanelProps {
   currentEmail: string;

@@ -1,13 +1,13 @@
-import { useEffectivePermissions } from "../../../state/hooks/permissions/useEffectivePermissions";
+import { useEffectivePermissions } from "@/state/hooks/permissions/useEffectivePermissions.ts";
 import type { ComponentChildren } from "preact";
 import { useId, useState } from "preact/hooks";
-import { useDismissKeyDown } from "../../../state/hooks/shared/useDismissKeyDown.ts";
-import { Clock, Monitor } from "../../primitives/icons";
-import { ExtensionSlot } from "../../primitives/ExtensionSlot";
-import { workspaceActionTooltipClass } from "../../primitives/workspaceActionTooltip.ts";
-import { EXTENSION_SLOTS } from "../../../config/extensions";
-import { DEFAULT_WORKSPACE_PATH } from "../../../config/workspace";
-import { extensionDrawerState } from "../../../state/hooks/chat/extensionDrawerState";
+import { useDismissKeyDown } from "@/state/hooks/shared/useDismissKeyDown.ts";
+import { Clock, Monitor } from "@/ui/primitives/icons.tsx";
+import { ExtensionSlot } from "@/ui/primitives/ExtensionSlot.tsx";
+import { workspaceActionTooltipClass } from "@/ui/primitives/workspaceActionTooltip.ts";
+import { EXTENSION_SLOTS } from "@/config/extensions.ts";
+import { DEFAULT_WORKSPACE_PATH } from "@/config/workspace.ts";
+import { extensionDrawerState } from "@/state/hooks/chat/extensionDrawerState.ts";
 
 // Two states only, and they never fight over the same property: Tailwind emits
 // utilities in file order, so an "expanded" colour appended after a base colour

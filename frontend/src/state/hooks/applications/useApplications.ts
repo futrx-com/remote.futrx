@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { ApiError } from "../../../api/apiError";
-import { applicationsApi } from "../../../api/applicationsApi";
-import { API_RESPONSE_STATUS } from "../../../config/api";
-import { projectApi } from "../../../api/projectApi";
+import { ApiError } from "@/api/apiError.ts";
+import { applicationsApi } from "@/api/applicationsApi.ts";
+import { API_RESPONSE_STATUS } from "@/config/api.ts";
+import { projectApi } from "@/api/projectApi.ts";
 import type {
   AppCredentials,
   AppApplication,
@@ -11,8 +11,8 @@ import type {
   AppInstance,
   AppPackage,
   AppScope,
-} from "../../../models/application";
-import type { ProjectMeta } from "../../../models/project";
+} from "@/models/application.ts";
+import type { ProjectMeta } from "@/models/project.ts";
 
 /** Everything the Applications UI needs, independent of scope. */
 export interface ApplicationsController {

@@ -1,5 +1,5 @@
 import { createStore } from "zustand/vanilla";
-import type { FileOpenerEntry, FileOpenerStoreState } from "../../../models/files.ts";
+import type { FileOpenerEntry, FileOpenerStoreState } from "@/models/files.ts";
 
 function createFileOpenerStore() {
   // Keep the live map private: opener callbacks may register or dispose editors

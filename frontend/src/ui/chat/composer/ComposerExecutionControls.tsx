@@ -1,11 +1,11 @@
 import {
   APPROVAL_POLICY_OPTIONS,
   SANDBOX_POLICY_OPTIONS,
-} from "../../../config/chat";
-import { Activity, Cpu, Lock, MessageSquare, ShieldCheck } from "../../primitives/icons";
-import type { AgentCapabilityOption } from "../../../models/agentCapabilities";
-import { ComposerOptionDropdown } from "./ComposerOptionDropdown";
-import type { ComposerPreferenceActions, ComposerPreferences } from "./preferences";
+} from "@/config/chat.ts";
+import { Activity, Cpu, Lock, MessageSquare, ShieldCheck } from "@/ui/primitives/icons.tsx";
+import type { AgentCapabilityOption } from "@/models/agentCapabilities.ts";
+import { ComposerOptionDropdown } from "@/ui/chat/composer/ComposerOptionDropdown.tsx";
+import type { ComposerPreferenceActions, ComposerPreferences } from "@/ui/chat/composer/preferences.ts";
 
 export function ComposerExecutionControls({
   preferences,

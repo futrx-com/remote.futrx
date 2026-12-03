@@ -2,7 +2,7 @@
 // Search fields stay in evaluation order because equal scores keep the first
 // match. Facet filtering, counting, and presentation share their own owner.
 
-import { modelShortLabel } from "../../config/chat.ts";
+import { modelShortLabel } from "@/config/chat.ts";
 import {
   HIGHLIGHTED_FIELD_INDEX,
   RECENCY_WEIGHT,
@@ -10,9 +10,9 @@ import {
   SEARCH_FIELD_IDS,
   SEARCH_FIELD_WEIGHTS,
   SECONDARY_FIELD_BONUS,
-} from "../../config/search.ts";
-import type { ChatMeta } from "../../models/chat.ts";
-import type { ProjectMeta } from "../../models/project.ts";
+} from "@/config/search.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
 import type {
   ChatSearchDoc,
   MatchedField,
@@ -23,11 +23,11 @@ import type {
   SearchOptions,
   SearchOutcome,
   SortId,
-} from "../../models/search.ts";
-import { textFoldService } from "../platform/textFoldService.ts";
-import { textMatchService } from "../platform/textMatchService.ts";
-import { searchFilterService } from "./searchFilterService.ts";
-import { searchFacetService } from "./searchFacetService.ts";
+} from "@/models/search.ts";
+import { textFoldService } from "@/services/platform/textFoldService.ts";
+import { textMatchService } from "@/services/platform/textMatchService.ts";
+import { searchFilterService } from "@/services/workspace/searchFilterService.ts";
+import { searchFacetService } from "@/services/workspace/searchFacetService.ts";
 
 /** One searchable field: how to read it, and what a match there is worth. */
 interface SearchFieldDefinition {

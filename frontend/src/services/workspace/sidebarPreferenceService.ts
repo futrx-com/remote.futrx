@@ -1,7 +1,7 @@
-import type { ChatMeta } from "../../models/chat.ts";
-import type { ProjectMeta } from "../../models/project.ts";
-import { STORAGE_KEYS } from "../../config/storageKeys.ts";
-import { browserStorageService } from "../platform/browserStorageService.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import { STORAGE_KEYS } from "@/config/storageKeys.ts";
+import { browserStorageService } from "@/services/platform/browserStorageService.ts";
 
 // What the user folded away in the sidebar, and what to fold on first sight.
 // Split from workspaceSidebarService because it changes for a different

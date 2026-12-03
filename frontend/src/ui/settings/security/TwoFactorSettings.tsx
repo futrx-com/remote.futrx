@@ -1,10 +1,10 @@
-import type { SecuritySettingsController } from "../../../state/hooks/auth/useSecuritySettings";
-import { useTwoFactorSettingsFlow } from "../../../state/hooks/auth/useTwoFactorSettingsFlow";
-import { Check, Key, Loader, ShieldCheck } from "../../primitives/icons";
-import { TwoFactorRecoveryCodes } from "./TwoFactorRecoveryCodes";
-import { TwoFactorEnrollForm } from "./TwoFactorEnrollForm";
-import { TwoFactorDisableForm } from "./TwoFactorDisableForm";
-import { TwoFactorRegenerateForm } from "./TwoFactorRegenerateForm";
+import type { SecuritySettingsController } from "@/state/hooks/auth/useSecuritySettings.ts";
+import { useTwoFactorSettingsFlow } from "@/state/hooks/auth/useTwoFactorSettingsFlow.ts";
+import { Check, Key, Loader, ShieldCheck } from "@/ui/primitives/icons.tsx";
+import { TwoFactorRecoveryCodes } from "@/ui/settings/security/TwoFactorRecoveryCodes.tsx";
+import { TwoFactorEnrollForm } from "@/ui/settings/security/TwoFactorEnrollForm.tsx";
+import { TwoFactorDisableForm } from "@/ui/settings/security/TwoFactorDisableForm.tsx";
+import { TwoFactorRegenerateForm } from "@/ui/settings/security/TwoFactorRegenerateForm.tsx";
 
 export function TwoFactorSettings({ controller }: { controller: SecuritySettingsController }) {
   const { settings } = controller;

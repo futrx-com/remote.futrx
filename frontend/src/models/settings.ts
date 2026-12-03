@@ -5,7 +5,7 @@ import type {
   ReasoningEffort,
   SandboxPolicy,
   ServiceTier,
-} from "./chat";
+} from "@/models/chat.ts";
 
 export type AppearanceTheme = "system" | "dark" | "light";
 

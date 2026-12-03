@@ -1,4 +1,4 @@
-import { Skeleton } from "../primitives/Skeleton";
+import { Skeleton } from "@/ui/primitives/Skeleton.tsx";
 
 // Fixed widths, not random ones: a placeholder that reshuffles between renders
 // reads as content changing rather than content arriving. The shape traces

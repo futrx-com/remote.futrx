@@ -1,5 +1,5 @@
 import type { RefObject } from "preact";
-import { Check, ChevronDown } from "../../primitives/icons";
+import { Check, ChevronDown } from "@/ui/primitives/icons.tsx";
 
 export function ModelPicker({
   modelRef,

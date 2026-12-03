@@ -1,11 +1,11 @@
-import type { SearchPreferences } from "../port/workspaceSearch.ts";
+import type { SearchPreferences } from "@/port/workspaceSearch.ts";
 import {
   ephemeralSearchPreferenceService,
   searchPreferenceService,
-} from "../services/workspace/searchPreferenceService.ts";
-import { SearchSelectionService } from "../services/workspace/searchSelectionService.ts";
-import type { WorkspaceSearchSurface, WorkspaceSearchSurfaces } from "../state/context/WorkspaceSearchContext.ts";
-import { createWorkspaceSearchStore } from "../state/stores/workspace/workspaceSearchStore.ts";
+} from "@/services/workspace/searchPreferenceService.ts";
+import { SearchSelectionService } from "@/services/workspace/searchSelectionService.ts";
+import type { WorkspaceSearchSurface, WorkspaceSearchSurfaces } from "@/state/context/WorkspaceSearchContext.ts";
+import { createWorkspaceSearchStore } from "@/state/stores/workspace/workspaceSearchStore.ts";
 
 export function createWorkspaceSearchSurface(preferences: SearchPreferences): WorkspaceSearchSurface {
   const store = createWorkspaceSearchStore({

@@ -1,6 +1,6 @@
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
-import type { PermissionLookup } from "../../port/permissions";
+import type { PermissionLookup } from "@/port/permissions.ts";
 
 export const PermissionLookupContext = createContext<PermissionLookup | null>(null);
 

@@ -1,17 +1,17 @@
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { LoginScreen } from "../../ui/auth/LoginScreen";
-import { AdminSetupWaiting } from "../../ui/auth/AdminSetupWaiting";
-import { ProviderAuthWaiting } from "../../ui/auth/ProviderAuthWaiting";
-import { ProviderLoginScreen } from "../../ui/auth/ProviderLoginScreen";
-import { LoadingScreen } from "../../ui/primitives/LoadingScreen";
-import { WorkspaceSkeleton } from "../../ui/layout/WorkspaceSkeleton";
-import { useAuthContext } from "../../state/context/AuthContext";
-import { useAdminSetupPolling } from "../../state/hooks/auth/useAdminSetupPolling";
+import { LoginScreen } from "@/ui/auth/LoginScreen.tsx";
+import { AdminSetupWaiting } from "@/ui/auth/AdminSetupWaiting.tsx";
+import { ProviderAuthWaiting } from "@/ui/auth/ProviderAuthWaiting.tsx";
+import { ProviderLoginScreen } from "@/ui/auth/ProviderLoginScreen.tsx";
+import { LoadingScreen } from "@/ui/primitives/LoadingScreen.tsx";
+import { WorkspaceSkeleton } from "@/ui/layout/WorkspaceSkeleton.tsx";
+import { useAuthContext } from "@/state/context/AuthContext.tsx";
+import { useAdminSetupPolling } from "@/state/hooks/auth/useAdminSetupPolling.ts";
 import {
   expectsWorkspace,
   rememberWorkspaceBoot,
-} from "./workspaceBootHint";
+} from "@/app/containers/workspaceBootHint.ts";
 
 type WorkspaceRouteComponent = ComponentType<{ enabled: boolean }>;
 
@@ -43,7 +43,7 @@ export function AuthGate() {
   useEffect(() => {
     if (!gateOpen || WorkspaceRoute) return;
     let cancelled = false;
-    import("../routes/WorkspaceRoute").then((module) => {
+    import("@/app/routes/WorkspaceRoute.tsx").then((module) => {
       if (!cancelled) setWorkspaceRoute(() => module.WorkspaceRoute);
     });
     return () => {

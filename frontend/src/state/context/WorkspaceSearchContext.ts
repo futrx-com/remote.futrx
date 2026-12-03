@@ -1,8 +1,8 @@
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
 import type { StoreApi } from "zustand/vanilla";
-import type { WorkspaceSearchStoreActions, WorkspaceSearchStoreState } from "../../models/search.ts";
-import type { SearchSelectionCommands } from "../../port/workspaceSearch.ts";
+import type { WorkspaceSearchStoreActions, WorkspaceSearchStoreState } from "@/models/search.ts";
+import type { SearchSelectionCommands } from "@/port/workspaceSearch.ts";
 
 export interface WorkspaceSearchSurface {
   store: StoreApi<WorkspaceSearchStoreState & WorkspaceSearchStoreActions>;

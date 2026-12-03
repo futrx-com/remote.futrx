@@ -11,9 +11,9 @@
 //
 // Leaf service: it knows about text, never about chats or filters.
 
-import { MATCH_TIER_SCORES } from "../../config/search.ts";
-import type { FieldMatch, MatchSpan } from "../../models/search.ts";
-import { textFoldService } from "./textFoldService.ts";
+import { MATCH_TIER_SCORES } from "@/config/search.ts";
+import type { FieldMatch, MatchSpan } from "@/models/search.ts";
+import { textFoldService } from "@/services/platform/textFoldService.ts";
 
 /**
  * What counts as part of a word, in any script: letters, digits and the

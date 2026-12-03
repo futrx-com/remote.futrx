@@ -1,5 +1,5 @@
 import type { RefObject } from "preact";
-import { Plus } from "../../primitives/icons";
+import { Plus } from "@/ui/primitives/icons.tsx";
 
 export function AttachButton({
   fileInputRef,

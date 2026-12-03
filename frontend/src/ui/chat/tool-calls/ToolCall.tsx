@@ -1,13 +1,13 @@
-import { AskUserQuestion } from "./ask-user-question/AskUserQuestion";
-import type { AskInput, ToolCallProps } from "./ToolCallTypes";
-import { useTranscriptContent } from "../../../state/hooks/chat/useTranscriptContent";
-import { BashCall } from "./renderers/BashCall";
-import { EditCall } from "./renderers/EditCall";
-import { GenericCall } from "./renderers/GenericCall";
-import { ReadCall } from "./renderers/ReadCall";
-import { SearchCall } from "./renderers/SearchCall";
-import { WriteCall } from "./renderers/WriteCall";
-import { toolOutputPreviewLimit } from "./utils";
+import { AskUserQuestion } from "@/ui/chat/tool-calls/ask-user-question/AskUserQuestion.tsx";
+import type { AskInput, ToolCallProps } from "@/ui/chat/tool-calls/ToolCallTypes.ts";
+import { useTranscriptContent } from "@/state/hooks/chat/useTranscriptContent.ts";
+import { BashCall } from "@/ui/chat/tool-calls/renderers/BashCall.tsx";
+import { EditCall } from "@/ui/chat/tool-calls/renderers/EditCall.tsx";
+import { GenericCall } from "@/ui/chat/tool-calls/renderers/GenericCall.tsx";
+import { ReadCall } from "@/ui/chat/tool-calls/renderers/ReadCall.tsx";
+import { SearchCall } from "@/ui/chat/tool-calls/renderers/SearchCall.tsx";
+import { WriteCall } from "@/ui/chat/tool-calls/renderers/WriteCall.tsx";
+import { toolOutputPreviewLimit } from "@/ui/chat/tool-calls/utils.ts";
 
 export function ToolCall(props: ToolCallProps) {
   const {

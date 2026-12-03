@@ -1,4 +1,4 @@
-import { Download } from "../primitives/icons";
+import { Download } from "@/ui/primitives/icons.tsx";
 
 export function UpdateNotice({ tag, collapsed, onOpen }: {
   tag: string;

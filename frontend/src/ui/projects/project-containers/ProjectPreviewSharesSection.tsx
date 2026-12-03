@@ -3,14 +3,14 @@ import type {
   CreatedProjectShare,
   ProjectShare,
   SharesRecord,
-} from "../../../models/project";
+} from "@/models/project.ts";
 import {
   PROJECT_SHARE_DEFAULT_TTL_HOURS,
   PROJECT_SHARE_TTL_OPTIONS,
-} from "../../../config/project";
-import { projectShareService } from "../../../services/projects/projectShareService";
-import { AlertCircle, Check, Clock, ExternalLink, X } from "../../primitives/icons";
-import { Empty, Loading } from "./ProjectContainerPrimitives";
+} from "@/config/project.ts";
+import { projectShareService } from "@/services/projects/projectShareService.ts";
+import { AlertCircle, Check, Clock, ExternalLink, X } from "@/ui/primitives/icons.tsx";
+import { Empty, Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 
 export function ProjectPreviewSharesSection({
   record,

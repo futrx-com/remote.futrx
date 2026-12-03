@@ -1,4 +1,4 @@
-import type { FileOpener, FileOpenRequest } from "../../models/files.ts";
+import type { FileOpener, FileOpenRequest } from "@/models/files.ts";
 
 // Registration order decides which available editor handles the request.
 export function resolveFileOpener(openers: Iterable<FileOpener>, request: FileOpenRequest): string | null {

@@ -1,5 +1,5 @@
-import { useEffectivePermissions } from "../../state/hooks/permissions/useEffectivePermissions";
-import { Folder, Plus, Search } from "../primitives/icons";
+import { useEffectivePermissions } from "@/state/hooks/permissions/useEffectivePermissions.ts";
+import { Folder, Plus, Search } from "@/ui/primitives/icons.tsx";
 
 export function SidebarEmptyState({ onNewProject }: { onNewProject: () => void }) {
   const canCreateProject = useEffectivePermissions()["projects.project.create"] === true;

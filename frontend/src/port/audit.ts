@@ -1,4 +1,4 @@
-import type { AuditEntry, AuditFilters, AuditPage } from "../models/audit.ts";
+import type { AuditEntry, AuditFilters, AuditPage } from "@/models/audit.ts";
 
 export interface AuditLogApi {
   list(filters: AuditFilters, options: { limit: number; cursor?: string }): Promise<AuditPage>;

@@ -7,9 +7,9 @@ import type {
   FACET_IDS,
   SEARCH_FIELD_IDS,
   SORT_IDS,
-} from "../config/search.ts";
-import type { ChatMeta } from "./chat.ts";
-import type { ProjectMeta } from "./project.ts";
+} from "@/config/search.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
 
 /** A half-open range of a string, in offsets into the original (unfolded) text. */
 export interface MatchSpan {

@@ -1,6 +1,6 @@
-import type { RbacBinding, RbacRole } from "../../models/rbac";
-import type { User, UserRole } from "../../models/user";
-import { MEMBER_ROLE_ID } from "../../config/constants/user-roles.ts";
+import type { RbacBinding, RbacRole } from "@/models/rbac.ts";
+import type { User, UserRole } from "@/models/user.ts";
+import { MEMBER_ROLE_ID } from "@/config/constants/user-roles.ts";
 
 // A selectable role: either a base role or a custom permission role.
 export type RoleChoice =

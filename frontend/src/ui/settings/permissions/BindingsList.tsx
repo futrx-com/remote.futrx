@@ -1,11 +1,11 @@
-import type { ProjectMeta } from "../../../models/project";
-import type { RbacBinding, RbacBindingInput, RbacBindingTarget, RbacDefinition, RbacRole } from "../../../models/rbac";
-import { useConfirm } from "../../../state/context/ConfirmContext";
-import { X } from "../../primitives/icons";
-import { AddBindingForm } from "./AddBindingForm";
-import { PERMISSIONS_EMPTY_COPY } from "../../../config/constants/permissions";
-import { Empty } from "../../projects/project-containers/ProjectContainerPrimitives";
-import { PermissionBadge, PermissionsRow, PermissionsSection, ScopeBadge } from "./PermissionsPrimitives";
+import type { ProjectMeta } from "@/models/project.ts";
+import type { RbacBinding, RbacBindingInput, RbacBindingTarget, RbacDefinition, RbacRole } from "@/models/rbac.ts";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
+import { X } from "@/ui/primitives/icons.tsx";
+import { AddBindingForm } from "@/ui/settings/permissions/AddBindingForm.tsx";
+import { PERMISSIONS_EMPTY_COPY } from "@/config/constants/permissions.ts";
+import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
+import { PermissionBadge, PermissionsRow, PermissionsSection, ScopeBadge } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
 
 export function BindingsList({
   bindings,

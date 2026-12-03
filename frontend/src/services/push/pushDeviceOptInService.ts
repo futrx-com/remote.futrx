@@ -18,8 +18,8 @@
 // Leaf service: it owns one list in the browser's store and knows nothing about
 // subscriptions, the server, or who is signed in.
 
-import { STORAGE_KEYS } from "../../config/storageKeys.ts";
-import { browserStorageService } from "../platform/browserStorageService.ts";
+import { STORAGE_KEYS } from "@/config/storageKeys.ts";
+import { browserStorageService } from "@/services/platform/browserStorageService.ts";
 
 class PushDeviceOptInService {
   /** Whether this account turned notifications on in this browser before. */

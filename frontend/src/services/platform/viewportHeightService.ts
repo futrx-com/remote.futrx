@@ -7,7 +7,7 @@
 //
 // Leaf module: it knows the arithmetic, never how the numbers were measured.
 
-import { KEYBOARD_MIN_COVERAGE_PX } from "../../config/viewport.ts";
+import { KEYBOARD_MIN_COVERAGE_PX } from "@/config/viewport.ts";
 
 interface ViewportMetrics {
   /** What `100dvh` resolves to: the full layout viewport, insets included. */

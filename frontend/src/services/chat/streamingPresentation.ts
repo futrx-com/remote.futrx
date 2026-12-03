@@ -1,4 +1,4 @@
-import type { AgentCapabilitiesCatalog } from "../../models/agentCapabilities";
+import type { AgentCapabilitiesCatalog } from "@/models/agentCapabilities.ts";
 
 export function streamingPresentationFor(
   catalog: AgentCapabilitiesCatalog | null,

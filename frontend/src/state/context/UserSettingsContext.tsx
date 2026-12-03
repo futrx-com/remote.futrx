@@ -1,15 +1,15 @@
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
 import { useCallback, useContext, useEffect, useMemo, useState } from "preact/hooks";
-import { useAuthContext } from "./AuthContext";
+import { useAuthContext } from "@/state/context/AuthContext.tsx";
 import {
   type AppearanceTheme,
   type ChatSettings,
   type UserSettings,
-} from "../../models/settings";
-import { settingsApi } from "../../api/settingsApi";
-import { DEFAULT_USER_SETTINGS } from "../../config/settings";
-import { appearanceThemeState } from "./appearanceThemeState";
+} from "@/models/settings.ts";
+import { settingsApi } from "@/api/settingsApi.ts";
+import { DEFAULT_USER_SETTINGS } from "@/config/settings.ts";
+import { appearanceThemeState } from "@/state/context/appearanceThemeState.ts";
 
 interface UserSettingsContextValue {
   settings: UserSettings;

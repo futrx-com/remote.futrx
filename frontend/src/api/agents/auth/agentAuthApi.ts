@@ -1,11 +1,11 @@
-import { requestJson } from "../../apiRequest";
-import { API_ROUTES, WEB_SOCKET_ROUTES } from "../../../config/routes";
+import { requestJson } from "@/api/apiRequest.ts";
+import { API_ROUTES, WEB_SOCKET_ROUTES } from "@/config/routes.ts";
 import type {
   AgentAuthCatalog,
   AgentAuthLoginSnapshot,
   AgentAuthSnapshot,
-} from "../../../models/auth";
-import { subscribeToJsonMessages } from "../../../transport/jsonMessageSubscription";
+} from "@/models/auth.ts";
+import { subscribeToJsonMessages } from "@/transport/jsonMessageSubscription.ts";
 
 interface CodeLoginStart {
   url: string;

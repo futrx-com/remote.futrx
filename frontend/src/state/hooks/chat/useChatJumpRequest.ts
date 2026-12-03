@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import {
   chatJumpRequestService,
   type ChatJumpRequest,
-} from "../../../services/chat/chatJumpRequestService.ts";
+} from "@/services/chat/chatJumpRequestService.ts";
 
 /** The pending request to open `chatId` at a message, kept current. */
 export function useChatJumpRequest(chatId: string): ChatJumpRequest | null {

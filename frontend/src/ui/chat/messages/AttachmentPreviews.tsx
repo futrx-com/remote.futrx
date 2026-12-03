@@ -1,11 +1,11 @@
 import type { ComponentChildren } from "preact";
-import type { MediaKind } from "../../../models/files";
-import { mediaViewerStore } from "../../../state/stores/media/mediaViewerStore";
-import { fileService } from "../../../services/files/fileService.ts";
-import { API_ROUTES, isChatMediaOpenUrl } from "../../../config/routes";
-import { internalPathOpenUrl } from "../../../services/files/workspaceLinkService.ts";
-import { useWorkspaceFileUrl } from "../../../state/hooks/chat/useWorkspaceFileUrl.ts";
-import { File as FileIcon } from "../../primitives/icons";
+import type { MediaKind } from "@/models/files.ts";
+import { mediaViewerStore } from "@/state/stores/media/mediaViewerStore.ts";
+import { fileService } from "@/services/files/fileService.ts";
+import { API_ROUTES, isChatMediaOpenUrl } from "@/config/routes.ts";
+import { internalPathOpenUrl } from "@/services/files/workspaceLinkService.ts";
+import { useWorkspaceFileUrl } from "@/state/hooks/chat/useWorkspaceFileUrl.ts";
+import { File as FileIcon } from "@/ui/primitives/icons.tsx";
 
 // Renders the file attachments that the chat composer tucked into a user
 // message. Images render as thumbnails and other viewable media (video, audio,

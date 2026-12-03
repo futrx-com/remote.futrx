@@ -1,13 +1,13 @@
-import { API_ROUTES } from "../../config/routes.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 import type {
   ChatEvent,
   ChatEventPage,
   TranscriptContentPage,
-} from "../../models/chat.ts";
-import type { MatchSpan } from "../../models/search.ts";
-import { requestJson } from "../apiRequest.ts";
-import type { WorkspaceSearchSelection } from "./workspaceSearchApi.ts";
-import { CHAT_SEARCH_PAGE_LIMIT } from "../../config/api.ts";
+} from "@/models/chat.ts";
+import type { MatchSpan } from "@/models/search.ts";
+import { requestJson } from "@/api/apiRequest.ts";
+import type { WorkspaceSearchSelection } from "@/api/chat/workspaceSearchApi.ts";
+import { CHAT_SEARCH_PAGE_LIMIT } from "@/config/api.ts";
 
 interface ChatTranscriptTurnPayload {
   id: string;

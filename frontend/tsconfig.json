@@ -24,6 +24,7 @@
     "allowSyntheticDefaultImports": true,
 
     "paths": {
+      "@/*": ["./src/*"],
       "react": ["./node_modules/preact/compat/"],
       "react-dom": ["./node_modules/preact/compat/"]
     }

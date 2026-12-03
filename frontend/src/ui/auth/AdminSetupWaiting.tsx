@@ -1,4 +1,4 @@
-import { Key, Loader } from "../primitives/icons";
+import { Key, Loader } from "@/ui/primitives/icons.tsx";
 
 export function AdminSetupWaiting({ adminEmail }: { adminEmail?: string }) {
   return (

@@ -1,23 +1,23 @@
-import { useEffectivePermissions } from "../../state/hooks/permissions/useEffectivePermissions";
-import type { ChatSearchHit } from "../../api/chat/chatTranscriptApi";
-import type { MessageSearch } from "../../state/hooks/chat/useMessageSearch";
-import { SidebarMessageResults } from "./SidebarMessageResults";
-import type { ChatMeta } from "../../models/chat";
-import type { WorkspaceSidebarModel } from "../../models/workspace.ts";
-import type { WorkspaceSearch } from "../../state/hooks/workspace/useWorkspaceSearch";
-import { useProjectDragReorder } from "../../state/hooks/workspace/useProjectDragReorder";
-import { ChatRow } from "./ChatRow";
-import { ProjectGroup } from "./ProjectGroup";
-import { SidebarEmptyState, SidebarNoMatches } from "./SidebarEmptyState";
-import { SidebarSkeleton } from "./SidebarSkeleton";
-import { SearchBar } from "../search/SearchBar";
-import { SearchResultRow } from "../search/SearchResultRow";
-import { UpdateNotice } from "./UpdateNotice";
-import { AccountFooter } from "./AccountFooter";
-import { ExtensionSlot } from "../primitives/ExtensionSlot";
-import { Skeleton } from "../primitives/Skeleton";
-import { EXTENSION_SLOTS } from "../../config/extensions";
-import { ChevronLeft, ChevronRight, Plus, Search, Settings, X } from "../primitives/icons";
+import { useEffectivePermissions } from "@/state/hooks/permissions/useEffectivePermissions.ts";
+import type { ChatSearchHit } from "@/api/chat/chatTranscriptApi.ts";
+import type { MessageSearch } from "@/state/hooks/chat/useMessageSearch.ts";
+import { SidebarMessageResults } from "@/ui/sidebar/SidebarMessageResults.tsx";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { WorkspaceSidebarModel } from "@/models/workspace.ts";
+import type { WorkspaceSearch } from "@/state/hooks/workspace/useWorkspaceSearch.ts";
+import { useProjectDragReorder } from "@/state/hooks/workspace/useProjectDragReorder.ts";
+import { ChatRow } from "@/ui/sidebar/ChatRow.tsx";
+import { ProjectGroup } from "@/ui/sidebar/ProjectGroup.tsx";
+import { SidebarEmptyState, SidebarNoMatches } from "@/ui/sidebar/SidebarEmptyState.tsx";
+import { SidebarSkeleton } from "@/ui/sidebar/SidebarSkeleton.tsx";
+import { SearchBar } from "@/ui/search/SearchBar.tsx";
+import { SearchResultRow } from "@/ui/search/SearchResultRow.tsx";
+import { UpdateNotice } from "@/ui/sidebar/UpdateNotice.tsx";
+import { AccountFooter } from "@/ui/sidebar/AccountFooter.tsx";
+import { ExtensionSlot } from "@/ui/primitives/ExtensionSlot.tsx";
+import { Skeleton } from "@/ui/primitives/Skeleton.tsx";
+import { EXTENSION_SLOTS } from "@/config/extensions.ts";
+import { ChevronLeft, ChevronRight, Plus, Search, Settings, X } from "@/ui/primitives/icons.tsx";
 
 // Sidebar chrome is deliberately unpainted until you touch it: the list is the
 // only thing meant to carry visual weight.

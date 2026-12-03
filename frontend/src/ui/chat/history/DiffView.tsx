@@ -1,5 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
-import { ChevronRight } from "../../primitives/icons";
+import { ChevronRight } from "@/ui/primitives/icons.tsx";
 import {
   displayPath,
   isDeletedFile,
@@ -7,7 +7,7 @@ import {
   parseUnifiedDiff,
   type DiffFile,
   type DiffLine,
-} from "./diffModel";
+} from "@/ui/chat/history/diffModel.ts";
 
 // Structured commit diff: one collapsible card per file with +/- counts, hunk
 // separators, dual line-number gutters, and colored add/remove rows.

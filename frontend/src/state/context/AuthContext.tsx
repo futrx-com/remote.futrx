@@ -1,10 +1,10 @@
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
 import { useContext, useEffect, useMemo, useRef } from "preact/hooks";
-import { agentCapabilityCatalogStore } from "../stores/agents/agentCapabilityCatalogStore";
-import { agentAuthRegistryService } from "../../services/auth/agentAuthRegistryService.ts";
-import { useAgentAuthRegistry, type AgentAuthRegistryState } from "../hooks/auth/useAgentAuthRegistry";
-import { useAuth, type AuthState } from "../hooks/auth/useAuth";
+import { agentCapabilityCatalogStore } from "@/state/stores/agents/agentCapabilityCatalogStore.ts";
+import { agentAuthRegistryService } from "@/services/auth/agentAuthRegistryService.ts";
+import { useAgentAuthRegistry, type AgentAuthRegistryState } from "@/state/hooks/auth/useAgentAuthRegistry.ts";
+import { useAuth, type AuthState } from "@/state/hooks/auth/useAuth.ts";
 
 interface AuthContextValue {
   auth: AuthState;
