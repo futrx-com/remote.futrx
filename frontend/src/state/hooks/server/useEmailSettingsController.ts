@@ -4,12 +4,12 @@ import {
   smtpSettingsForm,
   type EmailProviderChoice,
   type SMTPFormInput,
-} from "../../../model/email/application/smtpSettingsForm";
+} from "../../../models/email/application/smtpSettingsForm";
 import type {
   AuthenticationMode,
   TLSMode,
 } from "../../../config/constants/email-providers";
-import type { PublicSMTPConfiguration } from "../../../model/email/api/smtpSettings";
+import type { PublicSMTPConfiguration } from "../../../models/email/api/smtpSettings";
 import type { EmailSettingsGateway } from "../../../port/email/outbound/emailSettingsGateway";
 
 export function useEmailSettingsController(gateway: EmailSettingsGateway = emailApi) {

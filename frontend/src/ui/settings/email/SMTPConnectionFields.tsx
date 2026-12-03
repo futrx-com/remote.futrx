@@ -4,7 +4,7 @@ import {
   type AuthenticationMode,
   type TLSMode,
 } from "../../../config/constants/email-providers";
-import type { SMTPFormInput } from "../../../model/email/application/smtpSettingsForm";
+import type { SMTPFormInput } from "../../../models/email/application/smtpSettingsForm";
 import { ExternalLink } from "../../primitives/icons";
 
 const inputClass =

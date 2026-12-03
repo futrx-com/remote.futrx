@@ -4,7 +4,7 @@
 import type {
   SaveSMTPSettingsRequest,
   SMTPSettings,
-} from "../../../model/email/api/smtpSettings";
+} from "../../../models/email/api/smtpSettings";
 
 export interface EmailSettingsGateway {
   get(): Promise<SMTPSettings>;

@@ -1,4 +1,4 @@
-import type { EmailProviderChoice } from "../../../model/email/application/smtpSettingsForm";
+import type { EmailProviderChoice } from "../../../models/email/application/smtpSettingsForm";
 import { Check } from "../../primitives/icons";
 
 export function EmailProviderSelector({
