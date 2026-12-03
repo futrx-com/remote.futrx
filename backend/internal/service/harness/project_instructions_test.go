@@ -20,16 +20,18 @@ func TestProjectInstructionsOnlyForProjectRunsWithASource(t *testing.T) {
 		name      string
 		preparer  ProjectPreparer
 		projectID string
+		slug      string
 		want      string
 	}{
-		{"project run", preparerWithInstructions{}, "p1", "shared"},
-		{"host run", preparerWithInstructions{}, "", ""},
-		{"no preparer", nil, "p1", ""},
-		{"preparer without instructions", preparerWithoutInstructions{}, "p1", ""},
+		{"project run", preparerWithInstructions{}, "p1", "demo-2", "shared\nProject slug: demo-2"},
+		{"legacy project without slug", preparerWithInstructions{}, "p1", "", "shared"},
+		{"host run", preparerWithInstructions{}, "", "demo-2", ""},
+		{"no preparer", nil, "p1", "demo-2", ""},
+		{"preparer without instructions", preparerWithoutInstructions{}, "p1", "demo-2", ""},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := ProjectInstructions(test.preparer, test.projectID); got != test.want {
+			if got := ProjectInstructions(test.preparer, test.projectID, test.slug); got != test.want {
 				t.Fatalf("ProjectInstructions = %q, want %q", got, test.want)
 			}
 		})

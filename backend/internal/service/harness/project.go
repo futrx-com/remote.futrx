@@ -71,7 +71,7 @@ type InstructionSource interface {
 
 // ProjectInstructions returns the shared guidance a provider passes as system
 // instructions for a project run, or "" for host runs and preparers without it.
-func ProjectInstructions(preparer ProjectPreparer, projectID string) string {
+func ProjectInstructions(preparer ProjectPreparer, projectID, slug string) string {
 	if projectID == "" || preparer == nil {
 		return ""
 	}
@@ -79,7 +79,11 @@ func ProjectInstructions(preparer ProjectPreparer, projectID string) string {
 	if !ok {
 		return ""
 	}
-	return source.Instructions()
+	instructions := source.Instructions()
+	if instructions == "" || slug == "" {
+		return instructions
+	}
+	return instructions + "\nProject slug: " + slug
 }
 
 // ProjectPreparer owns the shared project lifecycle and provisioning workflow.

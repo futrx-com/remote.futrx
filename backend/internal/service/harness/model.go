@@ -114,6 +114,7 @@ type RunRequest struct {
 	Mode           RunMode
 	ResumeID       string
 	ProjectID      string
+	ProjectSlug    string // Allocated slug from trusted project metadata.
 	Fork           bool
 	Preferences    RunPreferences
 	// EnableBrowser wires the Agent Browser MCP tools into the agent launch.
