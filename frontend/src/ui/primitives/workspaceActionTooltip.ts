@@ -1,4 +1,4 @@
-import { shortcutService } from "../../services/platform/shortcutService.ts";
+import { shortcutService } from "@/services/platform/shortcutService.ts";
 
 export function workspaceActionTooltipClass(placement: "below" | "left", open: boolean): string {
   const base = "workspace-action-tooltip pointer-events-none absolute z-50 whitespace-nowrap rounded-control border border-line bg-raised px-2 py-1 text-[11px] font-medium text-ink-100 shadow-pop transition-[opacity,transform] duration-150 motion-reduce:transition-none";

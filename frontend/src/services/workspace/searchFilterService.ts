@@ -9,15 +9,15 @@
 // means their calendar day, not UTC's. `now` is always injected so the
 // resolver stays pure.
 
-import { ANY_DATE, DATE_FIELD_LABELS, DATE_PRESET_LABELS, FACET_IDS } from "../../config/search.ts";
-import { DAY_MS } from "../../config/time.ts";
+import { ANY_DATE, DATE_FIELD_LABELS, DATE_PRESET_LABELS, FACET_IDS } from "@/config/search.ts";
+import { DAY_MS } from "@/config/time.ts";
 import type {
   DateFilter,
   FacetId,
   FacetSelections,
   ResolvedRange,
   SearchFilters,
-} from "../../models/search.ts";
+} from "@/models/search.ts";
 
 
 class SearchFilterService {

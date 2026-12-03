@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
-import type { EffectivePermissionSnapshot } from "../../../models/rbac";
-import { usePermissionLookup } from "../../context/PermissionLookupContext";
-import { EFFECTIVE_PERMISSIONS_REFRESH_MS, PERMISSIONS_CHANGED_EVENT } from "../../../config/constants/permissions";
+import type { EffectivePermissionSnapshot } from "@/models/rbac.ts";
+import { usePermissionLookup } from "@/state/context/PermissionLookupContext.ts";
+import { EFFECTIVE_PERMISSIONS_REFRESH_MS, PERMISSIONS_CHANGED_EVENT } from "@/config/constants/permissions.ts";
 
 // UI decisions are hints only: owning services re-check every operation.
 // Hide actions while loading or after a failed refresh. Ignore stale responses.

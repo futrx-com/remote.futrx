@@ -1,7 +1,7 @@
 import {
   PROJECT_PREVIEW_PORT_RANGE,
   PROJECT_PREVIEW_URL,
-} from "../../config/project.ts";
+} from "@/config/project.ts";
 
 // Reads and writes the project preview URL shape declared in config/project.ts.
 // The grammar itself lives there because the backend defines it; this service

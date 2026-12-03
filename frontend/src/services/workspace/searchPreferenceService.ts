@@ -16,7 +16,7 @@
 // during startup. The accepted vocabularies are the ones config/search.ts
 // declares, so this file never needs updating when a preset or sort is added.
 
-import { STORAGE_KEYS } from "../../config/storageKeys.ts";
+import { STORAGE_KEYS } from "@/config/storageKeys.ts";
 import {
   ANY_DATE,
   DEFAULT_SORT,
@@ -24,17 +24,17 @@ import {
   DATE_PRESET_IDS,
   FACET_IDS,
   SORT_IDS,
-} from "../../config/search.ts";
+} from "@/config/search.ts";
 import type {
   DateField,
   DateFilter,
   DatePresetId,
   SearchFilters,
   SortId,
-} from "../../models/search.ts";
-import { browserStorageService } from "../platform/browserStorageService.ts";
-import type { SearchPreferences } from "../../port/workspaceSearch.ts";
-import { searchFilterService } from "./searchFilterService.ts";
+} from "@/models/search.ts";
+import { browserStorageService } from "@/services/platform/browserStorageService.ts";
+import type { SearchPreferences } from "@/port/workspaceSearch.ts";
+import { searchFilterService } from "@/services/workspace/searchFilterService.ts";
 
 /** Remembered across reloads. What the sidebar's search uses. */
 class SearchPreferenceService implements SearchPreferences {

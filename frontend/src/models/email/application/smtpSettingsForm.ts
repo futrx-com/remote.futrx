@@ -3,11 +3,11 @@ import {
   GMAIL_APP_PASSWORD_LENGTH,
   type AuthenticationMode,
   type TLSMode,
-} from "../../../config/constants/email-providers.ts";
+} from "@/config/constants/email-providers.ts";
 import type {
   PublicSMTPConfiguration,
   SaveSMTPSettingsRequest,
-} from "../api/smtpSettings.ts";
+} from "@/models/email/api/smtpSettings.ts";
 
 export type EmailProviderChoice = "gmail" | "custom";
 

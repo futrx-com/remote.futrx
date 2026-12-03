@@ -1,13 +1,13 @@
 import { useCallback, useState } from "preact/hooks";
-import { projectApi } from "../../../api/projectApi";
+import { projectApi } from "@/api/projectApi.ts";
 import type {
   ContainerApp,
   CreatedProjectShare,
   ProjectDataLoadSignal,
   ProjectMeta,
   SharesRecord,
-} from "../../../models/project";
-import { projectShareService } from "../../../services/projects/projectShareService";
+} from "@/models/project.ts";
+import { projectShareService } from "@/services/projects/projectShareService.ts";
 
 /**
  * Public preview links for one project, alongside the container's listening

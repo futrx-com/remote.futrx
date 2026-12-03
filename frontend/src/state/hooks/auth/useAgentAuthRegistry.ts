@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
-import { agentAuthApi } from "../../../api/agents/auth/agentAuthApi";
+import { agentAuthApi } from "@/api/agents/auth/agentAuthApi.ts";
 import type {
   AgentAuthLoginSnapshot,
   AgentAuthProvider,
-} from "../../../models/auth";
-import { agentAuthRegistryService } from "../../../services/auth/agentAuthRegistryService.ts";
+} from "@/models/auth.ts";
+import { agentAuthRegistryService } from "@/services/auth/agentAuthRegistryService.ts";
 
 export interface AgentAuthRegistryState {
   providers: AgentAuthProvider[];

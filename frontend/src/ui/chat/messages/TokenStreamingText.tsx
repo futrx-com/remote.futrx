@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Markdown } from "../markdown/Markdown";
-import { getTextAlignClass, getTextDirection } from "../markdown/bidi";
+import { Markdown } from "@/ui/chat/markdown/Markdown.tsx";
+import { getTextAlignClass, getTextDirection } from "@/ui/chat/markdown/bidi.ts";
 
 interface TokenStreamingTextProps {
   text: string;

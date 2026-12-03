@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ChatMeta } from "../../../../src/models/chat.ts";
-import type { WorkspaceMessage } from "../../../../src/types/workspaceApi.ts";
-import { createWorkspaceStore } from "../../../../src/state/stores/workspace/workspaceStore.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { WorkspaceMessage } from "@/types/workspaceApi.ts";
+import { createWorkspaceStore } from "@/state/stores/workspace/workspaceStore.ts";
 
 function chat(id: string, lastMessageAt = 1): ChatMeta {
   return { id, title: id, createdAt: 1, lastMessageAt };

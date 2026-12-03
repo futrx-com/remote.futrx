@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { AgentAuthProvider } from "../../../src/models/auth.ts";
-import { agentAuthRegistryService } from "../../../src/services/auth/agentAuthRegistryService.ts";
+import type { AgentAuthProvider } from "@/models/auth.ts";
+import { agentAuthRegistryService } from "@/services/auth/agentAuthRegistryService.ts";
 
 function provider(
   id: string,

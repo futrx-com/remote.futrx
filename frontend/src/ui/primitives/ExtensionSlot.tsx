@@ -7,8 +7,8 @@ import type {
   ExtensionRender,
   ExtensionSlotContext,
   ExtensionSlotName,
-} from "../../models/extension";
-import { useExtensionContributions } from "../../state/hooks/extensions/useExtensionContributions";
+} from "@/models/extension.ts";
+import { useExtensionContributions } from "@/state/hooks/extensions/useExtensionContributions.ts";
 
 export type ExtensionSlotProps = Omit<ExtensionSlotContext, "slot"> & {
   name: ExtensionSlotName;

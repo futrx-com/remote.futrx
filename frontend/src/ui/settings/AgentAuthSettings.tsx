@@ -1,10 +1,10 @@
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { AgentAuthAccountsSnapshot, AgentAuthProvider } from "../../models/auth";
-import { agentAuthRegistryService } from "../../services/auth/agentAuthRegistryService.ts";
-import { useAuthContext } from "../../state/context/AuthContext";
-import { useConfirm } from "../../state/context/ConfirmContext";
-import { Check, ExternalLink, Key, Loader, Plus, Trash, Users } from "../primitives/icons";
+import type { AgentAuthAccountsSnapshot, AgentAuthProvider } from "@/models/auth.ts";
+import { agentAuthRegistryService } from "@/services/auth/agentAuthRegistryService.ts";
+import { useAuthContext } from "@/state/context/AuthContext.tsx";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
+import { Check, ExternalLink, Key, Loader, Plus, Trash, Users } from "@/ui/primitives/icons.tsx";
 
 export function AgentAuthSettingsList({ gateOnly = false }: { gateOnly?: boolean }) {
   const { agentAuth } = useAuthContext();

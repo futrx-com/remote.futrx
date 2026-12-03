@@ -1,4 +1,4 @@
-import type { AuditEntry, AuditPage } from "../../models/audit.ts";
+import type { AuditEntry, AuditPage } from "@/models/audit.ts";
 
 class AuditPageService {
   // appendPage adds an older page beneath what is already loaded. Entries the

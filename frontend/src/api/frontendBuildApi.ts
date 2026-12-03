@@ -1,6 +1,6 @@
-import { sendHttpRequest } from "../transport/http.ts";
-import { FRONTEND_BUILD } from "../config/build.ts";
-import type { FrontendBuildManifest } from "../models/frontendBuild";
+import { sendHttpRequest } from "@/transport/http.ts";
+import { FRONTEND_BUILD } from "@/config/build.ts";
+import type { FrontendBuildManifest } from "@/models/frontendBuild.ts";
 
 export const frontendBuildApi = {
   /** The build the server serves now, or null when it cannot say. */

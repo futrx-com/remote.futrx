@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 
-import { SAFE_AREA_EDGES, safeAreaInset, safeAreaStyle } from "../../../src/ui/primitives/safeAreaInsets.ts";
+import { SAFE_AREA_EDGES, safeAreaInset, safeAreaStyle } from "@/ui/primitives/safeAreaInsets.ts";
 
 describe("safeAreaInset", () => {
   it("resolves each edge to its env() inset with a zero fallback", () => {

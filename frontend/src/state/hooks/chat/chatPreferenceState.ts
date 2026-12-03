@@ -3,9 +3,9 @@ import type {
   ChatProvider,
   ResolvedChatMeta,
   SelectedSkill,
-} from "../../../models/chat";
-import type { ChatSettings } from "../../../models/settings";
-import type { RegisteredSkill } from "../../../models/skill";
+} from "@/models/chat.ts";
+import type { ChatSettings } from "@/models/settings.ts";
+import type { RegisteredSkill } from "@/models/skill.ts";
 
 class ChatPreferenceState {
   resolveMeta(

@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
-import type { UsageGroup, UsageGroupBy, UsageRecord } from "../../../models/usage";
-import { usageFormatService } from "../../../services/usage/usageFormatService.ts";
-import { ChevronRight, Loader, X } from "../../primitives/icons";
+import type { UsageGroup, UsageGroupBy, UsageRecord } from "@/models/usage.ts";
+import { usageFormatService } from "@/services/usage/usageFormatService.ts";
+import { ChevronRight, Loader, X } from "@/ui/primitives/icons.tsx";
 
 const GROUP_HEADINGS: Record<UsageGroupBy, string> = {
   project: "Project",

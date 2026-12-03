@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { AgentCapabilitiesCatalog } from "../../../../src/models/agentCapabilities.ts";
+import type { AgentCapabilitiesCatalog } from "@/models/agentCapabilities.ts";
 import {
   createAgentCapabilityCatalogStore,
   selectAgentCapabilityCatalog,
-} from "../../../../src/state/stores/agents/agentCapabilityCatalogStore.ts";
+} from "@/state/stores/agents/agentCapabilityCatalogStore.ts";
 
 function catalog(label: string): AgentCapabilitiesCatalog {
   return {

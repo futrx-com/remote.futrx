@@ -1,4 +1,4 @@
-import { LogOut, Settings } from "../primitives/icons";
+import { LogOut, Settings } from "@/ui/primitives/icons.tsx";
 
 export function AccountFooter({
   email,

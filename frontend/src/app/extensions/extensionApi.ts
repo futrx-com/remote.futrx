@@ -1,11 +1,11 @@
-import { openWorkspaceFile, workspaceFileEditorUrl } from "../../services/files/openWorkspaceFile.ts";
+import { openWorkspaceFile, workspaceFileEditorUrl } from "@/services/files/openWorkspaceFile.ts";
 import {
   EXTENSION_API_VERSION,
   EXTENSION_SLOTS,
   SLOT_ICON_APPEARANCE,
-} from "../../config/extensions.ts";
-import { API_ROUTES } from "../../config/routes.ts";
-import type { AppBackendInstance, AppApplication } from "../../models/application";
+} from "@/config/extensions.ts";
+import { API_ROUTES } from "@/config/routes.ts";
+import type { AppBackendInstance, AppApplication } from "@/models/application.ts";
 import type {
   ExtensionApi,
   ExtensionButton,
@@ -13,12 +13,12 @@ import type {
   ExtensionRegistry,
   ExtensionSlotContext,
   ExtensionVisibility,
-} from "../../models/extension";
-import { extensionEventService } from "../../services/extensions/extensionEventService.ts";
-import { createBackendApi } from "./extensionBackend.ts";
-import { openExtensionPopup } from "./extensionPopup.ts";
-import { fileOpenerStore } from "../../state/stores/files/fileOpenerStore.ts";
-import { attachWorkspaceActionTooltip } from "../../ui/primitives/workspaceActionTooltip.ts";
+} from "@/models/extension.ts";
+import { extensionEventService } from "@/services/extensions/extensionEventService.ts";
+import { createBackendApi } from "@/app/extensions/extensionBackend.ts";
+import { openExtensionPopup } from "@/app/extensions/extensionPopup.ts";
+import { fileOpenerStore } from "@/state/stores/files/fileOpenerStore.ts";
+import { attachWorkspaceActionTooltip } from "@/ui/primitives/workspaceActionTooltip.ts";
 
 const BUTTON_BASE =
   "inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-[12px] " +

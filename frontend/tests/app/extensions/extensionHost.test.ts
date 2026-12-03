@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 
-import { fileOpenerStore } from "../../../src/state/stores/files/fileOpenerStore.ts";
-import { resolveFileOpener } from "../../../src/services/files/resolveFileOpener.ts";
-import { applicationsApi } from "../../../src/api/applicationsApi.ts";
-import { EXTENSION_SLOTS } from "../../../src/config/extensions.ts";
-import type { AppUIExtension } from "../../../src/models/application.ts";
-import type { ExtensionApi, ExtensionRegistry } from "../../../src/models/extension.ts";
-import { extensionEventService } from "../../../src/services/extensions/extensionEventService.ts";
-import { createExtensionStore } from "../../../src/state/stores/extensions/extensionStore.ts";
-import { ExtensionHost, type LoadEntryModule } from "../../../src/app/extensions/extensionHost.ts";
+import { fileOpenerStore } from "@/state/stores/files/fileOpenerStore.ts";
+import { resolveFileOpener } from "@/services/files/resolveFileOpener.ts";
+import { applicationsApi } from "@/api/applicationsApi.ts";
+import { EXTENSION_SLOTS } from "@/config/extensions.ts";
+import type { AppUIExtension } from "@/models/application.ts";
+import type { ExtensionApi, ExtensionRegistry } from "@/models/extension.ts";
+import { extensionEventService } from "@/services/extensions/extensionEventService.ts";
+import { createExtensionStore } from "@/state/stores/extensions/extensionStore.ts";
+import { ExtensionHost, type LoadEntryModule } from "@/app/extensions/extensionHost.ts";
 
 type Listener = () => void;
 

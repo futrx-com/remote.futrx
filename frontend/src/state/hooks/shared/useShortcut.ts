@@ -8,7 +8,7 @@
 // re-registering. Both problems are solved once here.
 
 import { useEffect, useRef } from "preact/hooks";
-import type { ShortcutChord } from "../../../models/shortcuts.ts";
+import type { ShortcutChord } from "@/models/shortcuts.ts";
 
 interface ShortcutOptions {
   /** Listen only while true; defaults to always. */

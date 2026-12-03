@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chatInteractionService } from "../../../src/services/chat/chatInteractionService.ts";
+import { chatInteractionService } from "@/services/chat/chatInteractionService.ts";
 
 test("encodes question answers with the App Server answer envelope", () => {
   assert.deepEqual(

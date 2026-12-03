@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
-import type { RbacEffect, RbacScope } from "../../../models/rbac";
-import { Loader } from "../../primitives/icons";
+import type { RbacEffect, RbacScope } from "@/models/rbac.ts";
+import { Loader } from "@/ui/primitives/icons.tsx";
 
 export function PermissionsSection({
   title,

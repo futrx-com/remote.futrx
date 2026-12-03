@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
-import { ConfirmContext, useConfirmController } from "../../state/context/ConfirmContext";
-import { ConfirmDialog } from "../../ui/primitives/ConfirmDialog";
+import { ConfirmContext, useConfirmController } from "@/state/context/ConfirmContext.ts";
+import { ConfirmDialog } from "@/ui/primitives/ConfirmDialog.tsx";
 
 /**
  * Binds the confirm state machine to the dialog that draws it. The two halves

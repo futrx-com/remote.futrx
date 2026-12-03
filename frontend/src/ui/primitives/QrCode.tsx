@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
-import { QRGenerator } from "../../services/projects/QRGenerator.js";
+import { QRGenerator } from "@/services/projects/QRGenerator.d.js";
 
 const qrGenerator = new QRGenerator();
 

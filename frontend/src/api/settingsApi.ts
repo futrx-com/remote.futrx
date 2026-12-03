@@ -1,13 +1,13 @@
-import { requestJson } from "./apiRequest";
+import { requestJson } from "@/api/apiRequest.ts";
 import {
   type UpdateUserSettingsInput,
   type UserSettings,
-} from "../models/settings";
-import { API_ROUTES } from "../config/routes";
+} from "@/models/settings.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 import {
   DEFAULT_USER_SETTINGS,
   VALID_APPEARANCE_THEMES,
-} from "../config/settings";
+} from "@/config/settings.ts";
 
 export const settingsApi = {
   fetch: async () =>

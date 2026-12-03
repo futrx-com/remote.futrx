@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setupTokenPolicy } from "../../../../src/state/hooks/auth/setupTokenPolicy.ts";
+import { setupTokenPolicy } from "@/state/hooks/auth/setupTokenPolicy.ts";
 
 test("reads the setup token from the URL query string", () => {
   assert.equal(setupTokenPolicy.read("?token=abc123"), "abc123");

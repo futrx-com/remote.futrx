@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
-import type { DropPosition } from "../../../models/workspace";
-import { workspaceSidebarService } from "../../../services/workspace/workspaceSidebarService.ts";
+import type { DropPosition } from "@/models/workspace.ts";
+import { workspaceSidebarService } from "@/services/workspace/workspaceSidebarService.ts";
 
 interface DropTarget {
   projectId: string;

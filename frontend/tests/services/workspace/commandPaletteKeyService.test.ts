@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ShortcutChord } from "../../../src/models/shortcuts.ts";
-import { commandPaletteKeyService } from "../../../src/services/workspace/commandPaletteKeyService.ts";
+import type { ShortcutChord } from "@/models/shortcuts.ts";
+import { commandPaletteKeyService } from "@/services/workspace/commandPaletteKeyService.ts";
 
 const press = (key: string, over: Partial<ShortcutChord> = {}): ShortcutChord => ({
   key,

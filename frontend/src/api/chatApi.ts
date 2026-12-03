@@ -1,15 +1,15 @@
-import { requestJson } from "./apiRequest";
-import { chatEventsApi } from "./chat/chatEventsApi";
-import { chatHistoryApi } from "./chat/chatHistoryApi";
+import { requestJson } from "@/api/apiRequest.ts";
+import { chatEventsApi } from "@/api/chat/chatEventsApi.ts";
+import { chatHistoryApi } from "@/api/chat/chatHistoryApi.ts";
 import {
   fetchFullTranscriptContent,
   fetchTranscript,
   fetchTranscriptContent,
   searchTranscript,
   searchChats,
-} from "./chat/chatTranscriptApi";
-import type { ChatMeta, CreateChatInput, UpdateChatInput } from "../models/chat";
-import { API_ROUTES } from "../config/routes";
+} from "@/api/chat/chatTranscriptApi.ts";
+import type { ChatMeta, CreateChatInput, UpdateChatInput } from "@/models/chat.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 
 export const chatApi = {
   list: () => requestJson<ChatMeta[]>("GET", API_ROUTES.chats.collection),

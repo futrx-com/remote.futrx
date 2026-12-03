@@ -2,7 +2,7 @@ import { createStore } from "zustand/vanilla";
 import type {
   CommandPaletteStoreActions,
   CommandPaletteStoreState,
-} from "../../../models/search";
+} from "@/models/search.ts";
 
 // Whether the command palette is on screen. Global because the surfaces that
 // open it and the one that renders it are on opposite sides of the workspace

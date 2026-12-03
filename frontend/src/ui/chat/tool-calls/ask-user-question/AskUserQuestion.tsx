@@ -1,12 +1,12 @@
 // Render agent AskUserQuestion tool calls as a paginated wizard.
 
-import { AnsweredSummary } from "./AnsweredSummary";
-import { OtherAnswerOption } from "./OtherAnswerOption";
-import { QuestionOption } from "./QuestionOption";
-import { QuestionPager } from "./QuestionPager";
-import { QuestionProgress } from "./QuestionProgress";
-import type { AskUserQuestionInput } from "./types";
-import { useAskUserQuestion } from "./useAskUserQuestion";
+import { AnsweredSummary } from "@/ui/chat/tool-calls/ask-user-question/AnsweredSummary.tsx";
+import { OtherAnswerOption } from "@/ui/chat/tool-calls/ask-user-question/OtherAnswerOption.tsx";
+import { QuestionOption } from "@/ui/chat/tool-calls/ask-user-question/QuestionOption.tsx";
+import { QuestionPager } from "@/ui/chat/tool-calls/ask-user-question/QuestionPager.tsx";
+import { QuestionProgress } from "@/ui/chat/tool-calls/ask-user-question/QuestionProgress.tsx";
+import type { AskUserQuestionInput } from "@/ui/chat/tool-calls/ask-user-question/types.ts";
+import { useAskUserQuestion } from "@/ui/chat/tool-calls/ask-user-question/useAskUserQuestion.ts";
 
 interface Props {
   toolUseId: string;

@@ -1,15 +1,15 @@
 import { cloneElement } from "preact";
 import { memo } from "preact/compat";
 import { useMemo, useState } from "preact/hooks";
-import { useWorkspaceFileUrl } from "../../../state/hooks/chat/useWorkspaceFileUrl.ts";
-import { parseMarkdown } from "./blockParser";
-import { highlightCode } from "./highlight";
-import { renderInline, type InlineRenderContext } from "./inlineParser";
-import type { MarkdownBlock } from "./types";
-import { getTextAlignClass, isRtlText } from "./bidi";
-import { useRevealHeight } from "./useRevealHeight";
-import { isMermaidLanguage } from "./mermaidSupport";
-import { MermaidBlock } from "./MermaidBlock";
+import { useWorkspaceFileUrl } from "@/state/hooks/chat/useWorkspaceFileUrl.ts";
+import { parseMarkdown } from "@/ui/chat/markdown/blockParser.ts";
+import { highlightCode } from "@/ui/chat/markdown/highlight.tsx";
+import { renderInline, type InlineRenderContext } from "@/ui/chat/markdown/inlineParser.tsx";
+import type { MarkdownBlock } from "@/ui/chat/markdown/types.ts";
+import { getTextAlignClass, isRtlText } from "@/ui/chat/markdown/bidi.ts";
+import { useRevealHeight } from "@/ui/chat/markdown/useRevealHeight.ts";
+import { isMermaidLanguage } from "@/ui/chat/markdown/mermaidSupport.ts";
+import { MermaidBlock } from "@/ui/chat/markdown/MermaidBlock.tsx";
 
 export function Markdown({ children, chatId, cwd }: { children: string; chatId?: string; cwd?: string }) {
   const openFileUrl = useWorkspaceFileUrl();

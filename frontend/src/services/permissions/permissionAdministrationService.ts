@@ -1,10 +1,10 @@
 import type {
   RbacAssignmentInput, RbacAssignmentTarget,
   RbacBindingInput, RbacBindingTarget, RbacRoleInput,
-} from "../../models/rbac.ts";
+} from "@/models/rbac.ts";
 import type {
   PermissionAdministrationApi, PermissionAdministrationCommands, PermissionAdministrationStore,
-} from "../../port/permissions.ts";
+} from "@/port/permissions.ts";
 
 /** Owns mutation → notification → reload ordering for one administration view. */
 export class PermissionAdministrationService implements PermissionAdministrationCommands {

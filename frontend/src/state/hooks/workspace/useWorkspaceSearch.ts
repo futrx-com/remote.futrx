@@ -1,8 +1,8 @@
 import { useMemo } from "preact/hooks";
 import { useStore } from "zustand";
-import type { WorkspaceSearchSelection } from "../../../api/chat/workspaceSearchApi.ts";
-import type { ChatMeta } from "../../../models/chat.ts";
-import type { ProjectMeta } from "../../../models/project.ts";
+import type { WorkspaceSearchSelection } from "@/api/chat/workspaceSearchApi.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
 import type {
   DateFilterView,
   FacetView,
@@ -11,15 +11,15 @@ import type {
   SearchOutcome,
   SortId,
   WorkspaceSearchStoreActions,
-} from "../../../models/search.ts";
-import { searchFilterService } from "../../../services/workspace/searchFilterService.ts";
-import { workspaceSearchService } from "../../../services/workspace/workspaceSearchService.ts";
-import { searchFacetService } from "../../../services/workspace/searchFacetService.ts";
-import type { SearchSelectionCommands } from "../../../port/workspaceSearch.ts";
-import { useWorkspaceSearchContext } from "../../context/WorkspaceSearchContext.ts";
-import type { WorkspaceSearchSurface } from "../../context/WorkspaceSearchContext.ts";
-import { useWorkspaceContext } from "../../context/WorkspaceContext";
-import { useWorkspaceSearchResults } from "./useWorkspaceSearchResults.ts";
+} from "@/models/search.ts";
+import { searchFilterService } from "@/services/workspace/searchFilterService.ts";
+import { workspaceSearchService } from "@/services/workspace/workspaceSearchService.ts";
+import { searchFacetService } from "@/services/workspace/searchFacetService.ts";
+import type { SearchSelectionCommands } from "@/port/workspaceSearch.ts";
+import { useWorkspaceSearchContext } from "@/state/context/WorkspaceSearchContext.ts";
+import type { WorkspaceSearchSurface } from "@/state/context/WorkspaceSearchContext.ts";
+import { useWorkspaceContext } from "@/state/context/WorkspaceContext.tsx";
+import { useWorkspaceSearchResults } from "@/state/hooks/workspace/useWorkspaceSearchResults.ts";
 
 /** The keyword box: the text, and how to change it. */
 export interface QueryControl extends Pick<WorkspaceSearchStoreActions, "setQuery"> {

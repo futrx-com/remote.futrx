@@ -4,7 +4,7 @@ import {
   EXTENSION_DRAWER_ID_PATTERN,
   EXTENSION_DRAWER_WIDTH,
   EXTENSION_SLOT_NAMES,
-} from "../../../config/extensions.ts";
+} from "@/config/extensions.ts";
 import type {
   ExtensionContribution,
   ExtensionDrawerContribution,
@@ -15,7 +15,7 @@ import type {
   ExtensionStoreActions,
   ExtensionStoreState,
   ExtensionVisibility,
-} from "../../../models/extension.ts";
+} from "@/models/extension.ts";
 
 export function createExtensionStore() {
   const counters = new Map<string, number>();

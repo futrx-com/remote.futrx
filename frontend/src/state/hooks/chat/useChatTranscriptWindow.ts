@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRef, type StateUpdater } from "preact/hooks";
-import { chatApi } from "../../../api/chatApi";
-import { CHAT_JUMP_CONTEXT_TURNS, CHAT_TRANSCRIPT_TURN_PAGE_LIMIT } from "../../../config/api.ts";
-import type { ChatEvent, ChatRenderState } from "../../../models/chat";
-import { chatEventStateProjector } from "./chatEventStateProjector";
+import { chatApi } from "@/api/chatApi.ts";
+import { CHAT_JUMP_CONTEXT_TURNS, CHAT_TRANSCRIPT_TURN_PAGE_LIMIT } from "@/config/api.ts";
+import type { ChatEvent, ChatRenderState } from "@/models/chat.ts";
+import { chatEventStateProjector } from "@/state/hooks/chat/chatEventStateProjector.ts";
 
 /** Page the displayed transcript and buffer live events while viewing an older window. */
 export function useChatTranscriptWindow({

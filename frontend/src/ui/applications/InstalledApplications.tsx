@@ -5,11 +5,11 @@ import type {
   AppApplication,
   AppInstance,
   AppInstanceStatus,
-} from "../../models/application";
-import { EXTENSION_SLOTS } from "../../config/extensions";
-import { useConfirm } from "../../state/context/ConfirmContext";
-import type { ApplicationsController } from "../../state/hooks/applications/useApplications";
-import { ExtensionSlot } from "../primitives/ExtensionSlot";
+} from "@/models/application.ts";
+import { EXTENSION_SLOTS } from "@/config/extensions.ts";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
+import type { ApplicationsController } from "@/state/hooks/applications/useApplications.ts";
+import { ExtensionSlot } from "@/ui/primitives/ExtensionSlot.tsx";
 import {
   Check,
   Eye,
@@ -17,9 +17,9 @@ import {
   Square,
   Trash,
   X,
-} from "../primitives/icons";
-import { AppIcon } from "./AppIcon";
-import { ApplicationEmptyState } from "./ApplicationEmptyState";
+} from "@/ui/primitives/icons.tsx";
+import { AppIcon } from "@/ui/applications/AppIcon.tsx";
+import { ApplicationEmptyState } from "@/ui/applications/ApplicationEmptyState.tsx";
 import {
   hasAssignedConnection,
   instanceSummary,
@@ -28,7 +28,7 @@ import {
   instanceLifecycleAction,
   pendingUpgradeVersion,
   uninstallConsequence,
-} from "./applicationPresentation";
+} from "@/ui/applications/applicationPresentation.ts";
 
 export function InstalledList({ controller }: { controller: ApplicationsController }) {
   const { instances, loading } = controller;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { extractImageSyntaxes } from "../../../../src/ui/chat/markdown/extractImageSyntax.ts";
+import { extractImageSyntaxes } from "@/ui/chat/markdown/extractImageSyntax.ts";
 
 test("extracts a single image", () => {
   const text = "Look ![alt text](/path/to/x.png) here";

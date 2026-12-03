@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openWorkspaceFile, workspaceFileEditorUrl } from "../../../src/services/files/openWorkspaceFile.ts";
-import { fileOpenerStore } from "../../../src/state/stores/files/fileOpenerStore.ts";
-import { mediaViewerStore } from "../../../src/state/stores/media/mediaViewerStore.ts";
+import { openWorkspaceFile, workspaceFileEditorUrl } from "@/services/files/openWorkspaceFile.ts";
+import { fileOpenerStore } from "@/state/stores/files/fileOpenerStore.ts";
+import { mediaViewerStore } from "@/state/stores/media/mediaViewerStore.ts";
 
 // Just enough of the browser for openWorkspaceFile: a page whose link
 // handlers may claim a click, and tabs the browser may refuse to open.

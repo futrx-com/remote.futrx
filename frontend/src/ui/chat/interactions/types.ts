@@ -1,5 +1,5 @@
-import type { AssistantMessagePart } from "../../../models/chatMessage";
-import type { ChatInteractionIntent } from "../../../models/chatInteraction";
+import type { AssistantMessagePart } from "@/models/chatMessage.ts";
+import type { ChatInteractionIntent } from "@/models/chatInteraction.ts";
 
 export type InteractionPart = Extract<AssistantMessagePart, { kind: "interaction" }>;
 

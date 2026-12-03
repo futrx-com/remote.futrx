@@ -5,10 +5,10 @@ import type {
   UsageRange,
   UsageRangePreset,
   UsageSummary,
-} from "../../../models/usage";
-import { useUsageDrillDown } from "./useUsageDrillDown";
-import { useUsageRange } from "./useUsageRange";
-import { useUsageSummary } from "./useUsageSummary";
+} from "@/models/usage.ts";
+import { useUsageDrillDown } from "@/state/hooks/usage/useUsageDrillDown.ts";
+import { useUsageRange } from "@/state/hooks/usage/useUsageRange.ts";
+import { useUsageSummary } from "@/state/hooks/usage/useUsageSummary.ts";
 
 export interface UsageDashboard {
   range: UsageRange;

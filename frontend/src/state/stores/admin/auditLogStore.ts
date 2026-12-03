@@ -1,7 +1,7 @@
 import { createStore } from "zustand/vanilla";
-import { EMPTY_AUDIT_FILTERS } from "../../../config/constants/audit.ts";
-import type { AuditLogState } from "../../../models/audit.ts";
-import type { AuditLogStateActions } from "../../../port/audit.ts";
+import { EMPTY_AUDIT_FILTERS } from "@/config/constants/audit.ts";
+import type { AuditLogState } from "@/models/audit.ts";
+import type { AuditLogStateActions } from "@/port/audit.ts";
 
 export function createAuditLogStore() {
   return createStore<AuditLogState & AuditLogStateActions>()((set) => ({

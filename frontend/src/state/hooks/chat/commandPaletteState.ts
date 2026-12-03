@@ -1,5 +1,5 @@
-import type { RegisteredSkill } from "../../../models/skill";
-import { skillSearchService } from "../../../services/chat/skillSearchService.ts";
+import type { RegisteredSkill } from "@/models/skill.ts";
+import { skillSearchService } from "@/services/chat/skillSearchService.ts";
 
 type CommandPaletteKeyAction = "dismiss" | "next" | "previous" | "choose" | "ignore";
 

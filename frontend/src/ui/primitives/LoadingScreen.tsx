@@ -1,4 +1,4 @@
-import { Loader } from "./icons";
+import { Loader } from "@/ui/primitives/icons.tsx";
 
 export function LoadingScreen() {
   return (

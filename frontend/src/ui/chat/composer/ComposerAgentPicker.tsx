@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { capitalize } from "../../../config/text.ts";
+import { capitalize } from "@/config/text.ts";
 import type {
   AgentAuthAccountsSnapshot,
   AgentAuthProvider,
-} from "../../../models/auth";
-import type { ChatProvider } from "../../../models/chat";
+} from "@/models/auth.ts";
+import type { ChatProvider } from "@/models/chat.ts";
 import type {
   ComposerModelOption,
   ComposerProviderOption,
-} from "../../../models/agentCapabilities";
-import { useDismissShortcut } from "../../../state/hooks/shared/useDismissShortcut.ts";
+} from "@/models/agentCapabilities.ts";
+import { useDismissShortcut } from "@/state/hooks/shared/useDismissShortcut.ts";
 import {
   accountsForProvider,
   resolveProviderAccountId,
-} from "../../../services/auth/agentAccountSelectionService.ts";
+} from "@/services/auth/agentAccountSelectionService.ts";
 import {
   Bot,
   Check,
@@ -25,7 +25,7 @@ import {
   Search,
   Users,
   X,
-} from "../../primitives/icons";
+} from "@/ui/primitives/icons.tsx";
 
 const PROVIDER_SEARCH_THRESHOLD = 6;
 type PickerStep = "providers" | "accounts" | "models";

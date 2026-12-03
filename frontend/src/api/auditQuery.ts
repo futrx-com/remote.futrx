@@ -1,4 +1,4 @@
-import type { AuditFilters } from "../models/audit.ts";
+import type { AuditFilters } from "@/models/audit.ts";
 
 // The value shape a `datetime-local` input produces, with optional seconds.
 const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;

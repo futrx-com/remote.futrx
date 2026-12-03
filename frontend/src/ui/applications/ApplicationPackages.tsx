@@ -1,6 +1,6 @@
 import { useRef, useState } from "preact/hooks";
-import type { AppPackage, AppPackageInstall, AppScope } from "../../models/application";
-import { useConfirm } from "../../state/context/ConfirmContext";
+import type { AppPackage, AppPackageInstall, AppScope } from "@/models/application.ts";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
 import {
   describeInstalls,
   describeOutcome,
@@ -12,15 +12,15 @@ import {
   packageScopes,
   packageSummary,
   whereToInstall,
-} from "./applicationPresentation";
-import type { ApplicationsController } from "../../state/hooks/applications/useApplications";
+} from "@/ui/applications/applicationPresentation.ts";
+import type { ApplicationsController } from "@/state/hooks/applications/useApplications.ts";
 import {
   AlertCircle,
   Boxes,
   Loader,
   Trash,
   Upload,
-} from "../primitives/icons";
+} from "@/ui/primitives/icons.tsx";
 
 /**
  * Uploading an application to this server's catalog.

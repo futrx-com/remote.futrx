@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { securityApi } from "../../../api/securityApi";
+import { securityApi } from "@/api/securityApi.ts";
 import type {
   SecurityPreferencesInput,
   SecuritySettings,
   TwoFactorEnrollment,
-} from "../../../models/security";
+} from "@/models/security.ts";
 
 export interface TwoFactorSettingsActions {
   beginTwoFactorEnrollment: () => Promise<TwoFactorEnrollment>;

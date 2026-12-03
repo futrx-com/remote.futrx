@@ -1,6 +1,6 @@
 import { useCallback } from "preact/hooks";
 
-import { pushSubscriptionApi } from "../../../api/pushSubscriptionApi";
+import { pushSubscriptionApi } from "@/api/pushSubscriptionApi.ts";
 
 /** Revokes this browser's push endpoint before ending the current session. */
 export function useAccountSignOut(account: string): () => void {

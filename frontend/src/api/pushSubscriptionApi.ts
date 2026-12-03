@@ -1,15 +1,15 @@
-import { isDefinitiveRejection } from "./apiError.ts";
-import { pushApi } from "./pushApi";
-import { pushServiceWorkerApi } from "./pushServiceWorkerApi";
-import type { PushBlocker, PushSubscriptionPayload } from "../models/push";
-import { webPushTransport } from "../transport/webPushTransport";
+import { isDefinitiveRejection } from "@/api/apiError.ts";
+import { pushApi } from "@/api/pushApi.ts";
+import { pushServiceWorkerApi } from "@/api/pushServiceWorkerApi.ts";
+import type { PushBlocker, PushSubscriptionPayload } from "@/models/push.ts";
+import { webPushTransport } from "@/transport/webPushTransport.ts";
 import {
   restoreDeviceRegistration,
   type PushDevicePorts,
   type PushDeviceState,
-} from "./pushDeviceRegistration.ts";
-import { revokeSubscriptionForLogout } from "./pushSubscriptionOwnership.ts";
-import { pushDeviceOptInService } from "../services/push/pushDeviceOptInService.ts";
+} from "@/api/pushDeviceRegistration.ts";
+import { revokeSubscriptionForLogout } from "@/api/pushSubscriptionOwnership.ts";
+import { pushDeviceOptInService } from "@/services/push/pushDeviceOptInService.ts";
 
 class PushSubscriptionApi {
   /** Why this browser cannot subscribe, or null when it can. */

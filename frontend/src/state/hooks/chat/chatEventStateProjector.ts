@@ -3,11 +3,11 @@ import type {
   ChatEventPage,
   ChatRenderState,
   ChatStatus,
-} from "../../../models/chat";
-import { EMPTY_CHAT_USAGE_TOTALS } from "../../../models/chatUsage.ts";
-import { chatMessageBlockBuilder } from "./chatMessageBlockBuilder.ts";
-import { chatUsageAccumulator } from "./chatUsageAccumulator.ts";
-import { isTerminalTurnStatus } from "../../../services/chat/turnStatus.ts";
+} from "@/models/chat.ts";
+import { EMPTY_CHAT_USAGE_TOTALS } from "@/models/chatUsage.ts";
+import { chatMessageBlockBuilder } from "@/state/hooks/chat/chatMessageBlockBuilder.ts";
+import { chatUsageAccumulator } from "@/state/hooks/chat/chatUsageAccumulator.ts";
+import { isTerminalTurnStatus } from "@/services/chat/turnStatus.ts";
 
 class ChatEventStateProjector {
   empty(): ChatRenderState {

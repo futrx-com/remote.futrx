@@ -1,5 +1,5 @@
-import type { UsageChartModel, UsageDayPoint } from "../../models/usage.ts";
-import { usageFormatService } from "./usageFormatService.ts";
+import type { UsageChartModel, UsageDayPoint } from "@/models/usage.ts";
+import { usageFormatService } from "@/services/usage/usageFormatService.ts";
 
 // Geometry and labels for the Usage page's inline-SVG bar chart. Kept out of
 // the component so the scaling rules are unit-testable and the view stays a

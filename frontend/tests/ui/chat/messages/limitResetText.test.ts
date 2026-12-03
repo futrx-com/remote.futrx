@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { limitResetText, type LimitResetClock } from "../../../../src/ui/chat/messages/limitResetText.ts";
+import { limitResetText, type LimitResetClock } from "@/ui/chat/messages/limitResetText.ts";
 
 // 2026-09-10 15:00 UTC, the day the issue was filed.
 const sent = Date.UTC(2026, 8, 10, 15, 0);

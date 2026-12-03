@@ -1,25 +1,25 @@
 import { useCallback, useState } from "preact/hooks";
-import { createPermissionAdministration } from "../permissions";
-import { createAuditLog } from "../audit";
+import { createPermissionAdministration } from "@/app/permissions.ts";
+import { createAuditLog } from "@/app/audit.ts";
 import {
   SettingsPage,
   type SettingsTab,
-} from "../../ui/settings/SettingsPage";
-import { useWorkspaceContext } from "../../state/context/WorkspaceContext";
-import { useAuthContext } from "../../state/context/AuthContext";
-import { useUserSettingsContext } from "../../state/context/UserSettingsContext";
-import { useUserDirectory } from "../../state/hooks/users/useUserDirectory";
-import { usePermissionAdministration } from "../../state/hooks/permissions/usePermissionAdministration";
-import { useAuditLog } from "../../state/hooks/admin/useAuditLog";
-import { useSecuritySettings } from "../../state/hooks/auth/useSecuritySettings";
-import { useServerInfo } from "../../state/hooks/server/useServerInfo";
-import type { SelfUpdateController } from "../../state/hooks/server/useSelfUpdate";
-import { useReleaseNotes } from "../../state/hooks/server/useReleaseNotes";
-import { usePushNotifications } from "../../state/hooks/push/usePushNotifications";
-import { useUsageDashboard } from "../../state/hooks/usage/useUsageDashboard";
-import { usageApi } from "../../api/usageApi";
-import { useGlobalApplications } from "../../state/hooks/applications/useApplications";
-import { extensionHost } from "../extensions/extensionHost";
+} from "@/ui/settings/SettingsPage.tsx";
+import { useWorkspaceContext } from "@/state/context/WorkspaceContext.tsx";
+import { useAuthContext } from "@/state/context/AuthContext.tsx";
+import { useUserSettingsContext } from "@/state/context/UserSettingsContext.tsx";
+import { useUserDirectory } from "@/state/hooks/users/useUserDirectory.ts";
+import { usePermissionAdministration } from "@/state/hooks/permissions/usePermissionAdministration.ts";
+import { useAuditLog } from "@/state/hooks/admin/useAuditLog.ts";
+import { useSecuritySettings } from "@/state/hooks/auth/useSecuritySettings.ts";
+import { useServerInfo } from "@/state/hooks/server/useServerInfo.ts";
+import type { SelfUpdateController } from "@/state/hooks/server/useSelfUpdate.ts";
+import { useReleaseNotes } from "@/state/hooks/server/useReleaseNotes.ts";
+import { usePushNotifications } from "@/state/hooks/push/usePushNotifications.ts";
+import { useUsageDashboard } from "@/state/hooks/usage/useUsageDashboard.ts";
+import { usageApi } from "@/api/usageApi.ts";
+import { useGlobalApplications } from "@/state/hooks/applications/useApplications.ts";
+import { extensionHost } from "@/app/extensions/extensionHost.ts";
 
 export function SettingsContainer({
   selfUpdate,

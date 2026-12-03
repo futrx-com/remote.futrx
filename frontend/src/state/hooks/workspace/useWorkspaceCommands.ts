@@ -1,8 +1,8 @@
-import type { ChatMeta } from "../../../models/chat";
-import { useConfirm } from "../../context/ConfirmContext";
-import { useWorkspaceContext } from "../../context/WorkspaceContext";
-import { chatApi } from "../../../api/chatApi";
-import { chatTitleState } from "./chatTitleState";
+import type { ChatMeta } from "@/models/chat.ts";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
+import { useWorkspaceContext } from "@/state/context/WorkspaceContext.tsx";
+import { chatApi } from "@/api/chatApi.ts";
+import { chatTitleState } from "@/state/hooks/workspace/chatTitleState.ts";
 
 export function useWorkspaceCommands() {
   const workspace = useWorkspaceContext();

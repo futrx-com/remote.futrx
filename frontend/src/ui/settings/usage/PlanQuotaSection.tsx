@@ -1,6 +1,6 @@
-import type { PlanQuotaAccount, PlanQuotaWindow, QuotaTone } from "../../../models/planQuota";
-import { usePlanQuota } from "../../../state/hooks/usage/usePlanQuota";
-import { Key, Loader } from "../../primitives/icons";
+import type { PlanQuotaAccount, PlanQuotaWindow, QuotaTone } from "@/models/planQuota.ts";
+import { usePlanQuota } from "@/state/hooks/usage/usePlanQuota.ts";
+import { Key, Loader } from "@/ui/primitives/icons.tsx";
 
 const PLAN_QUOTA_TONE_TEXT_CLASSES: Record<QuotaTone, string> = {
   ok: "text-accent-blue",

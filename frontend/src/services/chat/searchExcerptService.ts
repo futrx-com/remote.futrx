@@ -1,7 +1,7 @@
 // Trimming a search excerpt so its first match is in view, even where the
 // row clamps the excerpt to a few lines.
 
-import type { MatchSpan } from "../../models/search.ts";
+import type { MatchSpan } from "@/models/search.ts";
 
 const ELLIPSIS = "… ";
 

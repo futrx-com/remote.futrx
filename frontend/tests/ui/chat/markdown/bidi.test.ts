@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getTextDirection, getTextAlignClass, isRtlText, hasLtrText, splitBidiSegments } from "../../../../src/ui/chat/markdown/bidi.ts";
+import { getTextDirection, getTextAlignClass, isRtlText, hasLtrText, splitBidiSegments } from "@/ui/chat/markdown/bidi.ts";
 
 test("identifies pure Arabic text as RTL", () => {
   const text = "هذا اختبار لعرض النص العربي بشكل صحيح داخل المحادثة.";

@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   reconcileSubscriptionOwnership,
   revokeSubscriptionForLogout,
-} from "../../src/api/pushSubscriptionOwnership.ts";
+} from "@/api/pushSubscriptionOwnership.ts";
 
 const subscription = { endpoint: "https://push.example.com/browser-device" };
 

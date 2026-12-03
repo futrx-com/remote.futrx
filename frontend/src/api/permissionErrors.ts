@@ -1,4 +1,4 @@
-import { ApiError } from "./apiError.ts";
+import { ApiError } from "@/api/apiError.ts";
 
 /** Interpret the server's role-conflict response at the API boundary. */
 class PermissionErrors {

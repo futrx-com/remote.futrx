@@ -1,6 +1,6 @@
 import { useStore } from "zustand";
-import type { MediaViewerItem } from "../../../models/files";
-import { mediaViewerStore } from "../../stores/media/mediaViewerStore";
+import type { MediaViewerItem } from "@/models/files.ts";
+import { mediaViewerStore } from "@/state/stores/media/mediaViewerStore.ts";
 
 /**
  * The media viewer's current item, as a subscription.

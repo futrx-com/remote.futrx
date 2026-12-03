@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { AccountQuota, QuotaWindow } from "../../../../src/models/agentQuota.ts";
-import type { AgentAuthAccount, AgentAuthProvider } from "../../../../src/models/auth.ts";
-import { projectPlanQuota } from "../../../../src/state/hooks/usage/planQuotaState.ts";
-import type { PlanQuotaClock } from "../../../../src/state/hooks/usage/planQuotaWindowState.ts";
+import type { AccountQuota, QuotaWindow } from "@/models/agentQuota.ts";
+import type { AgentAuthAccount, AgentAuthProvider } from "@/models/auth.ts";
+import { projectPlanQuota } from "@/state/hooks/usage/planQuotaState.ts";
+import type { PlanQuotaClock } from "@/state/hooks/usage/planQuotaWindowState.ts";
 
 // 2026-08-23T15:46:40Z: a fixed clock in a pinned locale and time zone, so
 // reset times read the same everywhere.

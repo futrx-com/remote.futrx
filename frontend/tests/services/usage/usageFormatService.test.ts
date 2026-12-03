@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { usageFormatService } from "../../../src/services/usage/usageFormatService.ts";
+import { usageFormatService } from "@/services/usage/usageFormatService.ts";
 
 test("formats tokens compactly", () => {
   assert.equal(usageFormatService.tokens(0), "0");

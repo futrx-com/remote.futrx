@@ -5,7 +5,7 @@ import type {
   AppPackageInstall,
   AppScope,
   AppUpgradeOutcome,
-} from "../../models/application";
+} from "@/models/application.ts";
 
 export interface CatalogInstallationState {
   installedApplicationIds: Set<string>;

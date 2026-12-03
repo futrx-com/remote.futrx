@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { AgentAuthProvider } from "../../../src/models/auth.ts";
-import type { UserSettings } from "../../../src/models/settings.ts";
-import { createChatInput } from "../../../src/state/context/createChatInput.ts";
+import type { AgentAuthProvider } from "@/models/auth.ts";
+import type { UserSettings } from "@/models/settings.ts";
+import { createChatInput } from "@/state/context/createChatInput.ts";
 
 const settings: Pick<UserSettings, "chat" | "projectChat"> = {
   chat: {

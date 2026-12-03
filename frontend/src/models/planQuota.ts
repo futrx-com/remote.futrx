@@ -1,4 +1,4 @@
-import type { QuotaWindowKind } from "./agentQuota";
+import type { QuotaWindowKind } from "@/models/agentQuota.ts";
 
 export type QuotaTone = "ok" | "warn" | "spent" | "unknown";
 

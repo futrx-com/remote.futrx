@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { AuditEntry } from "../../../src/models/audit.ts";
-import { auditPageService } from "../../../src/services/admin/auditPageService.ts";
+import type { AuditEntry } from "@/models/audit.ts";
+import { auditPageService } from "@/services/admin/auditPageService.ts";
 
 function entry(overrides: Partial<AuditEntry> = {}): AuditEntry {
   return {

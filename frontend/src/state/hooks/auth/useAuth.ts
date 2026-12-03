@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
-import { fetchAuthSession } from "../../../api/authApi";
-import { UNAUTHENTICATED_SESSION } from "../../../config/auth";
-import type { AuthSession } from "../../../models/auth";
+import { fetchAuthSession } from "@/api/authApi.ts";
+import { UNAUTHENTICATED_SESSION } from "@/config/auth.ts";
+import type { AuthSession } from "@/models/auth.ts";
 
 export interface AuthState extends AuthSession {
   loading: boolean;

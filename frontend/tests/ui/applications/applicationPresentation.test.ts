@@ -5,7 +5,7 @@ import type {
   AppApplication,
   AppInstance,
   AppPackage,
-} from "../../../src/models/application.ts";
+} from "@/models/application.ts";
 import {
   describeInstalls,
   describeOutcome,
@@ -19,7 +19,7 @@ import {
   packageSummary,
   uninstallConsequence,
   whereToInstall,
-} from "../../../src/ui/applications/applicationPresentation.ts";
+} from "@/ui/applications/applicationPresentation.ts";
 
 function application(capabilities: {
   container?: boolean;

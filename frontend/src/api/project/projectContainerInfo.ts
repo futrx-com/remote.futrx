@@ -2,7 +2,7 @@ import type {
   AuthBundleFileStatus,
   AuthBundleStatus,
   ProjectContainerInfo,
-} from "../../models/project.ts";
+} from "@/models/project.ts";
 
 type AuthBundlePayload = Omit<AuthBundleStatus, "files"> & {
   files?: AuthBundleFileStatus[] | null;

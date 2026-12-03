@@ -1,4 +1,4 @@
-import type { ProjectStatus } from "../../models/project";
+import type { ProjectStatus } from "@/models/project.ts";
 
 export function ProjectStatusDot({ status }: { status: ProjectStatus }) {
   if (status === "provisioning") {

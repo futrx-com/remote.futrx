@@ -1,8 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import type { ConfirmTone } from "../../state/context/ConfirmContext";
-import { useDismissShortcut } from "../../state/hooks/shared/useDismissShortcut.ts";
-import { AlertCircle, Loader, X } from "./icons";
+import type { ConfirmTone } from "@/state/context/ConfirmContext.ts";
+import { useDismissShortcut } from "@/state/hooks/shared/useDismissShortcut.ts";
+import { AlertCircle, Loader, X } from "@/ui/primitives/icons.tsx";
 
 /**
  * The app-wide replacement for window.confirm(): same card chrome as the

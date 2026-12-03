@@ -1,7 +1,7 @@
-import type { RbacDefinition } from "../../../models/rbac";
-import { PERMISSIONS_EMPTY_COPY } from "../../../config/constants/permissions";
-import { Empty } from "../../projects/project-containers/ProjectContainerPrimitives";
-import { PermissionBadge, PermissionsRow, PermissionsSection } from "./PermissionsPrimitives";
+import type { RbacDefinition } from "@/models/rbac.ts";
+import { PERMISSIONS_EMPTY_COPY } from "@/config/constants/permissions.ts";
+import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
+import { PermissionBadge, PermissionsRow, PermissionsSection } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
 
 export function DefinitionsList({ definitions }: { definitions: RbacDefinition[] }) {
   return (

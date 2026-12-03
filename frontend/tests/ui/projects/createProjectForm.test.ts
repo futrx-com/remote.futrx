@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PROJECT_MAX_SLUG_LEN } from "../../../src/config/project.ts";
-import type { ProjectMeta } from "../../../src/models/project.ts";
-import { createProjectForm } from "../../../src/ui/projects/createProjectForm.ts";
+import { PROJECT_MAX_SLUG_LEN } from "@/config/project.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import { createProjectForm } from "@/ui/projects/createProjectForm.ts";
 
 function project(overrides: Partial<ProjectMeta>): ProjectMeta {
   return {

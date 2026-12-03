@@ -1,4 +1,4 @@
-import type { ChatProvider } from "./chat";
+import type { ChatProvider } from "@/models/chat.ts";
 
 export interface RegisteredSkill {
   name: string;

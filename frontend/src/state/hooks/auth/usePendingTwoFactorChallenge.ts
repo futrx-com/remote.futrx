@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { twoFactorApi } from "../../../api/authApi";
+import { twoFactorApi } from "@/api/authApi.ts";
 
 interface PendingTwoFactorChallengeOptions {
   initiallyPending: boolean;

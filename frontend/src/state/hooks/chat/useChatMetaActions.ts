@@ -1,5 +1,5 @@
-import type { UpdateChatInput } from "../../../models/chat";
-import { chatApi } from "../../../api/chatApi";
+import type { UpdateChatInput } from "@/models/chat.ts";
+import { chatApi } from "@/api/chatApi.ts";
 
 export function useChatMetaActions({
   chatId,

@@ -1,6 +1,6 @@
 import { useEffect } from "preact/hooks";
 
-import { pushSubscriptionApi } from "../../../api/pushSubscriptionApi";
+import { pushSubscriptionApi } from "@/api/pushSubscriptionApi.ts";
 
 // How long a tab may stay open before its registration is worth re-checking.
 // Push services retire endpoints on their own schedule, and a workspace left

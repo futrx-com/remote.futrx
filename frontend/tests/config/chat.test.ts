@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { providerDisplayLabel } from "../../src/config/chat.ts";
+import { providerDisplayLabel } from "@/config/chat.ts";
 
 test("providerDisplayLabel preserves known provider branding", () => {
   assert.equal(providerDisplayLabel("codex"), "Codex");

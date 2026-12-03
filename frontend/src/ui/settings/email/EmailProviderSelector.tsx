@@ -1,5 +1,5 @@
-import type { EmailProviderChoice } from "../../../models/email/application/smtpSettingsForm";
-import { Check } from "../../primitives/icons";
+import type { EmailProviderChoice } from "@/models/email/application/smtpSettingsForm.ts";
+import { Check } from "@/ui/primitives/icons.tsx";
 
 export function EmailProviderSelector({
   providerId,

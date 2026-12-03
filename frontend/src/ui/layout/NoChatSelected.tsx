@@ -1,5 +1,5 @@
-import { useEffectivePermissions } from "../../state/hooks/permissions/useEffectivePermissions";
-import { Folder, Menu, MessageSquare, Plus } from "../primitives/icons";
+import { useEffectivePermissions } from "@/state/hooks/permissions/useEffectivePermissions.ts";
+import { Folder, Menu, MessageSquare, Plus } from "@/ui/primitives/icons.tsx";
 
 export function NoChatSelected({
   hasProjects,

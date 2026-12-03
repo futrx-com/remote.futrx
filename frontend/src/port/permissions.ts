@@ -3,7 +3,7 @@ import type {
   RbacAssignment, RbacAssignmentInput, RbacAssignmentTarget,
   RbacBinding, RbacBindingInput, RbacBindingTarget,
   RbacDefinition, RbacRole, RbacRoleInput,
-} from "../models/rbac.ts";
+} from "@/models/rbac.ts";
 
 /** Capabilities required by permission administration, independent of HTTP. */
 export interface PermissionAdministrationApi {

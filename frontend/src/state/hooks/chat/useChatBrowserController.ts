@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import type { RefObject } from "preact";
-import type { BrowserElementCapture } from "../../../models/browser";
-import type { ChatMeta } from "../../../models/chat";
-import type { ContainerApp, ProjectMeta } from "../../../models/project";
-import type { ChatMessageBlock } from "../../../models/chatMessage";
-import { projectApi } from "../../../api/projectApi";
-import { projectPreviewUrlService } from "../../../services/projects/projectPreviewUrlService.ts";
-import { chatBrowserState } from "./chatBrowserState";
+import type { BrowserElementCapture } from "@/models/browser.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ContainerApp, ProjectMeta } from "@/models/project.ts";
+import type { ChatMessageBlock } from "@/models/chatMessage.ts";
+import { projectApi } from "@/api/projectApi.ts";
+import { projectPreviewUrlService } from "@/services/projects/projectPreviewUrlService.ts";
+import { chatBrowserState } from "@/state/hooks/chat/chatBrowserState.ts";
 
 export function useChatBrowserController({
   chat,

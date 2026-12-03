@@ -1,4 +1,4 @@
-import type { SettingsTab } from "../../models/workspace";
+import type { SettingsTab } from "@/models/workspace.ts";
 
 export interface WorkspaceRoute {
   view: "chat" | "settings";

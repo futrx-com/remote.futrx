@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { textFoldService } from "../../../src/services/platform/textFoldService.ts";
-import { textMatchService } from "../../../src/services/platform/textMatchService.ts";
+import { textFoldService } from "@/services/platform/textFoldService.ts";
+import { textMatchService } from "@/services/platform/textMatchService.ts";
 
 test("tokenizing splits separators and camelCase", () => {
   assert.deepEqual(textMatchService.tokenize("workspaceSidebarState.ts"), [

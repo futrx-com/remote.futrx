@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createBackendApi } from "../../../src/app/extensions/extensionBackend.ts";
-import type { AppBackendInstance, AppApplication } from "../../../src/models/application.ts";
+import { createBackendApi } from "@/app/extensions/extensionBackend.ts";
+import type { AppBackendInstance, AppApplication } from "@/models/application.ts";
 
 const application = {
   id: "demo",

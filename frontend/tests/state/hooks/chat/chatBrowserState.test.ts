@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chatBrowserState } from "../../../../src/state/hooks/chat/chatBrowserState.ts";
+import { chatBrowserState } from "@/state/hooks/chat/chatBrowserState.ts";
 
 test("preserves browser element context formatting", () => {
   assert.equal(

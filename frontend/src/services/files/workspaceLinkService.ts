@@ -1,5 +1,5 @@
-import { fileService } from "./fileService.ts";
-import type { FileOpenRequest } from "../../models/files.ts";
+import { fileService } from "@/services/files/fileService.ts";
+import type { FileOpenRequest } from "@/models/files.ts";
 
 const containerWorkspacePath = "/workspace";
 const workspaceSegment = "/workspace";

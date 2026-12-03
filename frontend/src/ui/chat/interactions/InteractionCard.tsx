@@ -1,13 +1,13 @@
 import { useState } from "preact/hooks";
-import { AnsweredUserInput } from "./AnsweredUserInput";
-import { ApprovalInteractionForm } from "./ApprovalInteractionForm";
-import { ElicitationInteractionForm } from "./ElicitationInteractionForm";
-import { GenericInteractionForm } from "./GenericInteractionForm";
-import { PermissionInteractionForm } from "./PermissionInteractionForm";
-import type { InteractionPart } from "./types";
-import { UserInputInteractionForm } from "./UserInputInteractionForm";
-import type { ChatInteractionIntent, ChatInteractionQuestion } from "../../../models/chatInteraction";
-import type { ChatInteractionResponder } from "../../../types/chatApi";
+import { AnsweredUserInput } from "@/ui/chat/interactions/AnsweredUserInput.tsx";
+import { ApprovalInteractionForm } from "@/ui/chat/interactions/ApprovalInteractionForm.tsx";
+import { ElicitationInteractionForm } from "@/ui/chat/interactions/ElicitationInteractionForm.tsx";
+import { GenericInteractionForm } from "@/ui/chat/interactions/GenericInteractionForm.tsx";
+import { PermissionInteractionForm } from "@/ui/chat/interactions/PermissionInteractionForm.tsx";
+import type { InteractionPart } from "@/ui/chat/interactions/types.ts";
+import { UserInputInteractionForm } from "@/ui/chat/interactions/UserInputInteractionForm.tsx";
+import type { ChatInteractionIntent, ChatInteractionQuestion } from "@/models/chatInteraction.ts";
+import type { ChatInteractionResponder } from "@/types/chatApi.ts";
 
 export function InteractionCard({
   part,

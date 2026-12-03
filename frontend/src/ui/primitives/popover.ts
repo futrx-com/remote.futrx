@@ -6,7 +6,7 @@
 
 import { useEffect } from "preact/hooks";
 import type { RefObject } from "preact";
-import { useDismissShortcut } from "../../state/hooks/shared/useDismissShortcut.ts";
+import { useDismissShortcut } from "@/state/hooks/shared/useDismissShortcut.ts";
 
 /** Close on an outside pointer press or Escape, while `open`. */
 export function useDismissOnOutside(

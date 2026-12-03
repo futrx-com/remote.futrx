@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chatPreferenceState } from "../../../../src/state/hooks/chat/chatPreferenceState.ts";
+import { chatPreferenceState } from "@/state/hooks/chat/chatPreferenceState.ts";
 
 test("preserves normalized skill identity and chat defaults", () => {
   const selected = [{ name: "Review", command: " /REVIEW ", provider: "codex" as const }];

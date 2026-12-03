@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { searchExcerptService } from "../../../src/services/chat/searchExcerptService.ts";
+import { searchExcerptService } from "@/services/chat/searchExcerptService.ts";
 
 const highlighted = (text: string, spans: { start: number; end: number }[]) =>
   spans.map((span) => text.slice(span.start, span.end));

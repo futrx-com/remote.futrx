@@ -1,4 +1,4 @@
-import { Skeleton } from "../../primitives/Skeleton";
+import { Skeleton } from "@/ui/primitives/Skeleton.tsx";
 
 // A transcript in outline: a short prompt bubble on the right, a longer answer
 // running full width on the left. Prompts carry UserMessage's own rounding

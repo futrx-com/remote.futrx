@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ChatEvent } from "../../../../src/models/chat.ts";
-import { chatEventStateProjector } from "../../../../src/state/hooks/chat/chatEventStateProjector.ts";
+import type { ChatEvent } from "@/models/chat.ts";
+import { chatEventStateProjector } from "@/state/hooks/chat/chatEventStateProjector.ts";
 
 test("projects chat events into the existing message and usage model", () => {
   const events: ChatEvent[] = [

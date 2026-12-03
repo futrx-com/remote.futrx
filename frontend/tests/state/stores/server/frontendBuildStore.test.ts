@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createFrontendBuildStore } from "../../../../src/state/stores/server/frontendBuildStore.ts";
+import { createFrontendBuildStore } from "@/state/stores/server/frontendBuildStore.ts";
 
 test("records the build the server names and keeps it through failed checks", async () => {
   const answers: Array<() => Promise<string | null>> = [

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ANY_DATE, UNASSIGNED_PROJECT } from "../../../src/config/search.ts";
-import { DAY_MS as DAY } from "../../../src/config/time.ts";
-import type { ChatMeta } from "../../../src/models/chat.ts";
-import type { ProjectMeta } from "../../../src/models/project.ts";
-import type { ChatSearchDoc, SearchFilters } from "../../../src/models/search.ts";
-import { searchFilterService } from "../../../src/services/workspace/searchFilterService.ts";
-import { searchFacetService } from "../../../src/services/workspace/searchFacetService.ts";
-import { workspaceSearchService } from "../../../src/services/workspace/workspaceSearchService.ts";
+import { ANY_DATE, UNASSIGNED_PROJECT } from "@/config/search.ts";
+import { DAY_MS as DAY } from "@/config/time.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import type { ChatSearchDoc, SearchFilters } from "@/models/search.ts";
+import { searchFilterService } from "@/services/workspace/searchFilterService.ts";
+import { searchFacetService } from "@/services/workspace/searchFacetService.ts";
+import { workspaceSearchService } from "@/services/workspace/workspaceSearchService.ts";
 
 const NOW = new Date(2026, 7, 29, 12, 0, 0).getTime();
 

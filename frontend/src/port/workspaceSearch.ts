@@ -1,7 +1,7 @@
 import type {
   DateFilter, FacetId, SearchFilters, SortId,
   WorkspaceSearchStoreActions, WorkspaceSearchStoreState,
-} from "../models/search.ts";
+} from "@/models/search.ts";
 
 /** How a search surface loads and saves its selection. */
 export interface SearchPreferences {

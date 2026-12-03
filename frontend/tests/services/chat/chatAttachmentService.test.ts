@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ChatMeta } from "../../../src/models/chat.ts";
-import type { ProjectMeta } from "../../../src/models/project.ts";
-import { chatAttachmentService } from "../../../src/services/chat/chatAttachmentService.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import { chatAttachmentService } from "@/services/chat/chatAttachmentService.ts";
 
 const chat: ChatMeta = {
   id: "chat-1",

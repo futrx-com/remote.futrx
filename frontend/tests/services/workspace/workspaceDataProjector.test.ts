@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ChatMeta } from "../../../src/models/chat.ts";
-import { workspaceDataProjector } from "../../../src/services/workspace/workspaceDataProjector.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import { workspaceDataProjector } from "@/services/workspace/workspaceDataProjector.ts";
 
 test("detects generic and legacy provider session changes", () => {
   const current: ChatMeta[] = [{

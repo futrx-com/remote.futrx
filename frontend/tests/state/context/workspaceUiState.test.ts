@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { workspaceUiState } from "../../../src/state/context/workspaceUiState.ts";
+import { workspaceUiState } from "@/state/context/workspaceUiState.ts";
 
 test("preserves workspace UI transitions", () => {
   const open = workspaceUiState.reduce(workspaceUiState.createInitial(), { type: "open-sidebar" });

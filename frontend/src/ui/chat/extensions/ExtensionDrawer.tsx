@@ -8,11 +8,11 @@ import type {
   ExtensionDrawerContribution,
   ExtensionDrawerStatus,
   ExtensionDrawerTarget,
-} from "../../../models/extension";
-import { EXTENSION_DRAWER_WIDTH } from "../../../config/extensions";
-import { extensionDrawerState } from "../../../state/hooks/chat/extensionDrawerState";
-import { Loader, X } from "../../primitives/icons";
-import { ExtensionDrawerResizeHandle } from "./ExtensionDrawerResizeHandle";
+} from "@/models/extension.ts";
+import { EXTENSION_DRAWER_WIDTH } from "@/config/extensions.ts";
+import { extensionDrawerState } from "@/state/hooks/chat/extensionDrawerState.ts";
+import { Loader, X } from "@/ui/primitives/icons.tsx";
+import { ExtensionDrawerResizeHandle } from "@/ui/chat/extensions/ExtensionDrawerResizeHandle.tsx";
 
 export function ExtensionDrawer({
   drawer,

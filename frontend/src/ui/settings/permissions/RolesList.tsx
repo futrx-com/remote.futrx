@@ -1,11 +1,11 @@
 import { useState } from "preact/hooks";
-import type { RbacBinding, RbacDefinition, RbacRole, RbacRoleInput } from "../../../models/rbac";
-import { PERMISSIONS_EMPTY_COPY } from "../../../config/constants/permissions";
-import { Empty } from "../../projects/project-containers/ProjectContainerPrimitives";
-import { X } from "../../primitives/icons";
-import { DeleteRoleModal } from "./DeleteRoleModal";
-import { PermissionBadge, PermissionsRow, PermissionsSection } from "./PermissionsPrimitives";
-import { RoleFormModal } from "./RoleFormModal";
+import type { RbacBinding, RbacDefinition, RbacRole, RbacRoleInput } from "@/models/rbac.ts";
+import { PERMISSIONS_EMPTY_COPY } from "@/config/constants/permissions.ts";
+import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
+import { X } from "@/ui/primitives/icons.tsx";
+import { DeleteRoleModal } from "@/ui/settings/permissions/DeleteRoleModal.tsx";
+import { PermissionBadge, PermissionsRow, PermissionsSection } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
+import { RoleFormModal } from "@/ui/settings/permissions/RoleFormModal.tsx";
 
 type RoleModal = { kind: "create" } | { kind: "edit"; role: RbacRole } | { kind: "delete"; role: RbacRole };
 

@@ -1,14 +1,14 @@
 import { useState } from "preact/hooks";
-import type { ProjectSecret } from "../../../models/project";
-import type { SecretsRecord } from "../../../models/project";
-import { useConfirm } from "../../../state/context/ConfirmContext";
-import { AlertCircle, X } from "../../primitives/icons";
-import { Empty, Loading } from "./ProjectContainerPrimitives";
+import type { ProjectSecret } from "@/models/project.ts";
+import type { SecretsRecord } from "@/models/project.ts";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
+import { AlertCircle, X } from "@/ui/primitives/icons.tsx";
+import { Empty, Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 import {
   formatUnixTime,
   hasNewlines,
   lineSummary,
-} from "./projectContainerFormat";
+} from "@/ui/projects/project-containers/projectContainerFormat.ts";
 
 /** Draft state for the "Add new secret" form, lifted to survive tab switches. */
 export interface SecretDraft {

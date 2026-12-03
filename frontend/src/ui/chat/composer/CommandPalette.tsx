@@ -1,9 +1,9 @@
 import { forwardRef } from "preact/compat";
 import { useImperativeHandle } from "preact/hooks";
-import type { ChatProvider } from "../../../models/chat";
-import type { RegisteredSkill } from "../../../models/skill";
-import { useCommandPalette } from "../../../state/hooks/chat/useCommandPalette";
-import { CommandPaletteView } from "./CommandPaletteView";
+import type { ChatProvider } from "@/models/chat.ts";
+import type { RegisteredSkill } from "@/models/skill.ts";
+import { useCommandPalette } from "@/state/hooks/chat/useCommandPalette.ts";
+import { CommandPaletteView } from "@/ui/chat/composer/CommandPaletteView.tsx";
 
 export interface CommandPaletteHandle {
   /** Returns whether the open palette consumed the composer's keyboard event. */

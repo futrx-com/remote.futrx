@@ -1,5 +1,5 @@
-import type { ApprovalPolicy, SandboxPolicy } from "../models/chat";
-import { capitalize } from "./text.ts";
+import type { ApprovalPolicy, SandboxPolicy } from "@/models/chat.ts";
+import { capitalize } from "@/config/text.ts";
 
 /** Longest title a chat can be renamed to. Auto-titles stop well short of it. */
 export const CHAT_TITLE_MAX_LENGTH = 120;

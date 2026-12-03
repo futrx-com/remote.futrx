@@ -1,5 +1,5 @@
-import type { UserRole } from "../../models/user";
-import type { RbacScope } from "../../models/rbac";
+import type { UserRole } from "@/models/user.ts";
+import type { RbacScope } from "@/models/rbac.ts";
 
 // Every base role the application supports (mirrors the UserRole type).
 export const USER_ROLES: UserRole[] = ["admin"];

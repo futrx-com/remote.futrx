@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { RegisteredSkill } from "../../../../src/models/skill.ts";
-import { commandPaletteState } from "../../../../src/state/hooks/chat/commandPaletteState.ts";
+import type { RegisteredSkill } from "@/models/skill.ts";
+import { commandPaletteState } from "@/state/hooks/chat/commandPaletteState.ts";
 
 const skills: RegisteredSkill[] = [
   {

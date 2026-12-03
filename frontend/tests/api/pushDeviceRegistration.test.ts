@@ -5,7 +5,7 @@ import {
   restoreDeviceRegistration,
   type PushDevice,
   type PushDevicePorts,
-} from "../../src/api/pushDeviceRegistration.ts";
+} from "@/api/pushDeviceRegistration.ts";
 
 interface Subscription {
   endpoint: string;

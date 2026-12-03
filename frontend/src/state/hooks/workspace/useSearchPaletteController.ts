@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { MAX_PALETTE_RESULTS } from "../../../config/search.ts";
-import { commandPaletteKeyService } from "../../../services/workspace/commandPaletteKeyService.ts";
-import type { WorkspaceSearch } from "./useWorkspaceSearch.ts";
+import { MAX_PALETTE_RESULTS } from "@/config/search.ts";
+import { commandPaletteKeyService } from "@/services/workspace/commandPaletteKeyService.ts";
+import type { WorkspaceSearch } from "@/state/hooks/workspace/useWorkspaceSearch.ts";
 
 /** Adapt search results and keyboard decisions to the palette's local interaction. */
 export function useSearchPaletteController({

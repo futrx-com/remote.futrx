@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseWorkspaceRoute, workspaceRoutePath } from "../../../src/state/context/workspaceNavigation.ts";
+import { parseWorkspaceRoute, workspaceRoutePath } from "@/state/context/workspaceNavigation.ts";
 
 test("chat and settings URLs restore the intended view", () => {
   assert.deepEqual(parseWorkspaceRoute("/chats/abcdef12"), {

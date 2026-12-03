@@ -1,7 +1,7 @@
-import type { AssistantMessagePart } from "../../../models/chatMessage";
-import { TerminalIcon } from "../../primitives/icons";
-import { ToolCall } from "../tool-calls/ToolCall";
-import { ToolShell } from "../tool-calls/ToolShell";
+import type { AssistantMessagePart } from "@/models/chatMessage.ts";
+import { TerminalIcon } from "@/ui/primitives/icons.tsx";
+import { ToolCall } from "@/ui/chat/tool-calls/ToolCall.tsx";
+import { ToolShell } from "@/ui/chat/tool-calls/ToolShell.tsx";
 
 type ToolPart = Extract<AssistantMessagePart, { kind: "tool" }>;
 

@@ -1,4 +1,4 @@
-import type { ChatInteractionQuestion } from "../../../models/chatInteraction";
+import type { ChatInteractionQuestion } from "@/models/chatInteraction.ts";
 
 /**
  * A resolved requestUserInput card: each question the agent asked, with the

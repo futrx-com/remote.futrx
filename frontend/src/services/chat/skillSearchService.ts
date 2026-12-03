@@ -6,9 +6,9 @@
 // skill spells the gap with a hyphen. Matching runs on tokens instead, so
 // separators, word order within a field, and small typos stop mattering.
 
-import type { RegisteredSkill } from "../../models/skill.ts";
-import { textFoldService } from "../platform/textFoldService.ts";
-import { textMatchService } from "../platform/textMatchService.ts";
+import type { RegisteredSkill } from "@/models/skill.ts";
+import { textFoldService } from "@/services/platform/textFoldService.ts";
+import { textMatchService } from "@/services/platform/textMatchService.ts";
 
 /**
  * What a hit in each field is worth, as a multiplier on how well it matched.

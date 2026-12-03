@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { DirtyWorkingTreeError, type GitHistoryCommit, type GitHistoryRepo } from "../../../models/history";
-import { chatApi } from "../../../api/chatApi";
-import { Check, Clock, Loader, RotateCcw, X } from "../../primitives/icons";
-import { DiffView } from "./DiffView";
+import { DirtyWorkingTreeError, type GitHistoryCommit, type GitHistoryRepo } from "@/models/history.ts";
+import { chatApi } from "@/api/chatApi.ts";
+import { Check, Clock, Loader, RotateCcw, X } from "@/ui/primitives/icons.tsx";
+import { DiffView } from "@/ui/chat/history/DiffView.tsx";
 
 export function HistoryDrawer({
   chatId,

@@ -1,11 +1,11 @@
 import { useState } from "preact/hooks";
-import type { AppApplication, AppInstallRun } from "../../models/application";
-import type { ApplicationsController } from "../../state/hooks/applications/useApplications";
-import { useApplicationInstallForm } from "../../state/hooks/applications/useApplicationInstallForm";
-import { AppIcon } from "./AppIcon";
-import { ApplicationEmptyState } from "./ApplicationEmptyState";
-import { hasPortBinding } from "./applicationPresentation";
-import { ApplicationInstallRunCard } from "./ApplicationInstallRunCard";
+import type { AppApplication, AppInstallRun } from "@/models/application.ts";
+import type { ApplicationsController } from "@/state/hooks/applications/useApplications.ts";
+import { useApplicationInstallForm } from "@/state/hooks/applications/useApplicationInstallForm.ts";
+import { AppIcon } from "@/ui/applications/AppIcon.tsx";
+import { ApplicationEmptyState } from "@/ui/applications/ApplicationEmptyState.tsx";
+import { hasPortBinding } from "@/ui/applications/applicationPresentation.ts";
+import { ApplicationInstallRunCard } from "@/ui/applications/ApplicationInstallRunCard.tsx";
 import {
   Check,
   Loader,
@@ -13,7 +13,7 @@ import {
   RotateCcw,
   Server,
   X,
-} from "../primitives/icons";
+} from "@/ui/primitives/icons.tsx";
 
 export function CatalogGrid({
   applications,

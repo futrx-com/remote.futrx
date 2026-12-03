@@ -10,12 +10,12 @@
 // way out -- which is the half a test cannot reach.
 
 import { useEffect, useRef } from "preact/hooks";
-import { shortcutService } from "../../../services/platform/shortcutService.ts";
+import { shortcutService } from "@/services/platform/shortcutService.ts";
 import {
   NO_DISMISS_CLAIM,
   dismissStackService,
-} from "../../../services/platform/dismissStackService.ts";
-import { useShortcut } from "./useShortcut.ts";
+} from "@/services/platform/dismissStackService.ts";
+import { useShortcut } from "@/state/hooks/shared/useShortcut.ts";
 
 interface DismissOptions {
   /** Listen only while the surface is on screen; defaults to always. */

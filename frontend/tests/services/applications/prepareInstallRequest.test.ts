@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { it } from "node:test";
-import type { AppApplication } from "../../../src/models/application.ts";
-import { prepareInstallRequest } from "../../../src/services/applications/prepareInstallRequest.ts";
+import type { AppApplication } from "@/models/application.ts";
+import { prepareInstallRequest } from "@/services/applications/prepareInstallRequest.ts";
 
 const application = {
   id: "editor",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { textFoldService } from "../../../src/services/platform/textFoldService.ts";
+import { textFoldService } from "@/services/platform/textFoldService.ts";
 
 test("folding preserves length so highlight spans stay aligned", () => {
   assert.equal(textFoldService.fold("Café Ünicode").length, "Café Ünicode".length);

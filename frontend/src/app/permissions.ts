@@ -1,8 +1,8 @@
-import { PermissionLookupService } from "../services/permissions/permissionLookupService";
-import { effectivePermissionsApi, permissionsApi } from "../api/permissions";
-import { PERMISSIONS_CHANGED_EVENT } from "../config/constants/permissions";
-import { PermissionAdministrationService } from "../services/permissions/permissionAdministrationService";
-import { createPermissionAdministrationStore } from "../state/stores/permissions/permissionAdministrationStore";
+import { PermissionLookupService } from "@/services/permissions/permissionLookupService.ts";
+import { effectivePermissionsApi, permissionsApi } from "@/api/permissions.ts";
+import { PERMISSIONS_CHANGED_EVENT } from "@/config/constants/permissions.ts";
+import { PermissionAdministrationService } from "@/services/permissions/permissionAdministrationService.ts";
+import { createPermissionAdministrationStore } from "@/state/stores/permissions/permissionAdministrationStore.ts";
 
 /** Constructed once per SettingsContainer mount, preserving the original hook lifetime. */
 export function createPermissionAdministration() {

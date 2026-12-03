@@ -1,6 +1,6 @@
-import type { Attachment } from "../../../models/upload";
-import { fileService } from "../../../services/files/fileService.ts";
-import { AlertCircle, File as FileIcon, X } from "../../primitives/icons";
+import type { Attachment } from "@/models/upload.ts";
+import { fileService } from "@/services/files/fileService.ts";
+import { AlertCircle, File as FileIcon, X } from "@/ui/primitives/icons.tsx";
 
 export function AttachmentChip({
   attachment,

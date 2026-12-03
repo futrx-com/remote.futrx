@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { approvalSummaryFields } from "../../../../src/ui/chat/interactions/approvalSummary.ts";
+import { approvalSummaryFields } from "@/ui/chat/interactions/approvalSummary.ts";
 
 test("summarizes command, action, and reason in the requested order", () => {
   assert.deepEqual(

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ChatMeta } from "../../../src/models/chat.ts";
-import type { ProjectMeta } from "../../../src/models/project.ts";
-import { workspaceDataProjector } from "../../../src/services/workspace/workspaceDataProjector.ts";
-import { workspaceSidebarService } from "../../../src/services/workspace/workspaceSidebarService.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import { workspaceDataProjector } from "@/services/workspace/workspaceDataProjector.ts";
+import { workspaceSidebarService } from "@/services/workspace/workspaceSidebarService.ts";
 
 const projects: ProjectMeta[] = [
   {

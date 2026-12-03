@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ChatMeta } from "../../../src/models/chat.ts";
-import type { ProjectMeta } from "../../../src/models/project.ts";
-import { STORAGE_KEYS } from "../../../src/config/storageKeys.ts";
-import { sidebarPreferenceService } from "../../../src/services/workspace/sidebarPreferenceService.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import { STORAGE_KEYS } from "@/config/storageKeys.ts";
+import { sidebarPreferenceService } from "@/services/workspace/sidebarPreferenceService.ts";
 
 const projects: ProjectMeta[] = [
   {

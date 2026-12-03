@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pushServiceWorkerApi } from "../../../../src/api/pushServiceWorkerApi.ts";
-import { pushPresenceStore } from "../../../../src/state/stores/push/pushPresenceStore.ts";
-import { closeNotificationsOfWatchedChat } from "../../../../src/state/stores/push/pushTrayCleanup.ts";
+import { pushServiceWorkerApi } from "@/api/pushServiceWorkerApi.ts";
+import { pushPresenceStore } from "@/state/stores/push/pushPresenceStore.ts";
+import { closeNotificationsOfWatchedChat } from "@/state/stores/push/pushTrayCleanup.ts";
 
 test("watching a chat closes the notifications it already raised, once per claim", (t) => {
   pushPresenceStore.setState({ claimedChatId: null });

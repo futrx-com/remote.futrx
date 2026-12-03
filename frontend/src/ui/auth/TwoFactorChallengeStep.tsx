@@ -1,4 +1,4 @@
-import { Loader, ShieldCheck } from "../primitives/icons";
+import { Loader, ShieldCheck } from "@/ui/primitives/icons.tsx";
 
 export function TwoFactorChallengeStep({
   code,

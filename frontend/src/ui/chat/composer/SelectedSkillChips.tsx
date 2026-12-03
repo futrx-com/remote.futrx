@@ -1,5 +1,5 @@
-import type { SelectedSkill } from "../../../models/chat";
-import { X } from "../../primitives/icons";
+import type { SelectedSkill } from "@/models/chat.ts";
+import { X } from "@/ui/primitives/icons.tsx";
 
 export function SelectedSkillChips({
   skills,

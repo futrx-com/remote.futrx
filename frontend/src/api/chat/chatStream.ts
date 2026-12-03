@@ -1,11 +1,11 @@
-import { ReconnectingJsonWebSocket } from "../../transport/reconnectingJsonSocket";
-import { webSocketUrl } from "../../transport/webSocketUrl";
-import type { ChatEvent } from "../../models/chat";
-import type { ChatStream, ChatStreamCallbacks } from "../../types/chatApi";
-import { WEB_SOCKET_ROUTES } from "../../config/routes";
-import { CHAT_STREAM_MESSAGE_TYPES } from "../../config/api";
-import type { ChatInteractionIntent } from "../../models/chatInteraction";
-import { chatInteractionService } from "../../services/chat/chatInteractionService.ts";
+import { ReconnectingJsonWebSocket } from "@/transport/reconnectingJsonSocket.ts";
+import { webSocketUrl } from "@/transport/webSocketUrl.ts";
+import type { ChatEvent } from "@/models/chat.ts";
+import type { ChatStream, ChatStreamCallbacks } from "@/types/chatApi.ts";
+import { WEB_SOCKET_ROUTES } from "@/config/routes.ts";
+import { CHAT_STREAM_MESSAGE_TYPES } from "@/config/api.ts";
+import type { ChatInteractionIntent } from "@/models/chatInteraction.ts";
+import { chatInteractionService } from "@/services/chat/chatInteractionService.ts";
 
 export function openChatStream(
   chatId: string,

@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { Loader } from "../../primitives/icons";
+import { Loader } from "@/ui/primitives/icons.tsx";
 
 export function SMTPTestPanel({
   defaultRecipient,

@@ -1,8 +1,8 @@
-import type { MediaViewerItem } from "../../../models/files";
-import { useMediaViewer } from "../../../state/hooks/chat/useMediaViewer";
-import { useDismissShortcut } from "../../../state/hooks/shared/useDismissShortcut.ts";
-import { Download, ExternalLink, X } from "../../primitives/icons";
-import { SafeArea } from "../../primitives/SafeArea";
+import type { MediaViewerItem } from "@/models/files.ts";
+import { useMediaViewer } from "@/state/hooks/chat/useMediaViewer.ts";
+import { useDismissShortcut } from "@/state/hooks/shared/useDismissShortcut.ts";
+import { Download, ExternalLink, X } from "@/ui/primitives/icons.tsx";
+import { SafeArea } from "@/ui/primitives/SafeArea.tsx";
 
 // Full-screen host for the in-app media viewer. Mounted once per chat view;
 // renders whatever mediaViewerStore currently holds. The SafeArea root keeps

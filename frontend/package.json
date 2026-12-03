@@ -7,9 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test",
-    "test:coverage": "node --experimental-strip-types --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=lcov.info",
-    "test:project-preview-urls": "node --experimental-strip-types --test tests/services/projects/projectPreviewUrlService.test.ts"
+    "test": "node --import ./tests/register-alias.mjs --experimental-strip-types --test",
+    "test:coverage": "node --import ./tests/register-alias.mjs --experimental-strip-types --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=lcov.info",
+    "test:project-preview-urls": "node --import ./tests/register-alias.mjs --experimental-strip-types --test tests/services/projects/projectPreviewUrlService.test.ts"
   },
   "dependencies": {
     "mermaid": "^12.2.0",

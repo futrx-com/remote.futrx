@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { RegisteredSkill } from "../../../models/skill";
-import { Code } from "../../primitives/icons";
+import type { RegisteredSkill } from "@/models/skill.ts";
+import { Code } from "@/ui/primitives/icons.tsx";
 
 const PALETTE_MAX_HEIGHT = 360;
 const PALETTE_GAP = 8;

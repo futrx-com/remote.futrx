@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { SearchFilters, SortId } from "../../src/models/search.ts";
-import { searchFilterService } from "../../src/services/workspace/searchFilterService.ts";
-import { createWorkspaceSearchSurface } from "../../src/app/workspaceSearch.ts";
-import type { SearchPreferences } from "../../src/port/workspaceSearch.ts";
+import type { SearchFilters, SortId } from "@/models/search.ts";
+import { searchFilterService } from "@/services/workspace/searchFilterService.ts";
+import { createWorkspaceSearchSurface } from "@/app/workspaceSearch.ts";
+import type { SearchPreferences } from "@/port/workspaceSearch.ts";
 
 /** A preferences boundary that records what it was asked to save. */
 function recordingPreferences(initial?: Partial<SearchFilters>): SearchPreferences & {

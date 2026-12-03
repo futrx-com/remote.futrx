@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileService } from "../../../src/services/files/fileService.ts";
+import { fileService } from "@/services/files/fileService.ts";
 
 test("viewableMediaKind mirrors the backend inline media set", () => {
   assert.equal(fileService.viewableMediaKind("shot.PNG"), "image");

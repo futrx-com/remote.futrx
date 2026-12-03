@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_SORT } from "../../../src/config/search.ts";
-import { searchFilterService } from "../../../src/services/workspace/searchFilterService.ts";
+import { DEFAULT_SORT } from "@/config/search.ts";
+import { searchFilterService } from "@/services/workspace/searchFilterService.ts";
 import {
   ephemeralSearchPreferenceService,
   searchPreferenceService,
-} from "../../../src/services/workspace/searchPreferenceService.ts";
+} from "@/services/workspace/searchPreferenceService.ts";
 
 test("the palette's filters never reach the sidebar's stored selection", () => {
   const store = new Map<string, string>();

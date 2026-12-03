@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
-import { skillApi } from "../../../api/agents/skillApi";
-import type { ChatProvider } from "../../../models/chat";
-import type { RegisteredSkill } from "../../../models/skill";
+import { skillApi } from "@/api/agents/skillApi.ts";
+import type { ChatProvider } from "@/models/chat.ts";
+import type { RegisteredSkill } from "@/models/skill.ts";
 
 export function useAvailableSkills(provider: ChatProvider, projectId?: string) {
   const [skills, setSkills] = useState<RegisteredSkill[]>([]);

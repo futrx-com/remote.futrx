@@ -4,9 +4,9 @@ import {
   PLAN_QUOTA_CLOCK_INTERVAL_MS,
   PLAN_QUOTA_POLL_INTERVAL_MS,
   PLAN_QUOTA_REQUEST_TIMEOUT_MS,
-} from "../../../../src/config/planQuota.ts";
-import type { AccountQuota } from "../../../../src/models/agentQuota.ts";
-import { startPlanQuotaUpdates } from "../../../../src/state/hooks/usage/planQuotaUpdates.ts";
+} from "@/config/planQuota.ts";
+import type { AccountQuota } from "@/models/agentQuota.ts";
+import { startPlanQuotaUpdates } from "@/state/hooks/usage/planQuotaUpdates.ts";
 
 const NOW = 1_787_500_000_000;
 

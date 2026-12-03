@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
-import type { AppApplication } from "../../../models/application";
-import type { ApplicationsController } from "./useApplications";
-import { prepareInstallRequest } from "../../../services/applications/prepareInstallRequest";
+import type { AppApplication } from "@/models/application.ts";
+import type { ApplicationsController } from "@/state/hooks/applications/useApplications.ts";
+import { prepareInstallRequest } from "@/services/applications/prepareInstallRequest.ts";
 
 export function useApplicationInstallForm(application: AppApplication, asksForPort: boolean, onInstall: ApplicationsController["install"]) {
   const [name, setName] = useState(application.name);

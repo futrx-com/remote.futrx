@@ -1,6 +1,6 @@
-import type { ReleaseNotesController } from "../../../state/hooks/server/useReleaseNotes";
-import { Markdown } from "../../chat/markdown/Markdown";
-import { Loader } from "../../primitives/icons";
+import type { ReleaseNotesController } from "@/state/hooks/server/useReleaseNotes.ts";
+import { Markdown } from "@/ui/chat/markdown/Markdown.tsx";
+import { Loader } from "@/ui/primitives/icons.tsx";
 
 export function ReleaseNotes({ tag, controller }: {
   tag: string;

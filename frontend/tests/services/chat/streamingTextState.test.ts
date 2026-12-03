@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { advanceStreamingTextState } from "../../../src/services/chat/streamingTextState.ts";
+import { advanceStreamingTextState } from "@/services/chat/streamingTextState.ts";
 
 test("keeps the first presentation mode while content begins and settles", () => {
   const started = advanceStreamingTextState(undefined, {

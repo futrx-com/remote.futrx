@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { RbacDefinition, RbacRole } from "../../../src/models/rbac.ts";
-import { permissionFormService } from "../../../src/services/permissions/permissionFormService.ts";
+import type { RbacDefinition, RbacRole } from "@/models/rbac.ts";
+import { permissionFormService } from "@/services/permissions/permissionFormService.ts";
 
 const definitions: RbacDefinition[] = [
   { key: "permissions.roles.manage", description: "d", scopes: ["platform"], baseline: "none", delegable: false },

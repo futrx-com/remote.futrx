@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { pushApi } from "../../../../src/api/pushApi.ts";
-import { PUSH_PRESENCE_HEARTBEAT_MS } from "../../../../src/config/push.ts";
-import type { PushPresencePayload } from "../../../../src/models/push.ts";
+import { pushApi } from "@/api/pushApi.ts";
+import { PUSH_PRESENCE_HEARTBEAT_MS } from "@/config/push.ts";
+import type { PushPresencePayload } from "@/models/push.ts";
 
-type PresenceStoreModule = typeof import("../../../../src/state/stores/push/pushPresenceStore.ts");
+type PresenceStoreModule = typeof import("@/state/stores/push/pushPresenceStore.ts");
 type Listener = () => void;
 
 interface PresenceCall {
@@ -21,9 +21,8 @@ interface RecordedInterval {
 
 /** Loads a fresh singleton so module-level timers and listeners cannot leak between cases. */
 async function loadPresenceStore(caseName: string): Promise<PresenceStoreModule> {
-  const url = new URL("../../../../src/state/stores/push/pushPresenceStore.ts", import.meta.url);
-  url.searchParams.set("case", caseName);
-  return (await import(url.href)) as PresenceStoreModule;
+  const modulePath = `@/state/stores/push/pushPresenceStore.ts?case=${encodeURIComponent(caseName)}`;
+  return (await import(modulePath)) as PresenceStoreModule;
 }
 
 function replaceGlobal(t: TestContext, key: "window" | "document" | "clearInterval", value: unknown) {

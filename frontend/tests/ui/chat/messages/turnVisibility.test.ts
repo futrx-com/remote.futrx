@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ChatMessageBlock } from "../../../../src/models/chatMessage.ts";
-import { hasVisibleAssistantContent, showTerminalTurnStatus, showTurnActivity } from "../../../../src/ui/chat/messages/turnVisibility.ts";
+import type { ChatMessageBlock } from "@/models/chatMessage.ts";
+import { hasVisibleAssistantContent, showTerminalTurnStatus, showTurnActivity } from "@/ui/chat/messages/turnVisibility.ts";
 
 const completed: ChatMessageBlock = { type: "assistant", parts: [], t: 1, isComplete: true };
 const running: ChatMessageBlock = { type: "assistant", parts: [

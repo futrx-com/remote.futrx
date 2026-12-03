@@ -8,6 +8,11 @@ import { FRONTEND_BUILD } from "./src/config/build";
 // Go's //go:embed public (inside backend/) picks it up at the next `go build`.
 export default defineConfig({
   plugins: [preact(), frontendBuildStamp()],
+  resolve: {
+    alias: {
+      "@": resolve(__dirname, "src"),
+    },
+  },
   build: {
     outDir: resolve(__dirname, "../backend/public"),
     emptyOutDir: true,

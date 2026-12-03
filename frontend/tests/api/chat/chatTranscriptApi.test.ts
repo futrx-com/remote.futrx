@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fetchFullTranscriptContent, fetchTranscript, searchTranscript } from "../../../src/api/chat/chatTranscriptApi.ts";
+import { fetchFullTranscriptContent, fetchTranscript, searchTranscript } from "@/api/chat/chatTranscriptApi.ts";
 
 test("fetches and flattens transcript turns without changing cursor metadata", async (t) => {
   const page = {

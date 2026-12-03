@@ -1,4 +1,4 @@
-import { requestJson } from "./apiRequest";
+import { requestJson } from "@/api/apiRequest.ts";
 import type {
   RbacAccountTarget,
   RbacAssignment,
@@ -10,8 +10,8 @@ import type {
   RbacDefinition,
   RbacRole,
   RbacRoleInput,
-} from "../models/rbac";
-import { API_ROUTES } from "../config/routes";
+} from "@/models/rbac.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 
 // Canonical administration contract: api/permissions.contract.md.
 export const permissionsApi = {

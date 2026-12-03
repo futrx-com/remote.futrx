@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
-import type { ChatSearchHit } from "../../api/chat/chatTranscriptApi";
-import type { MessageSearch } from "../../state/hooks/chat/useMessageSearch";
-import { MessageHitRow } from "../search/MessageHitRow";
+import type { ChatSearchHit } from "@/api/chat/chatTranscriptApi.ts";
+import type { MessageSearch } from "@/state/hooks/chat/useMessageSearch.ts";
+import { MessageHitRow } from "@/ui/search/MessageHitRow.tsx";
 
 /**
  * Messages matching the sidebar's search, across every chat. Choosing one

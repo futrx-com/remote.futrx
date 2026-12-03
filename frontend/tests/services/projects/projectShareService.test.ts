@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PROJECT_RESERVED_PREVIEW_PORTS } from "../../../src/config/project.ts";
-import type { ContainerApp, ProjectShare } from "../../../src/models/project.ts";
-import { projectShareService } from "../../../src/services/projects/projectShareService.ts";
+import { PROJECT_RESERVED_PREVIEW_PORTS } from "@/config/project.ts";
+import type { ContainerApp, ProjectShare } from "@/models/project.ts";
+import { projectShareService } from "@/services/projects/projectShareService.ts";
 
 const now = Date.UTC(2026, 2, 1, 12, 0, 0);
 const hour = 60 * 60 * 1000;

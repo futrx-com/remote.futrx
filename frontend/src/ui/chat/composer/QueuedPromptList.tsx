@@ -1,5 +1,5 @@
-import type { QueuedPrompt } from "../../../models/chat";
-import { X } from "../../primitives/icons";
+import type { QueuedPrompt } from "@/models/chat.ts";
+import { X } from "@/ui/primitives/icons.tsx";
 
 export function QueuedPromptList({
   queuedPrompts,

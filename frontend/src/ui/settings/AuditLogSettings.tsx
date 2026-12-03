@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import type { AuditEntry, AuditFilters } from "../../models/audit";
-import { AlertCircle, Check, Download, Loader, RotateCcw, X } from "../primitives/icons";
+import type { AuditEntry, AuditFilters } from "@/models/audit.ts";
+import { AlertCircle, Check, Download, Loader, RotateCcw, X } from "@/ui/primitives/icons.tsx";
 
 // AuditLogSettings is the admin read view over the append-only trail. It is
 // presentational: filtering and paging happen on the server, so this component

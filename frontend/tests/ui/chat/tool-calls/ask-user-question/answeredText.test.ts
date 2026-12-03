@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { answeredText } from "../../../../../src/ui/chat/tool-calls/ask-user-question/answeredText.ts";
+import { answeredText } from "@/ui/chat/tool-calls/ask-user-question/answeredText.ts";
 
 test("parses each question with its answer", () => {
   assert.deepEqual(

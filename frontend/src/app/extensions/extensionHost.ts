@@ -1,15 +1,15 @@
-import { applicationsApi } from "../../api/applicationsApi.ts";
-import { API_ROUTES } from "../../config/routes.ts";
-import type { AppApplication, AppUIExtension } from "../../models/application";
+import { applicationsApi } from "@/api/applicationsApi.ts";
+import { API_ROUTES } from "@/config/routes.ts";
+import type { AppApplication, AppUIExtension } from "@/models/application.ts";
 import type {
   ExtensionApi,
   ExtensionRegistry,
   ExtensionVisibility,
-} from "../../models/extension";
-import { extensionEventService } from "../../services/extensions/extensionEventService.ts";
-import { fileOpenerStore } from "../../state/stores/files/fileOpenerStore.ts";
-import { extensionRegistry } from "../../state/stores/extensions/extensionStore.ts";
-import { createExtensionApi } from "./extensionApi.ts";
+} from "@/models/extension.ts";
+import { extensionEventService } from "@/services/extensions/extensionEventService.ts";
+import { fileOpenerStore } from "@/state/stores/files/fileOpenerStore.ts";
+import { extensionRegistry } from "@/state/stores/extensions/extensionStore.ts";
+import { createExtensionApi } from "@/app/extensions/extensionApi.ts";
 
 type EntryModule = {
   default?: (api: ExtensionApi) => unknown;

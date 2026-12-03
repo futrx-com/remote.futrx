@@ -1,14 +1,14 @@
 import type { RefObject } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { CHAT_BLOCK_TIME_ATTRIBUTE } from "../../../config/chat.ts";
-import type { ChatStatus } from "../../../models/chat";
-import type { ChatMessageBlock, HydratedTextPart } from "../../../models/chatMessage";
-import { MessageBlock } from "./MessageBlock";
-import { MessageSkeleton } from "./MessageSkeleton";
-import { ThreadEmptyState } from "./ThreadEmptyState";
-import { TurnActivity } from "./TurnActivity";
-import { showTurnActivity } from "./turnVisibility";
-import type { ChatInteractionResponder } from "../../../types/chatApi";
+import { CHAT_BLOCK_TIME_ATTRIBUTE } from "@/config/chat.ts";
+import type { ChatStatus } from "@/models/chat.ts";
+import type { ChatMessageBlock, HydratedTextPart } from "@/models/chatMessage.ts";
+import { MessageBlock } from "@/ui/chat/messages/MessageBlock.tsx";
+import { MessageSkeleton } from "@/ui/chat/messages/MessageSkeleton.tsx";
+import { ThreadEmptyState } from "@/ui/chat/messages/ThreadEmptyState.tsx";
+import { TurnActivity } from "@/ui/chat/messages/TurnActivity.tsx";
+import { showTurnActivity } from "@/ui/chat/messages/turnVisibility.ts";
+import type { ChatInteractionResponder } from "@/types/chatApi.ts";
 
 const INITIAL_VISIBLE_BLOCKS = 80;
 const LOAD_MORE_BLOCKS = 80;

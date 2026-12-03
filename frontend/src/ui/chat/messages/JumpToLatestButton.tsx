@@ -1,4 +1,4 @@
-import { ArrowDown } from "../../primitives/icons";
+import { ArrowDown } from "@/ui/primitives/icons.tsx";
 
 export function JumpToLatestButton({ onClick }: { onClick: () => void }) {
   return (

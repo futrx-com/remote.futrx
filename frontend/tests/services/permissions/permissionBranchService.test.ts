@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { RbacDefinition } from "../../../src/models/rbac.ts";
-import { permissionFormService } from "../../../src/services/permissions/permissionFormService.ts";
-import { permissionBranchService } from "../../../src/services/permissions/permissionBranchService.ts";
+import type { RbacDefinition } from "@/models/rbac.ts";
+import { permissionFormService } from "@/services/permissions/permissionFormService.ts";
+import { permissionBranchService } from "@/services/permissions/permissionBranchService.ts";
 
 const def = (key: string, delegable: boolean): RbacDefinition => ({
   key, description: "d", scopes: ["platform"], baseline: "none", delegable,

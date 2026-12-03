@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   NO_DISMISS_CLAIM,
   dismissStackService,
-} from "../../../src/services/platform/dismissStackService.ts";
+} from "@/services/platform/dismissStackService.ts";
 
 /**
  * The service is a single instance, so each test releases what it took. A

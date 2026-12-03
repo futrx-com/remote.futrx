@@ -1,6 +1,6 @@
-import { requestJson } from "../apiRequest.ts";
-import { API_ROUTES } from "../../config/routes.ts";
-import type { AgentCapabilitiesCatalog } from "../../models/agentCapabilities";
+import { requestJson } from "@/api/apiRequest.ts";
+import { API_ROUTES } from "@/config/routes.ts";
+import type { AgentCapabilitiesCatalog } from "@/models/agentCapabilities.ts";
 
 export const capabilitiesApi = {
   list: (projectId?: string, options: { refresh?: boolean } = {}) => {

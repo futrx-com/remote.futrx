@@ -1,12 +1,12 @@
-import type { ChatProvider, SelectedSkill } from "../../../models/chat";
-import type { RegisteredSkill } from "../../../models/skill";
-import type { AgentAuthProvider } from "../../../models/auth";
+import type { ChatProvider, SelectedSkill } from "@/models/chat.ts";
+import type { RegisteredSkill } from "@/models/skill.ts";
+import type { AgentAuthProvider } from "@/models/auth.ts";
 import type {
   ComposerModelOption,
   ComposerProviderOption,
-} from "../../../models/agentCapabilities";
-import { ComposerAgentPicker } from "./ComposerAgentPicker";
-import { SkillPicker } from "./SkillPicker";
+} from "@/models/agentCapabilities.ts";
+import { ComposerAgentPicker } from "@/ui/chat/composer/ComposerAgentPicker.tsx";
+import { SkillPicker } from "@/ui/chat/composer/SkillPicker.tsx";
 
 export function ComposerAgentControls({
   projectId,

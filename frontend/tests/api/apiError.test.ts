@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ApiError, isDefinitiveRejection } from "../../src/api/apiError.ts";
+import { ApiError, isDefinitiveRejection } from "@/api/apiError.ts";
 
 test("a server rejection carries its message and status", () => {
   const rejection = new ApiError("too many push subscriptions for this user", 409);

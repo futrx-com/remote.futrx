@@ -1,5 +1,5 @@
 import { useCallback } from "preact/hooks";
-import { shortcutService } from "../../../services/platform/shortcutService.ts";
+import { shortcutService } from "@/services/platform/shortcutService.ts";
 
 /**
  * Bind bare Escape to an element's keydown handler. The caller decides what

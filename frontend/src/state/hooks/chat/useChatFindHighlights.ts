@@ -1,9 +1,9 @@
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import type { ConversationSearchHit } from "../../../api/chat/chatTranscriptApi";
-import { CHAT_BLOCK_TIME_ATTRIBUTE, CHAT_FIND_SKIP_SELECTOR } from "../../../config/chat.ts";
-import { chatFindHighlightService } from "../../../services/chat/chatFindHighlightService.ts";
-import { domTextSearchService } from "../../../services/platform/domTextSearchService.ts";
+import type { ConversationSearchHit } from "@/api/chat/chatTranscriptApi.ts";
+import { CHAT_BLOCK_TIME_ATTRIBUTE, CHAT_FIND_SKIP_SELECTOR } from "@/config/chat.ts";
+import { chatFindHighlightService } from "@/services/chat/chatFindHighlightService.ts";
+import { domTextSearchService } from "@/services/platform/domTextSearchService.ts";
 
 /** Frames to wait for a jumped-to message to render before giving up. */
 const JUMP_RENDER_FRAMES = 60;

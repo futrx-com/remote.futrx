@@ -1,5 +1,5 @@
-import { requestJson } from "./apiRequest.ts";
-import { API_ROUTES } from "../config/routes.ts";
+import { requestJson } from "@/api/apiRequest.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 import type {
   AppCredentials,
   AppApplication,
@@ -9,7 +9,7 @@ import type {
   AppPackage,
   AppPackageInstall,
   AppUIExtension,
-} from "../models/application";
+} from "@/models/application.ts";
 
 // Global (server-wide) application management. Catalog is shared by the
 // project-scoped UI too.

@@ -1,8 +1,8 @@
 import { useMemo } from "preact/hooks";
-import { RotateCcw } from "../../primitives/icons";
-import { chatAttachmentService } from "../../../services/chat/chatAttachmentService.ts";
-import { getTextAlignClass, getTextDirection } from "../markdown/bidi";
-import { AttachmentPreviews } from "./AttachmentPreviews";
+import { RotateCcw } from "@/ui/primitives/icons.tsx";
+import { chatAttachmentService } from "@/services/chat/chatAttachmentService.ts";
+import { getTextAlignClass, getTextDirection } from "@/ui/chat/markdown/bidi.ts";
+import { AttachmentPreviews } from "@/ui/chat/messages/AttachmentPreviews.tsx";
 
 export function UserMessage({
   text,

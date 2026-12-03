@@ -1,4 +1,4 @@
-import type { AppApplication, AppInstallRequest } from "../../models/application";
+import type { AppApplication, AppInstallRequest } from "@/models/application.ts";
 
 export function prepareInstallRequest(
   application: AppApplication,

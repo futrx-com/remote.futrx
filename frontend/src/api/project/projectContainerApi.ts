@@ -1,13 +1,13 @@
-import { requestJson } from "../apiRequest";
+import { requestJson } from "@/api/apiRequest.ts";
 import type {
   ContainerLimits,
   ProjectMeta,
-} from "../../models/project";
-import { API_ROUTES } from "../../config/routes";
+} from "@/models/project.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 import {
   normalizeProjectContainerInfo,
   type ProjectContainerInfoPayload,
-} from "./projectContainerInfo.ts";
+} from "@/api/project/projectContainerInfo.ts";
 
 export const projectContainerApi = {
   start: (id: string) =>

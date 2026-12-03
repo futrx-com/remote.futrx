@@ -1,4 +1,4 @@
-import type { WebSocketConnectionOptions } from "../types/transport";
+import type { WebSocketConnectionOptions } from "@/types/transport.ts";
 
 export class WebSocketConnection {
   readonly #socket: WebSocket;

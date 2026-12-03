@@ -1,8 +1,8 @@
-import { useEmailSettingsController } from "../../../state/hooks/server/useEmailSettingsController";
-import { Check, Loader, Mail } from "../../primitives/icons";
-import { EmailProviderSelector } from "./EmailProviderSelector";
-import { SMTPConnectionFields } from "./SMTPConnectionFields";
-import { SMTPTestPanel } from "./SMTPTestPanel";
+import { useEmailSettingsController } from "@/state/hooks/server/useEmailSettingsController.ts";
+import { Check, Loader, Mail } from "@/ui/primitives/icons.tsx";
+import { EmailProviderSelector } from "@/ui/settings/email/EmailProviderSelector.tsx";
+import { SMTPConnectionFields } from "@/ui/settings/email/SMTPConnectionFields.tsx";
+import { SMTPTestPanel } from "@/ui/settings/email/SMTPTestPanel.tsx";
 
 export function EmailSettings({ defaultRecipient }: { defaultRecipient: string }) {
   const {

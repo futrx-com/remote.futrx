@@ -1,4 +1,4 @@
-import { Check } from "../../../primitives/icons";
+import { Check } from "@/ui/primitives/icons.tsx";
 
 export function OtherAnswerOption({
   active,

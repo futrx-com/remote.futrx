@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getTextDirection, getTextAlignClass, isRtlText, hasLtrText, splitBidiSegments } from "../../../../src/ui/chat/markdown/bidi.ts";
-import { parseMarkdown } from "../../../../src/ui/chat/markdown/blockParser.ts";
+import { getTextDirection, getTextAlignClass, isRtlText, hasLtrText, splitBidiSegments } from "@/ui/chat/markdown/bidi.ts";
+import { parseMarkdown } from "@/ui/chat/markdown/blockParser.ts";
 
 test("Case 1: Arabic only", () => {
   const text = "هذا نص عربي بالكامل.";

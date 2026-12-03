@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { AlertCircle, ChevronDown, ChevronRight, Loader } from "../../primitives/icons";
+import { AlertCircle, ChevronDown, ChevronRight, Loader } from "@/ui/primitives/icons.tsx";
 
 export function ToolShell({
   icon,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { AgentCapabilitiesCatalog } from "../../../../src/models/agentCapabilities.ts";
-import { agentCapabilityState } from "../../../../src/state/hooks/chat/agentCapabilityState.ts";
+import type { AgentCapabilitiesCatalog } from "@/models/agentCapabilities.ts";
+import { agentCapabilityState } from "@/state/hooks/chat/agentCapabilityState.ts";
 
 const catalog: AgentCapabilitiesCatalog = {
   providers: [{

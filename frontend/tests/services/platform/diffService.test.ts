@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { diffService } from "../../../src/services/platform/diffService.ts";
+import { diffService } from "@/services/platform/diffService.ts";
 
 test("lines pairs a replacement and merges the runs around it", () => {
   assert.deepEqual(diffService.lines("a\nb\nc\n", "a\nx\nc\n"), [

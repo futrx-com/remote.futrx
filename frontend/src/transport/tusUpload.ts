@@ -2,8 +2,8 @@ import * as tus from "tus-js-client";
 import type {
   ResumableUploadHandle,
   ResumableUploadOptions,
-} from "../types/transport";
-import { RESUMABLE_UPLOAD_CONFIG } from "../config/transport";
+} from "@/types/transport.ts";
+import { RESUMABLE_UPLOAD_CONFIG } from "@/config/transport.ts";
 
 /**
  * Start a resumable upload. Connection drops are retried automatically and

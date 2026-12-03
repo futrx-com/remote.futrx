@@ -1,12 +1,12 @@
-import { requestJson } from "./apiRequest";
-import { projectAccessApi } from "./project/projectAccessApi";
-import { projectAppsApi } from "./project/projectAppsApi";
-import { projectApplicationsApi } from "./project/projectApplicationsApi";
-import { projectContainerApi } from "./project/projectContainerApi";
-import { projectSecretsApi } from "./project/projectSecretsApi";
-import { projectSharesApi } from "./project/projectSharesApi";
-import type { ProjectMeta } from "../models/project";
-import { API_ROUTES } from "../config/routes";
+import { requestJson } from "@/api/apiRequest.ts";
+import { projectAccessApi } from "@/api/project/projectAccessApi.ts";
+import { projectAppsApi } from "@/api/project/projectAppsApi.ts";
+import { projectApplicationsApi } from "@/api/project/projectApplicationsApi.ts";
+import { projectContainerApi } from "@/api/project/projectContainerApi.ts";
+import { projectSecretsApi } from "@/api/project/projectSecretsApi.ts";
+import { projectSharesApi } from "@/api/project/projectSharesApi.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 
 export const projectApi = {
   list: () => requestJson<ProjectMeta[]>("GET", API_ROUTES.projects.collection),

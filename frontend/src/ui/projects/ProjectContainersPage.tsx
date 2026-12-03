@@ -1,25 +1,25 @@
-import { useEffectivePermissions } from "../../state/hooks/permissions/useEffectivePermissions";
-import { ExtensionSlot } from "../primitives/ExtensionSlot";
-import { EXTENSION_SLOTS } from "../../config/extensions";
+import { useEffectivePermissions } from "@/state/hooks/permissions/useEffectivePermissions.ts";
+import { ExtensionSlot } from "@/ui/primitives/ExtensionSlot.tsx";
+import { EXTENSION_SLOTS } from "@/config/extensions.ts";
 import type { ComponentChildren, ComponentType } from "preact";
 import { useCallback, useState } from "preact/hooks";
-import { projectShareService } from "../../services/projects/projectShareService";
-import { Empty } from "./project-containers/ProjectContainerPrimitives";
-import { ProjectActions } from "./project-containers/ProjectActions";
+import { projectShareService } from "@/services/projects/projectShareService.ts";
+import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
+import { ProjectActions } from "@/ui/projects/project-containers/ProjectActions.tsx";
 import {
   ContainerStateBadge,
   ProjectInfoSection,
-} from "./project-containers/ProjectInfoSection";
+} from "@/ui/projects/project-containers/ProjectInfoSection.tsx";
 import {
   ProjectSecretsSection,
   type SecretDraft,
-} from "./project-containers/ProjectSecretsSection";
-import { ProjectPreviewSharesSection } from "./project-containers/ProjectPreviewSharesSection";
-import { ProjectSharingSection } from "./project-containers/ProjectSharingSection";
-import { ProjectResourceLimits } from "./project-containers/ProjectResourceLimits";
-import { ProjectNameSettings } from "./project-containers/ProjectNameSettings";
-import { ProjectUsageLine } from "./project-containers/ProjectUsageLine";
-import { formatRelativeTime as fmtRelative } from "./project-containers/projectContainerFormat";
+} from "@/ui/projects/project-containers/ProjectSecretsSection.tsx";
+import { ProjectPreviewSharesSection } from "@/ui/projects/project-containers/ProjectPreviewSharesSection.tsx";
+import { ProjectSharingSection } from "@/ui/projects/project-containers/ProjectSharingSection.tsx";
+import { ProjectResourceLimits } from "@/ui/projects/project-containers/ProjectResourceLimits.tsx";
+import { ProjectNameSettings } from "@/ui/projects/project-containers/ProjectNameSettings.tsx";
+import { ProjectUsageLine } from "@/ui/projects/project-containers/ProjectUsageLine.tsx";
+import { formatRelativeTime as fmtRelative } from "@/ui/projects/project-containers/projectContainerFormat.ts";
 import type {
   AccessRecord,
   ContainerLimits,
@@ -29,10 +29,10 @@ import type {
   ProjectMeta,
   SecretsRecord,
   SharesRecord,
-} from "../../models/project";
-import type { UsageSummary } from "../../models/usage";
-import { ApplicationsSection } from "../applications/ApplicationsSection";
-import type { ApplicationsController } from "../../state/hooks/applications/useApplications";
+} from "@/models/project.ts";
+import type { UsageSummary } from "@/models/usage.ts";
+import { ApplicationsSection } from "@/ui/applications/ApplicationsSection.tsx";
+import type { ApplicationsController } from "@/state/hooks/applications/useApplications.ts";
 import {
   ChevronLeft,
   ExternalLink,
@@ -45,8 +45,8 @@ import {
   Server,
   Settings,
   Users,
-} from "../primitives/icons";
-import { useConfirm } from "../../state/context/ConfirmContext";
+} from "@/ui/primitives/icons.tsx";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
 
 export type ProjectSettingsTab = "info" | "settings" | "secrets" | "applications" | "sharing";
 

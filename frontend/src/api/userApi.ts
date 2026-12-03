@@ -1,6 +1,6 @@
-import { requestJson } from "./apiRequest";
-import type { User, UserRole } from "../models/user";
-import { API_ROUTES } from "../config/routes";
+import { requestJson } from "@/api/apiRequest.ts";
+import type { User, UserRole } from "@/models/user.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 
 export const userApi = {
   list: () => requestJson<User[]>("GET", API_ROUTES.users.collection),

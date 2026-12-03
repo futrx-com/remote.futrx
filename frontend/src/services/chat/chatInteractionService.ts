@@ -1,7 +1,7 @@
 import type {
   ChatInteractionIntent,
   ChatInteractionWireResponse,
-} from "../../models/chatInteraction";
+} from "@/models/chatInteraction.ts";
 
 class ChatInteractionService {
   private readonly legacyApprovalMethods = new Set([

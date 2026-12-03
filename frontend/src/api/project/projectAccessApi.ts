@@ -1,5 +1,5 @@
-import { requestJson } from "../apiRequest";
-import { API_ROUTES } from "../../config/routes";
+import { requestJson } from "@/api/apiRequest.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 
 export const projectAccessApi = {
   listAccess: (id: string) =>

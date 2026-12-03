@@ -1,10 +1,10 @@
 import { useState } from "preact/hooks";
-import type { RbacDefinition, RbacRole, RbacRoleInput, RbacRoleRule } from "../../../models/rbac";
-import { usePermissionEditor } from "../../../state/hooks/permissions/usePermissionEditor";
-import { Loader } from "../../primitives/icons";
-import { BranchConfigurator } from "./BranchConfigurator";
-import { BranchOverviewCard } from "./BranchOverviewCard";
-import { PermissionModalShell } from "./PermissionModalShell";
+import type { RbacDefinition, RbacRole, RbacRoleInput, RbacRoleRule } from "@/models/rbac.ts";
+import { usePermissionEditor } from "@/state/hooks/permissions/usePermissionEditor.ts";
+import { Loader } from "@/ui/primitives/icons.tsx";
+import { BranchConfigurator } from "@/ui/settings/permissions/BranchConfigurator.tsx";
+import { BranchOverviewCard } from "@/ui/settings/permissions/BranchOverviewCard.tsx";
+import { PermissionModalShell } from "@/ui/settings/permissions/PermissionModalShell.tsx";
 
 const FIELD_CLASS =
   "theme-submenu-surface w-full rounded-[9px] border border-line-strong bg-raised px-3 py-2.5 text-sm text-ink-100 outline-none transition-[border-color,box-shadow] duration-150";

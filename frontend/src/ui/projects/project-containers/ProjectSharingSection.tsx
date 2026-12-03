@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
-import type { AccessRecord } from "../../../models/project";
-import { useConfirm } from "../../../state/context/ConfirmContext";
-import { AlertCircle, X } from "../../primitives/icons";
-import { Empty, Loading } from "./ProjectContainerPrimitives";
+import type { AccessRecord } from "@/models/project.ts";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
+import { AlertCircle, X } from "@/ui/primitives/icons.tsx";
+import { Empty, Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 
 export function ProjectSharingSection({
   record,

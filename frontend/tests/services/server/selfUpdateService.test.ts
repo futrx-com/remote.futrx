@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SELF_UPDATE_CHECK_INTERVAL_MS } from "../../../src/config/server.ts";
-import type { SelfUpdateStatus } from "../../../src/models/selfUpdate.ts";
-import { selfUpdateService } from "../../../src/services/server/selfUpdateService.ts";
+import { SELF_UPDATE_CHECK_INTERVAL_MS } from "@/config/server.ts";
+import type { SelfUpdateStatus } from "@/models/selfUpdate.ts";
+import { selfUpdateService } from "@/services/server/selfUpdateService.ts";
 
 const available: SelfUpdateStatus = {
   currentVersion: "0.25.0",

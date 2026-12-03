@@ -1,6 +1,6 @@
-import type { UsageSummary } from "../../../models/usage";
-import { usageFormatService } from "../../../services/usage/usageFormatService.ts";
-import { Activity } from "../../primitives/icons";
+import type { UsageSummary } from "@/models/usage.ts";
+import { usageFormatService } from "@/services/usage/usageFormatService.ts";
+import { Activity } from "@/ui/primitives/icons.tsx";
 
 /**
  * Month-to-date token usage for one project, shown under the project header.

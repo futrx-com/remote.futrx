@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseMarkdown, parseStreamingMarkdown } from "../../../../src/ui/chat/markdown/blockParser.ts";
+import { parseMarkdown, parseStreamingMarkdown } from "@/ui/chat/markdown/blockParser.ts";
 
 test("holds an unfinished paragraph until its Markdown and inline syntax are complete", () => {
   assert.deepEqual(parseStreamingMarkdown("A **bold"), []);

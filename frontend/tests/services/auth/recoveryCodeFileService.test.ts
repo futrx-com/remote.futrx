@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { recoveryCodeFileService } from "../../../src/services/auth/recoveryCodeFileService.ts";
+import { recoveryCodeFileService } from "@/services/auth/recoveryCodeFileService.ts";
 
 const codes = ["ABCD-EFGH-JKMN", "PQRS-TUVW-XYZ2", "3456-789A-BCDE"];
 const generatedAt = new Date(2026, 8, 4);

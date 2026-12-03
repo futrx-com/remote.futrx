@@ -1,7 +1,7 @@
-import type { SearchHit } from "../../models/search";
-import { useRelativeTime } from "../../state/hooks/shared/useRelativeTime.ts";
-import { HighlightedText } from "../primitives/HighlightedText";
-import { CornerDownLeft, Folder, Loader, MessageSquare } from "../primitives/icons";
+import type { SearchHit } from "@/models/search.ts";
+import { useRelativeTime } from "@/state/hooks/shared/useRelativeTime.ts";
+import { HighlightedText } from "@/ui/primitives/HighlightedText.tsx";
+import { CornerDownLeft, Folder, Loader, MessageSquare } from "@/ui/primitives/icons.tsx";
 
 /**
  * One ranked result in the palette. The sidebar's `SearchResultRow` shows the

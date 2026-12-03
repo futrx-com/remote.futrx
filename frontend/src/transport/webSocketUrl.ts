@@ -1,4 +1,4 @@
-import { WEB_SOCKET_PROTOCOLS } from "../config/transport";
+import { WEB_SOCKET_PROTOCOLS } from "@/config/transport.ts";
 
 export function webSocketUrl(path: `/${string}`): string {
   const protocol = location.protocol === "https:"

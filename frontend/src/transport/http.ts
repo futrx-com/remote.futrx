@@ -1,8 +1,8 @@
-import type { HttpMethod } from "../types/transport";
+import type { HttpMethod } from "@/types/transport.ts";
 import {
   DEFAULT_HTTP_CREDENTIALS,
   HTTP_JSON_CONTENT_TYPE,
-} from "../config/transport.ts";
+} from "@/config/transport.ts";
 
 export async function sendHttpRequest(
   method: HttpMethod,

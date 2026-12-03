@@ -1,5 +1,5 @@
-import { SELF_UPDATE_CHECK_INTERVAL_MS } from "../../config/server.ts";
-import type { SelfUpdateStatus } from "../../models/selfUpdate";
+import { SELF_UPDATE_CHECK_INTERVAL_MS } from "@/config/server.ts";
+import type { SelfUpdateStatus } from "@/models/selfUpdate.ts";
 
 class SelfUpdateService {
   availableTag(status: SelfUpdateStatus | null): string | null {

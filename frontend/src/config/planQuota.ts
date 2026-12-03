@@ -1,4 +1,4 @@
-import type { PlanQuotaPresentation, QuotaTone } from "../models/planQuota";
+import type { PlanQuotaPresentation, QuotaTone } from "@/models/planQuota.ts";
 
 /** Visual urgency thresholds for reported subscription-plan usage. */
 export const PLAN_QUOTA_WARNING_PERCENT = 70;

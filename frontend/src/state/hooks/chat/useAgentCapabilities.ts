@@ -3,8 +3,8 @@ import { useCallback, useEffect } from "preact/hooks";
 import {
   agentCapabilityCatalogStore,
   selectAgentCapabilityCatalog,
-} from "../../stores/agents/agentCapabilityCatalogStore";
-import { useAuthContext } from "../../context/AuthContext";
+} from "@/state/stores/agents/agentCapabilityCatalogStore.ts";
+import { useAuthContext } from "@/state/context/AuthContext.tsx";
 
 export function useAgentCapabilities(projectId?: string) {
   const { auth } = useAuthContext();

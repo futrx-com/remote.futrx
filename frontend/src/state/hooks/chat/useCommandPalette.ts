@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { ChatProvider } from "../../../models/chat";
-import type { RegisteredSkill } from "../../../models/skill";
-import { commandPaletteState } from "./commandPaletteState";
-import { useAvailableSkills } from "./useAvailableSkills";
+import type { ChatProvider } from "@/models/chat.ts";
+import type { RegisteredSkill } from "@/models/skill.ts";
+import { commandPaletteState } from "@/state/hooks/chat/commandPaletteState.ts";
+import { useAvailableSkills } from "@/state/hooks/chat/useAvailableSkills.ts";
 
 export function useCommandPalette({
   provider,

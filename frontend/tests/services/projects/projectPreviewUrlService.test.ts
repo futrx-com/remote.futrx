@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { projectPreviewUrlService } from "../../../src/services/projects/projectPreviewUrlService.ts";
+import { projectPreviewUrlService } from "@/services/projects/projectPreviewUrlService.ts";
 
 const publicHostname = "remote.example.com";
 

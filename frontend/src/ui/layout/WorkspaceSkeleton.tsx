@@ -1,9 +1,9 @@
-import { sidebarPreferenceService } from "../../services/workspace/sidebarPreferenceService.ts";
-import { ChatSkeleton } from "../chat/ChatSkeleton";
-import { ChevronLeft, ChevronRight, LogOut, Plus, Search, Settings } from "../primitives/icons";
-import { Skeleton } from "../primitives/Skeleton";
-import { SidebarSkeleton } from "../sidebar/SidebarSkeleton";
-import { AppShell } from "./AppShell";
+import { sidebarPreferenceService } from "@/services/workspace/sidebarPreferenceService.ts";
+import { ChatSkeleton } from "@/ui/chat/ChatSkeleton.tsx";
+import { ChevronLeft, ChevronRight, LogOut, Plus, Search, Settings } from "@/ui/primitives/icons.tsx";
+import { Skeleton } from "@/ui/primitives/Skeleton.tsx";
+import { SidebarSkeleton } from "@/ui/sidebar/SidebarSkeleton.tsx";
+import { AppShell } from "@/ui/layout/AppShell.tsx";
 
 /**
  * The whole workspace in outline, for the stretch before WorkspaceProvider can

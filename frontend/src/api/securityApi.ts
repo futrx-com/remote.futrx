@@ -1,10 +1,10 @@
-import { requestJson } from "./apiRequest";
+import { requestJson } from "@/api/apiRequest.ts";
 import type {
   SecurityPreferencesInput,
   SecuritySettings,
   TwoFactorEnrollment,
-} from "../models/security";
-import { API_ROUTES } from "../config/routes";
+} from "@/models/security.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 
 export const securityApi = {
   fetchSettings: () => requestJson<SecuritySettings>("GET", API_ROUTES.security.summary),

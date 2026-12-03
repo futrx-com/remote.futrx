@@ -1,7 +1,7 @@
-import type { RecoveryCodeFileFormat } from "../../../services/auth/recoveryCodeFileService";
-import { recoveryCodeFileService } from "../../../services/auth/recoveryCodeFileService";
-import { fileDownloadService } from "../../../services/platform/fileDownloadService";
-import { Download, FileText } from "../../primitives/icons";
+import type { RecoveryCodeFileFormat } from "@/services/auth/recoveryCodeFileService.ts";
+import { recoveryCodeFileService } from "@/services/auth/recoveryCodeFileService.ts";
+import { fileDownloadService } from "@/services/platform/fileDownloadService.ts";
+import { Download, FileText } from "@/ui/primitives/icons.tsx";
 
 export function TwoFactorRecoveryCodes({
   codes,

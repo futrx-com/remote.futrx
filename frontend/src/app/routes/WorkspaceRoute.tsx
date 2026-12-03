@@ -1,8 +1,8 @@
-import { WorkspaceProvider } from "../../state/context/WorkspaceContext";
-import { useExtensions } from "../extensions/useExtensions";
-import { WorkspaceContainer } from "../containers/WorkspaceContainer";
-import { WorkspaceSearchContext } from "../../state/context/WorkspaceSearchContext";
-import { workspaceSearchSurfaces } from "../workspaceSearch";
+import { WorkspaceProvider } from "@/state/context/WorkspaceContext.tsx";
+import { useExtensions } from "@/app/extensions/useExtensions.ts";
+import { WorkspaceContainer } from "@/app/containers/WorkspaceContainer.tsx";
+import { WorkspaceSearchContext } from "@/state/context/WorkspaceSearchContext.ts";
+import { workspaceSearchSurfaces } from "@/app/workspaceSearch.ts";
 
 export function WorkspaceRoute({ enabled }: { enabled: boolean }) {
   useExtensions(enabled);

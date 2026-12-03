@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DAY_MS } from "../../../src/config/time.ts";
-import { usageRangeService } from "../../../src/services/usage/usageRangeService.ts";
+import { DAY_MS } from "@/config/time.ts";
+import { usageRangeService } from "@/services/usage/usageRangeService.ts";
 
 const NOW = Date.parse("2026-08-17T15:42:11.000Z");
 

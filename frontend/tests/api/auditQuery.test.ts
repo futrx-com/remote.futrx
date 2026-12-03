@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { AuditFilters } from "../../src/models/audit.ts";
-import { auditQuery } from "../../src/api/auditQuery.ts";
+import type { AuditFilters } from "@/models/audit.ts";
+import { auditQuery } from "@/api/auditQuery.ts";
 
 const noFilters: AuditFilters = { actor: "", action: "", from: "", to: "" };
 

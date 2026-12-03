@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { smtpSettingsForm } from "../../../../src/models/email/application/smtpSettingsForm.ts";
+import { smtpSettingsForm } from "@/models/email/application/smtpSettingsForm.ts";
 
 function gmailInput(overrides: Partial<Parameters<typeof smtpSettingsForm.prepareSubmission>[0]> = {}) {
   return {

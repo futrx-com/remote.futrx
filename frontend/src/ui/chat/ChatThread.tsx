@@ -1,13 +1,13 @@
 import type { ComponentChildren, RefObject } from "preact";
-import type { ChatMeta, ChatStatus } from "../../models/chat";
-import type { ChatMessageBlock, HydratedTextPart } from "../../models/chatMessage";
-import type { ChatFind } from "../../state/hooks/chat/useChatFind";
-import { ChatComposer, type ChatComposerProps } from "./composer/ChatComposer";
-import { ChatFindBar } from "./find/ChatFindBar";
-import { JumpToLatestButton } from "./messages/JumpToLatestButton";
-import { MessageList } from "./messages/MessageList";
-import { ThreadHeader } from "./header/ThreadHeader";
-import type { ChatInteractionResponder } from "../../types/chatApi";
+import type { ChatMeta, ChatStatus } from "@/models/chat.ts";
+import type { ChatMessageBlock, HydratedTextPart } from "@/models/chatMessage.ts";
+import type { ChatFind } from "@/state/hooks/chat/useChatFind.ts";
+import { ChatComposer, type ChatComposerProps } from "@/ui/chat/composer/ChatComposer.tsx";
+import { ChatFindBar } from "@/ui/chat/find/ChatFindBar.tsx";
+import { JumpToLatestButton } from "@/ui/chat/messages/JumpToLatestButton.tsx";
+import { MessageList } from "@/ui/chat/messages/MessageList.tsx";
+import { ThreadHeader } from "@/ui/chat/header/ThreadHeader.tsx";
+import type { ChatInteractionResponder } from "@/types/chatApi.ts";
 
 export function ChatThread({
   chat,

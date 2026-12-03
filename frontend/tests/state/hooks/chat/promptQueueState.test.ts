@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { QueuedPrompt } from "../../../../src/models/chat.ts";
-import { promptQueueState } from "../../../../src/state/hooks/chat/promptQueueState.ts";
+import type { QueuedPrompt } from "@/models/chat.ts";
+import { promptQueueState } from "@/state/hooks/chat/promptQueueState.ts";
 
 const prompts: QueuedPrompt[] = [
   { id: "q1", text: "first" },

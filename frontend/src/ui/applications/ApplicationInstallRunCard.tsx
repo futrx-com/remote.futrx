@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
-import type { AppInstallRun } from "../../models/application";
-import { AlertCircle, Check, Loader } from "../primitives/icons";
+import type { AppInstallRun } from "@/models/application.ts";
+import { AlertCircle, Check, Loader } from "@/ui/primitives/icons.tsx";
 
 export function ApplicationInstallRunCard({ run }: { run: AppInstallRun }) {
   const log = useRef<HTMLPreElement>(null);

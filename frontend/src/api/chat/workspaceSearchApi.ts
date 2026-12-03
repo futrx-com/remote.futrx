@@ -1,15 +1,15 @@
-import { requestJson } from "../apiRequest.ts";
-import { API_ROUTES } from "../../config/routes.ts";
-import { FACET_IDS } from "../../config/search.ts";
-import type { ChatMeta } from "../../models/chat.ts";
-import type { ProjectMeta } from "../../models/project.ts";
+import { requestJson } from "@/api/apiRequest.ts";
+import { API_ROUTES } from "@/config/routes.ts";
+import { FACET_IDS } from "@/config/search.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { ProjectMeta } from "@/models/project.ts";
 import type {
   DateField,
   FacetSelections,
   SearchHit,
   SearchOutcome,
   SortId,
-} from "../../models/search.ts";
+} from "@/models/search.ts";
 
 export interface WorkspaceSearchSelection {
   facets: FacetSelections;

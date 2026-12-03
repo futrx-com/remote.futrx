@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { UsageDayPoint } from "../../../src/models/usage.ts";
-import { usageChartService } from "../../../src/services/usage/usageChartService.ts";
+import type { UsageDayPoint } from "@/models/usage.ts";
+import { usageChartService } from "@/services/usage/usageChartService.ts";
 
 const daily: UsageDayPoint[] = [
   { day: "2026-08-01", totalTokens: 1000, costUsd: 0.5, runs: 2 },

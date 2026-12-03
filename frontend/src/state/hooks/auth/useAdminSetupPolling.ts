@@ -1,5 +1,5 @@
 import { useEffect } from "preact/hooks";
-import { ADMIN_SETUP_POLL_INTERVAL_MS } from "../../../config/auth";
+import { ADMIN_SETUP_POLL_INTERVAL_MS } from "@/config/auth.ts";
 
 export function useAdminSetupPolling(
   refresh: () => Promise<void>,

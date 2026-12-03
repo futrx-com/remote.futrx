@@ -1,6 +1,6 @@
-import type { ContainerApp } from "../../../models/project";
-import type { AgentBrowserStatus } from "../../../models/project";
-import { Crosshair, ExternalLink, Key, Loader, Monitor, RotateCcw, Square, X } from "../../primitives/icons";
+import type { ContainerApp } from "@/models/project.ts";
+import type { AgentBrowserStatus } from "@/models/project.ts";
+import { Crosshair, ExternalLink, Key, Loader, Monitor, RotateCcw, Square, X } from "@/ui/primitives/icons.tsx";
 
 const guiStatusLabel: Record<AgentBrowserStatus, string> = {
   idle: "off",

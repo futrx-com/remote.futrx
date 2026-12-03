@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CHAT_TITLE_MAX_LENGTH } from "../../../../src/config/chat.ts";
-import { chatTitleState } from "../../../../src/state/hooks/workspace/chatTitleState.ts";
+import { CHAT_TITLE_MAX_LENGTH } from "@/config/chat.ts";
+import { chatTitleState } from "@/state/hooks/workspace/chatTitleState.ts";
 
 test("rename trims and collapses whitespace", () => {
   assert.equal(chatTitleState.rename("  Fix   the\nlogin  bug ", "Old"), "Fix the login bug");

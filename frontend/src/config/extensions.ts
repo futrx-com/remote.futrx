@@ -4,7 +4,7 @@ import type {
   ExtensionSlotName,
   ExtensionVisibility,
   SlotIconAppearance,
-} from "../models/extension";
+} from "@/models/extension.ts";
 
 export const EXTENSION_API_VERSION = 1;
 

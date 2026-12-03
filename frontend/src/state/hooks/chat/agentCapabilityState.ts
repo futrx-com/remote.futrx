@@ -1,12 +1,12 @@
-import { capitalize } from "../../../config/text.ts";
+import { capitalize } from "@/config/text.ts";
 import type {
   AgentCapabilitiesCatalog,
   CapabilityPreferenceCorrection,
   CapabilityPreferenceSelection,
   ComposerCapabilityState,
   ComposerProviderOption,
-} from "../../../models/agentCapabilities";
-import type { ChatProvider } from "../../../models/chat";
+} from "@/models/agentCapabilities.ts";
+import type { ChatProvider } from "@/models/chat.ts";
 
 // Resolves the composer's view of what the selected agent can do: which
 // providers and models to offer, and which of the saved preferences the live

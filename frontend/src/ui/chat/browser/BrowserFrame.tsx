@@ -1,5 +1,5 @@
 import type { RefObject } from "preact";
-import { BrowserEmptyState } from "./BrowserEmptyState";
+import { BrowserEmptyState } from "@/ui/chat/browser/BrowserEmptyState.tsx";
 
 export function BrowserFrame({
   canLoad,

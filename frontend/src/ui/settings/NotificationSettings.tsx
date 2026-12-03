@@ -1,6 +1,6 @@
-import type { PushBlocker } from "../../models/push";
-import type { PushNotifications } from "../../state/hooks/push/usePushNotifications";
-import { Bell, BellOff, Check, Loader, Smartphone } from "../primitives/icons";
+import type { PushBlocker } from "@/models/push.ts";
+import type { PushNotifications } from "@/state/hooks/push/usePushNotifications.ts";
+import { Bell, BellOff, Check, Loader, Smartphone } from "@/ui/primitives/icons.tsx";
 
 // Each blocker gets copy the user can act on, or an honest explanation that
 // they cannot.

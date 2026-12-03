@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from "preact";
-import { safeAreaStyle, type SafeAreaEdge } from "./safeAreaInsets";
+import { safeAreaStyle, type SafeAreaEdge } from "@/ui/primitives/safeAreaInsets.ts";
 
 /**
  * A container that pads its content clear of the device safe-area insets

@@ -4,7 +4,7 @@ import type {
   ExtensionDrawerTarget,
   ExtensionSlotContext,
   ExtensionVisibility,
-} from "../../../models/extension.ts";
+} from "@/models/extension.ts";
 
 export function visibleExtensionContributions(
   contributions: ExtensionContribution[],

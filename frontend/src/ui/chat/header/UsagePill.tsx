@@ -1,5 +1,5 @@
-import type { ChatUsageTotals } from "../../../models/chatUsage";
-import { Activity } from "../../primitives/icons";
+import type { ChatUsageTotals } from "@/models/chatUsage.ts";
+import { Activity } from "@/ui/primitives/icons.tsx";
 
 export function UsagePill({
   totals,

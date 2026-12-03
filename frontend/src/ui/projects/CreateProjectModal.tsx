@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ProjectMeta } from "../../models/project";
-import { PROJECT_MAX_SLUG_LEN } from "../../config/project";
-import { useDismissShortcut } from "../../state/hooks/shared/useDismissShortcut.ts";
-import { createProjectForm } from "./createProjectForm";
-import { Loader, X } from "../primitives/icons";
+import type { ProjectMeta } from "@/models/project.ts";
+import { PROJECT_MAX_SLUG_LEN } from "@/config/project.ts";
+import { useDismissShortcut } from "@/state/hooks/shared/useDismissShortcut.ts";
+import { createProjectForm } from "@/ui/projects/createProjectForm.ts";
+import { Loader, X } from "@/ui/primitives/icons.tsx";
 
 const MAX_NAME_LEN = 40;
 

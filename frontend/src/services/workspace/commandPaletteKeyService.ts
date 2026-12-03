@@ -8,9 +8,9 @@
 // The presentation hook owns focus, state updates and scrolling, and reads
 // the next step from here.
 
-import { shortcutService } from "../platform/shortcutService.ts";
-import type { CommandPaletteKeyAction } from "../../models/search";
-import type { ShortcutChord } from "../../models/shortcuts.ts";
+import { shortcutService } from "@/services/platform/shortcutService.ts";
+import type { CommandPaletteKeyAction } from "@/models/search.ts";
+import type { ShortcutChord } from "@/models/shortcuts.ts";
 
 const IGNORE: CommandPaletteKeyAction = { kind: "ignore" };
 

@@ -1,9 +1,9 @@
-import { TerminalIcon } from "../../../primitives/icons";
-import type { ToolCallProps } from "../ToolCallTypes";
-import { CodeBlock } from "../CodeBlock";
-import { ToolShell } from "../ToolShell";
-import { DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS } from "../../../../config/chat";
-import { truncate } from "../utils";
+import { TerminalIcon } from "@/ui/primitives/icons.tsx";
+import type { ToolCallProps } from "@/ui/chat/tool-calls/ToolCallTypes.ts";
+import { CodeBlock } from "@/ui/chat/tool-calls/CodeBlock.tsx";
+import { ToolShell } from "@/ui/chat/tool-calls/ToolShell.tsx";
+import { DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS } from "@/config/chat.ts";
+import { truncate } from "@/ui/chat/tool-calls/utils.ts";
 
 export function GenericCall({ name, input, output, outputExpanded, status, isError, onOpen, loadingResponse }: ToolCallProps) {
   return (

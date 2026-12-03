@@ -1,4 +1,4 @@
-import type { Question } from "./types";
+import type { Question } from "@/ui/chat/tool-calls/ask-user-question/types.ts";
 
 export function QuestionProgress({
   questions,

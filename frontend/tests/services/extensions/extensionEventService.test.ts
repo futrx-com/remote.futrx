@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 
-import { extensionEventService } from "../../../src/services/extensions/extensionEventService.ts";
+import { extensionEventService } from "@/services/extensions/extensionEventService.ts";
 import type {
   ExtensionEventHandler,
   UploadCompletedEvent,
-} from "../../../src/models/extension.ts";
+} from "@/models/extension.ts";
 
 const upload: UploadCompletedEvent = {
   chatId: "chat-1",

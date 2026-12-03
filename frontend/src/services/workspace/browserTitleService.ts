@@ -1,5 +1,5 @@
-import type { ChatMeta } from "../../models/chat";
-import type { WorkspaceView } from "../../models/workspace";
+import type { ChatMeta } from "@/models/chat.ts";
+import type { WorkspaceView } from "@/models/workspace.ts";
 
 const BASE_TITLE = "remote.futrx";
 

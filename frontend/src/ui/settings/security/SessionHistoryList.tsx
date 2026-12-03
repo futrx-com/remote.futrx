@@ -1,5 +1,5 @@
-import type { SessionHistoryEntry } from "../../../models/security";
-import { Clock } from "../../primitives/icons";
+import type { SessionHistoryEntry } from "@/models/security.ts";
+import { Clock } from "@/ui/primitives/icons.tsx";
 
 export function SessionHistoryList({ sessions }: { sessions: SessionHistoryEntry[] }) {
   if (!sessions?.length) {

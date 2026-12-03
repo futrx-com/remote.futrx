@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { selfUpdateApi } from "../../../api/selfUpdateApi";
-import type { SelfUpdateReleaseNotes } from "../../../models/selfUpdate";
+import { selfUpdateApi } from "@/api/selfUpdateApi.ts";
+import type { SelfUpdateReleaseNotes } from "@/models/selfUpdate.ts";
 
 interface ReleaseNotesState {
   tag: string;

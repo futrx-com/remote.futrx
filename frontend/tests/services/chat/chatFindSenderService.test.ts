@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chatFindSenderService } from "../../../src/services/chat/chatFindSenderService.ts";
+import { chatFindSenderService } from "@/services/chat/chatFindSenderService.ts";
 
 test("find results tell the user's messages apart from the agent's", () => {
   assert.deepEqual(chatFindSenderService.describe("user"), { role: "user", label: "You" });

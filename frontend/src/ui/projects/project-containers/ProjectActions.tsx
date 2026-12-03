@@ -1,9 +1,9 @@
-import { useEffectivePermissions } from "../../../state/hooks/permissions/useEffectivePermissions";
+import { useEffectivePermissions } from "@/state/hooks/permissions/useEffectivePermissions.ts";
 import { useState } from "preact/hooks";
-import { useConfirm } from "../../../state/context/ConfirmContext";
-import type { ProjectMeta } from "../../../models/project";
-import { AlertCircle } from "../../primitives/icons";
-import { DeleteProjectModal } from "../DeleteProjectModal";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
+import type { ProjectMeta } from "@/models/project.ts";
+import { AlertCircle } from "@/ui/primitives/icons.tsx";
+import { DeleteProjectModal } from "@/ui/projects/DeleteProjectModal.tsx";
 
 export function ProjectActions({
   project,

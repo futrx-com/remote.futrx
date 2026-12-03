@@ -1,22 +1,22 @@
-import { providerDisplayLabel } from "../../../config/chat.ts";
+import { providerDisplayLabel } from "@/config/chat.ts";
 import {
   PLAN_QUOTA_CURRENT_LOGIN_LABEL,
   PLAN_QUOTA_DEFAULT_PRESENTATION,
   PLAN_QUOTA_PRESENTATIONS,
-} from "../../../config/planQuota.ts";
-import type { AccountQuota } from "../../../models/agentQuota.ts";
+} from "@/config/planQuota.ts";
+import type { AccountQuota } from "@/models/agentQuota.ts";
 import type {
   AgentAuthAccount,
   AgentAuthAccountsSnapshot,
   AgentAuthProvider,
-} from "../../../models/auth.ts";
+} from "@/models/auth.ts";
 import type {
   PlanQuotaAccount,
   PlanQuotaPresentation,
   PlanQuotaProvider,
   PlanQuotaWindow,
-} from "../../../models/planQuota.ts";
-import { projectPlanQuotaWindow, type PlanQuotaClock } from "./planQuotaWindowState.ts";
+} from "@/models/planQuota.ts";
+import { projectPlanQuotaWindow, type PlanQuotaClock } from "@/state/hooks/usage/planQuotaWindowState.ts";
 
 /**
  * Projects stored readings onto the provider accounts they describe, in the

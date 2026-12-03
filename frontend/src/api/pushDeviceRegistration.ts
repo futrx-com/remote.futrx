@@ -1,7 +1,7 @@
 import {
   reconcileSubscriptionOwnership,
   type EndpointSubscription,
-} from "./pushSubscriptionOwnership.ts";
+} from "@/api/pushSubscriptionOwnership.ts";
 
 /** Where a device ended up after Remote tried to restore its registration. */
 export type PushDeviceState =

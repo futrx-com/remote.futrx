@@ -1,12 +1,12 @@
 import { useMemo } from "preact/hooks";
-import { EXTENSION_SLOTS } from "../../config/extensions";
-import type { ApplicationsController } from "../../state/hooks/applications/useApplications";
-import { ExtensionSlot } from "../primitives/ExtensionSlot";
-import { AlertCircle } from "../primitives/icons";
-import { ApplicationPackages } from "./ApplicationPackages";
-import { CatalogGrid } from "./ApplicationCatalog";
-import { InstalledList } from "./InstalledApplications";
-import { catalogInstallationState } from "./applicationPresentation";
+import { EXTENSION_SLOTS } from "@/config/extensions.ts";
+import type { ApplicationsController } from "@/state/hooks/applications/useApplications.ts";
+import { ExtensionSlot } from "@/ui/primitives/ExtensionSlot.tsx";
+import { AlertCircle } from "@/ui/primitives/icons.tsx";
+import { ApplicationPackages } from "@/ui/applications/ApplicationPackages.tsx";
+import { CatalogGrid } from "@/ui/applications/ApplicationCatalog.tsx";
+import { InstalledList } from "@/ui/applications/InstalledApplications.tsx";
+import { catalogInstallationState } from "@/ui/applications/applicationPresentation.ts";
 
 export function ApplicationsSection({
   controller,

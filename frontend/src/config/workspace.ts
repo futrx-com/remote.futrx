@@ -1,4 +1,4 @@
-import type { WorkspaceSnapshot } from "../models/workspace";
+import type { WorkspaceSnapshot } from "@/models/workspace.ts";
 
 /** Default host workspace used when a chat has no current directory. */
 export const DEFAULT_WORKSPACE_PATH = "/opt/remote.futrx";

@@ -5,7 +5,7 @@ import {
   EXTENSION_SLOTS,
   EXTENSION_SLOT_NAMES,
   SLOT_ICON_APPEARANCE,
-} from "../../src/config/extensions.ts";
+} from "@/config/extensions.ts";
 
 test("slot names are unique", () => {
   assert.equal(

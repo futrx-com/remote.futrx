@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { AgentAuthProvider } from "../../../src/models/auth.ts";
+import type { AgentAuthProvider } from "@/models/auth.ts";
 import {
   accountsForProvider,
   resolveProviderAccountId,
   resolveRememberedAccountId,
-} from "../../../src/services/auth/agentAccountSelectionService.ts";
+} from "@/services/auth/agentAccountSelectionService.ts";
 
 const providers: AgentAuthProvider[] = [
   provider("codex", "codex-work", ["codex-home", "codex-work"]),

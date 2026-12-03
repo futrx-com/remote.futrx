@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_AUDIT_LOG_LIMIT } from "../../../src/config/api.ts";
-import type { AuditEntry, AuditFilters, AuditPage } from "../../../src/models/audit.ts";
-import { createAuditLogStore } from "../../../src/state/stores/admin/auditLogStore.ts";
-import { AuditLogService } from "../../../src/services/admin/auditLogService.ts";
+import { DEFAULT_AUDIT_LOG_LIMIT } from "@/config/api.ts";
+import type { AuditEntry, AuditFilters, AuditPage } from "@/models/audit.ts";
+import { createAuditLogStore } from "@/state/stores/admin/auditLogStore.ts";
+import { AuditLogService } from "@/services/admin/auditLogService.ts";
 
 const filters: AuditFilters = { actor: "", action: "", from: "", to: "" };
 

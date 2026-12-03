@@ -1,7 +1,7 @@
-import { requestJson } from "../apiRequest";
-import type { ChatProvider } from "../../models/chat";
-import type { RegisteredSkill } from "../../models/skill";
-import { API_ROUTES } from "../../config/routes";
+import { requestJson } from "@/api/apiRequest.ts";
+import type { ChatProvider } from "@/models/chat.ts";
+import type { RegisteredSkill } from "@/models/skill.ts";
+import { API_ROUTES } from "@/config/routes.ts";
 
 export const skillApi = {
   list: (provider: ChatProvider, projectId?: string) => {

@@ -1,5 +1,5 @@
-import type { AppearanceTheme } from "../../models/settings";
-import { Check, Loader, Monitor, Moon, Sun } from "../primitives/icons";
+import type { AppearanceTheme } from "@/models/settings.ts";
+import { Check, Loader, Monitor, Moon, Sun } from "@/ui/primitives/icons.tsx";
 
 const options: Array<{
   theme: AppearanceTheme;

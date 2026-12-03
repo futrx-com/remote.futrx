@@ -1,7 +1,7 @@
 import type {
   ExtensionPopupHandle,
   ExtensionPopupOptions,
-} from "../../models/extension";
+} from "@/models/extension.ts";
 
 const OVERLAY_CLASS =
   "fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4";

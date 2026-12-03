@@ -1,11 +1,11 @@
-import type { ProjectMeta } from "../../../models/project";
-import type { RbacAssignment, RbacAssignmentInput, RbacAssignmentTarget, RbacDefinition } from "../../../models/rbac";
-import { useConfirm } from "../../../state/context/ConfirmContext";
-import { X } from "../../primitives/icons";
-import { AddAssignmentForm } from "./AddAssignmentForm";
-import { PERMISSIONS_EMPTY_COPY } from "../../../config/constants/permissions";
-import { Empty } from "../../projects/project-containers/ProjectContainerPrimitives";
-import { EffectBadge, PermissionsRow, PermissionsSection, ScopeBadge } from "./PermissionsPrimitives";
+import type { ProjectMeta } from "@/models/project.ts";
+import type { RbacAssignment, RbacAssignmentInput, RbacAssignmentTarget, RbacDefinition } from "@/models/rbac.ts";
+import { useConfirm } from "@/state/context/ConfirmContext.ts";
+import { X } from "@/ui/primitives/icons.tsx";
+import { AddAssignmentForm } from "@/ui/settings/permissions/AddAssignmentForm.tsx";
+import { PERMISSIONS_EMPTY_COPY } from "@/config/constants/permissions.ts";
+import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
+import { EffectBadge, PermissionsRow, PermissionsSection, ScopeBadge } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
 
 export function AssignmentsList({
   assignments,

@@ -1,7 +1,7 @@
-import { startResumableUpload } from "../transport/tusUpload";
-import type { ChatUploadCallbacks, UploadHandle } from "../types/uploadApi";
-import { API_ROUTES } from "../config/routes";
-import { DEFAULT_UPLOAD_MEDIA_TYPE } from "../config/api";
+import { startResumableUpload } from "@/transport/tusUpload.ts";
+import type { ChatUploadCallbacks, UploadHandle } from "@/types/uploadApi.ts";
+import { API_ROUTES } from "@/config/routes.ts";
+import { DEFAULT_UPLOAD_MEDIA_TYPE } from "@/config/api.ts";
 
 /**
  * Start a resumable upload for one file via the tus protocol. Survives

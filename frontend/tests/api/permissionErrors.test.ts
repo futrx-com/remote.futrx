@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ApiError } from "../../src/api/apiError.ts";
-import { permissionErrors } from "../../src/api/permissionErrors.ts";
+import { ApiError } from "@/api/apiError.ts";
+import { permissionErrors } from "@/api/permissionErrors.ts";
 
 test("a 409 on delete offers the unbind option; other errors pass through", () => {
   const conflict = new ApiError("role is bound to users", 409);

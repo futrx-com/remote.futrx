@@ -1,6 +1,6 @@
-import { API_ROUTES } from "../../config/routes.ts";
-import type { AppBackendInstance } from "../../models/application.ts";
-import type { ExtensionBackendTarget } from "../../models/extension.ts";
+import { API_ROUTES } from "@/config/routes.ts";
+import type { AppBackendInstance } from "@/models/application.ts";
+import type { ExtensionBackendTarget } from "@/models/extension.ts";
 
 /**
  * Owns the invariant that every backend call resolves to one running install

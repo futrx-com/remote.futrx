@@ -1,8 +1,8 @@
-import { resolveFileOpener } from "../../../src/services/files/resolveFileOpener.ts";
+import { resolveFileOpener } from "@/services/files/resolveFileOpener.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { internalPathOpenUrl } from "../../../src/services/files/workspaceLinkService.ts";
-import { fileOpenerStore } from "../../../src/state/stores/files/fileOpenerStore.ts";
+import { internalPathOpenUrl } from "@/services/files/workspaceLinkService.ts";
+import { fileOpenerStore } from "@/state/stores/files/fileOpenerStore.ts";
 
 test("file links use an installed application's opener", () => {
   const dispose = fileOpenerStore.getState().register("editor", ["p1"], ({ path, line }) =>

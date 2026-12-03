@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { RbacAccountTarget } from "../../../src/models/rbac.ts";
-import { PermissionLookupService } from "../../../src/services/permissions/permissionLookupService.ts";
+import type { RbacAccountTarget } from "@/models/rbac.ts";
+import { PermissionLookupService } from "@/services/permissions/permissionLookupService.ts";
 
 test("permission hints keep their scope and account suggestions retain server order", async () => {
   const values = { "projects.create": true };

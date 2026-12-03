@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ChatMeta } from "../../../src/models/chat.ts";
-import { browserTitleForWorkspace } from "../../../src/services/workspace/browserTitleService.ts";
+import type { ChatMeta } from "@/models/chat.ts";
+import { browserTitleForWorkspace } from "@/services/workspace/browserTitleService.ts";
 
 const chats = [
   { id: "open", lastMessageAt: 10, lastReadAt: 1 },

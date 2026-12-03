@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createChatComposerSessionStore } from "../../../../src/state/stores/chat/composerSessionStore.ts";
+import { createChatComposerSessionStore } from "@/state/stores/chat/composerSessionStore.ts";
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));

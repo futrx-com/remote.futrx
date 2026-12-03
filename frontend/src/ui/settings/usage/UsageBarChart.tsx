@@ -1,5 +1,5 @@
-import { usageChartService } from "../../../services/usage/usageChartService.ts";
-import type { UsageDayPoint } from "../../../models/usage";
+import { usageChartService } from "@/services/usage/usageChartService.ts";
+import type { UsageDayPoint } from "@/models/usage.ts";
 
 const VIEW_WIDTH = 720;
 const VIEW_HEIGHT = 120;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ShortcutChord } from "../../../src/models/shortcuts.ts";
-import { shortcutService } from "../../../src/services/platform/shortcutService.ts";
+import type { ShortcutChord } from "@/models/shortcuts.ts";
+import { shortcutService } from "@/services/platform/shortcutService.ts";
 
 const chord = (over: Partial<ShortcutChord>): ShortcutChord => ({
   key: "p",

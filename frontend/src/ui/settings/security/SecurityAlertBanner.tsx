@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
-import type { SecurityAlertSummary } from "../../../models/security";
-import { AlertCircle } from "../../primitives/icons";
+import type { SecurityAlertSummary } from "@/models/security.ts";
+import { AlertCircle } from "@/ui/primitives/icons.tsx";
 
 export function SecurityAlertBanner({
   alert,

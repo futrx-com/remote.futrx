@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { localAuthFormState } from "../../../../src/state/hooks/auth/localAuthFormState.ts";
+import { localAuthFormState } from "@/state/hooks/auth/localAuthFormState.ts";
 
 test("identifies both account-setup modes", () => {
   assert.equal(localAuthFormState.isSetup("claim"), true);

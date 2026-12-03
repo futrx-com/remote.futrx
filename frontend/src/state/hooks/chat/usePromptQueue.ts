@@ -1,9 +1,9 @@
 import { useStore } from "zustand";
 import { useEffect, useState } from "preact/hooks";
-import type { ChatStatus, PromptOutcome, QueuedPrompt } from "../../../models/chat";
-import { idService } from "../../../services/platform/idService.ts";
-import { chatComposerSessionStore } from "../../stores/chat/composerSessionStore";
-import { promptQueueState } from "./promptQueueState";
+import type { ChatStatus, PromptOutcome, QueuedPrompt } from "@/models/chat.ts";
+import { idService } from "@/services/platform/idService.ts";
+import { chatComposerSessionStore } from "@/state/stores/chat/composerSessionStore.ts";
+import { promptQueueState } from "@/state/hooks/chat/promptQueueState.ts";
 
 const EMPTY_QUEUE: QueuedPrompt[] = [];
 

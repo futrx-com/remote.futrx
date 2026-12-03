@@ -1,11 +1,11 @@
-import type { ChatEvent } from "../../../models/chat";
+import type { ChatEvent } from "@/models/chat.ts";
 import type {
   AssistantMessageBlock,
   AssistantMessagePart,
   ChatMessageBlock,
-} from "../../../models/chatMessage";
-import { chatInteractionService } from "../../../services/chat/chatInteractionService.ts";
-import { isTerminalTurnStatus } from "../../../services/chat/turnStatus.ts";
+} from "@/models/chatMessage.ts";
+import { chatInteractionService } from "@/services/chat/chatInteractionService.ts";
+import { isTerminalTurnStatus } from "@/services/chat/turnStatus.ts";
 
 type AssistantToolPart = Extract<AssistantMessagePart, { kind: "tool" }>;
 type AssistantInteractionPart = Extract<AssistantMessagePart, { kind: "interaction" }>;

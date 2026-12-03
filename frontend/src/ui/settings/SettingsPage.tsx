@@ -1,12 +1,12 @@
-import type { ProjectMeta } from "../../models/project";
-import type { AppearanceTheme } from "../../models/settings";
-import type { UserDirectory } from "../../state/hooks/users/useUserDirectory";
-import type { AuditLog } from "../../state/hooks/admin/useAuditLog";
-import type { ServerInfo } from "../../models/serverInfo";
-import type { SelfUpdateStatus } from "../../models/selfUpdate";
-import type { SecuritySettingsController } from "../../state/hooks/auth/useSecuritySettings";
+import type { ProjectMeta } from "@/models/project.ts";
+import type { AppearanceTheme } from "@/models/settings.ts";
+import type { UserDirectory } from "@/state/hooks/users/useUserDirectory.ts";
+import type { AuditLog } from "@/state/hooks/admin/useAuditLog.ts";
+import type { ServerInfo } from "@/models/serverInfo.ts";
+import type { SelfUpdateStatus } from "@/models/selfUpdate.ts";
+import type { SecuritySettingsController } from "@/state/hooks/auth/useSecuritySettings.ts";
 import type { ComponentType } from "preact";
-import type { PushNotifications } from "../../state/hooks/push/usePushNotifications";
+import type { PushNotifications } from "@/state/hooks/push/usePushNotifications.ts";
 import {
   Activity,
   Bell,
@@ -20,28 +20,28 @@ import {
   ShieldCheck,
   Server,
   Users,
-} from "../primitives/icons";
-import { AppearanceSettings } from "./AppearanceSettings";
-import { NotificationSettings } from "./NotificationSettings";
-import { AgentAuthSettingsList } from "./AgentAuthSettings";
-import { EmailSettings } from "./email/EmailSettings";
-import { AuditLogSettings } from "./AuditLogSettings";
-import { GoogleOAuthSettings } from "./GoogleOAuthSettings";
-import { PermissionsSettings } from "./PermissionsSettings";
-import { SecuritySettings } from "./SecuritySettings";
-import { ServerInfoSettings } from "./ServerInfoSettings";
-import { UpdatesSettings } from "./UpdatesSettings";
-import { UsageSettings } from "./UsageSettings";
-import { UsersPanel } from "../account/UsersPanel";
-import { PLATFORM_SCOPE } from "../../config/constants/user-roles";
-import type { UsageDashboard } from "../../state/hooks/usage/useUsageDashboard";
-import { ApplicationsSection } from "../applications/ApplicationsSection";
-import type { ApplicationsController } from "../../state/hooks/applications/useApplications";
-import type { PermissionsController } from "../../state/hooks/permissions/usePermissionAdministration";
+} from "@/ui/primitives/icons.tsx";
+import { AppearanceSettings } from "@/ui/settings/AppearanceSettings.tsx";
+import { NotificationSettings } from "@/ui/settings/NotificationSettings.tsx";
+import { AgentAuthSettingsList } from "@/ui/settings/AgentAuthSettings.tsx";
+import { EmailSettings } from "@/ui/settings/email/EmailSettings.tsx";
+import { AuditLogSettings } from "@/ui/settings/AuditLogSettings.tsx";
+import { GoogleOAuthSettings } from "@/ui/settings/GoogleOAuthSettings.tsx";
+import { PermissionsSettings } from "@/ui/settings/PermissionsSettings.tsx";
+import { SecuritySettings } from "@/ui/settings/SecuritySettings.tsx";
+import { ServerInfoSettings } from "@/ui/settings/ServerInfoSettings.tsx";
+import { UpdatesSettings } from "@/ui/settings/UpdatesSettings.tsx";
+import { UsageSettings } from "@/ui/settings/UsageSettings.tsx";
+import { UsersPanel } from "@/ui/account/UsersPanel.tsx";
+import { PLATFORM_SCOPE } from "@/config/constants/user-roles.ts";
+import type { UsageDashboard } from "@/state/hooks/usage/useUsageDashboard.ts";
+import { ApplicationsSection } from "@/ui/applications/ApplicationsSection.tsx";
+import type { ApplicationsController } from "@/state/hooks/applications/useApplications.ts";
+import type { PermissionsController } from "@/state/hooks/permissions/usePermissionAdministration.ts";
 
-import type { SettingsTab } from "../../models/workspace";
-import type { ReleaseNotesController } from "../../state/hooks/server/useReleaseNotes";
-export type { SettingsTab } from "../../models/workspace";
+import type { SettingsTab } from "@/models/workspace.ts";
+import type { ReleaseNotesController } from "@/state/hooks/server/useReleaseNotes.ts";
+export type { SettingsTab } from "@/models/workspace.ts";
 
 const tabs: Array<{
   id: SettingsTab;

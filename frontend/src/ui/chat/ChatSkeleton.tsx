@@ -8,9 +8,9 @@ import {
   Monitor,
   Plus,
   Terminal,
-} from "../primitives/icons";
-import { Skeleton } from "../primitives/Skeleton";
-import { MessageSkeleton } from "./messages/MessageSkeleton";
+} from "@/ui/primitives/icons.tsx";
+import { Skeleton } from "@/ui/primitives/Skeleton.tsx";
+import { MessageSkeleton } from "@/ui/chat/messages/MessageSkeleton.tsx";
 
 // Chrome is drawn for real and dimmed; only the parts that are waiting on data
 // become placeholders. Grey blobs where the toolbar and send button belong read

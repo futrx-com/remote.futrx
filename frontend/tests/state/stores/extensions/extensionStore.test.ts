@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { EXTENSION_SLOTS } from "../../../../src/config/extensions.ts";
+import { EXTENSION_SLOTS } from "@/config/extensions.ts";
 import type {
   ExtensionDrawerOptions,
   ExtensionDrawerTarget,
   ExtensionSlotContext,
   ExtensionSlotName,
-} from "../../../../src/models/extension.ts";
+} from "@/models/extension.ts";
 import {
   visibleExtensionContributions,
   visibleExtensionDrawers,
-} from "../../../../src/state/hooks/extensions/extensionContributionState.ts";
-import { createExtensionStore } from "../../../../src/state/stores/extensions/extensionStore.ts";
+} from "@/state/hooks/extensions/extensionContributionState.ts";
+import { createExtensionStore } from "@/state/stores/extensions/extensionStore.ts";
 
 const noop = () => {};
 
