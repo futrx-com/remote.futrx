@@ -90,6 +90,8 @@ jobs:
         run: npm ci
       - name: Run frontend tests
         run: npm test
+      - name: Check unused frontend code with Knip
+        run: npm run knip
       - name: Build frontend
         run: npm run build
 

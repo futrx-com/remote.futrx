@@ -1,7 +1,4 @@
-// Pure string consumer for markdown image syntax `![alt](src)`. The position
-// helper backs the inline lexer; the list extractor wraps it with the same
-// `\!` skipping the inline parser does not currently do, so unit tests pin
-// the exact behaviour callers should expect.
+// Reads markdown image syntax `![alt](src)` for the inline lexer.
 
 export interface ImageSyntax {
   start: number;
@@ -35,29 +32,6 @@ export function findImageSyntaxAt(text: string, index: number): ImageSyntax | nu
   if (!rawSrc) return null;
 
   return { start: index, end: hrefEnd + 1, alt, src: rawSrc };
-}
-
-/**
- * Walk the whole string and return every well-formed `![alt](src)` span.
- * `\!` is treated as a literal `!` and does not start a syntax.
- */
-export function extractImageSyntaxes(text: string): ImageSyntax[] {
-  const out: ImageSyntax[] = [];
-  let i = 0;
-  while (i < text.length) {
-    if (text[i] === "\\" && text[i + 1] === "!") {
-      i += 2;
-      continue;
-    }
-    const found = findImageSyntaxAt(text, i);
-    if (!found) {
-      i++;
-      continue;
-    }
-    out.push(found);
-    i = found.end;
-  }
-  return out;
 }
 
 function findUnescaped(text: string, target: string, start: number): number {

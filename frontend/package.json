@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "node --import ./tests/register-alias.mjs --experimental-strip-types --test",
     "test:coverage": "node --import ./tests/register-alias.mjs --experimental-strip-types --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=lcov.info",
-    "test:project-preview-urls": "node --import ./tests/register-alias.mjs --experimental-strip-types --test tests/services/projects/projectPreviewUrlService.test.ts"
+    "test:project-preview-urls": "node --import ./tests/register-alias.mjs --experimental-strip-types --test tests/services/projects/projectPreviewUrlService.test.ts",
+    "knip": "knip --production"
   },
   "dependencies": {
     "mermaid": "^12.2.0",
@@ -21,6 +22,7 @@
     "@preact/preset-vite": "^2.9.1",
     "@types/node": "^22.5.0",
     "autoprefixer": "^10.4.20",
+    "knip": "6.51.0",
     "postcss": "^8.5.26",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.5.4",

@@ -1,0 +1,4 @@
+{
+  "entry": ["public/sw.js!"],
+  "ignoreExportsUsedInFile": true
+}
