@@ -142,6 +142,36 @@ func TestCompactCommandReportsReasonWithoutBoundary(t *testing.T) {
 	}
 }
 
+func TestClaudeRetainedSummaryMatchesPostCompactReceipt(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "fork.jsonl")
+	receipt := "<analysis>old notes</analysis>\n\n<summary>\nFirst scene.\n\n\nSecond scene.\n</summary>"
+	for _, tc := range []struct {
+		name, saved string
+		wantOK      bool
+	}{
+		{"native formatting", "Summary:\nFirst scene.\n\nSecond scene.", true},
+		{"verbatim", receipt, true},
+		{"partial summary", "Summary:\nFirst scene.", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			content, err := json.Marshal("Earlier conversation:\n\n" + tc.saved + "\n\nContinue the conversation.")
+			if err != nil {
+				t.Fatal(err)
+			}
+			records := `{"type":"system","subtype":"compact_boundary","uuid":"marker","parentUuid":null,"compactMetadata":{"trigger":"manual"}}` + "\n" +
+				`{"type":"user","uuid":"summary","parentUuid":"marker","isCompactSummary":true,"message":{"content":` + string(content) + `}}`
+			if err := os.WriteFile(path, []byte(records), 0600); err != nil {
+				t.Fatal(err)
+			}
+			_, err = activeClaudeContext(context.Background(), harnessruntime.Target{}, path, "", "marker", receipt)
+			if (err == nil) != tc.wantOK {
+				t.Fatalf("expected match=%t, got %v", tc.wantOK, err)
+			}
+		})
+	}
+}
+
 func TestReadClaudeContextAtCheckpointWithoutStartingCLI(t *testing.T) {
 	root := t.TempDir()
 	id := "2866fff8-9db0-40aa-8dff-609e23c381ce"

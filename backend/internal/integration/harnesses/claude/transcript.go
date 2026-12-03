@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -27,6 +28,31 @@ type claudeChain struct {
 	parents    map[string]string
 	rows       map[string]json.RawMessage
 	boundaries map[string]claudeRecord
+}
+
+var extraSummaryNewlines = regexp.MustCompile(`\n{3,}`)
+
+// PostCompact reports the model output. Claude Code formats that output before
+// writing the summary message to the transcript.
+func savedCompactSummary(receipt string) string {
+	text := receipt
+	before, rest, ok := strings.Cut(text, "<analysis>")
+	if ok && !strings.Contains(before, "<summary>") {
+		if _, after, closed := strings.Cut(rest, "</analysis>"); closed {
+			text = before + after
+		}
+	}
+	before, rest, ok = strings.Cut(text, "<summary>")
+	if ok {
+		if body, after, closed := strings.Cut(rest, "</summary>"); closed {
+			body = strings.TrimSpace(body)
+			if body == "" {
+				return ""
+			}
+			text = before + "Summary:\n" + body + after
+		}
+	}
+	return strings.TrimSpace(extraSummaryNewlines.ReplaceAllString(text, "\n\n"))
 }
 
 func (c claudeChain) walk(start, stop string) ([]string, error) {
@@ -158,6 +184,10 @@ func activeClaudeContext(ctx context.Context, target harnessruntime.Target, path
 	slices.Reverse(keys)
 	var rows []json.RawMessage
 	matched := summary == ""
+	formatted := savedCompactSummary(summary)
+	matches := func(text string) bool {
+		return strings.Contains(text, summary) || (formatted != "" && strings.Contains(text, formatted))
+	}
 	for _, k := range keys {
 		var r struct {
 			Type             string
@@ -174,12 +204,12 @@ func activeClaudeContext(ctx context.Context, target harnessruntime.Target, path
 		if r.IsCompactSummary && !matched {
 			var text string
 			if json.Unmarshal(r.Message.Content, &text) == nil {
-				matched = strings.Contains(text, summary)
+				matched = matches(text)
 			} else {
 				var blocks []struct{ Text string }
 				if json.Unmarshal(r.Message.Content, &blocks) == nil {
 					for _, b := range blocks {
-						if strings.Contains(b.Text, summary) {
+						if matches(b.Text) {
 							matched = true
 							break
 						}
