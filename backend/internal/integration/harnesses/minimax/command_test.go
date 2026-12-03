@@ -37,6 +37,15 @@ func TestMiniMaxConfigUsesSelectedModelResponsesAndEnvironmentKey(t *testing.T) 
 	}
 }
 
+func TestSummaryLaunchKeepsMiniMaxProviderConfig(t *testing.T) {
+	p := &Provider{}
+	args := p.args(harness.RunRequest{ContextOperation: harness.CompactContext, Model: "MiniMax-M2.7"})
+	prefix := append([]string{"app-server"}, miniMaxConfigArgs("MiniMax-M2.7")...)
+	if len(args) <= len(prefix) || !slices.Equal(args[:len(prefix)], prefix) || !slices.Contains(args[len(prefix):], "features.shell_tool=false") {
+		t.Fatalf("summary launch: %q", args)
+	}
+}
+
 func TestMiniMaxContextWindowUsesDocumentedFamilyCapabilities(t *testing.T) {
 	if got := miniMaxModelContextWindow("MiniMax-M3"); got != 1_000_000 {
 		t.Fatalf("M3 context window = %d", got)
@@ -88,7 +97,7 @@ func TestBuildCmdPublishesLiveCatalogAndPreservesManagedSecret(t *testing.T) {
 			configconstants.MiniMaxAPIKeyEnvironment: "request-key-must-not-pass",
 		},
 	}
-	cmd, err := provider.buildCmd(
+	cmd, _, err := provider.buildCmd(
 		context.Background(),
 		req,
 		provider.args(req),
@@ -141,7 +150,7 @@ func TestBuildCmdProcessOutlivesRequestCancellation(t *testing.T) {
 		newAPIKeyValidator(),
 	)
 	ctx, cancel := context.WithCancel(context.Background())
-	cmd, err := provider.buildCmd(
+	cmd, _, err := provider.buildCmd(
 		ctx,
 		harness.RunRequest{ProjectID: "project", Model: "MiniMax-M3"},
 		provider.args(harness.RunRequest{Model: "MiniMax-M3"}),
@@ -168,7 +177,7 @@ func TestBuildCmdRequiresRuntimeCatalogProvisioner(t *testing.T) {
 		"codex",
 		newAPIKeyValidator(),
 	)
-	_, err := provider.buildCmd(
+	_, _, err := provider.buildCmd(
 		context.Background(),
 		harness.RunRequest{ProjectID: "project", Model: "MiniMax-M3"},
 		provider.args(harness.RunRequest{Model: "MiniMax-M3"}),

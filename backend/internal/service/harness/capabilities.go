@@ -75,11 +75,16 @@ func WithAutoModel(models []ModelCapability, description string) []ModelCapabili
 	}
 	if !foundDefault && len(models) > 0 {
 		auto = autoModelCapability(auto, models[0])
+		// A provider-selected model can be any option when no default is declared.
+		for _, m := range models[1:] {
+			auto.ContextWindowTokens = min(auto.ContextWindowTokens, m.ContextWindowTokens)
+		}
 	}
 	return append([]ModelCapability{auto}, models...)
 }
 
 func autoModelCapability(auto, source ModelCapability) ModelCapability {
+	auto.ContextWindowTokens = source.ContextWindowTokens
 	auto.ReasoningEfforts = cloneCapabilityOptions(source.ReasoningEfforts)
 	auto.DefaultReasoningEffort = source.DefaultReasoningEffort
 	auto.ServiceTiers = cloneCapabilityOptions(source.ServiceTiers)

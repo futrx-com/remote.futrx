@@ -75,18 +75,20 @@ func buildCapabilities(catalog claudeModelCatalog, reasoning []harness.Capabilit
 	}
 	models := make([]harness.ModelCapability, 0, len(catalog.Selections)+1)
 	models = append(models, harness.ModelCapability{
-		ID:               "",
-		Label:            autoModelLabel(catalog.DefaultLabel),
-		Description:      "Use the model selected by Claude Code for this account",
-		ReasoningEfforts: reasoningOptionsForModel(reasoning, catalog.DefaultLabel),
-		ServiceTiers:     fastModeOptions(),
+		ContextWindowTokens: claudeContextWindow("", catalog.DefaultLabel),
+		ID:                  "",
+		Label:               autoModelLabel(catalog.DefaultLabel),
+		Description:         "Use the model selected by Claude Code for this account",
+		ReasoningEfforts:    reasoningOptionsForModel(reasoning, catalog.DefaultLabel),
+		ServiceTiers:        fastModeOptions(),
 	})
 	for _, selection := range catalog.Selections {
 		model := harness.ModelCapability{
-			ID:               selection.ID,
-			Label:            selection.Label,
-			Description:      selection.Description,
-			ReasoningEfforts: reasoningOptionsForModel(reasoning, selection.Label),
+			ContextWindowTokens: claudeContextWindow(selection.ID, selection.Label),
+			ID:                  selection.ID,
+			Label:               selection.Label,
+			Description:         selection.Description,
+			ReasoningEfforts:    reasoningOptionsForModel(reasoning, selection.Label),
 		}
 		if supportsFastMode(selection.ID) {
 			model.ServiceTiers = fastModeOptions()
@@ -230,4 +232,35 @@ func autoModelLabel(resolved string) string {
 		return "Auto"
 	}
 	return "Auto · " + resolved
+}
+
+var contextLabel = regexp.MustCompile(`(?i)([0-9]+)([mk]?)\s+context`)
+
+func claudeContextWindow(id, label string) int {
+	if id == "opusplan" {
+		// Both models must fit when the CLI transitions from planning to execution.
+		first, second, ok := strings.Cut(label, " (Plan) · ")
+		if !ok {
+			return 0
+		}
+		return min(claudeContextWindow("", first), claudeContextWindow("", second))
+	}
+	if strings.HasSuffix(strings.ToLower(id), "[1m]") {
+		return 1_000_000
+	}
+	match := contextLabel.FindStringSubmatch(label)
+	if match == nil {
+		return 0
+	}
+	n, err := strconv.Atoi(match[1])
+	if err != nil || n > 10_000_000 {
+		return 0
+	}
+	switch strings.ToLower(match[2]) {
+	case "k":
+		n *= 1000
+	case "m":
+		n *= 1_000_000
+	}
+	return n
 }

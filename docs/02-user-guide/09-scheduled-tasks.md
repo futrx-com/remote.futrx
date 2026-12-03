@@ -1,7 +1,8 @@
 # Scheduled tasks
 
-Install **Scheduled Tasks** from your project's **Applications** page, then ask
-the agent to remember something for later in a project chat:
+Install **Scheduled Tasks** from your project's **Applications** page. In a
+project chat, select the `scheduled-tasks` skill and ask the agent to remember
+something for later:
 
 ```text
 Notify me every day at 15:00 UTC to review the deployment.
@@ -9,9 +10,9 @@ Notify me every day at 15:00 UTC to review the deployment.
 
 Include the time and timezone. For bounded monitoring, say when the goal is
 complete and how many runs are allowed. The agent reports the stored task's ID
-and timing. Tasks become active immediately; skill selection and manual arming
-are not required. A fire sends the stored message back into the same chat as a
-normal agent turn, even with the browser closed.
+and timing. Tasks become active immediately. When a task fires, it sends the
+stored message back into the same chat as a normal agent turn, even with the
+browser closed.
 
 One-time reminders use an exact date/time with an offset. Recurring work uses
 five-field cron (`minute hour day-of-month month day-of-week`) and an explicit

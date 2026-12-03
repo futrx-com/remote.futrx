@@ -7,16 +7,16 @@ import (
 	"log"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
-
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/smtp"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
+	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/service/email"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
@@ -29,6 +29,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
+	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 	servicetmux "github.com/futrx-com/remote.futrx.com/internal/service/tmux"
@@ -36,8 +37,6 @@ import (
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/service/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
-
-	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 )
 
 type AuthStore interface {
@@ -54,7 +53,7 @@ type ChatStore interface {
 	servicechat.Repository
 	servicechat.TranscriptEventSource
 	servicechat.TranscriptEventWindowSource
-	servicechat.TranscriptProjectionSource
+	servicechat.TranscriptReader
 }
 
 // PushStore persists Web Push registrations and the server's long-lived VAPID
@@ -261,13 +260,22 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		servicechat.WithAudit(auditLog),
 		servicechat.WithTranscriptEventSource(deps.Chats),
 		servicechat.WithTranscriptEventWindowSource(deps.Chats),
-		servicechat.WithTranscriptProjectionSource(deps.Chats),
+		servicechat.WithTranscriptReader(deps.Chats),
 		servicechat.WithCopiedEventAppender(chats),
 		servicechat.WithSessionPolicy(harnessRuntime),
 		servicechat.WithProviderPolicy(harnessRuntime),
 		servicechat.WithAuthorizer(permissionService),
 		servicechat.WithAccountAccess(accountAccess),
 	)
+	if source, ok := deps.Chats.(servicechat.TranscriptSearchSource); ok {
+		servicechat.WithTranscriptSearchSource(source)(chatService)
+	}
+	if source, ok := deps.Chats.(servicechat.BranchForker); ok {
+		servicechat.WithBranchForker(notifyingBranchForker{source: source, chats: chats})(chatService)
+	}
+	if source, ok := deps.Chats.(servicechat.BranchRewinder); ok {
+		servicechat.WithBranchRewinder(notifyingBranchRewinder{source: source, chats: chats, runs: runs})(chatService)
+	}
 	chatAccessService := servicechat.NewAccessService(chatService, projectService)
 	pushService := newPush(deps.Push, deps.AuthBaseURL)
 	userService := serviceuser.New(
@@ -286,6 +294,9 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		prompt.WithAudit(auditLog),
 		prompt.WithHarnessPolicy(harnessRuntime),
 	}
+	if runtime, ok := deps.Chats.(servicechat.ConversationRuntime); ok {
+		promptOptions = append(promptOptions, prompt.WithConversationRuntime(runtime))
+	}
 	if deps.PromptStartGate != nil {
 		promptOptions = append(promptOptions, prompt.WithStartGate(deps.PromptStartGate))
 	}
@@ -298,6 +309,18 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	harnessQuotaService := harnessquota.New(ctx, deps.HarnessQuota, harnessRuntime.PlanUsageReaders()...)
 	promptOptions = append(promptOptions, prompt.WithQuotaRecorder(harnessQuotaService))
 	promptOptions = append(promptOptions, prompt.WithAccountAccess(accountAccess))
+	harnessCapabilities := harnesscapability.New(
+		harnessRuntime,
+		projectService,
+		authService,
+		harnesscapability.Settings{
+			CapabilityTimeout:          deps.HarnessOptions.CapabilityTimeout,
+			CapabilityCacheTTL:         deps.HarnessOptions.CapabilityCacheTTL,
+			DegradedCapabilityCacheTTL: deps.HarnessOptions.DegradedCapabilityCacheTTL,
+		},
+		harnesscapability.WithModulePolicy(harnessRuntime),
+	)
+	promptOptions = append(promptOptions, prompt.WithCompactionService(compaction.New(compaction.Dependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
 	promptService := prompt.New(
 		chats,
 		deps.TmuxClient,
@@ -312,17 +335,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	)
 	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
 	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
-	harnessCapabilities := harnesscapability.New(
-		harnessRuntime,
-		projectService,
-		authService,
-		harnesscapability.Settings{
-			CapabilityTimeout:          deps.HarnessOptions.CapabilityTimeout,
-			CapabilityCacheTTL:         deps.HarnessOptions.CapabilityCacheTTL,
-			DegradedCapabilityCacheTTL: deps.HarnessOptions.DegradedCapabilityCacheTTL,
-		},
-		harnesscapability.WithModulePolicy(harnessRuntime),
-	)
+
 	var accessVerifier *serviceauth.AccessVerifier
 	if authService != nil {
 		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAuthorizer(permissionService)

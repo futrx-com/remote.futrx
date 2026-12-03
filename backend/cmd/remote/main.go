@@ -19,7 +19,6 @@ import (
 
 	remote "github.com/futrx-com/remote.futrx.com"
 	"github.com/futrx-com/remote.futrx.com/internal/config"
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	applicationbackends "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
 	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/gitcli"
@@ -67,6 +66,10 @@ func main() {
 	if runCLICommand(ctx, cfg, os.Args) {
 		cancel()
 		return
+	}
+	// Maintenance serves HTTP without initializing chat stores, workers or auth.
+	if err := serveMigrationScreen(cfg.Addr(), cfg.DataDir); err != nil {
+		log.Fatalf("migration screen: %v", err)
 	}
 	publicHostname, err := config.PublicHostname(cfg.BaseURL)
 	if err != nil {
@@ -135,6 +138,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("init stores: %v", err)
 	}
+	defer storeSet.Close()
 
 	////////////////////////////////////////
 	// Application services
@@ -289,12 +293,7 @@ func main() {
 	////////////////////////////////////////
 	address := cfg.Addr()
 	server := transport.NewHTTPServer(address, handler)
-	startChatIndexWarmup(
-		ctx,
-		storeSet,
-		configconstants.StartupChatIndexWarmupChatLimit,
-		log.Default(),
-	)
+
 	log.Printf("remote.futrx listening on %s", address)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)

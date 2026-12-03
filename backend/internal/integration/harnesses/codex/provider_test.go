@@ -99,6 +99,15 @@ func TestArgsUseCodexAppServer(t *testing.T) {
 	}
 }
 
+func TestSummaryLaunchConfig(t *testing.T) {
+	provider := newTestProvider(nil, provisioning.ContainerDependencies{})
+	args := provider.args(harness.RunRequest{ContextOperation: harness.CompactContext, EnableBrowser: true})
+	want := []string{"app-server", "-c", `model_providers.openai_local_compact.name="OpenAI"`, "-c", `model_providers.openai_local_compact.wire_api="responses"`, "-c", "model_providers.openai_local_compact.requires_openai_auth=true", "-c", `model_providers.openai_local_compact.capabilities.remote_compaction="unsupported"`, "-c", "features.token_budget=false", "-c", "mcp_servers={}", "-c", "features.shell_tool=false", "-c", "features.unified_exec=false", "-c", "features.apps=false", "-c", "features.hooks=false", "-c", "features.multi_agent=false", "-c", `web_search="disabled"`}
+	if !slices.Equal(args, want) {
+		t.Fatalf("summary launch: %q", args)
+	}
+}
+
 func TestCodexEnvStripsOpenAIAPIKey(t *testing.T) {
 	env := codexEnv([]string{
 		"HOME=/root",

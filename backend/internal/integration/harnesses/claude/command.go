@@ -3,8 +3,6 @@ package claude
 import (
 	"context"
 	"os"
-	"os/exec"
-	"strings"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -18,7 +16,9 @@ func (p *Provider) args(req harness.RunRequest) []string {
 		"--include-partial-messages",
 		"--verbose",
 	}
-	if req.Mode == harness.RunModePlan {
+	if req.ExportsContext() {
+		args = append(args, "--tools", "", "--strict-mcp-config", "--setting-sources", "")
+	} else if req.Mode == harness.RunModePlan {
 		args = append(args, "--permission-mode", string(harness.RunModePlan))
 	} else {
 		args = append(args, "--dangerously-skip-permissions")
@@ -36,6 +36,11 @@ func (p *Provider) args(req harness.RunRequest) []string {
 		args = append(args, "--resume", req.ResumeID)
 		if req.Fork {
 			args = append(args, "--fork-session")
+			if req.NativeCheckpoint != "" {
+				// Match the Agent SDK's equals-form so a cursor can never be
+				// interpreted as a separate CLI option.
+				args = append(args, "--resume-session-at="+req.NativeCheckpoint)
+			}
 		}
 	}
 	if req.EnableBrowser {
@@ -56,22 +61,8 @@ func reasoningEffortArg(effort harness.ReasoningEffort) string {
 	return harness.NormalizeCapabilityValue(string(effort))
 }
 
-func (p *Provider) buildCmd(
-	ctx context.Context,
-	req harness.RunRequest,
-	args []string,
-	emit func(harness.Event),
-) (*exec.Cmd, string, error) {
-	return p.buildCmdForAccount(ctx, req, args, emit, nil)
-}
-
-func (p *Provider) buildCmdForAccount(
-	ctx context.Context,
-	req harness.RunRequest,
-	args []string,
-	emit func(harness.Event),
-	run *accountRun,
-) (*exec.Cmd, string, error) {
+func (p *Provider) prepareCommand(ctx context.Context, req harness.RunRequest, emit func(harness.Event), run *accountRun) (harnessruntime.Target, string, error) {
+	var target harnessruntime.Target
 	cwd := req.Cwd
 	if cwd == "" {
 		cwd = os.Getenv("HOME")
@@ -80,19 +71,20 @@ func (p *Provider) buildCmdForAccount(
 		}
 	}
 
+	binary := "claude"
+	if req.ProjectID != "" && p.projectPreparer != nil {
+		binary = p.profile.CLI.Binary
+	}
 	if req.ProjectID == "" || p.projectPreparer == nil {
-		cmd := exec.CommandContext(ctx, "claude", args...)
-		cmd.Dir = cwd
+		target.Dir = cwd
 		// IS_SANDBOX=1 lets `claude --dangerously-skip-permissions` run under
 		// uid 0. The box is single-user and the UI is auto-approve.
 		env := os.Environ()
 		if run != nil {
 			env = isolatedClaudeAuthEnvFor(env, run.hostHome)
 		}
-		cmd.Env = append(env, "IS_SANDBOX=1")
-		cmd.Env = harness.WithRuntimeEnvironment(cmd.Env, req.RuntimeEnv)
-		cmd.Stdin = strings.NewReader(req.Prompt)
-		return cmd, "", nil
+		target.Env = harness.WithRuntimeEnvironment(append(env, "IS_SANDBOX=1"), req.RuntimeEnv)
+		return target, binary, nil
 	}
 
 	var credentials *provisioning.CredentialSpec
@@ -107,30 +99,26 @@ func (p *Provider) buildCmdForAccount(
 		Credentials:    credentials,
 	}, emit)
 	if err != nil {
-		return nil, "", err
+		return target, "", err
 	}
 	prefixEnvironment := []string{"IS_SANDBOX=1", "HOME=/root"}
 	var excludedSecrets []string
 	var suffixEnvironment []string
-	binary := p.profile.CLI.Binary
-	arguments := args
 	if run != nil {
 		prefixEnvironment = append(prefixEnvironment, "CLAUDE_CONFIG_DIR="+run.containerHome)
 		excludedSecrets = []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"}
 		suffixEnvironment = []string{"ANTHROPIC_API_KEY=", "ANTHROPIC_AUTH_TOKEN=", "CLAUDE_CODE_OAUTH_TOKEN="}
-		binary = "sh"
-		arguments = claudeAccountContainerArgs(run.containerHome, p.profile.CLI.Binary, args)
+		target.Wrap = func(name string, args []string) (string, []string) {
+			return "sh", claudeAccountContainerArgs(run.containerHome, name, args)
+		}
 	}
-	cmd := harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{
+	target.Container = &harnessruntime.ContainerCommandSpec{
 		ContainerName:      project.ContainerName,
 		PrefixEnvironment:  prefixEnvironment,
 		Secrets:            project.Secrets,
 		ExcludedSecrets:    excludedSecrets,
 		SuffixEnvironment:  suffixEnvironment,
 		RuntimeEnvironment: req.RuntimeEnv,
-		Binary:             binary,
-		Arguments:          arguments,
-	})
-	cmd.Stdin = strings.NewReader(req.Prompt)
-	return cmd, project.ContainerName, nil
+	}
+	return target, binary, nil
 }

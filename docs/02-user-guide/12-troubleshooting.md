@@ -74,7 +74,7 @@ Only `/workspace` and provider homes survive container replacement. Reinstallabl
 
 ### The provider is unavailable
 
-Follow the provider's instructions under **Settings → Agents**. For a managed
+Follow the provider's instructions under **Settings → Harnesses**. For a managed
 flow, an admin can refresh its login and wait for the authenticated state. For
 an external flow such as Antigravity, authenticate in the project Terminal and
 then choose **Refresh models**. A no-auth module has no login action; verify its
@@ -125,7 +125,13 @@ open, use [Scheduled tasks](09-scheduled-tasks.md).
 
 ### The conversation lost earlier context
 
-Provider switches, rewinds, missing sessions, and some forks can start a fresh provider session. Remote then supplies only a bounded visible transcript, approximately 24 KiB. Restate crucial requirements or keep them in project files such as `README.md` or `AGENTS.md`.
+Rewinds and forks prefer a native fork at a saved checkpoint. Missing or
+unsupported checkpoints and missing sessions use a fresh provider session.
+A provider or account switch uses a native compacted fork and passes its
+retained context to the receiver. Check the error for an unavailable giver
+export or a receiver input limit. Restate crucial
+requirements when needed, or keep them in project files such as `README.md`
+or `AGENTS.md`.
 
 ### A running agent vanished during a deploy or restart
 
@@ -141,7 +147,7 @@ provider triggers.
 ### MiniMax says its Token Plan subscription key is not configured
 
 MiniMax is available only in project chats and requires a Token Plan
-subscription. Open **Settings → Agents**, choose the MiniMax sign-in action,
+subscription. Open **Settings → Harnesses**, choose the MiniMax sign-in action,
 follow the Token Plan link if needed, and save a named `sk-cp-…` subscription key.
 Standard pay-as-you-go API keys are rejected. The locked MiniMax row then moves
 from **Sign in to use** to **Connected**, and its model list becomes available.
@@ -150,7 +156,7 @@ saved accounts, if any, remain unchanged.
 
 ### Antigravity says it is not signed in
 
-Antigravity is authenticated per project. Its **Settings → Agents** card shows
+Antigravity is authenticated per project. Its **Settings → Harnesses** card shows
 instructions but cannot perform the external login. Open the project's
 **Terminal**, run `agy`, complete the displayed URL-and-code
 flow, exit the CLI, and choose **Refresh models** in the chat picker before
@@ -269,8 +275,8 @@ The backend supports creating a safety checkpoint before checkout, but the curre
 ### Scheduling access is unavailable
 
 Install and start **Scheduled Tasks** in this project’s Applications page. New
-project turns receive the application skill and runtime access automatically;
-no project secret or manual skill selection is needed.
+project turns receive runtime access automatically. Select the
+`scheduled-tasks` skill to include its instructions in your request.
 
 ### A task has not fired
 

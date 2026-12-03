@@ -23,7 +23,8 @@ const fakeClaudeLogin = `
 if [ "$1 $2" = "auth login" ]; then
   printf 'Opening browser to sign in...\n'
   if [ "$CLAUDE_CODE_FULL_SIGN_IN_LINK" = "1" ]; then
-    printf "If the browser didn't open, visit: \033]8;;https://claude.com/cai/oauth/authorize?code=true&state=test\007https://claude.com/cai/oauth/authorize?code=true&state=test\033]8;;\007\n"
+    url='https://claude.ai/oauth/authorize?z-test-token'
+    printf 'Visit: \033]8;;%s\033\\%s\033]8;;\033\\\n' "$url" "$url"
   else
     printf "If the browser didn't open, visit: https://claude.ai/oauth/authorize/short\n"
   fi
@@ -93,8 +94,8 @@ func (h *claudeLoginHarness) login(t *testing.T, code, label, accountID string) 
 		t.Fatalf("start account login: %v", err)
 	}
 	// The fake prints the URL as an OSC 8 hyperlink; the captured URL must not
-	// carry its ESC/BEL bytes.
-	if !snapshot.Active || !snapshot.AwaitingCode || snapshot.URL != "https://claude.com/cai/oauth/authorize?code=true&state=test" {
+	// carry its terminal control bytes.
+	if !snapshot.Active || !snapshot.AwaitingCode || snapshot.URL != "https://claude.ai/oauth/authorize?z-test-token" {
 		t.Fatalf("login snapshot = %#v", snapshot)
 	}
 	root := h.pendingLoginRoot(t)

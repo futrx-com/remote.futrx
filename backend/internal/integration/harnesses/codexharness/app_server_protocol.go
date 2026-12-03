@@ -15,8 +15,9 @@ type appServerEnvelope struct {
 }
 
 type appServerError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
+	CodexErrorInfo json.RawMessage `json:"codexErrorInfo,omitempty"`
+	Code           int             `json:"code"`
+	Message        string          `json:"message"`
 }
 
 type appServerThreadResult struct {
@@ -25,6 +26,8 @@ type appServerThreadResult struct {
 }
 
 type appServerThread struct {
+	Path           string  `json:"path"`
+	ModelProvider  string  `json:"modelProvider"`
 	ID             string  `json:"id"`
 	ParentThreadID *string `json:"parentThreadId,omitempty"`
 	AgentNickname  *string `json:"agentNickname,omitempty"`
@@ -41,7 +44,10 @@ type appServerThreadRequest struct {
 }
 
 type appServerThreadParams struct {
+	ModelProvider  string `json:"modelProvider,omitempty"`
 	ApprovalPolicy string `json:"approvalPolicy"`
+	LastTurnID     string `json:"lastTurnId,omitempty"`
+	ExcludeTurns   bool   `json:"excludeTurns,omitempty"`
 	Cwd            string `json:"cwd,omitempty"`
 	// DeveloperInstructions adds Remote's guidance as developer-role
 	// instructions next to Codex's own base instructions, which stay unset.
@@ -51,6 +57,9 @@ type appServerThreadParams struct {
 	ServiceName           string `json:"serviceName,omitempty"`
 	ServiceTier           string `json:"serviceTier,omitempty"`
 	ThreadID              string `json:"threadId,omitempty"`
+	// A fork must not automatically continue a copied goal before Remote
+	// verifies the retained boundary and submits the user's new prompt.
+	DeferGoalContinuation bool `json:"deferGoalContinuation,omitempty"`
 }
 
 type appServerTurnParams struct {

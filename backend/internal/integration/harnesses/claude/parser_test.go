@@ -134,3 +134,23 @@ func TestParserReturnsJSONErrors(t *testing.T) {
 		t.Fatal("expected JSON parse error")
 	}
 }
+
+func TestCompletionCarriesOnlyLastMainThreadContext(t *testing.T) {
+	p := NewParser(harness.RunRequest{})
+	var events []harness.Event
+	for _, line := range []string{
+		`{"type":"assistant","message":{"usage":{"input_tokens":100,"output_tokens":10}}}`,
+		`{"type":"assistant","message":{"usage":{"input_tokens":7,"cache_read_input_tokens":9,"cache_creation_input_tokens":5,"output_tokens":3}}}`,
+		`{"type":"assistant","parent_tool_use_id":"child","message":{"usage":{"input_tokens":400}}}`,
+		`{"type":"result","usage":{"input_tokens":7000,"output_tokens":300}}`,
+	} {
+		var err error
+		events, err = p.ParseLine([]byte(line))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(events) != 1 || events[0].ContextTokens != 24 {
+		t.Fatalf("wrong context at completion: %+v", events)
+	}
+}

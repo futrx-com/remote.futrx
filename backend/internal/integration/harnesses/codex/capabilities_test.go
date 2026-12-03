@@ -62,7 +62,7 @@ func TestReadAppServerCapabilitiesPaginatesModelCatalog(t *testing.T) {
 func TestBuildCapabilitiesPreservesPerModelControls(t *testing.T) {
 	var models modelListResponse
 	models.Data = append(models.Data, modelListItem{
-		ID: "gpt-next", Model: "gpt-next", DisplayName: "GPT Next", IsDefault: true,
+		ID: "gpt-next", Model: "gpt-next", DisplayName: "GPT Next", IsDefault: true, ContextWindow: 272000,
 		DefaultReasoningEffort: "medium",
 		SupportedReasoningEfforts: []reasoningEffortItem{{
 			ReasoningEffort: "medium", Description: "balanced",
@@ -83,6 +83,9 @@ func TestBuildCapabilitiesPreservesPerModelControls(t *testing.T) {
 	caps := buildCapabilities(models, modes)
 	if len(caps.Models) != 2 || caps.Models[0].ID != "" || caps.Models[1].ID != "gpt-next" {
 		t.Fatalf("models = %+v", caps.Models)
+	}
+	if caps.Models[0].ContextWindowTokens != 272000 || caps.Models[1].ContextWindowTokens != 272000 {
+		t.Fatal("context window missing")
 	}
 	if got := caps.Models[1].ReasoningEfforts; len(got) != 2 || got[1].Value != "medium" {
 		t.Fatalf("reasoning efforts = %+v", got)

@@ -2,8 +2,10 @@ package kimi
 
 import (
 	"context"
+	"io"
 	"os"
 	"os/exec"
+	"strings"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -14,12 +16,7 @@ import (
 const containerKimiHome = "/root/.kimi-code"
 
 func (p *Provider) args(req harness.RunRequest) []string {
-	// kimi-code takes the prompt as a positional argument (NOT stdin). Print
-	// mode (`-p`) supplies the provider's normal non-interactive behavior.
 	args := []string{"-p", req.Prompt, "--output-format", "stream-json"}
-	if req.Mode == harness.RunModePlan {
-		args = append(args, "--plan")
-	}
 	if model := normalizeKimiModel(req.Model); model != "" {
 		args = append(args, "--model", model)
 	}
@@ -29,12 +26,24 @@ func (p *Provider) args(req harness.RunRequest) []string {
 	return args
 }
 
-func (p *Provider) buildCmd(
-	ctx context.Context,
-	req harness.RunRequest,
-	args []string,
-	emit func(harness.Event),
-) (*exec.Cmd, string, error) {
+func kimiPrintCommand(ctx context.Context, target harnessruntime.Target, binary string, req harness.RunRequest, args []string) *exec.Cmd {
+	var input io.Reader
+	if len(req.Prompt) > 120<<10 {
+		// Switch transport before reaching Linux MAX_ARG_STRLEN. Ordinary short
+		// prompts keep using the configured kimi executable directly.
+		// The pinned npm CLI reads -p from process.argv. Populate it inside
+		// Node so a full context never crosses the OS single-argument limit.
+		args = append([]string{"-c", kimiPrintLauncher, binary, kimiPrintModule}, args[2:]...)
+		binary = "sh"
+		input = strings.NewReader(req.Prompt)
+	}
+	cmd := target.Command(ctx, binary, args...)
+	cmd.Stdin = input
+	return cmd
+}
+
+func (p *Provider) prepareCommand(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) (harnessruntime.Target, string, error) {
+	var target harnessruntime.Target
 	cwd := req.Cwd
 	if cwd == "" {
 		cwd = os.Getenv("HOME")
@@ -43,12 +52,14 @@ func (p *Provider) buildCmd(
 		}
 	}
 
+	binary := "kimi"
+	if req.ProjectID != "" && p.projectPreparer != nil {
+		binary = p.profile.CLI.Binary
+	}
 	if req.ProjectID == "" || p.projectPreparer == nil {
-		cmd := exec.CommandContext(ctx, "kimi", args...)
-		cmd.Dir = cwd
-		cmd.Env = append(os.Environ(), "KIMI_CODE_HOME="+hostKimiHome())
-		cmd.Env = harness.WithRuntimeEnvironment(cmd.Env, req.RuntimeEnv)
-		return cmd, "", nil
+		target.Dir = cwd
+		target.Env = harness.WithRuntimeEnvironment(append(os.Environ(), "KIMI_CODE_HOME="+hostKimiHome()), req.RuntimeEnv)
+		return target, binary, nil
 	}
 
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
@@ -57,17 +68,15 @@ func (p *Provider) buildCmd(
 		EnableBrowser:  req.EnableBrowser,
 	}, emit)
 	if err != nil {
-		return nil, "", err
+		return target, "", err
 	}
-	cmd := harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{
+	target.Container = &harnessruntime.ContainerCommandSpec{
 		ContainerName:      project.ContainerName,
 		PrefixEnvironment:  []string{"HOME=/root", "KIMI_CODE_HOME=" + containerKimiHome},
 		Secrets:            project.Secrets,
 		RuntimeEnvironment: req.RuntimeEnv,
-		Binary:             p.profile.CLI.Binary,
-		Arguments:          args,
-	})
-	return cmd, project.ContainerName, nil
+	}
+	return target, binary, nil
 }
 
 func hostKimiHome() string {
@@ -79,3 +88,14 @@ func hostKimiHome() string {
 	}
 	return "/root/.kimi-code"
 }
+
+const kimiPrintLauncher = `entry=$(command -v "$0") || exit 1
+module=$1
+shift
+exec node --input-type=module -e "$module" "$entry" "$@"`
+
+const kimiPrintModule = `import { readFileSync, realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const entry = realpathSync(process.argv[1]);
+process.argv = [process.execPath, entry, "-p", readFileSync(0, "utf8"), ...process.argv.slice(2)];
+await import(pathToFileURL(entry).href);`

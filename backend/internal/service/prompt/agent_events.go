@@ -8,6 +8,7 @@ import (
 	"time"
 
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
 )
@@ -49,11 +50,17 @@ func chatEventFromAgentEvent(ev harness.Event) (ChatEvent, bool) {
 
 	out := ChatEvent{
 		T:             t,
+		Provider:      ev.Provider,
+		AccountID:     ev.AccountID,
+		Raw:           ev.Raw,
 		Native:        ev.Native,
 		InteractionID: ev.InteractionID,
 		Status:        ev.Status,
 	}
 	switch ev.Type {
+	case harness.EventInputAccepted:
+		out.Type = "provider_event"
+		out.Name = string(harness.EventInputAccepted)
 	case harness.EventSessionUpdated:
 		out.Type = "session"
 		out.SetSession(servicechat.Provider(ev.Provider), ev.SessionID)
@@ -195,4 +202,11 @@ func newLedgerRunID() string {
 		return strconv.FormatInt(time.Now().UnixNano(), 16)
 	}
 	return hex.EncodeToString(raw[:])
+}
+
+func (s *Service) handoffUsage(ledger ledgerRun) compaction.Usage {
+	return func(ctx context.Context, src servicechat.NativeSource) func(harness.Event) {
+		ledger.runID, ledger.model = newLedgerRunID(), src.Model
+		return func(event harness.Event) { s.recordQuota(ctx, event); s.recordRunUsage(ctx, ledger, event) }
+	}
 }

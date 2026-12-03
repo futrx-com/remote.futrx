@@ -28,3 +28,10 @@ Claude Opus 4.6 (Thinking)
 		t.Fatalf("modes = %+v", caps.Modes)
 	}
 }
+
+func TestModelWindowFollowsStructuredDiscovery(t *testing.T) {
+	caps := parseCLIOutputCatalog(`{"models":[{"id":"small","inputTokenLimit":32768},{"id":"large","contextWindow":128000}]}`, "")
+	if len(caps.Models) != 3 || caps.Models[0].ContextWindowTokens != 32768 || caps.Models[2].ContextWindowTokens != 128000 {
+		t.Fatalf("models: %+v", caps.Models)
+	}
+}

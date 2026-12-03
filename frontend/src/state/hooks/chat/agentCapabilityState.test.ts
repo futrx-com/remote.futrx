@@ -140,14 +140,14 @@ test("keeps a managed API-key provider locked until its credential exists", () =
     "minimax",
     "MiniMax-M3",
     false,
-    { minimax: "Sign in to MiniMax in Settings → Agents, then refresh models." },
+    { minimax: "Sign in to MiniMax in Settings → Harnesses, then refresh models." },
   );
 
   assert.deepEqual(state.providerOptions.map((option) => option.value), ["codex", "minimax"]);
   assert.equal(state.providerOptions[1].disabled, true);
   assert.equal(
     state.providerOptions[1].disabledReason,
-    "Sign in to MiniMax in Settings → Agents, then refresh models.",
+    "Sign in to MiniMax in Settings → Harnesses, then refresh models.",
   );
   assert.equal(state.providerCapabilities?.provider, "minimax");
   assert.equal(state.supportsExecutionPolicies, true);
