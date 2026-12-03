@@ -46,7 +46,7 @@ export interface FilterControl extends Pick<
 }
 
 /** What anything that renders results needs, and nothing more. */
-export interface ResultsView {
+interface ResultsView {
   outcome: SearchOutcome;
   loading: boolean;
   error: string | null;

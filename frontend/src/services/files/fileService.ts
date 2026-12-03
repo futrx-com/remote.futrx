@@ -1,6 +1,6 @@
 import type { FileCategory, MediaKind } from "@/models/files.ts";
 
-export type FileOpenAction =
+type FileOpenAction =
   | { action: "media"; kind: MediaKind }
   | { action: "application" }
   | { action: "download" };

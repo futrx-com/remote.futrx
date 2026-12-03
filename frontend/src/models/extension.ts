@@ -85,7 +85,7 @@ export type ExtensionRender = (
   context: ExtensionSlotContext,
 ) => void | (() => void);
 
-export type ExtensionPredicate = (context: ExtensionSlotContext) => boolean;
+type ExtensionPredicate = (context: ExtensionSlotContext) => boolean;
 
 export interface ExtensionVisibility {
   global: boolean;
@@ -134,14 +134,14 @@ export interface ExtensionDrawerAction {
   busy?: boolean;
 }
 
-export interface ExtensionDrawerContext extends ExtensionDrawerTarget {
+interface ExtensionDrawerContext extends ExtensionDrawerTarget {
   /** Replace the header's status line; `null` removes it. */
   setStatus: (status: ExtensionDrawerStatus | null) => void;
   /** Replace the header's buttons; `null` removes them. */
   setActions: (actions: ExtensionDrawerAction[] | null) => void;
 }
 
-export type ExtensionDrawerPredicate = (target: ExtensionDrawerTarget) => boolean;
+type ExtensionDrawerPredicate = (target: ExtensionDrawerTarget) => boolean;
 
 export interface ExtensionDrawerOptions {
   /** Lowercase letters, digits and hyphens; unique within the application. */

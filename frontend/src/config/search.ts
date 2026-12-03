@@ -135,7 +135,7 @@ export const SEARCH_FIELD_WEIGHTS: Record<SearchFieldId, number> = {
 };
 
 /** The one field whose match spans are rendered as highlights on the row. */
-export const HIGHLIGHTED_SEARCH_FIELD: SearchFieldId = "title";
+const HIGHLIGHTED_SEARCH_FIELD: SearchFieldId = "title";
 
 /** Index into `ChatSearchDoc.folded` of the field that supplies highlights. */
 export const HIGHLIGHTED_FIELD_INDEX = SEARCH_FIELD_IDS.indexOf(HIGHLIGHTED_SEARCH_FIELD);

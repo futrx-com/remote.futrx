@@ -1,4 +1,4 @@
-export interface LineDiffPart {
+interface LineDiffPart {
   value: string;
   added?: true;
   removed?: true;

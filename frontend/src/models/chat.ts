@@ -43,7 +43,7 @@ export interface SelectedSkill {
   source?: string;
 }
 
-export interface ProviderNativeEnvelope {
+interface ProviderNativeEnvelope {
   schemaVersion: number;
   method: string;
   threadId?: string;
@@ -107,12 +107,6 @@ export interface TranscriptContentPage {
   totalBytes: number;
   complete: boolean;
 }
-
-export type ClientToServer =
-  | { type: "prompt"; text: string; clientId?: string }
-  | { type: "cancel" }
-  | { type: "interaction_response"; interactionId: string; result?: unknown; error?: unknown }
-  | { type: "permission"; id: string; approved: boolean };
 
 export type ChatStatus = "loading" | "ready" | "streaming" | "error";
 

@@ -8,7 +8,7 @@ export interface ServerInfo {
   process: ServerProcessInfo;
 }
 
-export interface ServerHostInfo {
+interface ServerHostInfo {
   hostname: string;
   os: string;
   platform?: string;
@@ -23,7 +23,7 @@ export interface ServerHostInfo {
   workspacePath: string;
 }
 
-export interface ServerCPUInfo {
+interface ServerCPUInfo {
   logicalCores: number;
   model?: string;
   usagePercent?: number;
@@ -32,7 +32,7 @@ export interface ServerCPUInfo {
   loadAverage15?: number;
 }
 
-export interface ServerMemoryInfo {
+interface ServerMemoryInfo {
   totalBytes: number;
   usedBytes: number;
   availableBytes: number;
@@ -45,7 +45,7 @@ export interface ServerMemoryInfo {
   swapFreeBytes: number;
 }
 
-export interface ServerStorageInfo {
+interface ServerStorageInfo {
   totalBytes: number;
   usedBytes: number;
   availableBytes: number;
@@ -53,7 +53,7 @@ export interface ServerStorageInfo {
   mounts: ServerStorageMount[];
 }
 
-export interface ServerStorageMount {
+interface ServerStorageMount {
   device?: string;
   mountPath: string;
   filesystem?: string;
@@ -63,13 +63,13 @@ export interface ServerStorageMount {
   usagePercent: number;
 }
 
-export interface ServerNetworkInfo {
+interface ServerNetworkInfo {
   receivedBytes: number;
   sentBytes: number;
   interfaces: ServerNetworkInterface[];
 }
 
-export interface ServerNetworkInterface {
+interface ServerNetworkInterface {
   name: string;
   mtu?: number;
   hardwareAddress?: string;
@@ -80,7 +80,7 @@ export interface ServerNetworkInterface {
   up: boolean;
 }
 
-export interface ServerProcessInfo {
+interface ServerProcessInfo {
   pid: number;
   goroutines: number;
   openFileHandles?: number;

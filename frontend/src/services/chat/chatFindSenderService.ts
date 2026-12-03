@@ -2,7 +2,7 @@
 
 export type ChatFindSenderRole = "user" | "agent" | "tool" | "error";
 
-export interface ChatFindSender {
+interface ChatFindSender {
   role: ChatFindSenderRole;
   label: string;
 }

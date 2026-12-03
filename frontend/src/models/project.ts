@@ -1,4 +1,4 @@
-export type ProjectStatus =
+type ProjectStatus =
   | ""
   | "provisioning"
   | "running"
@@ -6,7 +6,7 @@ export type ProjectStatus =
   | "error"
   | "missing";
 
-export type ContainerState =
+type ContainerState =
   | "RUNNING"
   | "STOPPED"
   | "FROZEN"
@@ -78,14 +78,14 @@ export interface ContainerLimits {
   disk?: string;
 }
 
-export interface ClaudeContainerStatus {
+interface ClaudeContainerStatus {
   installed: boolean;
   version?: string;
   claudeMdInstalled: boolean;
   claudeMdInSync: boolean;
 }
 
-export interface CodexContainerStatus {
+interface CodexContainerStatus {
   installed: boolean;
   version?: string;
 }
@@ -178,7 +178,7 @@ export interface ContainerApp {
 }
 
 export type AgentBrowserStatus = "idle" | "starting" | "ready" | "core-ready" | "error" | "stopped";
-export type AgentBrowserServerStatus = Exclude<AgentBrowserStatus, "idle">;
+type AgentBrowserServerStatus = Exclude<AgentBrowserStatus, "idle">;
 
 export interface AgentBrowserInfo {
   status: AgentBrowserServerStatus;

@@ -16,7 +16,7 @@ export interface GoogleOAuthSettings {
   redirectUrl: string;
 }
 
-export type AgentAuthMode =
+type AgentAuthMode =
   | "managed-code"
   | "managed-device"
   | "managed-api-key"

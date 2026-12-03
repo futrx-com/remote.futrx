@@ -1,4 +1,4 @@
-export type SignInMethod =
+type SignInMethod =
   | "password"
   | "google"
   | "password+totp"

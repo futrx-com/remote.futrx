@@ -9,7 +9,7 @@ import type {
 
 export type AppearanceTheme = "system" | "dark" | "light";
 
-export interface AppearanceSettings {
+interface AppearanceSettings {
   theme: AppearanceTheme;
 }
 

@@ -49,10 +49,6 @@ export function formatRelativeTime(timestamp: number): string {
   return `${Math.floor(seconds / 3600)}h ago`;
 }
 
-export function truncate(value: string, maxLength: number): string {
-  return value.length > maxLength ? value.slice(0, maxLength) + "…" : value;
-}
-
 export function hasNewlines(value: string): boolean {
   for (let index = 0; index < value.length; index++) {
     if (value.charCodeAt(index) === 10) return true;

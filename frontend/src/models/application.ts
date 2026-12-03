@@ -10,7 +10,7 @@ export type AppInstanceStatus =
   | "stopped"
   | "error";
 
-export interface AppEnvVar {
+interface AppEnvVar {
   key: string;
   label?: string;
   required?: boolean;
@@ -20,14 +20,14 @@ export interface AppEnvVar {
   generate?: string;
 }
 
-export interface AppPort {
+interface AppPort {
   internal: number;
   defaultExternal: number;
   protocol?: string;
   bindAddress?: string;
 }
 
-export interface AppApplicationService {
+interface AppApplicationService {
   name: string;
   description?: string;
   command: string[];
@@ -53,7 +53,7 @@ export interface AppApplicationService {
  * when the application has one; paths are relative to `ui/` and already validated by
  * the backend, so the SPA can load them without existence checks.
  */
-export interface AppApplicationUI {
+interface AppApplicationUI {
   /** ES module whose default export is called with the extension API. */
   entry?: string;
   /** Stylesheets injected into the document, in order. */
@@ -63,39 +63,39 @@ export interface AppApplicationUI {
 }
 
 /** Who the server lets reach an application's backend. */
-export type AppBackendAccess = "registered" | "admin";
+type AppBackendAccess = "registered" | "admin";
 
 /**
  * Go backend an application ships in its `backend/` directory. Present only when the
  * application has one; the SPA never sees the source, only that it exists and how it
  * may be called.
  */
-export interface AppApplicationBackend {
+interface AppApplicationBackend {
   access?: AppBackendAccess;
   timeoutMs?: number;
 }
 
 /** One versioned event a manifest publisher allows its backend to emit. */
-export interface AppEventDeclaration {
+interface AppEventDeclaration {
   name: string;
   version: number;
   description?: string;
 }
 
 /** A publisher name is local to its application until Remote qualifies it. */
-export interface AppPublisherDeclaration {
+interface AppPublisherDeclaration {
   name: string;
   events: AppEventDeclaration[];
 }
 
 /** Event names consumed from a canonical publisher such as `remote.applications`. */
-export interface AppEventSubscription {
+interface AppEventSubscription {
   publisher: string;
   events: string[];
 }
 
 /** One endpoint a running backend advertises. */
-export interface AppBackendRoute {
+interface AppBackendRoute {
   method: string;
   path: string;
   description?: string;
@@ -135,7 +135,7 @@ export interface AppBackendInstance {
  * `uploaded` ones came from a package an administrator uploaded and can be
  * removed again.
  */
-export type AppApplicationSource = "builtin" | "uploaded";
+type AppApplicationSource = "builtin" | "uploaded";
 
 /** One catalog entry loaded from applications/<id>/application.json. */
 export interface AppApplication {

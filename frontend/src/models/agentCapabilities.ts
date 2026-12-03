@@ -9,7 +9,7 @@ export interface AgentCapabilityOption {
   raw?: unknown;
 }
 
-export interface AgentModelCapability {
+interface AgentModelCapability {
   contextWindowTokens?: number;
   handoffInputTokens?: number;
   id: string;
@@ -31,7 +31,7 @@ export interface AgentModelCapability {
   raw?: unknown;
 }
 
-export interface AgentProviderCapabilities {
+interface AgentProviderCapabilities {
   provider: ChatProvider;
   label: string;
   default?: boolean;

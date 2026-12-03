@@ -25,7 +25,7 @@ export interface SMTPFormInput {
   passwordConfigured: boolean;
 }
 
-export type PrepareSubmissionResult =
+type PrepareSubmissionResult =
   | { valid: true; request: SaveSMTPSettingsRequest }
   | { valid: false; error: string };
 

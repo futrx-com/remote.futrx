@@ -1,10 +1,10 @@
-export interface AuditActor {
+interface AuditActor {
   email?: string;
   sub?: string;
   isAdmin?: boolean;
 }
 
-export interface AuditTarget {
+interface AuditTarget {
   type?: string;
   id?: string;
   name?: string;

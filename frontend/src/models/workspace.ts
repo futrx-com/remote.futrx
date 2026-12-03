@@ -56,7 +56,7 @@ export type WorkspaceUiAction =
 
 export type DropPosition = "before" | "after";
 
-export interface ProjectSidebarNode {
+interface ProjectSidebarNode {
   project: ProjectMeta;
   chats: ChatMeta[];
 }

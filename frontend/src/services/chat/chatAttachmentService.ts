@@ -10,7 +10,7 @@ const ATTACHED_FILES_HEADER_LINE = `${ATTACHED_FILES_HEADER}\n`;
 // keeps the parser symmetrical with the writer.
 const ATTACHED_BULLET_PREFIX = /^- /;
 
-export interface AttachedFileSection {
+interface AttachedFileSection {
   /** The user message with the `Attached files:` block stripped out. */
   message: string;
   /** The attachment paths in the order they were attached. */

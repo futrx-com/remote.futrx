@@ -1,6 +1,6 @@
 export type RbacEffect = "allow" | "deny";
 export type RbacScopeKind = "platform" | "project" | "provider-account";
-export type RbacBaseline = "none" | "admin" | "project-member" | "authenticated";
+type RbacBaseline = "none" | "admin" | "project-member" | "authenticated";
 
 export interface RbacScope {
   kind: RbacScopeKind;
@@ -106,7 +106,7 @@ export interface PermissionEntry {
   editable: boolean;
 }
 
-export interface PermissionCategory {
+interface PermissionCategory {
   name: string;
   entries: PermissionEntry[];
 }

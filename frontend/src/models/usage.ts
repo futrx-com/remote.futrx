@@ -1,6 +1,6 @@
 export type UsageGroupBy = "project" | "user" | "provider" | "model" | "day" | "chat";
 
-export interface UsageTotals {
+interface UsageTotals {
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
@@ -66,7 +66,7 @@ export interface UsageRecordPage {
   nextCursor?: string;
 }
 
-export interface UsageModelPrice {
+interface UsageModelPrice {
   match: string;
   label?: string;
   inputPerMTok: number;
@@ -88,18 +88,6 @@ export interface UsageRebuildResult {
   months: string[];
   preservedActors: number;
 }
-
-export const EMPTY_USAGE_TOTALS: UsageTotals = {
-  inputTokens: 0,
-  outputTokens: 0,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
-  totalTokens: 0,
-  costUsd: 0,
-  estimatedCostUsd: 0,
-  runs: 0,
-  unpricedRuns: 0,
-};
 
 /**
  * The Usage page's selected window. Every range resolves to a half-open
@@ -130,7 +118,7 @@ export interface UsageDrillDown {
   hasMore: boolean;
 }
 
-export interface UsageChartBar {
+interface UsageChartBar {
   day: string;
   value: number;
   /** Fraction of the tallest bar, 0..1. */

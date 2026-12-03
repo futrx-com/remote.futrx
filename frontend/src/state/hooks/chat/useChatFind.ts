@@ -12,7 +12,7 @@ import { useChatFindHighlights } from "@/state/hooks/chat/useChatFindHighlights.
 /**
  * Search state distinguishes pending and failed requests from empty results.
  */
-export type FindStatus =
+type FindStatus =
   | { kind: "idle" }
   | { kind: "empty" }
   | { kind: "loading" }

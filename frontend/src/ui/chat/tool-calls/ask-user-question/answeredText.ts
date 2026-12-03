@@ -1,4 +1,4 @@
-export interface AnsweredPair {
+interface AnsweredPair {
   question: string;
   answer: string;
 }

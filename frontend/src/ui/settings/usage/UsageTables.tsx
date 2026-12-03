@@ -190,7 +190,7 @@ export function UsageRecordsTable({
   );
 }
 
-export function UsagePanel({
+function UsagePanel({
   title,
   description,
   action,

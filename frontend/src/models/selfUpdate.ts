@@ -1,11 +1,11 @@
-export type SelfUpdateKind = "application" | "infrastructure";
+type SelfUpdateKind = "application" | "infrastructure";
 
 export interface SelfUpdateReleaseNotes {
   tag: string;
   body?: string;
 }
 
-export interface SelfUpdateCheck {
+interface SelfUpdateCheck {
   checkedAt: number;
   latestTag?: string;
   updateAvailable: boolean;

@@ -1,7 +1,7 @@
 export type RecoveryCodeFileFormat = "txt" | "pdf";
 
 /** What a saved recovery-code file is called and what it holds. */
-export interface RecoveryCodeFile {
+interface RecoveryCodeFile {
   filename: string;
   mimeType: string;
   content: Uint8Array;
