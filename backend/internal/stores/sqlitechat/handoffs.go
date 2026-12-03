@@ -420,13 +420,39 @@ func handoffSource(ctx context.Context, q sqlQuerier, run chat.PreparedRun, sess
 	if err != nil {
 		return nil, err
 	}
+	session := sessions[sessionKey(src.Provider, src.AccountID)]
 	if saved.ThroughSeq >= seq {
 		src.SessionID, src.ConversationID, src.Checkpoint = saved.SessionID, saved.ConversationID, saved.Cursor
-	} else if session := sessions[sessionKey(src.Provider, src.AccountID)]; (session.State == "ready" || session.State == "legacy_assumed") && session.RunID == "" && session.HistoryThroughSeq >= seq && session.HistoryThroughSeq <= h.ThroughSeq {
+	} else if (session.State == "ready" || session.State == "legacy_assumed") && session.RunID == "" && session.HistoryThroughSeq >= seq && session.HistoryThroughSeq <= h.ThroughSeq {
 		src.SessionID, src.ConversationID = session.NativeSessionID, session.NativeConversationID
-		if src.ConversationID == "" {
-			src.ConversationID = string(run.ChatID)
+	} else if src.Provider == chat.ProviderClaude && session.State == "uncertain" && session.RunID == "" && session.NativeSessionID != "" {
+		cursor, err := claudeToolResultCursor(ctx, q, h.BranchID, seq, session.NativeSessionID)
+		if err != nil {
+			return nil, err
+		}
+		if cursor != "" {
+			src.SessionID, src.ConversationID, src.Checkpoint = session.NativeSessionID, session.NativeConversationID, cursor
 		}
 	}
+	if src.SessionID != "" && src.ConversationID == "" {
+		src.ConversationID = string(run.ChatID)
+	}
 	return &src, nil
+}
+
+// An interrupted Claude turn can end after a persisted tool result. Its native
+// user-message UUID bounds an export even though the session cannot be resumed
+// as a completed turn. Never search backwards past the last visible output.
+func claudeToolResultCursor(ctx context.Context, q sqlQuerier, branch string, seq int64, session string) (string, error) {
+	var cursor string
+	err := q.QueryRowContext(ctx, `WITH last_output(msg) AS (
+		SELECT coalesce(payload_json -> '$.native.payload',payload_json -> '$.raw')
+		FROM events WHERE branch_id=? AND seq=? AND event_type='tool_use_end'
+	)
+	SELECT coalesce(msg ->> '$.uuid','') FROM last_output WHERE msg ->> '$.session_id'=?
+	AND msg ->> '$.type'='user' AND coalesce(msg ->> '$.parent_tool_use_id','')=''`, branch, seq, session).Scan(&cursor)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return cursor, err
 }

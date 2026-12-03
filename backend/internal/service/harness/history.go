@@ -24,6 +24,7 @@ const EventInputAccepted EventType = "input.accepted"
 const EventNativeContext EventType = "context.compaction_context"
 
 var ErrPromptTransportLimit = errors.New("prompt exceeds the harness input transport limit")
+var ErrCompactionQuota = errors.New("native compaction quota exhausted")
 
 const PromptContextDelivery = "prompt_context_v1"
 

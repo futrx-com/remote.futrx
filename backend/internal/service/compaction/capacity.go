@@ -9,34 +9,41 @@ import (
 
 // Only make a preflight decision when the recipient tokenizer and model window
 // are known. Other recipients get the direct input and can report native overflow.
-func (s *Service) exceedsReceiverWindow(ctx context.Context, req harness.RunRequest, occupied int64, input string, cfg Config) bool {
-	if s.deps.Windows == nil || cfg.Tokenizer == nil {
-		return false
+type receiverCapacity struct {
+	window int64
+	codec  TokenCounter
+}
+
+func (s *Service) capacity(ctx context.Context, req harness.RunRequest, cfg Config) receiverCapacity {
+	var capacity receiverCapacity
+	if cfg.Tokenizer != nil {
+		capacity.codec = cfg.Tokenizer(req.Model)
 	}
-	codec := cfg.Tokenizer(req.Model)
-	if codec == nil {
-		return false
+	if s.deps.Windows == nil {
+		return capacity
 	}
 	var container string
 	if req.ProjectID != "" {
 		if s.deps.Projects == nil {
-			return false
+			return capacity
 		}
 		p, err := s.deps.Projects.Get(ctx, serviceproject.ID(req.ProjectID))
 		if err != nil {
-			return false
+			return capacity
 		}
 		container = p.ContainerName
 	}
 	window, err := s.deps.Windows.ContextWindow(ctx, req.ProjectID, container, req.Provider, req.Model)
-	if err != nil || window <= 0 {
+	if err == nil && window > 0 {
+		capacity.window = int64(window)
+	}
+	return capacity
+}
+
+func (c receiverCapacity) exceeds(occupied int64, input string) bool {
+	if c.window == 0 || c.codec == nil || int64(len(input)) <= c.window-occupied {
 		return false
 	}
-	available := int64(window) - occupied
-	// A text token covers at least one UTF-8 byte; short requests fit without encoding.
-	if int64(len(input)) <= available {
-		return false
-	}
-	tokens, err := codec.Count(input)
-	return err == nil && int64(tokens) > available
+	tokens, err := c.codec.Count(input)
+	return err == nil && int64(tokens) > c.window-occupied
 }

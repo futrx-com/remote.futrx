@@ -3,6 +3,7 @@ package compaction
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -39,6 +40,9 @@ func readExport(ctx context.Context, src chat.NativeSource, export func(context.
 	}
 	// A missing giver session must never trigger recovery of the receiver.
 	if err != nil {
+		if errors.Is(err, harness.ErrCompactionQuota) || errors.Is(err, harness.ErrContextLimit) {
+			return nil, fmt.Errorf("%s native handoff export: %w", src.Provider, err)
+		}
 		return nil, fmt.Errorf("%s native handoff export: %v", src.Provider, err)
 	}
 	var entries []map[string]json.RawMessage

@@ -51,11 +51,14 @@ func (p *switchingProvider) HistoryInput(h conversation.History, input string) (
 	return harness.PromptWithHistory(h, input)
 }
 func (p *switchingProvider) CompactionConfig() compaction.Config {
-	return compaction.Config{IsContextLimit: compaction.NativeLimit, NewCompactor: func(source harness.RunRequest) compaction.Compactor {
+	config := compaction.Config{IsContextLimit: compaction.NativeLimit, NewCompactor: func(source harness.RunRequest) compaction.Compactor {
 		p.children++
 		return compaction.NativeSession(p.Run)(source)
 	}}
-
+	if p.id == harness.ProviderCodex {
+		config.ImportHistory = p.Run
+	}
+	return config
 }
 func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
 	if req.ExportsContext() {
@@ -487,7 +490,7 @@ func TestInterruptedGiverCannotHandOffOlderCheckpoint(t *testing.T) {
 	}
 }
 
-func TestCodexWireLimitCompactsOnlyTheVerifiedGiver(t *testing.T) {
+func TestCodexWireLimitStagesTheWholeHandoffWithoutCompacting(t *testing.T) {
 	f := newHandoffFixture(t)
 	if err := f.run(t, harness.ProviderClaude, "giver", "first"); err != nil {
 		t.Fatal(err)
@@ -496,11 +499,12 @@ func TestCodexWireLimitCompactsOnlyTheVerifiedGiver(t *testing.T) {
 	if err := f.run(t, harness.ProviderCodex, "receiver", "continue"); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.claude.exports) != 2 || f.claude.exports[0].ContextOperation != harness.ReadContext || f.claude.exports[1].ContextOperation != harness.CompactContext {
-		t.Fatal("expected one native read then one native compact")
+	if len(f.claude.exports) != 1 || f.claude.exports[0].ContextOperation != harness.ReadContext || len(f.codex.requests) != 1 {
+		t.Fatal("expected one direct source read and one receiver turn")
 	}
-	if f.claude.exports[1].AccountID != "giver" || f.claude.exports[1].Prompt != "" || len(f.codex.requests) != 1 || !strings.Contains(f.codex.requests[0].Prompt, "claude native history") {
-		t.Fatal("native context was not delivered from the original account")
+	got := f.codex.requests[0]
+	if got.Prompt != "continue" || !strings.Contains(got.HistoryPrefix, f.claude.directText) || strings.Contains(got.HistoryPrefix, "continue") {
+		t.Fatal("staged history lost content or duplicated the current question")
 	}
 }
 

@@ -44,6 +44,10 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 	request.Params.ThreadID = req.ResumeID
 	if req.Fork {
 		request.Method = "thread/fork"
+		if req.HistoryPrefix != "" {
+			request.Params.ExcludeTurns = true
+			request.Params.DeferGoalContinuation = true
+		}
 		if req.NativeCheckpoint != "" {
 			request.Params.LastTurnID = req.NativeCheckpoint
 			request.Params.ExcludeTurns = true

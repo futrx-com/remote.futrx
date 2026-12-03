@@ -29,6 +29,7 @@ const (
 	appServerCheckpointRequestID
 	appServerCompactRequestID
 	appServerArchiveRequestID
+	appServerInjectRequestID
 )
 
 type appServerRun struct {
@@ -43,6 +44,7 @@ type appServerRun struct {
 	requestHandler     *appServerRequestHandler
 	rollout            *exportRollout
 	threadID           string
+	pendingHistory     string
 	turnID             string
 	cancelRequested    bool
 	interruptSent      bool
@@ -77,9 +79,13 @@ func newAppServerRun(
 	providerLabel string,
 	emit func(harness.Event),
 ) *appServerRun {
+	if req.HistoryPrefix != "" && req.ResumeID != "" {
+		req.Fork = true
+	}
 	return &appServerRun{
 		ctx:                ctx,
 		req:                req,
+		pendingHistory:     req.HistoryPrefix,
 		providerLabel:      providerLabel,
 		emit:               emit,
 		process:            newAppServerProcess(cmd, req.Provider, providerLabel, req.ConversationID),
@@ -88,7 +94,8 @@ func newAppServerRun(
 }
 
 func (run *appServerRun) execute() error {
-	if run.req.ExportsContext() && (run.rollout == nil || !run.req.Fork || run.req.ResumeID == "" || run.req.Prompt != "") {
+	importCompact := run.req.ContextOperation == harness.CompactContext && run.req.HistoryPrefix != "" && run.req.ResumeID == ""
+	if run.req.ExportsContext() && (run.rollout == nil || !importCompact && (!run.req.Fork || run.req.ResumeID == "") || run.req.Prompt != "") {
 		return fmt.Errorf("native compaction requires a retained source session and an isolated fork")
 	}
 	if run.req.NativeCheckpoint != "" && (!run.req.Fork || run.req.ResumeID == "") {
@@ -465,6 +472,10 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 			return
 		}
 		run.threadID = result.Thread.ID
+		if run.req.HistoryPrefix != "" && run.threadID == run.req.ResumeID {
+			run.protocolErr = fmt.Errorf("history import requires an isolated receiver thread")
+			return
+		}
 		if run.req.ExportsContext() {
 			if run.threadID == run.req.ResumeID || (run.req.ContextOperation == harness.CompactContext && result.Thread.ModelProvider != compactModelProvider(run.req.Provider)) {
 				run.protocolErr = fmt.Errorf("native compaction fork did not select the local compaction provider")
@@ -491,6 +502,8 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 		}
 	case appServerCheckpointRequestID:
 		run.protocolErr = run.handleForkCheckpoint(resultJSON)
+	case appServerInjectRequestID:
+		run.protocolErr = run.startThreadTurn()
 
 	case appServerTurnRequestID:
 		var result struct {

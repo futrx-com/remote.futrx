@@ -32,12 +32,12 @@ func TestReceiverCapacityUsesSelectedWindowAndOccupancy(t *testing.T) {
 		occupied int64
 		full     bool
 	}{{"empty", 0, false}, {"exact fit", 99, false}, {"full", 100, true}} {
-		if got := s.exceedsReceiverWindow(context.Background(), req, c.occupied, "word", cfg); got != c.full {
+		if got := s.capacity(context.Background(), req, cfg).exceeds(c.occupied, "word"); got != c.full {
 			t.Errorf("%s: overflow=%v", c.name, got)
 		}
 	}
 	req.Model = "unreported"
-	if s.exceedsReceiverWindow(context.Background(), req, 100, "word", cfg) {
+	if s.capacity(context.Background(), req, cfg).exceeds(100, "word") {
 		t.Fatal("unknown tokenizer triggered compaction")
 	}
 }
