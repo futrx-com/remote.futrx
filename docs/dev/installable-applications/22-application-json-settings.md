@@ -38,7 +38,7 @@ install script and, if needed, its application backend.
 - [backend/internal/service/applications/service.go](../../../backend/internal/service/applications/service.go)
 - [backend/internal/transport/http/handlers/applications_handler.go](../../../backend/internal/transport/http/handlers/applications_handler.go)
 - [frontend/src/models/application.ts](../../../frontend/src/models/application.ts)
-- [frontend/src/services/applications/prepareInstallRequest.test.ts](../../../frontend/src/services/applications/prepareInstallRequest.test.ts)
+- [frontend/tests/services/applications/prepareInstallRequest.test.ts](../../../frontend/tests/services/applications/prepareInstallRequest.test.ts)
 - [frontend/src/services/applications/prepareInstallRequest.ts](../../../frontend/src/services/applications/prepareInstallRequest.ts)
 - [frontend/src/ui/applications/ApplicationCatalog.tsx](../../../frontend/src/ui/applications/ApplicationCatalog.tsx)
 

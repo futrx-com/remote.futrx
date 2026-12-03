@@ -35,7 +35,7 @@ author/operator's responsibility. See [04 — Install scripts](04-install-script
 - [backend/internal/integration/containers/applications/registry_validation.go](../../../backend/internal/integration/containers/applications/registry_validation.go)
 - [backend/internal/service/applications/model.go](../../../backend/internal/service/applications/model.go)
 - [frontend/src/models/application.ts](../../../frontend/src/models/application.ts)
-- [frontend/src/ui/applications/applicationPresentation.test.ts](../../../frontend/src/ui/applications/applicationPresentation.test.ts)
+- [frontend/tests/ui/applications/applicationPresentation.test.ts](../../../frontend/tests/ui/applications/applicationPresentation.test.ts)
 - [frontend/src/ui/applications/applicationPresentation.ts](../../../frontend/src/ui/applications/applicationPresentation.ts)
 
 The included unit tests verify decisions and generated requests/commands.
