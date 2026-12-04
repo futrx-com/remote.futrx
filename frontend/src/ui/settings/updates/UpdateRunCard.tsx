@@ -1,6 +1,7 @@
 import type { SelfUpdateProgress, SelfUpdateRun } from "@/models/selfUpdate.ts";
 import { AlertCircle, Loader, RotateCcw } from "@/ui/primitives/icons.tsx";
-import { formatUpdateRelativeTime, formatUpdateTime } from "@/ui/settings/updates/updateTime.ts";
+import { formatUpdateTime } from "@/shared/format/dateTime.ts";
+import { formatUpdateRelativeTime } from "@/shared/format/relativeTime.ts";
 
 export function UpdateRunCard({
   run,

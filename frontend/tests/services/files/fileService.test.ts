@@ -30,9 +30,3 @@ test("openAction downloads archives and unrenderable media", () => {
   assert.deepEqual(fileService.openAction("clip.mkv"), { action: "download" });
   assert.deepEqual(fileService.openAction("photo.heic"), { action: "download" });
 });
-
-test("formats attachment sizes compactly", () => {
-  assert.equal(fileService.formatBytesCompact(980), "980B");
-  assert.equal(fileService.formatBytesCompact(4300), "4 KB");
-  assert.equal(fileService.formatBytesCompact(132_120_576), "126.0 MB");
-});

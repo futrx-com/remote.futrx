@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { formatUpdateRelativeTime } from "@/ui/settings/updates/updateTime.ts";
+import { formatUpdateRelativeTime } from "@/shared/format/relativeTime.ts";
 
 test("formats update age with the existing rounded boundaries", () => {
   const now = 1_000_000;

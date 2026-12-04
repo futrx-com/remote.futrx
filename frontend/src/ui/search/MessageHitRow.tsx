@@ -3,6 +3,7 @@ import { chatFindSenderService, type ChatFindSenderRole } from "@/services/chat/
 import { searchExcerptService } from "@/services/chat/searchExcerptService.ts";
 import { HighlightedText } from "@/ui/primitives/HighlightedText.tsx";
 import { AlertCircle, Bot, MessageSquare, Terminal } from "@/ui/primitives/icons.tsx";
+import { formatMonthDayTime } from "@/shared/format/dateTime.ts";
 
 const avatarClass: Record<ChatFindSenderRole, string> = {
   user: "bg-accent-blue/15 text-accent-blue",
@@ -21,16 +22,6 @@ const avatarIcon = {
 /** Characters of context kept before an excerpt's first match, so a row
  *  clamped to three lines still shows it. */
 const EXCERPT_LEAD = 48;
-
-function formatTime(t: number): string {
-  if (!t) return "";
-  return new Date(t).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
 
 /**
  * One message search result: who sent it, when, and a clamped excerpt with
@@ -71,7 +62,7 @@ export function MessageHitRow({
       <span class="min-w-0 flex-1">
         <span class="flex items-baseline justify-between gap-2">
           <span class="truncate text-[12.5px] font-semibold text-ink-100">{sender.label}</span>
-          <span class="flex-none text-[11px] tabular-nums text-ink-400">{formatTime(hit.t)}</span>
+          <span class="flex-none text-[11px] tabular-nums text-ink-400">{formatMonthDayTime(hit.t)}</span>
         </span>
         {context && <span class="block truncate text-[11px] text-ink-400">{context}</span>}
         <HighlightedText

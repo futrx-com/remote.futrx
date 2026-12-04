@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { AuditEntry, AuditFilters } from "@/models/audit.ts";
 import { AlertCircle, Check, Download, Loader, RotateCcw, X } from "@/ui/primitives/icons.tsx";
+import { formatTimestampString } from "@/shared/format/dateTime.ts";
 
 // AuditLogSettings is the admin read view over the append-only trail. It is
 // presentational: filtering and paging happen on the server, so this component
@@ -245,7 +246,7 @@ function AuditTable({ entries }: { entries: AuditEntry[] }) {
             <tr key={auditRowKey(entry)}>
               <AuditCell>
                 <span class="whitespace-nowrap text-ink-200" title={entry.at}>
-                  {formatAuditTime(entry.at)}
+                  {formatTimestampString(entry.at)}
                 </span>
               </AuditCell>
               <AuditCell>
@@ -319,12 +320,4 @@ function AuditStatus({ entry }: { entry: AuditEntry }) {
 
 function auditRowKey(entry: AuditEntry): string {
   return `${entry.at}|${entry.action}|${entry.actor.email ?? ""}|${entry.target?.id ?? ""}`;
-}
-
-// Timestamps arrive as RFC3339 in UTC and are shown in the operator's local
-// zone, which is what makes them comparable with the rest of the UI.
-function formatAuditTime(value: string): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleString();
 }

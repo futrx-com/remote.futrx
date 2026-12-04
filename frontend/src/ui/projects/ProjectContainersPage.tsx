@@ -19,7 +19,7 @@ import { ProjectSharingSection } from "@/ui/projects/project-containers/ProjectS
 import { ProjectResourceLimits } from "@/ui/projects/project-containers/ProjectResourceLimits.tsx";
 import { ProjectNameSettings } from "@/ui/projects/project-containers/ProjectNameSettings.tsx";
 import { ProjectUsageLine } from "@/ui/projects/project-containers/ProjectUsageLine.tsx";
-import { formatRelativeTime as fmtRelative } from "@/ui/projects/project-containers/projectContainerFormat.ts";
+import { formatRelativeTime } from "@/shared/format/relativeTime.ts";
 import type {
   AccessRecord,
   ContainerLimits,
@@ -504,7 +504,7 @@ function ProjectHeader({
         <ProjectUsageLine summary={usageSummary} loading={usageLoading} error={usageError} />
       </div>
       {refreshedAt && (
-        <div class="text-[11px] text-ink-400 mt-1.5">refreshed {fmtRelative(refreshedAt)}</div>
+        <div class="text-[11px] text-ink-400 mt-1.5">refreshed {formatRelativeTime(refreshedAt)}</div>
       )}
     </section>
   );

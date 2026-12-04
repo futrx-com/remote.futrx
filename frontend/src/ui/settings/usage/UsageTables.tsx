@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import type { UsageGroup, UsageGroupBy, UsageRecord } from "@/models/usage.ts";
 import { usageFormatService } from "@/services/usage/usageFormatService.ts";
 import { ChevronRight, Loader, X } from "@/ui/primitives/icons.tsx";
+import { formatUtcDateTime } from "@/shared/format/dateTime.ts";
 
 const GROUP_HEADINGS: Record<UsageGroupBy, string> = {
   project: "Project",
@@ -217,9 +218,4 @@ function UsagePanel({
 
 function UsageScroller({ children }: { children: ComponentChildren }) {
   return <div class="overflow-x-auto touch-scroll">{children}</div>;
-}
-
-/** Records are bucketed by UTC day server-side, so they are shown in UTC. */
-function formatUtcDateTime(at: number): string {
-  return new Date(at).toISOString().replace("T", " ").slice(0, 16);
 }

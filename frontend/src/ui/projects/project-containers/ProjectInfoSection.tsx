@@ -16,12 +16,9 @@ import type {
 import type { ProjectContainerRecord } from "@/models/project.ts";
 import { AlertCircle } from "@/ui/primitives/icons.tsx";
 import { Field, Grid, Loading, Panel } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
-import {
-  formatBytes,
-  formatDate,
-  formatDuration,
-  formatUnixTime,
-} from "@/ui/projects/project-containers/projectContainerFormat.ts";
+import { formatBytes } from "@/shared/format/bytes.ts";
+import { formatIsoDateTime, formatUnixDateTime } from "@/shared/format/dateTime.ts";
+import { formatUptime } from "@/shared/format/duration.ts";
 
 export function ProjectInfoSection({
   project,
@@ -62,8 +59,8 @@ export function ProjectInfoSection({
           <Field label="Image" value={info.image || "—"} />
           <Field label="Architecture" value={info.architecture || "—"} mono />
           <Field label="Boot autostart" value={info.bootAutostart ? "yes" : "no"} mono />
-          <Field label="Created" value={formatDate(info.createdAt)} mono />
-          <Field label="Last used" value={formatDate(info.lastUsedAt)} mono />
+          <Field label="Created" value={formatIsoDateTime(info.createdAt)} mono />
+          <Field label="Last used" value={formatIsoDateTime(info.lastUsedAt)} mono />
         </Grid>
       </Panel>
       {info.os && <OSPanel os={info.os} />}
@@ -102,7 +99,7 @@ function OSPanel({ os }: { os: OSInfo }) {
         <Field label="Kernel" value={os.kernel || "—"} mono />
         <Field label="Hostname" value={os.hostname || "—"} mono />
         <Field label="CPU count" value={os.cpuCount ? String(os.cpuCount) : "—"} mono />
-        <Field label="Uptime" value={os.uptimeSec ? formatDuration(os.uptimeSec) : "—"} mono />
+        <Field label="Uptime" value={os.uptimeSec ? formatUptime(os.uptimeSec) : "—"} mono />
       </Grid>
     </Panel>
   );
@@ -363,7 +360,7 @@ function AuthFileRow({ file }: { file: AuthBundleFileStatus }) {
       <div class="font-mono text-[11.5px] text-ink-200 break-all">{file.containerPath}</div>
       <div class={`text-[11px] mt-0.5 ${tone}`}>{label}</div>
       <div class="text-[10.5px] font-mono text-ink-400 mt-0.5">
-        host {file.hostExists ? formatUnixTime(file.hostMtime) : "—"} · container {file.containerExists ? formatUnixTime(file.containerMtime) : "—"}
+        host {file.hostExists ? formatUnixDateTime(file.hostMtime) : "—"} · container {file.containerExists ? formatUnixDateTime(file.containerMtime) : "—"}
       </div>
     </div>
   );

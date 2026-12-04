@@ -114,8 +114,8 @@ reads at the call site where `rangeService` would not.
 
 Methods drop the prefix the receiver now carries. Where two methods differ in
 a way a reader could mistake for duplication, the names say so:
-`fileService.formatBytes` and `fileService.formatBytesCompact` produce
-different strings on purpose, and a test pins both.
+`formatBytes` and `formatBytesShort` in `shared/format/bytes.ts` produce
+different strings on purpose.
 
 ## Types, constants and tests
 

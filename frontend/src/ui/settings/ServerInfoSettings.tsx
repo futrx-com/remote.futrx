@@ -10,6 +10,9 @@ import {
   RotateCcw,
   Server,
 } from "@/ui/primitives/icons.tsx";
+import { formatBytesRounded } from "@/shared/format/bytes.ts";
+import { formatUnixDateTime } from "@/shared/format/dateTime.ts";
+import { formatServerUptime } from "@/shared/format/duration.ts";
 
 export function ServerInfoSettings({
   currentEmail,
@@ -80,7 +83,7 @@ export function ServerInfoSettings({
               </span>
             </div>
             <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
-              Live host resources · updated {formatDateTime(info.collectedAt)}
+              Live host resources · updated {formatUnixDateTime(info.collectedAt, "Unavailable")}
             </div>
           </div>
           <button
@@ -111,21 +114,21 @@ export function ServerInfoSettings({
         <ResourceCard
           label="Memory usage"
           value={formatPercent(info.memory.usagePercent)}
-          detail={`${formatBytes(info.memory.usedBytes)} of ${formatBytes(info.memory.totalBytes)}`}
+          detail={`${formatBytesRounded(info.memory.usedBytes)} of ${formatBytesRounded(info.memory.totalBytes)}`}
           percent={info.memory.usagePercent}
           Icon={MemoryStick}
         />
         <ResourceCard
           label="Storage usage"
           value={formatPercent(info.storage.usagePercent)}
-          detail={`${formatBytes(info.storage.usedBytes)} of ${formatBytes(info.storage.totalBytes)}`}
+          detail={`${formatBytesRounded(info.storage.usedBytes)} of ${formatBytesRounded(info.storage.totalBytes)}`}
           percent={info.storage.usagePercent}
           Icon={HardDrive}
         />
         <ResourceCard
           label="Network transfer"
-          value={`↓ ${formatBytes(info.network.receivedBytes)}`}
-          detail={`↑ ${formatBytes(info.network.sentBytes)} sent since boot`}
+          value={`↓ ${formatBytesRounded(info.network.receivedBytes)}`}
+          detail={`↑ ${formatBytesRounded(info.network.sentBytes)} sent since boot`}
           Icon={Network}
         />
       </div>
@@ -139,9 +142,9 @@ export function ServerInfoSettings({
           <InfoField label="Kernel" value={info.host.kernel || "Unavailable"} mono />
           <InfoField label="App version" value={info.host.appVersion || "—"} mono />
           <InfoField label="Go runtime" value={info.host.goVersion} mono />
-          <InfoField label="Host uptime" value={formatDuration(info.host.uptimeSec)} />
-          <InfoField label="Service uptime" value={formatDuration(info.host.serviceUptimeSec)} />
-          <InfoField label="Booted" value={formatDateTime(info.host.bootedAt)} />
+          <InfoField label="Host uptime" value={formatServerUptime(info.host.uptimeSec)} />
+          <InfoField label="Service uptime" value={formatServerUptime(info.host.serviceUptimeSec)} />
+          <InfoField label="Booted" value={formatUnixDateTime(info.host.bootedAt, "Unavailable")} />
           <InfoField label="Account" value={`${account} · ${access}`} />
           <InfoField label="Application data" value={info.host.dataPath} mono />
           <InfoField label="Project workspaces" value={info.host.workspacePath} mono />
@@ -162,17 +165,17 @@ export function ServerInfoSettings({
 
         <InfoSection title="Memory" Icon={MemoryStick}>
           <dl class="grid grid-cols-2">
-            <InfoField label="Used" value={formatBytes(info.memory.usedBytes)} />
-            <InfoField label="Total" value={formatBytes(info.memory.totalBytes)} />
-            <InfoField label="Available" value={formatBytes(info.memory.availableBytes)} />
-            <InfoField label="Free" value={formatBytes(info.memory.freeBytes)} />
-            <InfoField label="Cached" value={formatBytes(info.memory.cachedBytes)} />
-            <InfoField label="Buffers" value={formatBytes(info.memory.buffersBytes)} />
+            <InfoField label="Used" value={formatBytesRounded(info.memory.usedBytes)} />
+            <InfoField label="Total" value={formatBytesRounded(info.memory.totalBytes)} />
+            <InfoField label="Available" value={formatBytesRounded(info.memory.availableBytes)} />
+            <InfoField label="Free" value={formatBytesRounded(info.memory.freeBytes)} />
+            <InfoField label="Cached" value={formatBytesRounded(info.memory.cachedBytes)} />
+            <InfoField label="Buffers" value={formatBytesRounded(info.memory.buffersBytes)} />
             <InfoField
               label="Swap used"
-              value={`${formatBytes(info.memory.swapUsedBytes)} / ${formatBytes(info.memory.swapTotalBytes)}`}
+              value={`${formatBytesRounded(info.memory.swapUsedBytes)} / ${formatBytesRounded(info.memory.swapTotalBytes)}`}
             />
-            <InfoField label="Swap free" value={formatBytes(info.memory.swapFreeBytes)} />
+            <InfoField label="Swap free" value={formatBytesRounded(info.memory.swapFreeBytes)} />
           </dl>
         </InfoSection>
       </div>
@@ -196,13 +199,13 @@ export function ServerInfoSettings({
                   <div class="text-right flex-none">
                     <div class="text-[13px] text-ink-100">{formatPercent(mount.usagePercent)}</div>
                     <div class="text-[11.5px] text-ink-400">
-                      {formatBytes(mount.usedBytes)} / {formatBytes(mount.totalBytes)}
+                      {formatBytesRounded(mount.usedBytes)} / {formatBytesRounded(mount.totalBytes)}
                     </div>
                   </div>
                 </div>
                 <UsageBar percent={mount.usagePercent} />
                 <div class="mt-1.5 text-[11px] text-ink-400">
-                  {formatBytes(mount.availableBytes)} available
+                  {formatBytesRounded(mount.availableBytes)} available
                 </div>
               </div>
             ))}
@@ -240,8 +243,8 @@ export function ServerInfoSettings({
                   </div>
                 </div>
                 <div class="flex-none text-right text-[11.5px] text-ink-300">
-                  <div>↓ {formatBytes(networkInterface.receivedBytes)}</div>
-                  <div>↑ {formatBytes(networkInterface.sentBytes)}</div>
+                  <div>↓ {formatBytesRounded(networkInterface.receivedBytes)}</div>
+                  <div>↑ {formatBytesRounded(networkInterface.sentBytes)}</div>
                 </div>
               </div>
             ))}
@@ -257,9 +260,9 @@ export function ServerInfoSettings({
             label="Open file handles"
             value={info.process.openFileHandles == null ? "Unavailable" : String(info.process.openFileHandles)}
           />
-          <InfoField label="Allocated memory" value={formatBytes(info.process.allocatedBytes)} />
-          <InfoField label="Heap in use" value={formatBytes(info.process.heapInUseBytes)} />
-          <InfoField label="Go system memory" value={formatBytes(info.process.systemMemoryBytes)} />
+          <InfoField label="Allocated memory" value={formatBytesRounded(info.process.allocatedBytes)} />
+          <InfoField label="Heap in use" value={formatBytesRounded(info.process.heapInUseBytes)} />
+          <InfoField label="Go system memory" value={formatBytesRounded(info.process.systemMemoryBytes)} />
         </dl>
       </InfoSection>
     </div>
@@ -339,32 +342,10 @@ function EmptyInfo({ children }: { children: ComponentChildren }) {
   return <div class="px-4 py-5 text-[12.5px] text-ink-400">{children}</div>;
 }
 
-function formatBytes(value: number): string {
-  if (!Number.isFinite(value) || value <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
-  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
-  const amount = value / 1024 ** index;
-  return `${amount >= 10 || index === 0 ? amount.toFixed(0) : amount.toFixed(1)} ${units[index]}`;
-}
-
 function formatPercent(value?: number): string {
   return value == null ? "Unavailable" : `${value.toFixed(1)}%`;
 }
 
 function formatNumber(value?: number): string {
   return value == null ? "Unavailable" : value.toFixed(2);
-}
-
-function formatDuration(seconds?: number): string {
-  if (seconds == null || seconds <= 0) return "Unavailable";
-  if (seconds < 60) return `${Math.floor(seconds)}s`;
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor((seconds % 86400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return [days ? `${days}d` : "", hours ? `${hours}h` : "", `${minutes}m`].filter(Boolean).join(" ");
-}
-
-function formatDateTime(unixSeconds?: number): string {
-  if (unixSeconds == null || unixSeconds <= 0) return "Unavailable";
-  return new Date(unixSeconds * 1000).toLocaleString();
 }

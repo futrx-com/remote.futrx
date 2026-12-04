@@ -4,11 +4,8 @@ import type { SecretsRecord } from "@/models/project.ts";
 import { useConfirm } from "@/state/context/ConfirmContext.ts";
 import { AlertCircle } from "@/ui/primitives/icons.tsx";
 import { Empty, Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
-import {
-  formatUnixTime,
-  hasNewlines,
-  lineSummary,
-} from "@/ui/projects/project-containers/projectContainerFormat.ts";
+import { hasNewlines, lineSummary } from "@/ui/projects/project-containers/projectContainerFormat.ts";
+import { formatUnixDateTime } from "@/shared/format/dateTime.ts";
 import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
 
 /** Draft state for the "Add new secret" form, lifted to survive tab switches. */
@@ -198,7 +195,7 @@ function SecretRow({
       <div class="flex items-center gap-2 min-w-0">
         <span class="font-mono text-[12.5px] text-ink-50 truncate">{secret.key}</span>
         <span class="text-[11px] text-ink-400 ml-auto whitespace-nowrap">
-          updated {formatUnixTime(secret.updatedAt)}
+          updated {formatUnixDateTime(secret.updatedAt)}
         </span>
       </div>
       {editing ? (

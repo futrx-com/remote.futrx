@@ -57,15 +57,6 @@ class FileService {
     return { action: "application" };
   }
 
-  /** Attachment chips, which share a line with the filename and a progress
-   *  label. No space below a
-   *  kilobyte, whole kilobytes, and it stops at MB ("980B", "4 KB", "1.2 MB"). */
-  formatBytesCompact(bytes: number): string {
-    if (bytes < 1024) return `${bytes}B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  }
-
   /** The lowercased extension, or "" when the name carries none. */
   private extension(name: string): string {
     const dot = name.lastIndexOf(".");

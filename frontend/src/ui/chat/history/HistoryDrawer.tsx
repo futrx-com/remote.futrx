@@ -4,6 +4,7 @@ import { chatApi } from "@/api/chatApi.ts";
 import { Check, Clock, Loader, RotateCcw } from "@/ui/primitives/icons.tsx";
 import { DiffView } from "@/ui/chat/history/DiffView.tsx";
 import { CloseButton } from "@/ui/primitives/CloseButton.tsx";
+import { formatUnixDate } from "@/shared/format/dateTime.ts";
 
 export function HistoryDrawer({
   chatId,
@@ -280,7 +281,7 @@ export function HistoryDrawer({
                     <div class="mt-1 flex items-center gap-1.5 text-[11px] text-ink-400 min-w-0">
                       <span class="truncate">{commit.authorName || "unknown"}</span>
                       <span class="flex-none">/</span>
-                      <span class="flex-none">{formatDate(commit.authorDate)}</span>
+                      <span class="flex-none">{formatUnixDate(commit.authorDate)}</span>
                     </div>
                   </button>
                 ))
@@ -295,7 +296,7 @@ export function HistoryDrawer({
                   {selectedCommit ? selectedCommit.subject || selectedCommit.shortSha : "Select a commit"}
                 </div>
                 <div class="truncate text-[12px] text-ink-400">
-                  {selectedCommit ? `${selectedCommit.shortSha} · ${selectedCommit.authorName || "unknown"} · ${formatDate(selectedCommit.authorDate)}` : ""}
+                  {selectedCommit ? `${selectedCommit.shortSha} · ${selectedCommit.authorName || "unknown"} · ${formatUnixDate(selectedCommit.authorDate)}` : ""}
                 </div>
               </div>
               <button
@@ -338,11 +339,6 @@ function repoLabel(repo: GitHistoryRepo): string {
 
 function shortSha(sha: string): string {
   return sha ? sha.slice(0, 7) : "unknown";
-}
-
-function formatDate(seconds: number): string {
-  if (!seconds) return "unknown";
-  return new Date(seconds * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function errorMessage(err: unknown): string {

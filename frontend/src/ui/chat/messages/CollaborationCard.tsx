@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Loader } from "@/ui/primitives/icons.tsx";
 import { Markdown } from "@/ui/chat/markdown/Markdown.tsx";
 import { CodeBlock } from "@/ui/chat/tool-calls/CodeBlock.tsx";
 import { useTranscriptContent } from "@/state/hooks/chat/useTranscriptContent.ts";
+import { formatElapsed } from "@/shared/format/duration.ts";
 
 type CollaborationPart = Extract<AssistantMessagePart, { kind: "collaboration" }>;
 type SubagentTool = {
@@ -325,15 +326,7 @@ function toolTiming(tool: SubagentTool): { label: string; title?: string } {
     tool.completedAt === undefined ? "" : `Completed ${new Date(tool.completedAt).toLocaleString()}`,
   ].filter(Boolean).join(" · ");
   if (tool.durationMs === undefined) return { label: "", title: timestamps || undefined };
-  return { label: formatDuration(tool.durationMs), title: timestamps || undefined };
-}
-
-function formatDuration(durationMs: number): string {
-  if (durationMs < 1_000) return `${durationMs}ms`;
-  if (durationMs < 60_000) return `${(durationMs / 1_000).toFixed(durationMs < 10_000 ? 1 : 0)}s`;
-  const minutes = Math.floor(durationMs / 60_000);
-  const seconds = Math.round((durationMs % 60_000) / 1_000);
-  return `${minutes}m ${seconds}s`;
+  return { label: formatElapsed(tool.durationMs), title: timestamps || undefined };
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

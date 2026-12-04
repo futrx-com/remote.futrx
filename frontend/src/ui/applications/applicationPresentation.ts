@@ -6,6 +6,7 @@ import type {
   AppScope,
   AppUpgradeOutcome,
 } from "@/models/application.ts";
+import { formatBytesShort } from "@/shared/format/bytes.ts";
 
 export interface CatalogInstallationState {
   installedApplicationIds: Set<string>;
@@ -246,12 +247,6 @@ export function packageSummary(pkg: AppPackage): string {
     parts.push(`uploaded ${new Date(pkg.uploadedAt * 1000).toLocaleString()}`);
   }
   if (pkg.uploadedBy) parts.push(`by ${pkg.uploadedBy}`);
-  if (pkg.size) parts.push(formatBytes(pkg.size));
+  if (pkg.size) parts.push(formatBytesShort(pkg.size));
   return parts.join(" · ");
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

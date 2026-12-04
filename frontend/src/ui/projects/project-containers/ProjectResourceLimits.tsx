@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { ContainerLimits } from "@/models/project.ts";
 import { AlertCircle, Cpu, HardDrive, Loader, MemoryStick, RotateCcw } from "@/ui/primitives/icons.tsx";
-import { formatBytes } from "@/ui/projects/project-containers/projectContainerFormat.ts";
+import { formatBytes } from "@/shared/format/bytes.ts";
 
 const sizePattern = /^[1-9][0-9]*(MiB|GiB|TiB)$/;
 
