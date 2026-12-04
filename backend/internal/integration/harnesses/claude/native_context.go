@@ -67,7 +67,11 @@ func exportClaudeContext(ctx context.Context, target harnessruntime.Target, bina
 		cmd.Stdin = strings.NewReader("/compact\n")
 		harnessruntime.TerminateOnCancel(cmd)
 		parser := NewParser(req)
+		var quotaBlocked bool
 		e = harnessruntime.RunProcess(ctx, cmd, parser, func(event harness.Event) {
+			if (event.Quota != nil && event.Quota.Status == "rejected") || (event.Type == harness.EventRunFailed && compactQuotaMessage(event.Message)) {
+				quotaBlocked = true
+			}
 			if event.Type == harness.EventSystem && event.Subtype == "compact_boundary" {
 				var frame streamMsg
 				if json.Unmarshal(event.Raw, &frame) == nil && frame.SessionID == fork {
@@ -80,17 +84,23 @@ func exportClaudeContext(ctx context.Context, target harnessruntime.Target, bina
 			}
 			emit(event)
 		}, opts)
-		if e != nil {
-			return e
-		}
 		if err = ctx.Err(); err != nil {
 			return err
+		}
+		if boundary == "" && quotaBlocked {
+			return harness.ErrCompactionQuota
+		}
+		if e != nil {
+			return e
 		}
 		if boundary == "" {
 			// The CLI can return a slash-command error in a successful result frame.
 			var result streamMsg
 			if json.Unmarshal(completion.Raw, &result) == nil && result.SessionID == fork {
 				if detail := strings.TrimSpace(result.Result); strings.HasPrefix(detail, "Error during compaction:") {
+					if compactQuotaMessage(strings.TrimPrefix(detail, "Error during compaction:")) {
+						return fmt.Errorf("%w: %s", harness.ErrCompactionQuota, detail)
+					}
 					return errors.New(detail)
 				}
 			}
@@ -134,6 +144,14 @@ func exportClaudeContext(ctx context.Context, target harnessruntime.Target, bina
 	emit(harness.Event{Type: harness.EventNativeContext, Data: rows, Provider: req.Provider})
 	emit(completion)
 	return nil
+}
+
+func compactQuotaMessage(message string) bool {
+	message = strings.ToLower(strings.TrimSpace(message))
+	return strings.HasPrefix(message, "you've hit your ") && strings.Contains(message, "limit") ||
+		strings.HasPrefix(message, "usage limit reached") || strings.HasPrefix(message, "api error: 429") ||
+		strings.HasPrefix(message, "api error: request rejected (429)") ||
+		strings.HasPrefix(message, "rate limit reached")
 }
 
 func transcript(ctx context.Context, t harnessruntime.Target, projects, id string) (string, error) {

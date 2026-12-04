@@ -33,6 +33,10 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 	if tier := serviceTierArg(req.Preferences.ServiceTier); tier != "" {
 		request.Params.ServiceTier = tier
 	}
+	// Sent on start, resume and fork alike. A resumed or forked thread may
+	// still see its stored instructions on the first turn after a cold resume
+	// (openai/codex#19045); new threads are not affected.
+	request.Params.DeveloperInstructions = req.Instructions.Text()
 	if req.ResumeID == "" {
 		return request
 	}
@@ -40,7 +44,7 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 	request.Params.ThreadID = req.ResumeID
 	if req.Fork {
 		request.Method = "thread/fork"
-		if req.NativeCheckpoint != "" {
+		if req.NativeCheckpoint != "" || req.HistoryPrefix != "" {
 			request.Params.LastTurnID = req.NativeCheckpoint
 			request.Params.ExcludeTurns = true
 			request.Params.DeferGoalContinuation = true

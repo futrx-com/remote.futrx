@@ -13,6 +13,9 @@ type Config struct {
 	IsContextLimit func(harness.Event) bool
 	NewCompactor   func(source harness.RunRequest) Compactor
 	Tokenizer      func(model string) TokenCounter
+
+	// NativeHistoryImport supports injecting context into an isolated thread.
+	NativeHistoryImport bool
 }
 
 type TokenCounter interface{ Count(string) (int, error) }

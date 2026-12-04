@@ -113,10 +113,10 @@ func (p *Preparer) prepareContainer(
 			return fmt.Errorf("%s: %w", p.credentialErrorOperation(), err)
 		}
 	}
-	if err := p.containers.Workspace.EnsureHarnessInstructions(ctx, containerName); err != nil {
-		return fmt.Errorf("push agent instructions to container: %w", err)
+	if request.InstructionAsset != nil {
+		profile.RuntimeAssets = append(profile.RuntimeAssets, *request.InstructionAsset)
 	}
-	if err := p.containers.RuntimeAssets.Ensure(ctx, containerName, p.options.Profile.RuntimeAssets); err != nil {
+	if err := p.containers.RuntimeAssets.Ensure(ctx, containerName, profile.RuntimeAssets); err != nil {
 		return fmt.Errorf("push agent runtime assets to container: %w", err)
 	}
 	if err := p.containers.Workspace.EnsureSkillLinks(ctx, containerName); err != nil && p.options.SkillLinksRequired {

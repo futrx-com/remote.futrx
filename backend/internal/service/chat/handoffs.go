@@ -11,6 +11,9 @@ import (
 // missing-session retry ThroughSeq keeps the same history boundary so that the
 // new user message is never also replayed as historical context.
 type RunPreparation struct {
+	// Nonempty for providers that must start a fresh session to change instructions.
+	BoundInstructionsKey string
+
 	ChatID            ID
 	RunID             string
 	Provider          Provider

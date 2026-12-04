@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -35,4 +36,26 @@ func TestArgsPreserveExactConfiguredModelAlias(t *testing.T) {
 		}
 	}
 	t.Fatalf("exact model alias missing: %#v", args)
+}
+
+func TestProjectAgentIsSelectedOnlyWhenCreatingANativeSession(t *testing.T) {
+	p := &Provider{}
+	rules := harness.ProjectInstructions{Platform: "Remote defaults", Workspace: "literal ${now}"}
+	asset := projectAgent(rules.Platform)
+	if err := asset.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(asset.Content), "---\nname: remote-project\n") || !strings.Contains(string(asset.Content), "${base_prompt}") || !strings.HasSuffix(string(asset.Content), "${agents_md}\n") || !strings.Contains(string(asset.Content), rules.Platform) || strings.Contains(string(asset.Content), rules.Workspace) {
+		t.Fatalf("agent template: %s", asset.Content)
+	}
+	req := harness.RunRequest{ProjectID: "project", Instructions: rules}
+	args := p.args(req)
+	if i := slices.Index(args, "--agent-file"); i < 0 || args[i+1] != asset.Path {
+		t.Fatalf("fresh args: %q", args)
+	}
+	req.ResumeID = "existing"
+	args = p.args(req)
+	if slices.Contains(args, "--agent-file") || !slices.Contains(args, "--session") {
+		t.Fatalf("resume args: %q", args)
+	}
 }

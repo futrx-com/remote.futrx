@@ -66,6 +66,9 @@ type PushStore interface {
 }
 
 type Dependencies struct {
+	PlatformInstructions      string
+	ReadWorkspaceInstructions func(string) (string, error)
+
 	Chats             ChatStore
 	Projects          serviceproject.Repository
 	ProjectSecrets    serviceproject.SecretsRepository
@@ -293,6 +296,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	promptOptions := []prompt.Option{
 		prompt.WithAudit(auditLog),
 		prompt.WithHarnessPolicy(harnessRuntime),
+		prompt.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
 	}
 	if runtime, ok := deps.Chats.(servicechat.ConversationRuntime); ok {
 		promptOptions = append(promptOptions, prompt.WithConversationRuntime(runtime))
