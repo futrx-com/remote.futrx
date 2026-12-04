@@ -30,6 +30,7 @@ const (
 	appServerCompactRequestID
 	appServerArchiveRequestID
 	appServerInjectRequestID
+	appServerUnarchiveRequestID
 )
 
 type appServerRun struct {
@@ -92,7 +93,13 @@ func newAppServerRun(
 }
 
 func (run *appServerRun) execute() error {
-	importCompact := run.req.ContextOperation == harness.CompactContext && run.req.HistoryPrefix != "" && run.req.ResumeID == ""
+	if run.req.RestoreCompactedSession && (run.req.ResumeID == "" || run.req.Fork || run.req.ExportsContext() || run.req.HistoryPrefix != "" || run.req.NativeCheckpoint != "") {
+		return fmt.Errorf("expected a compacted receiver session to resume")
+	}
+	if run.req.ContextOperation == harness.CompactIncomingContext && run.req.HistoryPrefix == "" {
+		return fmt.Errorf("receiver compaction requires staged history")
+	}
+	importCompact := (run.req.ContextOperation == harness.CompactContext || run.req.ContextOperation == harness.CompactIncomingContext) && run.req.HistoryPrefix != "" && run.req.ResumeID == ""
 	if run.req.ExportsContext() && (run.rollout == nil || !importCompact && (!run.req.Fork || run.req.ResumeID == "") || run.req.Prompt != "") {
 		return fmt.Errorf("native compaction requires a retained source session and an isolated fork")
 	}
@@ -327,7 +334,7 @@ func (run *appServerRun) beginTerminal(event harness.Event) {
 	if run.terminal {
 		return
 	}
-	if run.req.ExportsContext() && event.Type == harness.EventRunCompleted {
+	if run.req.ExportsContext() && (event.Type == harness.EventRunCompleted || run.req.ContextOperation == harness.CompactIncomingContext) {
 		if run.rollout.completion == nil {
 			run.protocolErr = run.archiveExportedFork(event)
 		}
@@ -435,10 +442,15 @@ func (run *appServerRun) responseError(responseID appServerRequestID, message st
 	if run.req.NativeCheckpoint != "" && (responseID == appServerThreadRequestID || responseID == appServerCheckpointRequestID) {
 		return fmt.Errorf("%w: %s app-server checkpoint request: %s", harness.ErrNativeCheckpointUnavailable, run.providerLabel, message)
 	}
-	if responseID == appServerThreadRequestID && run.req.ResumeID != "" && isMissingThread(message) {
+	if responseID == appServerThreadRequestID && !run.req.RestoreCompactedSession && run.req.ResumeID != "" && isMissingThread(message) {
 		return fmt.Errorf("%w: %s", harness.ErrSessionNotFound, message)
 	}
 	return fmt.Errorf("%s app-server request %d: %s", run.providerLabel, responseID, message)
+}
+
+func (run *appServerRun) requestThread() error {
+	request := buildAppServerThreadRequest(run.req)
+	return run.process.write(map[string]any{"method": request.Method, "id": appServerThreadRequestID, "params": request.Params})
 }
 
 func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSON json.RawMessage) {
@@ -448,12 +460,18 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 			run.protocolErr = err
 			return
 		}
-		request := buildAppServerThreadRequest(run.req)
-		run.protocolErr = run.process.write(map[string]any{
-			"method": request.Method,
-			"id":     appServerThreadRequestID,
-			"params": request.Params,
-		})
+		if run.req.RestoreCompactedSession {
+			run.protocolErr = run.process.write(map[string]any{"method": "thread/unarchive", "id": appServerUnarchiveRequestID, "params": map[string]string{"threadId": run.req.ResumeID}})
+			return
+		}
+		run.protocolErr = run.requestThread()
+	case appServerUnarchiveRequestID:
+		var restored struct{ Thread appServerThread }
+		if err := json.Unmarshal(resultJSON, &restored); err != nil || restored.Thread.ID != run.req.ResumeID {
+			run.protocolErr = fmt.Errorf("app-server did not restore the selected compacted session")
+			return
+		}
+		run.protocolErr = run.requestThread()
 
 	case appServerThreadRequestID:
 		var result appServerThreadResult

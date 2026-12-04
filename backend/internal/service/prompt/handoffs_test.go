@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
+	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -19,6 +21,8 @@ import (
 )
 
 type switchingProvider struct {
+	probeIncoming           func(context.Context, harness.RunRequest, func(harness.Event)) error
+	contextTokens           int64
 	noTokenizer             bool
 	rejectMarkers           []string
 	rejectedPrompts         []string
@@ -65,6 +69,7 @@ func (p *switchingProvider) CompactionConfig() compaction.Config {
 		p.children++
 		return compaction.NativeSession(p.Run)(source)
 	}}
+	cfg.ProbeIncoming = p.probeIncoming
 	if !p.noTokenizer {
 		cfg.Tokenizer = func(string) compaction.TokenCounter { return fixtureTokenCounter{} }
 	}
@@ -144,7 +149,7 @@ func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emi
 	if p.fail {
 		return errors.New("transport failed after output")
 	}
-	completion := harness.Event{Type: harness.EventRunCompleted}
+	completion := harness.Event{Type: harness.EventRunCompleted, ContextTokens: p.contextTokens}
 	if p.nativeCheckpoints {
 		completion.NativeCheckpoint = fmt.Sprintf("%s-turn-%d", p.id, len(p.requests))
 	}
@@ -682,5 +687,90 @@ func TestAllReceiversRetryConfirmedOverflowWithoutATokenizer(t *testing.T) {
 				t.Fatal("wrong suffix or current request")
 			}
 		})
+	}
+}
+
+func TestReturningReceiverResumesLargestCompactedForkOnce(t *testing.T) {
+	f := newHandoffFixture(t)
+	factory, err := codex.NewFactory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.codex.nativeCheckpoints = true
+	if err := f.run(t, f.codex.id, "", "original receiver message"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.run(t, f.claude.id, "", "switch to giver"); err != nil {
+		t.Fatal(err)
+	}
+	f.service.harnessPolicy = testHarnessPolicy{"codex": factory.Descriptor()}
+	f.claude.rejectDirect, f.claude.summaryErr = true, harness.ErrCompactionQuota
+	var rows []map[string]string
+	for i := 0; i < 15; i++ {
+		rows = append(rows, map[string]string{"role": "user", "content": fmt.Sprintf("retained-%02d", i)})
+	}
+	f.claude.directRows, _ = json.Marshal(rows)
+	f.codex.noTokenizer, f.codex.rejectMarkers = true, []string{"retained-00"}
+	var probes []int
+	f.codex.probeIncoming = func(_ context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+		if req.ContextOperation != harness.CompactIncomingContext || req.Prompt != "" ||
+			strings.Contains(req.HistoryPrefix, "actual request") || req.ResumeID != "codex-native-1" || req.NativeCheckpoint == "" || !req.Fork {
+			t.Fatalf("unsafe probe on receiver %q at %q", req.ResumeID, req.NativeCheckpoint)
+		}
+		hist, prompt, ok := harness.SplitHistoryInput(req.HistoryPrefix)
+		if !ok || prompt != "" || len(hist.Records) != 1 {
+			t.Fatal("missing staged history")
+		}
+		var kept []map[string]string
+		if err := json.Unmarshal(hist.Records[0].Data, &kept); err != nil {
+			t.Fatal(err)
+		}
+		n := len(kept)
+		probes = append(probes, n)
+		if n > 10 {
+			emit(harness.Event{Type: harness.EventRunFailed, Subtype: "context_limit"})
+			return harness.ErrRunFailed
+		}
+		emit(harness.Event{Type: harness.EventNativeContext, SessionID: fmt.Sprintf("trial-%d", n), Data: json.RawMessage(`[{"type":"compaction","encrypted_content":"opaque"}]`)})
+		emit(harness.Event{Type: harness.EventRunCompleted})
+		return nil
+	}
+	if err := f.run(t, f.codex.id, "", "actual request"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.codex.requests) != 2 || !slices.Equal(probes, []int{15, 7, 11, 9, 10}) {
+		t.Fatalf("user turns=%d native probes=%v", len(f.codex.requests), probes)
+	}
+	got := f.codex.requests[1]
+	if got.ResumeID != "trial-10" || !got.RestoreCompactedSession || got.Fork || got.NativeCheckpoint != "" ||
+		got.HistoryPrefix != "" || got.Prompt != "actual request" {
+		t.Fatalf("incorrect final delivery on %q: %q", got.ResumeID, got.Prompt)
+	}
+}
+
+func TestReceiverCanCompactWithAnAlreadyFullSession(t *testing.T) {
+	f := newHandoffFixture(t)
+	f.codex.contextTokens = 100
+	if err := f.run(t, f.codex.id, "", "first"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.run(t, f.claude.id, "", "switch"); err != nil {
+		t.Fatal(err)
+	}
+	f.service.compactions = compaction.New(compaction.Dependencies{Providers: f.service.harnesses, Windows: handoffWindow(100)})
+	f.claude.rejectDirect, f.claude.summaryErr = true, harness.ErrCompactionQuota
+	f.codex.probeIncoming = func(_ context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+		if req.ResumeID != "codex-native-1" || !req.Fork || req.Prompt != "" {
+			t.Fatal("expected a trial on the occupied receiver")
+		}
+		emit(harness.Event{Type: harness.EventNativeContext, SessionID: "compacted", Data: json.RawMessage(`[{"type":"compaction"}]`)})
+		emit(harness.Event{Type: harness.EventRunCompleted})
+		return nil
+	}
+	if err := f.run(t, f.codex.id, "", "resume"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.codex.requests[1]; got.ResumeID != "compacted" || got.Prompt != "resume" {
+		t.Fatal("did not use compacted session")
 	}
 }

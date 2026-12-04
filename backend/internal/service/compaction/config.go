@@ -15,6 +15,9 @@ type Config struct {
 
 	// NativeHistoryImport supports injecting context into an isolated thread.
 	NativeHistoryImport bool
+	// ProbeIncoming compacts staged history on an isolated receiver and archives
+	// the trial. A successful native export identifies the resumable thread.
+	ProbeIncoming runSession
 }
 
 type TokenCounter interface{ Count(string) (int, error) }

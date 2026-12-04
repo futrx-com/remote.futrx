@@ -81,21 +81,25 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 	}
 	capacity := h.service.capacity(ctx, *dst, h.receiver)
 	if h.direct == nil {
-		items, err := readExport(ctx, h.source, h.child.Read, nil)
+		snapshot, err := readExport(ctx, h.source, h.child.Read, nil)
 		if err != nil {
 			return "", "", err
 		}
-		h.direct = items
+		h.direct = snapshot.Data
 	}
 	unseen := func() json.RawMessage {
 		return unseenNativeContext(h.direct, run.History, dst.Provider, run.FirstUnseenPrompt)
 	}
-	render := func(items json.RawMessage, method string) (string, string, error) {
+	historyFor := func(items json.RawMessage) conversation.History {
 		history := run.History
 		history.Records = nil
 		if len(items) > 0 {
 			history.Records = []conversation.Record{{Kind: "handoff_context", Provider: string(h.source.Provider), Seq: history.ThroughSeq, Data: items}}
 		}
+		return history
+	}
+	render := func(items json.RawMessage, method string) (string, string, error) {
+		history := historyFor(items)
 		dst.HistoryPrefix = ""
 		input, _, err := adapter.HistoryInput(history, dst.Prompt)
 		var staged string
@@ -107,11 +111,17 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 		if err != nil {
 			return "", "", err
 		}
+		occupied := run.ContextTokens
+		if len(items) == 0 && h.receiver.ProbeIncoming != nil {
+			// The receiver can compact its prior history. Only reject the current
+			// request up front if it exceeds the model window on its own.
+			occupied = 0
+		}
 		var instructions string
-		if run.ContextTokens == 0 {
+		if occupied == 0 {
 			instructions = dst.Instructions.Text()
 		}
-		err = capacity.check(run.ContextTokens, instructions, staged, input)
+		err = capacity.check(occupied, instructions, staged, input)
 		if errors.Is(err, errUnmeasured) {
 			// The receiver decides whether an unmeasured candidate fits.
 			err = nil
@@ -144,7 +154,7 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 		defer progress.BeginHandoffCompaction(run.ChatID, h.source.Provider, dst.Provider)()
 	}
 	if h.compacted == nil && !h.giverUnavailable {
-		items, err := h.export(ctx, h.source, h.child.Compact)
+		snapshot, err := h.export(ctx, h.source, h.child.Compact)
 		if ctx.Err() != nil {
 			return "", "", ctx.Err()
 		}
@@ -152,9 +162,21 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 		if err != nil && !h.giverUnavailable {
 			return "", "", err
 		}
-		h.compacted = items
+		h.compacted = snapshot.Data
 	}
 	if h.giverUnavailable {
+		if h.receiver.ProbeIncoming != nil {
+			winner, err := h.compactOnReceiver(ctx, *dst, unseen(), historyFor)
+			if err != nil {
+				return "", "", err
+			}
+			if winner == "" {
+				return render(nil, "native_context_reduced")
+			}
+			dst.ResumeID, dst.NativeCheckpoint, dst.HistoryPrefix = winner, "", ""
+			dst.RestoreCompactedSession, dst.Fork = true, false
+			return dst.Prompt, harness.StagedContextDelivery, nil
+		}
 		if h.incoming == nil || h.incomingAfterSeq != run.History.AfterSeq {
 			items, err := newIncomingHistory(ctx, unseen())
 			if err != nil {
@@ -200,10 +222,39 @@ func (s *Service) newCompactor(ctx context.Context, dst harness.RunRequest, src 
 	}), nil
 }
 
-func (h *Handoff) export(ctx context.Context, src chat.NativeSource, compact func(context.Context, func(harness.Event)) error) (json.RawMessage, error) {
+func (h *Handoff) export(ctx context.Context, src chat.NativeSource, compact func(context.Context, func(harness.Event)) error) (harness.Event, error) {
 	var observe func(harness.Event)
 	if h.usage != nil {
 		observe = h.usage(ctx, src)
 	}
 	return readExport(ctx, src, compact, observe)
+}
+
+func (h *Handoff) compactOnReceiver(ctx context.Context, dst harness.RunRequest, original json.RawMessage, historyFor func(json.RawMessage) conversation.History) (string, error) {
+	history, err := newIncomingHistory(ctx, original)
+	if err != nil {
+		return "", err
+	}
+	src := chat.NativeSource{Provider: dst.Provider, AccountID: dst.AccountID, Model: dst.Model}
+	compact := func(items json.RawMessage) (string, error) {
+		req := dst
+		prefix, _, err := harness.PromptWithHistory(historyFor(items), "")
+		if err != nil {
+			return "", err
+		}
+		req.ContextOperation, req.HistoryPrefix, req.Prompt = harness.CompactIncomingContext, prefix, ""
+		req.Fork = req.ResumeID != ""
+		req.InteractionResponses = nil
+		receipt, err := h.export(ctx, src, func(ctx context.Context, emit func(harness.Event)) error {
+			return h.receiver.ProbeIncoming(ctx, req, emit)
+		})
+		if err != nil {
+			return "", err
+		}
+		if receipt.SessionID == "" || receipt.SessionID == req.ResumeID {
+			return "", errors.New("receiver did not export an isolated compacted session")
+		}
+		return receipt.SessionID, nil
+	}
+	return history.compactLargest(ctx, original, compact)
 }

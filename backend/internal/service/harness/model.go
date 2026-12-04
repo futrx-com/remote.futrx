@@ -109,8 +109,9 @@ type NativeEnvelope struct {
 type ContextOperation string
 
 const (
-	ReadContext    ContextOperation = "read"
-	CompactContext ContextOperation = "compact"
+	ReadContext            ContextOperation = "read"
+	CompactContext         ContextOperation = "compact"
+	CompactIncomingContext ContextOperation = "compact_incoming"
 )
 
 // RunRequest is provider-neutral. Provider adapters translate it into the
@@ -120,6 +121,9 @@ type RunRequest struct {
 	// HistoryPrefix is quoted historical context for native import before the
 	// current prompt. A compact-only run can import it into an isolated thread.
 	HistoryPrefix string
+	// RestoreCompactedSession reopens an archived receiver trial for the real turn.
+	// ResumeID is the isolated thread whose native compaction succeeded.
+	RestoreCompactedSession bool
 	// TrackInputAcceptance asks the adapter for evidence the native run consumed input.
 	TrackInputAcceptance bool
 	// RequireAccountHome permits a resume only inside the selected account's isolated CLI home.

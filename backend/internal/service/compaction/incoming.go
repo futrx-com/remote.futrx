@@ -206,3 +206,66 @@ func fittingSuffix(ctx context.Context, lo, hi int, try func(int) (string, strin
 	}
 	return try(lo)
 }
+
+// compactLargest returns the archived receiver session that actually compacted
+// the candidate. Every probe starts from the same receiver checkpoint.
+func (h *incomingHistory) compactLargest(ctx context.Context, original json.RawMessage, probe func(json.RawMessage) (string, error)) (string, error) {
+	if err := ctx.Err(); err != nil || len(h.starts) == 0 {
+		return "", err
+	}
+	if winner, err := probe(original); !handoffTooLarge(err) {
+		return winner, err
+	}
+	groups := len(h.starts)
+	tryGroups := func(keep int) (string, error) {
+		items, err := json.Marshal(h.rows[h.starts[groups-keep]:])
+		if err != nil {
+			return "", err
+		}
+		return probe(items)
+	}
+	if h.omittedOutput {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		if winner, err := tryGroups(groups); !handoffTooLarge(err) {
+			return winner, err
+		}
+	}
+	winner, err := largestCompactedSuffix(ctx, groups-1, tryGroups)
+	if err != nil || winner != "" {
+		return winner, err
+	}
+	// If even the newest complete group is oversized, retain the longest
+	// labelled suffix of its last text message on Unicode character boundaries.
+	text := []rune(h.newestText)
+	return largestCompactedSuffix(ctx, len(text), func(keep int) (string, error) {
+		items, err := json.Marshal([]map[string]string{{"type": "history_excerpt", "role": h.newestRole, "text": string(text[len(text)-keep:])}})
+		if err != nil {
+			return "", err
+		}
+		return probe(items)
+	})
+}
+
+// The search key is the number retained, so a successful probe moves the
+// lower bound up. Keep its native result to avoid paying for the winner twice.
+func largestCompactedSuffix(ctx context.Context, maxKeep int, try func(int) (string, error)) (string, error) {
+	var best string
+	for lo, hi := 1, maxKeep; lo <= hi; {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		mid := lo + (hi-lo)/2
+		session, err := try(mid)
+		switch {
+		case err == nil:
+			best, lo = session, mid+1
+		case handoffTooLarge(err):
+			hi = mid - 1
+		default:
+			return "", err
+		}
+	}
+	return best, ctx.Err()
+}

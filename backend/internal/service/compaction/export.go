@@ -14,8 +14,8 @@ func compactionUnavailable(err error) bool {
 	return errors.Is(err, harness.ErrCompactionQuota) || errors.Is(err, harness.ErrCompactionUnavailable) || errors.Is(err, harness.ErrContextLimit)
 }
 
-func readExport(ctx context.Context, src chat.NativeSource, export func(context.Context, func(harness.Event)) error, observe func(harness.Event)) (json.RawMessage, error) {
-	var items json.RawMessage
+func readExport(ctx context.Context, src chat.NativeSource, export func(context.Context, func(harness.Event)) error, observe func(harness.Event)) (harness.Event, error) {
+	var receipt harness.Event
 	var complete, failed, overflow, quota bool
 	err := export(ctx, func(e harness.Event) {
 		if observe != nil {
@@ -33,10 +33,10 @@ func readExport(ctx context.Context, src chat.NativeSource, export func(context.
 		}
 		switch e.Type {
 		case harness.EventNativeContext:
-			if items != nil || len(e.Data) == 0 {
+			if receipt.Data != nil || len(e.Data) == 0 {
 				failed = true
 			}
-			items = e.Data
+			receipt = e
 		case harness.EventRunCompleted:
 			complete = true
 		case harness.EventRunInterrupted, harness.EventRunFailed, harness.EventInteractionRequest, harness.EventToolStarted:
@@ -44,29 +44,29 @@ func readExport(ctx context.Context, src chat.NativeSource, export func(context.
 		}
 	})
 	if ctx.Err() != nil {
-		return nil, ctx.Err()
+		return harness.Event{}, ctx.Err()
 	}
 	if quota && (err != nil || failed || !complete) {
-		return nil, harness.ErrCompactionQuota
+		return harness.Event{}, harness.ErrCompactionQuota
 	}
 	if overflow && (err != nil || failed || !complete) {
-		return nil, harness.ErrContextLimit
+		return harness.Event{}, harness.ErrContextLimit
 	}
 	// A missing giver session must never trigger recovery of the receiver.
 	if err != nil {
 		if compactionUnavailable(err) {
-			return nil, fmt.Errorf("%s native handoff export: %w", src.Provider, err)
+			return harness.Event{}, fmt.Errorf("%s native handoff export: %w", src.Provider, err)
 		}
-		return nil, fmt.Errorf("%s native handoff export: %v", src.Provider, err)
+		return harness.Event{}, fmt.Errorf("%s native handoff export: %v", src.Provider, err)
 	}
 	var entries []map[string]json.RawMessage
-	if failed || !complete || json.Unmarshal(items, &entries) != nil || len(entries) == 0 {
-		return nil, fmt.Errorf("%s did not export a complete native context", src.Provider)
+	if failed || !complete || json.Unmarshal(receipt.Data, &entries) != nil || len(entries) == 0 {
+		return harness.Event{}, fmt.Errorf("%s did not export a complete native context", src.Provider)
 	}
 	for _, entry := range entries {
 		if len(entry) == 0 {
-			return nil, fmt.Errorf("%s returned an empty post-compaction item", src.Provider)
+			return harness.Event{}, fmt.Errorf("%s returned an empty post-compaction item", src.Provider)
 		}
 	}
-	return items, nil
+	return receipt, nil
 }

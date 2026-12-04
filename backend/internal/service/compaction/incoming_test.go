@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -198,5 +199,91 @@ func TestNativeOverflowShrinksTheLastUnicodeExcerptAndTerminates(t *testing.T) {
 			t.Fatalf("want %q, got %q: %v", want, got, err)
 		}
 		history.reject()
+	}
+}
+
+func TestNativeCompactionFindsLargestSuccessfulSuffix(t *testing.T) {
+	const groups = 717
+	rows := make([]map[string]any, groups)
+	for i := range rows {
+		rows[i] = map[string]any{"index": i}
+	}
+	rows[0]["role"], rows[0]["content"] = "tool", "large output"
+	raw, _ := json.Marshal(rows)
+	ctx := context.Background()
+	h, err := newIncomingHistory(ctx, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, limit := range []int{0, 1, 351, 500, groups - 1, groups} {
+		var tested []int
+		winner, err := h.compactLargest(ctx, raw, func(candidate json.RawMessage) (string, error) {
+			var records []struct{ Index int }
+			if err := json.Unmarshal(candidate, &records); err != nil {
+				t.Fatal(err)
+			}
+			n := len(records)
+			for i, row := range records {
+				if row.Index != groups-n+i {
+					t.Fatal("non-contiguous or reordered suffix")
+				}
+			}
+			if len(tested) == 0 && !strings.Contains(string(candidate), "large output") ||
+				len(tested) == 1 && !strings.Contains(string(candidate), "tool output omitted") {
+				t.Fatal("incorrect full and stripped probe order")
+			}
+			tested = append(tested, n)
+			if n > limit {
+				return "", harness.ErrContextLimit
+			}
+			return strconv.Itoa(n), nil
+		})
+		want := strconv.Itoa(limit)
+		if limit == 0 {
+			want = ""
+		}
+		if err != nil || winner != want || len(tested) > 12 ||
+			limit < groups && (!slices.Contains(tested, limit+1) || len(tested) < 2 || tested[1] != groups) ||
+			limit == groups && len(tested) != 1 {
+			t.Fatalf("limit=%d winner=%q probes=%v err=%v", limit, winner, tested, err)
+		}
+		seen := map[int]bool{}
+		for _, n := range tested[1:] {
+			if seen[n] {
+				t.Fatalf("repeated compact call for %d: %v", n, tested)
+			}
+			seen[n] = true
+		}
+	}
+}
+
+func TestNativeCompactionExcerptAndFatalError(t *testing.T) {
+	raw := json.RawMessage(`[{"role":"user","content":"你好世界🙂"}]`)
+	ctx := context.Background()
+	h, err := newIncomingHistory(ctx, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	winner, err := h.compactLargest(ctx, raw, func(candidate json.RawMessage) (string, error) {
+		if strings.Contains(string(candidate), `"text":"界🙂"`) || strings.Contains(string(candidate), `"text":"🙂"`) {
+			return string(candidate), nil
+		}
+		return "", harness.ErrContextLimit
+	})
+	if err != nil || !strings.Contains(winner, `"text":"界🙂"`) {
+		t.Fatalf("winner %q err=%v", winner, err)
+	}
+	for _, fatal := range []error{harness.ErrCompactionQuota, context.Canceled, errors.New("connection closed")} {
+		probes := 0
+		winner, err = largestCompactedSuffix(ctx, 7, func(n int) (string, error) {
+			probes++
+			if probes == 1 {
+				return "first success", nil
+			}
+			return "", fatal
+		})
+		if winner != "" || !errors.Is(err, fatal) || probes != 2 {
+			t.Fatalf("masked failure: winner=%q probes=%d err=%v", winner, probes, err)
+		}
 	}
 }

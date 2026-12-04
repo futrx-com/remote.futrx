@@ -53,6 +53,7 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 		return request
 	}
 	request.Method = "thread/resume"
+	request.Params.DeferGoalContinuation = req.RestoreCompactedSession
 	return request
 }
 
