@@ -1,6 +1,7 @@
 import { API_ROUTES } from "@/config/routes.ts";
 import type { AccountQuota, QuotaWindow, QuotaWindowKind } from "@/models/agentQuota.ts";
 import { sendHttpRequest } from "@/transport/http.ts";
+import { isRecord } from "@/shared/guards/isRecord.ts";
 
 export const agentQuotaApi = {
   /** Reads stored plan windows by provider account. A response that cannot be
@@ -60,8 +61,4 @@ function finiteNumber(value: unknown): number | undefined {
 function positiveTimestamp(value: unknown): number | undefined {
   const timestamp = finiteNumber(value);
   return timestamp !== undefined && timestamp > 0 ? timestamp : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }

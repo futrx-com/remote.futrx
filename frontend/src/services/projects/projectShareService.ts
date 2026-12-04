@@ -7,6 +7,7 @@ import type {
   ProjectShare,
   SharePortRow,
 } from "@/models/project.ts";
+import { plural } from "@/shared/format/plural.ts";
 
 class ProjectShareService {
   private readonly reservedPorts = new Set<number>(
@@ -59,7 +60,7 @@ class ProjectShareService {
 
   describeCount(count: number): string {
     if (count === 0) return "No active public links";
-    return `${count} active public link${count === 1 ? "" : "s"}`;
+    return `${count} active public ${plural(count, "link")}`;
   }
 
   private isShareablePort(port: number): boolean {

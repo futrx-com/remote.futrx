@@ -9,6 +9,7 @@ import { ThreadEmptyState } from "@/ui/chat/messages/ThreadEmptyState.tsx";
 import { TurnActivity } from "@/ui/chat/messages/TurnActivity.tsx";
 import { showTurnActivity } from "@/ui/chat/messages/turnVisibility.ts";
 import type { ChatInteractionResponder } from "@/types/chatApi.ts";
+import { plural } from "@/shared/format/plural.ts";
 
 const INITIAL_VISIBLE_BLOCKS = 80;
 const LOAD_MORE_BLOCKS = 80;
@@ -121,7 +122,7 @@ export function MessageList({
               class="h-8 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
             >
               {hiddenCount > 0
-                ? `Show ${Math.min(hiddenCount, LOAD_MORE_BLOCKS)} older message${Math.min(hiddenCount, LOAD_MORE_BLOCKS) === 1 ? "" : "s"}`
+                ? `Show ${Math.min(hiddenCount, LOAD_MORE_BLOCKS)} older ${plural(Math.min(hiddenCount, LOAD_MORE_BLOCKS), "message")}`
                 : loadingOlder
                   ? "Loading older messages"
                   : "Load older messages"}

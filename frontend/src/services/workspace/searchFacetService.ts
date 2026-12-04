@@ -3,7 +3,7 @@
 // and presentation cannot disagree about what a facet means.
 
 import { modelShortLabel, providerDisplayLabel } from "@/config/chat.ts";
-import { capitalize } from "@/config/text.ts";
+import { capitalize } from "@/shared/text/capitalize.ts";
 import {
   FACET_IDS,
   STATUS_RUNNING,

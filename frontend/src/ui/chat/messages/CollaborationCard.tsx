@@ -5,6 +5,7 @@ import { Markdown } from "@/ui/chat/markdown/Markdown.tsx";
 import { CodeBlock } from "@/ui/chat/tool-calls/CodeBlock.tsx";
 import { useTranscriptContent } from "@/state/hooks/chat/useTranscriptContent.ts";
 import { formatElapsed } from "@/shared/format/duration.ts";
+import { plural } from "@/shared/format/plural.ts";
 
 type CollaborationPart = Extract<AssistantMessagePart, { kind: "collaboration" }>;
 type SubagentTool = {
@@ -141,7 +142,7 @@ function SubagentTools({
           <ChevronRight class="h-3 w-3 flex-none text-ink-400" aria-hidden="true" />
         )}
         <span class="text-[11px] font-medium text-ink-300">
-          {toolCount} {toolCount === 1 ? "tool" : "tools"} used
+          {toolCount} {plural(toolCount, "tool")} used
         </span>
         <span class="min-w-0 flex-1 truncate text-[10px] text-ink-400" title={toolNames.join(", ")}>
           {toolNames.join(", ")}

@@ -7,6 +7,7 @@ import { RoleFormModal } from "@/ui/settings/permissions/RoleFormModal.tsx";
 import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
 import { Section } from "@/ui/primitives/Section.tsx";
 import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
+import { plural } from "@/shared/format/plural.ts";
 
 type RoleModal = { kind: "create" } | { kind: "edit"; role: RbacRole } | { kind: "delete"; role: RbacRole };
 
@@ -56,7 +57,7 @@ export function RolesList({
               {role.name}
             </span>
             <PermissionBadge tone="neutral">
-              {`${role.rules.length} rule${role.rules.length === 1 ? "" : "s"}`}
+              {`${role.rules.length} ${plural(role.rules.length, "rule")}`}
             </PermissionBadge>
             <div class="ml-auto flex items-center gap-1">
               <button

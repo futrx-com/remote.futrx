@@ -20,6 +20,7 @@ import { useUsageDashboard } from "@/state/hooks/usage/useUsageDashboard.ts";
 import { usageApi } from "@/api/usageApi.ts";
 import { useGlobalApplications } from "@/state/hooks/applications/useApplications.ts";
 import { extensionHost } from "@/app/extensions/extensionHost.ts";
+import { plural } from "@/shared/format/plural.ts";
 
 export function SettingsContainer({
   selfUpdate,
@@ -66,9 +67,7 @@ export function SettingsContainer({
     try {
       const result = await usageApi.rebuild();
       setUsageRebuildMessage(
-        `Rebuilt ${result.records} record${result.records === 1 ? "" : "s"} from ${result.chats} chat${
-          result.chats === 1 ? "" : "s"
-        }.`
+        `Rebuilt ${result.records} ${plural(result.records, "record")} from ${result.chats} ${plural(result.chats, "chat")}.`
       );
       await usageDashboard.refresh();
     } catch (cause) {

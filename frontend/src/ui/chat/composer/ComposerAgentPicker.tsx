@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { capitalize } from "@/config/text.ts";
+import { capitalize } from "@/shared/text/capitalize.ts";
 import type {
   AgentAuthAccountsSnapshot,
   AgentAuthProvider,

@@ -5,6 +5,7 @@ import { Loader } from "@/ui/primitives/icons.tsx";
 import { BranchConfigurator } from "@/ui/settings/permissions/BranchConfigurator.tsx";
 import { BranchOverviewCard } from "@/ui/settings/permissions/BranchOverviewCard.tsx";
 import { Modal } from "@/ui/primitives/Modal.tsx";
+import { plural } from "@/shared/format/plural.ts";
 
 const FIELD_CLASS =
   "theme-submenu-surface w-full rounded-[9px] border border-line-strong bg-raised px-3 py-2.5 text-sm text-ink-100 outline-none transition-[border-color,box-shadow] duration-150";
@@ -110,7 +111,7 @@ export function RoleFormModal({
         <div class="flex items-center justify-between">
           <div class="text-xs uppercase tracking-[0.08em] text-ink-300">Permissions</div>
           <div class="text-[11.5px] text-ink-300">
-            {rules.length} rule{rules.length === 1 ? "" : "s"} selected
+            {rules.length} {plural(rules.length, "rule")} selected
           </div>
         </div>
         {openBranch ? (

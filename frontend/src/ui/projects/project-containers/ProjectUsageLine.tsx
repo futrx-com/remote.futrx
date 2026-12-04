@@ -1,6 +1,7 @@
 import type { UsageSummary } from "@/models/usage.ts";
 import { usageFormatService } from "@/services/usage/usageFormatService.ts";
 import { Activity } from "@/ui/primitives/icons.tsx";
+import { plural } from "@/shared/format/plural.ts";
 
 /**
  * Month-to-date token usage for one project, shown under the project header.
@@ -24,7 +25,7 @@ export function ProjectUsageLine({
       ? "No agent runs yet this month"
       : `${usageFormatService.tokens(totals.totalTokens)} tokens · ${
           totals.runs
-        } run${totals.runs === 1 ? "" : "s"}`;
+        } ${plural(totals.runs, "run")}`;
 
   return (
     <div class="mt-2 inline-flex items-center gap-2 text-[12px] text-ink-300">

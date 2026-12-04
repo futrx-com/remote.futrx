@@ -47,6 +47,7 @@ import {
 } from "@/ui/primitives/icons.tsx";
 import { useConfirm } from "@/state/context/ConfirmContext.ts";
 import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
+import { plural } from "@/shared/format/plural.ts";
 
 export type ProjectSettingsTab = "info" | "settings" | "secrets" | "applications" | "sharing";
 
@@ -455,14 +456,14 @@ function secretsDescription(record: SecretsRecord): string {
   if (record.loading && !record.data) return "Loading project secrets…";
   if (record.error) return "Project secrets could not be loaded.";
   const count = record.data?.length ?? 0;
-  return `${count} configured secret${count === 1 ? "" : "s"}`;
+  return `${count} configured ${plural(count, "secret")}`;
 }
 
 function accessDescription(record: AccessRecord): string {
   if (record.loading && !record.data) return "Loading project members…";
   if (record.error) return "Project members could not be loaded.";
   const count = record.data?.length ?? 0;
-  return `${count} project member${count === 1 ? "" : "s"}`;
+  return `${count} project ${plural(count, "member")}`;
 }
 
 function sharesDescription(record: SharesRecord): string {

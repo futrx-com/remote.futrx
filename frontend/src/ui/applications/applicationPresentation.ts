@@ -7,6 +7,7 @@ import type {
   AppUpgradeOutcome,
 } from "@/models/application.ts";
 import { formatBytesShort } from "@/shared/format/bytes.ts";
+import { plural } from "@/shared/format/plural.ts";
 
 export interface CatalogInstallationState {
   installedApplicationIds: Set<string>;
@@ -204,7 +205,7 @@ export function describeOutcome(outcome: AppUpgradeOutcome): string {
 export function packageRemovalSummary(installs: AppPackageInstall[]): string {
   if (installs.length === 0) return "The uploaded package is deleted from this server.";
   return `${installs.length} installed ${
-    installs.length === 1 ? "copy" : "copies"
+    plural(installs.length, "copy", "copies")
   } will be uninstalled first.`;
 }
 
@@ -237,7 +238,7 @@ export function describeRemovedInstall(install: AppPackageInstall): string {
 export function packageCountLabel(count: number, failed: boolean): string {
   if (failed) return "could not be listed";
   if (count === 0) return "none yet";
-  return `${count} ${count === 1 ? "package" : "packages"}`;
+  return `${count} ${plural(count, "package")}`;
 }
 
 /** Enough provenance to tell two uploads of the same app apart. */

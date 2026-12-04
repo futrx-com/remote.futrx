@@ -6,6 +6,7 @@ import { DateRangeControl } from "@/ui/search/DateRangeControl.tsx";
 import { FilterSection } from "@/ui/search/FilterSection.tsx";
 import { MultiSelectList } from "@/ui/search/MultiSelectList.tsx";
 import { X } from "@/ui/primitives/icons.tsx";
+import { plural } from "@/shared/format/plural.ts";
 
 /** One facet rendered as a collapsible checkbox list. */
 function FacetFilterSection({
@@ -155,7 +156,7 @@ export function FilterPanelBody({
 
       <footer class="flex flex-none items-center gap-2 border-t border-line px-2.5 py-2">
         <span class="text-[11.5px] text-ink-300">
-          {resultCount} chat{resultCount === 1 ? "" : "s"}
+          {resultCount} {plural(resultCount, "chat")}
         </span>
         <label class="ml-auto flex items-center gap-1.5 text-[11px] text-ink-400">
           Sort

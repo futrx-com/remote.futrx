@@ -1,3 +1,5 @@
+import { plural } from "./plural.ts";
+
 // "How long ago" labels.
 
 /** Compact, from unix milliseconds: "12s ago", "3m ago", "30h ago". */
@@ -14,5 +16,5 @@ export function formatUpdateRelativeTime(unixSeconds: number, now = Date.now()):
   if (elapsedSeconds < 5) return "just now";
   if (elapsedSeconds < 60) return `${elapsedSeconds} seconds ago`;
   const elapsedMinutes = Math.floor(elapsedSeconds / 60);
-  return `${elapsedMinutes} minute${elapsedMinutes === 1 ? "" : "s"} ago`;
+  return `${elapsedMinutes} ${plural(elapsedMinutes, "minute")} ago`;
 }

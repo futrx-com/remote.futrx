@@ -59,7 +59,7 @@ prefix drops off because `usageRangeService.forPreset(…)` already says it.
 ## The leaf rule
 
 **A service may not import from `ui/`, `app/`, `state/`, `api/` or
-`transport/`.** It may import `models/`, `port/`, `config/`, and other services.
+`transport/`.** It may import `models/`, `port/`, `config/`, `shared/`, and other services.
 
 This is the rule that keeps the folder from rotting, and it is worth being
 blunt about because the name invites the opposite. In a backend a "service"

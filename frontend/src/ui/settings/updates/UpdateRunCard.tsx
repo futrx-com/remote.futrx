@@ -2,6 +2,7 @@ import type { SelfUpdateProgress, SelfUpdateRun } from "@/models/selfUpdate.ts";
 import { AlertCircle, Loader, RotateCcw } from "@/ui/primitives/icons.tsx";
 import { formatUpdateTime } from "@/shared/format/dateTime.ts";
 import { formatUpdateRelativeTime } from "@/shared/format/relativeTime.ts";
+import { plural } from "@/shared/format/plural.ts";
 
 export function UpdateRunCard({
   run,
@@ -56,7 +57,7 @@ export function UpdateRunCard({
         )}
         {setupFailures.length > 0 && (
           <div class="mt-2 text-[12px] text-accent-yellow" role="status">
-            {setupFailures.length} {setupFailures.length === 1 ? "project reported a setup failure" : "projects reported setup failures"}: {setupFailures.join(", ")}.
+            {setupFailures.length} {plural(setupFailures.length, "project reported a setup failure", "projects reported setup failures")}: {setupFailures.join(", ")}.
             {" "}Automatic repair is attempted after the update. Check each project's settings or Automatic setup repair chat for its current result.
           </div>
         )}

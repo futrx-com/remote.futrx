@@ -2,6 +2,7 @@ import type { AssistantMessagePart } from "@/models/chatMessage.ts";
 import { TerminalIcon } from "@/ui/primitives/icons.tsx";
 import { ToolCall } from "@/ui/chat/tool-calls/ToolCall.tsx";
 import { ToolShell } from "@/ui/chat/tool-calls/ToolShell.tsx";
+import { plural } from "@/shared/format/plural.ts";
 
 type ToolPart = Extract<AssistantMessagePart, { kind: "tool" }>;
 
@@ -19,7 +20,7 @@ export function ToolGroup({
   const status = parts.some((part) => part.status === "running") ? "running" : "done";
   const isError = parts.some((part) => part.isError);
   const count = parts.length;
-  const label = `${count} ${count === 1 ? "tool" : "tools"} used`;
+  const label = `${count} ${plural(count, "tool")} used`;
 
   return (
     <ToolShell

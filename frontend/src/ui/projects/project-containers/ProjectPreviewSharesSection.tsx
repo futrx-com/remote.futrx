@@ -14,6 +14,7 @@ import { Loading } from "@/ui/projects/project-containers/ProjectContainerPrimit
 import { IconButton } from "@/ui/primitives/IconButton.tsx";
 import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
 import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
+import { plural } from "@/shared/format/plural.ts";
 
 export function ProjectPreviewSharesSection({
   record,
@@ -177,7 +178,7 @@ function SharePortRow({
         {process && <span class="text-[11.5px] text-ink-400 truncate">{process}</span>}
         {shareCount > 0 && (
           <span class="text-[11px] text-ink-300 rounded px-1.5 py-0.5 bg-white/[0.06] border border-white/10">
-            {shareCount} link{shareCount === 1 ? "" : "s"}
+            {shareCount} {plural(shareCount, "link")}
           </span>
         )}
         <div class="ml-auto flex items-center gap-2">

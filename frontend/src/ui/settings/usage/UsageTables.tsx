@@ -3,6 +3,7 @@ import type { UsageGroup, UsageGroupBy, UsageRecord } from "@/models/usage.ts";
 import { usageFormatService } from "@/services/usage/usageFormatService.ts";
 import { ChevronRight, Loader, X } from "@/ui/primitives/icons.tsx";
 import { formatUtcDateTime } from "@/shared/format/dateTime.ts";
+import { plural } from "@/shared/format/plural.ts";
 
 const GROUP_HEADINGS: Record<UsageGroupBy, string> = {
   project: "Project",
@@ -36,7 +37,7 @@ export function UsageGroupTable({
   return (
     <UsagePanel
       title={`Usage by ${GROUP_HEADINGS[groupBy].toLowerCase()}`}
-      description={`${groups.length} row${groups.length === 1 ? "" : "s"}${
+      description={`${groups.length} ${plural(groups.length, "row")}${
         drillable ? " · select a project to see its runs" : ""
       }`}
     >
@@ -101,7 +102,7 @@ export function UsageRecordsTable({
       description={
         error
           ? `Could not load runs: ${error}`
-          : `${records.length} run${records.length === 1 ? "" : "s"}${hasMore ? " (more available)" : ""}`
+          : `${records.length} ${plural(records.length, "run")}${hasMore ? " (more available)" : ""}`
       }
       action={
         <button

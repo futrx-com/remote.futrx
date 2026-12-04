@@ -1,5 +1,6 @@
 import { EXTENSION_DRAWER_WIDTH } from "@/config/extensions.ts";
 import type { ExtensionDrawerAction } from "@/models/extension.ts";
+import { clamp } from "@/shared/math/clamp.ts";
 
 const ACTION_ID = /^[a-z0-9-]+$/;
 
@@ -29,7 +30,7 @@ export const extensionDrawerState = {
     minWidth: number,
     maxWidth: number = EXTENSION_DRAWER_WIDTH.max,
   ): number {
-    return Math.min(Math.max(width, minWidth), Math.max(minWidth, maxWidth));
+    return clamp(width, minWidth, maxWidth);
   },
 
   /** Width to start from, given whatever localStorage holds for the drawer. */

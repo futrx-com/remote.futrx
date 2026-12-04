@@ -21,6 +21,7 @@ import {
   Trash,
   Upload,
 } from "@/ui/primitives/icons.tsx";
+import { plural } from "@/shared/format/plural.ts";
 
 /**
  * Uploading an application to this server's catalog.
@@ -267,7 +268,7 @@ function UploadReceipt({ pkg, scope }: { pkg: AppPackage; scope: AppScope }) {
           : succeeded === 0
             ? "No installed copy could be re-installed at the new version."
             : `Re-installed ${succeeded} ${
-                succeeded === 1 ? "copy" : "copies"
+                plural(succeeded, "copy", "copies")
               } at the new version.`}
       </p>
       {failed.map((outcome) => (

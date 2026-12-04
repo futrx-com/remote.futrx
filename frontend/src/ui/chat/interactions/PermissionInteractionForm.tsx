@@ -1,5 +1,6 @@
 import { DecisionButton, RequestDetails } from "@/ui/chat/interactions/InteractionControls.tsx";
 import type { InteractionFormProps } from "@/ui/chat/interactions/types.ts";
+import { isRecord } from "@/shared/guards/isRecord.ts";
 
 export function PermissionInteractionForm({
   input,
@@ -18,8 +19,4 @@ export function PermissionInteractionForm({
       </div>
     </div>
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

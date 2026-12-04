@@ -9,6 +9,7 @@ import { BrowserFrame } from "@/ui/chat/browser/BrowserFrame.tsx";
 import { BrowserGuiView } from "@/ui/chat/browser/BrowserGuiView.tsx";
 import { BrowserResizeHandle } from "@/ui/chat/browser/BrowserResizeHandle.tsx";
 import { buildInspectorUrl } from "@/ui/chat/browser/browserUrls.ts";
+import { clamp } from "@/shared/math/clamp.ts";
 
 const browserWidthKey = "remote.futrx.browserDrawerWidth";
 const defaultBrowserWidth = 720;
@@ -17,7 +18,7 @@ const maxBrowserWidth = 1100;
 const minChatWidth = 360;
 
 function clampWidth(width: number, maxWidth = maxBrowserWidth): number {
-  return Math.min(Math.max(width, minBrowserWidth), Math.max(minBrowserWidth, maxWidth));
+  return clamp(width, minBrowserWidth, maxWidth);
 }
 
 function readBrowserWidth(): number {

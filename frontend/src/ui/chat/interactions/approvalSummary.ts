@@ -1,3 +1,5 @@
+import { isRecord } from "@/shared/guards/isRecord.ts";
+
 export interface ApprovalSummaryField {
   label: string;
   value: string;
@@ -81,10 +83,6 @@ function firstDisplayString(input: Record<string, unknown>, keys: string[]): str
 
 function displayString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function firstDisplayValue(input: Record<string, unknown>, keys: string[]): string {
