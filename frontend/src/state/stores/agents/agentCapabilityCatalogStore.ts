@@ -10,6 +10,7 @@ import type {
 } from "@/models/agentCapabilities.ts";
 import { capabilitiesApi } from "@/api/agents/capabilitiesApi.ts";
 import { EMPTY_AGENT_CAPABILITY_CATALOG_SNAPSHOT } from "@/config/agents.ts";
+import { messageOf } from "@/shared/errors/messageOf.ts";
 
 // This store keeps the last response for each normalized user and host/project
 // scope only for the lifetime of the open application. The process-local
@@ -59,7 +60,8 @@ export function createAgentCapabilityCatalogStore(request: AgentCapabilityCatalo
               ...current,
               loading: false,
               refreshing: false,
-              error: errorMessage(cause),
+              error:
+                messageOf(cause, "") || "Could not load agent capabilities",
             });
             throw cause;
           }
@@ -149,12 +151,6 @@ function catalogKey(userId: string, projectId?: string): string {
 
 function normalizeUserId(userId: string): string {
   return userId.trim().toLowerCase() || "anonymous";
-}
-
-function errorMessage(cause: unknown): string {
-  return cause instanceof Error && cause.message
-    ? cause.message
-    : "Could not load agent capabilities";
 }
 
 // Every caller observes one instance so the retained responses above are shared

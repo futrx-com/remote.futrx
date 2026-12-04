@@ -3,6 +3,7 @@ import { pushApi } from "@/api/pushApi.ts";
 import { pushSubscriptionApi } from "@/api/pushSubscriptionApi.ts";
 import type { PushDeviceState } from "@/api/pushDeviceRegistration.ts";
 import type { PushBlocker, PushStatus } from "@/models/push.ts";
+import { messageOf } from "@/shared/errors/messageOf.ts";
 
 export interface PushNotifications {
   status: PushStatus;
@@ -43,7 +44,7 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
       setStatus(statusOf(await pushSubscriptionApi.ensureRegistered(account, config.publicKey)));
     } catch (cause) {
       setStatus("blocked");
-      setError(messageOf(cause));
+      setError(messageOf(cause, String(cause)));
     }
   }, [account]);
 
@@ -61,7 +62,7 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
       setStatus("on");
       setNotice("This device will now receive notifications.");
     } catch (cause) {
-      setError(messageOf(cause));
+      setError(messageOf(cause, String(cause)));
       // A refused prompt turns into a blocker, not a retryable error.
       await refresh();
     } finally {
@@ -77,7 +78,7 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
       await pushSubscriptionApi.disable(account);
       setStatus("off");
     } catch (cause) {
-      setError(messageOf(cause));
+      setError(messageOf(cause, String(cause)));
     } finally {
       setBusy(false);
     }
@@ -91,7 +92,7 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
       await pushApi.test();
       setNotice("Test sent. It should arrive in a few seconds.");
     } catch (cause) {
-      setError(messageOf(cause));
+      setError(messageOf(cause, String(cause)));
     } finally {
       setTesting(false);
     }
@@ -107,8 +108,4 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
  */
 function statusOf(device: PushDeviceState): PushStatus {
   return device === "absent" ? "off" : "on";
-}
-
-function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
 }

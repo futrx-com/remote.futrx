@@ -5,6 +5,7 @@ import { Check, Clock, Loader, RotateCcw } from "@/ui/primitives/icons.tsx";
 import { DiffView } from "@/ui/chat/history/DiffView.tsx";
 import { CloseButton } from "@/ui/primitives/CloseButton.tsx";
 import { formatUnixDate } from "@/shared/format/dateTime.ts";
+import { messageOf } from "@/shared/errors/messageOf.ts";
 
 export function HistoryDrawer({
   chatId,
@@ -69,7 +70,7 @@ export function HistoryDrawer({
         await loadCommits(nextRepoId);
       }
     } catch (err) {
-      setError(errorMessage(err));
+      setError(messageOf(err, "history request failed"));
       setRepos([]);
       setCommits([]);
       setSelectedSha("");
@@ -96,7 +97,7 @@ export function HistoryDrawer({
         setDiff("");
       }
     } catch (err) {
-      setError(errorMessage(err));
+      setError(messageOf(err, "history request failed"));
       setCommits([]);
       setSelectedSha("");
       setDiff("");
@@ -113,7 +114,7 @@ export function HistoryDrawer({
       setDiff(response.diff || "");
       if (response.truncated) setCheckoutMessage("Diff truncated at 768 KB.");
     } catch (err) {
-      setError(errorMessage(err));
+      setError(messageOf(err, "history request failed"));
       setDiff("");
     } finally {
       setDiffLoading(false);
@@ -176,7 +177,7 @@ export function HistoryDrawer({
       if (err instanceof DirtyWorkingTreeError && selectedRepo && selectedCommit) {
         openCheckpointDialog(selectedRepo, selectedCommit, err.dirtyFiles);
       } else {
-        setError(errorMessage(err));
+        setError(messageOf(err, "history request failed"));
       }
     } finally {
       setCheckoutLoading(false);
@@ -339,8 +340,4 @@ function repoLabel(repo: GitHistoryRepo): string {
 
 function shortSha(sha: string): string {
   return sha ? sha.slice(0, 7) : "unknown";
-}
-
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : "history request failed";
 }
