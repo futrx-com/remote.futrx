@@ -160,6 +160,9 @@ func WithConversationRuntime(runtime servicechat.ConversationRuntime) Option {
 }
 
 type Service struct {
+	platformInstructions      string
+	readWorkspaceInstructions func(string) (string, error)
+
 	compactions         *compaction.Service
 	conversationRuntime servicechat.ConversationRuntime
 	accountAccess       AccountAccess
@@ -370,14 +373,13 @@ func (rnr *Service) runPromptAs(
 	// mounted at /workspace. Never pass the host path into an in-container CLI:
 	// Codex-harness tools and MCP servers use this request cwd when they spawn.
 	cwd := meta.Cwd
-	var projectSlug string
+	var instructions harness.ProjectInstructions
 	if meta.ProjectID != "" {
 		cwd = harness.ProjectWorkspacePath
-		if rnr.projects != nil {
-			project, err := rnr.projects.Get(ctx, serviceproject.ID(meta.ProjectID))
-			if err == nil && serviceproject.ValidSlug(project.Slug) {
-				projectSlug = project.Slug
-			}
+		instructions, err = rnr.projectInstructions(ctx, serviceproject.ID(meta.ProjectID))
+		if err != nil {
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
+			return err
 		}
 	} else if meta.TmuxSession != "" {
 		if c, err := rnr.tmux.Cwd(meta.TmuxSession); err == nil && c != "" {
@@ -451,9 +453,10 @@ func (rnr *Service) runPromptAs(
 
 	var priorEvents []ChatEvent
 	var prepared servicechat.PreparedRun
+	instructionsKey := boundInstructionsKey(descriptor, instructions)
 	if rnr.conversationRuntime != nil {
 		prepared, err = rnr.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
-			ChatID: id, RunID: ledgerRunID, Provider: providerID,
+			ChatID: id, RunID: ledgerRunID, Provider: providerID, BoundInstructionsKey: instructionsKey,
 			AccountID: meta.AccountID, ForceFresh: rnr.harnessPolicy != nil && !descriptor.Features.Sessions.Resume,
 			AllowNativeFork: rnr.harnessPolicy == nil || descriptor.Features.Sessions.Fork,
 		})
@@ -466,6 +469,10 @@ func (rnr *Service) runPromptAs(
 		// fork that exact prefix and receive any later retained history separately.
 		forkSession = prepared.NativeCheckpoint != ""
 	} else {
+		// Without a durable instruction binding, replay Kimi history with current rules.
+		if instructionsKey != "" {
+			resumeID = ""
+		}
 		// Compatibility for non-SQLite repositories used by embedding callers.
 		priorEvents, err = rnr.store.ReadEvents(ctx, id)
 		if err != nil {
@@ -506,7 +513,7 @@ func (rnr *Service) runPromptAs(
 			Mode:                 harness.RunMode(meta.Mode),
 			ResumeID:             resumeID,
 			ProjectID:            string(meta.ProjectID),
-			ProjectSlug:          projectSlug,
+			Instructions:         instructions,
 			Fork:                 forkSession,
 			NativeCheckpoint:     prepared.NativeCheckpoint,
 			NativeConversationID: prepared.NativeConversationID,
@@ -547,7 +554,7 @@ func (rnr *Service) runPromptAs(
 		if rnr.conversationRuntime != nil {
 			through := prepared.History.ThroughSeq
 			prepared, err = rnr.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
-				ChatID: id, RunID: newLedgerRunID(), Provider: providerID,
+				ChatID: id, RunID: newLedgerRunID(), Provider: providerID, BoundInstructionsKey: instructionsKey,
 				AccountID: meta.AccountID, ForceFresh: !overflow, RestoreCheckpoint: overflow, AllowNativeFork: overflow && descriptor.Features.Sessions.Fork, ThroughSeq: &through,
 			})
 			if err != nil {

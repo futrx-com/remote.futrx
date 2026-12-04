@@ -36,7 +36,7 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 	// Sent on start, resume and fork alike. A resumed or forked thread may
 	// still see its stored instructions on the first turn after a cold resume
 	// (openai/codex#19045); new threads are not affected.
-	request.Params.DeveloperInstructions = req.SystemInstructions
+	request.Params.DeveloperInstructions = req.Instructions.Text()
 	if req.ResumeID == "" {
 		return request
 	}

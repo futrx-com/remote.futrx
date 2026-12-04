@@ -22,6 +22,14 @@ is `/workspace`.
 The composer does not currently provide general-purpose `@` file mentions or
 slash commands. Attach files with **Attach files**, drag-and-drop, or paste.
 
+## Project instructions
+
+Edit `/workspace/AGENTS.md` to set conventions for every chat in the project.
+The five harnesses receive those rules with Remote's platform guidance.
+Workspace rules take precedence where project conventions differ. Edits take
+effect on the next prompt. Creating or upgrading a workspace creates an empty
+file if one is missing and preserves an existing file.
+
 ## How context reaches the agent
 
 ```mermaid
@@ -29,6 +37,7 @@ flowchart LR
     Prompt["Current prompt"] --> Request["Provider run request"]
     Mode["Advisory mode guidance"] --> Request
     Skills["Selected skill triggers"] --> Request
+    Rules["Remote guidance and /workspace/AGENTS.md"] --> Request
     Files["Uploaded absolute paths"] --> Request
     Session["Provider session ID, when valid"] --> Request
     History["Retained history needed by the selected session"] --> Request

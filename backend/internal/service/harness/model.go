@@ -135,7 +135,6 @@ type RunRequest struct {
 	Mode           RunMode
 	ResumeID       string
 	ProjectID      string
-	ProjectSlug    string // Allocated slug from trusted project metadata.
 	Fork           bool
 	// NativeCheckpoint is an adapter-owned exact history cursor. With Fork it
 	// constrains the new native session to this boundary before accepting input.
@@ -153,9 +152,8 @@ type RunRequest struct {
 	// InteractionResponses carries UI answers back to server-initiated
 	// requests while the provider turn remains active.
 	InteractionResponses <-chan InteractionResponse
-	// SystemInstructions is set by a provider from its prepared project and
-	// sent through the CLI's system-instruction channel. Empty for host runs.
-	SystemInstructions string
+	// Instructions contains the two layers of project guidance for this run.
+	Instructions ProjectInstructions
 }
 
 func (r RunRequest) ExportsContext() bool { return r.ContextOperation != "" }

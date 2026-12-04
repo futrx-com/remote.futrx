@@ -9,11 +9,35 @@ import (
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 // containerKimiHome is the KIMI_CODE_HOME inside a project container — where
 // kimi-code reads its OAuth credentials, config, and sessions.
 const containerKimiHome = "/root/.kimi-code"
+const projectAgentPath = containerKimiHome + "/agents/remote-project.md"
+
+func projectAgent(platform string) *provisioning.RuntimeAsset {
+	if platform == "" {
+		return nil
+	}
+	// A custom SYSTEM.md can omit Kimi's workspace section. Use its native
+	// variable after Remote defaults so workspace text is literal and wins.
+	const base = `---
+name: remote-project
+description: Remote project agent
+---
+
+${base_prompt}
+
+`
+	const workspace = "\n\n# Project instruction files\n\n${agents_md}\n"
+	return &provisioning.RuntimeAsset{
+		Path:     projectAgentPath,
+		HashPath: containerKimiHome + "/agents/.remote-project.sha256",
+		Content:  []byte(base + platform + workspace),
+	}
+}
 
 func (p *Provider) args(req harness.RunRequest) []string {
 	args := []string{"-p", req.Prompt, "--output-format", "stream-json"}
@@ -22,6 +46,8 @@ func (p *Provider) args(req harness.RunRequest) []string {
 	}
 	if req.ResumeID != "" {
 		args = append(args, "--session", req.ResumeID)
+	} else if req.ProjectID != "" && req.Instructions.Platform != "" {
+		args = append(args, "--agent-file", projectAgentPath)
 	}
 	return args
 }
@@ -63,9 +89,10 @@ func (p *Provider) prepareCommand(ctx context.Context, req harness.RunRequest, e
 	}
 
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
-		ProjectID:      harness.ProjectID(req.ProjectID),
-		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
+		ProjectID:        harness.ProjectID(req.ProjectID),
+		ConversationID:   req.ConversationID,
+		EnableBrowser:    req.EnableBrowser,
+		InstructionAsset: projectAgent(req.Instructions.Platform),
 	}, emit)
 	if err != nil {
 		return target, "", err

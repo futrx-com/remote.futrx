@@ -23,10 +23,14 @@ func TestIncomingFoldKeepsRecentToolGroupExact(t *testing.T) {
 	if len(groups) != 3 {
 		t.Fatalf("tool pair split into %d groups", len(groups))
 	}
+	rules := harness.ProjectInstructions{Platform: "Remote defaults", Workspace: "Project conventions"}
 	var calls int
 	h := New(Dependencies{}).NewHandoff(nil)
 	h.receiver.NewCompactor = NativeSession(func(_ context.Context, req harness.RunRequest, emit func(harness.Event)) error {
 		calls++
+		if req.Instructions != rules {
+			t.Fatalf("scratch instructions = %#v, want %#v", req.Instructions, rules)
+		}
 		if !strings.Contains(req.HistoryPrefix, "oldest") || strings.Contains(req.HistoryPrefix, "tool_use") || req.Prompt != "" || req.ResumeID != "" || req.AccountID != "receiver" || req.ContextOperation != harness.CompactContext {
 			t.Fatal("wrong scratch input")
 		}
@@ -34,7 +38,7 @@ func TestIncomingFoldKeepsRecentToolGroupExact(t *testing.T) {
 		emit(harness.Event{Type: harness.EventRunCompleted})
 		return nil
 	})
-	dst := harness.RunRequest{Provider: harness.ProviderCodex, AccountID: "receiver", Prompt: "continue", ResumeID: "saved"}
+	dst := harness.RunRequest{Provider: harness.ProviderCodex, AccountID: "receiver", Prompt: "continue", ResumeID: "saved", Instructions: rules}
 	err := h.compactIncoming(context.Background(), chat.PreparedRun{}, &dst, raw, receiverCapacity{window: 1000})
 	if err != nil || calls != 1 || !strings.Contains(dst.HistoryPrefix, "summary") || !strings.HasSuffix(dst.HistoryPrefix, groups[2]) || strings.Contains(dst.HistoryPrefix, "oldest") {
 		t.Fatalf("compaction result: %v %s", err, dst.HistoryPrefix)

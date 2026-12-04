@@ -143,13 +143,14 @@ func TestForkUsesNativeThreadFork(t *testing.T) {
 }
 
 func TestThreadRequestsCarryDeveloperInstructions(t *testing.T) {
+	rules := harness.ProjectInstructions{Platform: "shared", Workspace: "project override"}
 	for _, req := range []harness.RunRequest{
-		{SystemInstructions: "shared"},
-		{SystemInstructions: "shared", ResumeID: "thread-123"},
-		{SystemInstructions: "shared", ResumeID: "thread-123", Fork: true},
+		{Instructions: rules},
+		{Instructions: rules, ResumeID: "thread-123"},
+		{Instructions: rules, ResumeID: "thread-123", Fork: true},
 	} {
 		request := buildAppServerThreadRequest(req)
-		if request.Params.DeveloperInstructions != "shared" {
+		if request.Params.DeveloperInstructions != rules.Text() {
 			t.Fatalf("%s request = %#v, want developer instructions", request.Method, request.Params)
 		}
 	}

@@ -15,6 +15,7 @@ import (
 // One entry per provider/account describes only the current branch's resumable
 // native session. Attempts and delivered prompts are not separate stored history.
 type sessionState struct {
+	BoundInstructionsKey string `json:"boundInstructionsKey,omitempty"`
 	Recovering           bool   `json:"recovering,omitempty"`
 	ContextTokens        int64  `json:"contextTokens,omitempty"`
 	NativeSessionID      string `json:"nativeSessionId,omitempty"`
@@ -121,6 +122,11 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 	if input.RestoreCheckpoint {
 		session, exists = sessionState{}, false
 	}
+	// A native session with a fixed system prompt can only resume the
+	// instructions it was created with. Legacy sessions have an empty key.
+	if session.BoundInstructionsKey != input.BoundInstructionsKey {
+		input.ForceFresh = true
+	}
 	var checkpoint string
 	var imported *chat.ImportedTurn
 	if (!exists || session.State == "uncertain") && input.AllowNativeFork && !input.ForceFresh {
@@ -191,6 +197,7 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 	if prepared.Source != nil {
 		session.BeforeHandoff = session.State
 	}
+	session.BoundInstructionsKey = input.BoundInstructionsKey
 	session.State, session.RunID, session.DeliveryMethod = "pending", input.RunID, ""
 	sessions[key] = session
 	if err = writeSessionsTx(ctx, tx, input.ChatID, sessions); err != nil {

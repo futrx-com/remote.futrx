@@ -26,7 +26,7 @@ func (h *Handoff) compactIncoming(ctx context.Context, run chat.PreparedRun, dst
 	receiver := chat.NativeSource{Provider: dst.Provider, AccountID: dst.AccountID, Model: dst.Model}
 	scratch := harness.RunRequest{
 		Provider: dst.Provider, AccountID: dst.AccountID, Model: dst.Model,
-		ProjectID: dst.ProjectID, ProjectSlug: dst.ProjectSlug, ConversationID: dst.ConversationID, Cwd: dst.Cwd,
+		ProjectID: dst.ProjectID, Instructions: dst.Instructions, ConversationID: dst.ConversationID, Cwd: dst.Cwd,
 		Preferences: harness.RunPreferences{SandboxPolicy: "readOnly", ApprovalPolicy: "never"},
 	}
 	for n := (len(groups) + 1) / 2; n > 0; {

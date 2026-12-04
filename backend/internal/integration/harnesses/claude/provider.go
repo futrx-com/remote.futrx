@@ -91,7 +91,6 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	if req.Provider == "" {
 		req.Provider = harness.ProviderClaude
 	}
-	req.SystemInstructions = harness.ProjectInstructions(p.projectPreparer, req.ProjectID, req.ProjectSlug)
 
 	target, binary, err := p.prepareCommand(ctx, req, emit, run)
 	if err != nil {
@@ -102,6 +101,13 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		if err := harnessruntime.VerifyAccountSession(ctx, req.Provider, req.ResumeID, containerName, run.hostHome, run.containerHome); err != nil {
 			return err
 		}
+	}
+	args, cleanup, err := p.runArgs(ctx, target, req)
+	if err != nil {
+		return err
+	}
+	if cleanup != nil {
+		defer cleanup()
 	}
 	missingSession := false
 	missingCheckpoint := false
@@ -121,9 +127,9 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	}
 	opts := harnessruntime.ProcessOptions{Name: "claude", LogID: req.ConversationID, Provider: req.Provider, ConversationID: req.ConversationID}
 	if req.ExportsContext() {
-		err = exportClaudeContext(ctx, target, binary, req, p.args(req), runEmit, opts)
+		err = exportClaudeContext(ctx, target, binary, req, args, runEmit, opts)
 	} else {
-		cmd := target.Command(ctx, binary, p.args(req)...)
+		cmd := target.Command(ctx, binary, args...)
 		cmd.Stdin = strings.NewReader(req.Prompt)
 		err = harnessruntime.RunProcess(ctx, cmd, p.Parser(req), runEmit, opts)
 	}

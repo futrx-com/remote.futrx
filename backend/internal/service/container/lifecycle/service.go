@@ -45,6 +45,7 @@ type Runtime interface {
 }
 
 type WorkspacePreparer interface {
+	PrepareProject(path string) error
 	Prepare(path string) error
 }
 
@@ -128,7 +129,7 @@ func (s *Service) Ensure(ctx context.Context, project serviceproject.Meta) error
 	}
 	created := state == serviceproject.ContainerStateMissing
 	if created {
-		if err := s.workspace.Prepare(project.Cwd); err != nil {
+		if err := s.workspace.PrepareProject(project.Cwd); err != nil {
 			return err
 		}
 		if err := s.preparePrivateDirectory(agentRoot); err != nil {

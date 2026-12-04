@@ -2,7 +2,10 @@ package claude
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -47,12 +50,33 @@ func (p *Provider) args(req harness.RunRequest) []string {
 		args = append(args, "--mcp-config", browserMCPConfigPath)
 	}
 	// Appended rather than replacing Claude Code's own system prompt. Passed
-	// inline on every run, resumed ones included, so no file has to exist in
-	// the container.
-	if req.SystemInstructions != "" {
-		args = append(args, "--append-system-prompt", req.SystemInstructions)
+	// inline for ordinary runs, including resumes.
+	if instructions := req.Instructions.Text(); instructions != "" {
+		args = append(args, "--append-system-prompt", instructions)
 	}
 	return args
+}
+
+// Use Claude's file flag for instructions that cannot travel in a single exec argument.
+func (p *Provider) runArgs(ctx context.Context, target harnessruntime.Target, req harness.RunRequest) ([]string, func(), error) {
+	instructions := req.Instructions.Text()
+	if len(instructions) <= 120<<10 && strings.IndexByte(instructions, 0) < 0 {
+		return p.args(req), nil, nil
+	}
+	dir, err := target.PrivateDir(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	cleanup := func() { _ = target.RemovePrivateDir(ctx, dir) }
+	path := filepath.Join(dir, "instructions.md")
+	write := target.Command(ctx, "sh", "-c", `cat > "$1"`, "write-instructions", path)
+	write.Stdin = strings.NewReader(instructions)
+	if err := write.Run(); err != nil {
+		cleanup()
+		return nil, nil, fmt.Errorf("write Claude system instructions: %w", err)
+	}
+	req.Instructions = harness.ProjectInstructions{}
+	return append(p.args(req), "--append-system-prompt-file", path), cleanup, nil
 }
 
 // reasoningEffortArg syntax-checks the selected or saved value. Empty or
