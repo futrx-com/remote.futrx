@@ -3,6 +3,7 @@ package chat
 import "context"
 
 type Repository interface {
+	StreamEventAppender
 	List(ctx context.Context) ([]Meta, error)
 	Create(ctx context.Context, meta Meta) (Meta, error)
 	Get(ctx context.Context, id ID) (Meta, error)
@@ -14,6 +15,12 @@ type Repository interface {
 	ReadEventsAfter(ctx context.Context, id ID, afterSeq int64) ([]Event, error)
 	AppendEvent(ctx context.Context, id ID, ev Event) (Event, error)
 	TruncateEventsBefore(ctx context.Context, id ID, beforeT int64) ([]Event, error)
+}
+
+// AppendStreamEvents commits a batch of text or reasoning deltas atomically
+// and fills their sequence numbers in place. Callers publish only on success.
+type StreamEventAppender interface {
+	AppendStreamEvents(context.Context, ID, []Event) error
 }
 
 // TranscriptEventSource exposes storage-order events without making the
