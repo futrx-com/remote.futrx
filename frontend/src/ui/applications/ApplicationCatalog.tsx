@@ -3,11 +3,11 @@ import type { AppApplication, AppInstallRun } from "@/models/application.ts";
 import type { ApplicationsController } from "@/state/hooks/applications/useApplications.ts";
 import { useApplicationInstallForm } from "@/state/hooks/applications/useApplicationInstallForm.ts";
 import { AppIcon } from "@/ui/applications/AppIcon.tsx";
-import { ApplicationEmptyState } from "@/ui/applications/ApplicationEmptyState.tsx";
 import { hasPortBinding } from "@/ui/applications/applicationPresentation.ts";
 import { ApplicationInstallRunCard } from "@/ui/applications/ApplicationInstallRunCard.tsx";
 import { Check, Loader, Plus, RotateCcw, Server } from "@/ui/primitives/icons.tsx";
 import { CloseButton } from "@/ui/primitives/CloseButton.tsx";
+import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
 
 export function CatalogGrid({
   applications,
@@ -23,10 +23,10 @@ export function CatalogGrid({
   const [installing, setInstalling] = useState<AppApplication | null>(null);
 
   if (controller.catalogLoading && applications.length === 0) {
-    return <ApplicationEmptyState text="Loading catalog…" />;
+    return <EmptyState variant="dashed" text="Loading catalog…" />;
   }
   if (applications.length === 0) {
-    return <ApplicationEmptyState text="No applications available for this scope." />;
+    return <EmptyState variant="dashed" text="No applications available for this scope." />;
   }
   return (
     <>

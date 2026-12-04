@@ -15,10 +15,12 @@ import type {
 } from "@/models/project.ts";
 import type { ProjectContainerRecord } from "@/models/project.ts";
 import { AlertCircle } from "@/ui/primitives/icons.tsx";
-import { Field, Grid, Loading, Panel } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
+import { Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 import { formatBytes } from "@/shared/format/bytes.ts";
 import { formatIsoDateTime, formatUnixDateTime } from "@/shared/format/dateTime.ts";
 import { formatUptime } from "@/shared/format/duration.ts";
+import { Field, FieldGrid } from "@/ui/primitives/Field.tsx";
+import { Section } from "@/ui/primitives/Section.tsx";
 
 export function ProjectInfoSection({
   project,
@@ -50,8 +52,8 @@ export function ProjectInfoSection({
   const info = record.data;
   return (
     <>
-      <Panel title="Overview">
-        <Grid>
+      <Section compact title="Overview">
+        <FieldGrid>
           <Field label="Container" value={info.name} mono />
           <Field label="State" value={info.state ?? "UNKNOWN"} mono />
           <Field label="PID" value={info.pid ? String(info.pid) : "—"} mono />
@@ -61,8 +63,8 @@ export function ProjectInfoSection({
           <Field label="Boot autostart" value={info.bootAutostart ? "yes" : "no"} mono />
           <Field label="Created" value={formatIsoDateTime(info.createdAt)} mono />
           <Field label="Last used" value={formatIsoDateTime(info.lastUsedAt)} mono />
-        </Grid>
-      </Panel>
+        </FieldGrid>
+      </Section>
       {info.os && <OSPanel os={info.os} />}
       {info.resources && <ResourcesPanel res={info.resources} />}
       {info.disks && info.disks.length > 0 && <DisksPanel disks={info.disks} />}
@@ -93,36 +95,36 @@ export function ContainerStateBadge({ state }: { state: string }) {
 
 function OSPanel({ os }: { os: OSInfo }) {
   return (
-    <Panel title="OS">
-      <Grid>
+    <Section compact title="OS">
+      <FieldGrid>
         <Field label="Distribution" value={os.prettyName || "—"} />
         <Field label="Kernel" value={os.kernel || "—"} mono />
         <Field label="Hostname" value={os.hostname || "—"} mono />
         <Field label="CPU count" value={os.cpuCount ? String(os.cpuCount) : "—"} mono />
         <Field label="Uptime" value={os.uptimeSec ? formatUptime(os.uptimeSec) : "—"} mono />
-      </Grid>
-    </Panel>
+      </FieldGrid>
+    </Section>
   );
 }
 
 function ResourcesPanel({ res }: { res: ResourceInfo }) {
   return (
-    <Panel title="Resources">
-      <Grid>
+    <Section compact title="Resources">
+      <FieldGrid>
         <Field label="Memory used" value={`${formatBytes(res.memoryCurrentBytes)} / ${formatBytes(res.memoryTotalBytes)}`} mono />
         <Field label="Memory peak" value={formatBytes(res.memoryPeakBytes)} mono />
         <Field label="Swap" value={formatBytes(res.swapCurrentBytes)} mono />
         <Field label="Disk (rootfs)" value={formatBytes(res.diskUsageBytes)} mono />
         <Field label="CPU time" value={res.cpuUsageSeconds ? `${res.cpuUsageSeconds.toLocaleString()} s` : "—"} mono />
         <Field label="Processes" value={res.processes ? String(res.processes) : "—"} mono />
-      </Grid>
-    </Panel>
+      </FieldGrid>
+    </Section>
   );
 }
 
 function DisksPanel({ disks }: { disks: DiskUsage[] }) {
   return (
-    <Panel title="Disk usage (inside container)">
+    <Section compact title="Disk usage (inside container)">
       <div class="space-y-2">
         {disks.map((disk) => {
           const percent = disk.totalBytes && disk.usedBytes != null
@@ -155,7 +157,7 @@ function DisksPanel({ disks }: { disks: DiskUsage[] }) {
           );
         })}
       </div>
-    </Panel>
+    </Section>
   );
 }
 
@@ -185,7 +187,7 @@ function NetworkPanel({
   }
 
   return (
-    <Panel title="Network">
+    <Section compact title="Network">
       <div class="space-y-2">
         {noIPv4 && (
           <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
@@ -235,37 +237,37 @@ function NetworkPanel({
       >
         {repairing ? "Repairing network..." : "Repair network"}
       </button>
-    </Panel>
+    </Section>
   );
 }
 
 function WorkspacePanel({ ws }: { ws: WorkspaceInfo }) {
   return (
-    <Panel title="Workspace mount">
-      <Grid>
+    <Section compact title="Workspace mount">
+      <FieldGrid>
         <Field label="Host source" value={ws.hostSource || "—"} mono />
         <Field label="Container path" value={ws.containerPath || "—"} mono />
-      </Grid>
-    </Panel>
+      </FieldGrid>
+    </Section>
   );
 }
 
 function LimitsPanel({ limits }: { limits: ContainerLimits }) {
   return (
-    <Panel title="Resource limits">
-      <Grid>
+    <Section compact title="Resource limits">
+      <FieldGrid>
         <Field label="CPU" value={limits.cpu || "—"} mono />
         <Field label="Memory" value={limits.memory || "—"} mono />
         <Field label="Disk" value={limits.disk || "—"} mono />
-      </Grid>
-    </Panel>
+      </FieldGrid>
+    </Section>
   );
 }
 
 function AgentPanel({ agent }: { agent: AgentContainerStatus }) {
   return (
-    <Panel title={`${agent.label || providerLabel(agent.id)} provisioning`}>
-      <Grid>
+    <Section compact title={`${agent.label || providerLabel(agent.id)} provisioning`}>
+      <FieldGrid>
         <Field label="CLI installed" value={agent.installed ? "yes" : "no"} mono />
         <Field label="Version" value={agent.version || "—"} mono />
 		{agent.instructionsPath ? (
@@ -283,8 +285,8 @@ function AgentPanel({ agent }: { agent: AgentContainerStatus }) {
             />
           </>
 		) : <></>}
-      </Grid>
-    </Panel>
+      </FieldGrid>
+    </Section>
   );
 }
 
@@ -319,7 +321,7 @@ function providerLabel(provider: string): string {
 
 function AuthBundlesPanel({ bundles }: { bundles: AuthBundleStatus[] }) {
   return (
-    <Panel title="Auth bundles">
+    <Section compact title="Auth bundles">
       <div class="space-y-3">
         {bundles.map((bundle) => (
           <div key={bundle.name} class="rounded-md border border-line bg-tint p-2.5 space-y-2">
@@ -332,7 +334,7 @@ function AuthBundlesPanel({ bundles }: { bundles: AuthBundleStatus[] }) {
           </div>
         ))}
       </div>
-    </Panel>
+    </Section>
   );
 }
 

@@ -10,9 +10,10 @@ import {
 } from "@/config/project.ts";
 import { projectShareService } from "@/services/projects/projectShareService.ts";
 import { AlertCircle, Check, Clock, ExternalLink, X } from "@/ui/primitives/icons.tsx";
-import { Empty, Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
+import { Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 import { IconButton } from "@/ui/primitives/IconButton.tsx";
 import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
+import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
 
 export function ProjectPreviewSharesSection({
   record,
@@ -56,7 +57,7 @@ export function ProjectPreviewSharesSection({
       {record.loading && !record.data ? (
         <Loading text="Loading preview ports…" />
       ) : rows.length === 0 ? (
-        <Empty
+        <EmptyState
           text="No shareable app is listening. Start the project's dev server, then refresh."
           compact
         />
@@ -218,7 +219,7 @@ function ActiveSharesList({
 }) {
   const now = Date.now();
   const live = projectShareService.live(shares, now);
-  if (live.length === 0) return <Empty text="No active public links." compact />;
+  if (live.length === 0) return <EmptyState text="No active public links." compact />;
   return (
     <div class="space-y-2">
       {live.map((share) => (

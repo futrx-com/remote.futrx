@@ -1,16 +1,17 @@
 import type { RbacDefinition } from "@/models/rbac.ts";
 import { PERMISSIONS_EMPTY_COPY } from "@/config/constants/permissions.ts";
-import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
-import { PermissionBadge, PermissionsRow, PermissionsSection } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
+import { PermissionBadge, PermissionsRow } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
+import { Section } from "@/ui/primitives/Section.tsx";
+import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
 
 export function DefinitionsList({ definitions }: { definitions: RbacDefinition[] }) {
   return (
-    <PermissionsSection
+    <Section padded
       title="Permission definitions"
       description="Permissions registered by the server. Read-only."
     >
       {definitions.length === 0 ? (
-        <Empty text={PERMISSIONS_EMPTY_COPY.definitions} compact />
+        <EmptyState text={PERMISSIONS_EMPTY_COPY.definitions} compact />
       ) : (
         definitions.map((definition) => (
           <PermissionsRow key={definition.key}>
@@ -28,6 +29,6 @@ export function DefinitionsList({ definitions }: { definitions: RbacDefinition[]
           </PermissionsRow>
         ))
       )}
-    </PermissionsSection>
+    </Section>
   );
 }

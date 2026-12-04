@@ -1,31 +1,5 @@
 import type { ComponentChildren } from "preact";
 import type { RbacEffect, RbacScope } from "@/models/rbac.ts";
-import { Loader } from "@/ui/primitives/icons.tsx";
-
-export function PermissionsSection({
-  title,
-  description,
-  loading,
-  children,
-}: {
-  title: string;
-  description: string;
-  loading?: boolean;
-  children: ComponentChildren;
-}) {
-  return (
-    <section class="rounded-card border border-line bg-surface overflow-hidden">
-      <header class="px-4 py-3 flex items-start gap-3 border-b border-line">
-        <div class="flex-1 min-w-0">
-          <div class="text-[14.5px] font-semibold text-ink-50">{title}</div>
-          <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">{description}</div>
-        </div>
-        {loading && <Loader class="w-4 h-4 mt-2 text-ink-300 animate-spin" />}
-      </header>
-      <div class="p-3 space-y-3">{children}</div>
-    </section>
-  );
-}
 
 export function PermissionsRow({ children }: { children: ComponentChildren }) {
   return (

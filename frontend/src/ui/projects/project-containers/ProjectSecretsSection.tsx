@@ -3,10 +3,11 @@ import type { ProjectSecret } from "@/models/project.ts";
 import type { SecretsRecord } from "@/models/project.ts";
 import { useConfirm } from "@/state/context/ConfirmContext.ts";
 import { AlertCircle } from "@/ui/primitives/icons.tsx";
-import { Empty, Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
+import { Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 import { hasNewlines, lineSummary } from "@/ui/projects/project-containers/projectContainerFormat.ts";
 import { formatUnixDateTime } from "@/shared/format/dateTime.ts";
 import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
+import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
 
 /** Draft state for the "Add new secret" form, lifted to survive tab switches. */
 export interface SecretDraft {
@@ -133,7 +134,7 @@ function SecretsList({
   onDelete: (key: string) => Promise<void>;
 }) {
   if (loading) return <Loading text="Loading secrets…" />;
-  if (list.length === 0) return <Empty text="No secrets yet." compact />;
+  if (list.length === 0) return <EmptyState text="No secrets yet." compact />;
   return (
     <div class="space-y-2">
       {list.map((secret) => (

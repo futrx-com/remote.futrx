@@ -4,7 +4,6 @@ import { EXTENSION_SLOTS } from "@/config/extensions.ts";
 import type { ComponentChildren, ComponentType } from "preact";
 import { useCallback, useState } from "preact/hooks";
 import { projectShareService } from "@/services/projects/projectShareService.ts";
-import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 import { ProjectActions } from "@/ui/projects/project-containers/ProjectActions.tsx";
 import {
   ContainerStateBadge,
@@ -47,6 +46,7 @@ import {
   Users,
 } from "@/ui/primitives/icons.tsx";
 import { useConfirm } from "@/state/context/ConfirmContext.ts";
+import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
 
 export type ProjectSettingsTab = "info" | "settings" | "secrets" | "applications" | "sharing";
 
@@ -253,7 +253,7 @@ export function ProjectContainersPage({
             </header>
 
             {!project ? (
-              <Empty text="Select a project from the sidebar." />
+              <EmptyState text="Select a project from the sidebar." />
             ) : (
               <>
                 {activeTab === "info" && (
@@ -313,7 +313,7 @@ export function ProjectContainersPage({
                   </div>
                 )}
 
-                {activeTab === "secrets" && !canSecrets && <Empty text="You do not have permission to manage project secrets." />}
+                {activeTab === "secrets" && !canSecrets && <EmptyState text="You do not have permission to manage project secrets." />}
                 {activeTab === "secrets" && canSecrets && (
                   <ProjectSettingsPanel
                     title="Project secrets"

@@ -1,11 +1,12 @@
 import { useState } from "preact/hooks";
 import type { RbacBinding, RbacDefinition, RbacRole, RbacRoleInput } from "@/models/rbac.ts";
 import { PERMISSIONS_EMPTY_COPY } from "@/config/constants/permissions.ts";
-import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 import { DeleteRoleModal } from "@/ui/settings/permissions/DeleteRoleModal.tsx";
-import { PermissionBadge, PermissionsRow, PermissionsSection } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
+import { PermissionBadge, PermissionsRow } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
 import { RoleFormModal } from "@/ui/settings/permissions/RoleFormModal.tsx";
 import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
+import { Section } from "@/ui/primitives/Section.tsx";
+import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
 
 type RoleModal = { kind: "create" } | { kind: "edit"; role: RbacRole } | { kind: "delete"; role: RbacRole };
 
@@ -32,7 +33,7 @@ export function RolesList({
   const close = () => setModal(null);
 
   return (
-    <PermissionsSection
+    <Section padded
       title="Roles"
       description="Named sets of allow and deny rules that can be bound to users."
       loading={loading}
@@ -47,7 +48,7 @@ export function RolesList({
         </button>
       </div>
       {roles.length === 0 ? (
-        <Empty text={PERMISSIONS_EMPTY_COPY.roles} compact />
+        <EmptyState text={PERMISSIONS_EMPTY_COPY.roles} compact />
       ) : (
         roles.map((role) => (
           <PermissionsRow key={role.id}>
@@ -95,6 +96,6 @@ export function RolesList({
           onClose={close}
         />
       )}
-    </PermissionsSection>
+    </Section>
   );
 }

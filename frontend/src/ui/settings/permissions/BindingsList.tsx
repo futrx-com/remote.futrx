@@ -3,9 +3,10 @@ import type { RbacBinding, RbacBindingInput, RbacBindingTarget, RbacDefinition, 
 import { useConfirm } from "@/state/context/ConfirmContext.ts";
 import { AddBindingForm } from "@/ui/settings/permissions/AddBindingForm.tsx";
 import { PERMISSIONS_EMPTY_COPY } from "@/config/constants/permissions.ts";
-import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
-import { PermissionBadge, PermissionsRow, PermissionsSection, ScopeBadge } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
+import { PermissionBadge, PermissionsRow, ScopeBadge } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
 import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
+import { Section } from "@/ui/primitives/Section.tsx";
+import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
 
 export function BindingsList({
   bindings,
@@ -41,14 +42,14 @@ export function BindingsList({
   };
 
   return (
-    <PermissionsSection
+    <Section padded
       title="Role bindings"
       description="Roles bound to a user at a platform or project scope."
       loading={loading}
     >
       <AddBindingForm roles={roles} definitions={definitions} projects={projects} onAdd={onAdd} />
       {bindings.length === 0 ? (
-        <Empty text={PERMISSIONS_EMPTY_COPY.bindings} compact />
+        <EmptyState text={PERMISSIONS_EMPTY_COPY.bindings} compact />
       ) : (
         bindings.map((binding) => (
           <PermissionsRow key={binding.id}>
@@ -69,6 +70,6 @@ export function BindingsList({
           </PermissionsRow>
         ))
       )}
-    </PermissionsSection>
+    </Section>
   );
 }

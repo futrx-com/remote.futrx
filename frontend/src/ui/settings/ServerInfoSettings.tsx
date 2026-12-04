@@ -13,6 +13,9 @@ import {
 import { formatBytesRounded } from "@/shared/format/bytes.ts";
 import { formatUnixDateTime } from "@/shared/format/dateTime.ts";
 import { formatServerUptime } from "@/shared/format/duration.ts";
+import { Field } from "@/ui/primitives/Field.tsx";
+import { Section } from "@/ui/primitives/Section.tsx";
+import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
 
 export function ServerInfoSettings({
   currentEmail,
@@ -133,56 +136,56 @@ export function ServerInfoSettings({
         />
       </div>
 
-      <InfoSection title="Host" Icon={Server}>
+      <Section title="Host" Icon={Server}>
         <dl class="grid sm:grid-cols-2">
-          <InfoField label="Server URL" value={location?.origin || "—"} mono />
-          <InfoField label="Hostname" value={info.host.hostname || "—"} mono />
-          <InfoField label="Operating system" value={info.host.platform || info.host.os} />
-          <InfoField label="Architecture" value={info.host.architecture} mono />
-          <InfoField label="Kernel" value={info.host.kernel || "Unavailable"} mono />
-          <InfoField label="App version" value={info.host.appVersion || "—"} mono />
-          <InfoField label="Go runtime" value={info.host.goVersion} mono />
-          <InfoField label="Host uptime" value={formatServerUptime(info.host.uptimeSec)} />
-          <InfoField label="Service uptime" value={formatServerUptime(info.host.serviceUptimeSec)} />
-          <InfoField label="Booted" value={formatUnixDateTime(info.host.bootedAt, "Unavailable")} />
-          <InfoField label="Account" value={`${account} · ${access}`} />
-          <InfoField label="Application data" value={info.host.dataPath} mono />
-          <InfoField label="Project workspaces" value={info.host.workspacePath} mono />
+          <Field variant="cell" label="Server URL" value={location?.origin || "—"} mono />
+          <Field variant="cell" label="Hostname" value={info.host.hostname || "—"} mono />
+          <Field variant="cell" label="Operating system" value={info.host.platform || info.host.os} />
+          <Field variant="cell" label="Architecture" value={info.host.architecture} mono />
+          <Field variant="cell" label="Kernel" value={info.host.kernel || "Unavailable"} mono />
+          <Field variant="cell" label="App version" value={info.host.appVersion || "—"} mono />
+          <Field variant="cell" label="Go runtime" value={info.host.goVersion} mono />
+          <Field variant="cell" label="Host uptime" value={formatServerUptime(info.host.uptimeSec)} />
+          <Field variant="cell" label="Service uptime" value={formatServerUptime(info.host.serviceUptimeSec)} />
+          <Field variant="cell" label="Booted" value={formatUnixDateTime(info.host.bootedAt, "Unavailable")} />
+          <Field variant="cell" label="Account" value={`${account} · ${access}`} />
+          <Field variant="cell" label="Application data" value={info.host.dataPath} mono />
+          <Field variant="cell" label="Project workspaces" value={info.host.workspacePath} mono />
         </dl>
-      </InfoSection>
+      </Section>
 
       <div class="grid gap-4 lg:grid-cols-2">
-        <InfoSection title="Processor" Icon={Cpu}>
+        <Section title="Processor" Icon={Cpu}>
           <dl class="grid grid-cols-2">
-            <InfoField label="Current usage" value={formatPercent(info.cpu.usagePercent)} />
-            <InfoField label="Logical cores" value={String(info.cpu.logicalCores)} />
-            <InfoField label="Load · 1 min" value={formatNumber(info.cpu.loadAverage1)} />
-            <InfoField label="Load · 5 min" value={formatNumber(info.cpu.loadAverage5)} />
-            <InfoField label="Load · 15 min" value={formatNumber(info.cpu.loadAverage15)} />
-            <InfoField label="Model" value={info.cpu.model || "Unavailable"} />
+            <Field variant="cell" label="Current usage" value={formatPercent(info.cpu.usagePercent)} />
+            <Field variant="cell" label="Logical cores" value={String(info.cpu.logicalCores)} />
+            <Field variant="cell" label="Load · 1 min" value={formatNumber(info.cpu.loadAverage1)} />
+            <Field variant="cell" label="Load · 5 min" value={formatNumber(info.cpu.loadAverage5)} />
+            <Field variant="cell" label="Load · 15 min" value={formatNumber(info.cpu.loadAverage15)} />
+            <Field variant="cell" label="Model" value={info.cpu.model || "Unavailable"} />
           </dl>
-        </InfoSection>
+        </Section>
 
-        <InfoSection title="Memory" Icon={MemoryStick}>
+        <Section title="Memory" Icon={MemoryStick}>
           <dl class="grid grid-cols-2">
-            <InfoField label="Used" value={formatBytesRounded(info.memory.usedBytes)} />
-            <InfoField label="Total" value={formatBytesRounded(info.memory.totalBytes)} />
-            <InfoField label="Available" value={formatBytesRounded(info.memory.availableBytes)} />
-            <InfoField label="Free" value={formatBytesRounded(info.memory.freeBytes)} />
-            <InfoField label="Cached" value={formatBytesRounded(info.memory.cachedBytes)} />
-            <InfoField label="Buffers" value={formatBytesRounded(info.memory.buffersBytes)} />
-            <InfoField
+            <Field variant="cell" label="Used" value={formatBytesRounded(info.memory.usedBytes)} />
+            <Field variant="cell" label="Total" value={formatBytesRounded(info.memory.totalBytes)} />
+            <Field variant="cell" label="Available" value={formatBytesRounded(info.memory.availableBytes)} />
+            <Field variant="cell" label="Free" value={formatBytesRounded(info.memory.freeBytes)} />
+            <Field variant="cell" label="Cached" value={formatBytesRounded(info.memory.cachedBytes)} />
+            <Field variant="cell" label="Buffers" value={formatBytesRounded(info.memory.buffersBytes)} />
+            <Field variant="cell"
               label="Swap used"
               value={`${formatBytesRounded(info.memory.swapUsedBytes)} / ${formatBytesRounded(info.memory.swapTotalBytes)}`}
             />
-            <InfoField label="Swap free" value={formatBytesRounded(info.memory.swapFreeBytes)} />
+            <Field variant="cell" label="Swap free" value={formatBytesRounded(info.memory.swapFreeBytes)} />
           </dl>
-        </InfoSection>
+        </Section>
       </div>
 
-      <InfoSection title="Storage" Icon={HardDrive}>
+      <Section title="Storage" Icon={HardDrive}>
         {info.storage.mounts.length === 0 ? (
-          <EmptyInfo>Filesystem metrics are unavailable on this host.</EmptyInfo>
+          <EmptyState variant="plain" text="Filesystem metrics are unavailable on this host." />
         ) : (
           <div class="divide-y divide-line">
             {info.storage.mounts.map((mount) => (
@@ -211,11 +214,11 @@ export function ServerInfoSettings({
             ))}
           </div>
         )}
-      </InfoSection>
+      </Section>
 
-      <InfoSection title="Network" Icon={Network}>
+      <Section title="Network" Icon={Network}>
         {info.network.interfaces.length === 0 ? (
-          <EmptyInfo>Network interface metrics are unavailable on this host.</EmptyInfo>
+          <EmptyState variant="plain" text="Network interface metrics are unavailable on this host." />
         ) : (
           <div class="divide-y divide-line">
             {info.network.interfaces.map((networkInterface) => (
@@ -250,21 +253,21 @@ export function ServerInfoSettings({
             ))}
           </div>
         )}
-      </InfoSection>
+      </Section>
 
-      <InfoSection title="Remote process" Icon={Server}>
+      <Section title="Remote process" Icon={Server}>
         <dl class="grid sm:grid-cols-3">
-          <InfoField label="Process ID" value={String(info.process.pid)} mono />
-          <InfoField label="Goroutines" value={String(info.process.goroutines)} />
-          <InfoField
+          <Field variant="cell" label="Process ID" value={String(info.process.pid)} mono />
+          <Field variant="cell" label="Goroutines" value={String(info.process.goroutines)} />
+          <Field variant="cell"
             label="Open file handles"
             value={info.process.openFileHandles == null ? "Unavailable" : String(info.process.openFileHandles)}
           />
-          <InfoField label="Allocated memory" value={formatBytesRounded(info.process.allocatedBytes)} />
-          <InfoField label="Heap in use" value={formatBytesRounded(info.process.heapInUseBytes)} />
-          <InfoField label="Go system memory" value={formatBytesRounded(info.process.systemMemoryBytes)} />
+          <Field variant="cell" label="Allocated memory" value={formatBytesRounded(info.process.allocatedBytes)} />
+          <Field variant="cell" label="Heap in use" value={formatBytesRounded(info.process.heapInUseBytes)} />
+          <Field variant="cell" label="Go system memory" value={formatBytesRounded(info.process.systemMemoryBytes)} />
         </dl>
-      </InfoSection>
+      </Section>
     </div>
   );
 }
@@ -294,40 +297,6 @@ function ResourceCard({
   );
 }
 
-function InfoSection({
-  title,
-  Icon,
-  children,
-}: {
-  title: string;
-  Icon: ComponentType<{ class?: string }>;
-  children: ComponentChildren;
-}) {
-  return (
-    <section class="rounded-card border border-line bg-surface overflow-hidden">
-      <header class="px-4 py-3 border-b border-line flex items-center gap-2">
-        <Icon class="w-4 h-4 text-ink-300" />
-        <h2 class="text-[14px] font-semibold text-ink-50">{title}</h2>
-      </header>
-      {children}
-    </section>
-  );
-}
-
-function InfoField({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div class="min-w-0 px-4 py-3 border-b border-line sm:border-r">
-      <dt class="text-[10.5px] uppercase tracking-wide text-ink-400">{label}</dt>
-      <dd
-        class={`mt-1 text-[12.5px] text-ink-100 break-words ${mono ? "font-mono" : ""}`}
-        title={value}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-
 function UsageBar({ percent }: { percent: number }) {
   const normalized = Math.max(0, Math.min(percent, 100));
   const color = normalized >= 90 ? "bg-accent-red" : normalized >= 75 ? "bg-accent-yellow" : "bg-accent-blue";
@@ -336,10 +305,6 @@ function UsageBar({ percent }: { percent: number }) {
       <div class={`h-full rounded-full ${color}`} style={{ width: `${normalized}%` }} />
     </div>
   );
-}
-
-function EmptyInfo({ children }: { children: ComponentChildren }) {
-  return <div class="px-4 py-5 text-[12.5px] text-ink-400">{children}</div>;
 }
 
 function formatPercent(value?: number): string {

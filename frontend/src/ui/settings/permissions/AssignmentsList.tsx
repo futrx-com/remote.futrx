@@ -3,9 +3,10 @@ import type { RbacAssignment, RbacAssignmentInput, RbacAssignmentTarget, RbacDef
 import { useConfirm } from "@/state/context/ConfirmContext.ts";
 import { AddAssignmentForm } from "@/ui/settings/permissions/AddAssignmentForm.tsx";
 import { PERMISSIONS_EMPTY_COPY } from "@/config/constants/permissions.ts";
-import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
-import { EffectBadge, PermissionsRow, PermissionsSection, ScopeBadge } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
+import { EffectBadge, PermissionsRow, ScopeBadge } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
 import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
+import { Section } from "@/ui/primitives/Section.tsx";
+import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
 
 export function AssignmentsList({
   assignments,
@@ -42,14 +43,14 @@ export function AssignmentsList({
   };
 
   return (
-    <PermissionsSection
+    <Section padded
       title="Assignments"
       description="Permissions granted or denied directly to a user."
       loading={loading}
     >
       <AddAssignmentForm definitions={definitions} projects={projects} onAdd={onAdd} />
       {assignments.length === 0 ? (
-        <Empty text={PERMISSIONS_EMPTY_COPY.assignments} compact />
+        <EmptyState text={PERMISSIONS_EMPTY_COPY.assignments} compact />
       ) : (
         assignments.map((assignment) => (
           <PermissionsRow key={assignment.id}>
@@ -71,6 +72,6 @@ export function AssignmentsList({
           </PermissionsRow>
         ))
       )}
-    </PermissionsSection>
+    </Section>
   );
 }

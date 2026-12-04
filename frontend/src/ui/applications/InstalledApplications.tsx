@@ -18,7 +18,6 @@ import {
   X,
 } from "@/ui/primitives/icons.tsx";
 import { AppIcon } from "@/ui/applications/AppIcon.tsx";
-import { ApplicationEmptyState } from "@/ui/applications/ApplicationEmptyState.tsx";
 import {
   hasAssignedConnection,
   instanceSummary,
@@ -29,6 +28,7 @@ import {
   uninstallConsequence,
 } from "@/ui/applications/applicationPresentation.ts";
 import { IconButton } from "@/ui/primitives/IconButton.tsx";
+import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
 
 export function InstalledList({ controller }: { controller: ApplicationsController }) {
   const { instances, loading } = controller;
@@ -37,10 +37,10 @@ export function InstalledList({ controller }: { controller: ApplicationsControll
     [controller.catalog],
   );
   if (loading && instances.length === 0) {
-    return <ApplicationEmptyState text="Loading applications…" />;
+    return <EmptyState variant="dashed" text="Loading applications…" />;
   }
   if (instances.length === 0) {
-    return <ApplicationEmptyState text="No applications installed yet." />;
+    return <EmptyState variant="dashed" text="No applications installed yet." />;
   }
   return (
     <div class="space-y-2">

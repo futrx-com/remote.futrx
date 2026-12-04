@@ -2,8 +2,9 @@ import { useState } from "preact/hooks";
 import type { AccessRecord } from "@/models/project.ts";
 import { useConfirm } from "@/state/context/ConfirmContext.ts";
 import { AlertCircle } from "@/ui/primitives/icons.tsx";
-import { Empty, Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
+import { Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
+import { EmptyState } from "@/ui/primitives/EmptyState.tsx";
 
 export function ProjectSharingSection({
   record,
@@ -102,7 +103,7 @@ function MembersList({
   onRemove: (email: string) => Promise<void>;
 }) {
   if (loading) return <Loading text="Loading members…" />;
-  if (members.length === 0) return <Empty text="No members yet." compact />;
+  if (members.length === 0) return <EmptyState text="No members yet." compact />;
   return (
     <div class="space-y-2">
       {members.map((member) => (
