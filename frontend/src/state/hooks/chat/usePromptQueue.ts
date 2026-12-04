@@ -1,6 +1,6 @@
 import { useStore } from "zustand";
 import { useEffect, useState } from "preact/hooks";
-import type { ChatStatus, PromptOutcome, QueuedPrompt } from "../../../models/chat";
+import type { SelectedSkill, ChatStatus, PromptOutcome, QueuedPrompt } from "../../../models/chat";
 import { idService } from "../../../services/platform/idService.ts";
 import { chatComposerSessionStore } from "../../stores/chat/composerSessionStore";
 import { promptQueueState } from "./promptQueueState";
@@ -20,7 +20,7 @@ export function usePromptQueue({
   status: ChatStatus;
   canSendPrompt: boolean;
   suspended?: boolean;
-  sendPrompt: (text: string, clientId?: string) => boolean;
+  sendPrompt: (text: string, clientId?: string, requestedSkills?: SelectedSkill[]) => boolean;
   promptOutcome: PromptOutcome | null;
   onSent: () => void;
 }) {
@@ -67,14 +67,14 @@ export function usePromptQueue({
   useEffect(() => {
     const next = promptQueueState.nextDispatch(queuedPrompts, inflightId, status, canSendPrompt && !suspended);
     if (!next) return;
-    if (!sendPrompt(next.text, next.id)) return;
+    if (!sendPrompt(next.text, next.id, next.requestedSkills)) return;
     setInflightId(next.id);
   }, [status, canSendPrompt, suspended, queuedPrompts, inflightId, sendPrompt]);
 
   return {
     queuedPrompts,
-    queuePrompt: (text: string) =>
-      commitQueuedPrompts((prev) => [...prev, { id: idService.timeOrdered(), text }]),
+    queuePrompt: (text: string, requestedSkills: SelectedSkill[]) =>
+      commitQueuedPrompts((prev) => [...prev, { id: idService.timeOrdered(), text, requestedSkills }]),
     removeQueuedPrompt: (id: string) =>
       commitQueuedPrompts((prev) => prev.filter((prompt) => prompt.id !== id)),
     clearQueuedPrompts: () => commitQueuedPrompts([]),

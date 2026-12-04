@@ -26,6 +26,7 @@ class ChatMessageBlockBuilder {
         return [...next, {
           type: "user",
           text: event.text,
+          ...(event.requestedSkills?.length ? { requestedSkills: event.requestedSkills } : {}),
           t: event.t,
           ...(event.userEmail ? { userEmail: event.userEmail } : {}),
         }];

@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -50,6 +52,8 @@ type Actor struct {
 type StartInput struct {
 	ChatID                servicechat.ID
 	Prompt                string
+	RequestedSkills       []servicechat.SkillRef
+	UseLegacyChatSkills   bool
 	Actor                 Actor
 	ApplicationInstanceID string
 	ApplicationID         string
@@ -430,19 +434,31 @@ func (rnr *Service) runPromptAs(
 		forkSession = false
 	}
 	effectivePrompt := prompt
-	enableBrowser := descriptor.Features.BrowserTools && hasBrowserSkill(meta.SelectedSkills)
+	requested := input.RequestedSkills
+	if input.UseLegacyChatSkills {
+		requested = slices.DeleteFunc(slices.Clone(meta.SelectedSkills), func(skill servicechat.SkillRef) bool {
+			return skill.Provider != "" && skill.Provider != providerID
+		})
+	}
+	requested = servicechat.NormalizeSelectedSkills(requested, providerID)
+	for _, skill := range requested {
+		if skill.Provider != providerID || descriptor.Features.Skills == harnessmodule.SkillsNone {
+			err := fmt.Errorf("requested skill %q is unavailable for %s", skill.Name, providerID)
+			emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
+			return err
+		}
+	}
+	// Preserve browser tool access for interactive follow-ups to the last explicit
+	// selection without invoking that skill again.
+	toolSelection := requested
+	if input.RequestedSkills != nil && len(requested) == 0 {
+		toolSelection = meta.SelectedSkills
+	}
+	enableBrowser := descriptor.Features.BrowserTools && hasBrowserSkill(toolSelection)
 	if enableBrowser && meta.ProjectID != "" {
 		stopBrowserKeepalive := rnr.keepAgentBrowserActivity(ctx, serviceproject.ID(meta.ProjectID))
 		defer stopBrowserKeepalive()
 	}
-	effectivePrompt = promptWithSelectedSkills(
-		descriptor.Features.Skills,
-		descriptor.Label,
-		providerID,
-		meta.SelectedSkills,
-		meta.ProjectID != "",
-		effectivePrompt,
-	)
 
 	provider := rnr.harnesses.Lookup(providerID)
 	if provider == nil {
@@ -485,7 +501,16 @@ func (rnr *Service) runPromptAs(
 
 	// The handoff range was captured before this append, so the current user
 	// request is delivered exactly once and never inserted into history twice.
-	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, Model: meta.Model, AccountID: meta.AccountID})
+	if len(requested) > 0 && !input.UseLegacyChatSkills && !slices.Equal(meta.SelectedSkills, requested) {
+		if _, err := rnr.store.Update(ctx, id, func(m *ChatMeta) {
+			if m.Provider == meta.Provider {
+				m.SelectedSkills = requested
+			}
+		}); err != nil {
+			return err
+		}
+	}
+	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, RequestedSkills: requested, Provider: providerID, Model: meta.Model, AccountID: meta.AccountID})
 
 	ledger := ledgerRun{
 		runID:                ledgerRunID,
@@ -498,16 +523,18 @@ func (rnr *Service) runPromptAs(
 	}
 
 	attempt := providerAttempt{
-		handoff:  rnr.compactions.NewHandoff(rnr.handoffUsage(ledger)),
-		provider: provider,
-		input:    input,
-		meta:     meta,
-		ledger:   ledger,
+		skillStrategy: descriptor.Features.Skills,
+		handoff:       rnr.compactions.NewHandoff(rnr.handoffUsage(ledger)),
+		provider:      provider,
+		input:         input,
+		meta:          meta,
+		ledger:        ledger,
 		request: harness.RunRequest{
 			Provider:             providerID,
 			AccountID:            meta.AccountID,
 			ConversationID:       string(id),
 			Prompt:               effectivePrompt,
+			RequestedSkills:      requested,
 			Cwd:                  cwd,
 			Model:                meta.Model,
 			Mode:                 harness.RunMode(meta.Mode),
@@ -563,14 +590,7 @@ func (rnr *Service) runPromptAs(
 		} else {
 			freshPrompt = promptWithVisibleHistory(priorEvents, freshPrompt)
 		}
-		freshPrompt = promptWithSelectedSkills(
-			descriptor.Features.Skills,
-			descriptor.Label,
-			providerID,
-			meta.SelectedSkills,
-			meta.ProjectID != "",
-			freshPrompt,
-		)
+
 		attempt.request.Prompt, attempt.request.ResumeID = freshPrompt, prepared.ResumeID
 		attempt.request.Fork = prepared.NativeCheckpoint != ""
 		attempt.request.NativeCheckpoint = prepared.NativeCheckpoint
@@ -644,7 +664,7 @@ const browserSkillName = "browser"
 // module descriptor must also enable browser tools before they are wired in.
 func hasBrowserSkill(skills []servicechat.SkillRef) bool {
 	for _, s := range skills {
-		if skillTriggerName(s.Command) == browserSkillName || skillTriggerName(s.Name) == browserSkillName {
+		if skillTriggerName(s.Command) == browserSkillName || (s.Command == "" && skillTriggerName(s.Name) == browserSkillName) {
 			return true
 		}
 	}
@@ -653,13 +673,12 @@ func hasBrowserSkill(skills []servicechat.SkillRef) bool {
 
 func promptWithSelectedSkills(
 	strategy harnessmodule.SkillStrategy,
-	providerLabel string,
 	provider harness.ProviderID,
 	skills []servicechat.SkillRef,
 	projectScoped bool,
 	prompt string,
 ) string {
-	if len(skills) == 0 || strategy == harnessmodule.SkillsNone {
+	if len(skills) == 0 || strategy == harnessmodule.SkillsNone || strategy == harnessmodule.SkillsDollarMention {
 		return prompt
 	}
 
@@ -679,8 +698,6 @@ func promptWithSelectedSkills(
 		switch strategy {
 		case harnessmodule.SkillsSlashCommand:
 			triggers = append(triggers, "/"+name)
-		case harnessmodule.SkillsDollarMention:
-			triggers = append(triggers, "$"+name)
 		case harnessmodule.SkillsInstructions:
 			if name == "." || name == ".." || path.Base(name) != name {
 				continue
@@ -699,11 +716,6 @@ func promptWithSelectedSkills(
 	switch strategy {
 	case harnessmodule.SkillsSlashCommand:
 		return strings.Join(triggers, "\n") + "\n\n" + prompt
-	case harnessmodule.SkillsDollarMention:
-		if strings.TrimSpace(providerLabel) == "" {
-			providerLabel = string(provider)
-		}
-		return "Use these " + providerLabel + " skills for this request: " + strings.Join(triggers, " ") + "\n\n" + prompt
 	case harnessmodule.SkillsInstructions:
 		return "Read and follow the selected skill instructions at " +
 			strings.Join(triggers, ", ") + ".\n\n" + prompt

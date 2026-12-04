@@ -123,9 +123,7 @@ These are the constraints worth understanding before you deploy or rely on remot
   Thinking choice is displayed and saved but is not forwarded to the Kimi run,
   and the currently pinned Kimi CLI rejects its advertised Plan flag with the
   prompt mode Remote requires. Antigravity print mode exposes plain streamed
-  text rather than structured tool/usage events, selected skills use explicit
-  `SKILL.md` instruction paths
-  rather than native triggers, and Browser MCP is unavailable. Model catalogs
+  text rather than structured tool/usage events, and Browser MCP is unavailable. Model catalogs
   reflect the installed CLI, its configuration,
   the signed-in account, and current entitlements; they are not a promise that
   every provider model in existence is available to that account. Claude Fast

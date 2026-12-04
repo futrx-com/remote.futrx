@@ -3,6 +3,7 @@ package codexharness
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -84,9 +85,26 @@ func (run *appServerRun) startAfterImport() error {
 			Model:          model,
 		})
 	}
+	if len(run.req.RequestedSkills) > 0 {
+		return run.process.write(map[string]any{"method": "skills/list", "id": appServerSkillsRequestID,
+			"params": map[string]any{"cwds": []string{run.req.Cwd}, "forceReload": true}})
+	}
+	return run.sendTurn(nil)
+}
+
+func (run *appServerRun) sendTurn(skills []appServerUserInput) error {
+	params := buildAppServerTurnParams(run.req, run.threadID, run.eventParser.req.Model)
+	if len(skills) > 0 {
+		mentions := make([]string, 0, len(skills))
+		for _, skill := range skills {
+			mentions = append(mentions, "$"+skill.Name)
+		}
+		params.Input[0].Text = strings.Join(mentions, " ") + "\n\n" + run.req.Prompt
+		params.Input = append(params.Input, skills...)
+	}
 	return run.process.write(map[string]any{
 		"method": "turn/start",
 		"id":     appServerTurnRequestID,
-		"params": buildAppServerTurnParams(run.req, run.threadID, model),
+		"params": params,
 	})
 }

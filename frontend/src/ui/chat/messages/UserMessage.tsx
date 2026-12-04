@@ -1,3 +1,4 @@
+import type { SelectedSkill } from "../../../models/chat";
 import { useMemo } from "preact/hooks";
 import { RotateCcw } from "../../primitives/icons";
 import { chatAttachmentService } from "../../../services/chat/chatAttachmentService.ts";
@@ -8,6 +9,7 @@ export function UserMessage({
   text,
   t,
   userEmail,
+  requestedSkills = [],
   chatId,
   cwd,
   onRewind,
@@ -15,6 +17,7 @@ export function UserMessage({
   text: string;
   t: number;
   userEmail?: string;
+  requestedSkills?: SelectedSkill[];
   chatId?: string;
   cwd?: string;
   onRewind?: (t: number, text: string) => void;
@@ -46,6 +49,9 @@ export function UserMessage({
         <div class="max-w-full break-all text-xs text-ink-400">
           {userEmail || "Unknown user"}
         </div>
+        {requestedSkills.length > 0 && (
+          <div class="text-xs text-ink-400">Requested skills · {requestedSkills.map((skill) => skill.name).join(", ")}</div>
+        )}
         {hasAttachments && (
           <AttachmentPreviews paths={paths} chatId={chatId} cwd={cwd} />
         )}

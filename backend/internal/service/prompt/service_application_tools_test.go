@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -113,11 +112,6 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 		AccountID: "work-account",
 		Cwd:       t.TempDir(),
 		ProjectID: "project-1",
-		SelectedSkills: []servicechat.SkillRef{{
-			Name:     "Scheduled Tasks",
-			Command:  "scheduled-tasks",
-			Provider: servicechat.ProviderCodex,
-		}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -148,6 +142,11 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 	actor := Actor{Email: "owner@example.com", IsAdmin: true}
 	handle, err := service.Start(StartInput{
 		ChatID: meta.ID,
+		RequestedSkills: []servicechat.SkillRef{{
+			Name:     "Scheduled Tasks",
+			Command:  "scheduled-tasks",
+			Provider: servicechat.ProviderCodex,
+		}},
 		Prompt: "keep watching",
 		Actor:  actor,
 	}, nil)
@@ -184,8 +183,8 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 		request.RuntimeEnv["REMOTE_APPLICATION_GRANT"] != issuer.access.Env["REMOTE_APPLICATION_GRANT"] {
 		t.Fatalf("runtime env = %#v", request.RuntimeEnv)
 	}
-	if !strings.Contains(request.Prompt, "$scheduled-tasks") {
-		t.Fatalf("provider prompt missing selected skill trigger: %q", request.Prompt)
+	if request.Prompt != "keep watching" || len(request.RequestedSkills) != 1 || request.RequestedSkills[0].Command != "scheduled-tasks" {
+		t.Fatalf("unexpected prompt or skills: %q %#v", request.Prompt, request.RequestedSkills)
 	}
 }
 

@@ -69,6 +69,8 @@ export function ChatContainer({
   const project = projects.find((candidate) => candidate.id === displayMeta.projectId);
   const composer = useChatComposerController({
     chatId: chat.id,
+    selectedSkills,
+    clearSelectedSkills: preferences.clearSelectedSkills,
     eventCount,
     blockCount: blocks.length,
     status,

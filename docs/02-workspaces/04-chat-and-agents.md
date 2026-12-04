@@ -305,11 +305,11 @@ quota fields are not treated as per-turn token usage.
 ```mermaid
 flowchart LR
     Picker["Skill picker"] --> Catalog["Host and project skill catalog"]
-    Catalog --> Selected["Selected skill refs in chat metadata"]
+    Catalog --> Selected["Requested skill refs on the outgoing message"]
     Selected --> Trigger["Provider-specific prompt trigger"]
-    Trigger --> Claude["Claude: /skill-name"]
-    Trigger --> Codex["Codex/MiniMax: $skill-name instruction"]
-    Trigger --> Other["Kimi/Antigravity: SKILL.md instruction paths"]
+    Trigger --> Claude["Claude/Antigravity: /skill-name"]
+    Trigger --> Codex["Codex/MiniMax: mention and structured skill input"]
+    Trigger --> Other["Kimi: SKILL.md instruction paths"]
     Selected --> Browser{"browser selected?"}
     Browser -->|"Yes"| MCP["Enable browser MCP and activity keepalive"]
 ```
@@ -317,9 +317,9 @@ flowchart LR
 The catalog reads the canonical host or project skill roots and any
 provider-declared legacy roots after checking execution scope and project
 access. Provider changes clear incompatible selected skills. The module's
-declared skill strategy determines prompt preparation: Claude receives
-slash-style skill triggers, Codex and MiniMax receive dollar mentions, and Kimi and
-Antigravity receive explicit paths to the selected `SKILL.md` files. The
+declared skill strategy determines prompt preparation: Claude and Antigravity receive
+slash commands, Codex and MiniMax receive mentions and structured skill inputs, and Kimi
+receives explicit paths to the selected `SKILL.md` files. The
 **Scheduled Tasks** skill also receives a scoped schedule capability. Browser
 MCP preparation is a separate feature flag and is currently declared only by
 Claude, Codex, and MiniMax.

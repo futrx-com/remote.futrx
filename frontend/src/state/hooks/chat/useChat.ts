@@ -13,6 +13,7 @@ import type {
   ChatStatus,
   HandoffCompaction,
   PromptOutcome,
+  SelectedSkill,
 } from "../../../models/chat";
 import { chatEventStateProjector } from "./chatEventStateProjector";
 import type { ChatMessageBlock, HydratedTextPart } from "../../../models/chatMessage";
@@ -32,7 +33,7 @@ interface UseChatResult {
   handoff: HandoffCompaction | null;
   error: string | null;
   canSendPrompt: boolean;
-  sendPrompt: (text: string, clientId?: string) => boolean;
+  sendPrompt: (text: string, clientId?: string, requestedSkills?: SelectedSkill[]) => boolean;
   promptOutcome: PromptOutcome | null;
   cancel: () => void;
   stopActiveRun: () => Promise<void>;
@@ -291,15 +292,15 @@ export function useChat(chatId: string): UseChatResult {
     };
   }, [meta?.id, chatId, historyReadyForStream, resetOlderLoad, resetWindow]);
 
-  const sendPrompt = useCallback((text: string, clientId?: string) => {
+  const sendPrompt = useCallback((text: string, clientId?: string, requestedSkills?: SelectedSkill[]) => {
     const stream = streamRef.current;
     if (!wsReady || !synced || !stream?.isOpen) return false;
     if (status !== "ready") return false;
+    if (!stream.sendPrompt(text, clientId, requestedSkills)) return false;
     setStatus("streaming");
     setLocallyStartedTurn(true);
     // A prompt belongs after the latest messages, not a window of old ones.
     if (isDetached()) void reloadHistoryRef.current?.();
-    stream.sendPrompt(text, clientId);
     return true;
   }, [status, wsReady, synced, isDetached]);
 

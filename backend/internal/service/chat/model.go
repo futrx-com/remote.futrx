@@ -49,12 +49,7 @@ type Meta struct {
 	SetupRepair          bool       `json:"setupRepair,omitempty"`
 }
 
-type SkillRef struct {
-	Name     string   `json:"name"`
-	Command  string   `json:"command,omitempty"`
-	Provider Provider `json:"provider,omitempty"`
-	Source   string   `json:"source,omitempty"`
-}
+type SkillRef = harness.SkillRef
 
 type HandoffCompaction struct {
 	From Provider `json:"from"`
@@ -62,10 +57,11 @@ type HandoffCompaction struct {
 }
 
 type Event struct {
-	Seq    int64  `json:"seq,omitempty"`
-	T      int64  `json:"t"`
-	Type   string `json:"type"`
-	TurnID string `json:"turnId,omitempty"`
+	RequestedSkills []SkillRef `json:"requestedSkills,omitempty"`
+	Seq             int64      `json:"seq,omitempty"`
+	T               int64      `json:"t"`
+	Type            string     `json:"type"`
+	TurnID          string     `json:"turnId,omitempty"`
 	// UserEmail snapshots the authenticated Remote account that initiated the
 	// run. It stays with history even if the account is later removed.
 	UserEmail            string          `json:"userEmail,omitempty"`

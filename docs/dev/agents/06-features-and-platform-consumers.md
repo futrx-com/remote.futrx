@@ -66,7 +66,7 @@ starts. The current feature contracts are:
 | Feature | Declaration | Shared platform behavior | Provider responsibility | Activation |
 | --- | --- | --- | --- | --- |
 | Sessions | `Features.Sessions.Resume` and `.Fork` | Persists provider-keyed session IDs, controls resume input, and preserves eligible sessions when chats fork. | Emit native session IDs and translate resume/fork into the native command or protocol. | Automatic when a saved session exists; fork is requested by the chat workflow. |
-| Skills | `Features.Skills` strategy | Discovers skill metadata, stores explicit chat selections, and renders the selected skills into the effective prompt. | Make the declared slash, dollar, or instruction-path form usable in the provider runtime. | User selection in the skill picker; running applications may add their own skills. |
+| Skills | `Features.Skills` strategy | Discovers skill metadata, records explicit selections on user messages, and passes the requested skills to the harness. | Make the declared slash, dollar, or instruction-path form usable in the provider runtime. | User selection in the skill picker; running applications may add their own skills. |
 | Browser tools | `Features.BrowserTools` | Publishes support metadata and gates browser preparation and activity keepalive after the Browser skill is selected. | Pass working native MCP/tool configuration into the run. | The `browser` skill is selected and the provider declaration permits it. |
 | Application tools | `Features.ApplicationTools` | Issues and revokes scoped grants and injects running applications' skills and runtime variables. | Preserve the runtime environment through the native host/container launch. | Eligible running installations opt in through `backend.agentTools`. |
 | Execution policies | `Features.ExecutionPolicies` | Shows the Approvals and Sandbox composer controls and persists the selected normalized policies. | Forward both policies through the provider harness on thread and turn requests. | Automatic for every turn when the provider declares support. |
@@ -500,8 +500,7 @@ Decide namespace precedence before implementation. A Remote command, a native
 provider command, and a skill may share the same visible name; silently choosing
 one is unsafe. The normalized descriptor should retain source/kind identity,
 and the UI should label ambiguous entries. Likewise, do not store a one-shot
-command in `chat.SelectedSkills`: selected skills currently persist across
-future prompts and have a different lifecycle.
+command in `chat.SelectedSkills`: new clients attach skill requests to individual messages.
 
 The existing provider event parser remains downstream. It changes only if a
 native command produces a previously unsupported output event. Command

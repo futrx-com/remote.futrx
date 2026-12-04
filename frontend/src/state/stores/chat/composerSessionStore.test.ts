@@ -28,6 +28,22 @@ test("drafts and queues persist across store instances", () => {
   ]);
 });
 
+test("queued skills survive reload independently of the next draft", () => {
+  const storage = fakeStorage();
+  const first = createChatComposerSessionStore(storage).getState();
+  const review = [{ name: "Review", command: "review", provider: "codex" }];
+  const browser = [{ name: "Browser", command: "browser", provider: "codex" }];
+  first.setDraftSkills("chat", review);
+  first.setQueuedPrompts("chat", [{ id: "q", text: "check this", requestedSkills: review }]);
+  first.setDraftSkills("chat", browser);
+
+  const reloaded = createChatComposerSessionStore(storage).getState();
+  assert.deepEqual(reloaded.promptQueues.get("chat")?.[0].requestedSkills, review);
+  assert.deepEqual(reloaded.draftSkills.get("chat"), browser);
+  reloaded.setDraftSkills("chat", []);
+  assert.equal(createChatComposerSessionStore(storage).getState().draftSkills.has("chat"), false);
+});
+
 test("clearing a queue removes it from the snapshot", () => {
   const storage = fakeStorage();
   const store = createChatComposerSessionStore(storage);

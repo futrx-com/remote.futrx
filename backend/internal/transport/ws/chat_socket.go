@@ -148,12 +148,13 @@ func (s *ChatSocket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, 
 			return
 		}
 		var msg struct {
-			Type          string          `json:"type"`
-			Text          string          `json:"text,omitempty"`
-			ClientID      string          `json:"clientId,omitempty"`
-			InteractionID string          `json:"interactionId,omitempty"`
-			Result        json.RawMessage `json:"result,omitempty"`
-			Error         json.RawMessage `json:"error,omitempty"`
+			Type            string                 `json:"type"`
+			Text            string                 `json:"text,omitempty"`
+			RequestedSkills []servicechat.SkillRef `json:"requestedSkills"`
+			ClientID        string                 `json:"clientId,omitempty"`
+			InteractionID   string                 `json:"interactionId,omitempty"`
+			Result          json.RawMessage        `json:"result,omitempty"`
+			Error           json.RawMessage        `json:"error,omitempty"`
 		}
 		if err := json.Unmarshal(raw, &msg); err != nil {
 			continue
@@ -161,8 +162,10 @@ func (s *ChatSocket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, 
 		switch msg.Type {
 		case "prompt":
 			_, err := s.runner.Start(serviceprompt.StartInput{
-				ChatID: id,
-				Prompt: msg.Text,
+				ChatID:              id,
+				Prompt:              msg.Text,
+				RequestedSkills:     msg.RequestedSkills,
+				UseLegacyChatSkills: msg.RequestedSkills == nil,
 				Actor: serviceprompt.Actor{
 					Email:   email,
 					IsAdmin: isAdmin,

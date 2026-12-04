@@ -1,4 +1,4 @@
-import type { ChatEvent } from "../models/chat";
+import type { ChatEvent, SelectedSkill } from "../models/chat";
 import type { ChatInteractionIntent } from "../models/chatInteraction";
 
 export type ChatInteractionResponder = (
@@ -9,7 +9,7 @@ export type ChatInteractionResponder = (
 
 export interface ChatStream {
   readonly isOpen: boolean;
-  sendPrompt(text: string, clientId?: string): boolean;
+  sendPrompt(text: string, clientId?: string, requestedSkills?: SelectedSkill[]): boolean;
   cancel(): boolean;
   respondInteraction(
     interactionId: string,

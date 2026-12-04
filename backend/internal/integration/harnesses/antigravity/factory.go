@@ -20,7 +20,7 @@ func NewFactory() (harnessmodule.Factory, error) {
 		AuthInstructions: "Open the project's Terminal application, run `agy`, and complete its sign-in flow.",
 		Features: harnessmodule.Features{
 			Sessions:              harnessmodule.SessionSupport{Resume: true},
-			Skills:                harnessmodule.SkillsInstructions,
+			Skills:                harnessmodule.SkillsSlashCommand,
 			ApplicationTools:      true,
 			StreamingPresentation: harnessmodule.StreamingBlocks,
 		},

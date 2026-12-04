@@ -1,12 +1,15 @@
 package prompt
 
 import (
+	"context"
+	"slices"
 	"strings"
 	"testing"
 
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 type testHarnessPolicy map[string]harnessmodule.Descriptor
@@ -45,7 +48,7 @@ func codexTestHarnessPolicy() testHarnessPolicy {
 }
 
 func TestPromptWithSelectedSkillsPrefixesClaudeSlashCommands(t *testing.T) {
-	got := promptWithSelectedSkills(harnessmodule.SkillsSlashCommand, "Claude", harness.ProviderClaude, []servicechat.SkillRef{
+	got := promptWithSelectedSkills(harnessmodule.SkillsSlashCommand, harness.ProviderClaude, []servicechat.SkillRef{
 		{Name: "Frontend Design", Command: "frontend-design", Provider: servicechat.ProviderClaude},
 	}, true, "build the UI")
 
@@ -55,22 +58,8 @@ func TestPromptWithSelectedSkillsPrefixesClaudeSlashCommands(t *testing.T) {
 	}
 }
 
-func TestPromptWithSelectedSkillsPrefixesCodexDollarTriggers(t *testing.T) {
-	got := promptWithSelectedSkills(harnessmodule.SkillsDollarMention, "Codex", harness.ProviderCodex, []servicechat.SkillRef{
-		{Name: "Frontend Design", Command: "frontend-design", Provider: servicechat.ProviderCodex},
-		{Name: "Review", Command: "review", Provider: servicechat.ProviderCodex},
-	}, true, "build the UI")
-
-	if !strings.HasPrefix(got, "Use these Codex skills for this request: $frontend-design $review\n\n") {
-		t.Fatalf("missing codex skill prefix: %q", got)
-	}
-	if !strings.HasSuffix(got, "build the UI") {
-		t.Fatalf("missing original prompt: %q", got)
-	}
-}
-
 func TestPromptWithSelectedSkillsFiltersOtherProviders(t *testing.T) {
-	got := promptWithSelectedSkills(harnessmodule.SkillsDollarMention, "Codex", harness.ProviderCodex, []servicechat.SkillRef{
+	got := promptWithSelectedSkills(harnessmodule.SkillsSlashCommand, harness.ProviderCodex, []servicechat.SkillRef{
 		{Name: "Claude Only", Command: "claude-only", Provider: servicechat.ProviderClaude},
 	}, true, "ship it")
 
@@ -80,7 +69,7 @@ func TestPromptWithSelectedSkillsFiltersOtherProviders(t *testing.T) {
 }
 
 func TestPromptWithSelectedSkillsLoadsScheduledTasksForKimi(t *testing.T) {
-	got := promptWithSelectedSkills(harnessmodule.SkillsInstructions, "Kimi", harness.ProviderKimi, []servicechat.SkillRef{{
+	got := promptWithSelectedSkills(harnessmodule.SkillsInstructions, harness.ProviderKimi, []servicechat.SkillRef{{
 		Name:     "Scheduled Tasks",
 		Command:  "scheduled-tasks",
 		Provider: servicechat.ProviderKimi,
@@ -95,11 +84,11 @@ func TestPromptWithSelectedSkillsLoadsScheduledTasksForKimi(t *testing.T) {
 }
 
 func TestSkillTriggerNameFallsBackToSingleToken(t *testing.T) {
-	got := promptWithSelectedSkills(harnessmodule.SkillsDollarMention, "Codex", harness.ProviderCodex, []servicechat.SkillRef{
+	got := promptWithSelectedSkills(harnessmodule.SkillsSlashCommand, harness.ProviderCodex, []servicechat.SkillRef{
 		{Name: "Frontend Design", Provider: servicechat.ProviderCodex},
 	}, true, "ship it")
 
-	if !strings.Contains(got, "$Frontend-Design") {
+	if !strings.Contains(got, "/Frontend-Design") {
 		t.Fatalf("prompt = %q", got)
 	}
 }
@@ -107,7 +96,6 @@ func TestSkillTriggerNameFallsBackToSingleToken(t *testing.T) {
 func TestPromptWithSelectedSkillsSupportsFutureInstructionAgent(t *testing.T) {
 	got := promptWithSelectedSkills(
 		harnessmodule.SkillsInstructions,
-		"Future Agent",
 		"future-agent",
 		[]servicechat.SkillRef{{Name: "Review", Command: "review", Provider: "future-agent"}},
 		false,
@@ -124,5 +112,68 @@ func TestHasBrowserSkill(t *testing.T) {
 	}
 	if hasBrowserSkill([]servicechat.SkillRef{{Name: "Review", Command: "review"}}) {
 		t.Fatal("non-browser skill should not enable browser tools")
+	}
+}
+
+func TestRequestedSkillsStayWithTheirMessage(t *testing.T) {
+	ctx := context.Background()
+	store, err := sqlitechat.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	meta, err := store.Create(ctx, servicechat.Meta{ID: "abcdef42", Provider: harness.ProviderCodex, Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := &applicationPromptProvider{}
+	registry := harness.NewRegistry()
+	if err := registry.Register(provider); err != nil {
+		t.Fatal(err)
+	}
+	service := New(store, nil, nil, nil, registry, WithHarnessPolicy(codexTestHarnessPolicy()))
+
+	turns := []struct {
+		text    string
+		skills  []servicechat.SkillRef
+		browser bool
+	}{
+		{"review this", []servicechat.SkillRef{{Name: "review"}}, false},
+		{"open the page", []servicechat.SkillRef{{Name: "browser"}}, true},
+		{"click the link", []servicechat.SkillRef{}, true},
+	}
+	for i, turn := range turns {
+		handle, err := service.Start(StartInput{ChatID: meta.ID, Prompt: turn.text, RequestedSkills: turn.skills}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for result := range handle.Done {
+			if result.Err != nil {
+				t.Fatal(result.Err)
+			}
+		}
+		request := provider.request(t, i)
+		if !slices.Equal(request.RequestedSkills, servicechat.NormalizeSelectedSkills(turn.skills, meta.Provider)) || request.EnableBrowser != turn.browser {
+			t.Fatalf("turn %d: skills %#v, browser %v", i, request.RequestedSkills, request.EnableBrowser)
+		}
+	}
+	page, err := store.ReadTranscriptPage(ctx, meta.ID, servicechat.TranscriptPageQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := 0
+	for _, turn := range page.Turns {
+		for _, event := range turn.Events {
+			if event.Type != "user" {
+				continue
+			}
+			if i >= len(turns) || event.Text != turns[i].text || !slices.Equal(event.RequestedSkills, servicechat.NormalizeSelectedSkills(turns[i].skills, meta.Provider)) {
+				t.Fatalf("unexpected stored user event: %#v", event)
+			}
+			i++
+		}
+	}
+	if i != len(turns) {
+		t.Fatalf("got %d user events", i)
 	}
 }

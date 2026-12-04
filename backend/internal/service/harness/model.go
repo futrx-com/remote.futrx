@@ -113,6 +113,13 @@ const (
 	CompactContext ContextOperation = "compact"
 )
 
+type SkillRef struct {
+	Name     string     `json:"name"`
+	Command  string     `json:"command,omitempty"`
+	Provider ProviderID `json:"provider,omitempty"`
+	Source   string     `json:"source,omitempty"`
+}
+
 // RunRequest is provider-neutral. Provider adapters translate it into the
 // concrete CLI flags and runtime setup required by Claude Code, Codex, etc.
 type RunRequest struct {
@@ -127,15 +134,16 @@ type RunRequest struct {
 	Provider           ProviderID
 	// AccountID selects a saved provider account for this run. An empty value
 	// keeps the provider's current active account for backwards compatibility.
-	AccountID      string
-	ConversationID string
-	Prompt         string
-	Cwd            string
-	Model          string
-	Mode           RunMode
-	ResumeID       string
-	ProjectID      string
-	Fork           bool
+	AccountID       string
+	ConversationID  string
+	Prompt          string
+	RequestedSkills []SkillRef
+	Cwd             string
+	Model           string
+	Mode            RunMode
+	ResumeID        string
+	ProjectID       string
+	Fork            bool
 	// NativeCheckpoint is an adapter-owned exact history cursor. With Fork it
 	// constrains the new native session to this boundary before accepting input.
 	NativeCheckpoint string

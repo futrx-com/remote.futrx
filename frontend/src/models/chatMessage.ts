@@ -1,4 +1,4 @@
-import type { ChatProvider } from "./chat";
+import type { ChatProvider, SelectedSkill } from "./chat";
 
 export type AssistantMessagePart =
   | { kind: "text"; text: string }
@@ -43,7 +43,7 @@ export type AssistantMessageBlock = {
 };
 
 export type ChatMessageBlock =
-  | { type: "user"; text: string; t: number; userEmail?: string }
+  | { type: "user"; requestedSkills?: SelectedSkill[]; text: string; t: number; userEmail?: string }
   | AssistantMessageBlock
   | { type: "error"; message: string; t: number };
 

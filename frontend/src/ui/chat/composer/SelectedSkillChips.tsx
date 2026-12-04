@@ -13,7 +13,7 @@ export function SelectedSkillChips({
   return (
     <div class="px-3 pt-1">
       <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-        <span class="text-[11px] font-medium text-ink-500">Skills</span>
+        <span class="text-[11px] font-medium text-ink-500">Skills for this message</span>
         {skills.map((skill) => (
           <span
             key={`${skill.provider || "skill"}:${skill.source || ""}:${skill.command || skill.name}`}
@@ -30,8 +30,8 @@ export function SelectedSkillChips({
               type="button"
               onClick={() => onRemove(skill)}
               class="inline-flex h-5 w-5 flex-none items-center justify-center rounded text-ink-500 hover:bg-tint-strong hover:text-ink-100"
-              title={`Remove ${skill.name || skill.command}`}
-              aria-label={`Remove ${skill.name || skill.command}`}
+              title={`Remove ${skill.name || skill.command} from this message`}
+              aria-label={`Remove ${skill.name || skill.command} from this message`}
             >
               <X class="h-3 w-3" />
             </button>

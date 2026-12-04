@@ -24,6 +24,9 @@ export function QueuedPromptList({
               <span class="text-[12px] text-ink-100 truncate max-w-[260px] sm:max-w-[420px]" title={prompt.text}>
                 {prompt.text}
               </span>
+              {Boolean(prompt.requestedSkills?.length) && (
+                <span class="text-xs text-ink-400">Requested skills · {prompt.requestedSkills?.map((skill) => skill.name).join(", ")}</span>
+              )}
               <button
                 type="button"
                 onClick={() => onRemove(prompt.id)}

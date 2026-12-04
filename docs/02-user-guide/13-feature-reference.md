@@ -38,7 +38,7 @@ This is the compact inventory of current Remote behavior. “Page” means the l
 | Approvals | Choose when the agent must ask before an action | Available for Codex and MiniMax; disabled while a turn is streaming |
 | Sandbox | Choose Read only, Workspace write, or Full access | Available for Codex and MiniMax; controls filesystem/process isolation for the next turn |
 | Skill picker | Open **Skill set**, search, and select | Catalog depends on provider/project |
-| Skill chips | Review or remove selected skills | Cleared when provider changes |
+| Skill chips | Remove skills from the draft | Requested skills appear on the sent message |
 | Attach picker | Choose **+** and select one or more files | Project chats; resumable uploads |
 | Drag attachment | Drag files over the composer | Same upload path |
 | Paste image | Paste image clipboard data into the composer | Same upload path |

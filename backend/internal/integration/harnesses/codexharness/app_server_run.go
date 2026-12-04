@@ -30,6 +30,7 @@ const (
 	appServerCompactRequestID
 	appServerArchiveRequestID
 	appServerInjectRequestID
+	appServerSkillsRequestID
 )
 
 type appServerRun struct {
@@ -502,6 +503,9 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 		run.protocolErr = run.handleForkCheckpoint(resultJSON)
 	case appServerInjectRequestID:
 		run.protocolErr = run.startAfterImport()
+
+	case appServerSkillsRequestID:
+		run.protocolErr = run.startTurnWithSkills(resultJSON)
 
 	case appServerTurnRequestID:
 		var result struct {

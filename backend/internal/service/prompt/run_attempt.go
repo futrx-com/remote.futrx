@@ -7,18 +7,20 @@ import (
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // providerAttempt contains the inputs for one provider invocation. The caller
 // passes the prepared history explicitly again when a missing session is retried.
 type providerAttempt struct {
-	provider harness.Provider
-	input    StartInput
-	meta     ChatMeta
-	ledger   ledgerRun
-	request  harness.RunRequest
-	handoff  *compaction.Handoff
+	skillStrategy harnessmodule.SkillStrategy
+	provider      harness.Provider
+	input         StartInput
+	meta          ChatMeta
+	ledger        ledgerRun
+	request       harness.RunRequest
+	handoff       *compaction.Handoff
 }
 
 func (rnr *Service) runAttempt(
@@ -87,6 +89,8 @@ func (rnr *Service) runAttempt(
 	var completion *harness.Event
 	delivery := attempt.handoff.NewDelivery()
 	request.TrackInputAcceptance = tracking != nil
+	// A CLI slash command must lead the input, including after a history handoff.
+	request.Prompt = promptWithSelectedSkills(attempt.skillStrategy, providerID, request.RequestedSkills, request.ProjectID != "", request.Prompt)
 	runErr = attempt.provider.Run(runCtx, request, func(event harness.Event) {
 		event = withDefaultProvider(event, providerID)
 		if event.AccountID == "" {

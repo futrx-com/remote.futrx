@@ -85,7 +85,9 @@ type appServerCollaborationSettings struct {
 }
 
 type appServerUserInput struct {
-	Text string `json:"text"`
+	Name string `json:"name,omitempty"`
+	Path string `json:"path,omitempty"`
+	Text string `json:"text,omitempty"`
 	Type string `json:"type"`
 }
 

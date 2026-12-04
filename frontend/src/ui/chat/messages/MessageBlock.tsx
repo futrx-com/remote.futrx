@@ -29,6 +29,7 @@ export function MessageBlock({
     return (
       <UserMessage
         text={block.text}
+        requestedSkills={block.requestedSkills}
         t={block.t}
         userEmail={block.userEmail}
         chatId={chatId}

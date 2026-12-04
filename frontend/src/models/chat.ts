@@ -68,7 +68,7 @@ type ChatEventBase = {
 };
 
 export type ChatEvent = ChatEventBase & (
-  | { type: "user"; text: string }
+  | { type: "user"; text: string; requestedSkills?: SelectedSkill[] }
   | { type: "assistant_text"; text: string; messageId?: string }
   | { type: "thinking"; text: string; messageId?: string }
   | { type: "tool_use_start"; id: string; name: string; input: Record<string, unknown> }
@@ -113,7 +113,7 @@ export interface TranscriptContentPage {
 }
 
 export type ClientToServer =
-  | { type: "prompt"; text: string; clientId?: string }
+  | { type: "prompt"; text: string; clientId?: string; requestedSkills?: SelectedSkill[] }
   | { type: "cancel" }
   | { type: "interaction_response"; interactionId: string; result?: unknown; error?: unknown }
   | { type: "permission"; id: string; approved: boolean };
@@ -121,6 +121,7 @@ export type ClientToServer =
 export type ChatStatus = "loading" | "ready" | "streaming" | "error";
 
 export interface QueuedPrompt {
+  requestedSkills?: SelectedSkill[];
   id: string;
   text: string;
 }
@@ -129,15 +130,18 @@ export type ComposerSessionStorage = Pick<Storage, "getItem" | "setItem">;
 
 export interface PersistedComposerSession {
   drafts: Record<string, string>;
+  draftSkills?: Record<string, SelectedSkill[]>;
   queues: Record<string, QueuedPrompt[]>;
 }
 
 export interface ChatComposerSessionStoreState {
+  draftSkills: ReadonlyMap<string, SelectedSkill[]>;
   drafts: ReadonlyMap<string, string>;
   promptQueues: ReadonlyMap<string, QueuedPrompt[]>;
 }
 
 export interface ChatComposerSessionStoreActions {
+  setDraftSkills: (chatId: string, skills: SelectedSkill[]) => void;
   setDraft: (chatId: string, text: string) => void;
   setQueuedPrompts: (chatId: string, prompts: QueuedPrompt[]) => void;
 }

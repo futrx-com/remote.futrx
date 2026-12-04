@@ -1,6 +1,6 @@
 import { useStore } from "zustand";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { ChatStatus, PromptOutcome } from "../../../models/chat";
+import type { SelectedSkill, ChatStatus, PromptOutcome } from "../../../models/chat";
 import { useConfirm } from "../../context/ConfirmContext";
 import { chatAttachmentService } from "../../../services/chat/chatAttachmentService.ts";
 import { chatComposerSessionStore } from "../../stores/chat/composerSessionStore";
@@ -14,6 +14,8 @@ import { useThreadScroll } from "./useThreadScroll";
 
 export function useChatComposerController({
   chatId,
+  selectedSkills,
+  clearSelectedSkills,
   eventCount,
   blockCount,
   status,
@@ -27,11 +29,13 @@ export function useChatComposerController({
   projectId,
 }: {
   chatId: string;
+  selectedSkills: SelectedSkill[];
+  clearSelectedSkills: () => void;
   eventCount: number;
   blockCount: number;
   status: ChatStatus;
   canSendPrompt: boolean;
-  sendPrompt: (text: string, clientId?: string) => boolean;
+  sendPrompt: (text: string, clientId?: string, requestedSkills?: SelectedSkill[]) => boolean;
   promptOutcome: PromptOutcome | null;
   rewind: (rewindBeforeTimestamp: number) => Promise<unknown>;
   stopActiveRun: () => Promise<void>;
@@ -140,8 +144,9 @@ export function useChatComposerController({
       ? chatAttachmentService.promptWithAttachments(userText, paths)
       : userText;
 
-    if (status === "streaming") {
-      queue.queuePrompt(finalText);
+    if (status === "streaming" || selectedSkills.length || queue.queuedPrompts.length) {
+      queue.queuePrompt(finalText, selectedSkills);
+      clearSelectedSkills();
     } else {
       const sent = sendPrompt(finalText);
       if (!sent) return;
