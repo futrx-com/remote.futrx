@@ -563,23 +563,30 @@ func (p *Provider) buildCmd(ctx context.Context, req harness.RunRequest, args []
 	return cmd, target.ContainerName(), nil
 }
 
-func TestLargeWorkspaceRulesUseClaudePromptFile(t *testing.T) {
-	rules := harness.ProjectInstructions{Platform: "platform", Workspace: strings.Repeat("long rule\n", 20000)}
-	args, cleanup, err := (&Provider{}).runArgs(context.Background(), harnessruntime.Target{}, harness.RunRequest{ResumeID: "old", Instructions: rules})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(cleanup)
-	i := slices.Index(args, "--append-system-prompt-file")
-	if i < 0 || slices.Contains(args, "--append-system-prompt") || !slices.Contains(args, "--resume") {
-		t.Fatal("missing native file flag or resume")
-	}
-	path := args[i+1]
-	if text := readFile(t, path); text != rules.Text() {
-		t.Fatal("system prompt file differed from rendered guidance")
-	}
-	cleanup()
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("temporary instructions survived: %v", err)
+func TestWorkspaceRulesUseClaudePromptFileWhenNeeded(t *testing.T) {
+	for name, workspace := range map[string]string{
+		"large": strings.Repeat("long rule\n", 20000),
+		"nul":   "rule\x00text",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rules := harness.ProjectInstructions{Platform: "platform", Workspace: workspace}
+			args, cleanup, err := (&Provider{}).runArgs(context.Background(), harnessruntime.Target{}, harness.RunRequest{ResumeID: "old", Instructions: rules})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(cleanup)
+			i := slices.Index(args, "--append-system-prompt-file")
+			if i < 0 || slices.Contains(args, "--append-system-prompt") || !slices.Contains(args, "--resume") {
+				t.Fatal("missing native file flag or resume")
+			}
+			path := args[i+1]
+			if text := readFile(t, path); text != rules.Text() {
+				t.Fatal("system prompt file differed from rendered guidance")
+			}
+			cleanup()
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Fatalf("temporary instructions survived: %v", err)
+			}
+		})
 	}
 }

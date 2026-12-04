@@ -57,11 +57,10 @@ func (p *Provider) args(req harness.RunRequest) []string {
 	return args
 }
 
-// Linux bounds a single exec argument. Use Claude's native file flag when
-// the rendered Markdown is too large to travel in argv.
+// Use Claude's file flag for instructions that cannot travel in a single exec argument.
 func (p *Provider) runArgs(ctx context.Context, target harnessruntime.Target, req harness.RunRequest) ([]string, func(), error) {
 	instructions := req.Instructions.Text()
-	if len(instructions) <= 120<<10 {
+	if len(instructions) <= 120<<10 && strings.IndexByte(instructions, 0) < 0 {
 		return p.args(req), nil, nil
 	}
 	dir, err := target.PrivateDir(ctx)

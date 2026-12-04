@@ -34,7 +34,7 @@ func TestPrepareProjectSeedsOnlyMissingWorkspaceInstructions(t *testing.T) {
 	ensure("")
 }
 
-func TestReadWorkspaceInstructionsIsConfinedAndBounded(t *testing.T) {
+func TestReadWorkspaceInstructionsIsConfinedToProject(t *testing.T) {
 	workspace := t.TempDir()
 	file := filepath.Join(workspace, workspaceInstructionsFile)
 	if got, err := ReadWorkspaceInstructions(workspace); got != "" || err != nil {
@@ -77,15 +77,20 @@ func TestReadWorkspaceInstructionsIsConfinedAndBounded(t *testing.T) {
 	if _, err := ReadWorkspaceInstructions(workspace); err == nil {
 		t.Fatal("accepted FIFO")
 	}
-	if err := os.Remove(file); err != nil {
+}
+
+func TestReadWorkspaceInstructionsReturnsFullContents(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, workspaceInstructionsFile)
+	want := strings.Repeat("x", 1<<20) + "\x00\xffend"
+	if err := os.WriteFile(path, []byte(want), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, content := range []string{"invalid\x00markdown", string([]byte{0xff}), strings.Repeat("x", 1<<20+1)} {
-		if err := os.WriteFile(file, []byte(content), 0600); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := ReadWorkspaceInstructions(workspace); err == nil {
-			t.Fatal("accepted invalid or oversized Markdown")
-		}
+	got, err := ReadWorkspaceInstructions(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatal("workspace instruction bytes changed")
 	}
 }

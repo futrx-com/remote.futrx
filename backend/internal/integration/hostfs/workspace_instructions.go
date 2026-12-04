@@ -1,14 +1,13 @@
 package hostfs
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"unicode/utf8"
+	"strings"
 )
 
 const workspaceInstructionsFile = "AGENTS.md"
@@ -49,16 +48,9 @@ func ReadWorkspaceInstructions(path string) (string, error) {
 		return "", err
 	}
 	defer file.Close()
-	const maxBytes = 1 << 20
-	data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
-	if err != nil {
+	var contents strings.Builder
+	if _, err := io.Copy(&contents, file); err != nil {
 		return "", err
 	}
-	if len(data) > maxBytes {
-		return "", fmt.Errorf("file exceeds %d bytes", maxBytes)
-	}
-	if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
-		return "", fmt.Errorf("expected UTF-8 Markdown without NUL bytes")
-	}
-	return string(data), nil
+	return contents.String(), nil
 }
