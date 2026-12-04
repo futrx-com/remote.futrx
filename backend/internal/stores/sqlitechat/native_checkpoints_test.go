@@ -7,7 +7,54 @@ import (
 	"testing"
 
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
+
+func TestInterruptedClaudeToolResultHandoff(t *testing.T) {
+	for _, tc := range []struct {
+		name, session, parent   string
+		laterOutput, wantCursor bool
+	}{
+		{name: "rate limit after retained result", session: "source", wantCursor: true},
+		{name: "different session", session: "other"},
+		{name: "subagent result", session: "source", parent: "parent-call"},
+		{name: "later partial response", session: "source", laterOutput: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := testStore(t)
+			makeChat(t, s, "aaaa")
+			run := prepareNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "giver", "interrupted")
+			acceptNativeTestRun(t, s, run, "source")
+			msg := json.RawMessage(fmt.Sprintf(`{"type":"user","session_id":%q,"uuid":"result-uuid","parent_tool_use_id":%q,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"call"}]}}`, tc.session, tc.parent))
+			appendEvents(t, s, "aaaa",
+				chat.Event{T: 1, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "resume"},
+				chat.Event{T: 2, Type: "tool_use_end", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", ID: "call", Native: &harness.NativeEnvelope{Payload: msg}},
+			)
+			if tc.laterOutput {
+				appendEvents(t, s, "aaaa", chat.Event{T: 3, Type: "assistant_text", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "partial"})
+			}
+			appendEvents(t, s, "aaaa", chat.Event{T: 4, Type: "error", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Message: "usage limit"})
+			if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed"}); err != nil {
+				t.Fatal(err)
+			}
+			dst := prepareNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "switch")
+			src := dst.Source
+			if src == nil || src.Provider != chat.ProviderClaude || src.AccountID != "giver" {
+				t.Fatalf("missing Claude source: %+v", src)
+			}
+			if tc.wantCursor {
+				if src.Checkpoint != "result-uuid" || src.SessionID != "source" || src.ConversationID != "aaaa" {
+					t.Fatalf("wrong export boundary: %+v", src)
+				}
+			} else if src.SessionID != "" || src.Checkpoint != "" {
+				t.Fatalf("accepted unverified boundary: %+v", src)
+			}
+			if currentTestSession(t, s, "aaaa", chat.ProviderClaude, "giver").State != "uncertain" {
+				t.Fatal("export made the interrupted session resumable")
+			}
+		})
+	}
+}
 
 func completeNativeTestRun(t *testing.T, s *Store, id chat.ID, provider chat.Provider, account, nativeID, cursor string, timestamp int64) int64 {
 	t.Helper()
@@ -424,5 +471,23 @@ func TestNativeCheckpointExcludedFromEventReadersButRetainedForMaintenance(t *te
 				t.Fatalf("maintenance scan lost authoritative checkpoint: %+v", scanned)
 			}
 		})
+	}
+}
+
+func TestFailedStagingKeepsOriginalReceiverCheckpoint(t *testing.T) {
+	s := testStore(t)
+	makeChat(t, s, "aaaa")
+	first := completeNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "old-thread", "old-turn", 10)
+	completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "giver", "source", "source-turn", 20)
+	run := prepareNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "partial-import")
+	if err := s.RecordRunInput(testContext, run.RunReference, harness.StagedContextDelivery); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed", NativeSessionID: "partial-fork"}); err != nil {
+		t.Fatal(err)
+	}
+	retry := prepareNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "retry")
+	if retry.ResumeID != "old-thread" || retry.History.AfterSeq != first || retry.Source == nil || retry.Source.SessionID != "source" {
+		t.Fatalf("retried from a partial import: %+v", retry)
 	}
 }

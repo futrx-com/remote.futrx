@@ -3,6 +3,7 @@ package compaction
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -11,7 +12,7 @@ import (
 
 func readExport(ctx context.Context, src chat.NativeSource, export func(context.Context, func(harness.Event)) error, observe func(harness.Event)) (json.RawMessage, error) {
 	var items json.RawMessage
-	var complete, failed bool
+	var complete, failed, overflow bool
 	err := export(ctx, func(e harness.Event) {
 		if observe != nil {
 			if e.Provider == "" {
@@ -21,6 +22,9 @@ func readExport(ctx context.Context, src chat.NativeSource, export func(context.
 				e.AccountID = src.AccountID
 			}
 			observe(e)
+		}
+		if (e.Type == harness.EventRunFailed || e.Type == harness.EventError && e.Status != "retrying") && NativeLimit(e) {
+			overflow = true
 		}
 		switch e.Type {
 		case harness.EventNativeContext:
@@ -37,8 +41,14 @@ func readExport(ctx context.Context, src chat.NativeSource, export func(context.
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
+	if overflow && (err != nil || failed || !complete) {
+		return nil, harness.ErrContextLimit
+	}
 	// A missing giver session must never trigger recovery of the receiver.
 	if err != nil {
+		if errors.Is(err, harness.ErrCompactionQuota) || errors.Is(err, harness.ErrContextLimit) {
+			return nil, fmt.Errorf("%s native handoff export: %w", src.Provider, err)
+		}
 		return nil, fmt.Errorf("%s native handoff export: %v", src.Provider, err)
 	}
 	var entries []map[string]json.RawMessage
