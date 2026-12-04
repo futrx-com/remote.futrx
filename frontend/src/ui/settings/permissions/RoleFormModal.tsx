@@ -4,7 +4,7 @@ import { usePermissionEditor } from "@/state/hooks/permissions/usePermissionEdit
 import { Loader } from "@/ui/primitives/icons.tsx";
 import { BranchConfigurator } from "@/ui/settings/permissions/BranchConfigurator.tsx";
 import { BranchOverviewCard } from "@/ui/settings/permissions/BranchOverviewCard.tsx";
-import { PermissionModalShell } from "@/ui/settings/permissions/PermissionModalShell.tsx";
+import { Modal } from "@/ui/primitives/Modal.tsx";
 
 const FIELD_CLASS =
   "theme-submenu-surface w-full rounded-[9px] border border-line-strong bg-raised px-3 py-2.5 text-sm text-ink-100 outline-none transition-[border-color,box-shadow] duration-150";
@@ -54,12 +54,12 @@ export function RoleFormModal({
   };
 
   return (
-    <PermissionModalShell
+    <Modal open
       titleId="role-form-title"
       title={role ? "Edit role" : "Create role"}
       subtitle="A role bundles allow and deny rules that can be bound to users."
       busy={busy}
-      wide
+      width="lg"
       onClose={onClose}
       footer={
         <>
@@ -136,6 +136,6 @@ export function RoleFormModal({
       </div>
 
       {err && <div class="text-xs text-accent-red">{err}</div>}
-    </PermissionModalShell>
+    </Modal>
   );
 }

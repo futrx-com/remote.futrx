@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { RbacRole } from "@/models/rbac.ts";
 import { usePermissionEditor } from "@/state/hooks/permissions/usePermissionEditor.ts";
 import { Loader } from "@/ui/primitives/icons.tsx";
-import { PermissionModalShell } from "@/ui/settings/permissions/PermissionModalShell.tsx";
+import { Modal } from "@/ui/primitives/Modal.tsx";
 
 export function DeleteRoleModal({
   role,
@@ -38,7 +38,7 @@ export function DeleteRoleModal({
   };
 
   return (
-    <PermissionModalShell
+    <Modal open
       titleId="delete-role-title"
       title="Delete role"
       subtitle="This action cannot be undone."
@@ -95,6 +95,6 @@ export function DeleteRoleModal({
         aria-label={`Type ${role.name} to confirm`}
       />
       {err && <div class="text-xs text-accent-red">{err}</div>}
-    </PermissionModalShell>
+    </Modal>
   );
 }
