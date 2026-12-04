@@ -49,8 +49,10 @@ func (p *Provider) args(req harness.RunRequest) []string {
 	if req.EnableBrowser {
 		args = append(args, "--mcp-config", browserMCPConfigPath)
 	}
-	// Appended rather than replacing Claude Code's own system prompt. Passed
-	// inline for ordinary runs, including resumes.
+	if req.ProjectID != "" {
+		// Project rules can change between turns in the same Claude session.
+		args = append(args, "--system-prompt-snapshot", "off")
+	}
 	if instructions := req.Instructions.Text(); instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)
 	}
