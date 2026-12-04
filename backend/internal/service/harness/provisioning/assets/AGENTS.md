@@ -17,9 +17,8 @@ or when there is no completed result. Never include secrets.
 
 - `/workspace` holds project files and persists across container replacements.
 - Find and create project skills at `/workspace/.agents/skills/<name>/SKILL.md`.
-- `/root/{harness}` holds configuration, credentials, and sessions for the
-  harness (the agent runtime). `{harness}` is its persistent directory and can
-  be a nested path.
+- `/root/.{harness}` stores persistent configuration, credentials, and sessions
+  for the harness (agent runtime). The path can include a subdirectory.
 - Files outside these mounts may be replaced when the container is recreated.
 
 To restore dependencies after container replacement, record their installation
@@ -37,11 +36,11 @@ Use Start or Restart to apply a change or retry a failed setup.
   the launching shell or PTY. Transient services stop with the container and
   must be started again after boot.
 
-## References
+## Task references
 
-Read a reference only when you need guidance on that topic.
+Read only the references that match the task.
 
-- [Secrets](https://{{PUBLIC_HOSTNAME}}/agent-references/secrets.md)
-- [Dev servers](https://{{PUBLIC_HOSTNAME}}/agent-references/dev-servers.md)
-- [Browser](https://{{PUBLIC_HOSTNAME}}/agent-references/browser.md)
-- [Browser recipes](https://{{PUBLIC_HOSTNAME}}/agent-references/browser-recipes.md)
+- When a task invovles a project/workspace/container secret, read [Secrets](https://{{PUBLIC_HOSTNAME}}/agent-references/secrets.md).
+- When a task invovles the creation of a site, webpage, a dev server, or a preview URL, read [Dev servers](https://{{PUBLIC_HOSTNAME}}/agent-references/dev-servers.md). Serve from `/workspace` and use a Remote preview by default.
+- When a task involves browser access or a screenshot, read [Browser](https://{{PUBLIC_HOSTNAME}}/agent-references/browser.md).
+- When a task involves a scripted or recorded sequence of browser actions, read [Browser recipes](https://{{PUBLIC_HOSTNAME}}/agent-references/browser-recipes.md).
