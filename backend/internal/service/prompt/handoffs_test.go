@@ -20,6 +20,8 @@ import (
 
 type switchingProvider struct {
 	noTokenizer             bool
+	rejectMarkers           []string
+	rejectedPrompts         []string
 	children                int
 	id                      harness.ProviderID
 	requests                []harness.RunRequest
@@ -93,7 +95,12 @@ func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emi
 		emit(harness.Event{Type: harness.EventRunCompleted})
 		return nil
 	}
-	if p.rejectDirect && strings.Contains(req.Prompt, "direct export") {
+	reject := p.rejectDirect && strings.Contains(req.Prompt, "direct export")
+	for _, marker := range p.rejectMarkers {
+		reject = reject || strings.Contains(req.HistoryPrefix+req.Prompt, marker)
+	}
+	if reject {
+		p.rejectedPrompts = append(p.rejectedPrompts, req.HistoryPrefix+req.Prompt)
 		if p.sideEffectsBeforeReject {
 			emit(harness.Event{Type: harness.EventToolStarted, ToolName: "used"})
 		}
@@ -638,24 +645,41 @@ func TestQuotaBlockedGiverReducesBeforeOpeningReceiver(t *testing.T) {
 	}
 }
 
-func TestHandoffWithoutMeasurementUsesNativeOverflowAndNeverGuessesATrim(t *testing.T) {
-	for _, tc := range []struct {
-		name        string
-		window      handoffWindow
-		noTokenizer bool
-	}{{"no tokenizer", 10000, true}, {"no window", 0, false}} {
-		t.Run(tc.name, func(t *testing.T) {
+func TestAllReceiversRetryConfirmedOverflowWithoutATokenizer(t *testing.T) {
+	for _, id := range []harness.ProviderID{harness.ProviderCodex, harness.ProviderClaude, harness.ProviderKimi, harness.ProviderMiniMax, harness.ProviderAntigravity} {
+		t.Run(string(id), func(t *testing.T) {
 			f := newHandoffFixture(t)
-			f.codex.noTokenizer = tc.noTokenizer
-			f.service.compactions = compaction.New(compaction.Dependencies{Providers: f.service.harnesses, Windows: tc.window})
-			if err := f.run(t, harness.ProviderClaude, "", "source"); err != nil {
+			giver, receiver := f.claude, f.codex
+			switch id {
+			case harness.ProviderClaude:
+				giver, receiver = receiver, giver
+			case harness.ProviderCodex:
+			default:
+				receiver = &switchingProvider{id: id}
+				if err := f.service.harnesses.(*harness.Registry).Register(receiver); err != nil {
+					t.Fatal(err)
+				}
+			}
+			receiver.noTokenizer = true
+			receiver.rejectMarkers = []string{"oldest record", "original result"}
+			giver.rejectDirect = true
+			giver.summaryErr = harness.ErrCompactionQuota
+			giver.directRows = json.RawMessage(`[{"role":"user","content":"oldest record"},{"type":"function_call","call_id":"pair","arguments":"keep arguments"},{"type":"function_call_output","call_id":"pair","output":"original result"},{"role":"user","content":"latest record"}]`)
+			if err := f.run(t, giver.id, "", "source"); err != nil {
 				t.Fatal(err)
 			}
-			f.claude.rejectDirect, f.codex.rejectDirect = true, true
-			f.claude.summaryErr = harness.ErrCompactionQuota
-			err := f.run(t, harness.ProviderCodex, "", "switch")
-			if err == nil || !strings.Contains(err.Error(), "exact handoff token budget unavailable") || len(f.claude.exports) != 2 || len(f.codex.requests) != 0 {
-				t.Fatalf("unbudgeted handoff: %v", err)
+			if err := f.run(t, id, "", "continue"); err != nil {
+				t.Fatal(err)
+			}
+			if len(giver.exports) != 2 || len(receiver.exports) != 0 || len(receiver.rejectedPrompts) != 2 || len(receiver.requests) != 1 {
+				t.Fatalf("giver exports=%d receiver exports=%d rejected=%d accepted=%d", len(giver.exports), len(receiver.exports), len(receiver.rejectedPrompts), len(receiver.requests))
+			}
+			full, stripped, accepted := receiver.rejectedPrompts[0], receiver.rejectedPrompts[1], receiver.requests[0].Prompt
+			if !strings.Contains(full, "original result") || strings.Contains(stripped, "original result") || !strings.Contains(stripped, "tool output omitted") || !strings.Contains(stripped, "oldest record") {
+				t.Fatal("full and reduced deliveries out of order")
+			}
+			if strings.Contains(accepted, "oldest record") || !strings.Contains(accepted, "keep arguments") || !strings.Contains(accepted, "latest record") || !strings.HasSuffix(accepted, "continue") {
+				t.Fatal("wrong suffix or current request")
 			}
 		})
 	}

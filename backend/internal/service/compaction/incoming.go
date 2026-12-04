@@ -14,20 +14,25 @@ func handoffTooLarge(err error) bool {
 	return errors.Is(err, harness.ErrContextLimit) || errors.Is(err, harness.ErrPromptTransportLimit)
 }
 
-// Full history has already failed locally or been rejected by the receiver.
-// Retain every call with a placeholder result, then keep the longest suffix
-// of complete tool groups that fits. All probes are local prompt renders.
-func fitIncoming(ctx context.Context, items json.RawMessage, render func(json.RawMessage) (string, string, error)) (string, string, error) {
-	input, method, err := render(nil)
-	if err != nil {
-		return "", "", err
-	}
+// incomingHistory belongs to one handoff. Retain the reduced rows across native
+// rejections so a retry only needs to marshal the remaining suffix.
+type incomingHistory struct {
+	rows         []json.RawMessage
+	starts       []int
+	group        int
+	excerptStart int
+	newestText   string
+	newestRole   string
+}
+
+func newIncomingHistory(ctx context.Context, items json.RawMessage) (*incomingHistory, error) {
 	var rows []json.RawMessage
 	if err := json.Unmarshal(items, &rows); err != nil {
-		return "", "", err
+		return nil, err
 	}
+	h := &incomingHistory{rows: rows}
 	if len(rows) == 0 {
-		return input, method, nil
+		return h, nil
 	}
 	// Only matched calls/results span a group. An interrupted call with no
 	// result must not bind every later turn into one untrimmable group.
@@ -36,18 +41,18 @@ func fitIncoming(ctx context.Context, items json.RawMessage, render func(json.Ra
 	changed := false
 	for i, row := range rows {
 		if err := ctx.Err(); err != nil {
-			return "", "", err
+			return nil, err
 		}
 		var entry map[string]json.RawMessage
 		if err := json.Unmarshal(row, &entry); err != nil {
-			return "", "", err
+			return nil, err
 		}
 		var links toolLinks
 		if omitToolOutput(entry, &links) {
 			var err error
 			rows[i], err = json.Marshal(entry)
 			if err != nil {
-				return "", "", err
+				return nil, err
 			}
 			changed = true
 		}
@@ -64,22 +69,6 @@ func fitIncoming(ctx context.Context, items json.RawMessage, render func(json.Ra
 			}
 		}
 	}
-	try := func(start int) (string, string, error) {
-		if err := ctx.Err(); err != nil {
-			return "", "", err
-		}
-		candidate, err := json.Marshal(rows[start:])
-		if err != nil {
-			return "", "", err
-		}
-		return render(candidate)
-	}
-	if changed {
-		input, method, err := try(0)
-		if !handoffTooLarge(err) {
-			return input, method, err
-		}
-	}
 	starts := []int{0}
 	open := 0
 	for i := 1; i < len(rows); i++ {
@@ -88,19 +77,65 @@ func fitIncoming(ctx context.Context, items json.RawMessage, render func(json.Ra
 			starts = append(starts, i)
 		}
 	}
-	// Probe suffixes by complete group, then render the winner once more to
-	// set the receiver's staged prefix to the chosen input.
-	return fittingSuffix(ctx, 1, len(starts), func(group int) (string, string, error) {
-		if group == len(starts) {
-			// The newest group alone exceeds the window. Keep the newest
-			// message's text as a labelled excerpt where possible.
-			return fitLastText(ctx, rows[len(rows)-1], render)
-		}
-		return try(starts[group])
-	})
+	h.starts = starts
+	if !changed {
+		// The full, unchanged candidate has already been rejected.
+		h.group = 1
+	}
+	h.newestRole, h.newestText = lastMessageText(rows[len(rows)-1])
+	return h, nil
 }
 
-func fitLastText(ctx context.Context, row json.RawMessage, render func(json.RawMessage) (string, string, error)) (string, string, error) {
+type renderHistory func(json.RawMessage) (string, string, error)
+
+func (h *incomingHistory) fit(ctx context.Context, render renderHistory) (string, string, error) {
+	if h.group >= len(h.starts) {
+		return h.fitExcerpt(ctx, render)
+	}
+	try := func(group int) (string, string, error) {
+		h.group = group
+		if group == len(h.starts) {
+			return h.fitExcerpt(ctx, render)
+		}
+		candidate, err := json.Marshal(h.rows[h.starts[group]:])
+		if err != nil {
+			return "", "", err
+		}
+		return render(candidate)
+	}
+	// With no preflight count, send the longest remaining candidate first.
+	// Only a real receiver rejection advances past it.
+	input, method, err := try(h.group)
+	if !handoffTooLarge(err) {
+		return input, method, err
+	}
+	return fittingSuffix(ctx, h.group+1, len(h.starts), try)
+}
+
+func (h *incomingHistory) hasHistory() bool {
+	return h.group < len(h.starts) || h.excerptStart < len(h.newestText)
+}
+
+func (h *incomingHistory) reject() {
+	if h.group < len(h.starts) {
+		h.group++
+		return
+	}
+	// A single message still overflows. Shorten its labelled excerpt on
+	// complete character boundaries after each actual rejection.
+	remaining := h.newestText[h.excerptStart:]
+	skip := (utf8.RuneCountInString(remaining) + 1) / 2
+	for i := range remaining {
+		if skip == 0 {
+			h.excerptStart += i
+			return
+		}
+		skip--
+	}
+	h.excerptStart = len(h.newestText)
+}
+
+func lastMessageText(row json.RawMessage) (string, string) {
 	var msg struct {
 		Role    string
 		Content json.RawMessage
@@ -122,19 +157,30 @@ func fitLastText(ctx context.Context, row json.RawMessage, render func(json.RawM
 		}
 		text = bld.String()
 	}
-	return fittingSuffix(ctx, 0, len(text), func(start int) (string, string, error) {
+	return msg.Role, text
+}
+
+func (h *incomingHistory) fitExcerpt(ctx context.Context, render renderHistory) (string, string, error) {
+	text := h.newestText
+	try := func(start int) (string, string, error) {
 		for start < len(text) && !utf8.RuneStart(text[start]) {
 			start++
 		}
+		h.excerptStart = start
 		if start == len(text) {
 			return render(nil)
 		}
-		item, err := json.Marshal([]map[string]string{{"type": "history_excerpt", "role": msg.Role, "text": text[start:]}})
+		item, err := json.Marshal([]map[string]string{{"type": "history_excerpt", "role": h.newestRole, "text": text[start:]}})
 		if err != nil {
 			return "", "", err
 		}
 		return render(item)
-	})
+	}
+	input, method, err := try(h.excerptStart)
+	if !handoffTooLarge(err) || h.excerptStart == len(text) {
+		return input, method, err
+	}
+	return fittingSuffix(ctx, h.excerptStart+1, len(text), try)
 }
 
 // Indices are ordered oldest to newest. The final render commits the staged

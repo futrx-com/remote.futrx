@@ -204,3 +204,20 @@ func TestStagedHistoryUsesBoundedUTF8Fields(t *testing.T) {
 		t.Fatal("segmented import changed retained history")
 	}
 }
+
+func TestRemoteCompactInputFieldRejection(t *testing.T) {
+	message := "Invalid response.create payload: Invalid 'input[194].content[0].text': string too long. Expected a string with maximum length 10485760, but got a string with length 14030245 instead."
+	for _, tc := range []struct{ message, want string }{
+		{message, "context_limit"},
+		{strings.Replace(message, "input[194].content[0].text", "tool.name", 1), ""},
+		{"Invalid response.create payload: unrecognized field", ""},
+	} {
+		data, err := json.Marshal(map[string]any{"status": 400, "error": map[string]string{"type": "invalid_request_error", "message": tc.message}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := appServerLimitSubtype(nil, "Error running remote compact task: "+string(data)); got != tc.want {
+			t.Fatalf("subtype %q want %q", got, tc.want)
+		}
+	}
+}

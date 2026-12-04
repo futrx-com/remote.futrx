@@ -55,7 +55,9 @@ type Handoff struct {
 	child             Compactor
 	direct, compacted json.RawMessage
 	retryCompacted    bool
-	directDelivery    bool
+	retryableDelivery bool
+	incoming          *incomingHistory
+	incomingAfterSeq  int64
 	giverUnavailable  bool
 }
 
@@ -64,7 +66,7 @@ const directDelivery = "native_context_direct"
 // Prepare reads before compacting. The only reasons to compact are a measured
 // overflow on the actual outgoing prompt or a safe native rejection on delivery.
 func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harness.RunRequest, adapter harness.HistoryInputAdapter) (string, string, error) {
-	h.directDelivery = false
+	h.retryableDelivery = false
 	h.receiver = configFor(adapter)
 	if run.Source == nil {
 		return adapter.HistoryInput(run.History, dst.Prompt)
@@ -75,7 +77,7 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 			return "", "", err
 		}
 		h.child, h.source, h.direct, h.compacted = child, *run.Source, nil, nil
-		h.retryCompacted, h.giverUnavailable = false, false
+		h.retryCompacted, h.giverUnavailable, h.incoming = false, false, nil
 	}
 	capacity := h.service.capacity(ctx, *dst, h.receiver)
 	if h.direct == nil {
@@ -85,7 +87,9 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 		}
 		h.direct = items
 	}
-	unseen := unseenNativeContext(h.direct, run.History, dst.Provider, run.FirstUnseenPrompt)
+	unseen := func() json.RawMessage {
+		return unseenNativeContext(h.direct, run.History, dst.Provider, run.FirstUnseenPrompt)
+	}
 	render := func(items json.RawMessage, method string) (string, string, error) {
 		history := run.History
 		history.Records = nil
@@ -109,11 +113,7 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 		}
 		err = capacity.check(run.ContextTokens, instructions, staged, input)
 		if errors.Is(err, errUnmeasured) {
-			// Normal handoffs can use the receiver's own overflow response.
-			// Local trimming requires a measured budget for every candidate.
-			if h.giverUnavailable {
-				return "", "", fmt.Errorf("cannot trim handoff for %s model %q: %w", dst.Provider, dst.Model, err)
-			}
+			// The receiver decides whether an unmeasured candidate fits.
 			err = nil
 		}
 		return input, method, err
@@ -127,15 +127,16 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 		return "", "", fmt.Errorf("current request does not fit the receiver: %w", err)
 	}
 	if !h.retryCompacted {
-		input, method, err := render(unseen, directDelivery)
+		input, method, err := render(unseen(), directDelivery)
 		if err == nil {
-			h.directDelivery = true
+			h.retryableDelivery = true
 			return input, method, nil
 		}
 		if !handoffTooLarge(err) {
 			return "", "", err
 		}
 	}
+	h.retryCompacted = true
 	if dst.RequireAccountHome {
 		return "", "", harness.ErrUnverifiedSession
 	}
@@ -154,9 +155,18 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 		h.compacted = items
 	}
 	if h.giverUnavailable {
-		return fitIncoming(ctx, unseen, func(items json.RawMessage) (string, string, error) {
+		if h.incoming == nil || h.incomingAfterSeq != run.History.AfterSeq {
+			items, err := newIncomingHistory(ctx, unseen())
+			if err != nil {
+				return "", "", err
+			}
+			h.incoming, h.incomingAfterSeq = items, run.History.AfterSeq
+		}
+		input, method, err := h.incoming.fit(ctx, func(items json.RawMessage) (string, string, error) {
 			return render(items, "native_context_reduced")
 		})
+		h.retryableDelivery = err == nil && h.incoming.hasHistory()
+		return input, method, err
 	}
 	return render(h.compacted, "native_context_v2")
 }

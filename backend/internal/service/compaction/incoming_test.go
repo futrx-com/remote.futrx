@@ -12,6 +12,14 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
+func fitIncoming(ctx context.Context, rows json.RawMessage, render renderHistory) (string, string, error) {
+	h, err := newIncomingHistory(ctx, rows)
+	if err != nil {
+		return "", "", err
+	}
+	return h.fit(ctx, render)
+}
+
 func TestFitIncomingOmitsOnlyToolResults(t *testing.T) {
 	tests := []struct{ name, rows string }{
 		{"claude", `[{"message":{"content":[{"type":"tool_use","id":"call","name":"Read","input":{"path":"keep"}}]}},{"toolUseResult":{"stdout":"discard"},"message":{"content":[{"type":"text","text":"keep this too"},{"type":"tool_result","tool_use_id":"call","is_error":true,"content":[{"type":"text","text":"discard"}]}]}}]`},
@@ -113,5 +121,20 @@ func TestSplitStagedHistoryKeepsCurrentRequestAndAttachments(t *testing.T) {
 		if err != nil || strings.Contains(got, "remove-this-result") || !strings.Contains(got, "tool output omitted") || !strings.Contains(got, "keep this request") || mixed && !strings.Contains(got, "keep this attachment") {
 			t.Fatalf("mixed=%v: %s (%v)", mixed, got, err)
 		}
+	}
+}
+
+func TestNativeOverflowShrinksTheLastUnicodeExcerptAndTerminates(t *testing.T) {
+	ctx := context.Background()
+	history, err := newIncomingHistory(ctx, json.RawMessage(`[{"role":"user","content":"你好🙂界"}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"你好🙂界", "🙂界", "界", ""} {
+		got, _, err := history.fit(ctx, func(raw json.RawMessage) (string, string, error) { return string(raw), "", nil })
+		if err != nil || history.hasHistory() != (want != "") || (want == "" && got != "") || (want != "" && !strings.Contains(got, `"text":"`+want+`"`)) {
+			t.Fatalf("want %q, got %q: %v", want, got, err)
+		}
+		history.reject()
 	}
 }
