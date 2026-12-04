@@ -10,12 +10,12 @@ import (
 // Config comes from a harness integration. A nil factory means receive-only.
 // Without a known tokenizer, the receiver makes the capacity decision.
 type Config struct {
-	// ImportHistory enables native history writes and compacting an imported
-	// prefix in an isolated receiver thread. Only supporting adapters opt in.
-	ImportHistory  func(context.Context, harness.RunRequest, func(harness.Event)) error
 	IsContextLimit func(harness.Event) bool
 	NewCompactor   func(source harness.RunRequest) Compactor
 	Tokenizer      func(model string) TokenCounter
+
+	// NativeHistoryImport supports injecting context into an isolated thread.
+	NativeHistoryImport bool
 }
 
 type TokenCounter interface{ Count(string) (int, error) }

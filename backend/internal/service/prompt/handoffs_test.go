@@ -51,14 +51,10 @@ func (p *switchingProvider) HistoryInput(h conversation.History, input string) (
 	return harness.PromptWithHistory(h, input)
 }
 func (p *switchingProvider) CompactionConfig() compaction.Config {
-	config := compaction.Config{IsContextLimit: compaction.NativeLimit, NewCompactor: func(source harness.RunRequest) compaction.Compactor {
+	return compaction.Config{NativeHistoryImport: p.id == harness.ProviderCodex, IsContextLimit: compaction.NativeLimit, NewCompactor: func(source harness.RunRequest) compaction.Compactor {
 		p.children++
 		return compaction.NativeSession(p.Run)(source)
 	}}
-	if p.id == harness.ProviderCodex {
-		config.ImportHistory = p.Run
-	}
-	return config
 }
 func (p *switchingProvider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
 	if req.ExportsContext() {
@@ -505,6 +501,41 @@ func TestCodexWireLimitStagesTheWholeHandoffWithoutCompacting(t *testing.T) {
 	got := f.codex.requests[0]
 	if got.Prompt != "continue" || !strings.Contains(got.HistoryPrefix, f.claude.directText) || strings.Contains(got.HistoryPrefix, "continue") {
 		t.Fatal("staged history lost content or duplicated the current question")
+	}
+}
+
+type handoffWindow int
+
+func (w handoffWindow) ContextWindow(context.Context, string, string, harness.ProviderID, string) (int, error) {
+	return int(w), nil
+}
+
+func TestCodexFallbackRequiresGiverQuotaError(t *testing.T) {
+	for _, quota := range []bool{false, true} {
+		f := newHandoffFixture(t)
+		f.service.compactions = compaction.New(compaction.Dependencies{Providers: f.service.harnesses, Windows: handoffWindow(10000)})
+		if err := f.run(t, harness.ProviderClaude, "giver", "first"); err != nil {
+			t.Fatal(err)
+		}
+		f.claude.rejectDirect, f.codex.rejectDirect = true, true
+		f.claude.summaryErr = errors.New("unreadable checkpoint")
+		if quota {
+			f.claude.summaryErr = harness.ErrCompactionQuota
+		}
+		err := f.run(t, harness.ProviderCodex, "receiver", "continue")
+		if !quota {
+			if err == nil || len(f.codex.exports) != 0 {
+				t.Fatal("unrelated giver error triggered receiver compaction")
+			}
+			continue
+		}
+		if err != nil || len(f.claude.exports) != 2 || len(f.codex.exports) != 1 || len(f.codex.requests) != 1 {
+			t.Fatalf("handoff: %v", err)
+		}
+		got := f.codex.requests[0]
+		if got.Prompt != "continue" || !strings.Contains(got.HistoryPrefix, "codex native history") || !strings.Contains(got.HistoryPrefix, "direct export") {
+			t.Fatal("receiver lost the summary or exact suffix")
+		}
 	}
 }
 

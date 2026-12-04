@@ -473,3 +473,21 @@ func TestNativeCheckpointExcludedFromEventReadersButRetainedForMaintenance(t *te
 		})
 	}
 }
+
+func TestFailedStagingKeepsOriginalReceiverCheckpoint(t *testing.T) {
+	s := testStore(t)
+	makeChat(t, s, "aaaa")
+	first := completeNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "old-thread", "old-turn", 10)
+	completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "giver", "source", "source-turn", 20)
+	run := prepareNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "partial-import")
+	if err := s.RecordRunInput(testContext, run.RunReference, harness.StagedContextDelivery); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed", NativeSessionID: "partial-fork"}); err != nil {
+		t.Fatal(err)
+	}
+	retry := prepareNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "retry")
+	if retry.ResumeID != "old-thread" || retry.History.AfterSeq != first || retry.Source == nil || retry.Source.SessionID != "source" {
+		t.Fatalf("retried from a partial import: %+v", retry)
+	}
+}

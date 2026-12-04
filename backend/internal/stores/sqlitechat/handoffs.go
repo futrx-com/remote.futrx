@@ -9,6 +9,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // One entry per provider/account describes only the current branch's resumable
@@ -284,12 +285,12 @@ func (s *Store) FinishRun(ctx context.Context, run chat.RunReference, outcome ch
 	_, err := s.updateRunSession(ctx, run, func(tx *sql.Tx, session *sessionState, tail int64) error {
 		// A failed export never contacted the receiver. Preserve its safe bookmark,
 		// or let a new branch inherit its checkpoint again on retry.
-		if session.State == "pending" && session.BeforeHandoff != "" && session.DeliveryMethod == "" {
+		if session.State == "pending" && session.BeforeHandoff != "" && (session.DeliveryMethod == "" || session.DeliveryMethod == harness.StagedContextDelivery) {
 			if session.ForkFromSessionID != "" {
 				*session = sessionState{}
 			} else {
 				session.State = session.BeforeHandoff
-				session.BeforeHandoff, session.RunID = "", ""
+				session.BeforeHandoff, session.RunID, session.DeliveryMethod = "", "", ""
 			}
 			return nil
 		}

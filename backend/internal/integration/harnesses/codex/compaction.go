@@ -10,10 +10,10 @@ import (
 
 func (p *Provider) CompactionConfig() compaction.Config {
 	return compaction.Config{
-		ImportHistory:  p.Run,
-		IsContextLimit: compaction.NativeLimit,
-		NewCompactor:   compaction.NativeSession(p.Run),
-		Tokenizer:      modelTokenizer,
+		NativeHistoryImport: true,
+		IsContextLimit:      compaction.NativeLimit,
+		NewCompactor:        compaction.NativeSession(p.Run),
+		Tokenizer:           modelTokenizer,
 	}
 }
 

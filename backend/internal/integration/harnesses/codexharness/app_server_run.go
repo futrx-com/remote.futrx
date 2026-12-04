@@ -44,7 +44,6 @@ type appServerRun struct {
 	requestHandler     *appServerRequestHandler
 	rollout            *exportRollout
 	threadID           string
-	pendingHistory     string
 	turnID             string
 	cancelRequested    bool
 	interruptSent      bool
@@ -85,7 +84,6 @@ func newAppServerRun(
 	return &appServerRun{
 		ctx:                ctx,
 		req:                req,
-		pendingHistory:     req.HistoryPrefix,
 		providerLabel:      providerLabel,
 		emit:               emit,
 		process:            newAppServerProcess(cmd, req.Provider, providerLabel, req.ConversationID),
@@ -472,7 +470,7 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 			return
 		}
 		run.threadID = result.Thread.ID
-		if run.req.HistoryPrefix != "" && run.threadID == run.req.ResumeID {
+		if run.req.HistoryPrefix != "" && run.req.NativeCheckpoint == "" && run.threadID == run.req.ResumeID {
 			run.protocolErr = fmt.Errorf("history import requires an isolated receiver thread")
 			return
 		}
@@ -503,7 +501,7 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 	case appServerCheckpointRequestID:
 		run.protocolErr = run.handleForkCheckpoint(resultJSON)
 	case appServerInjectRequestID:
-		run.protocolErr = run.startThreadTurn()
+		run.protocolErr = run.startAfterImport()
 
 	case appServerTurnRequestID:
 		var result struct {

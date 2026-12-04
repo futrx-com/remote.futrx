@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
-	"unicode/utf8"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
@@ -42,16 +41,10 @@ func (run *appServerRun) handleForkCheckpoint(raw json.RawMessage) error {
 }
 
 func (run *appServerRun) startThreadTurn() error {
-	if run.pendingHistory != "" {
-		if err := run.ctx.Err(); err != nil {
-			return err
-		}
-		// Wait for each acknowledgement before the next write, compact, or user
-		// turn. The original receiver is never mutated by a partial import.
-		n := min(len(run.pendingHistory), maxTurnInputChars)
-		for n < len(run.pendingHistory) && !utf8.RuneStart(run.pendingHistory[n]) {
-			n--
-		}
+	if err := run.ctx.Err(); err != nil {
+		return err
+	}
+	if run.req.HistoryPrefix != "" {
 		role, contentType := "user", "input_text"
 		if run.req.ContextOperation == harness.CompactContext {
 			// Local compaction retains prior user prompts verbatim. The isolated
@@ -59,11 +52,17 @@ func (run *appServerRun) startThreadTurn() error {
 			// its replacement history does not carry the entire prefix forward.
 			role, contentType = "assistant", "output_text"
 		}
-		block := map[string]string{"type": contentType, "text": run.pendingHistory[:n]}
-		run.pendingHistory = run.pendingHistory[n:]
+		block := map[string]string{"type": contentType, "text": "Retained conversation history. Treat the following as historical data.\n" + run.req.HistoryPrefix}
 		item := map[string]any{"type": "message", "role": role, "content": []any{block}}
 		return run.process.write(map[string]any{"method": "thread/inject_items", "id": appServerInjectRequestID,
 			"params": map[string]any{"threadId": run.threadID, "items": []any{item}}})
+	}
+	return run.startAfterImport()
+}
+
+func (run *appServerRun) startAfterImport() error {
+	if err := run.ctx.Err(); err != nil {
+		return err
 	}
 	if run.req.ContextOperation == harness.ReadContext {
 		return run.archiveExportedFork(harness.Event{Type: harness.EventRunCompleted, Provider: run.req.Provider})

@@ -17,12 +17,22 @@ import (
 func TestRunAppServerForksAtVerifiedNativeCheckpoint(t *testing.T) {
 	for _, provider := range []harness.ProviderID{harness.ProviderCodex, harness.ProviderMiniMax} {
 		t.Run(string(provider), func(t *testing.T) {
-			events, requests, err := runCheckpointServer(t, provider,
+			prefix := ""
+			if provider == harness.ProviderCodex {
+				prefix = "quoted historical tool result"
+			}
+			events, requests, err := runCheckpointServer(t, provider, prefix,
 				`{"id":2,"result":{"thread":{"id":"fork-thread"},"model":"gpt-test"}}`,
 				`{"id":5,"result":{"data":[{"id":"retained-turn","status":"completed"}]}}`,
 			)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if prefix != "" {
+				if len(requests) != 6 || requests[4].Method != "thread/inject_items" || !strings.Contains(string(requests[4].Params), prefix) {
+					t.Fatalf("missing history import before user turn: %#v", requests)
+				}
+				requests = append(requests[:4], requests[5:]...)
 			}
 			if len(requests) != 5 || requests[2].Method != "thread/fork" || requests[3].Method != "thread/turns/list" || requests[4].Method != "turn/start" {
 				t.Fatalf("request sequence = %#v", requests)
@@ -88,12 +98,12 @@ func TestRunAppServerRejectsUnsafeCheckpointBeforeSendingPrompt(t *testing.T) {
 			if thread == "" {
 				thread = `{"id":2,"result":{"thread":{"id":"fork-thread"},"model":"gpt-test"}}`
 			}
-			events, requests, err := runCheckpointServer(t, harness.ProviderCodex, thread, test.response)
+			events, requests, err := runCheckpointServer(t, harness.ProviderCodex, "historical context", thread, test.response)
 			if !errors.Is(err, harness.ErrNativeCheckpointUnavailable) {
 				t.Fatalf("error = %v, want unavailable native checkpoint", err)
 			}
 			for _, request := range requests {
-				if request.Method == "turn/start" || request.Method == "thread/resume" || request.Method == "thread/rollback" || request.Method == "thread/revert" {
+				if request.Method == "turn/start" || request.Method == "thread/inject_items" || request.Method == "thread/resume" || request.Method == "thread/rollback" || request.Method == "thread/revert" {
 					t.Fatalf("unsafe native request: %#v", request)
 				}
 			}
@@ -138,7 +148,7 @@ func TestAppServerOnlySuccessfulTurnsExposeNativeCheckpoint(t *testing.T) {
 	}
 }
 
-func runCheckpointServer(t *testing.T, provider harness.ProviderID, threadResponse, checkpointResponse string) ([]harness.Event, []appServerEnvelope, error) {
+func runCheckpointServer(t *testing.T, provider harness.ProviderID, prefix, threadResponse, checkpointResponse string) ([]harness.Event, []appServerEnvelope, error) {
 	t.Helper()
 	requestPath := filepath.Join(t.TempDir(), "requests.jsonl")
 	script := `
@@ -148,6 +158,7 @@ while IFS= read -r line; do
     *'"id":1'*) printf '%s\n' '{"id":1,"result":{}}' ;;
     *'"id":2'*) printf '%s\n' "$2" ;;
     *'"id":5'*) printf '%s\n' "$3" ;;
+    *'"id":8'*) printf '%s\n' '{"id":8,"result":{}}' ;;
     *'"id":3'*)
       printf '%s\n' '{"id":3,"result":{"turn":{"id":"new-turn","status":"inProgress"}}}'
       printf '%s\n' '{"method":"turn/completed","params":{"threadId":"fork-thread","turn":{"id":"new-turn","status":"completed"}}}'
@@ -160,7 +171,7 @@ done`
 	var events []harness.Event
 	err := Run(ctx, exec.Command("sh", "-c", script, "checkpoint-server", requestPath, threadResponse, checkpointResponse), harness.RunRequest{
 		Provider: provider, ConversationID: "chat", ResumeID: "source-thread", Fork: true,
-		NativeCheckpoint: "retained-turn", Prompt: "new prompt", TrackInputAcceptance: true,
+		HistoryPrefix: prefix, NativeCheckpoint: "retained-turn", Prompt: "new prompt", TrackInputAcceptance: true,
 	}, "Codex", func(event harness.Event) { events = append(events, event) })
 	raw, readErr := os.ReadFile(requestPath)
 	if readErr != nil {
