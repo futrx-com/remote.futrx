@@ -59,6 +59,68 @@ func TestFitIncomingKeepsLargestNewestSuffixOfWholeToolGroups(t *testing.T) {
 	}
 }
 
+func TestLargeHandoffSelectsNewestHistory(t *testing.T) {
+	const groups = 717
+	type record struct {
+		Index   int    `json:"index"`
+		Role    string `json:"role"`
+		Content string `json:"content"`
+	}
+	for _, tc := range []struct {
+		name          string
+		hasToolOutput bool
+		canMeasure    bool
+		fits          int
+		wantAttempts  []int
+	}{
+		{"receiver rejects until one group fits", true, false, 1, []int{717, 359, 180, 90, 45, 23, 12, 6, 3, 2, 1}},
+		{"unchanged full input already rejected", false, false, 100, []int{359, 180, 90}},
+		{"local count selects the cutoff before delivery", false, true, 650, []int{650}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rows := make([]record, groups)
+			for i := range rows {
+				rows[i] = record{Index: i, Role: "user", Content: "message"}
+			}
+			if tc.hasToolOutput {
+				rows[0].Role = "tool"
+			}
+			raw, err := json.Marshal(rows)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx := context.Background()
+			history, err := newIncomingHistory(ctx, raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, want := range tc.wantAttempts {
+				var candidate []record
+				_, _, err := history.fit(ctx, func(raw json.RawMessage) (string, string, error) {
+					if err := json.Unmarshal(raw, &candidate); err != nil {
+						return "", "", err
+					}
+					if tc.canMeasure && len(candidate) > tc.fits {
+						return "", "", harness.ErrContextLimit
+					}
+					return "", "", nil
+				})
+				if err != nil || len(candidate) != want {
+					t.Fatalf("attempt %d: got %d groups, want %d: %v", i+1, len(candidate), want, err)
+				}
+				for j, row := range candidate {
+					if row.Index != groups-want+j {
+						t.Fatalf("attempt %d did not preserve the newest groups in order", i+1)
+					}
+				}
+				if len(candidate) > tc.fits {
+					history.reject()
+				}
+			}
+		})
+	}
+}
+
 func TestFitIncomingPreservesRenderErrors(t *testing.T) {
 	problem := errors.New("unavailable receiver")
 	var calls []string

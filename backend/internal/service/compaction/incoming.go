@@ -17,12 +17,13 @@ func handoffTooLarge(err error) bool {
 // incomingHistory belongs to one handoff. Retain the reduced rows across native
 // rejections so a retry only needs to marshal the remaining suffix.
 type incomingHistory struct {
-	rows         []json.RawMessage
-	starts       []int
-	group        int
-	excerptStart int
-	newestText   string
-	newestRole   string
+	rows          []json.RawMessage
+	starts        []int
+	group         int
+	omittedOutput bool
+	excerptStart  int
+	newestText    string
+	newestRole    string
 }
 
 func newIncomingHistory(ctx context.Context, items json.RawMessage) (*incomingHistory, error) {
@@ -38,7 +39,6 @@ func newIncomingHistory(ctx context.Context, items json.RawMessage) (*incomingHi
 	// result must not bind every later turn into one untrimmable group.
 	calls := map[string]int{}
 	spans := make([]int, len(rows)+1)
-	changed := false
 	for i, row := range rows {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -54,7 +54,7 @@ func newIncomingHistory(ctx context.Context, items json.RawMessage) (*incomingHi
 			if err != nil {
 				return nil, err
 			}
-			changed = true
+			h.omittedOutput = true
 		}
 		for _, id := range links.calls {
 			if id != "" {
@@ -78,10 +78,6 @@ func newIncomingHistory(ctx context.Context, items json.RawMessage) (*incomingHi
 		}
 	}
 	h.starts = starts
-	if !changed {
-		// The full, unchanged candidate has already been rejected.
-		h.group = 1
-	}
 	h.newestRole, h.newestText = lastMessageText(rows[len(rows)-1])
 	return h, nil
 }
@@ -103,9 +99,13 @@ func (h *incomingHistory) fit(ctx context.Context, render renderHistory) (string
 		}
 		return render(candidate)
 	}
-	// With no preflight count, send the longest remaining candidate first.
-	// Only a real receiver rejection advances past it.
 	input, method, err := try(h.group)
+	if err == nil && h.group == 0 && !h.omittedOutput {
+		// This is the original rejected input. If the local check cannot
+		// detect that overflow, halve it before the next receiver run.
+		h.reject()
+		return h.fit(ctx, render)
+	}
 	if !handoffTooLarge(err) {
 		return input, method, err
 	}
@@ -118,7 +118,10 @@ func (h *incomingHistory) hasHistory() bool {
 
 func (h *incomingHistory) reject() {
 	if h.group < len(h.starts) {
-		h.group++
+		// A successful native delivery starts the user's turn. Keep the
+		// newest half after a rejection and stop at the first acceptance.
+		remaining := len(h.starts) - h.group
+		h.group += max(1, remaining/2)
 		return
 	}
 	// A single message still overflows. Shorten its labelled excerpt on
