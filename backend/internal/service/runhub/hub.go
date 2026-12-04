@@ -17,6 +17,7 @@ type EventStore interface {
 
 type Hub struct {
 	store             EventStore
+	streamStore       servicechat.StreamEventAppender
 	mu                sync.Mutex
 	rooms             map[servicechat.ID]*room
 	runningSubscriber func(servicechat.ID, bool)
@@ -30,6 +31,11 @@ type room struct {
 	running        *runState
 	nextRun        uint64
 	persistenceErr error
+
+	// Guarded by emitMu. Only consecutive text and reasoning events can wait.
+	pending         []servicechat.Event
+	flushTimer      *time.Timer
+	lastStreamWrite time.Time
 }
 
 type runState struct {
@@ -39,7 +45,11 @@ type runState struct {
 	cancelRequested bool
 }
 
-const subscriptionLiveBuffer = 4096
+const (
+	subscriptionLiveBuffer = 4096
+	streamBatchInterval    = 16 * time.Millisecond
+	streamBatchSize        = 32
+)
 
 type Subscription struct {
 	room   *room
@@ -49,9 +59,11 @@ type Subscription struct {
 }
 
 func New(store EventStore) *Hub {
+	streamStore, _ := store.(servicechat.StreamEventAppender)
 	return &Hub{
-		store: store,
-		rooms: map[servicechat.ID]*room{},
+		store:       store,
+		streamStore: streamStore,
+		rooms:       map[servicechat.ID]*room{},
 	}
 }
 
@@ -172,36 +184,87 @@ func (h *Hub) Emit(chatID servicechat.ID, ev servicechat.Event) {
 	r.emitMu.Lock()
 	defer r.emitMu.Unlock()
 	r.mu.Lock()
-	failed := r.persistenceErr != nil
+	running, failed := r.running != nil, r.persistenceErr != nil
 	r.mu.Unlock()
 	if failed {
 		return
 	}
-	stored := ev
-	if h.store != nil {
-		next, err := h.store.AppendEvent(context.Background(), chatID, ev)
-		if err != nil {
-			log.Printf("chat %s append: %v", chatID, err)
-			r.mu.Lock()
-			r.persistenceErr = err
-			r.broadcastLocked(servicechat.Event{T: time.Now().UnixMilli(), Type: "error", Message: "Conversation could not be saved. The run was stopped."})
-			r.mu.Unlock()
-			h.CancelRun(chatID)
+	if running && h.streamStore != nil && (ev.Type == "assistant_text" || ev.Type == "thinking") {
+		r.pending = append(r.pending, ev)
+		// Send the first chunk immediately. Share one durable commit for
+		// chunks that arrive within the next display frame.
+		wait := time.Until(r.lastStreamWrite.Add(streamBatchInterval))
+		if wait > 0 && len(r.pending) < streamBatchSize {
+			if r.flushTimer == nil {
+				r.flushTimer = time.AfterFunc(wait, func() {
+					r.emitMu.Lock()
+					defer r.emitMu.Unlock()
+					h.flushStream(chatID, r)
+				})
+			}
 			return
-		} else {
-			stored = next
+		}
+		h.flushStream(chatID, r)
+		return
+	}
+	if !h.flushStream(chatID, r) {
+		return
+	}
+	r.lastStreamWrite = time.Time{}
+	if h.store != nil {
+		var err error
+		ev, err = h.store.AppendEvent(context.Background(), chatID, ev)
+		if err != nil {
+			h.appendFailed(chatID, r, err)
+			return
 		}
 	}
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.broadcastLocked(stored)
+	r.broadcastLocked(ev)
+}
+
+// Caller holds emitMu, including across the commit and its broadcast.
+func (h *Hub) flushStream(id servicechat.ID, r *room) bool {
+	if len(r.pending) == 0 {
+		return true
+	}
+	if r.flushTimer != nil {
+		r.flushTimer.Stop()
+		r.flushTimer = nil
+	}
+	events := r.pending
+	r.pending = nil
+	if err := h.streamStore.AppendStreamEvents(context.Background(), id, events); err != nil {
+		h.appendFailed(id, r, err)
+		return false
+	}
+	r.lastStreamWrite = time.Now()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, ev := range events {
+		r.broadcastLocked(ev)
+	}
+	return true
+}
+
+func (h *Hub) appendFailed(id servicechat.ID, r *room, err error) {
+	log.Printf("chat %s append: %v", id, err)
+	r.mu.Lock()
+	r.persistenceErr = err
+	r.broadcastLocked(servicechat.Event{T: time.Now().UnixMilli(), Type: "error", Message: "Conversation could not be saved. The run was stopped."})
+	r.mu.Unlock()
+	h.CancelRun(id)
 }
 
 // PersistenceError prevents a caller from advancing a session bookmark after
 // any event in the run failed to commit. StartRun resets it for a new attempt.
 func (h *Hub) PersistenceError(chatID servicechat.ID) error {
 	r := h.room(chatID)
+	r.emitMu.Lock()
+	defer r.emitMu.Unlock()
+	h.flushStream(chatID, r)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.persistenceErr
@@ -289,6 +352,9 @@ func (h *Hub) FinishRun(chatID servicechat.ID, runID uint64) {
 	r := h.room(chatID)
 	r.lifecycleMu.Lock()
 	defer r.lifecycleMu.Unlock()
+	r.emitMu.Lock()
+	h.flushStream(chatID, r)
+	r.lastStreamWrite = time.Time{}
 	r.mu.Lock()
 	changed := false
 	if r.running != nil && r.running.id == runID {
@@ -297,6 +363,7 @@ func (h *Hub) FinishRun(chatID servicechat.ID, runID uint64) {
 		changed = true
 	}
 	r.mu.Unlock()
+	r.emitMu.Unlock()
 	if changed {
 		h.publishRunning(chatID, false)
 	}

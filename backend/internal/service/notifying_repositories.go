@@ -85,6 +85,16 @@ func (r notifyingChatRepository) AppendCopiedEvent(
 	return r.appendEvent(ctx, id, ev, false)
 }
 
+func (r notifyingChatRepository) AppendStreamEvents(ctx context.Context, id servicechat.ID, events []servicechat.Event) error {
+	if err := r.Repository.AppendStreamEvents(ctx, id, events); err != nil {
+		return err
+	}
+	for _, ev := range events {
+		r.push.ChatEvent(id, ev)
+	}
+	return nil
+}
+
 func (r notifyingChatRepository) appendEvent(
 	ctx context.Context,
 	id servicechat.ID,
