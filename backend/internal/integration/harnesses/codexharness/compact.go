@@ -46,10 +46,12 @@ func (run *appServerRun) archiveExportedFork(event harness.Event) error {
 	if run.req.ContextOperation == harness.ReadContext {
 		operation = "snapshot"
 	}
-	items, err := run.rollout.read(run.ctx, run.threadID, operation)
-	run.rollout.exportErr = err
-	if err == nil {
-		run.emit(harness.Event{Type: harness.EventNativeContext, Data: []byte(items), Provider: run.req.Provider})
+	if event.Type == harness.EventRunCompleted {
+		items, err := run.rollout.read(run.ctx, run.threadID, operation)
+		run.rollout.exportErr = err
+		if err == nil {
+			run.emit(harness.Event{Type: harness.EventNativeContext, Data: []byte(items), Provider: run.req.Provider, SessionID: run.threadID})
+		}
 	}
 	// Keep stdin open until the server acknowledges the archive. Closing it
 	// after the compacted turn can abandon cleanup before the fork is moved.

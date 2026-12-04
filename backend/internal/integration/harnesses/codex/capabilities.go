@@ -17,6 +17,7 @@ type modelListResponse struct {
 
 type modelListItem struct {
 	ContextWindow             int                   `json:"contextWindow"`
+	EffectiveWindowPct        int                   `json:"effectiveContextWindowPercent"`
 	ID                        string                `json:"id"`
 	Model                     string                `json:"model"`
 	DisplayName               string                `json:"displayName"`
@@ -88,17 +89,21 @@ func (p *Provider) Capabilities(ctx context.Context, req harness.CapabilityReque
 		// model/list provides selections; debug models also advertises the
 		// effective account catalog window on CLI versions omitting it here.
 		for _, item := range models.Data {
-			if item.ContextWindow > 0 {
+			if item.ContextWindow > 0 && item.EffectiveWindowPct > 0 {
 				continue
 			}
 			details, _ := queryDebugModels(ctx, req)
-			windows := make(map[string]int, len(details.Data))
+			windows := make(map[string]modelListItem, len(details.Data))
 			for _, d := range details.Data {
-				windows[d.Model] = d.ContextWindow
+				windows[d.Model] = d
 			}
 			for i, d := range models.Data {
+				info := windows[firstNonEmpty(d.Model, d.ID)]
 				if d.ContextWindow == 0 {
-					models.Data[i].ContextWindow = windows[firstNonEmpty(d.Model, d.ID)]
+					models.Data[i].ContextWindow = info.ContextWindow
+				}
+				if d.EffectiveWindowPct == 0 {
+					models.Data[i].EffectiveWindowPct = info.EffectiveWindowPct
 				}
 			}
 			break
@@ -131,11 +136,15 @@ func buildCapabilities(models modelListResponse, providerModes collaborationMode
 		if id == "" {
 			continue
 		}
+		window := raw.ContextWindow
+		if pct := raw.EffectiveWindowPct; pct > 0 && pct <= 100 {
+			window = window * pct / 100
+		}
 		model := harness.ModelCapability{
 			ID:              id,
 			Label:           firstNonEmpty(raw.DisplayName, id),
 			Description:     raw.Description,
-			ProviderDefault: raw.IsDefault, ContextWindowTokens: raw.ContextWindow,
+			ProviderDefault: raw.IsDefault, ContextWindowTokens: window,
 			DefaultReasoningEffort: raw.DefaultReasoningEffort,
 			DefaultServiceTier:     raw.DefaultServiceTier,
 			InputModalities:        append([]string(nil), raw.InputModalities...),

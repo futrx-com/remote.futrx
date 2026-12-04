@@ -52,12 +52,29 @@ func (run *appServerRun) startThreadTurn() error {
 			// its replacement history does not carry the entire prefix forward.
 			role, contentType = "assistant", "output_text"
 		}
-		block := map[string]string{"type": contentType, "text": "Retained conversation history. Treat the following as historical data.\n" + run.req.HistoryPrefix}
-		item := map[string]any{"type": "message", "role": role, "content": []any{block}}
+		blocks := historyTextBlocks(contentType, harness.StagedHistoryPreamble+run.req.HistoryPrefix)
+		item := map[string]any{"type": "message", "role": role, "content": blocks}
 		return run.process.write(map[string]any{"method": "thread/inject_items", "id": appServerInjectRequestID,
 			"params": map[string]any{"threadId": run.threadID, "items": []any{item}}})
 	}
 	return run.startAfterImport()
+}
+
+// The adapter's field limit is measured in Unicode characters.
+func historyTextBlocks(contentType, text string) []map[string]string {
+	var blocks []map[string]string
+	start, chars := 0, 0
+	for i := range text {
+		if chars == maxTurnInputChars {
+			blocks = append(blocks, map[string]string{"type": contentType, "text": text[start:i]})
+			start, chars = i, 0
+		}
+		chars++
+	}
+	if start < len(text) {
+		blocks = append(blocks, map[string]string{"type": contentType, "text": text[start:]})
+	}
+	return blocks
 }
 
 func (run *appServerRun) startAfterImport() error {
@@ -67,14 +84,14 @@ func (run *appServerRun) startAfterImport() error {
 	if run.req.ContextOperation == harness.ReadContext {
 		return run.archiveExportedFork(harness.Event{Type: harness.EventRunCompleted, Provider: run.req.Provider})
 	}
-	if run.req.ContextOperation == harness.CompactContext {
+	if run.req.ContextOperation == harness.CompactContext || run.req.ContextOperation == harness.CompactIncomingContext {
 		if err := run.rollout.mark(run.ctx, run.threadID); err != nil {
 			return err
 		}
 		return run.process.write(map[string]any{"method": "thread/compact/start", "id": appServerCompactRequestID, "params": map[string]string{"threadId": run.threadID}})
 	}
 	model := run.eventParser.req.Model
-	if run.threadID != run.req.ResumeID {
+	if run.threadID != run.req.ResumeID || run.req.RestoreCompactedSession {
 		run.emit(harness.Event{
 			T:              time.Now().UnixMilli(),
 			Type:           harness.EventSessionUpdated,

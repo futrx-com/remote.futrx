@@ -2,6 +2,7 @@ package compaction
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -18,6 +19,10 @@ type wordCounter struct{}
 
 func (wordCounter) Count(s string) (int, error) { return len(strings.Fields(s)), nil }
 
+type brokenCounter struct{}
+
+func (brokenCounter) Count(string) (int, error) { return 0, errors.New("encoder failed") }
+
 func TestReceiverCapacityUsesSelectedWindowAndOccupancy(t *testing.T) {
 	s := Service{deps: Dependencies{Windows: testModelWindow(100)}}
 	cfg := Config{Tokenizer: func(model string) TokenCounter {
@@ -32,12 +37,22 @@ func TestReceiverCapacityUsesSelectedWindowAndOccupancy(t *testing.T) {
 		occupied int64
 		full     bool
 	}{{"empty", 0, false}, {"exact fit", 99, false}, {"full", 100, true}} {
-		if got := s.capacity(context.Background(), req, cfg).exceeds(c.occupied, "word"); got != c.full {
-			t.Errorf("%s: overflow=%v", c.name, got)
+		err := s.capacity(context.Background(), req, cfg).check(c.occupied, "word")
+		if c.full && !errors.Is(err, harness.ErrContextLimit) || !c.full && err != nil {
+			t.Errorf("%s: %v", c.name, err)
 		}
 	}
 	req.Model = "unreported"
-	if s.capacity(context.Background(), req, cfg).exceeds(100, "word") {
-		t.Fatal("unknown tokenizer triggered compaction")
+	for _, capacity := range []receiverCapacity{s.capacity(context.Background(), req, cfg), {window: 100, codec: brokenCounter{}}, {codec: wordCounter{}}} {
+		if err := capacity.check(0, "a"); !errors.Is(err, errUnmeasured) {
+			t.Fatalf("unmeasured input: %v", err)
+		}
+	}
+	oneToken := receiverCapacity{window: 1, codec: wordCounter{}}
+	if err := oneToken.check(0, strings.Repeat("🙂", 100)); err != nil {
+		t.Fatalf("one multibyte token: %v", err)
+	}
+	if err := oneToken.check(0, "foo", "bar"); !errors.Is(err, harness.ErrContextLimit) {
+		t.Fatalf("two separate fields: %v", err)
 	}
 }

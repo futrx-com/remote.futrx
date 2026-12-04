@@ -11,6 +11,7 @@ import (
 func (p *Provider) CompactionConfig() compaction.Config {
 	return compaction.Config{
 		NativeHistoryImport: true,
+		ProbeIncoming:       p.Run,
 		IsContextLimit:      compaction.NativeLimit,
 		NewCompactor:        compaction.NativeSession(p.Run),
 		Tokenizer:           modelTokenizer,

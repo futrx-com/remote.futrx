@@ -82,7 +82,7 @@ func TestAppServerTurnNormalizesExecutionPolicies(t *testing.T) {
 
 func TestAppServerResumesThread(t *testing.T) {
 	request := buildAppServerThreadRequest(harness.RunRequest{ResumeID: "thread-123"})
-	if request.Method != "thread/resume" || request.Params.ThreadID != "thread-123" {
+	if request.Method != "thread/resume" || request.Params.ThreadID != "thread-123" || !request.Params.ExcludeTurns {
 		t.Fatalf("thread request = %#v", request)
 	}
 }
@@ -137,7 +137,7 @@ func TestNativeDefaultTurnUsesProviderInstructions(t *testing.T) {
 
 func TestForkUsesNativeThreadFork(t *testing.T) {
 	request := buildAppServerThreadRequest(harness.RunRequest{ResumeID: "thread-123", Fork: true})
-	if request.Method != "thread/fork" || request.Params.ThreadID != "thread-123" {
+	if request.Method != "thread/fork" || request.Params.ThreadID != "thread-123" || !request.Params.ExcludeTurns {
 		t.Fatalf("thread request = %#v", request)
 	}
 }

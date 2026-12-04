@@ -26,7 +26,7 @@ func TestModelCatalogDiscoversLanguageModelsFromMiniMax(t *testing.T) {
 		_, _ = w.Write([]byte(`{
 			"object":"list",
 			"data":[
-				{"id":"MiniMax-M3","object":"model"},
+				{"id":"MiniMax-M3","context_window":350000,"object":"model"},
 				{"id":"MiniMax-M2.7","object":"model"},
 				{"id":"MiniMax-M2.7","object":"model"},
 				{"id":"MiniMax-Speech-02-HD","object":"model"},
@@ -43,7 +43,7 @@ func TestModelCatalogDiscoversLanguageModelsFromMiniMax(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"MiniMax-M3", "MiniMax-M2.7", "MiniMax-M4/future"}
+	want := []catalogModel{{ID: "MiniMax-M3", ContextWindow: 350000}, {ID: "MiniMax-M2.7"}, {ID: "MiniMax-M4/future"}}
 	if !reflect.DeepEqual(models, want) {
 		t.Fatalf("models = %#v, want %#v", models, want)
 	}

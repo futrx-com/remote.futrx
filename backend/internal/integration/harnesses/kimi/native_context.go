@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -86,7 +87,7 @@ func exportKimiContext(ctx context.Context, t harnessruntime.Target, binary stri
 			return nil, err
 		}
 		if prompt.StopReason != "end_turn" || !strings.HasPrefix(receipt, "Context compaction started") {
-			return nil, errors.New("Kimi did not start manual compaction")
+			return nil, fmt.Errorf("%w: Kimi did not start manual compaction", harness.ErrCompactionUnavailable)
 		}
 		follow, cancel := context.WithCancel(ctx)
 		defer cancel()
@@ -107,7 +108,7 @@ func exportKimiContext(ctx context.Context, t harnessruntime.Target, binary stri
 			}
 			switch event.Type {
 			case "full_compaction.cancel":
-				return false, errors.New("Kimi cancelled native compaction")
+				return false, fmt.Errorf("%w: Kimi cancelled native compaction", harness.ErrCompactionUnavailable)
 			case "context.apply_compaction":
 				applied = event.Time
 			case "full_compaction.complete":
