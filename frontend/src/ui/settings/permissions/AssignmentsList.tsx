@@ -1,11 +1,11 @@
 import type { ProjectMeta } from "@/models/project.ts";
 import type { RbacAssignment, RbacAssignmentInput, RbacAssignmentTarget, RbacDefinition } from "@/models/rbac.ts";
 import { useConfirm } from "@/state/context/ConfirmContext.ts";
-import { X } from "@/ui/primitives/icons.tsx";
 import { AddAssignmentForm } from "@/ui/settings/permissions/AddAssignmentForm.tsx";
 import { PERMISSIONS_EMPTY_COPY } from "@/config/constants/permissions.ts";
 import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 import { EffectBadge, PermissionsRow, PermissionsSection, ScopeBadge } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
+import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
 
 export function AssignmentsList({
   assignments,
@@ -62,15 +62,11 @@ export function AssignmentsList({
             <EffectBadge effect={assignment.effect} />
             <ScopeBadge scope={assignment.scope} />
             <div class="ml-auto flex items-center gap-1">
-              <button
-                type="button"
+              <RemoveButton
                 onClick={() => void remove(assignment)}
-                class="h-7 w-7 rounded text-ink-300 hover:text-accent-red hover:bg-tint-strong grid place-items-center disabled:opacity-50"
-                aria-label="Remove assignment"
+                label="Remove assignment"
                 title="Remove"
-              >
-                <X class="w-3.5 h-3.5" />
-              </button>
+              />
             </div>
           </PermissionsRow>
         ))

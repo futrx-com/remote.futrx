@@ -1,8 +1,9 @@
 import type { MediaViewerItem } from "@/models/files.ts";
 import { useMediaViewer } from "@/state/hooks/chat/useMediaViewer.ts";
 import { useDismissShortcut } from "@/state/hooks/shared/useDismissShortcut.ts";
-import { Download, ExternalLink, X } from "@/ui/primitives/icons.tsx";
+import { Download, ExternalLink } from "@/ui/primitives/icons.tsx";
 import { SafeArea } from "@/ui/primitives/SafeArea.tsx";
+import { CloseButton } from "@/ui/primitives/CloseButton.tsx";
 
 // Full-screen host for the in-app media viewer. Mounted once per chat view;
 // renders whatever mediaViewerStore currently holds. The SafeArea root keeps
@@ -49,15 +50,13 @@ export function MediaViewerOverlay() {
         >
           <Download class="w-4 h-4" />
         </a>
-        <button
-          type="button"
+        <CloseButton
           onClick={() => close()}
-          class="h-9 w-9 rounded-md bg-tint hover:bg-tint-strong border border-line text-ink-200 grid place-items-center"
           title="Close viewer"
-          aria-label="Close media viewer"
-        >
-          <X class="w-4 h-4" />
-        </button>
+          label="Close media viewer"
+          size="lg"
+          tone="framed"
+        />
       </header>
 
       <div class="flex-1 min-h-0 grid place-items-center p-4">

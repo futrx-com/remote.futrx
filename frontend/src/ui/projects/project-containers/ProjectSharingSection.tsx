@@ -1,8 +1,9 @@
 import { useState } from "preact/hooks";
 import type { AccessRecord } from "@/models/project.ts";
 import { useConfirm } from "@/state/context/ConfirmContext.ts";
-import { AlertCircle, X } from "@/ui/primitives/icons.tsx";
+import { AlertCircle } from "@/ui/primitives/icons.tsx";
 import { Empty, Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
+import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
 
 export function ProjectSharingSection({
   record,
@@ -147,16 +148,13 @@ function MemberRow({
         <span class="text-[12.5px] text-ink-50 truncate" title={email}>
           {email}
         </span>
-        <button
-          type="button"
+        <RemoveButton
           onClick={remove}
           disabled={busy}
-          class="h-7 w-7 ml-auto rounded text-ink-300 hover:text-accent-red hover:bg-tint-strong grid place-items-center disabled:opacity-50"
-          aria-label={`Remove ${email}`}
+          label={`Remove ${email}`}
           title="Remove member"
-        >
-          <X class="w-3.5 h-3.5" />
-        </button>
+          class="ml-auto"
+        />
       </div>
       {err && <div class="text-[11.5px] text-accent-red">{err}</div>}
     </div>

@@ -6,14 +6,8 @@ import { AppIcon } from "@/ui/applications/AppIcon.tsx";
 import { ApplicationEmptyState } from "@/ui/applications/ApplicationEmptyState.tsx";
 import { hasPortBinding } from "@/ui/applications/applicationPresentation.ts";
 import { ApplicationInstallRunCard } from "@/ui/applications/ApplicationInstallRunCard.tsx";
-import {
-  Check,
-  Loader,
-  Plus,
-  RotateCcw,
-  Server,
-  X,
-} from "@/ui/primitives/icons.tsx";
+import { Check, Loader, Plus, RotateCcw, Server } from "@/ui/primitives/icons.tsx";
+import { CloseButton } from "@/ui/primitives/CloseButton.tsx";
 
 export function CatalogGrid({
   applications,
@@ -175,14 +169,10 @@ function InstallDialog({
         <div class="flex-none flex items-center gap-2 px-4 pt-4 pb-3">
           <Server class="w-4 h-4 text-ink-200" />
           <h3 class="text-[14px] font-semibold text-ink-50">Install {application.name}</h3>
-          <button
-            type="button"
+          <CloseButton
             onClick={onClose}
-            class="ml-auto h-7 w-7 rounded text-ink-300 hover:text-ink-100 hover:bg-white/[0.08] grid place-items-center"
-            aria-label="Close"
-          >
-            <X class="w-4 h-4" />
-          </button>
+            class="ml-auto"
+          />
         </div>
 
         <div class="flex-1 min-h-0 min-w-0 overflow-y-auto touch-scroll px-4 pb-3 space-y-3">

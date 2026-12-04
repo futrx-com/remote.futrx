@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { DirtyWorkingTreeError, type GitHistoryCommit, type GitHistoryRepo } from "@/models/history.ts";
 import { chatApi } from "@/api/chatApi.ts";
-import { Check, Clock, Loader, RotateCcw, X } from "@/ui/primitives/icons.tsx";
+import { Check, Clock, Loader, RotateCcw } from "@/ui/primitives/icons.tsx";
 import { DiffView } from "@/ui/chat/history/DiffView.tsx";
+import { CloseButton } from "@/ui/primitives/CloseButton.tsx";
 
 export function HistoryDrawer({
   chatId,
@@ -215,16 +216,14 @@ export function HistoryDrawer({
           >
             {reposLoading ? <Loader class="w-4 h-4 animate-spin" /> : <RotateCcw class="w-4 h-4" />}
           </button>
-          <button
-            type="button"
+          <CloseButton
             onClick={onClose}
-            class="h-9 w-9 rounded-md bg-tint hover:bg-tint-strong border border-line text-ink-200 grid place-items-center"
             title="Close history"
-            aria-label="Close history"
+            label="Close history"
             data-workspace-pane-close
-          >
-            <X class="w-4 h-4" />
-          </button>
+            size="lg"
+            tone="framed"
+          />
         </header>
 
         <div class="flex flex-1 min-h-0 flex-col md:grid md:grid-cols-[300px_minmax(0,1fr)]">

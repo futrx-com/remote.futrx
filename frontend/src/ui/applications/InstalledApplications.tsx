@@ -1,4 +1,3 @@
-import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import type {
   AppCredentials,
@@ -29,6 +28,7 @@ import {
   pendingUpgradeVersion,
   uninstallConsequence,
 } from "@/ui/applications/applicationPresentation.ts";
+import { IconButton } from "@/ui/primitives/IconButton.tsx";
 
 export function InstalledList({ controller }: { controller: ApplicationsController }) {
   const { instances, loading } = controller;
@@ -149,6 +149,7 @@ function InstalledRow({
           />
           {lifecycleAction === "stop" ? (
             <IconButton
+              label="Stop"
               title="Stop"
               onClick={() => void run(() => controller.stop(instance.id))}
               disabled={busy}
@@ -157,6 +158,7 @@ function InstalledRow({
             </IconButton>
           ) : lifecycleAction === "start" ? (
             <IconButton
+              label="Start"
               title="Start"
               onClick={() => void run(() => controller.start(instance.id))}
               disabled={busy}
@@ -165,10 +167,11 @@ function InstalledRow({
             </IconButton>
           ) : null}
           <IconButton
+            label="Uninstall"
             title="Uninstall"
             onClick={() => void remove()}
             disabled={busy}
-            danger
+            tone="danger"
           >
             <Trash class="w-3.5 h-3.5" />
           </IconButton>
@@ -186,10 +189,11 @@ function InstalledRow({
                 onInput={(event) => setPortDraft((event.target as HTMLInputElement).value)}
                 class="h-7 w-20 px-2 rounded border border-white/10 bg-black/30 text-[12px] font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50"
               />
-              <IconButton title="Save port" onClick={savePort} disabled={busy}>
+              <IconButton label="Save port" title="Save port" onClick={savePort} disabled={busy}>
                 <Check class="w-3.5 h-3.5" />
               </IconButton>
               <IconButton
+                label="Cancel"
                 title="Cancel"
                 onClick={() => {
                   setEditingPort(false);
@@ -397,34 +401,5 @@ function StatusBadge({ status }: { status: AppInstanceStatus }) {
     <span class={`text-[10.5px] px-1.5 py-0.5 rounded border ${styles[status]}`}>
       {status}
     </span>
-  );
-}
-
-function IconButton({
-  children,
-  title,
-  onClick,
-  disabled,
-  danger,
-}: {
-  children: ComponentChildren;
-  title: string;
-  onClick: () => void;
-  disabled?: boolean;
-  danger?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
-      onClick={onClick}
-      disabled={disabled}
-      class={`h-7 w-7 rounded grid place-items-center text-ink-300 hover:bg-white/[0.08] disabled:opacity-40 ${
-        danger ? "hover:text-accent-red" : "hover:text-ink-50"
-      }`}
-    >
-      {children}
-    </button>
   );
 }

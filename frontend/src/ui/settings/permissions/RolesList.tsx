@@ -2,10 +2,10 @@ import { useState } from "preact/hooks";
 import type { RbacBinding, RbacDefinition, RbacRole, RbacRoleInput } from "@/models/rbac.ts";
 import { PERMISSIONS_EMPTY_COPY } from "@/config/constants/permissions.ts";
 import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
-import { X } from "@/ui/primitives/icons.tsx";
 import { DeleteRoleModal } from "@/ui/settings/permissions/DeleteRoleModal.tsx";
 import { PermissionBadge, PermissionsRow, PermissionsSection } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
 import { RoleFormModal } from "@/ui/settings/permissions/RoleFormModal.tsx";
+import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
 
 type RoleModal = { kind: "create" } | { kind: "edit"; role: RbacRole } | { kind: "delete"; role: RbacRole };
 
@@ -65,15 +65,11 @@ export function RolesList({
               >
                 edit
               </button>
-              <button
-                type="button"
+              <RemoveButton
                 onClick={() => setModal({ kind: "delete", role })}
-                class="h-7 w-7 rounded text-ink-300 hover:text-accent-red hover:bg-tint-strong grid place-items-center disabled:opacity-50"
-                aria-label={`Delete ${role.name}`}
+                label={`Delete ${role.name}`}
                 title="Delete"
-              >
-                <X class="w-3.5 h-3.5" />
-              </button>
+              />
             </div>
           </PermissionsRow>
         ))

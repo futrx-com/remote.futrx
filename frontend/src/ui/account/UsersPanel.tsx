@@ -6,6 +6,7 @@ import { useConfirm } from "@/state/context/ConfirmContext.ts";
 import { AlertCircle, Check, Loader, X } from "@/ui/primitives/icons.tsx";
 import { RoleSelect } from "@/ui/account/RoleSelect.tsx";
 import { appliesMemberRole, boundCustomRoles, type RoleChoice } from "@/ui/account/roleChoice.ts";
+import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
 
 interface UsersPanelProps {
   currentEmail: string;
@@ -356,16 +357,12 @@ function UserRow({
             title="Change role"
             class="h-7 px-1.5 rounded border border-line bg-inset text-[11.5px] text-ink-50 focus:outline-none focus:border-accent-blue/50 disabled:opacity-50"
           />
-          <button
-            type="button"
+          <RemoveButton
             onClick={() => run(onRemove)}
             disabled={busy}
-            class="h-7 w-7 rounded text-ink-300 hover:text-accent-red hover:bg-tint-strong grid place-items-center disabled:opacity-50"
-            aria-label={`Remove ${user.email}`}
+            label={`Remove ${user.email}`}
             title="Remove user"
-          >
-            <X class="w-3.5 h-3.5" />
-          </button>
+          />
         </div>
       </div>
       {err && <div class="text-[11.5px] text-accent-red">{err}</div>}

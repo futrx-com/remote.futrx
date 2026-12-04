@@ -11,8 +11,9 @@ import type {
 } from "@/models/extension.ts";
 import { EXTENSION_DRAWER_WIDTH } from "@/config/extensions.ts";
 import { extensionDrawerState } from "@/state/hooks/chat/extensionDrawerState.ts";
-import { Loader, X } from "@/ui/primitives/icons.tsx";
+import { Loader } from "@/ui/primitives/icons.tsx";
 import { ExtensionDrawerResizeHandle } from "@/ui/chat/extensions/ExtensionDrawerResizeHandle.tsx";
+import { CloseButton } from "@/ui/primitives/CloseButton.tsx";
 
 export function ExtensionDrawer({
   drawer,
@@ -196,16 +197,14 @@ export function ExtensionDrawer({
               )}
             </button>
           ))}
-          <button
-            type="button"
+          <CloseButton
             onClick={onClose}
-            class="h-9 w-9 rounded-md bg-tint hover:bg-tint-strong border border-line text-ink-200 grid place-items-center"
             title={`Close ${drawer.title}`}
-            aria-label={`Close ${drawer.title}`}
+            label={`Close ${drawer.title}`}
             data-workspace-pane-close
-          >
-            <X class="w-4 h-4" />
-          </button>
+            size="lg"
+            tone="framed"
+          />
         </header>
 
         {/* An <iframe> in the body would swallow the drag's pointer events. */}

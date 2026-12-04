@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useDismissShortcut } from "@/state/hooks/shared/useDismissShortcut.ts";
-import { X } from "@/ui/primitives/icons.tsx";
+import { CloseButton } from "@/ui/primitives/CloseButton.tsx";
 
 const WIDTHS = {
   sm: "max-w-[440px]",
@@ -67,15 +67,10 @@ export function Modal({
             </div>
             {subtitle && <div class="text-[12.5px] text-ink-300">{subtitle}</div>}
           </div>
-          <button
-            type="button"
+          <CloseButton
             onClick={close}
             disabled={busy}
-            aria-label="Close"
-            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-ink-300 transition-colors hover:bg-tint hover:text-ink-100 disabled:opacity-45"
-          >
-            <X class="h-4 w-4" />
-          </button>
+          />
         </div>
 
         <div class="flex flex-col gap-3.5 border-t border-line p-5">{children}</div>

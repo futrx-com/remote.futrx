@@ -11,6 +11,8 @@ import {
 import { projectShareService } from "@/services/projects/projectShareService.ts";
 import { AlertCircle, Check, Clock, ExternalLink, X } from "@/ui/primitives/icons.tsx";
 import { Empty, Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
+import { IconButton } from "@/ui/primitives/IconButton.tsx";
+import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
 
 export function ProjectPreviewSharesSection({
   record,
@@ -110,15 +112,14 @@ function IssuedLink({
         <div class="text-[12.5px] font-semibold text-ink-50">
           Public link for port {share.port} — copy it now
         </div>
-        <button
-          type="button"
+        <IconButton
           onClick={onDismiss}
-          class="h-7 w-7 ml-auto rounded text-ink-300 hover:text-ink-50 hover:bg-white/[0.08] grid place-items-center"
-          aria-label="Hide link"
+          label="Hide link"
           title="Hide link"
+          class="ml-auto"
         >
           <X class="w-3.5 h-3.5" />
-        </button>
+        </IconButton>
       </div>
       <div class="flex items-start gap-2">
         <code class="flex-1 min-w-0 text-[12px] font-mono text-ink-100 break-all">
@@ -270,16 +271,12 @@ function ActiveShareRow({
           <Clock class="w-3 h-3" />
           {projectShareService.formatExpiry(share.expiresAt, now)}
         </span>
-        <button
-          type="button"
+        <RemoveButton
           onClick={revoke}
           disabled={busy}
-          class="h-7 w-7 rounded text-ink-300 hover:text-accent-red hover:bg-white/[0.08] grid place-items-center disabled:opacity-50"
-          aria-label={`Revoke the public link for port ${share.port}`}
+          label={`Revoke the public link for port ${share.port}`}
           title="Revoke link"
-        >
-          <X class="w-3.5 h-3.5" />
-        </button>
+        />
       </div>
       {share.createdBy && (
         <div class="text-[11px] text-ink-400 truncate">created by {share.createdBy}</div>

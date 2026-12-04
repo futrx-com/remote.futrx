@@ -2,13 +2,14 @@ import { useState } from "preact/hooks";
 import type { ProjectSecret } from "@/models/project.ts";
 import type { SecretsRecord } from "@/models/project.ts";
 import { useConfirm } from "@/state/context/ConfirmContext.ts";
-import { AlertCircle, X } from "@/ui/primitives/icons.tsx";
+import { AlertCircle } from "@/ui/primitives/icons.tsx";
 import { Empty, Loading } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 import {
   formatUnixTime,
   hasNewlines,
   lineSummary,
 } from "@/ui/projects/project-containers/projectContainerFormat.ts";
+import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
 
 /** Draft state for the "Add new secret" form, lifted to survive tab switches. */
 export interface SecretDraft {
@@ -260,16 +261,12 @@ function SecretRow({
           >
             edit
           </button>
-          <button
-            type="button"
+          <RemoveButton
             onClick={remove}
             disabled={busy}
-            class="h-7 w-7 rounded text-ink-300 hover:text-accent-red hover:bg-tint-strong grid place-items-center disabled:opacity-50"
-            aria-label="Delete"
+            label="Delete"
             title="Delete"
-          >
-            <X class="w-3.5 h-3.5" />
-          </button>
+          />
         </div>
       )}
       {err && <div class="text-[11.5px] text-accent-red">{err}</div>}

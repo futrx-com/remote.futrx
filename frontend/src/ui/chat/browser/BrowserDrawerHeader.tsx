@@ -1,6 +1,7 @@
 import type { ContainerApp } from "@/models/project.ts";
 import type { AgentBrowserStatus } from "@/models/project.ts";
-import { Crosshair, ExternalLink, Key, Loader, Monitor, RotateCcw, Square, X } from "@/ui/primitives/icons.tsx";
+import { Crosshair, ExternalLink, Key, Loader, Monitor, RotateCcw, Square } from "@/ui/primitives/icons.tsx";
+import { CloseButton } from "@/ui/primitives/CloseButton.tsx";
 
 const guiStatusLabel: Record<AgentBrowserStatus, string> = {
   idle: "off",
@@ -163,16 +164,15 @@ export function BrowserDrawerHeader({
         )}
       </div>
 
-      <button
-        type="button"
+      <CloseButton
         onClick={onClose}
-        class="order-3 h-9 w-9 flex-none rounded-md bg-tint hover:bg-tint-strong border border-line text-ink-200 grid place-items-center md:order-none"
         title="Close browser"
-        aria-label="Close browser"
+        label="Close browser"
         data-workspace-pane-close
-      >
-        <X class="w-4 h-4" />
-      </button>
+        size="lg"
+        tone="framed"
+        class="order-3 md:order-none"
+      />
     </header>
   );
 }

@@ -1,11 +1,11 @@
 import type { ProjectMeta } from "@/models/project.ts";
 import type { RbacBinding, RbacBindingInput, RbacBindingTarget, RbacDefinition, RbacRole } from "@/models/rbac.ts";
 import { useConfirm } from "@/state/context/ConfirmContext.ts";
-import { X } from "@/ui/primitives/icons.tsx";
 import { AddBindingForm } from "@/ui/settings/permissions/AddBindingForm.tsx";
 import { PERMISSIONS_EMPTY_COPY } from "@/config/constants/permissions.ts";
 import { Empty } from "@/ui/projects/project-containers/ProjectContainerPrimitives.tsx";
 import { PermissionBadge, PermissionsRow, PermissionsSection, ScopeBadge } from "@/ui/settings/permissions/PermissionsPrimitives.tsx";
+import { RemoveButton } from "@/ui/primitives/RemoveButton.tsx";
 
 export function BindingsList({
   bindings,
@@ -60,15 +60,11 @@ export function BindingsList({
             </PermissionBadge>
             <ScopeBadge scope={binding.scope} />
             <div class="ml-auto flex items-center gap-1">
-              <button
-                type="button"
+              <RemoveButton
                 onClick={() => void remove(binding)}
-                class="h-7 w-7 rounded text-ink-300 hover:text-accent-red hover:bg-tint-strong grid place-items-center disabled:opacity-50"
-                aria-label="Unbind role"
+                label="Unbind role"
                 title="Remove"
-              >
-                <X class="w-3.5 h-3.5" />
-              </button>
+              />
             </div>
           </PermissionsRow>
         ))
