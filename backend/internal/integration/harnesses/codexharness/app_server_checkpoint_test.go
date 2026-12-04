@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
@@ -186,4 +187,20 @@ done`
 		requests = append(requests, envelope)
 	}
 	return events, requests, err
+}
+
+func TestStagedHistoryUsesBoundedUTF8Fields(t *testing.T) {
+	input := strings.Repeat("a", maxTurnInputChars-1) + "🙂" + strings.Repeat("b", maxTurnInputChars)
+	blocks := historyTextBlocks("input_text", input)
+	var all strings.Builder
+	for _, block := range blocks {
+		text := block["text"]
+		if !utf8.ValidString(text) || utf8.RuneCountInString(text) > maxTurnInputChars || block["type"] != "input_text" {
+			t.Fatal("invalid injection field")
+		}
+		all.WriteString(text)
+	}
+	if len(blocks) != 2 || all.String() != input {
+		t.Fatal("segmented import changed retained history")
+	}
 }

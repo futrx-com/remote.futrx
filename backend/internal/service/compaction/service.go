@@ -56,6 +56,7 @@ type Handoff struct {
 	direct, compacted json.RawMessage
 	retryCompacted    bool
 	directDelivery    bool
+	giverUnavailable  bool
 }
 
 const directDelivery = "native_context_direct"
@@ -74,7 +75,7 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 			return "", "", err
 		}
 		h.child, h.source, h.direct, h.compacted = child, *run.Source, nil, nil
-		h.retryCompacted = false
+		h.retryCompacted, h.giverUnavailable = false, false
 	}
 	capacity := h.service.capacity(ctx, *dst, h.receiver)
 	if h.direct == nil {
@@ -85,30 +86,53 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 		h.direct = items
 	}
 	unseen := unseenNativeContext(h.direct, run.History, dst.Provider, run.FirstUnseenPrompt)
-	// Only history can bypass the turn/start character limit.
-	if h.receiver.NativeHistoryImport {
-		if _, _, err := adapter.HistoryInput(conversation.History{}, dst.Prompt); err != nil {
-			return "", "", err
-		}
-	}
 	render := func(items json.RawMessage, method string) (string, string, error) {
 		history := run.History
-		history.Records = []conversation.Record{{Kind: "handoff_context", Provider: string(h.source.Provider), Seq: history.ThroughSeq, Data: items}}
+		history.Records = nil
+		if len(items) > 0 {
+			history.Records = []conversation.Record{{Kind: "handoff_context", Provider: string(h.source.Provider), Seq: history.ThroughSeq, Data: items}}
+		}
 		dst.HistoryPrefix = ""
 		input, _, err := adapter.HistoryInput(history, dst.Prompt)
-		if h.receiver.NativeHistoryImport && errors.Is(err, harness.ErrPromptTransportLimit) {
+		var staged string
+		if len(items) > 0 && h.receiver.NativeHistoryImport && errors.Is(err, harness.ErrPromptTransportLimit) {
 			dst.HistoryPrefix, _, err = harness.PromptWithHistory(history, "")
-			return dst.Prompt, harness.StagedContextDelivery, err
+			input, method = dst.Prompt, harness.StagedContextDelivery
+			staged = harness.StagedHistoryPreamble + dst.HistoryPrefix
+		}
+		if err != nil {
+			return "", "", err
+		}
+		var instructions string
+		if run.ContextTokens == 0 {
+			instructions = dst.Instructions.Text()
+		}
+		err = capacity.check(run.ContextTokens, instructions, staged, input)
+		if errors.Is(err, errUnmeasured) {
+			// Normal handoffs can use the receiver's own overflow response.
+			// Local trimming requires a measured budget for every candidate.
+			if h.giverUnavailable {
+				return "", "", fmt.Errorf("cannot trim handoff for %s model %q: %w", dst.Provider, dst.Model, err)
+			}
+			err = nil
 		}
 		return input, method, err
 	}
+	// The current request must fit on its own, including turn/start limits.
+	// Only retained history can be staged, reduced or trimmed.
+	if _, _, err := render(nil, directDelivery); err != nil {
+		if !handoffTooLarge(err) {
+			return "", "", err
+		}
+		return "", "", fmt.Errorf("current request does not fit the receiver: %w", err)
+	}
 	if !h.retryCompacted {
 		input, method, err := render(unseen, directDelivery)
-		if err == nil && !capacity.exceeds(run.ContextTokens, dst.HistoryPrefix+input) {
+		if err == nil {
 			h.directDelivery = true
 			return input, method, nil
 		}
-		if err != nil && !errors.Is(err, harness.ErrPromptTransportLimit) {
+		if !handoffTooLarge(err) {
 			return "", "", err
 		}
 	}
@@ -118,22 +142,23 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 	if progress := h.service.deps.Progress; progress != nil {
 		defer progress.BeginHandoffCompaction(run.ChatID, h.source.Provider, dst.Provider)()
 	}
-	if h.compacted == nil {
+	if h.compacted == nil && !h.giverUnavailable {
 		items, err := h.export(ctx, h.source, h.child.Compact)
-		if errors.Is(err, harness.ErrCompactionQuota) && h.receiver.NativeHistoryImport && ctx.Err() == nil {
-			err = h.compactIncoming(ctx, run, dst, unseen, capacity)
-			return dst.Prompt, harness.StagedContextDelivery, err
+		if ctx.Err() != nil {
+			return "", "", ctx.Err()
 		}
-		if err != nil {
+		h.giverUnavailable = compactionUnavailable(err)
+		if err != nil && !h.giverUnavailable {
 			return "", "", err
 		}
 		h.compacted = items
 	}
-	input, method, err := render(h.compacted, "native_context_v2")
-	if err == nil && capacity.exceeds(run.ContextTokens, dst.HistoryPrefix+input) {
-		return "", "", errors.New("native compacted handoff still exceeds the recipient's available context")
+	if h.giverUnavailable {
+		return fitIncoming(ctx, unseen, func(items json.RawMessage) (string, string, error) {
+			return render(items, "native_context_reduced")
+		})
 	}
-	return input, method, err
+	return render(h.compacted, "native_context_v2")
 }
 
 func (s *Service) newCompactor(ctx context.Context, dst harness.RunRequest, src chat.NativeSource) (Compactor, error) {

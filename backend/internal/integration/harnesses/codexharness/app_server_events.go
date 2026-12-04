@@ -113,9 +113,7 @@ func (parser *appServerEventParser) ParseNotification(method string, raw json.Ra
 		if json.Unmarshal(raw, &params) == nil && strings.TrimSpace(params.Error.Message) != "" {
 			return []harness.Event{parser.event(now, method, harness.EventError, raw, func(event *harness.Event) {
 				event.Message = strings.TrimSpace(params.Error.Message)
-				if string(params.Error.CodexErrorInfo) == `"contextWindowExceeded"` {
-					event.Subtype = "context_limit"
-				}
+				event.Subtype = appServerLimitSubtype(params.Error.CodexErrorInfo)
 				event.IsError = true
 				if params.WillRetry {
 					event.Status = "retrying"
@@ -126,6 +124,16 @@ func (parser *appServerEventParser) ParseNotification(method string, raw json.Ra
 		}
 	}
 	return parser.nativeEvent(now, method, raw)
+}
+
+func appServerLimitSubtype(info json.RawMessage) string {
+	switch string(info) {
+	case `"contextWindowExceeded"`:
+		return "context_limit"
+	case `"rateLimitExceeded"`, `"usageLimitExceeded"`:
+		return "quota_limit"
+	}
+	return ""
 }
 
 func (parser *appServerEventParser) turnCompleted(now int64, method string, raw json.RawMessage) []harness.Event {
@@ -157,8 +165,8 @@ func (parser *appServerEventParser) turnCompleted(now int64, method string, raw 
 		return []harness.Event{parser.event(now, method, harness.EventRunFailed, raw, func(event *harness.Event) {
 			event.Status = status
 			event.Message = message
-			if params.Turn.Error != nil && string(params.Turn.Error.CodexErrorInfo) == `"contextWindowExceeded"` {
-				event.Subtype = "context_limit"
+			if params.Turn.Error != nil {
+				event.Subtype = appServerLimitSubtype(params.Turn.Error.CodexErrorInfo)
 			}
 			event.IsError = true
 			event.Usage = cloneRaw(parser.lastUsage)

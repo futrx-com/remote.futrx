@@ -8,7 +8,6 @@ import (
 )
 
 // Config comes from a harness integration. A nil factory means receive-only.
-// Without a known tokenizer, the receiver makes the capacity decision.
 type Config struct {
 	IsContextLimit func(harness.Event) bool
 	NewCompactor   func(source harness.RunRequest) Compactor
