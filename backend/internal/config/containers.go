@@ -55,8 +55,7 @@ type ContainerStack struct {
 // ContainerStackOptions supplies presentation and installation-specific
 // dependencies to the container composition root.
 type ContainerStackOptions struct {
-	HarnessInstructions []byte
-	ImageBuildProgress  serviceimage.ProgressReporter
+	ImageBuildProgress serviceimage.ProgressReporter
 	// AppRegistry is the installable-application catalog. When non-nil the stack
 	// builds the application installer/port-allocator over the same lxc runner.
 	AppRegistry *containerapplications.Registry
@@ -118,7 +117,6 @@ func NewContainerStack(
 		runner,
 		profiles,
 		publisher,
-		options.HarnessInstructions,
 	)
 	runtimeAssets := containerruntimeassets.NewAdapter(runner, publisher)
 	images := serviceimage.NewBuilder(

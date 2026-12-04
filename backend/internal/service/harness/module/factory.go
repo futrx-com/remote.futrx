@@ -49,8 +49,10 @@ const (
 // SessionSupport describes which provider-native conversation operations the
 // orchestration layer may use. Fork implies resume support.
 type SessionSupport struct {
-	Resume bool
-	Fork   bool
+	// BindsInstructions fixes the system prompt at native session creation.
+	BindsInstructions bool
+	Resume            bool
+	Fork              bool
 }
 
 // Features describes optional behavior the platform may expose for a harness.

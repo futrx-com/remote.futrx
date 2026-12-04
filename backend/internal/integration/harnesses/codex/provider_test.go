@@ -571,8 +571,6 @@ func (f *fakeCodexCredentials) SyncFromContainer(_ context.Context, _ string, sp
 
 type fakeCodexWorkspace struct{}
 
-func (fakeCodexWorkspace) HarnessInstructions() string { return "" }
-
 func (fakeCodexWorkspace) EnsureSkillLinks(context.Context, string) error { return nil }
 
 type fakeCodexRuntimeAssets struct{}

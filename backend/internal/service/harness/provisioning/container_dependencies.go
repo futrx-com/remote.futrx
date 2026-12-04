@@ -33,7 +33,6 @@ type CredentialSynchronizer interface {
 
 // WorkspaceProvisioner supplies shared instructions and publishes workspace skill links.
 type WorkspaceProvisioner interface {
-	HarnessInstructions() string
 	EnsureSkillLinks(context.Context, string) error
 }
 

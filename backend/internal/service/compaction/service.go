@@ -140,7 +140,7 @@ func (s *Service) newCompactor(ctx context.Context, dst harness.RunRequest, src 
 		}
 	}
 	return factory(harness.RunRequest{
-		Provider: src.Provider, AccountID: src.AccountID, Model: src.Model, ProjectID: dst.ProjectID, Cwd: dst.Cwd,
+		Provider: src.Provider, AccountID: src.AccountID, Model: src.Model, ProjectID: dst.ProjectID, Cwd: dst.Cwd, Instructions: dst.Instructions,
 		ConversationID: dst.ConversationID, NativeConversationID: src.ConversationID, ResumeID: src.SessionID,
 		NativeCheckpoint: src.Checkpoint, Fork: true,
 		Preferences: harness.RunPreferences{SandboxPolicy: "readOnly", ApprovalPolicy: "never"},

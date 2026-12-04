@@ -125,9 +125,8 @@ func main() {
 		lxc.New(),
 		harnessModules.Profiles(),
 		config.ContainerStackOptions{
-			HarnessInstructions: provisioning.InstructionsTemplate(publicHostname),
-			AppRegistry:         appRegistry,
-			DataDir:             cfg.DataDir,
+			AppRegistry: appRegistry,
+			DataDir:     cfg.DataDir,
 		},
 	)
 
@@ -177,6 +176,9 @@ func main() {
 	}
 
 	serviceSet, err := service.New(ctx, service.Dependencies{
+		PlatformInstructions:      string(provisioning.InstructionsTemplate(publicHostname)),
+		ReadWorkspaceInstructions: hostfs.ReadWorkspaceInstructions,
+
 		Chats:             storeSet.Chats,
 		Projects:          storeSet.Projects,
 		ProjectSecrets:    storeSet.ProjectSecrets,

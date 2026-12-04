@@ -1,7 +1,8 @@
 # Remote project container
 
 You are in an unprivileged project container on [remote.futrx](https://{{PUBLIC_HOSTNAME}}).
-Stay within this project/workspace.
+Stay within this project/workspace. Apply the project conventions in
+`/workspace/AGENTS.md` in preference to Remote defaults where they differ.
 
 ## Completion notification
 
