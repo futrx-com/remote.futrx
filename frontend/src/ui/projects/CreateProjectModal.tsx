@@ -26,15 +26,25 @@ export function CreateProjectModal({
 
   useEffect(() => {
     if (!open) return;
-    setName("");
-    setTouched(false);
-    setCreating(false);
-    setSubmitError("");
     // Focus after the pop animation has started so the browser doesn't
     // scroll a half-positioned card into view.
     const timer = setTimeout(() => inputRef.current?.focus(), 60);
     return () => clearTimeout(timer);
   }, [open]);
+
+  function reset() {
+    setName("");
+    setTouched(false);
+    setCreating(false);
+    setSubmitError("");
+  }
+
+  // Closing mid-create keeps the form, so reopening shows what is still being
+  // created (or why it failed). Otherwise the next open starts blank.
+  function close() {
+    if (!creating) reset();
+    onClose();
+  }
 
   // The create request only resolves once the container is provisioned, and
   // the live project list picks up the in-flight project before that. Freeze
@@ -56,6 +66,7 @@ export function CreateProjectModal({
     setSubmitError("");
     try {
       await onCreate(name.trim());
+      reset();
       onClose();
     } catch (error) {
       setSubmitError("Create failed: " + (error as Error).message);
@@ -69,17 +80,15 @@ export function CreateProjectModal({
       titleId="create-project-title"
       title="New project"
       subtitle="Creates a workspace container and clones nothing yet."
-      busy={creating}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
           <button
             type="button"
-            onClick={onClose}
-            disabled={creating}
-            class="rounded-lg border border-line-strong px-3.5 py-2 text-[13px] text-ink-200 transition-colors hover:bg-tint hover:text-ink-100 disabled:opacity-45"
+            onClick={close}
+            class="rounded-lg border border-line-strong px-3.5 py-2 text-[13px] text-ink-200 transition-colors hover:bg-tint hover:text-ink-100"
           >
-            Cancel
+            {creating ? "Close" : "Cancel"}
           </button>
           <button
             type="button"
