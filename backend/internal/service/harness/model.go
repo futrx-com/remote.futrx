@@ -117,6 +117,9 @@ const (
 // concrete CLI flags and runtime setup required by Claude Code, Codex, etc.
 type RunRequest struct {
 	ContextOperation ContextOperation
+	// HistoryPrefix is quoted historical context for native import before the
+	// current prompt. A compact-only run can import it into an isolated thread.
+	HistoryPrefix string
 	// TrackInputAcceptance asks the adapter for evidence the native run consumed input.
 	TrackInputAcceptance bool
 	// RequireAccountHome permits a resume only inside the selected account's isolated CLI home.

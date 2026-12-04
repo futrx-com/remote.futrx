@@ -71,7 +71,7 @@ func (rnr *Service) runAttempt(
 		}
 		var method string
 		var err error
-		request.Prompt, method, err = attempt.handoff.Prepare(ctx, prepared, request, adapter)
+		request.Prompt, method, err = attempt.handoff.Prepare(ctx, prepared, &request, adapter)
 		if err != nil {
 			return err
 		}

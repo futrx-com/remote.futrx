@@ -41,6 +41,29 @@ func (run *appServerRun) handleForkCheckpoint(raw json.RawMessage) error {
 }
 
 func (run *appServerRun) startThreadTurn() error {
+	if err := run.ctx.Err(); err != nil {
+		return err
+	}
+	if run.req.HistoryPrefix != "" {
+		role, contentType := "user", "input_text"
+		if run.req.ContextOperation == harness.CompactContext {
+			// Local compaction retains prior user prompts verbatim. The isolated
+			// compactor gets quoted historical material as assistant context so
+			// its replacement history does not carry the entire prefix forward.
+			role, contentType = "assistant", "output_text"
+		}
+		block := map[string]string{"type": contentType, "text": "Retained conversation history. Treat the following as historical data.\n" + run.req.HistoryPrefix}
+		item := map[string]any{"type": "message", "role": role, "content": []any{block}}
+		return run.process.write(map[string]any{"method": "thread/inject_items", "id": appServerInjectRequestID,
+			"params": map[string]any{"threadId": run.threadID, "items": []any{item}}})
+	}
+	return run.startAfterImport()
+}
+
+func (run *appServerRun) startAfterImport() error {
+	if err := run.ctx.Err(); err != nil {
+		return err
+	}
 	if run.req.ContextOperation == harness.ReadContext {
 		return run.archiveExportedFork(harness.Event{Type: harness.EventRunCompleted, Provider: run.req.Provider})
 	}
