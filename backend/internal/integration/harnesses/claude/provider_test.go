@@ -538,18 +538,20 @@ func TestArgsAppendSharedInstructionsToTheSystemPrompt(t *testing.T) {
 	rules := harness.ProjectInstructions{Platform: "# Sandbox", Workspace: "multiline\nproject guidance"}
 
 	for _, req := range []harness.RunRequest{
-		{Instructions: rules},
-		{Instructions: rules, ResumeID: "session-123"},
-		{Instructions: rules, Mode: harness.RunModePlan},
+		{ProjectID: "project", Instructions: rules},
+		{ProjectID: "project", Instructions: rules, ResumeID: "session-123"},
+		{ProjectID: "project", Instructions: rules, Mode: harness.RunModePlan},
+		{ProjectID: "project", Instructions: rules, ResumeID: "session-123", Fork: true},
 	} {
 		args := provider.args(req)
+		requireClaudeArgPair(t, args, "--system-prompt-snapshot", "off")
 		index := slices.Index(args, "--append-system-prompt")
 		if index < 0 || index+1 >= len(args) || args[index+1] != rules.Text() {
 			t.Fatalf("args for %#v do not append the instructions: %#v", req, args)
 		}
 	}
-	if args := provider.args(harness.RunRequest{}); slices.Contains(args, "--append-system-prompt") {
-		t.Fatalf("host run appended instructions: %#v", args)
+	if args := provider.args(harness.RunRequest{}); slices.Contains(args, "--append-system-prompt") || slices.Contains(args, "--system-prompt-snapshot") {
+		t.Fatalf("host run changed system prompt options: %#v", args)
 	}
 }
 
@@ -570,11 +572,12 @@ func TestWorkspaceRulesUseClaudePromptFileWhenNeeded(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			rules := harness.ProjectInstructions{Platform: "platform", Workspace: workspace}
-			args, cleanup, err := (&Provider{}).runArgs(context.Background(), harnessruntime.Target{}, harness.RunRequest{ResumeID: "old", Instructions: rules})
+			args, cleanup, err := (&Provider{}).runArgs(context.Background(), harnessruntime.Target{}, harness.RunRequest{ProjectID: "project", ResumeID: "old", Instructions: rules})
 			if err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(cleanup)
+			requireClaudeArgPair(t, args, "--system-prompt-snapshot", "off")
 			i := slices.Index(args, "--append-system-prompt-file")
 			if i < 0 || slices.Contains(args, "--append-system-prompt") || !slices.Contains(args, "--resume") {
 				t.Fatal("missing native file flag or resume")

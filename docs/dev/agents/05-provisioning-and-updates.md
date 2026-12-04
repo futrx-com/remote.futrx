@@ -272,7 +272,7 @@ files stay in place. Project conventions take precedence over Remote defaults.
 
 | Harness | Project instruction delivery |
 | --- | --- |
-| Claude | Appends the platform text followed by the workspace rules on each run, using the native prompt-file flag for large inputs. |
+| Claude | Appends the platform text followed by the workspace rules on each run, with system prompt snapshots disabled so resumed turns pick up edits. Uses the native prompt-file flag when the text cannot travel in one argument. |
 | Codex and MiniMax | Send the same combined text as `developerInstructions` on thread start, resume and fork. |
 | Kimi | Selects a Remote agent file when creating a native session. The template retains Kimi's base prompt and expands its native workspace instruction variable after the platform rules. Kimi binds that prompt to the session. When either layer changes, Remote starts a fresh native session in the same chat with its retained history. |
 | Antigravity | Publishes the platform text as a global `always_on` rule. The CLI loads the workspace file itself on every turn, subject to its native rule budgets (24,000 bytes per rule file). |
