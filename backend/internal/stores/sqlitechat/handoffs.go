@@ -353,20 +353,27 @@ func handoffSource(ctx context.Context, q sqlQuerier, run chat.PreparedRun, sess
 		return nil, nil
 	}
 	var seq int64
+	var outputBranch string
 	var src chat.NativeSource
 	var userProvider chat.Provider
 	var userAccount, userModel string
 	err := q.QueryRowContext(ctx, lineageSQL+`
  , last_output AS (
-   SELECT e.branch_id, e.seq FROM lineage l JOIN events e ON e.branch_id=l.id
-   WHERE e.seq<=l.max_seq AND e.seq>? AND e.event_type IN ('assistant_text','tool_use_start','tool_use_end')
-   ORDER BY e.seq DESC LIMIT 1
+   SELECT l.id AS branch_id, (
+     SELECT e.seq FROM events e WHERE e.branch_id=l.id AND e.seq<=l.max_seq AND e.seq>?
+     AND (e.event_type IN ('assistant_text','tool_use_start','tool_use_end') OR (
+       e.event_type='provider_event' AND e.payload_json ->> '$.name'='input.accepted'
+       AND e.payload_json ->> '$.status'='claude_assistant_message'
+       AND coalesce(e.payload_json ->> '$.native.payload.error',e.payload_json ->> '$.raw.error')='rate_limit'
+     )) ORDER BY e.seq DESC LIMIT 1
+   ) AS seq FROM lineage l ORDER BY seq DESC LIMIT 1
  ), last_user AS (
-   SELECT e.branch_id, e.seq FROM lineage l JOIN events e ON e.branch_id=l.id
-   WHERE e.seq<=l.max_seq AND e.seq<=(SELECT seq FROM last_output) AND e.event_type='user'
-   ORDER BY e.seq DESC LIMIT 1
+   SELECT l.id AS branch_id, (
+     SELECT e.seq FROM events e WHERE e.branch_id=l.id AND e.seq<=min(l.max_seq,(SELECT seq FROM last_output))
+     AND e.event_type='user' ORDER BY e.seq DESC LIMIT 1
+   ) AS seq FROM lineage l ORDER BY seq DESC LIMIT 1
  )
- SELECT o.seq,
+ SELECT o.branch_id, o.seq,
   coalesce(json_extract(o.sender_fields,'$.provider'),json_extract(o.payload_json,'$.provider'),''),
   coalesce(json_extract(o.sender_fields,'$.accountId'),json_extract(o.payload_json,'$.accountId'),''),
   coalesce(json_extract(u.sender_fields,'$.provider'),json_extract(u.payload_json,'$.provider'),''),
@@ -374,7 +381,7 @@ func handoffSource(ctx context.Context, q sqlQuerier, run chat.PreparedRun, sess
   coalesce(json_extract(u.sender_fields,'$.model'),json_extract(u.payload_json,'$.model'),'')
  FROM last_output JOIN events o USING(branch_id,seq)
  LEFT JOIN last_user ON true LEFT JOIN events u ON u.branch_id=last_user.branch_id AND u.seq=last_user.seq`, h.BranchID, h.ThroughSeq, h.AfterSeq).Scan(
-		&seq, &src.Provider, &src.AccountID, &userProvider, &userAccount, &userModel)
+		&outputBranch, &seq, &src.Provider, &src.AccountID, &userProvider, &userAccount, &userModel)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -433,14 +440,12 @@ func handoffSource(ctx context.Context, q sqlQuerier, run chat.PreparedRun, sess
 		src.SessionID, src.ConversationID, src.Checkpoint = saved.SessionID, saved.ConversationID, saved.Cursor
 	} else if (session.State == "ready" || session.State == "legacy_assumed") && session.RunID == "" && session.HistoryThroughSeq >= seq && session.HistoryThroughSeq <= h.ThroughSeq {
 		src.SessionID, src.ConversationID = session.NativeSessionID, session.NativeConversationID
-	} else if src.Provider == chat.ProviderClaude && session.State == "uncertain" && session.RunID == "" && session.NativeSessionID != "" {
-		cursor, err := claudeToolResultCursor(ctx, q, h.BranchID, seq, session.NativeSessionID)
+	} else if src.Provider == chat.ProviderClaude && session.RunID == "" && (session.State == "uncertain" || session.State == "") {
+		checkpoint, err := interruptedClaudeCheckpoint(ctx, q, outputBranch, seq, src.AccountID, session)
 		if err != nil {
 			return nil, err
 		}
-		if cursor != "" {
-			src.SessionID, src.ConversationID, src.Checkpoint = session.NativeSessionID, session.NativeConversationID, cursor
-		}
+		src.SessionID, src.ConversationID, src.Checkpoint = checkpoint.SessionID, checkpoint.ConversationID, checkpoint.Cursor
 	}
 	if src.SessionID != "" && src.ConversationID == "" {
 		src.ConversationID = string(run.ChatID)
@@ -448,19 +453,30 @@ func handoffSource(ctx context.Context, q sqlQuerier, run chat.PreparedRun, sess
 	return &src, nil
 }
 
-// An interrupted Claude turn can end after a persisted tool result. Its native
-// user-message UUID bounds an export even though the session cannot be resumed
-// as a completed turn. Never search backwards past the last visible output.
-func claudeToolResultCursor(ctx context.Context, q sqlQuerier, branch string, seq int64, session string) (string, error) {
-	var cursor string
-	err := q.QueryRowContext(ctx, `WITH last_output(msg) AS (
-		SELECT coalesce(payload_json -> '$.native.payload',payload_json -> '$.raw')
-		FROM events WHERE branch_id=? AND seq=? AND event_type='tool_use_end'
+// A top-level tool result or quota receipt can bound an export without making
+// the failed turn resumable. After a rewind, verify the session against the
+// session event in the retained turn because the live session mapping is gone.
+func interruptedClaudeCheckpoint(ctx context.Context, q sqlQuerier, branch string, seq int64, account string, session sessionState) (nativeCheckpoint, error) {
+	var checkpoint nativeCheckpoint
+	err := q.QueryRowContext(ctx, `WITH last_output AS (
+		SELECT branch_id,seq,turn_id,turn_ordinal,event_type,coalesce(payload_json -> '$.native.payload',payload_json -> '$.raw') AS msg
+		FROM events WHERE branch_id=? AND seq=? AND event_type IN ('tool_use_end','provider_event')
 	)
-	SELECT coalesce(msg ->> '$.uuid','') FROM last_output WHERE msg ->> '$.session_id'=?
-	AND msg ->> '$.type'='user' AND coalesce(msg ->> '$.parent_tool_use_id','')=''`, branch, seq, session).Scan(&cursor)
+	SELECT msg ->> '$.session_id', coalesce(nullif(?,''),b.chat_id), msg ->> '$.uuid'
+	FROM last_output o JOIN branches b ON b.id=o.branch_id
+	WHERE msg ->> '$.session_id'<>'' AND msg ->> '$.uuid'<>'' AND coalesce(msg ->> '$.parent_tool_use_id','')=''
+	AND ((o.event_type='tool_use_end' AND msg ->> '$.type'='user') OR
+	     (o.event_type='provider_event' AND msg ->> '$.type'='assistant' AND msg ->> '$.is_api_error_message'=1))
+	AND msg ->> '$.session_id'=coalesce(nullif(?,''),(
+		SELECT s.payload_json ->> '$.sessionId' FROM events s
+		WHERE s.branch_id=o.branch_id AND s.turn_ordinal=o.turn_ordinal AND s.turn_id=o.turn_id AND s.turn_id<>''
+		AND s.seq<o.seq AND s.event_type='session'
+		AND coalesce(s.sender_fields ->> '$.provider',s.payload_json ->> '$.provider')='claude'
+		AND coalesce(s.sender_fields ->> '$.accountId',s.payload_json ->> '$.accountId','')=?
+		ORDER BY s.seq DESC LIMIT 1))`, branch, seq, session.NativeConversationID, session.NativeSessionID, account).
+		Scan(&checkpoint.SessionID, &checkpoint.ConversationID, &checkpoint.Cursor)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
+		return nativeCheckpoint{}, nil
 	}
-	return cursor, err
+	return checkpoint, err
 }

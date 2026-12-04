@@ -55,6 +55,11 @@ func AppServerArgs(providerConfig []string, req harness.RunRequest) []string {
 			"-c", `web_search="disabled"`,
 		)
 	}
+	// Repeated fit probes must not run project compaction hooks. Keep the
+	// receiver's normal model, tool declarations and native compact provider.
+	if req.ContextOperation == harness.CompactIncomingContext {
+		args = append(args, "-c", "features.hooks=false")
+	}
 	if req.EnableBrowser {
 		args = append(args,
 			"-c", configconstants.CodexHarnessBrowserCommand,

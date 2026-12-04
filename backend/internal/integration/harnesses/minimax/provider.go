@@ -73,9 +73,13 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	if p.models == nil {
 		return ErrMiniMaxModelDiscoveryUnavailable
 	}
-	models, err := p.models.Models(ctx, key)
+	discovered, err := p.models.Models(ctx, key)
 	if err != nil {
 		return err
+	}
+	models := make([]string, len(discovered))
+	for i, model := range discovered {
+		models[i] = model.ID
 	}
 	req.Model, err = resolveMiniMaxModel(models, req.Model)
 	if err != nil {

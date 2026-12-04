@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
@@ -186,4 +187,37 @@ done`
 		requests = append(requests, envelope)
 	}
 	return events, requests, err
+}
+
+func TestStagedHistoryUsesBoundedUTF8Fields(t *testing.T) {
+	input := strings.Repeat("a", maxTurnInputChars-1) + "🙂" + strings.Repeat("b", maxTurnInputChars)
+	blocks := historyTextBlocks("input_text", input)
+	var all strings.Builder
+	for _, block := range blocks {
+		text := block["text"]
+		if !utf8.ValidString(text) || utf8.RuneCountInString(text) > maxTurnInputChars || block["type"] != "input_text" {
+			t.Fatal("invalid injection field")
+		}
+		all.WriteString(text)
+	}
+	if len(blocks) != 2 || all.String() != input {
+		t.Fatal("segmented import changed retained history")
+	}
+}
+
+func TestRemoteCompactInputFieldRejection(t *testing.T) {
+	message := "Invalid response.create payload: Invalid 'input[194].content[0].text': string too long. Expected a string with maximum length 10485760, but got a string with length 14030245 instead."
+	for _, tc := range []struct{ message, want string }{
+		{message, "context_limit"},
+		{strings.Replace(message, "input[194].content[0].text", "tool.name", 1), ""},
+		{"Invalid response.create payload: unrecognized field", ""},
+	} {
+		data, err := json.Marshal(map[string]any{"status": 400, "error": map[string]string{"type": "invalid_request_error", "message": tc.message}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := appServerLimitSubtype(nil, "Error running remote compact task: "+string(data)); got != tc.want {
+			t.Fatalf("subtype %q want %q", got, tc.want)
+		}
+	}
 }

@@ -2,6 +2,8 @@ package compaction
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
@@ -38,21 +40,29 @@ func (s *Service) capacity(ctx context.Context, req harness.RunRequest, cfg Conf
 	return capacity
 }
 
-// Only preflight with a known tokenizer and window. Other recipients can
-// report native overflow after receiving the direct input.
-func (c receiverCapacity) exceeds(occupied int64, input string) bool {
-	if c.window == 0 || c.codec == nil || int64(len(input)) <= c.window-occupied {
-		return false
-	}
-	tokens, err := c.codec.Count(input)
-	return err == nil && int64(tokens) > c.window-occupied
-}
+var errUnmeasured = errors.New("exact handoff token budget unavailable")
 
-// Once overflow is confirmed, budget an unknown tokenizer conservatively by
-// UTF-8 bytes. This bound never triggers the initial compaction decision.
-func (c receiverCapacity) overBudget(occupied int64, text string) bool {
-	if c.codec == nil {
-		return int64(len(text)) > c.window-occupied
+// Each field is tokenized separately because model tokens cannot span messages.
+func (c receiverCapacity) check(occupied int64, fields ...string) error {
+	if c.window <= 0 {
+		return fmt.Errorf("%w: receiver did not report a context window", errUnmeasured)
 	}
-	return c.exceeds(occupied, text)
+	if c.codec == nil {
+		return fmt.Errorf("%w: no tokenizer for the selected model", errUnmeasured)
+	}
+	available := c.window - occupied
+	for _, field := range fields {
+		if field == "" {
+			continue
+		}
+		count, err := c.codec.Count(field)
+		if err != nil {
+			return fmt.Errorf("%w: %v", errUnmeasured, err)
+		}
+		available -= int64(count)
+	}
+	if available < 0 {
+		return harness.ErrContextLimit
+	}
+	return nil
 }

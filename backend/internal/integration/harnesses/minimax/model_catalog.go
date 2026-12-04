@@ -21,8 +21,14 @@ var (
 	ErrMiniMaxModelUnavailable          = errors.New("selected MiniMax model is no longer available")
 )
 
+type catalogModel struct {
+	ID            string `json:"id"`
+	ContextWindow int    `json:"context_window"`
+	ContextLength int    `json:"context_length"`
+}
+
 type modelCatalogSource interface {
-	Models(context.Context, string) ([]string, error)
+	Models(context.Context, string) ([]catalogModel, error)
 }
 
 type modelCatalogClient struct {
@@ -42,7 +48,7 @@ func newModelCatalogClient() *modelCatalogClient {
 	}
 }
 
-func (c *modelCatalogClient) Models(ctx context.Context, key string) ([]string, error) {
+func (c *modelCatalogClient) Models(ctx context.Context, key string) ([]catalogModel, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint, nil)
 	if err != nil {
 		return nil, ErrMiniMaxModelDiscoveryUnavailable
@@ -68,15 +74,13 @@ func (c *modelCatalogClient) Models(ctx context.Context, key string) ([]string, 
 		return nil, ErrMiniMaxModelDiscoveryUnavailable
 	}
 	var catalog struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
+		Data []catalogModel `json:"data"`
 	}
 	if err := json.Unmarshal(body, &catalog); err != nil {
 		return nil, ErrMiniMaxModelDiscoveryUnavailable
 	}
 
-	models := make([]string, 0, len(catalog.Data))
+	models := make([]catalogModel, 0, len(catalog.Data))
 	seen := make(map[string]struct{}, len(catalog.Data))
 	for _, item := range catalog.Data {
 		id := harness.NormalizeModelID(item.ID)
@@ -87,7 +91,8 @@ func (c *modelCatalogClient) Models(ctx context.Context, key string) ([]string, 
 			continue
 		}
 		seen[id] = struct{}{}
-		models = append(models, id)
+		item.ID = id
+		models = append(models, item)
 	}
 	if len(models) == 0 {
 		return nil, ErrMiniMaxModelDiscoveryUnavailable
