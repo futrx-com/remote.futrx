@@ -190,19 +190,36 @@ func TestReadClaudeContextAtCheckpointWithoutStartingCLI(t *testing.T) {
 	}
 	content := `{"type":"user","uuid":"input","parentUuid":null,"message":{"content":"kept input"}}
 {"type":"assistant","uuid":"checkpoint","parentUuid":"input","message":{"content":"kept response"}}
-{"type":"user","uuid":"later","parentUuid":"checkpoint","message":{"content":"discarded prompt"}}
+{"type":"user","uuid":"next","parentUuid":"checkpoint","message":{"content":"accepted follow-up"}}
+{"type":"attachment","uuid":"attachment","parentUuid":"next","attachment":{"type":"test"}}
+{"type":"assistant","uuid":"quota","parentUuid":"attachment","isApiErrorMessage":true,"error":"rate_limit","message":{"content":"quota notification"}}
+{"type":"user","uuid":"later","parentUuid":"quota","message":{"content":"discarded prompt"}}
 `
 	if err := os.WriteFile(filepath.Join(dir, id+".jsonl"), []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
-	var out []byte
-	req := harness.RunRequest{ContextOperation: harness.ReadContext, Fork: true, ResumeID: id, NativeCheckpoint: "checkpoint"}
-	err := exportClaudeContext(context.Background(), harnessruntime.Target{Env: append(os.Environ(), "CLAUDE_CONFIG_DIR="+root)}, "nonexistent-claude", req, nil, func(e harness.Event) {
-		if e.Type == harness.EventNativeContext {
-			out = e.Data
+	for _, checkpoint := range []string{"checkpoint", "quota"} {
+		var out []byte
+		req := harness.RunRequest{ContextOperation: harness.ReadContext, Fork: true, ResumeID: id, NativeCheckpoint: checkpoint}
+		err := exportClaudeContext(context.Background(), harnessruntime.Target{Env: append(os.Environ(), "CLAUDE_CONFIG_DIR="+root)}, "nonexistent-claude", req, nil, func(e harness.Event) {
+			if e.Type == harness.EventNativeContext {
+				out = e.Data
+			}
+		}, harnessruntime.ProcessOptions{})
+		var rows []struct{ UUID string }
+		if err != nil || json.Unmarshal(out, &rows) != nil {
+			t.Fatalf("native read at %s: %v: %s", checkpoint, err, out)
 		}
-	}, harnessruntime.ProcessOptions{})
-	if err != nil || !bytes.Contains(out, []byte("kept response")) || !bytes.Contains(out, []byte("kept input")) || bytes.Contains(out, []byte("discarded prompt")) {
-		t.Fatalf("native read: %v: %s", err, out)
+		want := []string{"input", "checkpoint"}
+		if checkpoint == "quota" {
+			want = append(want, "next", "attachment")
+		}
+		var got []string
+		for _, row := range rows {
+			got = append(got, row.UUID)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("native read at %s: got %v, want %v", checkpoint, got, want)
+		}
 	}
 }

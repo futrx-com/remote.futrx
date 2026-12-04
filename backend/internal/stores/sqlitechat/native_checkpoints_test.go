@@ -56,6 +56,61 @@ func TestInterruptedClaudeToolResultHandoff(t *testing.T) {
 	}
 }
 
+func TestClaudeQuotaOnFirstResponseHandoff(t *testing.T) {
+	for _, tc := range []struct {
+		name, receiptSession, parent string
+		rewind, wantCursor           bool
+	}{
+		{name: "switch after failure", receiptSession: "new", wantCursor: true},
+		{name: "rewind failed switch", receiptSession: "new", rewind: true, wantCursor: true},
+		{name: "mismatched session", receiptSession: "other"},
+		{name: "mismatched session after rewind", receiptSession: "other", rewind: true},
+		{name: "subagent", receiptSession: "new", parent: "tool-call"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := testStore(t)
+			makeChat(t, s, "aaaa")
+			completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "giver", "old", "old-cursor", 10)
+			appendEvents(t, s, "aaaa",
+				chat.Event{T: 15, Type: "tool_use_end", Provider: chat.ProviderClaude, AccountID: "giver", ID: "old-call"},
+				chat.Event{T: 19, Type: "user", Provider: chat.ProviderCodex, Text: "discarded switch"},
+			)
+			if err := s.RewindBranch(testContext, "aaaa", 19); err != nil {
+				t.Fatal(err)
+			}
+			run := prepareNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "giver", "quota")
+			acceptNativeTestRun(t, s, run, "new")
+			raw := json.RawMessage(fmt.Sprintf(`{"type":"assistant","error":"rate_limit","is_api_error_message":true,"uuid":"quota-uuid","session_id":%q,"parent_tool_use_id":%q}`, tc.receiptSession, tc.parent))
+			appendEvents(t, s, "aaaa",
+				chat.Event{T: 20, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "resume"},
+				chat.Event{T: 21, Type: "session", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", SessionID: "new"},
+				chat.Event{T: 22, Type: "provider_event", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Name: "input.accepted", Status: "claude_assistant_message", Native: &harness.NativeEnvelope{Payload: raw}},
+				chat.Event{T: 23, Type: "error", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Message: "usage limit"},
+			)
+			if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed"}); err != nil {
+				t.Fatal(err)
+			}
+			if tc.rewind {
+				appendEvents(t, s, "aaaa", chat.Event{T: 30, Type: "user", Provider: chat.ProviderCodex, Text: "retry"})
+				if err := s.RewindBranch(testContext, "aaaa", 30); err != nil {
+					t.Fatal(err)
+				}
+			}
+			src := prepareNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "switch").Source
+			if src == nil || src.Provider != chat.ProviderClaude || src.AccountID != "giver" {
+				t.Fatalf("wrong giver: %+v", src)
+			}
+			if tc.wantCursor {
+				if src.SessionID != "new" || src.Checkpoint != "quota-uuid" || src.ConversationID != "aaaa" {
+					t.Fatalf("lost quota boundary: %+v", src)
+				}
+			} else if src.SessionID != "" || src.Checkpoint != "" {
+				t.Fatalf("exported unverified history: %+v", src)
+			}
+		})
+	}
+}
+
 func completeNativeTestRun(t *testing.T, s *Store, id chat.ID, provider chat.Provider, account, nativeID, cursor string, timestamp int64) int64 {
 	t.Helper()
 	run := prepareNativeTestRun(t, s, id, provider, account, fmt.Sprintf("run-%d", timestamp))

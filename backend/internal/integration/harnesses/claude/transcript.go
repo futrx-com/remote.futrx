@@ -190,14 +190,17 @@ func activeClaudeContext(ctx context.Context, target harnessruntime.Target, path
 	}
 	for _, k := range keys {
 		var r struct {
-			Type             string
-			IsCompactSummary bool
-			Message          struct{ Content json.RawMessage }
+			Type              string
+			IsCompactSummary  bool
+			IsAPIErrorMessage bool `json:"isApiErrorMessage"`
+			Message           struct{ Content json.RawMessage }
 		}
 		if err := json.Unmarshal(c.rows[k], &r); err != nil {
 			return nil, err
 		}
-		if r.Type == "progress" {
+		// Claude records synthetic API failures in the transcript even though
+		// they aren't model replies. Their UUIDs still bound the retained input.
+		if r.Type == "progress" || (r.Type == "assistant" && r.IsAPIErrorMessage) {
 			continue
 		}
 		rows = append(rows, c.rows[k])
