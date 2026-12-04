@@ -21,7 +21,6 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 		if req.ContextOperation == harness.CompactContext {
 			request.Params.ModelProvider = compactModelProvider(req.Provider)
 		}
-		request.Params.ExcludeTurns = true
 		request.Params.DeferGoalContinuation = true
 	}
 	if cwd := strings.TrimSpace(req.Cwd); cwd != "" {
@@ -42,11 +41,13 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 	}
 	request.Params.ServiceName = ""
 	request.Params.ThreadID = req.ResumeID
+	// Only the thread metadata is used here. Returning a long chat's turn
+	// history can otherwise make the resume or fork response many MiB.
+	request.Params.ExcludeTurns = true
 	if req.Fork {
 		request.Method = "thread/fork"
 		if req.NativeCheckpoint != "" || req.HistoryPrefix != "" {
 			request.Params.LastTurnID = req.NativeCheckpoint
-			request.Params.ExcludeTurns = true
 			request.Params.DeferGoalContinuation = true
 		}
 		return request
