@@ -31,12 +31,13 @@ var _ servicechat.TranscriptReader = (*Store)(nil)
 var _ servicechat.CopiedEventAppender = (*Store)(nil)
 
 type Store struct {
-	db        *sql.DB
-	root      string
-	mu        sync.Mutex
-	lockFile  *os.File
-	closeOnce sync.Once
-	closeErr  error
+	db             *sql.DB
+	root           string
+	mu             sync.Mutex
+	searchPriority searchPriority
+	lockFile       *os.File
+	closeOnce      sync.Once
+	closeErr       error
 }
 
 type rowQuerier interface {
@@ -291,8 +292,8 @@ func (s *Store) Create(ctx context.Context, meta servicechat.Meta) (servicechat.
 	if !servicechat.ValidID(meta.ID) {
 		return servicechat.Meta{}, servicechat.ErrInvalidID
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.lockChatCreation()
+	defer s.unlockChatCreation()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return meta, err

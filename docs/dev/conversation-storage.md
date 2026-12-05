@@ -66,6 +66,8 @@ Search catches up lazily from saved events when requested, using bounded text
 chunks to match text split across streaming fragments. Its per-branch checkpoint
 avoids reindexing unchanged history on later searches. Search respects each
 ancestor's retained cutoff, including a document that crosses that cutoff.
+Creating or forking a chat interrupts an active indexing transaction. Once
+queued creations finish, the search resumes from its last committed checkpoint.
 Search processing is outside the message-save transaction, so a search-index
 failure does not reject a message. The first search after upgrading can take
 longer while its index is populated. If the search table is missing at startup,
