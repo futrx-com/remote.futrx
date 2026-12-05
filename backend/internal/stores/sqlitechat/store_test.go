@@ -212,6 +212,39 @@ func TestForkRewindRetainPrefixWithoutCopyAndDeleteSource(t *testing.T) {
 	}
 }
 
+func TestDeleteKeepsSharedHistoryUntilLastForkIsDeleted(t *testing.T) {
+	s := testStore(t)
+	makeChat(t, s, "aaaa")
+	appendEvents(t, s, "aaaa", chat.Event{Type: "user", Text: "shared history"})
+	for _, fork := range []chat.ID{"bbbb", "cccc"} {
+		if _, err := s.ForkChat(testContext, "aaaa", chat.Meta{ID: fork}, -1); err != nil {
+			t.Fatal(err)
+		}
+		appendEvents(t, s, string(fork), chat.Event{Type: "user", Text: "private history"})
+		if hits, err := s.SearchTranscript(testContext, fork, "history", 10); err != nil || len(hits) != 2 {
+			t.Fatalf("index fork %s: hits %v, error %v", fork, hits, err)
+		}
+	}
+	for _, id := range []chat.ID{"aaaa", "bbbb"} {
+		if err := s.Delete(testContext, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if hits, err := s.SearchTranscript(testContext, "cccc", "shared history", 10); err != nil || len(hits) != 1 {
+		t.Fatalf("surviving fork: hits %v, error %v", hits, err)
+	}
+	var docs int
+	if err := s.db.QueryRow("SELECT count(*) FROM transcript_search").Scan(&docs); err != nil || docs != 2 {
+		t.Fatalf("after deleting first fork: %d search documents, error %v", docs, err)
+	}
+	if err := s.Delete(testContext, "cccc"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.db.QueryRow("SELECT count(*) FROM transcript_search").Scan(&docs); err != nil || docs != 0 {
+		t.Fatalf("after deleting last fork: %d search documents, error %v", docs, err)
+	}
+}
+
 func TestVersionedSnapshotDoesNotLeakIntoFork(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")

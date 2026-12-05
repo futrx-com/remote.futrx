@@ -125,7 +125,7 @@ func (s *Store) initialize() error {
 		}
 		// Additive indexes preserve schema-v2 compatibility. Deployment opens
 		// this store in the offline migration step before restarting the server.
-		if _, err := s.db.Exec(nativeCheckpointIndexSchema); err != nil {
+		if _, err := s.db.Exec(nativeCheckpointIndexSchema + branchDeletionIndexes); err != nil {
 			return err
 		}
 		var searchExists int
@@ -159,7 +159,7 @@ func (s *Store) initialize() error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err = tx.Exec(schema + searchSchema + importSchema); err != nil {
+	if _, err = tx.Exec(schema + searchSchema + importSchema + branchDeletionIndexes); err != nil {
 		return err
 	}
 	if _, err = tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", schemaVersion)); err != nil {
