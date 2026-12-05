@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import type { AgentAuthProvider } from "@/modules/auth/models/auth.ts";
 import type { UserSettings } from "@/modules/settings/models/settings.ts";
 import { createChatInput } from "@/modules/chat/services/createChatInput.ts";

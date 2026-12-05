@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { onTestFinished, test, vi } from "vitest";
 import { pushServiceWorkerApi } from "@/modules/notifications/api/pushServiceWorkerApi.ts";
 import { pushPresenceStore } from "@/modules/notifications/stores/pushPresenceStore.ts";
 import { closeNotificationsOfWatchedChat } from "@/modules/notifications/stores/pushTrayCleanup.ts";
 
-test("watching a chat closes the notifications it already raised, once per claim", (t) => {
+test("watching a chat closes the notifications it already raised, once per claim", () => {
   pushPresenceStore.setState({ claimedChatId: null });
   const closed: string[] = [];
-  t.mock.method(pushServiceWorkerApi, "closeChatNotifications", async (chatId: string) => {
+  vi.spyOn(pushServiceWorkerApi, "closeChatNotifications").mockImplementation(async (chatId: string) => {
     closed.push(chatId);
   });
   const unsubscribe = closeNotificationsOfWatchedChat();
-  t.after(unsubscribe);
+  onTestFinished(unsubscribe);
 
   pushPresenceStore.setState({ claimedChatId: "chat-1" });
   // A heartbeat revision is not a new claim.
@@ -25,10 +25,10 @@ test("watching a chat closes the notifications it already raised, once per claim
   assert.deepEqual(closed, ["chat-1", "chat-1", "chat-2"]);
 });
 
-test("unsubscribing stops closing notifications", (t) => {
+test("unsubscribing stops closing notifications", () => {
   pushPresenceStore.setState({ claimedChatId: null });
   const closed: string[] = [];
-  t.mock.method(pushServiceWorkerApi, "closeChatNotifications", async (chatId: string) => {
+  vi.spyOn(pushServiceWorkerApi, "closeChatNotifications").mockImplementation(async (chatId: string) => {
     closed.push(chatId);
   });
 
@@ -38,15 +38,15 @@ test("unsubscribing stops closing notifications", (t) => {
   assert.deepEqual(closed, []);
 });
 
-test("a chat already claimed when the cleanup starts is cleared right away", (t) => {
+test("a chat already claimed when the cleanup starts is cleared right away", () => {
   pushPresenceStore.setState({ claimedChatId: "chat-1" });
   const closed: string[] = [];
-  t.mock.method(pushServiceWorkerApi, "closeChatNotifications", async (chatId: string) => {
+  vi.spyOn(pushServiceWorkerApi, "closeChatNotifications").mockImplementation(async (chatId: string) => {
     closed.push(chatId);
   });
 
   const unsubscribe = closeNotificationsOfWatchedChat();
-  t.after(unsubscribe);
+  onTestFinished(unsubscribe);
 
   assert.deepEqual(closed, ["chat-1"]);
 });

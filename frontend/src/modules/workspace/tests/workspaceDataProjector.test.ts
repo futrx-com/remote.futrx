@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { workspaceDataProjector } from "@/modules/workspace/services/workspaceDataProjector.ts";
 

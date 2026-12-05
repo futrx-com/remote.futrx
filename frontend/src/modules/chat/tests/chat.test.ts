@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { providerDisplayLabel } from "@/modules/chat/config/chat.ts";
 
 test("providerDisplayLabel preserves known provider branding", () => {

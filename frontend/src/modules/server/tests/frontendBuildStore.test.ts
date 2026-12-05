@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { createFrontendBuildStore } from "@/modules/server/stores/frontendBuildStore.ts";
 
 test("records the build the server names and keeps it through failed checks", async () => {

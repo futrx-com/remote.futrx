@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import {
   CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT,
   CHAT_TRANSCRIPT_TURN_PAGE_LIMIT,

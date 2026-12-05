@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { parseMarkdown, parseStreamingMarkdown } from "@/modules/chat/components/markdown/blockParser.ts";
 
 test("holds an unfinished paragraph until its Markdown and inline syntax are complete", () => {

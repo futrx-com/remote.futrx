@@ -27,6 +27,7 @@
 coverage.out
 coverage-*.out
 lcov.info
+coverage/
 
 # Claude Code runtime artifacts
 /.claude/scheduled_tasks.lock

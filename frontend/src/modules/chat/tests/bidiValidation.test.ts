@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { getTextDirection, getTextAlignClass, isRtlText, hasLtrText, splitBidiSegments } from "@/modules/chat/components/markdown/bidi.ts";
 import { parseMarkdown } from "@/modules/chat/components/markdown/blockParser.ts";
 

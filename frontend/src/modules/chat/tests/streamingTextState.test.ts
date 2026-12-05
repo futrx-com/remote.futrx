@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { advanceStreamingTextState } from "@/modules/chat/services/streamingTextState.ts";
 
 test("keeps the first presentation mode while content begins and settles", () => {

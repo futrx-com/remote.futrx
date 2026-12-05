@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { extensionDrawerState } from "@/modules/chat/hooks/extensionDrawerState.ts";
 
 const limits = { defaultWidth: 560, minWidth: 420 };

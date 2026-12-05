@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { textFoldService } from "@/core/utils/textFoldService.ts";
 
 test("folding preserves length so highlight spans stay aligned", () => {

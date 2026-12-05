@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { UsageDayPoint } from "@/modules/usage/models/usage.ts";
 import { usageChartService } from "@/modules/usage/services/usageChartService.ts";

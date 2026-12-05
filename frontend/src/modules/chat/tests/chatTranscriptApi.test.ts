@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { onTestFinished, test } from "vitest";
 import { fetchFullTranscriptContent, fetchTranscript, searchTranscript } from "@/modules/chat/api/chatTranscriptApi.ts";
 
-test("fetches and flattens transcript turns without changing cursor metadata", async (t) => {
+test("fetches and flattens transcript turns without changing cursor metadata", async () => {
   const page = {
     turns: [
       {
@@ -31,7 +31,7 @@ test("fetches and flattens transcript turns without changing cursor metadata", a
     hasMore: true,
   };
   const originalFetch = globalThis.fetch;
-  t.after(() => {
+  onTestFinished(() => {
     globalThis.fetch = originalFetch;
   });
   globalThis.fetch = async (input, init) => {
@@ -48,9 +48,9 @@ test("fetches and flattens transcript turns without changing cursor metadata", a
   });
 });
 
-test("loads oversized transcript content through complete cursor pages", async (t) => {
+test("loads oversized transcript content through complete cursor pages", async () => {
   const originalFetch = globalThis.fetch;
-  t.after(() => {
+  onTestFinished(() => {
     globalThis.fetch = originalFetch;
   });
   const requests: string[] = [];
@@ -80,9 +80,9 @@ test("loads oversized transcript content through complete cursor pages", async (
   ]);
 });
 
-test("searches saved history independently of loaded transcript pages", async (t) => {
+test("searches saved history independently of loaded transcript pages", async () => {
   const originalFetch = globalThis.fetch;
-  t.after(() => { globalThis.fetch = originalFetch; });
+  onTestFinished(() => { globalThis.fetch = originalFetch; });
   const hits = [{ turnId: "old-turn", itemId: "item", startSeq: 1, endSeq: 3, text: "old result", highlights: [{ start: 0, end: 3 }] }];
   globalThis.fetch = async (input, init) => {
     assert.equal(input, "/api/chats/chat%2F1/search?q=old+result&limit=100");
@@ -92,9 +92,9 @@ test("searches saved history independently of loaded transcript pages", async (t
   assert.deepEqual(await searchTranscript("chat/1", "old result"), hits);
 });
 
-test("continues a search below the previous page's oldest match", async (t) => {
+test("continues a search below the previous page's oldest match", async () => {
   const originalFetch = globalThis.fetch;
-  t.after(() => { globalThis.fetch = originalFetch; });
+  onTestFinished(() => { globalThis.fetch = originalFetch; });
   globalThis.fetch = async (input) => {
     assert.equal(input, "/api/chats/chat%2F1/search?q=test&limit=100&before=42");
     return Response.json([]);
@@ -102,9 +102,9 @@ test("continues a search below the previous page's oldest match", async (t) => {
   assert.deepEqual(await searchTranscript("chat/1", "test", 42), []);
 });
 
-test("requests a window of turns around an event and reports newer turns", async (t) => {
+test("requests a window of turns around an event and reports newer turns", async () => {
   const originalFetch = globalThis.fetch;
-  t.after(() => { globalThis.fetch = originalFetch; });
+  onTestFinished(() => { globalThis.fetch = originalFetch; });
   globalThis.fetch = async (input) => {
     assert.equal(input, "/api/chats/chat%2F1/transcript?limit=21&anchor=500&newer=10");
     return Response.json({ turns: [], lastSeq: 900, hasMore: true, nextBefore: 400, newerFrom: 610 });

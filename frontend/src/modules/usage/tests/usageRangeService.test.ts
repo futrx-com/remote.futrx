@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { DAY_MS } from "@/core/config/time.ts";
 import { usageRangeService } from "@/modules/usage/services/usageRangeService.ts";

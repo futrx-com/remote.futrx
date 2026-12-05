@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import {
   DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS,
   READ_TOOL_OUTPUT_PREVIEW_CHARS,

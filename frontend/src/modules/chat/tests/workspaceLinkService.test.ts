@@ -1,6 +1,6 @@
 import { resolveFileOpener } from "@/modules/chat/services/resolveFileOpener.ts";
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { internalPathOpenUrl } from "@/modules/chat/services/workspaceLinkService.ts";
 import { fileOpenerStore } from "@/modules/chat/stores/fileOpenerStore.ts";
 

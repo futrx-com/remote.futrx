@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
+import { onTestFinished, test } from "vitest";
 import { pushApi } from "@/modules/notifications/api/pushApi.ts";
 import { PUSH_PRESENCE_HEARTBEAT_MS } from "@/modules/notifications/config/push.ts";
 import type { PushPresencePayload } from "@/modules/notifications/models/push.ts";
@@ -25,29 +25,29 @@ async function loadPresenceStore(caseName: string): Promise<PresenceStoreModule>
   return (await import(modulePath)) as PresenceStoreModule;
 }
 
-function replaceGlobal(t: TestContext, key: "window" | "document" | "clearInterval", value: unknown) {
+function replaceGlobal(key: "window" | "document" | "clearInterval", value: unknown) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, key);
   Object.defineProperty(globalThis, key, {
     configurable: true,
     writable: true,
     value,
   });
-  t.after(() => {
+  onTestFinished(() => {
     if (previous) Object.defineProperty(globalThis, key, previous);
     else Reflect.deleteProperty(globalThis, key);
   });
 }
 
-function removeGlobal(t: TestContext, key: "window" | "document") {
+function removeGlobal(key: "window" | "document") {
   const previous = Object.getOwnPropertyDescriptor(globalThis, key);
   Reflect.deleteProperty(globalThis, key);
-  t.after(() => {
+  onTestFinished(() => {
     if (previous) Object.defineProperty(globalThis, key, previous);
     else Reflect.deleteProperty(globalThis, key);
   });
 }
 
-function installBrowser(t: TestContext) {
+function installBrowser() {
   let focused = true;
   let visibility: DocumentVisibilityState = "visible";
   let nextIntervalId = 1;
@@ -93,10 +93,10 @@ function installBrowser(t: TestContext) {
     clearInterval: clearRecordedInterval,
   } as unknown as Window & typeof globalThis;
 
-  replaceGlobal(t, "document", fakeDocument);
-  replaceGlobal(t, "window", fakeWindow);
+  replaceGlobal("document", fakeDocument);
+  replaceGlobal("window", fakeWindow);
   // The production store intentionally uses the browser-global spelling.
-  replaceGlobal(t, "clearInterval", clearRecordedInterval);
+  replaceGlobal("clearInterval", clearRecordedInterval);
 
   return {
     intervals,
@@ -118,22 +118,22 @@ function installBrowser(t: TestContext) {
   };
 }
 
-function recordPresence(t: TestContext, fail = false): PresenceCall[] {
+function recordPresence(fail = false): PresenceCall[] {
   const original = pushApi.presence;
   const calls: PresenceCall[] = [];
   pushApi.presence = async (payload, keepalive) => {
     calls.push({ payload: { ...payload }, keepalive });
     if (fail) throw new Error("offline");
   };
-  t.after(() => {
+  onTestFinished(() => {
     pushApi.presence = original;
   });
   return calls;
 }
 
-test("claims a focused visible chat and starts one heartbeat", async (t) => {
-  const browser = installBrowser(t);
-  const calls = recordPresence(t);
+test("claims a focused visible chat and starts one heartbeat", async () => {
+  const browser = installBrowser();
+  const calls = recordPresence();
   const { pushPresenceStore } = await loadPresenceStore("initial-claim");
 
   pushPresenceStore.getState().setWatchedChat("chat-1");
@@ -162,9 +162,9 @@ test("claims a focused visible chat and starts one heartbeat", async (t) => {
   browser.dispatchWindow("pagehide");
 });
 
-test("repeating the current chat is a network and heartbeat no-op", async (t) => {
-  const browser = installBrowser(t);
-  const calls = recordPresence(t);
+test("repeating the current chat is a network and heartbeat no-op", async () => {
+  const browser = installBrowser();
+  const calls = recordPresence();
   const { pushPresenceStore } = await loadPresenceStore("repeat-no-op");
 
   pushPresenceStore.getState().setWatchedChat("chat-1");
@@ -180,9 +180,9 @@ test("repeating the current chat is a network and heartbeat no-op", async (t) =>
   browser.dispatchWindow("pagehide");
 });
 
-test("clearing the watched chat withdraws the claim and stops its heartbeat", async (t) => {
-  const browser = installBrowser(t);
-  const calls = recordPresence(t);
+test("clearing the watched chat withdraws the claim and stops its heartbeat", async () => {
+  const browser = installBrowser();
+  const calls = recordPresence();
   const { pushPresenceStore } = await loadPresenceStore("clear-chat");
 
   pushPresenceStore.getState().setWatchedChat("chat-1");
@@ -207,9 +207,9 @@ test("clearing the watched chat withdraws the claim and stops its heartbeat", as
   assert.equal(calls.length, 2);
 });
 
-test("blur withdraws with keepalive and focus restores the on-screen claim", async (t) => {
-  const browser = installBrowser(t);
-  const calls = recordPresence(t);
+test("blur withdraws with keepalive and focus restores the on-screen claim", async () => {
+  const browser = installBrowser();
+  const calls = recordPresence();
   const { pushPresenceStore } = await loadPresenceStore("focus-cycle");
 
   pushPresenceStore.getState().setWatchedChat("chat-1");
@@ -245,9 +245,9 @@ test("blur withdraws with keepalive and focus restores the on-screen claim", asy
   browser.dispatchWindow("pagehide");
 });
 
-test("visibility changes withdraw and reclaim the current on-screen chat", async (t) => {
-  const browser = installBrowser(t);
-  const calls = recordPresence(t);
+test("visibility changes withdraw and reclaim the current on-screen chat", async () => {
+  const browser = installBrowser();
+  const calls = recordPresence();
   const { pushPresenceStore } = await loadPresenceStore("visibility-cycle");
 
   pushPresenceStore.getState().setWatchedChat("chat-1");
@@ -273,9 +273,9 @@ test("visibility changes withdraw and reclaim the current on-screen chat", async
   browser.dispatchWindow("pagehide");
 });
 
-test("pagehide withdraws even while the page still reports focus", async (t) => {
-  const browser = installBrowser(t);
-  const calls = recordPresence(t);
+test("pagehide withdraws even while the page still reports focus", async () => {
+  const browser = installBrowser();
+  const calls = recordPresence();
   const { pushPresenceStore } = await loadPresenceStore("pagehide");
 
   pushPresenceStore.getState().setWatchedChat("chat-1");
@@ -292,9 +292,9 @@ test("pagehide withdraws even while the page still reports focus", async (t) => 
   assert.equal(calls.length, 2);
 });
 
-test("heartbeat repeats the live claim with increasing revisions", async (t) => {
-  const browser = installBrowser(t);
-  const calls = recordPresence(t);
+test("heartbeat repeats the live claim with increasing revisions", async () => {
+  const browser = installBrowser();
+  const calls = recordPresence();
   const { pushPresenceStore } = await loadPresenceStore("heartbeat");
 
   pushPresenceStore.getState().setWatchedChat("chat-1");
@@ -322,9 +322,9 @@ test("heartbeat repeats the live claim with increasing revisions", async (t) => 
   browser.dispatchWindow("pagehide");
 });
 
-test("switching chats replaces the heartbeat and reports the new claim", async (t) => {
-  const browser = installBrowser(t);
-  const calls = recordPresence(t);
+test("switching chats replaces the heartbeat and reports the new claim", async () => {
+  const browser = installBrowser();
+  const calls = recordPresence();
   const { pushPresenceStore } = await loadPresenceStore("switch-chat");
 
   pushPresenceStore.getState().setWatchedChat("chat-1");
@@ -341,9 +341,9 @@ test("switching chats replaces the heartbeat and reports the new claim", async (
   browser.dispatchWindow("pagehide");
 });
 
-test("a failed presence request is swallowed without rolling back state or revision", async (t) => {
-  const browser = installBrowser(t);
-  const calls = recordPresence(t, true);
+test("a failed presence request is swallowed without rolling back state or revision", async () => {
+  const browser = installBrowser();
+  const calls = recordPresence(true);
   const { pushPresenceStore } = await loadPresenceStore("request-failure");
 
   pushPresenceStore.getState().setWatchedChat("chat-1");
@@ -357,10 +357,10 @@ test("a failed presence request is swallowed without rolling back state or revis
   await new Promise<void>((resolve) => setImmediate(resolve));
 });
 
-test("outside a browser it remembers the on-screen chat without claiming it", async (t) => {
-  removeGlobal(t, "window");
-  removeGlobal(t, "document");
-  const calls = recordPresence(t);
+test("outside a browser it remembers the on-screen chat without claiming it", async () => {
+  removeGlobal("window");
+  removeGlobal("document");
+  const calls = recordPresence();
   const { pushPresenceStore } = await loadPresenceStore("server-render");
 
   pushPresenceStore.getState().setWatchedChat("chat-1");

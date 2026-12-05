@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { localAuthFormState } from "@/modules/auth/hooks/localAuthFormState.ts";
 
 test("identifies both account-setup modes", () => {

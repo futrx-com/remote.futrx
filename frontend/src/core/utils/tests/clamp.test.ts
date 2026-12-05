@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { clamp } from "@/core/utils/clamp.ts";
 
 test("keeps a value within the range, and the minimum wins over a smaller maximum", () => {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { fullResponseErrorMessage, fullResponseLabel } from "@/modules/chat/hooks/transcriptContentPresentation.ts";
 
 test("full response errors always produce a useful message", () => {

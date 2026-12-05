@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { workspaceUiState } from "@/modules/workspace/context/workspaceUiState.ts";
 
 test("sidebar and create-project overlays open and close", () => {

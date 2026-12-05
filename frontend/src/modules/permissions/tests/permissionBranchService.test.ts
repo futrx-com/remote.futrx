@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import type { RbacDefinition } from "@/core/rbac/rbac.ts";
 import { permissionFormService } from "@/modules/permissions/services/permissionFormService.ts";
 import { permissionBranchService } from "@/modules/permissions/services/permissionBranchService.ts";

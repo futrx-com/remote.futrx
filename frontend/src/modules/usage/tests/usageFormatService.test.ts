@@ -1,4 +1,4 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { usageFormatService } from "@/modules/usage/services/usageFormatService.ts";
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { chatInteractionService } from "@/modules/chat/services/chatInteractionService.ts";
 
 test("encodes question answers with the App Server answer envelope", () => {

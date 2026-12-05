@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
+import { onTestFinished, test } from "vitest";
 
 import { fileOpenerStore } from "@/modules/chat/stores/fileOpenerStore.ts";
 import { resolveFileOpener } from "@/modules/chat/services/resolveFileOpener.ts";
@@ -17,7 +17,7 @@ type Listener = () => void;
  * The host reads `document` the way production code does, so the listener it
  * registers is observable only through a stand-in installed for the case.
  */
-function installDocument(t: TestContext) {
+function installDocument() {
   let visibility: DocumentVisibilityState = "visible";
   const listeners = new Map<string, Listener[]>();
   const invoke = (listener: EventListenerOrEventListenerObject, type: string) =>
@@ -53,7 +53,7 @@ function installDocument(t: TestContext) {
     writable: true,
     value: fakeDocument,
   });
-  t.after(() => {
+  onTestFinished(() => {
     if (previous) Object.defineProperty(globalThis, "document", previous);
     else Reflect.deleteProperty(globalThis, "document");
   });
@@ -71,7 +71,6 @@ function installDocument(t: TestContext) {
 
 /** Answers `GET /api/applications/ui` from a script of successive replies. */
 function serveExtensions(
-  t: TestContext,
   replies: (AppUIExtension[] | Error)[],
 ): { calls: number } {
   const original = applicationsApi.uiExtensions;
@@ -82,7 +81,7 @@ function serveExtensions(
     if (reply instanceof Error) throw reply;
     return reply ?? [];
   };
-  t.after(() => {
+  onTestFinished(() => {
     applicationsApi.uiExtensions = original;
   });
   return state;
@@ -165,9 +164,9 @@ function emitUploadCompleted(): void {
   });
 }
 
-test("watching syncs immediately and loads the installed extension", async (t) => {
-  const browser = installDocument(t);
-  const served = serveExtensions(t, [[helloExtension()]]);
+test("watching syncs immediately and loads the installed extension", async () => {
+  const browser = installDocument();
+  const served = serveExtensions([[helloExtension()]]);
   const { registry, panelContributions } = createRegistry();
   const entry = entryModuleLoader();
   const host = new ExtensionHost(registry, entry.load);
@@ -185,9 +184,9 @@ test("watching syncs immediately and loads the installed extension", async (t) =
   stopWatching();
 });
 
-test("returning to the foreground drops an extension uninstalled elsewhere", async (t) => {
-  const browser = installDocument(t);
-  serveExtensions(t, [[helloExtension()], []]);
+test("returning to the foreground drops an extension uninstalled elsewhere", async () => {
+  const browser = installDocument();
+  serveExtensions([[helloExtension()], []]);
   const { registry, panelContributions, drawers } = createRegistry();
   const entry = entryModuleLoader();
   const host = new ExtensionHost(registry, entry.load);
@@ -208,9 +207,9 @@ test("returning to the foreground drops an extension uninstalled elsewhere", asy
   stopWatching();
 });
 
-test("a hidden tab does not sync", async (t) => {
-  const browser = installDocument(t);
-  const served = serveExtensions(t, [[helloExtension()]]);
+test("a hidden tab does not sync", async () => {
+  const browser = installDocument();
+  const served = serveExtensions([[helloExtension()]]);
   const { registry } = createRegistry();
   const host = new ExtensionHost(registry, entryModuleLoader().load);
 
@@ -226,9 +225,9 @@ test("a hidden tab does not sync", async (t) => {
   stopWatching();
 });
 
-test("disposing stops watching", async (t) => {
-  const browser = installDocument(t);
-  const served = serveExtensions(t, [[helloExtension()]]);
+test("disposing stops watching", async () => {
+  const browser = installDocument();
+  const served = serveExtensions([[helloExtension()]]);
   const { registry } = createRegistry();
   const host = new ExtensionHost(registry, entryModuleLoader().load);
 
@@ -243,9 +242,9 @@ test("disposing stops watching", async (t) => {
   assert.equal(served.calls, 1);
 });
 
-test("re-syncing an unchanged catalog neither re-imports nor re-registers", async (t) => {
-  const browser = installDocument(t);
-  serveExtensions(t, [[helloExtension()]]);
+test("re-syncing an unchanged catalog neither re-imports nor re-registers", async () => {
+  const browser = installDocument();
+  serveExtensions([[helloExtension()]]);
   const { registry, panelContributions } = createRegistry();
   const entry = entryModuleLoader();
   const host = new ExtensionHost(registry, entry.load);
@@ -263,9 +262,9 @@ test("re-syncing an unchanged catalog neither re-imports nor re-registers", asyn
   stopWatching();
 });
 
-test("a failed extension list leaves what is loaded alone", async (t) => {
-  installDocument(t);
-  serveExtensions(t, [[helloExtension()], new Error("offline")]);
+test("a failed extension list leaves what is loaded alone", async () => {
+  installDocument();
+  serveExtensions([[helloExtension()], new Error("offline")]);
   const { registry, panelContributions } = createRegistry();
   const host = new ExtensionHost(registry, entryModuleLoader().load);
 
@@ -275,12 +274,12 @@ test("a failed extension list leaves what is loaded alone", async (t) => {
   assert.equal(panelContributions().length, 1);
 });
 
-test("loaded extensions see replaced and removed installations without reactivation", async (t) => {
+test("loaded extensions see replaced and removed installations without reactivation", async () => {
   const first = { ...helloExtension(false), application: { ...helloExtension(false).application, backend: {}, web: { port: 8400, subdomain: "code" } }, projectIds: ["p1"], backends: [
     { instanceId: "old", scope: "project" as const, projectId: "p1" },
   ] };
   const replacement = { ...first, application: { ...first.application, web: { port: 8400, subdomain: "editor" } }, backends: [{ ...first.backends[0], instanceId: "new" }] };
-  serveExtensions(t, [ [first], [replacement], [] ]);
+  serveExtensions([ [first], [replacement], [] ]);
   let remote!: ExtensionApi;
   let activations = 0;
   const { registry } = createRegistry();

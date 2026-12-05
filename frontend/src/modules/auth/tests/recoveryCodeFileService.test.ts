@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { recoveryCodeFileService } from "@/modules/auth/services/recoveryCodeFileService.ts";
 
 const codes = ["ABCD-EFGH-JKMN", "PQRS-TUVW-XYZ2", "3456-789A-BCDE"];

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import type { PermissionAdministrationApi } from "@/modules/permissions/ports/permissions.ts";
 import { createPermissionAdministrationStore } from "@/modules/permissions/stores/permissionAdministrationStore.ts";
 import { PermissionAdministrationService } from "@/modules/permissions/services/permissionAdministrationService.ts";

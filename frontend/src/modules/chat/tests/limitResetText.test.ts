@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { limitResetText, type LimitResetClock } from "@/modules/chat/components/messages/limitResetText.ts";
 
 // 2026-09-10 15:00 UTC, the day the issue was filed.

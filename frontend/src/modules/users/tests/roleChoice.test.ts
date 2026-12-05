@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 
 import type { RbacRole } from "@/core/rbac/rbac.ts";
 import type { User } from "@/modules/users/models/user.ts";

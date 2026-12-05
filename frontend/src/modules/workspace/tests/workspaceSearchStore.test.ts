@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { searchFilterService } from "@/modules/workspace/services/searchFilterService.ts";
 import { createWorkspaceSearchStore } from "@/modules/workspace/stores/workspaceSearchStore.ts";
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import type { ChatMessageBlock } from "@/modules/chat/models/chatMessage.ts";
 import { hasVisibleAssistantContent, showTerminalTurnStatus, showTurnActivity } from "@/modules/chat/components/messages/turnVisibility.ts";
 

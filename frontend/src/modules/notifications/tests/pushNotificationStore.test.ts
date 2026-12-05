@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { onTestFinished, test, vi } from "vitest";
 import { pushServiceWorkerApi } from "@/modules/notifications/api/pushServiceWorkerApi.ts";
 import { pushNotificationStore } from "@/modules/notifications/stores/pushNotificationStore.ts";
 
@@ -29,15 +29,15 @@ test("setVisibleChat publishes the current chat and can clear it", () => {
   assert.equal(pushNotificationStore.getState().visibleChatId, null);
 });
 
-test("connect registers first and routes notification taps to the supplied opener", (t) => {
+test("connect registers first and routes notification taps to the supplied opener", () => {
   resetStore();
   const sequence: string[] = [];
   let callbacks: PushCallbacks | undefined;
-  const register = t.mock.method(pushServiceWorkerApi, "register", async () => {
+  const register = vi.spyOn(pushServiceWorkerApi, "register").mockImplementation(async () => {
     sequence.push("register");
     return null;
   });
-  const connect = t.mock.method(pushServiceWorkerApi, "connect", (nextCallbacks: PushCallbacks) => {
+  const connect = vi.spyOn(pushServiceWorkerApi, "connect").mockImplementation((nextCallbacks: PushCallbacks) => {
     sequence.push("connect");
     callbacks = nextCallbacks;
   });
@@ -46,15 +46,15 @@ test("connect registers first and routes notification taps to the supplied opene
   pushNotificationStore.getState().connect((chatId) => opened.push(chatId));
 
   assert.deepEqual(sequence, ["register", "connect"]);
-  assert.equal(register.mock.callCount(), 1);
-  assert.equal(connect.mock.callCount(), 1);
+  assert.equal(register.mock.calls.length, 1);
+  assert.equal(connect.mock.calls.length, 1);
   assert.ok(callbacks);
   callbacks.openChat("chat-2");
   callbacks.openChat(null);
   assert.deepEqual(opened, ["chat-2", null]);
 });
 
-test("reports the visible chat only while the page is visible and focused", (t) => {
+test("reports the visible chat only while the page is visible and focused", () => {
   resetStore();
   let visibilityState: DocumentVisibilityState = "visible";
   let focused = true;
@@ -68,7 +68,7 @@ test("reports the visible chat only while the page is visible and focused", (t) 
       hasFocus: () => focused,
     },
   });
-  t.after(() => {
+  onTestFinished(() => {
     if (previousDocument) {
       Object.defineProperty(globalThis, "document", previousDocument);
     } else {
@@ -77,8 +77,8 @@ test("reports the visible chat only while the page is visible and focused", (t) 
   });
 
   let callbacks: PushCallbacks | undefined;
-  t.mock.method(pushServiceWorkerApi, "register", async () => null);
-  t.mock.method(pushServiceWorkerApi, "connect", (nextCallbacks: PushCallbacks) => {
+  vi.spyOn(pushServiceWorkerApi, "register").mockImplementation(async () => null);
+  vi.spyOn(pushServiceWorkerApi, "connect").mockImplementation((nextCallbacks: PushCallbacks) => {
     callbacks = nextCallbacks;
   });
 

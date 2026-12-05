@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { QRGenerator, type QRCodeMatrix } from "@/core/utils/QRGenerator.js";
 
 const qrGenerator = new QRGenerator();

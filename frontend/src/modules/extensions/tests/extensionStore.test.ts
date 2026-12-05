@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 
 import { EXTENSION_SLOTS } from "@/modules/extensions/config/extensions.ts";
 import type {

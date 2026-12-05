@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { DEFAULT_AUDIT_LOG_LIMIT } from "@/core/config/api.ts";
 import type { AuditEntry, AuditFilters, AuditPage } from "@/modules/audit/models/audit.ts";
 import { createAuditLogStore } from "@/modules/audit/stores/auditLogStore.ts";

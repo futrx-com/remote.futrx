@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import type { AgentCapabilitiesCatalog } from "@/modules/agents/models/agentCapabilities.ts";
 import { streamingPresentationFor } from "@/modules/chat/services/streamingPresentation.ts";
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { openWorkspaceFile, workspaceFileEditorUrl } from "@/modules/chat/services/openWorkspaceFile.ts";
 import { fileOpenerStore } from "@/modules/chat/stores/fileOpenerStore.ts";
 import { mediaViewerStore } from "@/modules/chat/stores/mediaViewerStore.ts";

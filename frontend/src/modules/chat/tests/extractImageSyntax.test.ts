@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { findImageSyntaxAt } from "@/modules/chat/components/markdown/extractImageSyntax.ts";
 
 test("reads an image at the requested offset", () => {

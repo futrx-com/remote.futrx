@@ -7,9 +7,10 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "node --import ./src/test-utils/register-alias.mjs --experimental-strip-types --test",
-    "test:coverage": "node --import ./src/test-utils/register-alias.mjs --experimental-strip-types --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=lcov.info",
-    "test:project-preview-urls": "node --import ./src/test-utils/register-alias.mjs --experimental-strip-types --test src/modules/projects/tests/projectPreviewUrlService.test.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:project-preview-urls": "vitest run src/modules/projects/tests/projectPreviewUrlService.test.ts",
     "knip": "knip --production"
   },
   "dependencies": {
@@ -22,11 +23,13 @@
   "devDependencies": {
     "@preact/preset-vite": "^2.9.1",
     "@types/node": "^22.5.0",
+    "@vitest/coverage-v8": "^4.1.12",
     "autoprefixer": "^10.4.20",
     "knip": "6.51.0",
     "postcss": "^8.5.26",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.5.4",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "vitest": "^4.1.12"
   }
 }

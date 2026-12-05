@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import test from "node:test";
+import { test } from "vitest";
 import vm from "node:vm";
 
 type Shown = { tag: string; title: string; closed: boolean };

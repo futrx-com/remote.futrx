@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { createChatComposerSessionStore } from "@/modules/chat/stores/composerSessionStore.ts";
 
 function fakeStorage(initial: Record<string, string> = {}) {

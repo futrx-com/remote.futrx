@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { approvalSummaryFields } from "@/modules/chat/components/interactions/approvalSummary.ts";
 
 test("summarizes command, action, and reason in the requested order", () => {

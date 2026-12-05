@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { answeredText } from "@/modules/chat/components/tool-calls/ask-user-question/answeredText.ts";
 
 test("parses each question with its answer", () => {

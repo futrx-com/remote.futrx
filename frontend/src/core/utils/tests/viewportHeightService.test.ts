@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { viewportHeightService } from "@/core/utils/viewportHeightService.ts";
 
 // iPhone 16 Pro Max: a 956pt layout viewport with a 62pt top inset. iOS reports

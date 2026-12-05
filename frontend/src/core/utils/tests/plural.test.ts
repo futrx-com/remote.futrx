@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { plural } from "@/core/utils/plural.ts";
 
 test("picks the singular only for exactly one", () => {

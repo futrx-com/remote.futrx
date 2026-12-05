@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { chatJumpRequestService } from "@/modules/chat/services/chatJumpRequestService.ts";
 
 const hit = { turnId: "t", itemId: "1", startSeq: 5, endSeq: 5, kind: "user", t: 1, text: "x", highlights: [] };

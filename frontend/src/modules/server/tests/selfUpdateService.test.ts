@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { SELF_UPDATE_CHECK_INTERVAL_MS } from "@/modules/server/config/server.ts";
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 import { selfUpdateService } from "@/modules/server/services/selfUpdateService.ts";

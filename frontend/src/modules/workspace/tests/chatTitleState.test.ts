@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/config/chat.ts";
 import { chatTitleState } from "@/modules/workspace/hooks/chatTitleState.ts";
 

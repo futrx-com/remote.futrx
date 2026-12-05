@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { projectPreviewUrlService } from "@/modules/projects/services/projectPreviewUrlService.ts";
 
 const publicHostname = "remote.example.com";

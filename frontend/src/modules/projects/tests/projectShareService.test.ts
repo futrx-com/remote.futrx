@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { PROJECT_RESERVED_PREVIEW_PORTS } from "@/modules/projects/config/project.ts";
 import type { ContainerApp, ProjectShare } from "@/modules/projects/models/project.ts";
 import { projectShareService } from "@/modules/projects/services/projectShareService.ts";

@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { it } from "node:test";
+import { it } from "vitest";
 import type { AppApplication } from "@/modules/applications/models/application.ts";
 import { prepareInstallRequest } from "@/modules/applications/services/prepareInstallRequest.ts";
 

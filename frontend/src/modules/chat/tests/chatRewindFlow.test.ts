@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import type { ChatStatus } from "@/modules/chat/models/chat.ts";
 import type { ConfirmFn, ConfirmOptions } from "@/ui/ConfirmContext.ts";
 import { runChatRewind } from "@/modules/chat/hooks/chatRewindFlow.ts";

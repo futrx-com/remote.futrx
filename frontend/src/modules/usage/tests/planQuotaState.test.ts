@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import type { AccountQuota, QuotaWindow } from "@/modules/usage/models/agentQuota.ts";
 import type { AgentAuthAccount, AgentAuthProvider } from "@/modules/auth/models/auth.ts";
 import { projectPlanQuota } from "@/modules/usage/hooks/planQuotaState.ts";

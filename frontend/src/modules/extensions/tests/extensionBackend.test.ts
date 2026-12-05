@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { createBackendApi } from "@/modules/extensions/services/extensionBackend.ts";
 import type { AppBackendInstance, AppApplication } from "@/modules/applications/models/application.ts";
 

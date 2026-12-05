@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { setupTokenPolicy } from "@/modules/auth/hooks/setupTokenPolicy.ts";
 
 test("reads the setup token from the URL query string", () => {

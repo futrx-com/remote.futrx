@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import { skillSearchService } from "@/modules/chat/services/skillSearchService.ts";
 

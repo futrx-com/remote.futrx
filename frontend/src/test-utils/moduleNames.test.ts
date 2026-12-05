@@ -4,7 +4,7 @@
 // noticed. Every module's extensionless path must stay unique ignoring case.
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import test from "node:test";
+import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 
 const SOURCE_ROOT = fileURLToPath(new URL("..", import.meta.url));

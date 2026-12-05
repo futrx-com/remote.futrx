@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import type { AuditFilters } from "@/modules/audit/models/audit.ts";
 import { auditQuery } from "@/modules/audit/api/auditQuery.ts";
 

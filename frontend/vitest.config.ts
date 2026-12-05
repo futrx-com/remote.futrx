@@ -1,0 +1,21 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+// Kept apart from vite.config.ts: tests need the "@" alias, not the build plugins.
+export default defineConfig({
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.{ts,tsx,mjs}"],
+    restoreMocks: true,
+    coverage: {
+      provider: "v8",
+      reporter: ["lcovonly", "text-summary"],
+      reportsDirectory: "coverage",
+    },
+  },
+});

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { displayPath, isDeletedFile, isNewFile, parseUnifiedDiff } from "@/modules/chat/components/history/diffModel.ts";
 
 const sample = [

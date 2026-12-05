@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { chatPreferenceState } from "@/modules/chat/hooks/chatPreferenceState.ts";
 
 test("preserves normalized skill identity and chat defaults", () => {

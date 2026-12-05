@@ -112,17 +112,15 @@ npm run build     # tsc -b + vite; type errors fail here
 | `src/modules/extensions/tests/extensions.test.ts` | slot names are unique, and every slot declares an icon appearance |
 | `src/modules/extensions/tests/extensionBackend.test.ts` | which running backend a call resolves to, and the URL it builds |
 
-Run one file directly while iterating:
+The tests run on [Vitest](https://vitest.dev) (`frontend/vitest.config.ts`) and
+assert with `node:assert/strict`. Run one file while iterating:
 
 ```bash
-node --experimental-strip-types --test \
-  src/state/stores/extensions/extensionStore.test.ts
+npx vitest src/modules/extensions/tests/extensionStore.test.ts
 ```
 
-Note the repo convention: modules that node tests import use **explicit `.ts`
-extensions** in their relative imports (`import … from "../../../config/extensions.ts"`), because
-node's ESM resolver does not add them. `allowImportingTsExtensions` is on in
-`tsconfig.json`.
+`npm run test:watch` reruns tests on change, and `npm run test:coverage` writes
+`coverage/lcov.info`.
 
 ## The in-app self-test
 

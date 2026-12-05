@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import test from "node:test";
+import { test } from "vitest";
 import ts from "typescript";
 
-// The Node test runner strips types but does not transform TSX.
+// Transpiled here so the component can be called directly with a stub window.
 const { outputText } = ts.transpileModule(
   readFileSync(new URL("../components/composer/PromptTextarea.tsx", import.meta.url), "utf8"),
   { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, jsxImportSource: "preact", module: ts.ModuleKind.CommonJS } },

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { ANY_DATE, UNASSIGNED_PROJECT } from "@/modules/workspace/config/search.ts";
 import { DAY_MS as DAY } from "@/core/config/time.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
