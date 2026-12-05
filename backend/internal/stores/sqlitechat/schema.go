@@ -47,3 +47,9 @@ CREATE INDEX IF NOT EXISTS events_native_checkpoints ON events(
  coalesce(json_extract(payload_json,'$.accountId'),''),seq DESC
 ) WHERE event_type='system' AND json_extract(payload_json,'$.subtype')='native_checkpoint';
 `
+
+// Both foreign keys are checked when a branch is deleted.
+const branchDeletionIndexes = `
+CREATE INDEX IF NOT EXISTS branches_by_parent ON branches(parent_branch_id);
+CREATE INDEX IF NOT EXISTS conversation_imports_by_branch ON conversation_imports(branch_id);
+`
