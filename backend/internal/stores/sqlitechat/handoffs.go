@@ -454,8 +454,8 @@ func handoffSource(ctx context.Context, q sqlQuerier, run chat.PreparedRun, sess
 }
 
 // A top-level tool result or quota receipt can bound an export without making
-// the failed turn resumable. After a rewind, verify the session against the
-// session event in the retained turn because the live session mapping is gone.
+// the failed turn resumable. After a rewind, verify the session within the
+// retained turn. A resumed Claude session emits init without a session update.
 func interruptedClaudeCheckpoint(ctx context.Context, q sqlQuerier, branch string, seq int64, account string, session sessionState) (nativeCheckpoint, error) {
 	var checkpoint nativeCheckpoint
 	err := q.QueryRowContext(ctx, `WITH last_output AS (
@@ -468,12 +468,17 @@ func interruptedClaudeCheckpoint(ctx context.Context, q sqlQuerier, branch strin
 	AND ((o.event_type='tool_use_end' AND msg ->> '$.type'='user') OR
 	     (o.event_type='provider_event' AND msg ->> '$.type'='assistant' AND msg ->> '$.is_api_error_message'=1))
 	AND msg ->> '$.session_id'=coalesce(nullif(?,''),(
-		SELECT s.payload_json ->> '$.sessionId' FROM events s
+		SELECT CASE s.event_type WHEN 'session' THEN s.payload_json ->> '$.sessionId'
+		       ELSE coalesce(s.payload_json -> '$.native.payload',s.payload_json -> '$.raw') ->> '$.session_id' END
+		FROM events s
 		WHERE s.branch_id=o.branch_id AND s.turn_ordinal=o.turn_ordinal AND s.turn_id=o.turn_id AND s.turn_id<>''
-		AND s.seq<o.seq AND s.event_type='session'
+		AND s.seq<o.seq AND (s.event_type='session' OR (
+			s.event_type='system' AND s.payload_json ->> '$.subtype'='init'
+			AND coalesce(s.payload_json ->> '$.native.payload.parent_tool_use_id',s.payload_json ->> '$.raw.parent_tool_use_id','')=''
+		))
 		AND coalesce(s.sender_fields ->> '$.provider',s.payload_json ->> '$.provider')='claude'
 		AND coalesce(s.sender_fields ->> '$.accountId',s.payload_json ->> '$.accountId','')=?
-		ORDER BY s.seq DESC LIMIT 1))`, branch, seq, session.NativeConversationID, session.NativeSessionID, account).
+		ORDER BY (s.event_type='session') DESC, s.seq DESC LIMIT 1))`, branch, seq, session.NativeConversationID, session.NativeSessionID, account).
 		Scan(&checkpoint.SessionID, &checkpoint.ConversationID, &checkpoint.Cursor)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nativeCheckpoint{}, nil

@@ -56,6 +56,55 @@ func TestInterruptedClaudeToolResultHandoff(t *testing.T) {
 	}
 }
 
+func TestRewoundResumedClaudeHandoffUsesSameTurnInit(t *testing.T) {
+	for _, tc := range []struct {
+		name, account, session, parent string
+		want                           bool
+	}{
+		{"same session", "giver", "source", "", true},
+		{"other session", "giver", "other", "", false},
+		{"other account", "other", "source", "", false},
+		{"subagent init", "giver", "source", "parent-call", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := testStore(t)
+			makeChat(t, s, "aaaa")
+			completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "giver", "source", "previous-turn", 10)
+			run := prepareNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "giver", "resumed")
+			if run.ResumeID != "source" {
+				t.Fatal("expected to resume the previous Claude session")
+			}
+			acceptNativeTestRun(t, s, run, "source")
+			init := json.RawMessage(fmt.Sprintf(`{"type":"system","subtype":"init","session_id":%q,"parent_tool_use_id":%q}`, tc.session, tc.parent))
+			result := json.RawMessage(`{"type":"user","uuid":"latest-result","session_id":"source","message":{"content":[{"type":"tool_result","tool_use_id":"call"}]}}`)
+			appendEvents(t, s, "aaaa",
+				chat.Event{T: 20, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "continue"},
+				chat.Event{T: 21, Type: "system", Subtype: "init", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: tc.account, Native: &harness.NativeEnvelope{Payload: init}},
+				chat.Event{T: 22, Type: "tool_use_end", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Native: &harness.NativeEnvelope{Payload: result}},
+				chat.Event{T: 23, Type: "error", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Message: "rate limit"},
+			)
+			if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed"}); err != nil {
+				t.Fatal(err)
+			}
+			appendEvents(t, s, "aaaa", chat.Event{T: 30, Type: "user", Provider: chat.ProviderCodex, Text: "discarded retry"})
+			if err := s.RewindBranch(testContext, "aaaa", 30); err != nil {
+				t.Fatal(err)
+			}
+			src := prepareNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "switch").Source
+			if src == nil {
+				t.Fatal("missing giver")
+			}
+			if tc.want {
+				if src.SessionID != "source" || src.Checkpoint != "latest-result" {
+					t.Fatalf("wrong recovery boundary: %+v", src)
+				}
+			} else if src.SessionID != "" || src.Checkpoint != "" {
+				t.Fatalf("accepted an unverified boundary: %+v", src)
+			}
+		})
+	}
+}
+
 func TestClaudeQuotaOnFirstResponseHandoff(t *testing.T) {
 	for _, tc := range []struct {
 		name, receiptSession, parent string
