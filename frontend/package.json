@@ -7,14 +7,15 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "node --import ./tests/register-alias.mjs --experimental-strip-types --test",
-    "test:coverage": "node --import ./tests/register-alias.mjs --experimental-strip-types --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=lcov.info",
-    "test:project-preview-urls": "node --import ./tests/register-alias.mjs --experimental-strip-types --test tests/services/projects/projectPreviewUrlService.test.ts",
+    "test": "node --import ./src/test-utils/register-alias.mjs --experimental-strip-types --test",
+    "test:coverage": "node --import ./src/test-utils/register-alias.mjs --experimental-strip-types --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=lcov.info",
+    "test:project-preview-urls": "node --import ./src/test-utils/register-alias.mjs --experimental-strip-types --test src/modules/projects/tests/projectPreviewUrlService.test.ts",
     "knip": "knip --production"
   },
   "dependencies": {
     "mermaid": "^12.2.0",
     "preact": "^10.23.0",
+    "preact-iso": "^2.12.2",
     "tus-js-client": "^4.3.1",
     "zustand": "^5.0.15"
   },

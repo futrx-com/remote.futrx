@@ -1,0 +1,15 @@
+import { requestJson } from "@/core/api/apiRequest.ts";
+import type { ChatProvider } from "@/modules/chat/models/chat.ts";
+import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
+import { API_ROUTES } from "@/core/config/routes.ts";
+
+export const skillApi = {
+  list: (provider: ChatProvider, projectId?: string) => {
+    const params = new URLSearchParams({ provider });
+    if (projectId) params.set("projectId", projectId);
+    return requestJson<RegisteredSkill[]>(
+      "GET",
+      API_ROUTES.skills(params.toString())
+    );
+  },
+};

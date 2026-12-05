@@ -107,10 +107,10 @@ npm run build     # tsc -b + vite; type errors fail here
 
 | File | Covers |
 |---|---|
-| `state/stores/extensions/extensionStore.test.ts` | ordering, unknown slots, `when` predicates, disposal, `removeImage`, all the scoping rules, and drawer registration |
-| `state/hooks/chat/extensionDrawerState.test.ts` | a drawer's stored width, its limits, and its pane naming |
-| `config/extensions.test.ts` | slot names are unique, and every slot declares an icon appearance |
-| `app/extensions/extensionBackend.test.ts` | which running backend a call resolves to, and the URL it builds |
+| `src/modules/extensions/tests/extensionStore.test.ts` | ordering, unknown slots, `when` predicates, disposal, `removeImage`, all the scoping rules, and drawer registration |
+| `src/modules/chat/tests/extensionDrawerState.test.ts` | a drawer's stored width, its limits, and its pane naming |
+| `src/modules/extensions/tests/extensions.test.ts` | slot names are unique, and every slot declares an icon appearance |
+| `src/modules/extensions/tests/extensionBackend.test.ts` | which running backend a call resolves to, and the URL it builds |
 
 Run one file directly while iterating:
 

@@ -348,7 +348,7 @@ user is actually working inside that project — leaving it puts the extension
 away entirely — which the registry enforces per contribution rather than
 trusting the extension. Stylesheets
 are injected, `scripts/main.js` is dynamically imported, and it registers
-contributions into a closed set of named slots ([`frontend/src/app/extensions/`](frontend/src/app/extensions/)):
+contributions into a closed set of named slots ([`frontend/src/modules/extensions/`](frontend/src/modules/extensions/)):
 the chat header rail, the composer deck, project rows, the sidebar header and
 its search field, and the applications surfaces. This is what lets a backend add
 interface — an icon that opens a workspace in another editor, a panel, a popup,

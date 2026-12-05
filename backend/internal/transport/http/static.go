@@ -10,7 +10,7 @@ func NewStaticHandler(static fs.FS) http.Handler {
 	files := http.FileServer(http.FS(static))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) &&
-			(strings.HasPrefix(r.URL.Path, "/chats/") || r.URL.Path == "/settings" || strings.HasPrefix(r.URL.Path, "/settings/")) &&
+			isWorkspaceRoute(r.URL.Path) &&
 			!strings.Contains(r.URL.Path, ".") {
 			w.Header().Set("Cache-Control", "no-cache")
 			copyRequest := r.Clone(r.Context())
@@ -41,4 +41,17 @@ func NewStaticHandler(static fs.FS) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
+}
+
+// isWorkspaceRoute reports the frontend router's deep-linkable addresses, which
+// all load the app shell so a refresh or shared link opens the same view.
+func isWorkspaceRoute(path string) bool {
+	if strings.HasPrefix(path, "/chats/") || path == "/settings" || strings.HasPrefix(path, "/settings/") {
+		return true
+	}
+	if rest, ok := strings.CutPrefix(path, "/projects/"); ok {
+		id, tail, found := strings.Cut(rest, "/")
+		return found && id != "" && (tail == "settings" || strings.HasPrefix(tail, "settings/"))
+	}
+	return false
 }

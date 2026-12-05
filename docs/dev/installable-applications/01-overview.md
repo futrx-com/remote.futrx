@@ -142,14 +142,14 @@ limits, and restart behavior.
 ```mermaid
 flowchart TB
     subgraph Frontend["frontend/src"]
-        FE_Section["ui/applications/ApplicationsSection.tsx"]
-        FE_Catalog["ui/applications/ApplicationCatalog.tsx"]
-        FE_Installed["ui/applications/InstalledApplications.tsx"]
-        FE_Packages["ui/applications/ApplicationPackages.tsx"]
-        FE_Hook["state/hooks/applications/useApplications.ts"]
-        FE_Api["api/applicationsApi.ts<br/>api/project/projectApplicationsApi.ts"]
-        FE_ExtHost["app/extensions/extensionHost.ts"]
-        FE_ExtBackend["app/extensions/extensionBackend.ts"]
+        FE_Section["modules/applications/components/ApplicationsSection.tsx"]
+        FE_Catalog["modules/applications/components/ApplicationCatalog.tsx"]
+        FE_Installed["modules/applications/components/InstalledApplications.tsx"]
+        FE_Packages["modules/applications/components/ApplicationPackages.tsx"]
+        FE_Hook["modules/applications/hooks/useApplications.ts"]
+        FE_Api["modules/applications/api/applicationsApi.ts<br/>modules/applications/api/projectApplicationsApi.ts"]
+        FE_ExtHost["modules/extensions/services/extensionHost.ts"]
+        FE_ExtBackend["modules/extensions/services/extensionBackend.ts"]
     end
 
     subgraph HTTP["transport/http/handlers — routes, authorization, JSON"]
@@ -246,16 +246,16 @@ contract, so it depends on nothing but the standard library.
 
 | File | Responsibility |
 |---|---|
-| `app/extensions/extensionHost.ts` | fetches the allowed extension list, injects CSS, imports entry modules |
-| `app/extensions/extensionApi.ts` | builds the `remote` object handed to each extension |
-| `state/stores/extensions/extensionStore.ts` | owns registered contributions and install visibility |
-| `state/hooks/extensions/extensionContributionState.ts` | decides which contributions apply to a surface |
-| `app/extensions/extensionBackend.ts` | resolves which running backend a call reaches, and calls it |
-| `config/extensions.ts` | the closed set of slot names and their icon sizing |
-| `app/extensions/extensionPopup.ts` | the modal an extension can open |
-| `ui/chat/extensions/ExtensionDrawer.tsx` | the docked pane an extension can register, with its header and resize handle |
-| `state/hooks/chat/extensionDrawerState.ts` | a drawer's pane name, stored width and width limits |
-| `ui/primitives/ExtensionSlot.tsx` | renders a slot's contributions into plain DOM nodes |
+| `modules/extensions/services/extensionHost.ts` | fetches the allowed extension list, injects CSS, imports entry modules |
+| `modules/extensions/services/extensionApi.ts` | builds the `remote` object handed to each extension |
+| `modules/extensions/stores/extensionStore.ts` | owns registered contributions and install visibility |
+| `modules/extensions/hooks/extensionContributionState.ts` | decides which contributions apply to a surface |
+| `modules/extensions/services/extensionBackend.ts` | resolves which running backend a call reaches, and calls it |
+| `modules/extensions/config/extensions.ts` | the closed set of slot names and their icon sizing |
+| `modules/extensions/services/extensionPopup.ts` | the modal an extension can open |
+| `modules/chat/components/extensions/ExtensionDrawer.tsx` | the docked pane an extension can register, with its header and resize handle |
+| `modules/chat/hooks/extensionDrawerState.ts` | a drawer's pane name, stored width and width limits |
+| `modules/extensions/components/ExtensionSlot.tsx` | renders a slot's contributions into plain DOM nodes |
 
 ## What installing does
 

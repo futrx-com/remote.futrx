@@ -233,7 +233,7 @@ available for the lifetime of the process.
 `GET /api/agent-quota` calls `Refresh` and then returns the view to signed-in
 users, or without a session when application authentication is disabled.
 Responses are not cached. In the frontend, `agentQuotaApi` validates the
-response and `models/agentQuota.ts` describes its data. The Usage section's
+response and `modules/usage/models/agentQuota.ts` describes its data. The Usage section's
 `usePlanQuota` hook owns a serialized refresh every 15 seconds after the
 previous request settles, with a 45-second request timeout and cancellation
 on unmount. A failed refresh retains the last successful snapshot; a
@@ -245,8 +245,8 @@ no saved account is active, the current login's reading is listed too, under
 the provider heading when it is the only plan and as "Current login" beside
 saved accounts; once an account is active it is hidden. A removed account's
 reading is never shown.
-The projection builds display contracts in `models/planQuota.ts` from
-`config/planQuota.ts`: each provider's window labels and measure, as its CLI
+The projection builds display contracts in `modules/usage/models/planQuota.ts` from
+`modules/usage/config/planQuota.ts`: each provider's window labels and measure, as its CLI
 prints them (Claude's floored percentage used, Codex's and MiniMax's rounded
 percentage left), tones, and thresholds. Missing percentages stay absent, so a
 status-only window never acquires a zero-percent bar. A reported zero has zero
@@ -383,8 +383,8 @@ The initial snapshot is filtered to permitted projects for members. Current live
 - Chat store: [`backend/internal/stores/sqlitechat/store.go`](../../backend/internal/stores/sqlitechat/store.go)
 - Project store: [`backend/internal/stores/fileproject/store.go`](../../backend/internal/stores/fileproject/store.go)
 - Scheduled-task persistence and clock: [`applications/scheduled-tasks/backend/api/`](../../applications/scheduled-tasks/backend/api/)
-- Workspace context: [`frontend/src/state/context/WorkspaceContext.tsx`](../../frontend/src/state/context/WorkspaceContext.tsx)
-- Workspace data hook: [`frontend/src/state/hooks/workspace/useWorkspaceData.ts`](../../frontend/src/state/hooks/workspace/useWorkspaceData.ts)
-- Per-tab composer persistence: [`frontend/src/state/stores/chat/composerSessionStore.ts`](../../frontend/src/state/stores/chat/composerSessionStore.ts)
-- Frontend build sync: [`frontend/src/state/hooks/server/useFrontendBuildSync.ts`](../../frontend/src/state/hooks/server/useFrontendBuildSync.ts), [`frontend/src/state/hooks/server/frontendBuildReloadState.ts`](../../frontend/src/state/hooks/server/frontendBuildReloadState.ts), [`frontend/src/state/stores/server/frontendBuildStore.ts`](../../frontend/src/state/stores/server/frontendBuildStore.ts), and the stamp plugin in [`frontend/vite.config.ts`](../../frontend/vite.config.ts)
+- Workspace context: [`frontend/src/modules/workspace/context/WorkspaceContext.tsx`](../../frontend/src/modules/workspace/context/WorkspaceContext.tsx)
+- Workspace data hook: [`frontend/src/modules/workspace/hooks/useWorkspaceData.ts`](../../frontend/src/modules/workspace/hooks/useWorkspaceData.ts)
+- Per-tab composer persistence: [`frontend/src/modules/chat/stores/composerSessionStore.ts`](../../frontend/src/modules/chat/stores/composerSessionStore.ts)
+- Frontend build sync: [`frontend/src/modules/server/hooks/useFrontendBuildSync.ts`](../../frontend/src/modules/server/hooks/useFrontendBuildSync.ts), [`frontend/src/modules/server/hooks/frontendBuildReloadState.ts`](../../frontend/src/modules/server/hooks/frontendBuildReloadState.ts), [`frontend/src/modules/server/stores/frontendBuildStore.ts`](../../frontend/src/modules/server/stores/frontendBuildStore.ts), and the stamp plugin in [`frontend/vite.config.ts`](../../frontend/vite.config.ts)
 - Scheduled-task UI: [`applications/scheduled-tasks/ui/`](../../applications/scheduled-tasks/ui/)

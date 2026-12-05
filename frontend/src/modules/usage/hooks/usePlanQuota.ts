@@ -1,0 +1,34 @@
+import { useEffect, useState } from "preact/hooks";
+import { agentQuotaApi } from "@/modules/usage/api/agentQuotaApi.ts";
+import type { AccountQuota } from "@/modules/usage/models/agentQuota.ts";
+import type { PlanQuotaProvider } from "@/modules/usage/models/planQuota.ts";
+import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
+import { projectPlanQuota } from "@/modules/usage/hooks/planQuotaState.ts";
+import { startPlanQuotaUpdates } from "@/modules/usage/hooks/planQuotaUpdates.ts";
+
+export interface PlanQuotaState {
+  providers: PlanQuotaProvider[];
+  loading: boolean;
+}
+
+/** Reads each account's plan limits while the Usage tab is mounted, ages each
+ *  reading, and attributes it to a saved account from the agent-auth catalog.
+ *  The server asks the providers for current limits as these requests come. */
+export function usePlanQuota(): PlanQuotaState {
+  const { agentAuth } = useAuthContext();
+  const [quotas, setQuotas] = useState<AccountQuota[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [nowMs, setNowMs] = useState(Date.now);
+
+  useEffect(() => startPlanQuotaUpdates({
+    load: (signal) => agentQuotaApi.list(signal),
+    onSnapshot: setQuotas,
+    onSettled: () => setLoading(false),
+    onClock: setNowMs,
+  }), []);
+
+  return {
+    providers: projectPlanQuota(quotas ?? [], agentAuth.providers, { nowMs }),
+    loading,
+  };
+}

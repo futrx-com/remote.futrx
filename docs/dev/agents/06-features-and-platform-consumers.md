@@ -194,7 +194,7 @@ ready immediately. External auth cannot be a gate because Remote has no
 authoritative status signal for it.
 
 The frontend's
-[`useAgentAuthRegistry`](../../../frontend/src/state/hooks/auth/useAgentAuthRegistry.ts)
+[`useAgentAuthRegistry`](../../../frontend/src/modules/agents/hooks/useAgentAuthRegistry.ts)
 loads the ordered catalog and opens normalized sockets only for managed modes.
 Settings/onboarding cards are generated from the returned descriptors. A
 fundamentally new auth mode is therefore not “just another provider”: it needs
@@ -215,7 +215,7 @@ catalog order. `GET /api/agent-capabilities` supplies the frontend with all
 provider/model options for the selected host/project environment. The
 frontend treats provider IDs as strings and renders options from that response
 through
-[`agentCapabilityState`](../../../frontend/src/state/hooks/chat/agentCapabilityState.ts),
+[`agentCapabilityState`](../../../frontend/src/modules/chat/hooks/agentCapabilityState.ts),
 so a normal provider addition requires no provider-specific picker component.
 
 Managed providers that are not authenticated are disabled using the auth
@@ -292,7 +292,7 @@ compatibility promise. Provider-specific legacy roots limit discovery by
 location, not by metadata embedded in `SKILL.md`.
 
 The frontend loads this catalog through
-[`skillApi`](../../../frontend/src/api/agents/skillApi.ts), and the picker
+[`skillApi`](../../../frontend/src/modules/chat/api/skillApi.ts), and the picker
 performs only a text filter over catalog metadata. Selecting an entry stores a
 normalized `SkillRef` on the chat. The prompt WebSocket still carries prompt
 text only; the prompt service reads the durable selection from chat metadata.

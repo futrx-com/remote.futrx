@@ -188,7 +188,7 @@ line and column. Without one, the file downloads.
 - File Manager application: [`applications/file-manager/`](../../applications/file-manager/)
 - Shared chat file retrieval: [`backend/internal/service/workspacefiles/service.go`](../../backend/internal/service/workspacefiles/service.go)
 - Terminal application: [`applications/terminal/`](../../applications/terminal/)
-- Extension drawer host: [`frontend/src/ui/chat/extensions/ExtensionDrawer.tsx`](../../frontend/src/ui/chat/extensions/ExtensionDrawer.tsx)
+- Extension drawer host: [`frontend/src/modules/chat/components/extensions/ExtensionDrawer.tsx`](../../frontend/src/modules/chat/components/extensions/ExtensionDrawer.tsx)
 - Git history: [`backend/internal/service/githistory/service.go`](../../backend/internal/service/githistory/service.go)
 - Application web routes: [`backend/internal/transport/http/handlers/applications_web_handler.go`](../../backend/internal/transport/http/handlers/applications_web_handler.go)
 - Schedules UI: [`applications/scheduled-tasks/ui/`](../../applications/scheduled-tasks/ui/)

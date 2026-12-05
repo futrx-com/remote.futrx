@@ -34,9 +34,9 @@ author/operator's responsibility. See [04 — Install scripts](04-install-script
 - [backend/internal/integration/containers/applications/registry_test.go](../../../backend/internal/integration/containers/applications/registry_test.go)
 - [backend/internal/integration/containers/applications/registry_validation.go](../../../backend/internal/integration/containers/applications/registry_validation.go)
 - [backend/internal/service/applications/model.go](../../../backend/internal/service/applications/model.go)
-- [frontend/src/models/application.ts](../../../frontend/src/models/application.ts)
-- [frontend/tests/ui/applications/applicationPresentation.test.ts](../../../frontend/tests/ui/applications/applicationPresentation.test.ts)
-- [frontend/src/ui/applications/applicationPresentation.ts](../../../frontend/src/ui/applications/applicationPresentation.ts)
+- [frontend/src/modules/applications/models/application.ts](../../../frontend/src/modules/applications/models/application.ts)
+- [frontend/src/modules/applications/tests/applicationPresentation.test.ts](../../../frontend/src/modules/applications/tests/applicationPresentation.test.ts)
+- [frontend/src/modules/applications/components/applicationPresentation.ts](../../../frontend/src/modules/applications/components/applicationPresentation.ts)
 
 The included unit tests verify decisions and generated requests/commands.
 No live container installation, authenticated browser flow, or QA deployment

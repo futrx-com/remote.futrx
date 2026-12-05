@@ -1,0 +1,69 @@
+import type { ProjectMeta } from "@/modules/projects/models/project.ts";
+import type { PermissionsController } from "@/modules/permissions/hooks/usePermissionAdministration.ts";
+import { permissionsViewState } from "@/modules/permissions/components/permissionsView.ts";
+import { AlertCircle, Loader } from "@/ui/icons.tsx";
+import { AssignmentsList } from "@/modules/permissions/components/AssignmentsList.tsx";
+import { BindingsList } from "@/modules/permissions/components/BindingsList.tsx";
+import { DefinitionsList } from "@/modules/permissions/components/DefinitionsList.tsx";
+import { RolesList } from "@/modules/permissions/components/RolesList.tsx";
+
+export function PermissionsSettings({
+  permissions,
+  projects,
+}: {
+  permissions: PermissionsController;
+  projects: ProjectMeta[];
+}) {
+  const { loading, loaded, error, definitions, roles, assignments, bindings } = permissions;
+  const view = permissionsViewState({ loading, error, loaded });
+
+  if (view === "loading") {
+    return (
+      <div class="flex items-center gap-2 text-[13px] text-ink-300">
+        <Loader class="w-4 h-4 animate-spin" /> Loading permissions…
+      </div>
+    );
+  }
+
+  if (view === "error") {
+    return (
+      <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
+        <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
+        <div class="text-accent-red break-words">{error}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div class="space-y-4">
+      <RolesList
+        roles={roles}
+        bindings={bindings}
+        definitions={definitions}
+        grantAll
+        loading={loading}
+        onCreate={permissions.createRole}
+        onUpdate={permissions.updateRole}
+        onDelete={permissions.deleteRole}
+      />
+      <AssignmentsList
+        assignments={assignments}
+        definitions={definitions}
+        projects={projects}
+        loading={loading}
+        onAdd={permissions.addAssignment}
+        onRemove={permissions.removeAssignment}
+      />
+      <BindingsList
+        bindings={bindings}
+        roles={roles}
+        definitions={definitions}
+        projects={projects}
+        loading={loading}
+        onAdd={permissions.addBinding}
+        onRemove={permissions.removeBinding}
+      />
+      <DefinitionsList definitions={definitions} />
+    </div>
+  );
+}
