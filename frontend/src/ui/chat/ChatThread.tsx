@@ -79,6 +79,7 @@ export function ChatThread({
       <div class="flex min-w-0 flex-1 flex-col">
         <ThreadHeader
           chat={chat}
+          find={find}
           streaming={composer.streaming}
           projectName={projectName}
           actions={actions}

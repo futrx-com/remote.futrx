@@ -1,16 +1,19 @@
 import type { ComponentChildren } from "preact";
 import type { ChatMeta } from "../../../models/chat";
 import { providerDisplayLabel } from "../../../config/chat";
-import { ChevronRight, Menu } from "../../primitives/icons";
+import type { ChatFind } from "../../../state/hooks/chat/useChatFind";
+import { ChevronRight, Menu, Search } from "../../primitives/icons";
 
 export function ThreadHeader({
   chat,
+  find,
   streaming,
   projectName,
   actions,
   onHamburger,
 }: {
   chat: ChatMeta;
+  find: Pick<ChatFind, "open" | "show" | "close">;
   streaming: boolean;
   projectName?: string;
   actions?: ComponentChildren;
@@ -49,6 +52,19 @@ export function ThreadHeader({
           title={`${providerDisplayLabel(chat.provider)} · ${streaming ? "Working" : "Ready"}`}
         />
       </div>
+
+      <button
+        type="button"
+        aria-label="Find in chat"
+        aria-keyshortcuts="Control+f Meta+f"
+        aria-expanded={find.open}
+        title="Find in chat (Ctrl/⌘+F)"
+        onClick={(event) => find.open ? find.close() : find.show(event.currentTarget)}
+        class="grid h-11 w-11 flex-none place-items-center rounded-control text-ink-300
+               transition-colors hover:bg-tint-strong hover:text-ink-50 md:h-8 md:w-8"
+      >
+        <Search aria-hidden="true" class="h-4 w-4" />
+      </button>
 
       {actions && <div class="hidden flex-none items-center md:flex">{actions}</div>}
     </header>
