@@ -14,6 +14,7 @@ import (
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	servicegithistory "github.com/futrx-com/remote.futrx.com/internal/service/githistory"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	serviceprompt "github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
 	serviceserverinfo "github.com/futrx-com/remote.futrx.com/internal/service/serverinfo"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
@@ -94,6 +95,9 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		deps.Files,
 		deps.GitHistory,
 	).WithAudit(auditLog).WithSearchProjects(deps.Services.Projects)
+	if queue := chatSocket.PromptQueue(); queue != nil {
+		chatHandler.WithPromptQueue(queue)
+	}
 
 	applicationsHandler := httphandlers.NewApplicationsHandler(
 		deps.Services.Applications,
@@ -201,6 +205,40 @@ func (g *accessGate) HasAccess(ctx context.Context, projectID serviceproject.ID,
 		return false, nil
 	}
 	return g.projects.HasAccess(ctx, projectID, email)
+}
+
+// QueuedPromptActor checks the current identity and membership for a
+// previously authorized queued prompt. Do not reuse its original admin bit.
+func (g *accessGate) QueuedPromptActor(ctx context.Context, chatID servicechat.ID, email string) (serviceprompt.Actor, error) {
+	actor := serviceprompt.Actor{Email: email}
+	if g == nil || g.auth == nil || g.chats == nil || email == "" {
+		return actor, errors.New("account is not authorized for queued prompts")
+	}
+	registered, err := g.auth.IsRegistered(ctx, email)
+	if err != nil {
+		return actor, err
+	}
+	if !registered {
+		return actor, errors.New("account is not registered")
+	}
+	actor.IsAdmin, err = g.auth.IsAdmin(ctx, email)
+	if err != nil {
+		return actor, err
+	}
+	meta, err := g.chats.Get(ctx, chatID)
+	if err != nil {
+		return actor, err
+	}
+	if meta.ProjectID != "" && !actor.IsAdmin {
+		allowed, err := g.HasAccess(ctx, serviceproject.ID(meta.ProjectID), email)
+		if err != nil {
+			return actor, err
+		}
+		if !allowed {
+			return actor, servicechat.ErrProjectAccessDenied
+		}
+	}
+	return actor, nil
 }
 
 func (g *accessGate) CanUploadToChat(ctx context.Context, r *http.Request, chatID servicechat.ID) (bool, error) {

@@ -45,6 +45,18 @@ class ReconnectingChatStream implements ChatStream {
     return this.#connection.send({ type: CHAT_STREAM_MESSAGE_TYPES.prompt, text, clientId });
   }
 
+  queuePrompt(text: string, clientId: string): boolean {
+    return this.#connection.send({ type: CHAT_STREAM_MESSAGE_TYPES.queuePrompt, text, clientId });
+  }
+
+  removeQueuedPrompt(clientId: string): boolean {
+    return this.#connection.send({ type: CHAT_STREAM_MESSAGE_TYPES.removeQueuedPrompt, clientId });
+  }
+
+  resumePromptQueue(): boolean {
+    return this.#connection.send({ type: CHAT_STREAM_MESSAGE_TYPES.resumePromptQueue });
+  }
+
   cancel(): boolean {
     return this.#connection.send({ type: CHAT_STREAM_MESSAGE_TYPES.cancel });
   }

@@ -10,6 +10,9 @@ export type ChatInteractionResponder = (
 export interface ChatStream {
   readonly isOpen: boolean;
   sendPrompt(text: string, clientId?: string): boolean;
+  queuePrompt(text: string, clientId: string): boolean;
+  removeQueuedPrompt(clientId: string): boolean;
+  resumePromptQueue(): boolean;
   cancel(): boolean;
   respondInteraction(
     interactionId: string,

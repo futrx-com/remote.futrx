@@ -19,6 +19,11 @@ import (
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
+type ChatPromptQueue interface {
+	Rewind(servicechat.ID, string)
+	Forget(servicechat.ID)
+}
+
 type ChatHandler struct {
 	searchProjects *serviceproject.Service
 	chats          *servicechat.Service
@@ -27,6 +32,7 @@ type ChatHandler struct {
 	files          *serviceworkspacefiles.Service
 	history        *servicegithistory.Service
 	audit          serviceaudit.Recorder
+	promptQueue    ChatPromptQueue
 }
 
 func NewChatHandler(
@@ -56,6 +62,11 @@ func (h *ChatHandler) WithAudit(recorder serviceaudit.Recorder) *ChatHandler {
 // keeping the project id in meta so a query can pivot either way.
 func auditWorkspaceTarget(meta servicechat.Meta) serviceaudit.Target {
 	return serviceaudit.Target{Type: serviceaudit.TargetChat, ID: string(meta.ID), Name: meta.Title}
+}
+
+func (h *ChatHandler) WithPromptQueue(queue ChatPromptQueue) *ChatHandler {
+	h.promptQueue = queue
+	return h
 }
 
 func (h *ChatHandler) WithSearchProjects(projects *serviceproject.Service) *ChatHandler {
@@ -134,7 +145,7 @@ func (h *ChatHandler) HandleResource(w http.ResponseWriter, r *http.Request) {
 		case "transcript/content":
 			h.handleTranscriptContent(w, r, id)
 		case "rewind":
-			h.handleRewind(w, r, id)
+			h.handleRewind(w, r, id, email)
 		case "fork":
 			h.handleFork(w, r, id)
 		case "read":
@@ -177,7 +188,11 @@ func (h *ChatHandler) HandleResource(w http.ResponseWriter, r *http.Request) {
 		httptransport.SendJSON(w, http.StatusOK, updated)
 
 	case http.MethodDelete:
-		if err := h.chats.Delete(r.Context(), id); err != nil {
+		if err := h.chats.DeleteThen(r.Context(), id, func() {
+			if h.promptQueue != nil {
+				h.promptQueue.Forget(id)
+			}
+		}); err != nil {
 			sendChatError(w, err)
 			return
 		}
@@ -258,7 +273,7 @@ func (h *ChatHandler) handleTranscriptContent(w http.ResponseWriter, r *http.Req
 	httptransport.SendJSON(w, http.StatusOK, page)
 }
 
-func (h *ChatHandler) handleRewind(w http.ResponseWriter, r *http.Request, id servicechat.ID) {
+func (h *ChatHandler) handleRewind(w http.ResponseWriter, r *http.Request, id servicechat.ID, email string) {
 	if r.Method != http.MethodPost {
 		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
@@ -270,7 +285,11 @@ func (h *ChatHandler) handleRewind(w http.ResponseWriter, r *http.Request, id se
 		httptransport.SendErr(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	if _, err := h.chats.Rewind(r.Context(), id, body.BeforeT); err != nil {
+	if _, err := h.chats.RewindThen(r.Context(), id, body.BeforeT, func() {
+		if h.promptQueue != nil {
+			h.promptQueue.Rewind(id, email)
+		}
+	}); err != nil {
 		sendChatError(w, err)
 		return
 	}
