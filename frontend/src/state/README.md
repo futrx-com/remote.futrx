@@ -148,7 +148,7 @@ component — there is no harness in this repo, so the compiler and the build ar
 the only net for those.
 
 That is still the reason to pull a rule out of a hook: `promptQueueState.ts`
-has a test and `usePromptQueue.ts` cannot. When a hook grows a fallback, a
+has a test and `useChatComposerController.ts` cannot. When a hook grows a fallback, a
 convergence condition, or a mapping worth pinning, move the rule into its own
 file and let the hook keep the lifecycle. The file lands next to the hook, so
 the move costs nothing but the import.

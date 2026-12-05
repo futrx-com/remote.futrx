@@ -37,15 +37,31 @@ type ProjectAccessChecker interface {
 	HasAccess(ctx context.Context, projectID serviceproject.ID, email string) (bool, error)
 }
 
+// Recheck deferred actions against current account and project permissions,
+// rather than retaining the authenticated WebSocket's admin snapshot.
+type QueuedPromptAccessChecker interface {
+	QueuedPromptActor(context.Context, servicechat.ID, string) (serviceprompt.Actor, error)
+}
+
 type ChatSocket struct {
 	chats  ChatLookup
 	hub    *runhub.Hub
 	runner PromptRunner
 	access ProjectAccessChecker
+	queue  *serviceprompt.Queue
 }
 
 func NewChatSocket(chats ChatLookup, hub *runhub.Hub, runner PromptRunner) *ChatSocket {
-	return &ChatSocket{chats: chats, hub: hub, runner: runner}
+	s := &ChatSocket{chats: chats, hub: hub, runner: runner}
+	// Route-composition tests can build the handler without live services.
+	if hub == nil {
+		return s
+	}
+	s.queue = serviceprompt.NewQueue(hub.IsRunning, s.startQueuedPrompt, func(id servicechat.ID) {
+		hub.BroadcastTransient(id, servicechat.Event{Type: "system", Subtype: "prompt_queue_changed"})
+	})
+	hub.SetFinishedSubscriber(s.queue.RunFinished)
+	return s
 }
 
 // WithAccessChecker turns on per-chat project-membership gating.
@@ -53,6 +69,33 @@ func (s *ChatSocket) WithAccessChecker(access ProjectAccessChecker) *ChatSocket 
 	s.access = access
 	return s
 }
+
+func (s *ChatSocket) queuedActor(ctx context.Context, id servicechat.ID, email string) (serviceprompt.Actor, error) {
+	if s.access == nil {
+		_, err := s.chats.Get(ctx, id)
+		return serviceprompt.Actor{Email: email, IsAdmin: true}, err
+	}
+	if access, ok := s.access.(QueuedPromptAccessChecker); ok {
+		return access.QueuedPromptActor(ctx, id, email)
+	}
+	return serviceprompt.Actor{}, errors.New("queued prompts require an account access checker")
+}
+
+func (s *ChatSocket) startQueuedPrompt(input serviceprompt.StartInput) (serviceprompt.RunHandle, error) {
+	ctx, cancel := context.WithTimeout(input.ParentContext, 10*time.Second)
+	defer cancel()
+	actor, err := s.queuedActor(ctx, input.ChatID, input.Actor.Email)
+	if err != nil {
+		return serviceprompt.RunHandle{}, err
+	}
+	caller, _ := serviceaudit.CallerFrom(input.ParentContext)
+	caller.Actor.IsAdmin = actor.IsAdmin
+	input.ParentContext = serviceaudit.WithCaller(input.ParentContext, caller)
+	input.Actor = actor
+	return s.runner.Start(input, nil)
+}
+
+func (s *ChatSocket) PromptQueue() *serviceprompt.Queue { return s.queue }
 
 func (s *ChatSocket) Handle(upgrader websocket.Upgrader) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -130,8 +173,19 @@ func (s *ChatSocket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, 
 					return
 				}
 				_ = conn.SetWriteDeadline(time.Now().Add(15 * time.Second))
-				if err := conn.WriteJSON(ev); err != nil {
-					return
+				queueChanged := ev.Type == "system" && ev.Subtype == "prompt_queue_changed"
+				if !queueChanged {
+					if err := conn.WriteJSON(ev); err != nil {
+						return
+					}
+				}
+				if queueChanged || ev.Type == "sync" {
+					if _, err := s.queuedActor(r.Context(), id, email); err != nil {
+						continue
+					}
+					if err := conn.WriteJSON(promptQueueEvent(s.queue.Snapshot(id, email))); err != nil {
+						return
+					}
 				}
 			case <-ticker.C:
 				deadline := time.Now().Add(15 * time.Second)
@@ -172,8 +226,41 @@ func (s *ChatSocket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, 
 			if msg.ClientID != "" {
 				sub.SendTransient(promptAckEvent(msg.ClientID, err == nil))
 			}
+		case "queue_prompt", "remove_queued_prompt", "resume_prompt_queue":
+			if s.access != nil {
+				current, _, err := s.access.CallerAndAdmin(r.Context(), r)
+				if err != nil || current != email {
+					if msg.Type == "queue_prompt" {
+						sub.SendTransient(queuedPromptAck(msg.ClientID, false))
+					}
+					continue
+				}
+			}
+			actor, err := s.queuedActor(r.Context(), id, email)
+			if err != nil {
+				if msg.Type == "queue_prompt" {
+					sub.SendTransient(queuedPromptAck(msg.ClientID, false))
+				}
+				continue
+			}
+			switch msg.Type {
+			case "queue_prompt":
+				input := serviceprompt.StartInput{ChatID: id, Prompt: msg.Text, Actor: actor, ParentContext: runCtx}
+				err := s.queue.Add(msg.ClientID, input)
+				sub.SendTransient(queuedPromptAck(msg.ClientID, err == nil))
+			case "remove_queued_prompt":
+				s.queue.Remove(id, actor.Email, msg.ClientID)
+			case "resume_prompt_queue":
+				s.queue.Resume(id, actor.Email)
+			}
 		case "cancel":
-			if !s.runner.CancelPrompt(runCtx, id) {
+			var cancelled bool
+			_ = s.hub.MutateLifecycle(id, func() error {
+				s.queue.Pause(id)
+				cancelled = s.runner.CancelPrompt(runCtx, id)
+				return nil
+			})
+			if !cancelled {
 				sub.SendTransient(servicechat.Event{
 					T:       time.Now().UnixMilli(),
 					Type:    "error",
@@ -208,6 +295,17 @@ func promptAckEvent(clientID string, accepted bool) servicechat.Event {
 		Subtype: subtype,
 		Data:    data,
 	}
+}
+
+func promptQueueEvent(snapshot serviceprompt.QueueSnapshot) servicechat.Event {
+	data, _ := json.Marshal(snapshot)
+	return servicechat.Event{Type: "system", Subtype: "prompt_queue", Data: data}
+}
+
+func queuedPromptAck(id string, accepted bool) servicechat.Event {
+	event := promptAckEvent(id, accepted)
+	event.Subtype = "queue_" + event.Subtype
+	return event
 }
 
 func sinceSeq(r *http.Request) int64 {

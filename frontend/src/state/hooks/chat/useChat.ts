@@ -13,6 +13,8 @@ import type {
   ChatStatus,
   HandoffCompaction,
   PromptOutcome,
+  RemotePromptQueue,
+  QueuedPrompt,
 } from "../../../models/chat";
 import { chatEventStateProjector } from "./chatEventStateProjector";
 import type { ChatMessageBlock, HydratedTextPart } from "../../../models/chatMessage";
@@ -33,7 +35,7 @@ interface UseChatResult {
   error: string | null;
   canSendPrompt: boolean;
   sendPrompt: (text: string, clientId?: string) => boolean;
-  promptOutcome: PromptOutcome | null;
+  remoteQueue: RemotePromptQueue;
   cancel: () => void;
   stopActiveRun: () => Promise<void>;
   respondInteraction: ChatInteractionResponder;
@@ -68,7 +70,8 @@ export function useChat(chatId: string): UseChatResult {
   // True once this connection has received its sync event. Until then the run
   // state is unknown (the HTTP snapshot may be stale), so sends are held.
   const [synced, setSynced] = useState(false);
-  const [promptOutcome, setPromptOutcome] = useState<PromptOutcome | null>(null);
+  const [remoteQueueState, setRemoteQueueState] = useState<{ prompts: QueuedPrompt[]; paused: boolean; accepted: string[] } | null>(null);
+  const [remoteQueueOutcome, setRemoteQueueOutcome] = useState<PromptOutcome | null>(null);
   const [historyReadyForStream, setHistoryReadyForStream] = useState(false);
   const streamRef = useRef<ChatStream | null>(null);
   const pendingEventsRef = useRef<ChatEvent[]>([]);
@@ -139,6 +142,8 @@ export function useChat(chatId: string): UseChatResult {
   useEffect(() => {
     let cancelled = false;
     setStatus("loading");
+    setRemoteQueueState(null);
+    setRemoteQueueOutcome(null);
     setHandoff(null);
     setLocallyStartedTurn(false);
     clearPendingEvents();
@@ -147,7 +152,6 @@ export function useChat(chatId: string): UseChatResult {
     setError(null);
     setWsReady(false);
     setSynced(false);
-    setPromptOutcome(null);
     setHistoryReadyForStream(false);
     lastSeqRef.current = 0;
     hydratedTextPartRef.current = null;
@@ -257,14 +261,30 @@ export function useChat(chatId: string): UseChatResult {
             event.type === "system" &&
             (event.subtype === "prompt_accepted" || event.subtype === "prompt_rejected")
           ) {
-            // Transient per-connection ack for a tracked prompt. Routed to the
-            // queue instead of the projector: it is not transcript content and
-            // must not influence the streaming status.
+            // Legacy client acknowledgements are not transcript content.
+            if (event.subtype === "prompt_rejected") setLocallyStartedTurn(false);
+            return;
+          }
+          if (event.type === "system" && event.subtype === "prompt_queue") {
+            const prompts = event.data?.prompts;
+            if (Array.isArray(prompts)) {
+              const accepted = event.data?.accepted;
+              setRemoteQueueState({
+                prompts: prompts as QueuedPrompt[],
+                paused: event.data?.paused === true,
+                accepted: Array.isArray(accepted) ? accepted as string[] : [],
+              });
+            }
+            return;
+          }
+          if (
+            event.type === "system" &&
+            (event.subtype === "queue_prompt_accepted" || event.subtype === "queue_prompt_rejected")
+          ) {
             const clientId = event.data?.clientId;
             if (typeof clientId === "string" && clientId) {
-              setPromptOutcome({ clientId, accepted: event.subtype === "prompt_accepted" });
+              setRemoteQueueOutcome({ clientId, accepted: event.subtype === "queue_prompt_accepted" });
             }
-            if (event.subtype === "prompt_rejected") setLocallyStartedTurn(false);
             return;
           }
           if (refreshingHistory) eventsDuringRefresh.push(event);
@@ -275,6 +295,7 @@ export function useChat(chatId: string): UseChatResult {
           setHandoff(null);
           setWsReady(false);
           setSynced(false);
+          setRemoteQueueState(null);
         },
       }
     );
@@ -368,7 +389,16 @@ export function useChat(chatId: string): UseChatResult {
     // Wait for the socket to synchronize before admitting a new prompt.
     canSendPrompt: wsReady && synced && status === "ready",
     sendPrompt,
-    promptOutcome,
+    remoteQueue: {
+      prompts: remoteQueueState?.prompts ?? [],
+      accepted: remoteQueueState?.accepted ?? [],
+      paused: remoteQueueState?.paused ?? false,
+      connected: wsReady && synced && remoteQueueState !== null,
+      outcome: remoteQueueOutcome,
+      enqueue: (text, id) => streamRef.current?.queuePrompt(text, id) ?? false,
+      remove: (id) => streamRef.current?.removeQueuedPrompt(id) ?? false,
+      resume: () => streamRef.current?.resumePromptQueue() ?? false,
+    },
     cancel,
     stopActiveRun,
     respondInteraction,
