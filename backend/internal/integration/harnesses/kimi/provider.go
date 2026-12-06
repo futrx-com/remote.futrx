@@ -91,12 +91,24 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		}
 	} else {
 		cmd := kimiPrintCommand(ctx, target, binary, req, p.args(req))
-		err = harnessruntime.RunProcess(ctx, cmd, p.Parser(req), emit, harnessruntime.ProcessOptions{
+		// A resume hint identifies the session even if Kimi exits with a context
+		// error. Only a successful exit confirms the completion inferred from it.
+		var completion *harness.Event
+		err = harnessruntime.RunProcess(ctx, cmd, p.Parser(req), func(event harness.Event) {
+			if event.Type == harness.EventRunCompleted {
+				completion = &event
+				return
+			}
+			emit(event)
+		}, harnessruntime.ProcessOptions{
 			Name:           "kimi",
 			LogID:          req.ConversationID,
 			Provider:       harness.ProviderKimi,
 			ConversationID: req.ConversationID,
 		})
+		if completion != nil && err == nil && ctx.Err() == nil {
+			emit(*completion)
+		}
 	}
 	if err != nil && kimiContextOverflow(harnessruntime.ErrorStderr(err)) {
 		return harness.ErrContextLimit

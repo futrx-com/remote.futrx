@@ -10,12 +10,17 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/antigravity"
+	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codexharness"
+	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/kimi"
+	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
@@ -530,6 +535,140 @@ func TestCodexWireLimitStagesTheWholeHandoffWithoutCompacting(t *testing.T) {
 	got := f.codex.requests[0]
 	if got.Prompt != "continue" || !strings.Contains(got.HistoryPrefix, f.claude.directText) || strings.Contains(got.HistoryPrefix, "continue") {
 		t.Fatal("staged history lost content or duplicated the current question")
+	}
+}
+
+func (f *handoffFixture) rewindAfterToolResult(t *testing.T, provider harness.ProviderID, account, output string) {
+	t.Helper()
+	ctx := context.Background()
+	for _, event := range []chat.Event{
+		{Type: "user", Text: "oldest recovery message"},
+		{Type: "tool_use_start", ID: "pair", Name: "read_file"},
+		{Type: "tool_use_end", ID: "pair", Output: output},
+		{Type: "assistant_text", Text: "newest retained message"},
+		{Type: "user", Text: "discarded question"},
+	} {
+		f.timestamp++
+		event.T, event.TurnID, event.Provider, event.AccountID = f.timestamp, "partial-turn", provider, account
+		if _, err := f.store.AppendEvent(ctx, f.id, event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.store.RewindBranch(ctx, f.id, f.timestamp); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRewoundCodexStagesOversizedHistoryAfterCheckpoint(t *testing.T) {
+	for _, reject := range []bool{false, true} {
+		t.Run(fmt.Sprintf("receiver_rejects_staged_history=%t", reject), func(t *testing.T) {
+			f := newHandoffFixture(t)
+			factory, err := codex.NewFactory()
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.service.harnessPolicy = testHarnessPolicy{"codex": factory.Descriptor()}
+			f.codex.nativeCheckpoints = true
+			if err := f.run(t, f.codex.id, "owner", "already checkpointed"); err != nil {
+				t.Fatal(err)
+			}
+			output := strings.Repeat("x", 1<<20)
+			f.rewindAfterToolResult(t, f.codex.id, "owner", output)
+			if reject {
+				f.codex.rejectMarkers = []string{output}
+			}
+			var probes int
+			f.codex.probeIncoming = func(_ context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+				probes++
+				if !reject || !req.Fork || req.NativeCheckpoint != "codex-turn-1" || req.ResumeID != "codex-native-1" || req.Prompt != "" ||
+					strings.Contains(req.HistoryPrefix, "resume") || strings.Contains(req.HistoryPrefix, "discarded question") {
+					t.Fatal("unexpected compaction request")
+				}
+				if strings.Contains(req.HistoryPrefix, output) {
+					return harness.ErrContextLimit
+				}
+				if !strings.Contains(req.HistoryPrefix, "tool output omitted") || !strings.Contains(req.HistoryPrefix, "read_file") {
+					t.Fatal("compaction lost the tool call or its result placeholder")
+				}
+				emit(harness.Event{Type: harness.EventNativeContext, SessionID: "compacted", Data: json.RawMessage(`[{"type":"compaction"}]`)})
+				emit(harness.Event{Type: harness.EventRunCompleted})
+				return nil
+			}
+			if err := f.run(t, f.codex.id, "owner", "resume"); err != nil {
+				t.Fatal(err)
+			}
+			if len(f.codex.requests) != 2 || len(f.codex.exports) != 0 {
+				t.Fatal("expected just the original turn and one successful follow-up")
+			}
+			got := f.codex.requests[1]
+			if got.Prompt != "resume" {
+				t.Fatal("current user request was combined with retained history")
+			}
+			if reject {
+				if probes != 2 || got.ResumeID != "compacted" || !got.RestoreCompactedSession || got.HistoryPrefix != "" {
+					t.Fatal("did not resume the isolated compacted checkpoint")
+				}
+				return
+			}
+			history, prompt, ok := harness.SplitHistoryInput(got.HistoryPrefix)
+			if probes != 0 || !got.Fork || got.NativeCheckpoint != "codex-turn-1" || got.ResumeID != "codex-native-1" ||
+				!ok || prompt != "" || len(history.Records) != 4 || history.Records[0].Text != "oldest recovery message" || history.Records[2].Output != output || history.Records[3].Text != "newest retained message" {
+				t.Fatal("expected the exact retained range on a checkpoint fork")
+			}
+		})
+	}
+}
+
+func TestRewoundHistoryFitsEachReceiver(t *testing.T) {
+	for _, newFactory := range []func() (harnessmodule.Factory, error){
+		codex.NewFactory, claude.NewFactory, minimax.NewFactory, kimi.NewFactory, antigravity.NewFactory,
+	} {
+		factory, err := newFactory()
+		if err != nil {
+			t.Fatal(err)
+		}
+		descriptor := factory.Descriptor()
+		t.Run(string(descriptor.ID), func(t *testing.T) {
+			ctx := context.Background()
+			f := newHandoffFixture(t)
+			receiver := &switchingProvider{id: descriptor.ID, nativeCheckpoints: descriptor.Features.Sessions.Fork, noTokenizer: true}
+			registry := harness.NewRegistry()
+			if err := registry.Register(receiver); err != nil {
+				t.Fatal(err)
+			}
+			f.service.harnesses = registry
+			f.service.harnessPolicy = testHarnessPolicy{string(receiver.id): descriptor}
+			if _, err := f.store.Update(ctx, f.id, func(m *chat.Meta) { m.ProjectID = "test-project" }); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.run(t, receiver.id, "", "completed task"); err != nil {
+				t.Fatal(err)
+			}
+			f.rewindAfterToolResult(t, receiver.id, "", "large tool result")
+			receiver.rejectMarkers = []string{"oldest recovery message", "large tool result"}
+			if err := f.run(t, receiver.id, "", "replacement request"); err != nil {
+				t.Fatal(err)
+			}
+			if len(receiver.rejectedPrompts) < 2 || len(receiver.requests) != 2 {
+				t.Fatalf("rejected %d candidates, accepted %d turns", len(receiver.rejectedPrompts), len(receiver.requests))
+			}
+			full, reduced := receiver.rejectedPrompts[0], receiver.rejectedPrompts[1]
+			if !strings.Contains(full, "large tool result") || strings.Contains(reduced, "large tool result") ||
+				!strings.Contains(reduced, "tool output omitted") || !strings.Contains(reduced, "read_file") ||
+				strings.Contains(full, "completed task") == descriptor.Features.Sessions.Fork {
+				t.Fatal("incorrect recovery range or tool reduction")
+			}
+			got := receiver.requests[1]
+			if got.Fork != descriptor.Features.Sessions.Fork || strings.Contains(got.Prompt, "oldest recovery message") ||
+				!strings.Contains(got.Prompt, "newest retained message") || strings.Count(got.Prompt, "replacement request") != 1 {
+				t.Fatal("incorrect retry session or retained history")
+			}
+			for _, candidate := range append(receiver.rejectedPrompts, got.Prompt) {
+				if strings.Contains(candidate, "discarded question") {
+					t.Fatal("replayed history beyond the rewind")
+				}
+			}
+		})
 	}
 }
 

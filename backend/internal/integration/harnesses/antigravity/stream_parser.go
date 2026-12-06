@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -128,7 +129,8 @@ func (p *streamParser) ParseLine(line []byte) ([]harness.Event, error) {
 			}
 		}
 	case "result":
-		if !p.sawText && raw.Result.Response != "" {
+		echoedLimit := raw.Result.Status != "SUCCESS" && raw.Result.Response == raw.Result.Error && compaction.LimitDiagnostic(raw.Result.Error)
+		if !p.sawText && raw.Result.Response != "" && !echoedLimit {
 			e := event(harness.EventAssistantTextDelta)
 			e.Text = raw.Result.Response
 			e.ItemKind = harness.ItemMessage

@@ -128,15 +128,21 @@ func TestRecoverAlreadyRewoundImport(t *testing.T) {
 	}
 }
 
-func TestOversizedFreshHistoryNeedsANativeSource(t *testing.T) {
+func TestOversizedFreshHistoryStagesWithoutANativeSource(t *testing.T) {
 	f := newHandoffFixture(t)
-	// With no retained CLI session there is nothing to compact natively.
-	if _, err := f.store.AppendEvent(context.Background(), f.id, chat.Event{Type: "tool_use_end", Provider: harness.ProviderCodex, AccountID: "owner", Output: strings.Repeat("a", (1<<20)+1)}); err != nil {
+	output := strings.Repeat("a", (1<<20)+1)
+	if _, err := f.store.AppendEvent(context.Background(), f.id, chat.Event{Type: "tool_use_end", Provider: harness.ProviderCodex, AccountID: "owner", Output: output}); err != nil {
 		t.Fatal(err)
 	}
-	err := f.run(t, harness.ProviderCodex, "owner", "continue")
-	if !errors.Is(err, harness.ErrPromptTransportLimit) || len(f.codex.requests) != 0 || len(f.codex.exports) != 0 {
-		t.Fatalf("oversized history sent without a native source: %v", err)
+	if err := f.run(t, harness.ProviderCodex, "owner", "continue"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.codex.requests) != 1 || len(f.codex.exports) != 0 {
+		t.Fatal("expected a single fresh receiver turn")
+	}
+	got := f.codex.requests[0]
+	if got.Fork || got.ResumeID != "" || got.Prompt != "continue" || !strings.Contains(got.HistoryPrefix, output) {
+		t.Fatal("fresh receiver did not stage the retained history separately")
 	}
 }
 
