@@ -8,6 +8,7 @@ import (
 	"time"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 )
@@ -62,9 +63,13 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		return err
 	}
 	if req.TrackInputAcceptance {
-		return harnessruntime.RunProcess(ctx, cmd, p.Parser(req), emit, harnessruntime.ProcessOptions{
+		err := harnessruntime.RunProcess(ctx, cmd, p.Parser(req), emit, harnessruntime.ProcessOptions{
 			Name: "agy", LogID: req.ConversationID, Provider: req.Provider, ConversationID: req.ConversationID,
 		})
+		if err != nil && compaction.LimitDiagnostic(harnessruntime.ErrorStderr(err)) {
+			return harness.ErrContextLimit
+		}
+		return err
 	}
 	store := conversationStore{containerName: containerName}
 	var before map[string]struct{}

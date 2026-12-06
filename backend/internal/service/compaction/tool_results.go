@@ -19,6 +19,19 @@ type toolLinks struct {
 // each placeholder is still attached to its original call.
 func omitToolOutput(row map[string]json.RawMessage, links *toolLinks) bool {
 	var id string
+	// Remote's checkpoint recovery records keep the call and result IDs in toolCallId.
+	switch string(row["kind"]) {
+	case `"tool_call"`:
+		_ = json.Unmarshal(row["toolCallId"], &id)
+		links.calls = append(links.calls, id)
+		return false
+	case `"tool_result"`:
+		_ = json.Unmarshal(row["toolCallId"], &id)
+		links.results = append(links.results, id)
+		delete(row, "contentRef")
+		row["output"] = json.RawMessage(omittedOutput)
+		return true
+	}
 	_ = json.Unmarshal(row["call_id"], &id)
 	kind := strings.Trim(string(row["type"]), `"`)
 	switch {

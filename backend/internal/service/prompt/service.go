@@ -532,10 +532,8 @@ func (rnr *Service) runPromptAs(
 	err = rnr.runAttempt(ctx, &attempt, prepared, emit)
 	for {
 		missing := errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)
-		if prepared.ImportedTurn != nil {
-			if missing {
-				err = harness.ErrUnverifiedSession
-			}
+		if missing && prepared.ImportedTurn != nil {
+			err = harness.ErrUnverifiedSession
 			break
 		}
 		missing = missing && attempt.request.ResumeID != ""

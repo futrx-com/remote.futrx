@@ -140,11 +140,15 @@ func (h *incomingHistory) reject() {
 
 func lastMessageText(row json.RawMessage) (string, string) {
 	var msg struct {
-		Role    string
-		Content json.RawMessage
-		Message json.RawMessage
+		Kind, Text string
+		Role       string
+		Content    json.RawMessage
+		Message    json.RawMessage
 	}
 	_ = json.Unmarshal(row, &msg)
+	if msg.Kind == "user" || msg.Kind == "assistant" {
+		return msg.Kind, msg.Text
+	}
 	if msg.Message != nil {
 		_ = json.Unmarshal(msg.Message, &msg)
 	}
