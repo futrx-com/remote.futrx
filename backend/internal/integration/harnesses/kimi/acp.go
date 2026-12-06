@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 type acpFrame struct {
@@ -105,6 +106,15 @@ func (c *acpClient) request(ctx context.Context, id int, method string, params a
 				continue
 			}
 			if reply.Error != nil {
+				var failure struct {
+					Code int
+					Data struct {
+						Session string `json:"session_id"`
+					}
+				}
+				if method == "session/fork" && json.Unmarshal(reply.Error, &failure) == nil && failure.Code == -32602 && failure.Data.Session == "Session not found" {
+					return "", fmt.Errorf("%w: Kimi source session is missing", harness.ErrCompactionUnavailable)
+				}
 				return "", fmt.Errorf("Kimi rejected %s", method)
 			}
 			if result != nil {

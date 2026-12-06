@@ -86,10 +86,20 @@ func (s *Store) PrepareRun(ctx context.Context, input chat.RunPreparation) (chat
 	if err != nil {
 		return chat.PreparedRun{}, err
 	}
-	if prepared.Source != nil {
+	if src := prepared.Source; src != nil {
+		h, through := prepared.History, src.EvidenceSeq
+		// Read the captured branch only when a native export leaves a gap.
+		prepared.ReadRetained = func(ctx context.Context, after int64) ([]conversation.Record, error) {
+			after = max(after, h.AfterSeq)
+			if after >= through {
+				return nil, nil
+			}
+			events, err := readPortableHistory(ctx, s.db, h.BranchID, after, through, true)
+			return chat.ConversationRecords(events), err
+		}
 		return prepared, nil
 	}
-	events, err := readPortableHistoryRange(ctx, s.db, prepared.History.BranchID, prepared.History.AfterSeq, prepared.History.ThroughSeq)
+	events, err := readPortableHistory(ctx, s.db, prepared.History.BranchID, prepared.History.AfterSeq, prepared.History.ThroughSeq, false)
 	prepared.History.Records = chat.ConversationRecords(events)
 	if err != nil {
 		finishErr := s.FinishRun(context.WithoutCancel(ctx), prepared.RunReference, chat.RunOutcome{Status: "failed"})
@@ -180,8 +190,8 @@ func (s *Store) prepareRunLocked(ctx context.Context, input chat.RunPreparation)
 		// a history envelope embedded in the giver's native session.
 		var first chat.Event
 		var raw []byte
-		err = tx.QueryRowContext(ctx, lineageSQL+`SELECT e.payload_json FROM lineage l JOIN events e ON e.branch_id=l.id
-            WHERE e.seq<=l.max_seq AND e.seq>? AND e.event_type='user' ORDER BY e.seq LIMIT 1`, branch, tail, prepared.History.AfterSeq).Scan(&raw)
+		err = tx.QueryRowContext(ctx, lineageSQL+`SELECT r.payload_json FROM lineage l JOIN events r ON r.branch_id=l.id
+            WHERE r.seq<=l.max_seq AND r.seq>? AND r.event_type='user' AND `+turnHasEvidenceSQL+` ORDER BY r.seq LIMIT 1`, branch, tail, prepared.History.AfterSeq).Scan(&raw)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return chat.PreparedRun{}, err
 		}
@@ -328,16 +338,27 @@ func (s *Store) FinishRun(ctx context.Context, run chat.RunReference, outcome ch
 	return err
 }
 
-// Select portable records before decoding. Provider telemetry/native-only rows
-// can dwarf the visible conversation and must not be read into the handoff.
-func readPortableHistoryRange(ctx context.Context, q sqlQuerier, branch string, after, through int64) ([]chat.Event, error) {
-	rows, err := q.QueryContext(ctx, lineageSQL+`SELECT e.seq,
- json_remove(CASE WHEN e.sender_fields IS NULL THEN e.payload_json
- ELSE json_patch(e.payload_json,e.sender_fields) END,'$.raw','$.native')
- FROM lineage l JOIN events e ON e.branch_id=l.id
- WHERE e.seq<=l.max_seq AND e.seq>?
- AND e.event_type IN ('user','assistant_text','tool_use_start','tool_use_end','attachment')
- ORDER BY e.seq`, branch, through, after)
+const handoffEvidenceSQL = `(e.event_type IN ('assistant_text','tool_use_start','tool_use_end') OR
+ (e.event_type='provider_event' AND e.payload_json ->> '$.name'='input.accepted'))`
+
+const turnHasEvidenceSQL = `EXISTS (
+ SELECT 1 FROM events e WHERE e.branch_id=r.branch_id AND e.turn_ordinal=r.turn_ordinal
+ AND e.seq<=l.max_seq AND ` + handoffEvidenceSQL + `)`
+
+func readPortableHistory(ctx context.Context, q sqlQuerier, branch string, after, through int64, requireEvidence bool) ([]chat.Event, error) {
+	var evidence string
+	if requireEvidence {
+		// A failed send also has a UI user row. Include its input only when the
+		// retained part of that turn contains a receipt or actual provider work.
+		evidence = ` AND (r.event_type NOT IN ('user','attachment') OR ` + turnHasEvidenceSQL + `)`
+	}
+	rows, err := q.QueryContext(ctx, lineageSQL+`SELECT r.seq,
+ json_remove(CASE WHEN r.sender_fields IS NULL THEN r.payload_json
+ ELSE json_patch(r.payload_json,r.sender_fields) END,'$.raw','$.native')
+ FROM lineage l JOIN events r ON r.branch_id=l.id
+ WHERE r.seq<=l.max_seq AND r.seq>?
+ AND r.event_type IN ('user','assistant_text','tool_use_start','tool_use_end','attachment')
+ `+evidence+` ORDER BY r.seq`, branch, through, after)
 	if err != nil {
 		return nil, err
 	}
@@ -361,11 +382,7 @@ func handoffSource(ctx context.Context, q sqlQuerier, run chat.PreparedRun, sess
  , last_output AS (
    SELECT l.id AS branch_id, (
      SELECT e.seq FROM events e WHERE e.branch_id=l.id AND e.seq<=l.max_seq AND e.seq>?
-     AND (e.event_type IN ('assistant_text','tool_use_start','tool_use_end') OR (
-       e.event_type='provider_event' AND e.payload_json ->> '$.name'='input.accepted'
-       AND e.payload_json ->> '$.status'='claude_assistant_message'
-       AND coalesce(e.payload_json ->> '$.native.payload.error',e.payload_json ->> '$.raw.error')='rate_limit'
-     )) ORDER BY e.seq DESC LIMIT 1
+     AND `+handoffEvidenceSQL+` ORDER BY e.seq DESC LIMIT 1
    ) AS seq FROM lineage l ORDER BY seq DESC LIMIT 1
  ), last_user AS (
    SELECT l.id AS branch_id, (
@@ -436,16 +453,26 @@ func handoffSource(ctx context.Context, q sqlQuerier, run chat.PreparedRun, sess
 		return nil, err
 	}
 	session := sessions[sessionKey(src.Provider, src.AccountID)]
+	src.EvidenceSeq = seq
 	if saved.ThroughSeq >= seq {
+		src.NativeThroughSeq = saved.ThroughSeq
 		src.SessionID, src.ConversationID, src.Checkpoint = saved.SessionID, saved.ConversationID, saved.Cursor
 	} else if (session.State == "ready" || session.State == "legacy_assumed") && session.RunID == "" && session.HistoryThroughSeq >= seq && session.HistoryThroughSeq <= h.ThroughSeq {
+		src.NativeThroughSeq = session.HistoryThroughSeq
 		src.SessionID, src.ConversationID = session.NativeSessionID, session.NativeConversationID
 	} else if src.Provider == chat.ProviderClaude && session.RunID == "" && (session.State == "uncertain" || session.State == "") {
 		checkpoint, err := interruptedClaudeCheckpoint(ctx, q, outputBranch, seq, src.AccountID, session)
 		if err != nil {
 			return nil, err
 		}
+		if checkpoint.SessionID != "" {
+			src.NativeThroughSeq = seq
+		}
 		src.SessionID, src.ConversationID, src.Checkpoint = checkpoint.SessionID, checkpoint.ConversationID, checkpoint.Cursor
+	}
+	if src.SessionID == "" && saved.ThroughSeq > h.AfterSeq {
+		src.SessionID, src.ConversationID, src.Checkpoint = saved.SessionID, saved.ConversationID, saved.Cursor
+		src.NativeThroughSeq = saved.ThroughSeq
 	}
 	if src.SessionID != "" && src.ConversationID == "" {
 		src.ConversationID = string(run.ChatID)
