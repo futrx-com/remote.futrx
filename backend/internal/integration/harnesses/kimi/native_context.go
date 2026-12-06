@@ -17,8 +17,11 @@ import (
 var kimiSessionID = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
 func exportKimiContext(ctx context.Context, t harnessruntime.Target, binary string, req harness.RunRequest) (items []byte, err error) {
-	if !req.Fork || req.ResumeID == "" || req.Prompt != "" || req.NativeCheckpoint != "" {
+	if !req.Fork || req.ResumeID == "" || req.Prompt != "" {
 		return nil, errors.New("Kimi native context requires a current, completed source session")
+	}
+	if req.NativeCheckpoint != "" {
+		return nil, fmt.Errorf("%w: Kimi cannot fork at a historical checkpoint", harness.ErrCompactionUnavailable)
 	}
 	// Leave the connection usable for a bounded session/delete on cancellation.
 	serverCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
@@ -35,7 +38,7 @@ func exportKimiContext(ctx context.Context, t harnessruntime.Target, binary stri
 		return nil, err
 	}
 	if init.AgentCapabilities.SessionCapabilities["fork"] == nil {
-		return nil, errors.New("Kimi does not advertise native session forks")
+		return nil, fmt.Errorf("%w: Kimi does not advertise native session forks", harness.ErrCompactionUnavailable)
 	}
 	cwd, err := t.Command(ctx, "pwd", "-P").Output()
 	if err != nil {
@@ -63,6 +66,9 @@ func exportKimiContext(ctx context.Context, t harnessruntime.Target, binary stri
 	paths, err := t.Matches(ctx, sessions, "*/"+fork+"/agents/main/wire.jsonl")
 	if err != nil {
 		return nil, err
+	}
+	if len(paths) == 0 {
+		return nil, fmt.Errorf("%w: missing Kimi fork journal", harness.ErrCompactionUnavailable)
 	}
 	if len(paths) != 1 {
 		return nil, errors.New("cannot locate the fork's main-agent journal")

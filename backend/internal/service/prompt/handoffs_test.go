@@ -29,6 +29,7 @@ type switchingProvider struct {
 	probeIncoming           func(context.Context, harness.RunRequest, func(harness.Event)) error
 	contextTokens           int64
 	noTokenizer             bool
+	noExport                bool
 	rejectMarkers           []string
 	rejectedPrompts         []string
 	children                int
@@ -74,6 +75,9 @@ func (p *switchingProvider) CompactionConfig() compaction.Config {
 		p.children++
 		return compaction.NativeSession(p.Run)(source)
 	}}
+	if p.noExport {
+		cfg.NewCompactor = nil
+	}
 	cfg.ProbeIncoming = p.probeIncoming
 	if !p.noTokenizer {
 		cfg.Tokenizer = func(string) compaction.TokenCounter { return fixtureTokenCounter{} }
@@ -461,9 +465,9 @@ func TestFailedNativeHandoffPreservesReceiverAndRetriesOriginalGiver(t *testing.
 	if err := f.run(t, harness.ProviderClaude, "source", "giver turn"); err != nil {
 		t.Fatal(err)
 	}
-	f.claude.summaryErr = harness.ErrSessionNotFound
+	f.claude.summaryErr = errors.New("native checkpoint identity mismatch")
 	if err := f.run(t, harness.ProviderCodex, "", "failed delivery"); err == nil {
-		t.Fatal("unavailable giver did not stop delivery")
+		t.Fatal("invalid native checkpoint did not stop delivery")
 	}
 	if len(f.codex.requests) != 1 || len(f.claude.exports) != 1 {
 		t.Fatal("receiver contacted or giver retried after failed native export")
@@ -502,25 +506,65 @@ func TestMissingReceiverReusesOneDirectNativeExport(t *testing.T) {
 	}
 }
 
-func TestInterruptedGiverCannotHandOffOlderCheckpoint(t *testing.T) {
-	f := newHandoffFixture(t)
-	f.claude.nativeCheckpoints = true
-	if err := f.run(t, harness.ProviderClaude, "", "finished"); err != nil {
-		t.Fatal(err)
-	}
-	f.claude.fail = true
-	if err := f.run(t, harness.ProviderClaude, "", "more recent partial output"); err == nil {
-		t.Fatal("expected source failure")
-	}
-	if err := f.run(t, harness.ProviderCodex, "", "switch"); err == nil || !strings.Contains(err.Error(), "no retained native session") {
-		t.Fatal(err)
-	}
-	if len(f.claude.exports) != 0 || len(f.codex.requests) != 0 {
-		t.Fatal("used a native cursor older than the retained output")
+func TestInterruptedGiverExportsCheckpointAndRetainedTail(t *testing.T) {
+	for _, tc := range []struct {
+		id           harness.ProviderID
+		acceptedOnly bool
+	}{{harness.ProviderClaude, false}, {harness.ProviderCodex, true}, {harness.ProviderMiniMax, false}, {harness.ProviderKimi, true}, {harness.ProviderAntigravity, false}} {
+		t.Run(string(tc.id), func(t *testing.T) {
+			f := newHandoffFixture(t)
+			giver, receiver := f.claude, f.codex
+			if tc.id == harness.ProviderCodex {
+				giver, receiver = receiver, giver
+			} else if tc.id != harness.ProviderClaude {
+				giver = &switchingProvider{id: tc.id}
+				if err := f.service.harnesses.(*harness.Registry).Register(giver); err != nil {
+					t.Fatal(err)
+				}
+			}
+			giver.nativeCheckpoints = tc.id != harness.ProviderKimi && tc.id != harness.ProviderAntigravity
+			if err := f.run(t, giver.id, "giver", "finished first turn"); err != nil {
+				t.Fatal(err)
+			}
+			// This message was saved for the UI but never accepted.
+			giver.noAcceptance, giver.errorAfterInput = true, errors.New("disconnected")
+			if err := f.run(t, giver.id, "giver", "unsent draft"); err == nil {
+				t.Fatal("expected interruption")
+			}
+			giver.noAcceptance = false
+			if !tc.acceptedOnly {
+				giver.errorAfterInput, giver.fail = nil, true
+			}
+			if err := f.run(t, giver.id, "giver", "use updated brief"); err == nil {
+				t.Fatal("expected interruption")
+			}
+			if err := f.run(t, receiver.id, "receiver", "resume here"); err != nil {
+				t.Fatal(err)
+			}
+			if len(receiver.requests) != 1 {
+				t.Fatal("unexpected receiver invocations")
+			}
+			input := receiver.requests[0].Prompt
+			prefix := "finished first turn"
+			if giver.nativeCheckpoints {
+				prefix = string(giver.id) + " native history"
+				if len(giver.exports) != 1 || giver.exports[0].NativeCheckpoint != string(giver.id)+"-turn-1" {
+					t.Fatal("did not read the last completed checkpoint")
+				}
+			} else if len(giver.exports) != 0 {
+				t.Fatal("used an uncertain live session")
+			}
+			if !strings.Contains(input, prefix) || strings.Index(input, prefix) > strings.Index(input, "use updated brief") || strings.Count(input, "use updated brief") != 1 || strings.Count(input, "resume here") != 1 || strings.Contains(input, "unsent draft") {
+				t.Fatalf("incorrect retained history: %s", input)
+			}
+			if !tc.acceptedOnly && !strings.Contains(input, "tests passed") {
+				t.Fatal("missing interrupted tool result")
+			}
+		})
 	}
 }
 
-func TestCodexWireLimitStagesTheWholeHandoffWithoutCompacting(t *testing.T) {
+func TestCodexWireLimitStagesTheWholeHandoffAndElidesItOnReturn(t *testing.T) {
 	f := newHandoffFixture(t)
 	if err := f.run(t, harness.ProviderClaude, "giver", "first"); err != nil {
 		t.Fatal(err)
@@ -536,6 +580,23 @@ func TestCodexWireLimitStagesTheWholeHandoffWithoutCompacting(t *testing.T) {
 	if got.Prompt != "continue" || !strings.Contains(got.HistoryPrefix, f.claude.directText) || strings.Contains(got.HistoryPrefix, "continue") {
 		t.Fatal("staged history lost content or duplicated the current question")
 	}
+	staged := harness.StagedHistoryPreamble + got.HistoryPrefix
+	f.codex.directRows, _ = json.Marshal([]any{
+		map[string]any{"type": "message", "role": "user", "content": []map[string]string{
+			{"type": "input_text", "text": staged[:1<<20]}, {"type": "input_text", "text": staged[1<<20:]},
+		}},
+		map[string]string{"role": "user", "content": got.Prompt},
+		map[string]string{"role": "assistant", "content": "new result from Codex"},
+	})
+	if err := f.run(t, f.claude.id, "giver", "back to Claude"); err != nil {
+		t.Fatal(err)
+	}
+	back := f.claude.requests[1]
+	if back.ResumeID != "claude-native-1" || strings.Contains(back.Prompt, f.claude.directText) ||
+		strings.Count(back.Prompt, "continue") != 1 || strings.Count(back.Prompt, "new result from Codex") != 1 || strings.Count(back.Prompt, "back to Claude") != 1 {
+		t.Fatal("returning receiver repeated staged history or lost the new turn")
+	}
+
 }
 
 func (f *handoffFixture) rewindAfterToolResult(t *testing.T, provider harness.ProviderID, account, output string) {
@@ -911,5 +972,173 @@ func TestReceiverCanCompactWithAnAlreadyFullSession(t *testing.T) {
 	}
 	if got := f.codex.requests[1]; got.ResumeID != "compacted" || got.Prompt != "resume" {
 		t.Fatal("did not use compacted session")
+	}
+}
+
+func TestGiverCompactionCanStillOverflow(t *testing.T) {
+	for _, native := range []bool{false, true} {
+		t.Run(fmt.Sprintf("receiverRejection=%t", native), func(t *testing.T) {
+			f := newHandoffFixture(t)
+			f.service.compactions = compaction.New(compaction.Dependencies{Providers: f.service.harnesses, Windows: handoffWindow(5000)})
+			if err := f.run(t, f.codex.id, "giver", "earlier"); err != nil {
+				t.Fatal(err)
+			}
+			f.codex.directText = strings.Repeat("D", 10000)
+			f.codex.summaryText = strings.Repeat("S", 6500) + " newest fact"
+			if native {
+				f.claude.noTokenizer = true
+				f.claude.rejectMarkers = []string{strings.Repeat("D", 100), strings.Repeat("S", 4000)}
+			}
+			if err := f.run(t, f.claude.id, "receiver", "use the updated context"); err != nil {
+				t.Fatal(err)
+			}
+			if len(f.codex.exports) != 2 || f.codex.exports[0].ContextOperation != harness.ReadContext || f.codex.exports[1].ContextOperation != harness.CompactContext || len(f.claude.requests) != 1 {
+				t.Fatal("giver compacted more than once or the receiver duplicated the turn")
+			}
+			input := f.claude.requests[0].Prompt
+			if !strings.Contains(input, "history_excerpt") || !strings.Contains(input, "newest fact") || strings.Count(input, "use the updated context") != 1 || (!native && len(input) > 5000) {
+				t.Fatal("reduction lost the newest compacted context or exceeded the model window")
+			}
+		})
+	}
+}
+
+func TestHandoffStopsIfNoHistoryFits(t *testing.T) {
+	for _, probe := range []bool{false, true} {
+		t.Run(fmt.Sprintf("nativeProbe=%t", probe), func(t *testing.T) {
+			f := newHandoffFixture(t)
+			if err := f.run(t, f.claude.id, "", "previous turn"); err != nil {
+				t.Fatal(err)
+			}
+			f.service.compactions = compaction.New(compaction.Dependencies{Providers: f.service.harnesses, Windows: handoffWindow(20)})
+			attempts := 0
+			if probe {
+				f.codex.probeIncoming = func(context.Context, harness.RunRequest, func(harness.Event)) error {
+					attempts++
+					return harness.ErrContextLimit
+				}
+			}
+			err := f.run(t, f.codex.id, "", "resume")
+			if err == nil || !strings.Contains(err.Error(), "none of the retained history fits") || len(f.codex.requests) != 0 || probe && attempts == 0 {
+				t.Fatalf("empty handoff: err=%v attempts=%d", err, attempts)
+			}
+		})
+	}
+}
+
+type unavailableGiverAccount struct{}
+
+func (unavailableGiverAccount) Resolve(context.Context, harness.ProviderID, string) (string, error) {
+	return "", errors.New("giver access denied")
+}
+
+func TestMissingNativeSourceUsesVerifiedBranchRange(t *testing.T) {
+	for _, problem := range []string{"missing file", "read quota", "no export", "access denied", "invalid export"} {
+		t.Run(problem, func(t *testing.T) {
+			f := newHandoffFixture(t)
+			if err := f.run(t, f.codex.id, "receiver", "receiver already knows this"); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.run(t, f.claude.id, "giver", "retained giver question"); err != nil {
+				t.Fatal(err)
+			}
+			switch problem {
+			case "missing file":
+				f.claude.summaryErr = harness.ErrSessionNotFound
+			case "read quota":
+				f.claude.summaryErr = harness.ErrCompactionQuota
+			case "no export":
+				f.claude.noExport = true
+			case "access denied":
+				f.claude.noExport = true
+				f.service.compactions = compaction.New(compaction.Dependencies{Providers: f.service.harnesses, Accounts: unavailableGiverAccount{}})
+			case "invalid export":
+				f.claude.directRows = json.RawMessage(`[{}]`)
+			}
+			err := f.run(t, f.codex.id, "receiver", "resume here")
+			if problem == "access denied" || problem == "invalid export" {
+				if err == nil || len(f.codex.requests) != 1 {
+					t.Fatal("untrusted source reached the receiver")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(f.codex.requests) != 2 {
+				t.Fatal("incorrect receiver invocation count")
+			}
+			got := f.codex.requests[1]
+			if got.ResumeID != "codex-native-1" || strings.Contains(got.Prompt, "receiver already knows this") || strings.Count(got.Prompt, "retained giver question") != 1 || strings.Count(got.Prompt, "resume here") != 1 || !strings.Contains(got.Prompt, "claude tests passed") {
+				t.Fatal(got.Prompt)
+			}
+		})
+	}
+}
+
+func TestReturnAfterRewindUsesOnlyVerifiedPrefixAndTail(t *testing.T) {
+	for _, missing := range []bool{false, true} {
+		t.Run(fmt.Sprintf("missingExport=%t", missing), func(t *testing.T) {
+			f := newHandoffFixture(t)
+			factory, err := codex.NewFactory()
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.codex.nativeCheckpoints, f.claude.nativeCheckpoints = true, true
+			if err := f.run(t, f.codex.id, "receiver", "already in receiver"); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.run(t, f.claude.id, "giver", "verified giver prompt"); err != nil {
+				t.Fatal(err)
+			}
+			f.rewindAfterToolResult(t, f.claude.id, "giver", "partial tool output")
+			if missing {
+				f.claude.summaryErr = harness.ErrSessionNotFound
+			}
+			f.service.harnessPolicy = testHarnessPolicy{"codex": factory.Descriptor()}
+			if err := f.run(t, f.codex.id, "receiver", "resume branch"); err != nil {
+				t.Fatal(err)
+			}
+			got := f.codex.requests[1]
+			if !got.Fork || got.NativeCheckpoint != "codex-turn-1" || len(f.claude.exports) != 1 || f.claude.exports[0].NativeCheckpoint != "claude-turn-1" {
+				t.Fatal("did not use the retained receiver and giver boundaries")
+			}
+			want := "claude native history"
+			if missing {
+				want = "verified giver prompt"
+			}
+			for _, part := range []string{want, "oldest recovery message", "partial tool output", "newest retained message", "resume branch"} {
+				if strings.Count(got.Prompt, part) != 1 {
+					t.Fatalf("missing or duplicate %q", part)
+				}
+			}
+			if strings.Contains(got.Prompt, "discarded question") || strings.Contains(got.Prompt, "already in receiver") {
+				t.Fatal("included discarded or already delivered history")
+			}
+		})
+	}
+}
+
+func TestInterruptedHandoffBetweenAccountsOfOneHarness(t *testing.T) {
+	f := newHandoffFixture(t)
+	if err := f.run(t, f.codex.id, "account-b", "old receiver turn"); err != nil {
+		t.Fatal(err)
+	}
+	f.codex.nativeCheckpoints = true
+	if err := f.run(t, f.codex.id, "account-a", "giver turn"); err != nil {
+		t.Fatal(err)
+	}
+	f.codex.errorAfterInput = errors.New("disconnected")
+	if err := f.run(t, f.codex.id, "account-a", "accepted account-a change"); err == nil {
+		t.Fatal("expected interruption")
+	}
+	f.codex.errorAfterInput = nil
+	if err := f.run(t, f.codex.id, "account-b", "continue"); err != nil {
+		t.Fatal(err)
+	}
+	got := f.codex.requests[len(f.codex.requests)-1]
+	src := f.codex.exports[len(f.codex.exports)-1]
+	if got.AccountID != "account-b" || got.ResumeID != "codex-native-1" || src.AccountID != "account-a" || src.NativeCheckpoint != "codex-turn-2" || strings.Count(got.Prompt, "accepted account-a change") != 1 || strings.Contains(got.Prompt, "old receiver turn") {
+		t.Fatal("incorrect account or retained range")
 	}
 }
