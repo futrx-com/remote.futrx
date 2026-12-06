@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
-import { localAuthApi } from "@/modules/auth/api/authApi.ts";
+import { localAuthApi } from "@/modules/auth/transport/http/authApi.ts";
 import type { LoginMode } from "@/modules/auth/models/auth.ts";
-import { localAuthFormState } from "@/modules/auth/hooks/localAuthFormState.ts";
-import { returnUrlPolicy } from "@/modules/auth/hooks/returnUrlPolicy.ts";
+import { localAuthFormState } from "@/modules/auth/services/localAuthFormState.ts";
+import { returnUrlPolicy } from "@/modules/auth/services/returnUrlPolicy.ts";
 import { usePendingTwoFactorChallenge } from "@/modules/auth/hooks/usePendingTwoFactorChallenge.ts";
 import { useSetupToken } from "@/modules/auth/hooks/useSetupToken.ts";
 

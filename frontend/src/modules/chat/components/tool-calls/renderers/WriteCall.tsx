@@ -1,8 +1,8 @@
 import { File } from "@/ui/icons.tsx";
-import type { ToolCallProps } from "@/modules/chat/components/tool-calls/ToolCallTypes.ts";
+import type { ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
 import { CodeBlock } from "@/modules/chat/components/tool-calls/CodeBlock.tsx";
 import { ToolShell } from "@/modules/chat/components/tool-calls/ToolShell.tsx";
-import { shortPath, truncate } from "@/modules/chat/components/tool-calls/utils.ts";
+import { shortPath, truncate } from "@/modules/chat/services/toolCallUtils.ts";
 
 export function WriteCall({ input, output, outputExpanded, status, isError, onOpen, loadingResponse }: Omit<ToolCallProps, "name">) {
   const path = (input?.file_path as string) ?? "";

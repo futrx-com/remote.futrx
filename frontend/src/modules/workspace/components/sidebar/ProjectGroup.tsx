@@ -1,4 +1,4 @@
-import { useEffectivePermissions } from "@/core/rbac/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
-import type { ChatSearchHit } from "@/modules/chat/api/chatTranscriptApi.ts";
+import type { ChatSearchHit } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
 import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
 import { MessageHitRow } from "@/modules/workspace/components/search/MessageHitRow.tsx";
 

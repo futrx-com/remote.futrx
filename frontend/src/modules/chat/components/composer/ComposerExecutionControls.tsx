@@ -3,9 +3,9 @@ import {
   SANDBOX_POLICY_OPTIONS,
 } from "@/modules/chat/config/chat.ts";
 import { Activity, Cpu, Lock, MessageSquare, ShieldCheck } from "@/ui/icons.tsx";
-import type { AgentCapabilityOption } from "@/modules/agents/models/agentCapabilities.ts";
+import type { HarnessCapabilityOption } from "@/modules/harnesses/models/harnessCapabilities.ts";
 import { ComposerOptionDropdown } from "@/modules/chat/components/composer/ComposerOptionDropdown.tsx";
-import type { ComposerPreferenceActions, ComposerPreferences } from "@/modules/chat/components/composer/preferences.ts";
+import type { ComposerPreferenceActions, ComposerPreferences } from "@/modules/chat/services/composerPreferences.ts";
 
 export function ComposerExecutionControls({
   preferences,
@@ -21,7 +21,7 @@ export function ComposerExecutionControls({
   streaming: boolean;
   reasoningEffortOptions: readonly { value: string; label: string }[];
   serviceTierOptions: readonly { value: string; label: string }[];
-  modeOptions: readonly AgentCapabilityOption[];
+  modeOptions: readonly HarnessCapabilityOption[];
   supportsExecutionPolicies: boolean;
 }) {
   return (

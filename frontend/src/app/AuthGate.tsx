@@ -6,12 +6,12 @@ import { ProviderAuthWaiting } from "@/modules/auth/components/ProviderAuthWaiti
 import { ProviderLoginScreen } from "@/modules/auth/components/ProviderLoginScreen.tsx";
 import { LoadingScreen } from "@/ui/LoadingScreen.tsx";
 import { WorkspaceSkeleton } from "@/modules/workspace/components/layout/WorkspaceSkeleton.tsx";
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
 import { useAdminSetupPolling } from "@/modules/auth/hooks/useAdminSetupPolling.ts";
 import {
   expectsWorkspace,
   rememberWorkspaceBoot,
-} from "@/modules/workspace/services/workspaceBootHint.ts";
+} from "@/modules/workspace/state/workspaceBootHint.ts";
 
 type WorkspaceRouteComponent = ComponentType<{ enabled: boolean; children: ComponentChildren }>;
 

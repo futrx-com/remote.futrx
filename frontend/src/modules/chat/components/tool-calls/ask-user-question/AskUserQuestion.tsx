@@ -5,8 +5,8 @@ import { OtherAnswerOption } from "@/modules/chat/components/tool-calls/ask-user
 import { QuestionOption } from "@/modules/chat/components/tool-calls/ask-user-question/QuestionOption.tsx";
 import { QuestionPager } from "@/modules/chat/components/tool-calls/ask-user-question/QuestionPager.tsx";
 import { QuestionProgress } from "@/modules/chat/components/tool-calls/ask-user-question/QuestionProgress.tsx";
-import type { AskUserQuestionInput } from "@/modules/chat/components/tool-calls/ask-user-question/types.ts";
-import { useAskUserQuestion } from "@/modules/chat/components/tool-calls/ask-user-question/useAskUserQuestion.ts";
+import type { AskUserQuestionInput } from "@/modules/chat/models/askUserQuestion.ts";
+import { useAskUserQuestion } from "@/modules/chat/hooks/useAskUserQuestion.ts";
 
 interface Props {
   toolUseId: string;

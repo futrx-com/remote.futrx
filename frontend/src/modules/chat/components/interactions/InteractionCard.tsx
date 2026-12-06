@@ -4,7 +4,7 @@ import { ApprovalInteractionForm } from "@/modules/chat/components/interactions/
 import { ElicitationInteractionForm } from "@/modules/chat/components/interactions/ElicitationInteractionForm.tsx";
 import { GenericInteractionForm } from "@/modules/chat/components/interactions/GenericInteractionForm.tsx";
 import { PermissionInteractionForm } from "@/modules/chat/components/interactions/PermissionInteractionForm.tsx";
-import type { InteractionPart } from "@/modules/chat/components/interactions/types.ts";
+import type { InteractionPart } from "@/modules/chat/models/interactions.ts";
 import { UserInputInteractionForm } from "@/modules/chat/components/interactions/UserInputInteractionForm.tsx";
 import type { ChatInteractionIntent, ChatInteractionQuestion } from "@/modules/chat/models/chatInteraction.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";

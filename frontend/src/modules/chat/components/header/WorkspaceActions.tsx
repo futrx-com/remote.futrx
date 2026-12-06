@@ -1,4 +1,4 @@
-import { useEffectivePermissions } from "@/core/rbac/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
 import type { ComponentChildren } from "preact";
 import { useId, useState } from "preact/hooks";
 import { useDismissKeyDown } from "@/core/hooks/useDismissKeyDown.ts";
@@ -7,7 +7,7 @@ import { ExtensionSlot } from "@/modules/extensions/components/ExtensionSlot.tsx
 import { workspaceActionTooltipClass } from "@/ui/workspaceActionTooltip.ts";
 import { EXTENSION_SLOTS } from "@/modules/extensions/config/extensions.ts";
 import { DEFAULT_WORKSPACE_PATH } from "@/modules/workspace/config/workspace.ts";
-import { extensionDrawerState } from "@/modules/chat/hooks/extensionDrawerState.ts";
+import { extensionDrawerState } from "@/modules/chat/services/extensionDrawerState.ts";
 
 // Two states only, and they never fight over the same property: Tailwind emits
 // utilities in file order, so an "expanded" colour appended after a base colour

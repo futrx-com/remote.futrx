@@ -7,7 +7,7 @@
 // so they live together here and the hook keeps only the query and the cursor.
 
 import { CHAT_FIND_HIGHLIGHTS, CHAT_FIND_REVEAL_MARGIN } from "@/modules/chat/config/chat.ts";
-import { textHighlightService } from "@/core/utils/textHighlightService.ts";
+import { textHighlightService } from "@/modules/chat/utils/textHighlightService.ts";
 
 class ChatFindHighlightService {
   /** Paint every match, with `current` marked out among them. */

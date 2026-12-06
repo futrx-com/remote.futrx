@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 
-import { fileOpenerStore } from "@/modules/chat/stores/fileOpenerStore.ts";
+import { fileOpenerStore } from "@/modules/chat/state/fileOpenerStore.ts";
 import { resolveFileOpener } from "@/modules/chat/services/resolveFileOpener.ts";
-import { applicationsApi } from "@/modules/applications/api/applicationsApi.ts";
+import { applicationsApi } from "@/modules/applications/transport/http/applicationsApi.ts";
 import { EXTENSION_SLOTS } from "@/modules/extensions/config/extensions.ts";
 import type { AppUIExtension } from "@/modules/applications/models/application.ts";
 import type { ExtensionApi, ExtensionRegistry } from "@/modules/extensions/models/extension.ts";
 import { extensionEventService } from "@/modules/extensions/services/extensionEventService.ts";
-import { createExtensionStore } from "@/modules/extensions/stores/extensionStore.ts";
+import { createExtensionStore } from "@/modules/extensions/state/extensionStore.ts";
 import { ExtensionHost, type LoadEntryModule } from "@/modules/extensions/services/extensionHost.ts";
 
 type Listener = () => void;

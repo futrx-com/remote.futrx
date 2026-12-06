@@ -1,16 +1,16 @@
 import type { ComponentChildren } from "preact";
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
 import { useSelfUpdate } from "@/modules/server/hooks/useSelfUpdate.ts";
 import { selfUpdateService } from "@/modules/server/services/selfUpdateService.ts";
 import { AppShell } from "@/ui/AppShell.tsx";
 import { CreateProjectModal } from "@/modules/projects/components/CreateProjectModal.tsx";
-import { useWorkspaceContext } from "@/modules/workspace/context/WorkspaceContext.tsx";
+import { useWorkspaceContext } from "@/modules/workspace/state/WorkspaceContext.tsx";
 import { useCommandPalette } from "@/modules/workspace/hooks/useCommandPalette.ts";
 import { usePaletteSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { CommandPalette } from "@/modules/workspace/components/search/CommandPalette.tsx";
 import { useActiveProjectExtensions } from "@/modules/extensions/hooks/useActiveProjectExtensions.ts";
 import { SidebarContainer } from "@/modules/workspace/components/SidebarContainer.tsx";
-import { SelfUpdateContext } from "@/modules/server/context/SelfUpdateContext.ts";
+import { SelfUpdateContext } from "@/modules/server/state/SelfUpdateContext.ts";
 
 /** The chrome around every workspace page: sidebar, palette and modals. */
 export function WorkspaceContainer({ children }: { children: ComponentChildren }) {

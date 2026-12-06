@@ -5,9 +5,9 @@ import type {
   ReasoningEffort,
   ServiceTier,
 } from "@/modules/chat/models/chat.ts";
-import { agentCapabilityState } from "@/modules/chat/hooks/agentCapabilityState.ts";
-import { agentAuthRegistryService } from "@/modules/agents/services/agentAuthRegistryService.ts";
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
+import { agentCapabilityState } from "@/modules/chat/services/agentCapabilityState.ts";
+import { harnessAuthRegistryService } from "@/modules/harnesses/services/harnessAuthRegistryService.ts";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
 import { useAgentCapabilities } from "@/modules/chat/hooks/useAgentCapabilities.ts";
 
 interface CapabilityPreferenceActions {
@@ -38,7 +38,7 @@ export function useComposerAgentCapabilities({
 
   const unavailableProviders = useMemo(() => {
     const unavailable: Partial<Record<ChatProvider, string>> =
-      agentAuthRegistryService.unavailableReasons(agentAuth.providers, providerAuthChecked);
+      harnessAuthRegistryService.unavailableReasons(agentAuth.providers, providerAuthChecked);
     for (const item of capabilities.catalog?.providers ?? []) {
       if (item.unavailableReason) {
         unavailable[item.provider] = item.unavailableReason;

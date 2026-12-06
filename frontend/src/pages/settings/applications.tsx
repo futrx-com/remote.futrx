@@ -1,5 +1,5 @@
 import { extensionHost } from "@/modules/extensions/services/extensionHost.ts";
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
 import { useGlobalApplications } from "@/modules/applications/hooks/useApplications.ts";
 import { ApplicationsSection } from "@/modules/applications/components/ApplicationsSection.tsx";
 import { SettingsNotice } from "@/ui/SettingsNotice.tsx";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test, vi } from "vitest";
-import { pushServiceWorkerApi } from "@/modules/notifications/api/pushServiceWorkerApi.ts";
-import { pushNotificationStore } from "@/modules/notifications/stores/pushNotificationStore.ts";
+import { pushServiceWorkerApi } from "@/modules/notifications/transport/pushServiceWorkerApi.ts";
+import { pushNotificationStore } from "@/modules/notifications/state/pushNotificationStore.ts";
 
 type PushCallbacks = Parameters<typeof pushServiceWorkerApi.connect>[0];
 

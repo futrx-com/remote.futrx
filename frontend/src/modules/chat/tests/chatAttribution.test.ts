@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { chatMessageBlockBuilder } from "@/modules/chat/hooks/chatMessageBlockBuilder.ts";
+import { chatMessageBlockBuilder } from "@/modules/chat/services/chatMessageBlockBuilder.ts";
 
 test("replayed prompts retain their individual Remote account snapshots", () => {
   const blocks = chatMessageBlockBuilder.fromEvents([

@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import type { AccessRecord } from "@/modules/projects/models/project.ts";
-import { useConfirm } from "@/ui/ConfirmContext.ts";
+import { useConfirm } from "@/core/state/ConfirmContext.ts";
 import { AlertCircle } from "@/ui/icons.tsx";
 import { Loading } from "@/modules/projects/components/project-containers/ProjectContainerPrimitives.tsx";
 import { RemoveButton } from "@/ui/RemoveButton.tsx";

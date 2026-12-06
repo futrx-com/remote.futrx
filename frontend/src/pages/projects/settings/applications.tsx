@@ -1,9 +1,9 @@
 import { extensionHost } from "@/modules/extensions/services/extensionHost.ts";
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
 import { useProjectApplications } from "@/modules/applications/hooks/useApplications.ts";
 import { ApplicationsSection } from "@/modules/applications/components/ApplicationsSection.tsx";
 import { Server } from "@/ui/icons.tsx";
-import { useProjectSettings } from "@/modules/projects/context/ProjectSettingsContext.ts";
+import { useProjectSettings } from "@/modules/projects/state/ProjectSettingsContext.ts";
 import { ProjectSettingsPanel } from "@/modules/projects/components/ProjectSettingsPanels.tsx";
 
 /** `/projects/:projectId/settings/applications` */

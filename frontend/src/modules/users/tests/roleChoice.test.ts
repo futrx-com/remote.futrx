@@ -1,9 +1,9 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "vitest";
 
-import type { RbacRole } from "@/core/rbac/rbac.ts";
+import type { RbacRole } from "@/modules/rbac/models/rbac.ts";
 import type { User } from "@/modules/users/models/user.ts";
-import { appliesMemberRole } from "@/modules/users/components/roleChoice.ts";
+import { appliesMemberRole } from "@/modules/users/services/roleChoice.ts";
 
 function role(id: string): RbacRole {
   return { id, name: id, description: "", rules: [], createdBy: "system", createdAt: 0, updatedAt: 0 };

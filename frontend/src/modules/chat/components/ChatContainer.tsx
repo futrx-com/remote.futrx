@@ -1,7 +1,7 @@
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { ConversationSearchHit } from "@/modules/chat/api/chatTranscriptApi.ts";
+import type { ConversationSearchHit } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
 import { BrowserDrawer } from "@/modules/chat/components/browser/BrowserDrawer.tsx";
 import { ExtensionDrawer } from "@/modules/chat/components/extensions/ExtensionDrawer.tsx";
 import { ChatThread } from "@/modules/chat/components/ChatThread.tsx";
@@ -14,7 +14,7 @@ import { useChat } from "@/modules/chat/hooks/useChat.ts";
 import { useChatBrowserController } from "@/modules/chat/hooks/useChatBrowserController.ts";
 import { useChatComposerController } from "@/modules/chat/hooks/useChatComposerController.ts";
 import { useChatDrawerController } from "@/modules/chat/hooks/useChatDrawerController.ts";
-import { extensionDrawerState } from "@/modules/chat/hooks/extensionDrawerState.ts";
+import { extensionDrawerState } from "@/modules/chat/services/extensionDrawerState.ts";
 import { useExtensionDrawers } from "@/modules/extensions/hooks/useExtensionDrawers.ts";
 import { useChatFind } from "@/modules/chat/hooks/useChatFind.ts";
 import { useChatJumpRequest } from "@/modules/chat/hooks/useChatJumpRequest.ts";

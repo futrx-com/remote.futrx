@@ -1,5 +1,5 @@
 import { DecisionButton, RequestDetails } from "@/modules/chat/components/interactions/InteractionControls.tsx";
-import type { InteractionFormProps } from "@/modules/chat/components/interactions/types.ts";
+import type { InteractionFormProps } from "@/modules/chat/models/interactions.ts";
 
 export function ApprovalInteractionForm({
   input,

@@ -7,8 +7,8 @@
 // separators, word order within a field, and small typos stop mattering.
 
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
-import { textFoldService } from "@/core/utils/textFoldService.ts";
-import { textMatchService } from "@/core/utils/textMatchService.ts";
+import { textFoldService } from "@/core/services/textFoldService.ts";
+import { textMatchService } from "@/core/services/textMatchService.ts";
 
 /**
  * What a hit in each field is worth, as a multiplier on how well it matched.

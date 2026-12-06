@@ -1,4 +1,4 @@
-import { useEffectivePermissions } from "@/core/rbac/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
 import { Folder, Plus, Search } from "@/ui/icons.tsx";
 
 export function SidebarEmptyState({ onNewProject }: { onNewProject: () => void }) {

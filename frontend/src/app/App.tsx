@@ -1,10 +1,10 @@
 import { LocationProvider } from "preact-iso";
-import { AppProviders } from "@/app/providers/AppProviders.tsx";
+import { AppProviders } from "@/state/AppProviders.tsx";
 import { AuthGate } from "@/app/AuthGate.tsx";
 import { AppRouter, preloadPages } from "@/app/router.tsx";
-import { useViewportHeightSync } from "@/core/hooks/useViewportHeightSync.ts";
+import { useViewportHeightSync } from "@/app/hooks/useViewportHeightSync.ts";
 import { useFrontendBuildSync } from "@/modules/server/hooks/useFrontendBuildSync.ts";
-import { WORKSPACE_LINK_SCOPE } from "@/modules/workspace/context/workspaceNavigation.ts";
+import { WORKSPACE_LINK_SCOPE } from "@/modules/workspace/services/workspaceNavigation.ts";
 
 export function App() {
   useViewportHeightSync();

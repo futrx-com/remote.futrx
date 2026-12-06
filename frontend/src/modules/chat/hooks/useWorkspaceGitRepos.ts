@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { chatApi } from "@/modules/chat/api/chatApi.ts";
+import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
 import type { ChatStatus } from "@/modules/chat/models/chat.ts";
 
 // Whether the chat's workspace contains at least one git repository. Drives

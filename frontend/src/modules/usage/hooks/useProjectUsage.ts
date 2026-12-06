@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { usageApi } from "@/modules/usage/api/usageApi.ts";
+import { usageApi } from "@/modules/usage/transport/http/usageApi.ts";
 import type { UsageSummary } from "@/modules/usage/models/usage.ts";
 import { usageRangeService } from "@/modules/usage/services/usageRangeService.ts";
 

@@ -6,7 +6,7 @@ import { AlertCircle } from "@/ui/icons.tsx";
 import { ApplicationPackages } from "@/modules/applications/components/ApplicationPackages.tsx";
 import { CatalogGrid } from "@/modules/applications/components/ApplicationCatalog.tsx";
 import { InstalledList } from "@/modules/applications/components/InstalledApplications.tsx";
-import { catalogInstallationState } from "@/modules/applications/components/applicationPresentation.ts";
+import { catalogInstallationState } from "@/modules/applications/services/applicationPresentation.ts";
 
 export function ApplicationsSection({
   controller,

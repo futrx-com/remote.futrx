@@ -6,7 +6,7 @@ import {
   PLAN_QUOTA_REQUEST_TIMEOUT_MS,
 } from "@/modules/usage/config/planQuota.ts";
 import type { AccountQuota } from "@/modules/usage/models/agentQuota.ts";
-import { startPlanQuotaUpdates } from "@/modules/usage/hooks/planQuotaUpdates.ts";
+import { startPlanQuotaUpdates } from "@/modules/usage/services/planQuotaUpdates.ts";
 
 const NOW = 1_787_500_000_000;
 

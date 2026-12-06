@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { fullResponseErrorMessage, fullResponseLabel } from "@/modules/chat/hooks/transcriptContentPresentation.ts";
+import { fullResponseErrorMessage, fullResponseLabel } from "@/modules/chat/services/transcriptContentPresentation.ts";
 
 test("full response errors always produce a useful message", () => {
   assert.equal(fullResponseErrorMessage(new Error("network failed")), "network failed");

@@ -5,7 +5,7 @@ import {
   parseWorkspaceRoute,
   resolveWorkspaceUrl,
   workspaceRoutePath,
-} from "@/modules/workspace/context/workspaceNavigation.ts";
+} from "@/modules/workspace/services/workspaceNavigation.ts";
 
 test("chat and settings URLs restore the intended view", () => {
   assert.deepEqual(parseWorkspaceRoute("/chats/abcdef12"), {

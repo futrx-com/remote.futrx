@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { DirtyWorkingTreeError, type GitHistoryCommit, type GitHistoryRepo } from "@/modules/chat/models/history.ts";
-import { chatApi } from "@/modules/chat/api/chatApi.ts";
+import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
 import { Check, Clock, Loader, RotateCcw } from "@/ui/icons.tsx";
 import { DiffView } from "@/modules/chat/components/history/DiffView.tsx";
 import { CloseButton } from "@/ui/CloseButton.tsx";

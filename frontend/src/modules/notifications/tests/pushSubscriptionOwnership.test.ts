@@ -4,7 +4,7 @@ import { test } from "vitest";
 import {
   reconcileSubscriptionOwnership,
   revokeSubscriptionForLogout,
-} from "@/modules/notifications/api/pushSubscriptionOwnership.ts";
+} from "@/modules/notifications/transport/pushSubscriptionOwnership.ts";
 
 const subscription = { endpoint: "https://push.example.com/browser-device" };
 

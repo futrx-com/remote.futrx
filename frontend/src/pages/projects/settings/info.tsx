@@ -1,6 +1,6 @@
 import { useProjectUsage } from "@/modules/usage/hooks/useProjectUsage.ts";
 import { ProjectInfoSection } from "@/modules/projects/components/project-containers/ProjectInfoSection.tsx";
-import { useProjectSettings } from "@/modules/projects/context/ProjectSettingsContext.ts";
+import { useProjectSettings } from "@/modules/projects/state/ProjectSettingsContext.ts";
 import { ProjectHeader } from "@/modules/projects/components/ProjectSettingsPanels.tsx";
 
 /** `/projects/:projectId/settings/info` */

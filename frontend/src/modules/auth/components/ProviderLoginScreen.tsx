@@ -1,4 +1,4 @@
-import { AgentAuthSettingsList } from "@/modules/agents/components/AgentAuthSettings.tsx";
+import { HarnessAuthSettingsList } from "@/modules/harnesses/components/HarnessAuthSettings.tsx";
 import { Key } from "@/ui/icons.tsx";
 
 export function ProviderLoginScreen() {
@@ -17,7 +17,7 @@ export function ProviderLoginScreen() {
           </div>
         </div>
 
-        <AgentAuthSettingsList gateOnly />
+        <HarnessAuthSettingsList gateOnly />
       </div>
     </div>
   );

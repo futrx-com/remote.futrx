@@ -9,8 +9,8 @@ import type {
   SandboxPolicy,
 } from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
-import { useUserSettingsContext } from "@/modules/settings/context/UserSettingsContext.tsx";
-import { chatPreferenceState } from "@/modules/chat/hooks/chatPreferenceState.ts";
+import { useUserSettingsContext } from "@/modules/settings/state/UserSettingsContext.tsx";
+import { chatPreferenceState } from "@/modules/chat/services/chatPreferenceState.ts";
 import { useChatMetaActions } from "@/modules/chat/hooks/useChatMetaActions.ts";
 
 export function useChatPreferences({

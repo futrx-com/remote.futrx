@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { pushDeviceOptInService } from "@/modules/notifications/services/pushDeviceOptInService.ts";
+import { pushDeviceOptInService } from "@/modules/notifications/state/pushDeviceOptInService.ts";
 
 function useMemoryStorage(): Map<string, string> {
   const entries = new Map<string, string>();

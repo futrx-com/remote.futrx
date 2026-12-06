@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { STORAGE_KEYS } from "@/core/config/storageKeys.ts";
-import { sidebarPreferenceService } from "@/modules/workspace/services/sidebarPreferenceService.ts";
+import { sidebarPreferenceService } from "@/modules/workspace/state/sidebarPreferenceService.ts";
 
 const projects: ProjectMeta[] = [
   {

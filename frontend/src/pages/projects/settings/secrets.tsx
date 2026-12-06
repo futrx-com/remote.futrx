@@ -1,8 +1,8 @@
-import { useEffectivePermissions } from "@/core/rbac/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
 import { EmptyState } from "@/ui/EmptyState.tsx";
 import { Key } from "@/ui/icons.tsx";
 import { ProjectSecretsSection } from "@/modules/projects/components/project-containers/ProjectSecretsSection.tsx";
-import { useProjectSettings } from "@/modules/projects/context/ProjectSettingsContext.ts";
+import { useProjectSettings } from "@/modules/projects/state/ProjectSettingsContext.ts";
 import { ProjectSettingsPanel, secretsDescription } from "@/modules/projects/components/ProjectSettingsPanels.tsx";
 
 /** `/projects/:projectId/settings/secrets` */

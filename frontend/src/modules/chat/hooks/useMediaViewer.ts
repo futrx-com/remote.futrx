@@ -1,6 +1,6 @@
 import { useStore } from "zustand";
 import type { MediaViewerItem } from "@/modules/chat/models/files.ts";
-import { mediaViewerStore } from "@/modules/chat/stores/mediaViewerStore.ts";
+import { mediaViewerStore } from "@/modules/chat/state/mediaViewerStore.ts";
 
 /**
  * The media viewer's current item, as a subscription.

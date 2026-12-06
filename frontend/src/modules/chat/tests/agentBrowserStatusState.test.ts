@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { agentBrowserStatusState } from "@/modules/chat/hooks/agentBrowserStatusState.ts";
+import { agentBrowserStatusState } from "@/modules/chat/services/agentBrowserStatusState.ts";
 
 test("a ready browser with an address is shown and stops polling", () => {
   assert.deepEqual(

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { workspaceUiState } from "@/modules/workspace/context/workspaceUiState.ts";
+import { workspaceUiState } from "@/modules/workspace/services/workspaceUiState.ts";
 
 test("sidebar and create-project overlays open and close", () => {
   const initial = workspaceUiState.createInitial();

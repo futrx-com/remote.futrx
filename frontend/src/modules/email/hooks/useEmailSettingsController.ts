@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { emailApi } from "@/modules/email/api/emailApi.ts";
+import { emailApi } from "@/modules/email/transport/http/emailApi.ts";
 import {
   smtpSettingsForm,
   type EmailProviderChoice,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
-import { fetchAuthSession } from "@/modules/auth/api/authApi.ts";
+import { fetchAuthSession } from "@/modules/auth/transport/http/authApi.ts";
 import { UNAUTHENTICATED_SESSION } from "@/modules/auth/config/auth.ts";
 import type { AuthSession } from "@/modules/auth/models/auth.ts";
 

@@ -19,7 +19,7 @@ import {
   packageSummary,
   uninstallConsequence,
   whereToInstall,
-} from "@/modules/applications/components/applicationPresentation.ts";
+} from "@/modules/applications/services/applicationPresentation.ts";
 
 function application(capabilities: {
   container?: boolean;

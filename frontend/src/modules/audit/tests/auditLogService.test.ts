@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { DEFAULT_AUDIT_LOG_LIMIT } from "@/core/config/api.ts";
 import type { AuditEntry, AuditFilters, AuditPage } from "@/modules/audit/models/audit.ts";
-import { createAuditLogStore } from "@/modules/audit/stores/auditLogStore.ts";
+import { createAuditLogStore } from "@/modules/audit/state/auditLogStore.ts";
 import { AuditLogService } from "@/modules/audit/services/auditLogService.ts";
 
 const filters: AuditFilters = { actor: "", action: "", from: "", to: "" };

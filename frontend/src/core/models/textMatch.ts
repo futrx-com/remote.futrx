@@ -1,4 +1,4 @@
-// Shapes produced by the text matcher in core/utils/textMatchService.ts.
+// Shapes produced by the text matcher in core/services/textMatchService.ts.
 
 /** A half-open range of a string, in offsets into the original (unfolded) text. */
 export interface MatchSpan {

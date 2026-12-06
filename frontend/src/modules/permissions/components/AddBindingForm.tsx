@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { RbacBindingInput, RbacDefinition, RbacRole, RbacScopeKind } from "@/core/rbac/rbac.ts";
+import type { RbacBindingInput, RbacDefinition, RbacRole, RbacScopeKind } from "@/modules/rbac/models/rbac.ts";
 import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
 import { INPUT_CLASS, SELECT_CLASS, ScopeFields } from "@/modules/permissions/components/PermissionFormFields.tsx";
 

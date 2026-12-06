@@ -1,4 +1,4 @@
-import type { RbacDefinition } from "@/core/rbac/rbac.ts";
+import type { RbacDefinition } from "@/modules/rbac/models/rbac.ts";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/config/permissions.ts";
 import { PermissionBadge, PermissionsRow } from "@/modules/permissions/components/PermissionsPrimitives.tsx";
 import { Section } from "@/ui/Section.tsx";

@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { FRONTEND_BUILD } from "@/core/config/build.ts";
-import { SESSION_STORAGE_KEYS } from "@/core/config/storageKeys.ts";
+import { claimChunkReload } from "@/modules/chat/state/mermaidChunkReloadStorage.ts";
 import { AlertTriangle } from "@/ui/icons.tsx";
-import { isChunkLoadError } from "@/modules/chat/components/markdown/mermaidSupport.ts";
+import { isChunkLoadError } from "@/modules/chat/services/mermaidSupport.ts";
 
 // A `flowchart` / `sequenceDiagram` / etc. block lifted out of the assistant
 // markdown and rendered through the mermaid library. Mermaid is large (~
@@ -52,13 +52,7 @@ function reloadForChunkLoadError(): boolean {
   const running =
     document.querySelector<HTMLMetaElement>(`meta[name="${FRONTEND_BUILD.metaName}"]`)?.content ||
     "dev";
-  try {
-    if (sessionStorage.getItem(SESSION_STORAGE_KEYS.mermaidChunkReload) === running) return false;
-    sessionStorage.setItem(SESSION_STORAGE_KEYS.mermaidChunkReload, running);
-  } catch {
-    // Unrecorded, a persistent failure would reload forever.
-    return false;
-  }
+  if (!claimChunkReload(running)) return false;
   window.location.reload();
   return true;
 }

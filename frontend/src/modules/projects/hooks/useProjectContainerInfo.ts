@@ -1,5 +1,5 @@
 import { useCallback, useState } from "preact/hooks";
-import { projectApi } from "@/modules/projects/api/projectApi.ts";
+import { projectApi } from "@/modules/projects/transport/http/projectApi.ts";
 import type {
   ContainerLimits,
   ProjectContainerRecord,

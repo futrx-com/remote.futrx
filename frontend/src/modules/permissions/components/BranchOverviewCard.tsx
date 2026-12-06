@@ -1,4 +1,4 @@
-import type { PermissionBranch } from "@/core/rbac/rbac.ts";
+import type { PermissionBranch } from "@/modules/rbac/models/rbac.ts";
 
 export function BranchOverviewCard({ branch, onOpen }: { branch: PermissionBranch; onOpen: () => void }) {
   const enabledShare = branch.total === 0 ? 0 : (branch.allowed / branch.total) * 100;

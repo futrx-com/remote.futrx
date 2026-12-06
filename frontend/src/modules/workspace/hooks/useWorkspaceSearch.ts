@@ -1,6 +1,6 @@
 import { useMemo } from "preact/hooks";
 import { useStore } from "zustand";
-import type { WorkspaceSearchSelection } from "@/modules/workspace/api/workspaceSearchApi.ts";
+import type { WorkspaceSearchSelection } from "@/modules/workspace/transport/http/workspaceSearchApi.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type {
@@ -16,9 +16,9 @@ import { searchFilterService } from "@/modules/workspace/services/searchFilterSe
 import { workspaceSearchService } from "@/modules/workspace/services/workspaceSearchService.ts";
 import { searchFacetService } from "@/modules/workspace/services/searchFacetService.ts";
 import type { SearchSelectionCommands } from "@/modules/workspace/ports/workspaceSearch.ts";
-import { useWorkspaceSearchContext } from "@/modules/workspace/context/WorkspaceSearchContext.ts";
-import type { WorkspaceSearchSurface } from "@/modules/workspace/context/WorkspaceSearchContext.ts";
-import { useWorkspaceContext } from "@/modules/workspace/context/WorkspaceContext.tsx";
+import { useWorkspaceSearchContext } from "@/modules/workspace/state/WorkspaceSearchContext.ts";
+import type { WorkspaceSearchSurface } from "@/modules/workspace/state/WorkspaceSearchContext.ts";
+import { useWorkspaceContext } from "@/modules/workspace/state/WorkspaceContext.tsx";
 import { useWorkspaceSearchResults } from "@/modules/workspace/hooks/useWorkspaceSearchResults.ts";
 
 /** The keyword box: the text, and how to change it. */

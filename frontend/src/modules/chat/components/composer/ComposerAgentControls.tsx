@@ -4,7 +4,7 @@ import type { AgentAuthProvider } from "@/modules/auth/models/auth.ts";
 import type {
   ComposerModelOption,
   ComposerProviderOption,
-} from "@/modules/agents/models/agentCapabilities.ts";
+} from "@/modules/harnesses/models/harnessCapabilities.ts";
 import { ComposerAgentPicker } from "@/modules/chat/components/composer/ComposerAgentPicker.tsx";
 import { SkillPicker } from "@/modules/chat/components/composer/SkillPicker.tsx";
 

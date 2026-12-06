@@ -1,13 +1,13 @@
 import { EXTENSION_SLOTS } from "@/modules/extensions/config/extensions.ts";
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
-import { useEffectivePermissions } from "@/core/rbac/useEffectivePermissions.ts";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
+import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
 import { useServerInfo } from "@/modules/server/hooks/useServerInfo.ts";
 import { ExtensionSlot } from "@/modules/extensions/components/ExtensionSlot.tsx";
 import { Edit, Settings } from "@/ui/icons.tsx";
 import { ProjectActions } from "@/modules/projects/components/project-containers/ProjectActions.tsx";
 import { ProjectNameSettings } from "@/modules/projects/components/project-containers/ProjectNameSettings.tsx";
 import { ProjectResourceLimits } from "@/modules/projects/components/project-containers/ProjectResourceLimits.tsx";
-import { useProjectSettings } from "@/modules/projects/context/ProjectSettingsContext.ts";
+import { useProjectSettings } from "@/modules/projects/state/ProjectSettingsContext.ts";
 import { ProjectSettingsPanel } from "@/modules/projects/components/ProjectSettingsPanels.tsx";
 
 /** `/projects/:projectId/settings/general` — name, resource limits and lifecycle. */

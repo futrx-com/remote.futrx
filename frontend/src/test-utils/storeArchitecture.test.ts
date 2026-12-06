@@ -6,19 +6,18 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const SOURCE_ROOT = fileURLToPath(new URL("../", import.meta.url));
-// Each module keeps its stores in its own `stores/` folder.
+// Each module keeps its stores (`*Store.ts`) in its own `state/` folder.
 const STORES_DIRECTORY = SOURCE_ROOT;
 
 test("stores use Zustand directly and keep models and config in their layers", async () => {
   const files = (await typescriptSources(SOURCE_ROOT)).filter((file) =>
-    relative(SOURCE_ROOT, file).split(/[\\/]/).includes("stores"));
-  assert.ok(files.length > 0, "expected module stores under src/**/stores/");
+    relative(SOURCE_ROOT, file).split(/[\\/]/).includes("state") && basename(file).endsWith("Store.ts"));
+  assert.ok(files.length > 0, "expected module stores under src/**/state/");
 
   for (const file of files) {
     if (file.endsWith(".test.ts")) continue;
     const source = await readFile(file, "utf8");
     assertStoreLayerBoundaries(file, source);
-    if (!basename(file).endsWith("Store.ts")) continue;
 
     assert.match(
       source,

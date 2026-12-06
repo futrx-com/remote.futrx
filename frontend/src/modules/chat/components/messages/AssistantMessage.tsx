@@ -1,6 +1,6 @@
 import type { AssistantMessageBlock } from "@/modules/chat/models/chatMessage.ts";
 import { AssistantPartList } from "@/modules/chat/components/messages/AssistantPartList.tsx";
-import { hasVisibleAssistantContent } from "@/modules/chat/components/messages/turnVisibility.ts";
+import { hasVisibleAssistantContent } from "@/modules/chat/services/turnVisibility.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
 
 export function AssistantMessage({

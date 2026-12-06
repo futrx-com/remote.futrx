@@ -5,8 +5,8 @@ import type {
   ExtensionSlotContext,
   ExtensionSlotName,
 } from "@/modules/extensions/models/extension.ts";
-import { extensionStore } from "@/modules/extensions/stores/extensionStore.ts";
-import { visibleExtensionContributions } from "@/modules/extensions/hooks/extensionContributionState.ts";
+import { extensionStore } from "@/modules/extensions/state/extensionStore.ts";
+import { visibleExtensionContributions } from "@/modules/extensions/services/extensionContributionState.ts";
 
 const NO_CONTRIBUTIONS: ExtensionContribution[] = [];
 

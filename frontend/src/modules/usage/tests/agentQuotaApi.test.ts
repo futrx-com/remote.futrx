@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
-import { agentQuotaApi } from "@/modules/usage/api/agentQuotaApi.ts";
+import { agentQuotaApi } from "@/modules/usage/transport/http/agentQuotaApi.ts";
 
 test("quota requests bypass caches, carry cancellation, and preserve order, accounts and zero", async () => {
   const originalFetch = globalThis.fetch;

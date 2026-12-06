@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { returnUrlPolicy } from "@/modules/auth/hooks/returnUrlPolicy.ts";
+import { returnUrlPolicy } from "@/modules/auth/services/returnUrlPolicy.ts";
 
 const configuredOrigin = "https://remote.example.com";
 

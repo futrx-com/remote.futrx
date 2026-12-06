@@ -1,4 +1,4 @@
-// Tuning for the shared text matcher (core/utils/textMatchService.ts).
+// Tuning for the shared text matcher (core/services/textMatchService.ts).
 
 /**
  * Score per matched token, by how directly it matched. The gaps are wide so a

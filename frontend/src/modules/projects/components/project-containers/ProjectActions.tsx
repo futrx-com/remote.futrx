@@ -1,6 +1,6 @@
-import { useEffectivePermissions } from "@/core/rbac/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
 import { useState } from "preact/hooks";
-import { useConfirm } from "@/ui/ConfirmContext.ts";
+import { useConfirm } from "@/core/state/ConfirmContext.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { AlertCircle } from "@/ui/icons.tsx";
 import { DeleteProjectModal } from "@/modules/projects/components/DeleteProjectModal.tsx";

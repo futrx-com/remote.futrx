@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import type { RbacBinding, RbacDefinition, RbacRole, RbacRoleInput } from "@/core/rbac/rbac.ts";
+import type { RbacBinding, RbacDefinition, RbacRole, RbacRoleInput } from "@/modules/rbac/models/rbac.ts";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/config/permissions.ts";
 import { DeleteRoleModal } from "@/modules/permissions/components/DeleteRoleModal.tsx";
 import { PermissionBadge, PermissionsRow } from "@/modules/permissions/components/PermissionsPrimitives.tsx";

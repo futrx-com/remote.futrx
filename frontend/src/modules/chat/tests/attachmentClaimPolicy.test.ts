@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 
-import { announceUpload } from "@/modules/chat/hooks/attachmentClaimPolicy.ts";
+import { announceUpload } from "@/modules/chat/services/attachmentClaimPolicy.ts";
 import type {
   CompletedUpload,
   UploadCompletedEvent,

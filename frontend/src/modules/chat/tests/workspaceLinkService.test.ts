@@ -2,7 +2,7 @@ import { resolveFileOpener } from "@/modules/chat/services/resolveFileOpener.ts"
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { internalPathOpenUrl } from "@/modules/chat/services/workspaceLinkService.ts";
-import { fileOpenerStore } from "@/modules/chat/stores/fileOpenerStore.ts";
+import { fileOpenerStore } from "@/modules/chat/state/fileOpenerStore.ts";
 
 test("file links use an installed application's opener", () => {
   const dispose = fileOpenerStore.getState().register("editor", ["p1"], ({ path, line }) =>

@@ -1,4 +1,4 @@
-import { permissionErrors } from "@/core/api/permissionErrors.ts";
+import { permissionErrors } from "@/core/transport/http/permissionErrors.ts";
 import { permissionBranchService } from "@/modules/permissions/services/permissionBranchService.ts";
 import { permissionFormService } from "@/modules/permissions/services/permissionFormService.ts";
 

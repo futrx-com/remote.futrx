@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { PermissionAdministrationApi } from "@/modules/permissions/ports/permissions.ts";
-import { createPermissionAdministrationStore } from "@/modules/permissions/stores/permissionAdministrationStore.ts";
+import { createPermissionAdministrationStore } from "@/modules/permissions/state/permissionAdministrationStore.ts";
 import { PermissionAdministrationService } from "@/modules/permissions/services/permissionAdministrationService.ts";
 
 const role = { id: "r1", name: "Editor", description: "", rules: [], createdBy: "", createdAt: 0, updatedAt: 0 };

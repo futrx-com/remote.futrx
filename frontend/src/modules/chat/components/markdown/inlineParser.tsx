@@ -1,10 +1,10 @@
 import type { ComponentChildren } from "preact";
-import { mediaViewerStore } from "@/modules/chat/stores/mediaViewerStore.ts";
+import { mediaViewerStore } from "@/modules/chat/state/mediaViewerStore.ts";
 import { fileService } from "@/modules/chat/services/fileService.ts";
 import { internalPathOpenUrl, type WorkspaceLinkContext } from "@/modules/chat/services/workspaceLinkService.ts";
 import { isChatMediaOpenUrl } from "@/core/config/routes.ts";
-import { findImageSyntaxAt } from "@/modules/chat/components/markdown/extractImageSyntax.ts";
-import { hasLtrText, isRtlText, splitBidiSegments } from "@/modules/chat/components/markdown/bidi.ts";
+import { findImageSyntaxAt } from "@/modules/chat/services/extractImageSyntax.ts";
+import { hasLtrText, isRtlText, splitBidiSegments } from "@/modules/chat/utils/bidi.ts";
 
 const urlPattern = /^https?:\/\/[^\s<]+/;
 

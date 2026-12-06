@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { displayPath, isDeletedFile, isNewFile, parseUnifiedDiff } from "@/modules/chat/components/history/diffModel.ts";
+import { displayPath, isDeletedFile, isNewFile, parseUnifiedDiff } from "@/modules/chat/services/diffModel.ts";
 
 const sample = [
   "commit abc123",

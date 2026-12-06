@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { selfUpdateApi } from "@/modules/server/api/selfUpdateApi.ts";
+import { selfUpdateApi } from "@/modules/server/transport/http/selfUpdateApi.ts";
 import { SELF_UPDATE_CHECK_INTERVAL_MS, SELF_UPDATE_RUNNING_POLL_INTERVAL_MS } from "@/modules/server/config/server.ts";
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 import { selfUpdateService } from "@/modules/server/services/selfUpdateService.ts";
-import { frontendBuildStore } from "@/modules/server/stores/frontendBuildStore.ts";
+import { frontendBuildStore } from "@/modules/server/state/frontendBuildStore.ts";
 
 export function useSelfUpdate(enabled: boolean) {
   const [status, setStatus] = useState<SelfUpdateStatus | null>(null);

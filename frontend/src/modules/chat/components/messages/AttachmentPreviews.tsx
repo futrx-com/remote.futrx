@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import type { MediaKind } from "@/modules/chat/models/files.ts";
-import { mediaViewerStore } from "@/modules/chat/stores/mediaViewerStore.ts";
+import { mediaViewerStore } from "@/modules/chat/state/mediaViewerStore.ts";
 import { fileService } from "@/modules/chat/services/fileService.ts";
 import { API_ROUTES, isChatMediaOpenUrl } from "@/core/config/routes.ts";
 import { internalPathOpenUrl } from "@/modules/chat/services/workspaceLinkService.ts";

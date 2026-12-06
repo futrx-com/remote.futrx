@@ -1,6 +1,6 @@
 import type { SearchHit } from "@/modules/workspace/models/search.ts";
 import { modelShortLabel } from "@/modules/chat/config/chat.ts";
-import { useRelativeTime } from "@/core/hooks/useRelativeTime.ts";
+import { useRelativeTime } from "@/modules/workspace/hooks/useRelativeTime.ts";
 import { HighlightedText } from "@/ui/HighlightedText.tsx";
 import { Clock, Folder, Loader, MessageSquare } from "@/ui/icons.tsx";
 

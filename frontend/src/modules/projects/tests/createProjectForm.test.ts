@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { PROJECT_MAX_SLUG_LEN } from "@/modules/projects/config/project.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import { createProjectForm } from "@/modules/projects/components/createProjectForm.ts";
+import { createProjectForm } from "@/modules/projects/services/createProjectForm.ts";
 
 function project(overrides: Partial<ProjectMeta>): ProjectMeta {
   return {

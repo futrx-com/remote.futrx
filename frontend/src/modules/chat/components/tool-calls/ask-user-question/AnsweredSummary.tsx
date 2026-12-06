@@ -1,5 +1,5 @@
 import { Check } from "@/ui/icons.tsx";
-import { answeredText } from "@/modules/chat/components/tool-calls/ask-user-question/answeredText.ts";
+import { answeredText } from "@/modules/chat/services/answeredText.ts";
 
 export function AnsweredSummary({ answered }: { answered: string }) {
   const pairs = answeredText.parse(answered);

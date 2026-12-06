@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { permissionsViewState } from "@/modules/permissions/components/permissionsView.ts";
+import { permissionsViewState } from "@/modules/permissions/services/permissionsView.ts";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/config/permissions.ts";
 
 test("a failed load renders the error state, never empty lists", () => {

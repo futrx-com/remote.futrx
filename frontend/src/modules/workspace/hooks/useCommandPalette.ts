@@ -1,6 +1,6 @@
 import { useStore } from "zustand";
 import { shortcutService } from "@/core/utils/shortcutService.ts";
-import { commandPaletteStore } from "@/modules/workspace/stores/commandPaletteStore.ts";
+import { commandPaletteStore } from "@/modules/workspace/state/commandPaletteStore.ts";
 import { useShortcut } from "@/core/hooks/useShortcut.ts";
 
 /**

@@ -1,10 +1,10 @@
 import { useState } from "preact/hooks";
 import type { ProjectSecret } from "@/modules/projects/models/project.ts";
 import type { SecretsRecord } from "@/modules/projects/models/project.ts";
-import { useConfirm } from "@/ui/ConfirmContext.ts";
+import { useConfirm } from "@/core/state/ConfirmContext.ts";
 import { AlertCircle } from "@/ui/icons.tsx";
 import { Loading } from "@/modules/projects/components/project-containers/ProjectContainerPrimitives.tsx";
-import { hasNewlines, lineSummary } from "@/modules/projects/components/project-containers/projectContainerFormat.ts";
+import { hasNewlines, lineSummary } from "@/modules/projects/services/projectContainerFormat.ts";
 import { formatUnixDateTime } from "@/core/utils/dateTime.ts";
 import { RemoveButton } from "@/ui/RemoveButton.tsx";
 import { EmptyState } from "@/ui/EmptyState.tsx";

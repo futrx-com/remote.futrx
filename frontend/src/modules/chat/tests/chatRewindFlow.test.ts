@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ChatStatus } from "@/modules/chat/models/chat.ts";
-import type { ConfirmFn, ConfirmOptions } from "@/ui/ConfirmContext.ts";
-import { runChatRewind } from "@/modules/chat/hooks/chatRewindFlow.ts";
+import type { ConfirmFn, ConfirmOptions } from "@/core/state/ConfirmContext.ts";
+import { runChatRewind } from "@/modules/chat/services/chatRewindFlow.ts";
 
 function setup(status: ChatStatus = "ready") {
   const events: string[] = [];

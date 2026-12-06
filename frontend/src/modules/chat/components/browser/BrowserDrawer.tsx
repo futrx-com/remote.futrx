@@ -8,10 +8,10 @@ import { BrowserDrawerHeader } from "@/modules/chat/components/browser/BrowserDr
 import { BrowserFrame } from "@/modules/chat/components/browser/BrowserFrame.tsx";
 import { BrowserGuiView } from "@/modules/chat/components/browser/BrowserGuiView.tsx";
 import { BrowserResizeHandle } from "@/modules/chat/components/browser/BrowserResizeHandle.tsx";
-import { buildInspectorUrl } from "@/modules/chat/components/browser/browserUrls.ts";
-import { clamp } from "@/core/utils/clamp.ts";
+import { buildInspectorUrl } from "@/modules/chat/services/browserUrls.ts";
+import { clamp } from "@/modules/chat/utils/clamp.ts";
+import { readBrowserDrawerWidth, writeBrowserDrawerWidth } from "@/modules/chat/state/drawerWidthStorage.ts";
 
-const browserWidthKey = "remote.futrx.browserDrawerWidth";
 const defaultBrowserWidth = 720;
 const minBrowserWidth = 360;
 const maxBrowserWidth = 1100;
@@ -23,7 +23,7 @@ function clampWidth(width: number, maxWidth = maxBrowserWidth): number {
 
 function readBrowserWidth(): number {
   if (typeof window === "undefined") return defaultBrowserWidth;
-  const stored = Number(window.localStorage.getItem(browserWidthKey));
+  const stored = Number(readBrowserDrawerWidth());
   return Number.isFinite(stored) ? clampWidth(stored) : defaultBrowserWidth;
 }
 
@@ -81,7 +81,7 @@ export function BrowserDrawer({
   const canLoad = !!url;
 
   useEffect(() => {
-    window.localStorage.setItem(browserWidthKey, String(browserWidth));
+    writeBrowserDrawerWidth(browserWidth);
   }, [browserWidth]);
 
   // Drawer closing or switching chats resets transient view modes.

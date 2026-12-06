@@ -1,4 +1,4 @@
-import { useUserSettingsContext } from "@/modules/settings/context/UserSettingsContext.tsx";
+import { useUserSettingsContext } from "@/modules/settings/state/UserSettingsContext.tsx";
 import { AppearanceSettings } from "@/modules/settings/components/AppearanceSettings.tsx";
 
 /** `/settings/appearance` */

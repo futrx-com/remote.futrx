@@ -8,7 +8,7 @@ import type {
   RbacRoleInput,
   RbacScope,
   RbacScopeKind,
-} from "@/core/rbac/rbac.ts";
+} from "@/modules/rbac/models/rbac.ts";
 import { permissionBranchService } from "@/modules/permissions/services/permissionBranchService.ts";
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;

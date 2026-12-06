@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
-import { pushApi } from "@/modules/notifications/api/pushApi.ts";
+import { pushApi } from "@/modules/notifications/transport/http/pushApi.ts";
 import { PUSH_PRESENCE_HEARTBEAT_MS } from "@/modules/notifications/config/push.ts";
 import type { PushPresencePayload } from "@/modules/notifications/models/push.ts";
 
-type PresenceStoreModule = typeof import("@/modules/notifications/stores/pushPresenceStore.ts");
+type PresenceStoreModule = typeof import("@/modules/notifications/state/pushPresenceStore.ts");
 type Listener = () => void;
 
 interface PresenceCall {
@@ -21,7 +21,7 @@ interface RecordedInterval {
 
 /** Loads a fresh singleton so module-level timers and listeners cannot leak between cases. */
 async function loadPresenceStore(caseName: string): Promise<PresenceStoreModule> {
-  const modulePath = `@/modules/notifications/stores/pushPresenceStore.ts?case=${encodeURIComponent(caseName)}`;
+  const modulePath = `@/modules/notifications/state/pushPresenceStore.ts?case=${encodeURIComponent(caseName)}`;
   return (await import(modulePath)) as PresenceStoreModule;
 }
 

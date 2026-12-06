@@ -1,5 +1,5 @@
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
-import { useSelfUpdateContext } from "@/modules/server/context/SelfUpdateContext.ts";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
+import { useSelfUpdateContext } from "@/modules/server/state/SelfUpdateContext.ts";
 import { useReleaseNotes } from "@/modules/server/hooks/useReleaseNotes.ts";
 import { UpdatesSettings } from "@/modules/server/components/UpdatesSettings.tsx";
 import { SettingsNotice } from "@/ui/SettingsNotice.tsx";

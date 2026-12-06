@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { DEFAULT_USER_SETTINGS } from "@/modules/settings/config/settings.ts";
 import { STORAGE_KEYS } from "@/core/config/storageKeys.ts";
-import { appearanceThemeState } from "@/modules/settings/context/appearanceThemeState.ts";
+import { appearanceThemeState } from "@/modules/settings/state/appearanceThemeState.ts";
 
 /** Stands in for the browser: a theme cache plus an OS that prefers dark. */
 function mountBrowser(cached: string | null, systemPrefersLight = false) {

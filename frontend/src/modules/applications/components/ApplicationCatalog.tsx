@@ -3,7 +3,7 @@ import type { AppApplication, AppInstallRun } from "@/modules/applications/model
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { useApplicationInstallForm } from "@/modules/applications/hooks/useApplicationInstallForm.ts";
 import { AppIcon } from "@/modules/applications/components/AppIcon.tsx";
-import { hasPortBinding } from "@/modules/applications/components/applicationPresentation.ts";
+import { hasPortBinding } from "@/modules/applications/services/applicationPresentation.ts";
 import { ApplicationInstallRunCard } from "@/modules/applications/components/ApplicationInstallRunCard.tsx";
 import { Check, Loader, Plus, RotateCcw, Server } from "@/ui/icons.tsx";
 import { CloseButton } from "@/ui/CloseButton.tsx";

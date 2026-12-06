@@ -1,7 +1,7 @@
 import { useMemo } from "preact/hooks";
 import { RotateCcw } from "@/ui/icons.tsx";
 import { chatAttachmentService } from "@/modules/chat/services/chatAttachmentService.ts";
-import { getTextAlignClass, getTextDirection } from "@/modules/chat/components/markdown/bidi.ts";
+import { getTextAlignClass, getTextDirection } from "@/modules/chat/utils/bidi.ts";
 import { AttachmentPreviews } from "@/modules/chat/components/messages/AttachmentPreviews.tsx";
 
 export function UserMessage({

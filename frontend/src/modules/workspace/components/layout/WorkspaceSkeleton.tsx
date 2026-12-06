@@ -1,4 +1,4 @@
-import { sidebarPreferenceService } from "@/modules/workspace/services/sidebarPreferenceService.ts";
+import { sidebarPreferenceService } from "@/modules/workspace/state/sidebarPreferenceService.ts";
 import { ChatSkeleton } from "@/modules/chat/components/ChatSkeleton.tsx";
 import { ChevronLeft, ChevronRight, LogOut, Plus, Search, Settings } from "@/ui/icons.tsx";
 import { Skeleton } from "@/ui/Skeleton.tsx";

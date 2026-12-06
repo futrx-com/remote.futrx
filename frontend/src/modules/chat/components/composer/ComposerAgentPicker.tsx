@@ -8,12 +8,12 @@ import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 import type {
   ComposerModelOption,
   ComposerProviderOption,
-} from "@/modules/agents/models/agentCapabilities.ts";
+} from "@/modules/harnesses/models/harnessCapabilities.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import {
   accountsForProvider,
   resolveProviderAccountId,
-} from "@/modules/agents/services/agentAccountSelectionService.ts";
+} from "@/modules/harnesses/services/harnessAccountSelectionService.ts";
 import {
   Bot,
   Check,

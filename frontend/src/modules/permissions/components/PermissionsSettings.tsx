@@ -1,6 +1,6 @@
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { PermissionsController } from "@/modules/permissions/hooks/usePermissionAdministration.ts";
-import { permissionsViewState } from "@/modules/permissions/components/permissionsView.ts";
+import { permissionsViewState } from "@/modules/permissions/services/permissionsView.ts";
 import { AlertCircle, Loader } from "@/ui/icons.tsx";
 import { AssignmentsList } from "@/modules/permissions/components/AssignmentsList.tsx";
 import { BindingsList } from "@/modules/permissions/components/BindingsList.tsx";

@@ -1,4 +1,4 @@
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
 import { useServerInfo } from "@/modules/server/hooks/useServerInfo.ts";
 import { ServerInfoSettings } from "@/modules/server/components/ServerInfoSettings.tsx";
 

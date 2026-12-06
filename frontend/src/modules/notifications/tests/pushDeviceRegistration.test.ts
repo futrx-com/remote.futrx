@@ -5,7 +5,7 @@ import {
   restoreDeviceRegistration,
   type PushDevice,
   type PushDevicePorts,
-} from "@/modules/notifications/api/pushDeviceRegistration.ts";
+} from "@/modules/notifications/transport/pushDeviceRegistration.ts";
 
 interface Subscription {
   endpoint: string;

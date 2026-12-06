@@ -1,4 +1,8 @@
-import type { RbacAssignmentTarget, RbacBindingTarget, RbacScope } from "@/core/rbac/rbac.ts";
+/** Structural shape of a permission scope; `core/` stays independent of `modules/rbac`. */
+interface PermissionScopeRef {
+  kind: string;
+  id?: string;
+}
 
 export type ApplicationPath = `/${string}`;
 
@@ -7,7 +11,7 @@ function applicationPath(path: ApplicationPath): ApplicationPath {
 }
 
 /** Natural-key query for a permission-policy DELETE; platform scope sends no scopeId. */
-function scopeQuery(keys: Record<string, string>, scope: RbacScope): string {
+function scopeQuery(keys: Record<string, string>, scope: PermissionScopeRef): string {
   const query = new URLSearchParams(keys);
   query.set("scopeKind", scope.kind);
   if (scope.id) query.set("scopeId", scope.id);
@@ -167,13 +171,13 @@ export const API_ROUTES = {
     role: (id: string, unbind = false) =>
       `/api/admin/permissions/roles/${encodeURIComponent(id)}${unbind ? "?unbind=true" : ""}`,
     assignments: "/api/admin/permissions/assignments",
-    assignmentTarget: (target: RbacAssignmentTarget) =>
+    assignmentTarget: (target: { userEmail: string; permission: string; scope: PermissionScopeRef }) =>
       `/api/admin/permissions/assignments?${scopeQuery(
         { userEmail: target.userEmail, permission: target.permission },
         target.scope
       )}`,
     bindings: "/api/admin/permissions/bindings",
-    bindingTarget: (target: RbacBindingTarget) =>
+    bindingTarget: (target: { userEmail: string; roleId: string; scope: PermissionScopeRef }) =>
       `/api/admin/permissions/bindings?${scopeQuery(
         { userEmail: target.userEmail, roleId: target.roleId },
         target.scope

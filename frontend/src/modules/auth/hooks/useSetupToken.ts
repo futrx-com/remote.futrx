@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { useLocation } from "preact-iso";
-import { setupTokenPolicy } from "@/modules/auth/hooks/setupTokenPolicy.ts";
+import { setupTokenPolicy } from "@/modules/auth/services/setupTokenPolicy.ts";
 
 // Owns the browser lifecycle of the first-boot setup token: capture it once,
 // then remove it from the address bar while retaining the in-memory value for

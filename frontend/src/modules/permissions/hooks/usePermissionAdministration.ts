@@ -1,7 +1,7 @@
 import { useEffect } from "preact/hooks";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
-import type { PermissionAdministrationState } from "@/core/rbac/rbac.ts";
+import type { PermissionAdministrationState } from "@/modules/rbac/models/rbac.ts";
 import type {
   PermissionAdministrationCommands, PermissionAdministrationStateActions,
 } from "@/modules/permissions/ports/permissions.ts";

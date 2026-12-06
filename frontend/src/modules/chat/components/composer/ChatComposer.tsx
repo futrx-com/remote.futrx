@@ -4,9 +4,9 @@ import { modelShortLabel, providerDisplayLabel } from "@/modules/chat/config/cha
 import type { QueuedPrompt, SelectedSkill } from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
-import { commandPaletteState } from "@/modules/chat/hooks/commandPaletteState.ts";
+import { commandPaletteState } from "@/modules/chat/services/commandPaletteState.ts";
 import { useComposerAgentCapabilities } from "@/modules/chat/hooks/useComposerAgentCapabilities.ts";
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
 import { ChevronDown, Settings } from "@/ui/icons.tsx";
 import { AttachmentTray } from "@/modules/chat/components/composer/AttachmentTray.tsx";
 import { AttachButton } from "@/modules/chat/components/composer/AttachButton.tsx";
@@ -20,7 +20,7 @@ import { PromptTextarea } from "@/modules/chat/components/composer/PromptTextare
 import { QueuedPromptList } from "@/modules/chat/components/composer/QueuedPromptList.tsx";
 import { SelectedSkillChips } from "@/modules/chat/components/composer/SelectedSkillChips.tsx";
 import { SendControls } from "@/modules/chat/components/composer/SendControls.tsx";
-import type { ComposerPreferenceActions, ComposerPreferences } from "@/modules/chat/components/composer/preferences.ts";
+import type { ComposerPreferenceActions, ComposerPreferences } from "@/modules/chat/services/composerPreferences.ts";
 
 export interface ChatComposerProps {
   projectId?: string;

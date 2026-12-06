@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { chatApi } from "@/modules/chat/api/chatApi.ts";
+import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
 import { CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT } from "@/core/config/api.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
 import type { ChatStream } from "@/modules/chat/ports/chatStream.ts";
@@ -11,10 +11,10 @@ import type {
   ChatStatus,
   PromptOutcome,
 } from "@/modules/chat/models/chat.ts";
-import { chatEventStateProjector } from "@/modules/chat/hooks/chatEventStateProjector.ts";
+import { chatEventStateProjector } from "@/modules/chat/services/chatEventStateProjector.ts";
 import type { ChatMessageBlock, HydratedTextPart } from "@/modules/chat/models/chatMessage.ts";
 import { isTerminalTurnStatus } from "@/modules/chat/services/turnStatus.ts";
-import { stopRunningChat } from "@/modules/chat/hooks/stopRunningChat.ts";
+import { stopRunningChat } from "@/modules/chat/services/stopRunningChat.ts";
 import { useChatTranscriptWindow } from "@/modules/chat/hooks/useChatTranscriptWindow.ts";
 
 interface UseChatResult {

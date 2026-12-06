@@ -1,10 +1,10 @@
 import type { VNode } from "preact";
 import { useCallback, useMemo, useState } from "preact/hooks";
 import { Router } from "preact-iso";
-import { projectApi } from "@/modules/projects/api/projectApi.ts";
+import { projectApi } from "@/modules/projects/transport/http/projectApi.ts";
 import type { ProjectSettingsTab } from "@/modules/workspace/models/workspace.ts";
-import { useConfirm } from "@/ui/ConfirmContext.ts";
-import { useWorkspaceContext } from "@/modules/workspace/context/WorkspaceContext.tsx";
+import { useConfirm } from "@/core/state/ConfirmContext.ts";
+import { useWorkspaceContext } from "@/modules/workspace/state/WorkspaceContext.tsx";
 import { useProjectContainersController } from "@/modules/projects/hooks/useProjectContainersController.ts";
 import { EmptyState } from "@/ui/EmptyState.tsx";
 import { ChevronLeft, Loader, Menu, RotateCcw } from "@/ui/icons.tsx";
@@ -12,7 +12,7 @@ import type { SecretDraft } from "@/modules/projects/components/project-containe
 import {
   ProjectSettingsContext,
   type ProjectSettingsContextValue,
-} from "@/modules/projects/context/ProjectSettingsContext.ts";
+} from "@/modules/projects/state/ProjectSettingsContext.ts";
 import { PROJECT_SETTINGS_TABS } from "@/app/layouts/project-settings/tabs.ts";
 
 /** `/projects/:projectId/settings/*`: header and tab navigation around the active tab's page. */

@@ -5,7 +5,7 @@ import { searchFilterService } from "@/modules/workspace/services/searchFilterSe
 import {
   ephemeralSearchPreferenceService,
   searchPreferenceService,
-} from "@/modules/workspace/services/searchPreferenceService.ts";
+} from "@/modules/workspace/state/searchPreferenceService.ts";
 
 test("the palette's filters never reach the sidebar's stored selection", () => {
   const store = new Map<string, string>();

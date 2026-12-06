@@ -17,7 +17,7 @@ import type {
 import { extensionEventService } from "@/modules/extensions/services/extensionEventService.ts";
 import { createBackendApi } from "@/modules/extensions/services/extensionBackend.ts";
 import { openExtensionPopup } from "@/modules/extensions/services/extensionPopup.ts";
-import { fileOpenerStore } from "@/modules/chat/stores/fileOpenerStore.ts";
+import { fileOpenerStore } from "@/modules/chat/state/fileOpenerStore.ts";
 import { attachWorkspaceActionTooltip } from "@/ui/workspaceActionTooltip.ts";
 
 const BUTTON_BASE =

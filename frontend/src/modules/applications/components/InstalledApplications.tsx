@@ -6,7 +6,7 @@ import type {
   AppInstanceStatus,
 } from "@/modules/applications/models/application.ts";
 import { EXTENSION_SLOTS } from "@/modules/extensions/config/extensions.ts";
-import { useConfirm } from "@/ui/ConfirmContext.ts";
+import { useConfirm } from "@/core/state/ConfirmContext.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { ExtensionSlot } from "@/modules/extensions/components/ExtensionSlot.tsx";
 import {
@@ -26,7 +26,7 @@ import {
   instanceLifecycleAction,
   pendingUpgradeVersion,
   uninstallConsequence,
-} from "@/modules/applications/components/applicationPresentation.ts";
+} from "@/modules/applications/services/applicationPresentation.ts";
 import { IconButton } from "@/ui/IconButton.tsx";
 import { EmptyState } from "@/ui/EmptyState.tsx";
 

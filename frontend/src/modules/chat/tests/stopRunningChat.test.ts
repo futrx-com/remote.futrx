@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { stopRunningChat } from "@/modules/chat/hooks/stopRunningChat.ts";
+import { stopRunningChat } from "@/modules/chat/services/stopRunningChat.ts";
 
 test("does nothing if the server already reports the run as stopped", async () => {
   let cancelled = false;

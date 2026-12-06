@@ -11,8 +11,8 @@ import type {
 import {
   visibleExtensionContributions,
   visibleExtensionDrawers,
-} from "@/modules/extensions/hooks/extensionContributionState.ts";
-import { createExtensionStore } from "@/modules/extensions/stores/extensionStore.ts";
+} from "@/modules/extensions/services/extensionContributionState.ts";
+import { createExtensionStore } from "@/modules/extensions/state/extensionStore.ts";
 
 const noop = () => {};
 

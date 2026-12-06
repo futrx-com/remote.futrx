@@ -14,7 +14,7 @@ import { shortcutService } from "@/core/utils/shortcutService.ts";
 import {
   NO_DISMISS_CLAIM,
   dismissStackService,
-} from "@/core/utils/dismissStackService.ts";
+} from "@/core/state/dismissStackService.ts";
 import { useShortcut } from "@/core/hooks/useShortcut.ts";
 
 interface DismissOptions {

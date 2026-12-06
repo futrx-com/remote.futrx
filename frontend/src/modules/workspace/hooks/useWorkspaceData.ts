@@ -1,11 +1,11 @@
 import { useStore } from "zustand";
 import { useEffect } from "preact/hooks";
-import { workspaceApi } from "@/modules/workspace/api/workspaceApi.ts";
+import { workspaceApi } from "@/modules/workspace/transport/socket/workspaceApi.ts";
 import type {
   WorkspaceSnapshot,
   WorkspaceStoreActions,
 } from "@/modules/workspace/models/workspace.ts";
-import { createWorkspaceStore } from "@/modules/workspace/stores/workspaceStore.ts";
+import { createWorkspaceStore } from "@/modules/workspace/state/workspaceStore.ts";
 
 interface WorkspaceFeed
   extends WorkspaceSnapshot, Pick<WorkspaceStoreActions, "seedChat"> {}

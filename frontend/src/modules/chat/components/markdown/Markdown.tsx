@@ -2,13 +2,13 @@ import { cloneElement } from "preact";
 import { memo } from "preact/compat";
 import { useMemo, useState } from "preact/hooks";
 import { useWorkspaceFileUrl } from "@/modules/chat/hooks/useWorkspaceFileUrl.ts";
-import { parseMarkdown } from "@/modules/chat/components/markdown/blockParser.ts";
+import { parseMarkdown } from "@/modules/chat/services/blockParser.ts";
 import { highlightCode } from "@/modules/chat/components/markdown/highlight.tsx";
 import { renderInline, type InlineRenderContext } from "@/modules/chat/components/markdown/inlineParser.tsx";
-import type { MarkdownBlock } from "@/modules/chat/components/markdown/types.ts";
-import { getTextAlignClass, isRtlText } from "@/modules/chat/components/markdown/bidi.ts";
-import { useRevealHeight } from "@/modules/chat/components/markdown/useRevealHeight.ts";
-import { isMermaidLanguage } from "@/modules/chat/components/markdown/mermaidSupport.ts";
+import type { MarkdownBlock } from "@/modules/chat/models/markdown.ts";
+import { getTextAlignClass, isRtlText } from "@/modules/chat/utils/bidi.ts";
+import { useRevealHeight } from "@/modules/chat/hooks/useRevealHeight.ts";
+import { isMermaidLanguage } from "@/modules/chat/services/mermaidSupport.ts";
 import { MermaidBlock } from "@/modules/chat/components/markdown/MermaidBlock.tsx";
 
 export function Markdown({ children, chatId, cwd }: { children: string; chatId?: string; cwd?: string }) {

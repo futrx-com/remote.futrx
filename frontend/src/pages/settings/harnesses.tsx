@@ -1,5 +1,5 @@
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
-import { AgentAuthSettingsList } from "@/modules/agents/components/AgentAuthSettings.tsx";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
+import { HarnessAuthSettingsList } from "@/modules/harnesses/components/HarnessAuthSettings.tsx";
 import { SettingsNotice } from "@/ui/SettingsNotice.tsx";
 
 /** `/settings/harnesses` */
@@ -17,7 +17,7 @@ export function HarnessesSettingsPage() {
         </div>
       </div>
       <div class="p-3 space-y-3">
-        <AgentAuthSettingsList />
+        <HarnessAuthSettingsList />
       </div>
     </div>
   );

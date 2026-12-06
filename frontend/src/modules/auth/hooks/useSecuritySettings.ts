@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { securityApi } from "@/modules/auth/api/securityApi.ts";
+import { securityApi } from "@/modules/auth/transport/http/securityApi.ts";
 import type {
   SecurityPreferencesInput,
   SecuritySettings,

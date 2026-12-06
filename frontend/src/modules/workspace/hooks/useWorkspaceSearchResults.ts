@@ -3,7 +3,7 @@ import {
   searchWorkspace,
   type WorkspaceSearchOutcome,
   type WorkspaceSearchRequest,
-} from "@/modules/workspace/api/workspaceSearchApi.ts";
+} from "@/modules/workspace/transport/http/workspaceSearchApi.ts";
 import { WORKSPACE_SEARCH_DEBOUNCE_MS } from "@/modules/workspace/config/search.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";

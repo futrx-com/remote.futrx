@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
-import type { ConversationSearchHit } from "@/modules/chat/api/chatTranscriptApi.ts";
+import type { ConversationSearchHit } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
 import { MessageHitRow } from "@/modules/workspace/components/search/MessageHitRow.tsx";
 
 /** Distance from the list's end, in pixels, at which the next page loads. */

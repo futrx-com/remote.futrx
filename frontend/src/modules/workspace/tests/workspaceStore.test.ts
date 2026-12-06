@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { WorkspaceMessage } from "@/modules/workspace/models/workspace.ts";
-import { createWorkspaceStore } from "@/modules/workspace/stores/workspaceStore.ts";
+import { createWorkspaceStore } from "@/modules/workspace/state/workspaceStore.ts";
 
 function chat(id: string, lastMessageAt = 1): ChatMeta {
   return { id, title: id, createdAt: 1, lastMessageAt };

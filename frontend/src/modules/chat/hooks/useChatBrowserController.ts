@@ -4,9 +4,9 @@ import type { BrowserElementCapture } from "@/modules/chat/models/browser.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ContainerApp, ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { ChatMessageBlock } from "@/modules/chat/models/chatMessage.ts";
-import { projectApi } from "@/modules/projects/api/projectApi.ts";
+import { projectApi } from "@/modules/projects/transport/http/projectApi.ts";
 import { projectPreviewUrlService } from "@/modules/projects/services/projectPreviewUrlService.ts";
-import { chatBrowserState } from "@/modules/chat/hooks/chatBrowserState.ts";
+import { chatBrowserState } from "@/modules/chat/services/chatBrowserState.ts";
 
 export function useChatBrowserController({
   chat,

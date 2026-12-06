@@ -1,7 +1,7 @@
 import type {
   RbacAssignmentInput, RbacAssignmentTarget,
   RbacBindingInput, RbacBindingTarget, RbacRoleInput,
-} from "@/core/rbac/rbac.ts";
+} from "@/modules/rbac/models/rbac.ts";
 import type {
   PermissionAdministrationApi, PermissionAdministrationCommands, PermissionAdministrationStore,
 } from "@/modules/permissions/ports/permissions.ts";

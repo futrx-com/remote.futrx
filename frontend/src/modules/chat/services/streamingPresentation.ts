@@ -1,7 +1,7 @@
-import type { AgentCapabilitiesCatalog } from "@/modules/agents/models/agentCapabilities.ts";
+import type { HarnessCapabilitiesCatalog } from "@/modules/harnesses/models/harnessCapabilities.ts";
 
 export function streamingPresentationFor(
-  catalog: AgentCapabilitiesCatalog | null,
+  catalog: HarnessCapabilitiesCatalog | null,
   provider: string | undefined,
 ): "blocks" | "tokens" {
   return catalog?.providers.find((candidate) => candidate.provider === provider)

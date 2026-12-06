@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { isChunkLoadError, isMermaidLanguage } from "@/modules/chat/components/markdown/mermaidSupport.ts";
+import { isChunkLoadError, isMermaidLanguage } from "@/modules/chat/services/mermaidSupport.ts";
 
 test("recognizes mermaid language tag case-insensitively", () => {
   assert.equal(isMermaidLanguage("mermaid"), true);

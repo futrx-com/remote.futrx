@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { createPermissionAdministration } from "@/modules/permissions/services/permissions.ts";
 import { PLATFORM_SCOPE } from "@/modules/users/config/user-roles.ts";
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
 import { usePermissionAdministration } from "@/modules/permissions/hooks/usePermissionAdministration.ts";
 import { useUserDirectory } from "@/modules/users/hooks/useUserDirectory.ts";
 import { UsersPanel } from "@/modules/users/components/UsersPanel.tsx";

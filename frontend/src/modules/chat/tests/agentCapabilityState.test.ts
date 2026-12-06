@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { AgentCapabilitiesCatalog } from "@/modules/agents/models/agentCapabilities.ts";
-import { agentCapabilityState } from "@/modules/chat/hooks/agentCapabilityState.ts";
+import type { HarnessCapabilitiesCatalog } from "@/modules/harnesses/models/harnessCapabilities.ts";
+import { agentCapabilityState } from "@/modules/chat/services/agentCapabilityState.ts";
 
-const catalog: AgentCapabilitiesCatalog = {
+const catalog: HarnessCapabilitiesCatalog = {
   providers: [{
     provider: "codex",
     label: "Codex",
@@ -101,7 +101,7 @@ test("keeps a saved provider available when discovery temporarily omits it", () 
 });
 
 test("keeps a managed API-key provider locked until its credential exists", () => {
-  const withMiniMax: AgentCapabilitiesCatalog = {
+  const withMiniMax: HarnessCapabilitiesCatalog = {
     providers: [
       ...catalog.providers,
       {
@@ -154,7 +154,7 @@ test("keeps a managed API-key provider locked until its credential exists", () =
 });
 
 test("hides execution policies when the selected provider does not advertise them", () => {
-  const withoutExecutionPolicies: AgentCapabilitiesCatalog = {
+  const withoutExecutionPolicies: HarnessCapabilitiesCatalog = {
     providers: [{
       ...catalog.providers[0],
       provider: "claude",
@@ -183,7 +183,7 @@ test("corrects selections unsupported by a live catalog", () => {
 });
 
 test("preserves selections when discovery used a fallback catalog", () => {
-  const fallbackCatalog: AgentCapabilitiesCatalog = {
+  const fallbackCatalog: HarnessCapabilitiesCatalog = {
     providers: [{ ...catalog.providers[0], source: "fallback" }],
   };
   const state = agentCapabilityState.resolve(fallbackCatalog, "codex", "gpt-fast", false);
@@ -198,7 +198,7 @@ test("preserves selections when discovery used a fallback catalog", () => {
 });
 
 test("corrects to the provider default only when the provider offers it", () => {
-  const strayDefault: AgentCapabilitiesCatalog = {
+  const strayDefault: HarnessCapabilitiesCatalog = {
     providers: [{ ...catalog.providers[0], defaultMode: "retired-default" }],
   };
   const state = agentCapabilityState.resolve(strayDefault, "codex", "gpt-fast", false);
@@ -216,7 +216,7 @@ test("corrects to the provider default only when the provider offers it", () => 
 });
 
 test("leaves an unsupported mode uncorrected when the provider offers no modes", () => {
-  const withoutModes: AgentCapabilitiesCatalog = {
+  const withoutModes: HarnessCapabilitiesCatalog = {
     providers: [{ ...catalog.providers[0], modes: [], defaultMode: "" }],
   };
   const state = agentCapabilityState.resolve(withoutModes, "codex", "gpt-fast", false);
@@ -239,7 +239,7 @@ test("every emitted mode correction is one the provider offers", () => {
     [{ value: "default", label: "Default" }, { value: "plan", label: "Plan" }],
   ]) {
     for (const defaultMode of ["", "default", "not-offered"]) {
-      const provider: AgentCapabilitiesCatalog = {
+      const provider: HarnessCapabilitiesCatalog = {
         providers: [{ ...catalog.providers[0], modes, defaultMode }],
       };
       const state = agentCapabilityState.resolve(provider, "codex", "gpt-fast", false);

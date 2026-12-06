@@ -8,8 +8,8 @@ import {
   projectSettingsPath,
   resolveWorkspaceUrl,
   settingsPath,
-} from "@/modules/workspace/context/workspaceNavigation.ts";
-import { workspaceUiState } from "@/modules/workspace/context/workspaceUiState.ts";
+} from "@/modules/workspace/services/workspaceNavigation.ts";
+import { workspaceUiState } from "@/modules/workspace/services/workspaceUiState.ts";
 
 /**
  * Derives the workspace UI from the address. The URL decides the view, chat,

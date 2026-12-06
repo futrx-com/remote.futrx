@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { skillApi } from "@/modules/chat/api/skillApi.ts";
+import { skillApi } from "@/modules/chat/transport/http/skillApi.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 

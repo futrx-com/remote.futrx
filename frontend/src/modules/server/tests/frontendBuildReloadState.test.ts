@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { FrontendBuildPage } from "@/modules/server/models/frontendBuild.ts";
-import { frontendBuildReloadState } from "@/modules/server/hooks/frontendBuildReloadState.ts";
+import { frontendBuildReloadState } from "@/modules/server/services/frontendBuildReloadState.ts";
 
 function page(overrides: Partial<FrontendBuildPage> = {}): FrontendBuildPage {
   return {

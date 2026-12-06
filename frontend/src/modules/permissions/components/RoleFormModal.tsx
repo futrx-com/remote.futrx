@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import type { RbacDefinition, RbacRole, RbacRoleInput, RbacRoleRule } from "@/core/rbac/rbac.ts";
+import type { RbacDefinition, RbacRole, RbacRoleInput, RbacRoleRule } from "@/modules/rbac/models/rbac.ts";
 import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
 import { Loader } from "@/ui/icons.tsx";
 import { BranchConfigurator } from "@/modules/permissions/components/BranchConfigurator.tsx";

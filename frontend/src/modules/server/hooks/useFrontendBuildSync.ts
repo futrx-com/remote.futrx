@@ -1,8 +1,8 @@
 import { useEffect } from "preact/hooks";
 import { FRONTEND_BUILD } from "@/core/config/build.ts";
-import { SESSION_STORAGE_KEYS } from "@/core/config/storageKeys.ts";
-import { frontendBuildStore } from "@/modules/server/stores/frontendBuildStore.ts";
-import { frontendBuildReloadState } from "@/modules/server/hooks/frontendBuildReloadState.ts";
+import { readReloadedFor, writeReloadedFor } from "@/modules/server/state/frontendBuildReloadStorage.ts";
+import { frontendBuildStore } from "@/modules/server/state/frontendBuildStore.ts";
+import { frontendBuildReloadState } from "@/modules/server/services/frontendBuildReloadState.ts";
 
 /**
  * Reloads the page onto the frontend the server serves once a deploy has
@@ -62,21 +62,4 @@ export function useFrontendBuildSync(): void {
       window.clearInterval(interval);
     };
   }, []);
-}
-
-function readReloadedFor(): string | null {
-  try {
-    return sessionStorage.getItem(SESSION_STORAGE_KEYS.frontendBuildReload);
-  } catch {
-    return null;
-  }
-}
-
-function writeReloadedFor(build: string): boolean {
-  try {
-    sessionStorage.setItem(SESSION_STORAGE_KEYS.frontendBuildReload, build);
-    return true;
-  } catch {
-    return false;
-  }
 }

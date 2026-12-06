@@ -1,8 +1,8 @@
-import { useEffectivePermissions } from "@/core/rbac/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
 import { ExternalLink, Users } from "@/ui/icons.tsx";
 import { ProjectPreviewSharesSection } from "@/modules/projects/components/project-containers/ProjectPreviewSharesSection.tsx";
 import { ProjectSharingSection } from "@/modules/projects/components/project-containers/ProjectSharingSection.tsx";
-import { useProjectSettings } from "@/modules/projects/context/ProjectSettingsContext.ts";
+import { useProjectSettings } from "@/modules/projects/state/ProjectSettingsContext.ts";
 import {
   ProjectSettingsPanel,
   accessDescription,

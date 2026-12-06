@@ -1,10 +1,10 @@
 import { useCallback, useMemo } from "preact/hooks";
-import type { ChatSearchHit } from "@/modules/chat/api/chatTranscriptApi.ts";
+import type { ChatSearchHit } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
 import { chatJumpRequestService } from "@/modules/chat/services/chatJumpRequestService.ts";
 import { useMessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
 import { Sidebar } from "@/modules/workspace/components/sidebar/Sidebar.tsx";
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
-import { useWorkspaceContext } from "@/modules/workspace/context/WorkspaceContext.tsx";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
+import { useWorkspaceContext } from "@/modules/workspace/state/WorkspaceContext.tsx";
 import { useSidebarState } from "@/modules/workspace/hooks/useSidebarState.ts";
 import { useOpenCommandPalette } from "@/modules/workspace/hooks/useCommandPalette.ts";
 import { useSidebarSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";

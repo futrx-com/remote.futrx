@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { extensionDrawerState } from "@/modules/chat/hooks/extensionDrawerState.ts";
+import { extensionDrawerState } from "@/modules/chat/services/extensionDrawerState.ts";
+import { extensionDrawerWidthKey } from "@/modules/chat/state/drawerWidthStorage.ts";
 
 const limits = { defaultWidth: 560, minWidth: 420 };
 
@@ -36,8 +37,8 @@ test("each drawer has its own pane name, element id and storage key", () => {
     "workspace-extension-terminal-shell-pane",
   );
   assert.notEqual(
-    extensionDrawerState.widthStorageKey("a-one"),
-    extensionDrawerState.widthStorageKey("a-two"),
+    extensionDrawerWidthKey("a-one"),
+    extensionDrawerWidthKey("a-two"),
   );
 });
 

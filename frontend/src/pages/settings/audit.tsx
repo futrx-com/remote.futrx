@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { createAuditLog } from "@/modules/audit/services/audit.ts";
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
 import { useAuditLog } from "@/modules/audit/hooks/useAuditLog.ts";
 import { AuditLogSettings } from "@/modules/audit/components/AuditLogSettings.tsx";
 import { SettingsNotice } from "@/ui/SettingsNotice.tsx";

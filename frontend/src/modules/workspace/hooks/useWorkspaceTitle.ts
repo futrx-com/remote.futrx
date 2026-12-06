@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { WorkspaceView } from "@/modules/workspace/models/workspace.ts";
 import { browserTitleForWorkspace, BASE_TITLE } from "@/modules/workspace/services/browserTitleService.ts";
-import { isPushPageFocused } from "@/modules/notifications/stores/pushPageFocus.ts";
+import { isPushPageFocused } from "@/modules/notifications/services/pushPageFocus.ts";
 
 export function useWorkspaceTitle({
   chats,

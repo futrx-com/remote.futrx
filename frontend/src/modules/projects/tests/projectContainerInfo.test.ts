@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { normalizeProjectContainerInfo } from "@/modules/projects/api/projectContainerInfo.ts";
+import { normalizeProjectContainerInfo } from "@/modules/projects/transport/http/projectContainerInfo.ts";
 
 const baseInfo = {
   name: "web",

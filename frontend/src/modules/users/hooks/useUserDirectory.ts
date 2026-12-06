@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { userApi } from "@/modules/users/api/userApi.ts";
+import { userApi } from "@/modules/users/transport/http/userApi.ts";
 import type { User, UserRole } from "@/modules/users/models/user.ts";
 
 export interface UserDirectory {

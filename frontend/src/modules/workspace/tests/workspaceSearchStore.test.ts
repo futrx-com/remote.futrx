@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { searchFilterService } from "@/modules/workspace/services/searchFilterService.ts";
-import { createWorkspaceSearchStore } from "@/modules/workspace/stores/workspaceSearchStore.ts";
+import { createWorkspaceSearchStore } from "@/modules/workspace/state/workspaceSearchStore.ts";
 
 test("counts stay on until the last menu releases them", () => {
   const store = createWorkspaceSearchStore({ filters: searchFilterService.defaults(), sort: "relevance" });

@@ -1,7 +1,7 @@
 import { useId } from "preact/hooks";
 import { usePermissionAccountTargets } from "@/modules/permissions/hooks/usePermissionAccountTargets.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { RbacScopeKind } from "@/core/rbac/rbac.ts";
+import type { RbacScopeKind } from "@/modules/rbac/models/rbac.ts";
 
 const SELECT_CLASS =
   "h-9 px-2 rounded border border-line bg-inset text-[13px] text-ink-50 focus:outline-none focus:border-accent-blue/50";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "vitest";
-import { commandPaletteStore } from "@/modules/workspace/stores/commandPaletteStore.ts";
+import { commandPaletteStore } from "@/modules/workspace/state/commandPaletteStore.ts";
 
 afterEach(() => {
   commandPaletteStore.getState().closePalette();

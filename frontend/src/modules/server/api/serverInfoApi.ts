@@ -1,7 +1,0 @@
-import { API_ROUTES } from "@/core/config/routes.ts";
-import type { ServerInfo } from "@/modules/server/models/serverInfo.ts";
-import { requestJson } from "@/core/api/apiRequest.ts";
-
-export const serverInfoApi = {
-  fetch: () => requestJson<ServerInfo>("GET", API_ROUTES.serverInfo),
-};

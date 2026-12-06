@@ -1,21 +1,21 @@
 import { useStore } from "zustand";
 import { useCallback, useEffect } from "preact/hooks";
 import {
-  agentCapabilityCatalogStore,
-  selectAgentCapabilityCatalog,
-} from "@/modules/agents/stores/agentCapabilityCatalogStore.ts";
-import { useAuthContext } from "@/modules/auth/context/AuthContext.tsx";
+  harnessCapabilityCatalogStore,
+  selectHarnessCapabilityCatalog,
+} from "@/modules/harnesses/state/harnessCapabilityCatalogStore.ts";
+import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
 
 export function useAgentCapabilities(projectId?: string) {
   const { auth } = useAuthContext();
   const userId = auth.email || auth.adminEmail || "anonymous";
   const scope = `${userId.trim().toLowerCase()}\0${projectId || "host"}`;
   const snapshot = useStore(
-    agentCapabilityCatalogStore,
-    selectAgentCapabilityCatalog(userId, projectId),
+    harnessCapabilityCatalogStore,
+    selectHarnessCapabilityCatalog(userId, projectId),
   );
-  const observe = useStore(agentCapabilityCatalogStore, (state) => state.observe);
-  const load = useStore(agentCapabilityCatalogStore, (state) => state.load);
+  const observe = useStore(harnessCapabilityCatalogStore, (state) => state.observe);
+  const load = useStore(harnessCapabilityCatalogStore, (state) => state.load);
 
   useEffect(() => {
     const unobserve = observe(userId, projectId);

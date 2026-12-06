@@ -4,7 +4,7 @@ import {
   DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS,
   READ_TOOL_OUTPUT_PREVIEW_CHARS,
 } from "@/modules/chat/config/chat.ts";
-import { toolOutputPreviewLimit } from "@/modules/chat/components/tool-calls/utils.ts";
+import { toolOutputPreviewLimit } from "@/modules/chat/services/toolCallUtils.ts";
 
 test("tool output expansion follows each renderer preview limit", () => {
   assert.equal(toolOutputPreviewLimit("Read"), READ_TOOL_OUTPUT_PREVIEW_CHARS);

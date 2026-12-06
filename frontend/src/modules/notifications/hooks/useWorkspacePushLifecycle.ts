@@ -1,9 +1,9 @@
 import { useEffect } from "preact/hooks";
 
 import type { WorkspaceView } from "@/modules/workspace/models/workspace.ts";
-import { pushNotificationStore } from "@/modules/notifications/stores/pushNotificationStore.ts";
-import { pushPresenceStore } from "@/modules/notifications/stores/pushPresenceStore.ts";
-import { closeNotificationsOfWatchedChat } from "@/modules/notifications/stores/pushTrayCleanup.ts";
+import { pushNotificationStore } from "@/modules/notifications/state/pushNotificationStore.ts";
+import { pushPresenceStore } from "@/modules/notifications/state/pushPresenceStore.ts";
+import { closeNotificationsOfWatchedChat } from "@/modules/notifications/services/pushTrayCleanup.ts";
 import { usePushDeviceRestore } from "@/modules/notifications/hooks/usePushDeviceRestore.ts";
 
 interface WorkspacePushLifecycleOptions {

@@ -1,6 +1,6 @@
 // Outbound port for the email settings controller: the HTTP boundary
 // workflow it depends on, so it can be tested without global transport
-// mocking. frontend/src/modules/email/api/emailApi.ts is the production implementation.
+// mocking. frontend/src/modules/email/transport/http/emailApi.ts is the production implementation.
 import type {
   SaveSMTPSettingsRequest,
   SMTPSettings,

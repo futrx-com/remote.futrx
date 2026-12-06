@@ -8,7 +8,7 @@ import { ToolGroup } from "@/modules/chat/components/messages/ToolGroup.tsx";
 import { InteractionCard } from "@/modules/chat/components/interactions/InteractionCard.tsx";
 import { CollaborationCard } from "@/modules/chat/components/messages/CollaborationCard.tsx";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
-import { showTerminalTurnStatus } from "@/modules/chat/components/messages/turnVisibility.ts";
+import { showTerminalTurnStatus } from "@/modules/chat/services/turnVisibility.ts";
 
 type ToolPart = Extract<AssistantMessagePart, { kind: "tool" }>;
 

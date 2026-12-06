@@ -1,6 +1,6 @@
 import { useStore } from "zustand";
 import { useEffect } from "preact/hooks";
-import { extensionStore } from "@/modules/extensions/stores/extensionStore.ts";
+import { extensionStore } from "@/modules/extensions/state/extensionStore.ts";
 
 export function useActiveProjectExtensions(
   projectId: string | null | undefined,

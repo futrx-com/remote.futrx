@@ -24,8 +24,8 @@ import type {
   SortId,
 } from "@/modules/workspace/models/search.ts";
 import type { MatchSpan } from "@/core/models/textMatch.ts";
-import { textFoldService } from "@/core/utils/textFoldService.ts";
-import { textMatchService } from "@/core/utils/textMatchService.ts";
+import { textFoldService } from "@/core/services/textFoldService.ts";
+import { textMatchService } from "@/core/services/textMatchService.ts";
 import { searchFilterService } from "@/modules/workspace/services/searchFilterService.ts";
 import { searchFacetService } from "@/modules/workspace/services/searchFacetService.ts";
 
