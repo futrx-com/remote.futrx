@@ -97,12 +97,9 @@ func importedResume(ctx context.Context, tx *sql.Tx, in chat.RunPreparation, bra
 			return empty, "", nil, err
 		}
 	}
-	if turn.AccountID != "" && turn.AccountID != in.AccountID {
-		return empty, "", nil, harness.ErrUnverifiedSession
-	}
-	if fork && (!in.AllowNativeFork || cursor == "") {
-		return empty, "", nil, harness.ErrUnverifiedSession
-	}
+	// The caller resolves ownership before deciding whether this imported turn
+	// is a receiver bookmark or whether a newer giver should supply the history.
+	turn.CannotFork = fork && (!in.AllowNativeFork || cursor == "")
 
 	s := sessionState{Recovering: true, State: "ready", NativeSessionID: nativeID, NativeConversationID: string(in.ChatID), HistoryThroughSeq: end}
 	if fork {

@@ -51,6 +51,7 @@ type ImportedTurn struct {
 	AccountID   string
 	TurnID      string
 	CompletedAt int64
+	CannotFork  bool // The retained branch requires a fork that the receiver cannot perform.
 }
 
 type PreparedRun struct {

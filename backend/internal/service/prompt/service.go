@@ -530,6 +530,7 @@ func (rnr *Service) runPromptAs(
 	}
 
 	err = rnr.runAttempt(ctx, &attempt, prepared, emit)
+	var useFreshReceiver bool
 	for {
 		missing := errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)
 		if missing && prepared.ImportedTurn != nil {
@@ -538,7 +539,8 @@ func (rnr *Service) runPromptAs(
 		}
 		missing = missing && attempt.request.ResumeID != ""
 		overflow := attempt.handoff.RetryAfterOverflow(err)
-		if !overflow && !missing {
+		handoffFromOwner := errors.Is(err, errHandoffFromImportOwner)
+		if !overflow && !missing && !handoffFromOwner {
 			break
 		}
 		_, _ = rnr.store.Update(ctx, id, func(m *ChatMeta) {
@@ -550,10 +552,14 @@ func (rnr *Service) runPromptAs(
 		}
 		freshPrompt := prompt
 		if rnr.conversationRuntime != nil {
+			// Once the imported session is known to belong to the giver, an
+			// overflow retry must not restore that session for the receiver.
+			useFreshReceiver = useFreshReceiver || handoffFromOwner
+			restoreCheckpoint := overflow && !useFreshReceiver
 			through := prepared.History.ThroughSeq
 			prepared, err = rnr.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
 				ChatID: id, RunID: newLedgerRunID(), Provider: providerID, BoundInstructionsKey: instructionsKey,
-				AccountID: meta.AccountID, ForceFresh: !overflow, RestoreCheckpoint: overflow, AllowNativeFork: overflow && descriptor.Features.Sessions.Fork, ThroughSeq: &through,
+				AccountID: meta.AccountID, ForceFresh: !restoreCheckpoint, RestoreCheckpoint: restoreCheckpoint, AllowNativeFork: restoreCheckpoint && descriptor.Features.Sessions.Fork, ThroughSeq: &through,
 			})
 			if err != nil {
 				return err
