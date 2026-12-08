@@ -13,7 +13,7 @@ import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import {
   accountsForProvider,
   resolveProviderAccountId,
-} from "@/modules/harnesses/services/harnessAccountSelectionService.ts";
+} from "@/modules/harnesses/utils/harnessAccountSelectionService.ts";
 import {
   Bot,
   Check,

@@ -1,8 +1,7 @@
-import { useCallback, useEffect } from "preact/hooks";
+import { useCallback, useEffect, useState } from "preact/hooks";
 import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
-import type { AuditEntry, AuditFilters, AuditLogState } from "@/modules/audit/models/audit.ts";
-import type { AuditLogCommands, AuditLogStateActions } from "@/modules/audit/models/auditPorts.ts";
+import { createAuditLog } from "@/modules/audit/state/memory/audit.ts";
+import type { AuditEntry, AuditFilters } from "@/modules/audit/models/audit.ts";
 
 export interface AuditLog {
   entries: AuditEntry[];
@@ -17,15 +16,8 @@ export interface AuditLog {
   loadMore: () => Promise<void>;
 }
 
-export function useAuditLog(
-  enabled: boolean,
-  dependencies: {
-    store: StoreApi<AuditLogState & AuditLogStateActions>;
-    commands: AuditLogCommands;
-    exportUrl: (filters: AuditFilters) => string;
-  },
-): AuditLog {
-  const { store, commands, exportUrl } = dependencies;
+export function useAuditLog(enabled: boolean): AuditLog {
+  const [{ store, commands, exportUrl }] = useState(createAuditLog);
   const entries = useStore(store, (state) => state.entries);
   const filters = useStore(store, (state) => state.filters);
   const cursor = useStore(store, (state) => state.cursor);

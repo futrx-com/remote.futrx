@@ -1,23 +1,21 @@
 import type { ComponentChildren } from "preact";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
-import { useSelfUpdate } from "@/modules/server/hooks/useSelfUpdate.ts";
-import { selfUpdateService } from "@/modules/server/services/selfUpdateService.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useSelfUpdateContext } from "@/modules/server/hooks/useSelfUpdateContext.ts";
 import { AppShell } from "@/core/ui/AppShell.tsx";
 import { CreateProjectModal } from "@/modules/projects/ui/CreateProjectModal.tsx";
-import { useWorkspaceContext } from "@/modules/workspace/state/memory/WorkspaceContext.tsx";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { useCommandPalette } from "@/modules/workspace/hooks/useCommandPalette.ts";
 import { usePaletteSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { CommandPalette } from "@/modules/workspace/ui/search/CommandPalette.tsx";
 import { useActiveProjectExtensions } from "@/modules/extensions/hooks/useActiveProjectExtensions.ts";
 import { SidebarContainer } from "@/modules/workspace/ui/SidebarContainer.tsx";
 import { WorkspaceProviders } from "@/app/state/WorkspaceProviders.tsx";
-import { SelfUpdateContext } from "@/modules/server/state/memory/SelfUpdateContext.ts";
 
 /** The chrome around every workspace page: sidebar, palette and modals. */
 export function WorkspaceLayout({ children }: { children: ComponentChildren }) {
   const workspace = useWorkspaceContext();
   const { auth } = useAuthContext();
-  const selfUpdate = useSelfUpdate(auth.authenticated && auth.isAdmin);
+  const selfUpdate = useSelfUpdateContext();
   // The one caller of `useCommandPalette`: it binds the chord that toggles the
   // palette, and this is what renders the palette it toggles.
   const palette = useCommandPalette();
@@ -32,8 +30,8 @@ export function WorkspaceLayout({ children }: { children: ComponentChildren }) {
   );
 
   return (
-    <SelfUpdateContext.Provider value={selfUpdate}>
-      <AppShell sidebar={<SidebarContainer updateTag={auth.isAdmin ? selfUpdateService.availableTag(selfUpdate.status) : null} />}>
+    <>
+      <AppShell sidebar={<SidebarContainer updateTag={auth.isAdmin ? selfUpdate.updateTag : null} />}>
         {children}
         <CreateProjectModal
           open={workspace.ui.createProjectOpen}
@@ -48,7 +46,7 @@ export function WorkspaceLayout({ children }: { children: ComponentChildren }) {
           onSelectChat={workspace.selectChat}
         />
       </AppShell>
-    </SelfUpdateContext.Provider>
+    </>
   );
 }
 

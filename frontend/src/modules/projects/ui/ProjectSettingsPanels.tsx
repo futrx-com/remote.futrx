@@ -4,10 +4,8 @@ import type {
   ProjectContainerInfo,
   ProjectMeta,
   SecretsRecord,
-  SharesRecord,
 } from "@/modules/projects/models/project.ts";
 import type { UsageSummary } from "@/modules/usage/models/usage.ts";
-import { projectShareService } from "@/modules/projects/services/projectShareService.ts";
 import { formatRelativeTime } from "@/core/utils/relativeTime.ts";
 import { plural } from "@/core/utils/plural.ts";
 import { Settings } from "@/core/ui/icons.tsx";
@@ -55,14 +53,6 @@ export function accessDescription(record: AccessRecord): string {
   if (record.error) return "Project members could not be loaded.";
   const count = record.data?.length ?? 0;
   return `${count} project ${plural(count, "member")}`;
-}
-
-export function sharesDescription(record: SharesRecord): string {
-  if (record.loading && !record.data) return "Loading public preview links…";
-  if (record.error) return "Public preview links could not be loaded.";
-  return projectShareService.describeCount(
-    projectShareService.live(record.data ?? [], Date.now()).length,
-  );
 }
 
 export function ProjectHeader({

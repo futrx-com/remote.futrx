@@ -1,10 +1,10 @@
 import type { ComponentChildren } from "preact";
-import type { MediaKind } from "@/modules/chat/models/files.ts";
-import { mediaViewerStore } from "@/modules/chat/state/memory/mediaViewerStore.ts";
-import { fileService } from "@/modules/chat/services/fileService.ts";
+import type { MediaKind } from "@/core/models/workspaceFiles.ts";
+import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
+import { fileService } from "@/core/utils/fileService.ts";
 import { API_ROUTES, isChatMediaOpenUrl } from "@/core/constants/routes.ts";
-import { internalPathOpenUrl } from "@/modules/chat/services/workspaceLinkService.ts";
-import { useWorkspaceFileUrl } from "@/modules/chat/hooks/useWorkspaceFileUrl.ts";
+import { internalPathOpenUrl } from "@/modules/chat/utils/workspaceLinkService.ts";
+import { useWorkspaceFileUrl } from "@/modules/extensions/hooks/useWorkspaceFileUrl.ts";
 import { File as FileIcon } from "@/core/ui/icons.tsx";
 
 // Renders the file attachments that the chat composer tucked into a user
@@ -70,7 +70,7 @@ function AttachmentImage({
       type="button"
       onClick={(event) => {
         event.preventDefault();
-        mediaViewerStore.getState().open({ url, name, kind });
+        openMediaViewer({ url, name, kind });
       }}
       class="relative w-20 h-20 rounded-lg overflow-hidden bg-surface border border-line group hover:ring-2 hover:ring-accent-blue/55 transition-shadow"
       title={path}
@@ -122,7 +122,7 @@ function AttachmentFile({
           if (!mediaKind || !isChatMediaOpenUrl(internalUrl)) return;
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
-          mediaViewerStore.getState().open({ url: internalUrl, name, kind: mediaKind });
+          openMediaViewer({ url: internalUrl, name, kind: mediaKind });
         }}
         class="group flex items-center gap-1.5 bg-surface border border-line rounded-md px-2 py-1.5 text-xs min-h-10 hover:bg-tint-strong transition-colors"
         title={path}

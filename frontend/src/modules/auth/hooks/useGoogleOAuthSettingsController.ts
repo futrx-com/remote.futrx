@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
-import { googleOAuthApi } from "@/modules/auth/transport/http/authApi.ts";
+import { googleOAuthService } from "@/modules/auth/services/authService.ts";
 import type { GoogleOAuthSettings } from "@/modules/auth/models/auth.ts";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 
 export function useGoogleOAuthSettingsController() {
   ////////////////////
@@ -32,7 +32,7 @@ export function useGoogleOAuthSettingsController() {
     setSaving(true);
     setError(null);
     try {
-      const value = await googleOAuthApi.save(clientId.trim(), clientSecret.trim());
+      const value = await googleOAuthService.save(clientId.trim(), clientSecret.trim());
       setSettings(value);
       setClientId(value.clientId);
       setClientSecret("");
@@ -50,7 +50,7 @@ export function useGoogleOAuthSettingsController() {
   //////////////////
   useEffect(() => {
     let cancelled = false;
-    googleOAuthApi.get()
+    googleOAuthService.get()
       .then((value) => {
         if (cancelled) return;
         setSettings(value);

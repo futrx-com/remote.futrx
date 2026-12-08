@@ -1,5 +1,5 @@
 import { useCallback, useState } from "preact/hooks";
-import { projectApi } from "@/modules/projects/transport/http/projectApi.ts";
+import { projectService } from "@/modules/projects/services/projectService.ts";
 import type {
   ContainerApp,
   CreatedProjectShare,
@@ -27,8 +27,8 @@ export function useProjectShares(project: ProjectMeta | null) {
         // Port discovery runs `ss` inside the container, so it fails whenever
         // the project is stopped. That must not hide existing links.
         const [data, apps] = await Promise.all([
-          projectApi.listShares(project.id),
-          projectApi.listApps(project.id).catch(() => [] as ContainerApp[]),
+          projectService.listShares(project.id),
+          projectService.listApps(project.id).catch(() => [] as ContainerApp[]),
         ]);
         if (signal?.cancelled) return;
         setRecord({ loading: false, data, apps });
@@ -43,7 +43,7 @@ export function useProjectShares(project: ProjectMeta | null) {
   const create = useCallback(
     async (port: number, ttlHours: number, label?: string): Promise<CreatedProjectShare> => {
       if (!project) throw new Error("No project selected.");
-      const created = await projectApi.createShare(project.id, { port, ttlHours, label });
+      const created = await projectService.createShare(project.id, { port, ttlHours, label });
       const metadata = { ...created, url: undefined };
       setRecord((current) => ({
         ...current,
@@ -59,7 +59,7 @@ export function useProjectShares(project: ProjectMeta | null) {
   const revoke = useCallback(
     async (shareId: string) => {
       if (!project) return;
-      await projectApi.revokeShare(project.id, shareId);
+      await projectService.revokeShare(project.id, shareId);
       setRecord((current) => ({
         ...current,
         loading: false,

@@ -59,6 +59,7 @@ Every module has the same layers, even when a layer is empty (it then holds a
 | `transport/` | how services reach the backend: `http/` and `socket/` |
 | `models/` | types and interfaces used only by this module |
 | `constants/` | every constant this module uses |
+| `utils/` | stateless helpers and presentation formatting |
 | `tests/` | all of the module's tests, mirroring the folders above |
 | `README.md` | what the module is responsible for |
 | `router.tsx` | the pages this module mounts: workspace routes and settings tabs |

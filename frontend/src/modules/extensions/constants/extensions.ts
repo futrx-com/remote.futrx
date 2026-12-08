@@ -1,10 +1,5 @@
-import type {
-  ExtensionEventCatalog,
-  ExtensionSlotCatalog,
-  ExtensionSlotName,
-  ExtensionVisibility,
-  SlotIconAppearance,
-} from "@/modules/extensions/models/extension.ts";
+import type { ExtensionEventCatalog } from "@/core/models/extensionEvents.ts";
+import type { ExtensionSlotCatalog, ExtensionSlotName, ExtensionVisibility, SlotIconAppearance } from "@/modules/extensions/models/extension.ts";
 
 export const EXTENSION_API_VERSION = 1;
 

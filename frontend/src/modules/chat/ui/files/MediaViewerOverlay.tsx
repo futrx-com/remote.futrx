@@ -1,4 +1,4 @@
-import type { MediaViewerItem } from "@/modules/chat/models/files.ts";
+import type { MediaViewerItem } from "@/core/models/workspaceFiles.ts";
 import { useMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import { Download, ExternalLink } from "@/core/ui/icons.tsx";

@@ -3,7 +3,7 @@ import type { ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
 import { CodeBlock } from "@/modules/chat/ui/tool-calls/CodeBlock.tsx";
 import { ToolShell } from "@/modules/chat/ui/tool-calls/ToolShell.tsx";
 import { READ_TOOL_OUTPUT_PREVIEW_CHARS } from "@/modules/chat/constants/chat.ts";
-import { shortPath, truncate } from "@/modules/chat/services/toolCallUtils.ts";
+import { shortPath, truncate } from "@/modules/chat/utils/toolCallUtils.ts";
 
 export function ReadCall({ input, output, outputExpanded, status, isError, onOpen, loadingResponse }: Omit<ToolCallProps, "name">) {
   const path = (input?.file_path as string) ?? "";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { emailApi } from "@/modules/email/transport/http/emailApi.ts";
+import { emailService } from "@/modules/email/services/emailService.ts";
 import {
   smtpSettingsForm,
   type EmailProviderChoice,
@@ -12,7 +12,7 @@ import type {
 import type { PublicSMTPConfiguration } from "@/modules/email/models/api/smtpSettings.ts";
 import type { EmailSettingsGateway } from "@/modules/email/models/outbound/emailSettingsGateway.ts";
 
-export function useEmailSettingsController(gateway: EmailSettingsGateway = emailApi) {
+export function useEmailSettingsController(gateway: EmailSettingsGateway = emailService) {
   ////////////////////
   // Local State
   /////////////////////

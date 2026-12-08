@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "vitest";
-import type { MediaViewerItem } from "@/modules/chat/models/files.ts";
-import { mediaViewerStore } from "@/modules/chat/state/memory/mediaViewerStore.ts";
+import type { MediaViewerItem } from "@/core/models/workspaceFiles.ts";
+import { mediaViewerStore } from "@/core/state/memory/mediaViewerStore.ts";
 
 afterEach(() => {
   mediaViewerStore.getState().close();

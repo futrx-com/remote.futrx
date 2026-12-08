@@ -7,7 +7,7 @@ import { MessageBlock } from "@/modules/chat/ui/messages/MessageBlock.tsx";
 import { MessageSkeleton } from "@/modules/chat/ui/messages/MessageSkeleton.tsx";
 import { ThreadEmptyState } from "@/modules/chat/ui/messages/ThreadEmptyState.tsx";
 import { TurnActivity } from "@/modules/chat/ui/messages/TurnActivity.tsx";
-import { showTurnActivity } from "@/modules/chat/services/turnVisibility.ts";
+import { showTurnActivity } from "@/modules/chat/utils/turnVisibility.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
 import { plural } from "@/core/utils/plural.ts";
 

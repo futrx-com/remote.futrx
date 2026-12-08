@@ -1,6 +1,6 @@
 import { useStore } from "zustand";
 import { useEffect } from "preact/hooks";
-import { workspaceApi } from "@/modules/workspace/transport/socket/workspaceApi.ts";
+import { workspaceService } from "@/modules/workspace/services/workspaceService.ts";
 import type {
   WorkspaceSnapshot,
   WorkspaceStoreActions,
@@ -12,7 +12,7 @@ interface WorkspaceFeed
 
 // One feed for the whole app. The concrete socket is wired here rather than
 // inside the store so the store stays free of the api layer and testable.
-const workspaceStore = createWorkspaceStore(workspaceApi.subscribe);
+const workspaceStore = createWorkspaceStore(workspaceService.subscribe);
 
 // Defined once with the store, so a caller may list it as an effect or callback
 // dependency without churning.

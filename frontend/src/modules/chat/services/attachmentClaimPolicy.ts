@@ -10,9 +10,7 @@
 // is still where the composer already thinks it is.
 
 import { ATTACHMENT_CLAIM_TIMEOUT_MS } from "@/modules/chat/constants/chat.ts";
-import { EXTENSION_EVENTS } from "@/modules/extensions/constants/extensions.ts";
-import type { CompletedUpload } from "@/modules/extensions/models/extension.ts";
-import { extensionEventService } from "@/modules/extensions/services/extensionEventService.ts";
+import type { CompletedUpload, UploadCompletedEvent } from "@/core/models/extensionEvents.ts";
 
 /**
  * Announces an attachment that is on disk, and waits for whatever claimed it.
@@ -23,11 +21,12 @@ import { extensionEventService } from "@/modules/extensions/services/extensionEv
  * not move. Only a claim made synchronously from a handler is waited for.
  */
 export function announceUpload(
+  emit: (upload: UploadCompletedEvent) => void,
   upload: CompletedUpload,
   timeoutMs: number = ATTACHMENT_CLAIM_TIMEOUT_MS,
 ): Promise<string | null> | null {
   const claims: Promise<string | void>[] = [];
-  extensionEventService.emit(EXTENSION_EVENTS.uploadCompleted, {
+  emit({
     ...upload,
     claim: (work) => {
       claims.push(work);

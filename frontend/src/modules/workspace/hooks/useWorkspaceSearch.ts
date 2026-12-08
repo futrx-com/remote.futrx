@@ -18,7 +18,7 @@ import { searchFacetService } from "@/modules/workspace/services/searchFacetServ
 import type { SearchSelectionCommands } from "@/modules/workspace/models/workspaceSearch.ts";
 import { useWorkspaceSearchContext } from "@/modules/workspace/state/memory/WorkspaceSearchContext.ts";
 import type { WorkspaceSearchSurface } from "@/modules/workspace/state/memory/WorkspaceSearchContext.ts";
-import { useWorkspaceContext } from "@/modules/workspace/state/memory/WorkspaceContext.tsx";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { useWorkspaceSearchResults } from "@/modules/workspace/hooks/useWorkspaceSearchResults.ts";
 
 /** The keyword box: the text, and how to change it. */

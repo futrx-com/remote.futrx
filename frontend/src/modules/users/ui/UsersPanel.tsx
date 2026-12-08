@@ -2,10 +2,10 @@ import { useState } from "preact/hooks";
 import type { RbacBinding, RbacRole } from "@/modules/rbac/models/rbac.ts";
 import type { User, UserRole } from "@/modules/users/models/user.ts";
 import { DEFAULT_USER_ROLE } from "@/modules/users/constants/user-roles.ts";
-import { useConfirm } from "@/core/state/memory/ConfirmContext.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AlertCircle, Check, Loader, X } from "@/core/ui/icons.tsx";
 import { RoleSelect } from "@/modules/users/ui/RoleSelect.tsx";
-import { appliesMemberRole, boundCustomRoles, type RoleChoice } from "@/modules/users/services/roleChoice.ts";
+import { appliesMemberRole, boundCustomRoles, type RoleChoice } from "@/modules/users/utils/roleChoice.ts";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 
 interface UsersPanelProps {

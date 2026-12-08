@@ -1,8 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import { agentQuotaApi } from "@/modules/usage/transport/http/agentQuotaApi.ts";
+import { agentQuotaService } from "@/modules/usage/services/agentQuotaService.ts";
 import type { AccountQuota } from "@/modules/usage/models/agentQuota.ts";
 import type { PlanQuotaProvider } from "@/modules/usage/models/planQuota.ts";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { projectPlanQuota } from "@/modules/usage/services/planQuotaState.ts";
 import { startPlanQuotaUpdates } from "@/modules/usage/services/planQuotaUpdates.ts";
 
@@ -21,7 +21,7 @@ export function usePlanQuota(): PlanQuotaState {
   const [nowMs, setNowMs] = useState(Date.now);
 
   useEffect(() => startPlanQuotaUpdates({
-    load: (signal) => agentQuotaApi.list(signal),
+    load: (signal) => agentQuotaService.list(signal),
     onSnapshot: setQuotas,
     onSettled: () => setLoading(false),
     onClock: setNowMs,

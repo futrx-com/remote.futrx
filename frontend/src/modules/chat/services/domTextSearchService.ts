@@ -13,7 +13,7 @@
 //
 // Leaf service: it knows about the document, never about chats.
 
-import { textFoldService } from "@/core/services/textFoldService.ts";
+import { foldText } from "@/core/services/textFoldService.ts";
 
 /** A rendered text node and where its text starts in the concatenated string. */
 interface TextChunk {
@@ -26,14 +26,14 @@ class DomTextSearchService {
    * Every occurrence of `query` in the text rendered under `root`, in document
    * order, skipping any subtree matching `skipSelector`.
    */
-  findRanges(root: Node, query: string, skipSelector: string): Range[] {
-    const needle = textFoldService.fold(query);
+  findRanges(root: Node, query: string, skipSelector: string, fold = foldText): Range[] {
+    const needle = fold(query);
     if (needle.trim().length === 0) return [];
 
     const chunks = this.#collectChunks(root, skipSelector);
     if (chunks.length === 0) return [];
 
-    const haystack = textFoldService.fold(chunks.map((chunk) => chunk.node.data).join(""));
+    const haystack = fold(chunks.map((chunk) => chunk.node.data).join(""));
     const ranges: Range[] = [];
     for (
       let at = haystack.indexOf(needle);

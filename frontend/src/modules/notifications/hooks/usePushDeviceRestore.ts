@@ -1,6 +1,6 @@
 import { useEffect } from "preact/hooks";
 
-import { pushSubscriptionApi } from "@/modules/notifications/transport/pushSubscriptionApi.ts";
+import { pushSubscriptionService } from "@/modules/notifications/services/pushSubscriptionService.ts";
 
 // How long a tab may stay open before its registration is worth re-checking.
 // Push services retire endpoints on their own schedule, and a workspace left
@@ -23,7 +23,7 @@ export function usePushDeviceRestore(account: string): void {
 
     const restore = () => {
       checkedAt = Date.now();
-      void pushSubscriptionApi.ensureRegistered(account).catch(() => undefined);
+      void pushSubscriptionService.ensureRegistered(account).catch(() => undefined);
     };
     const restoreIfStale = () => {
       if (cancelled || document.visibilityState !== "visible") return;

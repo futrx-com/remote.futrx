@@ -1,10 +1,17 @@
+import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
+import type { UploadCompletedEvent } from "@/core/models/extensionEvents.ts";
+import { EXTENSION_EVENTS } from "@/modules/extensions/constants/extensions.ts";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
-import { startChatUpload } from "@/modules/chat/transport/http/uploadApi.ts";
+import { startChatUpload } from "@/modules/chat/services/uploadService.ts";
 import type { UploadHandle } from "@/modules/chat/models/uploadPorts.ts";
 import { idService } from "@/modules/chat/services/idService.ts";
-import { chatAttachmentService } from "@/modules/chat/services/chatAttachmentService.ts";
+import { chatAttachmentService } from "@/modules/chat/utils/chatAttachmentService.ts";
 import { announceUpload } from "@/modules/chat/services/attachmentClaimPolicy.ts";
+
+function emitUploadCompleted(upload: UploadCompletedEvent): void {
+  extensionEventService.emit(EXTENSION_EVENTS.uploadCompleted, upload);
+}
 
 export function useAttachmentUpload(
   chatId: string,
@@ -116,7 +123,7 @@ export function useAttachmentUpload(
               // prompt can reference it. A handler that only observes costs
               // nothing; one that claims the attachment is moving it, and the
               // upload is not finished until it says where it went.
-              const claimed = announceUpload({
+              const claimed = announceUpload(emitUploadCompleted, {
                 chatId,
                 projectId: projectIdRef.current,
                 fileName: uploadFile.name,

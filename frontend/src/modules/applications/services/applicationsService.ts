@@ -1,0 +1,18 @@
+import { applicationsApi } from "@/modules/applications/transport/http/applicationsApi.ts";
+
+// The backend operations hooks may use. Hooks call this service, never the
+// transport directly; business rules for these calls belong here.
+export const applicationsService = {
+  catalog: applicationsApi.catalog.bind(applicationsApi),
+  credentials: applicationsApi.credentials.bind(applicationsApi),
+  install: applicationsApi.install.bind(applicationsApi),
+  installations: applicationsApi.installations.bind(applicationsApi),
+  listGlobal: applicationsApi.listGlobal.bind(applicationsApi),
+  packages: applicationsApi.packages.bind(applicationsApi),
+  removePackage: applicationsApi.removePackage.bind(applicationsApi),
+  setPort: applicationsApi.setPort.bind(applicationsApi),
+  start: applicationsApi.start.bind(applicationsApi),
+  stop: applicationsApi.stop.bind(applicationsApi),
+  uninstall: applicationsApi.uninstall.bind(applicationsApi),
+  uploadPackage: applicationsApi.uploadPackage.bind(applicationsApi),
+};

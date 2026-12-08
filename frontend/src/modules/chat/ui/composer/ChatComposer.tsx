@@ -4,9 +4,9 @@ import { modelShortLabel, providerDisplayLabel } from "@/modules/chat/constants/
 import type { QueuedPrompt, SelectedSkill } from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
-import { commandPaletteState } from "@/modules/chat/services/commandPaletteState.ts";
+import { useCommandQuery } from "@/modules/chat/hooks/useCommandPalette.ts";
 import { useComposerAgentCapabilities } from "@/modules/chat/hooks/useComposerAgentCapabilities.ts";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { ChevronDown, Settings } from "@/core/ui/icons.tsx";
 import { AttachmentTray } from "@/modules/chat/ui/composer/AttachmentTray.tsx";
 import { AttachButton } from "@/modules/chat/ui/composer/AttachButton.tsx";
@@ -95,7 +95,7 @@ export function ChatComposer({
   } = capabilityState;
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
   const commandPaletteRef = useRef<CommandPaletteHandle | null>(null);
-  const commandQueryText = useMemo(() => commandPaletteState.query(text), [text]);
+  const commandQueryText = useCommandQuery(text);
   const showCommandPalette = commandQueryText !== null;
   const disconnected = !canSendPrompt && !streaming;
   const hasContent = text.trim().length > 0 || attachments.some((attachment) => attachment.serverPath);

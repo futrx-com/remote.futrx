@@ -1,4 +1,4 @@
-import { isDefinitiveRejection } from "@/core/transport/http/apiError.ts";
+import { isDefinitiveRejection } from "@/core/errors/apiError.ts";
 import { pushApi } from "@/modules/notifications/transport/http/pushApi.ts";
 import { pushServiceWorkerApi } from "@/modules/notifications/transport/pushServiceWorkerApi.ts";
 import type { PushBlocker, PushSubscriptionPayload } from "@/modules/notifications/models/push.ts";

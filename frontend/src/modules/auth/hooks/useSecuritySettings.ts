@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { securityApi } from "@/modules/auth/transport/http/securityApi.ts";
+import { securityService } from "@/modules/auth/services/securityService.ts";
 import type {
   SecurityPreferencesInput,
   SecuritySettings,
@@ -32,7 +32,7 @@ export function useSecuritySettings(enabled: boolean): SecuritySettingsControlle
     setLoading(true);
     setError(null);
     try {
-      setSettings(await securityApi.fetchSettings());
+      setSettings(await securityService.fetchSettings());
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -45,13 +45,13 @@ export function useSecuritySettings(enabled: boolean): SecuritySettingsControlle
   }, [enabled, refresh]);
 
   const beginTwoFactorEnrollment = useCallback(
-    () => securityApi.beginTwoFactorEnrollment(),
+    () => securityService.beginTwoFactorEnrollment(),
     []
   );
 
   const confirmTwoFactorEnrollment = useCallback(
     async (enrollmentToken: string, code: string) => {
-      const recoveryCodes = await securityApi.confirmTwoFactorEnrollment(enrollmentToken, code);
+      const recoveryCodes = await securityService.confirmTwoFactorEnrollment(enrollmentToken, code);
       await refresh();
       return recoveryCodes;
     },
@@ -60,7 +60,7 @@ export function useSecuritySettings(enabled: boolean): SecuritySettingsControlle
 
   const disableTwoFactor = useCallback(
     async (code: string) => {
-      await securityApi.disableTwoFactor(code);
+      await securityService.disableTwoFactor(code);
       await refresh();
     },
     [refresh]
@@ -68,7 +68,7 @@ export function useSecuritySettings(enabled: boolean): SecuritySettingsControlle
 
   const regenerateRecoveryCodes = useCallback(
     async (code: string) => {
-      const recoveryCodes = await securityApi.regenerateRecoveryCodes(code);
+      const recoveryCodes = await securityService.regenerateRecoveryCodes(code);
       await refresh();
       return recoveryCodes;
     },
@@ -76,7 +76,7 @@ export function useSecuritySettings(enabled: boolean): SecuritySettingsControlle
   );
 
   const updatePreferences = useCallback(async (input: SecurityPreferencesInput) => {
-    setSettings(await securityApi.updatePreferences(input));
+    setSettings(await securityService.updatePreferences(input));
   }, []);
 
   const setSingleSessionEnabled = useCallback(
@@ -95,7 +95,7 @@ export function useSecuritySettings(enabled: boolean): SecuritySettingsControlle
   );
 
   const acknowledgeAlert = useCallback(async () => {
-    await securityApi.acknowledgeAlert();
+    await securityService.acknowledgeAlert();
     setSettings((current) => (current ? { ...current, securityAlert: undefined } : current));
   }, []);
 

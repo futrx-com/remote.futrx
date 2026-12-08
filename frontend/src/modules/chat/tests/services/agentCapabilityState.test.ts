@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { HarnessCapabilitiesCatalog } from "@/modules/harnesses/models/harnessCapabilities.ts";
+import type { HarnessCapabilitiesCatalog } from "@/core/models/harnessCapabilities.ts";
 import { agentCapabilityState } from "@/modules/chat/services/agentCapabilityState.ts";
 
 const catalog: HarnessCapabilitiesCatalog = {

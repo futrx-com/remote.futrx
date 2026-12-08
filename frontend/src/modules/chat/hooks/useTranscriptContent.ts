@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { fetchFullTranscriptContent } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
+import { fetchFullTranscriptContent } from "@/modules/chat/services/chatTranscriptService.ts";
 import { fullResponseErrorMessage, fullResponseLabel } from "@/modules/chat/services/transcriptContentPresentation.ts";
 
 /** Expansion belongs to the mounted detail view, including across prop updates. */

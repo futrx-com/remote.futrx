@@ -1,5 +1,5 @@
 import type { UpdateChatInput } from "@/modules/chat/models/chat.ts";
-import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
+import { chatService } from "@/modules/chat/services/chatService.ts";
 
 export function useChatMetaActions({
   chatId,
@@ -10,7 +10,7 @@ export function useChatMetaActions({
 }) {
   async function applyMeta(patch: UpdateChatInput) {
     try {
-      await chatApi.update(chatId, patch);
+      await chatService.update(chatId, patch);
       await refreshMeta();
     } catch (error) {
       alert("update failed: " + (error as Error).message);

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
-import { useCallback, useContext, useEffect, useMemo } from "preact/hooks";
+import { useCallback, useEffect, useMemo } from "preact/hooks";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
@@ -10,13 +10,13 @@ import { useWorkspaceData } from "@/modules/workspace/hooks/useWorkspaceData.ts"
 import { useWorkspacePushLifecycle } from "@/modules/notifications/hooks/useWorkspacePushLifecycle.ts";
 import { useWorkspaceTitle } from "@/modules/workspace/hooks/useWorkspaceTitle.ts";
 import { useWorkspaceNavigation } from "@/modules/workspace/hooks/useWorkspaceNavigation.ts";
-import { useUserSettingsContext } from "@/modules/settings/state/memory/UserSettingsContext.tsx";
+import { useUserSettingsContext } from "@/modules/settings/hooks/useUserSettingsContext.ts";
 import type { ProjectSettingsTab, SettingsTab, WorkspaceUiState } from "@/modules/workspace/models/workspace.ts";
-import { workspaceSidebarService } from "@/modules/workspace/services/workspaceSidebarService.ts";
-import { harnessCapabilityCatalogStore } from "@/modules/harnesses/state/memory/harnessCapabilityCatalogStore.ts";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
+import { workspaceSidebarService } from "@/modules/workspace/utils/workspaceSidebarService.ts";
+import { harnessCapabilityCatalogStore } from "@/core/state/memory/harnessCapabilityCatalogStore.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 
-interface WorkspaceContextValue {
+export interface WorkspaceContextValue {
   chats: ChatMeta[];
   projects: ProjectMeta[];
   activeChat: ChatMeta | null;
@@ -42,7 +42,7 @@ interface WorkspaceContextValue {
   reorderProjects: (projectIds: string[]) => Promise<void>;
 }
 
-const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+export const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({
   enabled,
@@ -192,10 +192,4 @@ export function WorkspaceProvider({
       {children}
     </WorkspaceContext.Provider>
   );
-}
-
-export function useWorkspaceContext(): WorkspaceContextValue {
-  const value = useContext(WorkspaceContext);
-  if (!value) throw new Error("useWorkspaceContext must be used inside WorkspaceProvider");
-  return value;
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
+import { chatService } from "@/modules/chat/services/chatService.ts";
 import { CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT } from "@/core/constants/api.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
 import type { ChatStream } from "@/modules/chat/models/chatStream.ts";
@@ -149,8 +149,8 @@ export function useChat(chatId: string): UseChatResult {
     (async () => {
       try {
         const [m, page] = await Promise.all([
-          chatApi.fetch(chatId),
-          chatApi.fetchTranscript(chatId, {
+          chatService.fetch(chatId),
+          chatService.fetchTranscript(chatId, {
             limit: CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT,
           }),
         ]);
@@ -200,7 +200,7 @@ export function useChat(chatId: string): UseChatResult {
       clearPendingEvents();
       setSynced(false);
       try {
-        const page = await chatApi.fetchTranscript(streamChatId, { limit: CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT });
+        const page = await chatService.fetchTranscript(streamChatId, { limit: CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT });
         if (streamRef.current !== stream || generation !== historyGenerationRef.current) return;
         const suffix = eventsDuringRefresh.filter((event) => !event.seq || event.seq > page.lastSeq);
         lastSeqRef.current = Math.max(page.lastSeq, chatEventStateProjector.latestSequence(suffix));
@@ -219,7 +219,7 @@ export function useChat(chatId: string): UseChatResult {
 
     reloadHistoryRef.current = refreshHistory;
 
-    const stream = chatApi.openStream(
+    const stream = chatService.openStream(
       streamChatId,
       () => lastSeqRef.current,
       {
@@ -302,7 +302,7 @@ export function useChat(chatId: string): UseChatResult {
   // WebSocket cancellation is only a request: the backend keeps its run lock
   // until the provider exits. Rewind must wait for that authoritative state.
   const stopActiveRun = useCallback(() => stopRunningChat({
-    isRunning: async () => (await chatApi.fetch(chatId)).running === true,
+    isRunning: async () => (await chatService.fetch(chatId)).running === true,
     sendCancel: () => streamRef.current?.cancel() ?? false,
   }), [chatId]);
 
@@ -317,7 +317,7 @@ export function useChat(chatId: string): UseChatResult {
     historyNeedsRefreshRef.current = true;
     setSynced(false);
     try {
-      const res = await chatApi.rewind(chatId, rewindBeforeTimestamp);
+      const res = await chatService.rewind(chatId, rewindBeforeTimestamp);
       // The broadcast may already have refreshed this tab. Read the current
       // branch again rather than applying a potentially older HTTP snapshot.
       await reloadHistoryRef.current?.();
@@ -337,7 +337,7 @@ export function useChat(chatId: string): UseChatResult {
   const refreshMeta = useCallback(async (throwOnError = false) => {
     if (!chatId) return;
     try {
-      const m = await chatApi.fetch(chatId);
+      const m = await chatService.fetch(chatId);
       setMeta(m);
     } catch (error) {
       // Rewind reports refresh failures separately after the destructive action.

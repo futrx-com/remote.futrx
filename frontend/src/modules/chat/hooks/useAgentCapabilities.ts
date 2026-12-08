@@ -3,8 +3,8 @@ import { useCallback, useEffect } from "preact/hooks";
 import {
   harnessCapabilityCatalogStore,
   selectHarnessCapabilityCatalog,
-} from "@/modules/harnesses/state/memory/harnessCapabilityCatalogStore.ts";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
+} from "@/core/state/memory/harnessCapabilityCatalogStore.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 
 export function useAgentCapabilities(projectId?: string) {
   const { auth } = useAuthContext();

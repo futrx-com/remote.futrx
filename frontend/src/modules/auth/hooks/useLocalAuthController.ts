@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { localAuthApi } from "@/modules/auth/transport/http/authApi.ts";
+import { localAuthService } from "@/modules/auth/services/authService.ts";
 import type { LoginMode } from "@/modules/auth/models/auth.ts";
 import { localAuthFormState } from "@/modules/auth/services/localAuthFormState.ts";
 import { returnUrlPolicy } from "@/modules/auth/services/returnUrlPolicy.ts";
@@ -65,11 +65,11 @@ export function useLocalAuthController({
     setError(null);
     try {
       if (setup) {
-        await localAuthApi.claim(submission.email, password, setupToken);
+        await localAuthService.claim(submission.email, password, setupToken);
         await onSuccess();
         return;
       }
-      const result = await localAuthApi.login(submission.email, password);
+      const result = await localAuthService.login(submission.email, password);
       if (result.twoFactorRequired) {
         twoFactorChallenge.begin();
         return;

@@ -1,5 +1,5 @@
 import type { UsageSummary } from "@/modules/usage/models/usage.ts";
-import { usageFormatService } from "@/modules/usage/services/usageFormatService.ts";
+import { usageFormatService } from "@/modules/usage/utils/usageFormatService.ts";
 import { Activity } from "@/core/ui/icons.tsx";
 import { plural } from "@/core/utils/plural.ts";
 

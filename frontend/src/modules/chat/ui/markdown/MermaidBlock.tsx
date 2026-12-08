@@ -1,8 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
-import { FRONTEND_BUILD } from "@/core/constants/build.ts";
-import { claimChunkReload } from "@/modules/chat/state/persistent/mermaidChunkReloadStorage.ts";
+import { useChunkReloadGuard } from "@/modules/chat/hooks/useChunkReloadGuard.ts";
 import { AlertTriangle } from "@/core/ui/icons.tsx";
-import { isChunkLoadError } from "@/modules/chat/services/mermaidSupport.ts";
+import { isChunkLoadError } from "@/modules/chat/utils/mermaidSupport.ts";
 
 // A `flowchart` / `sequenceDiagram` / etc. block lifted out of the assistant
 // markdown and rendered through the mermaid library. Mermaid is large (~
@@ -44,19 +43,6 @@ async function loadMermaid(): Promise<MermaidAPI> {
   return mermaidPromise;
 }
 
-// A diagram chunk that fails to load usually means this page predates a deploy
-// that replaced its assets, or the fetch was cut off mid-flight. Reload once
-// per build so the page picks up assets the server actually serves; if the
-// same build fails again, keep the page and let the fallback explain.
-function reloadForChunkLoadError(): boolean {
-  const running =
-    document.querySelector<HTMLMetaElement>(`meta[name="${FRONTEND_BUILD.metaName}"]`)?.content ||
-    "dev";
-  if (!claimChunkReload(running)) return false;
-  window.location.reload();
-  return true;
-}
-
 interface RenderOutcome {
   status: "idle" | "loading" | "rendered" | "error";
   svg?: string;
@@ -70,6 +56,7 @@ export function MermaidBlock({
   source: string;
   idHint?: string;
 }) {
+  const reloadForChunkLoadError = useChunkReloadGuard();
   const componentId = useId();
   // Stable across re-renders for the lifetime of this mount: each visible
   // block needs its own element id because mermaid.render mutates the

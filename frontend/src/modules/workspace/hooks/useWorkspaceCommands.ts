@@ -1,7 +1,7 @@
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
-import { useConfirm } from "@/core/state/memory/ConfirmContext.ts";
-import { useWorkspaceContext } from "@/modules/workspace/state/memory/WorkspaceContext.tsx";
-import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
+import { chatService } from "@/modules/chat/services/chatService.ts";
 import { chatTitleState } from "@/modules/workspace/services/chatTitleState.ts";
 
 export function useWorkspaceCommands() {
@@ -36,8 +36,8 @@ export function useWorkspaceCommands() {
     event.stopPropagation();
     const unread = (chat.lastMessageAt || 0) > (chat.lastReadAt || 0);
     try {
-      if (unread) await chatApi.markRead(chat.id);
-      else await chatApi.markUnread(chat.id);
+      if (unread) await chatService.markRead(chat.id);
+      else await chatService.markUnread(chat.id);
     } catch (error) {
       alert("read state update failed: " + (error as Error).message);
     }

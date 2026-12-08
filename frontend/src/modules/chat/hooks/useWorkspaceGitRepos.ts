@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
+import { chatService } from "@/modules/chat/services/chatService.ts";
 import type { ChatStatus } from "@/modules/chat/models/chat.ts";
 
 // Whether the chat's workspace contains at least one git repository. Drives
@@ -29,7 +29,7 @@ export function useWorkspaceGitRepos({ chatId, status }: { chatId: string; statu
     let cancelled = false;
     (async () => {
       try {
-        const response = await chatApi.fetchHistoryRepos(chatId);
+        const response = await chatService.fetchHistoryRepos(chatId);
         if (!cancelled && (response.repos || []).length > 0) setHasRepos(true);
       } catch {
         // Workspace may be stopped or unreachable — keep the button hidden.

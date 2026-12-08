@@ -1,4 +1,9 @@
 {
-  "entry": ["public/sw.js!"],
+  "entry": [
+    "public/sw.js!",
+    "scripts/check-architecture.ts",
+    "scripts/new-module.ts",
+    "tests/architecture/layerRules.ts"
+  ],
   "ignoreExportsUsedInFile": true
 }

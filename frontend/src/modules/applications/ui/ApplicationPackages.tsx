@@ -1,6 +1,6 @@
 import { useRef, useState } from "preact/hooks";
 import type { AppPackage, AppPackageInstall, AppScope } from "@/modules/applications/models/application.ts";
-import { useConfirm } from "@/core/state/memory/ConfirmContext.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import {
   describeInstalls,
   describeOutcome,
@@ -12,7 +12,7 @@ import {
   packageScopes,
   packageSummary,
   whereToInstall,
-} from "@/modules/applications/services/applicationPresentation.ts";
+} from "@/modules/applications/utils/applicationPresentation.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import {
   AlertCircle,

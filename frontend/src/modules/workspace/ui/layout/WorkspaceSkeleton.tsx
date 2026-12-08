@@ -1,4 +1,4 @@
-import { sidebarPreferenceService } from "@/modules/workspace/state/persistent/sidebarPreferenceService.ts";
+import { useSidebarCollapsedPreference } from "@/modules/workspace/hooks/useSidebarCollapsedPreference.ts";
 import { ChatSkeleton } from "@/modules/chat/ui/ChatSkeleton.tsx";
 import { ChevronLeft, ChevronRight, LogOut, Plus, Search, Settings } from "@/core/ui/icons.tsx";
 import { Skeleton } from "@/core/ui/Skeleton.tsx";
@@ -17,7 +17,7 @@ import { AppShell } from "@/core/ui/AppShell.tsx";
  * genuinely waiting on data becomes a placeholder.
  */
 export function WorkspaceSkeleton() {
-  const collapsed = sidebarPreferenceService.readCollapsed();
+  const collapsed = useSidebarCollapsedPreference();
 
   return (
     <AppShell

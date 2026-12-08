@@ -1,4 +1,4 @@
-import { useMemo, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type {
   CreatedProjectShare,
   ProjectShare,
@@ -8,7 +8,7 @@ import {
   PROJECT_SHARE_DEFAULT_TTL_HOURS,
   PROJECT_SHARE_TTL_OPTIONS,
 } from "@/modules/projects/constants/project.ts";
-import { projectShareService } from "@/modules/projects/services/projectShareService.ts";
+import { useActiveShares, useSharePortRows } from "@/modules/projects/hooks/useSharePresentation.ts";
 import { AlertCircle, Check, Clock, ExternalLink, X } from "@/core/ui/icons.tsx";
 import { Loading } from "@/modules/projects/ui/project-containers/ProjectContainerPrimitives.tsx";
 import { IconButton } from "@/core/ui/IconButton.tsx";
@@ -29,11 +29,7 @@ export function ProjectPreviewSharesSection({
   // link the operator has not copied yet.
   const [issued, setIssued] = useState<CreatedProjectShare | null>(null);
   const shares = record.data ?? [];
-  const rows = useMemo(
-    () => projectShareService.portRows(record.apps ?? [], shares),
-    [record.apps, shares]
-  );
-
+  const rows = useSharePortRows(record.apps, shares);
   const createFor = async (port: number, ttlHours: number) => {
     const created = await onCreate(port, ttlHours);
     setIssued(created);
@@ -218,16 +214,15 @@ function ActiveSharesList({
   shares: ProjectShare[];
   onRevoke: (shareId: string) => Promise<void>;
 }) {
-  const now = Date.now();
-  const live = projectShareService.live(shares, now);
+  const live = useActiveShares(shares);
   if (live.length === 0) return <EmptyState text="No active public links." compact />;
   return (
     <div class="space-y-2">
-      {live.map((share) => (
+      {live.map(({ share, expiry }) => (
         <ActiveShareRow
           key={share.id}
           share={share}
-          now={now}
+          expiry={expiry}
           onRevoke={() => onRevoke(share.id)}
         />
       ))}
@@ -237,11 +232,11 @@ function ActiveSharesList({
 
 function ActiveShareRow({
   share,
-  now,
+  expiry,
   onRevoke,
 }: {
   share: ProjectShare;
-  now: number;
+  expiry: string;
   onRevoke: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -271,7 +266,7 @@ function ActiveShareRow({
         )}
         <span class="text-[11px] text-ink-400 inline-flex items-center gap-1 whitespace-nowrap ml-auto">
           <Clock class="w-3 h-3" />
-          {projectShareService.formatExpiry(share.expiresAt, now)}
+          {expiry}
         </span>
         <RemoveButton
           onClick={revoke}

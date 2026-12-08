@@ -1,4 +1,3 @@
-import { selfUpdateService } from "@/modules/server/services/selfUpdateService.ts";
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 import { Download, Loader, RotateCcw } from "@/core/ui/icons.tsx";
 import { UpdateRunCard } from "@/modules/server/ui/UpdateRunCard.tsx";
@@ -8,6 +7,7 @@ import type { ReleaseNotesController } from "@/modules/server/hooks/useReleaseNo
 
 export function UpdatesSettings({
   status,
+  updateTag,
   releaseNotes,
   loading,
   checking,
@@ -18,6 +18,7 @@ export function UpdatesSettings({
   onApply,
 }: {
   status: SelfUpdateStatus | null;
+  updateTag: string | null;
   releaseNotes: ReleaseNotesController;
   loading: boolean;
   checking: boolean;
@@ -39,7 +40,7 @@ export function UpdatesSettings({
   const lastCheck = status?.lastCheck ?? null;
   const runActive = run?.state === "running";
   const latestTag = lastCheck?.latestTag ?? "";
-  const updateAvailable = selfUpdateService.availableTag(status) !== null;
+  const updateAvailable = updateTag !== null;
   const updateKind = lastCheck?.updateKind ?? "infrastructure";
   const infrastructureUpdate = updateKind === "infrastructure";
 

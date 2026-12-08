@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { pushApi } from "@/modules/notifications/transport/http/pushApi.ts";
-import { pushSubscriptionApi } from "@/modules/notifications/transport/pushSubscriptionApi.ts";
+import { pushService } from "@/modules/notifications/services/pushService.ts";
+import { pushSubscriptionService } from "@/modules/notifications/services/pushSubscriptionService.ts";
 import type { PushDeviceState } from "@/modules/notifications/transport/pushDeviceRegistration.ts";
 import type { PushBlocker, PushStatus } from "@/modules/notifications/models/push.ts";
 import { messageOf } from "@/core/errors/messageOf.ts";
@@ -28,10 +28,10 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
 
   const refresh = useCallback(async () => {
     try {
-      const config = await pushApi.config();
+      const config = await pushService.config();
       setPublicKey(config.publicKey);
 
-      const reason = pushSubscriptionApi.blocker(config.enabled);
+      const reason = pushSubscriptionService.blocker(config.enabled);
       setBlocker(reason);
       if (reason) {
         setStatus("blocked");
@@ -41,7 +41,7 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
       // second device, or a subscription the browser dropped — so trust the
       // browser for what *this* device receives. A registration this account
       // asked for is restored here rather than reported as off.
-      setStatus(statusOf(await pushSubscriptionApi.ensureRegistered(account, config.publicKey)));
+      setStatus(statusOf(await pushSubscriptionService.ensureRegistered(account, config.publicKey)));
     } catch (cause) {
       setStatus("blocked");
       setError(messageOf(cause, String(cause)));
@@ -58,7 +58,7 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
     setError(null);
     setNotice(null);
     try {
-      await pushSubscriptionApi.enable(account, publicKey);
+      await pushSubscriptionService.enable(account, publicKey);
       setStatus("on");
       setNotice("This device will now receive notifications.");
     } catch (cause) {
@@ -75,7 +75,7 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
     setError(null);
     setNotice(null);
     try {
-      await pushSubscriptionApi.disable(account);
+      await pushSubscriptionService.disable(account);
       setStatus("off");
     } catch (cause) {
       setError(messageOf(cause, String(cause)));
@@ -89,7 +89,7 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
     setError(null);
     setNotice(null);
     try {
-      await pushApi.test();
+      await pushService.test();
       setNotice("Test sent. It should arrive in a few seconds.");
     } catch (cause) {
       setError(messageOf(cause, String(cause)));

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { RbacAccountTarget, RbacScopeKind } from "@/modules/rbac/models/rbac.ts";
-import { usePermissionLookup } from "@/modules/rbac/state/memory/PermissionLookupContext.ts";
+import { usePermissionLookup } from "@/modules/rbac/hooks/usePermissionLookup.ts";
 
 export function usePermissionAccountTargets(kind: RbacScopeKind): RbacAccountTarget[] {
   const lookup = usePermissionLookup();

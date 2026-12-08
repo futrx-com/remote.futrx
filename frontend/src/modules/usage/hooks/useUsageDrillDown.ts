@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { usageApi } from "@/modules/usage/transport/http/usageApi.ts";
+import { usageService } from "@/modules/usage/services/usageService.ts";
 import { USAGE_RECORD_PAGE_LIMIT } from "@/core/constants/api.ts";
 import type { UsageDrillDown, UsageRange } from "@/modules/usage/models/usage.ts";
 
@@ -25,7 +25,7 @@ export function useUsageDrillDown(range: UsageRange) {
         hasMore: false,
       }));
       try {
-        const page = await usageApi.records({
+        const page = await usageService.records({
           from: range.from,
           to: range.to,
           projectId: projectId || undefined,

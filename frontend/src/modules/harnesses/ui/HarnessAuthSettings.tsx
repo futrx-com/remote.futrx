@@ -1,9 +1,9 @@
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { AgentAuthAccountsSnapshot, AgentAuthProvider } from "@/modules/auth/models/auth.ts";
-import { harnessAuthRegistryService } from "@/modules/harnesses/services/harnessAuthRegistryService.ts";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
-import { useConfirm } from "@/core/state/memory/ConfirmContext.ts";
+import { harnessAuthRegistryService } from "@/modules/harnesses/utils/harnessAuthRegistryService.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { Check, ExternalLink, Key, Loader, Plus, Trash, Users } from "@/core/ui/icons.tsx";
 
 export function HarnessAuthSettingsList({ gateOnly = false }: { gateOnly?: boolean }) {

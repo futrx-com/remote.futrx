@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { DirtyWorkingTreeError, type GitHistoryCommit, type GitHistoryRepo } from "@/modules/chat/models/history.ts";
-import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
+import { useChatHistoryRequests } from "@/modules/chat/hooks/useChatHistoryRequests.ts";
 import { Check, Clock, Loader, RotateCcw } from "@/core/ui/icons.tsx";
 import { DiffView } from "@/modules/chat/ui/history/DiffView.tsx";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";
@@ -16,6 +16,7 @@ export function HistoryDrawer({
   open: boolean;
   onClose: () => void;
 }) {
+  const historyRequests = useChatHistoryRequests();
   const [repos, setRepos] = useState<GitHistoryRepo[]>([]);
   const [selectedRepoId, setSelectedRepoId] = useState("");
   const [commits, setCommits] = useState<GitHistoryCommit[]>([]);
@@ -55,7 +56,7 @@ export function HistoryDrawer({
     setReposLoading(true);
     setError(null);
     try {
-      const response = await chatApi.fetchHistoryRepos(chatId);
+      const response = await historyRequests.fetchHistoryRepos(chatId);
       const nextRepos = response.repos || [];
       const nextRepoId = nextRepos.some((repo) => repo.id === selectedRepoId)
         ? selectedRepoId
@@ -84,7 +85,7 @@ export function HistoryDrawer({
     setCommitsLoading(true);
     setError(null);
     try {
-      const response = await chatApi.fetchHistoryCommits(chatId, repoId, 100);
+      const response = await historyRequests.fetchHistoryCommits(chatId, repoId, 100);
       const nextCommits = response.commits || [];
       const nextSha = nextCommits.some((commit) => commit.sha === selectedSha)
         ? selectedSha
@@ -110,7 +111,7 @@ export function HistoryDrawer({
     setDiffLoading(true);
     setError(null);
     try {
-      const response = await chatApi.fetchHistoryDiff(chatId, repoId, sha);
+      const response = await historyRequests.fetchHistoryDiff(chatId, repoId, sha);
       setDiff(response.diff || "");
       if (response.truncated) setCheckoutMessage("Diff truncated at 768 KB.");
     } catch (err) {
@@ -165,7 +166,7 @@ export function HistoryDrawer({
     setError(null);
     setCheckoutMessage(null);
     try {
-      const response = await chatApi.historyCheckout(chatId, selectedRepo.id, selectedCommit.sha, message);
+      const response = await historyRequests.historyCheckout(chatId, selectedRepo.id, selectedCommit.sha, message);
       setRepos((items) => items.map((repo) => (repo.id === response.repo.id ? response.repo : repo)));
       setCheckpointOpen(false);
       setCheckpointFiles([]);

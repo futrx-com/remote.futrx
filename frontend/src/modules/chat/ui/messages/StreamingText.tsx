@@ -1,7 +1,7 @@
 import { useMemo } from "preact/hooks";
 import { useStreamingTextState } from "@/modules/chat/hooks/useStreamingTextState.ts";
 import { MarkdownBlocks } from "@/modules/chat/ui/markdown/Markdown.tsx";
-import { parseMarkdown } from "@/modules/chat/services/blockParser.ts";
+import { parseMarkdown } from "@/modules/chat/utils/blockParser.ts";
 import { BlockStreamingText } from "@/modules/chat/ui/messages/BlockStreamingText.tsx";
 import { TokenStreamingText } from "@/modules/chat/ui/messages/TokenStreamingText.tsx";
 

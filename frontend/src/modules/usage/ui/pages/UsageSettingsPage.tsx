@@ -1,12 +1,13 @@
 import { useCallback, useState } from "preact/hooks";
-import { usageApi } from "@/modules/usage/transport/http/usageApi.ts";
+import { useUsageRebuild } from "@/modules/usage/hooks/useUsageRebuild.ts";
 import { plural } from "@/core/utils/plural.ts";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useUsageDashboard } from "@/modules/usage/hooks/useUsageDashboard.ts";
 import { UsageSettings } from "@/modules/usage/ui/UsageSettings.tsx";
 
 /** `/settings/usage` (administrators only) */
 export function UsageSettingsPage() {
+  const rebuildUsage = useUsageRebuild();
   const { auth } = useAuthContext();
   const usageDashboard = useUsageDashboard(auth.isAdmin);
   const [rebuilding, setRebuilding] = useState(false);
@@ -16,7 +17,7 @@ export function UsageSettingsPage() {
     setRebuilding(true);
     setRebuildMessage(null);
     try {
-      const result = await usageApi.rebuild();
+      const result = await rebuildUsage();
       setRebuildMessage(
         `Rebuilt ${result.records} ${plural(result.records, "record")} from ${result.chats} ${plural(result.chats, "chat")}.`
       );

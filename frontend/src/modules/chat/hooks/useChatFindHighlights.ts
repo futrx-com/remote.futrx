@@ -1,3 +1,4 @@
+import { foldCachedText } from "@/core/state/memory/textFoldCache.ts";
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { ConversationSearchHit } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
@@ -58,7 +59,8 @@ export function useChatFindHighlights({
     const ranges = domTextSearchService.findRanges(
       contentRef.current,
       query,
-      CHAT_FIND_SKIP_SELECTOR
+      CHAT_FIND_SKIP_SELECTOR,
+      foldCachedText,
     );
     if (ranges.length === 0) {
       chatFindHighlightService.clear();
@@ -83,7 +85,7 @@ export function useChatFindHighlights({
       const content = contentRef.current;
       const block = content && blockAt(content, hit.t);
       if (!content || !block) continue;
-      const all = domTextSearchService.findRanges(content, query, CHAT_FIND_SKIP_SELECTOR);
+      const all = domTextSearchService.findRanges(content, query, CHAT_FIND_SKIP_SELECTOR, foldCachedText);
       const inBlock = all.find((range) => block.contains(range.startContainer)) ?? null;
       currentRangeRef.current = inBlock;
       chatFindHighlightService.show(all, inBlock);

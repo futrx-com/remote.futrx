@@ -1,5 +1,5 @@
-import { useEffect } from "preact/hooks";
-import { extensionHost } from "@/modules/extensions/services/extensionHost.ts";
+import { useCallback, useEffect } from "preact/hooks";
+import { extensionHost } from "@/modules/extensions/state/memory/extensionHost.ts";
 
 /**
  * Binds the extension host to the signed-in session: it syncs while watched
@@ -7,4 +7,9 @@ import { extensionHost } from "@/modules/extensions/services/extensionHost.ts";
  */
 export function useExtensions(enabled: boolean): void {
   useEffect(() => (enabled ? extensionHost.watch() : undefined), [enabled]);
+}
+
+/** Refresh installed contributions after an application operation settles. */
+export function useSyncExtensions(): () => Promise<void> {
+  return useCallback(() => extensionHost.sync(), []);
 }

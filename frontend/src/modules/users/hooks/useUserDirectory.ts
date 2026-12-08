@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { userApi } from "@/modules/users/transport/http/userApi.ts";
+import { userService } from "@/modules/users/services/userService.ts";
 import type { User, UserRole } from "@/modules/users/models/user.ts";
 
 export interface UserDirectory {
@@ -20,7 +20,7 @@ export function useUserDirectory(enabled: boolean): UserDirectory {
     setLoading(true);
     setError(null);
     try {
-      setUsers(await userApi.list());
+      setUsers(await userService.list());
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -33,7 +33,7 @@ export function useUserDirectory(enabled: boolean): UserDirectory {
   }, [enabled, load]);
 
   async function add(email: string, role: UserRole): Promise<void> {
-    const created = await userApi.add({ email, role });
+    const created = await userService.add({ email, role });
     setUsers((current) => {
       const next = current ? [...current] : [];
       next.push(created);
@@ -43,12 +43,12 @@ export function useUserDirectory(enabled: boolean): UserDirectory {
   }
 
   async function remove(email: string): Promise<void> {
-    await userApi.remove(email);
+    await userService.remove(email);
     setUsers((current) => current?.filter((user) => user.email !== email) ?? []);
   }
 
   async function setRole(email: string, role: UserRole): Promise<void> {
-    const updated = await userApi.setRole(email, role);
+    const updated = await userService.setRole(email, role);
     setUsers((current) =>
       current?.map((user) =>
         user.email === email ? { ...user, role: updated.role } : user

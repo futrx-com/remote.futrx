@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { selfUpdateApi } from "@/modules/server/transport/http/selfUpdateApi.ts";
+import { selfUpdateRequestService } from "@/modules/server/services/selfUpdateRequestService.ts";
 import { SELF_UPDATE_CHECK_INTERVAL_MS, SELF_UPDATE_RUNNING_POLL_INTERVAL_MS } from "@/modules/server/constants/server.ts";
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 import { selfUpdateService } from "@/modules/server/services/selfUpdateService.ts";
@@ -40,7 +40,7 @@ export function useSelfUpdate(enabled: boolean) {
     lastAttempt.current = Date.now();
     setChecking(true);
     try {
-      const next = await selfUpdateApi.check();
+      const next = await selfUpdateRequestService.check();
       if (currentSession !== session.current) return;
       setStatus(next);
       setError(null);
@@ -60,7 +60,7 @@ export function useSelfUpdate(enabled: boolean) {
     requestInFlight.current = true;
     setApplying(true);
     try {
-      const next = await selfUpdateApi.apply(tag);
+      const next = await selfUpdateRequestService.apply(tag);
       if (currentSession !== session.current) return;
       setStatus(next);
       setError(null);
@@ -82,7 +82,7 @@ export function useSelfUpdate(enabled: boolean) {
     void (async () => {
       let shouldCheck = false;
       try {
-        const next = await selfUpdateApi.status();
+        const next = await selfUpdateRequestService.status();
         if (cancelled) return;
         setStatus(next);
         setError(null);
@@ -137,7 +137,7 @@ export function useSelfUpdate(enabled: boolean) {
       requestInFlight.current = true;
       void (async () => {
         try {
-          const next = await selfUpdateApi.status();
+          const next = await selfUpdateRequestService.status();
           if (currentSession !== session.current) return;
           setStatus(next);
           setRestarting(false);
@@ -152,7 +152,7 @@ export function useSelfUpdate(enabled: boolean) {
     return () => window.clearInterval(interval);
   }, [enabled, running]);
 
-  return { status, loading, checking, applying, restarting, error, check, apply };
+  return { status, updateTag: selfUpdateService.availableTag(status), loading, checking, applying, restarting, error, check, apply };
 }
 
 export type SelfUpdateController = ReturnType<typeof useSelfUpdate>;

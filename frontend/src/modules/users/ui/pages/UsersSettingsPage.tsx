@@ -1,7 +1,5 @@
-import { useState } from "preact/hooks";
-import { createPermissionAdministration } from "@/modules/permissions/services/permissions.ts";
 import { PLATFORM_SCOPE } from "@/modules/users/constants/user-roles.ts";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { usePermissionAdministration } from "@/modules/permissions/hooks/usePermissionAdministration.ts";
 import { useUserDirectory } from "@/modules/users/hooks/useUserDirectory.ts";
 import { UsersPanel } from "@/modules/users/ui/UsersPanel.tsx";
@@ -11,8 +9,7 @@ import { GoogleOAuthSettings } from "@/modules/auth/ui/GoogleOAuthSettings.tsx";
 export function UsersSettingsPage() {
   const { auth } = useAuthContext();
   const userDirectory = useUserDirectory(auth.isAdmin);
-  const [administration] = useState(createPermissionAdministration);
-  const permissions = usePermissionAdministration(auth.isAdmin, administration);
+  const permissions = usePermissionAdministration(auth.isAdmin);
 
   return (
     <div class="space-y-4">

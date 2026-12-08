@@ -3,7 +3,7 @@ import {
   SANDBOX_POLICY_OPTIONS,
 } from "@/modules/chat/constants/chat.ts";
 import { Activity, Cpu, Lock, MessageSquare, ShieldCheck } from "@/core/ui/icons.tsx";
-import type { HarnessCapabilityOption } from "@/modules/harnesses/models/harnessCapabilities.ts";
+import type { HarnessCapabilityOption } from "@/core/models/harnessCapabilities.ts";
 import { ComposerOptionDropdown } from "@/modules/chat/ui/composer/ComposerOptionDropdown.tsx";
 import type { ComposerPreferenceActions, ComposerPreferences } from "@/modules/chat/services/composerPreferences.ts";
 

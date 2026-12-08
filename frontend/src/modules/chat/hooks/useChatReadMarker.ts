@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { ChatStatus } from "@/modules/chat/models/chat.ts";
-import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
+import { chatService } from "@/modules/chat/services/chatService.ts";
 import { isPushPageFocused } from "@/modules/notifications/services/pushPageFocus.ts";
 
 export function useChatReadMarker({
@@ -21,7 +21,7 @@ export function useChatReadMarker({
       const key = `${chatId}:${eventCount}`;
       if (readMarkerRef.current === key) return;
       readMarkerRef.current = key;
-      void chatApi.markRead(chatId).catch(() => {
+      void chatService.markRead(chatId).catch(() => {
         // A failed request should be retried when the tab regains focus.
         if (readMarkerRef.current === key) readMarkerRef.current = "";
       });

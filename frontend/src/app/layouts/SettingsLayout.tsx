@@ -2,8 +2,8 @@ import type { VNode } from "preact";
 import { useLayoutEffect } from "preact/hooks";
 import { Router } from "preact-iso";
 import type { SettingsTab } from "@/modules/workspace/models/workspace.ts";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
-import { useWorkspaceContext } from "@/modules/workspace/state/memory/WorkspaceContext.tsx";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { ChevronLeft, Menu } from "@/core/ui/icons.tsx";
 import { SETTINGS_TABS } from "@/app/routes.ts";
 

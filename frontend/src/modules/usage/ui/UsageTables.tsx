@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import type { UsageGroup, UsageGroupBy, UsageRecord } from "@/modules/usage/models/usage.ts";
-import { usageFormatService } from "@/modules/usage/services/usageFormatService.ts";
+import { usageFormatService } from "@/modules/usage/utils/usageFormatService.ts";
 import { ChevronRight, Loader, X } from "@/core/ui/icons.tsx";
 import { formatUtcDateTime } from "@/core/utils/dateTime.ts";
 import { plural } from "@/core/utils/plural.ts";

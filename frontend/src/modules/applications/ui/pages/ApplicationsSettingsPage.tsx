@@ -1,5 +1,5 @@
-import { extensionHost } from "@/modules/extensions/services/extensionHost.ts";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
+import { useSyncExtensions } from "@/modules/extensions/hooks/useExtensions.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useGlobalApplications } from "@/modules/applications/hooks/useApplications.ts";
 import { ApplicationsSection } from "@/modules/applications/ui/ApplicationsSection.tsx";
 import { SettingsNotice } from "@/core/ui/SettingsNotice.tsx";
@@ -7,10 +7,11 @@ import { SettingsNotice } from "@/core/ui/SettingsNotice.tsx";
 /** `/settings/applications` */
 export function ApplicationsSettingsPage() {
   const { auth } = useAuthContext();
+  const syncExtensions = useSyncExtensions();
   const applications = useGlobalApplications({
     enabled: auth.isAdmin,
     managesPackages: auth.isAdmin,
-    onApplicationsSettled: extensionHost.sync,
+    onApplicationsSettled: syncExtensions,
   });
 
   if (!auth.isAdmin) {

@@ -1,5 +1,5 @@
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
-import { useSelfUpdateContext } from "@/modules/server/state/memory/SelfUpdateContext.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useSelfUpdateContext } from "@/modules/server/hooks/useSelfUpdateContext.ts";
 import { useReleaseNotes } from "@/modules/server/hooks/useReleaseNotes.ts";
 import { UpdatesSettings } from "@/modules/server/ui/UpdatesSettings.tsx";
 import { SettingsNotice } from "@/core/ui/SettingsNotice.tsx";
@@ -20,6 +20,7 @@ export function UpdatesSettingsPage() {
     <UpdatesSettings
       releaseNotes={releaseNotes}
       status={selfUpdate.status}
+      updateTag={selfUpdate.updateTag}
       loading={selfUpdate.loading}
       checking={selfUpdate.checking}
       applying={selfUpdate.applying}

@@ -4,7 +4,8 @@ import type {
   ChatEventPage,
   TranscriptContentPage,
 } from "@/modules/chat/models/chat.ts";
-import type { MatchSpan } from "@/core/models/textMatch.ts";
+import type { ChatSearchHit, ConversationSearchHit } from "@/core/models/conversationSearch.ts";
+export type { ChatSearchHit, ConversationSearchHit } from "@/core/models/conversationSearch.ts";
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
 import type { WorkspaceSearchSelection } from "@/modules/workspace/transport/http/workspaceSearchApi.ts";
 import { CHAT_SEARCH_PAGE_LIMIT } from "@/core/constants/api.ts";
@@ -86,27 +87,6 @@ export async function fetchFullTranscriptContent(
     }
     after = page.nextAfter;
   }
-}
-
-export interface ConversationSearchHit {
-  turnId: string;
-  itemId: string;
-  startSeq: number;
-  endSeq: number;
-  /** Type of the matching event: "user", "assistant_text", "thinking",
-   *  "tool_use_end" and so on. */
-  kind: string;
-  /** When the matching event was recorded, in Unix milliseconds. */
-  t: number;
-  /** Plain-text excerpt, with Markdown syntax already removed. */
-  text: string;
-  /** Matched words in `text`, as UTF-16 offsets. */
-  highlights: MatchSpan[];
-}
-
-/** A message match from a search across chats. */
-export interface ChatSearchHit extends ConversationSearchHit {
-  chatId: string;
 }
 
 /** Messages across every chat the caller can read, newest first. Pass the

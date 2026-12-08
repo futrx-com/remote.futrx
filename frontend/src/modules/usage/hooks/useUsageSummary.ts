@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { usageApi } from "@/modules/usage/transport/http/usageApi.ts";
+import { usageService } from "@/modules/usage/services/usageService.ts";
 import type { UsageGroupBy, UsageRange, UsageSummary } from "@/modules/usage/models/usage.ts";
 
 /**
@@ -21,7 +21,7 @@ export function useUsageSummary(enabled: boolean, range: UsageRange) {
     if (hasSummary.current) setRefreshing(true);
     else setLoading(true);
     try {
-      const next = await usageApi.summary({ from: range.from, to: range.to, groupBy });
+      const next = await usageService.summary({ from: range.from, to: range.to, groupBy });
       hasSummary.current = true;
       setSummary(next);
       setError(null);

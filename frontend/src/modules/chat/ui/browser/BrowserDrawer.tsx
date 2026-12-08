@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PUBLIC_HOSTNAME } from "@/core/constants/runtime.ts";
 import type { BrowserElementCapture } from "@/modules/chat/models/browser.ts";
 import type { ContainerApp } from "@/modules/projects/models/project.ts";
-import { projectPreviewUrlService } from "@/modules/projects/services/projectPreviewUrlService.ts";
+import { projectPreviewUrlService } from "@/modules/projects/utils/projectPreviewUrlService.ts";
 import { useAgentBrowserSession } from "@/modules/chat/hooks/useAgentBrowserSession.ts";
 import { BrowserDrawerHeader } from "@/modules/chat/ui/browser/BrowserDrawerHeader.tsx";
 import { BrowserFrame } from "@/modules/chat/ui/browser/BrowserFrame.tsx";
 import { BrowserGuiView } from "@/modules/chat/ui/browser/BrowserGuiView.tsx";
 import { BrowserResizeHandle } from "@/modules/chat/ui/browser/BrowserResizeHandle.tsx";
-import { buildInspectorUrl } from "@/modules/chat/services/browserUrls.ts";
-import { clamp } from "@/modules/chat/services/clamp.ts";
-import { readBrowserDrawerWidth, writeBrowserDrawerWidth } from "@/modules/chat/state/persistent/drawerWidthStorage.ts";
+import { buildInspectorUrl } from "@/modules/chat/utils/browserUrls.ts";
+import { clamp } from "@/modules/chat/utils/clamp.ts";
+import { useBrowserDrawerWidth } from "@/modules/chat/hooks/useDrawerWidth.ts";
 
 const defaultBrowserWidth = 720;
 const minBrowserWidth = 360;
@@ -21,9 +21,9 @@ function clampWidth(width: number, maxWidth = maxBrowserWidth): number {
   return clamp(width, minBrowserWidth, maxWidth);
 }
 
-function readBrowserWidth(): number {
+function readBrowserWidth(readStored: () => string | null): number {
   if (typeof window === "undefined") return defaultBrowserWidth;
-  const stored = Number(readBrowserDrawerWidth());
+  const stored = Number(readStored());
   return Number.isFinite(stored) ? clampWidth(stored) : defaultBrowserWidth;
 }
 
@@ -53,7 +53,7 @@ export function BrowserDrawer({
   onClose: () => void;
 }) {
   const [reloadKey, setReloadKey] = useState(0);
-  const [browserWidth, setBrowserWidth] = useState(readBrowserWidth);
+  const [browserWidth, setBrowserWidth] = useBrowserDrawerWidth(readBrowserWidth);
   const [resizing, setResizing] = useState(false);
   const [inspectMode, setInspectMode] = useState(false);
   const [useInspectorFrame, setUseInspectorFrame] = useState(false);
@@ -79,10 +79,6 @@ export function BrowserDrawer({
     }
   }, [url]);
   const canLoad = !!url;
-
-  useEffect(() => {
-    writeBrowserDrawerWidth(browserWidth);
-  }, [browserWidth]);
 
   // Drawer closing or switching chats resets transient view modes.
   useEffect(() => {

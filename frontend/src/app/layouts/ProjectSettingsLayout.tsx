@@ -1,72 +1,17 @@
 import type { VNode } from "preact";
-import { useCallback, useMemo, useState } from "preact/hooks";
 import { Router } from "preact-iso";
-import { projectApi } from "@/modules/projects/transport/http/projectApi.ts";
 import type { ProjectSettingsTab } from "@/modules/workspace/models/workspace.ts";
-import { useConfirm } from "@/core/state/memory/ConfirmContext.ts";
-import { useWorkspaceContext } from "@/modules/workspace/state/memory/WorkspaceContext.tsx";
-import { useProjectContainersController } from "@/modules/projects/hooks/useProjectContainersController.ts";
+import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
 import { ChevronLeft, Loader, Menu, RotateCcw } from "@/core/ui/icons.tsx";
-import type { SecretDraft } from "@/modules/projects/ui/project-containers/ProjectSecretsSection.tsx";
-import {
-  ProjectSettingsContext,
-  type ProjectSettingsContextValue,
-} from "@/modules/projects/state/memory/ProjectSettingsContext.ts";
+import type { ProjectSettingsState } from "@/modules/projects/hooks/useProjectSettingsState.ts";
 import { PROJECT_SETTINGS_TABS } from "@/app/routes.ts";
 
 /** `/projects/:projectId/settings/*`: header and tab navigation around the active tab's page. */
-export function ProjectSettingsLayout({ children }: { children?: VNode[] }) {
+export function ProjectSettingsLayout({ state, children }: { state: ProjectSettingsState; children?: VNode[] }) {
   const workspace = useWorkspaceContext();
-  const confirm = useConfirm();
-  const activeTab = workspace.ui.projectSettingsTab;
+  const { project, controller, activeTab, selectTab, context } = state;
   const activeTabDetails = PROJECT_SETTINGS_TABS.find((tab) => tab.id === activeTab) ?? PROJECT_SETTINGS_TABS[0];
-  const controller = useProjectContainersController(workspace.projects, workspace.ui.settingsProjectId);
-  const project = controller.selectedProject;
-
-  const [secretDraft, setDraft] = useState<SecretDraft>({ key: "", value: "" });
-  const setSecretDraft = useCallback(
-    (patch: Partial<SecretDraft>) => setDraft((prev) => ({ ...prev, ...patch })),
-    []
-  );
-  const hasDraft = secretDraft.key.trim() !== "" || secretDraft.value !== "";
-
-  // Leaving Secrets with an unsaved draft asks first; the draft is kept either way.
-  const selectTab = useCallback(async (next: ProjectSettingsTab) => {
-    if (!project || next === activeTab) return;
-    if (activeTab === "secrets" && hasDraft) {
-      const ok = await confirm({
-        title: "Discard unsaved secret?",
-        message: `You have an unsaved draft for "${secretDraft.key || "(no key)"}". Switching tabs will keep the draft — it will be here when you return.`,
-        confirmLabel: "Switch anyway",
-        cancelLabel: "Stay on Secrets",
-        tone: "neutral",
-      });
-      if (!ok) return;
-    }
-    workspace.showProjectSettings(project.id, next);
-  }, [project, activeTab, hasDraft, secretDraft.key, confirm, workspace.showProjectSettings]);
-
-  // The server pushes the renamed project to every open sidebar.
-  const renameProject = useCallback(async (name: string) => {
-    if (!project) return;
-    await projectApi.update(project.id, { name });
-  }, [project]);
-
-  const deleteProject = useCallback(async () => {
-    if (!project) return;
-    await workspace.deleteProject(project.id);
-    workspace.showChat();
-  }, [project, workspace.deleteProject, workspace.showChat]);
-
-  const context = useMemo<ProjectSettingsContextValue | null>(() => project && {
-    project,
-    controller,
-    secretDraft,
-    setSecretDraft,
-    renameProject,
-    deleteProject,
-  }, [project, controller, secretDraft, setSecretDraft, renameProject, deleteProject]);
 
   return (
     <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -133,9 +78,7 @@ export function ProjectSettingsLayout({ children }: { children?: VNode[] }) {
             </header>
 
             {context ? (
-              <ProjectSettingsContext.Provider value={context}>
-                <Router>{children}</Router>
-              </ProjectSettingsContext.Provider>
+              <Router>{children}</Router>
             ) : (
               <EmptyState text="Select a project from the sidebar." />
             )}

@@ -1,6 +1,4 @@
-import { useState } from "preact/hooks";
-import { createAuditLog } from "@/modules/audit/services/audit.ts";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useAuditLog } from "@/modules/audit/hooks/useAuditLog.ts";
 import { AuditLogSettings } from "@/modules/audit/ui/AuditLogSettings.tsx";
 import { SettingsNotice } from "@/core/ui/SettingsNotice.tsx";
@@ -8,8 +6,7 @@ import { SettingsNotice } from "@/core/ui/SettingsNotice.tsx";
 /** `/settings/audit` */
 export function AuditSettingsPage() {
   const { auth } = useAuthContext();
-  const [dependencies] = useState(createAuditLog);
-  const auditLog = useAuditLog(auth.isAdmin, dependencies);
+  const auditLog = useAuditLog(auth.isAdmin);
 
   if (!auth.isAdmin) {
     return <SettingsNotice>The audit log is visible to server administrators only.</SettingsNotice>;

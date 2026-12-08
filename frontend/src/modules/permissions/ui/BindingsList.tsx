@@ -1,6 +1,6 @@
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { RbacBinding, RbacBindingInput, RbacBindingTarget, RbacDefinition, RbacRole } from "@/modules/rbac/models/rbac.ts";
-import { useConfirm } from "@/core/state/memory/ConfirmContext.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AddBindingForm } from "@/modules/permissions/ui/AddBindingForm.tsx";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
 import { PermissionBadge, PermissionsRow, ScopeBadge } from "@/modules/permissions/ui/PermissionsPrimitives.tsx";

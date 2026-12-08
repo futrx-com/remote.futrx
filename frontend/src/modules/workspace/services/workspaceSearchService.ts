@@ -24,7 +24,7 @@ import type {
   SortId,
 } from "@/modules/workspace/models/search.ts";
 import type { MatchSpan } from "@/core/models/textMatch.ts";
-import { textFoldService } from "@/core/services/textFoldService.ts";
+import { foldText } from "@/core/services/textFoldService.ts";
 import { textMatchService } from "@/core/services/textMatchService.ts";
 import { searchFilterService } from "@/modules/workspace/services/searchFilterService.ts";
 import { searchFacetService } from "@/modules/workspace/services/searchFacetService.ts";
@@ -87,7 +87,7 @@ class WorkspaceSearchService {
         chat,
         project,
         folded: SEARCH_FIELD_IDS.map((id) =>
-          textFoldService.fold(SEARCH_FIELDS[id].textOf(chat, project))
+          foldText(SEARCH_FIELDS[id].textOf(chat, project))
         ),
         unread: (chat.lastMessageAt || 0) > (chat.lastReadAt || 0),
       };

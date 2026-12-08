@@ -9,10 +9,6 @@
 // this file changes when a script or a spelling variant needs handling, the
 // matcher when ranking is tuned. Find-in-chat also folds without ever scoring.
 //
-// Leaf service: it knows about the language, never about chats or filters.
-
-import { FOLD_CACHE_LIMIT } from "@/core/constants/textMatch.ts";
-
 /**
  * One-to-one character equivalences that NFD cannot express, so a word matches
  * however the writer happened to spell it. Every entry maps a single code point
@@ -42,40 +38,22 @@ function buildCharEquivalents(): ReadonlyMap<string, string> {
 
 const CHAR_EQUIVALENTS = buildCharEquivalents();
 
-class TextFoldService {
-  readonly #cache = new Map<string, string>();
-
-  /**
-   * Lowercase, strip diacritics and settle script-specific spelling variants,
-   * leaving the string exactly as long as it arrived so span offsets stay
-   * aligned with the original text. Memoized, since a field is folded once at
-   * index time and then compared on every keystroke.
-   */
-  fold(value: string): string {
-    if (!value) return "";
-    const cached = this.#cache.get(value);
-    if (cached !== undefined) return cached;
-
-    let out = "";
-    for (const char of value) out += this.#foldChar(char);
-    // Bounded so a long session cannot grow the cache without limit.
-    if (this.#cache.size < FOLD_CACHE_LIMIT) this.#cache.set(value, out);
-    return out;
-  }
-
-  /**
-   * One character in, one character of the same length out -- the invariant the
-   * rest of the file rests on, in the one place it can be checked.
-   *
-   * NFD splits an accented char into base + combining marks, so taking the base
-   * strips the accent. Any transform that would change the length (lowercasing
-   * "İ" to "i̇", decomposing an astral char) is refused and the char stands.
-   */
-  #foldChar(char: string): string {
-    const base = char.toLowerCase().normalize("NFD")[0] ?? char;
-    const stripped = base.length === char.length ? base : char;
-    return CHAR_EQUIVALENTS.get(stripped) ?? stripped;
-  }
+export function foldText(value: string): string {
+  let folded = "";
+  for (const char of value) folded += foldChar(char);
+  return folded;
 }
 
-export const textFoldService = new TextFoldService();
+/**
+ * One character in, one character of the same length out -- the invariant the
+ * rest of the file rests on, in the one place it can be checked.
+ *
+ * NFD splits an accented char into base + combining marks, so taking the base
+ * strips the accent. Any transform that would change the length (lowercasing
+ * "İ" to "i̇", decomposing an astral char) is refused and the char stands.
+ */
+function foldChar(char: string): string {
+  const base = char.toLowerCase().normalize("NFD")[0] ?? char;
+  const stripped = base.length === char.length ? base : char;
+  return CHAR_EQUIVALENTS.get(stripped) ?? stripped;
+}

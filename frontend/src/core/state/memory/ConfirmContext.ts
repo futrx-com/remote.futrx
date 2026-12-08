@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
-import { useCallback, useContext, useRef, useState } from "preact/hooks";
+import { useCallback, useRef, useState } from "preact/hooks";
 
 export type ConfirmTone = "danger" | "neutral";
 
@@ -100,10 +100,4 @@ export function useConfirmController() {
   }
 
   return { confirm, options: request?.options ?? null, pending, error, cancel, accept };
-}
-
-export function useConfirm(): ConfirmFn {
-  const value = useContext(ConfirmContext);
-  if (!value) throw new Error("useConfirm must be used inside ConfirmProvider");
-  return value;
 }

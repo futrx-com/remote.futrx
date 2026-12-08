@@ -7,7 +7,7 @@ import {
   parseUnifiedDiff,
   type DiffFile,
   type DiffLine,
-} from "@/modules/chat/services/diffModel.ts";
+} from "@/modules/chat/utils/diffModel.ts";
 
 // Structured commit diff: one collapsible card per file with +/- counts, hunk
 // separators, dual line-number gutters, and colored add/remove rows.

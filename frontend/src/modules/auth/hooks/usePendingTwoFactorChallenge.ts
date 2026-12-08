@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { twoFactorApi } from "@/modules/auth/transport/http/authApi.ts";
+import { twoFactorService } from "@/modules/auth/services/authService.ts";
 
 interface PendingTwoFactorChallengeOptions {
   initiallyPending: boolean;
@@ -25,7 +25,7 @@ export function usePendingTwoFactorChallenge({
     setSubmitting(true);
     setError(null);
     try {
-      await twoFactorApi.verify(code.trim());
+      await twoFactorService.verify(code.trim());
       setPending(false);
       await onVerified();
     } catch (cause) {
@@ -40,7 +40,7 @@ export function usePendingTwoFactorChallenge({
     setError(null);
     setPending(false);
     try {
-      await twoFactorApi.cancel();
+      await twoFactorService.cancel();
     } catch {
       // Best-effort: the pending cookie also just expires on its own.
     }

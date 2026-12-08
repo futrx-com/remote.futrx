@@ -1,4 +1,4 @@
-import { usageChartService } from "@/modules/usage/services/usageChartService.ts";
+import { usageChartService } from "@/modules/usage/utils/usageChartService.ts";
 import type { UsageDayPoint } from "@/modules/usage/models/usage.ts";
 
 const VIEW_WIDTH = 720;

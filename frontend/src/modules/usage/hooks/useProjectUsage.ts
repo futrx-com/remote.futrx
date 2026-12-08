@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { usageApi } from "@/modules/usage/transport/http/usageApi.ts";
+import { usageService } from "@/modules/usage/services/usageService.ts";
 import type { UsageSummary } from "@/modules/usage/models/usage.ts";
-import { usageRangeService } from "@/modules/usage/services/usageRangeService.ts";
+import { usageRangeService } from "@/modules/usage/utils/usageRangeService.ts";
 
 export interface ProjectUsage {
   summary: UsageSummary | null;
@@ -29,7 +29,7 @@ export function useProjectUsage(projectId: string | undefined): ProjectUsage {
     setLoading(true);
     try {
       const range = usageRangeService.forPreset("month", Date.now());
-      setSummary(await usageApi.projectSummary(projectId, range.from, range.to));
+      setSummary(await usageService.projectSummary(projectId, range.from, range.to));
       setError(null);
     } catch (cause) {
       setError((cause as Error).message);

@@ -1,15 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
-import {
-  chatJumpRequestService,
-  type ChatJumpRequest,
-} from "@/modules/chat/services/chatJumpRequestService.ts";
+import { chatJumpRequestStore } from "@/core/state/memory/chatJumpRequestStore.ts";
 
 /** The pending request to open `chatId` at a message, kept current. */
-export function useChatJumpRequest(chatId: string): ChatJumpRequest | null {
-  const [request, setRequest] = useState(() => chatJumpRequestService.peek(chatId));
+export function useChatJumpRequest(chatId: string) {
+  const [request, setRequest] = useState(() => chatJumpRequestStore.getState().peek(chatId));
   useEffect(() => {
-    setRequest(chatJumpRequestService.peek(chatId));
-    return chatJumpRequestService.subscribe(() => setRequest(chatJumpRequestService.peek(chatId)));
+    setRequest(chatJumpRequestStore.getState().peek(chatId));
+    return chatJumpRequestStore.subscribe(() => setRequest(chatJumpRequestStore.getState().peek(chatId)));
   }, [chatId]);
-  return request;
+  return { request, take: chatJumpRequestStore.getState().take };
 }

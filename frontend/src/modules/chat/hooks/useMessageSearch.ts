@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
+import { chatService } from "@/modules/chat/services/chatService.ts";
 import type { ChatSearchHit } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
 import type { WorkspaceSearchSelection } from "@/modules/workspace/transport/http/workspaceSearchApi.ts";
 import { CHAT_SEARCH_PAGE_LIMIT } from "@/core/constants/api.ts";
@@ -41,7 +41,7 @@ export function useMessageSearch(query: string, selection: WorkspaceSearchSelect
     if (!request.query) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      chatApi.searchChats(request.query, undefined, request.selection).then((hits) => {
+      chatService.searchChats(request.query, undefined, request.selection).then((hits) => {
         if (!cancelled) setPage({ request, hits, hasMore: hits.length >= CHAT_SEARCH_PAGE_LIMIT, error: null });
       }).catch((error: Error) => {
         if (!cancelled) setPage({ request, hits: [], hasMore: false, error: error.message });
@@ -56,7 +56,7 @@ export function useMessageSearch(query: string, selection: WorkspaceSearchSelect
     if (!last) return;
     pendingPage.current = request;
     setPaging(request);
-    chatApi.searchChats(request.query, last, request.selection).then((hits) => {
+    chatService.searchChats(request.query, last, request.selection).then((hits) => {
       if (requestRef.current !== request) return;
       setPage({ request, hits: [...current.hits, ...hits], hasMore: hits.length >= CHAT_SEARCH_PAGE_LIMIT, error: null });
     }).catch((error: Error) => {

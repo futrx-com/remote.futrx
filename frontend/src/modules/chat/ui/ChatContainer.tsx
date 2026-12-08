@@ -9,19 +9,18 @@ import { MediaViewerOverlay } from "@/modules/chat/ui/files/MediaViewerOverlay.t
 import type { ChatComposerProps } from "@/modules/chat/ui/composer/ChatComposer.tsx";
 import { WorkspaceActions } from "@/modules/chat/ui/header/WorkspaceActions.tsx";
 import { HistoryDrawer } from "@/modules/chat/ui/history/HistoryDrawer.tsx";
-import { chatAttachmentService } from "@/modules/chat/services/chatAttachmentService.ts";
+import { chatAttachmentService } from "@/modules/chat/utils/chatAttachmentService.ts";
 import { useChat } from "@/modules/chat/hooks/useChat.ts";
 import { useChatBrowserController } from "@/modules/chat/hooks/useChatBrowserController.ts";
 import { useChatComposerController } from "@/modules/chat/hooks/useChatComposerController.ts";
 import { useChatDrawerController } from "@/modules/chat/hooks/useChatDrawerController.ts";
-import { extensionDrawerState } from "@/modules/chat/services/extensionDrawerState.ts";
+import { extensionDrawerState } from "@/modules/chat/utils/extensionDrawerState.ts";
 import { useExtensionDrawers } from "@/modules/extensions/hooks/useExtensionDrawers.ts";
 import { useChatFind } from "@/modules/chat/hooks/useChatFind.ts";
 import { useChatJumpRequest } from "@/modules/chat/hooks/useChatJumpRequest.ts";
-import { chatJumpRequestService } from "@/modules/chat/services/chatJumpRequestService.ts";
 import { useChatPreferences } from "@/modules/chat/hooks/useChatPreferences.ts";
 import { useAgentCapabilities } from "@/modules/chat/hooks/useAgentCapabilities.ts";
-import { streamingPresentationFor } from "@/modules/chat/services/streamingPresentation.ts";
+import { streamingPresentationFor } from "@/modules/chat/utils/streamingPresentation.ts";
 import { useChatReadMarker } from "@/modules/chat/hooks/useChatReadMarker.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import { useWorkspaceGitRepos } from "@/modules/chat/hooks/useWorkspaceGitRepos.ts";
@@ -137,12 +136,12 @@ export function ChatContainer({
 
   // A message search in the sidebar can open this chat at a message. Act on
   // it once the latest history has loaded, so the jump is not overwritten.
-  const jumpRequest = useChatJumpRequest(chat.id);
+  const { request: jumpRequest, take: takeJumpRequest } = useChatJumpRequest(chat.id);
   const { openAt } = find;
   useEffect(() => {
     if (!jumpRequest || status === "loading") return;
-    if (chatJumpRequestService.take(jumpRequest)) openAt(jumpRequest.query, jumpRequest.hit);
-  }, [jumpRequest, openAt, status]);
+    if (takeJumpRequest(jumpRequest)) openAt(jumpRequest.query, jumpRequest.hit);
+  }, [jumpRequest, takeJumpRequest, openAt, status]);
 
   useChatReadMarker({ chatId: chat.id, eventCount, status });
   // Escape cancels the reply being streamed, and is the weakest claim on the

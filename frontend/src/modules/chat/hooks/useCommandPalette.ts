@@ -1,3 +1,4 @@
+import { foldCachedText } from "@/core/state/memory/textFoldCache.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
@@ -20,7 +21,7 @@ export function useCommandPalette({
   const { skills, loading, error } = useAvailableSkills(provider, projectId);
   const [highlighted, setHighlighted] = useState(0);
   const items = useMemo(
-    () => commandPaletteState.filter(skills, query),
+    () => commandPaletteState.filter(skills, query, foldCachedText),
     [skills, query],
   );
   const itemsRef = useRef<RegisteredSkill[]>([]);
@@ -80,4 +81,8 @@ export function useCommandPalette({
     onChoose: choose,
     handleKeyDown,
   };
+}
+
+export function useCommandQuery(text: string): string | null {
+  return useMemo(() => commandPaletteState.query(text), [text]);
 }

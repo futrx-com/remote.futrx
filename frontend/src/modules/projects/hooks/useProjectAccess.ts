@@ -1,5 +1,5 @@
 import { useCallback, useState } from "preact/hooks";
-import { projectApi } from "@/modules/projects/transport/http/projectApi.ts";
+import { projectService } from "@/modules/projects/services/projectService.ts";
 import type {
   AccessRecord,
   ProjectDataLoadSignal,
@@ -17,7 +17,7 @@ export function useProjectAccess(project: ProjectMeta | null) {
       }
       setRecord((current) => ({ ...current, loading: true, error: undefined }));
       try {
-        const data = await projectApi.listAccess(project.id);
+        const data = await projectService.listAccess(project.id);
         if (signal?.cancelled) return;
         setRecord({ loading: false, data });
       } catch (error) {
@@ -31,7 +31,7 @@ export function useProjectAccess(project: ProjectMeta | null) {
   const add = useCallback(
     async (email: string) => {
       if (!project) return;
-      const { email: added } = await projectApi.addAccess(project.id, email);
+      const { email: added } = await projectService.addAccess(project.id, email);
       setRecord((current) => {
         const next = current.data ? [...current.data] : [];
         if (!next.includes(added)) next.push(added);
@@ -45,7 +45,7 @@ export function useProjectAccess(project: ProjectMeta | null) {
   const remove = useCallback(
     async (email: string) => {
       if (!project) return;
-      await projectApi.removeAccess(project.id, email);
+      await projectService.removeAccess(project.id, email);
       setRecord((current) => ({
         loading: false,
         data: current.data?.filter((member) => member !== email) ?? [],

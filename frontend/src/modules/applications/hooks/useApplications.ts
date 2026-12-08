@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { ApiError } from "@/core/transport/http/apiError.ts";
-import { applicationsApi } from "@/modules/applications/transport/http/applicationsApi.ts";
+import { ApiError } from "@/core/errors/apiError.ts";
+import { applicationsService } from "@/modules/applications/services/applicationsService.ts";
 import { API_RESPONSE_STATUS } from "@/core/constants/api.ts";
-import { projectApi } from "@/modules/projects/transport/http/projectApi.ts";
+import { projectService } from "@/modules/projects/services/projectService.ts";
 import type {
   AppCredentials,
   AppApplication,
@@ -159,7 +159,7 @@ function useApplicationsCore({
     if (!enabled) return;
     setCatalogLoading(true);
     try {
-      const data = await applicationsApi.catalog();
+      const data = await applicationsService.catalog();
       setCatalog(data ?? []);
     } catch {
       // Catalog failures surface via the empty grid; instance errors are shown.
@@ -171,7 +171,7 @@ function useApplicationsCore({
   const loadPackages = useCallback(async () => {
     if (!enabled || !managesPackages) return;
     try {
-      const data = await applicationsApi.packages();
+      const data = await applicationsService.packages();
       setPackages(data ?? []);
       setPackagesError(undefined);
     } catch (err) {
@@ -210,7 +210,7 @@ function useApplicationsCore({
   // removed one has to stop offering an install that would now fail.
   const uploadPackage = useCallback(
     async (file: File) => {
-      const uploaded = await applicationsApi.uploadPackage(file);
+      const uploaded = await applicationsService.uploadPackage(file);
       // Replacing a package at a new version re-runs the install script in
       // every container that already holds it, and rewrites each copy's
       // recorded version and status — the upload response lists exactly which.
@@ -224,7 +224,7 @@ function useApplicationsCore({
 
   const removePackage = useCallback(
     async (packageId: string, uninstallInstalled = false) => {
-      await applicationsApi.removePackage(packageId, uninstallInstalled);
+      await applicationsService.removePackage(packageId, uninstallInstalled);
       // A cascade uninstalls copies too, so the installed list is as stale as
       // the catalog afterwards.
       await Promise.all([loadCatalog(), loadPackages(), reload()]);
@@ -350,14 +350,14 @@ export function useGlobalApplications({
 }): ApplicationsController {
   const bindings = useMemo<Bindings>(
     () => ({
-      list: applicationsApi.listGlobal,
-      install: applicationsApi.install,
-      installations: applicationsApi.installations,
-      start: applicationsApi.start,
-      stop: applicationsApi.stop,
-      setPort: applicationsApi.setPort,
-      uninstall: applicationsApi.uninstall,
-      credentials: applicationsApi.credentials,
+      list: applicationsService.listGlobal,
+      install: applicationsService.install,
+      installations: applicationsService.installations,
+      start: applicationsService.start,
+      stop: applicationsService.stop,
+      setPort: applicationsService.setPort,
+      uninstall: applicationsService.uninstall,
+      credentials: applicationsService.credentials,
     }),
     []
   );
@@ -387,14 +387,14 @@ export function useProjectApplications({
     () =>
       id
         ? {
-            list: () => projectApi.listApplications(id),
-            install: (req) => projectApi.installApplication(id, req),
-            installations: () => projectApi.applicationInstallations(id),
-            start: (appId) => projectApi.startApplication(id, appId),
-            stop: (appId) => projectApi.stopApplication(id, appId),
-            setPort: (appId, port) => projectApi.setApplicationPort(id, appId, port),
-            uninstall: (appId) => projectApi.uninstallApplication(id, appId),
-            credentials: (appId) => projectApi.applicationCredentials(id, appId),
+            list: () => projectService.listApplications(id),
+            install: (req) => projectService.installApplication(id, req),
+            installations: () => projectService.applicationInstallations(id),
+            start: (appId) => projectService.startApplication(id, appId),
+            stop: (appId) => projectService.stopApplication(id, appId),
+            setPort: (appId, port) => projectService.setApplicationPort(id, appId, port),
+            uninstall: (appId) => projectService.uninstallApplication(id, appId),
+            credentials: (appId) => projectService.applicationCredentials(id, appId),
           }
         : null,
     [id]

@@ -1,11 +1,6 @@
 import { capitalize } from "@/core/utils/capitalize.ts";
-import type {
-  HarnessCapabilitiesCatalog,
-  CapabilityPreferenceCorrection,
-  CapabilityPreferenceSelection,
-  ComposerCapabilityState,
-  ComposerProviderOption,
-} from "@/modules/harnesses/models/harnessCapabilities.ts";
+import type { HarnessCapabilitiesCatalog } from "@/core/models/harnessCapabilities.ts";
+import type { CapabilityPreferenceCorrection, CapabilityPreferenceSelection, ComposerCapabilityState, ComposerProviderOption } from "@/modules/harnesses/models/harnessCapabilities.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 
 // Resolves the composer's view of what the selected agent can do: which

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { agentBrowserApi } from "@/modules/chat/transport/http/agentBrowserApi.ts";
+import { agentBrowserService } from "@/modules/chat/services/agentBrowserService.ts";
 import {
   AGENT_BROWSER_HEARTBEAT_INTERVAL_MS,
   AGENT_BROWSER_POLL_INTERVAL_MS,
@@ -65,7 +65,7 @@ export function useAgentBrowserSession({ projectId, enabled }: { projectId: stri
 
     async function pollStatus() {
       try {
-        const info = await agentBrowserApi.fetchAgentBrowserStatus(projectId);
+        const info = await agentBrowserService.fetchAgentBrowserStatus(projectId);
         if (!isCurrent()) return;
         if (applyInfo(info)) {
           pollTimer = window.setTimeout(pollStatus, AGENT_BROWSER_POLL_INTERVAL_MS);
@@ -79,7 +79,7 @@ export function useAgentBrowserSession({ projectId, enabled }: { projectId: stri
 
     async function heartbeatStatus() {
       try {
-        const info = await agentBrowserApi.fetchAgentBrowserStatus(projectId);
+        const info = await agentBrowserService.fetchAgentBrowserStatus(projectId);
         if (isCurrent()) applyInfo(info);
       } catch {
         // The fast start poll surfaces startup errors. Heartbeats should keep
@@ -87,7 +87,7 @@ export function useAgentBrowserSession({ projectId, enabled }: { projectId: stri
       }
     }
 
-    agentBrowserApi.startAgentBrowser(projectId)
+    agentBrowserService.startAgentBrowser(projectId)
       .then((info) => {
         if (!isCurrent()) return;
         if (applyInfo(info)) {
@@ -108,7 +108,7 @@ export function useAgentBrowserSession({ projectId, enabled }: { projectId: stri
       requestRef.current++;
       if (pollTimer !== undefined) window.clearTimeout(pollTimer);
       stopHeartbeat();
-      void agentBrowserApi.stopAgentBrowser(projectId, "view").catch(() => {});
+      void agentBrowserService.stopAgentBrowser(projectId, "view").catch(() => {});
     };
   }, [projectId, enabled, applyInfo, stopHeartbeat]);
 
@@ -119,7 +119,7 @@ export function useAgentBrowserSession({ projectId, enabled }: { projectId: stri
     setStatus("stopped");
     setGuiUrl("");
     setError(null);
-    agentBrowserApi.stopAgentBrowser(projectId)
+    agentBrowserService.stopAgentBrowser(projectId)
       .then(() => {
         if (!mountedRef.current || requestRef.current !== requestId) return;
         setGuiUrl("");

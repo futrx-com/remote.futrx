@@ -10,8 +10,8 @@ import type {
   ExtensionDrawerTarget,
 } from "@/modules/extensions/models/extension.ts";
 import { EXTENSION_DRAWER_WIDTH } from "@/modules/extensions/constants/extensions.ts";
-import { readExtensionDrawerWidth, writeExtensionDrawerWidth } from "@/modules/chat/state/persistent/drawerWidthStorage.ts";
-import { extensionDrawerState } from "@/modules/chat/services/extensionDrawerState.ts";
+import { useExtensionDrawerWidth } from "@/modules/chat/hooks/useDrawerWidth.ts";
+import { extensionDrawerState } from "@/modules/chat/utils/extensionDrawerState.ts";
 import { Loader } from "@/core/ui/icons.tsx";
 import { ExtensionDrawerResizeHandle } from "@/modules/chat/ui/extensions/ExtensionDrawerResizeHandle.tsx";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";
@@ -34,11 +34,7 @@ export function ExtensionDrawer({
   const [openedChatId, setOpenedChatId] = useState<string | null>(() => (open ? chatId : null));
   const [status, setStatus] = useState<ExtensionDrawerStatus | null>(null);
   const [actions, setActions] = useState<ExtensionDrawerAction[]>([]);
-  const [width, setWidth] = useState(() =>
-    extensionDrawerState.storedWidth(
-      readExtensionDrawerWidth(drawer.id),
-      drawer,
-    ));
+  const [width, setWidth] = useExtensionDrawerWidth(drawer.id, (stored) => extensionDrawerState.storedWidth(stored, drawer));
   const [resizing, setResizing] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -86,10 +82,6 @@ export function ExtensionDrawer({
       setActions([]);
     };
   }, [drawer, mounted, chatId, projectId, cwd]);
-
-  useEffect(() => {
-    writeExtensionDrawerWidth(drawer.id, width);
-  }, [drawer.id, width]);
 
   // Keep the pane within the container as the viewport changes, always leaving
   // room for the chat beside it.

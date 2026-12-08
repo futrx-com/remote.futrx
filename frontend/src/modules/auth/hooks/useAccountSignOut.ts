@@ -1,11 +1,11 @@
 import { useCallback } from "preact/hooks";
 
-import { pushSubscriptionApi } from "@/modules/notifications/transport/pushSubscriptionApi.ts";
+import { pushSubscriptionService } from "@/modules/notifications/services/pushSubscriptionService.ts";
 
 /** Revokes this browser's push endpoint before ending the current session. */
 export function useAccountSignOut(account: string): () => void {
   return useCallback(() => {
-    void pushSubscriptionApi
+    void pushSubscriptionService
       .prepareForLogout(account)
       .catch(() => {})
       .then(() => window.location.assign("/auth/logout"));

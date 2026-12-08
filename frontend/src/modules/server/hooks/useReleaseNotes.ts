@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { selfUpdateApi } from "@/modules/server/transport/http/selfUpdateApi.ts";
+import { selfUpdateRequestService } from "@/modules/server/services/selfUpdateRequestService.ts";
 import type { SelfUpdateReleaseNotes } from "@/modules/server/models/selfUpdate.ts";
 
 interface ReleaseNotesState {
@@ -18,7 +18,7 @@ export function useReleaseNotes(enabled: boolean, tag: string | undefined) {
     if (!enabled || !tag) return;
     let cancelled = false;
     setState({ tag, notes: null, loading: true, error: null });
-    void selfUpdateApi.releaseNotes(tag).then(
+    void selfUpdateRequestService.releaseNotes(tag).then(
       (notes) => {
         if (!cancelled) setState({ tag, notes, loading: false, error: null });
       },

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 
-import { announceUpload } from "@/modules/chat/services/attachmentClaimPolicy.ts";
-import type {
-  CompletedUpload,
-  UploadCompletedEvent,
-} from "@/modules/extensions/models/extension.ts";
-import { extensionEventService } from "@/modules/extensions/services/extensionEventService.ts";
+import { announceUpload as announceUploadWith } from "@/modules/chat/services/attachmentClaimPolicy.ts";
+import type { CompletedUpload, UploadCompletedEvent } from "@/core/models/extensionEvents.ts";
+import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
+
+const announceUpload = announceUploadWith.bind(
+  null,
+  (upload) => extensionEventService.emit("upload.completed", upload),
+);
 
 const UPLOAD: CompletedUpload = {
   chatId: "chat-1",

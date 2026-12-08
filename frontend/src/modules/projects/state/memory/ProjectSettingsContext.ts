@@ -1,5 +1,4 @@
 import { createContext } from "preact";
-import { useContext } from "preact/hooks";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { ProjectContainersController } from "@/modules/projects/hooks/useProjectContainersController.ts";
 import type { SecretDraft } from "@/modules/projects/ui/project-containers/ProjectSecretsSection.tsx";
@@ -16,9 +15,3 @@ export interface ProjectSettingsContextValue {
 }
 
 export const ProjectSettingsContext = createContext<ProjectSettingsContextValue | null>(null);
-
-export function useProjectSettings(): ProjectSettingsContextValue {
-  const value = useContext(ProjectSettingsContext);
-  if (!value) throw new Error("useProjectSettings must be used inside ProjectSettingsLayout");
-  return value;
-}

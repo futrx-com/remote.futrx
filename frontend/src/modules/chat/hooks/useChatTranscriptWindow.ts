@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRef, type StateUpdater } from "preact/hooks";
-import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
+import { chatService } from "@/modules/chat/services/chatService.ts";
 import { CHAT_JUMP_CONTEXT_TURNS, CHAT_TRANSCRIPT_TURN_PAGE_LIMIT } from "@/core/constants/api.ts";
 import type { ChatEvent, ChatRenderState } from "@/modules/chat/models/chat.ts";
 import { chatEventStateProjector } from "@/modules/chat/services/chatEventStateProjector.ts";
@@ -51,7 +51,7 @@ export function useChatTranscriptWindow({
     const generation = historyGenerationRef.current;
     setLoadingOlder(true);
     try {
-      const page = await chatApi.fetchTranscript(chatId, {
+      const page = await chatService.fetchTranscript(chatId, {
         limit: CHAT_TRANSCRIPT_TURN_PAGE_LIMIT,
         before: renderState.nextBefore,
       });
@@ -80,7 +80,7 @@ export function useChatTranscriptWindow({
     const generation = historyGenerationRef.current;
     setLoadingOlder(true);
     try {
-      const page = await chatApi.fetchTranscript(chatId, {
+      const page = await chatService.fetchTranscript(chatId, {
         limit: CHAT_JUMP_CONTEXT_TURNS * 2 + 1,
         anchor: seq,
         newer: CHAT_JUMP_CONTEXT_TURNS,
@@ -110,7 +110,7 @@ export function useChatTranscriptWindow({
     const latest = chatEventStateProjector.latestSequence(renderStateRef.current.events);
     setLoadingNewer(true);
     try {
-      const page = await chatApi.fetchTranscript(chatId, {
+      const page = await chatService.fetchTranscript(chatId, {
         limit: CHAT_TRANSCRIPT_TURN_PAGE_LIMIT,
         anchor: latest,
         newer: CHAT_TRANSCRIPT_TURN_PAGE_LIMIT,

@@ -13,7 +13,7 @@
 
 import { MATCH_TIER_SCORES } from "@/core/constants/textMatch.ts";
 import type { FieldMatch, MatchSpan } from "@/core/models/textMatch.ts";
-import { textFoldService } from "@/core/services/textFoldService.ts";
+import { foldText } from "@/core/services/textFoldService.ts";
 
 /**
  * What counts as part of a word, in any script: letters, digits and the
@@ -49,14 +49,14 @@ class TextMatchService {
    * the character itself, so the chunk is kept as a literal token. That is how
    * "→", "#" or "?!" become searchable instead of tokenizing to nothing.
    */
-  tokenize(value: string): string[] {
+  tokenize(value: string, fold = foldText): string[] {
     if (!value) return [];
     const withBoundaries = value
       .replace(CAMEL_BOUNDARY, "$1 $2")
       .replace(LETTER_DIGIT_BOUNDARY, "$1 $2");
 
     const tokens: string[] = [];
-    for (const chunk of textFoldService.fold(withBoundaries).split(/\s+/)) {
+    for (const chunk of fold(withBoundaries).split(/\s+/)) {
       if (!chunk) continue;
       const words = chunk.match(WORD_RUN);
       if (words) tokens.push(...words);

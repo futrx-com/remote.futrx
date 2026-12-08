@@ -1,10 +1,10 @@
 import type { ComponentChildren } from "preact";
-import { mediaViewerStore } from "@/modules/chat/state/memory/mediaViewerStore.ts";
-import { fileService } from "@/modules/chat/services/fileService.ts";
-import { internalPathOpenUrl, type WorkspaceLinkContext } from "@/modules/chat/services/workspaceLinkService.ts";
+import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
+import { fileService } from "@/core/utils/fileService.ts";
+import { internalPathOpenUrl, type WorkspaceLinkContext } from "@/modules/chat/utils/workspaceLinkService.ts";
 import { isChatMediaOpenUrl } from "@/core/constants/routes.ts";
-import { findImageSyntaxAt } from "@/modules/chat/services/extractImageSyntax.ts";
-import { hasLtrText, isRtlText, splitBidiSegments } from "@/modules/chat/services/bidi.ts";
+import { findImageSyntaxAt } from "@/modules/chat/utils/extractImageSyntax.ts";
+import { hasLtrText, isRtlText, splitBidiSegments } from "@/modules/chat/utils/bidi.ts";
 
 const urlPattern = /^https?:\/\/[^\s<]+/;
 
@@ -165,7 +165,7 @@ function renderImage(src: string, alt: string, rawSrc: string, key: string): Com
         type="button"
         onClick={(event) => {
           event.preventDefault();
-          mediaViewerStore.getState().open({ url: src, name: fileName, kind: mediaKind });
+          openMediaViewer({ url: src, name: fileName, kind: mediaKind });
         }}
         class="my-1 inline-flex max-w-full overflow-hidden rounded-lg border border-line bg-surface hover:ring-2 hover:ring-accent-blue/55 transition-shadow"
         title={rawSrc}
@@ -276,7 +276,7 @@ function maybeOpenMediaViewer(event: MouseEvent, href: string): void {
   const kind = name ? fileService.viewableMediaKind(name) : null;
   if (!name || !kind) return;
   event.preventDefault();
-  mediaViewerStore.getState().open({ url: href, name, kind });
+  openMediaViewer({ url: href, name, kind });
 }
 
 function mediaOpenFileName(href: string): string {

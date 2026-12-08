@@ -1,22 +1,16 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { useStore } from "zustand";
-import type { StoreApi } from "zustand/vanilla";
+import { createPermissionAdministration } from "@/modules/permissions/state/memory/permissionAdministration.ts";
 import type { PermissionAdministrationState } from "@/modules/rbac/models/rbac.ts";
 import type {
-  PermissionAdministrationCommands, PermissionAdministrationStateActions,
+  PermissionAdministrationCommands,
 } from "@/modules/permissions/models/permissions.ts";
 
 export interface PermissionsController
   extends PermissionAdministrationState, PermissionAdministrationCommands {}
 
-export function usePermissionAdministration(
-  enabled: boolean,
-  administration: {
-    store: StoreApi<PermissionAdministrationState & PermissionAdministrationStateActions>;
-    commands: PermissionAdministrationCommands;
-  },
-): PermissionsController {
-  const { store, commands } = administration;
+export function usePermissionAdministration(enabled: boolean): PermissionsController {
+  const [{ store, commands }] = useState(createPermissionAdministration);
   const loading = useStore(store, (state) => state.loading);
   const loaded = useStore(store, (state) => state.loaded);
   const definitions = useStore(store, (state) => state.definitions);

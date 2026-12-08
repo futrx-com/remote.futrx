@@ -6,7 +6,7 @@ import { ProviderAuthWaiting } from "@/modules/auth/ui/ProviderAuthWaiting.tsx";
 import { ProviderLoginScreen } from "@/modules/auth/ui/ProviderLoginScreen.tsx";
 import { LoadingScreen } from "@/core/ui/LoadingScreen.tsx";
 import { WorkspaceSkeleton } from "@/modules/workspace/ui/layout/WorkspaceSkeleton.tsx";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useAdminSetupPolling } from "@/modules/auth/hooks/useAdminSetupPolling.ts";
 import {
   expectsWorkspace,

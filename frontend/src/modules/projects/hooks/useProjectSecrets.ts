@@ -1,5 +1,5 @@
 import { useCallback, useState } from "preact/hooks";
-import { projectApi } from "@/modules/projects/transport/http/projectApi.ts";
+import { projectService } from "@/modules/projects/services/projectService.ts";
 import type {
   ProjectDataLoadSignal,
   ProjectMeta,
@@ -17,7 +17,7 @@ export function useProjectSecrets(project: ProjectMeta | null) {
       }
       setRecord((current) => ({ ...current, loading: true, error: undefined }));
       try {
-        const data = await projectApi.listSecrets(project.id);
+        const data = await projectService.listSecrets(project.id);
         if (signal?.cancelled) return;
         setRecord({ loading: false, data });
       } catch (error) {
@@ -31,7 +31,7 @@ export function useProjectSecrets(project: ProjectMeta | null) {
   const save = useCallback(
     async (key: string, value: string) => {
       if (!project) return;
-      const saved = await projectApi.setSecret(project.id, key, value);
+      const saved = await projectService.setSecret(project.id, key, value);
       setRecord((current) => {
         const list = current.data ? [...current.data] : [];
         const index = list.findIndex((secret) => secret.key === saved.key);
@@ -47,7 +47,7 @@ export function useProjectSecrets(project: ProjectMeta | null) {
   const remove = useCallback(
     async (key: string) => {
       if (!project) return;
-      await projectApi.deleteSecret(project.id, key);
+      await projectService.deleteSecret(project.id, key);
       setRecord((current) => ({
         loading: false,
         data: current.data?.filter((secret) => secret.key !== key) ?? [],

@@ -1,8 +1,8 @@
 import { USAGE_RANGE_PRESETS } from "@/modules/usage/constants/usage.ts";
 import type { UsageGroupBy } from "@/modules/usage/models/usage.ts";
 import type { UsageDashboard } from "@/modules/usage/hooks/useUsageDashboard.ts";
-import { usageFormatService } from "@/modules/usage/services/usageFormatService.ts";
-import { usageRangeService } from "@/modules/usage/services/usageRangeService.ts";
+import { usageFormatService } from "@/modules/usage/utils/usageFormatService.ts";
+import { usageRangeService } from "@/modules/usage/utils/usageRangeService.ts";
 import { AlertCircle, Loader, RotateCcw } from "@/core/ui/icons.tsx";
 import { PlanQuotaSection } from "@/modules/usage/ui/PlanQuotaSection.tsx";
 import { UsageBarChart } from "@/modules/usage/ui/UsageBarChart.tsx";

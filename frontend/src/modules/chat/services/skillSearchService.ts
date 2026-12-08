@@ -7,7 +7,7 @@
 // separators, word order within a field, and small typos stop mattering.
 
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
-import { textFoldService } from "@/core/services/textFoldService.ts";
+import { foldText } from "@/core/services/textFoldService.ts";
 import { textMatchService } from "@/core/services/textMatchService.ts";
 
 /**
@@ -28,16 +28,16 @@ class SkillSearchService {
    * Prefix hits win outright so a short query like "b" lists `/build` alone
    * rather than every skill with a "b" somewhere in its description.
    */
-  filter(skills: RegisteredSkill[], query: string | null): RegisteredSkill[] {
+  filter(skills: RegisteredSkill[], query: string | null, fold = foldText): RegisteredSkill[] {
     const raw = (query ?? "").trim();
     if (!raw) return skills;
-    const tokens = textMatchService.tokenize(raw);
+    const tokens = textMatchService.tokenize(raw, fold);
 
-    const prefixHits = skills.filter((skill) => this.#commandStartsWith(skill, raw, tokens));
+    const prefixHits = skills.filter((skill) => this.#commandStartsWith(skill, raw, tokens, fold));
     if (prefixHits.length > 0) return prefixHits;
 
     return skills
-      .map((skill) => ({ skill, score: this.#score(skill, tokens) }))
+      .map((skill) => ({ skill, score: this.#score(skill, tokens, fold) }))
       .filter((hit) => hit.score > 0)
       .sort((left, right) => right.score - left.score)
       .map((hit) => hit.skill);
@@ -53,12 +53,12 @@ class SkillSearchService {
    * query word but the last must equal the command's word in that position and
    * the last must begin it, so "ui ux" and "ui-u" both start `ui-ux-pro-max`.
    */
-  #commandStartsWith(skill: RegisteredSkill, raw: string, tokens: string[]): boolean {
+  #commandStartsWith(skill: RegisteredSkill, raw: string, tokens: string[], fold: typeof foldText): boolean {
     const command = this.#commandTerm(skill);
-    if (textFoldService.fold(command).startsWith(textFoldService.fold(raw))) return true;
+    if (fold(command).startsWith(fold(raw))) return true;
     if (tokens.length === 0) return false;
 
-    const words = textMatchService.tokenize(command);
+    const words = textMatchService.tokenize(command, fold);
     if (tokens.length > words.length) return false;
     const last = tokens.length - 1;
     for (let i = 0; i < last; i += 1) {
@@ -68,10 +68,10 @@ class SkillSearchService {
   }
 
   /** The best weighted field score, or 0 when no field matches every token. */
-  #score(skill: RegisteredSkill, tokens: string[]): number {
+  #score(skill: RegisteredSkill, tokens: string[], fold: typeof foldText): number {
     let best = 0;
     for (const field of Object.keys(FIELD_WEIGHTS) as SkillField[]) {
-      const hit = textMatchService.matchField(textFoldService.fold(this.#text(skill, field)), tokens);
+      const hit = textMatchService.matchField(fold(this.#text(skill, field)), tokens);
       if (hit) best = Math.max(best, hit.score * FIELD_WEIGHTS[field]);
     }
     return best;

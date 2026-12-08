@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { textFoldService } from "@/core/services/textFoldService.ts";
+import { foldCachedText } from "@/core/state/memory/textFoldCache.ts";
 import { textMatchService } from "@/core/services/textMatchService.ts";
 
 test("tokenizing splits separators and camelCase", () => {
@@ -28,23 +28,23 @@ test("a chunk that is only symbols is searched for literally", () => {
 });
 
 test("non-latin queries match, and extra words still narrow", () => {
-  const folded = textFoldService.fold("مراجعة الكود العربي");
+  const folded = foldCachedText("مراجعة الكود العربي");
   assert.ok(textMatchService.matchField(folded, textMatchService.tokenize("الكود")));
   assert.ok(textMatchService.matchField(folded, textMatchService.tokenize("مراجعة الكود")));
   assert.equal(textMatchService.matchField(folded, textMatchService.tokenize("قاعدة")), null);
 });
 
 test("a symbol query matches only fields carrying that symbol", () => {
-  const arrow = textFoldService.fold("Deploy → QA");
+  const arrow = foldCachedText("Deploy → QA");
   assert.ok(textMatchService.matchField(arrow, textMatchService.tokenize("→")));
   assert.equal(
-    textMatchService.matchField(textFoldService.fold("Deploy to QA"), textMatchService.tokenize("→")),
+    textMatchService.matchField(foldCachedText("Deploy to QA"), textMatchService.tokenize("→")),
     null
   );
 });
 
 test("all query tokens must match, so extra words narrow the results", () => {
-  const folded = textFoldService.fold("Caddy TLS on-demand ask");
+  const folded = foldCachedText("Caddy TLS on-demand ask");
   assert.ok(textMatchService.matchField(folded, ["caddy", "tls"]));
   assert.equal(textMatchService.matchField(folded, ["caddy", "postgres"]), null);
 });
@@ -53,7 +53,7 @@ test("all query tokens must match, so extra words narrow the results", () => {
 // through the contract it serves: a near miss matches, a different word does
 // not, and the typo scores below the direct hit it stands in for.
 test("bounded typo tolerance accepts near misses and rejects far ones", () => {
-  const folded = textFoldService.fold("Sidebar search rewrite");
+  const folded = foldCachedText("Sidebar search rewrite");
   const exact = textMatchService.matchField(folded, ["sidebar"]);
   const typo = textMatchService.matchField(folded, ["sidbar"]);
   assert.ok(exact);
@@ -64,7 +64,7 @@ test("bounded typo tolerance accepts near misses and rejects far ones", () => {
 
 test("letters in order match word starts, not letters scattered through words", () => {
   const match = (field: string, query: string) =>
-    textMatchService.matchField(textFoldService.fold(field), textMatchService.tokenize(query));
+    textMatchService.matchField(foldCachedText(field), textMatchService.tokenize(query));
   assert.ok(match("workspace sidebar state", "wss"), "acronym of word starts");
   assert.ok(match("workspace sidebar state", "wosist"), "runs that start at word starts");
   assert.equal(match("Postgres migration for user settings", "test"), null);

@@ -14,7 +14,7 @@
     "knip": "knip --production",
     "lint": "eslint src",
     "check:architecture": "node scripts/check-architecture.ts",
-    "new-module": "node scripts/new-module.mjs"
+    "new-module": "node scripts/new-module.ts"
   },
   "dependencies": {
     "mermaid": "^12.2.0",

@@ -1,6 +1,4 @@
-import type { RecoveryCodeFileFormat } from "@/modules/auth/services/recoveryCodeFileService.ts";
-import { recoveryCodeFileService } from "@/modules/auth/services/recoveryCodeFileService.ts";
-import { fileDownloadService } from "@/modules/auth/services/fileDownloadService.ts";
+import { useDownloadRecoveryCodes } from "@/modules/auth/hooks/useDownloadRecoveryCodes.ts";
 import { Download, FileText } from "@/core/ui/icons.tsx";
 
 export function TwoFactorRecoveryCodes({
@@ -10,12 +8,7 @@ export function TwoFactorRecoveryCodes({
   codes: string[];
   onDismiss: () => void;
 }) {
-  // The codes are shown exactly once, so the panel offers to save them. Both
-  // files are built from what is already on screen - nothing is re-fetched.
-  function download(format: RecoveryCodeFileFormat) {
-    const file = recoveryCodeFileService.build(codes, format, new Date());
-    fileDownloadService.save(file.content, file.filename, file.mimeType);
-  }
+  const download = useDownloadRecoveryCodes(codes);
 
   return (
     <div class="rounded-md border border-accent-yellow/30 bg-accent-yellow/[0.08] p-3 space-y-2">

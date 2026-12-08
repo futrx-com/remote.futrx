@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } 
 import { useLocation } from "preact-iso";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectSettingsTab, SettingsTab, WorkspaceUiState } from "@/modules/workspace/models/workspace.ts";
-import { workspaceSidebarService } from "@/modules/workspace/services/workspaceSidebarService.ts";
+import { workspaceSidebarService } from "@/modules/workspace/utils/workspaceSidebarService.ts";
 import {
   chatPath,
   projectSettingsPath,

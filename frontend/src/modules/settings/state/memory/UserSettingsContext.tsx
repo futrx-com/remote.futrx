@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
-import { useCallback, useContext, useEffect, useMemo, useState } from "preact/hooks";
-import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
+import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import {
   type AppearanceTheme,
   type ChatSettings,
@@ -11,7 +11,7 @@ import { settingsApi } from "@/modules/settings/transport/http/settingsApi.ts";
 import { DEFAULT_USER_SETTINGS } from "@/modules/settings/constants/settings.ts";
 import { appearanceThemeState } from "@/modules/settings/state/persistent/appearanceThemeState.ts";
 
-interface UserSettingsContextValue {
+export interface UserSettingsContextValue {
   settings: UserSettings;
   loading: boolean;
   saving: boolean;
@@ -24,7 +24,7 @@ interface UserSettingsContextValue {
   ) => Promise<void>;
 }
 
-const UserSettingsContext = createContext<UserSettingsContextValue | null>(null);
+export const UserSettingsContext = createContext<UserSettingsContextValue | null>(null);
 
 /**
  * The defaults, with appearance taken from what this browser last applied.
@@ -137,10 +137,4 @@ export function UserSettingsProvider({ children }: { children: ComponentChildren
       {children}
     </UserSettingsContext.Provider>
   );
-}
-
-export function useUserSettingsContext(): UserSettingsContextValue {
-  const value = useContext(UserSettingsContext);
-  if (!value) throw new Error("useUserSettingsContext must be used inside UserSettingsProvider");
-  return value;
 }

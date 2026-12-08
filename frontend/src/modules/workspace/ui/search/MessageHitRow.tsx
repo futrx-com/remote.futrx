@@ -1,6 +1,6 @@
 import type { ConversationSearchHit } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
-import { chatFindSenderService, type ChatFindSenderRole } from "@/modules/chat/services/chatFindSenderService.ts";
-import { searchExcerptService } from "@/modules/chat/services/searchExcerptService.ts";
+import { chatFindSenderService, type ChatFindSenderRole } from "@/modules/chat/utils/chatFindSenderService.ts";
+import { searchExcerptService } from "@/modules/chat/utils/searchExcerptService.ts";
 import { HighlightedText } from "@/core/ui/HighlightedText.tsx";
 import { AlertCircle, Bot, MessageSquare, Terminal } from "@/core/ui/icons.tsx";
 import { formatMonthDayTime } from "@/core/utils/dateTime.ts";

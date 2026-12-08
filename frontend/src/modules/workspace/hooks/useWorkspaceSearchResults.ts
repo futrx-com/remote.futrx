@@ -1,9 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import {
-  searchWorkspace,
-  type WorkspaceSearchOutcome,
-  type WorkspaceSearchRequest,
-} from "@/modules/workspace/transport/http/workspaceSearchApi.ts";
+import type { WorkspaceSearchOutcome, WorkspaceSearchRequest } from "@/modules/workspace/transport/http/workspaceSearchApi.ts";
+import { searchWorkspace } from "@/modules/workspace/services/workspaceSearchRequestService.ts";
 import { WORKSPACE_SEARCH_DEBOUNCE_MS } from "@/modules/workspace/constants/search.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";

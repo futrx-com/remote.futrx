@@ -1,6 +1,6 @@
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { RbacAssignment, RbacAssignmentInput, RbacAssignmentTarget, RbacDefinition } from "@/modules/rbac/models/rbac.ts";
-import { useConfirm } from "@/core/state/memory/ConfirmContext.ts";
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AddAssignmentForm } from "@/modules/permissions/ui/AddAssignmentForm.tsx";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
 import { EffectBadge, PermissionsRow, ScopeBadge } from "@/modules/permissions/ui/PermissionsPrimitives.tsx";

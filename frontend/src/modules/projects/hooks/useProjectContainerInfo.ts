@@ -1,5 +1,5 @@
 import { useCallback, useState } from "preact/hooks";
-import { projectApi } from "@/modules/projects/transport/http/projectApi.ts";
+import { projectService } from "@/modules/projects/services/projectService.ts";
 import type {
   ContainerLimits,
   ProjectContainerRecord,
@@ -18,7 +18,7 @@ export function useProjectContainerInfo(project: ProjectMeta | null) {
       }
       setRecord((current) => ({ ...current, loading: true, error: undefined }));
       try {
-        const data = await projectApi.fetchContainerInfo(project.id);
+        const data = await projectService.fetchContainerInfo(project.id);
         if (signal?.cancelled) return;
         setRecord({ loading: false, data, refreshedAt: Date.now() });
       } catch (error) {
@@ -35,31 +35,31 @@ export function useProjectContainerInfo(project: ProjectMeta | null) {
 
   const repairNetwork = useCallback(async () => {
     if (!project) return;
-    const data = await projectApi.repairNetwork(project.id);
+    const data = await projectService.repairNetwork(project.id);
     setRecord({ loading: false, data, refreshedAt: Date.now() });
   }, [project]);
 
   const setLimits = useCallback(async (limits: ContainerLimits) => {
     if (!project) return;
-    const data = await projectApi.setContainerLimits(project.id, limits);
+    const data = await projectService.setContainerLimits(project.id, limits);
     setRecord({ loading: false, data, refreshedAt: Date.now() });
   }, [project]);
 
   const start = useCallback(async () => {
     if (!project) return;
-    await projectApi.start(project.id);
+    await projectService.start(project.id);
     await load();
   }, [project, load]);
 
   const stop = useCallback(async () => {
     if (!project) return;
-    await projectApi.stop(project.id);
+    await projectService.stop(project.id);
     await load();
   }, [project, load]);
 
   const restart = useCallback(async () => {
     if (!project) return;
-    await projectApi.restart(project.id);
+    await projectService.restart(project.id);
     await load();
   }, [project, load]);
 

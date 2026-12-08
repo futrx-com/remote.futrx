@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { skillApi } from "@/modules/chat/transport/http/skillApi.ts";
+import { skillService } from "@/modules/chat/services/skillService.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 
@@ -12,7 +12,7 @@ export function useAvailableSkills(provider: ChatProvider, projectId?: string) {
     let cancelled = false;
     setError("");
     setLoading(true);
-    skillApi.list(provider, projectId)
+    skillService.list(provider, projectId)
       .then((items) => {
         if (!cancelled) setSkills(items);
       })

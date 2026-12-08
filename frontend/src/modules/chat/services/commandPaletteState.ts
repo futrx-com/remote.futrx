@@ -1,3 +1,4 @@
+import type { foldText } from "@/core/services/textFoldService.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import { skillSearchService } from "@/modules/chat/services/skillSearchService.ts";
 
@@ -9,8 +10,8 @@ class CommandPaletteState {
     return text.slice(1);
   }
 
-  filter(skills: RegisteredSkill[], query: string | null): RegisteredSkill[] {
-    return skillSearchService.filter(skills, query);
+  filter(skills: RegisteredSkill[], query: string | null, fold?: typeof foldText): RegisteredSkill[] {
+    return skillSearchService.filter(skills, query, fold);
   }
 
   actionForKey(key: string, itemCount: number): CommandPaletteKeyAction {

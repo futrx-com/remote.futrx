@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { serverInfoApi } from "@/modules/server/transport/http/serverInfoApi.ts";
+import { serverInfoService } from "@/modules/server/services/serverInfoService.ts";
 import { SERVER_INFO_REFRESH_INTERVAL_MS } from "@/modules/server/constants/server.ts";
 import type { ServerInfo } from "@/modules/server/models/serverInfo.ts";
 
@@ -17,7 +17,7 @@ export function useServerInfo(enabled: boolean) {
     if (currentInfo.current == null) setLoading(true);
     else setRefreshing(true);
     try {
-      const next = await serverInfoApi.fetch();
+      const next = await serverInfoService.fetch();
       currentInfo.current = next;
       setInfo(next);
       setError(null);

@@ -1,12 +1,12 @@
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
-import { useContext, useEffect, useMemo, useRef } from "preact/hooks";
-import { harnessCapabilityCatalogStore } from "@/modules/harnesses/state/memory/harnessCapabilityCatalogStore.ts";
-import { harnessAuthRegistryService } from "@/modules/harnesses/services/harnessAuthRegistryService.ts";
+import { useEffect, useMemo, useRef } from "preact/hooks";
+import { harnessCapabilityCatalogStore } from "@/core/state/memory/harnessCapabilityCatalogStore.ts";
+import { harnessAuthRegistryService } from "@/modules/harnesses/utils/harnessAuthRegistryService.ts";
 import { useHarnessAuthRegistry, type HarnessAuthRegistryState } from "@/modules/harnesses/hooks/useHarnessAuthRegistry.ts";
 import { useAuth, type AuthState } from "@/modules/auth/hooks/useAuth.ts";
 
-interface AuthContextValue {
+export interface AuthContextValue {
   auth: AuthState;
   agentAuth: HarnessAuthRegistryState;
   appAuthOk: boolean;
@@ -15,7 +15,7 @@ interface AuthContextValue {
   gateOpen: boolean;
 }
 
-const AuthContext = createContext<AuthContextValue | null>(null);
+export const AuthContext = createContext<AuthContextValue | null>(null);
 
 interface ProviderAuthMarker {
   userId: string;
@@ -84,10 +84,4 @@ export function AuthProvider({ children }: { children: ComponentChildren }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuthContext(): AuthContextValue {
-  const value = useContext(AuthContext);
-  if (!value) throw new Error("useAuthContext must be used inside AuthProvider");
-  return value;
 }

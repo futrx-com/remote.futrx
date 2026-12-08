@@ -1,4 +1,4 @@
-// Every module has the same layers (see scripts/new-module.mjs):
+// Every module has the same layers (see npm run new-module):
 //
 //   ui/                 markup and the component's own lifecycle effects
 //   hooks/              glue: the only way ui/ reaches state and services
@@ -8,6 +8,7 @@
 //   transport/          how services reach the backend (http/, socket/)
 //   models/             types and interfaces used only by this module
 //   constants/          every constant of this module
+//   utils/              stateless helpers and presentation formatting
 //   tests/              all tests, mirroring the folders above
 //   router.tsx          the pages this module mounts (combined in app/routes.ts)
 //
@@ -26,9 +27,9 @@ export const SOURCE_ROOT = fileURLToPath(new URL("../../src/", import.meta.url))
 export const BASELINE_PATH = fileURLToPath(new URL("./architecture-baseline.json", import.meta.url));
 const REQUIRED_LAYERS = [
   "ui", "hooks", "services", "state/memory", "state/persistent",
-  "transport/http", "transport/socket", "models", "constants", "tests",
+  "transport/http", "transport/socket", "models", "constants", "utils", "tests",
 ];
-const ALLOWED_TOP_LEVEL = new Set(["ui", "hooks", "services", "state", "transport", "models", "constants", "tests", "README.md", "router.tsx"]);
+const ALLOWED_TOP_LEVEL = new Set(["ui", "hooks", "services", "state", "transport", "models", "constants", "utils", "tests", "README.md", "router.tsx"]);
 const BROWSER_STORAGE = new Set(["localStorage", "sessionStorage", "indexedDB"]);
 
 interface Source {

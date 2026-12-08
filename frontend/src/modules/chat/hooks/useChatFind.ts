@@ -3,7 +3,7 @@ import type { RefObject } from "preact";
 import { CHAT_SEARCH_PAGE_LIMIT } from "@/core/constants/api.ts";
 import { shortcutService } from "@/core/utils/shortcutService.ts";
 import { chatFindHighlightService } from "@/modules/chat/services/chatFindHighlightService.ts";
-import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
+import { chatService } from "@/modules/chat/services/chatService.ts";
 import type { ConversationSearchHit } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import { useShortcut } from "@/core/hooks/useShortcut.ts";
@@ -111,7 +111,7 @@ export function useChatFind({
     if (!open || !query.trim()) { setSearching(false); return; }
     if (fresh) setSearching(true);
     const timer = setTimeout(() => {
-      chatApi.searchTranscript(chatId, query).then((result) => {
+      chatService.searchTranscript(chatId, query).then((result) => {
         if (cancelled) return;
         if (fresh) {
           setHits(result);
@@ -148,7 +148,7 @@ export function useChatFind({
     if (!oldest || !hasMore || loadingMore) return;
     const key = searchKey;
     setLoadingMore(true);
-    chatApi.searchTranscript(chatId, query, oldest.startSeq).then((page) => {
+    chatService.searchTranscript(chatId, query, oldest.startSeq).then((page) => {
       if (searchKeyRef.current !== key) return;
       setHits((current) => mergeHits(current, page));
       setHasMore(page.length >= CHAT_SEARCH_PAGE_LIMIT);

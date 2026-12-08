@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { ChevronRight, Loader } from "@/core/ui/icons.tsx";
-import { getTextAlignClass, getTextDirection } from "@/modules/chat/services/bidi.ts";
+import { getTextAlignClass, getTextDirection } from "@/modules/chat/utils/bidi.ts";
 
 export function ThinkingBlock({ text, active }: { text: string; active: boolean }) {
   const [open, setOpen] = useState(false);
