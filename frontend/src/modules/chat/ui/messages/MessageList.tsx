@@ -1,3 +1,4 @@
+import { INITIAL_VISIBLE_BLOCKS, LOAD_MORE_BLOCKS } from "@/modules/chat/constants/chat.ts";
 import type { RefObject } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { CHAT_BLOCK_TIME_ATTRIBUTE } from "@/modules/chat/constants/chat.ts";
@@ -11,8 +12,6 @@ import { showTurnActivity } from "@/modules/chat/utils/turnVisibility.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
 import { plural } from "@/core/utils/plural.ts";
 
-const INITIAL_VISIBLE_BLOCKS = 80;
-const LOAD_MORE_BLOCKS = 80;
 
 export function MessageList({
   status,

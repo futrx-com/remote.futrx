@@ -1,6 +1,6 @@
 import { lazy } from "preact-iso";
 import type { ModuleRouter } from "@/core/models/routes.ts";
-import type { SettingsTab } from "@/modules/workspace/models/workspace.ts";
+import type { SettingsTab } from "@/core/models/routes.ts";
 import { Bell } from "@/core/ui/icons.tsx";
 
 const NotificationsSettingsPage = lazy(() => import("@/modules/notifications/ui/pages/NotificationsSettingsPage.tsx").then((m) => m.NotificationsSettingsPage));

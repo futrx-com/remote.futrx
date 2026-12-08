@@ -1,6 +1,6 @@
 import { lazy } from "preact-iso";
 import type { ModuleRouter } from "@/core/models/routes.ts";
-import type { SettingsTab } from "@/modules/workspace/models/workspace.ts";
+import type { SettingsTab } from "@/core/models/routes.ts";
 import { Download, Info } from "@/core/ui/icons.tsx";
 
 const UpdatesSettingsPage = lazy(() => import("@/modules/server/ui/pages/UpdatesSettingsPage.tsx").then((m) => m.UpdatesSettingsPage));

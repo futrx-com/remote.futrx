@@ -1,6 +1,6 @@
 import { lazy } from "preact-iso";
 import type { ModuleRouter } from "@/core/models/routes.ts";
-import type { SettingsTab } from "@/modules/workspace/models/workspace.ts";
+import type { SettingsTab } from "@/core/models/routes.ts";
 import { Mail } from "@/core/ui/icons.tsx";
 
 const EmailSettingsPage = lazy(() => import("@/modules/email/ui/pages/EmailSettingsPage.tsx").then((m) => m.EmailSettingsPage));

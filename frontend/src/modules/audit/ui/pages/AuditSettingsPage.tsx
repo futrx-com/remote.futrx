@@ -1,4 +1,4 @@
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useAuditLog } from "@/modules/audit/hooks/useAuditLog.ts";
 import { AuditLogSettings } from "@/modules/audit/ui/AuditLogSettings.tsx";
 import { SettingsNotice } from "@/core/ui/SettingsNotice.tsx";

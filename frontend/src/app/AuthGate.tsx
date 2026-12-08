@@ -6,12 +6,9 @@ import { ProviderAuthWaiting } from "@/modules/auth/ui/ProviderAuthWaiting.tsx";
 import { ProviderLoginScreen } from "@/modules/auth/ui/ProviderLoginScreen.tsx";
 import { LoadingScreen } from "@/core/ui/LoadingScreen.tsx";
 import { WorkspaceSkeleton } from "@/modules/workspace/ui/layout/WorkspaceSkeleton.tsx";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useAdminSetupPolling } from "@/modules/auth/hooks/useAdminSetupPolling.ts";
-import {
-  expectsWorkspace,
-  rememberWorkspaceBoot,
-} from "@/modules/workspace/state/persistent/workspaceBootHint.ts";
+import { useWorkspaceBootHint } from "@/modules/workspace/hooks/useWorkspaceBootHint.ts";
 
 type WorkspaceRouteComponent = ComponentType<{ enabled: boolean; children: ComponentChildren }>;
 
@@ -43,14 +40,7 @@ export function AuthGate({
     !auth.localAdminConfigured && !currentUserCanSetupLocalAdmin;
 
   useAdminSetupPolling(auth.refresh, waitingForAdminSetup);
-  // Read once per mount: the hint describes what this boot should paint, and
-  // must not flip mid-boot when the current outcome is recorded below.
-  const [bootsIntoWorkspace] = useState(expectsWorkspace);
-
-  useEffect(() => {
-    if (auth.loading) return;
-    rememberWorkspaceBoot(gateOpen);
-  }, [auth.loading, gateOpen]);
+  const bootsIntoWorkspace = useWorkspaceBootHint(auth.loading, gateOpen);
 
   useEffect(() => {
     if (!gateOpen || WorkspaceRoute) return;

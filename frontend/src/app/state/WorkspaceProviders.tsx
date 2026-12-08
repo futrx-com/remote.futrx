@@ -3,7 +3,7 @@ import { WorkspaceProvider } from "@/modules/workspace/state/memory/WorkspaceCon
 import { useExtensions } from "@/modules/extensions/hooks/useExtensions.ts";
 import { WorkspaceSearchContext } from "@/modules/workspace/state/memory/WorkspaceSearchContext.ts";
 import { workspaceSearchSurfaces } from "@/modules/workspace/state/memory/workspaceSearch.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useSelfUpdate } from "@/modules/server/hooks/useSelfUpdate.ts";
 import { SelfUpdateContext } from "@/modules/server/state/memory/SelfUpdateContext.ts";
 

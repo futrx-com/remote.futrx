@@ -1,5 +1,5 @@
 import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
-import type { ChatSearchHit } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
+import type { ChatSearchHit } from "@/core/models/conversationSearch.ts";
 import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
 import { SidebarMessageResults } from "@/modules/workspace/ui/sidebar/SidebarMessageResults.tsx";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";

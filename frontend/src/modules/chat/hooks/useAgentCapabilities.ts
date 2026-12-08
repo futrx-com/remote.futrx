@@ -4,7 +4,7 @@ import {
   harnessCapabilityCatalogStore,
   selectHarnessCapabilityCatalog,
 } from "@/core/state/memory/harnessCapabilityCatalogStore.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 
 export function useAgentCapabilities(projectId?: string) {
   const { auth } = useAuthContext();

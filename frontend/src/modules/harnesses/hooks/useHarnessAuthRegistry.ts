@@ -1,30 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import { harnessAuthService } from "@/modules/harnesses/services/harnessAuthService.ts";
-import type {
-  AgentAuthLoginSnapshot,
-  AgentAuthProvider,
-} from "@/modules/auth/models/auth.ts";
+import type { AgentAuthLoginSnapshot, AgentAuthProvider, HarnessAuthRegistryState } from "@/core/models/auth.ts";
 import { harnessAuthRegistryService } from "@/modules/harnesses/utils/harnessAuthRegistryService.ts";
-
-export interface HarnessAuthRegistryState {
-  providers: AgentAuthProvider[];
-  loading: boolean;
-  checked: boolean;
-  gateReady: boolean;
-  error: string | null;
-  starting: Readonly<Record<string, boolean>>;
-  actionErrors: Readonly<Record<string, string>>;
-  startCodeLogin: (provider: string) => Promise<void>;
-  submitCode: (provider: string, code: string) => Promise<void>;
-  cancelCodeLogin: (provider: string) => Promise<void>;
-  startDeviceLogin: (provider: string) => Promise<void>;
-  saveAPIKey: (provider: string, apiKey: string, label?: string, accountId?: string) => Promise<boolean>;
-  deleteAPIKey: (provider: string) => Promise<boolean>;
-  importAccount: (provider: string, label: string) => Promise<boolean>;
-  startAccountLogin: (provider: string, label: string, accountId?: string) => Promise<boolean>;
-  activateAccount: (provider: string, accountId: string) => Promise<boolean>;
-  deleteAccount: (provider: string, accountId: string) => Promise<boolean>;
-}
 
 export function useHarnessAuthRegistry(enabled: boolean): HarnessAuthRegistryState {
   ////////////////

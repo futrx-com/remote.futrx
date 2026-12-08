@@ -5,9 +5,8 @@ import type {
   TranscriptContentPage,
 } from "@/modules/chat/models/chat.ts";
 import type { ChatSearchHit, ConversationSearchHit } from "@/core/models/conversationSearch.ts";
-export type { ChatSearchHit, ConversationSearchHit } from "@/core/models/conversationSearch.ts";
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
-import type { WorkspaceSearchSelection } from "@/modules/workspace/transport/http/workspaceSearchApi.ts";
+import type { WorkspaceSearchSelection } from "@/core/models/conversationSearch.ts";
 import { CHAT_SEARCH_PAGE_LIMIT } from "@/core/constants/api.ts";
 
 interface ChatTranscriptTurnPayload {

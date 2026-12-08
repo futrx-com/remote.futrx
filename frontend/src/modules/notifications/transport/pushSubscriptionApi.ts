@@ -1,12 +1,11 @@
 import { isDefinitiveRejection } from "@/core/errors/apiError.ts";
 import { pushApi } from "@/modules/notifications/transport/http/pushApi.ts";
 import { pushServiceWorkerApi } from "@/modules/notifications/transport/pushServiceWorkerApi.ts";
-import type { PushBlocker, PushSubscriptionPayload } from "@/modules/notifications/models/push.ts";
+import type { PushBlocker, PushDeviceState, PushSubscriptionPayload } from "@/modules/notifications/models/push.ts";
 import { webPushTransport } from "@/core/transport/webPushTransport.ts";
 import {
   restoreDeviceRegistration,
   type PushDevicePorts,
-  type PushDeviceState,
 } from "@/modules/notifications/transport/pushDeviceRegistration.ts";
 import { revokeSubscriptionForLogout } from "@/modules/notifications/transport/pushSubscriptionOwnership.ts";
 import { pushDeviceOptInService } from "@/modules/notifications/state/persistent/pushDeviceOptInService.ts";

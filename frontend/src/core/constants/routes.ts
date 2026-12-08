@@ -240,3 +240,8 @@ const CHAT_MEDIA_OPEN_PATTERN = /^\/api\/chats\/[^/?]+\/media-open\?/;
 export function isChatMediaOpenUrl(url: string): boolean {
   return CHAT_MEDIA_OPEN_PATTERN.test(url);
 }
+
+// Only workspace addresses are routed in-app; every other same-origin link
+// (downloads, /auth/logout, API URLs) keeps its normal full-page navigation.
+export const WORKSPACE_LINK_SCOPE =
+  /^\/(?:$|[?#]|chats\/|settings(?:$|[/?#])|projects\/[^/?#]+\/settings(?:$|[/?#]))/;

@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import { fetchAuthSession } from "@/modules/auth/services/authService.ts";
 import { UNAUTHENTICATED_SESSION } from "@/modules/auth/constants/auth.ts";
-import type { AuthSession } from "@/modules/auth/models/auth.ts";
-
-export interface AuthState extends AuthSession {
-  loading: boolean;
-  refresh: () => Promise<void>;
-}
+import type { AuthState } from "@/core/models/auth.ts";
 
 const initial: Omit<AuthState, "refresh"> = {
   ...UNAUTHENTICATED_SESSION,

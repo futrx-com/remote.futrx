@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { capitalize } from "@/core/utils/capitalize.ts";
-import type {
-  AgentAuthAccountsSnapshot,
-  AgentAuthProvider,
-} from "@/modules/auth/models/auth.ts";
+import type { AgentAuthAccountsSnapshot, AgentAuthProvider } from "@/core/models/auth.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 import type {
   ComposerModelOption,

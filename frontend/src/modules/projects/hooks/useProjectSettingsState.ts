@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "preact/hooks";
-import type { ProjectSettingsTab } from "@/modules/workspace/models/workspace.ts";
+import type { ProjectSettingsTab } from "@/core/models/routes.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { useProjectContainersController } from "@/modules/projects/hooks/useProjectContainersController.ts";

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { chatService } from "@/modules/chat/services/chatService.ts";
-import type { ChatSearchHit } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
-import type { WorkspaceSearchSelection } from "@/modules/workspace/transport/http/workspaceSearchApi.ts";
+import type { ChatSearchHit } from "@/core/models/conversationSearch.ts";
+import type { WorkspaceSearchSelection } from "@/core/models/conversationSearch.ts";
 import { CHAT_SEARCH_PAGE_LIMIT } from "@/core/constants/api.ts";
 import { WORKSPACE_SEARCH_DEBOUNCE_MS } from "@/modules/workspace/constants/search.ts";
 

@@ -58,3 +58,12 @@ export interface PushNotificationStoreActions {
   connect: (openChat: ChatOpener) => void;
   setVisibleChat: (chatId: string | null) => void;
 }
+
+/** Where a device ended up after Remote tried to restore its registration. */
+export type PushDeviceState =
+  /** This device holds a subscription the signed-in account owns. */
+  | "registered"
+  /** A subscription is present but the server could not confirm it yet. */
+  | "unverified"
+  /** This device receives nothing, and nothing may be created without asking. */
+  | "absent";

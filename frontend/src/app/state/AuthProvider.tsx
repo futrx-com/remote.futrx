@@ -1,21 +1,11 @@
 import type { ComponentChildren } from "preact";
-import { createContext } from "preact";
+import { AuthContext } from "@/core/state/memory/AuthContext.ts";
+import type { AuthContextValue } from "@/core/models/auth.ts";
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import { harnessCapabilityCatalogStore } from "@/core/state/memory/harnessCapabilityCatalogStore.ts";
 import { harnessAuthRegistryService } from "@/modules/harnesses/utils/harnessAuthRegistryService.ts";
-import { useHarnessAuthRegistry, type HarnessAuthRegistryState } from "@/modules/harnesses/hooks/useHarnessAuthRegistry.ts";
-import { useAuth, type AuthState } from "@/modules/auth/hooks/useAuth.ts";
-
-export interface AuthContextValue {
-  auth: AuthState;
-  agentAuth: HarnessAuthRegistryState;
-  appAuthOk: boolean;
-  providerAuthChecked: boolean;
-  providerAuthenticated: boolean;
-  gateOpen: boolean;
-}
-
-export const AuthContext = createContext<AuthContextValue | null>(null);
+import { useHarnessAuthRegistry } from "@/modules/harnesses/hooks/useHarnessAuthRegistry.ts";
+import { useAuth } from "@/modules/auth/hooks/useAuth.ts";
 
 interface ProviderAuthMarker {
   userId: string;

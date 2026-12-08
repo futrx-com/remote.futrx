@@ -1,6 +1,6 @@
 import { lazy } from "preact-iso";
 import type { ModuleRouter } from "@/core/models/routes.ts";
-import type { ProjectSettingsTab } from "@/modules/workspace/models/workspace.ts";
+import type { ProjectSettingsTab } from "@/core/models/routes.ts";
 import { Info, Key, Settings, Users } from "@/core/ui/icons.tsx";
 
 const ProjectInfoPage = lazy(() => import("@/modules/projects/ui/pages/ProjectInfoPage.tsx").then((m) => m.ProjectInfoPage));

@@ -31,6 +31,9 @@ export default tseslint.config(
     plugins: { boundaries },
     settings: {
       "import/resolver": { typescript: { project: "tsconfig.json" } },
+      "boundaries/files": [
+        { category: "app-ui", pattern: "src/app/{App,AuthGate}.tsx" },
+      ],
       "boundaries/elements": [
         ...LAYERS.flatMap(layer),
         { type: "core-errors", pattern: "src/core/errors" },
@@ -42,13 +45,13 @@ export default tseslint.config(
         default: "allow",
         policies: [
           {
-            from: { element: { types: ui } },
-            disallow: { to: { element: { types: [...services, ...state, ...transport] } }, dependency: value },
+            from: [{ element: { types: ui } }, { file: { categories: "app-ui" } }],
+            disallow: { to: { element: { types: [...services, ...state, ...transport] } } },
             message: "ui must go through a hook, not {{ to.element.types.[0] }}",
           },
           {
             from: { element: { types: hooks } },
-            disallow: { to: { element: { types: transport } }, dependency: value },
+            disallow: { to: { element: { types: transport } } },
             message: "hooks must go through a service, not {{ to.element.types.[0] }}",
           },
           {
@@ -70,6 +73,18 @@ export default tseslint.config(
             message: "state shared across modules belongs in core/state",
           },
         ],
+      }],
+    },
+  },
+  {
+    files: ["src/core/services/**/*.{ts,tsx}", "src/modules/*/services/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-globals": ["error", {
+        globals: [{
+          name: "fetch",
+          message: "Put HTTP requests in a transport client and call it from the service.",
+        }],
+        checkGlobalObject: true,
       }],
     },
   },

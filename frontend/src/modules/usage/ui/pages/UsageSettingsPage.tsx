@@ -1,7 +1,7 @@
 import { useCallback, useState } from "preact/hooks";
 import { useUsageRebuild } from "@/modules/usage/hooks/useUsageRebuild.ts";
 import { plural } from "@/core/utils/plural.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useUsageDashboard } from "@/modules/usage/hooks/useUsageDashboard.ts";
 import { UsageSettings } from "@/modules/usage/ui/UsageSettings.tsx";
 

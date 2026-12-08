@@ -1,7 +1,7 @@
+import { WORKSPACE_LINK_SCOPE } from "@/core/constants/routes.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
-  WORKSPACE_LINK_SCOPE,
   parseWorkspaceRoute,
   resolveWorkspaceUrl,
   workspaceRoutePath,

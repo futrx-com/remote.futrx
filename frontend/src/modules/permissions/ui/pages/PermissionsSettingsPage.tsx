@@ -1,4 +1,4 @@
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { usePermissionAdministration } from "@/modules/permissions/hooks/usePermissionAdministration.ts";
 import { PermissionsSettings } from "@/modules/permissions/ui/PermissionsSettings.tsx";

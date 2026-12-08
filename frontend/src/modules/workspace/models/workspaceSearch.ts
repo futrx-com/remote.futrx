@@ -1,7 +1,5 @@
-import type {
-  DateFilter, FacetId, SearchFilters, SortId,
-  WorkspaceSearchStoreActions, WorkspaceSearchStoreState,
-} from "@/modules/workspace/models/search.ts";
+import type { FacetId } from "@/core/models/conversationSearch.ts";
+import type { DateFilter, SearchFilters, SortId, WorkspaceSearchStoreActions, WorkspaceSearchStoreState } from "@/modules/workspace/models/search.ts";
 
 /** How a search surface loads and saves its selection. */
 export interface SearchPreferences {

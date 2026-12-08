@@ -1,6 +1,6 @@
 import type { VNode } from "preact";
 import { Router } from "preact-iso";
-import type { ProjectSettingsTab } from "@/modules/workspace/models/workspace.ts";
+import type { ProjectSettingsTab } from "@/core/models/routes.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
 import { ChevronLeft, Loader, Menu, RotateCcw } from "@/core/ui/icons.tsx";

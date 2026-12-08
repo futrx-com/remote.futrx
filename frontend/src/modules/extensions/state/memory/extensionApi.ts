@@ -15,7 +15,7 @@ import type {
   ExtensionVisibility,
 } from "@/modules/extensions/models/extension.ts";
 import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
-import { createBackendApi } from "@/modules/extensions/services/extensionBackend.ts";
+import { createBackendApi } from "@/modules/extensions/transport/http/extensionBackend.ts";
 import { openExtensionPopup } from "@/modules/extensions/services/extensionPopup.ts";
 import { fileOpenerStore } from "@/core/state/memory/fileOpenerStore.ts";
 import { attachWorkspaceActionTooltip } from "@/core/utils/workspaceActionTooltip.ts";

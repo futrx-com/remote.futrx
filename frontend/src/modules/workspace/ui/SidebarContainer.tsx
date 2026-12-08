@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "preact/hooks";
 import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation.ts";
 import { useMessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
 import { Sidebar } from "@/modules/workspace/ui/sidebar/Sidebar.tsx";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { useSidebarState } from "@/modules/workspace/hooks/useSidebarState.ts";
 import { useOpenCommandPalette } from "@/modules/workspace/hooks/useCommandPalette.ts";

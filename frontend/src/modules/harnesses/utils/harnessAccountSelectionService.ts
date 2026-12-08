@@ -1,7 +1,4 @@
-import type {
-  AgentAuthAccountsSnapshot,
-  AgentAuthProvider,
-} from "@/modules/auth/models/auth.ts";
+import type { AgentAuthAccountsSnapshot, AgentAuthProvider } from "@/core/models/auth.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 
 export function accountsForProvider(

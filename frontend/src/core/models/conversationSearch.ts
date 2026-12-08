@@ -1,3 +1,4 @@
+import type { DATE_FIELD_IDS, FACET_IDS } from "@/core/constants/conversationSearch.ts";
 import type { MatchSpan } from "@/core/models/textMatch.ts";
 
 export interface ConversationSearchHit {
@@ -33,4 +34,15 @@ export interface ChatJumpRequestState {
   request: (jump: ChatJumpRequest) => void;
   peek: (chatId: string) => ChatJumpRequest | null;
   take: (jump: ChatJumpRequest) => boolean;
+}
+
+export type DateField = (typeof DATE_FIELD_IDS)[number];
+export type FacetId = (typeof FACET_IDS)[number];
+export type FacetSelections = Record<FacetId, string[]>;
+
+export interface WorkspaceSearchSelection {
+  facets: FacetSelections;
+  dateField: DateField;
+  from: number | null;
+  to: number | null;
 }

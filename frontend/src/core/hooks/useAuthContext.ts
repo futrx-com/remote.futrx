@@ -1,6 +1,6 @@
 import { useContext } from "preact/hooks";
-import { AuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
-import type { AuthContextValue } from "@/modules/auth/state/memory/AuthContext.tsx";
+import { AuthContext } from "@/core/state/memory/AuthContext.ts";
+import type { AuthContextValue } from "@/core/models/auth.ts";
 
 /** Reads the Auth state; components use this instead of the context itself. */
 export function useAuthContext(): AuthContextValue {

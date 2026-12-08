@@ -1,5 +1,5 @@
 import type { ModuleRouter, SettingsTabRoute, WorkspaceRoute } from "@/core/models/routes.ts";
-import type { ProjectSettingsTab, SettingsTab } from "@/modules/workspace/models/workspace.ts";
+import type { ProjectSettingsTab, SettingsTab } from "@/core/models/routes.ts";
 import { applicationsRouter } from "@/modules/applications/router.tsx";
 import { auditRouter } from "@/modules/audit/router.tsx";
 import { authRouter } from "@/modules/auth/router.tsx";

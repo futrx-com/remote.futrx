@@ -306,4 +306,4 @@ failures.
 | Backend will not compile or start | `internal/integration/applications/builder.go`, `host.go` |
 | Backend call refused or mis-authorized | `service/applications/backend.go` |
 | Wrong headers or status from a backend | `transport/http/handlers/applications_backend_handler.go` |
-| `remote.backend` reaches the wrong instance | `modules/extensions/services/extensionBackend.ts` |
+| `remote.backend` reaches the wrong instance | `modules/extensions/transport/http/extensionBackend.ts` |

@@ -1,6 +1,6 @@
 import { useMemo } from "preact/hooks";
 import { useStore } from "zustand";
-import type { WorkspaceSearchSelection } from "@/modules/workspace/transport/http/workspaceSearchApi.ts";
+import type { WorkspaceSearchSelection } from "@/core/models/conversationSearch.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type {

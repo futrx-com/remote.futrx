@@ -76,7 +76,7 @@ Which layer may import which is checked by ESLint with
 [`eslint-plugin-boundaries`](../eslint.config.js), so a forbidden import is
 underlined in the editor and fails `npm run lint` in CI:
 
-- `ui/` and `app/layouts/` never import `services/`, `state/`, or
+- `ui/`, `app/layouts/`, `App.tsx`, and `AuthGate.tsx` never import `services/`, `state/`, or
   `transport/`; they go through a hook.
 - `hooks/` never import `transport/`; they go through a service.
 - `services/` never import `state/`, `ui/`, or `hooks/`.
@@ -84,7 +84,8 @@ underlined in the editor and fails `npm run lint` in CI:
   modules belongs in `core/state/`.
 - `core/` never imports a module.
 
-`import type` is always allowed. What an import rule cannot express is checked
+UI and hook import restrictions also apply to type imports. Other rules check
+value imports. What an import rule cannot express is checked
 by [`layerArchitecture.test.ts`](../tests/architecture/layerArchitecture.test.ts):
 every module has every layer, `ui/` holds only `.tsx`, `hooks/` only `use*`
 hooks, services keep no state and import no Preact or Zustand, browser storage

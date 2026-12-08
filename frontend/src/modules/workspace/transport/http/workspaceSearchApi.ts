@@ -1,22 +1,10 @@
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
-import { FACET_IDS } from "@/modules/workspace/constants/search.ts";
+import { FACET_IDS } from "@/core/constants/conversationSearch.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type {
-  DateField,
-  FacetSelections,
-  SearchHit,
-  SearchOutcome,
-  SortId,
-} from "@/modules/workspace/models/search.ts";
-
-export interface WorkspaceSearchSelection {
-  facets: FacetSelections;
-  dateField: DateField;
-  from: number | null;
-  to: number | null;
-}
+import type { FacetSelections } from "@/core/models/conversationSearch.ts";
+import type { SearchHit, SearchOutcome, WorkspaceSearchOutcome, WorkspaceSearchRequest } from "@/modules/workspace/models/search.ts";
 
 interface WorkspaceSearchHitPayload extends Omit<SearchHit, "doc"> {
   chat: ChatMeta;
@@ -29,14 +17,6 @@ interface WorkspaceSearchPayload {
   facetValues: FacetSelections;
   counted: boolean;
   total: number;
-}
-
-export type WorkspaceSearchOutcome = SearchOutcome & { facetValues: FacetSelections };
-
-export interface WorkspaceSearchRequest extends WorkspaceSearchSelection {
-  query: string;
-  sort: SortId;
-  withCounts: boolean;
 }
 
 export async function searchWorkspace(body: WorkspaceSearchRequest): Promise<WorkspaceSearchOutcome> {

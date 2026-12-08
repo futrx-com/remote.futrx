@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { createBackendApi } from "@/modules/extensions/services/extensionBackend.ts";
+import { createBackendApi } from "@/modules/extensions/transport/http/extensionBackend.ts";
 import type { AppBackendInstance, AppApplication } from "@/modules/applications/models/application.ts";
 
 const application = {

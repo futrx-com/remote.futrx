@@ -1,16 +1,8 @@
+import type { PushDeviceState } from "@/modules/notifications/models/push.ts";
 import {
   reconcileSubscriptionOwnership,
   type EndpointSubscription,
 } from "@/modules/notifications/transport/pushSubscriptionOwnership.ts";
-
-/** Where a device ended up after Remote tried to restore its registration. */
-export type PushDeviceState =
-  /** This device holds a subscription the signed-in account owns. */
-  | "registered"
-  /** A subscription is present but the server could not confirm it yet. */
-  | "unverified"
-  /** This device receives nothing, and nothing may be created without asking. */
-  | "absent";
 
 /** What this browser currently holds, and what it is allowed to hold. */
 export interface PushDevice<T extends EndpointSubscription> {

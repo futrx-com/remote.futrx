@@ -1,4 +1,4 @@
-import type { ConversationSearchHit } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
+import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";
 import { chatFindSenderService, type ChatFindSenderRole } from "@/modules/chat/utils/chatFindSenderService.ts";
 import { searchExcerptService } from "@/modules/chat/utils/searchExcerptService.ts";
 import { HighlightedText } from "@/core/ui/HighlightedText.tsx";

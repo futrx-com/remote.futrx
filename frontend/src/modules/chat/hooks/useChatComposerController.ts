@@ -1,11 +1,10 @@
 import { useStore } from "zustand";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { ChatStatus, PromptOutcome } from "@/modules/chat/models/chat.ts";
-import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { chatAttachmentService } from "@/modules/chat/utils/chatAttachmentService.ts";
 import { chatComposerSessionStore } from "@/modules/chat/state/persistent/composerSessionStore.ts";
 import { promptQueueState } from "@/modules/chat/services/promptQueueState.ts";
-import { runChatRewind } from "@/modules/chat/services/chatRewindFlow.ts";
+import { useChatRewind } from "@/modules/chat/hooks/useChatRewind.ts";
 import { useAttachmentUpload } from "@/modules/chat/hooks/useAttachmentUpload.ts";
 import { useAutosizeTextarea } from "@/modules/chat/hooks/useAutosizeTextarea.ts";
 import { useDragUpload } from "@/modules/chat/hooks/useDragUpload.ts";
@@ -43,7 +42,7 @@ export function useChatComposerController({
    */
   projectId?: string;
 }) {
-  const confirm = useConfirm();
+  const rewindChat = useChatRewind();
   const [rewindPending, setRewindPending] = useState(false);
   const rewindPendingRef = useRef(false);
   // ChatContainer remounts on chat switch (it is keyed by chatId), so selecting
@@ -88,12 +87,11 @@ export function useChatComposerController({
     rewindPendingRef.current = true;
     setRewindPending(true);
     try {
-      await runChatRewind({
+      await rewindChat({
         status,
         rewindBeforeTimestamp,
         promptText,
-        confirm,
-        stopAgent: stopActiveRun,
+          stopAgent: stopActiveRun,
         rewind,
         clearQueuedPrompts: queue.clearQueuedPrompts,
         restorePrompt: setText,

@@ -1,3 +1,4 @@
+import type { ChatUsageTotals } from "@/modules/chat/models/chatUsage.ts";
 import type { ApprovalPolicy, SandboxPolicy } from "@/modules/chat/models/chat.ts";
 import { capitalize } from "@/core/utils/capitalize.ts";
 
@@ -131,3 +132,16 @@ export const CHAT_BLOCK_TIME_ATTRIBUTE = "data-chat-block-t";
  */
 export const CHAT_FIND_SKIP_SELECTOR =
   `script, style, [hidden], [${CHAT_FIND_SKIP_ATTRIBUTE}]`;
+
+export const INITIAL_VISIBLE_BLOCKS = 80;
+export const LOAD_MORE_BLOCKS = 80;
+
+/** Frames to wait for a jumped-to message to render before giving up. */
+export const JUMP_RENDER_FRAMES = 60;
+
+export const EMPTY_CHAT_USAGE_TOTALS: ChatUsageTotals = {
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+};

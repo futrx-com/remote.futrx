@@ -1,6 +1,6 @@
 import { useEffect } from "preact/hooks";
 
-import type { WorkspaceView } from "@/modules/workspace/models/workspace.ts";
+import type { WorkspaceView } from "@/core/models/routes.ts";
 import { pushNotificationStore } from "@/modules/notifications/state/memory/pushNotificationStore.ts";
 import { pushPresenceStore } from "@/modules/notifications/state/memory/pushPresenceStore.ts";
 import { closeNotificationsOfWatchedChat } from "@/modules/notifications/state/memory/pushTrayCleanup.ts";

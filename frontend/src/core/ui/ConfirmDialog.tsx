@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import type { ConfirmTone } from "@/core/state/memory/ConfirmContext.ts";
+import type { ConfirmTone } from "@/core/models/confirm.ts";
 import { AlertCircle, Loader } from "@/core/ui/icons.tsx";
 import { Modal } from "@/core/ui/Modal.tsx";
 

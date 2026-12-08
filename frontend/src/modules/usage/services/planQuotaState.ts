@@ -5,11 +5,7 @@ import {
   PLAN_QUOTA_PRESENTATIONS,
 } from "@/modules/usage/constants/planQuota.ts";
 import type { AccountQuota } from "@/modules/usage/models/agentQuota.ts";
-import type {
-  AgentAuthAccount,
-  AgentAuthAccountsSnapshot,
-  AgentAuthProvider,
-} from "@/modules/auth/models/auth.ts";
+import type { AgentAuthAccount, AgentAuthAccountsSnapshot, AgentAuthProvider } from "@/core/models/auth.ts";
 import type {
   PlanQuotaAccount,
   PlanQuotaPresentation,

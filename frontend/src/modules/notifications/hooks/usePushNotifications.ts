@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { pushService } from "@/modules/notifications/services/pushService.ts";
 import { pushSubscriptionService } from "@/modules/notifications/services/pushSubscriptionService.ts";
-import type { PushDeviceState } from "@/modules/notifications/transport/pushDeviceRegistration.ts";
+import type { PushDeviceState } from "@/modules/notifications/models/push.ts";
 import type { PushBlocker, PushStatus } from "@/modules/notifications/models/push.ts";
 import { messageOf } from "@/core/errors/messageOf.ts";
 

@@ -4,7 +4,7 @@ import { AuthGate } from "@/app/AuthGate.tsx";
 import { AppRouter, preloadPages } from "@/app/router.tsx";
 import { useViewportHeightSync } from "@/app/hooks/useViewportHeightSync.ts";
 import { useFrontendBuildSync } from "@/modules/server/hooks/useFrontendBuildSync.ts";
-import { WORKSPACE_LINK_SCOPE } from "@/modules/workspace/services/workspaceNavigation.ts";
+import { WORKSPACE_LINK_SCOPE } from "@/core/constants/routes.ts";
 
 export function App() {
   useViewportHeightSync();

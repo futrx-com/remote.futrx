@@ -5,7 +5,7 @@ import {
 import { Activity, Cpu, Lock, MessageSquare, ShieldCheck } from "@/core/ui/icons.tsx";
 import type { HarnessCapabilityOption } from "@/core/models/harnessCapabilities.ts";
 import { ComposerOptionDropdown } from "@/modules/chat/ui/composer/ComposerOptionDropdown.tsx";
-import type { ComposerPreferenceActions, ComposerPreferences } from "@/modules/chat/services/composerPreferences.ts";
+import type { ComposerPreferenceActions, ComposerPreferences } from "@/modules/chat/models/composerPreferences.ts";
 
 export function ComposerExecutionControls({
   preferences,

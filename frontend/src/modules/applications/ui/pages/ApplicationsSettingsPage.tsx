@@ -1,5 +1,5 @@
 import { useSyncExtensions } from "@/modules/extensions/hooks/useExtensions.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useGlobalApplications } from "@/modules/applications/hooks/useApplications.ts";
 import { ApplicationsSection } from "@/modules/applications/ui/ApplicationsSection.tsx";
 import { SettingsNotice } from "@/core/ui/SettingsNotice.tsx";

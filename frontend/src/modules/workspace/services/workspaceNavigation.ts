@@ -1,9 +1,4 @@
-import type { ProjectSettingsTab, SettingsTab, WorkspaceView } from "@/modules/workspace/models/workspace.ts";
-
-// Only workspace addresses are routed in-app; every other same-origin link
-// (downloads, /auth/logout, API URLs) keeps its normal full-page navigation.
-export const WORKSPACE_LINK_SCOPE =
-  /^\/(?:$|[?#]|chats\/|settings(?:$|[/?#])|projects\/[^/?#]+\/settings(?:$|[/?#]))/;
+import type { ProjectSettingsTab, SettingsTab, WorkspaceView } from "@/core/models/routes.ts";
 
 export interface WorkspaceRoute {
   view: WorkspaceView;

@@ -1,9 +1,6 @@
 import type { ChatEvent } from "@/modules/chat/models/chat.ts";
-import {
-  EMPTY_CHAT_USAGE_TOTALS,
-  type ChatUsagePayload,
-  type ChatUsageTotals,
-} from "@/modules/chat/models/chatUsage.ts";
+import { EMPTY_CHAT_USAGE_TOTALS } from "@/modules/chat/constants/chat.ts";
+import type { ChatUsagePayload, ChatUsageTotals } from "@/modules/chat/models/chatUsage.ts";
 
 // Token totals for a chat, summed from the usage each `complete` event carries.
 // Kept apart from block assembly so a change to the token model — a new cache

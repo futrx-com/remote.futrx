@@ -4,7 +4,7 @@ import type {
   ChatRenderState,
   ChatStatus,
 } from "@/modules/chat/models/chat.ts";
-import { EMPTY_CHAT_USAGE_TOTALS } from "@/modules/chat/models/chatUsage.ts";
+import { EMPTY_CHAT_USAGE_TOTALS } from "@/modules/chat/constants/chat.ts";
 import { chatMessageBlockBuilder } from "@/modules/chat/services/chatMessageBlockBuilder.ts";
 import { chatUsageAccumulator } from "@/modules/chat/services/chatUsageAccumulator.ts";
 import { isTerminalTurnStatus } from "@/modules/chat/services/turnStatus.ts";

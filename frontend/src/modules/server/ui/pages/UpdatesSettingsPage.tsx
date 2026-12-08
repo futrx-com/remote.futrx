@@ -1,4 +1,4 @@
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useSelfUpdateContext } from "@/modules/server/hooks/useSelfUpdateContext.ts";
 import { useReleaseNotes } from "@/modules/server/hooks/useReleaseNotes.ts";
 import { UpdatesSettings } from "@/modules/server/ui/UpdatesSettings.tsx";

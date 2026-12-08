@@ -6,7 +6,7 @@ import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
 import { useCommandQuery } from "@/modules/chat/hooks/useCommandPalette.ts";
 import { useComposerAgentCapabilities } from "@/modules/chat/hooks/useComposerAgentCapabilities.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { ChevronDown, Settings } from "@/core/ui/icons.tsx";
 import { AttachmentTray } from "@/modules/chat/ui/composer/AttachmentTray.tsx";
 import { AttachButton } from "@/modules/chat/ui/composer/AttachButton.tsx";
@@ -20,7 +20,7 @@ import { PromptTextarea } from "@/modules/chat/ui/composer/PromptTextarea.tsx";
 import { QueuedPromptList } from "@/modules/chat/ui/composer/QueuedPromptList.tsx";
 import { SelectedSkillChips } from "@/modules/chat/ui/composer/SelectedSkillChips.tsx";
 import { SendControls } from "@/modules/chat/ui/composer/SendControls.tsx";
-import type { ComposerPreferenceActions, ComposerPreferences } from "@/modules/chat/services/composerPreferences.ts";
+import type { ComposerPreferenceActions, ComposerPreferences } from "@/modules/chat/models/composerPreferences.ts";
 
 export interface ChatComposerProps {
   projectId?: string;

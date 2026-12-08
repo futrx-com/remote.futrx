@@ -4,24 +4,11 @@
 
 import { modelShortLabel, providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
 import { capitalize } from "@/core/utils/capitalize.ts";
-import {
-  FACET_IDS,
-  STATUS_RUNNING,
-  STATUS_UNREAD,
-  UNASSIGNED_PROJECT,
-  UNSET_FACET_VALUE,
-} from "@/modules/workspace/constants/search.ts";
+import { FACET_IDS } from "@/core/constants/conversationSearch.ts";
+import { STATUS_RUNNING, STATUS_UNREAD, UNASSIGNED_PROJECT, UNSET_FACET_VALUE } from "@/modules/workspace/constants/search.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type {
-  ChatSearchDoc,
-  FacetCounts,
-  FacetId,
-  FacetOption,
-  FacetSelections,
-  FacetView,
-  SearchFilters,
-  SearchOutcome,
-} from "@/modules/workspace/models/search.ts";
+import type { FacetId, FacetSelections } from "@/core/models/conversationSearch.ts";
+import type { ChatSearchDoc, FacetCounts, FacetOption, FacetView, SearchFilters, SearchOutcome } from "@/modules/workspace/models/search.ts";
 
 /** One filter: how to read a doc's values for it, and how to name them. */
 interface FacetDefinition {

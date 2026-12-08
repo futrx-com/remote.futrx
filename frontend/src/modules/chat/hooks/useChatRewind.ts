@@ -1,5 +1,6 @@
+import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import type { ChatStatus } from "@/modules/chat/models/chat.ts";
-import type { ConfirmFn } from "@/core/state/memory/ConfirmContext.ts";
+import type { ConfirmFn } from "@/core/models/confirm.ts";
 
 interface ChatRewindFlowOptions {
   status: ChatStatus;
@@ -72,4 +73,9 @@ export async function runChatRewind({
     return;
   }
   onComplete();
+}
+
+export function useChatRewind() {
+  const confirm = useConfirm();
+  return (options: Omit<ChatRewindFlowOptions, "confirm">) => runChatRewind({ ...options, confirm });
 }

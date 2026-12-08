@@ -11,10 +11,11 @@ import { useWorkspacePushLifecycle } from "@/modules/notifications/hooks/useWork
 import { useWorkspaceTitle } from "@/modules/workspace/hooks/useWorkspaceTitle.ts";
 import { useWorkspaceNavigation } from "@/modules/workspace/hooks/useWorkspaceNavigation.ts";
 import { useUserSettingsContext } from "@/modules/settings/hooks/useUserSettingsContext.ts";
-import type { ProjectSettingsTab, SettingsTab, WorkspaceUiState } from "@/modules/workspace/models/workspace.ts";
+import type { WorkspaceUiState } from "@/modules/workspace/models/workspace.ts";
+import type { ProjectSettingsTab, SettingsTab } from "@/core/models/routes.ts";
 import { workspaceSidebarService } from "@/modules/workspace/utils/workspaceSidebarService.ts";
 import { harnessCapabilityCatalogStore } from "@/core/state/memory/harnessCapabilityCatalogStore.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 
 export interface WorkspaceContextValue {
   chats: ChatMeta[];

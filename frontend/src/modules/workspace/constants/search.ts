@@ -1,15 +1,11 @@
+import { DATE_FIELD_IDS } from "@/core/constants/conversationSearch.ts";
 // Workspace search vocabulary, defaults, and ranking settings.
 // Model unions derive from these ordered catalogs, so label tables and service
 // registries remain exhaustive without duplicating the accepted ids.
 
 import { DAY_MS } from "@/core/constants/time.ts";
-import type {
-  DateField,
-  DateFilter,
-  DatePresetId,
-  SearchFieldId,
-  SortId,
-} from "@/modules/workspace/models/search.ts";
+import type { DateField } from "@/core/models/conversationSearch.ts";
+import type { DateFilter, DatePresetId, SearchFieldId, SortId } from "@/modules/workspace/models/search.ts";
 
 // ---------------------------------------------------------------------------
 // Ordered catalogs and sentinel values
@@ -27,18 +23,6 @@ export const DATE_PRESET_IDS = [
   "custom",
 ] as const;
 
-export const DATE_FIELD_IDS = ["lastMessageAt", "createdAt"] as const;
-
-export const FACET_IDS = [
-  "project",
-  "provider",
-  "model",
-  "mode",
-  "status",
-  "effort",
-  "tier",
-  "skill",
-] as const;
 
 /** Sentinel for chats that belong to no project, so it can be a normal option. */
 export const UNASSIGNED_PROJECT = " unassigned";

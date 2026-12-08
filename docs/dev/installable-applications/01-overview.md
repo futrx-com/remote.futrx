@@ -149,7 +149,7 @@ flowchart TB
         FE_Hook["modules/applications/hooks/useApplications.ts"]
         FE_Api["modules/applications/transport/http/applicationsApi.ts<br/>modules/applications/transport/http/projectApplicationsApi.ts"]
         FE_ExtHost["modules/extensions/services/extensionHost.ts"]
-        FE_ExtBackend["modules/extensions/services/extensionBackend.ts"]
+        FE_ExtBackend["modules/extensions/transport/http/extensionBackend.ts"]
     end
 
     subgraph HTTP["transport/http/handlers — routes, authorization, JSON"]

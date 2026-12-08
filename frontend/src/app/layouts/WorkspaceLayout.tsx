@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useSelfUpdateContext } from "@/modules/server/hooks/useSelfUpdateContext.ts";
 import { AppShell } from "@/core/ui/AppShell.tsx";
 import { CreateProjectModal } from "@/modules/projects/ui/CreateProjectModal.tsx";

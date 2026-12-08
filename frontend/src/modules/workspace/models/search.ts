@@ -1,10 +1,9 @@
+import type { DateField, FacetId, FacetSelections, WorkspaceSearchSelection } from "@/core/models/conversationSearch.ts";
 // Data shapes for workspace search. Id unions derive from the ordered catalogs
 // in modules/workspace/config/search.ts, which also fixes menu order and search-field tie breaks.
 
 import type {
-  DATE_FIELD_IDS,
   DATE_PRESET_IDS,
-  FACET_IDS,
   SEARCH_FIELD_IDS,
   SORT_IDS,
 } from "@/modules/workspace/constants/search.ts";
@@ -25,8 +24,6 @@ export type SortId = (typeof SORT_IDS)[number];
 
 export type DatePresetId = (typeof DATE_PRESET_IDS)[number];
 
-export type DateField = (typeof DATE_FIELD_IDS)[number];
-
 export interface DateFilter {
   preset: DatePresetId;
   field: DateField;
@@ -46,16 +43,12 @@ export interface ResolvedRange {
 // Facets
 // ---------------------------------------------------------------------------
 
-export type FacetId = (typeof FACET_IDS)[number];
-
 export interface FacetOption {
   value: string;
   label: string;
   /** Secondary text, e.g. a project slug under its name. */
   hint?: string;
 }
-
-export type FacetSelections = Record<FacetId, string[]>;
 
 // ---------------------------------------------------------------------------
 // The query
@@ -201,4 +194,12 @@ export interface CommandPaletteStoreActions {
   openPalette: () => void;
   closePalette: () => void;
   togglePalette: () => void;
+}
+
+export type WorkspaceSearchOutcome = SearchOutcome & { facetValues: FacetSelections };
+
+export interface WorkspaceSearchRequest extends WorkspaceSearchSelection {
+  query: string;
+  sort: SortId;
+  withCounts: boolean;
 }

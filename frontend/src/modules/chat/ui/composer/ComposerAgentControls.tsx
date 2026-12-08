@@ -1,6 +1,6 @@
 import type { ChatProvider, SelectedSkill } from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
-import type { AgentAuthProvider } from "@/modules/auth/models/auth.ts";
+import type { AgentAuthProvider } from "@/core/models/auth.ts";
 import type {
   ComposerModelOption,
   ComposerProviderOption,

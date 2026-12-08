@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { AgentAuthProvider } from "@/modules/auth/models/auth.ts";
+import type { AgentAuthProvider } from "@/core/models/auth.ts";
 import { harnessAuthRegistryService } from "@/modules/harnesses/utils/harnessAuthRegistryService.ts";
 
 function provider(

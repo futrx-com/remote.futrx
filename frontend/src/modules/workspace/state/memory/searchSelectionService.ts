@@ -1,4 +1,5 @@
-import type { DateFilter, FacetId, SearchFilters, SortId } from "@/modules/workspace/models/search.ts";
+import type { FacetId } from "@/core/models/conversationSearch.ts";
+import type { DateFilter, SearchFilters, SortId } from "@/modules/workspace/models/search.ts";
 import type {
   SearchPreferences, SearchSelectionCommands, SearchSelectionStore,
 } from "@/modules/workspace/models/workspaceSearch.ts";

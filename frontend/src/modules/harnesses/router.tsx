@@ -1,6 +1,6 @@
 import { lazy } from "preact-iso";
 import type { ModuleRouter } from "@/core/models/routes.ts";
-import type { SettingsTab } from "@/modules/workspace/models/workspace.ts";
+import type { SettingsTab } from "@/core/models/routes.ts";
 import { Bot } from "@/core/ui/icons.tsx";
 
 const HarnessesSettingsPage = lazy(() => import("@/modules/harnesses/ui/pages/HarnessesSettingsPage.tsx").then((m) => m.HarnessesSettingsPage));

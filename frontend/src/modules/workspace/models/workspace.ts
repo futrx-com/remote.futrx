@@ -1,3 +1,4 @@
+import type { ProjectSettingsTab, SettingsTab, WorkspaceView } from "@/core/models/routes.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 
@@ -25,14 +26,6 @@ export interface WorkspaceStoreActions {
    *  `chat.upsert` for it. */
   seedChat: (chat: ChatMeta) => void;
 }
-
-export type WorkspaceView = "chat" | "settings" | "project-settings";
-
-export type SettingsTab =
-  | "appearance" | "notifications" | "harnesses" | "users" | "security"
-  | "applications" | "updates" | "info" | "usage" | "permissions" | "audit" | "email";
-
-export type ProjectSettingsTab = "info" | "general" | "secrets" | "applications" | "sharing";
 
 export interface WorkspaceUiState {
   activeChatId: string | null;

@@ -1,5 +1,5 @@
 import { PLATFORM_SCOPE } from "@/modules/users/constants/user-roles.ts";
-import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { usePermissionAdministration } from "@/modules/permissions/hooks/usePermissionAdministration.ts";
 import { useUserDirectory } from "@/modules/users/hooks/useUserDirectory.ts";
 import { UsersPanel } from "@/modules/users/ui/UsersPanel.tsx";

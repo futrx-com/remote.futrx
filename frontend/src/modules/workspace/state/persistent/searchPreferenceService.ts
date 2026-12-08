@@ -17,21 +17,10 @@
 // declares, so this file never needs updating when a preset or sort is added.
 
 import { STORAGE_KEYS } from "@/core/constants/storageKeys.ts";
-import {
-  ANY_DATE,
-  DEFAULT_SORT,
-  DATE_FIELD_IDS,
-  DATE_PRESET_IDS,
-  FACET_IDS,
-  SORT_IDS,
-} from "@/modules/workspace/constants/search.ts";
-import type {
-  DateField,
-  DateFilter,
-  DatePresetId,
-  SearchFilters,
-  SortId,
-} from "@/modules/workspace/models/search.ts";
+import { DATE_FIELD_IDS, FACET_IDS } from "@/core/constants/conversationSearch.ts";
+import { ANY_DATE, DEFAULT_SORT, DATE_PRESET_IDS, SORT_IDS } from "@/modules/workspace/constants/search.ts";
+import type { DateField } from "@/core/models/conversationSearch.ts";
+import type { DateFilter, DatePresetId, SearchFilters, SortId } from "@/modules/workspace/models/search.ts";
 import { browserStorageService } from "@/core/state/persistent/browserStorageService.ts";
 import type { SearchPreferences } from "@/modules/workspace/models/workspaceSearch.ts";
 import { searchFilterService } from "@/modules/workspace/services/searchFilterService.ts";

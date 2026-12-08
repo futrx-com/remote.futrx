@@ -1,8 +1,4 @@
-import type {
-  AgentAuthProvider,
-  AgentAuthSnapshot,
-  AgentAuthStatusKind,
-} from "@/modules/auth/models/auth.ts";
+import type { AgentAuthProvider, AgentAuthSnapshot, AgentAuthStatusKind } from "@/core/models/auth.ts";
 
 // Questions the app asks of the agent-auth provider list: how one provider
 // reads, whether the access gate is open, what changed since last time, and
