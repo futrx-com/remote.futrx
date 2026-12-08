@@ -26,7 +26,7 @@ const LAYERS = [
   "constants",
   "utils",
 ];
-const ui = ["module-ui", "core-ui", "app-layouts"];
+const ui = ["module-ui", "core-ui", "core-layouts", "pages"];
 const services = ["module-services", "core-services"];
 const state = ["module-state", "core-state"];
 const transport = ["module-transport", "core-transport"];
@@ -54,12 +54,13 @@ export default tseslint.config(
     settings: {
       "import/resolver": { typescript: { project: "tsconfig.json" } },
       "boundaries/files": [
-        { category: "app-ui", pattern: "src/app/{App,AuthGate}.tsx" },
+        { category: "app-ui", pattern: "src/core/{App,AuthGate}.tsx" },
       ],
       "boundaries/elements": [
         ...LAYERS.flatMap(layer),
         { type: "core-errors", pattern: "src/core/errors" },
-        { type: "app-layouts", pattern: "src/app/layouts" },
+        { type: "core-layouts", pattern: "src/core/layouts" },
+        { type: "pages", pattern: "src/pages" },
       ],
     },
     rules: {
@@ -99,7 +100,7 @@ export default tseslint.config(
             {
               from: { element: { types: coreTypes } },
               disallow: { to: { element: { types: moduleTypes } } },
-              message: "core is shared by modules and never imports one",
+              message: "shared core layers never import feature modules",
             },
             {
               from: { element: { types: moduleTypes } },

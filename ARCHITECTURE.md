@@ -340,34 +340,25 @@ session cookie with authenticated requests.
 
 ### Frontend layers
 
-In [`frontend/src/`](frontend/src/), `main.tsx` starts
-the app. `app/` sets up the sign-in gate, routing, and layouts. `state/`
-composes the app-wide providers that wrap it. `pages/` builds screens from feature code in `modules/`. Each
-module keeps its components, API calls, hooks, and state together. Shared
-controls live in `ui/`. The HTTP client, route definitions, and other shared
-code live in `core/`. Both directories are independent of pages and feature
-modules. See the [frontend contributor guide](frontend/src/README.md).
+In [`frontend/src/`](frontend/src/), `main.tsx` starts the app. `core/`
+holds the sign-in gate, router, layouts, app-wide providers, and shared
+infrastructure. `pages/` builds screens from feature code in `modules/`.
+Each module keeps its components, API calls, hooks, and state together.
+See the [frontend contributor guide](frontend/src/README.md).
 
 ```mermaid
 flowchart TD
-    app["app/ · routing, layouts"]
-    state["state/ · app-wide providers"]
+    app["core/ · app entry, routing, layouts, providers"]
     pages["pages/ · route screens"]
     modules["modules/ · feature code"]
-    ui["ui/ · shared controls"]
-    core["core/ · shared infrastructure"]
+    core["core/ · shared controls and infrastructure"]
 
-    app --> state
     app --> pages
-    state --> modules
+    app --> modules
     pages --> modules
-    modules --> ui
+    pages --> core
     modules --> core
-    ui --> core
 ```
-
-Arrows point from the code that imports to the code it uses. Imports can
-skip layers, such as a page importing directly from `ui/`.
 
 ### Feature modules
 
@@ -421,8 +412,8 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    url(["/settings/audit"]) --> router["app/router.tsx"]
-    router --> layout["app/layouts/settings/GlobalSettingsLayout.tsx"]
+    url(["/settings/audit"]) --> router["core/router.tsx"]
+    router --> layout["core/layouts/settings/GlobalSettingsLayout.tsx"]
     layout --> page["pages/settings/audit.tsx"]
     page --> hook["useAuditLog · loads and reads audit state"]
     page --> view["AuditLogSettings · renders the result"]
@@ -436,13 +427,13 @@ flowchart TD
 ```mermaid
 flowchart TD
     start(["New code"]) --> route{"Adds a route?"}
-    route -->|Yes| page["app/router.tsx and pages/"]
+    route -->|Yes| page["core/router.tsx and pages/"]
     route -->|No| frame{"Frames several pages?"}
-    frame -->|Yes| layout["app/layouts/"]
+    frame -->|Yes| layout["core/layouts/"]
     frame -->|No| feature{"Belongs to one feature?"}
     feature -->|Yes| module["modules/"]
     feature -->|No| control{"Is a shared UI control?"}
-    control -->|Yes| ui["ui/"]
+    control -->|Yes| ui["core/ui/"]
     control -->|No| core["core/ for shared infrastructure"]
 ```
 

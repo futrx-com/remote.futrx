@@ -10,7 +10,6 @@
 //   constants/          every constant of this module
 //   utils/              stateless helpers and presentation formatting
 //   tests/              all tests, mirroring the folders above
-//   router.tsx          the pages this module mounts (combined in app/routes.ts)
 //
 // Flow: ui → hooks → services / state → transport.
 //
@@ -53,7 +52,6 @@ const ALLOWED_TOP_LEVEL = new Set([
   "utils",
   "tests",
   "README.md",
-  "router.tsx",
 ]);
 const BROWSER_STORAGE = new Set([
   "localStorage",
@@ -83,12 +81,12 @@ export async function layoutProblems(): Promise<string[]> {
     }
     if (!existsSync(join(base, "README.md")))
       problems.push(`modules/${name}/README.md is missing`);
-    if (!existsSync(join(base, "router.tsx")))
-      problems.push(`modules/${name}/router.tsx is missing`);
     for (const entry of await readdir(base)) {
       if (!ALLOWED_TOP_LEVEL.has(entry))
         problems.push(`modules/${name}/${entry} is not a layer`);
     }
+    if (existsSync(join(base, "ui", "pages")))
+      problems.push(`modules/${name}/ui/pages belongs in src/pages/`);
     for (const entry of await readdir(join(base, "state")).catch(() => [])) {
       if (entry !== "memory" && entry !== "persistent")
         problems.push(
@@ -219,6 +217,7 @@ function serviceState(module: ts.SourceFile): string[] {
 function layerOf(file: Source): string | null {
   if (file.segments[0] === "modules") return file.segments[2] ?? null;
   if (file.segments[0] === "core") return file.segments[1] ?? null;
+  if (file.segments[0] === "pages") return "ui";
   return null;
 }
 

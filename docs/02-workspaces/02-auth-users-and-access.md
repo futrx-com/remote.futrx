@@ -206,7 +206,7 @@ sequenceDiagram
 
 ## Code map
 
-- Frontend gate: [`frontend/src/app/AuthGate.tsx`](../../frontend/src/app/AuthGate.tsx)
+- Frontend gate: [`frontend/src/core/AuthGate.tsx`](../../frontend/src/core/AuthGate.tsx)
 - Frontend harness-auth registry: [`frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts`](../../frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts)
 - Harness module contract and runtime: [`backend/internal/service/harness/module/`](../../backend/internal/service/harness/module/)
 - Harness authentication bindings and lifecycle: [`backend/internal/service/harness/auth/`](../../backend/internal/service/harness/auth/)

@@ -47,15 +47,6 @@ Layer rules are in [the frontend README](../../README.md#inside-a-module).
 `;
 }
 
-function router(name: string) {
-  const id = name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
-  return `import type { ModuleRouter } from "@/core/models/routes.ts";
-
-/** What the ${name} module mounts in the app; add it to app/routes.ts. */
-export const ${id}Router: ModuleRouter = {};
-`;
-}
-
 function scaffold(name: string) {
   if (!/^[a-z][a-z0-9-]*$/.test(name))
     throw new Error(`invalid module name: ${name}`);
@@ -73,8 +64,6 @@ function scaffold(name: string) {
     rmSync(join(base, parent, ".gitkeep"), { force: true });
   const readmePath = join(base, "README.md");
   if (!existsSync(readmePath)) writeFileSync(readmePath, readme(name));
-  const routerPath = join(base, "router.tsx");
-  if (!existsSync(routerPath)) writeFileSync(routerPath, router(name));
 }
 
 const arg = process.argv[2];
