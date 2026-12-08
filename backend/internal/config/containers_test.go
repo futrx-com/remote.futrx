@@ -17,9 +17,7 @@ func (stubContainerRunner) RunStdin(context.Context, io.Reader, ...string) (stri
 }
 
 func TestContainerStackExposesCompleteCapabilityBundles(t *testing.T) {
-	stack := NewContainerStack(stubContainerRunner{}, nil, ContainerStackOptions{
-		HarnessInstructions: []byte("test instructions"),
-	})
+	stack := NewContainerStack(stubContainerRunner{}, nil, ContainerStackOptions{})
 
 	projects := stack.ProjectDependencies()
 	if projects.Lifecycle != stack.Lifecycle ||

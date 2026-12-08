@@ -53,6 +53,8 @@ type ProjectPreparationRequest struct {
 	// locations for this run. Account-aware providers use it to seed a private
 	// per-chat home instead of changing one shared container login.
 	Credentials *provisioning.CredentialSpec
+	// InstructionAsset is a provider-native file containing Remote platform guidance.
+	InstructionAsset *provisioning.RuntimeAsset
 }
 
 // PreparedProject is the stable container target and environment policy

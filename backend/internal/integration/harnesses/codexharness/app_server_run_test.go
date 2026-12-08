@@ -420,3 +420,34 @@ done`
 		t.Fatalf("events = %#v", events)
 	}
 }
+
+func TestRunAppServerResumesAfterLargeResponse(t *testing.T) {
+	// A server that returns turn history can send a single reply larger than
+	// the old 16 MiB scanner limit. Later JSON-RPC messages must still arrive.
+	script := `
+while IFS= read -r line; do
+  case "$line" in
+    *'"method":"initialize"'*) printf '%s\n' '{"id":1,"result":{}}' ;;
+    *'"method":"thread/resume"'*)
+      printf '%s' '{"id":2,"result":{"thread":{"id":"existing","turns":[{"items":[{"text":"'
+      dd if=/dev/zero bs=1048576 count=17 2>/dev/null | LC_ALL=C tr '\000' x
+      printf '%s\n' '"}]}]},"model":"gpt-test"}}'
+      ;;
+    *'"method":"turn/start"'*)
+      printf '%s\n' '{"id":3,"result":{"turn":{"id":"next","status":"inProgress"}}}'
+      printf '%s' '{"method":"turn/completed","params":{"threadId":"existing","turn":{"id":"next","status":"completed"}}}'
+      exit 0
+      ;;
+  esac
+done`
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", script)
+	var completed bool
+	err := Run(t.Context(), cmd, harness.RunRequest{Provider: harness.ProviderCodex, ResumeID: "existing", Prompt: "continue"}, "Codex", func(e harness.Event) {
+		if e.Type == harness.EventRunCompleted && e.NativeCheckpoint == "next" {
+			completed = true
+		}
+	})
+	if err != nil || !completed {
+		t.Fatalf("resumed turn completed=%t, err=%v", completed, err)
+	}
+}

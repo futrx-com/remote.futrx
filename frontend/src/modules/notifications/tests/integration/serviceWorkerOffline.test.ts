@@ -17,6 +17,8 @@ function workerHarness(initialCacheKeys: string[] = []) {
   let claims = 0;
   let skipWaitingCalls = 0;
   let networkFails = false;
+  const origin = "https://remote.test";
+  const requests: { target: unknown; credentials?: string }[] = [];
 
   class Request {
     url: string;
@@ -49,6 +51,7 @@ function workerHarness(initialCacheKeys: string[] = []) {
   };
 
   const worker = {
+    location: { origin },
     registration: {
       pushManager: { getSubscription: async () => null },
       showNotification: async () => {},
@@ -73,7 +76,8 @@ function workerHarness(initialCacheKeys: string[] = []) {
   vm.runInNewContext(script, {
     self: worker,
     caches,
-    fetch: async () => {
+    fetch: async (target: unknown, options?: { credentials?: string }) => {
+      requests.push({ target, credentials: options?.credentials });
       if (networkFails) throw new Error("offline");
       return networkResponse;
     },
@@ -100,16 +104,17 @@ function workerHarness(initialCacheKeys: string[] = []) {
   return {
     install: () => dispatchExtendableEvent("install"),
     activate: () => dispatchExtendableEvent("activate"),
-    async fetch(mode: string) {
+    async fetch(mode: string, path = "/", destination = "document", method = "GET") {
       let response: Promise<unknown> | undefined;
       listeners.get("fetch")?.({
-        request: { mode },
+        request: { mode, url: new URL(path, origin).href, destination, method },
         respondWith: (promise: Promise<unknown>) => {
           response = Promise.resolve(promise);
         },
       });
       return response;
     },
+    requests,
     failNetwork: () => {
       networkFails = true;
     },
@@ -165,4 +170,29 @@ test("fetch uses the network for navigations and the current offline cache on fa
   harness.failNetwork();
   assert.equal(await harness.fetch("navigate"), harness.offlineResponse);
   assert.equal(await harness.fetch("cors"), undefined);
+});
+
+test("top-level workspace navigations load the public shell without credentials", async () => {
+  const harness = workerHarness();
+  for (const path of ["/", "/chats/abcdef12?from=push", "/settings/notifications"]) {
+    await harness.fetch("navigate", path);
+    assert.deepEqual(harness.requests.at(-1), { target: "/", credentials: "omit" });
+  }
+});
+
+test("non-shell navigations keep their original requests", async () => {
+  const harness = workerHarness();
+  for (const [path, destination, method] of [
+    ["/auth/google/callback", "document", "GET"],
+    ["/api/projects", "document", "GET"],
+    ["/settings/example.js", "document", "GET"],
+    ["/chats/abcdef12", "iframe", "GET"],
+    ["/", "document", "POST"],
+    ["https://other.test/", "document", "GET"],
+  ]) {
+    await harness.fetch("navigate", path, destination, method);
+    assert.deepEqual(harness.requests.at(-1)?.target, {
+      mode: "navigate", url: new URL(path, "https://remote.test").href, destination, method,
+    });
+  }
 });

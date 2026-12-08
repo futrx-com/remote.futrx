@@ -9,12 +9,25 @@ import (
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 // printTimeout bounds one agy print-mode run. The CLI default (5m) is far too
 // small for real agent work; runs are cancelled by the app's own run lifecycle
 // well before this backstop.
 const printTimeout = "240m"
+
+func projectRule(platform string) *provisioning.RuntimeAsset {
+	if platform == "" {
+		return nil
+	}
+	const rules = "/root/.gemini/config/rules/"
+	return &provisioning.RuntimeAsset{
+		Path:     rules + "remote-project.md",
+		HashPath: rules + ".remote-project.sha256",
+		Content:  []byte("---\ntrigger: always_on\n---\n\n" + platform + "\n"),
+	}
+}
 
 func (p *Provider) args(req harness.RunRequest) []string {
 	// agy takes the prompt via --print (positional value). Default mode disables
@@ -24,9 +37,7 @@ func (p *Provider) args(req harness.RunRequest) []string {
 	if req.TrackInputAcceptance {
 		args = []string{"--input-format", "stream-json", "--output-format", "stream-json", "--print-timeout", printTimeout}
 	}
-	if req.SummaryOnly {
-		args = append(args, "--mode", "plan", "--sandbox", "--disable-slash-commands")
-	} else if req.Mode == harness.RunModePlan {
+	if req.Mode == harness.RunModePlan {
 		args = append(args, "--mode", string(harness.RunModePlan))
 	} else {
 		args = append(args, "--dangerously-skip-permissions")
@@ -81,9 +92,10 @@ func (p *Provider) buildCmd(
 	}
 
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
-		ProjectID:      harness.ProjectID(req.ProjectID),
-		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
+		ProjectID:        harness.ProjectID(req.ProjectID),
+		ConversationID:   req.ConversationID,
+		EnableBrowser:    req.EnableBrowser,
+		InstructionAsset: projectRule(req.Instructions.Platform),
 	}, emit)
 	if err != nil {
 		return nil, "", err

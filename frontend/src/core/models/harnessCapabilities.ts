@@ -9,7 +9,6 @@ export interface HarnessCapabilityOption {
 
 interface AgentModelCapability {
   contextWindowTokens?: number;
-  handoffInputTokens?: number;
   id: string;
   label: string;
   description?: string;

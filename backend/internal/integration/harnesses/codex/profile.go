@@ -10,12 +10,10 @@ const (
 	hostCodexDir  = "/root/.codex"
 	hostCodexAuth = "/root/.codex/auth.json"
 
-	containerCodexDir          = "/root/.codex"
-	containerCodexAuth         = "/root/.codex/auth.json"
-	containerCodexInstructions = "/root/.codex/AGENTS.md"
-	containerInstructionsHash  = "/root/.claude/.agents-md.sha256"
-	workspaceCodexHome         = "/workspace/.codex"
-	containerCodexSkills       = "/root/.codex/skills"
+	containerCodexDir    = "/root/.codex"
+	containerCodexAuth   = "/root/.codex/auth.json"
+	workspaceCodexHome   = "/workspace/.codex"
+	containerCodexSkills = "/root/.codex/skills"
 )
 
 var codexProfile = provisioning.Profile{
@@ -42,10 +40,6 @@ var codexProfile = provisioning.Profile{
 		HostDirectory: "codex",
 		ContainerPath: containerCodexDir,
 	}},
-	Instructions: &provisioning.InstructionTarget{
-		Path:     containerCodexInstructions,
-		HashPath: containerInstructionsHash,
-	},
 	WorkspaceSkills: &provisioning.WorkspaceSkills{
 		WorkspaceHome: workspaceCodexHome,
 		HomeSkillsDir: containerCodexSkills,

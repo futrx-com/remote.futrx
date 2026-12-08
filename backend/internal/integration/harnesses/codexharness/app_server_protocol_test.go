@@ -1,6 +1,8 @@
 package codexharness
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -80,7 +82,7 @@ func TestAppServerTurnNormalizesExecutionPolicies(t *testing.T) {
 
 func TestAppServerResumesThread(t *testing.T) {
 	request := buildAppServerThreadRequest(harness.RunRequest{ResumeID: "thread-123"})
-	if request.Method != "thread/resume" || request.Params.ThreadID != "thread-123" {
+	if request.Method != "thread/resume" || request.Params.ThreadID != "thread-123" || !request.Params.ExcludeTurns {
 		t.Fatalf("thread request = %#v", request)
 	}
 }
@@ -135,7 +137,31 @@ func TestNativeDefaultTurnUsesProviderInstructions(t *testing.T) {
 
 func TestForkUsesNativeThreadFork(t *testing.T) {
 	request := buildAppServerThreadRequest(harness.RunRequest{ResumeID: "thread-123", Fork: true})
-	if request.Method != "thread/fork" || request.Params.ThreadID != "thread-123" {
+	if request.Method != "thread/fork" || request.Params.ThreadID != "thread-123" || !request.Params.ExcludeTurns {
 		t.Fatalf("thread request = %#v", request)
+	}
+}
+
+func TestThreadRequestsCarryDeveloperInstructions(t *testing.T) {
+	rules := harness.ProjectInstructions{Platform: "shared", Workspace: "project override"}
+	for _, req := range []harness.RunRequest{
+		{Instructions: rules},
+		{Instructions: rules, ResumeID: "thread-123"},
+		{Instructions: rules, ResumeID: "thread-123", Fork: true},
+	} {
+		request := buildAppServerThreadRequest(req)
+		if request.Params.DeveloperInstructions != rules.Text() {
+			t.Fatalf("%s request = %#v, want developer instructions", request.Method, request.Params)
+		}
+	}
+}
+
+func TestThreadRequestOmitsEmptyDeveloperInstructions(t *testing.T) {
+	encoded, err := json.Marshal(buildAppServerThreadRequest(harness.RunRequest{}).Params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "developerInstructions") {
+		t.Fatalf("host thread request sent developer instructions: %s", encoded)
 	}
 }

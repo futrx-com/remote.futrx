@@ -127,7 +127,7 @@ rollback() {
 remote_check_storage_compatibility "$stage_dir/remote" "$install_dir/data"
 install -m 0755 "$stage_dir/remote" "$binary"
 if ! remote_migrate_conversations "$binary" "$install_dir/data" "$service_name"; then
-    rollback
+    if [ ! -d "$install_dir/data/conversation-migration" ]; then rollback; fi
     exit 1
 fi
 if ! systemctl restart "$service_name"; then

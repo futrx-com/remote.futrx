@@ -38,7 +38,6 @@ func TestEnsureSkillLinksPublishesEmbeddedDefaultSkill(t *testing.T) {
 		runner,
 		serviceprofiles.NewCatalog(nil),
 		assets.NewPublisher(runner),
-		nil,
 	)
 
 	if err := provisioner.EnsureSkillLinks(context.Background(), "project-container"); err != nil {

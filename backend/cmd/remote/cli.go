@@ -23,6 +23,9 @@ func runCLICommand(ctx context.Context, cfg config.Config, args []string) bool {
 		return false
 	}
 	switch command := args[1]; command {
+	case "migration-screen-version":
+		_, _ = fmt.Fprintln(os.Stdout, "1")
+		return true
 	case "storage-version":
 		// A side-effect-free deployment compatibility handshake. An old binary
 		// does not understand this command and must not be restored over SQLite.

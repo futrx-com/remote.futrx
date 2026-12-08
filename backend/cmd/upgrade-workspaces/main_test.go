@@ -49,7 +49,7 @@ func TestUpgradeAllBudgetsEachWorkspaceIncludingAppRestoration(t *testing.T) {
 					}
 					return waitForUpgrade(ctx, duration)
 				}
-				upgraded, skipped, setupFailed, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, false, newProgressWriter(""), restore)
+				upgraded, skipped, setupFailed, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, false, newProgressWriter(""), nil, restore)
 				if err != nil || upgraded != tc.wantUpgraded || skipped != 0 || setupFailed != 0 || failed != tc.wantFailed {
 					t.Fatalf("upgradeAll = %d upgraded, %d skipped, %d failed, %v", upgraded, skipped, failed, err)
 				}
@@ -69,7 +69,7 @@ func TestUpgradeAllStopsAfterParentCancellation(t *testing.T) {
 	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, serviceproject.Meta) error { return nil }}
 	projects := serviceproject.New(newUpgradeTestRepository(3), serviceproject.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
 	restore := func(context.Context, string) error { cancel(); return nil }
-	upgraded, skipped, setupFailed, failed, err := upgradeAll(ctx, projects, lifecycle, false, false, newProgressWriter(""), restore)
+	upgraded, skipped, setupFailed, failed, err := upgradeAll(ctx, projects, lifecycle, false, false, newProgressWriter(""), nil, restore)
 	if !errors.Is(err, context.Canceled) || upgraded != 1 || skipped != 0 || setupFailed != 0 || failed != 0 {
 		t.Fatalf("upgradeAll = %d upgraded, %d skipped, %d failed, %v", upgraded, skipped, failed, err)
 	}
@@ -220,7 +220,7 @@ func TestUpgradeAllSeparatesSetupRepairFromInfrastructureFailure(t *testing.T) {
 				return nil
 			}
 			path := filepath.Join(t.TempDir(), "progress.json")
-			upgraded, skipped, setupFailed, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, false, newProgressWriter(path), restore)
+			upgraded, skipped, setupFailed, failed, err := upgradeAll(context.Background(), projects, lifecycle, false, false, newProgressWriter(path), nil, restore)
 			if err != nil || skipped != 0 || upgraded != tc.wantUpgraded || setupFailed != tc.wantSetupFailed || failed != tc.wantFailed {
 				t.Fatalf("upgradeAll = upgraded=%d skipped=%d setup=%d failed=%d err=%v", upgraded, skipped, setupFailed, failed, err)
 			}
@@ -268,7 +268,7 @@ func TestUpgradeDefersApplicationsUntilSetupRepairIsVerified(t *testing.T) {
 		return nil
 	}
 	projects.SetContainerRestorer(restore)
-	upgraded, skipped, setupFailed, failed, err := upgradeAll(ctx, projects, lifecycle, false, false, newProgressWriter(""), restore)
+	upgraded, skipped, setupFailed, failed, err := upgradeAll(ctx, projects, lifecycle, false, false, newProgressWriter(""), nil, restore)
 	if err != nil || upgraded != 2 || skipped != 0 || setupFailed != 1 || failed != 0 || !slices.Equal(restored, []string{"0001"}) {
 		t.Fatalf("upgrade result: upgraded=%d skipped=%d setup=%d failed=%d restored=%v err=%v", upgraded, skipped, setupFailed, failed, restored, err)
 	}
@@ -276,5 +276,57 @@ func TestUpgradeDefersApplicationsUntilSetupRepairIsVerified(t *testing.T) {
 	meta, err := projects.VerifySetup(ctx, "0000")
 	if err != nil || meta.Status != serviceproject.StatusRunning || meta.SetupFailed || !slices.Equal(restored, []string{"0001", "0000"}) {
 		t.Fatalf("setup recovery did not restore deferred applications: project=%+v restored=%v err=%v", meta, restored, err)
+	}
+}
+
+func TestWorkspaceMigrationRunsBeforeRestorationAndPropagatesFailure(t *testing.T) {
+	repo := newUpgradeTestRepository(2)
+	repo.metas[0].CreatedRelease = "0.39.0"
+	lifecycle := &upgradeTestLifecycle{ensure: func(context.Context, serviceproject.Meta) error { return nil }}
+	projects := serviceproject.New(repo, serviceproject.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
+	var calls []string
+	migrate := func(_ context.Context, meta serviceproject.Meta) error {
+		calls = append(calls, "migrate "+string(meta.ID))
+		if meta.ID == "0000" {
+			if meta.CreatedRelease != "0.39.0" {
+				t.Fatalf("lost project release baseline: %+v", meta)
+			}
+			return errors.New("script failed")
+		}
+		return nil
+	}
+	restore := func(_ context.Context, id string) error {
+		calls = append(calls, "restore "+id)
+		return nil
+	}
+	for _, dryRun := range []bool{true, false} {
+		upgraded, _, _, failed, err := upgradeAll(context.Background(), projects, lifecycle, dryRun, false, newProgressWriter(""), migrate, restore)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dryRun {
+			if len(calls) != 0 || failed != 0 || upgraded != 2 {
+				t.Fatalf("dry run: calls=%v failed=%d upgraded=%d", calls, failed, upgraded)
+			}
+		} else if failed != 1 || upgraded != 1 || !slices.Equal(calls, []string{"migrate 0000", "migrate 0001", "restore 0001"}) {
+			t.Fatalf("calls=%v failed=%d upgraded=%d", calls, failed, upgraded)
+		}
+	}
+}
+
+func TestWorkspaceHookPassesReleaseAndProjectToCommand(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "record")
+	result := filepath.Join(dir, "arguments")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nout=$1\nshift\nprintf '%s\\n' \"$@\" > \"$out\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	hook := workspaceHook([]string{path, result, "--target-version=0.40.0"})
+	if err := hook(context.Background(), serviceproject.Meta{ID: "abcd", ContainerName: "project-a", CreatedRelease: "0.39.0"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(result)
+	if err != nil || string(got) != "--target-version=0.40.0\n--project-id=abcd\n--container=project-a\n--created-release=0.39.0\n" {
+		t.Fatalf("arguments=%q err=%v", got, err)
 	}
 }

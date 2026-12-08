@@ -153,7 +153,11 @@ export function useSelfUpdate(enabled: boolean) {
           setRestarting(false);
           void frontendBuildStore.getState().check();
         } catch {
-          if (currentSession === session.current) setRestarting(true);
+          if (currentSession === session.current) {
+            setRestarting(true);
+            // The migration screen serves the build manifest while the admin API is paused.
+            void frontendBuildStore.getState().check();
+          }
         } finally {
           if (currentSession === session.current)
             requestInFlight.current = false;

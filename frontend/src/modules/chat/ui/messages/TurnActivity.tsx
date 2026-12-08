@@ -1,12 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
+import { providerDisplayLabel } from "../../../config/chat";
+import type { HandoffCompaction } from "../../../models/chat";
 
 const labels = ["Thinking...", "Creating...", "Writing...", "Working on it..."];
 const spokes = Array.from({ length: 8 }, (_, index) => index);
 
-export function TurnActivity() {
-  const [label, setLabel] = useState(
-    () => labels[Math.floor(Math.random() * labels.length)],
-  );
+function RotatingLabel() {
+  const [label, setLabel] = useState(() => labels[Math.floor(Math.random() * labels.length)]);
   const [changing, setChanging] = useState(false);
 
   useEffect(() => {
@@ -30,8 +30,12 @@ export function TurnActivity() {
     };
   }, []);
 
+  return <span class={`turn-activity-label ${changing ? "turn-activity-label-changing" : ""}`}>{label}</span>;
+}
+
+export function TurnActivity({ handoff }: { handoff: HandoffCompaction | null }) {
   return (
-    <div class="turn-activity" role="status">
+    <div class={handoff ? "turn-activity turn-activity-handoff" : "turn-activity"} role="status">
       <svg class="turn-activity-icon" viewBox="0 0 24 24" aria-hidden="true">
         {spokes.map((index) => (
           <line
@@ -45,11 +49,11 @@ export function TurnActivity() {
           />
         ))}
       </svg>
-      <span
-        class={`turn-activity-label ${changing ? "turn-activity-label-changing" : ""}`}
-      >
-        {label}
-      </span>
+      {handoff ? (
+        <span class="turn-activity-label">
+          {providerDisplayLabel(handoff.from)} is compacting context for {handoff.from === handoff.to ? "the handoff" : providerDisplayLabel(handoff.to)}…
+        </span>
+      ) : <RotatingLabel />}
     </div>
   );
 }

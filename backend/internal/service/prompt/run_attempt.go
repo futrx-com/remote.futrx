@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
@@ -17,11 +18,12 @@ type providerAttempt struct {
 	meta     ChatMeta
 	ledger   ledgerRun
 	request  harness.RunRequest
+	handoff  *compaction.Handoff
 }
 
 func (rnr *Service) runAttempt(
 	ctx context.Context,
-	attempt providerAttempt,
+	attempt *providerAttempt,
 	prepared servicechat.PreparedRun,
 	emit func(ChatEvent),
 ) (runErr error) {
@@ -54,14 +56,22 @@ func (rnr *Service) runAttempt(
 		service: rnr, ctx: ctx, chatID: id, providerID: providerID,
 		ledger: attempt.ledger, emit: emit,
 	}
+
 	if rnr.conversationRuntime != nil {
 		adapter, ok := attempt.provider.(harness.HistoryInputAdapter)
 		if !ok {
 			return errors.New(string(providerID) + " does not implement conversation history delivery")
 		}
+		if prepared.ImportedTurn != nil {
+			verified, err := rnr.importedAccount(ctx, prepared)
+			if err != nil {
+				return err
+			}
+			request.RequireAccountHome = !verified
+		}
 		var method string
 		var err error
-		request.Prompt, method, err = rnr.handoffInput(ctx, attempt, prepared, adapter)
+		request.Prompt, method, err = attempt.handoff.Prepare(ctx, prepared, &request, adapter)
 		if err != nil {
 			return err
 		}
@@ -75,11 +85,16 @@ func (rnr *Service) runAttempt(
 	runCtx, cancelRun := context.WithCancel(ctx)
 	defer cancelRun()
 	var completion *harness.Event
+	delivery := attempt.handoff.NewDelivery()
 	request.TrackInputAcceptance = tracking != nil
 	runErr = attempt.provider.Run(runCtx, request, func(event harness.Event) {
 		event = withDefaultProvider(event, providerID)
 		if event.AccountID == "" {
 			event.AccountID = meta.AccountID
+		}
+		if delivery.Observe(event) {
+			rnr.recordRunUsage(ctx, attempt.ledger, event)
+			return
 		}
 		if tracking != nil {
 			tracking.observe(context.WithoutCancel(ctx), event)
@@ -93,6 +108,9 @@ func (rnr *Service) runAttempt(
 		}
 		relay.forward(event)
 	})
+	if err := delivery.Result(ctx, runErr); err != nil {
+		return err
+	}
 	if runErr == nil && meta.SetupRepair {
 		verifier, ok := rnr.projects.(interface {
 			VerifySetup(context.Context, serviceproject.ID) (serviceproject.Meta, error)

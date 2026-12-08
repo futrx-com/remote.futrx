@@ -53,9 +53,19 @@ self.addEventListener("activate", (event) => {
 // Navigations go to the network as always; the offline page appears only when
 // the network is unreachable. Every other request falls through untouched.
 self.addEventListener("fetch", (event) => {
-  if (event.request.mode !== "navigate") return;
+  const request = event.request;
+  if (request.mode !== "navigate") return;
+  const url = new URL(request.url);
+  // A pass-through fetch can lose the document destination. Only top-level
+  // workspace pages can use the public shell; their URL stays in the address bar.
+  const workspacePage = url.pathname === "/" || (!url.pathname.includes(".") &&
+    (url.pathname.startsWith("/chats/") || url.pathname === "/settings" || url.pathname.startsWith("/settings/")));
+  const network = request.method === "GET" && request.destination === "document" &&
+    url.origin === self.location.origin && workspacePage
+    ? fetch("/", { mode: "same-origin", credentials: "omit", redirect: "error", cache: "no-cache" })
+    : fetch(request);
   event.respondWith(
-    fetch(event.request).catch(async () => {
+    network.catch(async () => {
       const cache = await caches.open(OFFLINE_CACHE);
       const cached = await cache.match(OFFLINE_URL);
       return cached || Response.error();

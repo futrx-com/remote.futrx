@@ -23,6 +23,7 @@ type FindStatus =
 
 export interface ChatFind {
   open: boolean;
+  show: (trigger?: HTMLElement) => void;
   query: string;
   status: FindStatus;
   setQuery: (query: string) => void;
@@ -177,12 +178,21 @@ export function useChatFind({
       .finally(() => setLoadingMore(false));
   }, [chatId, hasMore, loadingMore, query, searchKey]);
 
-  const close = useCallback(() => setOpen(false), []);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const show = useCallback((trigger?: HTMLElement) => {
+    if (trigger) triggerRef.current = trigger;
+    setOpen(true);
+  }, []);
+  const close = useCallback(() => {
+    setOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+    triggerRef.current = null;
+  }, []);
 
   useShortcut(shortcutService.isFind, (event) => {
     // The browser's own find would otherwise open alongside ours.
     event.preventDefault();
-    setOpen(true);
+    show();
   });
 
   // Escape closes find from anywhere in the thread, not only from the bar's
@@ -288,6 +298,7 @@ export function useChatFind({
 
   return {
     open,
+    show,
     query,
     status,
     setQuery,

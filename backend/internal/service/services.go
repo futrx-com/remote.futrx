@@ -7,16 +7,16 @@ import (
 	"log"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
-
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/smtp"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
+	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/service/email"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
@@ -29,6 +29,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
+	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 	servicetmux "github.com/futrx-com/remote.futrx.com/internal/service/tmux"
@@ -36,8 +37,6 @@ import (
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/service/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
-
-	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 )
 
 type AuthStore interface {
@@ -67,6 +66,9 @@ type PushStore interface {
 }
 
 type Dependencies struct {
+	PlatformInstructions      string
+	ReadWorkspaceInstructions func(string) (string, error)
+
 	Chats             ChatStore
 	Projects          serviceproject.Repository
 	ProjectSecrets    serviceproject.SecretsRepository
@@ -294,6 +296,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	promptOptions := []prompt.Option{
 		prompt.WithAudit(auditLog),
 		prompt.WithHarnessPolicy(harnessRuntime),
+		prompt.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
 	}
 	if runtime, ok := deps.Chats.(servicechat.ConversationRuntime); ok {
 		promptOptions = append(promptOptions, prompt.WithConversationRuntime(runtime))
@@ -321,7 +324,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
 	)
-	promptOptions = append(promptOptions, prompt.WithHandoffBudgets(harnessCapabilities))
+	promptOptions = append(promptOptions, prompt.WithCompactionService(compaction.New(compaction.Dependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
 	promptService := prompt.New(
 		chats,
 		deps.TmuxClient,
@@ -376,6 +379,9 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			serviceapplications.WithAudit(auditLog),
 		)
 		projectService.SetContainerRestorer(applicationsService.RestoreProject)
+		projectService.SetContainerUpgrader(func(ctx context.Context, projectID string) {
+			applicationsService.UpgradeProject(ctx, projectID)
+		})
 	}
 
 	if applicationsService != nil {
@@ -384,6 +390,10 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		}
 		promptService.SetApplicationToolIssuer(applicationsService)
 		applicationsService.StartBackground(ctx)
+		// A Remote release may carry new container programs for copies that
+		// are already running; bring them current instead of waiting for a
+		// restart that may never come.
+		go applicationsService.UpgradeOutdated(ctx)
 	}
 
 	pushNotifier.push = pushService
@@ -446,6 +456,16 @@ func (a projectContainersAdapter) ContainerName(ctx context.Context, projectID s
 func (a projectContainersAdapter) EnsureRunning(ctx context.Context, projectID string) error {
 	_, err := a.projects.Start(servicepermission.ContextWithSystemActor(ctx), serviceproject.ID(projectID))
 	return err
+}
+
+// Running reports whether the project's container is up, so that upgrading
+// application copies at startup never wakes an idle project.
+func (a projectContainersAdapter) Running(ctx context.Context, projectID string) (bool, error) {
+	meta, err := a.projects.Get(ctx, serviceproject.ID(projectID))
+	if err != nil {
+		return false, err
+	}
+	return meta.Status == serviceproject.StatusRunning, nil
 }
 
 func (a projectContainersAdapter) ListProjectIDs(ctx context.Context) ([]string, error) {

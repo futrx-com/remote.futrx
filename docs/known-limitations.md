@@ -110,12 +110,9 @@ These are the constraints worth understanding before you deploy or rely on remot
   prefer native forks at saved checkpoints. Missing or unsupported checkpoints,
   including older history without them, and missing-session recovery start
   fresh with retained user and assistant messages, tool calls/results and
-  attachments. Harness switches
-  deliver history beyond the selected session's safe bookmark, or the full
-  retained history for a fresh session. Remote does not truncate or summarize
-  that history, but sends it as context rather than native historical turns.
-  Reasoning, native protocol state and provider compaction state are not
-  transferred, and native input limits can reject large transfers.
+  attachments. A harness switch delivers the native context exposed after the
+  giver compacts a fork. Antigravity currently supports receiving only.
+  A receiver can reject an export that exceeds its input capacity.
 - **Provider Plan modes differ.** Remote forwards provider-native Default and
   Plan modes instead of adding workflow prompts. Claude Plan is read-only;
   Codex and MiniMax Plan use a Codex-harness collaboration-instruction preset
@@ -149,16 +146,7 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Scheduled tasks
 
-- Recurrence resumes the same provider session and consumes context and quota.
-  Use bounded `maxRuns` where appropriate.
-- The project application must be installed and running. Stop pauses delivery;
-  uninstall deletes instance tasks.
-- Missed cron occurrences are coalesced. Claims retry after host crashes, so
-  interrupted work may repeat; delivery is at least once across restarts.
-- Definitions are created through the agent. The application popup manages
-  existing tasks but has no definition editor.
-- Legacy built-in task definitions remain on disk and must be recreated through
-  the application.
+See the [Scheduled Tasks limitations](../applications/scheduled-tasks/docs/limitations.md).
 
 ## Previews, IDE, and the Agent Browser
 
@@ -170,9 +158,9 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Workspace tools and files
 
-- **Directory and search limits are fixed constants.** Listings truncate at 10,000 entries per directory; search is filename-substring only (no content search), returns at most 300 results, and gives up after visiting 200,000 entries. In-browser preview is limited to an image/audio/video/PDF allowlist; other types can't be opened inline.
-- **Archive downloads are capped.** Folder-ZIP downloads are limited to 1 GiB each with at most 2 concurrent downloads box-wide; a larger workspace simply fails.
-- **Escaping symlinks are silently omitted** from listings and downloads (a safety measure, but it can hide files).
+See application-owned limits for [File Manager](../applications/file-manager/docs/limitations.md)
+and [Terminal](../applications/terminal/docs/limitations.md).
+
 - **Git history detection is bounded.** Repository discovery skips a fixed directory blocklist at depth ≤ 6, so deeper or oddly-placed repos are invisible to the history UI. Commit lists cap at 200, diffs truncate at 768 KiB.
 - **The dirty-tree safety-checkpoint UI is incomplete.** The backend checkout route can stage all changes, create a `remote.futrx` checkpoint commit, and switch to a detached commit, but the current History drawer does not render the form that submits the checkpoint message. Clean the tree through Terminal or IDE before using **Switch**.
 
@@ -189,3 +177,11 @@ restarting, or upgrading the application ends all its shells.
 Remote's gateway checks project membership before forwarding requests to the
 Terminal application. Inside the container network, the Terminal service
 listens without its own login, like other application web services.
+
+- **No URL routing.** The active chat, current view, and open drawers are all in-memory state — a page refresh loses your selection, and nothing is deep-linkable.
+- **The PWA is not an offline workspace.** The main app is installable and can
+  receive Web Push notifications, but navigation remains network-first. Its
+  service worker caches only a self-contained offline status page, not the app
+  shell, chats, API data, or project content. Work cannot continue without a
+  connection.
+- **Automated tests cover only pure state modules.** Hooks, transport, API clients, and UI components are untested by the frontend test suite.

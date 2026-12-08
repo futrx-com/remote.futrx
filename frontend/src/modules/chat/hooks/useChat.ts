@@ -9,6 +9,7 @@ import type {
   ChatMeta,
   ChatRenderState,
   ChatStatus,
+  HandoffCompaction,
   PromptOutcome,
 } from "@/modules/chat/models/chat.ts";
 import { chatEventStateProjector } from "@/modules/chat/services/chatEventStateProjector.ts";
@@ -29,6 +30,7 @@ interface UseChatResult {
   loadingOlder: boolean;
   status: ChatStatus;
   locallyStartedTurn: boolean;
+  handoff: HandoffCompaction | null;
   error: string | null;
   canSendPrompt: boolean;
   sendPrompt: (text: string, clientId?: string) => boolean;
@@ -61,6 +63,7 @@ export function useChat(chatId: string): UseChatResult {
   );
   const [status, setStatus] = useState<ChatStatus>("loading");
   const [locallyStartedTurn, setLocallyStartedTurn] = useState(false);
+  const [handoff, setHandoff] = useState<HandoffCompaction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [wsReady, setWsReady] = useState(false);
   // True once this connection has received its sync event. Until then the run
@@ -153,6 +156,7 @@ export function useChat(chatId: string): UseChatResult {
   useEffect(() => {
     let cancelled = false;
     setStatus("loading");
+    setHandoff(null);
     setLocallyStartedTurn(false);
     clearPendingEvents();
     setRenderState(chatEventStateProjector.empty());
@@ -289,6 +293,7 @@ export function useChat(chatId: string): UseChatResult {
               void refreshHistory();
             } else if (!refreshingHistory) setSynced(true);
             setStatus(event.running ? "streaming" : "ready");
+            setHandoff(event.running ? event.handoff ?? null : null);
             if (!event.running) setLocallyStartedTurn(false);
             return;
           }
@@ -316,6 +321,7 @@ export function useChat(chatId: string): UseChatResult {
         },
         onClose: () => {
           if (streamRef.current !== stream) return;
+          setHandoff(null);
           setWsReady(false);
           setSynced(false);
         },
@@ -424,6 +430,7 @@ export function useChat(chatId: string): UseChatResult {
     loadingOlder,
     status,
     locallyStartedTurn,
+    handoff,
     error,
     // Wait for the socket to synchronize before admitting a new prompt.
     canSendPrompt: wsReady && synced && status === "ready",

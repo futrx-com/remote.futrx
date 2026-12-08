@@ -11,6 +11,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
@@ -151,12 +152,18 @@ func WithHarnessPolicy(policy HarnessPolicy) Option {
 	}
 }
 
+func WithCompactionService(s *compaction.Service) Option {
+	return func(p *Service) { p.compactions = s }
+}
 func WithConversationRuntime(runtime servicechat.ConversationRuntime) Option {
 	return func(service *Service) { service.conversationRuntime = runtime }
 }
 
 type Service struct {
-	handoffBudgets      handoffBudgets
+	platformInstructions      string
+	readWorkspaceInstructions func(string) (string, error)
+
+	compactions         *compaction.Service
 	conversationRuntime servicechat.ConversationRuntime
 	accountAccess       AccountAccess
 	store               servicechat.Repository
@@ -199,6 +206,9 @@ func New(
 		if option != nil {
 			option(service)
 		}
+	}
+	if service.compactions == nil {
+		service.compactions = compaction.New(compaction.Dependencies{Providers: harnesses, Accounts: service.accountAccess, Progress: hub, Projects: projects})
 	}
 	return service
 }
@@ -363,8 +373,14 @@ func (rnr *Service) runPromptAs(
 	// mounted at /workspace. Never pass the host path into an in-container CLI:
 	// Codex-harness tools and MCP servers use this request cwd when they spawn.
 	cwd := meta.Cwd
+	var instructions harness.ProjectInstructions
 	if meta.ProjectID != "" {
 		cwd = harness.ProjectWorkspacePath
+		instructions, err = rnr.projectInstructions(ctx, serviceproject.ID(meta.ProjectID))
+		if err != nil {
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
+			return err
+		}
 	} else if meta.TmuxSession != "" {
 		if c, err := rnr.tmux.Cwd(meta.TmuxSession); err == nil && c != "" {
 			cwd = c
@@ -437,13 +453,15 @@ func (rnr *Service) runPromptAs(
 
 	var priorEvents []ChatEvent
 	var prepared servicechat.PreparedRun
+	instructionsKey := boundInstructionsKey(descriptor, instructions)
 	if rnr.conversationRuntime != nil {
 		prepared, err = rnr.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
-			ChatID: id, RunID: ledgerRunID, Provider: providerID,
+			ChatID: id, RunID: ledgerRunID, Provider: providerID, BoundInstructionsKey: instructionsKey,
 			AccountID: meta.AccountID, ForceFresh: rnr.harnessPolicy != nil && !descriptor.Features.Sessions.Resume,
 			AllowNativeFork: rnr.harnessPolicy == nil || descriptor.Features.Sessions.Fork,
 		})
 		if err != nil {
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
 			return err
 		}
 		resumeID = prepared.ResumeID
@@ -451,6 +469,10 @@ func (rnr *Service) runPromptAs(
 		// fork that exact prefix and receive any later retained history separately.
 		forkSession = prepared.NativeCheckpoint != ""
 	} else {
+		// Without a durable instruction binding, replay Kimi history with current rules.
+		if instructionsKey != "" {
+			resumeID = ""
+		}
 		// Compatibility for non-SQLite repositories used by embedding callers.
 		priorEvents, err = rnr.store.ReadEvents(ctx, id)
 		if err != nil {
@@ -476,6 +498,7 @@ func (rnr *Service) runPromptAs(
 	}
 
 	attempt := providerAttempt{
+		handoff:  rnr.compactions.NewHandoff(rnr.handoffUsage(ledger)),
 		provider: provider,
 		input:    input,
 		meta:     meta,
@@ -490,6 +513,7 @@ func (rnr *Service) runPromptAs(
 			Mode:                 harness.RunMode(meta.Mode),
 			ResumeID:             resumeID,
 			ProjectID:            string(meta.ProjectID),
+			Instructions:         instructions,
 			Fork:                 forkSession,
 			NativeCheckpoint:     prepared.NativeCheckpoint,
 			NativeConversationID: prepared.NativeConversationID,
@@ -505,19 +529,33 @@ func (rnr *Service) runPromptAs(
 		},
 	}
 
-	err = rnr.runAttempt(ctx, attempt, prepared, emit)
-	if (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable) || errors.Is(err, errHandoffNeedsFreshSession)) && resumeID != "" {
+	err = rnr.runAttempt(ctx, &attempt, prepared, emit)
+	for {
+		missing := errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)
+		if prepared.ImportedTurn != nil {
+			if missing {
+				err = harness.ErrUnverifiedSession
+			}
+			break
+		}
+		missing = missing && attempt.request.ResumeID != ""
+		overflow := attempt.handoff.RetryAfterOverflow(err)
+		if !overflow && !missing {
+			break
+		}
 		_, _ = rnr.store.Update(ctx, id, func(m *ChatMeta) {
 			clearSessionIDForProvider(m, providerID)
 			m.ForkPending = false
 		})
-		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "system", Subtype: "session_recovered"})
+		if missing {
+			emit(ChatEvent{T: time.Now().UnixMilli(), Type: "system", Subtype: "session_recovered"})
+		}
 		freshPrompt := prompt
 		if rnr.conversationRuntime != nil {
 			through := prepared.History.ThroughSeq
 			prepared, err = rnr.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
-				ChatID: id, RunID: newLedgerRunID(), Provider: providerID,
-				AccountID: meta.AccountID, ForceFresh: true, ThroughSeq: &through,
+				ChatID: id, RunID: newLedgerRunID(), Provider: providerID, BoundInstructionsKey: instructionsKey,
+				AccountID: meta.AccountID, ForceFresh: !overflow, RestoreCheckpoint: overflow, AllowNativeFork: overflow && descriptor.Features.Sessions.Fork, ThroughSeq: &through,
 			})
 			if err != nil {
 				return err
@@ -533,11 +571,14 @@ func (rnr *Service) runPromptAs(
 			meta.ProjectID != "",
 			freshPrompt,
 		)
-		attempt.request.Prompt, attempt.request.ResumeID = freshPrompt, ""
-		attempt.request.Fork = false
-		attempt.request.NativeCheckpoint = ""
+		attempt.request.Prompt, attempt.request.ResumeID = freshPrompt, prepared.ResumeID
+		attempt.request.Fork = prepared.NativeCheckpoint != ""
+		attempt.request.NativeCheckpoint = prepared.NativeCheckpoint
 		attempt.request.NativeConversationID = ""
-		err = rnr.runAttempt(ctx, attempt, prepared, emit)
+		if prepared.ResumeID != "" {
+			attempt.request.NativeConversationID = prepared.NativeConversationID
+		}
+		err = rnr.runAttempt(ctx, &attempt, prepared, emit)
 	}
 	if err != nil && !errors.Is(err, harness.ErrRunFailed) {
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: string(providerID) + " exit: " + err.Error()})

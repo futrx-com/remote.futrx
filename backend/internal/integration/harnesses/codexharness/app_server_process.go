@@ -2,6 +2,7 @@ package codexharness
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -28,7 +29,7 @@ type appServerProcess struct {
 
 	stdin      io.WriteCloser
 	encoder    *json.Encoder
-	scanner    *bufio.Scanner
+	stdout     *bufio.Reader
 	stderrDone chan string
 }
 
@@ -65,11 +66,7 @@ func (process *appServerProcess) start() error {
 
 	process.stdin = stdin
 	process.encoder = json.NewEncoder(stdin)
-	process.scanner = bufio.NewScanner(stdout)
-	process.scanner.Buffer(
-		make([]byte, configconstants.CodexHarnessStdoutInitialBufferSize),
-		configconstants.CodexHarnessStdoutMaxBufferSize,
-	)
+	process.stdout = bufio.NewReader(stdout)
 	process.stderrDone = make(chan string, 1)
 	go captureAppServerStderr(stderr, process.provider, process.logID, process.stderrDone)
 	return nil
@@ -81,28 +78,31 @@ func (process *appServerProcess) write(message any) error {
 
 func (process *appServerProcess) scan(results chan<- appServerScanResult, stop <-chan struct{}) {
 	defer close(results)
-	for process.scanner.Scan() {
-		line := append([]byte(nil), process.scanner.Bytes()...)
+	for {
+		line, err := process.stdout.ReadBytes('\n')
+		if err == io.EOF && len(line) == 0 {
+			return
+		}
+		if err != nil && err != io.EOF {
+			select {
+			case results <- appServerScanResult{err: fmt.Errorf("%s app-server stdout: %w", process.providerLabel, err)}:
+			case <-stop:
+			}
+			return
+		}
+		line = bytes.TrimSpace(line)
 		if len(line) == 0 {
 			continue
 		}
 		var envelope appServerEnvelope
-		if err := json.Unmarshal(line, &envelope); err != nil {
-			log.Printf("%s[%s] app-server parse: %v", process.provider, process.logID, err)
+		if parseErr := json.Unmarshal(line, &envelope); parseErr != nil {
+			log.Printf("%s[%s] app-server parse: %v", process.provider, process.logID, parseErr)
 			continue
 		}
 		select {
 		case results <- appServerScanResult{envelope: envelope}:
 		case <-stop:
 			return
-		}
-	}
-	if err := process.scanner.Err(); err != nil {
-		select {
-		case results <- appServerScanResult{
-			err: fmt.Errorf("%s app-server stdout: %w", process.providerLabel, err),
-		}:
-		case <-stop:
 		}
 	}
 }

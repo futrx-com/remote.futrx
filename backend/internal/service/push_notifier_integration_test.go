@@ -82,6 +82,13 @@ func (r *chatRepoStub) AppendEvent(
 	return ev, nil
 }
 
+func (r *chatRepoStub) AppendStreamEvents(ctx context.Context, id servicechat.ID, events []servicechat.Event) error {
+	for i, ev := range events {
+		events[i], _ = r.AppendEvent(ctx, id, ev)
+	}
+	return nil
+}
+
 func (r *chatRepoStub) TruncateEventsBefore(
 	context.Context,
 	servicechat.ID,

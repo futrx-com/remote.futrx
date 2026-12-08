@@ -34,7 +34,9 @@ finish() {
     local status="$1"
     trap - EXIT
     if [ "$DEPLOYMENT_SUCCEEDED" -ne 1 ]; then
-        if remote_storage_rollback_safe "$BINARY" "$PREVIOUS_BINARY" "$INSTALL_DIR/data"; then
+        if [ -d "$INSTALL_DIR/data/conversation-migration" ]; then
+            echo "Chat remains paused for migration recovery; see the update log." >&2
+        elif remote_storage_rollback_safe "$BINARY" "$PREVIOUS_BINARY" "$INSTALL_DIR/data"; then
             echo "Application deployment failed; restoring the previous release" >&2
             git reset --hard "$PREVIOUS_SHA" >/dev/null 2>&1 || true
             if [ "$BINARY_REPLACED" -eq 1 ]; then

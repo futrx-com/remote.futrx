@@ -8,6 +8,7 @@ import (
 
 var ErrRunFailed = errors.New("agent run failed")
 var ErrSessionNotFound = errors.New("agent session not found")
+var ErrUnverifiedSession = errors.New("could not verify the saved conversation for this account; select its original account or start a new chat")
 
 // ErrNativeCheckpointUnavailable means native branching failed before the
 // current prompt was delivered. Callers may reconstruct a fresh session.
@@ -104,14 +105,30 @@ type NativeEnvelope struct {
 	Payload       json.RawMessage `json:"payload,omitempty"`
 }
 
+// ContextOperation is empty for normal prompts.
+type ContextOperation string
+
+const (
+	ReadContext            ContextOperation = "read"
+	CompactContext         ContextOperation = "compact"
+	CompactIncomingContext ContextOperation = "compact_incoming"
+)
+
 // RunRequest is provider-neutral. Provider adapters translate it into the
 // concrete CLI flags and runtime setup required by Claude Code, Codex, etc.
 type RunRequest struct {
-	// SummaryOnly requests a separate, restricted turn producing portable handoff text.
-	SummaryOnly bool
+	ContextOperation ContextOperation
+	// HistoryPrefix is quoted historical context for native import before the
+	// current prompt. A compact-only run can import it into an isolated thread.
+	HistoryPrefix string
+	// RestoreCompactedSession reopens an archived receiver trial for the real turn.
+	// ResumeID is the isolated thread whose native compaction succeeded.
+	RestoreCompactedSession bool
 	// TrackInputAcceptance asks the adapter for evidence the native run consumed input.
 	TrackInputAcceptance bool
-	Provider             ProviderID
+	// RequireAccountHome permits a resume only inside the selected account's isolated CLI home.
+	RequireAccountHome bool
+	Provider           ProviderID
 	// AccountID selects a saved provider account for this run. An empty value
 	// keeps the provider's current active account for backwards compatibility.
 	AccountID      string
@@ -139,7 +156,11 @@ type RunRequest struct {
 	// InteractionResponses carries UI answers back to server-initiated
 	// requests while the provider turn remains active.
 	InteractionResponses <-chan InteractionResponse
+	// Instructions contains the two layers of project guidance for this run.
+	Instructions ProjectInstructions
 }
+
+func (r RunRequest) ExportsContext() bool { return r.ContextOperation != "" }
 
 // Event is the normalized backend event shape emitted by headless harness
 // providers. Transport-specific chat events are derived from this at the edge.
@@ -197,3 +218,5 @@ type Provider interface {
 	CapabilityProvider
 	Run(ctx context.Context, req RunRequest, emit func(Event)) error
 }
+
+var ErrContextLimit = errors.New("recipient rejected the handoff because its context window is full")

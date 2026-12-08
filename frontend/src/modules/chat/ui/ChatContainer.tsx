@@ -43,6 +43,7 @@ export function ChatContainer({
     loadingOlder,
     status,
     locallyStartedTurn,
+    handoff,
     error,
     canSendPrompt,
     sendPrompt,
@@ -286,6 +287,7 @@ export function ChatContainer({
             loadingOlder={loadingOlder}
             status={status}
             locallyStartedTurn={locallyStartedTurn}
+            handoff={handoff}
             streamingPresentation={streamingPresentation}
             error={error}
             composer={composerView}
