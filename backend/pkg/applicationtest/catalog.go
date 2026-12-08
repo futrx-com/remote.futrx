@@ -134,7 +134,7 @@ func BuildContainer(t *testing.T, script []byte, command string) {
 			t.Fatal(err)
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	build := exec.CommandContext(ctx, goTool, "build", "-mod=mod", "-buildvcs=false", "-o", filepath.Join(t.TempDir(), command), "./cmd/"+command)
 	build.Dir = directory
