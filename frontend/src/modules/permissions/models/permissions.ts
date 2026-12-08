@@ -1,8 +1,14 @@
 import type {
   PermissionAdministrationSnapshot,
-  RbacAssignment, RbacAssignmentInput, RbacAssignmentTarget,
-  RbacBinding, RbacBindingInput, RbacBindingTarget,
-  RbacDefinition, RbacRole, RbacRoleInput,
+  RbacAssignment,
+  RbacAssignmentInput,
+  RbacAssignmentTarget,
+  RbacBinding,
+  RbacBindingInput,
+  RbacBindingTarget,
+  RbacDefinition,
+  RbacRole,
+  RbacRoleInput,
 } from "@/modules/rbac/models/rbac.ts";
 
 /** Capabilities required by permission administration, independent of HTTP. */

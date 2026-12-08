@@ -6,11 +6,23 @@ import ts from "typescript";
 
 // Transpiled here so the component can be called directly with a stub window.
 const { outputText } = ts.transpileModule(
-  readFileSync(new URL("../../../ui/composer/PromptTextarea.tsx", import.meta.url), "utf8"),
-  { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, jsxImportSource: "preact", module: ts.ModuleKind.CommonJS } },
+  readFileSync(
+    new URL("../../../ui/composer/PromptTextarea.tsx", import.meta.url),
+    "utf8",
+  ),
+  {
+    compilerOptions: {
+      jsx: ts.JsxEmit.ReactJSX,
+      jsxImportSource: "preact",
+      module: ts.ModuleKind.CommonJS,
+    },
+  },
 );
 const exports = {};
-new Function("require", "exports", outputText)(createRequire(import.meta.url), exports);
+new Function("require", "exports", outputText)(
+  createRequire(import.meta.url),
+  exports,
+);
 
 function press(overrides = {}, handled = false, touchInput = false) {
   let sends = 0;
@@ -24,15 +36,30 @@ function press(overrides = {}, handled = false, touchInput = false) {
   };
   try {
     const textarea = exports.PromptTextarea({
-      textareaRef: { current: null }, text: "Hello", uploading: false,
-      streaming: false, disconnected: false,
-      onTextChange() {}, onPaste() {},
-      onSend() { sends++; },
-      onKeyDown() { return handled; },
+      textareaRef: { current: null },
+      text: "Hello",
+      uploading: false,
+      streaming: false,
+      disconnected: false,
+      onTextChange() {},
+      onPaste() {},
+      onSend() {
+        sends++;
+      },
+      onKeyDown() {
+        return handled;
+      },
     });
     textarea.props.onKeyDown({
-      key: "Enter", ctrlKey: false, metaKey: false, shiftKey: false, isComposing: false,
-      preventDefault() { prevented = true; }, ...overrides,
+      key: "Enter",
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      isComposing: false,
+      preventDefault() {
+        prevented = true;
+      },
+      ...overrides,
     });
     return { sends, prevented, props: textarea.props };
   } finally {

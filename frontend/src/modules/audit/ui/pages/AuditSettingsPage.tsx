@@ -9,7 +9,11 @@ export function AuditSettingsPage() {
   const auditLog = useAuditLog(auth.isAdmin);
 
   if (!auth.isAdmin) {
-    return <SettingsNotice>The audit log is visible to server administrators only.</SettingsNotice>;
+    return (
+      <SettingsNotice>
+        The audit log is visible to server administrators only.
+      </SettingsNotice>
+    );
   }
   return (
     <AuditLogSettings

@@ -4,25 +4,53 @@ import type { PermissionAdministrationApi } from "@/modules/permissions/models/p
 import { createPermissionAdministrationStore } from "@/modules/permissions/state/memory/permissionAdministrationStore.ts";
 import { PermissionAdministrationService } from "@/modules/permissions/state/memory/permissionAdministrationService.ts";
 
-const role = { id: "r1", name: "Editor", description: "", rules: [], createdBy: "", createdAt: 0, updatedAt: 0 };
+const role = {
+  id: "r1",
+  name: "Editor",
+  description: "",
+  rules: [],
+  createdBy: "",
+  createdAt: 0,
+  updatedAt: 0,
+};
 
 function setup() {
   const calls: string[] = [];
   const api: PermissionAdministrationApi = {
-    listDefinitions: async () => { calls.push("definitions"); return []; },
-    listRoles: async () => { calls.push("roles"); return [role]; },
-    listAssignments: async () => { calls.push("assignments"); return []; },
-    listBindings: async () => { calls.push("bindings"); return []; },
-    addAssignment: async () => { throw new Error("unused"); },
+    listDefinitions: async () => {
+      calls.push("definitions");
+      return [];
+    },
+    listRoles: async () => {
+      calls.push("roles");
+      return [role];
+    },
+    listAssignments: async () => {
+      calls.push("assignments");
+      return [];
+    },
+    listBindings: async () => {
+      calls.push("bindings");
+      return [];
+    },
+    addAssignment: async () => {
+      throw new Error("unused");
+    },
     removeAssignment: async () => {},
-    addBinding: async () => { throw new Error("unused"); },
+    addBinding: async () => {
+      throw new Error("unused");
+    },
     removeBinding: async () => {},
     createRole: async () => role,
     updateRole: async () => role,
-    deleteRole: async () => { calls.push("delete"); },
+    deleteRole: async () => {
+      calls.push("delete");
+    },
   };
   const store = createPermissionAdministrationStore();
-  const service = new PermissionAdministrationService(api, store, () => calls.push("notify"));
+  const service = new PermissionAdministrationService(api, store, () =>
+    calls.push("notify"),
+  );
   return { api, store, service, calls };
 }
 
@@ -42,7 +70,9 @@ test("failed refresh retains loaded data, exposes the error and resolves", async
   const { api, service, store } = setup();
   await service.refresh();
   const roles = store.getState().roles;
-  api.listRoles = async () => { throw new Error("refresh failed"); };
+  api.listRoles = async () => {
+    throw new Error("refresh failed");
+  };
   await service.refresh();
   assert.equal(store.getState().roles, roles);
   assert.equal(store.getState().loaded, true);
@@ -58,14 +88,26 @@ test("successful mutation notifies once before reloading and forwards arguments"
     calls.push("delete");
   };
   await service.deleteRole("r1", true);
-  assert.deepEqual(calls, ["delete", "notify", "definitions", "roles", "assignments", "bindings"]);
+  assert.deepEqual(calls, [
+    "delete",
+    "notify",
+    "definitions",
+    "roles",
+    "assignments",
+    "bindings",
+  ]);
 });
 
 test("mutation rejection is returned unchanged without notification or reload", async () => {
   const { api, service, calls } = setup();
   const failure = new Error("role is bound");
-  api.deleteRole = async () => { throw failure; };
-  await assert.rejects(service.deleteRole("r1", false), (cause) => cause === failure);
+  api.deleteRole = async () => {
+    throw failure;
+  };
+  await assert.rejects(
+    service.deleteRole("r1", false),
+    (cause) => cause === failure,
+  );
   assert.deepEqual(calls, []);
 });
 

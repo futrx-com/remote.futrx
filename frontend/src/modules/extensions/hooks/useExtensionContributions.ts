@@ -23,7 +23,8 @@ export function useExtensionContributions(
     (state) => state.activeProjectId,
   );
   return useMemo(
-    () => visibleExtensionContributions(contributions, context, activeProjectId),
+    () =>
+      visibleExtensionContributions(contributions, context, activeProjectId),
     [contributions, context, activeProjectId],
   );
 }

@@ -38,7 +38,10 @@ export function visibleExtensionDrawers(
     try {
       return drawer.when(target);
     } catch (error) {
-      console.error(`[extensions] ${drawer.applicationId}: drawer predicate failed`, error);
+      console.error(
+        `[extensions] ${drawer.applicationId}: drawer predicate failed`,
+        error,
+      );
       return false;
     }
   });
@@ -55,5 +58,7 @@ function isInScope(
   if (activeProjectId === null || !projectIds.includes(activeProjectId)) {
     return false;
   }
-  return context.projectId === undefined || projectIds.includes(context.projectId);
+  return (
+    context.projectId === undefined || projectIds.includes(context.projectId)
+  );
 }

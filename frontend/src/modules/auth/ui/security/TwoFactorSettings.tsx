@@ -6,7 +6,11 @@ import { TwoFactorEnrollForm } from "@/modules/auth/ui/security/TwoFactorEnrollF
 import { TwoFactorDisableForm } from "@/modules/auth/ui/security/TwoFactorDisableForm.tsx";
 import { TwoFactorRegenerateForm } from "@/modules/auth/ui/security/TwoFactorRegenerateForm.tsx";
 
-export function TwoFactorSettings({ controller }: { controller: SecuritySettingsController }) {
+export function TwoFactorSettings({
+  controller,
+}: {
+  controller: SecuritySettingsController;
+}) {
   const { settings } = controller;
   const flow = useTwoFactorSettingsFlow(controller);
 
@@ -20,7 +24,9 @@ export function TwoFactorSettings({ controller }: { controller: SecuritySettings
         </div>
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2">
-            <div class="text-[14.5px] font-semibold text-ink-50">Two-factor authentication</div>
+            <div class="text-[14.5px] font-semibold text-ink-50">
+              Two-factor authentication
+            </div>
             {twoFactorEnabled ? (
               <span class="inline-flex items-center gap-1 text-[11px] text-accent-green">
                 <Check class="w-3.5 h-3.5" /> enabled
@@ -30,7 +36,8 @@ export function TwoFactorSettings({ controller }: { controller: SecuritySettings
             )}
           </div>
           <div class="text-[12px] text-ink-300 mt-1 leading-relaxed">
-            Require a code from an authenticator app (or a recovery code) to sign in.
+            Require a code from an authenticator app (or a recovery code) to
+            sign in.
           </div>
         </div>
       </header>

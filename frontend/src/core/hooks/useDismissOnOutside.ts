@@ -12,7 +12,7 @@ import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 export function useDismissOnOutside(
   open: boolean,
   onClose: () => void,
-  rootRef: RefObject<HTMLElement>
+  rootRef: RefObject<HTMLElement>,
 ): void {
   useEffect(() => {
     if (!open) return;

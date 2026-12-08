@@ -35,8 +35,13 @@ function workerHarness(options: { owned?: boolean; statusCode?: number } = {}) {
     registration: {
       pushManager: {
         getSubscription: async () => null,
-        subscribe: async (subscribeOptions: { applicationServerKey: unknown }) => {
-          assert.ok(subscribeOptions.applicationServerKey, "subscribe needs a server key");
+        subscribe: async (subscribeOptions: {
+          applicationServerKey: unknown;
+        }) => {
+          assert.ok(
+            subscribeOptions.applicationServerKey,
+            "subscribe needs a server key",
+          );
           created++;
           return subscriptionAt(REPLACEMENT);
         },
@@ -45,15 +50,24 @@ function workerHarness(options: { owned?: boolean; statusCode?: number } = {}) {
     },
     clients: { claim: async () => {} },
     skipWaiting: () => {},
-    addEventListener: (type: string, listener: (event: ChangeEvent) => void) => {
+    addEventListener: (
+      type: string,
+      listener: (event: ChangeEvent) => void,
+    ) => {
       listeners.set(type, listener);
     },
   };
 
-  const script = readFileSync(new URL("../../../../../public/sw.js", import.meta.url), "utf8");
+  const script = readFileSync(
+    new URL("../../../../../public/sw.js", import.meta.url),
+    "utf8",
+  );
   vm.runInNewContext(script, {
     self: worker,
-    fetch: async (url: string, init: { method?: string; body?: string } = {}) => {
+    fetch: async (
+      url: string,
+      init: { method?: string; body?: string } = {},
+    ) => {
       calls.push({
         url,
         method: init.method ?? "GET",
@@ -92,13 +106,18 @@ function workerHarness(options: { owned?: boolean; statusCode?: number } = {}) {
 test("a retired endpoint is replaced and re-registered without the user acting", async () => {
   const harness = workerHarness();
 
-  await harness.rotate({ oldSubscription: subscriptionAt(RETIRED, new ArrayBuffer(65)) });
+  await harness.rotate({
+    oldSubscription: subscriptionAt(RETIRED, new ArrayBuffer(65)),
+  });
 
   const [ownership, registration, removal] = harness.calls();
   assert.equal(harness.created(), 1);
   assert.equal(ownership.url, "/api/push/subscriptions/status");
   assert.equal(registration.method, "POST");
-  assert.equal((registration.body as { endpoint: string }).endpoint, REPLACEMENT);
+  assert.equal(
+    (registration.body as { endpoint: string }).endpoint,
+    REPLACEMENT,
+  );
   // The retired endpoint would otherwise sit in the account's registrations
   // forever, unreachable.
   assert.equal(removal.method, "DELETE");
@@ -116,31 +135,35 @@ test("a replacement the browser already made is registered as it is", async () =
   assert.equal(harness.created(), 0);
   assert.equal(
     (harness.calls()[1].body as { endpoint: string }).endpoint,
-    "https://push.example.com/browser-made"
+    "https://push.example.com/browser-made",
   );
 });
 
 test("an endpoint the signed-in account does not own is not replaced", async () => {
   const harness = workerHarness({ owned: false });
 
-  await harness.rotate({ oldSubscription: subscriptionAt(RETIRED, new ArrayBuffer(65)) });
+  await harness.rotate({
+    oldSubscription: subscriptionAt(RETIRED, new ArrayBuffer(65)),
+  });
 
   assert.equal(harness.created(), 0);
   assert.deepEqual(
     harness.calls().map((call) => call.url),
-    ["/api/push/subscriptions/status"]
+    ["/api/push/subscriptions/status"],
   );
 });
 
 test("a rotation while signed out is left for the app to restore", async () => {
   const harness = workerHarness({ statusCode: 401 });
 
-  await harness.rotate({ oldSubscription: subscriptionAt(RETIRED, new ArrayBuffer(65)) });
+  await harness.rotate({
+    oldSubscription: subscriptionAt(RETIRED, new ArrayBuffer(65)),
+  });
 
   assert.equal(harness.created(), 0);
   assert.deepEqual(
     harness.calls().map((call) => call.url),
-    ["/api/push/subscriptions/status"]
+    ["/api/push/subscriptions/status"],
   );
 });
 

@@ -49,20 +49,20 @@ screens for managing roles and grants live in `permissions`.
 Every module has the same layers, even when a layer is empty (it then holds a
 `.gitkeep`). Create a module with `npm run new-module -- <name>`.
 
-| Folder | Holds |
-|---|---|
-| `ui/` | `.tsx` markup and the component's own lifecycle effects |
-| `hooks/` | `use*` hooks that glue state and services together for `ui/` |
-| `services/` | pure business logic, with no state of its own |
-| `state/memory/` | in-memory state owned by this module: contexts, stores, and providers |
-| `state/persistent/` | browser storage: `localStorage`, `sessionStorage`, IndexedDB |
-| `transport/` | how services reach the backend: `http/` and `socket/` |
-| `models/` | types and interfaces used only by this module |
-| `constants/` | every constant this module uses |
-| `utils/` | stateless helpers and presentation formatting |
-| `tests/` | all of the module's tests, mirroring the folders above |
-| `README.md` | what the module is responsible for |
-| `router.tsx` | the pages this module mounts: workspace routes and settings tabs |
+| Folder              | Holds                                                                 |
+| ------------------- | --------------------------------------------------------------------- |
+| `ui/`               | `.tsx` markup and the component's own lifecycle effects               |
+| `hooks/`            | `use*` hooks that glue state and services together for `ui/`          |
+| `services/`         | pure business logic, with no state of its own                         |
+| `state/memory/`     | in-memory state owned by this module: contexts, stores, and providers |
+| `state/persistent/` | browser storage: `localStorage`, `sessionStorage`, IndexedDB          |
+| `transport/`        | how services reach the backend: `http/` and `socket/`                 |
+| `models/`           | types and interfaces used only by this module                         |
+| `constants/`        | every constant this module uses                                       |
+| `utils/`            | stateless helpers and presentation formatting                         |
+| `tests/`            | all of the module's tests, mirroring the folders above                |
+| `README.md`         | what the module is responsible for                                    |
+| `router.tsx`        | the pages this module mounts: workspace routes and settings tabs      |
 
 A module's pages live in `ui/pages/`. Its `router.tsx` says where each one
 mounts, and for a settings tab also its label, icon, and `order` in the tab

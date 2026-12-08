@@ -4,7 +4,9 @@ import { answeredText } from "@/modules/chat/utils/answeredText.ts";
 
 test("parses each question with its answer", () => {
   assert.deepEqual(
-    answeredText.parse("Q: Which database?\nA: Postgres\n\nQ: Add auth?\nA: Yes; with Google"),
+    answeredText.parse(
+      "Q: Which database?\nA: Postgres\n\nQ: Add auth?\nA: Yes; with Google",
+    ),
     [
       { question: "Which database?", answer: "Postgres" },
       { question: "Add auth?", answer: "Yes; with Google" },
@@ -13,13 +15,16 @@ test("parses each question with its answer", () => {
 });
 
 test("keeps a question that spans lines together", () => {
-  assert.deepEqual(answeredText.parse("Q: Pick one:\n- fast\n- cheap\nA: fast"), [
-    { question: "Pick one:\n- fast\n- cheap", answer: "fast" },
-  ]);
+  assert.deepEqual(
+    answeredText.parse("Q: Pick one:\n- fast\n- cheap\nA: fast"),
+    [{ question: "Pick one:\n- fast\n- cheap", answer: "fast" }],
+  );
 });
 
 test("keeps an empty answer rather than dropping the question", () => {
-  assert.deepEqual(answeredText.parse("Q: Anything else?\nA: "), [{ question: "Anything else?", answer: "" }]);
+  assert.deepEqual(answeredText.parse("Q: Anything else?\nA: "), [
+    { question: "Anything else?", answer: "" },
+  ]);
 });
 
 test("returns null for an older one-line preview or malformed text", () => {

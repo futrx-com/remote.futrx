@@ -1,7 +1,10 @@
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
 import type { StoreApi } from "zustand/vanilla";
-import type { WorkspaceSearchStoreActions, WorkspaceSearchStoreState } from "@/modules/workspace/models/search.ts";
+import type {
+  WorkspaceSearchStoreActions,
+  WorkspaceSearchStoreState,
+} from "@/modules/workspace/models/search.ts";
 import type { SearchSelectionCommands } from "@/modules/workspace/models/workspaceSearch.ts";
 
 export interface WorkspaceSearchSurface {
@@ -14,10 +17,14 @@ export interface WorkspaceSearchSurfaces {
   palette: WorkspaceSearchSurface;
 }
 
-export const WorkspaceSearchContext = createContext<WorkspaceSearchSurfaces | null>(null);
+export const WorkspaceSearchContext =
+  createContext<WorkspaceSearchSurfaces | null>(null);
 
 export function useWorkspaceSearchContext(): WorkspaceSearchSurfaces {
   const value = useContext(WorkspaceSearchContext);
-  if (!value) throw new Error("Workspace search requires WorkspaceSearchContext.Provider");
+  if (!value)
+    throw new Error(
+      "Workspace search requires WorkspaceSearchContext.Provider",
+    );
   return value;
 }

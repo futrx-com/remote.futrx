@@ -5,7 +5,9 @@ import {
   type StreamingTextState,
 } from "@/modules/chat/services/streamingTextState.ts";
 
-export function useStreamingTextState(input: StreamingTextInput): StreamingTextState {
+export function useStreamingTextState(
+  input: StreamingTextInput,
+): StreamingTextState {
   const state = useRef<StreamingTextState>();
   state.current = advanceStreamingTextState(state.current, input);
   return state.current;

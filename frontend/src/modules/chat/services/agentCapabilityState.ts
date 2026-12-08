@@ -1,6 +1,11 @@
 import { capitalize } from "@/core/utils/capitalize.ts";
 import type { HarnessCapabilitiesCatalog } from "@/core/models/harnessCapabilities.ts";
-import type { CapabilityPreferenceCorrection, CapabilityPreferenceSelection, ComposerCapabilityState, ComposerProviderOption } from "@/modules/harnesses/models/harnessCapabilities.ts";
+import type {
+  CapabilityPreferenceCorrection,
+  CapabilityPreferenceSelection,
+  ComposerCapabilityState,
+  ComposerProviderOption,
+} from "@/modules/harnesses/models/harnessCapabilities.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 
 // Resolves the composer's view of what the selected agent can do: which
@@ -17,36 +22,42 @@ class AgentCapabilityState {
     const providerCapabilities = catalog?.providers.find(
       (item) => item.provider === provider,
     );
-    const discoveredProviderOptions = catalog?.providers.map((item) => ({
-      value: item.provider,
-      label: item.label,
-      disabled: !!unavailableProviders[item.provider],
-      disabledReason: unavailableProviders[item.provider],
-      models: item.models.map((modelItem) => ({
-        value: modelItem.id,
-        label: modelItem.label,
-		sub: this.modelSubtitle(modelItem),
-      })),
-    })) ?? [];
+    const discoveredProviderOptions =
+      catalog?.providers.map((item) => ({
+        value: item.provider,
+        label: item.label,
+        disabled: !!unavailableProviders[item.provider],
+        disabledReason: unavailableProviders[item.provider],
+        models: item.models.map((modelItem) => ({
+          value: modelItem.id,
+          label: modelItem.label,
+          sub: this.modelSubtitle(modelItem),
+        })),
+      })) ?? [];
     const savedProviderFallback: ComposerProviderOption = {
       value: provider,
       label: this.providerLabel(provider),
       disabled: !!unavailableProviders[provider],
       disabledReason: unavailableProviders[provider],
-      models: loading ? [] : [{
-        value: model,
-        label: model || "Auto",
-        sub: "current selection",
-      }],
+      models: loading
+        ? []
+        : [
+            {
+              value: model,
+              label: model || "Auto",
+              sub: "current selection",
+            },
+          ],
     };
-    const providerOptions: ComposerProviderOption[] = discoveredProviderOptions.some(
-      (option) => option.value === provider,
-    )
-      ? discoveredProviderOptions
-      : [...discoveredProviderOptions, savedProviderFallback];
-    const modelOptions = providerOptions.find((option) => option.value === provider)?.models ?? [];
-    const selectedModel = providerCapabilities?.models.find((item) => item.id === model)
-      ?? providerCapabilities?.models.find((item) => item.id === "");
+    const providerOptions: ComposerProviderOption[] =
+      discoveredProviderOptions.some((option) => option.value === provider)
+        ? discoveredProviderOptions
+        : [...discoveredProviderOptions, savedProviderFallback];
+    const modelOptions =
+      providerOptions.find((option) => option.value === provider)?.models ?? [];
+    const selectedModel =
+      providerCapabilities?.models.find((item) => item.id === model) ??
+      providerCapabilities?.models.find((item) => item.id === "");
     return {
       providerCapabilities,
       providerOptions,
@@ -105,7 +116,8 @@ class AgentCapabilityState {
     defaultMode: string | undefined,
   ): string | undefined {
     const offers = (value: string | undefined) =>
-      value !== undefined && state.modeOptions.some((option) => option.value === value);
+      value !== undefined &&
+      state.modeOptions.some((option) => option.value === value);
     if (offers(defaultMode)) return defaultMode;
     return state.modeOptions[0]?.value;
   }
@@ -114,23 +126,30 @@ class AgentCapabilityState {
     return provider ? capitalize(provider) : "Agent";
   }
 
-	private modelSubtitle(model: {
-		description?: string;
-		contextWindowTokens?: number;
-		providerDefault?: boolean;
-		multiAgentVersion?: string;
-		inputModalities?: string[];
-	}): string {
-		const metadata = [
-			model.contextWindowTokens ? `${model.contextWindowTokens.toLocaleString()} token context` : "",
-			model.multiAgentVersion ? `multi-agent ${model.multiAgentVersion}` : "",
-			model.inputModalities?.length ? model.inputModalities.join(" + ") : "",
-		].filter(Boolean).join(" · ");
-		return [
-			model.description || (model.providerDefault ? "provider default" : "available model"),
-			metadata,
-		].filter(Boolean).join(" · ");
-	}
+  private modelSubtitle(model: {
+    description?: string;
+    contextWindowTokens?: number;
+    providerDefault?: boolean;
+    multiAgentVersion?: string;
+    inputModalities?: string[];
+  }): string {
+    const metadata = [
+      model.contextWindowTokens
+        ? `${model.contextWindowTokens.toLocaleString()} token context`
+        : "",
+      model.multiAgentVersion ? `multi-agent ${model.multiAgentVersion}` : "",
+      model.inputModalities?.length ? model.inputModalities.join(" + ") : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return [
+      model.description ||
+        (model.providerDefault ? "provider default" : "available model"),
+      metadata,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
 }
 
 export const agentCapabilityState = new AgentCapabilityState();

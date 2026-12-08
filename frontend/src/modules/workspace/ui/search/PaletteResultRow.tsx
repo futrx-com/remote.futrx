@@ -1,7 +1,12 @@
 import type { SearchHit } from "@/modules/workspace/models/search.ts";
 import { useRelativeTime } from "@/modules/workspace/hooks/useRelativeTime.ts";
 import { HighlightedText } from "@/core/ui/HighlightedText.tsx";
-import { CornerDownLeft, Folder, Loader, MessageSquare } from "@/core/ui/icons.tsx";
+import {
+  CornerDownLeft,
+  Folder,
+  Loader,
+  MessageSquare,
+} from "@/core/ui/icons.tsx";
 
 /**
  * One ranked result in the palette. The sidebar's `SearchResultRow` shows the
@@ -76,7 +81,9 @@ export function PaletteResultRow({
         </span>
       </span>
 
-      {active && <CornerDownLeft class="mt-1 h-3.5 w-3.5 flex-none text-accent-blue" />}
+      {active && (
+        <CornerDownLeft class="mt-1 h-3.5 w-3.5 flex-none text-accent-blue" />
+      )}
     </button>
   );
 }

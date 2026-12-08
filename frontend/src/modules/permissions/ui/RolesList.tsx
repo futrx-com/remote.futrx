@@ -1,15 +1,26 @@
 import { useState } from "preact/hooks";
-import type { RbacBinding, RbacDefinition, RbacRole, RbacRoleInput } from "@/modules/rbac/models/rbac.ts";
+import type {
+  RbacBinding,
+  RbacDefinition,
+  RbacRole,
+  RbacRoleInput,
+} from "@/modules/rbac/models/rbac.ts";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
 import { DeleteRoleModal } from "@/modules/permissions/ui/DeleteRoleModal.tsx";
-import { PermissionBadge, PermissionsRow } from "@/modules/permissions/ui/PermissionsPrimitives.tsx";
+import {
+  PermissionBadge,
+  PermissionsRow,
+} from "@/modules/permissions/ui/PermissionsPrimitives.tsx";
 import { RoleFormModal } from "@/modules/permissions/ui/RoleFormModal.tsx";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 import { Section } from "@/core/ui/Section.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
 import { plural } from "@/core/utils/plural.ts";
 
-type RoleModal = { kind: "create" } | { kind: "edit"; role: RbacRole } | { kind: "delete"; role: RbacRole };
+type RoleModal =
+  | { kind: "create" }
+  | { kind: "edit"; role: RbacRole }
+  | { kind: "delete"; role: RbacRole };
 
 export function RolesList({
   roles,
@@ -34,7 +45,8 @@ export function RolesList({
   const close = () => setModal(null);
 
   return (
-    <Section padded
+    <Section
+      padded
       title="Roles"
       description="Named sets of allow and deny rules that can be bound to users."
       loading={loading}
@@ -53,7 +65,10 @@ export function RolesList({
       ) : (
         roles.map((role) => (
           <PermissionsRow key={role.id}>
-            <span class="text-[12.5px] text-ink-50 truncate" title={role.description || role.name}>
+            <span
+              class="text-[12.5px] text-ink-50 truncate"
+              title={role.description || role.name}
+            >
               {role.name}
             </span>
             <PermissionBadge tone="neutral">
@@ -77,7 +92,13 @@ export function RolesList({
         ))
       )}
       {modal?.kind === "create" && (
-        <RoleFormModal roles={roles} definitions={definitions} grantAll={grantAll} onSubmit={onCreate} onClose={close} />
+        <RoleFormModal
+          roles={roles}
+          definitions={definitions}
+          grantAll={grantAll}
+          onSubmit={onCreate}
+          onClose={close}
+        />
       )}
       {modal?.kind === "edit" && (
         <RoleFormModal
@@ -92,7 +113,10 @@ export function RolesList({
       {modal?.kind === "delete" && (
         <DeleteRoleModal
           role={modal.role}
-          bindingCount={bindings.filter((binding) => binding.roleId === modal.role.id).length}
+          bindingCount={
+            bindings.filter((binding) => binding.roleId === modal.role.id)
+              .length
+          }
           onDelete={(unbind) => onDelete(modal.role.id, unbind)}
           onClose={close}
         />

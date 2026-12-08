@@ -1,4 +1,7 @@
-import type { UsageChartModel, UsageDayPoint } from "@/modules/usage/models/usage.ts";
+import type {
+  UsageChartModel,
+  UsageDayPoint,
+} from "@/modules/usage/models/usage.ts";
 import { usageFormatService } from "@/modules/usage/utils/usageFormatService.ts";
 import { plural } from "@/core/utils/plural.ts";
 

@@ -16,37 +16,54 @@ export function useProjectSettingsState() {
   const workspace = useWorkspaceContext();
   const confirm = useConfirm();
   const activeTab = workspace.ui.projectSettingsTab;
-  const controller = useProjectContainersController(workspace.projects, workspace.ui.settingsProjectId);
+  const controller = useProjectContainersController(
+    workspace.projects,
+    workspace.ui.settingsProjectId,
+  );
   const project = controller.selectedProject;
 
   const [secretDraft, setDraft] = useState<SecretDraft>({ key: "", value: "" });
   const setSecretDraft = useCallback(
-    (patch: Partial<SecretDraft>) => setDraft((prev) => ({ ...prev, ...patch })),
-    []
+    (patch: Partial<SecretDraft>) =>
+      setDraft((prev) => ({ ...prev, ...patch })),
+    [],
   );
   const hasDraft = secretDraft.key.trim() !== "" || secretDraft.value !== "";
 
   // Leaving Secrets with an unsaved draft asks first; the draft is kept either way.
-  const selectTab = useCallback(async (next: ProjectSettingsTab) => {
-    if (!project || next === activeTab) return;
-    if (activeTab === "secrets" && hasDraft) {
-      const ok = await confirm({
-        title: "Discard unsaved secret?",
-        message: `You have an unsaved draft for "${secretDraft.key || "(no key)"}". Switching tabs will keep the draft — it will be here when you return.`,
-        confirmLabel: "Switch anyway",
-        cancelLabel: "Stay on Secrets",
-        tone: "neutral",
-      });
-      if (!ok) return;
-    }
-    workspace.showProjectSettings(project.id, next);
-  }, [project, activeTab, hasDraft, secretDraft.key, confirm, workspace.showProjectSettings]);
+  const selectTab = useCallback(
+    async (next: ProjectSettingsTab) => {
+      if (!project || next === activeTab) return;
+      if (activeTab === "secrets" && hasDraft) {
+        const ok = await confirm({
+          title: "Discard unsaved secret?",
+          message: `You have an unsaved draft for "${secretDraft.key || "(no key)"}". Switching tabs will keep the draft — it will be here when you return.`,
+          confirmLabel: "Switch anyway",
+          cancelLabel: "Stay on Secrets",
+          tone: "neutral",
+        });
+        if (!ok) return;
+      }
+      workspace.showProjectSettings(project.id, next);
+    },
+    [
+      project,
+      activeTab,
+      hasDraft,
+      secretDraft.key,
+      confirm,
+      workspace.showProjectSettings,
+    ],
+  );
 
   // The server pushes the renamed project to every open sidebar.
-  const renameProject = useCallback(async (name: string) => {
-    if (!project) return;
-    await projectService.update(project.id, { name });
-  }, [project]);
+  const renameProject = useCallback(
+    async (name: string) => {
+      if (!project) return;
+      await projectService.update(project.id, { name });
+    },
+    [project],
+  );
 
   const deleteProject = useCallback(async () => {
     if (!project) return;
@@ -54,14 +71,25 @@ export function useProjectSettingsState() {
     workspace.showChat();
   }, [project, workspace.deleteProject, workspace.showChat]);
 
-  const context = useMemo<ProjectSettingsContextValue | null>(() => project && {
-    project,
-    controller,
-    secretDraft,
-    setSecretDraft,
-    renameProject,
-    deleteProject,
-  }, [project, controller, secretDraft, setSecretDraft, renameProject, deleteProject]);
+  const context = useMemo<ProjectSettingsContextValue | null>(
+    () =>
+      project && {
+        project,
+        controller,
+        secretDraft,
+        setSecretDraft,
+        renameProject,
+        deleteProject,
+      },
+    [
+      project,
+      controller,
+      secretDraft,
+      setSecretDraft,
+      renameProject,
+      deleteProject,
+    ],
+  );
 
   return { project, controller, activeTab, selectTab, context };
 }

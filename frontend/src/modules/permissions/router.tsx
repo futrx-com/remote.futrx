@@ -3,7 +3,11 @@ import type { ModuleRouter } from "@/core/models/routes.ts";
 import type { SettingsTab } from "@/core/models/routes.ts";
 import { ShieldCheck } from "@/core/ui/icons.tsx";
 
-const PermissionsSettingsPage = lazy(() => import("@/modules/permissions/ui/pages/PermissionsSettingsPage.tsx").then((m) => m.PermissionsSettingsPage));
+const PermissionsSettingsPage = lazy(() =>
+  import("@/modules/permissions/ui/pages/PermissionsSettingsPage.tsx").then(
+    (m) => m.PermissionsSettingsPage,
+  ),
+);
 
 /** What the permissions module mounts in the app; combined in app/router.tsx. */
 export const permissionsRouter: ModuleRouter<SettingsTab> = {

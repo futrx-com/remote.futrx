@@ -6,10 +6,16 @@ import { resolveFileOpener } from "@/core/services/resolveFileOpener.ts";
 import { applicationsApi } from "@/modules/applications/transport/http/applicationsApi.ts";
 import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
 import type { AppUIExtension } from "@/modules/applications/models/application.ts";
-import type { ExtensionApi, ExtensionRegistry } from "@/modules/extensions/models/extension.ts";
+import type {
+  ExtensionApi,
+  ExtensionRegistry,
+} from "@/modules/extensions/models/extension.ts";
 import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
 import { createExtensionStore } from "@/modules/extensions/state/memory/extensionStore.ts";
-import { ExtensionHost, type LoadEntryModule } from "@/modules/extensions/state/memory/extensionHost.ts";
+import {
+  ExtensionHost,
+  type LoadEntryModule,
+} from "@/modules/extensions/state/memory/extensionHost.ts";
 
 type Listener = () => void;
 
@@ -20,7 +26,10 @@ type Listener = () => void;
 function installDocument() {
   let visibility: DocumentVisibilityState = "visible";
   const listeners = new Map<string, Listener[]>();
-  const invoke = (listener: EventListenerOrEventListenerObject, type: string) =>
+  const invoke = (
+    listener: EventListenerOrEventListenerObject,
+    type: string,
+  ) =>
     typeof listener === "function"
       ? () => listener(new Event(type))
       : () => listener.handleEvent(new Event(type));
@@ -30,7 +39,10 @@ function installDocument() {
     get visibilityState() {
       return visibility;
     },
-    addEventListener: (type: string, listener: EventListenerOrEventListenerObject) => {
+    addEventListener: (
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+    ) => {
       const handler = invoke(listener, type);
       handlers.set(listener, handler);
       listeners.set(type, [...(listeners.get(type) ?? []), handler]);
@@ -42,7 +54,9 @@ function installDocument() {
       const handler = handlers.get(listener);
       listeners.set(
         type,
-        (listeners.get(type) ?? []).filter((candidate) => candidate !== handler),
+        (listeners.get(type) ?? []).filter(
+          (candidate) => candidate !== handler,
+        ),
       );
     },
   } as unknown as Document;
@@ -70,9 +84,9 @@ function installDocument() {
 }
 
 /** Answers `GET /api/applications/ui` from a script of successive replies. */
-function serveExtensions(
-  replies: (AppUIExtension[] | Error)[],
-): { calls: number } {
+function serveExtensions(replies: (AppUIExtension[] | Error)[]): {
+  calls: number;
+} {
   const original = applicationsApi.uiExtensions;
   const state = { calls: 0 };
   applicationsApi.uiExtensions = async () => {
@@ -134,7 +148,12 @@ function entryModuleLoader(): {
     return {
       default: (remote: ExtensionApi) => {
         remote.ui.register(remote.slots.applicationsPanel, () => {});
-        remote.ui.registerDrawer({ id: "panel", title: "Panel", icon: "", mount: () => {} });
+        remote.ui.registerDrawer({
+          id: "panel",
+          title: "Panel",
+          icon: "",
+          mount: () => {},
+        });
         remote.events.on("upload.completed", () => {
           events.push(remote.application.id);
         });
@@ -194,7 +213,10 @@ test("returning to the foreground drops an extension uninstalled elsewhere", asy
   const stopWatching = host.watch();
   await settled();
   assert.equal(panelContributions().length, 1);
-  assert.deepEqual(drawers().map((drawer) => drawer.id), ["hello-remote-panel"]);
+  assert.deepEqual(
+    drawers().map((drawer) => drawer.id),
+    ["hello-remote-panel"],
+  );
 
   browser.dispatch("visibilitychange");
   await settled();
@@ -275,20 +297,46 @@ test("a failed extension list leaves what is loaded alone", async () => {
 });
 
 test("loaded extensions see replaced and removed installations without reactivation", async () => {
-  const first = { ...helloExtension(false), application: { ...helloExtension(false).application, backend: {}, web: { port: 8400, subdomain: "code" } }, projectIds: ["p1"], backends: [
-    { instanceId: "old", scope: "project" as const, projectId: "p1" },
-  ] };
-  const replacement = { ...first, application: { ...first.application, web: { port: 8400, subdomain: "editor" } }, backends: [{ ...first.backends[0], instanceId: "new" }] };
-  serveExtensions([ [first], [replacement], [] ]);
+  const first = {
+    ...helloExtension(false),
+    application: {
+      ...helloExtension(false).application,
+      backend: {},
+      web: { port: 8400, subdomain: "code" },
+    },
+    projectIds: ["p1"],
+    backends: [
+      { instanceId: "old", scope: "project" as const, projectId: "p1" },
+    ],
+  };
+  const replacement = {
+    ...first,
+    application: {
+      ...first.application,
+      web: { port: 8400, subdomain: "editor" },
+    },
+    backends: [{ ...first.backends[0], instanceId: "new" }],
+  };
+  serveExtensions([[first], [replacement], []]);
   let remote!: ExtensionApi;
   let activations = 0;
   const { registry } = createRegistry();
-  const host = new ExtensionHost(registry, async () => ({ default(api) {
-    remote = api;
-    activations++;
-    api.files.registerOpener(({ projectId }) => api.backend.instances.find((item) => item.projectId === projectId)?.instanceId ?? null);
-  } }));
-  const fileUrl = () => resolveFileOpener(fileOpenerStore.getState().forProject("p1"), { cwd: "/workspace", path: "/workspace/file" });
+  const host = new ExtensionHost(registry, async () => ({
+    default(api) {
+      remote = api;
+      activations++;
+      api.files.registerOpener(
+        ({ projectId }) =>
+          api.backend.instances.find((item) => item.projectId === projectId)
+            ?.instanceId ?? null,
+      );
+    },
+  }));
+  const fileUrl = () =>
+    resolveFileOpener(fileOpenerStore.getState().forProject("p1"), {
+      cwd: "/workspace",
+      path: "/workspace/file",
+    });
   await host.sync();
   assert.equal(remote.backend.instances[0].instanceId, "old");
   assert.equal(remote.application.web?.subdomain, "code");
@@ -301,7 +349,10 @@ test("loaded extensions see replaced and removed installations without reactivat
   assert.equal(remote.application.web?.subdomain, "editor");
   assert.equal(fileUrl(), "new");
   assert.ok(fileOpenerStore.getState().revision > revision);
-  assert.equal(remote.backend.url("health", { projectId: "p1" }), "/api/projects/p1/applications/new/backend/health");
+  assert.equal(
+    remote.backend.url("health", { projectId: "p1" }),
+    "/api/projects/p1/applications/new/backend/health",
+  );
   await host.sync();
   assert.deepEqual(remote.backend.instances, []);
   assert.equal(remote.backend.available, false);

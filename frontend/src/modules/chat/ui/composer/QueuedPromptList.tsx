@@ -15,13 +15,23 @@ export function QueuedPromptList({
       <div class="w-full rounded-lg border border-line bg-tint p-2">
         <div class="flex items-center justify-between gap-3 px-1 pb-1.5">
           <div class="text-[12px] font-medium text-ink-200">Queue</div>
-          <div class="text-[11px] text-ink-400">{queuedPrompts.length} waiting</div>
+          <div class="text-[11px] text-ink-400">
+            {queuedPrompts.length} waiting
+          </div>
         </div>
         <div class="flex flex-wrap gap-2">
           {queuedPrompts.map((prompt, index) => (
-            <div key={prompt.id} class="group min-w-0 max-w-full inline-flex items-center gap-2 rounded-md bg-surface border border-line px-2 py-1.5">
-              <span class="text-[11px] text-ink-400 flex-none">#{index + 1}</span>
-              <span class="text-[12px] text-ink-100 truncate max-w-[260px] sm:max-w-[420px]" title={prompt.text}>
+            <div
+              key={prompt.id}
+              class="group min-w-0 max-w-full inline-flex items-center gap-2 rounded-md bg-surface border border-line px-2 py-1.5"
+            >
+              <span class="text-[11px] text-ink-400 flex-none">
+                #{index + 1}
+              </span>
+              <span
+                class="text-[12px] text-ink-100 truncate max-w-[260px] sm:max-w-[420px]"
+                title={prompt.text}
+              >
                 {prompt.text}
               </span>
               <button

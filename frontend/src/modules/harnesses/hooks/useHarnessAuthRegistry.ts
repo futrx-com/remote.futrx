@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import { harnessAuthService } from "@/modules/harnesses/services/harnessAuthService.ts";
-import type { AgentAuthLoginSnapshot, AgentAuthProvider, HarnessAuthRegistryState } from "@/core/models/auth.ts";
+import type {
+  AgentAuthLoginSnapshot,
+  AgentAuthProvider,
+  HarnessAuthRegistryState,
+} from "@/core/models/auth.ts";
 import { harnessAuthRegistryService } from "@/modules/harnesses/utils/harnessAuthRegistryService.ts";
 
-export function useHarnessAuthRegistry(enabled: boolean): HarnessAuthRegistryState {
+export function useHarnessAuthRegistry(
+  enabled: boolean,
+): HarnessAuthRegistryState {
   ////////////////
   // Local State
   ////////////////
@@ -19,120 +25,185 @@ export function useHarnessAuthRegistry(enabled: boolean): HarnessAuthRegistrySta
   ////////////////
   // Every writer below reaches state through a setState updater, never through
   // the closure, so none of them can go stale and none needs dependencies.
-  const setProviderStarting = useCallback((provider: string, value: boolean) => {
-    setStarting((current) => ({ ...current, [provider]: value }));
-  }, []);
+  const setProviderStarting = useCallback(
+    (provider: string, value: boolean) => {
+      setStarting((current) => ({ ...current, [provider]: value }));
+    },
+    [],
+  );
 
   const setProviderError = useCallback((provider: string, value: string) => {
     setActionErrors((current) => ({ ...current, [provider]: value }));
   }, []);
 
-  const updateLogin = useCallback((
-    provider: string,
-    login: AgentAuthLoginSnapshot,
-    replace = false,
-  ) => {
-    setProviders((current) => {
-      const entry = current.find((candidate) => candidate.provider === provider);
-      if (!entry) return current;
-      return harnessAuthRegistryService.updateProvider(current, provider, {
-        ...entry.status,
-        login: replace ? login : { ...entry.status.login, ...login },
+  const updateLogin = useCallback(
+    (provider: string, login: AgentAuthLoginSnapshot, replace = false) => {
+      setProviders((current) => {
+        const entry = current.find(
+          (candidate) => candidate.provider === provider,
+        );
+        if (!entry) return current;
+        return harnessAuthRegistryService.updateProvider(current, provider, {
+          ...entry.status,
+          login: replace ? login : { ...entry.status.login, ...login },
+        });
       });
-    });
-  }, []);
+    },
+    [],
+  );
 
-  const runAction = useCallback(async (provider: string, action: () => Promise<void>) => {
-    setProviderStarting(provider, true);
-    setProviderError(provider, "");
-    try {
-      await action();
-      return true;
-    } catch (caught) {
-      setProviderError(provider, (caught as Error).message);
-      return false;
-    } finally {
-      setProviderStarting(provider, false);
-    }
-  }, [setProviderStarting, setProviderError]);
+  const runAction = useCallback(
+    async (provider: string, action: () => Promise<void>) => {
+      setProviderStarting(provider, true);
+      setProviderError(provider, "");
+      try {
+        await action();
+        return true;
+      } catch (caught) {
+        setProviderError(provider, (caught as Error).message);
+        return false;
+      } finally {
+        setProviderStarting(provider, false);
+      }
+    },
+    [setProviderStarting, setProviderError],
+  );
 
-  const startCodeLogin = useCallback(async (provider: string) => {
-    await runAction(provider, async () => {
-      const result = await harnessAuthService.startCodeLogin(provider);
-      updateLogin(provider, {
-        active: true,
-        url: result.url,
-        awaitingCode: true,
+  const startCodeLogin = useCallback(
+    async (provider: string) => {
+      await runAction(provider, async () => {
+        const result = await harnessAuthService.startCodeLogin(provider);
+        updateLogin(provider, {
+          active: true,
+          url: result.url,
+          awaitingCode: true,
+        });
       });
-    });
-  }, [runAction, updateLogin]);
+    },
+    [runAction, updateLogin],
+  );
 
-  const submitCode = useCallback(async (provider: string, code: string) => {
-    await runAction(provider, async () => {
-      await harnessAuthService.submitCode(provider, code);
-    });
-  }, [runAction]);
+  const submitCode = useCallback(
+    async (provider: string, code: string) => {
+      await runAction(provider, async () => {
+        await harnessAuthService.submitCode(provider, code);
+      });
+    },
+    [runAction],
+  );
 
-  const cancelCodeLogin = useCallback(async (provider: string) => {
-    await runAction(provider, async () => {
-      await harnessAuthService.cancelCodeLogin(provider);
-      updateLogin(provider, { active: false }, true);
-    });
-  }, [runAction, updateLogin]);
+  const cancelCodeLogin = useCallback(
+    async (provider: string) => {
+      await runAction(provider, async () => {
+        await harnessAuthService.cancelCodeLogin(provider);
+        updateLogin(provider, { active: false }, true);
+      });
+    },
+    [runAction, updateLogin],
+  );
 
-  const startDeviceLogin = useCallback(async (provider: string) => {
-    await runAction(provider, async () => {
-      updateLogin(provider, await harnessAuthService.startDeviceLogin(provider), true);
-    });
-  }, [runAction, updateLogin]);
+  const startDeviceLogin = useCallback(
+    async (provider: string) => {
+      await runAction(provider, async () => {
+        updateLogin(
+          provider,
+          await harnessAuthService.startDeviceLogin(provider),
+          true,
+        );
+      });
+    },
+    [runAction, updateLogin],
+  );
 
-  const saveAPIKey = useCallback(async (
-    provider: string,
-    apiKey: string,
-    label?: string,
-    accountId?: string,
-  ) =>
-    runAction(provider, async () => {
-      const status = await harnessAuthService.saveAPIKey(provider, apiKey, label, accountId);
-      setProviders((current) => harnessAuthRegistryService.updateProvider(current, provider, status));
-    }), [runAction]);
+  const saveAPIKey = useCallback(
+    async (
+      provider: string,
+      apiKey: string,
+      label?: string,
+      accountId?: string,
+    ) =>
+      runAction(provider, async () => {
+        const status = await harnessAuthService.saveAPIKey(
+          provider,
+          apiKey,
+          label,
+          accountId,
+        );
+        setProviders((current) =>
+          harnessAuthRegistryService.updateProvider(current, provider, status),
+        );
+      }),
+    [runAction],
+  );
 
-  const deleteAPIKey = useCallback(async (provider: string) =>
-    runAction(provider, async () => {
-      const status = await harnessAuthService.deleteAPIKey(provider);
-      setProviders((current) => harnessAuthRegistryService.updateProvider(current, provider, status));
-    }), [runAction]);
+  const deleteAPIKey = useCallback(
+    async (provider: string) =>
+      runAction(provider, async () => {
+        const status = await harnessAuthService.deleteAPIKey(provider);
+        setProviders((current) =>
+          harnessAuthRegistryService.updateProvider(current, provider, status),
+        );
+      }),
+    [runAction],
+  );
 
-  const applyStatus = useCallback((provider: string, status: AgentAuthProvider["status"]) => {
-    setProviders((current) => harnessAuthRegistryService.updateProvider(current, provider, status));
-  }, []);
+  const applyStatus = useCallback(
+    (provider: string, status: AgentAuthProvider["status"]) => {
+      setProviders((current) =>
+        harnessAuthRegistryService.updateProvider(current, provider, status),
+      );
+    },
+    [],
+  );
 
-  const importAccount = useCallback(async (provider: string, label: string) =>
-    runAction(provider, async () => {
-      applyStatus(provider, await harnessAuthService.importAccount(provider, label));
-    }), [runAction, applyStatus]);
+  const importAccount = useCallback(
+    async (provider: string, label: string) =>
+      runAction(provider, async () => {
+        applyStatus(
+          provider,
+          await harnessAuthService.importAccount(provider, label),
+        );
+      }),
+    [runAction, applyStatus],
+  );
 
-  const startAccountLogin = useCallback(async (
-    provider: string,
-    label: string,
-    accountId?: string,
-  ) => runAction(provider, async () => {
-    updateLogin(
-      provider,
-      await harnessAuthService.startAccountLogin(provider, label, accountId),
-      true,
-    );
-  }), [runAction, updateLogin]);
+  const startAccountLogin = useCallback(
+    async (provider: string, label: string, accountId?: string) =>
+      runAction(provider, async () => {
+        updateLogin(
+          provider,
+          await harnessAuthService.startAccountLogin(
+            provider,
+            label,
+            accountId,
+          ),
+          true,
+        );
+      }),
+    [runAction, updateLogin],
+  );
 
-  const activateAccount = useCallback(async (provider: string, accountId: string) =>
-    runAction(provider, async () => {
-      applyStatus(provider, await harnessAuthService.activateAccount(provider, accountId));
-    }), [runAction, applyStatus]);
+  const activateAccount = useCallback(
+    async (provider: string, accountId: string) =>
+      runAction(provider, async () => {
+        applyStatus(
+          provider,
+          await harnessAuthService.activateAccount(provider, accountId),
+        );
+      }),
+    [runAction, applyStatus],
+  );
 
-  const deleteAccount = useCallback(async (provider: string, accountId: string) =>
-    runAction(provider, async () => {
-      applyStatus(provider, await harnessAuthService.deleteAccount(provider, accountId));
-    }), [runAction, applyStatus]);
+  const deleteAccount = useCallback(
+    async (provider: string, accountId: string) =>
+      runAction(provider, async () => {
+        applyStatus(
+          provider,
+          await harnessAuthService.deleteAccount(provider, accountId),
+        );
+      }),
+    [runAction, applyStatus],
+  );
 
   ////////////////
   // Effects
@@ -151,7 +222,8 @@ export function useHarnessAuthRegistry(enabled: boolean): HarnessAuthRegistrySta
     let cancelled = false;
     const subscriptions: Array<() => void> = [];
     setLoading(true);
-    harnessAuthService.fetchCatalog()
+    harnessAuthService
+      .fetchCatalog()
       .then((catalog) => {
         if (cancelled) return;
         setProviders(catalog.providers);
@@ -160,15 +232,23 @@ export function useHarnessAuthRegistry(enabled: boolean): HarnessAuthRegistrySta
         setLoading(false);
         for (const entry of catalog.providers) {
           if (
-            entry.authentication.mode !== "managed-code"
-            && entry.authentication.mode !== "managed-device"
-            && entry.authentication.mode !== "managed-api-key"
-          ) continue;
-          subscriptions.push(harnessAuthService.subscribe(entry.provider, (status) => {
-            if (cancelled) return;
-            setProviders((current) =>
-              harnessAuthRegistryService.updateProvider(current, entry.provider, status));
-          }));
+            entry.authentication.mode !== "managed-code" &&
+            entry.authentication.mode !== "managed-device" &&
+            entry.authentication.mode !== "managed-api-key"
+          )
+            continue;
+          subscriptions.push(
+            harnessAuthService.subscribe(entry.provider, (status) => {
+              if (cancelled) return;
+              setProviders((current) =>
+                harnessAuthRegistryService.updateProvider(
+                  current,
+                  entry.provider,
+                  status,
+                ),
+              );
+            }),
+          );
         }
       })
       .catch((caught) => {
@@ -184,40 +264,43 @@ export function useHarnessAuthRegistry(enabled: boolean): HarnessAuthRegistrySta
     };
   }, [enabled]);
 
-  return useMemo(() => ({
-    providers,
-    loading,
-    checked,
-    gateReady: harnessAuthRegistryService.gateReady(providers),
-    error,
-    starting,
-    actionErrors,
-    startCodeLogin,
-    submitCode,
-    cancelCodeLogin,
-    startDeviceLogin,
-    saveAPIKey,
-    deleteAPIKey,
-    importAccount,
-    startAccountLogin,
-    activateAccount,
-    deleteAccount,
-  }), [
-    providers,
-    loading,
-    checked,
-    error,
-    starting,
-    actionErrors,
-    startCodeLogin,
-    submitCode,
-    cancelCodeLogin,
-    startDeviceLogin,
-    saveAPIKey,
-    deleteAPIKey,
-    importAccount,
-    startAccountLogin,
-    activateAccount,
-    deleteAccount,
-  ]);
+  return useMemo(
+    () => ({
+      providers,
+      loading,
+      checked,
+      gateReady: harnessAuthRegistryService.gateReady(providers),
+      error,
+      starting,
+      actionErrors,
+      startCodeLogin,
+      submitCode,
+      cancelCodeLogin,
+      startDeviceLogin,
+      saveAPIKey,
+      deleteAPIKey,
+      importAccount,
+      startAccountLogin,
+      activateAccount,
+      deleteAccount,
+    }),
+    [
+      providers,
+      loading,
+      checked,
+      error,
+      starting,
+      actionErrors,
+      startCodeLogin,
+      submitCode,
+      cancelCodeLogin,
+      startDeviceLogin,
+      saveAPIKey,
+      deleteAPIKey,
+      importAccount,
+      startAccountLogin,
+      activateAccount,
+      deleteAccount,
+    ],
+  );
 }

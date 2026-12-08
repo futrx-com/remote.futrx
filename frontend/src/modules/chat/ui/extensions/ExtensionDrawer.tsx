@@ -31,10 +31,14 @@ export function ExtensionDrawer({
   // Keep the body mounted for this chat once it has been opened, so whatever
   // the application is running in it survives closing and reopening the pane.
   // It is only torn down when the chat changes.
-  const [openedChatId, setOpenedChatId] = useState<string | null>(() => (open ? chatId : null));
+  const [openedChatId, setOpenedChatId] = useState<string | null>(() =>
+    open ? chatId : null,
+  );
   const [status, setStatus] = useState<ExtensionDrawerStatus | null>(null);
   const [actions, setActions] = useState<ExtensionDrawerAction[]>([]);
-  const [width, setWidth] = useExtensionDrawerWidth(drawer.id, (stored) => extensionDrawerState.storedWidth(stored, drawer));
+  const [width, setWidth] = useExtensionDrawerWidth(drawer.id, (stored) =>
+    extensionDrawerState.storedWidth(stored, drawer),
+  );
   const [resizing, setResizing] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -61,7 +65,8 @@ export function ExtensionDrawer({
         projectId,
         cwd,
         setStatus: (next) => {
-          if (!disposed) setStatus(next ? { label: next.label, active: next.active } : null);
+          if (!disposed)
+            setStatus(next ? { label: next.label, active: next.active } : null);
         },
         setActions: (next) => {
           if (!disposed) setActions(extensionDrawerState.validActions(next));
@@ -90,8 +95,13 @@ export function ExtensionDrawer({
     function clampToContainer() {
       const bounds = asideRef.current?.parentElement?.getBoundingClientRect();
       if (!bounds) return;
-      const available = extensionDrawerState.availableWidth(bounds.width, drawer.minWidth);
-      setWidth((current) => extensionDrawerState.clampWidth(current, drawer.minWidth, available));
+      const available = extensionDrawerState.availableWidth(
+        bounds.width,
+        drawer.minWidth,
+      );
+      setWidth((current) =>
+        extensionDrawerState.clampWidth(current, drawer.minWidth, available),
+      );
     }
     clampToContainer();
     window.addEventListener("resize", clampToContainer);
@@ -120,10 +130,15 @@ export function ExtensionDrawer({
     function resize(moveEvent: PointerEvent) {
       const bounds = asideRef.current?.parentElement?.getBoundingClientRect();
       if (!bounds) return;
-      const available = extensionDrawerState.availableWidth(bounds.width, drawer.minWidth);
+      const available = extensionDrawerState.availableWidth(
+        bounds.width,
+        drawer.minWidth,
+      );
       // Dragging the left edge: width grows as the pointer moves left.
       const next = bounds.right - moveEvent.clientX;
-      setWidth(extensionDrawerState.clampWidth(next, drawer.minWidth, available));
+      setWidth(
+        extensionDrawerState.clampWidth(next, drawer.minWidth, available),
+      );
     }
 
     window.addEventListener("pointermove", resize, { passive: false });
@@ -160,13 +175,19 @@ export function ExtensionDrawer({
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 min-w-0">
-              <h2 class="truncate text-[15px] md:text-base font-semibold text-ink-50">{drawer.title}</h2>
+              <h2 class="truncate text-[15px] md:text-base font-semibold text-ink-50">
+                {drawer.title}
+              </h2>
               {status && status.active !== undefined && (
-                <span class={`h-2 w-2 rounded-full flex-none ${status.active ? "bg-accent-green" : "bg-ink-400"}`} />
+                <span
+                  class={`h-2 w-2 rounded-full flex-none ${status.active ? "bg-accent-green" : "bg-ink-400"}`}
+                />
               )}
             </div>
             {status && (
-              <div class="truncate text-[12px] text-ink-300 font-mono">{status.label}</div>
+              <div class="truncate text-[12px] text-ink-300 font-mono">
+                {status.label}
+              </div>
             )}
           </div>
           {actions.map((action) => (
@@ -215,6 +236,11 @@ function runAction(drawerId: string, action: ExtensionDrawerAction) {
   try {
     action.onClick();
   } catch (error) {
-    console.error("[extensions] drawer action failed", drawerId, action.id, error);
+    console.error(
+      "[extensions] drawer action failed",
+      drawerId,
+      action.id,
+      error,
+    );
   }
 }

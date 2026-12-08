@@ -55,8 +55,11 @@ test("filter falls back to a broad description search", () => {
 
 test("filter matches words across a hyphenated command", () => {
   const result = commandPaletteState.filter(
-    [...skills, { name: "ui-ux-pro-max", command: "/ui-ux-pro-max", provider: "claude" }],
-    "ui ux"
+    [
+      ...skills,
+      { name: "ui-ux-pro-max", command: "/ui-ux-pro-max", provider: "claude" },
+    ],
+    "ui ux",
   );
   assert.equal(result.length, 1);
   assert.equal(result[0].name, "ui-ux-pro-max");

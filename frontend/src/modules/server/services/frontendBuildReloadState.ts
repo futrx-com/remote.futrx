@@ -5,7 +5,8 @@ import type { FrontendBuildPage } from "@/modules/server/models/frontendBuild.ts
 // pinned without a document, timers, or a server.
 class FrontendBuildReloadState {
   shouldReload(page: FrontendBuildPage): boolean {
-    if (!page.running || !page.served || page.served === page.running) return false;
+    if (!page.running || !page.served || page.served === page.running)
+      return false;
     // This tab already reloaded for this build and still came back with an
     // older page — a cache between it and the server is answering. Reloading
     // again would loop, so stay until the server moves to yet another build.

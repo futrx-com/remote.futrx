@@ -21,7 +21,11 @@ test("lines pairs a replacement and merges the runs around it", () => {
 });
 
 test("lines treats an empty side as all-added or all-removed", () => {
-  assert.deepEqual(diffService.lines("", "new\n"), [{ value: "new\n", added: true }]);
-  assert.deepEqual(diffService.lines("gone\n", ""), [{ value: "gone\n", removed: true }]);
+  assert.deepEqual(diffService.lines("", "new\n"), [
+    { value: "new\n", added: true },
+  ]);
+  assert.deepEqual(diffService.lines("gone\n", ""), [
+    { value: "gone\n", removed: true },
+  ]);
   assert.deepEqual(diffService.lines("", ""), []);
 });

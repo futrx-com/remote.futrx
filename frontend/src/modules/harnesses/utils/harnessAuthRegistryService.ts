@@ -1,14 +1,20 @@
-import type { AgentAuthProvider, AgentAuthSnapshot, AgentAuthStatusKind } from "@/core/models/auth.ts";
+import type {
+  AgentAuthProvider,
+  AgentAuthSnapshot,
+  AgentAuthStatusKind,
+} from "@/core/models/auth.ts";
 
 // Questions the app asks of the agent-auth provider list: how one provider
 // reads, whether the access gate is open, what changed since last time, and
 // which agents the composer must refuse.
 class AgentAuthRegistryService {
   supportsSavedAccounts(entry: AgentAuthProvider): boolean {
-    return !!entry.status.accounts
-      && !entry.status.accounts.defaultOnly
-      && entry.authentication.mode !== "external"
-      && entry.authentication.mode !== "none";
+    return (
+      !!entry.status.accounts &&
+      !entry.status.accounts.defaultOnly &&
+      entry.authentication.mode !== "external" &&
+      entry.authentication.mode !== "none"
+    );
   }
 
   statusKind(entry: AgentAuthProvider): AgentAuthStatusKind {
@@ -24,7 +30,7 @@ class AgentAuthRegistryService {
     status: AgentAuthSnapshot,
   ): AgentAuthProvider[] {
     return providers.map((entry) =>
-      entry.provider === provider ? { ...entry, status } : entry
+      entry.provider === provider ? { ...entry, status } : entry,
     );
   }
 
@@ -34,11 +40,17 @@ class AgentAuthRegistryService {
       if (accounts?.defaultAllowed !== undefined) {
         // A member's filtered catalog answers whether they can use an agent.
         // Deployment onboarding readiness is enforced separately by the server.
-        const hasAccountAccess = accounts.defaultAllowed || accounts.items.length > 0;
-        return hasAccountAccess
-          && (entry.authentication.mode === "external" || entry.status.authenticated);
+        const hasAccountAccess =
+          accounts.defaultAllowed || accounts.items.length > 0;
+        return (
+          hasAccountAccess &&
+          (entry.authentication.mode === "external" ||
+            entry.status.authenticated)
+        );
       }
-      return entry.authentication.satisfiesAccessGate && entry.status.authenticated;
+      return (
+        entry.authentication.satisfiesAccessGate && entry.status.authenticated
+      );
     });
   }
 
@@ -46,17 +58,24 @@ class AgentAuthRegistryService {
    *  instead of the provider array, which is rebuilt on every poll. */
   revision(providers: AgentAuthProvider[]): string {
     return providers
-      .filter((entry) => entry.authentication.mode !== "external"
-        || entry.status.accounts?.defaultAllowed !== undefined)
+      .filter(
+        (entry) =>
+          entry.authentication.mode !== "external" ||
+          entry.status.accounts?.defaultAllowed !== undefined,
+      )
       .map((entry) => {
         const completion = entry.status.login.completed
           ? String(entry.status.login.startedAt || "completed")
           : "";
         const activeAccount = entry.status.accounts?.activeAccountId || "";
         const accounts = entry.status.accounts;
-        const access = accounts?.defaultAllowed === undefined
-          ? ""
-          : JSON.stringify([accounts.defaultAllowed, accounts.items.map((account) => account.id)]);
+        const access =
+          accounts?.defaultAllowed === undefined
+            ? ""
+            : JSON.stringify([
+                accounts.defaultAllowed,
+                accounts.items.map((account) => account.id),
+              ]);
         return `${entry.provider}:${entry.status.authenticated ? "1" : "0"}:${activeAccount}:${completion}:${access}`;
       })
       .join("|");
@@ -72,24 +91,29 @@ class AgentAuthRegistryService {
     if (!checked) return {};
     const unavailable: Partial<Record<string, string>> = {};
     for (const entry of providers) {
-      if (entry.status.accounts?.defaultAllowed === false && entry.status.accounts.items.length === 0) {
-        unavailable[entry.provider] = `Ask an administrator to grant access to a ${entry.label} account.`;
+      if (
+        entry.status.accounts?.defaultAllowed === false &&
+        entry.status.accounts.items.length === 0
+      ) {
+        unavailable[entry.provider] =
+          `Ask an administrator to grant access to a ${entry.label} account.`;
         continue;
       }
       if (
-        entry.authentication.mode === "managed-api-key"
-        && !entry.status.authenticated
+        entry.authentication.mode === "managed-api-key" &&
+        !entry.status.authenticated
       ) {
         unavailable[entry.provider] =
           `Sign in to ${entry.label} in Settings → Harnesses, then refresh models.`;
         continue;
       }
       if (
-        (entry.authentication.mode === "managed-code"
-          || entry.authentication.mode === "managed-device")
-        && !entry.status.authenticated
+        (entry.authentication.mode === "managed-code" ||
+          entry.authentication.mode === "managed-device") &&
+        !entry.status.authenticated
       ) {
-        unavailable[entry.provider] = `Log in to ${entry.label} in Settings before selecting it.`;
+        unavailable[entry.provider] =
+          `Log in to ${entry.label} in Settings before selecting it.`;
       }
     }
     return unavailable;

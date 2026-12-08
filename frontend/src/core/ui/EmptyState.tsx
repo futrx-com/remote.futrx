@@ -1,6 +1,7 @@
 const VARIANTS = {
   card: "rounded-card border border-line bg-surface text-sm text-ink-300",
-  dashed: "rounded-md border border-dashed border-white/10 text-center text-[12.5px] text-ink-400",
+  dashed:
+    "rounded-md border border-dashed border-white/10 text-center text-[12.5px] text-ink-400",
   plain: "text-[12.5px] text-ink-400",
 } as const;
 
@@ -21,6 +22,10 @@ export function EmptyState({
   compact?: boolean;
 }) {
   return (
-    <div class={`${VARIANTS[variant]} ${compact ? "px-3 py-2.5" : PADDING[variant]}`}>{text}</div>
+    <div
+      class={`${VARIANTS[variant]} ${compact ? "px-3 py-2.5" : PADDING[variant]}`}
+    >
+      {text}
+    </div>
   );
 }

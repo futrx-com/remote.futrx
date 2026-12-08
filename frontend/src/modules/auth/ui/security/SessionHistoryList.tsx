@@ -1,7 +1,11 @@
 import type { SessionHistoryEntry } from "@/modules/auth/models/security.ts";
 import { Clock } from "@/core/ui/icons.tsx";
 
-export function SessionHistoryList({ sessions }: { sessions: SessionHistoryEntry[] }) {
+export function SessionHistoryList({
+  sessions,
+}: {
+  sessions: SessionHistoryEntry[];
+}) {
   if (!sessions?.length) {
     return (
       <div class="text-[12.5px] text-ink-400">No sign-ins recorded yet.</div>
@@ -15,10 +19,18 @@ export function SessionHistoryList({ sessions }: { sessions: SessionHistoryEntry
       </div>
       <ul class="divide-y divide-line">
         {sessions.map((entry) => (
-          <li key={entry.sid} class="px-3.5 py-2.5 text-[12.5px] text-ink-200 flex items-center justify-between gap-3">
+          <li
+            key={entry.sid}
+            class="px-3.5 py-2.5 text-[12.5px] text-ink-200 flex items-center justify-between gap-3"
+          >
             <div class="min-w-0">
-              <div class="truncate">{entry.method}{entry.ip ? ` · ${entry.ip}` : ""}</div>
-              <div class="text-[11.5px] text-ink-400 truncate">{entry.userAgent || "unknown device"}</div>
+              <div class="truncate">
+                {entry.method}
+                {entry.ip ? ` · ${entry.ip}` : ""}
+              </div>
+              <div class="text-[11.5px] text-ink-400 truncate">
+                {entry.userAgent || "unknown device"}
+              </div>
             </div>
             <div class="text-[11.5px] text-ink-400 flex-none">
               {new Date(entry.issuedAt * 1000).toLocaleString()}

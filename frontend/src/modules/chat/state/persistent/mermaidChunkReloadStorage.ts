@@ -7,7 +7,10 @@ import { SESSION_STORAGE_KEYS } from "@/core/constants/storageKeys.ts";
  */
 export function claimChunkReload(build: string): boolean {
   try {
-    if (sessionStorage.getItem(SESSION_STORAGE_KEYS.mermaidChunkReload) === build) return false;
+    if (
+      sessionStorage.getItem(SESSION_STORAGE_KEYS.mermaidChunkReload) === build
+    )
+      return false;
     sessionStorage.setItem(SESSION_STORAGE_KEYS.mermaidChunkReload, build);
   } catch {
     return false;

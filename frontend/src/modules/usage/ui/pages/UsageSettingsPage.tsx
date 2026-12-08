@@ -19,7 +19,7 @@ export function UsageSettingsPage() {
     try {
       const result = await rebuildUsage();
       setRebuildMessage(
-        `Rebuilt ${result.records} ${plural(result.records, "record")} from ${result.chats} ${plural(result.chats, "chat")}.`
+        `Rebuilt ${result.records} ${plural(result.records, "record")} from ${result.chats} ${plural(result.chats, "chat")}.`,
       );
       await usageDashboard.refresh();
     } catch (cause) {

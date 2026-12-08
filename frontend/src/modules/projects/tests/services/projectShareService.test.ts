@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { PROJECT_RESERVED_PREVIEW_PORTS } from "@/modules/projects/constants/project.ts";
-import type { ContainerApp, ProjectShare } from "@/modules/projects/models/project.ts";
+import type {
+  ContainerApp,
+  ProjectShare,
+} from "@/modules/projects/models/project.ts";
 import { projectShareService } from "@/modules/projects/services/projectShareService.ts";
 
 const now = Date.UTC(2026, 2, 1, 12, 0, 0);
@@ -61,26 +64,49 @@ test("keeps expired links out of the live list and orders the rest newest first"
   const newer = share({ id: "newer", createdAt: now - hour });
 
   assert.deepEqual(
-    projectShareService.live([older, stale, newer], now).map((entry) => entry.id),
+    projectShareService
+      .live([older, stale, newer], now)
+      .map((entry) => entry.id),
     ["newer", "older"],
   );
 });
 
 test("adds and removes links without duplicating an id", () => {
   const existing = [share({ id: "a" }), share({ id: "b" })];
-  const replaced = projectShareService.add(existing, share({ id: "a", port: 5173 }));
+  const replaced = projectShareService.add(
+    existing,
+    share({ id: "a", port: 5173 }),
+  );
 
-  assert.deepEqual(replaced.map((entry) => entry.id), ["a", "b"]);
+  assert.deepEqual(
+    replaced.map((entry) => entry.id),
+    ["a", "b"],
+  );
   assert.equal(replaced[0].port, 5173);
-  assert.deepEqual(projectShareService.remove(replaced, "a").map((entry) => entry.id), ["b"]);
+  assert.deepEqual(
+    projectShareService.remove(replaced, "a").map((entry) => entry.id),
+    ["b"],
+  );
 });
 
 test("describes remaining lifetime in the largest sensible unit", () => {
   assert.equal(projectShareService.formatExpiry(now - 1, now), "expired");
-  assert.equal(projectShareService.formatExpiry(now + 30 * 1000, now), "expires in 1m");
-  assert.equal(projectShareService.formatExpiry(now + 45 * 60 * 1000, now), "expires in 45m");
-  assert.equal(projectShareService.formatExpiry(now + 5 * hour, now), "expires in 5h");
-  assert.equal(projectShareService.formatExpiry(now + 168 * hour, now), "expires in 7d");
+  assert.equal(
+    projectShareService.formatExpiry(now + 30 * 1000, now),
+    "expires in 1m",
+  );
+  assert.equal(
+    projectShareService.formatExpiry(now + 45 * 60 * 1000, now),
+    "expires in 45m",
+  );
+  assert.equal(
+    projectShareService.formatExpiry(now + 5 * hour, now),
+    "expires in 5h",
+  );
+  assert.equal(
+    projectShareService.formatExpiry(now + 168 * hour, now),
+    "expires in 7d",
+  );
 });
 
 test("summarizes the active link count", () => {

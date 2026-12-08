@@ -28,8 +28,12 @@ class ViewportHeightService {
   keyboardOverride(metrics: ViewportMetrics): ViewportOverride | null {
     const { visual } = metrics;
     if (!metrics.inputFocused || !visual) return null;
-    if (metrics.layoutHeight - visual.height <= KEYBOARD_MIN_COVERAGE_PX) return null;
-    return { height: Math.round(visual.height), offsetTop: Math.round(visual.offsetTop) };
+    if (metrics.layoutHeight - visual.height <= KEYBOARD_MIN_COVERAGE_PX)
+      return null;
+    return {
+      height: Math.round(visual.height),
+      offsetTop: Math.round(visual.offsetTop),
+    };
   }
 }
 

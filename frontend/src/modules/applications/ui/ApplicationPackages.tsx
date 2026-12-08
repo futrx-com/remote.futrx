@@ -1,5 +1,9 @@
 import { useRef, useState } from "preact/hooks";
-import type { AppPackage, AppPackageInstall, AppScope } from "@/modules/applications/models/application.ts";
+import type {
+  AppPackage,
+  AppPackageInstall,
+  AppScope,
+} from "@/modules/applications/models/application.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import {
   describeInstalls,
@@ -14,13 +18,7 @@ import {
   whereToInstall,
 } from "@/modules/applications/utils/applicationPresentation.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
-import {
-  AlertCircle,
-  Boxes,
-  Loader,
-  Trash,
-  Upload,
-} from "@/core/ui/icons.tsx";
+import { AlertCircle, Boxes, Loader, Trash, Upload } from "@/core/ui/icons.tsx";
 import { plural } from "@/core/utils/plural.ts";
 
 /**
@@ -115,7 +113,9 @@ export function ApplicationPackages({
     <div class="space-y-2.5">
       <div class="space-y-0.5">
         <div class="flex items-center gap-2">
-          <h3 class="text-[13px] font-medium text-ink-100">Uploaded apps in the catalog</h3>
+          <h3 class="text-[13px] font-medium text-ink-100">
+            Uploaded apps in the catalog
+          </h3>
           <span class="text-[11.5px] text-ink-400">
             {packageCountLabel(packages.length, !!packagesError)}
           </span>
@@ -169,13 +169,17 @@ export function ApplicationPackages({
           onClick={() => input.current?.click()}
           class="h-8 px-3 rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[12px] font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
         >
-          {busy ? <Loader class="w-3.5 h-3.5 animate-spin" /> : <Upload class="w-3.5 h-3.5" />}
+          {busy ? (
+            <Loader class="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Upload class="w-3.5 h-3.5" />
+          )}
           {busy ? "Uploading…" : "Upload app (.zip)"}
         </button>
         <p class="mt-2 text-[11.5px] text-ink-400 leading-relaxed">
           Drop a .zip here, or choose one. The archive holds the app's{" "}
-          <span class="font-mono">application.json</span> at its root — or inside a
-          single folder — alongside its{" "}
+          <span class="font-mono">application.json</span> at its root — or
+          inside a single folder — alongside its{" "}
           <span class="font-mono">install.sh</span>,{" "}
           <span class="font-mono">ui/</span> and{" "}
           <span class="font-mono">backend/</span>. Uploading again with the same
@@ -188,7 +192,9 @@ export function ApplicationPackages({
       {error && (
         <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[12px]">
           <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
-          <div class="text-accent-red break-words whitespace-pre-wrap">{error}</div>
+          <div class="text-accent-red break-words whitespace-pre-wrap">
+            {error}
+          </div>
         </div>
       )}
       {uploaded && !error && <UploadReceipt pkg={uploaded} scope={scope} />}
@@ -224,23 +230,21 @@ function RemovalConsequences({
 }) {
   return (
     <>
-      It disappears from the catalog for{" "}
-      {packageRemovalReach(scope)}{" "}
-      and can no longer be installed. Upload the .zip again to bring it back.
+      It disappears from the catalog for {packageRemovalReach(scope)} and can no
+      longer be installed. Upload the .zip again to bring it back.
       {installs.length > 0 && (
         <>
           <span class="mt-2 block">Uninstalling first removes:</span>
           <ul class="mt-1 space-y-0.5">
             {installs.map((install) => (
               <li key={install.instanceId} class="font-mono text-[11.5px]">
-                · {install.name}{" "}
-                {describeRemovedInstall(install)}
+                · {install.name} {describeRemovedInstall(install)}
               </li>
             ))}
           </ul>
           <span class="mt-2 block">
-            Anything those copies provisioned in a container — a database
-            and its data included — goes with them.
+            Anything those copies provisioned in a container — a database and
+            its data included — goes with them.
           </span>
         </>
       )}
@@ -267,9 +271,11 @@ function UploadReceipt({ pkg, scope }: { pkg: AppPackage; scope: AppScope }) {
           ? whereToInstall(pkg, scope)
           : succeeded === 0
             ? "No installed copy could be re-installed at the new version."
-            : `Re-installed ${succeeded} ${
-                plural(succeeded, "copy", "copies")
-              } at the new version.`}
+            : `Re-installed ${succeeded} ${plural(
+                succeeded,
+                "copy",
+                "copies",
+              )} at the new version.`}
       </p>
       {failed.map((outcome) => (
         <p
@@ -297,15 +303,23 @@ function PackageRow({
       <Boxes class="w-4 h-4 mt-0.5 flex-none text-ink-300" />
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="text-[13px] text-ink-50 truncate">{pkg.name || pkg.id}</span>
+          <span class="text-[13px] text-ink-50 truncate">
+            {pkg.name || pkg.id}
+          </span>
           <span class="text-[10.5px] font-mono text-ink-400">{pkg.id}</span>
           {pkg.version && (
-            <span class="text-[10.5px] font-mono text-ink-400">{pkg.version}</span>
+            <span class="text-[10.5px] font-mono text-ink-400">
+              {pkg.version}
+            </span>
           )}
         </div>
-        <p class="mt-0.5 text-[11.5px] text-ink-400">{packageScopes(pkg, scope)}</p>
+        <p class="mt-0.5 text-[11.5px] text-ink-400">
+          {packageScopes(pkg, scope)}
+        </p>
         {(pkg.installs?.length ?? 0) > 0 && (
-          <p class="mt-0.5 text-[11.5px] text-ink-300">{describeInstalls(pkg)}</p>
+          <p class="mt-0.5 text-[11.5px] text-ink-300">
+            {describeInstalls(pkg)}
+          </p>
         )}
         <p class="mt-0.5 text-[11.5px] text-ink-400">{packageSummary(pkg)}</p>
         {pkg.error && (

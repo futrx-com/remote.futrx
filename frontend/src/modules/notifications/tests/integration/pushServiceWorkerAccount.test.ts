@@ -29,11 +29,17 @@ function workerHarness(response: { status: number; owned?: boolean }) {
     },
     clients: { claim: async () => {} },
     skipWaiting: () => {},
-    addEventListener: (type: string, listener: (event: WorkerEvent) => void) => {
+    addEventListener: (
+      type: string,
+      listener: (event: WorkerEvent) => void,
+    ) => {
       listeners.set(type, listener);
     },
   };
-  const script = readFileSync(new URL("../../../../../public/sw.js", import.meta.url), "utf8");
+  const script = readFileSync(
+    new URL("../../../../../public/sw.js", import.meta.url),
+    "utf8",
+  );
   vm.runInNewContext(script, {
     self: worker,
     fetch: async () => ({

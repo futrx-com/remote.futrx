@@ -15,7 +15,11 @@ export function ApplicationsSettingsPage() {
   });
 
   if (!auth.isAdmin) {
-    return <SettingsNotice>Global applications are managed by server administrators.</SettingsNotice>;
+    return (
+      <SettingsNotice>
+        Global applications are managed by server administrators.
+      </SettingsNotice>
+    );
   }
   return <ApplicationsSection controller={applications} />;
 }

@@ -14,7 +14,10 @@ export function useAgentCapabilities(projectId?: string) {
     harnessCapabilityCatalogStore,
     selectHarnessCapabilityCatalog(userId, projectId),
   );
-  const observe = useStore(harnessCapabilityCatalogStore, (state) => state.observe);
+  const observe = useStore(
+    harnessCapabilityCatalogStore,
+    (state) => state.observe,
+  );
   const load = useStore(harnessCapabilityCatalogStore, (state) => state.load);
 
   useEffect(() => {

@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { ANY_DATE, UNASSIGNED_PROJECT } from "@/modules/workspace/constants/search.ts";
+import {
+  ANY_DATE,
+  UNASSIGNED_PROJECT,
+} from "@/modules/workspace/constants/search.ts";
 import { DAY_MS as DAY } from "@/core/constants/time.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { ChatSearchDoc, SearchFilters } from "@/modules/workspace/models/search.ts";
+import type {
+  ChatSearchDoc,
+  SearchFilters,
+} from "@/modules/workspace/models/search.ts";
 import { searchFilterService } from "@/modules/workspace/services/searchFilterService.ts";
 import { searchFacetService } from "@/modules/workspace/services/searchFacetService.ts";
 import { workspaceSearchService } from "@/modules/workspace/services/workspaceSearchService.ts";
@@ -83,24 +89,37 @@ const chats: ChatMeta[] = [
 const docs = workspaceSearchService.buildIndex(chats, projects);
 
 function filters(overrides: Partial<SearchFilters> = {}): SearchFilters {
-  return { facets: searchFilterService.emptyFacetSelections(), date: ANY_DATE, ...overrides };
+  return {
+    facets: searchFilterService.emptyFacetSelections(),
+    date: ANY_DATE,
+    ...overrides,
+  };
 }
 
-function idsFor(query: string, override: Partial<SearchFilters> = {}): string[] {
-  return workspaceSearchService.run(docs, filters(override), query, "relevance", NOW).hits.map(
-    (hit) => hit.doc.chat.id
-  );
+function idsFor(
+  query: string,
+  override: Partial<SearchFilters> = {},
+): string[] {
+  return workspaceSearchService
+    .run(docs, filters(override), query, "relevance", NOW)
+    .hits.map((hit) => hit.doc.chat.id);
 }
-
 
 /** The options one facet offers, which is what the filter menu renders. */
 function offeredValues(
   over: readonly ChatSearchDoc[],
   active: SearchFilters,
   facetId: string,
-  withCounts = true
+  withCounts = true,
 ): string[] {
-  const outcome = workspaceSearchService.run(over, active, "", "relevance", NOW, { withCounts });
+  const outcome = workspaceSearchService.run(
+    over,
+    active,
+    "",
+    "relevance",
+    NOW,
+    { withCounts },
+  );
   return searchFacetService
     .facetViews(over, active, outcome)
     .find((view) => view.id === facetId)!
@@ -117,13 +136,25 @@ test("matches despite a typo", () => {
 });
 
 test("names the field a hit matched on, so the row can say why", () => {
-  const hits = workspaceSearchService.run(docs, filters(), "workspace", "relevance", NOW).hits;
+  const hits = workspaceSearchService.run(
+    docs,
+    filters(),
+    "workspace",
+    "relevance",
+    NOW,
+  ).hits;
   assert.ok(hits.length > 1);
   assert.equal(hits[0].matchedField, "path");
 });
 
 test("reports title spans for highlighting", () => {
-  const hit = workspaceSearchService.run(docs, filters(), "caddy", "relevance", NOW).hits[0];
+  const hit = workspaceSearchService.run(
+    docs,
+    filters(),
+    "caddy",
+    "relevance",
+    NOW,
+  ).hits[0];
   assert.deepEqual(hit.titleSpans, [{ start: 0, end: 5 }]);
   assert.equal("Caddy TLS on-demand ask".slice(0, 5), "Caddy");
 });
@@ -153,7 +184,7 @@ test("a deleted project does not become a filter option of its own", () => {
         lastReadAt: NOW,
       },
     ],
-    projects
+    projects,
   );
   const values = offeredValues(orphanDocs, filters(), "project", false);
   // The raw id would otherwise show up as a project the user never created.
@@ -163,7 +194,13 @@ test("a deleted project does not become a filter option of its own", () => {
   // And the chat is still reachable, filed with the rest of the unassigned.
   const facets = searchFilterService.emptyFacetSelections();
   facets.project = [UNASSIGNED_PROJECT];
-  const hits = workspaceSearchService.run(orphanDocs, filters({ facets }), "", "relevance", NOW).hits;
+  const hits = workspaceSearchService.run(
+    orphanDocs,
+    filters({ facets }),
+    "",
+    "relevance",
+    NOW,
+  ).hits;
   assert.deepEqual(hits.map((hit) => hit.doc.chat.id).sort(), ["c4", "c5"]);
 });
 
@@ -190,24 +227,35 @@ test("date filter bounds by the selected field", () => {
     filters({ date: { preset: "7d", field: "lastMessageAt" } }),
     "",
     "recent",
-    NOW
+    NOW,
   );
-  assert.deepEqual(recent.hits.map((hit) => hit.doc.chat.id), ["c1", "c2", "c4"]);
+  assert.deepEqual(
+    recent.hits.map((hit) => hit.doc.chat.id),
+    ["c1", "c2", "c4"],
+  );
 
   const created = workspaceSearchService.run(
     docs,
     filters({ date: { preset: "7d", field: "createdAt" } }),
     "",
     "recent",
-    NOW
+    NOW,
   );
-  assert.deepEqual(created.hits.map((hit) => hit.doc.chat.id), ["c1", "c4"]);
+  assert.deepEqual(
+    created.hits.map((hit) => hit.doc.chat.id),
+    ["c1", "c4"],
+  );
 });
 
 test("custom date ranges are inclusive of both endpoint days", () => {
   const range = searchFilterService.resolveDateRange(
-    { preset: "custom", field: "lastMessageAt", from: "2026-08-01", to: "2026-08-01" },
-    NOW
+    {
+      preset: "custom",
+      field: "lastMessageAt",
+      from: "2026-08-01",
+      to: "2026-08-01",
+    },
+    NOW,
   );
   assert.equal(range.from, new Date(2026, 7, 1, 0, 0, 0, 0).getTime());
   assert.equal(range.to, new Date(2026, 7, 1, 23, 59, 59, 999).getTime());
@@ -216,7 +264,7 @@ test("custom date ranges are inclusive of both endpoint days", () => {
 test("a malformed custom date is ignored rather than matching nothing", () => {
   const range = searchFilterService.resolveDateRange(
     { preset: "custom", field: "lastMessageAt", from: "2026-02-31" },
-    NOW
+    NOW,
   );
   assert.equal(range.from, null);
 });
@@ -224,7 +272,14 @@ test("a malformed custom date is ignored rather than matching nothing", () => {
 test("facet counts are computed against the other active facets", () => {
   const facets = searchFilterService.emptyFacetSelections();
   facets.project = ["p-remote"];
-  const outcome = workspaceSearchService.run(docs, filters({ facets }), "", "recent", NOW, { withCounts: true });
+  const outcome = workspaceSearchService.run(
+    docs,
+    filters({ facets }),
+    "",
+    "recent",
+    NOW,
+    { withCounts: true },
+  );
 
   // Model counts respect the project filter...
   assert.equal(outcome.counts.model.get("opus"), 1);
@@ -235,8 +290,17 @@ test("facet counts are computed against the other active facets", () => {
 });
 
 test("empty query with no filters returns everything, most recent first", () => {
-  const outcome = workspaceSearchService.run(docs, filters(), "", "relevance", NOW);
-  assert.deepEqual(outcome.hits.map((hit) => hit.doc.chat.id), ["c1", "c2", "c4", "c3"]);
+  const outcome = workspaceSearchService.run(
+    docs,
+    filters(),
+    "",
+    "relevance",
+    NOW,
+  );
+  assert.deepEqual(
+    outcome.hits.map((hit) => hit.doc.chat.id),
+    ["c1", "c2", "c4", "c3"],
+  );
   assert.equal(outcome.total, 4);
 });
 
@@ -256,11 +320,23 @@ test("stays fast on a large workspace", () => {
   const bulkDocs = workspaceSearchService.buildIndex(manyChats, projects);
 
   // Warm up once so JIT compilation of the search path is not measured.
-  workspaceSearchService.run(bulkDocs, filters(), "sidebar serch", "relevance", NOW);
+  workspaceSearchService.run(
+    bulkDocs,
+    filters(),
+    "sidebar serch",
+    "relevance",
+    NOW,
+  );
 
   const started = process.hrtime.bigint();
   for (let run = 0; run < 20; run += 1) {
-    workspaceSearchService.run(bulkDocs, filters(), "sidebar serch", "relevance", NOW);
+    workspaceSearchService.run(
+      bulkDocs,
+      filters(),
+      "sidebar serch",
+      "relevance",
+      NOW,
+    );
   }
   const perRunMs = Number(process.hrtime.bigint() - started) / 1e6 / 20;
 
@@ -275,24 +351,46 @@ test("stays fast on a large workspace", () => {
 
 test("picking a provider scopes the model and mode facets to it", () => {
   // Unfiltered, every model and mode any chat has ever used is on offer.
-  assert.deepEqual(offeredValues(docs, filters(), "model").sort(), ["", "gpt-5.5", "opus", "sonnet"]);
-  assert.deepEqual(offeredValues(docs, filters(), "mode").sort(), ["", "code", "plan"]);
+  assert.deepEqual(offeredValues(docs, filters(), "model").sort(), [
+    "",
+    "gpt-5.5",
+    "opus",
+    "sonnet",
+  ]);
+  assert.deepEqual(offeredValues(docs, filters(), "mode").sort(), [
+    "",
+    "code",
+    "plan",
+  ]);
 
   // Models and modes belong to a provider, so choosing one scopes both: Codex's
   // model rather than Claude's, and no Claude-only modes left to tick.
   const codex = searchFilterService.emptyFacetSelections();
   codex.provider = ["codex"];
-  assert.deepEqual(offeredValues(docs, filters({ facets: codex }), "model"), ["gpt-5.5"]);
-  assert.deepEqual(offeredValues(docs, filters({ facets: codex }), "mode"), [""]);
+  assert.deepEqual(offeredValues(docs, filters({ facets: codex }), "model"), [
+    "gpt-5.5",
+  ]);
+  assert.deepEqual(offeredValues(docs, filters({ facets: codex }), "mode"), [
+    "",
+  ]);
 
   const claude = searchFilterService.emptyFacetSelections();
   claude.provider = ["claude"];
-  assert.deepEqual(offeredValues(docs, filters({ facets: claude }), "model").sort(), ["opus", "sonnet"]);
-  assert.deepEqual(offeredValues(docs, filters({ facets: claude }), "mode").sort(), ["code", "plan"]);
+  assert.deepEqual(
+    offeredValues(docs, filters({ facets: claude }), "model").sort(),
+    ["opus", "sonnet"],
+  );
+  assert.deepEqual(
+    offeredValues(docs, filters({ facets: claude }), "mode").sort(),
+    ["code", "plan"],
+  );
 
   // The provider facet itself stays whole -- scoping a facet by the others
   // never scopes it by itself, or you could not change your mind.
-  assert.deepEqual(offeredValues(docs, filters({ facets: codex }), "provider").sort(), ["", "claude", "codex"]);
+  assert.deepEqual(
+    offeredValues(docs, filters({ facets: codex }), "provider").sort(),
+    ["", "claude", "codex"],
+  );
 
   // A selection that can no longer match anything stays listed, so it can be
   // seen and unticked rather than silently hiding every result. Codex's own
@@ -301,16 +399,17 @@ test("picking a provider scopes the model and mode facets to it", () => {
   const impossible = searchFilterService.emptyFacetSelections();
   impossible.provider = ["codex"];
   impossible.model = ["opus"];
-  assert.deepEqual(offeredValues(docs, filters({ facets: impossible }), "model").sort(), ["gpt-5.5", "opus"]);
+  assert.deepEqual(
+    offeredValues(docs, filters({ facets: impossible }), "model").sort(),
+    ["gpt-5.5", "opus"],
+  );
   assert.deepEqual(idsFor("", { facets: impossible }), []);
 
   // Scoping is derived from the counts, so with no filter menu open -- nothing
   // asking for counts -- the unscoped list stands in rather than collapsing to
   // the selection. The chips read it then, and only for values already ticked.
-  assert.deepEqual(offeredValues(docs, filters({ facets: codex }), "model", false).sort(), [
-    "",
-    "gpt-5.5",
-    "opus",
-    "sonnet",
-  ]);
+  assert.deepEqual(
+    offeredValues(docs, filters({ facets: codex }), "model", false).sort(),
+    ["", "gpt-5.5", "opus", "sonnet"],
+  );
 });

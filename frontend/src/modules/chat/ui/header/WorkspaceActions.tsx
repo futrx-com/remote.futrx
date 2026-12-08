@@ -59,7 +59,9 @@ export function WorkspaceActions({
   const tooltipPlacement = orientation === "horizontal" ? "below" : "left";
 
   return (
-    <div class={`flex items-center gap-0.5 ${orientation === "horizontal" ? "flex-row" : "flex-col"}`}>
+    <div
+      class={`flex items-center gap-0.5 ${orientation === "horizontal" ? "flex-row" : "flex-col"}`}
+    >
       <ExtensionSlot
         name={EXTENSION_SLOTS.chatHeaderActions}
         chatId={chatId}
@@ -79,7 +81,9 @@ export function WorkspaceActions({
           }
           onClick={drawer.onToggle}
           label={drawer.open ? `Close ${drawer.label}` : drawer.label}
-          tooltip={drawer.open ? `Close ${drawer.label}` : `Open ${drawer.label}`}
+          tooltip={
+            drawer.open ? `Close ${drawer.label}` : `Open ${drawer.label}`
+          }
           expanded={drawer.open}
           controls={extensionDrawerState.paneElementId(drawer.id)}
           action={extensionDrawerState.paneName(drawer.id)}
@@ -88,7 +92,9 @@ export function WorkspaceActions({
       ))}
       {showHistory && permissions[permissionPrefix + "git.use"] && (
         <WorkspaceAction
-          icon={<Clock aria-hidden="true" focusable="false" class={actionIcon} />}
+          icon={
+            <Clock aria-hidden="true" focusable="false" class={actionIcon} />
+          }
           onClick={onToggleHistory}
           label={historyOpen ? "Close git history" : "Git history"}
           tooltip={historyOpen ? "Close git history" : "Review git history"}
@@ -98,16 +104,22 @@ export function WorkspaceActions({
           tooltipPlacement={tooltipPlacement}
         />
       )}
-      {permissions[permissionPrefix + "browser.use"] && (<WorkspaceAction
-        icon={<Monitor aria-hidden="true" focusable="false" class={actionIcon} />}
-        onClick={onToggleBrowser}
-        label={browserOpen ? "Close browser preview" : "Browser preview"}
-        tooltip={browserOpen ? "Close browser preview" : "Open browser preview"}
-        expanded={browserOpen}
-        controls="workspace-browser-pane"
-        action="browser"
-        tooltipPlacement={tooltipPlacement}
-      />)}
+      {permissions[permissionPrefix + "browser.use"] && (
+        <WorkspaceAction
+          icon={
+            <Monitor aria-hidden="true" focusable="false" class={actionIcon} />
+          }
+          onClick={onToggleBrowser}
+          label={browserOpen ? "Close browser preview" : "Browser preview"}
+          tooltip={
+            browserOpen ? "Close browser preview" : "Open browser preview"
+          }
+          expanded={browserOpen}
+          controls="workspace-browser-pane"
+          action="browser"
+          tooltipPlacement={tooltipPlacement}
+        />
+      )}
     </div>
   );
 }

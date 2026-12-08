@@ -27,7 +27,11 @@ export function TwoFactorEnrollForm({
       class="space-y-3"
     >
       <div class="flex flex-col sm:flex-row gap-3">
-        <QrCode value={otpauthUrl} size={160} class="rounded bg-white p-2 flex-none" />
+        <QrCode
+          value={otpauthUrl}
+          size={160}
+          class="rounded bg-white p-2 flex-none"
+        />
         <div class="flex-1 min-w-0 space-y-1.5">
           <div class="text-[12px] text-ink-300">
             Scan with your authenticator app, or enter this secret manually:
@@ -38,12 +42,16 @@ export function TwoFactorEnrollForm({
         </div>
       </div>
       <label class="block space-y-1.5">
-        <span class="text-xs text-ink-300">Code from your authenticator app</span>
+        <span class="text-xs text-ink-300">
+          Code from your authenticator app
+        </span>
         <input
           type="text"
           inputMode="numeric"
           value={confirmCode}
-          onInput={(event) => setConfirmCode((event.currentTarget as HTMLInputElement).value)}
+          onInput={(event) =>
+            setConfirmCode((event.currentTarget as HTMLInputElement).value)
+          }
           class="w-full h-10 rounded-md bg-inset border border-line px-3 text-sm text-ink-100 focus:outline-none focus:border-accent-blue"
         />
       </label>

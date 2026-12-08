@@ -43,7 +43,9 @@ export interface WorkspaceContextValue {
   reorderProjects: (projectIds: string[]) => Promise<void>;
 }
 
-export const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+export const WorkspaceContext = createContext<WorkspaceContextValue | null>(
+  null,
+);
 
 export function WorkspaceProvider({
   enabled,
@@ -59,10 +61,21 @@ export function WorkspaceProvider({
   const { auth, agentAuth } = useAuthContext();
   const { settings } = useUserSettingsContext();
   const {
-    ui, selectChat, openSidebar, closeSidebar, showChat, showSettings,
-    selectSettingsTab, showProjectSettings, openCreateProject, closeCreateProject,
+    ui,
+    selectChat,
+    openSidebar,
+    closeSidebar,
+    showChat,
+    showSettings,
+    selectSettingsTab,
+    showProjectSettings,
+    openCreateProject,
+    closeCreateProject,
   } = useWorkspaceNavigation(data.chats, data.loaded, enabled);
-  const activeChat = workspaceSidebarService.activeChat(data.chats, ui.activeChatId);
+  const activeChat = workspaceSidebarService.activeChat(
+    data.chats,
+    ui.activeChatId,
+  );
   const account = auth.email || auth.adminEmail;
   const capabilityUserId = account || "anonymous";
   const activeCapabilityProjectId = activeChat?.projectId;
@@ -70,41 +83,63 @@ export function WorkspaceProvider({
   ////////////////
   // Handlers
   ////////////////
-  const activateNewChat = useCallback((chat: ChatMeta): ChatMeta => {
-    data.seedChat(chat);
-    selectChat(chat.id);
-    return chat;
-  }, [data.seedChat, selectChat]);
+  const activateNewChat = useCallback(
+    (chat: ChatMeta): ChatMeta => {
+      data.seedChat(chat);
+      selectChat(chat.id);
+      return chat;
+    },
+    [data.seedChat, selectChat],
+  );
 
-  const createProject = useCallback(async (name: string): Promise<ProjectMeta> => {
-    const project = await projectApi.create(name);
-    return project;
-  }, []);
+  const createProject = useCallback(
+    async (name: string): Promise<ProjectMeta> => {
+      const project = await projectApi.create(name);
+      return project;
+    },
+    [],
+  );
 
-  const createChat = useCallback(async (projectId?: string): Promise<ChatMeta> => {
-    const chat = await chatApi.create(createChatInput(settings, projectId, agentAuth.providers));
-    return activateNewChat(chat);
-  }, [settings, agentAuth.providers, activateNewChat]);
+  const createChat = useCallback(
+    async (projectId?: string): Promise<ChatMeta> => {
+      const chat = await chatApi.create(
+        createChatInput(settings, projectId, agentAuth.providers),
+      );
+      return activateNewChat(chat);
+    },
+    [settings, agentAuth.providers, activateNewChat],
+  );
 
   const deleteChat = useCallback(async (chatId: string) => {
     await chatApi.delete(chatId);
   }, []);
 
-  const forkChat = useCallback(async (chatId: string): Promise<ChatMeta> => {
-    const chat = await chatApi.fork(chatId);
-    return activateNewChat(chat);
-  }, [activateNewChat]);
+  const forkChat = useCallback(
+    async (chatId: string): Promise<ChatMeta> => {
+      const chat = await chatApi.fork(chatId);
+      return activateNewChat(chat);
+    },
+    [activateNewChat],
+  );
 
-  const renameChat = useCallback(async (chatId: string, title: string) => {
-    // The server pushes the renamed chat to every open sidebar; seeding the
-    // response too means this one shows the new title without waiting for it.
-    data.seedChat(await chatApi.update(chatId, { title }));
-  }, [data.seedChat]);
+  const renameChat = useCallback(
+    async (chatId: string, title: string) => {
+      // The server pushes the renamed chat to every open sidebar; seeding the
+      // response too means this one shows the new title without waiting for it.
+      data.seedChat(await chatApi.update(chatId, { title }));
+    },
+    [data.seedChat],
+  );
 
-  const deleteProject = useCallback(async (projectId: string) => {
-    await projectApi.delete(projectId);
-    harnessCapabilityCatalogStore.getState().removeProject(capabilityUserId, projectId);
-  }, [capabilityUserId]);
+  const deleteProject = useCallback(
+    async (projectId: string) => {
+      await projectApi.delete(projectId);
+      harnessCapabilityCatalogStore
+        .getState()
+        .removeProject(capabilityUserId, projectId);
+    },
+    [capabilityUserId],
+  );
 
   const reorderProjects = useCallback(async (projectIds: string[]) => {
     await projectApi.reorder(projectIds);
@@ -115,7 +150,8 @@ export function WorkspaceProvider({
   ////////////////
   useEffect(() => {
     if (!enabled || !activeChat) return;
-    void harnessCapabilityCatalogStore.getState()
+    void harnessCapabilityCatalogStore
+      .getState()
       .load(capabilityUserId, activeCapabilityProjectId)
       .catch(() => undefined);
   }, [enabled, capabilityUserId, activeCapabilityProjectId, activeChat?.id]);
@@ -142,51 +178,54 @@ export function WorkspaceProvider({
   // `!=` check, so a fresh literal here repainted the whole workspace subtree on
   // any render of this provider — including ones driven by upstream auth or
   // settings ticks this tree does not read.
-  const value = useMemo<WorkspaceContextValue>(() => ({
-    chats: data.chats,
-    projects: data.projects,
-    activeChat,
-    loaded: data.loaded,
-    ui,
-    selectChat,
-    openSidebar,
-    closeSidebar,
-    showChat,
-    showSettings,
-    selectSettingsTab,
-    showProjectSettings,
-    openCreateProject,
-    closeCreateProject,
-    createProject,
-    createChat,
-    deleteChat,
-    forkChat,
-    renameChat,
-    deleteProject,
-    reorderProjects,
-  }), [
-    data.chats,
-    data.projects,
-    data.loaded,
-    activeChat,
-    ui,
-    selectChat,
-    openSidebar,
-    closeSidebar,
-    showChat,
-    showSettings,
-    selectSettingsTab,
-    showProjectSettings,
-    openCreateProject,
-    closeCreateProject,
-    createProject,
-    createChat,
-    deleteChat,
-    forkChat,
-    renameChat,
-    deleteProject,
-    reorderProjects,
-  ]);
+  const value = useMemo<WorkspaceContextValue>(
+    () => ({
+      chats: data.chats,
+      projects: data.projects,
+      activeChat,
+      loaded: data.loaded,
+      ui,
+      selectChat,
+      openSidebar,
+      closeSidebar,
+      showChat,
+      showSettings,
+      selectSettingsTab,
+      showProjectSettings,
+      openCreateProject,
+      closeCreateProject,
+      createProject,
+      createChat,
+      deleteChat,
+      forkChat,
+      renameChat,
+      deleteProject,
+      reorderProjects,
+    }),
+    [
+      data.chats,
+      data.projects,
+      data.loaded,
+      activeChat,
+      ui,
+      selectChat,
+      openSidebar,
+      closeSidebar,
+      showChat,
+      showSettings,
+      selectSettingsTab,
+      showProjectSettings,
+      openCreateProject,
+      closeCreateProject,
+      createProject,
+      createChat,
+      deleteChat,
+      forkChat,
+      renameChat,
+      deleteProject,
+      reorderProjects,
+    ],
+  );
 
   return (
     <WorkspaceContext.Provider value={value}>

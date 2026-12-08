@@ -131,13 +131,19 @@ export function FilterPanelBody({
           onToggle={() => toggleSection("date")}
           onClear={search.clearDate}
         >
-          <DateRangeControl value={search.filters.date} onChange={search.setDateFilter} />
+          <DateRangeControl
+            value={search.filters.date}
+            onChange={search.setDateFilter}
+          />
         </FilterSection>
 
         <FilterSection
           label="Advanced"
           expanded={expanded.advanced === true}
-          selectedCount={advancedFacets.reduce((total, facet) => total + facet.selected.length, 0)}
+          selectedCount={advancedFacets.reduce(
+            (total, facet) => total + facet.selected.length,
+            0,
+          )}
           onToggle={() => toggleSection("advanced")}
         >
           <div class="space-y-1">
@@ -163,7 +169,9 @@ export function FilterPanelBody({
           <select
             value={search.sort}
             onChange={(event) =>
-              search.setSort((event.currentTarget as HTMLSelectElement).value as SortId)
+              search.setSort(
+                (event.currentTarget as HTMLSelectElement).value as SortId,
+              )
             }
             class="rounded-control border border-line bg-inset px-1.5 py-1 text-[11px] text-ink-100
                    focus:outline-none focus:border-accent-blue/60"

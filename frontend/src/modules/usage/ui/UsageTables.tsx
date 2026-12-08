@@ -1,5 +1,9 @@
 import type { ComponentChildren } from "preact";
-import type { UsageGroup, UsageGroupBy, UsageRecord } from "@/modules/usage/models/usage.ts";
+import type {
+  UsageGroup,
+  UsageGroupBy,
+  UsageRecord,
+} from "@/modules/usage/models/usage.ts";
 import { usageFormatService } from "@/modules/usage/utils/usageFormatService.ts";
 import { ChevronRight, Loader, X } from "@/core/ui/icons.tsx";
 import { formatUtcDateTime } from "@/core/utils/dateTime.ts";
@@ -25,8 +29,13 @@ export function UsageGroupTable({
 }) {
   if (groups.length === 0) {
     return (
-      <UsagePanel title={GROUP_HEADINGS[groupBy]} description="No usage recorded in this range.">
-        <div class="px-1 py-6 text-center text-[13px] text-ink-400">Nothing to show yet.</div>
+      <UsagePanel
+        title={GROUP_HEADINGS[groupBy]}
+        description="No usage recorded in this range."
+      >
+        <div class="px-1 py-6 text-center text-[13px] text-ink-400">
+          Nothing to show yet.
+        </div>
       </UsagePanel>
     );
   }
@@ -60,8 +69,12 @@ export function UsageGroupTable({
                 }`}
                 onClick={drillable ? () => onDrillDown(group) : undefined}
               >
-                <td class="px-2 py-2 text-ink-100 truncate max-w-[220px]">{group.label}</td>
-                <td class="px-2 py-2 text-right text-ink-200 font-mono">{group.runs}</td>
+                <td class="px-2 py-2 text-ink-100 truncate max-w-[220px]">
+                  {group.label}
+                </td>
+                <td class="px-2 py-2 text-right text-ink-200 font-mono">
+                  {group.runs}
+                </td>
                 <td class="px-2 py-2 text-right text-ink-50 font-mono">
                   {usageFormatService.tokens(group.totalTokens)}
                 </td>
@@ -120,7 +133,9 @@ export function UsageRecordsTable({
           <Loader class="w-4 h-4 animate-spin" /> Loading runs…
         </div>
       ) : records.length === 0 ? (
-        <div class="px-1 py-6 text-center text-[13px] text-ink-400">No runs in this range.</div>
+        <div class="px-1 py-6 text-center text-[13px] text-ink-400">
+          No runs in this range.
+        </div>
       ) : (
         <>
           <UsageScroller>
@@ -151,8 +166,12 @@ export function UsageRecordsTable({
                         <span class="ml-1.5 text-[10.5px] text-accent-green">
                           app: {record.applicationId}
                         </span>
-                      ) : record.scheduled && (
-                        <span class="ml-1.5 text-[10.5px] text-accent-green">scheduled</span>
+                      ) : (
+                        record.scheduled && (
+                          <span class="ml-1.5 text-[10.5px] text-accent-green">
+                            scheduled
+                          </span>
+                        )
                       )}
                     </td>
                     <td class="px-2 py-2 text-ink-200 truncate max-w-[180px]">
@@ -168,7 +187,9 @@ export function UsageRecordsTable({
                       {usageFormatService.tokens(record.outputTokens)}
                     </td>
                     <td class="px-2 py-2 text-right text-ink-300 font-mono">
-                      {usageFormatService.tokens(record.cacheReadTokens + record.cacheWriteTokens)}
+                      {usageFormatService.tokens(
+                        record.cacheReadTokens + record.cacheWriteTokens,
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -208,7 +229,9 @@ function UsagePanel({
       <header class="px-4 py-3 border-b border-line flex items-start gap-3">
         <div class="flex-1 min-w-0">
           <div class="text-[14.5px] font-semibold text-ink-50">{title}</div>
-          <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">{description}</div>
+          <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
+            {description}
+          </div>
         </div>
         {action}
       </header>

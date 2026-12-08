@@ -4,7 +4,11 @@ import { EmailProviderSelector } from "@/modules/email/ui/EmailProviderSelector.
 import { SMTPConnectionFields } from "@/modules/email/ui/SMTPConnectionFields.tsx";
 import { SMTPTestPanel } from "@/modules/email/ui/SMTPTestPanel.tsx";
 
-export function EmailSettings({ defaultRecipient }: { defaultRecipient: string }) {
+export function EmailSettings({
+  defaultRecipient,
+}: {
+  defaultRecipient: string;
+}) {
   const {
     configured,
     error,
@@ -34,7 +38,9 @@ export function EmailSettings({ defaultRecipient }: { defaultRecipient: string }
         </div>
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2">
-            <div class="text-[14.5px] font-semibold text-ink-50">Email delivery</div>
+            <div class="text-[14.5px] font-semibold text-ink-50">
+              Email delivery
+            </div>
             {loading ? (
               <Loader class="w-3.5 h-3.5 text-ink-300 animate-spin" />
             ) : configured ? (
@@ -50,7 +56,10 @@ export function EmailSettings({ defaultRecipient }: { defaultRecipient: string }
       </header>
 
       <form onSubmit={save} class="p-3 space-y-3">
-        <EmailProviderSelector providerId={form.providerId} onSelect={selectProvider} />
+        <EmailProviderSelector
+          providerId={form.providerId}
+          onSelect={selectProvider}
+        />
         <SMTPConnectionFields
           form={form}
           onFromAddress={setFromAddress}
@@ -72,7 +81,11 @@ export function EmailSettings({ defaultRecipient }: { defaultRecipient: string }
             {configured ? "Update email settings" : "Save email settings"}
           </button>
           {configured && (
-            <button type="button" onClick={remove} class="btn btn-secondary disabled:opacity-50">
+            <button
+              type="button"
+              onClick={remove}
+              class="btn btn-secondary disabled:opacity-50"
+            >
               Remove
             </button>
           )}

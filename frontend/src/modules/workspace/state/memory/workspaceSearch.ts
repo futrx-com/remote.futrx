@@ -4,10 +4,15 @@ import {
   searchPreferenceService,
 } from "@/modules/workspace/state/persistent/searchPreferenceService.ts";
 import { SearchSelectionService } from "@/modules/workspace/state/memory/searchSelectionService.ts";
-import type { WorkspaceSearchSurface, WorkspaceSearchSurfaces } from "@/modules/workspace/state/memory/WorkspaceSearchContext.ts";
+import type {
+  WorkspaceSearchSurface,
+  WorkspaceSearchSurfaces,
+} from "@/modules/workspace/state/memory/WorkspaceSearchContext.ts";
 import { createWorkspaceSearchStore } from "@/modules/workspace/state/memory/workspaceSearchStore.ts";
 
-export function createWorkspaceSearchSurface(preferences: SearchPreferences): WorkspaceSearchSurface {
+export function createWorkspaceSearchSurface(
+  preferences: SearchPreferences,
+): WorkspaceSearchSurface {
   const store = createWorkspaceSearchStore({
     filters: preferences.readFilters(),
     sort: preferences.readSort(),

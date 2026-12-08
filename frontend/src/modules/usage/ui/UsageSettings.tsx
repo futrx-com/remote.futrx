@@ -6,7 +6,10 @@ import { usageRangeService } from "@/modules/usage/utils/usageRangeService.ts";
 import { AlertCircle, Loader, RotateCcw } from "@/core/ui/icons.tsx";
 import { PlanQuotaSection } from "@/modules/usage/ui/PlanQuotaSection.tsx";
 import { UsageBarChart } from "@/modules/usage/ui/UsageBarChart.tsx";
-import { UsageGroupTable, UsageRecordsTable } from "@/modules/usage/ui/UsageTables.tsx";
+import {
+  UsageGroupTable,
+  UsageRecordsTable,
+} from "@/modules/usage/ui/UsageTables.tsx";
 
 const GROUP_OPTIONS: Array<{ id: UsageGroupBy; label: string }> = [
   { id: "project", label: "Project" },
@@ -72,7 +75,7 @@ export function UsageSettings({
                 onChange={(event) =>
                   dashboard.setCustomRange(
                     (event.currentTarget as HTMLInputElement).value,
-                    labels.toDate
+                    labels.toDate,
                   )
                 }
                 aria-label="Usage range start"
@@ -85,7 +88,7 @@ export function UsageSettings({
                 onChange={(event) =>
                   dashboard.setCustomRange(
                     labels.fromDate,
-                    (event.currentTarget as HTMLInputElement).value
+                    (event.currentTarget as HTMLInputElement).value,
                   )
                 }
                 aria-label="Usage range end"
@@ -103,13 +106,17 @@ export function UsageSettings({
             class="h-9 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200
                    hover:text-ink-50 hover:bg-tint-strong disabled:opacity-60"
           >
-            <RotateCcw class={`w-3.5 h-3.5 ${dashboard.refreshing ? "animate-spin" : ""}`} />
+            <RotateCcw
+              class={`w-3.5 h-3.5 ${dashboard.refreshing ? "animate-spin" : ""}`}
+            />
             <span class="hidden sm:inline">Refresh</span>
           </button>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-[11.5px] uppercase tracking-wide text-ink-400">Group by</span>
+          <span class="text-[11.5px] uppercase tracking-wide text-ink-400">
+            Group by
+          </span>
           {GROUP_OPTIONS.map(({ id, label }) => (
             <button
               key={id}
@@ -133,17 +140,25 @@ export function UsageSettings({
       </section>
 
       {dashboard.error && (
-        <div class="rounded-lg border border-accent-red/25 bg-accent-red/[0.06] p-3
-                    flex items-start gap-2.5 text-[13px] text-accent-red">
+        <div
+          class="rounded-lg border border-accent-red/25 bg-accent-red/[0.06] p-3
+                    flex items-start gap-2.5 text-[13px] text-accent-red"
+        >
           <AlertCircle class="w-4 h-4 mt-0.5 flex-none" />
           <span>Could not load usage: {dashboard.error}</span>
         </div>
       )}
 
       <div class="grid gap-3 sm:grid-cols-3">
-        <KpiTile label="Total tokens" value={usageFormatService.tokens(totals?.totalTokens ?? 0)} />
+        <KpiTile
+          label="Total tokens"
+          value={usageFormatService.tokens(totals?.totalTokens ?? 0)}
+        />
         <KpiTile label="Runs" value={String(totals?.runs ?? 0)} />
-        <KpiTile label="Active projects" value={String(summary?.projects ?? 0)} />
+        <KpiTile
+          label="Active projects"
+          value={String(summary?.projects ?? 0)}
+        />
       </div>
 
       <UsageBarChart daily={summary?.daily ?? []} />
@@ -151,7 +166,9 @@ export function UsageSettings({
       <UsageGroupTable
         groups={summary?.groups ?? []}
         groupBy={groupBy}
-        onDrillDown={(group) => void dashboard.openDrillDown(group.key, group.label)}
+        onDrillDown={(group) =>
+          void dashboard.openDrillDown(group.key, group.label)
+        }
       />
 
       {drillDown && (
@@ -168,11 +185,13 @@ export function UsageSettings({
 
       {isAdmin && (
         <section class="rounded-card border border-line bg-surface px-4 py-3">
-          <div class="text-[14.5px] font-semibold text-ink-50">Ledger maintenance</div>
+          <div class="text-[14.5px] font-semibold text-ink-50">
+            Ledger maintenance
+          </div>
           <p class="mt-1 text-[12.5px] text-ink-300 leading-relaxed">
-            Rebuild re-derives every usage record from the stored chat event logs. It is safe to
-            run repeatedly and is how an existing install backfills history recorded before this
-            page existed.
+            Rebuild re-derives every usage record from the stored chat event
+            logs. It is safe to run repeatedly and is how an existing install
+            backfills history recorded before this page existed.
           </p>
           <div class="mt-3 flex items-center gap-3">
             <button
@@ -184,7 +203,9 @@ export function UsageSettings({
             >
               {rebuilding ? "Rebuilding…" : "Rebuild usage ledger"}
             </button>
-            {rebuildMessage && <span class="text-[12.5px] text-ink-300">{rebuildMessage}</span>}
+            {rebuildMessage && (
+              <span class="text-[12.5px] text-ink-300">{rebuildMessage}</span>
+            )}
           </div>
         </section>
       )}
@@ -195,8 +216,12 @@ export function UsageSettings({
 function KpiTile({ label, value }: { label: string; value: string }) {
   return (
     <div class="rounded-card border border-line bg-surface px-4 py-3">
-      <div class="text-[11.5px] uppercase tracking-wide text-ink-400">{label}</div>
-      <div class="mt-1 text-[22px] font-semibold text-ink-50 tabular-nums">{value}</div>
+      <div class="text-[11.5px] uppercase tracking-wide text-ink-400">
+        {label}
+      </div>
+      <div class="mt-1 text-[22px] font-semibold text-ink-50 tabular-nums">
+        {value}
+      </div>
     </div>
   );
 }

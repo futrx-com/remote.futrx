@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { selfUpdateRequestService } from "@/modules/server/services/selfUpdateRequestService.ts";
-import { SELF_UPDATE_CHECK_INTERVAL_MS, SELF_UPDATE_RUNNING_POLL_INTERVAL_MS } from "@/modules/server/constants/server.ts";
+import {
+  SELF_UPDATE_CHECK_INTERVAL_MS,
+  SELF_UPDATE_RUNNING_POLL_INTERVAL_MS,
+} from "@/modules/server/constants/server.ts";
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 import { selfUpdateService } from "@/modules/server/services/selfUpdateService.ts";
 import { frontendBuildStore } from "@/modules/server/state/memory/frontendBuildStore.ts";
@@ -45,7 +48,8 @@ export function useSelfUpdate(enabled: boolean) {
       setStatus(next);
       setError(null);
     } catch (cause) {
-      if (currentSession === session.current) setError((cause as Error).message);
+      if (currentSession === session.current)
+        setError((cause as Error).message);
     } finally {
       if (currentSession === session.current) {
         requestInFlight.current = false;
@@ -54,25 +58,29 @@ export function useSelfUpdate(enabled: boolean) {
     }
   }, [enabled]);
 
-  const apply = useCallback(async (tag?: string) => {
-    if (!enabled || requestInFlight.current) return;
-    const currentSession = session.current;
-    requestInFlight.current = true;
-    setApplying(true);
-    try {
-      const next = await selfUpdateRequestService.apply(tag);
-      if (currentSession !== session.current) return;
-      setStatus(next);
-      setError(null);
-    } catch (cause) {
-      if (currentSession === session.current) setError((cause as Error).message);
-    } finally {
-      if (currentSession === session.current) {
-        requestInFlight.current = false;
-        setApplying(false);
+  const apply = useCallback(
+    async (tag?: string) => {
+      if (!enabled || requestInFlight.current) return;
+      const currentSession = session.current;
+      requestInFlight.current = true;
+      setApplying(true);
+      try {
+        const next = await selfUpdateRequestService.apply(tag);
+        if (currentSession !== session.current) return;
+        setStatus(next);
+        setError(null);
+      } catch (cause) {
+        if (currentSession === session.current)
+          setError((cause as Error).message);
+      } finally {
+        if (currentSession === session.current) {
+          requestInFlight.current = false;
+          setApplying(false);
+        }
       }
-    }
-  }, [enabled]);
+    },
+    [enabled],
+  );
 
   useEffect(() => {
     if (!enabled) return;
@@ -107,8 +115,10 @@ export function useSelfUpdate(enabled: boolean) {
   useEffect(() => {
     if (!enabled || running) return;
     const checkIfDue = () => {
-      if (document.visibilityState === "visible" &&
-          selfUpdateService.checkDue(lastAttempt.current, Date.now())) {
+      if (
+        document.visibilityState === "visible" &&
+        selfUpdateService.checkDue(lastAttempt.current, Date.now())
+      ) {
         void check();
       }
     };
@@ -145,14 +155,25 @@ export function useSelfUpdate(enabled: boolean) {
         } catch {
           if (currentSession === session.current) setRestarting(true);
         } finally {
-          if (currentSession === session.current) requestInFlight.current = false;
+          if (currentSession === session.current)
+            requestInFlight.current = false;
         }
       })();
     }, SELF_UPDATE_RUNNING_POLL_INTERVAL_MS);
     return () => window.clearInterval(interval);
   }, [enabled, running]);
 
-  return { status, updateTag: selfUpdateService.availableTag(status), loading, checking, applying, restarting, error, check, apply };
+  return {
+    status,
+    updateTag: selfUpdateService.availableTag(status),
+    loading,
+    checking,
+    applying,
+    restarting,
+    error,
+    check,
+    apply,
+  };
 }
 
 export type SelfUpdateController = ReturnType<typeof useSelfUpdate>;

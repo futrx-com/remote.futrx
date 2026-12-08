@@ -1,7 +1,14 @@
-import type { AuditEntry, AuditFilters, AuditPage } from "@/modules/audit/models/audit.ts";
+import type {
+  AuditEntry,
+  AuditFilters,
+  AuditPage,
+} from "@/modules/audit/models/audit.ts";
 
 export interface AuditLogApi {
-  list(filters: AuditFilters, options: { limit: number; cursor?: string }): Promise<AuditPage>;
+  list(
+    filters: AuditFilters,
+    options: { limit: number; cursor?: string },
+  ): Promise<AuditPage>;
 }
 
 export interface AuditLogStateActions {
@@ -20,5 +27,9 @@ export interface AuditLogStore {
 
 export interface AuditLogCommands {
   refresh(filters: AuditFilters): Promise<void>;
-  loadMore(filters: AuditFilters, cursor: string, loadingMore: boolean): Promise<void>;
+  loadMore(
+    filters: AuditFilters,
+    cursor: string,
+    loadingMore: boolean,
+  ): Promise<void>;
 }

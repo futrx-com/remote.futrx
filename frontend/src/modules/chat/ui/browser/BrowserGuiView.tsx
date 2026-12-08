@@ -41,11 +41,16 @@ export function BrowserGuiView({
     <div class="flex-1 min-h-0 grid place-items-center bg-surface px-6 text-center">
       <div class="max-w-sm text-[13px] leading-relaxed text-ink-300">
         {status === "error" ? (
-          <p class="text-ink-200">{error || "Couldn't start the agent browser."}</p>
+          <p class="text-ink-200">
+            {error || "Couldn't start the agent browser."}
+          </p>
         ) : status === "stopped" ? (
           <p>Agent browser stopped. Toggle it on again to restart.</p>
         ) : (
-          <p>Starting the agent browser… log in to your site once it loads; the agent shares this session.</p>
+          <p>
+            Starting the agent browser… log in to your site once it loads; the
+            agent shares this session.
+          </p>
         )}
       </div>
     </div>

@@ -27,7 +27,10 @@ export function useViewportHeightSync(): void {
         const override = viewportHeightService.keyboardOverride({
           layoutHeight: html.clientHeight,
           visual: visualViewport
-            ? { height: visualViewport.height, offsetTop: visualViewport.offsetTop }
+            ? {
+                height: visualViewport.height,
+                offsetTop: visualViewport.offsetTop,
+              }
             : null,
           inputFocused: inputFocused(),
         });

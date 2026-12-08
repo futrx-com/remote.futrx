@@ -4,7 +4,12 @@ import { FACET_IDS } from "@/core/constants/conversationSearch.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { FacetSelections } from "@/core/models/conversationSearch.ts";
-import type { SearchHit, SearchOutcome, WorkspaceSearchOutcome, WorkspaceSearchRequest } from "@/modules/workspace/models/search.ts";
+import type {
+  SearchHit,
+  SearchOutcome,
+  WorkspaceSearchOutcome,
+  WorkspaceSearchRequest,
+} from "@/modules/workspace/models/search.ts";
 
 interface WorkspaceSearchHitPayload extends Omit<SearchHit, "doc"> {
   chat: ChatMeta;
@@ -19,13 +24,26 @@ interface WorkspaceSearchPayload {
   total: number;
 }
 
-export async function searchWorkspace(body: WorkspaceSearchRequest): Promise<WorkspaceSearchOutcome> {
-  const result = await requestJson<WorkspaceSearchPayload>("POST", API_ROUTES.chats.searchMetadata, body);
+export async function searchWorkspace(
+  body: WorkspaceSearchRequest,
+): Promise<WorkspaceSearchOutcome> {
+  const result = await requestJson<WorkspaceSearchPayload>(
+    "POST",
+    API_ROUTES.chats.searchMetadata,
+    body,
+  );
   const counts: SearchOutcome["counts"] = {
-    project: new Map(), provider: new Map(), model: new Map(), mode: new Map(),
-    status: new Map(), effort: new Map(), tier: new Map(), skill: new Map(),
+    project: new Map(),
+    provider: new Map(),
+    model: new Map(),
+    mode: new Map(),
+    status: new Map(),
+    effort: new Map(),
+    tier: new Map(),
+    skill: new Map(),
   };
-  for (const id of FACET_IDS) counts[id] = new Map(Object.entries(result.counts[id]));
+  for (const id of FACET_IDS)
+    counts[id] = new Map(Object.entries(result.counts[id]));
   return {
     counted: result.counted,
     facetValues: result.facetValues,

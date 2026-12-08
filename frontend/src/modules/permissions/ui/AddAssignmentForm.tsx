@@ -1,8 +1,17 @@
 import { useState } from "preact/hooks";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { RbacAssignmentInput, RbacDefinition, RbacEffect, RbacScopeKind } from "@/modules/rbac/models/rbac.ts";
+import type {
+  RbacAssignmentInput,
+  RbacDefinition,
+  RbacEffect,
+  RbacScopeKind,
+} from "@/modules/rbac/models/rbac.ts";
 import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
-import { INPUT_CLASS, SELECT_CLASS, ScopeFields } from "@/modules/permissions/ui/PermissionFormFields.tsx";
+import {
+  INPUT_CLASS,
+  SELECT_CLASS,
+  ScopeFields,
+} from "@/modules/permissions/ui/PermissionFormFields.tsx";
 
 export function AddAssignmentForm({
   definitions,
@@ -22,14 +31,17 @@ export function AddAssignmentForm({
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const offered = permissionForms.scopeKindsForPermission(definitions, permission);
+  const offered = permissionForms.scopeKindsForPermission(
+    definitions,
+    permission,
+  );
   const kind = permissionForms.effectiveScopeKind(offered, scopeKind);
 
   const submit = async (e: Event) => {
     e.preventDefault();
     const result = permissionForms.validateAssignment(
       { userEmail, permission, effect, scopeKind: kind, projectId },
-      definitions
+      definitions,
     );
     if (!result.ok) {
       setErr(result.message);
@@ -49,7 +61,10 @@ export function AddAssignmentForm({
   };
 
   return (
-    <form onSubmit={submit} class="rounded-md border border-line bg-tint p-2.5 space-y-2">
+    <form
+      onSubmit={submit}
+      class="rounded-md border border-line bg-tint p-2.5 space-y-2"
+    >
       <div class="grid gap-2 sm:grid-cols-2 items-center">
         <input
           type="email"
@@ -68,12 +83,16 @@ export function AddAssignmentForm({
         >
           <option value="">Choose permission…</option>
           {definitions.map((definition) => (
-            <option key={definition.key} value={definition.key}>{definition.key}</option>
+            <option key={definition.key} value={definition.key}>
+              {definition.key}
+            </option>
           ))}
         </select>
         <select
           value={effect}
-          onChange={(e) => setEffect((e.target as HTMLSelectElement).value as RbacEffect)}
+          onChange={(e) =>
+            setEffect((e.target as HTMLSelectElement).value as RbacEffect)
+          }
           class={SELECT_CLASS}
           aria-label="Effect"
         >
@@ -88,7 +107,11 @@ export function AddAssignmentForm({
           onKindChange={setScopeKind}
           onProjectChange={setProjectId}
         />
-        <button type="submit" disabled={submitting} class="btn btn-primary btn-sm disabled:opacity-50">
+        <button
+          type="submit"
+          disabled={submitting}
+          class="btn btn-primary btn-sm disabled:opacity-50"
+        >
           {submitting ? "Saving…" : "Set assignment"}
         </button>
       </div>

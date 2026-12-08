@@ -4,7 +4,9 @@ import type { PermissionAdministrationStateActions } from "@/modules/permissions
 
 /** Per-mount view data. Failed refreshes retain the last successfully loaded collections. */
 export function createPermissionAdministrationStore() {
-  return createStore<PermissionAdministrationState & PermissionAdministrationStateActions>()((set) => ({
+  return createStore<
+    PermissionAdministrationState & PermissionAdministrationStateActions
+  >()((set) => ({
     definitions: [],
     roles: [],
     assignments: [],

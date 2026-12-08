@@ -11,7 +11,12 @@ function provider(
 ): AgentAuthProvider {
   return {
     provider: id,
-    label: id === "future-agent" ? "Future Agent" : id === "minimax" ? "MiniMax" : id,
+    label:
+      id === "future-agent"
+        ? "Future Agent"
+        : id === "minimax"
+          ? "MiniMax"
+          : id,
     executionScopes: ["host"],
     authentication: { mode, satisfiesAccessGate },
     status: { authenticated, login: { active: false } },
@@ -24,23 +29,36 @@ test("an arbitrary managed module participates in gating and availability", () =
     provider("future-agent", "managed-device", false, true),
   ];
   assert.equal(harnessAuthRegistryService.gateReady(providers), false);
-  assert.deepEqual(harnessAuthRegistryService.unavailableReasons(providers, true), {
-    "future-agent": "Log in to Future Agent in Settings before selecting it.",
-  });
+  assert.deepEqual(
+    harnessAuthRegistryService.unavailableReasons(providers, true),
+    {
+      "future-agent": "Log in to Future Agent in Settings before selecting it.",
+    },
+  );
 
-  const updated = harnessAuthRegistryService.updateProvider(providers, "future-agent", {
-    authenticated: true,
-    login: { active: false, completed: true, startedAt: 42 },
-  });
+  const updated = harnessAuthRegistryService.updateProvider(
+    providers,
+    "future-agent",
+    {
+      authenticated: true,
+      login: { active: false, completed: true, startedAt: 42 },
+    },
+  );
   assert.equal(harnessAuthRegistryService.gateReady(updated), true);
   assert.equal(providers[1].status.authenticated, false);
-  assert.notEqual(harnessAuthRegistryService.revision(updated), harnessAuthRegistryService.revision(providers));
+  assert.notEqual(
+    harnessAuthRegistryService.revision(updated),
+    harnessAuthRegistryService.revision(providers),
+  );
 });
 
 test("external modules neither block the managed gate nor receive login errors", () => {
   const providers = [provider("external-agent", "external", false)];
   assert.equal(harnessAuthRegistryService.gateReady(providers), false);
-  assert.deepEqual(harnessAuthRegistryService.unavailableReasons(providers, true), {});
+  assert.deepEqual(
+    harnessAuthRegistryService.unavailableReasons(providers, true),
+    {},
+  );
 });
 
 test("no-auth gate modules are immediately ready from the backend snapshot", () => {
@@ -50,16 +68,39 @@ test("no-auth gate modules are immediately ready from the backend snapshot", () 
 });
 
 test("auth display state follows the declared flow before generic status", () => {
-  assert.equal(harnessAuthRegistryService.statusKind(provider("future-agent", "managed-device", true)), "authenticated");
-  assert.equal(harnessAuthRegistryService.statusKind(provider("external-agent", "external", false)), "external");
-  assert.equal(harnessAuthRegistryService.statusKind(provider("future-agent", "managed-code", false)), "unconfigured");
-  assert.equal(harnessAuthRegistryService.statusKind(provider("minimax", "managed-api-key", false)), "unconfigured");
+  assert.equal(
+    harnessAuthRegistryService.statusKind(
+      provider("future-agent", "managed-device", true),
+    ),
+    "authenticated",
+  );
+  assert.equal(
+    harnessAuthRegistryService.statusKind(
+      provider("external-agent", "external", false),
+    ),
+    "external",
+  );
+  assert.equal(
+    harnessAuthRegistryService.statusKind(
+      provider("future-agent", "managed-code", false),
+    ),
+    "unconfigured",
+  );
+  assert.equal(
+    harnessAuthRegistryService.statusKind(
+      provider("minimax", "managed-api-key", false),
+    ),
+    "unconfigured",
+  );
   assert.deepEqual(
     harnessAuthRegistryService.unavailableReasons(
       [provider("minimax", "managed-api-key", false)],
       true,
     ),
-    { minimax: "Sign in to MiniMax in Settings → Harnesses, then refresh models." },
+    {
+      minimax:
+        "Sign in to MiniMax in Settings → Harnesses, then refresh models.",
+    },
   );
 });
 
@@ -91,14 +132,23 @@ for (const [id, mode] of [
   test(`${id} account denial explains permission access before login state`, () => {
     const entry = provider(id, mode, false);
     entry.status.accounts = { defaultAllowed: false, items: [] };
-    assert.deepEqual(harnessAuthRegistryService.unavailableReasons([entry], false), {});
-    assert.deepEqual(harnessAuthRegistryService.unavailableReasons([entry], true), {
-      [id]: `Ask an administrator to grant access to a ${entry.label} account.`,
-    });
+    assert.deepEqual(
+      harnessAuthRegistryService.unavailableReasons([entry], false),
+      {},
+    );
+    assert.deepEqual(
+      harnessAuthRegistryService.unavailableReasons([entry], true),
+      {
+        [id]: `Ask an administrator to grant access to a ${entry.label} account.`,
+      },
+    );
 
     entry.status.accounts.defaultAllowed = true;
     entry.status.authenticated = mode !== "external";
-    assert.deepEqual(harnessAuthRegistryService.unavailableReasons([entry], true), {});
+    assert.deepEqual(
+      harnessAuthRegistryService.unavailableReasons([entry], true),
+      {},
+    );
   });
 
   test(`${id} default and saved account grants invalidate capability state`, () => {
@@ -108,7 +158,11 @@ for (const [id, mode] of [
     entry.status.accounts.defaultAllowed = true;
     const allowed = harnessAuthRegistryService.revision([entry]);
     assert.notEqual(allowed, denied);
-    entry.status.accounts.items.push({ id: "team", label: "Team", active: false });
+    entry.status.accounts.items.push({
+      id: "team",
+      label: "Team",
+      active: false,
+    });
     assert.notEqual(harnessAuthRegistryService.revision([entry]), allowed);
   });
 }
@@ -119,7 +173,10 @@ test("a visible saved account remains selectable when the default account is den
     defaultAllowed: false,
     items: [{ id: "team", label: "Team", active: false }],
   };
-  assert.deepEqual(harnessAuthRegistryService.unavailableReasons([entry], true), {});
+  assert.deepEqual(
+    harnessAuthRegistryService.unavailableReasons([entry], true),
+    {},
+  );
 });
 
 test("an Antigravity-only grant opens member access without claiming external login status", () => {
@@ -138,7 +195,11 @@ test("a MiniMax-only member needs both account access and configured authenticat
   assert.equal(harnessAuthRegistryService.gateReady([entry]), false);
   entry.status.accounts = { defaultAllowed: false, items: [] };
   assert.equal(harnessAuthRegistryService.gateReady([entry]), false);
-  entry.status.accounts.items.push({ id: "team", label: "Team", active: false });
+  entry.status.accounts.items.push({
+    id: "team",
+    label: "Team",
+    active: false,
+  });
   assert.equal(harnessAuthRegistryService.gateReady([entry]), true);
   entry.status.authenticated = false;
   assert.equal(harnessAuthRegistryService.gateReady([entry]), false);
@@ -146,7 +207,11 @@ test("a MiniMax-only member needs both account access and configured authenticat
 
 test("Kimi default-only access retains device login and authenticated display", () => {
   const entry = provider("kimi", "managed-device", true, true);
-  entry.status.accounts = { defaultAllowed: true, defaultOnly: true, items: [] };
+  entry.status.accounts = {
+    defaultAllowed: true,
+    defaultOnly: true,
+    items: [],
+  };
   assert.equal(harnessAuthRegistryService.supportsSavedAccounts(entry), false);
   assert.equal(harnessAuthRegistryService.statusKind(entry), "authenticated");
 
@@ -156,16 +221,30 @@ test("Kimi default-only access retains device login and authenticated display", 
 });
 
 test("saved-account management requires a managed provider's real account capability", () => {
-  for (const mode of ["managed-code", "managed-device", "managed-api-key"] as const) {
+  for (const mode of [
+    "managed-code",
+    "managed-device",
+    "managed-api-key",
+  ] as const) {
     const entry = provider("managed-agent", mode, true);
-    assert.equal(harnessAuthRegistryService.supportsSavedAccounts(entry), false);
+    assert.equal(
+      harnessAuthRegistryService.supportsSavedAccounts(entry),
+      false,
+    );
     entry.status.accounts = { items: [] };
     assert.equal(harnessAuthRegistryService.supportsSavedAccounts(entry), true);
     entry.status.accounts.defaultAllowed = false;
     assert.equal(harnessAuthRegistryService.supportsSavedAccounts(entry), true);
   }
   const external = provider("antigravity", "external", false);
-  external.status.accounts = { defaultAllowed: true, defaultOnly: true, items: [] };
-  assert.equal(harnessAuthRegistryService.supportsSavedAccounts(external), false);
+  external.status.accounts = {
+    defaultAllowed: true,
+    defaultOnly: true,
+    items: [],
+  };
+  assert.equal(
+    harnessAuthRegistryService.supportsSavedAccounts(external),
+    false,
+  );
   assert.equal(harnessAuthRegistryService.statusKind(external), "external");
 });

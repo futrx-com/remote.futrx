@@ -1,5 +1,8 @@
 import { serviceWorkerTransport } from "@/core/transport/serviceWorkerTransport.ts";
-import { chatNotificationTag, PUSH_SERVICE_WORKER } from "@/modules/notifications/constants/push.ts";
+import {
+  chatNotificationTag,
+  PUSH_SERVICE_WORKER,
+} from "@/modules/notifications/constants/push.ts";
 
 interface PushServiceWorkerCallbacks {
   visibleChatId: () => string | null;
@@ -21,9 +24,12 @@ class PushServiceWorkerApi {
     if (!this.isSupported) return null;
     this.#listen();
     try {
-      return await serviceWorkerTransport.register(PUSH_SERVICE_WORKER.scriptUrl, {
-        scope: PUSH_SERVICE_WORKER.scope,
-      });
+      return await serviceWorkerTransport.register(
+        PUSH_SERVICE_WORKER.scriptUrl,
+        {
+          scope: PUSH_SERVICE_WORKER.scope,
+        },
+      );
     } catch {
       return null;
     }
@@ -31,7 +37,10 @@ class PushServiceWorkerApi {
 
   async currentRegistration(): Promise<ServiceWorkerRegistration | null> {
     if (!this.isSupported) return null;
-    return (await serviceWorkerTransport.registration(PUSH_SERVICE_WORKER.scope)) ?? null;
+    return (
+      (await serviceWorkerTransport.registration(PUSH_SERVICE_WORKER.scope)) ??
+      null
+    );
   }
 
   ready(): Promise<ServiceWorkerRegistration> {
@@ -47,7 +56,9 @@ class PushServiceWorkerApi {
     try {
       const registration = await this.currentRegistration();
       if (!registration) return;
-      const shown = await registration.getNotifications({ tag: chatNotificationTag(chatId) });
+      const shown = await registration.getNotifications({
+        tag: chatNotificationTag(chatId),
+      });
       for (const notification of shown) notification.close();
     } catch {
       // A leftover entry is harmless; tapping it just opens the chat.
@@ -68,7 +79,9 @@ class PushServiceWorkerApi {
       if (!message || typeof message !== "object") return;
 
       if (message.type === "which-chat") {
-        event.ports[0]?.postMessage({ chatId: this.#callbacks.visibleChatId() });
+        event.ports[0]?.postMessage({
+          chatId: this.#callbacks.visibleChatId(),
+        });
         return;
       }
 

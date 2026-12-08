@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { getTextDirection, getTextAlignClass, isRtlText, hasLtrText, splitBidiSegments } from "@/modules/chat/utils/bidi.ts";
+import {
+  getTextDirection,
+  getTextAlignClass,
+  isRtlText,
+  hasLtrText,
+  splitBidiSegments,
+} from "@/modules/chat/utils/bidi.ts";
 import { parseMarkdown } from "@/modules/chat/utils/blockParser.ts";
 
 test("Case 1: Arabic only", () => {
@@ -23,13 +29,14 @@ test("Case 2: English only", () => {
 });
 
 test("Case 3: Arabic + English", () => {
-  const text = "يمكن استخدام Angular للواجهة الأمامية و Python للواجهة الخلفية.";
+  const text =
+    "يمكن استخدام Angular للواجهة الأمامية و Python للواجهة الخلفية.";
   assert.equal(isRtlText(text), true);
   assert.equal(hasLtrText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   assert.equal(getTextAlignClass(text), "text-right");
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["Angular", "Python"]);
 });
 
@@ -39,7 +46,7 @@ test("Case 4: Arabic with parentheses and OAuth / OIDC", () => {
   assert.equal(getTextDirection(text), "rtl");
   assert.equal(getTextAlignClass(text), "text-right");
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["OpenID Connect (OIDC)", "OAuth 2.0"]);
 });
 
@@ -48,7 +55,7 @@ test("Case 5: Long English run with slashes and parentheses", () => {
   assert.equal(isRtlText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["OAuth 2.0 / OpenID Connect (OIDC)"]);
 });
 
@@ -60,7 +67,10 @@ test("Case 6: Arabic list with English technical terms", () => {
   assert.equal(blocks.length, 1);
   assert.equal(blocks[0].type, "list");
   if (blocks[0].type === "list") {
-    assert.equal(blocks[0].items.some(item => isRtlText(item.text)), true);
+    assert.equal(
+      blocks[0].items.some((item) => isRtlText(item.text)),
+      true,
+    );
     for (const item of blocks[0].items) {
       assert.equal(isRtlText(item.text), true);
       assert.equal(getTextDirection(item.text), "rtl");
@@ -109,28 +119,30 @@ test("Case 9: Technical inline code", () => {
 });
 
 test("Case 10: Single Page Application - SPA", () => {
-  const text = "يتم بناء الواجهة باستخدام Angular لتجربة Single Page Application - SPA سريعة.";
+  const text =
+    "يتم بناء الواجهة باستخدام Angular لتجربة Single Page Application - SPA سريعة.";
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["Angular", "Single Page Application - SPA"]);
 });
 
 test("Case 11: LDAP / Active Directory", () => {
   const text = "ندعم الربط مع LDAP / Active Directory لإدارة الهويات.";
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["LDAP / Active Directory"]);
 });
 
 test("Case 12: Backend API and Django REST Framework", () => {
   const text = "نستخدم Django REST Framework لبناء Backend API موثوق.";
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["Django REST Framework", "Backend API"]);
 });
 
 test("Case 13: Bold English inside Arabic with parentheses", () => {
-  const text = "**Angular** هو إطار عمل للواجهة الأمامية **(Frontend / Client-side UI)**.";
+  const text =
+    "**Angular** هو إطار عمل للواجهة الأمامية **(Frontend / Client-side UI)**.";
   assert.equal(isRtlText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   assert.equal(getTextAlignClass(text), "text-right");
@@ -175,11 +187,12 @@ test("Phase 6 Test 1: RTL list with LTR-only items inside Arabic document contex
 });
 
 test("Phase 6 Test 2: Arabic question with OIDC and SAML", () => {
-  const text = "هل النظام الداخلي يعتمد OAuth 2.0 / OpenID Connect (OIDC) أم SAML 2.0؟";
+  const text =
+    "هل النظام الداخلي يعتمد OAuth 2.0 / OpenID Connect (OIDC) أم SAML 2.0؟";
   assert.equal(isRtlText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["OAuth 2.0 / OpenID Connect (OIDC)", "SAML 2.0"]);
   // Last segment is the Arabic question mark
   const last = segs[segs.length - 1];
@@ -192,7 +205,7 @@ test("Phase 6 Test 3: IdP Integration Metadata heading", () => {
   assert.equal(isRtlText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["(IdP Integration Metadata)"]);
   const last = segs[segs.length - 1];
   assert.equal(last.isLtr, false);
@@ -204,7 +217,7 @@ test("Phase 6 Test 4: Token Claims / User Attributes heading", () => {
   assert.equal(isRtlText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["(Token Claims / User Attributes)"]);
   const last = segs[segs.length - 1];
   assert.equal(last.isLtr, false);
@@ -216,7 +229,7 @@ test("Phase 6 Test 5: Role Mapping Matrix heading", () => {
   assert.equal(isRtlText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["(Role Mapping Matrix)"]);
   const last = segs[segs.length - 1];
   assert.equal(last.isLtr, false);
@@ -228,7 +241,7 @@ test("Phase 6 Test 6: Staging IdP & Test Accounts heading", () => {
   assert.equal(isRtlText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["(Staging IdP & Test Accounts)"]);
   const last = segs[segs.length - 1];
   assert.equal(last.isLtr, false);
@@ -245,7 +258,8 @@ test("Phase 6 Test 7: Inline code in RTL list item", () => {
 });
 
 test("Phase 6 Test 8: English-only normal paragraph must remain LTR", () => {
-  const text = "This is a standard English paragraph without any Arabic content.";
+  const text =
+    "This is a standard English paragraph without any Arabic content.";
   assert.equal(isRtlText(text), false);
   assert.equal(hasLtrText(text), true);
   assert.equal(getTextDirection(text), "ltr");
@@ -267,7 +281,7 @@ test("Phase 6 Test A: Angular with parenthetical architecture label", () => {
   assert.equal(isRtlText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["Angular (Architecture & Feasibility)"]);
 });
 
@@ -325,7 +339,8 @@ test("Phase 6 Test E: Decoupled Architecture label with colon", () => {
 });
 
 test("Phase 6 Test F: Separation of Concerns with period", () => {
-  const text = "فصل تام بين طبقة العرض وطبقة البيانات (Separation of Concerns).";
+  const text =
+    "فصل تام بين طبقة العرض وطبقة البيانات (Separation of Concerns).";
   assert.equal(isRtlText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   const segs = splitBidiSegments(text);
@@ -343,7 +358,7 @@ test("Phase 6 Test G: IT team with User Management & RBAC", () => {
   assert.equal(isRtlText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["IT", "(User Management & RBAC)"]);
 });
 
@@ -352,7 +367,7 @@ test("Phase 6 Test H: OAuth 2.0 / OpenID Connect (OIDC) and SAML 2.0 with Arabic
   assert.equal(isRtlText(text), true);
   assert.equal(getTextDirection(text), "rtl");
   const segs = splitBidiSegments(text);
-  const ltr = segs.filter(s => s.isLtr).map(s => s.text);
+  const ltr = segs.filter((s) => s.isLtr).map((s) => s.text);
   assert.deepEqual(ltr, ["OAuth 2.0 / OpenID Connect (OIDC)", "SAML 2.0"]);
   assert.equal(segs[segs.length - 1].text, "؟");
   assert.equal(segs[segs.length - 1].isLtr, false);

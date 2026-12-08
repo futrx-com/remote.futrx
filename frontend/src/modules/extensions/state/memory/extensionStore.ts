@@ -37,14 +37,17 @@ export function createExtensionStore() {
             : contribution,
         ),
         drawers: state.drawers.map((drawer) =>
-          drawer.applicationId === applicationId ? { ...drawer, visibility } : drawer,
+          drawer.applicationId === applicationId
+            ? { ...drawer, visibility }
+            : drawer,
         ),
       }));
     },
 
-    setActiveProject: (activeProjectId) => set((state) =>
-      state.activeProjectId === activeProjectId ? state : { activeProjectId },
-    ),
+    setActiveProject: (activeProjectId) =>
+      set((state) =>
+        state.activeProjectId === activeProjectId ? state : { activeProjectId },
+      ),
 
     register: (applicationId, slot, render, options = {}) => {
       if (!isExtensionSlot(slot)) {
@@ -61,7 +64,8 @@ export function createExtensionStore() {
         order: options.order ?? 0,
         render,
         when: options.when,
-        visibility: visibilityByImage.get(applicationId) ?? DEFAULT_EXTENSION_VISIBILITY,
+        visibility:
+          visibilityByImage.get(applicationId) ?? DEFAULT_EXTENSION_VISIBILITY,
       };
       set((state) => {
         const bySlot = new Map(state.bySlot);
@@ -81,11 +85,16 @@ export function createExtensionStore() {
 
     registerDrawer: (applicationId, options) => {
       if (!EXTENSION_DRAWER_ID_PATTERN.test(options.id)) {
-        console.warn(`[extensions] ${applicationId}: invalid drawer id "${options.id}"`);
+        console.warn(
+          `[extensions] ${applicationId}: invalid drawer id "${options.id}"`,
+        );
         return () => {};
       }
       const id = `${applicationId}-${options.id}`;
-      const minWidth = Math.max(options.minWidth ?? EXTENSION_DRAWER_WIDTH.min, 1);
+      const minWidth = Math.max(
+        options.minWidth ?? EXTENSION_DRAWER_WIDTH.min,
+        1,
+      );
       const drawer: ExtensionDrawerContribution = {
         id,
         applicationId,
@@ -94,16 +103,22 @@ export function createExtensionStore() {
         icon: options.icon,
         order: options.order ?? 0,
         when: options.when,
-        defaultWidth: Math.max(options.defaultWidth ?? EXTENSION_DRAWER_WIDTH.default, minWidth),
+        defaultWidth: Math.max(
+          options.defaultWidth ?? EXTENSION_DRAWER_WIDTH.default,
+          minWidth,
+        ),
         minWidth,
         mount: options.mount,
-        visibility: visibilityByImage.get(applicationId) ?? DEFAULT_EXTENSION_VISIBILITY,
+        visibility:
+          visibilityByImage.get(applicationId) ?? DEFAULT_EXTENSION_VISIBILITY,
       };
       let registered = false;
       set((state) => {
         // Two panes sharing an id would share a DOM id and a stored width.
         if (state.drawers.some((candidate) => candidate.id === id)) {
-          console.warn(`[extensions] ${applicationId}: drawer "${options.id}" is already registered`);
+          console.warn(
+            `[extensions] ${applicationId}: drawer "${options.id}" is already registered`,
+          );
           return state;
         }
         registered = true;
@@ -117,17 +132,29 @@ export function createExtensionStore() {
       return () => {
         if (disposed) return;
         disposed = true;
-        set((state) => state.drawers.includes(drawer)
-          ? { drawers: state.drawers.filter((candidate) => candidate !== drawer) }
-          : state);
+        set((state) =>
+          state.drawers.includes(drawer)
+            ? {
+                drawers: state.drawers.filter(
+                  (candidate) => candidate !== drawer,
+                ),
+              }
+            : state,
+        );
       };
     },
 
     removeApplication: (applicationId) => {
       visibilityByImage.delete(applicationId);
-      set((state) => state.drawers.some((drawer) => drawer.applicationId === applicationId)
-        ? { drawers: state.drawers.filter((drawer) => drawer.applicationId !== applicationId) }
-        : state);
+      set((state) =>
+        state.drawers.some((drawer) => drawer.applicationId === applicationId)
+          ? {
+              drawers: state.drawers.filter(
+                (drawer) => drawer.applicationId !== applicationId,
+              ),
+            }
+          : state,
+      );
       set((state) => {
         const bySlot = new Map<ExtensionSlotName, ExtensionContribution[]>();
         let changed = false;
@@ -152,10 +179,12 @@ function sameVisibility(
   current: ExtensionVisibility | undefined,
   next: ExtensionVisibility,
 ): boolean {
-  return !!current
-    && current.global === next.global
-    && current.projectIds.length === next.projectIds.length
-    && current.projectIds.every((projectId) => next.projectIds.includes(projectId));
+  return (
+    !!current &&
+    current.global === next.global &&
+    current.projectIds.length === next.projectIds.length &&
+    current.projectIds.every((projectId) => next.projectIds.includes(projectId))
+  );
 }
 
 function mapContributions(
@@ -186,7 +215,9 @@ export const extensionStore = createExtensionStore();
 
 export const extensionRegistry: ExtensionRegistry = {
   register: (...args) => extensionStore.getState().register(...args),
-  registerDrawer: (...args) => extensionStore.getState().registerDrawer(...args),
+  registerDrawer: (...args) =>
+    extensionStore.getState().registerDrawer(...args),
   setVisibility: (...args) => extensionStore.getState().setVisibility(...args),
-  removeApplication: (...args) => extensionStore.getState().removeApplication(...args),
+  removeApplication: (...args) =>
+    extensionStore.getState().removeApplication(...args),
 };

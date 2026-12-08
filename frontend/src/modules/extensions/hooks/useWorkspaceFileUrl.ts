@@ -5,7 +5,9 @@ import type { FileOpenRequest } from "@/core/models/workspaceFiles.ts";
 import { extensionStore } from "@/modules/extensions/state/memory/extensionStore.ts";
 
 // Refresh rendered links when an installed application changes its opener.
-export function useWorkspaceFileUrl(): (request: FileOpenRequest) => string | null {
+export function useWorkspaceFileUrl(): (
+  request: FileOpenRequest,
+) => string | null {
   const [openerVersion, setVersion] = useState(0);
   useEffect(() => {
     const refresh = () => setVersion((version) => version + 1);
@@ -19,7 +21,13 @@ export function useWorkspaceFileUrl(): (request: FileOpenRequest) => string | nu
     };
   }, []);
   return useCallback(
-    (request: FileOpenRequest) => resolveFileOpener(fileOpenerStore.getState().forProject(extensionStore.getState().activeProjectId ?? undefined), request),
+    (request: FileOpenRequest) =>
+      resolveFileOpener(
+        fileOpenerStore
+          .getState()
+          .forProject(extensionStore.getState().activeProjectId ?? undefined),
+        request,
+      ),
     [openerVersion],
   );
 }

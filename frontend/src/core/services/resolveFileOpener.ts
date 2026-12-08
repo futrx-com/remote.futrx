@@ -1,7 +1,13 @@
-import type { FileOpener, FileOpenRequest } from "@/core/models/workspaceFiles.ts";
+import type {
+  FileOpener,
+  FileOpenRequest,
+} from "@/core/models/workspaceFiles.ts";
 
 // Registration order decides which available editor handles the request.
-export function resolveFileOpener(openers: Iterable<FileOpener>, request: FileOpenRequest): string | null {
+export function resolveFileOpener(
+  openers: Iterable<FileOpener>,
+  request: FileOpenRequest,
+): string | null {
   for (const open of openers) {
     try {
       const url = open(request);

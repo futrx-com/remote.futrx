@@ -15,7 +15,7 @@ export default {
         // keeps working, but the steps now mean something: 50-200 are content,
         // 300-400 are secondary, 500+ are non-text (disabled fills, rules).
         ink: {
-          50:  channel("--fg-bright"),
+          50: channel("--fg-bright"),
           100: channel("--fg"),
           200: channel("--fg-dim"),
           300: channel("--fg-muted"),
@@ -46,17 +46,17 @@ export default {
           active: "var(--tint-active)",
         },
         accent: {
-          blue:   channel("--accent-blue"),
-          green:  channel("--accent-green"),
-          red:    channel("--accent-red"),
+          blue: channel("--accent-blue"),
+          green: channel("--accent-green"),
+          red: channel("--accent-red"),
           yellow: channel("--accent-yellow"),
           orange: channel("--accent-orange"),
           purple: channel("--accent-purple"),
         },
       },
       fontFamily: {
-        mono: ['ui-monospace', '"SF Mono"', 'Menlo', 'Consolas', 'monospace'],
-        sans: ['-apple-system', 'system-ui', '"Segoe UI"', 'sans-serif'],
+        mono: ["ui-monospace", '"SF Mono"', "Menlo", "Consolas", "monospace"],
+        sans: ["-apple-system", "system-ui", '"Segoe UI"', "sans-serif"],
       },
       borderRadius: {
         // One rounding rhythm: control -> card -> panel.

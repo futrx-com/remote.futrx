@@ -1,6 +1,9 @@
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 
-import type { AgentProviderCapabilities, HarnessCapabilityOption } from "@/core/models/harnessCapabilities.ts";
+import type {
+  AgentProviderCapabilities,
+  HarnessCapabilityOption,
+} from "@/core/models/harnessCapabilities.ts";
 
 export interface ComposerModelOption {
   value: string;

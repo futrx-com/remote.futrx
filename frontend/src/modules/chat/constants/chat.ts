@@ -1,5 +1,8 @@
 import type { ChatUsageTotals } from "@/modules/chat/models/chatUsage.ts";
-import type { ApprovalPolicy, SandboxPolicy } from "@/modules/chat/models/chat.ts";
+import type {
+  ApprovalPolicy,
+  SandboxPolicy,
+} from "@/modules/chat/models/chat.ts";
 import { capitalize } from "@/core/utils/capitalize.ts";
 
 /** Longest title a chat can be renamed to. Auto-titles stop well short of it. */
@@ -48,7 +51,8 @@ export const SANDBOX_POLICY_OPTIONS: readonly {
   {
     value: "dangerFullAccess",
     label: "Full access",
-    description: "Use the internet and make unrestricted changes in the container.",
+    description:
+      "Use the internet and make unrestricted changes in the container.",
     details: [
       "Read, create, edit, and delete files anywhere in the container",
       "Run commands without filesystem restrictions",
@@ -71,11 +75,10 @@ export function providerDisplayLabel(provider?: string): string {
     kimi: "Kimi",
     minimax: "MiniMax",
   };
-  return knownLabels[provider] ?? provider
-    .split("-")
-    .filter(Boolean)
-    .map(capitalize)
-    .join(" ");
+  return (
+    knownLabels[provider] ??
+    provider.split("-").filter(Boolean).map(capitalize).join(" ")
+  );
 }
 
 /**
@@ -130,8 +133,7 @@ export const CHAT_BLOCK_TIME_ATTRIBUTE = "data-chat-block-t";
  * subtrees, and anything opted out above. Text the reader cannot see is not
  * text the find bar should match.
  */
-export const CHAT_FIND_SKIP_SELECTOR =
-  `script, style, [hidden], [${CHAT_FIND_SKIP_ATTRIBUTE}]`;
+export const CHAT_FIND_SKIP_SELECTOR = `script, style, [hidden], [${CHAT_FIND_SKIP_ATTRIBUTE}]`;
 
 export const INITIAL_VISIBLE_BLOCKS = 80;
 export const LOAD_MORE_BLOCKS = 80;

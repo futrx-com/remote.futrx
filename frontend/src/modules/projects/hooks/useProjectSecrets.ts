@@ -25,7 +25,7 @@ export function useProjectSecrets(project: ProjectMeta | null) {
         setRecord({ loading: false, error: (error as Error).message });
       }
     },
-    [project]
+    [project],
   );
 
   const save = useCallback(
@@ -41,7 +41,7 @@ export function useProjectSecrets(project: ProjectMeta | null) {
         return { loading: false, data: list };
       });
     },
-    [project]
+    [project],
   );
 
   const remove = useCallback(
@@ -53,7 +53,7 @@ export function useProjectSecrets(project: ProjectMeta | null) {
         data: current.data?.filter((secret) => secret.key !== key) ?? [],
       }));
     },
-    [project]
+    [project],
   );
 
   return { record, load, save, remove };

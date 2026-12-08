@@ -1,5 +1,8 @@
 import { createStore } from "zustand/vanilla";
-import type { FileOpenerEntry, FileOpenerStoreState } from "@/core/models/workspaceFiles.ts";
+import type {
+  FileOpenerEntry,
+  FileOpenerStoreState,
+} from "@/core/models/workspaceFiles.ts";
 
 function createFileOpenerStore() {
   // Keep the live map private: opener callbacks may register or dispose editors
@@ -32,12 +35,18 @@ function createFileOpenerStore() {
         if (openers.delete(applicationId)) notify();
       },
       canOpen(projectId) {
-        return Boolean(projectId && [...openers.values()].some((entry) => entry.projectIds.includes(projectId)));
+        return Boolean(
+          projectId &&
+          [...openers.values()].some((entry) =>
+            entry.projectIds.includes(projectId),
+          ),
+        );
       },
       *forProject(projectId) {
         if (!projectId) return;
         for (const entry of openers.values()) {
-          if (entry.projectIds.includes(projectId)) yield (request) => entry.open({ ...request, projectId });
+          if (entry.projectIds.includes(projectId))
+            yield (request) => entry.open({ ...request, projectId });
         }
       },
     };

@@ -11,7 +11,10 @@ class WorkspaceDataProjector {
   }
 
   removeChat(current: ChatMeta[], chatId: string): ChatMeta[] {
-    return this.sortedChats(current.filter((chat) => chat.id !== chatId), current);
+    return this.sortedChats(
+      current.filter((chat) => chat.id !== chatId),
+      current,
+    );
   }
 
   replaceProjects(next: ProjectMeta[], current: ProjectMeta[]): ProjectMeta[] {
@@ -25,7 +28,7 @@ class WorkspaceDataProjector {
   removeProject(current: ProjectMeta[], projectId: string): ProjectMeta[] {
     return this.sortedProjects(
       current.filter((project) => project.id !== projectId),
-      current
+      current,
     );
   }
 
@@ -38,12 +41,19 @@ class WorkspaceDataProjector {
   }
 
   private sortedChats(next: ChatMeta[], current: ChatMeta[]): ChatMeta[] {
-    const sorted = next.slice().sort((left, right) => right.lastMessageAt - left.lastMessageAt);
+    const sorted = next
+      .slice()
+      .sort((left, right) => right.lastMessageAt - left.lastMessageAt);
     return this.sameChats(current, sorted) ? current : sorted;
   }
 
-  private sortedProjects(next: ProjectMeta[], current: ProjectMeta[]): ProjectMeta[] {
-    const sorted = next.slice().sort((left, right) => this.compareProjects(left, right));
+  private sortedProjects(
+    next: ProjectMeta[],
+    current: ProjectMeta[],
+  ): ProjectMeta[] {
+    const sorted = next
+      .slice()
+      .sort((left, right) => this.compareProjects(left, right));
     return this.sameProjects(current, sorted) ? current : sorted;
   }
 
@@ -94,7 +104,7 @@ class WorkspaceDataProjector {
   // update: removing a chip left it on screen until the chat was reopened.
   private sameSelectedSkills(
     left: SelectedSkill[] | undefined,
-    right: SelectedSkill[] | undefined
+    right: SelectedSkill[] | undefined,
   ): boolean {
     if (left === right) return true;
     const leftSkills = left ?? [];
@@ -115,16 +125,17 @@ class WorkspaceDataProjector {
   private selectedSkillComparisonKey(skill: SelectedSkill): string {
     const provider = (skill.provider ?? "").trim().toLowerCase();
     const command = (skill.command ?? skill.name).trim().toLowerCase();
-    const source = command === "scheduled-tasks"
-      ? "remote"
-      : (skill.source ?? "").trim().toLowerCase();
+    const source =
+      command === "scheduled-tasks"
+        ? "remote"
+        : (skill.source ?? "").trim().toLowerCase();
     const name = skill.name.trim();
     return `${provider}:${source}:${command}:${name}`;
   }
 
   private sameStringRecord(
     left: Record<string, string> | undefined,
-    right: Record<string, string> | undefined
+    right: Record<string, string> | undefined,
   ): boolean {
     if (left === right) return true;
     const leftKeys = Object.keys(left ?? {});
@@ -133,7 +144,10 @@ class WorkspaceDataProjector {
     return leftKeys.every((key) => left?.[key] === right?.[key]);
   }
 
-  private sameProjects(leftProjects: ProjectMeta[], rightProjects: ProjectMeta[]): boolean {
+  private sameProjects(
+    leftProjects: ProjectMeta[],
+    rightProjects: ProjectMeta[],
+  ): boolean {
     if (leftProjects.length !== rightProjects.length) return false;
     for (let index = 0; index < leftProjects.length; index++) {
       const left = leftProjects[index];

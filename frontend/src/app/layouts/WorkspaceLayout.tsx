@@ -26,12 +26,18 @@ export function WorkspaceLayout({ children }: { children: ComponentChildren }) {
   useActiveProjectExtensions(
     workspace.ui.view === "project-settings"
       ? workspace.ui.settingsProjectId
-      : workspace.activeChat?.projectId
+      : workspace.activeChat?.projectId,
   );
 
   return (
     <>
-      <AppShell sidebar={<SidebarContainer updateTag={auth.isAdmin ? selfUpdate.updateTag : null} />}>
+      <AppShell
+        sidebar={
+          <SidebarContainer
+            updateTag={auth.isAdmin ? selfUpdate.updateTag : null}
+          />
+        }
+      >
         {children}
         <CreateProjectModal
           open={workspace.ui.createProjectOpen}
@@ -51,7 +57,13 @@ export function WorkspaceLayout({ children }: { children: ComponentChildren }) {
 }
 
 /** The signed-in workspace: its state around its chrome. `children` is the page router. */
-export function WorkspaceRoute({ enabled, children }: { enabled: boolean; children: ComponentChildren }) {
+export function WorkspaceRoute({
+  enabled,
+  children,
+}: {
+  enabled: boolean;
+  children: ComponentChildren;
+}) {
   return (
     <WorkspaceProviders enabled={enabled}>
       <WorkspaceLayout>{children}</WorkspaceLayout>

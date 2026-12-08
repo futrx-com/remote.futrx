@@ -26,7 +26,12 @@ class DomTextSearchService {
    * Every occurrence of `query` in the text rendered under `root`, in document
    * order, skipping any subtree matching `skipSelector`.
    */
-  findRanges(root: Node, query: string, skipSelector: string, fold = foldText): Range[] {
+  findRanges(
+    root: Node,
+    query: string,
+    skipSelector: string,
+    fold = foldText,
+  ): Range[] {
     const needle = fold(query);
     if (needle.trim().length === 0) return [];
 
@@ -74,7 +79,7 @@ class DomTextSearchService {
   #locate(
     chunks: readonly TextChunk[],
     offset: number,
-    isEnd: boolean
+    isEnd: boolean,
   ): { node: Text; offset: number } {
     for (const chunk of chunks) {
       const end = chunk.start + chunk.node.data.length;

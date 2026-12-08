@@ -25,7 +25,9 @@ export function useAuth(): AuthState {
   ////////////////
   // Effects
   ////////////////
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   return useMemo(() => ({ ...state, refresh }), [state, refresh]);
 }

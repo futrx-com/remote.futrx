@@ -19,13 +19,14 @@ export function ProjectUsageLine({
   if (error) return null;
 
   const totals = summary?.totals;
-  const detail = loading && !summary
-    ? "Loading…"
-    : !totals || totals.runs === 0
-      ? "No agent runs yet this month"
-      : `${usageFormatService.tokens(totals.totalTokens)} tokens · ${
-          totals.runs
-        } ${plural(totals.runs, "run")}`;
+  const detail =
+    loading && !summary
+      ? "Loading…"
+      : !totals || totals.runs === 0
+        ? "No agent runs yet this month"
+        : `${usageFormatService.tokens(totals.totalTokens)} tokens · ${
+            totals.runs
+          } ${plural(totals.runs, "run")}`;
 
   return (
     <div class="mt-2 inline-flex items-center gap-2 text-[12px] text-ink-300">

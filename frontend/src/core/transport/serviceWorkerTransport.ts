@@ -3,7 +3,10 @@ class ServiceWorkerTransport {
     return typeof navigator !== "undefined" && "serviceWorker" in navigator;
   }
 
-  register(scriptUrl: string, options: RegistrationOptions): Promise<ServiceWorkerRegistration> {
+  register(
+    scriptUrl: string,
+    options: RegistrationOptions,
+  ): Promise<ServiceWorkerRegistration> {
     return navigator.serviceWorker.register(scriptUrl, options);
   }
 

@@ -4,7 +4,8 @@ import { pushApi } from "@/modules/notifications/transport/http/pushApi.ts";
 import { PUSH_PRESENCE_HEARTBEAT_MS } from "@/modules/notifications/constants/push.ts";
 import type { PushPresencePayload } from "@/modules/notifications/models/push.ts";
 
-type PresenceStoreModule = typeof import("@/modules/notifications/state/memory/pushPresenceStore.ts");
+type PresenceStoreModule =
+  typeof import("@/modules/notifications/state/memory/pushPresenceStore.ts");
 type Listener = () => void;
 
 interface PresenceCall {
@@ -20,12 +21,17 @@ interface RecordedInterval {
 }
 
 /** Loads a fresh singleton so module-level timers and listeners cannot leak between cases. */
-async function loadPresenceStore(caseName: string): Promise<PresenceStoreModule> {
+async function loadPresenceStore(
+  caseName: string,
+): Promise<PresenceStoreModule> {
   const modulePath = `@/modules/notifications/state/memory/pushPresenceStore.ts?case=${encodeURIComponent(caseName)}`;
   return (await import(modulePath)) as PresenceStoreModule;
 }
 
-function replaceGlobal(key: "window" | "document" | "clearInterval", value: unknown) {
+function replaceGlobal(
+  key: "window" | "document" | "clearInterval",
+  value: unknown,
+) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, key);
   Object.defineProperty(globalThis, key, {
     configurable: true,
@@ -60,9 +66,10 @@ function installBrowser() {
     type: string,
     listener: EventListenerOrEventListenerObject,
   ) => {
-    const invoke = typeof listener === "function"
-      ? () => listener(new Event(type))
-      : () => listener.handleEvent(new Event(type));
+    const invoke =
+      typeof listener === "function"
+        ? () => listener(new Event(type))
+        : () => listener.handleEvent(new Event(type));
     listeners.set(type, [...(listeners.get(type) ?? []), invoke]);
   };
 
@@ -76,17 +83,28 @@ function installBrowser() {
       return visibility;
     },
     hasFocus: () => focused,
-    addEventListener: (type: string, listener: EventListenerOrEventListenerObject) => {
+    addEventListener: (
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+    ) => {
       addListener(documentListeners, type, listener);
     },
   } as unknown as Document;
 
   const fakeWindow = {
-    addEventListener: (type: string, listener: EventListenerOrEventListenerObject) => {
+    addEventListener: (
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+    ) => {
       addListener(windowListeners, type, listener);
     },
     setInterval: (callback: Listener, delay?: number) => {
-      const interval = { id: nextIntervalId++, callback, delay, cleared: false };
+      const interval = {
+        id: nextIntervalId++,
+        callback,
+        delay,
+        cleared: false,
+      };
       intervals.push(interval);
       return interval.id;
     },
@@ -102,7 +120,8 @@ function installBrowser() {
     intervals,
     activeIntervals: () => intervals.filter((interval) => !interval.cleared),
     listenerCount: (target: "document" | "window", type: string) =>
-      (target === "document" ? documentListeners : windowListeners).get(type)?.length ?? 0,
+      (target === "document" ? documentListeners : windowListeners).get(type)
+        ?.length ?? 0,
     setFocused: (value: boolean) => {
       focused = value;
     },
@@ -195,7 +214,10 @@ test("clearing the watched chat withdraws the claim and stops its heartbeat", as
   assert.equal(heartbeat?.cleared, true);
   assert.equal(browser.activeIntervals().length, 0);
   assert.deepEqual(
-    calls.map(({ payload, keepalive }) => ({ chatId: payload.chatId, keepalive })),
+    calls.map(({ payload, keepalive }) => ({
+      chatId: payload.chatId,
+      keepalive,
+    })),
     [
       { chatId: "chat-1", keepalive: false },
       { chatId: "", keepalive: true },
@@ -335,8 +357,14 @@ test("switching chats replaces the heartbeat and reports the new claim", async (
   assert.equal(browser.intervals.length, 2);
   assert.equal(browser.activeIntervals().length, 1);
   assert.equal(pushPresenceStore.getState().claimedChatId, "chat-2");
-  assert.deepEqual(calls.map(({ payload }) => payload.chatId), ["chat-1", "chat-2"]);
-  assert.deepEqual(calls.map(({ payload }) => payload.revision), [1, 2]);
+  assert.deepEqual(
+    calls.map(({ payload }) => payload.chatId),
+    ["chat-1", "chat-2"],
+  );
+  assert.deepEqual(
+    calls.map(({ payload }) => payload.revision),
+    [1, 2],
+  );
 
   browser.dispatchWindow("pagehide");
 });

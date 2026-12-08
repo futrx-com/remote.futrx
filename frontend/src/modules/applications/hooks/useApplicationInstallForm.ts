@@ -3,7 +3,11 @@ import type { AppApplication } from "@/modules/applications/models/application.t
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { prepareInstallRequest } from "@/modules/applications/services/prepareInstallRequest.ts";
 
-export function useApplicationInstallForm(application: AppApplication, asksForPort: boolean, onInstall: ApplicationsController["install"]) {
+export function useApplicationInstallForm(
+  application: AppApplication,
+  asksForPort: boolean,
+  onInstall: ApplicationsController["install"],
+) {
   const [name, setName] = useState(application.name);
   const [env, setEnv] = useState<Record<string, string>>({});
   const [externalPort, setExternalPort] = useState<string>("");
@@ -17,7 +21,13 @@ export function useApplicationInstallForm(application: AppApplication, asksForPo
     setBusy(true);
     setErr(null);
     try {
-      await onInstall(prepareInstallRequest(application, { name, env, externalPort }, asksForPort));
+      await onInstall(
+        prepareInstallRequest(
+          application,
+          { name, env, externalPort },
+          asksForPort,
+        ),
+      );
       setRequested(true);
     } catch (error) {
       setErr((error as Error).message);
@@ -26,5 +36,16 @@ export function useApplicationInstallForm(application: AppApplication, asksForPo
     }
   };
 
-  return { name, setName, env, setEnv, externalPort, setExternalPort, busy, err, requested, submit };
+  return {
+    name,
+    setName,
+    env,
+    setEnv,
+    externalPort,
+    setExternalPort,
+    busy,
+    err,
+    requested,
+    submit,
+  };
 }

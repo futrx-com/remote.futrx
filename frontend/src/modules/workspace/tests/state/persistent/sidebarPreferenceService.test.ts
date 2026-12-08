@@ -31,8 +31,20 @@ const projects: ProjectMeta[] = [
 ];
 
 const chats: ChatMeta[] = [
-  { id: "old-chat", title: "Old", projectId: "newer", createdAt: 1, lastMessageAt: 1 },
-  { id: "new-chat", title: "New", projectId: "newer", createdAt: 2, lastMessageAt: 2 },
+  {
+    id: "old-chat",
+    title: "Old",
+    projectId: "newer",
+    createdAt: 1,
+    lastMessageAt: 1,
+  },
+  {
+    id: "new-chat",
+    title: "New",
+    projectId: "newer",
+    createdAt: 2,
+    lastMessageAt: 2,
+  },
   { id: "loose", title: "Loose", createdAt: 3, lastMessageAt: 3 },
 ];
 
@@ -45,7 +57,11 @@ test("an expanded project stays expanded after a reload", () => {
 
   // "newer" has unread chats, "older" does not: the first-sight seeding folds
   // "older" and leaves "newer" open.
-  const seeded = sidebarPreferenceService.seedCollapsedProjects(projects, chats, {});
+  const seeded = sidebarPreferenceService.seedCollapsedProjects(
+    projects,
+    chats,
+    {},
+  );
   assert.deepEqual(seeded, { older: true, newer: false });
 
   // The user expands "older" and folds "newer"; both choices are written out.
@@ -57,7 +73,7 @@ test("an expanded project stays expanded after a reload", () => {
   assert.deepEqual(restored, chosen);
   assert.deepEqual(
     sidebarPreferenceService.seedCollapsedProjects(projects, chats, restored),
-    chosen
+    chosen,
   );
 
   // Junk in storage falls back to seeding rather than breaking the sidebar.

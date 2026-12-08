@@ -77,5 +77,12 @@ export function useConfirmController() {
     }
   }
 
-  return { confirm, options: request?.options ?? null, pending, error, cancel, accept };
+  return {
+    confirm,
+    options: request?.options ?? null,
+    pending,
+    error,
+    cancel,
+    accept,
+  };
 }

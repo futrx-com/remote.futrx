@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { isChunkLoadError, isMermaidLanguage } from "@/modules/chat/utils/mermaidSupport.ts";
+import {
+  isChunkLoadError,
+  isMermaidLanguage,
+} from "@/modules/chat/utils/mermaidSupport.ts";
 
 test("recognizes mermaid language tag case-insensitively", () => {
   assert.equal(isMermaidLanguage("mermaid"), true);
@@ -18,14 +21,31 @@ test("rejects non-mermaid language tags", () => {
 
 test("recognizes failed lazy chunk loads across browsers", () => {
   assert.equal(
-    isChunkLoadError(new TypeError("Failed to fetch dynamically imported module: https://x/assets/elk-1.js")),
+    isChunkLoadError(
+      new TypeError(
+        "Failed to fetch dynamically imported module: https://x/assets/elk-1.js",
+      ),
+    ),
     true,
   );
-  assert.equal(isChunkLoadError(new TypeError("Importing a module script failed.")), true);
-  assert.equal(isChunkLoadError(new TypeError("error loading dynamically imported module: https://x/a.js")), true);
+  assert.equal(
+    isChunkLoadError(new TypeError("Importing a module script failed.")),
+    true,
+  );
+  assert.equal(
+    isChunkLoadError(
+      new TypeError(
+        "error loading dynamically imported module: https://x/a.js",
+      ),
+    ),
+    true,
+  );
 });
 
 test("does not treat mermaid parse errors as chunk load failures", () => {
-  assert.equal(isChunkLoadError(new Error("Parse error on line 2: ...")), false);
+  assert.equal(
+    isChunkLoadError(new Error("Parse error on line 2: ...")),
+    false,
+  );
   assert.equal(isChunkLoadError(undefined), false);
 });

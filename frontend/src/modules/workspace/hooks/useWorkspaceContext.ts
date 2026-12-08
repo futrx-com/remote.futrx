@@ -5,6 +5,9 @@ import type { WorkspaceContextValue } from "@/modules/workspace/state/memory/Wor
 /** Reads the Workspace state; components use this instead of the context itself. */
 export function useWorkspaceContext(): WorkspaceContextValue {
   const value = useContext(WorkspaceContext);
-  if (!value) throw new Error("useWorkspaceContext must be used inside WorkspaceProvider");
+  if (!value)
+    throw new Error(
+      "useWorkspaceContext must be used inside WorkspaceProvider",
+    );
   return value;
 }

@@ -33,7 +33,9 @@ export function ProjectSettingsPanel({
         </div>
         <div class="flex-1 min-w-0">
           <div class="text-[14.5px] font-semibold text-ink-50">{title}</div>
-          <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">{description}</div>
+          <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
+            {description}
+          </div>
         </div>
       </header>
       <div class="p-3 space-y-3">{children}</div>
@@ -77,16 +79,24 @@ export function ProjectHeader({
       </div>
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="text-[14.5px] font-semibold text-ink-50 truncate">{project.name}</span>
+          <span class="text-[14.5px] font-semibold text-ink-50 truncate">
+            {project.name}
+          </span>
           {info && <ContainerStateBadge state={info.state ?? "UNKNOWN"} />}
         </div>
         <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug font-mono truncate">
           {project.containerName || project.slug}
         </div>
-        <ProjectUsageLine summary={usageSummary} loading={usageLoading} error={usageError} />
+        <ProjectUsageLine
+          summary={usageSummary}
+          loading={usageLoading}
+          error={usageError}
+        />
       </div>
       {refreshedAt && (
-        <div class="text-[11px] text-ink-400 mt-1.5">refreshed {formatRelativeTime(refreshedAt)}</div>
+        <div class="text-[11px] text-ink-400 mt-1.5">
+          refreshed {formatRelativeTime(refreshedAt)}
+        </div>
       )}
     </section>
   );

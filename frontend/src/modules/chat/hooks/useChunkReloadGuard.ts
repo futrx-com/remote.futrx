@@ -7,8 +7,9 @@ import { claimChunkReload } from "@/modules/chat/state/persistent/mermaidChunkRe
 // same build fails again, keep the page and let the fallback explain.
 function reloadForChunkLoadError(): boolean {
   const running =
-    document.querySelector<HTMLMetaElement>(`meta[name="${FRONTEND_BUILD.metaName}"]`)?.content ||
-    "dev";
+    document.querySelector<HTMLMetaElement>(
+      `meta[name="${FRONTEND_BUILD.metaName}"]`,
+    )?.content || "dev";
   if (!claimChunkReload(running)) return false;
   window.location.reload();
   return true;

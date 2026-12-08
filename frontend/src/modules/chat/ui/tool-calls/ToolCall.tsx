@@ -1,5 +1,8 @@
 import { AskUserQuestion } from "@/modules/chat/ui/tool-calls/ask-user-question/AskUserQuestion.tsx";
-import type { AskInput, ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
+import type {
+  AskInput,
+  ToolCallProps,
+} from "@/modules/chat/models/toolCalls.ts";
 import { useTranscriptContent } from "@/modules/chat/hooks/useTranscriptContent.ts";
 import { BashCall } from "@/modules/chat/ui/tool-calls/renderers/BashCall.tsx";
 import { EditCall } from "@/modules/chat/ui/tool-calls/renderers/EditCall.tsx";
@@ -43,9 +46,12 @@ export function ToolCall(props: ToolCallProps) {
     ...props,
     output: response.content,
     outputExpanded: response.expanded,
-    onOpen: response.canExpand && (!outputRef || !!chatId)
-      ? () => { if (!response.disabled) void response.load(); }
-      : undefined,
+    onOpen:
+      response.canExpand && (!outputRef || !!chatId)
+        ? () => {
+            if (!response.disabled) void response.load();
+          }
+        : undefined,
     loadingResponse: response.loading,
   };
   let rendered;
@@ -74,7 +80,11 @@ export function ToolCall(props: ToolCallProps) {
   return (
     <>
       {rendered}
-      {response.error && <div class="-mt-1 mb-2 px-2 text-[11px] text-accent-red">{response.error}</div>}
+      {response.error && (
+        <div class="-mt-1 mb-2 px-2 text-[11px] text-accent-red">
+          {response.error}
+        </div>
+      )}
     </>
   );
 }

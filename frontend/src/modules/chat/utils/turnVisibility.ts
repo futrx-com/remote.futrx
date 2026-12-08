@@ -1,12 +1,20 @@
 import type { ChatStatus } from "@/modules/chat/models/chat.ts";
-import type { AssistantMessageBlock, ChatMessageBlock } from "@/modules/chat/models/chatMessage.ts";
+import type {
+  AssistantMessageBlock,
+  ChatMessageBlock,
+} from "@/modules/chat/models/chatMessage.ts";
 
 export function showTerminalTurnStatus(status: string): boolean {
   return status === "failed";
 }
 
-export function hasVisibleAssistantContent(block: AssistantMessageBlock): boolean {
-  return block.parts.some((part) => part.kind !== "turn-status" || showTerminalTurnStatus(part.status));
+export function hasVisibleAssistantContent(
+  block: AssistantMessageBlock,
+): boolean {
+  return block.parts.some(
+    (part) =>
+      part.kind !== "turn-status" || showTerminalTurnStatus(part.status),
+  );
 }
 
 export function showTurnActivity(

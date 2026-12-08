@@ -4,7 +4,10 @@ import {
   AGENT_BROWSER_HEARTBEAT_INTERVAL_MS,
   AGENT_BROWSER_POLL_INTERVAL_MS,
 } from "@/modules/harnesses/constants/harnesses.ts";
-import type { AgentBrowserInfo, AgentBrowserStatus } from "@/modules/projects/models/project.ts";
+import type {
+  AgentBrowserInfo,
+  AgentBrowserStatus,
+} from "@/modules/projects/models/project.ts";
 import { agentBrowserStatusState } from "@/modules/chat/services/agentBrowserStatusState.ts";
 
 // useAgentBrowserSession asks the backend to bring up the in-container Agent
@@ -12,7 +15,13 @@ import { agentBrowserStatusState } from "@/modules/chat/services/agentBrowserSta
 // flow here: once ready, the noVNC view loads as an iframe from the dev-URL
 // proxy. Closing the drawer stops only the human noVNC view; the agent-facing
 // browser core keeps running until explicitly stopped or reaped for idleness.
-export function useAgentBrowserSession({ projectId, enabled }: { projectId: string; enabled: boolean }) {
+export function useAgentBrowserSession({
+  projectId,
+  enabled,
+}: {
+  projectId: string;
+  enabled: boolean;
+}) {
   const [status, setStatus] = useState<AgentBrowserStatus>("idle");
   const [guiUrl, setGuiUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -61,25 +70,33 @@ export function useAgentBrowserSession({ projectId, enabled }: { projectId: stri
     setGuiUrl("");
     setError(null);
 
-    const isCurrent = () => mountedRef.current && !disposed && requestRef.current === requestId;
+    const isCurrent = () =>
+      mountedRef.current && !disposed && requestRef.current === requestId;
 
     async function pollStatus() {
       try {
-        const info = await agentBrowserService.fetchAgentBrowserStatus(projectId);
+        const info =
+          await agentBrowserService.fetchAgentBrowserStatus(projectId);
         if (!isCurrent()) return;
         if (applyInfo(info)) {
-          pollTimer = window.setTimeout(pollStatus, AGENT_BROWSER_POLL_INTERVAL_MS);
+          pollTimer = window.setTimeout(
+            pollStatus,
+            AGENT_BROWSER_POLL_INTERVAL_MS,
+          );
         }
       } catch (err) {
         if (!isCurrent()) return;
-        setError((err as Error).message || "Failed to check the agent browser.");
+        setError(
+          (err as Error).message || "Failed to check the agent browser.",
+        );
         setStatus("error");
       }
     }
 
     async function heartbeatStatus() {
       try {
-        const info = await agentBrowserService.fetchAgentBrowserStatus(projectId);
+        const info =
+          await agentBrowserService.fetchAgentBrowserStatus(projectId);
         if (isCurrent()) applyInfo(info);
       } catch {
         // The fast start poll surfaces startup errors. Heartbeats should keep
@@ -87,16 +104,22 @@ export function useAgentBrowserSession({ projectId, enabled }: { projectId: stri
       }
     }
 
-    agentBrowserService.startAgentBrowser(projectId)
+    agentBrowserService
+      .startAgentBrowser(projectId)
       .then((info) => {
         if (!isCurrent()) return;
         if (applyInfo(info)) {
-          pollTimer = window.setTimeout(pollStatus, AGENT_BROWSER_POLL_INTERVAL_MS);
+          pollTimer = window.setTimeout(
+            pollStatus,
+            AGENT_BROWSER_POLL_INTERVAL_MS,
+          );
         }
       })
       .catch((err) => {
         if (!isCurrent()) return;
-        setError((err as Error).message || "Failed to start the agent browser.");
+        setError(
+          (err as Error).message || "Failed to start the agent browser.",
+        );
         setStatus("error");
       });
     heartbeatRef.current = window.setInterval(() => {
@@ -108,7 +131,9 @@ export function useAgentBrowserSession({ projectId, enabled }: { projectId: stri
       requestRef.current++;
       if (pollTimer !== undefined) window.clearTimeout(pollTimer);
       stopHeartbeat();
-      void agentBrowserService.stopAgentBrowser(projectId, "view").catch(() => {});
+      void agentBrowserService
+        .stopAgentBrowser(projectId, "view")
+        .catch(() => {});
     };
   }, [projectId, enabled, applyInfo, stopHeartbeat]);
 
@@ -119,7 +144,8 @@ export function useAgentBrowserSession({ projectId, enabled }: { projectId: stri
     setStatus("stopped");
     setGuiUrl("");
     setError(null);
-    agentBrowserService.stopAgentBrowser(projectId)
+    agentBrowserService
+      .stopAgentBrowser(projectId)
       .then(() => {
         if (!mountedRef.current || requestRef.current !== requestId) return;
         setGuiUrl("");

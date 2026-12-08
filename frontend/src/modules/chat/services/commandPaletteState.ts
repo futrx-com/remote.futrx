@@ -2,7 +2,8 @@ import type { foldText } from "@/core/services/textFoldService.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import { skillSearchService } from "@/modules/chat/services/skillSearchService.ts";
 
-type CommandPaletteKeyAction = "dismiss" | "next" | "previous" | "choose" | "ignore";
+type CommandPaletteKeyAction =
+  "dismiss" | "next" | "previous" | "choose" | "ignore";
 
 class CommandPaletteState {
   query(text: string): string | null {
@@ -10,7 +11,11 @@ class CommandPaletteState {
     return text.slice(1);
   }
 
-  filter(skills: RegisteredSkill[], query: string | null, fold?: typeof foldText): RegisteredSkill[] {
+  filter(
+    skills: RegisteredSkill[],
+    query: string | null,
+    fold?: typeof foldText,
+  ): RegisteredSkill[] {
     return skillSearchService.filter(skills, query, fold);
   }
 
@@ -35,7 +40,10 @@ class CommandPaletteState {
     return itemCount ? (highlight + step + itemCount) % itemCount : 0;
   }
 
-  selectedItem(items: RegisteredSkill[], highlight: number): RegisteredSkill | undefined {
+  selectedItem(
+    items: RegisteredSkill[],
+    highlight: number,
+  ): RegisteredSkill | undefined {
     return items[Math.min(highlight, items.length - 1)];
   }
 }

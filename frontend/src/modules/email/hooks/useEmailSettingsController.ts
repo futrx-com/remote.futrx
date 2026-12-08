@@ -12,12 +12,17 @@ import type {
 import type { PublicSMTPConfiguration } from "@/modules/email/models/api/smtpSettings.ts";
 import type { EmailSettingsGateway } from "@/modules/email/models/outbound/emailSettingsGateway.ts";
 
-export function useEmailSettingsController(gateway: EmailSettingsGateway = emailService) {
+export function useEmailSettingsController(
+  gateway: EmailSettingsGateway = emailService,
+) {
   ////////////////////
   // Local State
   /////////////////////
-  const [configuration, setConfiguration] = useState<PublicSMTPConfiguration | null>(null);
-  const [form, setForm] = useState<SMTPFormInput>(smtpSettingsForm.blankGmailInput());
+  const [configuration, setConfiguration] =
+    useState<PublicSMTPConfiguration | null>(null);
+  const [form, setForm] = useState<SMTPFormInput>(
+    smtpSettingsForm.blankGmailInput(),
+  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +44,10 @@ export function useEmailSettingsController(gateway: EmailSettingsGateway = email
         fromAddress: form.fromAddress,
       });
     } else {
-      update({ ...smtpSettingsForm.blankCustomInput(), fromAddress: form.fromAddress });
+      update({
+        ...smtpSettingsForm.blankCustomInput(),
+        fromAddress: form.fromAddress,
+      });
     }
   }
 
@@ -61,7 +69,9 @@ export function useEmailSettingsController(gateway: EmailSettingsGateway = email
   }
   function setTlsMode(value: TLSMode) {
     update(
-      value === "none" ? { tlsMode: value, authentication: "none" } : { tlsMode: value }
+      value === "none"
+        ? { tlsMode: value, authentication: "none" }
+        : { tlsMode: value },
     );
   }
   function setAuthentication(value: AuthenticationMode) {
@@ -90,7 +100,10 @@ export function useEmailSettingsController(gateway: EmailSettingsGateway = email
       const settings = await gateway.save(prepared.request);
       setConfiguration(settings.configuration ?? null);
       if (settings.configuration) {
-        update({ ...smtpSettingsForm.toInput(settings.configuration), password: "" });
+        update({
+          ...smtpSettingsForm.toInput(settings.configuration),
+          password: "",
+        });
       }
     } catch (cause) {
       setError((cause as Error).message);

@@ -18,7 +18,10 @@ export function formatBytes(value?: number): string {
 /** Server dashboard: at most one decimal ("1.5 KB"), "0 B" when empty. */
 export function formatBytesRounded(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return "0 B";
-  const unit = Math.min(Math.floor(Math.log(value) / Math.log(1024)), UNITS.length - 1);
+  const unit = Math.min(
+    Math.floor(Math.log(value) / Math.log(1024)),
+    UNITS.length - 1,
+  );
   const amount = value / 1024 ** unit;
   return `${amount >= 10 || unit === 0 ? amount.toFixed(0) : amount.toFixed(1)} ${UNITS[unit]}`;
 }
@@ -29,7 +32,7 @@ export function formatBytesShort(
   {
     byteSeparator = " ",
     roundKilobytesUp = false,
-  }: { byteSeparator?: string; roundKilobytesUp?: boolean } = {}
+  }: { byteSeparator?: string; roundKilobytesUp?: boolean } = {},
 ): string {
   if (bytes < 1024) return `${bytes}${byteSeparator}B`;
   if (bytes < 1024 * 1024) {

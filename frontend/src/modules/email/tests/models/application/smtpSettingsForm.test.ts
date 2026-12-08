@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { smtpSettingsForm } from "@/modules/email/models/application/smtpSettingsForm.ts";
 
-function gmailInput(overrides: Partial<Parameters<typeof smtpSettingsForm.prepareSubmission>[0]> = {}) {
+function gmailInput(
+  overrides: Partial<
+    Parameters<typeof smtpSettingsForm.prepareSubmission>[0]
+  > = {},
+) {
   return {
     ...smtpSettingsForm.blankGmailInput(),
     fromAddress: "user@example.com",
@@ -21,7 +25,9 @@ test("a Gmail app password pasted with its display spacing is valid once strippe
 });
 
 test("a 15-character Gmail password is rejected", () => {
-  const result = smtpSettingsForm.prepareSubmission(gmailInput({ password: "abcd efgh ijkl mno" }));
+  const result = smtpSettingsForm.prepareSubmission(
+    gmailInput({ password: "abcd efgh ijkl mno" }),
+  );
   assert.equal(result.valid, false);
 });
 
@@ -41,17 +47,23 @@ test("Custom SMTP does not strip whitespace or require 16 characters", () => {
 });
 
 test("an out-of-range port is rejected", () => {
-  const result = smtpSettingsForm.prepareSubmission(gmailInput({ port: "70000" }));
+  const result = smtpSettingsForm.prepareSubmission(
+    gmailInput({ port: "70000" }),
+  );
   assert.equal(result.valid, false);
 });
 
 test("an invalid sender address is rejected", () => {
-  const result = smtpSettingsForm.prepareSubmission(gmailInput({ fromAddress: "not-an-email" }));
+  const result = smtpSettingsForm.prepareSubmission(
+    gmailInput({ fromAddress: "not-an-email" }),
+  );
   assert.equal(result.valid, false);
 });
 
 test("a mixed-case sender address is lowercased", () => {
-  const result = smtpSettingsForm.prepareSubmission(gmailInput({ fromAddress: "User@Example.com" }));
+  const result = smtpSettingsForm.prepareSubmission(
+    gmailInput({ fromAddress: "User@Example.com" }),
+  );
   assert.equal(result.valid, true);
   if (result.valid) {
     assert.equal(result.request.fromAddress, "user@example.com");
@@ -90,7 +102,7 @@ test("plaintext plus a non-none authentication is rejected client-side", () => {
 
 test("an empty password on edit is omitted so the backend retains it", () => {
   const result = smtpSettingsForm.prepareSubmission(
-    gmailInput({ password: "", passwordConfigured: true })
+    gmailInput({ password: "", passwordConfigured: true }),
   );
   assert.equal(result.valid, true);
   if (result.valid) {
@@ -100,7 +112,7 @@ test("an empty password on edit is omitted so the backend retains it", () => {
 
 test("an empty password on first save is rejected", () => {
   const result = smtpSettingsForm.prepareSubmission(
-    gmailInput({ password: "", passwordConfigured: false })
+    gmailInput({ password: "", passwordConfigured: false }),
   );
   assert.equal(result.valid, false);
 });
@@ -116,7 +128,7 @@ test("classify selects gmail only on an exact preset match", () => {
       fromAddress: "a@example.com",
       passwordConfigured: true,
     }),
-    "gmail"
+    "gmail",
   );
   assert.equal(
     smtpSettingsForm.classify({
@@ -128,6 +140,6 @@ test("classify selects gmail only on an exact preset match", () => {
       fromAddress: "a@example.com",
       passwordConfigured: true,
     }),
-    "custom"
+    "custom",
   );
 });

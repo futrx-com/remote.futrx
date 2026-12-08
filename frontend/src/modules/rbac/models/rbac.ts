@@ -76,7 +76,12 @@ export interface RbacBindingInput {
 
 export type RbacBindingTarget = RbacBindingInput;
 
-export interface RbacAccountTarget { provider: string; accountId: string; label: string; scope: RbacScope; }
+export interface RbacAccountTarget {
+  provider: string;
+  accountId: string;
+  label: string;
+  scope: RbacScope;
+}
 
 /** One mounted administration view; refreshed collections always arrive together. */
 export interface PermissionAdministrationSnapshot {
@@ -120,7 +125,8 @@ export interface PermissionBranch {
   customized: number;
 }
 
-export type FormResult<T> = { ok: true; input: T } | { ok: false; message: string };
+export type FormResult<T> =
+  { ok: true; input: T } | { ok: false; message: string };
 
 export interface AssignmentDraft {
   userEmail: string;

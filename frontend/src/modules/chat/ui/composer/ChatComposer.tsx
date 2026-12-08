@@ -1,7 +1,13 @@
 import type { RefObject } from "preact";
 import { useMemo, useRef, useState } from "preact/hooks";
-import { modelShortLabel, providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
-import type { QueuedPrompt, SelectedSkill } from "@/modules/chat/models/chat.ts";
+import {
+  modelShortLabel,
+  providerDisplayLabel,
+} from "@/modules/chat/constants/chat.ts";
+import type {
+  QueuedPrompt,
+  SelectedSkill,
+} from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
 import { useCommandQuery } from "@/modules/chat/hooks/useCommandPalette.ts";
@@ -10,7 +16,10 @@ import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { ChevronDown, Settings } from "@/core/ui/icons.tsx";
 import { AttachmentTray } from "@/modules/chat/ui/composer/AttachmentTray.tsx";
 import { AttachButton } from "@/modules/chat/ui/composer/AttachButton.tsx";
-import { CommandPalette, type CommandPaletteHandle } from "@/modules/chat/ui/composer/CommandPalette.tsx";
+import {
+  CommandPalette,
+  type CommandPaletteHandle,
+} from "@/modules/chat/ui/composer/CommandPalette.tsx";
 import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
 import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
 import { ComposerAgentControls } from "@/modules/chat/ui/composer/ComposerAgentControls.tsx";
@@ -20,7 +29,10 @@ import { PromptTextarea } from "@/modules/chat/ui/composer/PromptTextarea.tsx";
 import { QueuedPromptList } from "@/modules/chat/ui/composer/QueuedPromptList.tsx";
 import { SelectedSkillChips } from "@/modules/chat/ui/composer/SelectedSkillChips.tsx";
 import { SendControls } from "@/modules/chat/ui/composer/SendControls.tsx";
-import type { ComposerPreferenceActions, ComposerPreferences } from "@/modules/chat/models/composerPreferences.ts";
+import type {
+  ComposerPreferenceActions,
+  ComposerPreferences,
+} from "@/modules/chat/models/composerPreferences.ts";
 
 export interface ChatComposerProps {
   projectId?: string;
@@ -98,38 +110,48 @@ export function ChatComposer({
   const commandQueryText = useCommandQuery(text);
   const showCommandPalette = commandQueryText !== null;
   const disconnected = !canSendPrompt && !streaming;
-  const hasContent = text.trim().length > 0 || attachments.some((attachment) => attachment.serverPath);
+  const hasContent =
+    text.trim().length > 0 ||
+    attachments.some((attachment) => attachment.serverPath);
   const canSend = !uploading && !disconnected && hasContent;
-  const providerLabel = providerOptions.find(
-    (option) => option.value === preferences.provider,
-  )?.label || providerDisplayLabel(preferences.provider);
-  const modelLabel = modelOptions.find(
-    (option) => option.value === preferences.model,
-  )?.label || modelShortLabel(preferences.model);
+  const providerLabel =
+    providerOptions.find((option) => option.value === preferences.provider)
+      ?.label || providerDisplayLabel(preferences.provider);
+  const modelLabel =
+    modelOptions.find((option) => option.value === preferences.model)?.label ||
+    modelShortLabel(preferences.model);
   const providerAccounts = agentAuth.providers.find(
     (entry) => entry.provider === preferences.provider,
   )?.status.accounts;
-  const effectiveAccountId = preferences.accountId || providerAccounts?.activeAccountId || "";
+  const effectiveAccountId =
+    preferences.accountId || providerAccounts?.activeAccountId || "";
   const accountLabel = providerAccounts?.items.find(
     (account) => account.id === effectiveAccountId,
   )?.label;
-  const settingsSummary = [providerLabel, accountLabel, modelLabel].filter(Boolean).join(" · ");
-  const skillsEnabled = capabilityState.providerCapabilities?.features?.skills !== "none";
-	const selectedModelCapability = capabilityState.providerCapabilities?.models.find(
-		(item) => item.id === preferences.model,
-	) ?? capabilityState.providerCapabilities?.models.find((item) => item.id === "");
-	const attachmentsUnsupported = !!selectedModelCapability?.inputModalities?.length
-		&& !selectedModelCapability.inputModalities.includes("image");
-  const capabilityNotice = capabilityError
-    || capabilityState.providerCapabilities?.warning
-    || (capabilityState.providerCapabilities?.source === "fallback"
+  const settingsSummary = [providerLabel, accountLabel, modelLabel]
+    .filter(Boolean)
+    .join(" · ");
+  const skillsEnabled =
+    capabilityState.providerCapabilities?.features?.skills !== "none";
+  const selectedModelCapability =
+    capabilityState.providerCapabilities?.models.find(
+      (item) => item.id === preferences.model,
+    ) ??
+    capabilityState.providerCapabilities?.models.find((item) => item.id === "");
+  const attachmentsUnsupported =
+    !!selectedModelCapability?.inputModalities?.length &&
+    !selectedModelCapability.inputModalities.includes("image");
+  const capabilityNotice =
+    capabilityError ||
+    capabilityState.providerCapabilities?.warning ||
+    (capabilityState.providerCapabilities?.source === "fallback"
       ? "Using fallback capabilities; refresh to retry live discovery"
       : "");
   const hasExecutionControls =
-    supportsExecutionPolicies
-    || reasoningEffortOptions.length > 0
-    || serviceTierOptions.length > 0
-    || modeOptions.length > 1;
+    supportsExecutionPolicies ||
+    reasoningEffortOptions.length > 0 ||
+    serviceTierOptions.length > 0 ||
+    modeOptions.length > 1;
 
   function toggleMobileSettings() {
     setMobileSettingsOpen((open) => {
@@ -162,8 +184,14 @@ export function ChatComposer({
         />
       )}
 
-      <SelectedSkillChips skills={selectedSkills} onRemove={onRemoveSelectedSkill} />
-      <QueuedPromptList queuedPrompts={queuedPrompts} onRemove={onRemoveQueued} />
+      <SelectedSkillChips
+        skills={selectedSkills}
+        onRemove={onRemoveSelectedSkill}
+      />
+      <QueuedPromptList
+        queuedPrompts={queuedPrompts}
+        onRemove={onRemoveQueued}
+      />
       <AttachmentTray attachments={attachments} onRemove={onRemoveAttachment} />
 
       {/* One card: the prompt gets the full width, controls sit beneath it. */}
@@ -225,7 +253,10 @@ export function ChatComposer({
               />
               {hasExecutionControls && (
                 <>
-                  <span class="h-4 w-px flex-none bg-line-strong" aria-hidden="true" />
+                  <span
+                    class="h-4 w-px flex-none bg-line-strong"
+                    aria-hidden="true"
+                  />
                   <ComposerExecutionControls
                     preferences={preferences}
                     preferenceActions={preferenceActions}
@@ -249,7 +280,9 @@ export function ChatComposer({
               aria-expanded={mobileSettingsOpen}
             >
               <Settings class="h-3.5 w-3.5 flex-none" aria-hidden="true" />
-              <span class="min-w-0 flex-1 truncate text-[12px] font-medium">{settingsSummary}</span>
+              <span class="min-w-0 flex-1 truncate text-[12px] font-medium">
+                {settingsSummary}
+              </span>
               <ChevronDown
                 class={`h-3 w-3 flex-none transition-transform ${mobileSettingsOpen ? "rotate-180" : ""}`}
                 aria-hidden="true"

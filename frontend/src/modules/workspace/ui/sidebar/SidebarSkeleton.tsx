@@ -6,7 +6,10 @@ import { Skeleton } from "@/core/ui/Skeleton.tsx";
 // icon, a title and an age — so the real list lands on top of the placeholder
 // instead of replacing a different layout.
 const PLACEHOLDER_GROUPS = [
-  { header: "w-[42%]", chats: ["w-[70%]", "w-[54%]", "w-[63%]", "w-[46%]", "w-[58%]"] },
+  {
+    header: "w-[42%]",
+    chats: ["w-[70%]", "w-[54%]", "w-[63%]", "w-[46%]", "w-[58%]"],
+  },
   { header: "w-[30%]", chats: ["w-[61%]", "w-[74%]", "w-[49%]", "w-[66%]"] },
   { header: "w-[48%]", chats: ["w-[57%]", "w-[68%]", "w-[44%]"] },
 ];
@@ -25,11 +28,16 @@ export function SidebarSkeleton() {
           </div>
           <div class="mt-1.5 space-y-px pl-3 pr-0.5">
             {group.chats.map((width, chatIndex) => (
-              <div key={chatIndex} class="flex h-8 items-center gap-2 rounded-control pl-2 pr-2.5">
+              <div
+                key={chatIndex}
+                class="flex h-8 items-center gap-2 rounded-control pl-2 pr-2.5"
+              >
                 <Skeleton class="h-3.5 w-3.5 flex-none rounded" />
                 <Skeleton class={`h-2.5 ${width}`} />
                 <div class="flex-1" />
-                <Skeleton class={`h-2 flex-none ${AGE_WIDTHS[chatIndex % AGE_WIDTHS.length]}`} />
+                <Skeleton
+                  class={`h-2 flex-none ${AGE_WIDTHS[chatIndex % AGE_WIDTHS.length]}`}
+                />
               </div>
             ))}
           </div>

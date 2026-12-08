@@ -18,12 +18,24 @@ function setup(status: ChatStatus = "ready") {
     rewindBeforeTimestamp: 123,
     promptText: "original prompt",
     confirm,
-    stopAgent: async () => { events.push("stop agent"); },
-    rewind: async (timestamp: number) => { events.push(`rewind: ${timestamp}`); },
-    clearQueuedPrompts: () => { events.push("clear queue"); },
-    restorePrompt: (text: string) => { events.push(`draft: ${text}`); },
-    refreshMeta: async () => { events.push("refresh metadata"); },
-    onComplete: () => { events.push("focus composer"); },
+    stopAgent: async () => {
+      events.push("stop agent");
+    },
+    rewind: async (timestamp: number) => {
+      events.push(`rewind: ${timestamp}`);
+    },
+    clearQueuedPrompts: () => {
+      events.push("clear queue");
+    },
+    restorePrompt: (text: string) => {
+      events.push(`draft: ${text}`);
+    },
+    refreshMeta: async () => {
+      events.push("refresh metadata");
+    },
+    onComplete: () => {
+      events.push("focus composer");
+    },
   };
   return { events, dialogs, options };
 }
@@ -35,8 +47,13 @@ test("stops the running agent before rewinding after confirmation", async () => 
   assert.equal(dialogs[0].pendingLabel, "Stopping and rewinding…");
   assert.match(String(dialogs[0].message), /agent run will be stopped/);
   assert.deepEqual(events, [
-    "dialog: Rewind chat", "stop agent", "rewind: 123", "clear queue",
-    "draft: original prompt", "refresh metadata", "focus composer",
+    "dialog: Rewind chat",
+    "stop agent",
+    "rewind: 123",
+    "clear queue",
+    "draft: original prompt",
+    "refresh metadata",
+    "focus composer",
   ]);
 });
 
@@ -92,8 +109,13 @@ test("a failed rewind can be retried safely after an active run was stopped", as
   await runChatRewind(options);
   assert.equal(attempts, 2);
   assert.deepEqual(events, [
-    "stop agent", "stop agent", "rewind succeeded",
-    "clear queue", "draft: original prompt", "refresh metadata", "focus composer",
+    "stop agent",
+    "stop agent",
+    "rewind succeeded",
+    "clear queue",
+    "draft: original prompt",
+    "refresh metadata",
+    "focus composer",
   ]);
 });
 
@@ -120,10 +142,15 @@ test("a successful rewind is performed inside the pending dialog before local st
 
 test("an API failure stays in the confirmation UI and never clears local state", async () => {
   const { events, dialogs, options } = setup();
-  options.rewind = async () => { events.push("rewind failed"); throw new Error("upstream unavailable"); };
+  options.rewind = async () => {
+    events.push("rewind failed");
+    throw new Error("upstream unavailable");
+  };
   options.confirm = async (dialog) => {
     dialogs.push(dialog);
-    try { await dialog.action?.(); } catch (error) {
+    try {
+      await dialog.action?.();
+    } catch (error) {
       assert.match(String(error), /upstream unavailable/);
       return false; // User dismisses the still-open shared confirmation dialog.
     }
@@ -150,16 +177,30 @@ test("the failed pending action can be retried without re-confirming or losing t
   };
   await runChatRewind(options);
   assert.equal(attempts, 2);
-  assert.deepEqual(events, ["rewind success", "clear queue", "draft: original prompt", "refresh metadata", "focus composer"]);
+  assert.deepEqual(events, [
+    "rewind success",
+    "clear queue",
+    "draft: original prompt",
+    "refresh metadata",
+    "focus composer",
+  ]);
 });
 
 test("metadata refresh failure is explained without re-running the destructive rewind", async () => {
   const { events, dialogs, options } = setup();
-  options.refreshMeta = async () => { events.push("refresh failed"); throw new Error("network disconnected"); };
+  options.refreshMeta = async () => {
+    events.push("refresh failed");
+    throw new Error("network disconnected");
+  };
   await runChatRewind(options);
   assert.deepEqual(events, [
-    "dialog: Rewind chat", "rewind: 123", "clear queue", "draft: original prompt",
-    "refresh failed", "dialog: Chat refresh failed", "focus composer",
+    "dialog: Rewind chat",
+    "rewind: 123",
+    "clear queue",
+    "draft: original prompt",
+    "refresh failed",
+    "dialog: Chat refresh failed",
+    "focus composer",
   ]);
   assert.equal(dialogs[1].tone, "neutral");
   assert.equal(dialogs[1].message, "network disconnected");
@@ -168,7 +209,9 @@ test("metadata refresh failure is explained without re-running the destructive r
 
 test("refresh failures with no error message still give the user a recovery hint", async () => {
   const { dialogs, options } = setup();
-  options.refreshMeta = async () => { throw "unknown error"; };
+  options.refreshMeta = async () => {
+    throw "unknown error";
+  };
   await runChatRewind(options);
   assert.match(String(dialogs[1].message), /Reload the chat/);
 });

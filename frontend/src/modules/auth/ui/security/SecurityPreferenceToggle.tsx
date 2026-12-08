@@ -20,7 +20,9 @@ export function SecurityPreferenceToggle({
     <section class="rounded-lg border border-line bg-surface p-3.5 flex items-start gap-3">
       <div class="flex-1 min-w-0">
         <div class="text-[14px] font-medium text-ink-50">{title}</div>
-        <div class="text-[12.5px] text-ink-300 mt-0.5 leading-relaxed">{description}</div>
+        <div class="text-[12.5px] text-ink-300 mt-0.5 leading-relaxed">
+          {description}
+        </div>
         {disabled && disabledNote && (
           <div class="text-[11.5px] text-ink-400 mt-1">{disabledNote}</div>
         )}

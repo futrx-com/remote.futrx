@@ -12,14 +12,14 @@ All records carry json tags in Go (`models/state.go`, `models/definition.go`), s
 casing below is the wire casing: lowerCamelCase of the Go field names
 (`ID` -> `id`, `UserEmail` -> `userEmail`, `RoleID` -> `roleId`).
 
-| Type        | Fields                                                                                  |
-|-------------|-----------------------------------------------------------------------------------------|
-| Scope       | `kind` ("platform" \| "project" \| "provider-account"), `id?` (platform takes no id; project id `^[a-z0-9][a-z0-9_-]{0,63}$`) |
+| Type        | Fields                                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Scope       | `kind` ("platform" \| "project" \| "provider-account"), `id?` (platform takes no id; project id `^[a-z0-9][a-z0-9_-]{0,63}$`)   |
 | Definition  | `key`, `description`, `scopes: ScopeKind[]`, `baseline` ("none" \| "admin" \| "project-member" \| "authenticated"), `delegable` |
-| RoleRule    | `permission`, `effect` ("allow" \| "deny")                                              |
-| Role        | `id`, `name`, `description`, `rules: RoleRule[]`, `createdBy`, `createdAt`, `updatedAt` |
-| Assignment  | `id`, `userEmail`, `permission`, `effect`, `scope`, `createdBy`, `createdAt`            |
-| RoleBinding | `id`, `roleId`, `userEmail`, `scope`, `createdBy`, `createdAt`                          |
+| RoleRule    | `permission`, `effect` ("allow" \| "deny")                                                                                      |
+| Role        | `id`, `name`, `description`, `rules: RoleRule[]`, `createdBy`, `createdAt`, `updatedAt`                                         |
+| Assignment  | `id`, `userEmail`, `permission`, `effect`, `scope`, `createdBy`, `createdAt`                                                    |
+| RoleBinding | `id`, `roleId`, `userEmail`, `scope`, `createdBy`, `createdAt`                                                                  |
 
 The server assigns IDs and returns timestamps in Unix milliseconds.
 
@@ -71,15 +71,15 @@ DELETE /api/admin/permissions/roles/{id}?unbind=true
 
 ## Error mapping (new routes only)
 
-| Service error          | Status |
-|------------------------|--------|
-| ErrActorRequired       | 401    |
-| ErrDenied              | 403    |
-| ErrRoleNotFound        | 404    |
-| ErrRoleInUse           | 409    |
-| ErrInvalidRole, ErrInvalidScope, ErrInvalidEffect, ErrUnknownPermission, ErrUserNotRegistered | 400 |
-| malformed body or query | 400   |
-| anything else          | 500    |
+| Service error                                                                                 | Status |
+| --------------------------------------------------------------------------------------------- | ------ |
+| ErrActorRequired                                                                              | 401    |
+| ErrDenied                                                                                     | 403    |
+| ErrRoleNotFound                                                                               | 404    |
+| ErrRoleInUse                                                                                  | 409    |
+| ErrInvalidRole, ErrInvalidScope, ErrInvalidEffect, ErrUnknownPermission, ErrUserNotRegistered | 400    |
+| malformed body or query                                                                       | 400    |
+| anything else                                                                                 | 500    |
 
 Gating happens inside `rbac.Service`: reads use `requireRead` (either
 management permission), assignment and binding writes require

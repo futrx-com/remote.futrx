@@ -3,7 +3,10 @@ import { test } from "vitest";
 import type { ShortcutChord } from "@/core/models/shortcuts.ts";
 import { commandPaletteKeyService } from "@/modules/workspace/services/commandPaletteKeyService.ts";
 
-const press = (key: string, over: Partial<ShortcutChord> = {}): ShortcutChord => ({
+const press = (
+  key: string,
+  over: Partial<ShortcutChord> = {},
+): ShortcutChord => ({
   key,
   metaKey: false,
   ctrlKey: false,
@@ -20,10 +23,13 @@ const at = (activeIndex: number, resultCount: number, filtersOpen = false) => ({
 });
 
 test("the arrows walk the results", () => {
-  assert.deepEqual(commandPaletteKeyService.next(press("ArrowDown"), at(0, 3)), {
-    kind: "highlight",
-    index: 1,
-  });
+  assert.deepEqual(
+    commandPaletteKeyService.next(press("ArrowDown"), at(0, 3)),
+    {
+      kind: "highlight",
+      index: 1,
+    },
+  );
   assert.deepEqual(commandPaletteKeyService.next(press("ArrowUp"), at(2, 3)), {
     kind: "highlight",
     index: 1,
@@ -31,10 +37,13 @@ test("the arrows walk the results", () => {
 });
 
 test("the arrows wrap at both ends", () => {
-  assert.deepEqual(commandPaletteKeyService.next(press("ArrowDown"), at(2, 3)), {
-    kind: "highlight",
-    index: 0,
-  });
+  assert.deepEqual(
+    commandPaletteKeyService.next(press("ArrowDown"), at(2, 3)),
+    {
+      kind: "highlight",
+      index: 0,
+    },
+  );
   assert.deepEqual(commandPaletteKeyService.next(press("ArrowUp"), at(0, 3)), {
     kind: "highlight",
     index: 2,
@@ -64,23 +73,32 @@ test("Home and End jump to the ends, and hold at zero on an empty list", () => {
 });
 
 test("Enter opens the highlighted row", () => {
-  assert.deepEqual(commandPaletteKeyService.next(press("Enter"), at(1, 3)), { kind: "open" });
+  assert.deepEqual(commandPaletteKeyService.next(press("Enter"), at(1, 3)), {
+    kind: "open",
+  });
 });
 
 test("Enter on an empty list does nothing", () => {
   // Otherwise a query still being typed would close the palette out from
   // under whoever typed it.
-  assert.deepEqual(commandPaletteKeyService.next(press("Enter"), at(0, 0)), { kind: "ignore" });
+  assert.deepEqual(commandPaletteKeyService.next(press("Enter"), at(0, 0)), {
+    kind: "ignore",
+  });
 });
 
 test("Escape closes the palette", () => {
-  assert.deepEqual(commandPaletteKeyService.next(press("Escape"), at(0, 3)), { kind: "close" });
+  assert.deepEqual(commandPaletteKeyService.next(press("Escape"), at(0, 3)), {
+    kind: "close",
+  });
 });
 
 test("Escape steps back out of the filter menu instead of closing the palette", () => {
-  assert.deepEqual(commandPaletteKeyService.next(press("Escape"), at(0, 3, true)), {
-    kind: "closeFilters",
-  });
+  assert.deepEqual(
+    commandPaletteKeyService.next(press("Escape"), at(0, 3, true)),
+    {
+      kind: "closeFilters",
+    },
+  );
 });
 
 test("the filter menu owns the arrows and Enter while it is up", () => {
@@ -88,30 +106,44 @@ test("the filter menu owns the arrows and Enter while it is up", () => {
     assert.deepEqual(
       commandPaletteKeyService.next(press(key), at(0, 3, true)),
       { kind: "ignore" },
-      `${key} belongs to the filter menu`
+      `${key} belongs to the filter menu`,
     );
   }
 });
 
 test("a modified Escape is left to the browser and the OS", () => {
-  for (const modifier of ["shiftKey", "metaKey", "ctrlKey", "altKey"] as const) {
+  for (const modifier of [
+    "shiftKey",
+    "metaKey",
+    "ctrlKey",
+    "altKey",
+  ] as const) {
     assert.deepEqual(
-      commandPaletteKeyService.next(press("Escape", { [modifier]: true }), at(0, 3)),
+      commandPaletteKeyService.next(
+        press("Escape", { [modifier]: true }),
+        at(0, 3),
+      ),
       { kind: "ignore" },
-      `Escape+${modifier} is not ours`
+      `Escape+${modifier} is not ours`,
     );
     assert.deepEqual(
-      commandPaletteKeyService.next(press("Escape", { [modifier]: true }), at(0, 3, true)),
+      commandPaletteKeyService.next(
+        press("Escape", { [modifier]: true }),
+        at(0, 3, true),
+      ),
       { kind: "ignore" },
-      `Escape+${modifier} is not ours with the filter menu up`
+      `Escape+${modifier} is not ours with the filter menu up`,
     );
   }
 });
 
 test("an Escape ending an IME composition belongs to the composer", () => {
   assert.deepEqual(
-    commandPaletteKeyService.next(press("Escape", { isComposing: true }), at(0, 3)),
-    { kind: "ignore" }
+    commandPaletteKeyService.next(
+      press("Escape", { isComposing: true }),
+      at(0, 3),
+    ),
+    { kind: "ignore" },
   );
 });
 
@@ -120,7 +152,7 @@ test("a character key is left alone so it reaches the query box", () => {
     assert.deepEqual(
       commandPaletteKeyService.next(press(key), at(0, 3)),
       { kind: "ignore" },
-      `${key} is the input's`
+      `${key} is the input's`,
     );
   }
 });

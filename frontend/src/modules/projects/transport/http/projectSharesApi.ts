@@ -1,5 +1,8 @@
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
-import type { CreatedProjectShare, ProjectShare } from "@/modules/projects/models/project.ts";
+import type {
+  CreatedProjectShare,
+  ProjectShare,
+} from "@/modules/projects/models/project.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
 
 export const projectSharesApi = {
@@ -9,7 +12,12 @@ export const projectSharesApi = {
   createShare: (
     id: string,
     body: { port: number; ttlHours: number; label?: string },
-  ) => requestJson<CreatedProjectShare>("POST", API_ROUTES.projects.shares(id), body),
+  ) =>
+    requestJson<CreatedProjectShare>(
+      "POST",
+      API_ROUTES.projects.shares(id),
+      body,
+    ),
 
   revokeShare: (id: string, shareId: string) =>
     requestJson<{ ok: boolean }>(

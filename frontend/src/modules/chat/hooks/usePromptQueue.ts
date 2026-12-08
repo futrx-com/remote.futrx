@@ -1,6 +1,10 @@
 import { useStore } from "zustand";
 import { useEffect, useState } from "preact/hooks";
-import type { ChatStatus, PromptOutcome, QueuedPrompt } from "@/modules/chat/models/chat.ts";
+import type {
+  ChatStatus,
+  PromptOutcome,
+  QueuedPrompt,
+} from "@/modules/chat/models/chat.ts";
 import { idService } from "@/modules/chat/services/idService.ts";
 import { chatComposerSessionStore } from "@/modules/chat/state/persistent/composerSessionStore.ts";
 import { promptQueueState } from "@/modules/chat/services/promptQueueState.ts";
@@ -41,8 +45,12 @@ export function usePromptQueue({
   // queued until accepted, so losing the latch can at worst re-send it.
   const [inflightId, setInflightId] = useState<string | null>(null);
 
-  function commitQueuedPrompts(updater: QueuedPrompt[] | ((prev: QueuedPrompt[]) => QueuedPrompt[])) {
-    const previous = chatComposerSessionStore.getState().promptQueues.get(chatId) ?? EMPTY_QUEUE;
+  function commitQueuedPrompts(
+    updater: QueuedPrompt[] | ((prev: QueuedPrompt[]) => QueuedPrompt[]),
+  ) {
+    const previous =
+      chatComposerSessionStore.getState().promptQueues.get(chatId) ??
+      EMPTY_QUEUE;
     const next = typeof updater === "function" ? updater(previous) : updater;
     setQueuedPrompts(chatId, next);
   }
@@ -51,9 +59,13 @@ export function usePromptQueue({
   // rejection (run lock still held) keeps it queued for the next window.
   useEffect(() => {
     if (!promptOutcome) return;
-    setInflightId((current) => promptQueueState.inflightAfterOutcome(current, promptOutcome));
+    setInflightId((current) =>
+      promptQueueState.inflightAfterOutcome(current, promptOutcome),
+    );
     if (promptOutcome.accepted) {
-      commitQueuedPrompts((prev) => promptQueueState.promptsAfterOutcome(prev, promptOutcome));
+      commitQueuedPrompts((prev) =>
+        promptQueueState.promptsAfterOutcome(prev, promptOutcome),
+      );
       onSent();
     }
   }, [promptOutcome]);
@@ -65,7 +77,12 @@ export function usePromptQueue({
   }, [status, canSendPrompt]);
 
   useEffect(() => {
-    const next = promptQueueState.nextDispatch(queuedPrompts, inflightId, status, canSendPrompt && !suspended);
+    const next = promptQueueState.nextDispatch(
+      queuedPrompts,
+      inflightId,
+      status,
+      canSendPrompt && !suspended,
+    );
     if (!next) return;
     if (!sendPrompt(next.text, next.id)) return;
     setInflightId(next.id);
@@ -74,7 +91,10 @@ export function usePromptQueue({
   return {
     queuedPrompts,
     queuePrompt: (text: string) =>
-      commitQueuedPrompts((prev) => [...prev, { id: idService.timeOrdered(), text }]),
+      commitQueuedPrompts((prev) => [
+        ...prev,
+        { id: idService.timeOrdered(), text },
+      ]),
     removeQueuedPrompt: (id: string) =>
       commitQueuedPrompts((prev) => prev.filter((prompt) => prompt.id !== id)),
     clearQueuedPrompts: () => commitQueuedPrompts([]),

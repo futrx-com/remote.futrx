@@ -35,10 +35,14 @@ test("validate rejects empty and short names", () => {
   assert.equal(createProjectForm.validate("", projects).message, "");
   assert.equal(
     createProjectForm.validate("!", projects).message,
-    "Use at least 2 letters or numbers."
+    "Use at least 2 letters or numbers.",
   );
   const ok = createProjectForm.validate("Ops Runbook", projects);
-  assert.deepEqual(ok, { ok: true, slug: "ops-runbook", message: "Saved as ops-runbook" });
+  assert.deepEqual(ok, {
+    ok: true,
+    slug: "ops-runbook",
+    message: "Saved as ops-runbook",
+  });
   assert.equal(createProjectForm.validate("plain", projects).message, "");
 });
 
@@ -83,15 +87,18 @@ test("validate truncates a taken maximum-length slug before adding its suffix", 
 
 test("pathPreview derives the workspace root from an existing project", () => {
   const projects = [
-    project({ slug: "futrx-web", cwd: "/var/lib/remote/projects/futrx-web/workspace" }),
+    project({
+      slug: "futrx-web",
+      cwd: "/var/lib/remote/projects/futrx-web/workspace",
+    }),
   ];
   assert.equal(
     createProjectForm.pathPreview(projects, "ops"),
-    "/var/lib/remote/projects/ops/workspace"
+    "/var/lib/remote/projects/ops/workspace",
   );
   assert.equal(
     createProjectForm.pathPreview(projects, ""),
-    "/var/lib/remote/projects/…/workspace"
+    "/var/lib/remote/projects/…/workspace",
   );
   assert.equal(createProjectForm.pathPreview([], "ops"), "~/projects/ops");
   assert.equal(createProjectForm.pathPreview([], ""), "~/projects/…");
@@ -108,7 +115,9 @@ test("project names cannot contain the application hostname separator", () => {
 
 test("collision suffix does not create consecutive hyphens", () => {
   const base = "a".repeat(29) + "-bc";
-  const result = createProjectForm.validate(base, [project({ name: "other", slug: base })]);
+  const result = createProjectForm.validate(base, [
+    project({ name: "other", slug: base }),
+  ]);
   assert.equal(result.ok, true);
   assert.equal(result.slug, "a".repeat(29) + "-2");
 });

@@ -8,7 +8,11 @@ import {
   searchTranscript,
   searchChats,
 } from "@/modules/chat/transport/http/chatTranscriptApi.ts";
-import type { ChatMeta, CreateChatInput, UpdateChatInput } from "@/modules/chat/models/chat.ts";
+import type {
+  ChatMeta,
+  CreateChatInput,
+  UpdateChatInput,
+} from "@/modules/chat/models/chat.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
 
 export const chatApi = {

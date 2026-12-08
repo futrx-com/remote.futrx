@@ -3,7 +3,11 @@ import type { ModuleRouter } from "@/core/models/routes.ts";
 import type { SettingsTab } from "@/core/models/routes.ts";
 import { Bell } from "@/core/ui/icons.tsx";
 
-const NotificationsSettingsPage = lazy(() => import("@/modules/notifications/ui/pages/NotificationsSettingsPage.tsx").then((m) => m.NotificationsSettingsPage));
+const NotificationsSettingsPage = lazy(() =>
+  import("@/modules/notifications/ui/pages/NotificationsSettingsPage.tsx").then(
+    (m) => m.NotificationsSettingsPage,
+  ),
+);
 
 /** What the notifications module mounts in the app; combined in app/router.tsx. */
 export const notificationsRouter: ModuleRouter<SettingsTab> = {

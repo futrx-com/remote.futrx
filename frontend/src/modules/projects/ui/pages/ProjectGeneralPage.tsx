@@ -13,7 +13,8 @@ import { ProjectSettingsPanel } from "@/modules/projects/ui/ProjectSettingsPanel
 /** `/projects/:projectId/settings/general` — name, resource limits and lifecycle. */
 export function ProjectGeneralPage() {
   const { auth } = useAuthContext();
-  const { project, controller, renameProject, deleteProject } = useProjectSettings();
+  const { project, controller, renameProject, deleteProject } =
+    useProjectSettings();
   const permissions = useEffectivePermissions(project.id);
   const canControls = permissions["projects.controls.manage"] === true;
   const serverInfo = useServerInfo(true);
@@ -21,17 +22,29 @@ export function ProjectGeneralPage() {
 
   return (
     <div class="space-y-4">
-      <ExtensionSlot name={EXTENSION_SLOTS.projectSettingsPanel} scope="project" projectId={project.id} />
+      <ExtensionSlot
+        name={EXTENSION_SLOTS.projectSettingsPanel}
+        scope="project"
+        projectId={project.id}
+      />
       <ProjectSettingsPanel
         title="Project name"
         description="The name shown in the sidebar and project lists."
         Icon={Edit}
       >
-        <ProjectNameSettings project={project} canRename={canControls} onRename={renameProject} />
+        <ProjectNameSettings
+          project={project}
+          canRename={canControls}
+          onRename={renameProject}
+        />
       </ProjectSettingsPanel>
       <ProjectResourceLimits
         effective={infoRecord.data?.limits}
-        overrides={infoRecord.data ? infoRecord.data.limitOverrides : project.resourceLimits}
+        overrides={
+          infoRecord.data
+            ? infoRecord.data.limitOverrides
+            : project.resourceLimits
+        }
         loading={infoRecord.loading}
         isAdmin={auth.isAdmin && canControls}
         serverMemoryTotalBytes={serverInfo.info?.memory.totalBytes}

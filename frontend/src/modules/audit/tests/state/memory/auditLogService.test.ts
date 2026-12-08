@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { DEFAULT_AUDIT_LOG_LIMIT } from "@/core/constants/api.ts";
-import type { AuditEntry, AuditFilters, AuditPage } from "@/modules/audit/models/audit.ts";
+import type {
+  AuditEntry,
+  AuditFilters,
+  AuditPage,
+} from "@/modules/audit/models/audit.ts";
 import { createAuditLogStore } from "@/modules/audit/state/memory/auditLogStore.ts";
 import { AuditLogService } from "@/modules/audit/state/memory/auditLogService.ts";
 
@@ -19,11 +23,15 @@ function setup() {
     reject: (cause: Error) => void;
   }[] = [];
   const store = createAuditLogStore();
-  const service = new AuditLogService({
-    list: (filters, options) => new Promise<AuditPage>((resolve, reject) => {
-      calls.push({ filters, options, resolve, reject });
-    }),
-  }, store);
+  const service = new AuditLogService(
+    {
+      list: (filters, options) =>
+        new Promise<AuditPage>((resolve, reject) => {
+          calls.push({ filters, options, resolve, reject });
+        }),
+    },
+    store,
+  );
   return { calls, store, service };
 }
 
@@ -56,7 +64,10 @@ test("repeated load-more clicks use captured render inputs and append only the l
   const second = service.loadMore(filters, "2026-08:2", false);
   assert.equal(store.getState().loadingMore, true);
   assert.equal(calls.length, 2);
-  assert.deepEqual(calls[1].options, { limit: DEFAULT_AUDIT_LOG_LIMIT, cursor: "2026-08:2" });
+  assert.deepEqual(calls[1].options, {
+    limit: DEFAULT_AUDIT_LOG_LIMIT,
+    cursor: "2026-08:2",
+  });
   // Guarded calls neither start a request nor invalidate the pending page.
   await service.loadMore(filters, "", false);
   await service.loadMore(filters, "2026-08:2", true);
@@ -105,9 +116,10 @@ test("current failures resolve with the error while retaining entries and cursor
     const entries = [entry("loaded")];
     store.getState().receiveEntries(entries, "2026-08:2");
     store.getState().failRequest("previous error");
-    const pending = kind === "refresh"
-      ? service.refresh(filters)
-      : service.loadMore(filters, "2026-08:2", false);
+    const pending =
+      kind === "refresh"
+        ? service.refresh(filters)
+        : service.loadMore(filters, "2026-08:2", false);
     assert.equal(store.getState().error, null);
     calls[0].reject(new Error("request failed"));
     await pending;

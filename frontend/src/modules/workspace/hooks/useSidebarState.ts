@@ -8,13 +8,13 @@ export function useSidebarState(
   open: boolean,
   onClose: () => void,
   projects: ProjectMeta[],
-  chats: ChatMeta[]
+  chats: ChatMeta[],
 ) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() =>
-    sidebarPreferenceService.readCollapsedProjects()
+    sidebarPreferenceService.readCollapsedProjects(),
   );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
-    sidebarPreferenceService.readCollapsed()
+    sidebarPreferenceService.readCollapsed(),
   );
 
   useDismissShortcut(onClose, { enabled: open });
@@ -24,8 +24,14 @@ export function useSidebarState(
     // would drop what the last session remembered.
     if (projects.length === 0) return;
     setCollapsed((current) => {
-      const next = sidebarPreferenceService.seedCollapsedProjects(projects, chats, current);
-      return sidebarPreferenceService.hasSameCollapsedProjects(current, next) ? current : next;
+      const next = sidebarPreferenceService.seedCollapsedProjects(
+        projects,
+        chats,
+        current,
+      );
+      return sidebarPreferenceService.hasSameCollapsedProjects(current, next)
+        ? current
+        : next;
     });
   }, [projects, chats]);
 

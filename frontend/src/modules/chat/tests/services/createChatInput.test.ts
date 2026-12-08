@@ -58,20 +58,25 @@ test("treats an empty project id as no project", () => {
 });
 
 test("repairs a deleted remembered account from the selected provider status", () => {
-  const providers: AgentAuthProvider[] = [{
-    provider: "minimax",
-    label: "MiniMax",
-    executionScopes: ["project"],
-    authentication: { mode: "managed-api-key", satisfiesAccessGate: true },
-    status: {
-      authenticated: true,
-      login: { active: false },
-      accounts: {
-        activeAccountId: "minimax-personal",
-        items: [{ id: "minimax-personal", label: "Personal", active: true }],
+  const providers: AgentAuthProvider[] = [
+    {
+      provider: "minimax",
+      label: "MiniMax",
+      executionScopes: ["project"],
+      authentication: { mode: "managed-api-key", satisfiesAccessGate: true },
+      status: {
+        authenticated: true,
+        login: { active: false },
+        accounts: {
+          activeAccountId: "minimax-personal",
+          items: [{ id: "minimax-personal", label: "Personal", active: true }],
+        },
       },
     },
-  }];
+  ];
 
-  assert.equal(createChatInput(settings, "project-1", providers).accountId, "minimax-personal");
+  assert.equal(
+    createChatInput(settings, "project-1", providers).accountId,
+    "minimax-personal",
+  );
 });

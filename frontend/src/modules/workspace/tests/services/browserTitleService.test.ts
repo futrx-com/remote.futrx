@@ -11,11 +11,23 @@ const chats = [
 ] as ChatMeta[];
 
 test("the title counts unread finished chats away from the focused chat", () => {
-  assert.equal(browserTitleForWorkspace(chats, "open", "chat", true), "(1) remote.futrx");
-  assert.equal(browserTitleForWorkspace(chats, "open", "chat", false), "(2) remote.futrx");
-  assert.equal(browserTitleForWorkspace(chats, "open", "settings", true), "(2) remote.futrx");
+  assert.equal(
+    browserTitleForWorkspace(chats, "open", "chat", true),
+    "(1) remote.futrx",
+  );
+  assert.equal(
+    browserTitleForWorkspace(chats, "open", "chat", false),
+    "(2) remote.futrx",
+  );
+  assert.equal(
+    browserTitleForWorkspace(chats, "open", "settings", true),
+    "(2) remote.futrx",
+  );
 });
 
 test("the title returns to normal after notifications are read", () => {
-  assert.equal(browserTitleForWorkspace(chats.slice(2, 3), null, "chat", false), "remote.futrx");
+  assert.equal(
+    browserTitleForWorkspace(chats.slice(2, 3), null, "chat", false),
+    "remote.futrx",
+  );
 });

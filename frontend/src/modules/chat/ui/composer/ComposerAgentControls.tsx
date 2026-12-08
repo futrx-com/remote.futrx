@@ -1,4 +1,7 @@
-import type { ChatProvider, SelectedSkill } from "@/modules/chat/models/chat.ts";
+import type {
+  ChatProvider,
+  SelectedSkill,
+} from "@/modules/chat/models/chat.ts";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import type { AgentAuthProvider } from "@/core/models/auth.ts";
 import type {
@@ -42,7 +45,11 @@ export function ComposerAgentControls({
   providerLabel: string;
   skillsEnabled: boolean;
   onSelectSkill: (skill: RegisteredSkill) => void;
-  onAgentChange: (provider: ChatProvider, accountId: string, model: string) => void;
+  onAgentChange: (
+    provider: ChatProvider,
+    accountId: string,
+    model: string,
+  ) => void;
   onRefreshModels: () => Promise<void>;
 }) {
   const selectedCount = selectedSkills.length;

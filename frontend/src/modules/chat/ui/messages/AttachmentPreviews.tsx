@@ -22,7 +22,10 @@ export function AttachmentPreviews({
 }) {
   if (!paths.length) return null;
   return (
-    <div class="flex max-w-full flex-wrap gap-2 mt-1" data-testid="attachment-previews">
+    <div
+      class="flex max-w-full flex-wrap gap-2 mt-1"
+      data-testid="attachment-previews"
+    >
       {paths.map((path, index) => (
         <AttachmentPreview
           key={`${path}-${index}`}
@@ -49,7 +52,15 @@ function AttachmentPreview({
   if (mediaKind === "image" && chatId) {
     return <AttachmentImage path={path} name={name} chatId={chatId} />;
   }
-  return <AttachmentFile path={path} name={name} chatId={chatId} cwd={cwd} mediaKind={mediaKind} />;
+  return (
+    <AttachmentFile
+      path={path}
+      name={name}
+      chatId={chatId}
+      cwd={cwd}
+      mediaKind={mediaKind}
+    />
+  );
 }
 
 function AttachmentImage({
@@ -120,7 +131,14 @@ function AttachmentFile({
           // Viewable media plays in the in-app viewer; modified clicks keep
           // the browser's default so the file can still open in a new tab.
           if (!mediaKind || !isChatMediaOpenUrl(internalUrl)) return;
-          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          if (
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
           event.preventDefault();
           openMediaViewer({ url: internalUrl, name, kind: mediaKind });
         }}
@@ -132,7 +150,10 @@ function AttachmentFile({
     );
   }
   return (
-    <div class="flex items-center gap-1.5 bg-surface border border-line rounded-md px-2 py-1.5 text-xs min-h-10" title={path}>
+    <div
+      class="flex items-center gap-1.5 bg-surface border border-line rounded-md px-2 py-1.5 text-xs min-h-10"
+      title={path}
+    >
       {label}
     </div>
   );

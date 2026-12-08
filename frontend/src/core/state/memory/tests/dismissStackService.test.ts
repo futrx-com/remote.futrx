@@ -16,7 +16,10 @@ function open(...options: Array<{ fallback?: boolean } | undefined>): {
   const claims = options.map((option) => dismissStackService.claim(option));
   return {
     claims,
-    releaseAll: () => [...claims].reverse().forEach((claim) => dismissStackService.release(claim)),
+    releaseAll: () =>
+      [...claims]
+        .reverse()
+        .forEach((claim) => dismissStackService.release(claim)),
   };
 }
 
@@ -110,7 +113,8 @@ test("nothing owns a dismissal once every claim is released", () => {
   const { claims, releaseAll } = open(undefined, { fallback: true });
   releaseAll();
 
-  for (const claim of claims) assert.equal(dismissStackService.owns(claim), false);
+  for (const claim of claims)
+    assert.equal(dismissStackService.owns(claim), false);
 });
 
 test("a claim never taken owns nothing", () => {

@@ -23,7 +23,8 @@ export function AuthProvider({ children }: { children: ComponentChildren }) {
   const agentAuth = useHarnessAuthRegistry(providerAuthEnabled);
   const providerAuthChecked = agentAuth.checked;
   const providerAuthenticated = agentAuth.gateReady;
-  const gateOpen = providerAuthEnabled && providerAuthChecked && providerAuthenticated;
+  const gateOpen =
+    providerAuthEnabled && providerAuthChecked && providerAuthenticated;
   const revision = harnessAuthRegistryService.revision(agentAuth.providers);
 
   ////////////////
@@ -44,7 +45,11 @@ export function AuthProvider({ children }: { children: ComponentChildren }) {
     };
     const previous = previousProviderAuth.current;
     previousProviderAuth.current = current;
-    if (!previous || previous.userId !== current.userId || previous.revision === current.revision) {
+    if (
+      !previous ||
+      previous.userId !== current.userId ||
+      previous.revision === current.revision
+    ) {
       return;
     }
 
@@ -60,18 +65,24 @@ export function AuthProvider({ children }: { children: ComponentChildren }) {
   // check, and ten call sites read this context — the sidebar and the composer
   // among them. A fresh literal here repainted all of them on every agent-auth
   // websocket push, however unrelated.
-  const value = useMemo<AuthContextValue>(() => ({
-    auth,
-    agentAuth,
-    appAuthOk,
-    providerAuthChecked,
-    providerAuthenticated,
-    gateOpen,
-  }), [auth, agentAuth, appAuthOk, providerAuthChecked, providerAuthenticated, gateOpen]);
-
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      auth,
+      agentAuth,
+      appAuthOk,
+      providerAuthChecked,
+      providerAuthenticated,
+      gateOpen,
+    }),
+    [
+      auth,
+      agentAuth,
+      appAuthOk,
+      providerAuthChecked,
+      providerAuthenticated,
+      gateOpen,
+    ],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

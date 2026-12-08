@@ -61,7 +61,9 @@ export function CommandPalette({
           <input
             ref={inputRef}
             value={search.query}
-            onInput={(event) => search.setQuery((event.currentTarget as HTMLInputElement).value)}
+            onInput={(event) =>
+              search.setQuery((event.currentTarget as HTMLInputElement).value)
+            }
             placeholder="Search chats and projects"
             class="min-w-0 flex-1 bg-transparent text-[15px] text-ink-50 placeholder:text-ink-400 focus:outline-none"
             autocomplete="off"
@@ -75,9 +77,11 @@ export function CommandPalette({
             type="button"
             onClick={toggleFilters}
             class={`flex flex-none items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-semibold transition-colors
-                    ${filtersOpen || search.hasActiveFilters
-                      ? "bg-accent-blue/[0.14] text-accent-blue"
-                      : "text-ink-300 hover:bg-tint-strong hover:text-ink-50"}`}
+                    ${
+                      filtersOpen || search.hasActiveFilters
+                        ? "bg-accent-blue/[0.14] text-accent-blue"
+                        : "text-ink-300 hover:bg-tint-strong hover:text-ink-50"
+                    }`}
             aria-label="Filters"
             aria-haspopup="dialog"
             aria-expanded={filtersOpen}
@@ -104,11 +108,21 @@ export function CommandPalette({
             />
           </div>
         ) : (
-          <div ref={listRef} class="min-h-0 flex-1 overflow-y-auto touch-scroll scrollbar-thin p-1.5">
+          <div
+            ref={listRef}
+            class="min-h-0 flex-1 overflow-y-auto touch-scroll scrollbar-thin p-1.5"
+          >
             {results.length === 0 ? (
-              <p role={search.error ? "alert" : "status"} class="px-3 py-8 text-center text-[13px] text-ink-400">
-                {search.error || (search.loading ? "Searching chats…" :
-                  search.isSearching ? "No chats match." : "Start typing to search.")}
+              <p
+                role={search.error ? "alert" : "status"}
+                class="px-3 py-8 text-center text-[13px] text-ink-400"
+              >
+                {search.error ||
+                  (search.loading
+                    ? "Searching chats…"
+                    : search.isSearching
+                      ? "No chats match."
+                      : "Start typing to search.")}
               </p>
             ) : (
               results.map((hit, index) => (
@@ -130,13 +144,18 @@ export function CommandPalette({
           <footer class="flex flex-none items-center gap-3 border-t border-line px-4 py-2 text-[10.5px] text-ink-400">
             <span>
               <kbd class="rounded bg-tint-strong px-1 py-0.5 font-mono">↑</kbd>{" "}
-              <kbd class="rounded bg-tint-strong px-1 py-0.5 font-mono">↓</kbd> navigate
+              <kbd class="rounded bg-tint-strong px-1 py-0.5 font-mono">↓</kbd>{" "}
+              navigate
             </span>
             <span>
-              <kbd class="rounded bg-tint-strong px-1 py-0.5 font-mono">↵</kbd> open
+              <kbd class="rounded bg-tint-strong px-1 py-0.5 font-mono">↵</kbd>{" "}
+              open
             </span>
             <span>
-              <kbd class="rounded bg-tint-strong px-1 py-0.5 font-mono">esc</kbd> close
+              <kbd class="rounded bg-tint-strong px-1 py-0.5 font-mono">
+                esc
+              </kbd>{" "}
+              close
             </span>
             <span class="ml-auto tabular-nums">
               {search.outcome.hits.length} of {search.outcome.total}

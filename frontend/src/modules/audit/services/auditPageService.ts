@@ -6,7 +6,9 @@ class AuditPageService {
   // entry means a page overlapped, never that something changed.
   appendPage(loaded: AuditEntry[], page: AuditPage): AuditEntry[] {
     const seen = new Set(loaded.map((entry) => this.identity(entry)));
-    const added = page.entries.filter((entry) => !seen.has(this.identity(entry)));
+    const added = page.entries.filter(
+      (entry) => !seen.has(this.identity(entry)),
+    );
     return added.length === 0 ? loaded : [...loaded, ...added];
   }
 

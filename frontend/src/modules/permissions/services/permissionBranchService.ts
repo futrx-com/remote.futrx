@@ -1,6 +1,13 @@
-import { DEFAULT_PERMISSION_CATEGORY, PERMISSION_BASELINE_LABELS } from "@/modules/permissions/constants/permissions.ts";
+import {
+  DEFAULT_PERMISSION_CATEGORY,
+  PERMISSION_BASELINE_LABELS,
+} from "@/modules/permissions/constants/permissions.ts";
 import type {
-  PermissionBranch, PermissionEntry, RuleState, RbacDefinition, RbacRoleRule,
+  PermissionBranch,
+  PermissionEntry,
+  RuleState,
+  RbacDefinition,
+  RbacRoleRule,
 } from "@/modules/rbac/models/rbac.ts";
 
 class PermissionBranchService {
@@ -22,17 +29,30 @@ class PermissionBranchService {
   }
 
   /** Returns new rules with `key` set to `state`; `inherit` removes the rule. */
-  withState(rules: RbacRoleRule[], key: string, state: RuleState): RbacRoleRule[] {
+  withState(
+    rules: RbacRoleRule[],
+    key: string,
+    state: RuleState,
+  ): RbacRoleRule[] {
     const rest = rules.filter((rule) => rule.permission !== key);
-    return state === "inherit" ? rest : [...rest, { permission: key, effect: state }];
+    return state === "inherit"
+      ? rest
+      : [...rest, { permission: key, effect: state }];
   }
 
   /** Sets every editable entry of `branch` to `state`, leaving locked ones untouched. */
-  withBranchState(rules: RbacRoleRule[], branch: PermissionBranch, state: RuleState): RbacRoleRule[] {
+  withBranchState(
+    rules: RbacRoleRule[],
+    branch: PermissionBranch,
+    state: RuleState,
+  ): RbacRoleRule[] {
     return branch.categories
       .flatMap((category) => category.entries)
       .filter((entry) => entry.editable)
-      .reduce((next, entry) => this.withState(next, entry.definition.key, state), rules);
+      .reduce(
+        (next, entry) => this.withState(next, entry.definition.key, state),
+        rules,
+      );
   }
 
   /**
@@ -43,11 +63,14 @@ class PermissionBranchService {
     definition: RbacDefinition,
     rule: RbacRoleRule,
     savedRules: RbacRoleRule[],
-    grantAll: boolean
+    grantAll: boolean,
   ): boolean {
     return (
       this.isGrantable(definition, grantAll) ||
-      savedRules.some((saved) => saved.permission === rule.permission && saved.effect === rule.effect)
+      savedRules.some(
+        (saved) =>
+          saved.permission === rule.permission && saved.effect === rule.effect,
+      )
     );
   }
 
@@ -59,7 +82,7 @@ class PermissionBranchService {
     definitions: RbacDefinition[],
     rules: RbacRoleRule[],
     savedRules: RbacRoleRule[],
-    grantAll: boolean
+    grantAll: boolean,
   ): PermissionBranch[] {
     const branches = new Map<string, Map<string, PermissionEntry[]>>();
     for (const definition of definitions) {
@@ -70,17 +93,32 @@ class PermissionBranchService {
       const [branchId, ...rest] = definition.key.split(".");
       const action = rest.pop() ?? definition.key;
       const category = rest.join(".") || DEFAULT_PERMISSION_CATEGORY;
-      const categories = branches.get(branchId) ?? new Map<string, PermissionEntry[]>();
+      const categories =
+        branches.get(branchId) ?? new Map<string, PermissionEntry[]>();
       const entries = categories.get(category) ?? [];
-      entries.push({ definition, action, state, customized: state !== saved, editable: grantable });
+      entries.push({
+        definition,
+        action,
+        state,
+        customized: state !== saved,
+        editable: grantable,
+      });
       categories.set(category, entries);
       branches.set(branchId, categories);
     }
-    return [...branches].map(([id, categories]) => this.summarize(id, categories));
+    return [...branches].map(([id, categories]) =>
+      this.summarize(id, categories),
+    );
   }
 
-  private summarize(id: string, categories: Map<string, PermissionEntry[]>): PermissionBranch {
-    const groups = [...categories].map(([name, entries]) => ({ name, entries }));
+  private summarize(
+    id: string,
+    categories: Map<string, PermissionEntry[]>,
+  ): PermissionBranch {
+    const groups = [...categories].map(([name, entries]) => ({
+      name,
+      entries,
+    }));
     const all = groups.flatMap((group) => group.entries);
     return {
       id,

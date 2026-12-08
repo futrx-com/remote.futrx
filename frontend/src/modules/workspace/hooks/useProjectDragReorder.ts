@@ -46,7 +46,8 @@ export function useProjectDragReorder({
 
     /** Where the marker goes for this group, or null when it is not the target. */
     dropPositionOf(projectId: string): DropPosition | null {
-      if (dropTarget?.projectId !== projectId || dragProjectId === projectId) return null;
+      if (dropTarget?.projectId !== projectId || dragProjectId === projectId)
+        return null;
       return dropTarget.position;
     },
 
@@ -68,18 +69,25 @@ export function useProjectDragReorder({
           // dragleave also fires when crossing into a child, so only drop the
           // marker once the pointer has actually left the group.
           const entering = event.relatedTarget as Node | null;
-          if (entering && (event.currentTarget as HTMLElement).contains(entering)) return;
-          setDropTarget((current) => (current?.projectId === projectId ? null : current));
+          if (
+            entering &&
+            (event.currentTarget as HTMLElement).contains(entering)
+          )
+            return;
+          setDropTarget((current) =>
+            current?.projectId === projectId ? null : current,
+          );
         },
         onDrop(event: DragEvent) {
           if (!enabled) return;
           event.preventDefault();
-          const sourceId = dragProjectId || event.dataTransfer?.getData("text/plain") || "";
+          const sourceId =
+            dragProjectId || event.dataTransfer?.getData("text/plain") || "";
           const next = workspaceSidebarService.reorderProjectIds(
             projectIds,
             sourceId,
             projectId,
-            dropPositionFor(event)
+            dropPositionFor(event),
           );
           if (next) onReorder(next);
           endDrag();

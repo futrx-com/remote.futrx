@@ -8,13 +8,15 @@ import {
 
 function catalog(label: string): HarnessCapabilitiesCatalog {
   return {
-    providers: [{
-      provider: "claude",
-      label,
-      source: "live",
-      models: [],
-      modes: [],
-    }],
+    providers: [
+      {
+        provider: "claude",
+        label,
+        source: "live",
+        models: [],
+        modes: [],
+      },
+    ],
   };
 }
 
@@ -32,7 +34,9 @@ test("keeps the previous response visible while consulting the shared backend ca
   const store = createHarnessCapabilityCatalogStore(async () => {
     calls++;
     if (calls === 1) return catalog("initial");
-    return new Promise((resolve) => { resolveRefresh = resolve; });
+    return new Promise((resolve) => {
+      resolveRefresh = resolve;
+    });
   });
   await store.getState().load("user@example.com", "project-1");
 
@@ -55,11 +59,15 @@ test("coalesces simultaneous requests within one browser", async () => {
   let calls = 0;
   const store = createHarnessCapabilityCatalogStore(async () => {
     calls++;
-    return new Promise((resolve) => { resolveRequest = resolve; });
+    return new Promise((resolve) => {
+      resolveRequest = resolve;
+    });
   });
 
   const first = store.getState().load("user@example.com", "project-1");
-  const second = store.getState().load("user@example.com", "project-1", { force: true });
+  const second = store
+    .getState()
+    .load("user@example.com", "project-1", { force: true });
   assert.equal(first, second);
   assert.equal(calls, 1);
   resolveRequest?.(catalog("loaded"));
@@ -68,10 +76,12 @@ test("coalesces simultaneous requests within one browser", async () => {
 
 test("manual refresh reaches the shared backend refresh path", async () => {
   const refreshValues: Array<boolean | undefined> = [];
-  const store = createHarnessCapabilityCatalogStore(async (_projectId, options) => {
-    refreshValues.push(options?.refresh);
-    return catalog("loaded");
-  });
+  const store = createHarnessCapabilityCatalogStore(
+    async (_projectId, options) => {
+      refreshValues.push(options?.refresh);
+      return catalog("loaded");
+    },
+  );
 
   await store.getState().load("user@example.com", "project-1");
   await store.getState().load("user@example.com", "project-1", { force: true });
@@ -94,7 +104,9 @@ test("failed requests retain the last visible catalog", async () => {
 });
 
 test("catalog rendering state remains isolated by user and project", async () => {
-  const store = createHarnessCapabilityCatalogStore(async (projectId) => catalog(projectId || "host"));
+  const store = createHarnessCapabilityCatalogStore(async (projectId) =>
+    catalog(projectId || "host"),
+  );
   await store.getState().load("USER@example.com", "project-1");
 
   assert.equal(

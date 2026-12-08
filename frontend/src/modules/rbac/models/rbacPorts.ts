@@ -1,4 +1,7 @@
-import type { EffectivePermissionSnapshot, RbacAccountTarget } from "@/modules/rbac/models/rbac.ts";
+import type {
+  EffectivePermissionSnapshot,
+  RbacAccountTarget,
+} from "@/modules/rbac/models/rbac.ts";
 
 /** What permission checks need from the backend, independent of HTTP. */
 export interface PermissionLookupApi {

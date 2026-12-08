@@ -6,9 +6,12 @@ import { shortcutService } from "@/core/utils/shortcutService.ts";
  * closes and whether the event keeps bubbling to enclosing surfaces.
  */
 export function useDismissKeyDown(
-  onDismiss: (event: KeyboardEvent) => void
+  onDismiss: (event: KeyboardEvent) => void,
 ): (event: KeyboardEvent) => void {
-  return useCallback((event: KeyboardEvent) => {
-    if (shortcutService.isDismiss(event)) onDismiss(event);
-  }, [onDismiss]);
+  return useCallback(
+    (event: KeyboardEvent) => {
+      if (shortcutService.isDismiss(event)) onDismiss(event);
+    },
+    [onDismiss],
+  );
 }

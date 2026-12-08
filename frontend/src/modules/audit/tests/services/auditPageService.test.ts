@@ -15,7 +15,9 @@ function entry(overrides: Partial<AuditEntry> = {}): AuditEntry {
 }
 
 test("appendPage adds an older page beneath the loaded entries", () => {
-  const loaded = [entry({ at: "2026-08-17T12:00:00Z", action: "project.delete" })];
+  const loaded = [
+    entry({ at: "2026-08-17T12:00:00Z", action: "project.delete" }),
+  ];
   const older = entry({ at: "2026-08-17T09:00:00Z" });
 
   const next = auditPageService.appendPage(loaded, { entries: [older] });
@@ -28,7 +30,9 @@ test("appendPage adds an older page beneath the loaded entries", () => {
 
 test("appendPage drops entries an overlapping page repeats", () => {
   const loaded = [entry()];
-  const next = auditPageService.appendPage(loaded, { entries: [entry(), entry({ action: "auth.logout" })] });
+  const next = auditPageService.appendPage(loaded, {
+    entries: [entry(), entry({ action: "auth.logout" })],
+  });
 
   assert.deepEqual(
     next.map((item) => item.action),
@@ -38,7 +42,10 @@ test("appendPage drops entries an overlapping page repeats", () => {
 
 test("appendPage keeps the same array when a page adds nothing", () => {
   const loaded = [entry()];
-  assert.equal(auditPageService.appendPage(loaded, { entries: [entry()] }), loaded);
+  assert.equal(
+    auditPageService.appendPage(loaded, { entries: [entry()] }),
+    loaded,
+  );
   assert.equal(auditPageService.appendPage(loaded, { entries: [] }), loaded);
 });
 

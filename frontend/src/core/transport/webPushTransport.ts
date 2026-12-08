@@ -18,14 +18,14 @@ class WebPushTransport {
   }
 
   currentSubscription(
-    registration: ServiceWorkerRegistration
+    registration: ServiceWorkerRegistration,
   ): Promise<PushSubscription | null> {
     return registration.pushManager.getSubscription();
   }
 
   subscribe(
     registration: ServiceWorkerRegistration,
-    applicationServerKey: string
+    applicationServerKey: string,
   ): Promise<PushSubscription> {
     return registration.pushManager.subscribe({
       userVisibleOnly: true,
@@ -48,7 +48,7 @@ class WebPushTransport {
    */
   isSignedWithRetiredKey(
     subscription: PushSubscription,
-    applicationServerKey: string
+    applicationServerKey: string,
   ): boolean {
     const appliedKey = subscription.options?.applicationServerKey;
     if (!appliedKey) return false;
@@ -77,7 +77,7 @@ class WebPushTransport {
   #decodeBase64Url(value: string): Uint8Array<ArrayBuffer> {
     const padded = value.replace(/-/g, "+").replace(/_/g, "/");
     const binary = atob(
-      padded.padEnd(padded.length + ((4 - (padded.length % 4)) % 4), "=")
+      padded.padEnd(padded.length + ((4 - (padded.length % 4)) % 4), "="),
     );
     const bytes = new Uint8Array(new ArrayBuffer(binary.length));
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -87,7 +87,10 @@ class WebPushTransport {
   #encodeBase64Url(bytes: Uint8Array): string {
     let binary = "";
     for (const byte of bytes) binary += String.fromCharCode(byte);
-    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return btoa(binary)
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
   }
 }
 

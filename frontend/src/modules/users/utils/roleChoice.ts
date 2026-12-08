@@ -4,8 +4,7 @@ import { MEMBER_ROLE_ID } from "@/modules/users/constants/user-roles.ts";
 
 // A selectable role: either a base role or a custom permission role.
 export type RoleChoice =
-  | { kind: "base"; role: UserRole }
-  | { kind: "custom"; roleId: string };
+  { kind: "base"; role: UserRole } | { kind: "custom"; roleId: string };
 
 const BASE_PREFIX = "base:";
 const CUSTOM_PREFIX = "custom:";
@@ -26,11 +25,12 @@ export function decodeRoleChoice(value: string): RoleChoice {
 export function boundCustomRoles(
   bindings: RbacBinding[],
   roles: RbacRole[],
-  email: string
+  email: string,
 ): RbacRole[] {
   const found: RbacRole[] = [];
   for (const binding of bindings) {
-    if (binding.userEmail !== email || binding.scope.kind !== "platform") continue;
+    if (binding.userEmail !== email || binding.scope.kind !== "platform")
+      continue;
     const role = roles.find((candidate) => candidate.id === binding.roleId);
     if (role) found.push(role);
   }
@@ -42,7 +42,7 @@ export function boundCustomRoles(
 export function appliesMemberRole(
   user: User,
   boundRoles: RbacRole[],
-  roles: RbacRole[]
+  roles: RbacRole[],
 ): boolean {
   return (
     user.role !== "admin" &&

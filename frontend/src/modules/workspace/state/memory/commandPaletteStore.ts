@@ -16,7 +16,7 @@ export const commandPaletteStore = createStore<
   CommandPaletteStoreState & CommandPaletteStoreActions
 >()((set) => ({
   open: false,
-  openPalette: () => set((state) => state.open ? state : { open: true }),
-  closePalette: () => set((state) => state.open ? { open: false } : state),
+  openPalette: () => set((state) => (state.open ? state : { open: true })),
+  closePalette: () => set((state) => (state.open ? { open: false } : state)),
   togglePalette: () => set((state) => ({ open: !state.open })),
 }));

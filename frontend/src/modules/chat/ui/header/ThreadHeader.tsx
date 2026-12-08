@@ -50,7 +50,9 @@ export function ThreadHeader({
         />
       </div>
 
-      {actions && <div class="hidden flex-none items-center md:flex">{actions}</div>}
+      {actions && (
+        <div class="hidden flex-none items-center md:flex">{actions}</div>
+      )}
     </header>
   );
 }

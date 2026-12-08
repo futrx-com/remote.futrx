@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 
 import { announceUpload as announceUploadWith } from "@/modules/chat/services/attachmentClaimPolicy.ts";
-import type { CompletedUpload, UploadCompletedEvent } from "@/core/models/extensionEvents.ts";
+import type {
+  CompletedUpload,
+  UploadCompletedEvent,
+} from "@/core/models/extensionEvents.ts";
 import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
 
-const announceUpload = announceUploadWith.bind(
-  null,
-  (upload) => extensionEventService.emit("upload.completed", upload),
+const announceUpload = announceUploadWith.bind(null, (upload) =>
+  extensionEventService.emit("upload.completed", upload),
 );
 
 const UPLOAD: CompletedUpload = {
@@ -30,10 +32,7 @@ function extension(
 }
 
 /** Installs one that takes the attachment over with `work`. */
-function claimant(
-  applicationId: string,
-  work: Promise<string | void>,
-): void {
+function claimant(applicationId: string, work: Promise<string | void>): void {
   extension(applicationId, (event) => {
     event.claim(work);
   });

@@ -3,7 +3,11 @@ import type { ModuleRouter } from "@/core/models/routes.ts";
 import type { SettingsTab } from "@/core/models/routes.ts";
 import { Mail } from "@/core/ui/icons.tsx";
 
-const EmailSettingsPage = lazy(() => import("@/modules/email/ui/pages/EmailSettingsPage.tsx").then((m) => m.EmailSettingsPage));
+const EmailSettingsPage = lazy(() =>
+  import("@/modules/email/ui/pages/EmailSettingsPage.tsx").then(
+    (m) => m.EmailSettingsPage,
+  ),
+);
 
 /** What the email module mounts in the app; combined in app/router.tsx. */
 export const emailRouter: ModuleRouter<SettingsTab> = {

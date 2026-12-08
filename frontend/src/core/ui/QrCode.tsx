@@ -3,7 +3,11 @@ import { QRGenerator } from "@/core/ui/QRGenerator.js";
 
 const qrGenerator = new QRGenerator();
 
-export function QrCode({ value, size = 200, class: className }: {
+export function QrCode({
+  value,
+  size = 200,
+  class: className,
+}: {
   value: string;
   size?: number;
   class?: string;
@@ -12,7 +16,8 @@ export function QrCode({ value, size = 200, class: className }: {
 
   useEffect(() => {
     let cancelled = false;
-    qrGenerator.createDataUrl(value, size)
+    qrGenerator
+      .createDataUrl(value, size)
       .then((dataUrl) => {
         if (!cancelled && imgRef.current) imgRef.current.src = dataUrl;
       })

@@ -29,7 +29,8 @@ export function ComposerOptionDropdown<T extends string>({
   const [menuLeft, setMenuLeft] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const selected = options.find((option) => option.value === value) || options[0];
+  const selected =
+    options.find((option) => option.value === value) || options[0];
   const hasDescriptions = options.some(
     (option) => option.description || option.details?.length,
   );
@@ -54,9 +55,15 @@ export function ComposerOptionDropdown<T extends string>({
 
       const viewportGutter = 12;
       const furthestLeft = viewportGutter;
-      const furthestRight = Math.max(viewportGutter, window.innerWidth - viewportGutter - menuWidth);
+      const furthestRight = Math.max(
+        viewportGutter,
+        window.innerWidth - viewportGutter - menuWidth,
+      );
       const preferredLeft = rootBounds.left;
-      const clampedLeft = Math.min(Math.max(preferredLeft, furthestLeft), furthestRight);
+      const clampedLeft = Math.min(
+        Math.max(preferredLeft, furthestLeft),
+        furthestRight,
+      );
       setMenuLeft(clampedLeft - rootBounds.left);
     }
 
@@ -94,7 +101,9 @@ export function ComposerOptionDropdown<T extends string>({
           <Icon class="h-3 w-3" />
         </span>
         <span class="sr-only">{label}</span>
-        <span class="max-w-[7rem] truncate font-medium">{selected?.label || "Auto"}</span>
+        <span class="max-w-[7rem] truncate font-medium">
+          {selected?.label || "Auto"}
+        </span>
         <ChevronDown class="h-3 w-3 flex-none opacity-50" />
       </button>
 
@@ -107,7 +116,9 @@ export function ComposerOptionDropdown<T extends string>({
         >
           {options.map((option) => {
             const active = option.value === value;
-            const hasMore = Boolean(option.description || option.details?.length);
+            const hasMore = Boolean(
+              option.description || option.details?.length,
+            );
             const expanded = expandedOption === option.value;
             const detailsId = `${label}-${option.value || "auto"}-details`
               .toLowerCase()
@@ -126,7 +137,9 @@ export function ComposerOptionDropdown<T extends string>({
                     aria-selected={active}
                   >
                     <span class="min-w-0">
-                      <span class={`block truncate text-[12.5px] ${active ? "font-medium" : ""}`}>
+                      <span
+                        class={`block truncate text-[12.5px] ${active ? "font-medium" : ""}`}
+                      >
                         {option.label}
                       </span>
                       {option.description && (
@@ -135,15 +148,27 @@ export function ComposerOptionDropdown<T extends string>({
                         </span>
                       )}
                     </span>
-                    {active && <Check class="h-3 w-3 flex-none text-accent-blue" />}
+                    {active && (
+                      <Check class="h-3 w-3 flex-none text-accent-blue" />
+                    )}
                   </button>
                   {hasMore && (
                     <button
                       type="button"
-                      onClick={() => setExpandedOption(expanded ? null : option.value)}
+                      onClick={() =>
+                        setExpandedOption(expanded ? null : option.value)
+                      }
                       class="mr-1.5 inline-flex h-6 w-6 flex-none items-center justify-center rounded-control text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
-                      title={expanded ? `Hide ${option.label} details` : `Read more about ${option.label}`}
-                      aria-label={expanded ? `Hide ${option.label} details` : `Read more about ${option.label}`}
+                      title={
+                        expanded
+                          ? `Hide ${option.label} details`
+                          : `Read more about ${option.label}`
+                      }
+                      aria-label={
+                        expanded
+                          ? `Hide ${option.label} details`
+                          : `Read more about ${option.label}`
+                      }
                       aria-expanded={expanded}
                       aria-controls={detailsId}
                     >
@@ -160,7 +185,12 @@ export function ComposerOptionDropdown<T extends string>({
                       <ul class="space-y-0.5 text-[11px] font-normal leading-4 text-ink-400">
                         {option.details.map((detail) => (
                           <li key={detail} class="flex gap-1.5">
-                            <span class="flex-none text-ink-500" aria-hidden="true">•</span>
+                            <span
+                              class="flex-none text-ink-500"
+                              aria-hidden="true"
+                            >
+                              •
+                            </span>
                             <span>{detail}</span>
                           </li>
                         ))}

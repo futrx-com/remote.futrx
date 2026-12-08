@@ -52,10 +52,14 @@ export function useChatComposerController({
     chatComposerSessionStore,
     (state) => state.drafts.get(chatId) ?? "",
   );
-  const setDraft = useStore(chatComposerSessionStore, (state) => state.setDraft);
+  const setDraft = useStore(
+    chatComposerSessionStore,
+    (state) => state.setDraft,
+  );
   const setText = useCallback(
     (value: string | ((prev: string) => string)) => {
-      const previous = chatComposerSessionStore.getState().drafts.get(chatId) ?? "";
+      const previous =
+        chatComposerSessionStore.getState().drafts.get(chatId) ?? "";
       const next = typeof value === "function" ? value(previous) : value;
       setDraft(chatId, next);
     },
@@ -80,7 +84,10 @@ export function useChatComposerController({
     scroll.unlockAutoScroll();
   }, [chatId]);
 
-  async function handleRewind(rewindBeforeTimestamp: number, promptText: string) {
+  async function handleRewind(
+    rewindBeforeTimestamp: number,
+    promptText: string,
+  ) {
     // The server may become idle between cancellation and rewind. Hold queued
     // prompts during the whole dialog so none start a new run in that gap.
     if (rewindPendingRef.current) return;
@@ -91,7 +98,7 @@ export function useChatComposerController({
         status,
         rewindBeforeTimestamp,
         promptText,
-          stopAgent: stopActiveRun,
+        stopAgent: stopActiveRun,
         rewind,
         clearQueuedPrompts: queue.clearQueuedPrompts,
         restorePrompt: setText,
@@ -128,7 +135,11 @@ export function useChatComposerController({
   }
 
   function handleSend() {
-    if (upload.uploading || (!promptQueueState.allowsQueue(status) && !canSendPrompt)) return;
+    if (
+      upload.uploading ||
+      (!promptQueueState.allowsQueue(status) && !canSendPrompt)
+    )
+      return;
     const userText = text.trim();
     const paths = upload.attachments
       .filter((attachment) => attachment.serverPath)

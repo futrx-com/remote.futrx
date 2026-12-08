@@ -4,7 +4,10 @@ import {
   PLAN_QUOTA_TONE_LABELS,
   PLAN_QUOTA_WARNING_PERCENT,
 } from "@/modules/usage/constants/planQuota.ts";
-import type { QuotaWindow, QuotaWindowKind } from "@/modules/usage/models/agentQuota.ts";
+import type {
+  QuotaWindow,
+  QuotaWindowKind,
+} from "@/modules/usage/models/agentQuota.ts";
 import type {
   PlanQuotaPresentation,
   PlanQuotaWindow,
@@ -35,7 +38,10 @@ export function projectPlanQuotaWindow(
     kind,
     label: presentation.windows[kind],
     tone,
-    value: shown === null ? PLAN_QUOTA_TONE_LABELS[tone] : `${shown}% ${presentation.measure}`,
+    value:
+      shown === null
+        ? PLAN_QUOTA_TONE_LABELS[tone]
+        : `${shown}% ${presentation.measure}`,
     barPercent: shown === null ? null : Math.min(100, shown),
     reset: resetsAt(window, clock),
     resetIn: resetsIn(window, clock.nowMs),
@@ -63,7 +69,8 @@ function shownPercent(
 }
 
 function quotaTone(window: QuotaWindow, usedPercent: number | null): QuotaTone {
-  const status = typeof window.status === "string" ? window.status.toLowerCase() : "";
+  const status =
+    typeof window.status === "string" ? window.status.toLowerCase() : "";
   if (status === "rejected" || status === "exhausted") return "spent";
   if (usedPercent !== null) {
     if (usedPercent >= PLAN_QUOTA_SPENT_PERCENT) return "spent";
@@ -76,7 +83,9 @@ function quotaTone(window: QuotaWindow, usedPercent: number | null): QuotaTone {
 }
 
 function validReset(window: QuotaWindow): number | null {
-  return Number.isFinite(window.resetsAt) && window.resetsAt && window.resetsAt > 0
+  return Number.isFinite(window.resetsAt) &&
+    window.resetsAt &&
+    window.resetsAt > 0
     ? window.resetsAt
     : null;
 }
@@ -90,8 +99,13 @@ function resetsAt(window: QuotaWindow, clock: PlanQuotaClock): string {
     return "reset passed; awaiting a new reading";
   }
   const reset = new Date(resetsAtSeconds * 1000);
-  const time = { hour: "numeric", minute: "2-digit", timeZone: clock.timeZone } as const;
-  const day = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: clock.timeZone });
+  const time = {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: clock.timeZone,
+  } as const;
+  const day = (date: Date) =>
+    date.toLocaleDateString("en-CA", { timeZone: clock.timeZone });
   if (day(reset) === day(new Date(clock.nowMs))) {
     return `resets ${reset.toLocaleTimeString(clock.locale, time)}`;
   }

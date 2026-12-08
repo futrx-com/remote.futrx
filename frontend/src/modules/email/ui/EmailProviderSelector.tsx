@@ -25,7 +25,9 @@ export function EmailProviderSelector({
             <Check class="w-3 h-3" /> Recommended
           </span>
         </div>
-        <div class="text-[11px] text-ink-300 mt-0.5">Send through your Google account.</div>
+        <div class="text-[11px] text-ink-300 mt-0.5">
+          Send through your Google account.
+        </div>
       </button>
       <button
         type="button"
@@ -37,7 +39,9 @@ export function EmailProviderSelector({
         }`}
       >
         <div class="font-medium">Custom SMTP</div>
-        <div class="text-[11px] text-ink-300 mt-0.5">Any STARTTLS, implicit TLS, or relay server.</div>
+        <div class="text-[11px] text-ink-300 mt-0.5">
+          Any STARTTLS, implicit TLS, or relay server.
+        </div>
       </button>
     </div>
   );

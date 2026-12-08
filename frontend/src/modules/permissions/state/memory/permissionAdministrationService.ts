@@ -1,9 +1,14 @@
 import type {
-  RbacAssignmentInput, RbacAssignmentTarget,
-  RbacBindingInput, RbacBindingTarget, RbacRoleInput,
+  RbacAssignmentInput,
+  RbacAssignmentTarget,
+  RbacBindingInput,
+  RbacBindingTarget,
+  RbacRoleInput,
 } from "@/modules/rbac/models/rbac.ts";
 import type {
-  PermissionAdministrationApi, PermissionAdministrationCommands, PermissionAdministrationStore,
+  PermissionAdministrationApi,
+  PermissionAdministrationCommands,
+  PermissionAdministrationStore,
 } from "@/modules/permissions/models/permissions.ts";
 
 /** Owns mutation → notification → reload ordering for one administration view. */
@@ -31,7 +36,9 @@ export class PermissionAdministrationService implements PermissionAdministration
         this.api.listAssignments(),
         this.api.listBindings(),
       ]);
-      this.store.getState().receiveSnapshot({ definitions, roles, assignments, bindings });
+      this.store
+        .getState()
+        .receiveSnapshot({ definitions, roles, assignments, bindings });
     } catch (cause) {
       this.store.getState().failRefresh((cause as Error).message);
     } finally {

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createBackendApi } from "@/modules/extensions/transport/http/extensionBackend.ts";
-import type { AppBackendInstance, AppApplication } from "@/modules/applications/models/application.ts";
+import type {
+  AppBackendInstance,
+  AppApplication,
+} from "@/modules/applications/models/application.ts";
 
 const application = {
   id: "demo",
@@ -42,7 +45,10 @@ test("a project install is addressed through its project route", () => {
 // context.projectId wants this project's backend or the server-wide one, which
 // is how the same extension is scoped on screen.
 test("a project id prefers that project's install and falls back to the global one", () => {
-  const backend = createBackendApi(application, [globalInstance, projectInstance]);
+  const backend = createBackendApi(application, [
+    globalInstance,
+    projectInstance,
+  ]);
   assert.equal(
     backend.url("health", { projectId: "alpha" }),
     "/api/projects/alpha/applications/project-1/backend/health",
@@ -66,7 +72,10 @@ test("with only a project install, a call from elsewhere still reaches it", () =
 });
 
 test("an explicit instance id wins, and an unknown one is refused", () => {
-  const backend = createBackendApi(application, [globalInstance, projectInstance]);
+  const backend = createBackendApi(application, [
+    globalInstance,
+    projectInstance,
+  ]);
   assert.equal(
     backend.url("health", { instanceId: "project-1", projectId: "beta" }),
     "/api/projects/alpha/applications/project-1/backend/health",
@@ -104,5 +113,8 @@ test("route separators survive encoding but segments are escaped", () => {
     "/api/applications/global-1/backend/kv/a%20b",
   );
   assert.equal(backend.url(""), "/api/applications/global-1/backend");
-  assert.equal(backend.url("/health"), "/api/applications/global-1/backend/health");
+  assert.equal(
+    backend.url("/health"),
+    "/api/applications/global-1/backend/health",
+  );
 });

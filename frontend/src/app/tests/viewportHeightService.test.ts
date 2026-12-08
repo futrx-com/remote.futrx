@@ -16,7 +16,7 @@ test("the top inset alone never shortens the app shell", () => {
       visual: { height: IOS_VISUAL_HEIGHT, offsetTop: 0 },
       inputFocused: true,
     }),
-    null
+    null,
   );
 
   // Same shortfall without focus, and with no visual viewport at all.
@@ -26,7 +26,7 @@ test("the top inset alone never shortens the app shell", () => {
       visual: { height: IOS_VISUAL_HEIGHT, offsetTop: 0 },
       inputFocused: false,
     }),
-    null
+    null,
   );
   assert.equal(
     viewportHeightService.keyboardOverride({
@@ -34,7 +34,7 @@ test("the top inset alone never shortens the app shell", () => {
       visual: null,
       inputFocused: true,
     }),
-    null
+    null,
   );
 });
 
@@ -45,7 +45,7 @@ test("an open keyboard still resizes the app shell", () => {
       visual: { height: 620.4, offsetTop: 12.6 },
       inputFocused: true,
     }),
-    { height: 620, offsetTop: 13 }
+    { height: 620, offsetTop: 13 },
   );
 
   // A keyboard the user never focused an input for is not a keyboard.
@@ -55,7 +55,7 @@ test("an open keyboard still resizes the app shell", () => {
       visual: { height: 620, offsetTop: 0 },
       inputFocused: false,
     }),
-    null
+    null,
   );
 
   // Android's `resizes-content` shrinks the layout viewport too, so `100dvh`
@@ -66,7 +66,7 @@ test("an open keyboard still resizes the app shell", () => {
       visual: { height: 620, offsetTop: 0 },
       inputFocused: true,
     }),
-    null
+    null,
   );
 });
 
@@ -77,7 +77,7 @@ test("keyboard coverage must exceed the minimum threshold", () => {
       visual: { height: IOS_LAYOUT_HEIGHT - 120, offsetTop: 0 },
       inputFocused: true,
     }),
-    null
+    null,
   );
 
   assert.deepEqual(
@@ -86,6 +86,6 @@ test("keyboard coverage must exceed the minimum threshold", () => {
       visual: { height: IOS_LAYOUT_HEIGHT - 121, offsetTop: 0 },
       inputFocused: true,
     }),
-    { height: IOS_LAYOUT_HEIGHT - 121, offsetTop: 0 }
+    { height: IOS_LAYOUT_HEIGHT - 121, offsetTop: 0 },
   );
 });

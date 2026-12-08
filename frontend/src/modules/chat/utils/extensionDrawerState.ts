@@ -32,7 +32,10 @@ export const extensionDrawerState = {
   },
 
   /** Width to start from, given whatever localStorage holds for the drawer. */
-  storedWidth(stored: string | null, limits: ExtensionDrawerWidthLimits): number {
+  storedWidth(
+    stored: string | null,
+    limits: ExtensionDrawerWidthLimits,
+  ): number {
     const width = Number(stored);
     return Number.isFinite(width) && width > 0
       ? extensionDrawerState.clampWidth(width, limits.minWidth)
@@ -40,7 +43,9 @@ export const extensionDrawerState = {
   },
 
   /** Header buttons an application asked for, minus malformed or repeated ones. */
-  validActions(actions: ExtensionDrawerAction[] | null): ExtensionDrawerAction[] {
+  validActions(
+    actions: ExtensionDrawerAction[] | null,
+  ): ExtensionDrawerAction[] {
     if (!Array.isArray(actions)) return [];
     const seen = new Set<string>();
     const valid: ExtensionDrawerAction[] = [];

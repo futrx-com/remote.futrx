@@ -49,11 +49,15 @@ export function createBackendApi(
   };
 
   return {
-    get available() { return Boolean(application.backend) && targets.instances.length > 0; },
-    get instances() { return targets.instances; },
+    get available() {
+      return Boolean(application.backend) && targets.instances.length > 0;
+    },
+    get instances() {
+      return targets.instances;
+    },
     url: (path, target) => targets.url(path, target),
     fetch: request,
-    call: async <T,>(path: string, options?: ExtensionBackendCallOptions) => {
+    call: async <T>(path: string, options?: ExtensionBackendCallOptions) => {
       const response = await request(path, options);
       return readSuccessfulBody<T>(response);
     },

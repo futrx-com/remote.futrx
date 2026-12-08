@@ -31,5 +31,5 @@ export interface ChatInteractionQuestion {
 export type ChatInteractionResponder = (
   interactionId: string,
   method: string,
-  intent: ChatInteractionIntent
+  intent: ChatInteractionIntent,
 ) => boolean;

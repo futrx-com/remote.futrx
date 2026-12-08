@@ -37,13 +37,21 @@ export function useProjectShares(project: ProjectMeta | null) {
         setRecord({ loading: false, error: (error as Error).message });
       }
     },
-    [project]
+    [project],
   );
 
   const create = useCallback(
-    async (port: number, ttlHours: number, label?: string): Promise<CreatedProjectShare> => {
+    async (
+      port: number,
+      ttlHours: number,
+      label?: string,
+    ): Promise<CreatedProjectShare> => {
       if (!project) throw new Error("No project selected.");
-      const created = await projectService.createShare(project.id, { port, ttlHours, label });
+      const created = await projectService.createShare(project.id, {
+        port,
+        ttlHours,
+        label,
+      });
       const metadata = { ...created, url: undefined };
       setRecord((current) => ({
         ...current,
@@ -53,7 +61,7 @@ export function useProjectShares(project: ProjectMeta | null) {
       }));
       return created;
     },
-    [project]
+    [project],
   );
 
   const revoke = useCallback(
@@ -66,7 +74,7 @@ export function useProjectShares(project: ProjectMeta | null) {
         data: projectShareService.remove(current.data ?? [], shareId),
       }));
     },
-    [project]
+    [project],
   );
 
   return { record, load, create, revoke };

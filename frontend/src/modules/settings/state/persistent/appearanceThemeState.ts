@@ -1,4 +1,7 @@
-import { SYSTEM_LIGHT_MEDIA_QUERY, VALID_APPEARANCE_THEMES } from "@/modules/settings/constants/settings.ts";
+import {
+  SYSTEM_LIGHT_MEDIA_QUERY,
+  VALID_APPEARANCE_THEMES,
+} from "@/modules/settings/constants/settings.ts";
 import { STORAGE_KEYS } from "@/core/constants/storageKeys.ts";
 import { browserStorageService } from "@/core/state/persistent/browserStorageService.ts";
 import type { AppearanceTheme } from "@/modules/settings/models/settings.ts";
@@ -41,7 +44,9 @@ class AppearanceThemeState {
 
   // Keep the mobile browser/PWA chrome on the same ground as the app frame.
   private syncBrowserChrome(): void {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]',
+    );
     if (!meta) return;
     const ground = getComputedStyle(document.documentElement)
       .getPropertyValue("--bg-app-rgb")
@@ -61,7 +66,9 @@ class AppearanceThemeState {
   private resolve(theme: AppearanceTheme): "dark" | "light" {
     if (theme === "light" || theme === "dark") return theme;
     if (typeof window === "undefined") return "dark";
-    return window.matchMedia(SYSTEM_LIGHT_MEDIA_QUERY).matches ? "light" : "dark";
+    return window.matchMedia(SYSTEM_LIGHT_MEDIA_QUERY).matches
+      ? "light"
+      : "dark";
   }
 }
 

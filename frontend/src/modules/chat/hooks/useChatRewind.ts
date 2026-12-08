@@ -54,9 +54,10 @@ export async function runChatRewind({
   try {
     await refreshMeta(true);
   } catch (error) {
-    const message = error instanceof Error && error.message.trim()
-      ? error.message
-      : "Reload the chat to see the latest state.";
+    const message =
+      error instanceof Error && error.message.trim()
+        ? error.message
+        : "Reload the chat to see the latest state.";
     try {
       await confirm({
         title: "Chat refresh failed",
@@ -77,5 +78,6 @@ export async function runChatRewind({
 
 export function useChatRewind() {
   const confirm = useConfirm();
-  return (options: Omit<ChatRewindFlowOptions, "confirm">) => runChatRewind({ ...options, confirm });
+  return (options: Omit<ChatRewindFlowOptions, "confirm">) =>
+    runChatRewind({ ...options, confirm });
 }

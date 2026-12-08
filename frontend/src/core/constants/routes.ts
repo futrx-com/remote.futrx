@@ -11,7 +11,10 @@ function applicationPath(path: ApplicationPath): ApplicationPath {
 }
 
 /** Natural-key query for a permission-policy DELETE; platform scope sends no scopeId. */
-function scopeQuery(keys: Record<string, string>, scope: PermissionScopeRef): string {
+function scopeQuery(
+  keys: Record<string, string>,
+  scope: PermissionScopeRef,
+): string {
   const query = new URLSearchParams(keys);
   query.set("scopeKind", scope.kind);
   if (scope.id) query.set("scopeId", scope.id);
@@ -54,7 +57,8 @@ export const API_ROUTES = {
     search: (id: string, query: string) =>
       `/api/chats/${encodeURIComponent(id)}/search?${query}`,
     searchMetadata: "/api/chats/search-metadata",
-    searchAll: (query: string) => `/api/chats/search${query ? `?${query}` : ""}`,
+    searchAll: (query: string) =>
+      `/api/chats/search${query ? `?${query}` : ""}`,
     transcript: (id: string, query: string) =>
       `/api/chats/${encodeURIComponent(id)}/transcript${query ? `?${query}` : ""}`,
     transcriptContent: (id: string, query: string) =>
@@ -99,8 +103,7 @@ export const API_ROUTES = {
     restart: (id: string) => `/api/projects/${encodeURIComponent(id)}/restart`,
     container: (id: string) =>
       `/api/projects/${encodeURIComponent(id)}/container`,
-    limits: (id: string) =>
-      `/api/projects/${encodeURIComponent(id)}/limits`,
+    limits: (id: string) => `/api/projects/${encodeURIComponent(id)}/limits`,
     repairNetwork: (id: string) =>
       `/api/projects/${encodeURIComponent(id)}/repair-network`,
     apps: (id: string) => `/api/projects/${encodeURIComponent(id)}/apps`,
@@ -108,8 +111,7 @@ export const API_ROUTES = {
       `/api/projects/${encodeURIComponent(id)}/agent-browser${scope ? `?scope=${encodeURIComponent(scope)}` : ""}`,
     startAgentBrowser: (id: string) =>
       `/api/projects/${encodeURIComponent(id)}/agent-browser/start`,
-    secrets: (id: string) =>
-      `/api/projects/${encodeURIComponent(id)}/secrets`,
+    secrets: (id: string) => `/api/projects/${encodeURIComponent(id)}/secrets`,
     secret: (id: string, key: string) =>
       `/api/projects/${encodeURIComponent(id)}/secrets/${encodeURIComponent(key)}`,
     usage: (id: string, query = "") =>
@@ -171,16 +173,24 @@ export const API_ROUTES = {
     role: (id: string, unbind = false) =>
       `/api/admin/permissions/roles/${encodeURIComponent(id)}${unbind ? "?unbind=true" : ""}`,
     assignments: "/api/admin/permissions/assignments",
-    assignmentTarget: (target: { userEmail: string; permission: string; scope: PermissionScopeRef }) =>
+    assignmentTarget: (target: {
+      userEmail: string;
+      permission: string;
+      scope: PermissionScopeRef;
+    }) =>
       `/api/admin/permissions/assignments?${scopeQuery(
         { userEmail: target.userEmail, permission: target.permission },
-        target.scope
+        target.scope,
       )}`,
     bindings: "/api/admin/permissions/bindings",
-    bindingTarget: (target: { userEmail: string; roleId: string; scope: PermissionScopeRef }) =>
+    bindingTarget: (target: {
+      userEmail: string;
+      roleId: string;
+      scope: PermissionScopeRef;
+    }) =>
       `/api/admin/permissions/bindings?${scopeQuery(
         { userEmail: target.userEmail, roleId: target.roleId },
-        target.scope
+        target.scope,
       )}`,
   },
   usage: {
@@ -203,7 +213,8 @@ export const API_ROUTES = {
   serverInfo: "/api/server/info",
   selfUpdate: {
     status: "/api/admin/update/status",
-    releaseNotes: (tag: string) => `/api/admin/update/release-notes?tag=${encodeURIComponent(tag)}`,
+    releaseNotes: (tag: string) =>
+      `/api/admin/update/release-notes?tag=${encodeURIComponent(tag)}`,
     check: "/api/admin/update/check",
     apply: "/api/admin/update/apply",
   },
@@ -213,8 +224,7 @@ export const API_ROUTES = {
   uploads: "/api/uploads",
   users: {
     collection: "/api/admin/users",
-    item: (email: string) =>
-      `/api/admin/users/${encodeURIComponent(email)}`,
+    item: (email: string) => `/api/admin/users/${encodeURIComponent(email)}`,
     role: (email: string) =>
       `/api/admin/users/${encodeURIComponent(email)}/role`,
   },
@@ -226,9 +236,7 @@ export const WEB_SOCKET_ROUTES = {
     applicationPath(`/ws/agent-auth/${encodeURIComponent(provider)}`),
   chat: (chatId: string, sinceSeq: number): ApplicationPath => {
     const route = applicationPath(`/ws/chat/${encodeURIComponent(chatId)}`);
-    return sinceSeq > 0
-      ? applicationPath(`${route}?since=${sinceSeq}`)
-      : route;
+    return sinceSeq > 0 ? applicationPath(`${route}?since=${sinceSeq}`) : route;
   },
 } as const;
 

@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { capitalize } from "@/core/utils/capitalize.ts";
 import type {
-	AgentContainerStatus,
+  AgentContainerStatus,
   AuthBundleFileStatus,
   AuthBundleStatus,
   ContainerLimits,
@@ -17,7 +17,10 @@ import type { ProjectContainerRecord } from "@/modules/projects/models/project.t
 import { AlertCircle } from "@/core/ui/icons.tsx";
 import { Loading } from "@/modules/projects/ui/project-containers/ProjectContainerPrimitives.tsx";
 import { formatBytes } from "@/core/utils/bytes.ts";
-import { formatIsoDateTime, formatUnixDateTime } from "@/core/utils/dateTime.ts";
+import {
+  formatIsoDateTime,
+  formatUnixDateTime,
+} from "@/core/utils/dateTime.ts";
 import { formatUptime } from "@/core/utils/duration.ts";
 import { Field, FieldGrid } from "@/core/ui/Field.tsx";
 import { Section } from "@/core/ui/Section.tsx";
@@ -36,7 +39,9 @@ export function ProjectInfoSection({
       <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
         <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
         <div class="min-w-0">
-          <div class="font-medium text-accent-red">Container endpoint unavailable</div>
+          <div class="font-medium text-accent-red">
+            Container endpoint unavailable
+          </div>
           <div class="text-ink-200 mt-0.5 break-words">
             GET /api/projects/{project.id}/container returned {record.error}.
           </div>
@@ -57,22 +62,46 @@ export function ProjectInfoSection({
           <Field label="Container" value={info.name} mono />
           <Field label="State" value={info.state ?? "UNKNOWN"} mono />
           <Field label="PID" value={info.pid ? String(info.pid) : "—"} mono />
-          <Field label="Processes" value={info.resources?.processes ? String(info.resources.processes) : "—"} mono />
+          <Field
+            label="Processes"
+            value={
+              info.resources?.processes ? String(info.resources.processes) : "—"
+            }
+            mono
+          />
           <Field label="Image" value={info.image || "—"} />
           <Field label="Architecture" value={info.architecture || "—"} mono />
-          <Field label="Boot autostart" value={info.bootAutostart ? "yes" : "no"} mono />
-          <Field label="Created" value={formatIsoDateTime(info.createdAt)} mono />
-          <Field label="Last used" value={formatIsoDateTime(info.lastUsedAt)} mono />
+          <Field
+            label="Boot autostart"
+            value={info.bootAutostart ? "yes" : "no"}
+            mono
+          />
+          <Field
+            label="Created"
+            value={formatIsoDateTime(info.createdAt)}
+            mono
+          />
+          <Field
+            label="Last used"
+            value={formatIsoDateTime(info.lastUsedAt)}
+            mono
+          />
         </FieldGrid>
       </Section>
       {info.os && <OSPanel os={info.os} />}
       {info.resources && <ResourcesPanel res={info.resources} />}
       {info.disks && info.disks.length > 0 && <DisksPanel disks={info.disks} />}
-      {info.network && info.network.length > 0 && <NetworkPanel ifaces={info.network} onRepair={onRepairNetwork} />}
+      {info.network && info.network.length > 0 && (
+        <NetworkPanel ifaces={info.network} onRepair={onRepairNetwork} />
+      )}
       {info.workspace && <WorkspacePanel ws={info.workspace} />}
       {info.limits && <LimitsPanel limits={info.limits} />}
-      {agentStatuses(info).map((agent) => <AgentPanel key={agent.id} agent={agent} />)}
-      {info.authBundles && info.authBundles.length > 0 && <AuthBundlesPanel bundles={info.authBundles} />}
+      {agentStatuses(info).map((agent) => (
+        <AgentPanel key={agent.id} agent={agent} />
+      ))}
+      {info.authBundles && info.authBundles.length > 0 && (
+        <AuthBundlesPanel bundles={info.authBundles} />
+      )}
     </>
   );
 }
@@ -82,12 +111,14 @@ export function ContainerStateBadge({ state }: { state: string }) {
     state === "RUNNING"
       ? "text-accent-green bg-accent-green/[0.12]"
       : state === "STOPPED"
-      ? "text-ink-300 bg-tint"
-      : state === "MISSING"
-      ? "text-accent-red bg-accent-red/[0.12]"
-      : "text-ink-300 bg-tint";
+        ? "text-ink-300 bg-tint"
+        : state === "MISSING"
+          ? "text-accent-red bg-accent-red/[0.12]"
+          : "text-ink-300 bg-tint";
   return (
-    <span class={`inline-flex items-center h-5 px-1.5 rounded text-[11px] font-medium ${tone}`}>
+    <span
+      class={`inline-flex items-center h-5 px-1.5 rounded text-[11px] font-medium ${tone}`}
+    >
       {state.toLowerCase()}
     </span>
   );
@@ -100,8 +131,16 @@ function OSPanel({ os }: { os: OSInfo }) {
         <Field label="Distribution" value={os.prettyName || "—"} />
         <Field label="Kernel" value={os.kernel || "—"} mono />
         <Field label="Hostname" value={os.hostname || "—"} mono />
-        <Field label="CPU count" value={os.cpuCount ? String(os.cpuCount) : "—"} mono />
-        <Field label="Uptime" value={os.uptimeSec ? formatUptime(os.uptimeSec) : "—"} mono />
+        <Field
+          label="CPU count"
+          value={os.cpuCount ? String(os.cpuCount) : "—"}
+          mono
+        />
+        <Field
+          label="Uptime"
+          value={os.uptimeSec ? formatUptime(os.uptimeSec) : "—"}
+          mono
+        />
       </FieldGrid>
     </Section>
   );
@@ -111,12 +150,36 @@ function ResourcesPanel({ res }: { res: ResourceInfo }) {
   return (
     <Section compact title="Resources">
       <FieldGrid>
-        <Field label="Memory used" value={`${formatBytes(res.memoryCurrentBytes)} / ${formatBytes(res.memoryTotalBytes)}`} mono />
-        <Field label="Memory peak" value={formatBytes(res.memoryPeakBytes)} mono />
+        <Field
+          label="Memory used"
+          value={`${formatBytes(res.memoryCurrentBytes)} / ${formatBytes(res.memoryTotalBytes)}`}
+          mono
+        />
+        <Field
+          label="Memory peak"
+          value={formatBytes(res.memoryPeakBytes)}
+          mono
+        />
         <Field label="Swap" value={formatBytes(res.swapCurrentBytes)} mono />
-        <Field label="Disk (rootfs)" value={formatBytes(res.diskUsageBytes)} mono />
-        <Field label="CPU time" value={res.cpuUsageSeconds ? `${res.cpuUsageSeconds.toLocaleString()} s` : "—"} mono />
-        <Field label="Processes" value={res.processes ? String(res.processes) : "—"} mono />
+        <Field
+          label="Disk (rootfs)"
+          value={formatBytes(res.diskUsageBytes)}
+          mono
+        />
+        <Field
+          label="CPU time"
+          value={
+            res.cpuUsageSeconds
+              ? `${res.cpuUsageSeconds.toLocaleString()} s`
+              : "—"
+          }
+          mono
+        />
+        <Field
+          label="Processes"
+          value={res.processes ? String(res.processes) : "—"}
+          mono
+        />
       </FieldGrid>
     </Section>
   );
@@ -127,19 +190,24 @@ function DisksPanel({ disks }: { disks: DiskUsage[] }) {
     <Section compact title="Disk usage (inside container)">
       <div class="space-y-2">
         {disks.map((disk) => {
-          const percent = disk.totalBytes && disk.usedBytes != null
-            ? Math.round((disk.usedBytes / disk.totalBytes) * 100)
-            : null;
+          const percent =
+            disk.totalBytes && disk.usedBytes != null
+              ? Math.round((disk.usedBytes / disk.totalBytes) * 100)
+              : null;
           return (
             <div
               key={disk.mountPath}
               class="rounded-md border border-line bg-tint px-3 py-2"
             >
               <div class="flex items-center justify-between gap-2 min-w-0">
-                <div class="font-mono text-[12.5px] text-ink-100 truncate">{disk.mountPath}</div>
+                <div class="font-mono text-[12.5px] text-ink-100 truncate">
+                  {disk.mountPath}
+                </div>
                 <div class="text-[11px] text-ink-300 font-mono whitespace-nowrap">
                   {formatBytes(disk.usedBytes)} / {formatBytes(disk.totalBytes)}
-                  {percent != null && <span class="ml-1.5 text-ink-400">({percent}%)</span>}
+                  {percent != null && (
+                    <span class="ml-1.5 text-ink-400">({percent}%)</span>
+                  )}
                 </div>
               </div>
               {percent != null && (
@@ -171,7 +239,9 @@ function NetworkPanel({
   const [repairing, setRepairing] = useState(false);
   const [repairErr, setRepairErr] = useState<string | null>(null);
   const noIPv4 = !ifaces.some((network) =>
-    (network.addresses ?? []).some((address) => address.split("/")[0].includes(".")),
+    (network.addresses ?? []).some((address) =>
+      address.split("/")[0].includes("."),
+    ),
   );
 
   async function repair() {
@@ -193,7 +263,8 @@ function NetworkPanel({
           <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
             <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
             <div class="text-accent-red break-words">
-              No IPv4 address — the container has no internet access. Use "Repair network" to re-run DHCP.
+              No IPv4 address — the container has no internet access. Use
+              "Repair network" to re-run DHCP.
             </div>
           </div>
         )}
@@ -209,10 +280,16 @@ function NetworkPanel({
             class="rounded-md border border-line bg-tint px-3 py-2 space-y-1"
           >
             <div class="flex items-center gap-2 min-w-0">
-              <span class="font-mono text-[12.5px] text-ink-100">{network.name}</span>
-              <span class="text-[11px] text-ink-400">{network.state ?? "—"}</span>
+              <span class="font-mono text-[12.5px] text-ink-100">
+                {network.name}
+              </span>
+              <span class="text-[11px] text-ink-400">
+                {network.state ?? "—"}
+              </span>
               {network.macAddress && (
-                <span class="ml-auto font-mono text-[11px] text-ink-400">{network.macAddress}</span>
+                <span class="ml-auto font-mono text-[11px] text-ink-400">
+                  {network.macAddress}
+                </span>
               )}
             </div>
             {network.addresses && network.addresses.length > 0 && (
@@ -221,7 +298,8 @@ function NetworkPanel({
               </div>
             )}
             <div class="text-[11px] text-ink-400 font-mono">
-              rx {formatBytes(network.bytesReceived)} · tx {formatBytes(network.bytesSent)}
+              rx {formatBytes(network.bytesReceived)} · tx{" "}
+              {formatBytes(network.bytesSent)}
               {network.mtu ? ` · mtu ${network.mtu}` : ""}
               {network.hostName ? ` · host ${network.hostName}` : ""}
             </div>
@@ -266,11 +344,18 @@ function LimitsPanel({ limits }: { limits: ContainerLimits }) {
 
 function AgentPanel({ agent }: { agent: AgentContainerStatus }) {
   return (
-    <Section compact title={`${agent.label || providerLabel(agent.id)} provisioning`}>
+    <Section
+      compact
+      title={`${agent.label || providerLabel(agent.id)} provisioning`}
+    >
       <FieldGrid>
-        <Field label="CLI installed" value={agent.installed ? "yes" : "no"} mono />
+        <Field
+          label="CLI installed"
+          value={agent.installed ? "yes" : "no"}
+          mono
+        />
         <Field label="Version" value={agent.version || "—"} mono />
-		{agent.instructionsPath ? (
+        {agent.instructionsPath ? (
           <>
             <Field
               label="Instructions"
@@ -281,10 +366,16 @@ function AgentPanel({ agent }: { agent: AgentContainerStatus }) {
               label="Instructions in sync"
               value={agent.instructionsInSync ? "yes" : "no"}
               mono
-              tone={agent.instructionsInstalled && !agent.instructionsInSync ? "warn" : undefined}
+              tone={
+                agent.instructionsInstalled && !agent.instructionsInSync
+                  ? "warn"
+                  : undefined
+              }
             />
           </>
-		) : <></>}
+        ) : (
+          <></>
+        )}
       </FieldGrid>
     </Section>
   );
@@ -312,11 +403,9 @@ function agentStatuses(info: ProjectContainerInfo): AgentContainerStatus[] {
 }
 
 function providerLabel(provider: string): string {
-  return provider
-    .split("-")
-    .filter(Boolean)
-    .map(capitalize)
-    .join(" ") || "Agent";
+  return (
+    provider.split("-").filter(Boolean).map(capitalize).join(" ") || "Agent"
+  );
 }
 
 function AuthBundlesPanel({ bundles }: { bundles: AuthBundleStatus[] }) {
@@ -324,8 +413,13 @@ function AuthBundlesPanel({ bundles }: { bundles: AuthBundleStatus[] }) {
     <Section compact title="Auth bundles">
       <div class="space-y-3">
         {bundles.map((bundle) => (
-          <div key={bundle.name} class="rounded-md border border-line bg-tint p-2.5 space-y-2">
-            <div class="text-[12.5px] font-semibold text-ink-100">{bundle.name}</div>
+          <div
+            key={bundle.name}
+            class="rounded-md border border-line bg-tint p-2.5 space-y-2"
+          >
+            <div class="text-[12.5px] font-semibold text-ink-100">
+              {bundle.name}
+            </div>
             <div class="space-y-1.5">
               {bundle.files.map((file) => (
                 <AuthFileRow key={file.containerPath} file={file} />
@@ -342,27 +436,31 @@ function AuthFileRow({ file }: { file: AuthBundleFileStatus }) {
   const tone = file.containerNewer
     ? "text-accent-orange"
     : file.hostNewer
-    ? "text-ink-300"
-    : file.hostExists && file.containerExists
-    ? "text-accent-green"
-    : "text-ink-400";
+      ? "text-ink-300"
+      : file.hostExists && file.containerExists
+        ? "text-accent-green"
+        : "text-ink-400";
   const label = file.containerNewer
     ? "container rotated — pending pull"
     : file.hostNewer
-    ? "host newer — will push next prompt"
-    : file.hostExists && file.containerExists
-    ? "in sync"
-    : !file.hostExists && !file.containerExists
-    ? "missing on both"
-    : file.hostExists
-    ? "host only"
-    : "container only";
+      ? "host newer — will push next prompt"
+      : file.hostExists && file.containerExists
+        ? "in sync"
+        : !file.hostExists && !file.containerExists
+          ? "missing on both"
+          : file.hostExists
+            ? "host only"
+            : "container only";
   return (
     <div class="rounded border border-line bg-inset px-2.5 py-1.5">
-      <div class="font-mono text-[11.5px] text-ink-200 break-all">{file.containerPath}</div>
+      <div class="font-mono text-[11.5px] text-ink-200 break-all">
+        {file.containerPath}
+      </div>
       <div class={`text-[11px] mt-0.5 ${tone}`}>{label}</div>
       <div class="text-[10.5px] font-mono text-ink-400 mt-0.5">
-        host {file.hostExists ? formatUnixDateTime(file.hostMtime) : "—"} · container {file.containerExists ? formatUnixDateTime(file.containerMtime) : "—"}
+        host {file.hostExists ? formatUnixDateTime(file.hostMtime) : "—"} ·
+        container{" "}
+        {file.containerExists ? formatUnixDateTime(file.containerMtime) : "—"}
       </div>
     </div>
   );

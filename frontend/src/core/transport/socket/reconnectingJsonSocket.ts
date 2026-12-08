@@ -50,7 +50,7 @@ export class ReconnectingJsonWebSocket<TMessage> {
     if (this.#isStopped) return;
     const delayMs = Math.min(
       JSON_SOCKET_RECONNECT_POLICY.maxDelayMs,
-      JSON_SOCKET_RECONNECT_POLICY.initialDelayMs * 2 ** this.#reconnectAttempt
+      JSON_SOCKET_RECONNECT_POLICY.initialDelayMs * 2 ** this.#reconnectAttempt,
     );
     this.#reconnectAttempt++;
     this.#reconnectTimer = setTimeout(() => this.#connect(), delayMs);

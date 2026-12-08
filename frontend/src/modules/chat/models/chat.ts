@@ -1,5 +1,8 @@
 import type { ChatMessageBlock } from "@/modules/chat/models/chatMessage.ts";
-import type { ChatUsagePayload, ChatUsageTotals } from "@/modules/chat/models/chatUsage.ts";
+import type {
+  ChatUsagePayload,
+  ChatUsageTotals,
+} from "@/modules/chat/models/chatUsage.ts";
 
 // Provider identifiers come from the backend module catalog. Built-in string
 // literals remain valid, but future modules do not require a frontend type edit.
@@ -63,33 +66,68 @@ type ChatEventBase = {
   status?: string;
 };
 
-export type ChatEvent = ChatEventBase & (
-  | { type: "user"; text: string }
-  | { type: "assistant_text"; text: string; messageId?: string }
-  | { type: "thinking"; text: string; messageId?: string }
-  | { type: "tool_use_start"; id: string; name: string; input: Record<string, unknown> }
-  | {
-      type: "tool_use_end";
-      id: string;
-      output?: string;
-      outputRef?: string;
-      outputBytes?: number;
-      outputTruncated?: boolean;
-      isError?: boolean;
-    }
-  | { type: "permission_request"; id: string; toolName: string; input: Record<string, unknown> }
-  | { type: "interaction_request"; id: string; interactionId?: string; name: string; input?: Record<string, unknown> }
-  | { type: "interaction_resolved"; id: string; interactionId?: string; name?: string; data?: unknown }
-  | { type: "collaboration"; id: string; name?: string; data?: Record<string, unknown> }
-  | { type: "turn_status"; data?: Record<string, unknown> }
-  | { type: "provider_event"; name?: string; data?: unknown }
-  | { type: "usage_update"; usage?: ChatUsagePayload }
-  | { type: "system"; subtype: string; data?: Record<string, unknown> }
-  | { type: "session"; sessionId?: string; claudeSessionId?: string; codexSessionId?: string; kimiSessionId?: string; antigravitySessionId?: string }
-  | { type: "complete"; usage?: ChatUsagePayload }
-  | { type: "error"; message: string }
-  | { type: "sync"; running?: boolean; historyVersion?: string }
-);
+export type ChatEvent = ChatEventBase &
+  (
+    | { type: "user"; text: string }
+    | { type: "assistant_text"; text: string; messageId?: string }
+    | { type: "thinking"; text: string; messageId?: string }
+    | {
+        type: "tool_use_start";
+        id: string;
+        name: string;
+        input: Record<string, unknown>;
+      }
+    | {
+        type: "tool_use_end";
+        id: string;
+        output?: string;
+        outputRef?: string;
+        outputBytes?: number;
+        outputTruncated?: boolean;
+        isError?: boolean;
+      }
+    | {
+        type: "permission_request";
+        id: string;
+        toolName: string;
+        input: Record<string, unknown>;
+      }
+    | {
+        type: "interaction_request";
+        id: string;
+        interactionId?: string;
+        name: string;
+        input?: Record<string, unknown>;
+      }
+    | {
+        type: "interaction_resolved";
+        id: string;
+        interactionId?: string;
+        name?: string;
+        data?: unknown;
+      }
+    | {
+        type: "collaboration";
+        id: string;
+        name?: string;
+        data?: Record<string, unknown>;
+      }
+    | { type: "turn_status"; data?: Record<string, unknown> }
+    | { type: "provider_event"; name?: string; data?: unknown }
+    | { type: "usage_update"; usage?: ChatUsagePayload }
+    | { type: "system"; subtype: string; data?: Record<string, unknown> }
+    | {
+        type: "session";
+        sessionId?: string;
+        claudeSessionId?: string;
+        codexSessionId?: string;
+        kimiSessionId?: string;
+        antigravitySessionId?: string;
+      }
+    | { type: "complete"; usage?: ChatUsagePayload }
+    | { type: "error"; message: string }
+    | { type: "sync"; running?: boolean; historyVersion?: string }
+  );
 
 export interface ChatEventPage {
   events: ChatEvent[];

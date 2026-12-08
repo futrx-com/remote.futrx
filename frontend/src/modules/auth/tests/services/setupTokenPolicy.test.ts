@@ -19,7 +19,10 @@ test("reads the token alongside unrelated query parameters", () => {
 
 test("strips the token from the address without losing other query parameters", () => {
   assert.equal(setupTokenPolicy.strippedUrl("/", ""), "/");
-  assert.equal(setupTokenPolicy.strippedUrl("/setup", "?token=abc123"), "/setup");
+  assert.equal(
+    setupTokenPolicy.strippedUrl("/setup", "?token=abc123"),
+    "/setup",
+  );
   assert.equal(
     setupTokenPolicy.strippedUrl("/setup", "?token=abc123&return_to=%2Fchat"),
     "/setup?return_to=%2Fchat",

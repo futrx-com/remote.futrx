@@ -20,11 +20,12 @@ export interface UserSettingsContextValue {
   setTheme: (theme: AppearanceTheme) => Promise<void>;
   setChatSettings: (
     scope: "host" | "project",
-    chat: Partial<ChatSettings>
+    chat: Partial<ChatSettings>,
   ) => Promise<void>;
 }
 
-export const UserSettingsContext = createContext<UserSettingsContextValue | null>(null);
+export const UserSettingsContext =
+  createContext<UserSettingsContextValue | null>(null);
 
 /**
  * The defaults, with appearance taken from what this browser last applied.
@@ -37,16 +38,25 @@ export const UserSettingsContext = createContext<UserSettingsContextValue | null
 function settingsFromCachedAppearance(): UserSettings {
   return {
     ...DEFAULT_USER_SETTINGS,
-    appearance: { ...DEFAULT_USER_SETTINGS.appearance, theme: appearanceThemeState.remembered() },
+    appearance: {
+      ...DEFAULT_USER_SETTINGS.appearance,
+      theme: appearanceThemeState.remembered(),
+    },
   };
 }
 
-export function UserSettingsProvider({ children }: { children: ComponentChildren }) {
+export function UserSettingsProvider({
+  children,
+}: {
+  children: ComponentChildren;
+}) {
   ////////////////
   // Local State
   ////////////////
   const { gateOpen } = useAuthContext();
-  const [settings, setSettings] = useState<UserSettings>(settingsFromCachedAppearance);
+  const [settings, setSettings] = useState<UserSettings>(
+    settingsFromCachedAppearance,
+  );
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,39 +83,45 @@ export function UserSettingsProvider({ children }: { children: ComponentChildren
     }
   }, [gateOpen]);
 
-  const setTheme = useCallback(async (theme: AppearanceTheme) => {
-    const previous = settings;
-    setSettings({ ...settings, appearance: { ...settings.appearance, theme } });
-    setSaving(true);
-    try {
-      setSettings(await settingsApi.update({ appearance: { theme } }));
-      setError(null);
-    } catch (e) {
-      setSettings(previous);
-      setError((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }, [settings]);
+  const setTheme = useCallback(
+    async (theme: AppearanceTheme) => {
+      const previous = settings;
+      setSettings({
+        ...settings,
+        appearance: { ...settings.appearance, theme },
+      });
+      setSaving(true);
+      try {
+        setSettings(await settingsApi.update({ appearance: { theme } }));
+        setError(null);
+      } catch (e) {
+        setSettings(previous);
+        setError((e as Error).message);
+      } finally {
+        setSaving(false);
+      }
+    },
+    [settings],
+  );
 
-  const setChatSettings = useCallback(async (
-    scope: "host" | "project",
-    chat: Partial<ChatSettings>
-  ) => {
-    const previous = settings;
-    const key = scope === "project" ? "projectChat" : "chat";
-    setSettings({ ...settings, [key]: { ...settings[key], ...chat } });
-    setSaving(true);
-    try {
-      setSettings(await settingsApi.update({ [key]: chat }));
-      setError(null);
-    } catch (e) {
-      setSettings(previous);
-      setError((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }, [settings]);
+  const setChatSettings = useCallback(
+    async (scope: "host" | "project", chat: Partial<ChatSettings>) => {
+      const previous = settings;
+      const key = scope === "project" ? "projectChat" : "chat";
+      setSettings({ ...settings, [key]: { ...settings[key], ...chat } });
+      setSaving(true);
+      try {
+        setSettings(await settingsApi.update({ [key]: chat }));
+        setError(null);
+      } catch (e) {
+        setSettings(previous);
+        setError((e as Error).message);
+      } finally {
+        setSaving(false);
+      }
+    },
+    [settings],
+  );
 
   ////////////////
   // Effects
@@ -122,15 +138,18 @@ export function UserSettingsProvider({ children }: { children: ComponentChildren
   ////////////////
   // Context Value
   ////////////////
-  const value = useMemo<UserSettingsContextValue>(() => ({
-    settings,
-    loading,
-    saving,
-    error,
-    refresh,
-    setTheme,
-    setChatSettings,
-  }), [settings, loading, saving, error, refresh, setTheme, setChatSettings]);
+  const value = useMemo<UserSettingsContextValue>(
+    () => ({
+      settings,
+      loading,
+      saving,
+      error,
+      refresh,
+      setTheme,
+      setChatSettings,
+    }),
+    [settings, loading, saving, error, refresh, setTheme, setChatSettings],
+  );
 
   return (
     <UserSettingsContext.Provider value={value}>

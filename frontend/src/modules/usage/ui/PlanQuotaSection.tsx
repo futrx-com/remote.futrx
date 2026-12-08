@@ -1,4 +1,8 @@
-import type { PlanQuotaAccount, PlanQuotaWindow, QuotaTone } from "@/modules/usage/models/planQuota.ts";
+import type {
+  PlanQuotaAccount,
+  PlanQuotaWindow,
+  QuotaTone,
+} from "@/modules/usage/models/planQuota.ts";
 import { usePlanQuota } from "@/modules/usage/hooks/usePlanQuota.ts";
 import { Key, Loader } from "@/core/ui/icons.tsx";
 
@@ -75,7 +79,9 @@ function AccountPlan({ account }: { account: PlanQuotaAccount }) {
             </span>
           )}
           {account.detail && (
-            <span class="truncate text-[11px] text-ink-400">{account.detail}</span>
+            <span class="truncate text-[11px] text-ink-400">
+              {account.detail}
+            </span>
           )}
         </div>
       )}
@@ -118,7 +124,9 @@ function WindowRow({ window }: { window: PlanQuotaWindow }) {
       )}
       {(window.reset || window.updated) && (
         <p class="mt-0.5 text-[11px] text-ink-400">
-          {window.reset && <span title={window.resetIn || undefined}>{window.reset}</span>}
+          {window.reset && (
+            <span title={window.resetIn || undefined}>{window.reset}</span>
+          )}
           {window.reset && window.updated && " · "}
           {window.updated}
         </p>

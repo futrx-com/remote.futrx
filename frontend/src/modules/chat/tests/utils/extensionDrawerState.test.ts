@@ -13,7 +13,11 @@ test("a stored width is reused within the drawer's limits", () => {
 
 test("a missing or unusable stored width falls back to the default", () => {
   for (const stored of [null, "", "wide", "0", "-300", "NaN"]) {
-    assert.equal(extensionDrawerState.storedWidth(stored, limits), 560, String(stored));
+    assert.equal(
+      extensionDrawerState.storedWidth(stored, limits),
+      560,
+      String(stored),
+    );
   }
 });
 
@@ -31,7 +35,10 @@ test("a drag is clamped to the available width", () => {
 });
 
 test("each drawer has its own pane name, element id and storage key", () => {
-  assert.equal(extensionDrawerState.paneName("terminal-shell"), "extension-terminal-shell");
+  assert.equal(
+    extensionDrawerState.paneName("terminal-shell"),
+    "extension-terminal-shell",
+  );
   assert.equal(
     extensionDrawerState.paneElementId("terminal-shell"),
     "workspace-extension-terminal-shell-pane",
@@ -54,7 +61,14 @@ test("header actions keep well-formed, unique buttons only", () => {
       { id: "no-click", label: "No click", icon: "<svg/>" } as never,
     ]);
     assert.deepEqual(actions, [
-      { id: "refresh", label: "Refresh", icon: "<svg/>", onClick, disabled: false, busy: true },
+      {
+        id: "refresh",
+        label: "Refresh",
+        icon: "<svg/>",
+        onClick,
+        disabled: false,
+        busy: true,
+      },
     ]);
     assert.deepEqual(extensionDrawerState.validActions(null), []);
   } finally {

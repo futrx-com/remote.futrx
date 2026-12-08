@@ -19,7 +19,6 @@ export function useGoogleOAuthSettingsController() {
   /////////////////////
   const { auth } = useAuthContext();
 
-
   /////////////////////
   // Handlers
   ////////////////////
@@ -32,7 +31,10 @@ export function useGoogleOAuthSettingsController() {
     setSaving(true);
     setError(null);
     try {
-      const value = await googleOAuthService.save(clientId.trim(), clientSecret.trim());
+      const value = await googleOAuthService.save(
+        clientId.trim(),
+        clientSecret.trim(),
+      );
       setSettings(value);
       setClientId(value.clientId);
       setClientSecret("");
@@ -44,13 +46,13 @@ export function useGoogleOAuthSettingsController() {
     }
   }
 
-
   ///////////////////
   // Effects
   //////////////////
   useEffect(() => {
     let cancelled = false;
-    googleOAuthService.get()
+    googleOAuthService
+      .get()
       .then((value) => {
         if (cancelled) return;
         setSettings(value);
@@ -58,9 +60,10 @@ export function useGoogleOAuthSettingsController() {
       })
       .catch((cause) => !cancelled && setError((cause as Error).message))
       .finally(() => !cancelled && setLoading(false));
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
 
   return {
     clientId,

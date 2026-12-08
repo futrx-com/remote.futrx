@@ -30,7 +30,11 @@ export const localAuthApi = {
   // setupToken is sent in the body, never the query string, so it stays out
   // of reverse-proxy access logs.
   claim: (email: string, password: string, setupToken: string) =>
-    requestPreSessionJson<AuthSession>("/auth/local/claim", { email, password, setupToken }),
+    requestPreSessionJson<AuthSession>("/auth/local/claim", {
+      email,
+      password,
+      setupToken,
+    }),
   login: (email: string, password: string) =>
     requestLocalAuthOrChallenge("/auth/local/login", email, password),
 };
@@ -49,8 +53,7 @@ export const twoFactorApi = {
 };
 
 export const googleOAuthApi = {
-  get: () =>
-    requestJson<GoogleOAuthSettings>("GET", API_ROUTES.googleOAuth),
+  get: () => requestJson<GoogleOAuthSettings>("GET", API_ROUTES.googleOAuth),
   save: (clientId: string, clientSecret: string) =>
     requestJson<GoogleOAuthSettings>("PUT", API_ROUTES.googleOAuth, {
       clientId,
@@ -58,7 +61,10 @@ export const googleOAuthApi = {
     }),
 };
 
-async function requestPreSessionJson<T>(url: string, body: unknown): Promise<T> {
+async function requestPreSessionJson<T>(
+  url: string,
+  body: unknown,
+): Promise<T> {
   const response = await sendHttpRequest("POST", url, body);
   if (!response.ok) {
     let message = `${response.status}`;
@@ -75,8 +81,7 @@ type LocalLoginResult =
   | { twoFactorRequired: false; session: AuthSession };
 
 type LocalLoginResponse =
-  | { twoFactorRequired: true }
-  | (AuthSession & { twoFactorRequired?: false });
+  { twoFactorRequired: true } | (AuthSession & { twoFactorRequired?: false });
 
 // Local login's response shape now branches: an account with 2FA enabled
 // gets {twoFactorRequired: true} and a pending cookie instead of a full
@@ -84,7 +89,7 @@ type LocalLoginResponse =
 async function requestLocalAuthOrChallenge(
   url: string,
   email: string,
-  password: string
+  password: string,
 ): Promise<LocalLoginResult> {
   const data = await requestPreSessionJson<LocalLoginResponse>(url, {
     email,

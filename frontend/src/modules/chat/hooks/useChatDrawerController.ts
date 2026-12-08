@@ -10,7 +10,9 @@ export function useChatDrawerController({
   hideBrowser: () => void;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [extensionDrawerId, setExtensionDrawerId] = useState<string | null>(null);
+  const [extensionDrawerId, setExtensionDrawerId] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     setHistoryOpen(false);

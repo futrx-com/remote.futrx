@@ -1,4 +1,7 @@
-import type { ListItem, MarkdownBlock } from "@/modules/chat/models/markdown.ts";
+import type {
+  ListItem,
+  MarkdownBlock,
+} from "@/modules/chat/models/markdown.ts";
 
 const fencePattern = /^(`{3,}|~{3,})\s*([A-Za-z0-9_+.-]*)?.*$/;
 const headingPattern = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
@@ -12,12 +15,16 @@ export function parseMarkdown(markdown: string): MarkdownBlock[] {
 // Only newline-terminated lines can establish a block boundary. A partial
 // marker ("-", "1.", "|") can change type as more characters arrive; parsing
 // it as a new block would reveal and then retract the preceding list/table.
-export function parseStreamingMarkdown(markdown: string, settled = false): MarkdownBlock[] {
+export function parseStreamingMarkdown(
+  markdown: string,
+  settled = false,
+): MarkdownBlock[] {
   if (settled) return parseMarkdown(markdown);
   // Hold a trailing CR until we know whether the provider is sending CRLF.
   const normalized = markdown.replace(/\r$/, "").replace(/\r\n?/g, "\n");
   const complete = normalized.slice(0, normalized.lastIndexOf("\n") + 1);
-  const { blocks, lastClosedFence, lastOpenFence } = parseMarkdownWithEnding(complete);
+  const { blocks, lastClosedFence, lastOpenFence } =
+    parseMarkdownWithEnding(complete);
   if (blocks.length === 0) return blocks;
   const last = blocks[blocks.length - 1];
   const separated = !lastOpenFence && /\n[ \t]*\n$/.test(complete);
@@ -32,7 +39,9 @@ export function parseStreamingMarkdown(markdown: string, settled = false): Markd
     // Each item is stable once the next complete item starts. Publish those
     // items now while keeping the final item buffered for continuation lines.
     const items = last.items.slice(0, -1);
-    return items.length ? [...blocks.slice(0, -1), { ...last, items }] : blocks.slice(0, -1);
+    return items.length
+      ? [...blocks.slice(0, -1), { ...last, items }]
+      : blocks.slice(0, -1);
   }
   return blocks.slice(0, -1);
 }
@@ -106,7 +115,10 @@ function parseMarkdownWithEnding(markdown: string): {
         quoteLines.push(lines[index].trimStart().replace(/^>\s?/, ""));
         index++;
       }
-      blocks.push({ type: "blockquote", children: parseMarkdown(quoteLines.join("\n")) });
+      blocks.push({
+        type: "blockquote",
+        children: parseMarkdown(quoteLines.join("\n")),
+      });
       continue;
     }
 
@@ -120,7 +132,11 @@ function parseMarkdownWithEnding(markdown: string): {
 
     const paragraph: string[] = [line.trim()];
     index++;
-    while (index < lines.length && !isBlank(lines[index]) && !isBlockStart(lines, index)) {
+    while (
+      index < lines.length &&
+      !isBlank(lines[index]) &&
+      !isBlockStart(lines, index)
+    ) {
       paragraph.push(lines[index].trim());
       index++;
     }
@@ -130,7 +146,11 @@ function parseMarkdownWithEnding(markdown: string): {
   return { blocks, lastClosedFence, lastOpenFence };
 }
 
-function parseList(lines: string[], startIndex: number, ordered: boolean): { block: MarkdownBlock; next: number } {
+function parseList(
+  lines: string[],
+  startIndex: number,
+  ordered: boolean,
+): { block: MarkdownBlock; next: number } {
   const items: ListItem[] = [];
   const first = lines[startIndex].match(listPattern);
   const start = ordered && first?.[3] ? Number(first[3]) : undefined;
@@ -142,7 +162,11 @@ function parseList(lines: string[], startIndex: number, ordered: boolean): { blo
 
     const item = parseListItem(match[4]);
     index++;
-    while (index < lines.length && /^\s{2,}\S/.test(lines[index]) && !listPattern.test(lines[index])) {
+    while (
+      index < lines.length &&
+      /^\s{2,}\S/.test(lines[index]) &&
+      !listPattern.test(lines[index])
+    ) {
       item.text += "\n" + lines[index].trim();
       index++;
     }
@@ -158,12 +182,19 @@ function parseListItem(raw: string): ListItem {
   return { text: task[2], checked: task[1].toLowerCase() === "x" };
 }
 
-function parseTable(lines: string[], startIndex: number): { block: MarkdownBlock; next: number } {
+function parseTable(
+  lines: string[],
+  startIndex: number,
+): { block: MarkdownBlock; next: number } {
   const header = splitTableRow(lines[startIndex]);
   const rows: string[][] = [];
   let index = startIndex + 2;
 
-  while (index < lines.length && lines[index].includes("|") && !isBlank(lines[index])) {
+  while (
+    index < lines.length &&
+    lines[index].includes("|") &&
+    !isBlank(lines[index])
+  ) {
     rows.push(normalizeRow(splitTableRow(lines[index]), header.length));
     index++;
   }

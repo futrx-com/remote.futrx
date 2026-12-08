@@ -31,7 +31,19 @@ export function AssistantPartList({
   onRespondInteraction?: ChatInteractionResponder;
   streamingPresentation: "blocks" | "tokens";
 }) {
-  return <>{renderAssistantParts(parts, { streaming, hydratedPartIndex, chatId, cwd, onAnswerQuestion, onRespondInteraction, streamingPresentation })}</>;
+  return (
+    <>
+      {renderAssistantParts(parts, {
+        streaming,
+        hydratedPartIndex,
+        chatId,
+        cwd,
+        onAnswerQuestion,
+        onRespondInteraction,
+        streamingPresentation,
+      })}
+    </>
+  );
 }
 
 function renderAssistantParts(
@@ -44,7 +56,7 @@ function renderAssistantParts(
     onAnswerQuestion?: (text: string) => boolean;
     onRespondInteraction?: ChatInteractionResponder;
     streamingPresentation: "blocks" | "tokens";
-  }
+  },
 ): ComponentChildren[] {
   const rendered: ComponentChildren[] = [];
   let toolGroup: ToolPart[] = [];
@@ -59,7 +71,7 @@ function renderAssistantParts(
         startIndex={toolGroupStart}
         chatId={context.chatId}
         onAnswerQuestion={context.onAnswerQuestion}
-      />
+      />,
     );
     toolGroup = [];
   };
@@ -75,7 +87,10 @@ function renderAssistantParts(
 
     if (part.kind === "text") {
       rendered.push(
-        <div key={index} class="codex-prose min-w-0 max-w-full text-[14.5px] leading-[1.7] text-ink-100 [overflow-wrap:anywhere]">
+        <div
+          key={index}
+          class="codex-prose min-w-0 max-w-full text-[14.5px] leading-[1.7] text-ink-100 [overflow-wrap:anywhere]"
+        >
           <StreamingText
             text={part.text}
             hydrated={index === context.hydratedPartIndex}
@@ -84,7 +99,7 @@ function renderAssistantParts(
             chatId={context.chatId}
             cwd={context.cwd}
           />
-        </div>
+        </div>,
       );
       return;
     }
@@ -95,14 +110,18 @@ function renderAssistantParts(
           key={`thinking-${index}`}
           text={part.text}
           active={context.streaming && index === parts.length - 1}
-        />
+        />,
       );
       return;
     }
 
     if (part.kind === "interaction") {
       rendered.push(
-        <InteractionCard key={part.id} part={part} onRespond={context.onRespondInteraction} />
+        <InteractionCard
+          key={part.id}
+          part={part}
+          onRespond={context.onRespondInteraction}
+        />,
       );
       return;
     }
@@ -114,7 +133,7 @@ function renderAssistantParts(
           part={part}
           chatId={context.chatId}
           cwd={context.cwd}
-        />
+        />,
       );
       return;
     }
@@ -124,12 +143,20 @@ function renderAssistantParts(
       // Failures need a persistent transcript status line. An interruption
       // ends the activity indicator without adding another message row.
       if (!showTerminalTurnStatus(part.status)) return;
-      const providerLabel = part.provider ? providerDisplayLabel(part.provider) : "Agent";
+      const providerLabel = part.provider
+        ? providerDisplayLabel(part.provider)
+        : "Agent";
       rendered.push(
-        <div key={`status-${index}`} class="my-2 flex items-center gap-2 text-[11px] text-ink-400">
-          <span class="h-1.5 w-1.5 rounded-full bg-accent-blue" aria-hidden="true" />
+        <div
+          key={`status-${index}`}
+          class="my-2 flex items-center gap-2 text-[11px] text-ink-400"
+        >
+          <span
+            class="h-1.5 w-1.5 rounded-full bg-accent-blue"
+            aria-hidden="true"
+          />
           {providerLabel} turn: {part.status}
-        </div>
+        </div>,
       );
       return;
     }
@@ -148,7 +175,7 @@ function renderAssistantParts(
         isError={part.isError}
         status={part.status}
         onAnswerQuestion={context.onAnswerQuestion}
-      />
+      />,
     );
   });
 

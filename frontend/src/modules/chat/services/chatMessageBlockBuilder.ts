@@ -8,7 +8,10 @@ import { chatInteractionService } from "@/modules/chat/services/chatInteractionS
 import { isTerminalTurnStatus } from "@/modules/chat/services/turnStatus.ts";
 
 type AssistantToolPart = Extract<AssistantMessagePart, { kind: "tool" }>;
-type AssistantInteractionPart = Extract<AssistantMessagePart, { kind: "interaction" }>;
+type AssistantInteractionPart = Extract<
+  AssistantMessagePart,
+  { kind: "interaction" }
+>;
 
 // Folds a chat's event stream into the blocks the transcript renders: user
 // turns, assistant turns built up part by part, and errors. Separate from the
@@ -16,44 +19,68 @@ type AssistantInteractionPart = Extract<AssistantMessagePart, { kind: "interacti
 // new tool state — while paging and merging do not.
 class ChatMessageBlockBuilder {
   fromEvents(events: ChatEvent[]): ChatMessageBlock[] {
-    return events.reduce<ChatMessageBlock[]>((blocks, event) => this.append(blocks, event), []);
+    return events.reduce<ChatMessageBlock[]>(
+      (blocks, event) => this.append(blocks, event),
+      [],
+    );
   }
 
-  private append(blocks: ChatMessageBlock[], event: ChatEvent): ChatMessageBlock[] {
+  private append(
+    blocks: ChatMessageBlock[],
+    event: ChatEvent,
+  ): ChatMessageBlock[] {
     switch (event.type) {
       case "user": {
         const next = this.endTrailingAssistant(blocks);
-        return [...next, {
-          type: "user",
-          text: event.text,
-          t: event.t,
-          ...(event.userEmail ? { userEmail: event.userEmail } : {}),
-        }];
+        return [
+          ...next,
+          {
+            type: "user",
+            text: event.text,
+            t: event.t,
+            ...(event.userEmail ? { userEmail: event.userEmail } : {}),
+          },
+        ];
       }
       case "assistant_text": {
-        const { blocks: next, assistant } = this.ensureTrailingAssistant(blocks, event.t);
+        const { blocks: next, assistant } = this.ensureTrailingAssistant(
+          blocks,
+          event.t,
+        );
         const lastIndex = assistant.parts.length - 1;
         const last = assistant.parts[lastIndex];
         if (last?.kind === "text") {
-          assistant.parts[lastIndex] = { ...last, text: last.text + event.text };
+          assistant.parts[lastIndex] = {
+            ...last,
+            text: last.text + event.text,
+          };
         } else {
           assistant.parts.push({ kind: "text", text: event.text });
         }
         return next;
       }
       case "thinking": {
-        const { blocks: next, assistant } = this.ensureTrailingAssistant(blocks, event.t);
+        const { blocks: next, assistant } = this.ensureTrailingAssistant(
+          blocks,
+          event.t,
+        );
         const lastIndex = assistant.parts.length - 1;
         const last = assistant.parts[lastIndex];
         if (last?.kind === "thinking") {
-          assistant.parts[lastIndex] = { ...last, text: last.text + event.text };
+          assistant.parts[lastIndex] = {
+            ...last,
+            text: last.text + event.text,
+          };
         } else {
           assistant.parts.push({ kind: "thinking", text: event.text });
         }
         return next;
       }
       case "tool_use_start": {
-        const { blocks: next, assistant } = this.ensureTrailingAssistant(blocks, event.t);
+        const { blocks: next, assistant } = this.ensureTrailingAssistant(
+          blocks,
+          event.t,
+        );
         assistant.parts.push({
           kind: "tool",
           id: event.id,
@@ -73,14 +100,18 @@ class ChatMessageBlockBuilder {
           status: "done",
         });
       case "interaction_request": {
-        const { blocks: next, assistant } = this.ensureTrailingAssistant(blocks, event.t);
+        const { blocks: next, assistant } = this.ensureTrailingAssistant(
+          blocks,
+          event.t,
+        );
         assistant.parts.push({
           kind: "interaction",
           id: event.id,
           method: event.name,
           input: event.input ?? {},
           interactionKind: event.status || "provider_request",
-          supportsCancellation: chatInteractionService.supportsApprovalCancellation(event.name),
+          supportsCancellation:
+            chatInteractionService.supportsApprovalCancellation(event.name),
           status: "pending",
         });
         return next;
@@ -97,7 +128,10 @@ class ChatMessageBlockBuilder {
         // native event stays in the transcript log, while child-thread updates
         // provide the user-facing status and report cards.
         if (event.name === "wait") return blocks;
-        const { blocks: next, assistant } = this.ensureTrailingAssistant(blocks, event.t);
+        const { blocks: next, assistant } = this.ensureTrailingAssistant(
+          blocks,
+          event.t,
+        );
         const existing = assistant.parts.findIndex(
           (part) => part.kind === "collaboration" && part.id === event.id,
         );
@@ -113,8 +147,13 @@ class ChatMessageBlockBuilder {
         return next;
       }
       case "turn_status": {
-        const { blocks: next, assistant } = this.ensureTrailingAssistant(blocks, event.t);
-        const existing = assistant.parts.findIndex((part) => part.kind === "turn-status");
+        const { blocks: next, assistant } = this.ensureTrailingAssistant(
+          blocks,
+          event.t,
+        );
+        const existing = assistant.parts.findIndex(
+          (part) => part.kind === "turn-status",
+        );
         const part: AssistantMessagePart = {
           kind: "turn-status",
           status: event.status || "unknown",
@@ -134,15 +173,18 @@ class ChatMessageBlockBuilder {
       case "provider_event":
         return blocks;
       case "complete":
-        return this.endTrailingAssistant(this.updateTrailingTurnStatus(
-          blocks,
-          event.status || "completed",
-          event.provider,
-        ));
+        return this.endTrailingAssistant(
+          this.updateTrailingTurnStatus(
+            blocks,
+            event.status || "completed",
+            event.provider,
+          ),
+        );
       case "error": {
-        const withStatus = event.status === "failed"
-          ? this.updateTrailingTurnStatus(blocks, "failed", event.provider)
-          : blocks;
+        const withStatus =
+          event.status === "failed"
+            ? this.updateTrailingTurnStatus(blocks, "failed", event.provider)
+            : blocks;
         const next = this.endTrailingAssistant(withStatus, "failed");
         return [...next, { type: "error", message: event.message, t: event.t }];
       }
@@ -174,13 +216,16 @@ class ChatMessageBlockBuilder {
 
   private ensureTrailingAssistant(
     blocks: ChatMessageBlock[],
-    timestamp: number
+    timestamp: number,
   ): { blocks: ChatMessageBlock[]; assistant: AssistantMessageBlock } {
     const lastIndex = blocks.length - 1;
     const last = blocks[lastIndex];
     if (last?.type === "assistant" && !last.isComplete) {
       const next = blocks.slice();
-      const assistant: AssistantMessageBlock = { ...last, parts: last.parts.slice() };
+      const assistant: AssistantMessageBlock = {
+        ...last,
+        parts: last.parts.slice(),
+      };
       next[lastIndex] = assistant;
       return { blocks: next, assistant };
     }
@@ -197,13 +242,15 @@ class ChatMessageBlockBuilder {
   private updateTrailingTool(
     blocks: ChatMessageBlock[],
     id: string,
-    patch: Partial<AssistantToolPart>
+    patch: Partial<AssistantToolPart>,
   ): ChatMessageBlock[] {
     const lastIndex = blocks.length - 1;
     const last = blocks[lastIndex];
     if (!last || last.type !== "assistant") return blocks;
 
-    const partIndex = last.parts.findIndex((part) => part.kind === "tool" && part.id === id);
+    const partIndex = last.parts.findIndex(
+      (part) => part.kind === "tool" && part.id === id,
+    );
     if (partIndex < 0) return blocks;
     const part = last.parts[partIndex];
     if (part.kind !== "tool") return blocks;
@@ -246,7 +293,9 @@ class ChatMessageBlockBuilder {
     const lastIndex = blocks.length - 1;
     const last = blocks[lastIndex];
     if (!last || last.type !== "assistant") return blocks;
-    const partIndex = last.parts.findIndex((part) => part.kind === "turn-status");
+    const partIndex = last.parts.findIndex(
+      (part) => part.kind === "turn-status",
+    );
     if (partIndex < 0) return blocks;
     const part = last.parts[partIndex];
     if (part.kind !== "turn-status") return blocks;

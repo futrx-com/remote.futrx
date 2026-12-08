@@ -8,8 +8,18 @@ class ChatBrowserState {
     let latest = "";
     for (const block of blocks) {
       for (const text of this.blockTexts(block)) {
-        for (const candidate of projectPreviewUrlService.findInText(text, PUBLIC_HOSTNAME)) {
-          if (projectPreviewUrlService.belongsToProject(candidate, projectSlug, PUBLIC_HOSTNAME)) latest = candidate;
+        for (const candidate of projectPreviewUrlService.findInText(
+          text,
+          PUBLIC_HOSTNAME,
+        )) {
+          if (
+            projectPreviewUrlService.belongsToProject(
+              candidate,
+              projectSlug,
+              PUBLIC_HOSTNAME,
+            )
+          )
+            latest = candidate;
         }
       }
     }
@@ -22,18 +32,22 @@ class ChatBrowserState {
     lines.push(`Selector: ${capture.selector || ""}`);
     lines.push(`Tag: ${capture.tag || ""}`);
     if (capture.id) lines.push(`ID: ${capture.id}`);
-    if (capture.classes?.length) lines.push(`Classes: ${capture.classes.join(" ")}`);
+    if (capture.classes?.length)
+      lines.push(`Classes: ${capture.classes.join(" ")}`);
     if (capture.role) lines.push(`Role: ${capture.role}`);
     if (capture.ariaLabel) lines.push(`ARIA label: ${capture.ariaLabel}`);
     if (capture.rect) {
       lines.push(
-        `Box: x=${capture.rect.x} y=${capture.rect.y} w=${capture.rect.width} h=${capture.rect.height}`
+        `Box: x=${capture.rect.x} y=${capture.rect.y} w=${capture.rect.width} h=${capture.rect.height}`,
       );
     }
     if (capture.viewport) {
-      lines.push(`Viewport: ${capture.viewport.width}x${capture.viewport.height}`);
+      lines.push(
+        `Viewport: ${capture.viewport.width}x${capture.viewport.height}`,
+      );
     }
-    if (capture.parents?.length) lines.push(`Parents: ${capture.parents.join(" > ")}`);
+    if (capture.parents?.length)
+      lines.push(`Parents: ${capture.parents.join(" > ")}`);
     if (capture.styles && Object.keys(capture.styles).length) {
       lines.push("Styles:");
       for (const [key, value] of Object.entries(capture.styles)) {
@@ -54,7 +68,12 @@ class ChatBrowserState {
       if (part.kind === "tool") return part.output ? [part.output] : [];
       if (part.kind === "collaboration") {
         return Object.values(part.data.agentsStates ?? {}).flatMap((state) => {
-          if (typeof state !== "object" || state === null || !("message" in state)) return [];
+          if (
+            typeof state !== "object" ||
+            state === null ||
+            !("message" in state)
+          )
+            return [];
           return typeof state.message === "string" ? [state.message] : [];
         });
       }

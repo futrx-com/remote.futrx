@@ -20,7 +20,11 @@ export function createChatInput(
   const chat = projectId ? settings.projectChat : settings.chat;
   return {
     provider: chat.provider,
-    accountId: resolveRememberedAccountId(authProviders, chat.provider, chat.accountId),
+    accountId: resolveRememberedAccountId(
+      authProviders,
+      chat.provider,
+      chat.accountId,
+    ),
     model: chat.model,
     mode: chat.mode,
     reasoningEffort: chat.reasoningEffort,

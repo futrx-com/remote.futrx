@@ -5,9 +5,15 @@ import type {
   AppInstance,
   AppScope,
 } from "@/modules/applications/models/application.ts";
-import type { FileOpenRequest, FileOpenResult } from "@/core/models/workspaceFiles.ts";
+import type {
+  FileOpenRequest,
+  FileOpenResult,
+} from "@/core/models/workspaceFiles.ts";
 
-import type { ExtensionEventHandler, ExtensionEventName } from "@/core/models/extensionEvents.ts";
+import type {
+  ExtensionEventHandler,
+  ExtensionEventName,
+} from "@/core/models/extensionEvents.ts";
 
 export interface ExtensionSlotCatalog {
   sidebarHeaderActions: "sidebar.header.actions";
@@ -117,7 +123,10 @@ export interface ExtensionDrawerOptions {
    * the body then stays mounted while the pane is closed, and the returned
    * cleanup runs when the chat changes or the drawer is removed.
    */
-  mount: (body: HTMLElement, context: ExtensionDrawerContext) => void | (() => void);
+  mount: (
+    body: HTMLElement,
+    context: ExtensionDrawerContext,
+  ) => void | (() => void);
 }
 
 export interface ExtensionDrawerContribution {
@@ -146,7 +155,10 @@ export interface ExtensionRegistry {
     applicationId: string,
     options: ExtensionDrawerOptions,
   ) => () => void;
-  setVisibility: (applicationId: string, visibility: ExtensionVisibility) => void;
+  setVisibility: (
+    applicationId: string,
+    visibility: ExtensionVisibility,
+  ) => void;
   removeApplication: (applicationId: string) => void;
 }
 
@@ -289,7 +301,9 @@ export interface ExtensionApi {
     open: (request: FileOpenRequest & { chatId: string }) => FileOpenResult;
     /** The editor URL `open` would use for the file, or null. */
     editorUrl: (request: FileOpenRequest & { chatId: string }) => string | null;
-    registerOpener: (open: (request: FileOpenRequest) => string | null) => () => void;
+    registerOpener: (
+      open: (request: FileOpenRequest) => string | null,
+    ) => () => void;
   };
   backend: ExtensionBackendApi;
   log: (...args: unknown[]) => void;

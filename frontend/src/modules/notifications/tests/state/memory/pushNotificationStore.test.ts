@@ -33,14 +33,18 @@ test("connect registers first and routes notification taps to the supplied opene
   resetStore();
   const sequence: string[] = [];
   let callbacks: PushCallbacks | undefined;
-  const register = vi.spyOn(pushServiceWorkerApi, "register").mockImplementation(async () => {
-    sequence.push("register");
-    return null;
-  });
-  const connect = vi.spyOn(pushServiceWorkerApi, "connect").mockImplementation((nextCallbacks: PushCallbacks) => {
-    sequence.push("connect");
-    callbacks = nextCallbacks;
-  });
+  const register = vi
+    .spyOn(pushServiceWorkerApi, "register")
+    .mockImplementation(async () => {
+      sequence.push("register");
+      return null;
+    });
+  const connect = vi
+    .spyOn(pushServiceWorkerApi, "connect")
+    .mockImplementation((nextCallbacks: PushCallbacks) => {
+      sequence.push("connect");
+      callbacks = nextCallbacks;
+    });
   const opened: Array<string | null> = [];
 
   pushNotificationStore.getState().connect((chatId) => opened.push(chatId));
@@ -58,7 +62,10 @@ test("reports the visible chat only while the page is visible and focused", () =
   resetStore();
   let visibilityState: DocumentVisibilityState = "visible";
   let focused = true;
-  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const previousDocument = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "document",
+  );
   Object.defineProperty(globalThis, "document", {
     configurable: true,
     value: {
@@ -77,10 +84,14 @@ test("reports the visible chat only while the page is visible and focused", () =
   });
 
   let callbacks: PushCallbacks | undefined;
-  vi.spyOn(pushServiceWorkerApi, "register").mockImplementation(async () => null);
-  vi.spyOn(pushServiceWorkerApi, "connect").mockImplementation((nextCallbacks: PushCallbacks) => {
-    callbacks = nextCallbacks;
-  });
+  vi.spyOn(pushServiceWorkerApi, "register").mockImplementation(
+    async () => null,
+  );
+  vi.spyOn(pushServiceWorkerApi, "connect").mockImplementation(
+    (nextCallbacks: PushCallbacks) => {
+      callbacks = nextCallbacks;
+    },
+  );
 
   pushNotificationStore.getState().setVisibleChat("chat-1");
   pushNotificationStore.getState().connect(() => {});

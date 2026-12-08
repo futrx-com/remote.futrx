@@ -1,4 +1,7 @@
-import type { SelfUpdateProgress, SelfUpdateRun } from "@/modules/server/models/selfUpdate.ts";
+import type {
+  SelfUpdateProgress,
+  SelfUpdateRun,
+} from "@/modules/server/models/selfUpdate.ts";
 import { AlertCircle, Loader, RotateCcw } from "@/core/ui/icons.tsx";
 import { formatUpdateTime } from "@/core/utils/dateTime.ts";
 import { formatUpdateRelativeTime } from "@/core/utils/relativeTime.ts";
@@ -30,20 +33,26 @@ export function UpdateRunCard({
         )}
         {run.state === "succeeded" && (
           <div class="text-[13.5px] font-semibold text-accent-green">
-            {run.updateKind === "application" ? "Deployed" : "Updated to"} {run.target}
+            {run.updateKind === "application" ? "Deployed" : "Updated to"}{" "}
+            {run.target}
           </div>
         )}
         {run.state === "failed" && (
           <div class="flex items-center gap-2 text-[13.5px] font-semibold text-accent-red">
             <AlertCircle class="w-4 h-4 flex-none" />
-            {run.updateKind === "application" ? "Deployment of" : "Update to"} {run.target} failed
+            {run.updateKind === "application"
+              ? "Deployment of"
+              : "Update to"}{" "}
+            {run.target} failed
             {typeof run.exitCode === "number" ? ` (exit ${run.exitCode})` : ""}
           </div>
         )}
         <div class="text-[12px] text-ink-300 mt-0.5">
           Started {formatUpdateTime(run.startedAt)}
           {run.startedBy ? ` by ${run.startedBy}` : ""}
-          {run.finishedAt ? ` · finished ${formatUpdateTime(run.finishedAt)}` : ""}
+          {run.finishedAt
+            ? ` · finished ${formatUpdateTime(run.finishedAt)}`
+            : ""}
         </div>
         {run.state === "running" && restarting && (
           <div class="mt-2 text-[12px] text-accent-yellow">
@@ -57,8 +66,15 @@ export function UpdateRunCard({
         )}
         {setupFailures.length > 0 && (
           <div class="mt-2 text-[12px] text-accent-yellow" role="status">
-            {setupFailures.length} {plural(setupFailures.length, "project reported a setup failure", "projects reported setup failures")}: {setupFailures.join(", ")}.
-            {" "}Automatic repair is attempted after the update. Check each project's settings or Automatic setup repair chat for its current result.
+            {setupFailures.length}{" "}
+            {plural(
+              setupFailures.length,
+              "project reported a setup failure",
+              "projects reported setup failures",
+            )}
+            : {setupFailures.join(", ")}. Automatic repair is attempted after
+            the update. Check each project's settings or Automatic setup repair
+            chat for its current result.
           </div>
         )}
         {run.state === "failed" && onRetry && (
@@ -68,7 +84,9 @@ export function UpdateRunCard({
             disabled={applying}
             class="btn btn-primary btn-sm mt-2.5 font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
           >
-            <RotateCcw class={`w-3.5 h-3.5 ${applying ? "animate-spin" : ""}`} />
+            <RotateCcw
+              class={`w-3.5 h-3.5 ${applying ? "animate-spin" : ""}`}
+            />
             {applying
               ? run.updateKind === "application"
                 ? `Retrying deploy of ${run.target}…`
@@ -83,7 +101,9 @@ export function UpdateRunCard({
         <div class="bg-inset">
           <div class="px-4 pt-2.5 text-[10.5px] text-ink-400">
             Installer log
-            {run.logUpdatedAt ? ` · updated ${formatUpdateRelativeTime(run.logUpdatedAt)}` : ""}
+            {run.logUpdatedAt
+              ? ` · updated ${formatUpdateRelativeTime(run.logUpdatedAt)}`
+              : ""}
           </div>
           <pre class="m-0 px-4 pb-3 pt-1.5 text-[11px] leading-snug font-mono text-ink-200 max-h-72 overflow-auto whitespace-pre-wrap">
             {run.log}
@@ -109,7 +129,8 @@ function UpdateProgress({ progress }: { progress: SelfUpdateProgress }) {
       </div>
       {progress.currentItem && (
         <div class="mt-1 text-[11.5px] text-ink-300">
-          Current workspace: <span class="font-mono text-ink-200">{progress.currentItem}</span>
+          Current workspace:{" "}
+          <span class="font-mono text-ink-200">{progress.currentItem}</span>
         </div>
       )}
       {progress.total != null && progress.total > 0 && (

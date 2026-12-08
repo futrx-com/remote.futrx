@@ -33,7 +33,12 @@ export type AssistantMessagePart =
       data: Record<string, unknown>;
       status: string;
     }
-  | { kind: "turn-status"; status: string; data?: Record<string, unknown>; provider?: ChatProvider };
+  | {
+      kind: "turn-status";
+      status: string;
+      data?: Record<string, unknown>;
+      provider?: ChatProvider;
+    };
 
 export type AssistantMessageBlock = {
   type: "assistant";

@@ -7,7 +7,13 @@ test("folding preserves length so highlight spans stay aligned", () => {
   assert.equal(foldText("Café"), "cafe");
   // Scripts with their own casing, marks, or none of either keep their length,
   // including the locale cases where lowercasing alone would not.
-  for (const sample of ["İstanbul", "مُحَمَّد", "Привет ЖУРНАЛ", "工作区 · 検索", "🚀 ship"]) {
+  for (const sample of [
+    "İstanbul",
+    "مُحَمَّد",
+    "Привет ЖУРНАЛ",
+    "工作区 · 検索",
+    "🚀 ship",
+  ]) {
     assert.equal(foldText(sample).length, sample.length, sample);
   }
 });

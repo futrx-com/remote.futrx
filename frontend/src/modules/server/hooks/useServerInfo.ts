@@ -33,7 +33,10 @@ export function useServerInfo(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     void refresh();
-    const interval = window.setInterval(() => void refresh(), SERVER_INFO_REFRESH_INTERVAL_MS);
+    const interval = window.setInterval(
+      () => void refresh(),
+      SERVER_INFO_REFRESH_INTERVAL_MS,
+    );
     return () => window.clearInterval(interval);
   }, [enabled, refresh]);
 

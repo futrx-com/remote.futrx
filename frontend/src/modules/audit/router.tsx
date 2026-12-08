@@ -3,7 +3,11 @@ import type { ModuleRouter } from "@/core/models/routes.ts";
 import type { SettingsTab } from "@/core/models/routes.ts";
 import { Activity } from "@/core/ui/icons.tsx";
 
-const AuditSettingsPage = lazy(() => import("@/modules/audit/ui/pages/AuditSettingsPage.tsx").then((m) => m.AuditSettingsPage));
+const AuditSettingsPage = lazy(() =>
+  import("@/modules/audit/ui/pages/AuditSettingsPage.tsx").then(
+    (m) => m.AuditSettingsPage,
+  ),
+);
 
 /** What the audit module mounts in the app; combined in app/router.tsx. */
 export const auditRouter: ModuleRouter<SettingsTab> = {

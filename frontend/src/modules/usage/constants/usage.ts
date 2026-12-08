@@ -12,7 +12,10 @@ export const USAGE_RANGE_SPAN_DAYS = { "7d": 7, "30d": 30 } as const;
 export const USAGE_DEFAULT_RANGE_PRESET = "30d";
 
 /** The windows the Usage page offers, in the order it lists them. */
-export const USAGE_RANGE_PRESETS: Array<{ id: UsageRangePreset; label: string }> = [
+export const USAGE_RANGE_PRESETS: Array<{
+  id: UsageRangePreset;
+  label: string;
+}> = [
   { id: "7d", label: `${USAGE_RANGE_SPAN_DAYS["7d"]} days` },
   { id: "30d", label: `${USAGE_RANGE_SPAN_DAYS["30d"]} days` },
   { id: "month", label: "This month" },

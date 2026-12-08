@@ -4,21 +4,35 @@ import { agentQuotaApi } from "@/modules/usage/transport/http/agentQuotaApi.ts";
 
 test("quota requests bypass caches, carry cancellation, and preserve order, accounts and zero", async () => {
   const originalFetch = globalThis.fetch;
-  onTestFinished(() => { globalThis.fetch = originalFetch; });
+  onTestFinished(() => {
+    globalThis.fetch = originalFetch;
+  });
   const controller = new AbortController();
   globalThis.fetch = async (input, init) => {
     assert.equal(input, "/api/agent-quota");
     assert.equal(init?.method, "GET");
     assert.equal(init?.cache, "no-store");
     assert.equal(init?.signal, controller.signal);
-    return Response.json({ accounts: [
-      { provider: "codex", accountId: "work", session: { usedPercent: 0, measuredAt: 1000 } },
-      { provider: "claude", weekly: { status: "allowed", measuredAt: 2000 } },
-    ] });
+    return Response.json({
+      accounts: [
+        {
+          provider: "codex",
+          accountId: "work",
+          session: { usedPercent: 0, measuredAt: 1000 },
+        },
+        { provider: "claude", weekly: { status: "allowed", measuredAt: 2000 } },
+      ],
+    });
   };
 
   const quotas = await agentQuotaApi.list(controller.signal);
-  assert.deepEqual(quotas.map((quota) => [quota.provider, quota.accountId]), [["codex", "work"], ["claude", ""]]);
+  assert.deepEqual(
+    quotas.map((quota) => [quota.provider, quota.accountId]),
+    [
+      ["codex", "work"],
+      ["claude", ""],
+    ],
+  );
   assert.equal(quotas[0].session?.usedPercent, 0);
   assert.equal(quotas[0].session?.window, "session");
   assert.equal(quotas[1].weekly?.usedPercent, undefined);
@@ -27,20 +41,38 @@ test("quota requests bypass caches, carry cancellation, and preserve order, acco
 
 test("a failed live read reaches the page with the account it belongs to", async () => {
   const originalFetch = globalThis.fetch;
-  onTestFinished(() => { globalThis.fetch = originalFetch; });
-  globalThis.fetch = async () => Response.json({ accounts: [
-    { provider: "claude", accountId: "work", error: " sign-in expired " },
-    { provider: "claude", accountId: "home", error: 42, session: { usedPercent: 10, measuredAt: 1000 } },
-  ] });
+  onTestFinished(() => {
+    globalThis.fetch = originalFetch;
+  });
+  globalThis.fetch = async () =>
+    Response.json({
+      accounts: [
+        { provider: "claude", accountId: "work", error: " sign-in expired " },
+        {
+          provider: "claude",
+          accountId: "home",
+          error: 42,
+          session: { usedPercent: 10, measuredAt: 1000 },
+        },
+      ],
+    });
 
   const [failed, readable] = await agentQuotaApi.list();
-  assert.deepEqual([failed.accountId, failed.error, failed.session], ["work", "sign-in expired", undefined]);
-  assert.deepEqual([readable.accountId, readable.error, readable.session?.usedPercent], ["home", undefined, 10]);
+  assert.deepEqual(
+    [failed.accountId, failed.error, failed.session],
+    ["work", "sign-in expired", undefined],
+  );
+  assert.deepEqual(
+    [readable.accountId, readable.error, readable.session?.usedPercent],
+    ["home", undefined, 10],
+  );
 });
 
 test("missing optional quota lists remain valid empty snapshots", async () => {
   const originalFetch = globalThis.fetch;
-  onTestFinished(() => { globalThis.fetch = originalFetch; });
+  onTestFinished(() => {
+    globalThis.fetch = originalFetch;
+  });
   for (const body of [{}, { accounts: null }, { accounts: [] }]) {
     globalThis.fetch = async () => Response.json(body);
     assert.deepEqual(await agentQuotaApi.list(), []);
@@ -49,10 +81,15 @@ test("missing optional quota lists remain valid empty snapshots", async () => {
 
 test("unsuccessful and malformed responses reject instead of erasing a good snapshot", async () => {
   const originalFetch = globalThis.fetch;
-  onTestFinished(() => { globalThis.fetch = originalFetch; });
+  onTestFinished(() => {
+    globalThis.fetch = originalFetch;
+  });
   for (const status of [401, 403, 500, 503]) {
     globalThis.fetch = async () => new Response("unavailable", { status });
-    await assert.rejects(agentQuotaApi.list(), /Failed to load subscription quota/);
+    await assert.rejects(
+      agentQuotaApi.list(),
+      /Failed to load subscription quota/,
+    );
   }
   for (const body of [
     null,
@@ -78,12 +115,24 @@ test("unsuccessful and malformed responses reject instead of erasing a good snap
 
 test("optional malformed reading fields cannot become a false zero or fresh timestamp", async () => {
   const originalFetch = globalThis.fetch;
-  onTestFinished(() => { globalThis.fetch = originalFetch; });
-  globalThis.fetch = async () => Response.json({ accounts: [{
-    provider: "claude",
-    accountId: null,
-    session: { usedPercent: "0", measuredAt: "2000", resetsAt: -1, status: {} },
-  }] });
+  onTestFinished(() => {
+    globalThis.fetch = originalFetch;
+  });
+  globalThis.fetch = async () =>
+    Response.json({
+      accounts: [
+        {
+          provider: "claude",
+          accountId: null,
+          session: {
+            usedPercent: "0",
+            measuredAt: "2000",
+            resetsAt: -1,
+            status: {},
+          },
+        },
+      ],
+    });
 
   const [quota] = await agentQuotaApi.list();
   assert.equal(quota.accountId, "");

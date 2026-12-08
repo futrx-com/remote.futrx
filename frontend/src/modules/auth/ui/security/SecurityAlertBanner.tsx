@@ -15,10 +15,12 @@ export function SecurityAlertBanner({
       <AlertCircle class="w-4 h-4 text-accent-yellow flex-none mt-0.5" />
       <div class="flex-1 min-w-0">
         <div class="text-[13px] font-medium text-ink-50">
-          A recent sign-in used a recovery code instead of your authenticator app.
+          A recent sign-in used a recovery code instead of your authenticator
+          app.
         </div>
         <div class="text-[12px] text-ink-300 mt-1">
-          {new Date(alert.occurredAt * 1000).toLocaleString()} · {alert.ip || "unknown IP"}
+          {new Date(alert.occurredAt * 1000).toLocaleString()} ·{" "}
+          {alert.ip || "unknown IP"}
         </div>
       </div>
       <button

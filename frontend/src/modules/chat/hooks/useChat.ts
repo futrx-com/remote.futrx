@@ -12,7 +12,10 @@ import type {
   PromptOutcome,
 } from "@/modules/chat/models/chat.ts";
 import { chatEventStateProjector } from "@/modules/chat/services/chatEventStateProjector.ts";
-import type { ChatMessageBlock, HydratedTextPart } from "@/modules/chat/models/chatMessage.ts";
+import type {
+  ChatMessageBlock,
+  HydratedTextPart,
+} from "@/modules/chat/models/chatMessage.ts";
 import { isTerminalTurnStatus } from "@/modules/chat/services/turnStatus.ts";
 import { stopRunningChat } from "@/modules/chat/services/stopRunningChat.ts";
 import { useChatTranscriptWindow } from "@/modules/chat/hooks/useChatTranscriptWindow.ts";
@@ -54,7 +57,7 @@ interface UseChatResult {
 export function useChat(chatId: string): UseChatResult {
   const [meta, setMeta] = useState<ChatMeta | null>(null);
   const [renderState, setRenderState] = useState<ChatRenderState>(() =>
-    chatEventStateProjector.empty()
+    chatEventStateProjector.empty(),
   );
   const [status, setStatus] = useState<ChatStatus>("loading");
   const [locallyStartedTurn, setLocallyStartedTurn] = useState(false);
@@ -63,7 +66,9 @@ export function useChat(chatId: string): UseChatResult {
   // True once this connection has received its sync event. Until then the run
   // state is unknown (the HTTP snapshot may be stale), so sends are held.
   const [synced, setSynced] = useState(false);
-  const [promptOutcome, setPromptOutcome] = useState<PromptOutcome | null>(null);
+  const [promptOutcome, setPromptOutcome] = useState<PromptOutcome | null>(
+    null,
+  );
   const [historyReadyForStream, setHistoryReadyForStream] = useState(false);
   const streamRef = useRef<ChatStream | null>(null);
   const pendingEventsRef = useRef<ChatEvent[]>([]);
@@ -111,24 +116,38 @@ export function useChat(chatId: string): UseChatResult {
     pendingEventsRef.current = [];
     lastSeqRef.current = Math.max(
       lastSeqRef.current,
-      chatEventStateProjector.latestSequence(events)
+      chatEventStateProjector.latestSequence(events),
     );
     if (!bufferLiveEvents(events)) {
-      setRenderState((current) => chatEventStateProjector.append(current, events));
+      setRenderState((current) =>
+        chatEventStateProjector.append(current, events),
+      );
     }
-    setStatus((current) => chatEventStateProjector.statusAfter(events[events.length - 1], current));
-    if (events.some((event) => event.type === "user" || event.type === "complete" || event.type === "error"
-      || (event.type === "turn_status" && isTerminalTurnStatus(event.status)))) {
+    setStatus((current) =>
+      chatEventStateProjector.statusAfter(events[events.length - 1], current),
+    );
+    if (
+      events.some(
+        (event) =>
+          event.type === "user" ||
+          event.type === "complete" ||
+          event.type === "error" ||
+          (event.type === "turn_status" && isTerminalTurnStatus(event.status)),
+      )
+    ) {
       setLocallyStartedTurn(false);
     }
   }, [bufferLiveEvents]);
 
-  const enqueueEvent = useCallback((event: ChatEvent) => {
-    pendingEventsRef.current.push(event);
-    if (pendingFrameRef.current === null) {
-      pendingFrameRef.current = requestAnimationFrame(flushPendingEvents);
-    }
-  }, [flushPendingEvents]);
+  const enqueueEvent = useCallback(
+    (event: ChatEvent) => {
+      pendingEventsRef.current.push(event);
+      if (pendingFrameRef.current === null) {
+        pendingFrameRef.current = requestAnimationFrame(flushPendingEvents);
+      }
+    },
+    [flushPendingEvents],
+  );
 
   // Load metadata when chat id changes.
   useEffect(() => {
@@ -157,14 +176,19 @@ export function useChat(chatId: string): UseChatResult {
         if (cancelled) return;
         lastSeqRef.current = Math.max(
           page.lastSeq,
-          chatEventStateProjector.latestSequence(page.events)
+          chatEventStateProjector.latestSequence(page.events),
         );
-        const initialState = chatEventStateProjector.fromEvents(page.events, page);
+        const initialState = chatEventStateProjector.fromEvents(
+          page.events,
+          page,
+        );
         const tail = initialState.blocks.at(-1);
-        const partIndex = tail?.type === "assistant" ? tail.parts.length - 1 : -1;
-        hydratedTextPartRef.current = tail?.type === "assistant" && tail.parts[partIndex]?.kind === "text"
-          ? { assistantT: tail.t, partIndex }
-          : null;
+        const partIndex =
+          tail?.type === "assistant" ? tail.parts.length - 1 : -1;
+        hydratedTextPartRef.current =
+          tail?.type === "assistant" && tail.parts[partIndex]?.kind === "text"
+            ? { assistantT: tail.t, partIndex }
+            : null;
         setRenderState(initialState);
         setHistoryReadyForStream(true);
         setMeta(m);
@@ -180,7 +204,9 @@ export function useChat(chatId: string): UseChatResult {
       }
     })();
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [chatId]);
 
   // Open WS after the first transcript page establishes the latest sequence.
@@ -200,20 +226,37 @@ export function useChat(chatId: string): UseChatResult {
       clearPendingEvents();
       setSynced(false);
       try {
-        const page = await chatService.fetchTranscript(streamChatId, { limit: CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT });
-        if (streamRef.current !== stream || generation !== historyGenerationRef.current) return;
-        const suffix = eventsDuringRefresh.filter((event) => !event.seq || event.seq > page.lastSeq);
-        lastSeqRef.current = Math.max(page.lastSeq, chatEventStateProjector.latestSequence(suffix));
+        const page = await chatService.fetchTranscript(streamChatId, {
+          limit: CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT,
+        });
+        if (
+          streamRef.current !== stream ||
+          generation !== historyGenerationRef.current
+        )
+          return;
+        const suffix = eventsDuringRefresh.filter(
+          (event) => !event.seq || event.seq > page.lastSeq,
+        );
+        lastSeqRef.current = Math.max(
+          page.lastSeq,
+          chatEventStateProjector.latestSequence(suffix),
+        );
         // A reload always shows the latest messages, leaving any window.
         resetWindow();
-        setRenderState(chatEventStateProjector.append(chatEventStateProjector.fromEvents(page.events, page), suffix));
+        setRenderState(
+          chatEventStateProjector.append(
+            chatEventStateProjector.fromEvents(page.events, page),
+            suffix,
+          ),
+        );
         hydratedTextPartRef.current = null;
         historyNeedsRefreshRef.current = false;
         setSynced(true);
       } catch (error) {
         if (streamRef.current === stream) setError((error as Error).message);
       } finally {
-        if (generation === historyGenerationRef.current) refreshingHistory = false;
+        if (generation === historyGenerationRef.current)
+          refreshingHistory = false;
       }
     };
 
@@ -237,7 +280,11 @@ export function useChat(chatId: string): UseChatResult {
             return;
           }
           if (event.type === "sync") {
-            if (historyNeedsRefreshRef.current || (event.historyVersion && event.historyVersion !== historyVersionRef.current)) {
+            if (
+              historyNeedsRefreshRef.current ||
+              (event.historyVersion &&
+                event.historyVersion !== historyVersionRef.current)
+            ) {
               historyVersionRef.current = event.historyVersion ?? null;
               void refreshHistory();
             } else if (!refreshingHistory) setSynced(true);
@@ -247,16 +294,21 @@ export function useChat(chatId: string): UseChatResult {
           }
           if (
             event.type === "system" &&
-            (event.subtype === "prompt_accepted" || event.subtype === "prompt_rejected")
+            (event.subtype === "prompt_accepted" ||
+              event.subtype === "prompt_rejected")
           ) {
             // Transient per-connection ack for a tracked prompt. Routed to the
             // queue instead of the projector: it is not transcript content and
             // must not influence the streaming status.
             const clientId = event.data?.clientId;
             if (typeof clientId === "string" && clientId) {
-              setPromptOutcome({ clientId, accepted: event.subtype === "prompt_accepted" });
+              setPromptOutcome({
+                clientId,
+                accepted: event.subtype === "prompt_accepted",
+              });
             }
-            if (event.subtype === "prompt_rejected") setLocallyStartedTurn(false);
+            if (event.subtype === "prompt_rejected")
+              setLocallyStartedTurn(false);
             return;
           }
           if (refreshingHistory) eventsDuringRefresh.push(event);
@@ -267,7 +319,7 @@ export function useChat(chatId: string): UseChatResult {
           setWsReady(false);
           setSynced(false);
         },
-      }
+      },
     );
     streamRef.current = stream;
 
@@ -282,17 +334,20 @@ export function useChat(chatId: string): UseChatResult {
     };
   }, [meta?.id, chatId, historyReadyForStream, resetOlderLoad, resetWindow]);
 
-  const sendPrompt = useCallback((text: string, clientId?: string) => {
-    const stream = streamRef.current;
-    if (!wsReady || !synced || !stream?.isOpen) return false;
-    if (status !== "ready") return false;
-    setStatus("streaming");
-    setLocallyStartedTurn(true);
-    // A prompt belongs after the latest messages, not a window of old ones.
-    if (isDetached()) void reloadHistoryRef.current?.();
-    stream.sendPrompt(text, clientId);
-    return true;
-  }, [status, wsReady, synced, isDetached]);
+  const sendPrompt = useCallback(
+    (text: string, clientId?: string) => {
+      const stream = streamRef.current;
+      if (!wsReady || !synced || !stream?.isOpen) return false;
+      if (status !== "ready") return false;
+      setStatus("streaming");
+      setLocallyStartedTurn(true);
+      // A prompt belongs after the latest messages, not a window of old ones.
+      if (isDetached()) void reloadHistoryRef.current?.();
+      stream.sendPrompt(text, clientId);
+      return true;
+    },
+    [status, wsReady, synced, isDetached],
+  );
 
   const cancel = useCallback(() => {
     const stream = streamRef.current;
@@ -301,49 +356,64 @@ export function useChat(chatId: string): UseChatResult {
 
   // WebSocket cancellation is only a request: the backend keeps its run lock
   // until the provider exits. Rewind must wait for that authoritative state.
-  const stopActiveRun = useCallback(() => stopRunningChat({
-    isRunning: async () => (await chatService.fetch(chatId)).running === true,
-    sendCancel: () => streamRef.current?.cancel() ?? false,
-  }), [chatId]);
+  const stopActiveRun = useCallback(
+    () =>
+      stopRunningChat({
+        isRunning: async () =>
+          (await chatService.fetch(chatId)).running === true,
+        sendCancel: () => streamRef.current?.cancel() ?? false,
+      }),
+    [chatId],
+  );
 
-  const respondInteraction = useCallback<ChatInteractionResponder>((interactionId, method, intent) => {
-    const stream = streamRef.current;
-    if (!wsReady || !synced || !stream?.isOpen || status !== "streaming") return false;
-    return stream.respondInteraction(interactionId, method, intent);
-  }, [status, wsReady, synced]);
+  const respondInteraction = useCallback<ChatInteractionResponder>(
+    (interactionId, method, intent) => {
+      const stream = streamRef.current;
+      if (!wsReady || !synced || !stream?.isOpen || status !== "streaming")
+        return false;
+      return stream.respondInteraction(interactionId, method, intent);
+    },
+    [status, wsReady, synced],
+  );
 
-  const rewind = useCallback(async (rewindBeforeTimestamp: number) => {
-    historyGenerationRef.current++;
-    historyNeedsRefreshRef.current = true;
-    setSynced(false);
-    try {
-      const res = await chatService.rewind(chatId, rewindBeforeTimestamp);
-      // The broadcast may already have refreshed this tab. Read the current
-      // branch again rather than applying a potentially older HTTP snapshot.
-      await reloadHistoryRef.current?.();
-      setLocallyStartedTurn(false);
-      return res;
-    } catch (error) {
-      await reloadHistoryRef.current?.();
-      throw error;
-    }
-  }, [chatId]);
+  const rewind = useCallback(
+    async (rewindBeforeTimestamp: number) => {
+      historyGenerationRef.current++;
+      historyNeedsRefreshRef.current = true;
+      setSynced(false);
+      try {
+        const res = await chatService.rewind(chatId, rewindBeforeTimestamp);
+        // The broadcast may already have refreshed this tab. Read the current
+        // branch again rather than applying a potentially older HTTP snapshot.
+        await reloadHistoryRef.current?.();
+        setLocallyStartedTurn(false);
+        return res;
+      } catch (error) {
+        await reloadHistoryRef.current?.();
+        throw error;
+      }
+    },
+    [chatId],
+  );
 
   const returnToLatest = useCallback(async () => {
     if (!isDetached()) return;
     await reloadHistoryRef.current?.();
   }, [isDetached]);
 
-  const refreshMeta = useCallback(async (throwOnError = false) => {
-    if (!chatId) return;
-    try {
-      const m = await chatService.fetch(chatId);
-      setMeta(m);
-    } catch (error) {
-      // Rewind reports refresh failures separately after the destructive action.
-      if (throwOnError) throw error;
-    }
-  }, [chatId]);
+  const refreshMeta = useCallback(
+    async (throwOnError = false) => {
+      if (!chatId) return;
+      try {
+        const m = await chatService.fetch(chatId);
+        setMeta(m);
+      } catch (error) {
+        // Rewind reports refresh failures separately after the destructive action.
+        if (throwOnError) throw error;
+      }
+    },
+    [chatId],
+  );
 
   return {
     meta,

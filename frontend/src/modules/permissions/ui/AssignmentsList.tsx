@@ -1,9 +1,18 @@
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { RbacAssignment, RbacAssignmentInput, RbacAssignmentTarget, RbacDefinition } from "@/modules/rbac/models/rbac.ts";
+import type {
+  RbacAssignment,
+  RbacAssignmentInput,
+  RbacAssignmentTarget,
+  RbacDefinition,
+} from "@/modules/rbac/models/rbac.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AddAssignmentForm } from "@/modules/permissions/ui/AddAssignmentForm.tsx";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
-import { EffectBadge, PermissionsRow, ScopeBadge } from "@/modules/permissions/ui/PermissionsPrimitives.tsx";
+import {
+  EffectBadge,
+  PermissionsRow,
+  ScopeBadge,
+} from "@/modules/permissions/ui/PermissionsPrimitives.tsx";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 import { Section } from "@/core/ui/Section.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
@@ -43,21 +52,32 @@ export function AssignmentsList({
   };
 
   return (
-    <Section padded
+    <Section
+      padded
       title="Assignments"
       description="Permissions granted or denied directly to a user."
       loading={loading}
     >
-      <AddAssignmentForm definitions={definitions} projects={projects} onAdd={onAdd} />
+      <AddAssignmentForm
+        definitions={definitions}
+        projects={projects}
+        onAdd={onAdd}
+      />
       {assignments.length === 0 ? (
         <EmptyState text={PERMISSIONS_EMPTY_COPY.assignments} compact />
       ) : (
         assignments.map((assignment) => (
           <PermissionsRow key={assignment.id}>
-            <span class="text-[12.5px] text-ink-50 truncate" title={assignment.userEmail}>
+            <span
+              class="text-[12.5px] text-ink-50 truncate"
+              title={assignment.userEmail}
+            >
               {assignment.userEmail}
             </span>
-            <span class="font-mono text-[12px] text-ink-200 truncate" title={assignment.permission}>
+            <span
+              class="font-mono text-[12px] text-ink-200 truncate"
+              title={assignment.permission}
+            >
               {assignment.permission}
             </span>
             <EffectBadge effect={assignment.effect} />

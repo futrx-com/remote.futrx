@@ -15,7 +15,7 @@ test("an endpoint owned by the signed-in account remains subscribed", async () =
     async () => true,
     async () => {
       invalidations++;
-    }
+    },
   );
 
   assert.equal(ownership, "owned");
@@ -29,7 +29,7 @@ test("an endpoint belonging to another account is invalidated locally", async ()
     async () => false,
     async () => {
       invalidations++;
-    }
+    },
   );
 
   assert.equal(ownership, "foreign");
@@ -45,7 +45,7 @@ test("an unreachable server leaves the registration alone", async () => {
     },
     async () => {
       invalidations++;
-    }
+    },
   );
 
   assert.equal(ownership, "unverified");
@@ -64,9 +64,9 @@ test("logout invalidates the browser even when server cleanup fails", async () =
         },
         async () => {
           invalidations++;
-        }
+        },
       ),
-    /offline/
+    /offline/,
   );
   assert.equal(invalidations, 1);
 });

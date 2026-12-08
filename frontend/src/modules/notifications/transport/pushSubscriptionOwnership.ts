@@ -20,10 +20,12 @@ export type SubscriptionOwnership = "owned" | "foreign" | "unverified";
  * the service worker re-checks ownership before displaying any notification
  * and so nothing can leak while verification is pending.
  */
-export async function reconcileSubscriptionOwnership<T extends EndpointSubscription>(
+export async function reconcileSubscriptionOwnership<
+  T extends EndpointSubscription,
+>(
   subscription: T,
   ownsEndpoint: (endpoint: string) => Promise<boolean>,
-  invalidateLocal: (subscription: T) => Promise<unknown>
+  invalidateLocal: (subscription: T) => Promise<unknown>,
 ): Promise<SubscriptionOwnership> {
   let owned: boolean;
   try {
@@ -38,16 +40,18 @@ export async function reconcileSubscriptionOwnership<T extends EndpointSubscript
 }
 
 /** Removes both halves of a subscription, always invalidating the browser. */
-export async function revokeSubscriptionForLogout<T extends EndpointSubscription>(
+export async function revokeSubscriptionForLogout<
+  T extends EndpointSubscription,
+>(
   subscription: T,
   removeServer: (endpoint: string) => Promise<unknown>,
-  invalidateLocal: (subscription: T) => Promise<unknown>
+  invalidateLocal: (subscription: T) => Promise<unknown>,
 ): Promise<void> {
   // Start both immediately: a slow server must not postpone invalidating the
   // browser endpoint that can display the previous account's notifications.
   const serverRemoval = removeServer(subscription.endpoint).then(
     () => ({ failed: false as const, error: undefined }),
-    (error: unknown) => ({ failed: true as const, error })
+    (error: unknown) => ({ failed: true as const, error }),
   );
   await invalidateLocal(subscription);
   const result = await serverRemoval;

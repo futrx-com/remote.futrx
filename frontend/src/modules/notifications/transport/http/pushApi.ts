@@ -15,9 +15,13 @@ export const pushApi = {
   unsubscribe: (endpoint: string) =>
     requestJson<void>("DELETE", API_ROUTES.push.subscriptions, { endpoint }),
   subscriptionStatus: (endpoint: string) =>
-    requestJson<PushSubscriptionStatus>("POST", API_ROUTES.push.subscriptionStatus, {
-      endpoint,
-    }),
+    requestJson<PushSubscriptionStatus>(
+      "POST",
+      API_ROUTES.push.subscriptionStatus,
+      {
+        endpoint,
+      },
+    ),
   test: () => requestJson<void>("POST", API_ROUTES.push.test),
   presence: (payload: PushPresencePayload, keepalive = false) =>
     sendPresence(payload, keepalive),
@@ -31,12 +35,15 @@ export const pushApi = {
  * under someone mid-sentence just because a heartbeat raced a session refresh.
  * `keepalive` lets a withdrawal outlive the page that is unloading.
  */
-async function sendPresence(payload: PushPresencePayload, keepalive: boolean): Promise<void> {
+async function sendPresence(
+  payload: PushPresencePayload,
+  keepalive: boolean,
+): Promise<void> {
   const response = await sendHttpRequest(
     "POST",
     API_ROUTES.push.presence,
     payload,
-    keepalive ? { keepalive: true } : undefined
+    keepalive ? { keepalive: true } : undefined,
   );
   if (!response.ok) throw new Error(`presence: ${response.status}`);
 }

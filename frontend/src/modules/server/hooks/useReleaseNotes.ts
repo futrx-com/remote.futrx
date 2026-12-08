@@ -23,10 +23,18 @@ export function useReleaseNotes(enabled: boolean, tag: string | undefined) {
         if (!cancelled) setState({ tag, notes, loading: false, error: null });
       },
       () => {
-        if (!cancelled) setState({ tag, notes: null, loading: false, error: "Release notes could not be loaded." });
+        if (!cancelled)
+          setState({
+            tag,
+            notes: null,
+            loading: false,
+            error: "Release notes could not be loaded.",
+          });
       },
     );
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [enabled, tag, attempt]);
 
   // A new release must never paint the previous tag's notes, even for the

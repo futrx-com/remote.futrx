@@ -20,11 +20,15 @@ export function TwoFactorDisableForm({
       class="space-y-2"
     >
       <label class="block space-y-1.5">
-        <span class="text-xs text-ink-300">Confirm with a current code or a recovery code to disable 2FA</span>
+        <span class="text-xs text-ink-300">
+          Confirm with a current code or a recovery code to disable 2FA
+        </span>
         <input
           type="text"
           value={code}
-          onInput={(event) => setCode((event.currentTarget as HTMLInputElement).value)}
+          onInput={(event) =>
+            setCode((event.currentTarget as HTMLInputElement).value)
+          }
           class="w-full h-10 rounded-md bg-inset border border-line px-3 text-sm text-ink-100 focus:outline-none focus:border-accent-blue"
         />
       </label>

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Markdown } from "@/modules/chat/ui/markdown/Markdown.tsx";
-import { getTextAlignClass, getTextDirection } from "@/modules/chat/utils/bidi.ts";
+import {
+  getTextAlignClass,
+  getTextDirection,
+} from "@/modules/chat/utils/bidi.ts";
 
 interface TokenStreamingTextProps {
   text: string;
@@ -17,8 +20,15 @@ interface TokenStreamingTextProps {
 //   2KB chunk doesn't take 25 seconds to animate.
 // • When `streaming` flips false, snap to the full text immediately.
 // • For history replay (mounted with streaming=false), render instantly.
-export function TokenStreamingText({ text, streaming, chatId, cwd }: TokenStreamingTextProps) {
-  const [displayed, setDisplayed] = useState<string>(() => (streaming ? "" : text));
+export function TokenStreamingText({
+  text,
+  streaming,
+  chatId,
+  cwd,
+}: TokenStreamingTextProps) {
+  const [displayed, setDisplayed] = useState<string>(() =>
+    streaming ? "" : text,
+  );
   const targetRef = useRef(text);
   targetRef.current = text;
 
@@ -66,7 +76,9 @@ export function TokenStreamingText({ text, streaming, chatId, cwd }: TokenStream
           {displayed}
         </div>
       ) : (
-        <Markdown chatId={chatId} cwd={cwd}>{displayed}</Markdown>
+        <Markdown chatId={chatId} cwd={cwd}>
+          {displayed}
+        </Markdown>
       )}
       {showCaret && (
         <span

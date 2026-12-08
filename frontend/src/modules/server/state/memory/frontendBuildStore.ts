@@ -14,25 +14,27 @@ import type {
 export function createFrontendBuildStore(
   fetchServed: () => Promise<string | null> = frontendBuildApi.served,
 ) {
-  return createStore<FrontendBuildStoreState & FrontendBuildStoreActions>()((set) => {
-    let request: Promise<void> | null = null;
+  return createStore<FrontendBuildStoreState & FrontendBuildStoreActions>()(
+    (set) => {
+      let request: Promise<void> | null = null;
 
-    return {
-      served: null,
-      check: () => {
-        request ??= fetchServed()
-          .then((served) => {
-            if (served) set({ served });
-          })
-          // A restarting or unreachable server says nothing about the build.
-          .catch(() => {})
-          .finally(() => {
-            request = null;
-          });
-        return request;
-      },
-    };
-  });
+      return {
+        served: null,
+        check: () => {
+          request ??= fetchServed()
+            .then((served) => {
+              if (served) set({ served });
+            })
+            // A restarting or unreachable server says nothing about the build.
+            .catch(() => {})
+            .finally(() => {
+              request = null;
+            });
+          return request;
+        },
+      };
+    },
+  );
 }
 
 export const frontendBuildStore = createFrontendBuildStore();

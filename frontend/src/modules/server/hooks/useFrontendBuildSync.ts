@@ -1,6 +1,9 @@
 import { useEffect } from "preact/hooks";
 import { FRONTEND_BUILD } from "@/core/constants/build.ts";
-import { readReloadedFor, writeReloadedFor } from "@/modules/server/state/persistent/frontendBuildReloadStorage.ts";
+import {
+  readReloadedFor,
+  writeReloadedFor,
+} from "@/modules/server/state/persistent/frontendBuildReloadStorage.ts";
 import { frontendBuildStore } from "@/modules/server/state/memory/frontendBuildStore.ts";
 import { frontendBuildReloadState } from "@/modules/server/services/frontendBuildReloadState.ts";
 
@@ -13,8 +16,9 @@ import { frontendBuildReloadState } from "@/modules/server/services/frontendBuil
 export function useFrontendBuildSync(): void {
   useEffect(() => {
     const running =
-      document.querySelector<HTMLMetaElement>(`meta[name="${FRONTEND_BUILD.metaName}"]`)
-        ?.content || null;
+      document.querySelector<HTMLMetaElement>(
+        `meta[name="${FRONTEND_BUILD.metaName}"]`,
+      )?.content || null;
     // Only production builds are stamped; the Vite dev server updates itself.
     if (!running) return;
 
@@ -25,7 +29,10 @@ export function useFrontendBuildSync(): void {
       const { served } = frontendBuildStore.getState();
       if (!served) return;
       const reloadedFor = readReloadedFor();
-      if (!frontendBuildReloadState.shouldReload({ running, served, reloadedFor })) return;
+      if (
+        !frontendBuildReloadState.shouldReload({ running, served, reloadedFor })
+      )
+        return;
       // Unrecorded, the next page could not tell a stale cache from an update
       // and would reload forever; staying on the old build is the lesser harm.
       if (!writeReloadedFor(served)) return;

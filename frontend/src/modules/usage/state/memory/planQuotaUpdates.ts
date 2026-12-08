@@ -22,12 +22,18 @@ export function startPlanQuotaUpdates({
   let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
   let activeRequest: AbortController | undefined;
 
-  const clockTimer = setInterval(() => onClock(Date.now()), PLAN_QUOTA_CLOCK_INTERVAL_MS);
+  const clockTimer = setInterval(
+    () => onClock(Date.now()),
+    PLAN_QUOTA_CLOCK_INTERVAL_MS,
+  );
 
   async function refresh() {
     const request = new AbortController();
     activeRequest = request;
-    deadlineTimer = setTimeout(() => request.abort(), PLAN_QUOTA_REQUEST_TIMEOUT_MS);
+    deadlineTimer = setTimeout(
+      () => request.abort(),
+      PLAN_QUOTA_REQUEST_TIMEOUT_MS,
+    );
     try {
       const quotas = await load(request.signal);
       if (!disposed && !request.signal.aborted) onSnapshot(quotas);

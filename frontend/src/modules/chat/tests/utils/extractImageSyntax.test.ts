@@ -14,7 +14,12 @@ test("reads an image at the requested offset", () => {
 });
 
 test("rejects malformed or absent image syntax", () => {
-  for (const text of ["![alt without closing", "![alt]src", "![alt]()", "! ok"]) {
+  for (const text of [
+    "![alt without closing",
+    "![alt]src",
+    "![alt]()",
+    "! ok",
+  ]) {
     assert.equal(findImageSyntaxAt(text, 0), null, text);
   }
   assert.equal(findImageSyntaxAt("Look ![alt](src.png)", 0), null);

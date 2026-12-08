@@ -15,11 +15,7 @@ const stepButtonClass =
  *
  * `CHAT_FIND_SKIP_ATTRIBUTE` keeps the bar out of its own results.
  */
-export function ChatFindBar({
-  find,
-}: {
-  find: ChatFind;
-}) {
+export function ChatFindBar({ find }: { find: ChatFind }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -48,7 +44,9 @@ export function ChatFindBar({
         <input
           ref={inputRef}
           value={find.query}
-          onInput={(event) => find.setQuery((event.currentTarget as HTMLInputElement).value)}
+          onInput={(event) =>
+            find.setQuery((event.currentTarget as HTMLInputElement).value)
+          }
           onKeyDown={(event) => {
             // Escape is not handled here: `useChatFind` claims it for the
             // whole thread, so closing works with the cursor anywhere.
@@ -81,11 +79,13 @@ export function ChatFindBar({
             ? ""
             : status.kind === "empty"
               ? "No results"
-              : status.kind === "loading" ? "Searching…"
-              : status.kind === "error" ? "Search failed"
-              : status.position === 0
-                ? `${status.total}${status.more ? "+" : ""} result${status.total === 1 && !status.more ? "" : "s"}`
-                : `${status.position} of ${status.total}${status.more ? "+" : ""}`}
+              : status.kind === "loading"
+                ? "Searching…"
+                : status.kind === "error"
+                  ? "Search failed"
+                  : status.position === 0
+                    ? `${status.total}${status.more ? "+" : ""} result${status.total === 1 && !status.more ? "" : "s"}`
+                    : `${status.position} of ${status.total}${status.more ? "+" : ""}`}
         </span>
         <button
           type="button"
@@ -118,25 +118,30 @@ export function ChatFindBar({
         </button>
       </div>
 
-      {status.kind === "error" && <p role="alert" class="text-xs text-accent-red">{status.message}</p>}
-      {status.kind === "matched" && (find.listOpen ? (
-        <ChatFindResults
-          hits={find.hits}
-          selectedIndex={find.selectedIndex}
-          hasMore={find.hasMore}
-          loadingMore={find.loadingMore}
-          onLoadMore={find.loadMore}
-          onSelect={find.select}
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => find.setListOpen(true)}
-          class="self-start rounded px-1 text-[11px] text-ink-400 transition-colors hover:text-ink-100"
-        >
-          Show all results
-        </button>
-      ))}
+      {status.kind === "error" && (
+        <p role="alert" class="text-xs text-accent-red">
+          {status.message}
+        </p>
+      )}
+      {status.kind === "matched" &&
+        (find.listOpen ? (
+          <ChatFindResults
+            hits={find.hits}
+            selectedIndex={find.selectedIndex}
+            hasMore={find.hasMore}
+            loadingMore={find.loadingMore}
+            onLoadMore={find.loadMore}
+            onSelect={find.select}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => find.setListOpen(true)}
+            class="self-start rounded px-1 text-[11px] text-ink-400 transition-colors hover:text-ink-100"
+          >
+            Show all results
+          </button>
+        ))}
     </div>
   );
 }

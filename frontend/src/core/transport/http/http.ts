@@ -9,7 +9,7 @@ export async function sendHttpRequest(
   method: HttpMethod,
   url: string,
   body?: unknown,
-  init?: RequestInit
+  init?: RequestInit,
 ): Promise<Response> {
   const headers = new Headers(init?.headers);
   let payload: BodyInit | undefined;

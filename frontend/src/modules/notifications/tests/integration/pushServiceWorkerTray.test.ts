@@ -12,11 +12,19 @@ function workerHarness() {
   const tray: Shown[] = [];
   const worker = {
     registration: {
-      pushManager: { getSubscription: async () => ({ endpoint: "https://push.example.com/d" }) },
+      pushManager: {
+        getSubscription: async () => ({
+          endpoint: "https://push.example.com/d",
+        }),
+      },
       getNotifications: async ({ tag }: { tag: string }) =>
         tray
           .filter((entry) => !entry.closed && entry.tag === tag)
-          .map((entry) => ({ close: () => { entry.closed = true; } })),
+          .map((entry) => ({
+            close: () => {
+              entry.closed = true;
+            },
+          })),
       showNotification: async (title: string, options: { tag: string }) => {
         tray.push({ title, tag: options.tag, closed: false });
       },
@@ -27,11 +35,18 @@ function workerHarness() {
       listeners.set(type, listener);
     },
   };
-  const script = readFileSync(new URL("../../../../../public/sw.js", import.meta.url), "utf8");
+  const script = readFileSync(
+    new URL("../../../../../public/sw.js", import.meta.url),
+    "utf8",
+  );
   vm.runInNewContext(script, {
     self: worker,
     fetch: async () => ({ ok: true, json: async () => ({ owned: true }) }),
-    JSON, Date, URL, setTimeout, clearTimeout,
+    JSON,
+    Date,
+    URL,
+    setTimeout,
+    clearTimeout,
   });
 
   return {
@@ -39,11 +54,14 @@ function workerHarness() {
       let work: Promise<unknown> | undefined;
       listeners.get("push")?.({
         data: { json: () => payload },
-        waitUntil: (promise: Promise<unknown>) => { work = promise; },
+        waitUntil: (promise: Promise<unknown>) => {
+          work = promise;
+        },
       });
       await work;
     },
-    open: () => tray.filter((entry) => !entry.closed).map((entry) => entry.title),
+    open: () =>
+      tray.filter((entry) => !entry.closed).map((entry) => entry.title),
   };
 }
 

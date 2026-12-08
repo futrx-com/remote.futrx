@@ -14,7 +14,8 @@ export function PermissionsSettings({
   permissions: PermissionsController;
   projects: ProjectMeta[];
 }) {
-  const { loading, loaded, error, definitions, roles, assignments, bindings } = permissions;
+  const { loading, loaded, error, definitions, roles, assignments, bindings } =
+    permissions;
   const view = permissionsViewState({ loading, error, loaded });
 
   if (view === "loading") {

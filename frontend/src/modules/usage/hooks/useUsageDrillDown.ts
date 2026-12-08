@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { usageService } from "@/modules/usage/services/usageService.ts";
 import { USAGE_RECORD_PAGE_LIMIT } from "@/core/constants/api.ts";
-import type { UsageDrillDown, UsageRange } from "@/modules/usage/models/usage.ts";
+import type {
+  UsageDrillDown,
+  UsageRange,
+} from "@/modules/usage/models/usage.ts";
 
 /** The per-project record list opened from a summary row, paged by cursor. */
 export function useUsageDrillDown(range: UsageRange) {
@@ -36,7 +39,10 @@ export function useUsageDrillDown(range: UsageRange) {
         setDrillDown((current) => ({
           projectId,
           label,
-          records: nextCursor && current ? [...current.records, ...page.records] : page.records,
+          records:
+            nextCursor && current
+              ? [...current.records, ...page.records]
+              : page.records,
           loading: false,
           error: null,
           hasMore: Boolean(page.nextCursor),
@@ -52,7 +58,7 @@ export function useUsageDrillDown(range: UsageRange) {
         }));
       }
     },
-    [range.from, range.to]
+    [range.from, range.to],
   );
 
   const openDrillDown = useCallback(
@@ -60,7 +66,7 @@ export function useUsageDrillDown(range: UsageRange) {
       setCursor(undefined);
       await fetchRecords(projectId, label);
     },
-    [fetchRecords]
+    [fetchRecords],
   );
 
   const loadMoreDrillDown = useCallback(async () => {

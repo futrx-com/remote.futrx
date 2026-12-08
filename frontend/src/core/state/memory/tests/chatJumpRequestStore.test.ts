@@ -2,11 +2,22 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { chatJumpRequestStore } from "@/core/state/memory/chatJumpRequestStore.ts";
 
-const hit = { turnId: "t", itemId: "1", startSeq: 5, endSeq: 5, kind: "user", t: 1, text: "x", highlights: [] };
+const hit = {
+  turnId: "t",
+  itemId: "1",
+  startSeq: 5,
+  endSeq: 5,
+  kind: "user",
+  t: 1,
+  text: "x",
+  highlights: [],
+};
 
 test("a jump request is seen only by its chat and consumed once", () => {
   let notified = 0;
-  const unsubscribe = chatJumpRequestStore.subscribe(() => { notified++; });
+  const unsubscribe = chatJumpRequestStore.subscribe(() => {
+    notified++;
+  });
   const jump = { chatId: "abcd", query: "x", hit };
   chatJumpRequestStore.getState().request(jump);
   assert.equal(chatJumpRequestStore.getState().peek("ffff"), null);

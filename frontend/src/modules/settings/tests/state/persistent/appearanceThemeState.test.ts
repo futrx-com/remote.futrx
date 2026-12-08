@@ -21,7 +21,10 @@ function mountBrowser(cached: string | null, systemPrefersLight = false) {
   (globalThis as any).window = {
     matchMedia: () => ({ matches: systemPrefersLight }),
   };
-  (globalThis as any).document = { documentElement: root, querySelector: () => null };
+  (globalThis as any).document = {
+    documentElement: root,
+    querySelector: () => null,
+  };
   (globalThis as any).getComputedStyle = () => ({ getPropertyValue: () => "" });
 
   return { store, root };

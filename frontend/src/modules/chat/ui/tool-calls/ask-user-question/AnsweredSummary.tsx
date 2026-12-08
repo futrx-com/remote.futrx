@@ -12,13 +12,19 @@ export function AnsweredSummary({ answered }: { answered: string }) {
         <div class="space-y-2.5">
           {pairs.map((pair, index) => (
             <div key={index} class="space-y-0.5 [overflow-wrap:anywhere]">
-              <div class="text-ink-100 text-[13px] font-medium whitespace-pre-wrap">{pair.question}</div>
-              <div class="text-ink-200 text-[13px] whitespace-pre-wrap">{pair.answer || "No answer"}</div>
+              <div class="text-ink-100 text-[13px] font-medium whitespace-pre-wrap">
+                {pair.question}
+              </div>
+              <div class="text-ink-200 text-[13px] whitespace-pre-wrap">
+                {pair.answer || "No answer"}
+              </div>
             </div>
           ))}
         </div>
       ) : (
-        <div class="text-ink-200 whitespace-pre-wrap text-[13px] [overflow-wrap:anywhere]">{answered}</div>
+        <div class="text-ink-200 whitespace-pre-wrap text-[13px] [overflow-wrap:anywhere]">
+          {answered}
+        </div>
       )}
     </div>
   );

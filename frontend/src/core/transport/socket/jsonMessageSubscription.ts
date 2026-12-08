@@ -4,7 +4,7 @@ import type { ApplicationPath } from "@/core/constants/routes.ts";
 
 export function subscribeToJsonMessages<TMessage>(
   path: ApplicationPath,
-  onMessage: (message: TMessage) => void
+  onMessage: (message: TMessage) => void,
 ): () => void {
   const connection = new ReconnectingJsonWebSocket<TMessage>({
     resolveUrl: () => webSocketUrl(path),

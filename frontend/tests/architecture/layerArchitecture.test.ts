@@ -11,5 +11,9 @@ test("every module has every layer and nothing else", async () => {
 test("layer rules hold, apart from the frozen baseline", async () => {
   const { added, fixed } = await compareWithBaseline();
   assert.deepEqual(added, [], "new layer violations");
-  assert.deepEqual(fixed, [], "fixed violations: remove them from tests/architecture/architecture-baseline.json");
+  assert.deepEqual(
+    fixed,
+    [],
+    "fixed violations: remove them from tests/architecture/architecture-baseline.json",
+  );
 });

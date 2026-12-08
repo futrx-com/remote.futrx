@@ -17,10 +17,14 @@ class ChatInteractionService {
   recordedAnswers(data: unknown): Record<string, string[]> | undefined {
     if (!data || typeof data !== "object") return undefined;
     const answers = (data as { answers?: unknown }).answers;
-    if (!answers || typeof answers !== "object" || Array.isArray(answers)) return undefined;
+    if (!answers || typeof answers !== "object" || Array.isArray(answers))
+      return undefined;
     const recorded: Record<string, string[]> = {};
     for (const [id, values] of Object.entries(answers)) {
-      if (Array.isArray(values) && values.every((value) => typeof value === "string")) {
+      if (
+        Array.isArray(values) &&
+        values.every((value) => typeof value === "string")
+      ) {
         recorded[id] = values;
       }
     }
@@ -29,14 +33,17 @@ class ChatInteractionService {
 
   encodeResponse(
     method: string,
-    intent: ChatInteractionIntent
+    intent: ChatInteractionIntent,
   ): ChatInteractionWireResponse {
     switch (intent.kind) {
       case "answer_questions":
         return {
           result: {
             answers: Object.fromEntries(
-              Object.entries(intent.answers).map(([id, answers]) => [id, { answers }])
+              Object.entries(intent.answers).map(([id, answers]) => [
+                id,
+                { answers },
+              ]),
             ),
           },
         };

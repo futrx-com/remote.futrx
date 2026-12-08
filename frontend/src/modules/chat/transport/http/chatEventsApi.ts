@@ -7,11 +7,13 @@ import { API_ROUTES } from "@/core/constants/routes.ts";
 
 export const chatEventsApi = {
   rewind: (id: string, beforeT: number) =>
-    requestJson<ChatEventPage>("POST", API_ROUTES.chats.rewind(id), { beforeT }),
+    requestJson<ChatEventPage>("POST", API_ROUTES.chats.rewind(id), {
+      beforeT,
+    }),
 
   openStream: (
     id: string,
     latestSeq: () => number,
-    callbacks: ChatStreamCallbacks
+    callbacks: ChatStreamCallbacks,
   ): ChatStream => openChatStream(id, latestSeq, callbacks),
 };

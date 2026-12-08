@@ -14,19 +14,37 @@ test("viewableMediaKind mirrors the backend inline media set", () => {
 });
 
 test("openAction opens media in the viewer", () => {
-  assert.deepEqual(fileService.openAction("shot.png"), { action: "media", kind: "image" });
-  assert.deepEqual(fileService.openAction("report.pdf"), { action: "media", kind: "pdf" });
+  assert.deepEqual(fileService.openAction("shot.png"), {
+    action: "media",
+    kind: "image",
+  });
+  assert.deepEqual(fileService.openAction("report.pdf"), {
+    action: "media",
+    kind: "pdf",
+  });
 });
 
 test("openAction offers source and text files to an application", () => {
-  assert.deepEqual(fileService.openAction("main.go"), { action: "application" });
-  assert.deepEqual(fileService.openAction("data.json"), { action: "application" });
-  assert.deepEqual(fileService.openAction("README.md"), { action: "application" });
-  assert.deepEqual(fileService.openAction("Makefile"), { action: "application" });
+  assert.deepEqual(fileService.openAction("main.go"), {
+    action: "application",
+  });
+  assert.deepEqual(fileService.openAction("data.json"), {
+    action: "application",
+  });
+  assert.deepEqual(fileService.openAction("README.md"), {
+    action: "application",
+  });
+  assert.deepEqual(fileService.openAction("Makefile"), {
+    action: "application",
+  });
 });
 
 test("openAction downloads archives and unrenderable media", () => {
-  assert.deepEqual(fileService.openAction("bundle.zip"), { action: "download" });
+  assert.deepEqual(fileService.openAction("bundle.zip"), {
+    action: "download",
+  });
   assert.deepEqual(fileService.openAction("clip.mkv"), { action: "download" });
-  assert.deepEqual(fileService.openAction("photo.heic"), { action: "download" });
+  assert.deepEqual(fileService.openAction("photo.heic"), {
+    action: "download",
+  });
 });

@@ -1,6 +1,9 @@
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { DropPosition, WorkspaceSidebarModel } from "@/modules/workspace/models/workspace.ts";
+import type {
+  DropPosition,
+  WorkspaceSidebarModel,
+} from "@/modules/workspace/models/workspace.ts";
 
 interface ChatBuckets {
   byProject: Map<string, ChatMeta[]>;
@@ -9,13 +12,15 @@ interface ChatBuckets {
 
 class WorkspaceSidebarService {
   activeChat(chats: ChatMeta[], activeChatId: string | null): ChatMeta | null {
-    return activeChatId ? chats.find((chat) => chat.id === activeChatId) ?? null : null;
+    return activeChatId
+      ? (chats.find((chat) => chat.id === activeChatId) ?? null)
+      : null;
   }
 
   initialChatId(
     gateOpen: boolean,
     activeChatId: string | null,
-    chats: ChatMeta[]
+    chats: ChatMeta[],
   ): string | null {
     if (!gateOpen || activeChatId !== null || chats.length === 0) return null;
     return chats[0].id;
@@ -38,20 +43,27 @@ class WorkspaceSidebarService {
     ids: string[],
     sourceId: string,
     targetId: string,
-    position: DropPosition
+    position: DropPosition,
   ): string[] | null {
     if (!ids.includes(sourceId) || !ids.includes(targetId)) return null;
     const without = ids.filter((id) => id !== sourceId);
     const targetIndex = without.indexOf(targetId);
     if (targetIndex < 0) return null;
     const next = without.slice();
-    next.splice(position === "before" ? targetIndex : targetIndex + 1, 0, sourceId);
+    next.splice(
+      position === "before" ? targetIndex : targetIndex + 1,
+      0,
+      sourceId,
+    );
     return next.every((id, index) => id === ids[index]) ? null : next;
   }
 
   /** Group chats under their projects, in the sidebar's display order. */
   model(chats: ChatMeta[], projects: ProjectMeta[]): WorkspaceSidebarModel {
-    const buckets = this.bucketChatsByProject(chats, new Set(projects.map((p) => p.id)));
+    const buckets = this.bucketChatsByProject(
+      chats,
+      new Set(projects.map((p) => p.id)),
+    );
     const visibleProjects = [...projects]
       .sort((left, right) => this.compareProjects(left, right))
       .map((project) => ({
@@ -72,7 +84,7 @@ class WorkspaceSidebarService {
    *  sidebar entirely, so a dangling id counts as no project at all. */
   private bucketChatsByProject(
     chats: ChatMeta[],
-    knownProjectIds: ReadonlySet<string>
+    knownProjectIds: ReadonlySet<string>,
   ): ChatBuckets {
     const byProject = new Map<string, ChatMeta[]>();
     const loose: ChatMeta[] = [];
@@ -89,7 +101,9 @@ class WorkspaceSidebarService {
     }
 
     for (const projectChats of byProject.values()) {
-      projectChats.sort((left, right) => right.lastMessageAt - left.lastMessageAt);
+      projectChats.sort(
+        (left, right) => right.lastMessageAt - left.lastMessageAt,
+      );
     }
     loose.sort((left, right) => right.lastMessageAt - left.lastMessageAt);
 

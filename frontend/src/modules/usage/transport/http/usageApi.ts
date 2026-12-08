@@ -27,21 +27,33 @@ export interface UsageRecordsQuery {
 
 export const usageApi = {
   summary: (query: UsageSummaryQuery) =>
-    requestJson<UsageSummary>("GET", API_ROUTES.usage.summary(toQueryString(query))),
+    requestJson<UsageSummary>(
+      "GET",
+      API_ROUTES.usage.summary(toQueryString(query)),
+    ),
   records: (query: UsageRecordsQuery) =>
-    requestJson<UsageRecordPage>("GET", API_ROUTES.usage.records(toQueryString(query))),
+    requestJson<UsageRecordPage>(
+      "GET",
+      API_ROUTES.usage.records(toQueryString(query)),
+    ),
   projectSummary: (projectId: string, from: number, to: number) =>
-    requestJson<UsageSummary>("GET", API_ROUTES.projects.usage(projectId, toQueryString({ from, to }))),
+    requestJson<UsageSummary>(
+      "GET",
+      API_ROUTES.projects.usage(projectId, toQueryString({ from, to })),
+    ),
   prices: () => requestJson<UsagePriceTable>("GET", API_ROUTES.usage.prices),
   savePrices: (table: UsagePriceTable) =>
     requestJson<UsagePriceTable>("PUT", API_ROUTES.usage.prices, table),
-  rebuild: () => requestJson<UsageRebuildResult>("POST", API_ROUTES.usage.rebuild),
+  rebuild: () =>
+    requestJson<UsageRebuildResult>("POST", API_ROUTES.usage.rebuild),
 };
 
 /** Drops empty values so the backend sees only the filters actually chosen. */
 function toQueryString(query: object): string {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query) as Array<[string, unknown]>) {
+  for (const [key, value] of Object.entries(query) as Array<
+    [string, unknown]
+  >) {
     if (value === undefined || value === null || value === "") continue;
     params.set(key, String(value));
   }

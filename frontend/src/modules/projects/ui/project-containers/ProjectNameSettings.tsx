@@ -71,7 +71,8 @@ export function ProjectNameSettings({
         </button>
       </div>
       <div class="text-[12px] text-ink-400">
-        The container and workspace keep the name <code class="font-mono">{project.slug}</code>.
+        The container and workspace keep the name{" "}
+        <code class="font-mono">{project.slug}</code>.
       </div>
       {(validationError || error) && (
         <div class="rounded-md border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2 text-[12.5px] text-accent-red">

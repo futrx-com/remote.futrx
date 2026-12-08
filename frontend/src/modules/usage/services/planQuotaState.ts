@@ -5,14 +5,21 @@ import {
   PLAN_QUOTA_PRESENTATIONS,
 } from "@/modules/usage/constants/planQuota.ts";
 import type { AccountQuota } from "@/modules/usage/models/agentQuota.ts";
-import type { AgentAuthAccount, AgentAuthAccountsSnapshot, AgentAuthProvider } from "@/core/models/auth.ts";
+import type {
+  AgentAuthAccount,
+  AgentAuthAccountsSnapshot,
+  AgentAuthProvider,
+} from "@/core/models/auth.ts";
 import type {
   PlanQuotaAccount,
   PlanQuotaPresentation,
   PlanQuotaProvider,
   PlanQuotaWindow,
 } from "@/modules/usage/models/planQuota.ts";
-import { projectPlanQuotaWindow, type PlanQuotaClock } from "@/modules/usage/services/planQuotaWindowState.ts";
+import {
+  projectPlanQuotaWindow,
+  type PlanQuotaClock,
+} from "@/modules/usage/services/planQuotaWindowState.ts";
 
 /**
  * Projects stored readings onto the provider accounts they describe, in the
@@ -33,7 +40,8 @@ export function projectPlanQuota(
 ): PlanQuotaProvider[] {
   const readings = new Map<string, Map<string, AccountQuota>>();
   for (const quota of quotas) {
-    const accounts = readings.get(quota.provider) ?? new Map<string, AccountQuota>();
+    const accounts =
+      readings.get(quota.provider) ?? new Map<string, AccountQuota>();
     accounts.set(quota.accountId, quota);
     readings.set(quota.provider, accounts);
   }
@@ -45,11 +53,25 @@ export function projectPlanQuota(
   return [...catalogOrder, ...uncataloged].flatMap((provider) => {
     const reported = readings.get(provider);
     if (!reported) return [];
-    const entry = authProviders.find((candidate) => candidate.provider === provider);
-    const presentation = PLAN_QUOTA_PRESENTATIONS[provider] ?? PLAN_QUOTA_DEFAULT_PRESENTATION;
-    const accounts = projectProviderAccounts(reported, entry?.status.accounts, presentation, clock);
+    const entry = authProviders.find(
+      (candidate) => candidate.provider === provider,
+    );
+    const presentation =
+      PLAN_QUOTA_PRESENTATIONS[provider] ?? PLAN_QUOTA_DEFAULT_PRESENTATION;
+    const accounts = projectProviderAccounts(
+      reported,
+      entry?.status.accounts,
+      presentation,
+      clock,
+    );
     if (accounts.length === 0) return [];
-    return [{ provider, label: entry?.label || providerDisplayLabel(provider), accounts }];
+    return [
+      {
+        provider,
+        label: entry?.label || providerDisplayLabel(provider),
+        accounts,
+      },
+    ];
   });
 }
 
@@ -61,10 +83,15 @@ function projectProviderAccounts(
 ): PlanQuotaAccount[] {
   const saved = snapshot?.items ?? [];
   const accounts = saved.flatMap((account) =>
-    projectAccount(reported.get(account.id), account, presentation, clock)
+    projectAccount(reported.get(account.id), account, presentation, clock),
   );
   if (snapshot?.activeAccountId) return accounts;
-  const currentLogin = projectAccount(reported.get(""), undefined, presentation, clock).map((plan) => ({
+  const currentLogin = projectAccount(
+    reported.get(""),
+    undefined,
+    presentation,
+    clock,
+  ).map((plan) => ({
     ...plan,
     label: saved.length > 0 ? PLAN_QUOTA_CURRENT_LOGIN_LABEL : "",
   }));

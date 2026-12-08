@@ -1,5 +1,11 @@
-import type { EffectivePermissionSnapshot, RbacAccountTarget } from "@/modules/rbac/models/rbac.ts";
-import type { PermissionLookup, PermissionLookupApi } from "@/modules/rbac/models/rbacPorts.ts";
+import type {
+  EffectivePermissionSnapshot,
+  RbacAccountTarget,
+} from "@/modules/rbac/models/rbac.ts";
+import type {
+  PermissionLookup,
+  PermissionLookupApi,
+} from "@/modules/rbac/models/rbacPorts.ts";
 
 /** Permission hints fail closed; an unavailable account catalog has no suggestions. */
 export class PermissionLookupService implements PermissionLookup {
@@ -9,7 +15,9 @@ export class PermissionLookupService implements PermissionLookup {
     this.api = api;
   }
 
-  async effectiveSnapshot(projectId?: string): Promise<EffectivePermissionSnapshot> {
+  async effectiveSnapshot(
+    projectId?: string,
+  ): Promise<EffectivePermissionSnapshot> {
     try {
       const values = await this.api.effective(projectId);
       return { scope: projectId, values };

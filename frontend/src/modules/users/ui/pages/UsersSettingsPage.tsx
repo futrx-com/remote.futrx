@@ -30,7 +30,11 @@ export function UsersSettingsPage() {
           permissions.addBinding({ roleId, userEmail, scope: PLATFORM_SCOPE })
         }
         onUnbindRole={(userEmail, roleId) =>
-          permissions.removeBinding({ roleId, userEmail, scope: PLATFORM_SCOPE })
+          permissions.removeBinding({
+            roleId,
+            userEmail,
+            scope: PLATFORM_SCOPE,
+          })
         }
       />
     </div>

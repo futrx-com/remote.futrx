@@ -42,13 +42,18 @@ function frontendBuildStamp(): Plugin {
     generateBundle(_options, bundle) {
       const page = bundle["index.html"];
       if (page?.type !== "asset") {
-        this.error("index.html is missing from the bundle, so the build cannot be stamped");
+        this.error(
+          "index.html is missing from the bundle, so the build cannot be stamped",
+        );
       }
       const html = String(page.source);
-      const build = createHash("sha256").update(html).digest("hex").slice(0, 16);
+      const build = createHash("sha256")
+        .update(html)
+        .digest("hex")
+        .slice(0, 16);
       page.source = html.replace(
         "</head>",
-        `  <meta name="${FRONTEND_BUILD.metaName}" content="${build}" />\n  </head>`
+        `  <meta name="${FRONTEND_BUILD.metaName}" content="${build}" />\n  </head>`,
       );
       this.emitFile({
         type: "asset",

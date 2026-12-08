@@ -10,7 +10,10 @@
 // is still where the composer already thinks it is.
 
 import { ATTACHMENT_CLAIM_TIMEOUT_MS } from "@/modules/chat/constants/chat.ts";
-import type { CompletedUpload, UploadCompletedEvent } from "@/core/models/extensionEvents.ts";
+import type {
+  CompletedUpload,
+  UploadCompletedEvent,
+} from "@/core/models/extensionEvents.ts";
 
 /**
  * Announces an attachment that is on disk, and waits for whatever claimed it.

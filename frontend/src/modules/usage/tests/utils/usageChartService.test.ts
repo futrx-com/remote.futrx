@@ -14,7 +14,7 @@ test("scales bars against the day with the most tokens", () => {
   assert.equal(chart.peak, 4000);
   assert.deepEqual(
     chart.bars.map((bar) => bar.ratio),
-    [0.25, 0, 1]
+    [0.25, 0, 1],
   );
   assert.equal(chart.isEmpty, false);
   assert.equal(chart.peakLabel, "4.0K");

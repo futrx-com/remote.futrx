@@ -9,10 +9,11 @@ export function browserTitleForWorkspace(
   view: WorkspaceView,
   focused: boolean,
 ): string {
-  const unread = chats.filter((chat) =>
-    !chat.running &&
-    (chat.lastMessageAt || 0) > (chat.lastReadAt || 0) &&
-    !(focused && view === "chat" && chat.id === activeChatId)
+  const unread = chats.filter(
+    (chat) =>
+      !chat.running &&
+      (chat.lastMessageAt || 0) > (chat.lastReadAt || 0) &&
+      !(focused && view === "chat" && chat.id === activeChatId),
   ).length;
   return unread ? `(${unread}) ${BASE_TITLE}` : BASE_TITLE;
 }

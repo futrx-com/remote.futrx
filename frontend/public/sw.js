@@ -29,8 +29,8 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(OFFLINE_CACHE).then((cache) =>
       // "reload" bypasses the HTTP cache so a deploy always ships the page.
-      cache.add(new Request(OFFLINE_URL, { cache: "reload" }))
-    )
+      cache.add(new Request(OFFLINE_URL, { cache: "reload" })),
+    ),
   );
 });
 
@@ -41,11 +41,12 @@ self.addEventListener("activate", (event) => {
       const staleOfflineCaches = keys.filter(
         (key) =>
           key !== OFFLINE_CACHE &&
-          (key.startsWith(OFFLINE_CACHE_PREFIX) || LEGACY_OFFLINE_CACHES.has(key))
+          (key.startsWith(OFFLINE_CACHE_PREFIX) ||
+            LEGACY_OFFLINE_CACHES.has(key)),
       );
       await Promise.all(staleOfflineCaches.map((key) => caches.delete(key)));
       await self.clients.claim();
-    })()
+    })(),
   );
 });
 
@@ -58,7 +59,7 @@ self.addEventListener("fetch", (event) => {
       const cache = await caches.open(OFFLINE_CACHE);
       const cached = await cache.match(OFFLINE_URL);
       return cached || Response.error();
-    })
+    }),
   );
 });
 
@@ -161,10 +162,14 @@ async function isChatOnScreen(chatId) {
     type: "window",
     includeUncontrolled: true,
   });
-  const visible = windows.filter((client) => client.visibilityState === "visible");
+  const visible = windows.filter(
+    (client) => client.visibilityState === "visible",
+  );
   if (visible.length === 0) return false;
 
-  const answers = await Promise.all(visible.map((client) => askClient(client, { type: "which-chat" })));
+  const answers = await Promise.all(
+    visible.map((client) => askClient(client, { type: "which-chat" })),
+  );
   return answers.some((answer) => answer && answer.chatId === chatId);
 }
 
@@ -199,7 +204,8 @@ self.addEventListener("pushsubscriptionchange", (event) => {
 // asked for; the app restores those from its own record of the opt-in.
 async function resubscribe(event) {
   const retired = event.oldSubscription;
-  const key = retired && retired.options && retired.options.applicationServerKey;
+  const key =
+    retired && retired.options && retired.options.applicationServerKey;
   if (!retired || !key) return;
 
   try {
@@ -235,7 +241,9 @@ async function resubscribe(event) {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil(openChat(event.notification.data && event.notification.data.chatId));
+  event.waitUntil(
+    openChat(event.notification.data && event.notification.data.chatId),
+  );
 });
 
 async function openChat(chatId) {
@@ -244,8 +252,12 @@ async function openChat(chatId) {
     type: "window",
     includeUncontrolled: true,
   });
-  const sameOrigin = windows.filter((client) => new URL(client.url).origin === self.location.origin);
-  const alreadyOnChat = sameOrigin.find((client) => new URL(client.url).pathname === path);
+  const sameOrigin = windows.filter(
+    (client) => new URL(client.url).origin === self.location.origin,
+  );
+  const alreadyOnChat = sameOrigin.find(
+    (client) => new URL(client.url).pathname === path,
+  );
   if (alreadyOnChat && "focus" in alreadyOnChat) {
     await alreadyOnChat.focus();
     return;

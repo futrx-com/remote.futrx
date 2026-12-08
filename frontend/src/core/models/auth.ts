@@ -16,14 +16,11 @@ export interface AuthState extends AuthSession {
 }
 
 type AgentAuthMode =
-  | "managed-code"
-  | "managed-device"
-  | "managed-api-key"
-  | "external"
-  | "none";
+  "managed-code" | "managed-device" | "managed-api-key" | "external" | "none";
 
 /** How one provider's login stands, as the settings row draws it. */
-export type AgentAuthStatusKind = "no-auth" | "authenticated" | "external" | "unconfigured";
+export type AgentAuthStatusKind =
+  "no-auth" | "authenticated" | "external" | "unconfigured";
 
 export interface AgentAuthLoginSnapshot {
   active: boolean;
@@ -93,10 +90,19 @@ export interface HarnessAuthRegistryState {
   submitCode: (provider: string, code: string) => Promise<void>;
   cancelCodeLogin: (provider: string) => Promise<void>;
   startDeviceLogin: (provider: string) => Promise<void>;
-  saveAPIKey: (provider: string, apiKey: string, label?: string, accountId?: string) => Promise<boolean>;
+  saveAPIKey: (
+    provider: string,
+    apiKey: string,
+    label?: string,
+    accountId?: string,
+  ) => Promise<boolean>;
   deleteAPIKey: (provider: string) => Promise<boolean>;
   importAccount: (provider: string, label: string) => Promise<boolean>;
-  startAccountLogin: (provider: string, label: string, accountId?: string) => Promise<boolean>;
+  startAccountLogin: (
+    provider: string,
+    label: string,
+    accountId?: string,
+  ) => Promise<boolean>;
   activateAccount: (provider: string, accountId: string) => Promise<boolean>;
   deleteAccount: (provider: string, accountId: string) => Promise<boolean>;
 }

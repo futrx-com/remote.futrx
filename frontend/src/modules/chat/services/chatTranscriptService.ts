@@ -2,4 +2,5 @@ import { fetchFullTranscriptContent as transportFetchFullTranscriptContent } fro
 
 // The backend operations hooks may use. Hooks call this service, never the
 // transport directly; business rules for these calls belong here.
-export const fetchFullTranscriptContent: typeof transportFetchFullTranscriptContent = (...args) => transportFetchFullTranscriptContent(...args);
+export const fetchFullTranscriptContent: typeof transportFetchFullTranscriptContent =
+  (...args) => transportFetchFullTranscriptContent(...args);

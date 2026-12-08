@@ -19,12 +19,21 @@ export function StreamingText(props: Props) {
   if (state.hydrated) return <HydratedText {...props} />;
 
   const currentProps = { ...props, streaming: state.active };
-  return state.presentation === "blocks"
-    ? <BlockStreamingText {...currentProps} />
-    : <TokenStreamingText {...currentProps} />;
+  return state.presentation === "blocks" ? (
+    <BlockStreamingText {...currentProps} />
+  ) : (
+    <TokenStreamingText {...currentProps} />
+  );
 }
 
 function HydratedText({ text, chatId, cwd }: Props) {
   const blocks = useMemo(() => parseMarkdown(text), [text]);
-  return <MarkdownBlocks blocks={blocks} chatId={chatId} cwd={cwd} streaming={false} />;
+  return (
+    <MarkdownBlocks
+      blocks={blocks}
+      chatId={chatId}
+      cwd={cwd}
+      streaming={false}
+    />
+  );
 }

@@ -16,7 +16,7 @@ function emitUploadCompleted(upload: UploadCompletedEvent): void {
 export function useAttachmentUpload(
   chatId: string,
   attachmentBasePath: string,
-  projectId?: string
+  projectId?: string,
 ) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -35,7 +35,9 @@ export function useAttachmentUpload(
     for (const handle of handlesRef.current.values()) void handle.abort();
     handlesRef.current.clear();
     setAttachments((prev) => {
-      prev.forEach((attachment) => chatAttachmentService.revokeObjectUrl(attachment));
+      prev.forEach((attachment) =>
+        chatAttachmentService.revokeObjectUrl(attachment),
+      );
       return [];
     });
   }, []);
@@ -48,7 +50,7 @@ export function useAttachmentUpload(
     () => () => {
       clearAttachments();
     },
-    [clearAttachments]
+    [clearAttachments],
   );
 
   useEffect(() => {
@@ -67,7 +69,10 @@ export function useAttachmentUpload(
       // friendly label shown in the composer chip.
       const items = files.map((file) => {
         const id = idService.random();
-        const uploadName = chatAttachmentService.uniqueUploadName(file.name, id);
+        const uploadName = chatAttachmentService.uniqueUploadName(
+          file.name,
+          id,
+        );
         const uploadFile =
           uploadName === file.name
             ? file
@@ -78,17 +83,19 @@ export function useAttachmentUpload(
         return { id, displayName: file.name, uploadFile };
       });
 
-      const queued: Attachment[] = items.map(({ id, displayName, uploadFile }) => ({
-        id,
-        name: displayName,
-        size: uploadFile.size,
-        serverPath: "",
-        isImage: uploadFile.type.startsWith("image/"),
-        objectUrl: uploadFile.type.startsWith("image/")
-          ? URL.createObjectURL(uploadFile)
-          : undefined,
-        progress: 0,
-      }));
+      const queued: Attachment[] = items.map(
+        ({ id, displayName, uploadFile }) => ({
+          id,
+          name: displayName,
+          size: uploadFile.size,
+          serverPath: "",
+          isImage: uploadFile.type.startsWith("image/"),
+          objectUrl: uploadFile.type.startsWith("image/")
+            ? URL.createObjectURL(uploadFile)
+            : undefined,
+          progress: 0,
+        }),
+      );
 
       setAttachments((prev) => [...prev, ...queued]);
       setUploading(true);
@@ -102,7 +109,9 @@ export function useAttachmentUpload(
             onProgress(loaded, total) {
               const ratio = total > 0 ? loaded / total : 0;
               setAttachments((prev) =>
-                prev.map((a) => (a.id === att.id ? { ...a, progress: ratio } : a))
+                prev.map((a) =>
+                  a.id === att.id ? { ...a, progress: ratio } : a,
+                ),
               );
             },
             onSuccess() {
@@ -110,14 +119,14 @@ export function useAttachmentUpload(
               const directory = attachmentBasePathRef.current;
               const serverPath = chatAttachmentService.absoluteUploadPath(
                 directory,
-                uploadFile.name
+                uploadFile.name,
               );
               setAttachments((prev) =>
                 prev.map((a) =>
                   a.id === att.id
                     ? { ...a, progress: 1, serverPath, error: undefined }
-                    : a
-                )
+                    : a,
+                ),
               );
               // Announced after the attachment is on disk and before the
               // prompt can reference it. A handler that only observes costs
@@ -139,8 +148,8 @@ export function useAttachmentUpload(
                 if (relocated) {
                   setAttachments((prev) =>
                     prev.map((a) =>
-                      a.id === att.id ? { ...a, serverPath: relocated } : a
-                    )
+                      a.id === att.id ? { ...a, serverPath: relocated } : a,
+                    ),
                   );
                 }
                 resolve();
@@ -150,8 +159,8 @@ export function useAttachmentUpload(
               handlesRef.current.delete(att.id);
               setAttachments((prev) =>
                 prev.map((a) =>
-                  a.id === att.id ? { ...a, error: err.message } : a
-                )
+                  a.id === att.id ? { ...a, error: err.message } : a,
+                ),
               );
               resolve();
             },
@@ -164,7 +173,7 @@ export function useAttachmentUpload(
       await Promise.all(finishedFlags);
       setUploading(false);
     },
-    [chatId]
+    [chatId],
   );
 
   const removeAttachment = useCallback((id: string) => {

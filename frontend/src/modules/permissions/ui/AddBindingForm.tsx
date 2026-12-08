@@ -1,8 +1,17 @@
 import { useState } from "preact/hooks";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { RbacBindingInput, RbacDefinition, RbacRole, RbacScopeKind } from "@/modules/rbac/models/rbac.ts";
+import type {
+  RbacBindingInput,
+  RbacDefinition,
+  RbacRole,
+  RbacScopeKind,
+} from "@/modules/rbac/models/rbac.ts";
 import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
-import { INPUT_CLASS, SELECT_CLASS, ScopeFields } from "@/modules/permissions/ui/PermissionFormFields.tsx";
+import {
+  INPUT_CLASS,
+  SELECT_CLASS,
+  ScopeFields,
+} from "@/modules/permissions/ui/PermissionFormFields.tsx";
 
 export function AddBindingForm({
   roles,
@@ -25,7 +34,7 @@ export function AddBindingForm({
 
   const offered = permissionForms.scopeKindsForRole(
     definitions,
-    roles.find((role) => role.id === roleId)
+    roles.find((role) => role.id === roleId),
   );
   const kind = permissionForms.effectiveScopeKind(offered, scopeKind);
 
@@ -34,7 +43,7 @@ export function AddBindingForm({
     const result = permissionForms.validateBinding(
       { userEmail, roleId, scopeKind: kind, projectId },
       roles,
-      definitions
+      definitions,
     );
     if (!result.ok) {
       setErr(result.message);
@@ -54,7 +63,10 @@ export function AddBindingForm({
   };
 
   return (
-    <form onSubmit={submit} class="rounded-md border border-line bg-tint p-2.5 space-y-2">
+    <form
+      onSubmit={submit}
+      class="rounded-md border border-line bg-tint p-2.5 space-y-2"
+    >
       <div class="grid gap-2 sm:grid-cols-2 items-center">
         <input
           type="email"
@@ -73,7 +85,9 @@ export function AddBindingForm({
         >
           <option value="">Choose role…</option>
           {roles.map((role) => (
-            <option key={role.id} value={role.id}>{role.name}</option>
+            <option key={role.id} value={role.id}>
+              {role.name}
+            </option>
           ))}
         </select>
         <ScopeFields
@@ -84,7 +98,11 @@ export function AddBindingForm({
           onKindChange={setScopeKind}
           onProjectChange={setProjectId}
         />
-        <button type="submit" disabled={submitting} class="btn btn-primary btn-sm disabled:opacity-50">
+        <button
+          type="submit"
+          disabled={submitting}
+          class="btn btn-primary btn-sm disabled:opacity-50"
+        >
           {submitting ? "Binding…" : "Bind role"}
         </button>
       </div>

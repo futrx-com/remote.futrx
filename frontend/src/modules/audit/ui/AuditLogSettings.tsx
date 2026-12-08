@@ -1,7 +1,14 @@
 import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { AuditEntry, AuditFilters } from "@/modules/audit/models/audit.ts";
-import { AlertCircle, Check, Download, Loader, RotateCcw, X } from "@/core/ui/icons.tsx";
+import {
+  AlertCircle,
+  Check,
+  Download,
+  Loader,
+  RotateCcw,
+  X,
+} from "@/core/ui/icons.tsx";
 import { formatTimestampString } from "@/core/utils/dateTime.ts";
 
 // AuditLogSettings is the admin read view over the append-only trail. It is
@@ -36,9 +43,9 @@ export function AuditLogSettings({
         <div class="flex-1 min-w-0">
           <div class="text-[14.5px] font-semibold text-ink-50">Audit log</div>
           <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
-            Who signed in, changed projects, read secrets, ran agents, and changed
-            settings. Entries are append-only and kept for the configured retention
-            window.
+            Who signed in, changed projects, read secrets, ran agents, and
+            changed settings. Entries are append-only and kept for the
+            configured retention window.
           </div>
         </div>
         <div class="flex items-center gap-1 flex-none">
@@ -121,7 +128,13 @@ function AuditFilterBar({
     draft.action !== filters.action ||
     draft.from !== filters.from ||
     draft.to !== filters.to;
-  const active = Boolean(filters.project || filters.actor || filters.action || filters.from || filters.to);
+  const active = Boolean(
+    filters.project ||
+    filters.actor ||
+    filters.action ||
+    filters.from ||
+    filters.to,
+  );
 
   const update = (patch: Partial<AuditFilters>) =>
     setDraft((current) => ({ ...current, ...patch }));
@@ -144,13 +157,22 @@ function AuditFilterBar({
     >
       <div class="grid gap-2 sm:grid-cols-2">
         <FilterField label="Project ID">
-          <input type="text" value={draft.project || ""} onInput={(event) => update({ project: (event.target as HTMLInputElement).value })} class="h-8 w-full rounded-md border border-line bg-inset px-2 text-ink-100" />
+          <input
+            type="text"
+            value={draft.project || ""}
+            onInput={(event) =>
+              update({ project: (event.target as HTMLInputElement).value })
+            }
+            class="h-8 w-full rounded-md border border-line bg-inset px-2 text-ink-100"
+          />
         </FilterField>
         <FilterField label="Actor">
           <input
             type="text"
             value={draft.actor}
-            onInput={(event) => update({ actor: (event.target as HTMLInputElement).value })}
+            onInput={(event) =>
+              update({ actor: (event.target as HTMLInputElement).value })
+            }
             placeholder="someone@example.com"
             spellcheck={false}
             autoComplete="off"
@@ -162,7 +184,9 @@ function AuditFilterBar({
           <input
             type="text"
             value={draft.action}
-            onInput={(event) => update({ action: (event.target as HTMLInputElement).value })}
+            onInput={(event) =>
+              update({ action: (event.target as HTMLInputElement).value })
+            }
             placeholder="project.secret."
             spellcheck={false}
             autoComplete="off"
@@ -176,7 +200,9 @@ function AuditFilterBar({
           <input
             type="datetime-local"
             value={draft.from}
-            onInput={(event) => update({ from: (event.target as HTMLInputElement).value })}
+            onInput={(event) =>
+              update({ from: (event.target as HTMLInputElement).value })
+            }
             class="h-8 w-full rounded-md border border-white/10 bg-black/30 px-2 text-[12px] text-ink-100
                    focus:outline-none focus:border-accent-blue/60"
           />
@@ -185,7 +211,9 @@ function AuditFilterBar({
           <input
             type="datetime-local"
             value={draft.to}
-            onInput={(event) => update({ to: (event.target as HTMLInputElement).value })}
+            onInput={(event) =>
+              update({ to: (event.target as HTMLInputElement).value })
+            }
             class="h-8 w-full rounded-md border border-white/10 bg-black/30 px-2 text-[12px] text-ink-100
                    focus:outline-none focus:border-accent-blue/60"
           />
@@ -211,17 +239,26 @@ function AuditFilterBar({
           </button>
         )}
         <span class="ml-auto text-[11px] text-ink-400">
-          Action matches on prefix, so <code>project.</code> selects every project action.
+          Action matches on prefix, so <code>project.</code> selects every
+          project action.
         </span>
       </div>
     </form>
   );
 }
 
-function FilterField({ label, children }: { label: string; children: ComponentChildren }) {
+function FilterField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ComponentChildren;
+}) {
   return (
     <label class="block">
-      <span class="mb-1 block text-[10px] uppercase tracking-wide text-ink-500">{label}</span>
+      <span class="mb-1 block text-[10px] uppercase tracking-wide text-ink-500">
+        {label}
+      </span>
       {children}
     </label>
   );
@@ -250,7 +287,10 @@ function AuditTable({ entries }: { entries: AuditEntry[] }) {
                 </span>
               </AuditCell>
               <AuditCell>
-                <span class="text-ink-100 break-all" title={entry.actor.sub ?? ""}>
+                <span
+                  class="text-ink-100 break-all"
+                  title={entry.actor.sub ?? ""}
+                >
                   {entry.actor.email || "system"}
                 </span>
                 {entry.actor.isAdmin && (
@@ -260,13 +300,17 @@ function AuditTable({ entries }: { entries: AuditEntry[] }) {
                 )}
               </AuditCell>
               <AuditCell>
-                <span class="text-ink-100 whitespace-nowrap">{entry.action}</span>
+                <span class="text-ink-100 whitespace-nowrap">
+                  {entry.action}
+                </span>
               </AuditCell>
               <AuditCell>
                 <AuditTargetCell entry={entry} />
               </AuditCell>
               <AuditCell>
-                <span class="whitespace-nowrap text-ink-300">{entry.ip || "—"}</span>
+                <span class="whitespace-nowrap text-ink-300">
+                  {entry.ip || "—"}
+                </span>
               </AuditCell>
               <AuditCell>
                 <AuditStatus entry={entry} />
@@ -288,7 +332,11 @@ function AuditHeaderCell({ children }: { children: ComponentChildren }) {
 }
 
 function AuditCell({ children }: { children: ComponentChildren }) {
-  return <td class="px-3 py-1.5 border-b border-white/[0.06] align-top">{children}</td>;
+  return (
+    <td class="px-3 py-1.5 border-b border-white/[0.06] align-top">
+      {children}
+    </td>
+  );
 }
 
 function AuditTargetCell({ entry }: { entry: AuditEntry }) {
@@ -311,7 +359,10 @@ function AuditStatus({ entry }: { entry: AuditEntry }) {
     );
   }
   return (
-    <span class="inline-flex items-center gap-1 text-accent-red" title={entry.error ?? ""}>
+    <span
+      class="inline-flex items-center gap-1 text-accent-red"
+      title={entry.error ?? ""}
+    >
       <AlertCircle class="w-3 h-3 flex-none" />
       <span class="break-all">{entry.error || "failed"}</span>
     </span>

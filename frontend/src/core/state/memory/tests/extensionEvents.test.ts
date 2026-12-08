@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { onTestFinished, test, vi } from "vitest";
 
 import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
-import type { ExtensionEventHandler, UploadCompletedEvent } from "@/core/models/extensionEvents.ts";
+import type {
+  ExtensionEventHandler,
+  UploadCompletedEvent,
+} from "@/core/models/extensionEvents.ts";
 
 const upload: UploadCompletedEvent = {
   chatId: "chat-1",

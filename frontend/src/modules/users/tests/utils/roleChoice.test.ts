@@ -6,7 +6,15 @@ import type { User } from "@/modules/users/models/user.ts";
 import { appliesMemberRole } from "@/modules/users/utils/roleChoice.ts";
 
 function role(id: string): RbacRole {
-  return { id, name: id, description: "", rules: [], createdBy: "system", createdAt: 0, updatedAt: 0 };
+  return {
+    id,
+    name: id,
+    description: "",
+    rules: [],
+    createdBy: "system",
+    createdAt: 0,
+    updatedAt: 0,
+  };
 }
 
 const member = role("member");
@@ -23,7 +31,10 @@ describe("appliesMemberRole", () => {
 
   it("does not apply to admins or users with a custom role", () => {
     assert.equal(appliesMemberRole(user("admin"), [], [member]), false);
-    assert.equal(appliesMemberRole(user(""), [viewer], [member, viewer]), false);
+    assert.equal(
+      appliesMemberRole(user(""), [viewer], [member, viewer]),
+      false,
+    );
   });
 
   it("does not apply once the member role is deleted", () => {

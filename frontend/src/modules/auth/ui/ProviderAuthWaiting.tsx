@@ -9,11 +9,16 @@ export function ProviderAuthWaiting({ adminEmail }: { adminEmail?: string }) {
             <Key class="w-6 h-6 text-accent-blue" />
           </div>
           <div>
-            <div class="text-lg font-semibold">You don't have access to an AI provider yet</div>
+            <div class="text-lg font-semibold">
+              You don't have access to an AI provider yet
+            </div>
             <div class="text-xs text-ink-300 mt-1.5 leading-relaxed">
               Ask an admin
               {adminEmail ? (
-                <> (<span class="font-mono text-ink-100">{adminEmail}</span>)</>
+                <>
+                  {" "}
+                  (<span class="font-mono text-ink-100">{adminEmail}</span>)
+                </>
               ) : null}{" "}
               to give you access to an AI provider account. This page continues
               automatically once you have access.

@@ -6,14 +6,18 @@
 // without disturbing anything else on the page. Both are about the document,
 // so they live together here and the hook keeps only the query and the cursor.
 
-import { CHAT_FIND_HIGHLIGHTS, CHAT_FIND_REVEAL_MARGIN } from "@/modules/chat/constants/chat.ts";
+import {
+  CHAT_FIND_HIGHLIGHTS,
+  CHAT_FIND_REVEAL_MARGIN,
+} from "@/modules/chat/constants/chat.ts";
 import { textHighlightService } from "@/modules/chat/state/memory/textHighlightService.ts";
 
 class ChatFindHighlightService {
   /** Paint every match, with `current` marked out among them. */
   show(matches: readonly Range[], current: Range | null): void {
     textHighlightService.paint(CHAT_FIND_HIGHLIGHTS.all, matches);
-    if (current) textHighlightService.paint(CHAT_FIND_HIGHLIGHTS.current, [current]);
+    if (current)
+      textHighlightService.paint(CHAT_FIND_HIGHLIGHTS.current, [current]);
     else textHighlightService.clear(CHAT_FIND_HIGHLIGHTS.current);
   }
 

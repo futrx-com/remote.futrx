@@ -62,18 +62,22 @@ export function Modal({
       >
         <div class="flex items-start justify-between gap-4 px-5 pb-3.5 pt-[18px]">
           <div class="flex flex-col gap-[3px]">
-            <div id={titleId} class="text-[15px] font-semibold tracking-[-0.01em]">
+            <div
+              id={titleId}
+              class="text-[15px] font-semibold tracking-[-0.01em]"
+            >
               {title}
             </div>
-            {subtitle && <div class="text-[12.5px] text-ink-300">{subtitle}</div>}
+            {subtitle && (
+              <div class="text-[12.5px] text-ink-300">{subtitle}</div>
+            )}
           </div>
-          <CloseButton
-            onClick={close}
-            disabled={busy}
-          />
+          <CloseButton onClick={close} disabled={busy} />
         </div>
 
-        <div class="flex flex-col gap-3.5 border-t border-line p-5">{children}</div>
+        <div class="flex flex-col gap-3.5 border-t border-line p-5">
+          {children}
+        </div>
 
         {footer && (
           <div class="flex items-center justify-end gap-2 border-t border-line bg-tint px-5 py-3.5">

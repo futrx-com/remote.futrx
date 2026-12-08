@@ -1,6 +1,9 @@
 import { useState } from "preact/hooks";
 import { fetchFullTranscriptContent } from "@/modules/chat/services/chatTranscriptService.ts";
-import { fullResponseErrorMessage, fullResponseLabel } from "@/modules/chat/services/transcriptContentPresentation.ts";
+import {
+  fullResponseErrorMessage,
+  fullResponseLabel,
+} from "@/modules/chat/services/transcriptContentPresentation.ts";
 
 /** Expansion belongs to the mounted detail view, including across prop updates. */
 export function useTranscriptContent({
@@ -19,10 +22,11 @@ export function useTranscriptContent({
   const [fullContent, setFullContent] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canExpandInline = !contentRef
-    && !!content
-    && inlinePreviewLimit != null
-    && content.length > inlinePreviewLimit;
+  const canExpandInline =
+    !contentRef &&
+    !!content &&
+    inlinePreviewLimit != null &&
+    content.length > inlinePreviewLimit;
 
   async function load() {
     if (loading) return;

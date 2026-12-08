@@ -5,7 +5,16 @@ import { ToolShell } from "@/modules/chat/ui/tool-calls/ToolShell.tsx";
 import { DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS } from "@/modules/chat/constants/chat.ts";
 import { shortPath, truncate } from "@/modules/chat/utils/toolCallUtils.ts";
 
-export function SearchCall({ name, input, output, outputExpanded, status, isError, onOpen, loadingResponse }: ToolCallProps) {
+export function SearchCall({
+  name,
+  input,
+  output,
+  outputExpanded,
+  status,
+  isError,
+  onOpen,
+  loadingResponse,
+}: ToolCallProps) {
   const pattern = (input?.pattern as string) ?? (input?.query as string) ?? "";
   const path = (input?.path as string) ?? "";
   return (
@@ -24,7 +33,15 @@ export function SearchCall({ name, input, output, outputExpanded, status, isErro
       onOpen={onOpen}
       loadingResponse={loadingResponse}
     >
-      {output ? <CodeBlock text={outputExpanded ? output : truncate(output, DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS)} /> : null}
+      {output ? (
+        <CodeBlock
+          text={
+            outputExpanded
+              ? output
+              : truncate(output, DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS)
+          }
+        />
+      ) : null}
     </ToolShell>
   );
 }

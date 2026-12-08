@@ -59,7 +59,10 @@ test("summarizes every parsed command action", () => {
     }),
     [
       { label: "Command", value: "cat README.md\nrg install" },
-      { label: "Action", value: "Read README.md\nSearch for install in README.md" },
+      {
+        label: "Action",
+        value: "Read README.md\nSearch for install in README.md",
+      },
     ],
   );
 });
@@ -93,7 +96,11 @@ test("falls back to top-level fields when command actions are unavailable", () =
 
 test("uses supported fallback keys and ignores blank values", () => {
   assert.deepEqual(
-    approvalSummaryFields({ cmd: "npm test", operation: "run tests", why: "  " }),
+    approvalSummaryFields({
+      cmd: "npm test",
+      operation: "run tests",
+      why: "  ",
+    }),
     [
       { label: "Command", value: "npm test" },
       { label: "Action", value: "run tests" },
@@ -103,7 +110,11 @@ test("uses supported fallback keys and ignores blank values", () => {
 
 test("renders primitive and structured values without throwing", () => {
   assert.deepEqual(
-    approvalSummaryFields({ command: ["git", "status"], action: true, reason: 0 }),
+    approvalSummaryFields({
+      command: ["git", "status"],
+      action: true,
+      reason: 0,
+    }),
     [
       { label: "Command", value: '["git","status"]' },
       { label: "Action", value: "true" },
@@ -122,7 +133,10 @@ test("includes the working directory when the request carries one", () => {
     }),
     [
       { label: "Command", value: "/bin/bash -lc 'apt-get update'" },
-      { label: "Reason", value: "May I refresh apt metadata so I can install Go?" },
+      {
+        label: "Reason",
+        value: "May I refresh apt metadata so I can install Go?",
+      },
       { label: "Directory", value: "/workspace/remote.futrx" },
     ],
   );

@@ -17,10 +17,23 @@
 // declares, so this file never needs updating when a preset or sort is added.
 
 import { STORAGE_KEYS } from "@/core/constants/storageKeys.ts";
-import { DATE_FIELD_IDS, FACET_IDS } from "@/core/constants/conversationSearch.ts";
-import { ANY_DATE, DEFAULT_SORT, DATE_PRESET_IDS, SORT_IDS } from "@/modules/workspace/constants/search.ts";
+import {
+  DATE_FIELD_IDS,
+  FACET_IDS,
+} from "@/core/constants/conversationSearch.ts";
+import {
+  ANY_DATE,
+  DEFAULT_SORT,
+  DATE_PRESET_IDS,
+  SORT_IDS,
+} from "@/modules/workspace/constants/search.ts";
 import type { DateField } from "@/core/models/conversationSearch.ts";
-import type { DateFilter, DatePresetId, SearchFilters, SortId } from "@/modules/workspace/models/search.ts";
+import type {
+  DateFilter,
+  DatePresetId,
+  SearchFilters,
+  SortId,
+} from "@/modules/workspace/models/search.ts";
 import { browserStorageService } from "@/core/state/persistent/browserStorageService.ts";
 import type { SearchPreferences } from "@/modules/workspace/models/workspaceSearch.ts";
 import { searchFilterService } from "@/modules/workspace/services/searchFilterService.ts";
@@ -28,7 +41,9 @@ import { searchFilterService } from "@/modules/workspace/services/searchFilterSe
 /** Remembered across reloads. What the sidebar's search uses. */
 class SearchPreferenceService implements SearchPreferences {
   readFilters(): SearchFilters {
-    return this.#parseFilters(browserStorageService.readJson(STORAGE_KEYS.searchFilters));
+    return this.#parseFilters(
+      browserStorageService.readJson(STORAGE_KEYS.searchFilters),
+    );
   }
 
   writeFilters(filters: SearchFilters): void {
@@ -36,7 +51,9 @@ class SearchPreferenceService implements SearchPreferences {
   }
 
   readSort(): SortId {
-    const stored = browserStorageService.readString(STORAGE_KEYS.searchSort) as SortId | null;
+    const stored = browserStorageService.readString(
+      STORAGE_KEYS.searchSort,
+    ) as SortId | null;
     return stored && SORT_IDS.includes(stored) ? stored : DEFAULT_SORT;
   }
 
@@ -53,7 +70,9 @@ class SearchPreferenceService implements SearchPreferences {
     for (const id of FACET_IDS) {
       const selected = storedFacets[id];
       if (!Array.isArray(selected)) continue;
-      facets[id] = selected.filter((entry): entry is string => typeof entry === "string");
+      facets[id] = selected.filter(
+        (entry): entry is string => typeof entry === "string",
+      );
     }
 
     return { facets, date: this.#parseDate(value.date) };
@@ -94,7 +113,8 @@ class EphemeralSearchPreferenceService implements SearchPreferences {
   writeSort(_sort: SortId): void {}
 }
 
-export const searchPreferenceService: SearchPreferences = new SearchPreferenceService();
+export const searchPreferenceService: SearchPreferences =
+  new SearchPreferenceService();
 
 export const ephemeralSearchPreferenceService: SearchPreferences =
   new EphemeralSearchPreferenceService();

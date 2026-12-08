@@ -1,15 +1,32 @@
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { AgentAuthAccountsSnapshot, AgentAuthProvider } from "@/core/models/auth.ts";
+import type {
+  AgentAuthAccountsSnapshot,
+  AgentAuthProvider,
+} from "@/core/models/auth.ts";
 import { harnessAuthRegistryService } from "@/modules/harnesses/utils/harnessAuthRegistryService.ts";
 import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
-import { Check, ExternalLink, Key, Loader, Plus, Trash, Users } from "@/core/ui/icons.tsx";
+import {
+  Check,
+  ExternalLink,
+  Key,
+  Loader,
+  Plus,
+  Trash,
+  Users,
+} from "@/core/ui/icons.tsx";
 
-export function HarnessAuthSettingsList({ gateOnly = false }: { gateOnly?: boolean }) {
+export function HarnessAuthSettingsList({
+  gateOnly = false,
+}: {
+  gateOnly?: boolean;
+}) {
   const { agentAuth } = useAuthContext();
   const providers = gateOnly
-    ? agentAuth.providers.filter((entry) => entry.authentication.satisfiesAccessGate)
+    ? agentAuth.providers.filter(
+        (entry) => entry.authentication.satisfiesAccessGate,
+      )
     : agentAuth.providers;
 
   if (agentAuth.loading && providers.length === 0) {
@@ -49,23 +66,30 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
   const managedDevice = entry.authentication.mode === "managed-device";
   const managedAPIKey = entry.authentication.mode === "managed-api-key";
   const managed = managedCode || managedDevice || managedAPIKey;
-  const accountSwitching = harnessAuthRegistryService.supportsSavedAccounts(entry);
+  const accountSwitching =
+    harnessAuthRegistryService.supportsSavedAccounts(entry);
   const accounts = entry.status.accounts?.items;
-  const activeAccountCount = accounts?.filter((account) => account.active).length;
-  const apiKeyCredentialLabel = entry.authentication.apiKey?.credentialLabel || `${entry.label} API key`;
-  const loginInteractionActive = loginActive || (managedAPIKey && apiKeyFormOpen);
-  const statusKind = accountSwitching && accounts?.length === 0
-    ? "unconfigured"
-    : harnessAuthRegistryService.statusKind(entry);
-  const error = agentAuth.actionErrors[entry.provider]
-    || entry.status.login.error
-    || entry.status.warning
-    || "";
+  const activeAccountCount = accounts?.filter(
+    (account) => account.active,
+  ).length;
+  const apiKeyCredentialLabel =
+    entry.authentication.apiKey?.credentialLabel || `${entry.label} API key`;
+  const loginInteractionActive =
+    loginActive || (managedAPIKey && apiKeyFormOpen);
+  const statusKind =
+    accountSwitching && accounts?.length === 0
+      ? "unconfigured"
+      : harnessAuthRegistryService.statusKind(entry);
+  const error =
+    agentAuth.actionErrors[entry.provider] ||
+    entry.status.login.error ||
+    entry.status.warning ||
+    "";
   const expiresAt = entry.status.login.expiresAt
     ? new Date(entry.status.login.expiresAt * 1000).toLocaleTimeString([], {
-      hour: "numeric",
-      minute: "2-digit",
-    })
+        hour: "numeric",
+        minute: "2-digit",
+      })
     : "";
 
   useEffect(() => {
@@ -125,18 +149,27 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <div class="text-[14px] font-semibold leading-5 text-ink-100">{entry.label} authentication</div>
+            <div class="text-[14px] font-semibold leading-5 text-ink-100">
+              {entry.label} authentication
+            </div>
             {statusKind === "no-auth" ? (
-              <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-accent-green/10 px-2 py-0.5 text-[11px] font-medium leading-4 text-accent-green">No sign-in required</span>
+              <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-accent-green/10 px-2 py-0.5 text-[11px] font-medium leading-4 text-accent-green">
+                No sign-in required
+              </span>
             ) : statusKind === "authenticated" ? (
               <span class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-accent-green/10 px-2 py-0.5 text-[11px] font-medium leading-4 text-accent-green">
                 <Check class="h-3.5 w-3.5" /> Signed in
-                {activeAccountCount !== undefined && ` · ${activeAccountCount} active`}
+                {activeAccountCount !== undefined &&
+                  ` · ${activeAccountCount} active`}
               </span>
             ) : statusKind === "external" ? (
-              <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-tint-strong px-2 py-0.5 text-[11px] font-medium leading-4 text-ink-300">Provider-managed</span>
+              <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-tint-strong px-2 py-0.5 text-[11px] font-medium leading-4 text-ink-300">
+                Provider-managed
+              </span>
             ) : (
-              <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-tint-strong px-2 py-0.5 text-[11px] font-medium leading-4 text-ink-300">Not configured</span>
+              <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-tint-strong px-2 py-0.5 text-[11px] font-medium leading-4 text-ink-300">
+                Not configured
+              </span>
             )}
           </div>
           {entry.authentication.instructions && (
@@ -156,14 +189,18 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
             class="btn btn-primary disabled:opacity-50"
           >
             {busy
-              ? managedAPIKey ? "Updating..." : "Starting..."
+              ? managedAPIKey
+                ? "Updating..."
+                : "Starting..."
               : loginInteractionActive
                 ? "Login in progress"
                 : entry.status.authenticated
                   ? `Refresh ${entry.label} login`
                   : `Sign in with ${entry.label}`}
           </button>
-          {agentAuth.loading && <Loader class="h-4 w-4 animate-spin text-ink-300" />}
+          {agentAuth.loading && (
+            <Loader class="h-4 w-4 animate-spin text-ink-300" />
+          )}
         </div>
       )}
 
@@ -184,7 +221,9 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
 
       {managedDevice && loginActive && (
         <div class="space-y-2 rounded border border-accent-blue/25 bg-accent-blue/[0.08] p-3">
-          <div class="text-[12px] text-ink-200">Open the link and enter this code:</div>
+          <div class="text-[12px] text-ink-200">
+            Open the link and enter this code:
+          </div>
           <div class="grid gap-2 sm:grid-cols-[1fr_auto]">
             <div class="rounded border border-line bg-inset px-3 py-2 font-mono text-[18px] tracking-wide text-ink-50">
               {entry.status.login.userCode || "Waiting for code..."}
@@ -200,14 +239,19 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
               </a>
             )}
           </div>
-          {expiresAt && <div class="text-[11px] text-ink-400">Code expires around {expiresAt}.</div>}
+          {expiresAt && (
+            <div class="text-[11px] text-ink-400">
+              Code expires around {expiresAt}.
+            </div>
+          )}
         </div>
       )}
 
       {managedAPIKey && apiKeyFormOpen && (
         <div class="space-y-3 rounded border border-accent-blue/25 bg-accent-blue/[0.08] p-3">
           <div class="text-[12px] leading-relaxed text-ink-200">
-            Paste your {apiKeyCredentialLabel}. Remote stores it privately and never displays it again.
+            Paste your {apiKeyCredentialLabel}. Remote stores it privately and
+            never displays it again.
           </div>
           {entry.authentication.apiKey?.createUrl && (
             <a
@@ -216,7 +260,8 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
               rel="noreferrer"
               class="inline-flex items-center gap-1.5 text-[12px] font-medium text-accent-blue hover:underline"
             >
-              <ExternalLink class="h-3.5 w-3.5" /> {entry.authentication.apiKey.createLabel}
+              <ExternalLink class="h-3.5 w-3.5" />{" "}
+              {entry.authentication.apiKey.createLabel}
             </a>
           )}
           <input
@@ -264,7 +309,11 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
               disabled={!apiKey.trim() || busy}
               class="btn btn-primary ml-auto disabled:opacity-50"
             >
-              {busy ? "Saving..." : entry.status.authenticated ? "Replace API key" : "Save API key"}
+              {busy
+                ? "Saving..."
+                : entry.status.authenticated
+                  ? "Replace API key"
+                  : "Save API key"}
             </button>
           </div>
         </div>
@@ -291,7 +340,11 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
             value={code}
             onInput={(event) => setCode(event.currentTarget.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.isComposing
+              ) {
                 event.preventDefault();
                 submitCode();
               }
@@ -379,7 +432,14 @@ function AgentAccounts({
     if (!value || busy) return;
     if (managedAPIKey) {
       if (!apiKey.trim()) return;
-      if (await agentAuth.saveAPIKey(provider, apiKey.trim(), value, editingAccountId || undefined)) {
+      if (
+        await agentAuth.saveAPIKey(
+          provider,
+          apiKey.trim(),
+          value,
+          editingAccountId || undefined,
+        )
+      ) {
         setFormOpen(false);
         setLabel("");
         setAPIKey("");
@@ -403,7 +463,12 @@ function AgentAccounts({
     void confirm({
       title: `Remove ${accountLabel}?`,
       description: `The saved ${providerLabel} tokens for this account will be deleted from Remote.`,
-      message: <>You will need to authenticate this account again before it can be selected.</>,
+      message: (
+        <>
+          You will need to authenticate this account again before it can be
+          selected.
+        </>
+      ),
       confirmLabel: "Remove account",
       pendingLabel: "Removing...",
       tone: "danger",
@@ -422,7 +487,8 @@ function AgentAccounts({
             <Users class="h-4 w-4" /> Saved accounts
           </div>
           <div class="mt-0.5 text-[11px] text-ink-400">
-            Choose an account in each chat. Active is the default for chats without a pinned account.
+            Choose an account in each chat. Active is the default for chats
+            without a pinned account.
           </div>
         </div>
         <button
@@ -447,10 +513,15 @@ function AgentAccounts({
       )}
 
       {accounts.items.map((account) => (
-        <div key={account.id} class="flex flex-wrap items-center gap-2 rounded border border-line bg-tint px-3 py-2">
+        <div
+          key={account.id}
+          class="flex flex-wrap items-center gap-2 rounded border border-line bg-tint px-3 py-2"
+        >
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="truncate text-[13px] font-medium text-ink-100">{account.label}</span>
+              <span class="truncate text-[13px] font-medium text-ink-100">
+                {account.label}
+              </span>
               {account.active && (
                 <span class="rounded-full bg-accent-green/10 px-2 py-0.5 text-[10px] font-medium text-accent-green">
                   Active
@@ -458,13 +529,18 @@ function AgentAccounts({
               )}
             </div>
             <div class="mt-0.5 truncate text-[11px] text-ink-400">
-              {[account.email, account.planType].filter(Boolean).join(" · ") || (managedAPIKey ? "Saved API key" : "Validated subscription account")}
+              {[account.email, account.planType].filter(Boolean).join(" · ") ||
+                (managedAPIKey
+                  ? "Saved API key"
+                  : "Validated subscription account")}
             </div>
           </div>
           {!account.active && (
             <button
               type="button"
-              onClick={() => void agentAuth.activateAccount(provider, account.id)}
+              onClick={() =>
+                void agentAuth.activateAccount(provider, account.id)
+              }
               disabled={busy || loginActive}
               class="h-8 rounded bg-tint-strong px-2.5 text-[12px] font-medium text-ink-100 hover:bg-tint-active disabled:opacity-50"
             >
@@ -475,7 +551,11 @@ function AgentAccounts({
             type="button"
             onClick={() => {
               if (!managedAPIKey) {
-                void agentAuth.startAccountLogin(provider, account.label, account.id);
+                void agentAuth.startAccountLogin(
+                  provider,
+                  account.label,
+                  account.id,
+                );
                 return;
               }
               setLabel(account.label);
@@ -504,7 +584,10 @@ function AgentAccounts({
 
       {formOpen && (
         <div class="space-y-2 rounded border border-accent-blue/25 bg-accent-blue/[0.08] p-3">
-          <label class="block text-[12px] font-medium text-ink-200" for={`${provider}-account-label`}>
+          <label
+            class="block text-[12px] font-medium text-ink-200"
+            for={`${provider}-account-label`}
+          >
             Account label
           </label>
           <input
@@ -525,7 +608,8 @@ function AgentAccounts({
                   rel="noreferrer"
                   class="inline-flex items-center gap-1.5 text-[12px] font-medium text-accent-blue hover:underline"
                 >
-                  <ExternalLink class="h-3.5 w-3.5" /> {apiKeyCreateLabel || "Create API key"}
+                  <ExternalLink class="h-3.5 w-3.5" />{" "}
+                  {apiKeyCreateLabel || "Create API key"}
                 </a>
               )}
               <input
@@ -570,13 +654,22 @@ function AgentAccounts({
             <button
               type="button"
               onClick={() => void addAccount()}
-              disabled={!label.trim() || (managedAPIKey && !apiKey.trim()) || busy || loginActive}
+              disabled={
+                !label.trim() ||
+                (managedAPIKey && !apiKey.trim()) ||
+                busy ||
+                loginActive
+              }
               class="btn btn-primary ml-auto disabled:opacity-50"
             >
               {busy
-                ? managedAPIKey ? "Saving..." : "Starting..."
+                ? managedAPIKey
+                  ? "Saving..."
+                  : "Starting..."
                 : managedAPIKey
-                  ? editingAccountId ? "Replace API key" : "Save API key"
+                  ? editingAccountId
+                    ? "Replace API key"
+                    : "Save API key"
                   : "Authenticate new account"}
             </button>
           </div>
@@ -591,10 +684,12 @@ function InstructionText({ text }: { text: string }) {
     <>
       {text.split(/(`[^`]+`)/).map((part, index) =>
         part.startsWith("`") && part.endsWith("`") ? (
-          <span key={index} class="font-mono text-ink-100">{part.slice(1, -1)}</span>
+          <span key={index} class="font-mono text-ink-100">
+            {part.slice(1, -1)}
+          </span>
         ) : (
           <Fragment key={index}>{part}</Fragment>
-        )
+        ),
       )}
     </>
   );

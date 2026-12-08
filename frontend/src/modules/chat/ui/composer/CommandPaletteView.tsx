@@ -57,14 +57,18 @@ export function CommandPaletteView({
         // Never taller than the space above the card: on a short viewport a
         // floor here would push the header off the top of the screen, while a
         // shorter palette still scrolls.
-        maxHeight: Math.max(0, Math.min(PALETTE_MAX_HEIGHT, bounds.top - PALETTE_GAP * 2)),
+        maxHeight: Math.max(
+          0,
+          Math.min(PALETTE_MAX_HEIGHT, bounds.top - PALETTE_GAP * 2),
+        ),
       });
     }
     place();
     window.addEventListener("resize", place);
     // The card grows as a prompt wraps onto more lines, which moves its top edge.
     const card = document.querySelector<HTMLElement>(".codex-composer-card");
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     if (card) observer?.observe(card);
     return () => {
       window.removeEventListener("resize", place);
@@ -92,7 +96,10 @@ export function CommandPaletteView({
       data-testid="command-palette"
     >
       <div class="flex flex-none items-center gap-2 border-b border-line bg-surface px-2.5 py-2">
-        <Code class="h-3.5 w-3.5 flex-none text-accent-blue" aria-hidden="true" />
+        <Code
+          class="h-3.5 w-3.5 flex-none text-accent-blue"
+          aria-hidden="true"
+        />
         <span class="min-w-0 flex-1 truncate text-[12.5px] text-ink-300">
           {query ? `Commands for "/${query}"` : "Commands (type to filter)"}
         </span>
@@ -105,10 +112,14 @@ export function CommandPaletteView({
         {error ? (
           <div class="px-3 py-3 text-[12px] text-accent-red">{error}</div>
         ) : loading ? (
-          <div class="px-3 py-3 text-[12px] text-ink-400">Loading commands...</div>
+          <div class="px-3 py-3 text-[12px] text-ink-400">
+            Loading commands...
+          </div>
         ) : items.length === 0 ? (
           <div class="px-3 py-3 text-[12px] text-ink-400">
-            {registeredCount === 0 ? "No commands registered" : "No matching commands"}
+            {registeredCount === 0
+              ? "No commands registered"
+              : "No matching commands"}
           </div>
         ) : (
           items.map((skill, index) => (
@@ -121,7 +132,9 @@ export function CommandPaletteView({
               role="option"
               aria-selected={highlighted === index}
               class={`block w-full px-3 py-2 text-left focus:outline-none ${
-                highlighted === index ? "bg-accent-blue/[0.12] text-ink-100" : "text-ink-200 hover:bg-tint-strong"
+                highlighted === index
+                  ? "bg-accent-blue/[0.12] text-ink-100"
+                  : "text-ink-200 hover:bg-tint-strong"
               }`}
             >
               <div class="flex items-center gap-2 min-w-0">

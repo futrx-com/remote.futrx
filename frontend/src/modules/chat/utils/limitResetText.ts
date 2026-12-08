@@ -13,7 +13,20 @@ export interface LimitResetClock {
   timeZone?: string;
 }
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTHS = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // "resets 7:50pm (UTC)", "resets 7pm (UTC)", "resets Oct 3, 5pm (UTC)" and
@@ -25,9 +38,25 @@ class LimitResetText {
   localize(message: string, clock: LimitResetClock): string {
     return message.replace(
       RESET_IN_UTC,
-      (match, month: string | undefined, day: string | undefined, hour: string, minute: string | undefined, meridiem: string) => {
-        const resetMs = this.#resetMs(clock.sentMs, month, day, Number(hour), Number(minute ?? 0), meridiem);
-        return resetMs === null ? match : `resets ${this.#format(resetMs, clock)}`;
+      (
+        match,
+        month: string | undefined,
+        day: string | undefined,
+        hour: string,
+        minute: string | undefined,
+        meridiem: string,
+      ) => {
+        const resetMs = this.#resetMs(
+          clock.sentMs,
+          month,
+          day,
+          Number(hour),
+          Number(minute ?? 0),
+          meridiem,
+        );
+        return resetMs === null
+          ? match
+          : `resets ${this.#format(resetMs, clock)}`;
       },
     );
   }
@@ -46,7 +75,13 @@ class LimitResetText {
     const sent = new Date(sentMs);
 
     if (month === undefined || day === undefined) {
-      let reset = Date.UTC(sent.getUTCFullYear(), sent.getUTCMonth(), sent.getUTCDate(), hour, minute);
+      let reset = Date.UTC(
+        sent.getUTCFullYear(),
+        sent.getUTCMonth(),
+        sent.getUTCDate(),
+        hour,
+        minute,
+      );
       if (reset <= sentMs) reset += DAY_MS;
       return reset;
     }
@@ -75,7 +110,10 @@ class LimitResetText {
       minute: "2-digit",
       ...(sameDay ? {} : { month: "short", day: "numeric" }),
     });
-    const zoneName = new Intl.DateTimeFormat(clock.locale, { ...zone, timeZoneName: "short" })
+    const zoneName = new Intl.DateTimeFormat(clock.locale, {
+      ...zone,
+      timeZoneName: "short",
+    })
       .formatToParts(reset)
       .find((part) => part.type === "timeZoneName")?.value;
     return zoneName ? `${text} (${zoneName})` : text;

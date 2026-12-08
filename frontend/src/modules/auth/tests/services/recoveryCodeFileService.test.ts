@@ -12,11 +12,11 @@ function decode(bytes: Uint8Array): string {
 test("filenames carry the product, the format and the day", () => {
   assert.equal(
     recoveryCodeFileService.filename("txt", generatedAt),
-    "remote.futrx-recovery-codes-2026-09-04.txt"
+    "remote.futrx-recovery-codes-2026-09-04.txt",
   );
   assert.equal(
     recoveryCodeFileService.filename("pdf", new Date(2026, 0, 9)),
-    "remote.futrx-recovery-codes-2026-01-09.pdf"
+    "remote.futrx-recovery-codes-2026-01-09.pdf",
   );
 });
 
@@ -32,7 +32,7 @@ test("the text file lists every code, numbered, one per line", () => {
   for (const [index, code] of codes.entries()) {
     assert.ok(
       lines.includes(` ${index + 1}. ${code}`),
-      `expected a numbered line for ${code}`
+      `expected a numbered line for ${code}`,
     );
   }
   assert.ok(decode(file.content).includes("used once"));
@@ -53,9 +53,16 @@ test("the pdf is a single-page document holding every code", () => {
 });
 
 test("the pdf cross-reference table points at the real object offsets", () => {
-  const pdf = decode(recoveryCodeFileService.build(codes, "pdf", generatedAt).content);
+  const pdf = decode(
+    recoveryCodeFileService.build(codes, "pdf", generatedAt).content,
+  );
 
-  const startxref = Number(pdf.slice(pdf.lastIndexOf("startxref") + 9).trim().split("\n")[0]);
+  const startxref = Number(
+    pdf
+      .slice(pdf.lastIndexOf("startxref") + 9)
+      .trim()
+      .split("\n")[0],
+  );
   assert.equal(pdf.slice(startxref, startxref + 4), "xref");
 
   const offsets = pdf
@@ -65,12 +72,17 @@ test("the pdf cross-reference table points at the real object offsets", () => {
     .map((line) => Number(line.slice(0, 10)));
   assert.equal(offsets.length, 6);
   offsets.forEach((offset, index) => {
-    assert.equal(pdf.slice(offset, offset + `${index + 1} 0 obj`.length), `${index + 1} 0 obj`);
+    assert.equal(
+      pdf.slice(offset, offset + `${index + 1} 0 obj`.length),
+      `${index + 1} 0 obj`,
+    );
   });
 });
 
 test("the pdf declares the byte length its content stream actually has", () => {
-  const pdf = decode(recoveryCodeFileService.build(codes, "pdf", generatedAt).content);
+  const pdf = decode(
+    recoveryCodeFileService.build(codes, "pdf", generatedAt).content,
+  );
 
   const declared = Number(/<< \/Length (\d+) >>/.exec(pdf)?.[1]);
   const start = pdf.indexOf("stream\n") + "stream\n".length;
@@ -80,7 +92,7 @@ test("the pdf declares the byte length its content stream actually has", () => {
 
 test("parentheses and backslashes in a code cannot break out of a pdf string", () => {
   const pdf = decode(
-    recoveryCodeFileService.build(["A(B)C\\D"], "pdf", generatedAt).content
+    recoveryCodeFileService.build(["A(B)C\\D"], "pdf", generatedAt).content,
   );
   assert.ok(pdf.includes("A\\(B\\)C\\\\D) Tj"));
 });

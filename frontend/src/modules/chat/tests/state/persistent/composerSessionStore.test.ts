@@ -19,7 +19,11 @@ test("drafts and queues persist across store instances", () => {
   const storage = fakeStorage();
   const first = createChatComposerSessionStore(storage);
   first.getState().setDraft("chat-1", "half-typed message");
-  first.getState().setQueuedPrompts("chat-1", [{ id: "q1", text: "queued while agent ran tools" }]);
+  first
+    .getState()
+    .setQueuedPrompts("chat-1", [
+      { id: "q1", text: "queued while agent ran tools" },
+    ]);
 
   const second = createChatComposerSessionStore(storage);
   assert.equal(second.getState().drafts.get("chat-1"), "half-typed message");
@@ -54,7 +58,9 @@ test("malformed queue entries are dropped on hydrate", () => {
   });
   const store = createChatComposerSessionStore(storage);
   assert.equal(store.getState().drafts.get("chat-1"), "draft");
-  assert.deepEqual(store.getState().promptQueues.get("chat-1"), [{ id: "q1", text: "ok" }]);
+  assert.deepEqual(store.getState().promptQueues.get("chat-1"), [
+    { id: "q1", text: "ok" },
+  ]);
 });
 
 test("store works without any storage backend", () => {
@@ -62,5 +68,7 @@ test("store works without any storage backend", () => {
   store.getState().setDraft("chat-1", "memory only");
   assert.equal(store.getState().drafts.get("chat-1"), "memory only");
   store.getState().setQueuedPrompts("chat-1", [{ id: "q1", text: "queued" }]);
-  assert.deepEqual(store.getState().promptQueues.get("chat-1"), [{ id: "q1", text: "queued" }]);
+  assert.deepEqual(store.getState().promptQueues.get("chat-1"), [
+    { id: "q1", text: "queued" },
+  ]);
 });

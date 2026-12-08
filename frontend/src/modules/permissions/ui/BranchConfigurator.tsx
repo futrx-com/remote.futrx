@@ -9,13 +9,22 @@ import { ChevronLeft, Lock, Search } from "@/core/ui/icons.tsx";
 
 const STATE_OPTIONS: { state: RuleState; label: string; active: string }[] = [
   { state: "inherit", label: "Inherit", active: "bg-tint-strong text-ink-50" },
-  { state: "allow", label: "Allow", active: "bg-accent-green/20 text-accent-green" },
+  {
+    state: "allow",
+    label: "Allow",
+    active: "bg-accent-green/20 text-accent-green",
+  },
   { state: "deny", label: "Deny", active: "bg-accent-red/20 text-accent-red" },
 ];
 
 function matches(entry: PermissionEntry, query: string): boolean {
   const needle = query.trim().toLowerCase();
-  return !needle || `${entry.definition.key} ${entry.definition.description}`.toLowerCase().includes(needle);
+  return (
+    !needle ||
+    `${entry.definition.key} ${entry.definition.description}`
+      .toLowerCase()
+      .includes(needle)
+  );
 }
 
 function StateSwitch({
@@ -43,7 +52,9 @@ function StateSwitch({
           disabled={locked}
           onClick={() => onChange(option.state)}
           class={`h-6 rounded-md px-2 text-[11.5px] font-medium transition-colors disabled:cursor-not-allowed ${
-            entry.state === option.state ? option.active : "text-ink-300 hover:text-ink-100 disabled:hover:text-ink-300"
+            entry.state === option.state
+              ? option.active
+              : "text-ink-300 hover:text-ink-100 disabled:hover:text-ink-300"
           }`}
         >
           {option.label}
@@ -64,20 +75,37 @@ function EntryRow({
 }) {
   const { branches: permissionBranches } = usePermissionEditor();
   const edge =
-    entry.state === "allow" ? "border-l-accent-green" : entry.state === "deny" ? "border-l-accent-red" : "border-l-transparent";
+    entry.state === "allow"
+      ? "border-l-accent-green"
+      : entry.state === "deny"
+        ? "border-l-accent-red"
+        : "border-l-transparent";
   return (
-    <div class={`flex items-center gap-3 rounded-md border border-line border-l-2 bg-tint px-3 py-2 ${edge}`}>
+    <div
+      class={`flex items-center gap-3 rounded-md border border-line border-l-2 bg-tint px-3 py-2 ${edge}`}
+    >
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-1.5">
-          <span class="truncate font-mono text-[12.5px] text-ink-50" title={entry.definition.key}>
+          <span
+            class="truncate font-mono text-[12.5px] text-ink-50"
+            title={entry.definition.key}
+          >
             {entry.action}
           </span>
           {entry.customized && (
-            <span class="h-1.5 w-1.5 flex-none rounded-full bg-accent-blue" title="Changed from saved" />
+            <span
+              class="h-1.5 w-1.5 flex-none rounded-full bg-accent-blue"
+              title="Changed from saved"
+            />
           )}
-          {!entry.editable && <Lock class="h-3 w-3 flex-none text-ink-400" aria-label="Locked" />}
+          {!entry.editable && (
+            <Lock class="h-3 w-3 flex-none text-ink-400" aria-label="Locked" />
+          )}
         </div>
-        <div class="truncate text-[11.5px] text-ink-300" title={entry.definition.description}>
+        <div
+          class="truncate text-[11.5px] text-ink-300"
+          title={entry.definition.description}
+        >
           {entry.state === "inherit"
             ? `Inherited — ${permissionBranches.baselineLabel(entry.definition.baseline)}`
             : entry.definition.description}
@@ -103,7 +131,10 @@ export function BranchConfigurator({
 }) {
   const [query, setQuery] = useState("");
   const categories = branch.categories
-    .map((category) => ({ ...category, entries: category.entries.filter((entry) => matches(entry, query)) }))
+    .map((category) => ({
+      ...category,
+      entries: category.entries.filter((entry) => matches(entry, query)),
+    }))
     .filter((category) => category.entries.length > 0);
 
   return (
@@ -116,9 +147,12 @@ export function BranchConfigurator({
         >
           <ChevronLeft class="h-3.5 w-3.5" /> All branches
         </button>
-        <h3 class="text-[14.5px] font-semibold capitalize text-ink-50">{branch.id}</h3>
+        <h3 class="text-[14.5px] font-semibold capitalize text-ink-50">
+          {branch.id}
+        </h3>
         <span class="text-[12px] text-ink-300">
-          {branch.allowed} allowed · {branch.denied} denied · {branch.total} total
+          {branch.allowed} allowed · {branch.denied} denied · {branch.total}{" "}
+          total
         </span>
         <div class="ml-auto flex items-center gap-1">
           <button
@@ -152,10 +186,16 @@ export function BranchConfigurator({
         />
       </label>
       <div class="flex max-h-[46vh] flex-col gap-3 overflow-y-auto pr-1">
-        {categories.length === 0 && <div class="py-4 text-center text-[12.5px] text-ink-300">No permissions match.</div>}
+        {categories.length === 0 && (
+          <div class="py-4 text-center text-[12.5px] text-ink-300">
+            No permissions match.
+          </div>
+        )}
         {categories.map((category) => (
           <div key={category.name} class="flex flex-col gap-1.5">
-            <div class="text-[11px] uppercase tracking-[0.08em] text-ink-300">{category.name}</div>
+            <div class="text-[11px] uppercase tracking-[0.08em] text-ink-300">
+              {category.name}
+            </div>
             {category.entries.map((entry) => (
               <EntryRow
                 key={entry.definition.key}

@@ -5,5 +5,7 @@ export function streamingPresentationFor(
   provider: string | undefined,
 ): "blocks" | "tokens" {
   return catalog?.providers.find((candidate) => candidate.provider === provider)
-    ?.features?.streamingPresentation === "blocks" ? "blocks" : "tokens";
+    ?.features?.streamingPresentation === "blocks"
+    ? "blocks"
+    : "tokens";
 }

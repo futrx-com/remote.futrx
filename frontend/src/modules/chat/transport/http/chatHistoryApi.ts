@@ -18,18 +18,18 @@ export const chatHistoryApi = {
   fetchHistoryRepos: (id: string) =>
     requestJson<GitHistoryReposResponse>(
       "GET",
-      API_ROUTES.chats.historyRepos(id)
+      API_ROUTES.chats.historyRepos(id),
     ),
 
   fetchHistoryCommits: (
     id: string,
     repo: string,
-    limit = DEFAULT_CHAT_HISTORY_COMMIT_LIMIT
+    limit = DEFAULT_CHAT_HISTORY_COMMIT_LIMIT,
   ) => {
     const search = new URLSearchParams({ repo, limit: String(limit) });
     return requestJson<GitHistoryCommitsResponse>(
       "GET",
-      API_ROUTES.chats.historyCommits(id, search.toString())
+      API_ROUTES.chats.historyCommits(id, search.toString()),
     );
   },
 
@@ -37,7 +37,7 @@ export const chatHistoryApi = {
     const search = new URLSearchParams({ repo, sha });
     return requestJson<GitHistoryDiffResponse>(
       "GET",
-      API_ROUTES.chats.historyDiff(id, search.toString())
+      API_ROUTES.chats.historyDiff(id, search.toString()),
     );
   },
 
@@ -45,12 +45,12 @@ export const chatHistoryApi = {
     id: string,
     repo: string,
     sha: string,
-    checkpointMessage = ""
+    checkpointMessage = "",
   ) => {
     const response = await sendHttpRequest(
       "POST",
       API_ROUTES.chats.historyCheckout(id),
-      { repo, sha, checkpointMessage }
+      { repo, sha, checkpointMessage },
     );
     if (response.status === API_RESPONSE_STATUS.unauthorized) {
       location.reload();
@@ -64,7 +64,7 @@ export const chatHistoryApi = {
       if (response.status === API_RESPONSE_STATUS.conflict && body.dirty) {
         throw new DirtyWorkingTreeError(
           body.error || DIRTY_WORKING_TREE_FALLBACK_MESSAGE,
-          body.dirtyFiles || []
+          body.dirtyFiles || [],
         );
       }
       throw new Error(body.error || String(response.status));

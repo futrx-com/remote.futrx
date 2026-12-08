@@ -17,7 +17,9 @@ export function ToolGroup({
   chatId?: string;
   onAnswerQuestion?: (text: string) => boolean;
 }) {
-  const status = parts.some((part) => part.status === "running") ? "running" : "done";
+  const status = parts.some((part) => part.status === "running")
+    ? "running"
+    : "done";
   const isError = parts.some((part) => part.isError);
   const count = parts.length;
   const label = `${count} ${plural(count, "tool")} used`;

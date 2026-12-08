@@ -4,7 +4,10 @@ import { test } from "vitest";
 import { ApiError, isDefinitiveRejection } from "@/core/errors/apiError.ts";
 
 test("a server rejection carries its message and status", () => {
-  const rejection = new ApiError("too many push subscriptions for this user", 409);
+  const rejection = new ApiError(
+    "too many push subscriptions for this user",
+    409,
+  );
 
   assert.equal(rejection.message, "too many push subscriptions for this user");
   assert.equal(rejection.status, 409);

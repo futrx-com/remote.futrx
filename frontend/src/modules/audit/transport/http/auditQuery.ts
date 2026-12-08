@@ -48,7 +48,6 @@ class AuditQuery {
     if (to) params.set("to", to);
     return params;
   }
-
 }
 
 export const auditQuery = new AuditQuery();

@@ -28,10 +28,10 @@ export class ExtensionBackendTargets {
     const instance = this.resolve(target);
     return instance.scope === "project" && instance.projectId
       ? API_ROUTES.projects.applicationBackend(
-        instance.projectId,
-        instance.instanceId,
-        path,
-      )
+          instance.projectId,
+          instance.instanceId,
+          path,
+        )
       : API_ROUTES.applications.backend(instance.instanceId, path);
   }
 
@@ -60,7 +60,9 @@ export class ExtensionBackendTargets {
       );
       if (inProject) return inProject;
     }
-    return this.instances.find((candidate) => candidate.scope === "global")
-      ?? this.instances[0];
+    return (
+      this.instances.find((candidate) => candidate.scope === "global") ??
+      this.instances[0]
+    );
   }
 }

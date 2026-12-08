@@ -14,7 +14,11 @@ export function UpdatesSettingsPage() {
   );
 
   if (!auth.isAdmin) {
-    return <SettingsNotice>Application updates are managed by server administrators.</SettingsNotice>;
+    return (
+      <SettingsNotice>
+        Application updates are managed by server administrators.
+      </SettingsNotice>
+    );
   }
   return (
     <UpdatesSettings

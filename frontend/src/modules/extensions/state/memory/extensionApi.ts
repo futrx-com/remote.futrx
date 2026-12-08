@@ -1,11 +1,17 @@
-import { openWorkspaceFile, workspaceFileEditorUrl } from "@/core/state/memory/openWorkspaceFile.ts";
+import {
+  openWorkspaceFile,
+  workspaceFileEditorUrl,
+} from "@/core/state/memory/openWorkspaceFile.ts";
 import {
   EXTENSION_API_VERSION,
   EXTENSION_SLOTS,
   SLOT_ICON_APPEARANCE,
 } from "@/modules/extensions/constants/extensions.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
-import type { AppBackendInstance, AppApplication } from "@/modules/applications/models/application.ts";
+import type {
+  AppBackendInstance,
+  AppApplication,
+} from "@/modules/applications/models/application.ts";
 import type {
   ExtensionApi,
   ExtensionButton,
@@ -85,17 +91,21 @@ export function createExtensionApi(
             host.appendChild(element);
             if (context.slot === EXTENSION_SLOTS.chatHeaderActions) {
               return attachWorkspaceActionTooltip(
-                element, button.title ?? button.label, context.tooltipPlacement,
+                element,
+                button.title ?? button.label,
+                context.tooltipPlacement,
               );
             }
           },
           { order: button.order, when: button.when },
         ),
       openPopup: openExtensionPopup,
-      registerDrawer: (options) => registry.registerDrawer(application.id, options),
+      registerDrawer: (options) =>
+        registry.registerDrawer(application.id, options),
     },
     events: {
-      on: (name, handler) => extensionEventService.on(application.id, name, handler),
+      on: (name, handler) =>
+        extensionEventService.on(application.id, name, handler),
     },
     views: {
       url: viewUrl,
@@ -113,7 +123,10 @@ export function createExtensionApi(
     files: {
       open: openWorkspaceFile,
       editorUrl: workspaceFileEditorUrl,
-      registerOpener: (open) => fileOpenerStore.getState().register(application.id, [...visibility.projectIds], open),
+      registerOpener: (open) =>
+        fileOpenerStore
+          .getState()
+          .register(application.id, [...visibility.projectIds], open),
     },
     backend: createBackendApi(application, backends),
     log: (...args) => console.info(`[extension:${application.id}]`, ...args),
@@ -134,8 +147,7 @@ function renderIconButton(
   }
 
   const icon = document.createElement("span");
-  icon.className =
-    `grid place-items-center ${appearance.icon} [&>svg]:h-full [&>svg]:w-full`;
+  icon.className = `grid place-items-center ${appearance.icon} [&>svg]:h-full [&>svg]:w-full`;
   icon.setAttribute("aria-hidden", "true");
   icon.innerHTML = button.icon;
   element.appendChild(icon);
@@ -150,8 +162,7 @@ function renderButton(
 ): HTMLButtonElement {
   const element = document.createElement("button");
   element.type = "button";
-  element.className =
-    `${BUTTON_BASE} ${BUTTON_VARIANT[button.variant ?? "ghost"]}`;
+  element.className = `${BUTTON_BASE} ${BUTTON_VARIANT[button.variant ?? "ghost"]}`;
   if (button.title) element.title = button.title;
   if (button.icon) {
     const icon = document.createElement("span");

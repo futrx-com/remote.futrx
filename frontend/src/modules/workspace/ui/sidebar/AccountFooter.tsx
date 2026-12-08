@@ -19,7 +19,12 @@ export function AccountFooter({
       <div class="grid h-7 w-7 flex-none place-items-center rounded-full bg-tint-strong text-[12px] font-semibold text-ink-200">
         {(email[0] || "?").toUpperCase()}
       </div>
-      <span class="min-w-0 flex-1 truncate text-[12.5px] text-ink-300" title={email}>{email}</span>
+      <span
+        class="min-w-0 flex-1 truncate text-[12.5px] text-ink-300"
+        title={email}
+      >
+        {email}
+      </span>
       {onOpenSettings && (
         <button
           type="button"

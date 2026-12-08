@@ -1,11 +1,15 @@
-import type { AgentAuthAccountsSnapshot, AgentAuthProvider } from "@/core/models/auth.ts";
+import type {
+  AgentAuthAccountsSnapshot,
+  AgentAuthProvider,
+} from "@/core/models/auth.ts";
 import type { ChatProvider } from "@/modules/chat/models/chat.ts";
 
 export function accountsForProvider(
   authProviders: readonly AgentAuthProvider[],
   provider: ChatProvider,
 ): AgentAuthAccountsSnapshot | undefined {
-  return authProviders.find((entry) => entry.provider === provider)?.status.accounts;
+  return authProviders.find((entry) => entry.provider === provider)?.status
+    .accounts;
 }
 
 export function resolveProviderAccountId(
@@ -14,13 +18,18 @@ export function resolveProviderAccountId(
 ): string {
   // A filtered snapshot must not silently replace a revoked selection.
   // Keep it until the user explicitly chooses an authorized account.
-  if (requestedAccountId && accounts?.defaultAllowed !== undefined) return requestedAccountId;
-  if (requestedAccountId && accounts?.items.some((account) => account.id === requestedAccountId)) {
+  if (requestedAccountId && accounts?.defaultAllowed !== undefined)
+    return requestedAccountId;
+  if (
+    requestedAccountId &&
+    accounts?.items.some((account) => account.id === requestedAccountId)
+  ) {
     return requestedAccountId;
   }
-  if (accounts?.activeAccountId && accounts.items.some(
-    (account) => account.id === accounts.activeAccountId,
-  )) {
+  if (
+    accounts?.activeAccountId &&
+    accounts.items.some((account) => account.id === accounts.activeAccountId)
+  ) {
     return accounts.activeAccountId;
   }
   return accounts?.items[0]?.id || "";
@@ -34,7 +43,12 @@ export function resolveRememberedAccountId(
   provider: ChatProvider,
   rememberedAccountId: string,
 ): string {
-  const authProvider = authProviders.find((entry) => entry.provider === provider);
+  const authProvider = authProviders.find(
+    (entry) => entry.provider === provider,
+  );
   if (!authProvider) return rememberedAccountId.trim();
-  return resolveProviderAccountId(authProvider.status.accounts, rememberedAccountId);
+  return resolveProviderAccountId(
+    authProvider.status.accounts,
+    rememberedAccountId,
+  );
 }

@@ -5,7 +5,11 @@ import { DEFAULT_USER_ROLE } from "@/modules/users/constants/user-roles.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AlertCircle, Check, Loader, X } from "@/core/ui/icons.tsx";
 import { RoleSelect } from "@/modules/users/ui/RoleSelect.tsx";
-import { appliesMemberRole, boundCustomRoles, type RoleChoice } from "@/modules/users/utils/roleChoice.ts";
+import {
+  appliesMemberRole,
+  boundCustomRoles,
+  type RoleChoice,
+} from "@/modules/users/utils/roleChoice.ts";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 
 interface UsersPanelProps {

@@ -90,7 +90,9 @@ class ChatAttachmentService {
     while (i < lines.length && lines[i] === "") i++;
     if (i < lines.length) return unchanged;
 
-    const paths = bulletLines.map((line) => line.replace(ATTACHED_BULLET_PREFIX, "").trim());
+    const paths = bulletLines.map((line) =>
+      line.replace(ATTACHED_BULLET_PREFIX, "").trim(),
+    );
     const message = before.endsWith("\n\n") ? before.slice(0, -2) : before;
     return { message, paths };
   }

@@ -1,6 +1,10 @@
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
 import { API_ROUTES, WEB_SOCKET_ROUTES } from "@/core/constants/routes.ts";
-import type { AgentAuthCatalog, AgentAuthLoginSnapshot, AgentAuthSnapshot } from "@/core/models/auth.ts";
+import type {
+  AgentAuthCatalog,
+  AgentAuthLoginSnapshot,
+  AgentAuthSnapshot,
+} from "@/core/models/auth.ts";
 import { subscribeToJsonMessages } from "@/core/transport/socket/jsonMessageSubscription.ts";
 
 interface CodeLoginStart {
@@ -43,7 +47,9 @@ export const harnessAuthApi = {
       {},
     ),
 
-  startDeviceLogin: async (provider: string): Promise<AgentAuthLoginSnapshot> => {
+  startDeviceLogin: async (
+    provider: string,
+  ): Promise<AgentAuthLoginSnapshot> => {
     const login = await requestJson<DeviceLoginStart>(
       "POST",
       API_ROUTES.agentAuth.startDeviceLogin(provider),
@@ -60,7 +66,12 @@ export const harnessAuthApi = {
     };
   },
 
-  saveAPIKey: (provider: string, apiKey: string, label?: string, accountId?: string) =>
+  saveAPIKey: (
+    provider: string,
+    apiKey: string,
+    label?: string,
+    accountId?: string,
+  ) =>
     requestJson<AgentAuthSnapshot>(
       "POST",
       API_ROUTES.agentAuth.apiKey(provider),
@@ -80,11 +91,7 @@ export const harnessAuthApi = {
       { label },
     ),
 
-  startAccountLogin: (
-    provider: string,
-    label: string,
-    accountId?: string,
-  ) =>
+  startAccountLogin: (provider: string, label: string, accountId?: string) =>
     requestJson<AgentAuthLoginSnapshot>(
       "POST",
       API_ROUTES.agentAuth.startAccountLogin(provider),
@@ -108,5 +115,9 @@ export const harnessAuthApi = {
   subscribe: (
     provider: string,
     onStatus: (status: AgentAuthSnapshot) => void,
-  ) => subscribeToJsonMessages(WEB_SOCKET_ROUTES.agentAuthStatus(provider), onStatus),
+  ) =>
+    subscribeToJsonMessages(
+      WEB_SOCKET_ROUTES.agentAuthStatus(provider),
+      onStatus,
+    ),
 };

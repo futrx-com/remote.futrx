@@ -16,7 +16,10 @@ export interface ImageSyntax {
  * own walk, which is what the inline parser does (it never produced
  * `\!` literal handling before this helper existed).
  */
-export function findImageSyntaxAt(text: string, index: number): ImageSyntax | null {
+export function findImageSyntaxAt(
+  text: string,
+  index: number,
+): ImageSyntax | null {
   if (index < 0 || index >= text.length) return null;
   if (text[index] !== "!" || text[index + 1] !== "[") return null;
 

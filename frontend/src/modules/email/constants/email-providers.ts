@@ -37,7 +37,10 @@ export const TLS_MODE_OPTIONS: { value: TLSMode; label: string }[] = [
   { value: "none", label: "None (trusted relay only)" },
 ];
 
-export const AUTHENTICATION_MODE_OPTIONS: { value: AuthenticationMode; label: string }[] = [
+export const AUTHENTICATION_MODE_OPTIONS: {
+  value: AuthenticationMode;
+  label: string;
+}[] = [
   { value: "plain", label: "PLAIN" },
   { value: "login", label: "LOGIN" },
   { value: "none", label: "None" },

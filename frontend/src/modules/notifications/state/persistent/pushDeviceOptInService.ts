@@ -60,10 +60,10 @@ class PushDeviceOptInService {
     try {
       const digest = await crypto.subtle.digest(
         "SHA-256",
-        new TextEncoder().encode(normalized)
+        new TextEncoder().encode(normalized),
       );
       return Array.from(new Uint8Array(digest), (byte) =>
-        byte.toString(16).padStart(2, "0")
+        byte.toString(16).padStart(2, "0"),
       ).join("");
     } catch {
       return "";

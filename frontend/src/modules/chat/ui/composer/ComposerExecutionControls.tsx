@@ -2,10 +2,19 @@ import {
   APPROVAL_POLICY_OPTIONS,
   SANDBOX_POLICY_OPTIONS,
 } from "@/modules/chat/constants/chat.ts";
-import { Activity, Cpu, Lock, MessageSquare, ShieldCheck } from "@/core/ui/icons.tsx";
+import {
+  Activity,
+  Cpu,
+  Lock,
+  MessageSquare,
+  ShieldCheck,
+} from "@/core/ui/icons.tsx";
 import type { HarnessCapabilityOption } from "@/core/models/harnessCapabilities.ts";
 import { ComposerOptionDropdown } from "@/modules/chat/ui/composer/ComposerOptionDropdown.tsx";
-import type { ComposerPreferenceActions, ComposerPreferences } from "@/modules/chat/models/composerPreferences.ts";
+import type {
+  ComposerPreferenceActions,
+  ComposerPreferences,
+} from "@/modules/chat/models/composerPreferences.ts";
 
 export function ComposerExecutionControls({
   preferences,
@@ -56,7 +65,11 @@ export function ComposerExecutionControls({
           Icon={MessageSquare}
           onChange={(mode) => {
             const preset = modeOptions.find((option) => option.value === mode);
-            preferenceActions.changeMode(mode, preset?.model, preset?.reasoningEffort);
+            preferenceActions.changeMode(
+              mode,
+              preset?.model,
+              preset?.reasoningEffort,
+            );
           }}
         />
       )}

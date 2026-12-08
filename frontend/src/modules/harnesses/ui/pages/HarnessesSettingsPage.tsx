@@ -6,14 +6,21 @@ import { SettingsNotice } from "@/core/ui/SettingsNotice.tsx";
 export function HarnessesSettingsPage() {
   const { auth } = useAuthContext();
   if (!auth.isAdmin) {
-    return <SettingsNotice>Harness authentication is managed by server administrators.</SettingsNotice>;
+    return (
+      <SettingsNotice>
+        Harness authentication is managed by server administrators.
+      </SettingsNotice>
+    );
   }
   return (
     <div class="rounded-card border border-line bg-surface overflow-hidden">
       <div class="px-4 py-3 border-b border-line">
-        <div class="text-[14.5px] font-semibold text-ink-50">Harness authentication</div>
+        <div class="text-[14.5px] font-semibold text-ink-50">
+          Harness authentication
+        </div>
         <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
-          Configure each harness using its declared host-managed, project-external, or no-auth flow.
+          Configure each harness using its declared host-managed,
+          project-external, or no-auth flow.
         </div>
       </div>
       <div class="p-3 space-y-3">

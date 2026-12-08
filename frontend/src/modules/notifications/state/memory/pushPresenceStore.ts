@@ -80,13 +80,16 @@ export const pushPresenceStore = createStore<
     }, PUSH_PRESENCE_HEARTBEAT_MS);
   }
 
-  async function send(chatId: string | null, keepalive: boolean): Promise<void> {
+  async function send(
+    chatId: string | null,
+    keepalive: boolean,
+  ): Promise<void> {
     const revision = get().revision + 1;
     set({ revision });
     try {
       await pushApi.presence(
         { chatId: chatId ?? "", clientId, revision },
-        keepalive
+        keepalive,
       );
     } catch {
       // A lost heartbeat costs one notification the user did not need, never
@@ -116,7 +119,10 @@ export const pushPresenceStore = createStore<
 
 /** Identifies this client for the life of the page. */
 function createClientId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return crypto.randomUUID();
   }
   return Math.random().toString(36).slice(2) + Date.now().toString(36);

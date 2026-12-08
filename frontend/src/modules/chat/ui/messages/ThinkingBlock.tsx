@@ -1,8 +1,17 @@
 import { useState } from "preact/hooks";
 import { ChevronRight, Loader } from "@/core/ui/icons.tsx";
-import { getTextAlignClass, getTextDirection } from "@/modules/chat/utils/bidi.ts";
+import {
+  getTextAlignClass,
+  getTextDirection,
+} from "@/modules/chat/utils/bidi.ts";
 
-export function ThinkingBlock({ text, active }: { text: string; active: boolean }) {
+export function ThinkingBlock({
+  text,
+  active,
+}: {
+  text: string;
+  active: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const dir = getTextDirection(text);
   const align = getTextAlignClass(text);
@@ -19,9 +28,14 @@ export function ThinkingBlock({ text, active }: { text: string; active: boolean 
           class={`h-3.5 w-3.5 flex-none text-ink-300 transition-transform ${open ? "rotate-90" : ""}`}
           aria-hidden="true"
         />
-        <span class="flex-1 text-[13px] font-medium text-ink-300">Thinking</span>
+        <span class="flex-1 text-[13px] font-medium text-ink-300">
+          Thinking
+        </span>
         {active && (
-          <Loader class="h-3.5 w-3.5 flex-none animate-spin text-ink-300" aria-hidden="true" />
+          <Loader
+            class="h-3.5 w-3.5 flex-none animate-spin text-ink-300"
+            aria-hidden="true"
+          />
         )}
       </button>
       {open && (

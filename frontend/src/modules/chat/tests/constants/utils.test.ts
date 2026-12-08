@@ -8,9 +8,18 @@ import { toolOutputPreviewLimit } from "@/modules/chat/utils/toolCallUtils.ts";
 
 test("tool output expansion follows each renderer preview limit", () => {
   assert.equal(toolOutputPreviewLimit("Read"), READ_TOOL_OUTPUT_PREVIEW_CHARS);
-  assert.equal(toolOutputPreviewLimit("Bash"), DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS);
-  assert.equal(toolOutputPreviewLimit("Grep"), DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS);
-  assert.equal(toolOutputPreviewLimit("future-tool"), DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS);
+  assert.equal(
+    toolOutputPreviewLimit("Bash"),
+    DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS,
+  );
+  assert.equal(
+    toolOutputPreviewLimit("Grep"),
+    DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS,
+  );
+  assert.equal(
+    toolOutputPreviewLimit("future-tool"),
+    DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS,
+  );
   assert.equal(toolOutputPreviewLimit("Edit"), null);
   assert.equal(toolOutputPreviewLimit("MultiEdit"), null);
   assert.equal(toolOutputPreviewLimit("Write"), null);

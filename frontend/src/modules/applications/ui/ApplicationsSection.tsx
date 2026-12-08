@@ -44,10 +44,14 @@ export function ApplicationsSection({
           it feeds rather than inside it. It is shown wherever an admin manages
           applications — Settings and every project — because the catalog they
           are looking at is the same one either way. */}
-      {controller.managesPackages && <ApplicationPackages controller={controller} />}
+      {controller.managesPackages && (
+        <ApplicationPackages controller={controller} />
+      )}
 
       <div class="space-y-2.5">
-        <h3 class="text-[13px] font-medium text-ink-100">Available applications</h3>
+        <h3 class="text-[13px] font-medium text-ink-100">
+          Available applications
+        </h3>
         <CatalogGrid
           applications={installable}
           installedIds={installedApplicationIds}

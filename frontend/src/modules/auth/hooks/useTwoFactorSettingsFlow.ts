@@ -35,7 +35,10 @@ export function useTwoFactorSettingsFlow(actions: TwoFactorSettingsActions) {
     setError(null);
     setBusy(true);
     try {
-      const codes = await actions.confirmTwoFactorEnrollment(enrollmentToken, confirmCode);
+      const codes = await actions.confirmTwoFactorEnrollment(
+        enrollmentToken,
+        confirmCode,
+      );
       setRecoveryCodes(codes);
       setEnrolling(false);
       setConfirmCode("");

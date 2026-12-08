@@ -7,7 +7,8 @@ import type {
 import { API_ROUTES } from "@/core/constants/routes.ts";
 
 export const securityApi = {
-  fetchSettings: () => requestJson<SecuritySettings>("GET", API_ROUTES.security.summary),
+  fetchSettings: () =>
+    requestJson<SecuritySettings>("GET", API_ROUTES.security.summary),
   beginTwoFactorEnrollment: () =>
     requestJson<TwoFactorEnrollment>("POST", API_ROUTES.security.enroll),
   confirmTwoFactorEnrollment: (enrollmentToken: string, code: string) =>
@@ -20,11 +21,23 @@ export const securityApi = {
   regenerateRecoveryCodes: (code: string) =>
     requestRecoveryCodes(API_ROUTES.security.regenerateRecoveryCodes, { code }),
   updatePreferences: (input: SecurityPreferencesInput) =>
-    requestJson<SecuritySettings>("POST", API_ROUTES.security.preferences, input),
-  acknowledgeAlert: () => requestJson<void>("POST", API_ROUTES.security.ackAlert),
+    requestJson<SecuritySettings>(
+      "POST",
+      API_ROUTES.security.preferences,
+      input,
+    ),
+  acknowledgeAlert: () =>
+    requestJson<void>("POST", API_ROUTES.security.ackAlert),
 };
 
-async function requestRecoveryCodes(url: string, body: unknown): Promise<string[]> {
-  const response = await requestJson<{ recoveryCodes: string[] }>("POST", url, body);
+async function requestRecoveryCodes(
+  url: string,
+  body: unknown,
+): Promise<string[]> {
+  const response = await requestJson<{ recoveryCodes: string[] }>(
+    "POST",
+    url,
+    body,
+  );
   return response.recoveryCodes;
 }

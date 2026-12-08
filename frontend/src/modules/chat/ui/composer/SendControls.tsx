@@ -21,9 +21,21 @@ export function SendControls({
                active:scale-[0.97] disabled:bg-tint-active disabled:text-ink-400
                disabled:cursor-not-allowed disabled:active:scale-100"
         aria-label={streaming ? "Queue prompt" : "Send"}
-        title={canSend ? (streaming ? "Queue prompt" : "Send") : disconnected ? "Connecting" : "Send"}
+        title={
+          canSend
+            ? streaming
+              ? "Queue prompt"
+              : "Send"
+            : disconnected
+              ? "Connecting"
+              : "Send"
+        }
       >
-        {streaming ? <Clock class="h-3.5 w-3.5" /> : <ArrowUp class="h-4 w-4" />}
+        {streaming ? (
+          <Clock class="h-3.5 w-3.5" />
+        ) : (
+          <ArrowUp class="h-4 w-4" />
+        )}
       </button>
       {streaming && (
         <button

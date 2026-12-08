@@ -17,6 +17,9 @@ export function readExtensionDrawerWidth(drawerId: string): string | null {
   return window.localStorage.getItem(extensionDrawerWidthKey(drawerId));
 }
 
-export function writeExtensionDrawerWidth(drawerId: string, width: number): void {
+export function writeExtensionDrawerWidth(
+  drawerId: string,
+  width: number,
+): void {
   window.localStorage.setItem(extensionDrawerWidthKey(drawerId), String(width));
 }

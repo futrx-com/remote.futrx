@@ -8,8 +8,20 @@ test("projects chat events into the existing message and usage model", () => {
     { type: "user", text: "hello", t: 1 },
     { type: "assistant_text", text: "hel", t: 2 },
     { type: "assistant_text", text: "lo", t: 3 },
-    { type: "tool_use_start", id: "tool-1", name: "shell", input: { command: "pwd" }, t: 4 },
-    { type: "tool_use_end", id: "tool-1", output: "/workspace", isError: false, t: 5 },
+    {
+      type: "tool_use_start",
+      id: "tool-1",
+      name: "shell",
+      input: { command: "pwd" },
+      t: 4,
+    },
+    {
+      type: "tool_use_end",
+      id: "tool-1",
+      output: "/workspace",
+      isError: false,
+      t: 5,
+    },
     { type: "complete", usage: { input_tokens: 3, output_tokens: 5 }, t: 6 },
   ];
 
@@ -86,7 +98,12 @@ test("preserves pending interactions and final subagent reports across replay", 
       status: "approval",
       t: 2,
     },
-    { type: "interaction_resolved", id: `"approval-1"`, status: "answered", t: 3 },
+    {
+      type: "interaction_resolved",
+      id: `"approval-1"`,
+      status: "answered",
+      t: 3,
+    },
     {
       type: "collaboration",
       id: "collab-1",
@@ -94,7 +111,9 @@ test("preserves pending interactions and final subagent reports across replay", 
       status: "completed",
       data: {
         receiverThreadIds: ["child-1"],
-        agentsStates: { child: { status: "completed", message: "child report" } },
+        agentsStates: {
+          child: { status: "completed", message: "child report" },
+        },
       },
       t: 4,
     },
@@ -136,7 +155,13 @@ test("keeps the recorded answers when a question interaction resolves", () => {
       status: "user_input",
       t: 2,
     },
-    { type: "interaction_resolved", id: "7", status: "answered", data: { answers: { env: ["staging"] } }, t: 3 },
+    {
+      type: "interaction_resolved",
+      id: "7",
+      status: "answered",
+      data: { answers: { env: ["staging"] } },
+      t: 3,
+    },
   ];
 
   const state = chatEventStateProjector.fromEvents(events, { hasMore: false });
@@ -168,13 +193,15 @@ test("closes an unfinished collaboration when its parent turn completes", () => 
   const assistant = state.blocks[1];
   assert.equal(assistant.type, "assistant");
   if (assistant.type !== "assistant") return;
-  assert.deepEqual(assistant.parts, [{
-    kind: "collaboration",
-    id: "wait-1",
-    name: "spawn_agent",
-    status: "turnEnded",
-    data: {},
-  }]);
+  assert.deepEqual(assistant.parts, [
+    {
+      kind: "collaboration",
+      id: "wait-1",
+      name: "spawn_agent",
+      status: "turnEnded",
+      data: {},
+    },
+  ]);
   assert.equal(assistant.isComplete, true);
 });
 
@@ -202,7 +229,9 @@ test("replaces child-thread activity with the completed subagent report", () => 
       data: {
         type: "subagentThread",
         receiverThreadIds: ["child-1"],
-        agentsStates: { "child-1": { status: "completed", message: "child report" } },
+        agentsStates: {
+          "child-1": { status: "completed", message: "child report" },
+        },
         toolCount: 2,
       },
       t: 3,
@@ -224,11 +253,16 @@ test("replaces child-thread activity with the completed subagent report", () => 
     data: {
       type: "subagentThread",
       receiverThreadIds: ["child-1"],
-      agentsStates: { "child-1": { status: "completed", message: "child report" } },
+      agentsStates: {
+        "child-1": { status: "completed", message: "child report" },
+      },
       toolCount: 2,
     },
   });
-  assert.deepEqual(assistant.parts[1], { kind: "text", text: "parent synthesis" });
+  assert.deepEqual(assistant.parts[1], {
+    kind: "text",
+    text: "parent synthesis",
+  });
 });
 
 test("does not render legacy empty wait mechanics", () => {
@@ -278,16 +312,31 @@ test("closes a running tool when its parent turn is interrupted", () => {
       input: { command: "sleep 60" },
       status: "done",
     },
-    { kind: "turn-status", status: "interrupted", data: undefined, provider: "minimax" },
+    {
+      kind: "turn-status",
+      status: "interrupted",
+      data: undefined,
+      provider: "minimax",
+    },
   ]);
   assert.equal(assistant.isComplete, true);
 });
 
 test("terminal turn status does not reactivate a run after its final sync", () => {
-  const interrupted: ChatEvent = { type: "turn_status", status: "interrupted", t: 1 };
+  const interrupted: ChatEvent = {
+    type: "turn_status",
+    status: "interrupted",
+    t: 1,
+  };
 
-  assert.equal(chatEventStateProjector.statusAfter(interrupted, "ready"), "ready");
-  assert.equal(chatEventStateProjector.statusAfter(interrupted, "streaming"), "streaming");
+  assert.equal(
+    chatEventStateProjector.statusAfter(interrupted, "ready"),
+    "ready",
+  );
+  assert.equal(
+    chatEventStateProjector.statusAfter(interrupted, "streaming"),
+    "streaming",
+  );
 });
 
 test("retains provider events without rendering them in the transcript", () => {
@@ -324,7 +373,7 @@ test("prepends an older event page before current blocks and adopts hasMore", ()
       { seq: 5, type: "assistant_text", text: "a complete long answer", t: 5 },
       { seq: 305, type: "complete", t: 305 },
     ],
-    { hasMore: true, nextBefore: 4 }
+    { hasMore: true, nextBefore: 4 },
   );
 
   const state = chatEventStateProjector.prepend(latest, {

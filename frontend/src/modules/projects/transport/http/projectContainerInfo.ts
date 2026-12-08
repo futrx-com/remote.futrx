@@ -8,7 +8,10 @@ type AuthBundlePayload = Omit<AuthBundleStatus, "files"> & {
   files?: AuthBundleFileStatus[] | null;
 };
 
-export type ProjectContainerInfoPayload = Omit<ProjectContainerInfo, "authBundles"> & {
+export type ProjectContainerInfoPayload = Omit<
+  ProjectContainerInfo,
+  "authBundles"
+> & {
   authBundles?: AuthBundlePayload[] | null;
 };
 

@@ -1,7 +1,11 @@
 import { isDefinitiveRejection } from "@/core/errors/apiError.ts";
 import { pushApi } from "@/modules/notifications/transport/http/pushApi.ts";
 import { pushServiceWorkerApi } from "@/modules/notifications/transport/pushServiceWorkerApi.ts";
-import type { PushBlocker, PushDeviceState, PushSubscriptionPayload } from "@/modules/notifications/models/push.ts";
+import type {
+  PushBlocker,
+  PushDeviceState,
+  PushSubscriptionPayload,
+} from "@/modules/notifications/models/push.ts";
 import { webPushTransport } from "@/core/transport/webPushTransport.ts";
 import {
   restoreDeviceRegistration,
@@ -14,7 +18,10 @@ class PushSubscriptionApi {
   /** Why this browser cannot subscribe, or null when it can. */
   blocker(serverEnabled: boolean): PushBlocker | null {
     if (!serverEnabled) return "server-disabled";
-    if (!pushServiceWorkerApi.isSupported || !webPushTransport.isPushManagerSupported) {
+    if (
+      !pushServiceWorkerApi.isSupported ||
+      !webPushTransport.isPushManagerSupported
+    ) {
       // Safari only exposes PushManager to installed web apps, so an iPhone in
       // the browser lands here and needs the home-screen hint.
       return webPushTransport.isIOS() && !webPushTransport.isStandalone()
@@ -33,7 +40,10 @@ class PushSubscriptionApi {
    * silently; one belonging to another account is dropped; one the server
    * cannot confirm right now is left alone.
    */
-  async ensureRegistered(account: string, publicKey?: string): Promise<PushDeviceState> {
+  async ensureRegistered(
+    account: string,
+    publicKey?: string,
+  ): Promise<PushDeviceState> {
     if (!account || !this.#browserCanSubscribe()) return "absent";
     const registration = await this.#registration();
     if (!registration) return "absent";
@@ -53,9 +63,10 @@ class PushSubscriptionApi {
           subscription: existing,
           optedIn,
           // Restoring must never surface a prompt: only "Turn on" may do that.
-          permissionGranted: webPushTransport.notificationPermission === "granted",
+          permissionGranted:
+            webPushTransport.notificationPermission === "granted",
         },
-        this.#restorePorts(registration, serverKey)
+        this.#restorePorts(registration, serverKey),
       );
     } catch (cause) {
       // The server refused the re-created device outright — the account is at
@@ -64,7 +75,8 @@ class PushSubscriptionApi {
       // on Safari each unsubscribe can cost the notification permission
       // itself, so stop asking. Pressing "Turn on" still surfaces this same
       // error to the user.
-      if (isDefinitiveRejection(cause)) await pushDeviceOptInService.forget(account);
+      if (isDefinitiveRejection(cause))
+        await pushDeviceOptInService.forget(account);
       // A failed restore must not otherwise read as "the user turned this
       // off". Report what the device still holds and try again on the next
       // boot or focus.
@@ -87,19 +99,23 @@ class PushSubscriptionApi {
       throw new Error(
         permission === "denied"
           ? "Notifications are blocked for this site. Allow them in your browser settings, then try again."
-          : "Notification permission was dismissed."
+          : "Notification permission was dismissed.",
       );
     }
 
     const registration = await pushServiceWorkerApi.register();
-    if (!registration) throw new Error("This browser cannot register a service worker.");
+    if (!registration)
+      throw new Error("This browser cannot register a service worker.");
     // Registration only queues the install; PushManager needs an active worker.
     await pushServiceWorkerApi.ready();
 
     const existing = await webPushTransport.currentSubscription(registration);
     // A stored subscription signed with a previous server key can never be
     // delivered to, so replace it rather than reporting success.
-    if (existing && webPushTransport.isSignedWithRetiredKey(existing, publicKey)) {
+    if (
+      existing &&
+      webPushTransport.isSignedWithRetiredKey(existing, publicKey)
+    ) {
       await webPushTransport.unsubscribe(existing);
     }
 
@@ -135,27 +151,32 @@ class PushSubscriptionApi {
     await revokeSubscriptionForLogout(
       subscription,
       (endpoint) => pushApi.unsubscribe(endpoint),
-      (candidate) => webPushTransport.unsubscribe(candidate)
+      (candidate) => webPushTransport.unsubscribe(candidate),
     );
   }
 
   /** What restoring one device is allowed to do to this browser and account. */
   #restorePorts(
     registration: ServiceWorkerRegistration,
-    serverKey: string
+    serverKey: string,
   ): PushDevicePorts<PushSubscription> {
     return {
       isSignedWithRetiredKey: (subscription) =>
         webPushTransport.isSignedWithRetiredKey(subscription, serverKey),
-      ownsEndpoint: async (endpoint) => (await pushApi.subscriptionStatus(endpoint)).owned,
-      invalidateLocally: (subscription) => webPushTransport.unsubscribe(subscription),
+      ownsEndpoint: async (endpoint) =>
+        (await pushApi.subscriptionStatus(endpoint)).owned,
+      invalidateLocally: (subscription) =>
+        webPushTransport.unsubscribe(subscription),
       discardRegistration: async (subscription) => {
         // The server first: an endpoint it kept would keep being pushed to.
         await pushApi.unsubscribe(subscription.endpoint).catch(() => undefined);
         await webPushTransport.unsubscribe(subscription);
       },
       createRegistration: async () => {
-        const created = await webPushTransport.subscribe(registration, serverKey);
+        const created = await webPushTransport.subscribe(
+          registration,
+          serverKey,
+        );
         await pushApi.subscribe(this.#payload(created));
       },
     };

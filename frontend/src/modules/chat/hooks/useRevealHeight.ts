@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 
-export function useRevealHeight<T extends HTMLElement>(animate: boolean, contentVersion: number) {
+export function useRevealHeight<T extends HTMLElement>(
+  animate: boolean,
+  contentVersion: number,
+) {
   const elementRef = useRef<T>(null);
   const initialized = useRef(false);
   const targetHeight = useRef(0);
@@ -22,8 +25,11 @@ export function useRevealHeight<T extends HTMLElement>(animate: boolean, content
 
     // Lists can gain items after mounting. Start from the visible height, then
     // measure the new natural height so one clean edge opens below the text.
-    const from = !initialized.current ? 0
-      : animating.current ? element.getBoundingClientRect().height : targetHeight.current;
+    const from = !initialized.current
+      ? 0
+      : animating.current
+        ? element.getBoundingClientRect().height
+        : targetHeight.current;
     initialized.current = true;
     element.style.height = "auto";
     const to = element.getBoundingClientRect().height;
@@ -41,10 +47,14 @@ export function useRevealHeight<T extends HTMLElement>(animate: boolean, content
     // restarting a slow ease at every row.
     const duration = Math.min(1200, Math.max(80, ((to - from) / 900) * 1000));
     element.style.setProperty("--stream-reveal-duration", `${duration}ms`);
-    const softenEdge = element.matches("ul, ol") || element.querySelector(":scope > table") !== null
-      || to - from > 80 || !!element.style.maskImage;
+    const softenEdge =
+      element.matches("ul, ol") ||
+      element.querySelector(":scope > table") !== null ||
+      to - from > 80 ||
+      !!element.style.maskImage;
     if (softenEdge) {
-      element.style.maskImage = "linear-gradient(to bottom, black calc(100% - var(--stream-reveal-feather)), transparent 100%)";
+      element.style.maskImage =
+        "linear-gradient(to bottom, black calc(100% - var(--stream-reveal-feather)), transparent 100%)";
       element.style.setProperty("--stream-reveal-feather", "18px");
     }
     animating.current = true;
@@ -53,7 +63,8 @@ export function useRevealHeight<T extends HTMLElement>(animate: boolean, content
     void element.offsetHeight;
     const frame = requestAnimationFrame(() => {
       element.style.height = `${to}px`;
-      if (softenEdge) element.style.setProperty("--stream-reveal-feather", "0px");
+      if (softenEdge)
+        element.style.setProperty("--stream-reveal-feather", "0px");
     });
     const finish = (event: TransitionEvent) => {
       if (event.target !== element || event.propertyName !== "height") return;

@@ -9,7 +9,7 @@ export const skillApi = {
     if (projectId) params.set("projectId", projectId);
     return requestJson<RegisteredSkill[]>(
       "GET",
-      API_ROUTES.skills(params.toString())
+      API_ROUTES.skills(params.toString()),
     );
   },
 };

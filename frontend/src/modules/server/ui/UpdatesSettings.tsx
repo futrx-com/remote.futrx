@@ -52,9 +52,14 @@ export function UpdatesSettings({
             <Download class="w-4 h-4 text-ink-200" />
           </div>
           <div class="flex-1 min-w-0">
-            <div class="text-[14.5px] font-semibold text-ink-50">Application version</div>
+            <div class="text-[14.5px] font-semibold text-ink-50">
+              Application version
+            </div>
             <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
-              Running <span class="font-mono text-ink-100">{status?.currentVersion || "unknown"}</span>
+              Running{" "}
+              <span class="font-mono text-ink-100">
+                {status?.currentVersion || "unknown"}
+              </span>
               {lastCheck && !lastCheck.error && (
                 <>
                   {" · "}
@@ -72,8 +77,12 @@ export function UpdatesSettings({
             disabled={checking || runActive}
             class="h-9 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200 hover:text-ink-50 hover:bg-tint-strong disabled:opacity-60"
           >
-            <RotateCcw class={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`} />
-            <span class="hidden sm:inline">{checking ? "Checking…" : "Check for updates"}</span>
+            <RotateCcw
+              class={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`}
+            />
+            <span class="hidden sm:inline">
+              {checking ? "Checking…" : "Check for updates"}
+            </span>
           </button>
         </header>
         {lastCheck?.error && (
@@ -95,21 +104,24 @@ export function UpdatesSettings({
       {updateAvailable && (
         <section class="rounded-lg border border-accent-blue/25 bg-accent-blue/[0.06] p-4">
           <div class="text-[13.5px] font-semibold text-ink-50">
-            {infrastructureUpdate ? "Infrastructure" : "Application"} release {latestTag} is ready
+            {infrastructureUpdate ? "Infrastructure" : "Application"} release{" "}
+            {latestTag} is ready
           </div>
           <p class="mt-1 text-[12.5px] leading-relaxed text-ink-300">
             {infrastructureUpdate ? (
               <>
-                This release crosses a major or minor version boundary. It converges the host,
-                rebuilds the application and base image, and recycles idle project containers.
-                Containers with a running agent are skipped. Expect a few minutes where the app
-                is unreachable.
+                This release crosses a major or minor version boundary. It
+                converges the host, rebuilds the application and base image, and
+                recycles idle project containers. Containers with a running
+                agent are skipped. Expect a few minutes where the app is
+                unreachable.
               </>
             ) : (
               <>
-                This patch release rebuilds and restarts the frontend/backend application only.
-                Host configuration, the base image, and project containers remain unchanged.
-                Expect a brief reconnect while the service restarts.
+                This patch release rebuilds and restarts the frontend/backend
+                application only. Host configuration, the base image, and
+                project containers remain unchanged. Expect a brief reconnect
+                while the service restarts.
               </>
             )}
           </p>

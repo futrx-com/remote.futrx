@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 import { pushService } from "@/modules/notifications/services/pushService.ts";
 import { pushSubscriptionService } from "@/modules/notifications/services/pushSubscriptionService.ts";
 import type { PushDeviceState } from "@/modules/notifications/models/push.ts";
-import type { PushBlocker, PushStatus } from "@/modules/notifications/models/push.ts";
+import type {
+  PushBlocker,
+  PushStatus,
+} from "@/modules/notifications/models/push.ts";
 import { messageOf } from "@/core/errors/messageOf.ts";
 
 export interface PushNotifications {
@@ -17,7 +20,10 @@ export interface PushNotifications {
   sendTest: () => Promise<void>;
 }
 
-export function usePushNotifications(active: boolean, account: string): PushNotifications {
+export function usePushNotifications(
+  active: boolean,
+  account: string,
+): PushNotifications {
   const [status, setStatus] = useState<PushStatus>("loading");
   const [blocker, setBlocker] = useState<PushBlocker | null>(null);
   const [publicKey, setPublicKey] = useState("");
@@ -41,7 +47,14 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
       // second device, or a subscription the browser dropped — so trust the
       // browser for what *this* device receives. A registration this account
       // asked for is restored here rather than reported as off.
-      setStatus(statusOf(await pushSubscriptionService.ensureRegistered(account, config.publicKey)));
+      setStatus(
+        statusOf(
+          await pushSubscriptionService.ensureRegistered(
+            account,
+            config.publicKey,
+          ),
+        ),
+      );
     } catch (cause) {
       setStatus("blocked");
       setError(messageOf(cause, String(cause)));
@@ -98,7 +111,17 @@ export function usePushNotifications(active: boolean, account: string): PushNoti
     }
   }, []);
 
-  return { status, blocker, busy, testing, error, notice, enable, disable, sendTest };
+  return {
+    status,
+    blocker,
+    busy,
+    testing,
+    error,
+    notice,
+    enable,
+    disable,
+    sendTest,
+  };
 }
 
 /**

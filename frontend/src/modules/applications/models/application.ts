@@ -4,11 +4,7 @@
 
 export type AppScope = "global" | "project";
 
-export type AppInstanceStatus =
-  | "installing"
-  | "running"
-  | "stopped"
-  | "error";
+export type AppInstanceStatus = "installing" | "running" | "stopped" | "error";
 
 interface AppEnvVar {
   key: string;

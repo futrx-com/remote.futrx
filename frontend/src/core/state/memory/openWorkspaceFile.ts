@@ -1,4 +1,7 @@
-import type { FileOpenRequest, FileOpenResult } from "@/core/models/workspaceFiles.ts";
+import type {
+  FileOpenRequest,
+  FileOpenResult,
+} from "@/core/models/workspaceFiles.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
 import { fileService } from "@/core/utils/fileService.ts";
 import { resolveFileOpener } from "@/core/services/resolveFileOpener.ts";
@@ -46,7 +49,9 @@ function claimedAsLink(url: string): boolean {
   });
   document.body.append(link);
   try {
-    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    link.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }),
+    );
   } finally {
     link.remove();
   }

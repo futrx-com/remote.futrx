@@ -5,7 +5,16 @@ import { ToolShell } from "@/modules/chat/ui/tool-calls/ToolShell.tsx";
 import { DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS } from "@/modules/chat/constants/chat.ts";
 import { truncate } from "@/modules/chat/utils/toolCallUtils.ts";
 
-export function GenericCall({ name, input, output, outputExpanded, status, isError, onOpen, loadingResponse }: ToolCallProps) {
+export function GenericCall({
+  name,
+  input,
+  output,
+  outputExpanded,
+  status,
+  isError,
+  onOpen,
+  loadingResponse,
+}: ToolCallProps) {
   return (
     <ToolShell
       icon={<TerminalIcon class="w-4 h-4" />}
@@ -26,7 +35,13 @@ export function GenericCall({ name, input, output, outputExpanded, status, isErr
         {output && (
           <div>
             <div class="px-3 py-1 text-[11px] text-ink-300 bg-tint">Output</div>
-            <CodeBlock text={outputExpanded ? output : truncate(output, DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS)} />
+            <CodeBlock
+              text={
+                outputExpanded
+                  ? output
+                  : truncate(output, DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS)
+              }
+            />
           </div>
         )}
       </div>

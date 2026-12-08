@@ -1,4 +1,7 @@
-import type { AppearanceTheme, UserSettings } from "@/modules/settings/models/settings.ts";
+import type {
+  AppearanceTheme,
+  UserSettings,
+} from "@/modules/settings/models/settings.ts";
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   appearance: { theme: "system" },

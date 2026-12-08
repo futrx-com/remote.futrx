@@ -4,11 +4,15 @@ import type { FileOpenRequest } from "@/core/models/workspaceFiles.ts";
 const containerWorkspacePath = "/workspace";
 const workspaceSegment = "/workspace";
 
-export function internalPathOpenUrl(href: string, context: WorkspaceLinkContext = {}): string | null {
+export function internalPathOpenUrl(
+  href: string,
+  context: WorkspaceLinkContext = {},
+): string | null {
   const ref = splitLineReference(stripPathSuffix(href));
   const path = normalizeAbsolutePath(ref.path);
   if (!path) return null;
-  if (!isContainerWorkspacePath(path) && !isHostWorkspacePath(path)) return null;
+  if (!isContainerWorkspacePath(path) && !isHostWorkspacePath(path))
+    return null;
 
   if (context.chatId && isBrowserMediaPath(path)) {
     const params = new URLSearchParams({ path: refToString(path, ref) });
@@ -18,19 +22,31 @@ export function internalPathOpenUrl(href: string, context: WorkspaceLinkContext 
   const workspaceRoot = workspaceRootFromCwd(context.cwd);
   if (isContainerWorkspacePath(path)) {
     if (!workspaceRoot) return null;
-    return context.openFileUrl?.({ cwd: workspaceRoot, path, line: ref.line, column: ref.column })
-      ?? downloadUrl(context.chatId, path);
+    return (
+      context.openFileUrl?.({
+        cwd: workspaceRoot,
+        path,
+        line: ref.line,
+        column: ref.column,
+      }) ?? downloadUrl(context.chatId, path)
+    );
   }
 
   const marker = workspaceMarkerIndex(path);
-  if (!workspaceRoot || (path !== workspaceRoot && !path.startsWith(`${workspaceRoot}/`))) return null;
+  if (
+    !workspaceRoot ||
+    (path !== workspaceRoot && !path.startsWith(`${workspaceRoot}/`))
+  )
+    return null;
   const containerPath = path.slice(marker);
-  return context.openFileUrl?.({
-    cwd: workspaceRootFromCwd(path) || workspaceRoot,
-    path: containerPath,
-    line: ref.line,
-    column: ref.column,
-  }) ?? downloadUrl(context.chatId, containerPath);
+  return (
+    context.openFileUrl?.({
+      cwd: workspaceRootFromCwd(path) || workspaceRoot,
+      path: containerPath,
+      line: ref.line,
+      column: ref.column,
+    }) ?? downloadUrl(context.chatId, containerPath)
+  );
 }
 
 function downloadUrl(chatId: string | undefined, path: string): string | null {
@@ -57,14 +73,19 @@ function splitLineReference(raw: string): PathLineReference {
   if (lastColon < 0) return { path: trimmed };
   const lastPart = trimmed.slice(lastColon + 1);
   const lastNumber = Number(lastPart);
-  if (!Number.isInteger(lastNumber) || lastNumber <= 0) return { path: trimmed };
+  if (!Number.isInteger(lastNumber) || lastNumber <= 0)
+    return { path: trimmed };
 
   const beforeLast = trimmed.slice(0, lastColon);
   const secondColon = beforeLast.lastIndexOf(":");
   if (secondColon >= 0) {
     const maybeLine = Number(beforeLast.slice(secondColon + 1));
     if (Number.isInteger(maybeLine) && maybeLine > 0) {
-      return { path: beforeLast.slice(0, secondColon), line: maybeLine, column: lastNumber };
+      return {
+        path: beforeLast.slice(0, secondColon),
+        line: maybeLine,
+        column: lastNumber,
+      };
     }
   }
   return { path: beforeLast, line: lastNumber };
@@ -89,7 +110,10 @@ function workspaceRootFromCwd(cwd?: string): string {
 }
 
 function isContainerWorkspacePath(path: string): boolean {
-  return path === containerWorkspacePath || path.startsWith(`${containerWorkspacePath}/`);
+  return (
+    path === containerWorkspacePath ||
+    path.startsWith(`${containerWorkspacePath}/`)
+  );
 }
 
 function isHostWorkspacePath(path: string): boolean {
@@ -98,7 +122,8 @@ function isHostWorkspacePath(path: string): boolean {
 
 function workspaceMarkerIndex(path: string): number {
   if (path === workspaceSegment) return 0;
-  if (path.endsWith(workspaceSegment)) return path.length - workspaceSegment.length;
+  if (path.endsWith(workspaceSegment))
+    return path.length - workspaceSegment.length;
   return path.indexOf(`${workspaceSegment}/`);
 }
 
@@ -111,6 +136,8 @@ function normalizeAbsolutePath(path: string): string {
 function stripPathSuffix(href: string): string {
   const hashIndex = href.indexOf("#");
   const queryIndex = href.indexOf("?");
-  const cut = [hashIndex, queryIndex].filter((index) => index >= 0).sort((a, b) => a - b)[0];
+  const cut = [hashIndex, queryIndex]
+    .filter((index) => index >= 0)
+    .sort((a, b) => a - b)[0];
   return cut === undefined ? href : href.slice(0, cut);
 }

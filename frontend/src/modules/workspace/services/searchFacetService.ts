@@ -2,13 +2,31 @@
 // The registry keeps a facet's metadata and value rules together so matching
 // and presentation cannot disagree about what a facet means.
 
-import { modelShortLabel, providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
+import {
+  modelShortLabel,
+  providerDisplayLabel,
+} from "@/modules/chat/constants/chat.ts";
 import { capitalize } from "@/core/utils/capitalize.ts";
 import { FACET_IDS } from "@/core/constants/conversationSearch.ts";
-import { STATUS_RUNNING, STATUS_UNREAD, UNASSIGNED_PROJECT, UNSET_FACET_VALUE } from "@/modules/workspace/constants/search.ts";
+import {
+  STATUS_RUNNING,
+  STATUS_UNREAD,
+  UNASSIGNED_PROJECT,
+  UNSET_FACET_VALUE,
+} from "@/modules/workspace/constants/search.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { FacetId, FacetSelections } from "@/core/models/conversationSearch.ts";
-import type { ChatSearchDoc, FacetCounts, FacetOption, FacetView, SearchFilters, SearchOutcome } from "@/modules/workspace/models/search.ts";
+import type {
+  FacetId,
+  FacetSelections,
+} from "@/core/models/conversationSearch.ts";
+import type {
+  ChatSearchDoc,
+  FacetCounts,
+  FacetOption,
+  FacetView,
+  SearchFilters,
+  SearchOutcome,
+} from "@/modules/workspace/models/search.ts";
 
 /** One filter: how to read a doc's values for it, and how to name them. */
 interface FacetDefinition {
@@ -25,7 +43,10 @@ interface FacetDefinition {
   /** Human label for a raw value, used in both the menu and the chips. */
   labelFor(value: string, doc?: Pick<ChatSearchDoc, "project">): string;
   /** Optional secondary line in the menu (e.g. a project slug). */
-  hintFor?(value: string, doc?: Pick<ChatSearchDoc, "project">): string | undefined;
+  hintFor?(
+    value: string,
+    doc?: Pick<ChatSearchDoc, "project">,
+  ): string | undefined;
 }
 
 // Options come from the chats in use, including free-form model strings,
@@ -40,7 +61,9 @@ const FACETS: Record<FacetId, FacetDefinition> = {
     // bare id, for a project nobody created. It groups with the unassigned.
     valuesOf: (doc) => [doc.project?.id ?? UNASSIGNED_PROJECT],
     labelFor: (value, doc) =>
-      value === UNASSIGNED_PROJECT ? "Unassigned chats" : doc?.project?.name || value,
+      value === UNASSIGNED_PROJECT
+        ? "Unassigned chats"
+        : doc?.project?.name || value,
     hintFor: (value, doc) =>
       value === UNASSIGNED_PROJECT ? undefined : doc?.project?.slug,
   },
@@ -49,21 +72,24 @@ const FACETS: Record<FacetId, FacetDefinition> = {
     advanced: false,
     emptyHint: "No providers recorded",
     valuesOf: (doc) => [doc.chat.provider || UNSET_FACET_VALUE],
-    labelFor: (value) => (value === UNSET_FACET_VALUE ? "Default" : providerDisplayLabel(value)),
+    labelFor: (value) =>
+      value === UNSET_FACET_VALUE ? "Default" : providerDisplayLabel(value),
   },
   model: {
     label: "Model",
     advanced: false,
     emptyHint: "No models recorded",
     valuesOf: (doc) => [doc.chat.model || UNSET_FACET_VALUE],
-    labelFor: (value) => (value === UNSET_FACET_VALUE ? "Auto" : modelShortLabel(value)),
+    labelFor: (value) =>
+      value === UNSET_FACET_VALUE ? "Auto" : modelShortLabel(value),
   },
   mode: {
     label: "Mode",
     advanced: false,
     emptyHint: "No modes recorded",
     valuesOf: (doc) => [doc.chat.mode || UNSET_FACET_VALUE],
-    labelFor: (value) => (value === UNSET_FACET_VALUE ? "Unset" : capitalize(value)),
+    labelFor: (value) =>
+      value === UNSET_FACET_VALUE ? "Unset" : capitalize(value),
   },
   status: {
     label: "Status",
@@ -82,20 +108,23 @@ const FACETS: Record<FacetId, FacetDefinition> = {
     advanced: true,
     emptyHint: "No effort levels recorded",
     valuesOf: (doc) => [doc.chat.reasoningEffort || UNSET_FACET_VALUE],
-    labelFor: (value) => (value === UNSET_FACET_VALUE ? "Auto" : capitalize(value)),
+    labelFor: (value) =>
+      value === UNSET_FACET_VALUE ? "Auto" : capitalize(value),
   },
   tier: {
     label: "Service tier",
     advanced: true,
     emptyHint: "No service tiers recorded",
     valuesOf: (doc) => [doc.chat.serviceTier || UNSET_FACET_VALUE],
-    labelFor: (value) => (value === UNSET_FACET_VALUE ? "Auto" : capitalize(value)),
+    labelFor: (value) =>
+      value === UNSET_FACET_VALUE ? "Auto" : capitalize(value),
   },
   skill: {
     label: "Skills",
     advanced: true,
     emptyHint: "No skills selected in any chat",
-    valuesOf: (doc) => doc.chat.selectedSkills?.map((skill) => skill.name) ?? [],
+    valuesOf: (doc) =>
+      doc.chat.selectedSkills?.map((skill) => skill.name) ?? [],
     labelFor: (value) => value,
   },
 };
@@ -118,7 +147,9 @@ class FacetMatcher {
   readonly #selections: ReadonlySet<string>[] = new Array(FACET_COUNT);
   readonly #active: boolean[] = new Array(FACET_COUNT);
   readonly #needValues: boolean[] = new Array(FACET_COUNT);
-  readonly #docValues: (readonly string[] | null)[] = new Array(FACET_COUNT).fill(null);
+  readonly #docValues: (readonly string[] | null)[] = new Array(
+    FACET_COUNT,
+  ).fill(null);
   readonly #counts: FacetCounts;
   readonly #withCounts: boolean;
 
@@ -152,7 +183,8 @@ class FacetMatcher {
       }
       const values = FACETS[FACET_IDS[i]].valuesOf(doc);
       this.#docValues[i] = values;
-      if (!this.#active[i] || this.#intersects(values, this.#selections[i])) mask |= 1 << i;
+      if (!this.#active[i] || this.#intersects(values, this.#selections[i]))
+        mask |= 1 << i;
     }
 
     if (this.#withCounts) this.#tally(mask);
@@ -176,8 +208,12 @@ class FacetMatcher {
     }
   }
 
-  #intersects(values: readonly string[], selection: ReadonlySet<string>): boolean {
-    for (let i = 0; i < values.length; i += 1) if (selection.has(values[i])) return true;
+  #intersects(
+    values: readonly string[],
+    selection: ReadonlySet<string>,
+  ): boolean {
+    for (let i = 0; i < values.length; i += 1)
+      if (selection.has(values[i])) return true;
     return false;
   }
 }
@@ -203,7 +239,7 @@ class SearchFacetService {
   facetViews(
     docs: readonly ChatSearchDoc[],
     filters: SearchFilters,
-    outcome: SearchOutcome
+    outcome: SearchOutcome,
   ): FacetView[] {
     return FACET_IDS.map((id) => {
       const facet = FACETS[id];
@@ -215,7 +251,9 @@ class SearchFacetService {
         label: facet.label,
         advanced: facet.advanced,
         emptyHint: facet.emptyHint,
-        options: outcome.counted ? this.#offerableOptions(inUse, counts, selected) : inUse,
+        options: outcome.counted
+          ? this.#offerableOptions(inUse, counts, selected)
+          : inUse,
         selected,
         counts,
       };
@@ -229,13 +267,24 @@ class SearchFacetService {
     counts: FacetCounts,
     projects: readonly ProjectMeta[],
   ): FacetView[] {
-    const projectsById = new Map(projects.map((project) => [project.id, project]));
+    const projectsById = new Map(
+      projects.map((project) => [project.id, project]),
+    );
     return FACET_IDS.map((id) => {
       const facet = FACETS[id];
-      const options = [...new Set([...values[id], ...selected[id]])].map((value) => {
-        const doc = { project: id === "project" ? projectsById.get(value) ?? null : null };
-        return { value, label: facet.labelFor(value, doc), hint: facet.hintFor?.(value, doc) };
-      });
+      const options = [...new Set([...values[id], ...selected[id]])].map(
+        (value) => {
+          const doc = {
+            project:
+              id === "project" ? (projectsById.get(value) ?? null) : null,
+          };
+          return {
+            value,
+            label: facet.labelFor(value, doc),
+            hint: facet.hintFor?.(value, doc),
+          };
+        },
+      );
       return {
         id,
         label: facet.label,
@@ -300,11 +349,12 @@ class SearchFacetService {
   #offerableOptions(
     options: readonly FacetOption[],
     counts: ReadonlyMap<string, number>,
-    selected: readonly string[]
+    selected: readonly string[],
   ): FacetOption[] {
     const keepAnyway = new Set(selected);
     return options.filter(
-      (option) => keepAnyway.has(option.value) || (counts.get(option.value) ?? 0) > 0
+      (option) =>
+        keepAnyway.has(option.value) || (counts.get(option.value) ?? 0) > 0,
     );
   }
 }

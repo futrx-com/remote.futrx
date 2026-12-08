@@ -1,4 +1,8 @@
-import type { ProjectSettingsTab, SettingsTab, WorkspaceView } from "@/core/models/routes.ts";
+import type {
+  ProjectSettingsTab,
+  SettingsTab,
+  WorkspaceView,
+} from "@/core/models/routes.ts";
 
 export interface WorkspaceRoute {
   view: WorkspaceView;
@@ -9,17 +13,36 @@ export interface WorkspaceRoute {
 }
 
 const SETTINGS_TABS = new Set<SettingsTab>([
-  "appearance", "notifications", "harnesses", "users", "security",
-  "applications", "updates", "info", "usage", "permissions", "audit", "email",
+  "appearance",
+  "notifications",
+  "harnesses",
+  "users",
+  "security",
+  "applications",
+  "updates",
+  "info",
+  "usage",
+  "permissions",
+  "audit",
+  "email",
 ]);
 
 const PROJECT_SETTINGS_TABS = new Set<ProjectSettingsTab>([
-  "info", "general", "secrets", "applications", "sharing",
+  "info",
+  "general",
+  "secrets",
+  "applications",
+  "sharing",
 ]);
 
 const CHAT_ID = /^[0-9a-f]{4,32}$/;
 
-const DEFAULTS = { chatId: null, tab: "appearance", projectId: null, projectTab: "info" } as const;
+const DEFAULTS = {
+  chatId: null,
+  tab: "appearance",
+  projectId: null,
+  projectTab: "info",
+} as const;
 
 function chatRoute(chatId: string | null): WorkspaceRoute {
   return { ...DEFAULTS, view: "chat", chatId };
@@ -29,28 +52,35 @@ function chatRoute(chatId: string | null): WorkspaceRoute {
  * Reads the view an address describes. Anything unrecognised is the chat view
  * with no chat selected, which then opens the newest chat.
  */
-export function parseWorkspaceRoute(pathname: string, search = ""): WorkspaceRoute {
+export function parseWorkspaceRoute(
+  pathname: string,
+  search = "",
+): WorkspaceRoute {
   const legacyChat = new URLSearchParams(search).get("chat");
   if (legacyChat && CHAT_ID.test(legacyChat)) return chatRoute(legacyChat);
   const chat = /^\/chats\/([^/]+)\/?$/.exec(pathname);
   if (chat) return chatRoute(CHAT_ID.test(chat[1]) ? chat[1] : null);
   const settings = /^\/settings(?:\/([^/]+))?\/?$/.exec(pathname);
   if (settings) {
-    const requested = (settings[1] === "agents" ? "harnesses" : settings[1]) as SettingsTab | undefined;
+    const requested = (settings[1] === "agents" ? "harnesses" : settings[1]) as
+      SettingsTab | undefined;
     return {
       ...DEFAULTS,
       view: "settings",
       tab: requested && SETTINGS_TABS.has(requested) ? requested : "appearance",
     };
   }
-  const project = /^\/projects\/([^/]+)\/settings(?:\/([^/]+))?\/?$/.exec(pathname);
+  const project = /^\/projects\/([^/]+)\/settings(?:\/([^/]+))?\/?$/.exec(
+    pathname,
+  );
   if (project) {
     const requested = project[2] as ProjectSettingsTab | undefined;
     return {
       ...DEFAULTS,
       view: "project-settings",
       projectId: decodeURIComponent(project[1]),
-      projectTab: requested && PROJECT_SETTINGS_TABS.has(requested) ? requested : "info",
+      projectTab:
+        requested && PROJECT_SETTINGS_TABS.has(requested) ? requested : "info",
     };
   }
   return chatRoute(null);
@@ -64,7 +94,10 @@ export function settingsPath(tab: SettingsTab): string {
   return `/settings/${tab}`;
 }
 
-export function projectSettingsPath(projectId: string, tab: ProjectSettingsTab): string {
+export function projectSettingsPath(
+  projectId: string,
+  tab: ProjectSettingsTab,
+): string {
   return `/projects/${encodeURIComponent(projectId)}/settings/${tab}`;
 }
 
@@ -91,11 +124,13 @@ export function resolveWorkspaceUrl(url: string): ResolvedWorkspaceUrl {
   const { pathname, search } = new URL(url, "http://workspace.invalid");
   const route = parseWorkspaceRoute(pathname, search);
   const canonicalPath = workspaceRoutePath(route);
-  const routedPath = pathname.startsWith("/chats/") ||
+  const routedPath =
+    pathname.startsWith("/chats/") ||
     pathname === "/settings" ||
     pathname.startsWith("/settings/") ||
     route.view === "project-settings";
-  const needsReplace = new URLSearchParams(search).has("chat") ||
+  const needsReplace =
+    new URLSearchParams(search).has("chat") ||
     (routedPath && pathname !== canonicalPath);
   return { route, canonicalUrl: needsReplace ? canonicalPath : null };
 }

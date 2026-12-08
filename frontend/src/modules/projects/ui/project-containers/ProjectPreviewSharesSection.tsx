@@ -8,8 +8,17 @@ import {
   PROJECT_SHARE_DEFAULT_TTL_HOURS,
   PROJECT_SHARE_TTL_OPTIONS,
 } from "@/modules/projects/constants/project.ts";
-import { useActiveShares, useSharePortRows } from "@/modules/projects/hooks/useSharePresentation.ts";
-import { AlertCircle, Check, Clock, ExternalLink, X } from "@/core/ui/icons.tsx";
+import {
+  useActiveShares,
+  useSharePortRows,
+} from "@/modules/projects/hooks/useSharePresentation.ts";
+import {
+  AlertCircle,
+  Check,
+  Clock,
+  ExternalLink,
+  X,
+} from "@/core/ui/icons.tsx";
 import { Loading } from "@/modules/projects/ui/project-containers/ProjectContainerPrimitives.tsx";
 import { IconButton } from "@/core/ui/IconButton.tsx";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
@@ -22,7 +31,11 @@ export function ProjectPreviewSharesSection({
   onRevoke,
 }: {
   record: SharesRecord;
-  onCreate: (port: number, ttlHours: number, label?: string) => Promise<CreatedProjectShare>;
+  onCreate: (
+    port: number,
+    ttlHours: number,
+    label?: string,
+  ) => Promise<CreatedProjectShare>;
   onRevoke: (shareId: string) => Promise<void>;
 }) {
   // Held in the section, not the row, so switching ports does not lose the
@@ -49,7 +62,9 @@ export function ProjectPreviewSharesSection({
         </div>
       )}
 
-      {issued?.url && <IssuedLink share={issued} onDismiss={() => setIssued(null)} />}
+      {issued?.url && (
+        <IssuedLink share={issued} onDismiss={() => setIssued(null)} />
+      )}
 
       {record.loading && !record.data ? (
         <Loading text="Loading preview ports…" />
@@ -75,10 +90,10 @@ export function ProjectPreviewSharesSection({
       <ActiveSharesList shares={shares} onRevoke={revoke} />
 
       <p class="text-[11.5px] text-ink-400 leading-relaxed">
-        Anyone holding a link can open that one preview port until it expires or you
-        revoke it — no sign-in, no invitation. Links never reach the IDE, the Agent
-        Browser, another port, or this application. The link is shown once; the server
-        keeps only a hash of it.
+        Anyone holding a link can open that one preview port until it expires or
+        you revoke it — no sign-in, no invitation. Links never reach the IDE,
+        the Agent Browser, another port, or this application. The link is shown
+        once; the server keeps only a hash of it.
       </p>
     </>
   );
@@ -133,8 +148,8 @@ function IssuedLink({
         </button>
       </div>
       <div class="text-[11.5px] text-ink-300">
-        This is the only time the link is shown. Closing this leaves the link active —
-        revoke it below if it was not copied.
+        This is the only time the link is shown. Closing this leaves the link
+        active — revoke it below if it was not copied.
       </div>
     </div>
   );
@@ -171,7 +186,9 @@ function SharePortRow({
     <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 space-y-1">
       <div class="flex items-center gap-2 flex-wrap">
         <span class="font-mono text-[12.5px] text-ink-50">:{port}</span>
-        {process && <span class="text-[11.5px] text-ink-400 truncate">{process}</span>}
+        {process && (
+          <span class="text-[11.5px] text-ink-400 truncate">{process}</span>
+        )}
         {shareCount > 0 && (
           <span class="text-[11px] text-ink-300 rounded px-1.5 py-0.5 bg-white/[0.06] border border-white/10">
             {shareCount} {plural(shareCount, "link")}
@@ -215,7 +232,8 @@ function ActiveSharesList({
   onRevoke: (shareId: string) => Promise<void>;
 }) {
   const live = useActiveShares(shares);
-  if (live.length === 0) return <EmptyState text="No active public links." compact />;
+  if (live.length === 0)
+    return <EmptyState text="No active public links." compact />;
   return (
     <div class="space-y-2">
       {live.map(({ share, expiry }) => (
@@ -276,7 +294,9 @@ function ActiveShareRow({
         />
       </div>
       {share.createdBy && (
-        <div class="text-[11px] text-ink-400 truncate">created by {share.createdBy}</div>
+        <div class="text-[11px] text-ink-400 truncate">
+          created by {share.createdBy}
+        </div>
       )}
       {err && <div class="text-[11.5px] text-accent-red">{err}</div>}
     </div>

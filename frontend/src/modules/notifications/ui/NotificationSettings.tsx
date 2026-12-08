@@ -7,7 +7,8 @@ import { Bell, BellOff, Check, Loader, Smartphone } from "@/core/ui/icons.tsx";
 const blockerCopy: Record<PushBlocker, { title: string; detail: string }> = {
   unsupported: {
     title: "This browser cannot receive notifications",
-    detail: "It does not support service workers or the Push API. Try a recent Chrome, Edge, Firefox, or Safari.",
+    detail:
+      "It does not support service workers or the Push API. Try a recent Chrome, Edge, Firefox, or Safari.",
   },
   "install-required": {
     title: "Add remote to your Home Screen first",
@@ -40,7 +41,9 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
           )}
         </div>
         <div class="flex-1 min-w-0">
-          <div class="text-[14.5px] font-semibold text-ink-50">Notifications</div>
+          <div class="text-[14.5px] font-semibold text-ink-50">
+            Notifications
+          </div>
           <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
             Get notified on this device when an agent needs you
           </div>
@@ -55,7 +58,9 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
           <div class="rounded-lg border border-line bg-tint p-3 flex items-start gap-3">
             <Smartphone class="w-4 h-4 mt-0.5 flex-none text-ink-300" />
             <div class="min-w-0">
-              <div class="text-[13px] text-ink-100">{blockerCopy[push.blocker].title}</div>
+              <div class="text-[13px] text-ink-100">
+                {blockerCopy[push.blocker].title}
+              </div>
               <p class="text-[12px] text-ink-300 mt-1 leading-relaxed">
                 {blockerCopy[push.blocker].detail}
               </p>
@@ -74,7 +79,8 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
               </li>
               <li class="flex items-start gap-2">
                 <span class="mt-1.5 w-1 h-1 rounded-full bg-ink-400 flex-none" />
-                An application starts work and its turn finishes while you are away
+                An application starts work and its turn finishes while you are
+                away
               </li>
             </ul>
 
@@ -90,8 +96,14 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
                             : "bg-accent-blue text-on-accent hover:brightness-110"
                         }`}
               >
-                {enabled ? <BellOff class="w-3.5 h-3.5" /> : <Bell class="w-3.5 h-3.5" />}
-                {enabled ? "Turn off on this device" : "Turn on for this device"}
+                {enabled ? (
+                  <BellOff class="w-3.5 h-3.5" />
+                ) : (
+                  <Bell class="w-3.5 h-3.5" />
+                )}
+                {enabled
+                  ? "Turn off on this device"
+                  : "Turn on for this device"}
               </button>
 
               {enabled && (
@@ -109,8 +121,9 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
             </div>
 
             <p class="text-[11.5px] text-ink-400 leading-relaxed">
-              Notifications are per device — turn them on once on each phone or computer you want
-              alerted. Nothing is sent while you are already looking at that chat.
+              Notifications are per device — turn them on once on each phone or
+              computer you want alerted. Nothing is sent while you are already
+              looking at that chat.
             </p>
           </>
         )}

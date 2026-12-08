@@ -3,7 +3,13 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { DropPosition } from "@/modules/workspace/models/workspace.ts";
-import { ChevronDown, ChevronRight, Loader, Plus, Settings } from "@/core/ui/icons.tsx";
+import {
+  ChevronDown,
+  ChevronRight,
+  Loader,
+  Plus,
+  Settings,
+} from "@/core/ui/icons.tsx";
 import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
 import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
 import { ChatRow } from "@/modules/workspace/ui/sidebar/ChatRow.tsx";
@@ -55,9 +61,12 @@ export function ProjectGroup({
   onDrop?: (event: DragEvent) => void;
   onDragEnd?: (event: DragEvent) => void;
 }) {
-  const canCreateChat = useEffectivePermissions(project.id)["chats.project.create"] === true;
+  const canCreateChat =
+    useEffectivePermissions(project.id)["chats.project.create"] === true;
   const provisioning = project.status === "provisioning";
-  const hasUnread = chats.some((chat) => (chat.lastMessageAt || 0) > (chat.lastReadAt || 0));
+  const hasUnread = chats.some(
+    (chat) => (chat.lastMessageAt || 0) > (chat.lastReadAt || 0),
+  );
   const listRef = useRef<HTMLDivElement | null>(null);
   const [moreBelow, setMoreBelow] = useState(false);
 
@@ -110,10 +119,16 @@ export function ProjectGroup({
           onClick={onToggle}
           class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pl-1 pr-1 text-left"
           aria-expanded={!collapsed}
-          aria-label={collapsed ? `Expand ${project.name}` : `Collapse ${project.name}`}
+          aria-label={
+            collapsed ? `Expand ${project.name}` : `Collapse ${project.name}`
+          }
         >
           <span class="grid h-4 w-4 flex-none place-items-center text-ink-400">
-            {collapsed ? <ChevronRight class="h-3.5 w-3.5" /> : <ChevronDown class="h-3.5 w-3.5" />}
+            {collapsed ? (
+              <ChevronRight class="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown class="h-3.5 w-3.5" />
+            )}
           </span>
           <span class="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-300">
             {project.name}
@@ -124,7 +139,9 @@ export function ProjectGroup({
               title="Unread chats"
             />
           )}
-          {provisioning && <Loader class="h-3 w-3 flex-none animate-spin text-accent-yellow" />}
+          {provisioning && (
+            <Loader class="h-3 w-3 flex-none animate-spin text-accent-yellow" />
+          )}
         </button>
 
         {/* Project-level actions stay out of the way until the header is touched. */}
@@ -155,7 +172,11 @@ export function ProjectGroup({
             disabled={provisioning || !canCreateChat}
             class={`${projectActionClass} disabled:cursor-not-allowed disabled:opacity-40`}
             aria-label="New chat in project"
-            title={provisioning ? "Project is still provisioning" : "New chat in this project"}
+            title={
+              provisioning
+                ? "Project is still provisioning"
+                : "New chat in this project"
+            }
           >
             <Plus class="h-3.5 w-3.5" />
           </button>
@@ -173,37 +194,39 @@ export function ProjectGroup({
 
       {!collapsed && (
         <div class="sidebar-project-chat-frame relative mb-1 mt-1.5">
-        <div
-          ref={listRef}
-          class="sidebar-project-chat-list space-y-px overflow-y-auto pl-3 pr-0.5 touch-scroll scrollbar-thin"
-        >
-          {chats.length === 0 ? (
-            <button
-              type="button"
-              onClick={onNewChat}
-              disabled={provisioning || !canCreateChat}
-              class="mb-1 ml-2 inline-flex h-7 items-center gap-1.5 rounded-control px-2
+          <div
+            ref={listRef}
+            class="sidebar-project-chat-list space-y-px overflow-y-auto pl-3 pr-0.5 touch-scroll scrollbar-thin"
+          >
+            {chats.length === 0 ? (
+              <button
+                type="button"
+                onClick={onNewChat}
+                disabled={provisioning || !canCreateChat}
+                class="mb-1 ml-2 inline-flex h-7 items-center gap-1.5 rounded-control px-2
                      text-[12px] text-ink-400 transition-colors hover:bg-tint hover:text-ink-100
                      disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Plus class="h-3.5 w-3.5" /> New chat
-            </button>
-          ) : (
-            chats.map((chat) => (
-              <ChatRow
-                key={chat.id}
-                chat={chat}
-                active={chat.id === activeChatId}
-                onSelect={() => onSelectChat(chat.id)}
-                onDelete={(event) => onDeleteChat(chat, event)}
-                onToggleUnread={(event) => onToggleChatUnread(chat, event)}
-                onFork={(event) => onForkChat(chat, event)}
-                onRename={(title) => onRenameChat(chat, title)}
-              />
-            ))
+              >
+                <Plus class="h-3.5 w-3.5" /> New chat
+              </button>
+            ) : (
+              chats.map((chat) => (
+                <ChatRow
+                  key={chat.id}
+                  chat={chat}
+                  active={chat.id === activeChatId}
+                  onSelect={() => onSelectChat(chat.id)}
+                  onDelete={(event) => onDeleteChat(chat, event)}
+                  onToggleUnread={(event) => onToggleChatUnread(chat, event)}
+                  onFork={(event) => onForkChat(chat, event)}
+                  onRename={(title) => onRenameChat(chat, title)}
+                />
+              ))
+            )}
+          </div>
+          {moreBelow && (
+            <div class="sidebar-project-chat-fade" aria-hidden="true" />
           )}
-        </div>
-        {moreBelow && <div class="sidebar-project-chat-fade" aria-hidden="true" />}
         </div>
       )}
     </div>

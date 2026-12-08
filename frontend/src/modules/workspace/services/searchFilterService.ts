@@ -10,11 +10,21 @@
 // resolver stays pure.
 
 import { FACET_IDS } from "@/core/constants/conversationSearch.ts";
-import { ANY_DATE, DATE_FIELD_LABELS, DATE_PRESET_LABELS } from "@/modules/workspace/constants/search.ts";
+import {
+  ANY_DATE,
+  DATE_FIELD_LABELS,
+  DATE_PRESET_LABELS,
+} from "@/modules/workspace/constants/search.ts";
 import { DAY_MS } from "@/core/constants/time.ts";
-import type { FacetId, FacetSelections } from "@/core/models/conversationSearch.ts";
-import type { DateFilter, ResolvedRange, SearchFilters } from "@/modules/workspace/models/search.ts";
-
+import type {
+  FacetId,
+  FacetSelections,
+} from "@/core/models/conversationSearch.ts";
+import type {
+  DateFilter,
+  ResolvedRange,
+  SearchFilters,
+} from "@/modules/workspace/models/search.ts";
 
 class SearchFilterService {
   // -------------------------------------------------------------------------
@@ -36,7 +46,11 @@ class SearchFilterService {
   // Transitions -- each returns a new selection, never mutating its argument
   // -------------------------------------------------------------------------
 
-  toggleFacetValue(filters: SearchFilters, facetId: FacetId, value: string): SearchFilters {
+  toggleFacetValue(
+    filters: SearchFilters,
+    facetId: FacetId,
+    value: string,
+  ): SearchFilters {
     const selected = filters.facets[facetId];
     const next = selected.includes(value)
       ? selected.filter((entry) => entry !== value)
@@ -44,7 +58,11 @@ class SearchFilterService {
     return this.withFacetValues(filters, facetId, next);
   }
 
-  withFacetValues(filters: SearchFilters, facetId: FacetId, values: string[]): SearchFilters {
+  withFacetValues(
+    filters: SearchFilters,
+    facetId: FacetId,
+    values: string[],
+  ): SearchFilters {
     return { ...filters, facets: { ...filters.facets, [facetId]: values } };
   }
 
@@ -73,7 +91,10 @@ class SearchFilterService {
 
   /** Every facet that narrows, plus the date window if it does. */
   countActive(filters: SearchFilters): number {
-    return this.countActiveFacets(filters.facets) + (this.isDateActive(filters.date) ? 1 : 0);
+    return (
+      this.countActiveFacets(filters.facets) +
+      (this.isDateActive(filters.date) ? 1 : 0)
+    );
   }
 
   isDateActive(filter: DateFilter): boolean {
@@ -86,7 +107,8 @@ class SearchFilterService {
   describeDate(filter: DateFilter): string {
     const fieldLabel = DATE_FIELD_LABELS[filter.field];
     if (filter.preset === "custom") {
-      if (filter.from && filter.to) return `${fieldLabel}: ${filter.from} → ${filter.to}`;
+      if (filter.from && filter.to)
+        return `${fieldLabel}: ${filter.from} → ${filter.to}`;
       if (filter.from) return `${fieldLabel}: after ${filter.from}`;
       if (filter.to) return `${fieldLabel}: before ${filter.to}`;
       return `${fieldLabel}: custom`;

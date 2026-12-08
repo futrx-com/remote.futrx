@@ -25,7 +25,11 @@ export function ProjectSharingPage() {
           description={accessDescription(access.record)}
           Icon={Users}
         >
-          <ProjectSharingSection record={access.record} onAdd={access.add} onRemove={access.remove} />
+          <ProjectSharingSection
+            record={access.record}
+            onAdd={access.add}
+            onRemove={access.remove}
+          />
         </ProjectSettingsPanel>
       )}
       <ProjectSettingsPanel
@@ -33,7 +37,11 @@ export function ProjectSharingPage() {
         description={description}
         Icon={ExternalLink}
       >
-        <ProjectPreviewSharesSection record={shares.record} onCreate={shares.create} onRevoke={shares.revoke} />
+        <ProjectPreviewSharesSection
+          record={shares.record}
+          onCreate={shares.create}
+          onRevoke={shares.revoke}
+        />
       </ProjectSettingsPanel>
     </div>
   );

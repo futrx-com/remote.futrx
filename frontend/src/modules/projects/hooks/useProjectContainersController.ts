@@ -7,11 +7,11 @@ import { useProjectShares } from "@/modules/projects/hooks/useProjectShares.ts";
 
 export function useProjectContainersController(
   projects: ProjectMeta[],
-  selectedProjectId: string | null
+  selectedProjectId: string | null,
 ) {
   const selectedProject = useMemo(
     () => projects.find((project) => project.id === selectedProjectId) ?? null,
-    [projects, selectedProjectId]
+    [projects, selectedProjectId],
   );
   const info = useProjectContainerInfo(selectedProject);
   const secrets = useProjectSecrets(selectedProject);
@@ -23,7 +23,12 @@ export function useProjectContainersController(
     if (!selectedProject) return;
     setRefreshing(true);
     try {
-      await Promise.all([info.load(), secrets.load(), access.load(), shares.load()]);
+      await Promise.all([
+        info.load(),
+        secrets.load(),
+        access.load(),
+        shares.load(),
+      ]);
     } finally {
       setRefreshing(false);
     }
@@ -51,4 +56,6 @@ export function useProjectContainersController(
   };
 }
 
-export type ProjectContainersController = ReturnType<typeof useProjectContainersController>;
+export type ProjectContainersController = ReturnType<
+  typeof useProjectContainersController
+>;

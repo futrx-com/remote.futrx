@@ -1,16 +1,34 @@
 import { useEffect, useState } from "preact/hooks";
-import type { WorkspaceSearchOutcome, WorkspaceSearchRequest } from "@/modules/workspace/models/search.ts";
+import type {
+  WorkspaceSearchOutcome,
+  WorkspaceSearchRequest,
+} from "@/modules/workspace/models/search.ts";
 import { searchWorkspace } from "@/modules/workspace/services/workspaceSearchRequestService.ts";
 import { WORKSPACE_SEARCH_DEBOUNCE_MS } from "@/modules/workspace/constants/search.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 
 const emptyOutcome: WorkspaceSearchOutcome = {
-  facetValues: { project: [], provider: [], model: [], mode: [], status: [], effort: [], tier: [], skill: [] },
+  facetValues: {
+    project: [],
+    provider: [],
+    model: [],
+    mode: [],
+    status: [],
+    effort: [],
+    tier: [],
+    skill: [],
+  },
   hits: [],
   counts: {
-    project: new Map(), provider: new Map(), model: new Map(), mode: new Map(),
-    status: new Map(), effort: new Map(), tier: new Map(), skill: new Map(),
+    project: new Map(),
+    provider: new Map(),
+    model: new Map(),
+    mode: new Map(),
+    status: new Map(),
+    effort: new Map(),
+    tier: new Map(),
+    skill: new Map(),
   },
   counted: false,
   total: 0,
@@ -27,7 +45,9 @@ export function useWorkspaceSearchResults(
   const { withCounts: _withCounts, ...criteria } = request;
   const key = JSON.stringify(criteria);
   const [result, setResult] = useState<{
-    key: string; outcome: WorkspaceSearchOutcome; error: string | null;
+    key: string;
+    outcome: WorkspaceSearchOutcome;
+    error: string | null;
   } | null>(null);
   const current = result?.key === key ? result : null;
 
@@ -35,13 +55,19 @@ export function useWorkspaceSearchResults(
     if (!enabled) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      searchWorkspace(request).then((outcome) => {
-        if (!cancelled) setResult({ key, outcome, error: null });
-      }).catch((error: Error) => {
-        if (!cancelled) setResult({ key, outcome: emptyOutcome, error: error.message });
-      });
+      searchWorkspace(request)
+        .then((outcome) => {
+          if (!cancelled) setResult({ key, outcome, error: null });
+        })
+        .catch((error: Error) => {
+          if (!cancelled)
+            setResult({ key, outcome: emptyOutcome, error: error.message });
+        });
     }, WORKSPACE_SEARCH_DEBOUNCE_MS);
-    return () => { cancelled = true; clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [enabled, key, request, chats, projects]);
 
   return {

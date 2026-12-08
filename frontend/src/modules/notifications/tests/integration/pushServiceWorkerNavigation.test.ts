@@ -10,32 +10,56 @@ function workerHarness(windowPaths: string[]) {
   const focused: string[] = [];
   const clients = windowPaths.map((path) => ({
     url: `https://remote.example${path}`,
-    focus: async () => { focused.push(path); },
+    focus: async () => {
+      focused.push(path);
+    },
     navigate: async (target: string) => {
       navigated.push(target);
-      return { focus: async () => { focused.push(target); } };
+      return {
+        focus: async () => {
+          focused.push(target);
+        },
+      };
     },
   }));
   const self = {
     location: { origin: "https://remote.example" },
     clients: {
       matchAll: async () => clients,
-      openWindow: async (path: string) => { opened.push(path); },
+      openWindow: async (path: string) => {
+        opened.push(path);
+      },
     },
-    addEventListener: (type: string, callback: (event: any) => void) => { listeners.set(type, callback); },
+    addEventListener: (type: string, callback: (event: any) => void) => {
+      listeners.set(type, callback);
+    },
   };
-  const script = readFileSync(new URL("../../../../../public/sw.js", import.meta.url), "utf8");
-  vm.runInNewContext(script, { self, URL, JSON, Date, setTimeout, clearTimeout });
+  const script = readFileSync(
+    new URL("../../../../../public/sw.js", import.meta.url),
+    "utf8",
+  );
+  vm.runInNewContext(script, {
+    self,
+    URL,
+    JSON,
+    Date,
+    setTimeout,
+    clearTimeout,
+  });
   return {
     async click(chatId: string) {
       let work: Promise<unknown> | undefined;
       listeners.get("notificationclick")?.({
         notification: { close: () => {}, data: { chatId } },
-        waitUntil: (promise: Promise<unknown>) => { work = promise; },
+        waitUntil: (promise: Promise<unknown>) => {
+          work = promise;
+        },
       });
       await work;
     },
-    opened, navigated, focused,
+    opened,
+    navigated,
+    focused,
   };
 }
 

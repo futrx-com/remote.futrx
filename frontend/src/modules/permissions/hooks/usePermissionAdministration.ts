@@ -2,14 +2,14 @@ import { useEffect, useState } from "preact/hooks";
 import { useStore } from "zustand";
 import { createPermissionAdministration } from "@/modules/permissions/state/memory/permissionAdministration.ts";
 import type { PermissionAdministrationState } from "@/modules/rbac/models/rbac.ts";
-import type {
-  PermissionAdministrationCommands,
-} from "@/modules/permissions/models/permissions.ts";
+import type { PermissionAdministrationCommands } from "@/modules/permissions/models/permissions.ts";
 
 export interface PermissionsController
   extends PermissionAdministrationState, PermissionAdministrationCommands {}
 
-export function usePermissionAdministration(enabled: boolean): PermissionsController {
+export function usePermissionAdministration(
+  enabled: boolean,
+): PermissionsController {
   const [{ store, commands }] = useState(createPermissionAdministration);
   const loading = useStore(store, (state) => state.loading);
   const loaded = useStore(store, (state) => state.loaded);
@@ -19,8 +19,14 @@ export function usePermissionAdministration(enabled: boolean): PermissionsContro
   const bindings = useStore(store, (state) => state.bindings);
   const error = useStore(store, (state) => state.error);
   const {
-    refresh, addAssignment, removeAssignment, addBinding, removeBinding,
-    createRole, updateRole, deleteRole,
+    refresh,
+    addAssignment,
+    removeAssignment,
+    addBinding,
+    removeBinding,
+    createRole,
+    updateRole,
+    deleteRole,
   } = commands;
 
   useEffect(() => {
@@ -28,8 +34,20 @@ export function usePermissionAdministration(enabled: boolean): PermissionsContro
   }, [enabled, refresh]);
 
   return {
-    loading, loaded, definitions, roles, assignments, bindings, error,
-    refresh, addAssignment, removeAssignment, addBinding, removeBinding,
-    createRole, updateRole, deleteRole,
+    loading,
+    loaded,
+    definitions,
+    roles,
+    assignments,
+    bindings,
+    error,
+    refresh,
+    addAssignment,
+    removeAssignment,
+    addBinding,
+    removeBinding,
+    createRole,
+    updateRole,
+    deleteRole,
   };
 }

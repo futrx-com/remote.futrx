@@ -24,9 +24,10 @@ export function catalogInstallationState(
   const installedApplicationIds = new Set<string>();
   const failedApplicationIds = new Set<string>();
   for (const instance of instances) {
-    const target = instance.status === "error"
-      ? failedApplicationIds
-      : installedApplicationIds;
+    const target =
+      instance.status === "error"
+        ? failedApplicationIds
+        : installedApplicationIds;
     target.add(instance.applicationId);
   }
   return { installedApplicationIds, failedApplicationIds };
@@ -42,7 +43,9 @@ export function hasContainer(application: AppApplication | undefined): boolean {
 
 // Whether this application binds a host port, which is what the port row and the
 // credentials panel are about.
-export function hasPortBinding(application: AppApplication | undefined): boolean {
+export function hasPortBinding(
+  application: AppApplication | undefined,
+): boolean {
   return application?.needsPort ?? true;
 }
 
@@ -64,11 +67,13 @@ export function hasAssignedConnection(
   instance: AppInstance,
   application: AppApplication | undefined,
 ): boolean {
-  return hasPortBinding(application) &&
+  return (
+    hasPortBinding(application) &&
     (instance.containerName ?? "").trim() !== "" &&
     instance.internalPort > 0 &&
     instance.externalPort > 0 &&
-    (instance.bindAddress ?? "").trim() !== "";
+    (instance.bindAddress ?? "").trim() !== ""
+  );
 }
 
 // The line shown in place of the port row for an application that has no port.
@@ -76,7 +81,11 @@ export function instanceSummary(
   application: AppApplication | undefined,
   running: boolean,
 ): string {
-  if (application && hasContainer(application) && !hasPortBinding(application)) {
+  if (
+    application &&
+    hasContainer(application) &&
+    !hasPortBinding(application)
+  ) {
     return running
       ? "Infrastructure installed in its target container. Nothing is exposed."
       : "Infrastructure stopped. Start it to run it in its target container.";
@@ -104,8 +113,17 @@ export function pendingUpgradeVersion(
   instance: AppInstance,
   application: AppApplication | undefined,
 ): string | null {
-  if (!application || !hasContainer(application) || instance.status !== "stopped") return null;
-  if (!application.version || application.version === instance.applicationVersion) return null;
+  if (
+    !application ||
+    !hasContainer(application) ||
+    instance.status !== "stopped"
+  )
+    return null;
+  if (
+    !application.version ||
+    application.version === instance.applicationVersion
+  )
+    return null;
   return application.version;
 }
 
@@ -143,7 +161,8 @@ export function packageScopes(pkg: AppPackage, viewing: AppScope): string {
   const scopes = pkg.scopes ?? [];
   const global = scopes.includes("global");
   const project = scopes.includes("project");
-  if (!global && !project) return "Declares no scope, so it cannot be installed.";
+  if (!global && !project)
+    return "Declares no scope, so it cannot be installed.";
   if (global && project) {
     // "Here, and in every other project" is a sentence only a project page can
     // say. Settings is not standing in a project, so from there the two scopes
@@ -173,7 +192,8 @@ export function whereToInstall(pkg: AppPackage, viewing: AppScope): string {
   // An app declaring nothing installs nowhere, so it is answered before either
   // "somewhere else" branch — otherwise it would be sent to a page that cannot
   // install it either.
-  if (scopes.length === 0) return "It declares no scope, so nothing can install it.";
+  if (scopes.length === 0)
+    return "It declares no scope, so nothing can install it.";
   if (scopes.includes(viewing)) return "Install it below.";
   return viewing === "project"
     ? "It installs globally only — open Settings → Applications."
@@ -203,14 +223,19 @@ export function describeOutcome(outcome: AppUpgradeOutcome): string {
  * destruction, so it is said before the operator agrees rather than after.
  */
 export function packageRemovalSummary(installs: AppPackageInstall[]): string {
-  if (installs.length === 0) return "The uploaded package is deleted from this server.";
-  return `${installs.length} installed ${
-    plural(installs.length, "copy", "copies")
-  } will be uninstalled first.`;
+  if (installs.length === 0)
+    return "The uploaded package is deleted from this server.";
+  return `${installs.length} installed ${plural(
+    installs.length,
+    "copy",
+    "copies",
+  )} will be uninstalled first.`;
 }
 
 /** The confirm button, named for everything it does and not just the last bit. */
-export function packageRemovalConfirmLabel(installs: AppPackageInstall[]): string {
+export function packageRemovalConfirmLabel(
+  installs: AppPackageInstall[],
+): string {
   return installs.length > 0 ? "Uninstall and remove" : "Remove";
 }
 
@@ -219,7 +244,9 @@ export function packageRemovalConfirmLabel(installs: AppPackageInstall[]): strin
  * There is one catalog, so removing from a project removes for every project.
  */
 export function packageRemovalReach(viewing: AppScope): string {
-  return viewing === "project" ? "every project on this server" : "the whole server";
+  return viewing === "project"
+    ? "every project on this server"
+    : "the whole server";
 }
 
 /** One copy the removal will take down, as the dialog lists it. */

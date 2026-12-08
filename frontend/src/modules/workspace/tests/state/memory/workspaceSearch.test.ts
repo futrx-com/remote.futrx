@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { SearchFilters, SortId } from "@/modules/workspace/models/search.ts";
+import type {
+  SearchFilters,
+  SortId,
+} from "@/modules/workspace/models/search.ts";
 import { searchFilterService } from "@/modules/workspace/services/searchFilterService.ts";
 import { createWorkspaceSearchSurface } from "@/modules/workspace/state/memory/workspaceSearch.ts";
 import type { SearchPreferences } from "@/modules/workspace/models/workspaceSearch.ts";
 
 /** A preferences boundary that records what it was asked to save. */
-function recordingPreferences(initial?: Partial<SearchFilters>): SearchPreferences & {
+function recordingPreferences(
+  initial?: Partial<SearchFilters>,
+): SearchPreferences & {
   written: SearchFilters[];
   sorts: SortId[];
 } {
@@ -50,7 +55,9 @@ test("saves a filter change, and does not save the keyword", () => {
 });
 
 test("clearAll drops the keyword and every filter", () => {
-  const { store, selection } = createWorkspaceSearchSurface(recordingPreferences());
+  const { store, selection } = createWorkspaceSearchSurface(
+    recordingPreferences(),
+  );
 
   store.getState().setQuery("deploy");
   selection.toggleFacetValue("provider", "codex");
@@ -65,7 +72,11 @@ test("clearAll drops the keyword and every filter", () => {
 
   assert.equal(store.getState().query, "");
   assert.deepEqual(store.getState().filters, searchFilterService.defaults());
-  assert.equal(notifications, 1, "one change, so subscribers see no half-cleared selection");
+  assert.equal(
+    notifications,
+    1,
+    "one change, so subscribers see no half-cleared selection",
+  );
   unsubscribe();
 });
 
@@ -101,7 +112,12 @@ test("hydrates in read order and publishes before each synchronous preference wr
   selection.setSort("title");
   selection.clearAll();
   assert.deepEqual(events, [
-    "publish", "write filters", "publish", "write sort", "publish", "write filters",
+    "publish",
+    "write filters",
+    "publish",
+    "write sort",
+    "publish",
+    "write filters",
   ]);
   unsubscribe();
 });
@@ -109,12 +125,17 @@ test("hydrates in read order and publishes before each synchronous preference wr
 test("a preference write error propagates after the selection has been published", () => {
   const preferences = recordingPreferences();
   const error = new Error("preference write failed");
-  preferences.writeFilters = () => { throw error; };
+  preferences.writeFilters = () => {
+    throw error;
+  };
   const { store, selection } = createWorkspaceSearchSurface(preferences);
   let notifications = 0;
-  const unsubscribe = store.subscribe(() => notifications += 1);
+  const unsubscribe = store.subscribe(() => (notifications += 1));
 
-  assert.throws(() => selection.toggleFacetValue("provider", "codex"), (thrown) => thrown === error);
+  assert.throws(
+    () => selection.toggleFacetValue("provider", "codex"),
+    (thrown) => thrown === error,
+  );
   assert.deepEqual(store.getState().filters.facets.provider, ["codex"]);
   assert.equal(notifications, 1);
   unsubscribe();

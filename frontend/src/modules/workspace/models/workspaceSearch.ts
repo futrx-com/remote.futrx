@@ -1,5 +1,11 @@
 import type { FacetId } from "@/core/models/conversationSearch.ts";
-import type { DateFilter, SearchFilters, SortId, WorkspaceSearchStoreActions, WorkspaceSearchStoreState } from "@/modules/workspace/models/search.ts";
+import type {
+  DateFilter,
+  SearchFilters,
+  SortId,
+  WorkspaceSearchStoreActions,
+  WorkspaceSearchStoreState,
+} from "@/modules/workspace/models/search.ts";
 
 /** How a search surface loads and saves its selection. */
 export interface SearchPreferences {
@@ -11,8 +17,8 @@ export interface SearchPreferences {
 
 /** The selection state and atomic mutations required by selection commands. */
 export interface SearchSelectionStore {
-  getState(): Pick<WorkspaceSearchStoreState, "query" | "filters">
-    & Pick<WorkspaceSearchStoreActions, "replaceSelection" | "setSort">;
+  getState(): Pick<WorkspaceSearchStoreState, "query" | "filters"> &
+    Pick<WorkspaceSearchStoreActions, "replaceSelection" | "setSort">;
 }
 
 /** User intents that change a surface's remembered selection. */

@@ -1,8 +1,14 @@
 import type { ComponentChildren, RefObject } from "preact";
 import type { ChatMeta, ChatStatus } from "@/modules/chat/models/chat.ts";
-import type { ChatMessageBlock, HydratedTextPart } from "@/modules/chat/models/chatMessage.ts";
+import type {
+  ChatMessageBlock,
+  HydratedTextPart,
+} from "@/modules/chat/models/chatMessage.ts";
 import type { ChatFind } from "@/modules/chat/hooks/useChatFind.ts";
-import { ChatComposer, type ChatComposerProps } from "@/modules/chat/ui/composer/ChatComposer.tsx";
+import {
+  ChatComposer,
+  type ChatComposerProps,
+} from "@/modules/chat/ui/composer/ChatComposer.tsx";
 import { ChatFindBar } from "@/modules/chat/ui/find/ChatFindBar.tsx";
 import { JumpToLatestButton } from "@/modules/chat/ui/messages/JumpToLatestButton.tsx";
 import { MessageList } from "@/modules/chat/ui/messages/MessageList.tsx";

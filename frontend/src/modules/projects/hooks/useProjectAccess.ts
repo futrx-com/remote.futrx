@@ -25,13 +25,16 @@ export function useProjectAccess(project: ProjectMeta | null) {
         setRecord({ loading: false, error: (error as Error).message });
       }
     },
-    [project]
+    [project],
   );
 
   const add = useCallback(
     async (email: string) => {
       if (!project) return;
-      const { email: added } = await projectService.addAccess(project.id, email);
+      const { email: added } = await projectService.addAccess(
+        project.id,
+        email,
+      );
       setRecord((current) => {
         const next = current.data ? [...current.data] : [];
         if (!next.includes(added)) next.push(added);
@@ -39,7 +42,7 @@ export function useProjectAccess(project: ProjectMeta | null) {
         return { loading: false, data: next };
       });
     },
-    [project]
+    [project],
   );
 
   const remove = useCallback(
@@ -51,7 +54,7 @@ export function useProjectAccess(project: ProjectMeta | null) {
         data: current.data?.filter((member) => member !== email) ?? [],
       }));
     },
-    [project]
+    [project],
   );
 
   return { record, load, add, remove };

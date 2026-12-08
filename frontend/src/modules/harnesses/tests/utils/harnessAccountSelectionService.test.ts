@@ -15,23 +15,39 @@ const providers: AgentAuthProvider[] = [
 test("account choices belong to the selected provider", () => {
   const claudeAccounts = accountsForProvider(providers, "claude");
 
-  assert.equal(resolveProviderAccountId(claudeAccounts, "codex-work"), "claude-home");
-  assert.equal(resolveProviderAccountId(claudeAccounts, "claude-work"), "claude-work");
+  assert.equal(
+    resolveProviderAccountId(claudeAccounts, "codex-work"),
+    "claude-home",
+  );
+  assert.equal(
+    resolveProviderAccountId(claudeAccounts, "claude-work"),
+    "claude-work",
+  );
 });
 
 test("falls back to the first account when the advertised default is stale", () => {
-  const accounts = accountsForProvider([
-    provider("codex", "removed", ["personal", "work"]),
-  ], "codex");
+  const accounts = accountsForProvider(
+    [provider("codex", "removed", ["personal", "work"])],
+    "codex",
+  );
 
   assert.equal(resolveProviderAccountId(accounts, ""), "personal");
   assert.equal(resolveProviderAccountId(undefined, "personal"), "");
 });
 
 test("new-chat preferences preserve unknown status and repair known stale accounts", () => {
-  assert.equal(resolveRememberedAccountId([], "codex", " remembered "), "remembered");
-  assert.equal(resolveRememberedAccountId(providers, "claude", "codex-work"), "claude-home");
-  assert.equal(resolveRememberedAccountId(providers, "claude", "claude-work"), "claude-work");
+  assert.equal(
+    resolveRememberedAccountId([], "codex", " remembered "),
+    "remembered",
+  );
+  assert.equal(
+    resolveRememberedAccountId(providers, "claude", "codex-work"),
+    "claude-home",
+  );
+  assert.equal(
+    resolveRememberedAccountId(providers, "claude", "claude-work"),
+    "claude-work",
+  );
 });
 
 function provider(
@@ -60,9 +76,18 @@ function provider(
 }
 
 test("filtered accounts preserve a revoked explicit selection instead of falling back", () => {
-  const restricted = { ...accountsForProvider(providers, "claude")!, defaultAllowed: false };
-  assert.equal(resolveProviderAccountId(restricted, "revoked-account"), "revoked-account");
-  assert.equal(resolveProviderAccountId({ items: [], defaultAllowed: false }, ""), "");
+  const restricted = {
+    ...accountsForProvider(providers, "claude")!,
+    defaultAllowed: false,
+  };
+  assert.equal(
+    resolveProviderAccountId(restricted, "revoked-account"),
+    "revoked-account",
+  );
+  assert.equal(
+    resolveProviderAccountId({ items: [], defaultAllowed: false }, ""),
+    "",
+  );
 });
 
 for (const id of ["minimax", "kimi", "antigravity"] as const) {

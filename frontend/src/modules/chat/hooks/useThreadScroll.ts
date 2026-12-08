@@ -19,7 +19,8 @@ export function useThreadScroll(resetKey: string, scrollKey: unknown) {
     // ResizeObserver follows the visible content as a block opens. Stream
     // events can arrive without changing its height; scheduling a second
     // scroll for every event makes the viewport chase stale positions.
-    if (userScrolledRef.current || typeof ResizeObserver !== "undefined") return;
+    if (userScrolledRef.current || typeof ResizeObserver !== "undefined")
+      return;
     scrollToBottom("auto");
   }, [scrollKey]);
 
@@ -28,7 +29,8 @@ export function useThreadScroll(resetKey: string, scrollKey: unknown) {
     if (!content || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
       const element = scrollRef.current;
-      if (!userScrolledRef.current && element) element.scrollTop = element.scrollHeight;
+      if (!userScrolledRef.current && element)
+        element.scrollTop = element.scrollHeight;
     });
     observer.observe(content);
     return () => observer.disconnect();
@@ -37,7 +39,9 @@ export function useThreadScroll(resetKey: string, scrollKey: unknown) {
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
-    const release = () => { heldRef.current = false; };
+    const release = () => {
+      heldRef.current = false;
+    };
     element.addEventListener("wheel", release, { passive: true });
     element.addEventListener("touchstart", release, { passive: true });
     element.addEventListener("keydown", release);
@@ -51,7 +55,8 @@ export function useThreadScroll(resetKey: string, scrollKey: unknown) {
   function onScroll() {
     const element = scrollRef.current;
     if (!element) return;
-    const nearBottom = !heldRef.current &&
+    const nearBottom =
+      !heldRef.current &&
       element.scrollHeight - element.scrollTop - element.clientHeight < 96;
     userScrolledRef.current = !nearBottom;
     setShowJump((current) => (current === !nearBottom ? current : !nearBottom));

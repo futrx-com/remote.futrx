@@ -49,7 +49,9 @@ class RecordingPorts implements PushDevicePorts<Subscription> {
   };
 }
 
-function device(overrides: Partial<PushDevice<Subscription>> = {}): PushDevice<Subscription> {
+function device(
+  overrides: Partial<PushDevice<Subscription>> = {},
+): PushDevice<Subscription> {
   return {
     subscription: { endpoint: HELD },
     optedIn: true,
@@ -67,7 +69,9 @@ test("a confirmed device is left exactly as it is", async () => {
 });
 
 test("a device the server cannot confirm keeps its subscription", async () => {
-  const ports = new RecordingPorts({ owns: new Error("502 while the backend restarts") });
+  const ports = new RecordingPorts({
+    owns: new Error("502 while the backend restarts"),
+  });
 
   assert.equal(await restoreDeviceRegistration(device(), ports), "unverified");
   assert.deepEqual(ports.invalidated, []);
@@ -95,7 +99,7 @@ test("a device with nothing registered is restored from a remembered opt-in", as
 
   assert.equal(
     await restoreDeviceRegistration(device({ subscription: null }), ports),
-    "registered"
+    "registered",
   );
   assert.equal(ports.created, 1);
 });
@@ -104,8 +108,11 @@ test("an account that never opted in on this device is left alone", async () => 
   const ports = new RecordingPorts();
 
   assert.equal(
-    await restoreDeviceRegistration(device({ subscription: null, optedIn: false }), ports),
-    "absent"
+    await restoreDeviceRegistration(
+      device({ subscription: null, optedIn: false }),
+      ports,
+    ),
+    "absent",
   );
   assert.equal(ports.created, 0);
 });
@@ -116,9 +123,9 @@ test("restoring never subscribes before permission is granted", async () => {
   assert.equal(
     await restoreDeviceRegistration(
       device({ subscription: null, permissionGranted: false }),
-      ports
+      ports,
     ),
-    "absent"
+    "absent",
   );
   assert.equal(ports.created, 0);
 });

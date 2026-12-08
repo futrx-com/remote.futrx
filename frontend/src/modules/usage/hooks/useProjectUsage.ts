@@ -29,7 +29,9 @@ export function useProjectUsage(projectId: string | undefined): ProjectUsage {
     setLoading(true);
     try {
       const range = usageRangeService.forPreset("month", Date.now());
-      setSummary(await usageService.projectSummary(projectId, range.from, range.to));
+      setSummary(
+        await usageService.projectSummary(projectId, range.from, range.to),
+      );
       setError(null);
     } catch (cause) {
       setError((cause as Error).message);

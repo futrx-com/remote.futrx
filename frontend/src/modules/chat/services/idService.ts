@@ -3,7 +3,9 @@
 class IdService {
   /** A short random token: attachment keys, upload name suffixes. */
   random(length = 8): string {
-    return Math.random().toString(36).slice(2, 2 + length);
+    return Math.random()
+      .toString(36)
+      .slice(2, 2 + length);
   }
 
   /** A random token behind a base-36 timestamp, so ids sort in the order they

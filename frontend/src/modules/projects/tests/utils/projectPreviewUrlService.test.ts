@@ -19,7 +19,10 @@ test("extracts and validates only URLs for the runtime public hostname", () => {
   );
 
   assert.deepEqual(urls, [expected]);
-  assert.equal(projectPreviewUrlService.belongsToProject(expected, "demo", publicHostname), true);
+  assert.equal(
+    projectPreviewUrlService.belongsToProject(expected, "demo", publicHostname),
+    true,
+  );
   assert.equal(
     projectPreviewUrlService.belongsToProject(
       "https://demo--4173.dev.remote.futrx.com",
@@ -39,5 +42,8 @@ test("rejects invalid preview ports", () => {
     ),
     false,
   );
-  assert.equal(projectPreviewUrlService.port("https://demo--4173.dev.remote.example.com"), 4173);
+  assert.equal(
+    projectPreviewUrlService.port("https://demo--4173.dev.remote.example.com"),
+    4173,
+  );
 });

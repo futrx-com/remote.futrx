@@ -3,11 +3,23 @@ import { test } from "vitest";
 import { chatPreferenceState } from "@/modules/chat/services/chatPreferenceState.ts";
 
 test("preserves normalized skill identity and chat defaults", () => {
-  const selected = [{ name: "Review", command: " /REVIEW ", provider: "codex" as const }];
-  const duplicate = { name: "review", command: "/review", provider: "codex" as const };
+  const selected = [
+    { name: "Review", command: " /REVIEW ", provider: "codex" as const },
+  ];
+  const duplicate = {
+    name: "review",
+    command: "/review",
+    provider: "codex" as const,
+  };
 
-  assert.equal(chatPreferenceState.includesSkill(selected, duplicate, "claude"), true);
-  assert.deepEqual(chatPreferenceState.withoutSkill(selected, duplicate, "claude"), []);
+  assert.equal(
+    chatPreferenceState.includesSkill(selected, duplicate, "claude"),
+    true,
+  );
+  assert.deepEqual(
+    chatPreferenceState.withoutSkill(selected, duplicate, "claude"),
+    [],
+  );
   assert.deepEqual(
     chatPreferenceState.resolveMeta(
       { id: "chat", title: "Chat", createdAt: 1, lastMessageAt: 1 },
@@ -21,7 +33,7 @@ test("preserves normalized skill identity and chat defaults", () => {
         serviceTier: "priority",
         approvalPolicy: "on-request",
         sandboxPolicy: "workspaceWrite",
-      }
+      },
     ),
     {
       id: "chat",
@@ -37,17 +49,19 @@ test("preserves normalized skill identity and chat defaults", () => {
       approvalPolicy: "on-request",
       sandboxPolicy: "workspaceWrite",
       selectedSkills: [],
-    }
+    },
   );
 });
 
 test("keeps the scheduled-tasks skill identity stable after workspace provisioning", () => {
-  const selected = [{
-    name: "Scheduled Tasks",
-    command: "scheduled-tasks",
-    provider: "codex" as const,
-    source: "remote",
-  }];
+  const selected = [
+    {
+      name: "Scheduled Tasks",
+      command: "scheduled-tasks",
+      provider: "codex" as const,
+      source: "remote",
+    },
+  ];
   const provisioned = {
     name: "Scheduled Tasks",
     command: "scheduled-tasks",
@@ -55,8 +69,14 @@ test("keeps the scheduled-tasks skill identity stable after workspace provisioni
     source: "project",
   };
 
-  assert.equal(chatPreferenceState.includesSkill(selected, provisioned, "claude"), true);
-  assert.deepEqual(chatPreferenceState.withoutSkill(selected, provisioned, "claude"), []);
+  assert.equal(
+    chatPreferenceState.includesSkill(selected, provisioned, "claude"),
+    true,
+  );
+  assert.deepEqual(
+    chatPreferenceState.withoutSkill(selected, provisioned, "claude"),
+    [],
+  );
 });
 
 test("prefers live workspace selections from another client", () => {
@@ -119,12 +139,14 @@ test("does not restore stale detail skills after a live workspace removal", () =
       createdAt: 1,
       lastMessageAt: 1,
       provider: "codex",
-      selectedSkills: [{
-        name: "Code Refactorer",
-        command: "code-refactorer",
-        provider: "codex",
-        source: "project",
-      }],
+      selectedSkills: [
+        {
+          name: "Code Refactorer",
+          command: "code-refactorer",
+          provider: "codex",
+          source: "project",
+        },
+      ],
     },
     {
       provider: "codex",

@@ -36,7 +36,10 @@ test("searchParams ignores an unparseable date instead of failing the query", ()
 });
 
 test("searchParams carries paging options", () => {
-  const params = auditQuery.searchParams(noFilters, { limit: 50, cursor: "2026-08:12" });
+  const params = auditQuery.searchParams(noFilters, {
+    limit: 50,
+    cursor: "2026-08:12",
+  });
   assert.equal(params.get("limit"), "50");
   assert.equal(params.get("cursor"), "2026-08:12");
 });

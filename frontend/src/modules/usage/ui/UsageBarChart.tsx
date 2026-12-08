@@ -12,7 +12,8 @@ const MIN_VISIBLE_RATIO = 0.015;
  */
 export function UsageBarChart({ daily }: { daily: UsageDayPoint[] }) {
   const chart = usageChartService.build(daily);
-  const slot = chart.bars.length > 0 ? VIEW_WIDTH / chart.bars.length : VIEW_WIDTH;
+  const slot =
+    chart.bars.length > 0 ? VIEW_WIDTH / chart.bars.length : VIEW_WIDTH;
   const barWidth = Math.max(1, slot * 0.62);
 
   return (
@@ -54,7 +55,8 @@ export function UsageBarChart({ daily }: { daily: UsageDayPoint[] }) {
             if (bar.value <= 0) return null;
             // A quiet day still keeps a sliver of height so it reads as
             // "some activity" rather than "none".
-            const height = Math.max(bar.ratio, MIN_VISIBLE_RATIO) * (VIEW_HEIGHT - 6);
+            const height =
+              Math.max(bar.ratio, MIN_VISIBLE_RATIO) * (VIEW_HEIGHT - 6);
             return (
               <rect
                 key={bar.day}

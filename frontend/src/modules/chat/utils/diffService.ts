@@ -14,8 +14,10 @@ class DiffService {
     const oldLength = oldLines.length;
     const newLength = newLines.length;
 
-    if (oldLength === 0) return newLines.map((value) => ({ value, added: true }));
-    if (newLength === 0) return oldLines.map((value) => ({ value, removed: true }));
+    if (oldLength === 0)
+      return newLines.map((value) => ({ value, added: true }));
+    if (newLength === 0)
+      return oldLines.map((value) => ({ value, removed: true }));
 
     const max = oldLength + newLength;
     const offset = max;
@@ -46,7 +48,7 @@ class DiffService {
         furthest[index] = oldIndex;
         if (oldIndex >= oldLength && newIndex >= newLength) {
           return this.compactParts(
-            this.backtrack(trace, oldLines, newLines, distance, offset)
+            this.backtrack(trace, oldLines, newLines, distance, offset),
           );
         }
       }
@@ -64,7 +66,7 @@ class DiffService {
     oldLines: string[],
     newLines: string[],
     distance: number,
-    offset: number
+    offset: number,
   ): LineDiffPart[] {
     const parts: LineDiffPart[] = [];
     let oldIndex = oldLines.length;
@@ -75,7 +77,8 @@ class DiffService {
       const diagonal = oldIndex - newIndex;
       const previousDiagonal =
         diagonal === -step ||
-        (diagonal !== step && furthest[offset + diagonal - 1] < furthest[offset + diagonal + 1])
+        (diagonal !== step &&
+          furthest[offset + diagonal - 1] < furthest[offset + diagonal + 1])
           ? diagonal + 1
           : diagonal - 1;
       const previousOldIndex = furthest[offset + previousDiagonal];
@@ -104,7 +107,11 @@ class DiffService {
   private compactParts(parts: LineDiffPart[]): LineDiffPart[] {
     return parts.reduce<LineDiffPart[]>((merged, part) => {
       const previous = merged[merged.length - 1];
-      if (previous && previous.added === part.added && previous.removed === part.removed) {
+      if (
+        previous &&
+        previous.added === part.added &&
+        previous.removed === part.removed
+      ) {
         previous.value += part.value;
       } else {
         merged.push({ ...part });

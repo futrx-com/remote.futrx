@@ -23,7 +23,7 @@ class ChatEventStateProjector {
 
   fromEvents(
     events: ChatEvent[],
-    page: Pick<ChatEventPage, "hasMore" | "nextBefore">
+    page: Pick<ChatEventPage, "hasMore" | "nextBefore">,
   ): ChatRenderState {
     return {
       events,
@@ -53,8 +53,13 @@ class ChatEventStateProjector {
   }
 
   statusAfter(event: ChatEvent, current: ChatStatus): ChatStatus {
-    const terminalTurnStatus = event.type === "turn_status" && isTerminalTurnStatus(event.status);
-    if (event.type === "complete" || event.type === "error" || terminalTurnStatus) {
+    const terminalTurnStatus =
+      event.type === "turn_status" && isTerminalTurnStatus(event.status);
+    if (
+      event.type === "complete" ||
+      event.type === "error" ||
+      terminalTurnStatus
+    ) {
       // The backend clears the run lock in a later sync event. Keep streaming
       // until sync running=false so queued prompts are not sent into a locked
       // run. If that sync arrived first, a terminal provider event must not
@@ -75,7 +80,9 @@ class ChatEventStateProjector {
       merged.push(event);
       if (event.seq) seenSequences.add(event.seq);
     }
-    return merged.sort((left, right) => this.eventOrder(left) - this.eventOrder(right));
+    return merged.sort(
+      (left, right) => this.eventOrder(left) - this.eventOrder(right),
+    );
   }
 
   private eventOrder(event: ChatEvent): number {

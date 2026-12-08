@@ -12,7 +12,7 @@ class WorkspaceOverlayTransitions {
 
   readonly reduce = (
     state: WorkspaceOverlayState,
-    action: WorkspaceOverlayAction
+    action: WorkspaceOverlayAction,
   ): WorkspaceOverlayState => {
     switch (action.type) {
       case "open-sidebar":

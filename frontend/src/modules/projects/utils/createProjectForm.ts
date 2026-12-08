@@ -1,5 +1,8 @@
 import { PROJECT_MAX_SLUG_LEN } from "@/modules/projects/constants/project.ts";
-import type { CreateProjectValidation, ProjectMeta } from "@/modules/projects/models/project.ts";
+import type {
+  CreateProjectValidation,
+  ProjectMeta,
+} from "@/modules/projects/models/project.ts";
 
 class CreateProjectFormLogic {
   // Mirrors backend Slugify (service/project/slug.go), except the empty
@@ -12,7 +15,13 @@ class CreateProjectFormLogic {
       if ((r >= "a" && r <= "z") || (r >= "0" && r <= "9")) {
         out += r;
         lastDash = false;
-      } else if (r === "-" || r === "_" || r === "." || r === "/" || /\s/.test(r)) {
+      } else if (
+        r === "-" ||
+        r === "_" ||
+        r === "." ||
+        r === "/" ||
+        /\s/.test(r)
+      ) {
         if (!lastDash && out.length > 0) {
           out += "-";
           lastDash = true;
@@ -36,7 +45,9 @@ class CreateProjectFormLogic {
 
     for (let i = 2; i < 1000; i += 1) {
       const suffix = `-${i}`;
-      const stem = base.slice(0, PROJECT_MAX_SLUG_LEN - suffix.length).replace(/-+$/, "");
+      const stem = base
+        .slice(0, PROJECT_MAX_SLUG_LEN - suffix.length)
+        .replace(/-+$/, "");
       const candidate = `${stem}${suffix}`;
       if (!taken.has(candidate)) return candidate;
     }
@@ -55,29 +66,49 @@ class CreateProjectFormLogic {
       };
     }
     if (base.length < 2) {
-      return { ok: false, slug: base, message: "Use at least 2 letters or numbers." };
+      return {
+        ok: false,
+        slug: base,
+        message: "Use at least 2 letters or numbers.",
+      };
     }
     const duplicateName = projects.some(
-      (project) => project.name.trim().toLowerCase() === trimmed.toLowerCase()
+      (project) => project.name.trim().toLowerCase() === trimmed.toLowerCase(),
     );
     if (duplicateName) {
-      return { ok: false, slug: base, message: `A project named ${base} already exists.` };
+      return {
+        ok: false,
+        slug: base,
+        message: `A project named ${base} already exists.`,
+      };
     }
     const slug = this.availableSlug(base, projects);
     if (!slug) {
-      return { ok: false, slug: base, message: "Could not find an available project name." };
+      return {
+        ok: false,
+        slug: base,
+        message: "Could not find an available project name.",
+      };
     }
-    return { ok: true, slug, message: slug !== trimmed ? `Saved as ${slug}` : "" };
+    return {
+      ok: true,
+      slug,
+      message: slug !== trimmed ? `Saved as ${slug}` : "",
+    };
   }
 
   // A project's cwd is "<root>/<slug>/workspace"; borrow an existing
   // project's cwd to preview where the new workspace will land.
   pathPreview(projects: ProjectMeta[], slug: string): string {
     const sample = projects.find(
-      (project) => project.slug && project.cwd.endsWith(`/${project.slug}/workspace`)
+      (project) =>
+        project.slug && project.cwd.endsWith(`/${project.slug}/workspace`),
     );
     if (!sample) return slug ? `~/projects/${slug}` : "~/projects/…";
-    const root = sample.cwd.slice(0, sample.cwd.length - `/${sample.slug}/workspace`.length);
+    const root = sample.cwd.slice(
+      0,
+      sample.cwd.length - `/${sample.slug}/workspace`.length,
+    );
     return `${root}/${slug || "…"}/workspace`;
   }
 }

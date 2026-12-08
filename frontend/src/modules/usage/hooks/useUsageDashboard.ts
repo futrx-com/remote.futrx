@@ -73,6 +73,6 @@ export function useUsageDashboard(enabled: boolean): UsageDashboard {
       openDrillDown,
       loadMoreDrillDown,
       closeDrillDown,
-    ]
+    ],
   );
 }

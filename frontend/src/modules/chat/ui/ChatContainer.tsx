@@ -59,12 +59,24 @@ export function ChatContainer({
     returnToLatest,
     refreshMeta,
   } = useChat(chat.id);
-  const preferences = useChatPreferences({ chat, loadedMeta: meta, refreshMeta });
+  const preferences = useChatPreferences({
+    chat,
+    loadedMeta: meta,
+    refreshMeta,
+  });
   const { displayMeta, displayMode, selectedSkills } = preferences;
   const agentCapabilities = useAgentCapabilities(displayMeta.projectId);
-  const streamingPresentation = streamingPresentationFor(agentCapabilities.catalog, displayMeta.provider);
-  const attachmentBasePath = chatAttachmentService.basePath(displayMeta, projects);
-  const project = projects.find((candidate) => candidate.id === displayMeta.projectId);
+  const streamingPresentation = streamingPresentationFor(
+    agentCapabilities.catalog,
+    displayMeta.provider,
+  );
+  const attachmentBasePath = chatAttachmentService.basePath(
+    displayMeta,
+    projects,
+  );
+  const project = projects.find(
+    (candidate) => candidate.id === displayMeta.projectId,
+  );
   const composer = useChatComposerController({
     chatId: chat.id,
     eventCount,
@@ -110,13 +122,16 @@ export function ChatContainer({
   const [revealT, setRevealT] = useState<number | null>(null);
   useEffect(() => setRevealT(null), [chat.id]);
   const { holdPosition } = composer.scroll;
-  const revealHit = useCallback(async (hit: ConversationSearchHit) => {
-    // Loading history grows the thread, which would otherwise pin it to the
-    // bottom again before the jump scrolls.
-    holdPosition();
-    await showAround(hit.startSeq);
-    setRevealT(hit.t);
-  }, [holdPosition, showAround]);
+  const revealHit = useCallback(
+    async (hit: ConversationSearchHit) => {
+      // Loading history grows the thread, which would otherwise pin it to the
+      // bottom again before the jump scrolls.
+      holdPosition();
+      await showAround(hit.startSeq);
+      setRevealT(hit.t);
+    },
+    [holdPosition, showAround],
+  );
   // Newer messages grow the thread below the reader; keep their place.
   const loadNewerMessages = useCallback(async () => {
     holdPosition();
@@ -136,18 +151,24 @@ export function ChatContainer({
 
   // A message search in the sidebar can open this chat at a message. Act on
   // it once the latest history has loaded, so the jump is not overwritten.
-  const { request: jumpRequest, take: takeJumpRequest } = useChatJumpRequest(chat.id);
+  const { request: jumpRequest, take: takeJumpRequest } = useChatJumpRequest(
+    chat.id,
+  );
   const { openAt } = find;
   useEffect(() => {
     if (!jumpRequest || status === "loading") return;
-    if (takeJumpRequest(jumpRequest)) openAt(jumpRequest.query, jumpRequest.hit);
+    if (takeJumpRequest(jumpRequest))
+      openAt(jumpRequest.query, jumpRequest.hit);
   }, [jumpRequest, takeJumpRequest, openAt, status]);
 
   useChatReadMarker({ chatId: chat.id, eventCount, status });
   // Escape cancels the reply being streamed, and is the weakest claim on the
   // key in a chat: it falls behind find-in-chat, a menu, and every modal, so
   // Escape only reaches the run when nothing is open over it.
-  useDismissShortcut(cancel, { enabled: status === "streaming", fallback: true });
+  useDismissShortcut(cancel, {
+    enabled: status === "streaming",
+    fallback: true,
+  });
   const { hasRepos } = useWorkspaceGitRepos({ chatId: chat.id, status });
   const workspaceActions = {
     cwd: displayMeta.cwd || "~",
@@ -158,12 +179,17 @@ export function ChatContainer({
       label: drawer.label,
       icon: drawer.icon,
       open: drawer === openExtensionDrawer,
-      onToggle: drawer === openExtensionDrawer
-        ? drawers.closeExtensionDrawer
-        : () => drawers.openExtensionDrawer(drawer.id),
+      onToggle:
+        drawer === openExtensionDrawer
+          ? drawers.closeExtensionDrawer
+          : () => drawers.openExtensionDrawer(drawer.id),
     })),
-    onToggleBrowser: browser.browserOpen ? browser.closeBrowserDrawer : drawers.openBrowser,
-    onToggleHistory: drawers.historyOpen ? drawers.closeHistory : drawers.openHistory,
+    onToggleBrowser: browser.browserOpen
+      ? browser.closeBrowserDrawer
+      : drawers.openBrowser,
+    onToggleHistory: drawers.historyOpen
+      ? drawers.closeHistory
+      : drawers.openHistory,
     browserOpen: browser.browserOpen,
     historyOpen: drawers.historyOpen,
     showHistory: hasRepos,
@@ -196,9 +222,11 @@ export function ChatContainer({
     previousMobilePane.current = null;
     requestAnimationFrame(() => {
       const triggers = document.querySelectorAll<HTMLElement>(
-        `[data-workspace-action="${closedPane}"]`
+        `[data-workspace-action="${closedPane}"]`,
       );
-      Array.from(triggers).find((trigger) => trigger.offsetParent !== null)?.focus();
+      Array.from(triggers)
+        .find((trigger) => trigger.offsetParent !== null)
+        ?.focus();
     });
   }, [activePane]);
 
@@ -246,7 +274,9 @@ export function ChatContainer({
   return (
     <div class="relative flex-1 h-full min-h-0 overflow-hidden">
       <div class="flex h-full min-h-0 w-full overflow-hidden">
-        <div class={`min-w-0 flex-1 h-full ${activePane ? "hidden md:block" : ""}`}>
+        <div
+          class={`min-w-0 flex-1 h-full ${activePane ? "hidden md:block" : ""}`}
+        >
           <ChatThread
             find={find}
             chat={displayMeta}
@@ -275,7 +305,12 @@ export function ChatContainer({
             revealT={revealT}
             onRewind={composer.handleRewind}
             projectName={project?.name}
-            actions={<WorkspaceActions {...workspaceActions} orientation="horizontal" />}
+            actions={
+              <WorkspaceActions
+                {...workspaceActions}
+                orientation="horizontal"
+              />
+            }
           />
         </div>
         <HistoryDrawer

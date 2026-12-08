@@ -4,14 +4,23 @@ import type { ExtensionDrawerTarget } from "@/modules/extensions/models/extensio
 import { extensionStore } from "@/modules/extensions/state/memory/extensionStore.ts";
 import { visibleExtensionDrawers } from "@/modules/extensions/services/extensionContributionState.ts";
 
-export function useExtensionDrawers({ chatId, projectId, cwd }: ExtensionDrawerTarget) {
+export function useExtensionDrawers({
+  chatId,
+  projectId,
+  cwd,
+}: ExtensionDrawerTarget) {
   const drawers = useStore(extensionStore, (state) => state.drawers);
   const activeProjectId = useStore(
     extensionStore,
     (state) => state.activeProjectId,
   );
   return useMemo(
-    () => visibleExtensionDrawers(drawers, { chatId, projectId, cwd }, activeProjectId),
+    () =>
+      visibleExtensionDrawers(
+        drawers,
+        { chatId, projectId, cwd },
+        activeProjectId,
+      ),
     [drawers, chatId, projectId, cwd, activeProjectId],
   );
 }

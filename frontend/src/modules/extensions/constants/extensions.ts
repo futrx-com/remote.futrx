@@ -1,5 +1,10 @@
 import type { ExtensionEventCatalog } from "@/core/models/extensionEvents.ts";
-import type { ExtensionSlotCatalog, ExtensionSlotName, ExtensionVisibility, SlotIconAppearance } from "@/modules/extensions/models/extension.ts";
+import type {
+  ExtensionSlotCatalog,
+  ExtensionSlotName,
+  ExtensionVisibility,
+  SlotIconAppearance,
+} from "@/modules/extensions/models/extension.ts";
 
 export const EXTENSION_API_VERSION = 1;
 
@@ -40,7 +45,10 @@ const COMPACT_ICON: SlotIconAppearance = {
 };
 const INLINE_ICON: SlotIconAppearance = { button: "h-5 w-5", icon: "h-3 w-3" };
 
-export const SLOT_ICON_APPEARANCE: Record<ExtensionSlotName, SlotIconAppearance> = {
+export const SLOT_ICON_APPEARANCE: Record<
+  ExtensionSlotName,
+  SlotIconAppearance
+> = {
   [EXTENSION_SLOTS.sidebarHeaderActions]: CHROME_ICON,
   [EXTENSION_SLOTS.sidebarSearchActions]: INLINE_ICON,
   [EXTENSION_SLOTS.projectRowActions]: COMPACT_ICON,

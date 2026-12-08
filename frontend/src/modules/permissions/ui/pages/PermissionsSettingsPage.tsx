@@ -11,7 +11,11 @@ export function PermissionsSettingsPage() {
   const permissions = usePermissionAdministration(auth.isAdmin);
 
   if (!auth.isAdmin) {
-    return <SettingsNotice>Permissions are managed by server administrators.</SettingsNotice>;
+    return (
+      <SettingsNotice>
+        Permissions are managed by server administrators.
+      </SettingsNotice>
+    );
   }
   return <PermissionsSettings permissions={permissions} projects={projects} />;
 }

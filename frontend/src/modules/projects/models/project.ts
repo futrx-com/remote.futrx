@@ -1,17 +1,7 @@
 type ProjectStatus =
-  | ""
-  | "provisioning"
-  | "running"
-  | "stopped"
-  | "error"
-  | "missing";
+  "" | "provisioning" | "running" | "stopped" | "error" | "missing";
 
-type ContainerState =
-  | "RUNNING"
-  | "STOPPED"
-  | "FROZEN"
-  | "MISSING"
-  | "UNKNOWN";
+type ContainerState = "RUNNING" | "STOPPED" | "FROZEN" | "MISSING" | "UNKNOWN";
 
 export interface ProjectMeta {
   id: string;
@@ -23,7 +13,11 @@ export interface ProjectMeta {
   order?: number;
   errorMsg?: string;
   setupFailed?: boolean;
-  setupRepair?: { chatId?: string; state: "blocked" | "running" | "failed" | "succeeded"; message?: string };
+  setupRepair?: {
+    chatId?: string;
+    state: "blocked" | "running" | "failed" | "succeeded";
+    message?: string;
+  };
   resourceLimits?: ContainerLimits;
   createdAt: number;
   updatedAt: number;
@@ -177,7 +171,8 @@ export interface ContainerApp {
   pid?: number;
 }
 
-export type AgentBrowserStatus = "idle" | "starting" | "ready" | "core-ready" | "error" | "stopped";
+export type AgentBrowserStatus =
+  "idle" | "starting" | "ready" | "core-ready" | "error" | "stopped";
 type AgentBrowserServerStatus = Exclude<AgentBrowserStatus, "idle">;
 
 export interface AgentBrowserInfo {

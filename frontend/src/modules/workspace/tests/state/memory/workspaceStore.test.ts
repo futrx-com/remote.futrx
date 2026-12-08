@@ -29,14 +29,21 @@ function connectedStore() {
 
 test("nothing is loaded before the first snapshot", () => {
   const { store } = connectedStore();
-  assert.deepEqual(store.getState().snapshot, { chats: [], projects: [], loaded: false });
+  assert.deepEqual(store.getState().snapshot, {
+    chats: [],
+    projects: [],
+    loaded: false,
+  });
 });
 
 test("the first snapshot marks the workspace loaded", () => {
   const { store, send } = connectedStore();
   send({ type: "workspace.snapshot", chats: [chat("a")], projects: [] });
   assert.equal(store.getState().snapshot.loaded, true);
-  assert.deepEqual(store.getState().snapshot.chats.map((c) => c.id), ["a"]);
+  assert.deepEqual(
+    store.getState().snapshot.chats.map((c) => c.id),
+    ["a"],
+  );
 });
 
 test("an upsert after the snapshot keeps it loaded", () => {
@@ -44,14 +51,24 @@ test("an upsert after the snapshot keeps it loaded", () => {
   send({ type: "workspace.snapshot", chats: [], projects: [] });
   send({ type: "chat.upsert", chat: chat("b") });
   assert.equal(store.getState().snapshot.loaded, true);
-  assert.deepEqual(store.getState().snapshot.chats.map((c) => c.id), ["b"]);
+  assert.deepEqual(
+    store.getState().snapshot.chats.map((c) => c.id),
+    ["b"],
+  );
 });
 
 test("a delete removes the chat", () => {
   const { store, send } = connectedStore();
-  send({ type: "workspace.snapshot", chats: [chat("a"), chat("b")], projects: [] });
+  send({
+    type: "workspace.snapshot",
+    chats: [chat("a"), chat("b")],
+    projects: [],
+  });
   send({ type: "chat.delete", id: "a" });
-  assert.deepEqual(store.getState().snapshot.chats.map((c) => c.id), ["b"]);
+  assert.deepEqual(
+    store.getState().snapshot.chats.map((c) => c.id),
+    ["b"],
+  );
 });
 
 test("a message that changes nothing does not notify or replace the snapshot", () => {
@@ -59,7 +76,9 @@ test("a message that changes nothing does not notify or replace the snapshot", (
   send({ type: "workspace.snapshot", chats: [chat("a")], projects: [] });
 
   let notifications = 0;
-  store.subscribe(() => { notifications += 1; });
+  store.subscribe(() => {
+    notifications += 1;
+  });
   const before = store.getState().snapshot;
 
   // Same chat, same fields: the projector returns the current array, so there
@@ -87,7 +106,10 @@ test("a seeded chat lands in the list, and the server's own upsert is a no-op", 
   send({ type: "workspace.snapshot", chats: [chat("a")], projects: [] });
 
   store.getState().seedChat(chat("created", 9));
-  assert.deepEqual(store.getState().snapshot.chats.map((c) => c.id), ["created", "a"]);
+  assert.deepEqual(
+    store.getState().snapshot.chats.map((c) => c.id),
+    ["created", "a"],
+  );
 
   // Seeding takes the same door the feed does, so the upsert that follows finds
   // the chat already there and changes nothing rather than inserting it twice.
@@ -103,7 +125,11 @@ test("disconnecting closes the feed and clears what it delivered", () => {
   store.getState().setConnected(false);
 
   assert.equal(closedCount(), 1);
-  assert.deepEqual(store.getState().snapshot, { chats: [], projects: [], loaded: false });
+  assert.deepEqual(store.getState().snapshot, {
+    chats: [],
+    projects: [],
+    loaded: false,
+  });
 });
 
 test("connecting twice opens one feed, and disconnecting twice closes it once", () => {

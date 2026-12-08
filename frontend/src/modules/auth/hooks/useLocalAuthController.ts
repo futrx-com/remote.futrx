@@ -34,14 +34,18 @@ export function useLocalAuthController({
   const params = new URLSearchParams(location.search);
   const oauthError = params.get("error");
   const errorEmail = params.get("email") ?? "";
-  const returnTo = returnUrlPolicy.safeTarget(params.get("return_to") ?? "", location.origin);
+  const returnTo = returnUrlPolicy.safeTarget(
+    params.get("return_to") ?? "",
+    location.origin,
+  );
 
   // A password or Google login can come back asking for a second factor
   // instead of completing outright. The Google callback signals the same
   // thing via a `?twoFactorRequired=1` redirect, since it has no JSON
   // response to branch on.
   const twoFactorChallenge = usePendingTwoFactorChallenge({
-    initiallyPending: mode === "login" && params.get("twoFactorRequired") === "1",
+    initiallyPending:
+      mode === "login" && params.get("twoFactorRequired") === "1",
     onVerified: completeLogin,
   });
 

@@ -1,5 +1,8 @@
 import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";
-import { chatFindSenderService, type ChatFindSenderRole } from "@/modules/chat/utils/chatFindSenderService.ts";
+import {
+  chatFindSenderService,
+  type ChatFindSenderRole,
+} from "@/modules/chat/utils/chatFindSenderService.ts";
 import { searchExcerptService } from "@/modules/chat/utils/searchExcerptService.ts";
 import { HighlightedText } from "@/core/ui/HighlightedText.tsx";
 import { AlertCircle, Bot, MessageSquare, Terminal } from "@/core/ui/icons.tsx";
@@ -43,7 +46,11 @@ export function MessageHitRow({
 }) {
   const sender = chatFindSenderService.describe(hit.kind);
   const Icon = avatarIcon[sender.role];
-  const excerpt = searchExcerptService.focus(hit.text, hit.highlights, EXCERPT_LEAD);
+  const excerpt = searchExcerptService.focus(
+    hit.text,
+    hit.highlights,
+    EXCERPT_LEAD,
+  );
   return (
     <button
       type="button"
@@ -56,15 +63,23 @@ export function MessageHitRow({
           : "border-transparent hover:bg-tint-strong"
       }`}
     >
-      <span class={`grid h-7 w-7 flex-none place-items-center rounded-full ${avatarClass[sender.role]}`}>
+      <span
+        class={`grid h-7 w-7 flex-none place-items-center rounded-full ${avatarClass[sender.role]}`}
+      >
         <Icon class="h-3.5 w-3.5" />
       </span>
       <span class="min-w-0 flex-1">
         <span class="flex items-baseline justify-between gap-2">
-          <span class="truncate text-[12.5px] font-semibold text-ink-100">{sender.label}</span>
-          <span class="flex-none text-[11px] tabular-nums text-ink-400">{formatMonthDayTime(hit.t)}</span>
+          <span class="truncate text-[12.5px] font-semibold text-ink-100">
+            {sender.label}
+          </span>
+          <span class="flex-none text-[11px] tabular-nums text-ink-400">
+            {formatMonthDayTime(hit.t)}
+          </span>
         </span>
-        {context && <span class="block truncate text-[11px] text-ink-400">{context}</span>}
+        {context && (
+          <span class="block truncate text-[11px] text-ink-400">{context}</span>
+        )}
         <HighlightedText
           text={excerpt.text}
           spans={excerpt.spans}

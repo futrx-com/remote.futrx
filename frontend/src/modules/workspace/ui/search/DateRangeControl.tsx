@@ -1,5 +1,11 @@
-import { DATE_FIELD_OPTIONS, DATE_PRESET_OPTIONS } from "@/modules/workspace/constants/search.ts";
-import type { DateFilter, DatePresetId } from "@/modules/workspace/models/search.ts";
+import {
+  DATE_FIELD_OPTIONS,
+  DATE_PRESET_OPTIONS,
+} from "@/modules/workspace/constants/search.ts";
+import type {
+  DateFilter,
+  DatePresetId,
+} from "@/modules/workspace/models/search.ts";
 
 /**
  * Date presets plus a custom range, and a choice of which timestamp to test.
@@ -30,9 +36,11 @@ export function DateRangeControl({
               type="button"
               onClick={() => choosePreset(option.value)}
               class={`rounded-control px-2 py-1 text-[11px] font-medium transition-colors
-                      ${active
-                        ? "bg-accent-blue/[0.16] text-accent-blue"
-                        : "bg-tint text-ink-200 hover:bg-tint-strong hover:text-ink-100"}`}
+                      ${
+                        active
+                          ? "bg-accent-blue/[0.16] text-accent-blue"
+                          : "bg-tint text-ink-200 hover:bg-tint-strong hover:text-ink-100"
+                      }`}
               aria-pressed={active}
             >
               {option.label}
@@ -47,7 +55,10 @@ export function DateRangeControl({
             type="date"
             value={value.from ?? ""}
             onInput={(event) =>
-              onChange({ ...value, from: (event.currentTarget as HTMLInputElement).value })
+              onChange({
+                ...value,
+                from: (event.currentTarget as HTMLInputElement).value,
+              })
             }
             class="min-w-0 flex-1 h-8 rounded-control bg-inset border border-line px-2
                    text-[11.5px] text-ink-100 focus:outline-none focus:border-accent-blue/60"
@@ -58,7 +69,10 @@ export function DateRangeControl({
             type="date"
             value={value.to ?? ""}
             onInput={(event) =>
-              onChange({ ...value, to: (event.currentTarget as HTMLInputElement).value })
+              onChange({
+                ...value,
+                to: (event.currentTarget as HTMLInputElement).value,
+              })
             }
             class="min-w-0 flex-1 h-8 rounded-control bg-inset border border-line px-2
                    text-[11.5px] text-ink-100 focus:outline-none focus:border-accent-blue/60"

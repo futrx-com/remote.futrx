@@ -1,4 +1,7 @@
-import type { DATE_FIELD_IDS, FACET_IDS } from "@/core/constants/conversationSearch.ts";
+import type {
+  DATE_FIELD_IDS,
+  FACET_IDS,
+} from "@/core/constants/conversationSearch.ts";
 import type { MatchSpan } from "@/core/models/textMatch.ts";
 
 export interface ConversationSearchHit {

@@ -87,7 +87,9 @@ export function ConfirmDialog({
     >
       <div
         class={`rounded-[10px] border px-3.5 py-3 text-[13px] leading-5 text-ink-200 ${
-          danger ? "border-accent-red/25 bg-accent-red/[0.07]" : "border-line-strong bg-tint"
+          danger
+            ? "border-accent-red/25 bg-accent-red/[0.07]"
+            : "border-line-strong bg-tint"
         }`}
       >
         {children}

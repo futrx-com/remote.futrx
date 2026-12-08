@@ -8,7 +8,7 @@ export interface ChatStream {
   respondInteraction(
     interactionId: string,
     method: string,
-    intent: ChatInteractionIntent
+    intent: ChatInteractionIntent,
   ): boolean;
   close(): void;
 }

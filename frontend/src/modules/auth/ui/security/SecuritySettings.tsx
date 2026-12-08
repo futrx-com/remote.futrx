@@ -5,7 +5,11 @@ import { SessionHistoryList } from "@/modules/auth/ui/security/SessionHistoryLis
 import { TwoFactorSettings } from "@/modules/auth/ui/security/TwoFactorSettings.tsx";
 import { Loader } from "@/core/ui/icons.tsx";
 
-export function SecuritySettings({ controller }: { controller: SecuritySettingsController }) {
+export function SecuritySettings({
+  controller,
+}: {
+  controller: SecuritySettingsController;
+}) {
   const { settings, loading, error } = controller;
 
   if (loading && !settings) {
@@ -46,7 +50,9 @@ export function SecuritySettings({ controller }: { controller: SecuritySettingsC
         checked={settings?.historyEnabled ?? false}
         onChange={controller.setHistoryEnabled}
       />
-      {settings?.historyEnabled && <SessionHistoryList sessions={settings.sessions} />}
+      {settings?.historyEnabled && (
+        <SessionHistoryList sessions={settings.sessions} />
+      )}
     </div>
   );
 }

@@ -25,8 +25,9 @@ class ProjectPreviewUrlService {
         `${this.escapeRegExp(hostname)}[^\\s<>)\\]]*`,
       "g",
     );
-    return [...text.matchAll(pattern)]
-      .map((match) => match[0].replace(/[.,;:!?]+$/, ""));
+    return [...text.matchAll(pattern)].map((match) =>
+      match[0].replace(/[.,;:!?]+$/, ""),
+    );
   }
 
   /** Whether `raw` is a preview URL for this project on this deployment —
@@ -41,7 +42,9 @@ class ProjectPreviewUrlService {
         url.protocol === `${PROJECT_PREVIEW_URL.scheme}:` &&
         url.hostname.startsWith(hostPrefix) &&
         url.hostname.endsWith(hostSuffix) &&
-        this.isValidPort(url.hostname.slice(hostPrefix.length, -hostSuffix.length))
+        this.isValidPort(
+          url.hostname.slice(hostPrefix.length, -hostSuffix.length),
+        )
       );
     } catch {
       return false;

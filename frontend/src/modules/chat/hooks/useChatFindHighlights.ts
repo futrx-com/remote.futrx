@@ -2,17 +2,24 @@ import { foldCachedText } from "@/core/state/memory/textFoldCache.ts";
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";
-import { CHAT_BLOCK_TIME_ATTRIBUTE, CHAT_FIND_SKIP_SELECTOR, JUMP_RENDER_FRAMES } from "@/modules/chat/constants/chat.ts";
+import {
+  CHAT_BLOCK_TIME_ATTRIBUTE,
+  CHAT_FIND_SKIP_SELECTOR,
+  JUMP_RENDER_FRAMES,
+} from "@/modules/chat/constants/chat.ts";
 import { chatFindHighlightService } from "@/modules/chat/state/memory/chatFindHighlightService.ts";
 import { domTextSearchService } from "@/modules/chat/utils/domTextSearchService.ts";
 
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+const nextFrame = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 /** The rendered block holding an event at time `t`: the last block that
  *  starts at or before it. */
 function blockAt(content: HTMLElement, t: number): HTMLElement | null {
   let found: HTMLElement | null = null;
-  for (const element of content.querySelectorAll<HTMLElement>(`[${CHAT_BLOCK_TIME_ATTRIBUTE}]`)) {
+  for (const element of content.querySelectorAll<HTMLElement>(
+    `[${CHAT_BLOCK_TIME_ATTRIBUTE}]`,
+  )) {
     if (Number(element.getAttribute(CHAT_BLOCK_TIME_ATTRIBUTE)) > t) break;
     found = element;
   }
@@ -72,27 +79,37 @@ export function useChatFindHighlights({
 
   useEffect(() => () => chatFindHighlightService.clear(), []);
 
-  const jumpTo = useCallback(async (hit: ConversationSearchHit) => {
-    const jump = ++jumpRef.current;
-    currentRangeRef.current = null;
-    await revealHit(hit);
-    for (let frame = 0; frame < JUMP_RENDER_FRAMES; frame++) {
-      await nextFrame();
-      if (jump !== jumpRef.current) return;
-      const content = contentRef.current;
-      const block = content && blockAt(content, hit.t);
-      if (!content || !block) continue;
-      const all = domTextSearchService.findRanges(content, query, CHAT_FIND_SKIP_SELECTOR, foldCachedText);
-      const inBlock = all.find((range) => block.contains(range.startContainer)) ?? null;
-      currentRangeRef.current = inBlock;
-      chatFindHighlightService.show(all, inBlock);
-      if (inBlock) chatFindHighlightService.reveal(scrollRef.current, inBlock);
-      // A match in collapsed content, such as a tool output, has no visible
-      // text: bring its message into view instead.
-      else chatFindHighlightService.revealElement(scrollRef.current, block);
-      return;
-    }
-  }, [contentRef, query, revealHit, scrollRef]);
+  const jumpTo = useCallback(
+    async (hit: ConversationSearchHit) => {
+      const jump = ++jumpRef.current;
+      currentRangeRef.current = null;
+      await revealHit(hit);
+      for (let frame = 0; frame < JUMP_RENDER_FRAMES; frame++) {
+        await nextFrame();
+        if (jump !== jumpRef.current) return;
+        const content = contentRef.current;
+        const block = content && blockAt(content, hit.t);
+        if (!content || !block) continue;
+        const all = domTextSearchService.findRanges(
+          content,
+          query,
+          CHAT_FIND_SKIP_SELECTOR,
+          foldCachedText,
+        );
+        const inBlock =
+          all.find((range) => block.contains(range.startContainer)) ?? null;
+        currentRangeRef.current = inBlock;
+        chatFindHighlightService.show(all, inBlock);
+        if (inBlock)
+          chatFindHighlightService.reveal(scrollRef.current, inBlock);
+        // A match in collapsed content, such as a tool output, has no visible
+        // text: bring its message into view instead.
+        else chatFindHighlightService.revealElement(scrollRef.current, block);
+        return;
+      }
+    },
+    [contentRef, query, revealHit, scrollRef],
+  );
 
   return jumpTo;
 }

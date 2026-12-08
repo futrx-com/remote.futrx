@@ -1,10 +1,16 @@
 import { shortcutService } from "@/core/utils/shortcutService.ts";
 
-export function workspaceActionTooltipClass(placement: "below" | "left", open: boolean): string {
-  const base = "workspace-action-tooltip pointer-events-none absolute z-50 whitespace-nowrap rounded-control border border-line bg-raised px-2 py-1 text-[11px] font-medium text-ink-100 shadow-pop transition-[opacity,transform] duration-150 motion-reduce:transition-none";
-  return `${base} ${placement === "below"
-    ? `right-0 top-full mt-2 ${open ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"}`
-    : `right-full top-1/2 mr-2 -translate-y-1/2 ${open ? "translate-x-0 opacity-100" : "translate-x-1 opacity-0"}`}`;
+export function workspaceActionTooltipClass(
+  placement: "below" | "left",
+  open: boolean,
+): string {
+  const base =
+    "workspace-action-tooltip pointer-events-none absolute z-50 whitespace-nowrap rounded-control border border-line bg-raised px-2 py-1 text-[11px] font-medium text-ink-100 shadow-pop transition-[opacity,transform] duration-150 motion-reduce:transition-none";
+  return `${base} ${
+    placement === "below"
+      ? `right-0 top-full mt-2 ${open ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"}`
+      : `right-full top-1/2 mr-2 -translate-y-1/2 ${open ? "translate-x-0 opacity-100" : "translate-x-1 opacity-0"}`
+  }`;
 }
 
 let nextTooltipId = 0;
@@ -33,31 +39,51 @@ export function attachWorkspaceActionTooltip(
   };
   const events = new AbortController();
   const options = { signal: events.signal };
-  button.addEventListener("mouseenter", () => {
-    hovered = true;
-    dismissed = false;
-    update();
-  }, options);
-  button.addEventListener("mouseleave", () => {
-    hovered = false;
-    update();
-  }, options);
-  button.addEventListener("focus", () => {
-    focused = true;
-    dismissed = false;
-    update();
-  }, options);
-  button.addEventListener("blur", () => {
-    focused = false;
-    dismissed = false;
-    update();
-  }, options);
-  button.addEventListener("keydown", (event) => {
-    if (!isOpen() || !shortcutService.isDismiss(event)) return;
-    dismissed = true;
-    event.stopPropagation();
-    update();
-  }, options);
+  button.addEventListener(
+    "mouseenter",
+    () => {
+      hovered = true;
+      dismissed = false;
+      update();
+    },
+    options,
+  );
+  button.addEventListener(
+    "mouseleave",
+    () => {
+      hovered = false;
+      update();
+    },
+    options,
+  );
+  button.addEventListener(
+    "focus",
+    () => {
+      focused = true;
+      dismissed = false;
+      update();
+    },
+    options,
+  );
+  button.addEventListener(
+    "blur",
+    () => {
+      focused = false;
+      dismissed = false;
+      update();
+    },
+    options,
+  );
+  button.addEventListener(
+    "keydown",
+    (event) => {
+      if (!isOpen() || !shortcutService.isDismiss(event)) return;
+      dismissed = true;
+      event.stopPropagation();
+      update();
+    },
+    options,
+  );
   update();
 
   return () => {

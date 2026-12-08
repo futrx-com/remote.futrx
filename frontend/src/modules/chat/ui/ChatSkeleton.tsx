@@ -50,14 +50,26 @@ export function ChatSkeleton({ onHamburger }: { onHamburger?: () => void }) {
               status dot — with only the two names left to arrive. */}
           <div class="flex min-w-0 flex-1 items-center gap-1.5">
             <Skeleton class="hidden h-2.5 w-14 sm:block" />
-            <ChevronRight class="hidden h-3 w-3 flex-none text-ink-500 sm:block" aria-hidden="true" />
+            <ChevronRight
+              class="hidden h-3 w-3 flex-none text-ink-500 sm:block"
+              aria-hidden="true"
+            />
             <Skeleton class="h-2.5 w-28 max-w-[45%]" />
-            <span class="ml-0.5 h-1.5 w-1.5 flex-none rounded-full bg-ink-500" aria-hidden="true" />
+            <span
+              class="ml-0.5 h-1.5 w-1.5 flex-none rounded-full bg-ink-500"
+              aria-hidden="true"
+            />
           </div>
 
-          <div class="hidden flex-none items-center gap-0.5 md:flex" aria-hidden="true">
+          <div
+            class="hidden flex-none items-center gap-0.5 md:flex"
+            aria-hidden="true"
+          >
             {HEADER_ACTIONS.map((Icon, index) => (
-              <span key={index} class="grid h-8 w-8 place-items-center text-ink-500">
+              <span
+                key={index}
+                class="grid h-8 w-8 place-items-center text-ink-500"
+              >
                 <Icon class="h-4 w-4" />
               </span>
             ))}
@@ -87,7 +99,10 @@ export function ChatSkeleton({ onHamburger }: { onHamburger?: () => void }) {
                 </span>
                 <div class="hidden min-w-0 flex-1 items-center gap-1.5 md:flex">
                   <Skeleton class="h-7 w-[8.5rem] rounded-control" />
-                  <span class="h-4 w-px flex-none bg-line-strong" aria-hidden="true" />
+                  <span
+                    class="h-4 w-px flex-none bg-line-strong"
+                    aria-hidden="true"
+                  />
                   <Skeleton class="h-7 w-[6rem] rounded-control" />
                 </div>
                 <div class="flex-1 md:hidden" />

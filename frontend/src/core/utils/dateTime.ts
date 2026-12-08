@@ -12,7 +12,10 @@ export function formatTimestampString(value: string): string {
   return parsed.toLocaleString();
 }
 
-export function formatUnixDateTime(unixSeconds?: number, missing = "—"): string {
+export function formatUnixDateTime(
+  unixSeconds?: number,
+  missing = "—",
+): string {
   if (!unixSeconds || unixSeconds < 0) return missing;
   return new Date(unixSeconds * 1000).toLocaleString();
 }

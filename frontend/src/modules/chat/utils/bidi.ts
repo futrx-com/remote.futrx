@@ -32,7 +32,9 @@ export function getTextDirection(text?: string | null): "rtl" | "ltr" {
 /**
  * Returns the matching Tailwind text alignment utility class.
  */
-export function getTextAlignClass(text?: string | null): "text-right" | "text-left" {
+export function getTextAlignClass(
+  text?: string | null,
+): "text-right" | "text-left" {
   return isRtlText(text) ? "text-right" : "text-left";
 }
 
@@ -63,7 +65,8 @@ export function splitBidiSegments(text: string): BidiSegment[] {
   // Followed by Latin letter or digit
   // Followed greedily by non-RTL characters (Latin letters, digits, symbols, internal spaces/slashes/dashes/dots/parens)
   // Ending at the last Latin letter, digit, or closing delimiter ) ] } " ' ” ’
-  const ltrPattern = /(?:[\(\[\{"'“‘]*)?[A-Za-z0-9\u00C0-\u024F](?:[^\u0590-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF،؛؟]*[A-Za-z0-9\u00C0-\u024F\)\}\]"'”’])?/g;
+  const ltrPattern =
+    /(?:[\(\[\{"'“‘]*)?[A-Za-z0-9\u00C0-\u024F](?:[^\u0590-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF،؛؟]*[A-Za-z0-9\u00C0-\u024F\)\}\]"'”’])?/g;
 
   const segments: BidiSegment[] = [];
   let lastIndex = 0;
@@ -101,7 +104,10 @@ export function splitBidiSegments(text: string): BidiSegment[] {
 
 function trimTrailingSentencePunctuation(text: string): string {
   let trimmed = text;
-  while (trimmed.length > 1 && TRAILING_SENTENCE_PUNCTUATION_REGEX.test(trimmed)) {
+  while (
+    trimmed.length > 1 &&
+    TRAILING_SENTENCE_PUNCTUATION_REGEX.test(trimmed)
+  ) {
     trimmed = trimmed.slice(0, -1);
   }
   return trimmed;

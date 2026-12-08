@@ -51,13 +51,15 @@ export function CreateProjectModal({
   // validation while creating so our own project isn't flagged as a duplicate.
   const validation = createProjectForm.validate(name, projects);
   const slug = validation.slug;
-  const showError = !creating && (!!submitError || (touched && !validation.ok && !!validation.message));
+  const showError =
+    !creating &&
+    (!!submitError || (touched && !validation.ok && !!validation.message));
   const hint = creating
     ? "Provisioning container…"
-    : submitError
-      || (touched && !validation.ok ? validation.message : "")
-      || validation.message
-      || "Lowercase letters, numbers and dashes.";
+    : submitError ||
+      (touched && !validation.ok ? validation.message : "") ||
+      validation.message ||
+      "Lowercase letters, numbers and dashes.";
   const canSubmit = validation.ok && !creating;
 
   async function submit() {
@@ -107,7 +109,10 @@ export function CreateProjectModal({
       }
     >
       <div class="flex flex-col gap-[7px]">
-        <label for="create-project-name" class="text-xs uppercase tracking-[0.08em] text-ink-300">
+        <label
+          for="create-project-name"
+          class="text-xs uppercase tracking-[0.08em] text-ink-300"
+        >
           Project name
         </label>
         <input
@@ -115,7 +120,9 @@ export function CreateProjectModal({
           ref={inputRef}
           value={name}
           onInput={(event) => {
-            setName((event.target as HTMLInputElement).value.slice(0, MAX_NAME_LEN));
+            setName(
+              (event.target as HTMLInputElement).value.slice(0, MAX_NAME_LEN),
+            );
             setTouched(true);
             setSubmitError("");
           }}
@@ -136,7 +143,11 @@ export function CreateProjectModal({
           }`}
         />
         <div class="flex min-h-[18px] items-center justify-between gap-3">
-          <div class={`text-xs ${showError ? "text-accent-red" : "text-ink-400"}`}>{hint}</div>
+          <div
+            class={`text-xs ${showError ? "text-accent-red" : "text-ink-400"}`}
+          >
+            {hint}
+          </div>
           <div class="text-[11.5px] tabular-nums text-ink-400">
             {name ? `${name.trim().length}/${PROJECT_MAX_SLUG_LEN}` : ""}
           </div>
@@ -146,7 +157,9 @@ export function CreateProjectModal({
       <div class="flex flex-col gap-2 rounded-[10px] border border-line bg-tint px-3.5 py-3">
         <div class="flex items-baseline justify-between gap-3">
           <span class="text-xs text-ink-300">Container</span>
-          <span class="font-mono text-[12.5px] text-ink-200">{slug || "—"}</span>
+          <span class="font-mono text-[12.5px] text-ink-200">
+            {slug || "—"}
+          </span>
         </div>
         <div class="flex items-baseline justify-between gap-3">
           <span class="text-xs text-ink-300">Path</span>

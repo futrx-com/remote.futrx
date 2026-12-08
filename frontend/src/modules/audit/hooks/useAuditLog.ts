@@ -26,7 +26,10 @@ export function useAuditLog(enabled: boolean): AuditLog {
   const error = useStore(store, (state) => state.error);
   const setFilters = useStore(store, (state) => state.setFilters);
 
-  const refresh = useCallback(() => commands.refresh(filters), [commands, filters]);
+  const refresh = useCallback(
+    () => commands.refresh(filters),
+    [commands, filters],
+  );
   const loadMore = useCallback(
     () => commands.loadMore(filters, cursor, loadingMore),
     [commands, cursor, filters, loadingMore],
@@ -39,9 +42,15 @@ export function useAuditLog(enabled: boolean): AuditLog {
   }, [enabled, refresh]);
 
   return {
-    entries, filters, loading, loadingMore, error,
+    entries,
+    filters,
+    loading,
+    loadingMore,
+    error,
     hasMore: Boolean(cursor),
     exportUrl: exportUrl(filters),
-    setFilters, refresh, loadMore,
+    setFilters,
+    refresh,
+    loadMore,
   };
 }

@@ -24,13 +24,20 @@ class CommandPaletteKeyService {
    */
   next(
     chord: ShortcutChord,
-    { activeIndex, resultCount, filtersOpen }: {
+    {
+      activeIndex,
+      resultCount,
+      filtersOpen,
+    }: {
       activeIndex: number;
       resultCount: number;
       filtersOpen: boolean;
-    }
+    },
   ): CommandPaletteKeyAction {
-    if (filtersOpen) return shortcutService.isDismiss(chord) ? { kind: "closeFilters" } : IGNORE;
+    if (filtersOpen)
+      return shortcutService.isDismiss(chord)
+        ? { kind: "closeFilters" }
+        : IGNORE;
     if (shortcutService.isDismiss(chord)) return { kind: "close" };
 
     switch (chord.key) {
@@ -52,9 +59,16 @@ class CommandPaletteKeyService {
   }
 
   /** Wraps at both ends, and stays put on an empty list rather than dividing by zero. */
-  #step(activeIndex: number, resultCount: number, delta: number): CommandPaletteKeyAction {
+  #step(
+    activeIndex: number,
+    resultCount: number,
+    delta: number,
+  ): CommandPaletteKeyAction {
     if (resultCount === 0) return { kind: "highlight", index: 0 };
-    return { kind: "highlight", index: (activeIndex + delta + resultCount) % resultCount };
+    return {
+      kind: "highlight",
+      index: (activeIndex + delta + resultCount) % resultCount,
+    };
   }
 }
 

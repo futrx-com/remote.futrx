@@ -12,5 +12,5 @@ export const mediaViewerStore = createStore<
 >()((set) => ({
   item: null,
   open: (item) => set({ item }),
-  close: () => set((state) => state.item === null ? state : { item: null }),
+  close: () => set((state) => (state.item === null ? state : { item: null })),
 }));

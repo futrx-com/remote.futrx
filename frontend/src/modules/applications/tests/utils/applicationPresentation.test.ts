@@ -21,11 +21,13 @@ import {
   whereToInstall,
 } from "@/modules/applications/utils/applicationPresentation.ts";
 
-function application(capabilities: {
-  container?: boolean;
-  port?: boolean;
-  backend?: boolean;
-} = {}): AppApplication {
+function application(
+  capabilities: {
+    container?: boolean;
+    port?: boolean;
+    backend?: boolean;
+  } = {},
+): AppApplication {
   return {
     id: "x",
     name: "X",
@@ -59,8 +61,14 @@ describe("application presentation", () => {
   });
 
   it("keeps service applications on the port presentation", () => {
-    assert.equal(hasContainer(application({ container: true, port: true })), true);
-    assert.equal(hasPortBinding(application({ container: true, port: true })), true);
+    assert.equal(
+      hasContainer(application({ container: true, port: true })),
+      true,
+    );
+    assert.equal(
+      hasPortBinding(application({ container: true, port: true })),
+      true,
+    );
   });
 
   it("keeps extension applications off both", () => {
@@ -82,21 +90,45 @@ describe("application presentation", () => {
 
   it("does not invent connection details for an early failed attempt", () => {
     const service = application({ container: true, port: true });
-    assert.equal(hasAssignedConnection(instance({ containerName: "project-1" }), service), true);
-    assert.equal(hasAssignedConnection(instance({ containerName: "" }), service), false);
-    assert.equal(hasAssignedConnection(instance({ externalPort: 0 }), service), false);
-    assert.equal(hasAssignedConnection(instance(), application({ container: true })), false);
+    assert.equal(
+      hasAssignedConnection(instance({ containerName: "project-1" }), service),
+      true,
+    );
+    assert.equal(
+      hasAssignedConnection(instance({ containerName: "" }), service),
+      false,
+    );
+    assert.equal(
+      hasAssignedConnection(instance({ externalPort: 0 }), service),
+      false,
+    );
+    assert.equal(
+      hasAssignedConnection(instance(), application({ container: true })),
+      false,
+    );
   });
 
   it("summarises a tool by where it runs, not by a UI it does not have", () => {
-    assert.match(instanceSummary(application({ container: true }), true), /Infrastructure/);
-    assert.match(instanceSummary(application({ container: true }), false), /Start it/);
-    assert.match(instanceSummary(application({ backend: true }), true), /Go backend/);
+    assert.match(
+      instanceSummary(application({ container: true }), true),
+      /Infrastructure/,
+    );
+    assert.match(
+      instanceSummary(application({ container: true }), false),
+      /Start it/,
+    );
+    assert.match(
+      instanceSummary(application({ backend: true }), true),
+      /Go backend/,
+    );
     assert.match(instanceSummary(application(), true), /Interface extension/);
   });
 
   it("never promises to release a host port a tool never held", () => {
-    const message = uninstallConsequence(instance(), application({ container: true }));
+    const message = uninstallConsequence(
+      instance(),
+      application({ container: true }),
+    );
     assert.doesNotMatch(message, /port/i);
     assert.match(message, /project container/);
   });
@@ -104,11 +136,17 @@ describe("application presentation", () => {
   it("explains when uninstall removes a project's application files", () => {
     const cleanup = application({ container: true });
     cleanup.uninstall = "infra/uninstall.sh";
-    assert.match(uninstallConsequence(instance(), cleanup), /removes application-owned packages and files/);
+    assert.match(
+      uninstallConsequence(instance(), cleanup),
+      /removes application-owned packages and files/,
+    );
   });
 
   it("still reports the released port for a service", () => {
-    const message = uninstallConsequence(instance(), application({ container: true, port: true }));
+    const message = uninstallConsequence(
+      instance(),
+      application({ container: true, port: true }),
+    );
     assert.match(message, /127\.0\.0\.1:5433/);
   });
 
@@ -116,7 +154,6 @@ describe("application presentation", () => {
     const message = uninstallConsequence(instance(), application());
     assert.match(message, /Nothing is removed from any container/);
   });
-
 });
 
 // The uploader is shown wherever an admin manages applications — Settings and
@@ -143,10 +180,19 @@ describe("uploaded package scope", () => {
 
   it("points at the list below when the app installs where you are looking", () => {
     for (const viewing of ["global", "project"] as const) {
-      assert.equal(whereToInstall(pkg([viewing]), viewing), "Install it below.");
-      assert.equal(whereToInstall(pkg(["global", "project"]), viewing), "Install it below.");
+      assert.equal(
+        whereToInstall(pkg([viewing]), viewing),
+        "Install it below.",
+      );
+      assert.equal(
+        whereToInstall(pkg(["global", "project"]), viewing),
+        "Install it below.",
+      );
     }
-    assert.match(packageScopes(pkg(["project"]), "project"), /including this one/);
+    assert.match(
+      packageScopes(pkg(["project"]), "project"),
+      /including this one/,
+    );
     assert.match(packageScopes(pkg(["global"]), "global"), /from this page/);
   });
 
@@ -168,8 +214,14 @@ describe("uploaded package scope", () => {
     // The symptom the tautology produced: Settings → Applications claiming a
     // dual-scope package installs "here, and in every other project" on a
     // page that is not a project.
-    assert.doesNotMatch(packageScopes(pkg(["global", "project"]), "global"), /here/);
-    assert.doesNotMatch(packageScopes(pkg(["global"]), "global"), /every other project/);
+    assert.doesNotMatch(
+      packageScopes(pkg(["global", "project"]), "global"),
+      /here/,
+    );
+    assert.doesNotMatch(
+      packageScopes(pkg(["global"]), "global"),
+      /every other project/,
+    );
   });
 
   it("says an app declaring no scope cannot be installed at all", () => {
@@ -182,14 +234,27 @@ describe("uploaded package scope", () => {
 
 describe("uploaded package provenance", () => {
   function stored(overrides: Partial<AppPackage> = {}): AppPackage {
-    return { id: "p", name: "P", size: 0, sha256: "", uploadedAt: 0, ...overrides };
+    return {
+      id: "p",
+      name: "P",
+      size: 0,
+      sha256: "",
+      uploadedAt: 0,
+      ...overrides,
+    };
   }
 
   it("names every place a package is installed, project copies by project", () => {
     const line = describeInstalls(
       stored({
         installs: [
-          { instanceId: "a", name: "A", scope: "project", projectId: "proj-1", status: "running" },
+          {
+            instanceId: "a",
+            name: "A",
+            scope: "project",
+            projectId: "proj-1",
+            status: "running",
+          },
           { instanceId: "b", name: "B", scope: "global", status: "running" },
         ],
       }),
@@ -199,11 +264,22 @@ describe("uploaded package provenance", () => {
 
   it("describes an upgraded copy by its project, and a global one by name alone", () => {
     assert.equal(
-      describeOutcome({ instanceId: "a", name: "A", scope: "project", projectId: "p1", toVersion: "2" }),
+      describeOutcome({
+        instanceId: "a",
+        name: "A",
+        scope: "project",
+        projectId: "p1",
+        toVersion: "2",
+      }),
       "A in project p1",
     );
     assert.equal(
-      describeOutcome({ instanceId: "b", name: "B", scope: "global", toVersion: "2" }),
+      describeOutcome({
+        instanceId: "b",
+        name: "B",
+        scope: "global",
+        toVersion: "2",
+      }),
       "B",
     );
   });
@@ -220,14 +296,23 @@ describe("uploaded package provenance", () => {
 
   it("omits provenance it does not have rather than printing empty parts", () => {
     assert.equal(packageSummary(stored()), "");
-    assert.equal(packageSummary(stored({ uploadedBy: "me@example.com" })), "by me@example.com");
+    assert.equal(
+      packageSummary(stored({ uploadedBy: "me@example.com" })),
+      "by me@example.com",
+    );
   });
 
   it("leads with the upload time and joins every part it has", () => {
     // Asserted by shape, not by locale text: toLocaleString renders differently
     // per machine, and what this line owns is the order and the separator.
     assert.match(
-      packageSummary(stored({ uploadedAt: 1700000000, uploadedBy: "me@example.com", size: 512 })),
+      packageSummary(
+        stored({
+          uploadedAt: 1700000000,
+          uploadedBy: "me@example.com",
+          size: 512,
+        }),
+      ),
       /^uploaded .+ · by me@example\.com · 512 B$/,
     );
   });

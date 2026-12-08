@@ -1,5 +1,8 @@
 import { useState } from "preact/hooks";
-import type { AppApplication, AppInstallRun } from "@/modules/applications/models/application.ts";
+import type {
+  AppApplication,
+  AppInstallRun,
+} from "@/modules/applications/models/application.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { useApplicationInstallForm } from "@/modules/applications/hooks/useApplicationInstallForm.ts";
 import { AppIcon } from "@/modules/applications/ui/AppIcon.tsx";
@@ -26,7 +29,12 @@ export function CatalogGrid({
     return <EmptyState variant="dashed" text="Loading catalog…" />;
   }
   if (applications.length === 0) {
-    return <EmptyState variant="dashed" text="No applications available for this scope." />;
+    return (
+      <EmptyState
+        variant="dashed"
+        text="No applications available for this scope."
+      />
+    );
   }
   return (
     <>
@@ -37,7 +45,9 @@ export function CatalogGrid({
             application={application}
             installed={installedIds.has(application.id)}
             failed={failedIds.has(application.id)}
-            run={controller.installRuns.find((run) => run.applicationId === application.id)}
+            run={controller.installRuns.find(
+              (run) => run.applicationId === application.id,
+            )}
             onInstall={() => setInstalling(application)}
           />
         ))}
@@ -74,9 +84,13 @@ function CatalogCard({
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2">
-          <span class="text-[13.5px] font-medium text-ink-50 truncate">{application.name}</span>
+          <span class="text-[13.5px] font-medium text-ink-50 truncate">
+            {application.name}
+          </span>
           {application.version && (
-            <span class="text-[10.5px] text-ink-400 font-mono">{application.version}</span>
+            <span class="text-[10.5px] text-ink-400 font-mono">
+              {application.version}
+            </span>
           )}
           {/* An uploaded app installs exactly like a built-in one; the badge
               says where it came from, because that is what tells an admin it
@@ -102,7 +116,11 @@ function CatalogCard({
           onClick={onInstall}
           class="h-8 px-2.5 flex-none rounded border border-white/10 text-ink-200 text-[12px] font-medium inline-flex items-center gap-1"
         >
-          {run.state === "running" ? <Loader class="w-3.5 h-3.5 animate-spin" /> : <Check class="w-3.5 h-3.5" />}
+          {run.state === "running" ? (
+            <Loader class="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Check class="w-3.5 h-3.5" />
+          )}
           {run.state === "running" ? "View progress" : "View log"}
         </button>
       ) : installed ? (
@@ -117,12 +135,18 @@ function CatalogCard({
         <button
           type="button"
           onClick={onInstall}
-          title={failed || run?.state === "failed"
-            ? "The last install failed. Retrying removes that attempt and installs again."
-            : undefined}
+          title={
+            failed || run?.state === "failed"
+              ? "The last install failed. Retrying removes that attempt and installs again."
+              : undefined
+          }
           class="h-8 px-2.5 flex-none rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[12px] font-medium inline-flex items-center gap-1"
         >
-          {failed || run?.state === "failed" ? <RotateCcw class="w-3.5 h-3.5" /> : <Plus class="w-3.5 h-3.5" />}
+          {failed || run?.state === "failed" ? (
+            <RotateCcw class="w-3.5 h-3.5" />
+          ) : (
+            <Plus class="w-3.5 h-3.5" />
+          )}
           {failed || run?.state === "failed" ? "Retry" : "Install"}
         </button>
       )}
@@ -142,10 +166,25 @@ function InstallDialog({
   installed: boolean;
 }) {
   const asksForPort = hasPortBinding(application);
-  const { name, setName, env, setEnv, externalPort, setExternalPort, busy: submitting, err, requested, submit } =
-    useApplicationInstallForm(application, asksForPort, controller.install);
-  const latest = controller.installRuns.find((run) => run.applicationId === application.id);
-  const run = latest?.state === "succeeded" && !installed && !requested ? undefined : latest;
+  const {
+    name,
+    setName,
+    env,
+    setEnv,
+    externalPort,
+    setExternalPort,
+    busy: submitting,
+    err,
+    requested,
+    submit,
+  } = useApplicationInstallForm(application, asksForPort, controller.install);
+  const latest = controller.installRuns.find(
+    (run) => run.applicationId === application.id,
+  );
+  const run =
+    latest?.state === "succeeded" && !installed && !requested
+      ? undefined
+      : latest;
   const busy = submitting || run?.state === "running";
   const succeeded = run?.state === "succeeded";
 
@@ -168,89 +207,121 @@ function InstallDialog({
       >
         <div class="flex-none flex items-center gap-2 px-4 pt-4 pb-3">
           <Server class="w-4 h-4 text-ink-200" />
-          <h3 class="text-[14px] font-semibold text-ink-50">Install {application.name}</h3>
-          <CloseButton
-            onClick={onClose}
-            class="ml-auto"
-          />
+          <h3 class="text-[14px] font-semibold text-ink-50">
+            Install {application.name}
+          </h3>
+          <CloseButton onClick={onClose} class="ml-auto" />
         </div>
 
         <div class="flex-1 min-h-0 min-w-0 overflow-y-auto touch-scroll px-4 pb-3 space-y-3">
-          {!busy && !succeeded && <fieldset disabled={submitting} class="space-y-3">
-          <label class="block space-y-1">
-            <span class="text-[11.5px] text-ink-300">Display name</span>
-            <input
-              value={name}
-              onInput={(event) => setName((event.target as HTMLInputElement).value)}
-              class="w-full h-9 px-2.5 rounded border border-white/10 bg-black/30 text-[13px] text-ink-50 focus:outline-none focus:border-accent-blue/50"
-            />
-          </label>
-
-          {(application.env ?? []).map((variable) => (
-            <label key={variable.key} class="block space-y-1">
-              <span class="text-[11.5px] text-ink-300">
-                {variable.label || variable.key}
-                {variable.required && <span class="text-accent-red"> *</span>}
-                {variable.generate === "password" && (
-                  <span class="text-ink-400"> — leave blank to auto-generate</span>
-                )}
-              </span>
-              {variable.format === "json" ? (
-                <>
-                  <textarea
-                    value={env[variable.key] ?? variable.default ?? ""}
-                    rows={16}
-                    spellcheck={false}
-                    onInput={(event) => setEnv((current) => ({
-                      ...current,
-                      [variable.key]: (event.target as HTMLTextAreaElement).value,
-                    }))}
-                    class="w-full min-h-48 px-2.5 py-2 rounded border border-white/10 bg-black/30 text-[12px] leading-relaxed font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50 resize-y"
-                  />
-                  <span class="block text-[11px] text-ink-400">
-                    Edit the complete JSON object before installing.
-                    {variable.secret && " The saved value is hidden from installed app details."}
-                  </span>
-                </>
-              ) : (
+          {!busy && !succeeded && (
+            <fieldset disabled={submitting} class="space-y-3">
+              <label class="block space-y-1">
+                <span class="text-[11.5px] text-ink-300">Display name</span>
                 <input
-                  type={variable.secret ? "password" : "text"}
-                  value={env[variable.key] ?? ""}
-                  placeholder={variable.default ? `default: ${variable.default}` : ""}
-                  autoComplete="off"
-                  spellcheck={false}
+                  value={name}
                   onInput={(event) =>
-                    setEnv((current) => ({
-                      ...current,
-                      [variable.key]: (event.target as HTMLInputElement).value,
-                    }))
+                    setName((event.target as HTMLInputElement).value)
                   }
-                  class="w-full h-9 px-2.5 rounded border border-white/10 bg-black/30 text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
+                  class="w-full h-9 px-2.5 rounded border border-white/10 bg-black/30 text-[13px] text-ink-50 focus:outline-none focus:border-accent-blue/50"
                 />
-              )}
-            </label>
-          ))}
+              </label>
 
-          {asksForPort && (
-            <label class="block space-y-1">
-              <span class="text-[11.5px] text-ink-300">
-                Host port <span class="text-ink-400">— blank auto-picks a free one (internal {application.port.internal})</span>
-              </span>
-              <input
-                value={externalPort}
-                inputMode="numeric"
-                placeholder={String(application.port.defaultExternal || application.port.internal)}
-                onInput={(event) => setExternalPort((event.target as HTMLInputElement).value)}
-                class="w-full h-9 px-2.5 rounded border border-white/10 bg-black/30 text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
-              />
-            </label>
+              {(application.env ?? []).map((variable) => (
+                <label key={variable.key} class="block space-y-1">
+                  <span class="text-[11.5px] text-ink-300">
+                    {variable.label || variable.key}
+                    {variable.required && (
+                      <span class="text-accent-red"> *</span>
+                    )}
+                    {variable.generate === "password" && (
+                      <span class="text-ink-400">
+                        {" "}
+                        — leave blank to auto-generate
+                      </span>
+                    )}
+                  </span>
+                  {variable.format === "json" ? (
+                    <>
+                      <textarea
+                        value={env[variable.key] ?? variable.default ?? ""}
+                        rows={16}
+                        spellcheck={false}
+                        onInput={(event) =>
+                          setEnv((current) => ({
+                            ...current,
+                            [variable.key]: (
+                              event.target as HTMLTextAreaElement
+                            ).value,
+                          }))
+                        }
+                        class="w-full min-h-48 px-2.5 py-2 rounded border border-white/10 bg-black/30 text-[12px] leading-relaxed font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50 resize-y"
+                      />
+                      <span class="block text-[11px] text-ink-400">
+                        Edit the complete JSON object before installing.
+                        {variable.secret &&
+                          " The saved value is hidden from installed app details."}
+                      </span>
+                    </>
+                  ) : (
+                    <input
+                      type={variable.secret ? "password" : "text"}
+                      value={env[variable.key] ?? ""}
+                      placeholder={
+                        variable.default ? `default: ${variable.default}` : ""
+                      }
+                      autoComplete="off"
+                      spellcheck={false}
+                      onInput={(event) =>
+                        setEnv((current) => ({
+                          ...current,
+                          [variable.key]: (event.target as HTMLInputElement)
+                            .value,
+                        }))
+                      }
+                      class="w-full h-9 px-2.5 rounded border border-white/10 bg-black/30 text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
+                    />
+                  )}
+                </label>
+              ))}
+
+              {asksForPort && (
+                <label class="block space-y-1">
+                  <span class="text-[11.5px] text-ink-300">
+                    Host port{" "}
+                    <span class="text-ink-400">
+                      — blank auto-picks a free one (internal{" "}
+                      {application.port.internal})
+                    </span>
+                  </span>
+                  <input
+                    value={externalPort}
+                    inputMode="numeric"
+                    placeholder={String(
+                      application.port.defaultExternal ||
+                        application.port.internal,
+                    )}
+                    onInput={(event) =>
+                      setExternalPort((event.target as HTMLInputElement).value)
+                    }
+                    class="w-full h-9 px-2.5 rounded border border-white/10 bg-black/30 text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
+                  />
+                </label>
+              )}
+            </fieldset>
           )}
-          </fieldset>}
           {run && <ApplicationInstallRunCard run={run} />}
           {run?.state === "running" && controller.error && (
             <div role="alert" class="text-[12px] text-accent-yellow">
-              Could not refresh installation progress. The server may still be installing.
-              <button type="button" onClick={() => void controller.reload()} class="ml-1 underline">Reconnect</button>
+              Could not refresh installation progress. The server may still be
+              installing.
+              <button
+                type="button"
+                onClick={() => void controller.reload()}
+                class="ml-1 underline"
+              >
+                Reconnect
+              </button>
             </div>
           )}
         </div>
@@ -285,15 +356,23 @@ function InstallDialog({
             >
               {busy || succeeded ? "Close" : "Cancel"}
             </button>
-            {!succeeded && <button
-              type="submit"
-              disabled={busy}
-              class="h-9 px-3.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[13px] font-medium disabled:opacity-50 inline-flex items-center gap-1.5"
-            >
-              {busy && <Loader class="w-3.5 h-3.5 animate-spin" />}
-              {!busy && run?.state === "failed" && <RotateCcw class="w-3.5 h-3.5" />}
-              {busy ? "Installing…" : run?.state === "failed" ? "Retry install" : "Install"}
-            </button>}
+            {!succeeded && (
+              <button
+                type="submit"
+                disabled={busy}
+                class="h-9 px-3.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[13px] font-medium disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                {busy && <Loader class="w-3.5 h-3.5 animate-spin" />}
+                {!busy && run?.state === "failed" && (
+                  <RotateCcw class="w-3.5 h-3.5" />
+                )}
+                {busy
+                  ? "Installing…"
+                  : run?.state === "failed"
+                    ? "Retry install"
+                    : "Install"}
+              </button>
+            )}
           </div>
         </div>
       </form>

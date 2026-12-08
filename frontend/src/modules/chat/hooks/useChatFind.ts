@@ -87,7 +87,9 @@ export function useChatFind({
   const [searchNonce, setSearchNonce] = useState(0);
   // A hit `openAt` asked for, jumped to once its query's results arrive.
   const pendingHitRef = useRef<ConversationSearchHit | null>(null);
-  const jumpToRef = useRef<(hit: ConversationSearchHit) => Promise<void>>(async () => {});
+  const jumpToRef = useRef<(hit: ConversationSearchHit) => Promise<void>>(
+    async () => {},
+  );
 
   const hitsRef = useRef(hits);
   hitsRef.current = hits;
@@ -108,39 +110,53 @@ export function useChatFind({
       setHasMore(false);
       pendingSelectRef.current = null;
     }
-    if (!open || !query.trim()) { setSearching(false); return; }
+    if (!open || !query.trim()) {
+      setSearching(false);
+      return;
+    }
     if (fresh) setSearching(true);
     const timer = setTimeout(() => {
-      chatService.searchTranscript(chatId, query).then((result) => {
-        if (cancelled) return;
-        if (fresh) {
-          setHits(result);
-          setHasMore(result.length >= CHAT_SEARCH_PAGE_LIMIT);
-          const pending = pendingHitRef.current;
-          if (pending) {
-            pendingHitRef.current = null;
-            setIndex(result.findIndex((hit) => hit.itemId === pending.itemId));
-            setListOpen(false);
-            void jumpToRef.current(pending);
+      chatService
+        .searchTranscript(chatId, query)
+        .then((result) => {
+          if (cancelled) return;
+          if (fresh) {
+            setHits(result);
+            setHasMore(result.length >= CHAT_SEARCH_PAGE_LIMIT);
+            const pending = pendingHitRef.current;
+            if (pending) {
+              pendingHitRef.current = null;
+              setIndex(
+                result.findIndex((hit) => hit.itemId === pending.itemId),
+              );
+              setListOpen(false);
+              void jumpToRef.current(pending);
+            }
+            return;
           }
-          return;
-        }
-        // A refresh re-reads the newest page; merge it over the pages
-        // already loaded so the list and its selection stay put.
-        const previous = hitsRef.current;
-        const merged = mergeHits(result, previous);
-        setIndex((current) => {
-          const selected = previous[current]?.itemId;
-          return selected === undefined ? -1 : merged.findIndex((hit) => hit.itemId === selected);
+          // A refresh re-reads the newest page; merge it over the pages
+          // already loaded so the list and its selection stay put.
+          const previous = hitsRef.current;
+          const merged = mergeHits(result, previous);
+          setIndex((current) => {
+            const selected = previous[current]?.itemId;
+            return selected === undefined
+              ? -1
+              : merged.findIndex((hit) => hit.itemId === selected);
+          });
+          setHits(merged);
+        })
+        .catch((error: Error) => {
+          if (!cancelled) setSearchError(error.message);
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
         });
-        setHits(merged);
-      }).catch((error: Error) => {
-        if (!cancelled) setSearchError(error.message);
-      }).finally(() => {
-        if (!cancelled) setSearching(false);
-      });
     }, 250);
-    return () => { cancelled = true; clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [searchKey, chatId, open, query, revision]);
 
   const loadMore = useCallback(() => {
@@ -148,13 +164,17 @@ export function useChatFind({
     if (!oldest || !hasMore || loadingMore) return;
     const key = searchKey;
     setLoadingMore(true);
-    chatService.searchTranscript(chatId, query, oldest.startSeq).then((page) => {
-      if (searchKeyRef.current !== key) return;
-      setHits((current) => mergeHits(current, page));
-      setHasMore(page.length >= CHAT_SEARCH_PAGE_LIMIT);
-    }).catch((error: Error) => {
-      if (searchKeyRef.current === key) setSearchError(error.message);
-    }).finally(() => setLoadingMore(false));
+    chatService
+      .searchTranscript(chatId, query, oldest.startSeq)
+      .then((page) => {
+        if (searchKeyRef.current !== key) return;
+        setHits((current) => mergeHits(current, page));
+        setHasMore(page.length >= CHAT_SEARCH_PAGE_LIMIT);
+      })
+      .catch((error: Error) => {
+        if (searchKeyRef.current === key) setSearchError(error.message);
+      })
+      .finally(() => setLoadingMore(false));
   }, [chatId, hasMore, loadingMore, query, searchKey]);
 
   const close = useCallback(() => setOpen(false), []);
@@ -174,7 +194,7 @@ export function useChatFind({
       event.preventDefault();
       close();
     },
-    { enabled: open }
+    { enabled: open },
   );
 
   // A new query starts from the first match rather than wherever the last one
@@ -203,20 +223,26 @@ export function useChatFind({
   });
   jumpToRef.current = jumpTo;
 
-  const select = useCallback((next: number) => {
-    const hit = hits[next];
-    if (!hit) return;
-    setIndex(next);
-    setListOpen(false);
-    void jumpTo(hit);
-  }, [hits, jumpTo]);
+  const select = useCallback(
+    (next: number) => {
+      const hit = hits[next];
+      if (!hit) return;
+      setIndex(next);
+      setListOpen(false);
+      void jumpTo(hit);
+    },
+    [hits, jumpTo],
+  );
 
-  const openAt = useCallback((nextQuery: string, hit: ConversationSearchHit) => {
-    pendingHitRef.current = hit;
-    setSearchNonce((nonce) => nonce + 1);
-    setOpen(true);
-    setQueryState(nextQuery);
-  }, []);
+  const openAt = useCallback(
+    (nextQuery: string, hit: ConversationSearchHit) => {
+      pendingHitRef.current = hit;
+      setSearchNonce((nonce) => nonce + 1);
+      setOpen(true);
+      setQueryState(nextQuery);
+    },
+    [],
+  );
 
   useEffect(() => {
     const pending = pendingSelectRef.current;
@@ -234,19 +260,31 @@ export function useChatFind({
         return;
       }
       // Before any jump, Enter goes to the newest match and Shift+Enter to the oldest.
-      select(index < 0 ? (delta > 0 ? 0 : matchCount - 1) : (index + delta + matchCount) % matchCount);
+      select(
+        index < 0
+          ? delta > 0
+            ? 0
+            : matchCount - 1
+          : (index + delta + matchCount) % matchCount,
+      );
     },
-    [hasMore, index, loadMore, matchCount, select]
+    [hasMore, index, loadMore, matchCount, select],
   );
 
-  const status: FindStatus =
-    searchError ? { kind: "error", message: searchError }
-    : searching ? { kind: "loading" }
-    : query.trim().length === 0
-      ? { kind: "idle" }
-      : matchCount === 0
-        ? { kind: "empty" }
-        : { kind: "matched", position: index + 1, total: matchCount, more: hasMore };
+  const status: FindStatus = searchError
+    ? { kind: "error", message: searchError }
+    : searching
+      ? { kind: "loading" }
+      : query.trim().length === 0
+        ? { kind: "idle" }
+        : matchCount === 0
+          ? { kind: "empty" }
+          : {
+              kind: "matched",
+              position: index + 1,
+              total: matchCount,
+              more: hasMore,
+            };
 
   return {
     open,

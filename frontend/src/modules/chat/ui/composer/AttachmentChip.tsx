@@ -16,7 +16,9 @@ export function AttachmentChip({
       ? Math.max(0, Math.min(1, attachment.progress))
       : 0;
   const pctLabel = pending ? `${Math.round(pct * 100)}%` : null;
-  const title = failed ? attachment.error : attachment.serverPath || attachment.name;
+  const title = failed
+    ? attachment.error
+    : attachment.serverPath || attachment.name;
 
   if (attachment.isImage && attachment.objectUrl) {
     return (
@@ -78,7 +80,9 @@ export function AttachmentChip({
       )}
       <span class="truncate max-w-[180px] text-ink-100">{attachment.name}</span>
       <span class="text-ink-300 text-[10px] flex-none">
-        {pending && pctLabel ? pctLabel : formatBytesShort(attachment.size, { byteSeparator: "" })}
+        {pending && pctLabel
+          ? pctLabel
+          : formatBytesShort(attachment.size, { byteSeparator: "" })}
       </span>
       <button
         type="button"

@@ -26,8 +26,10 @@ export function AskUserQuestion({ toolUseId, input, onSubmit }: Props) {
 
   return (
     <div class="my-2 rounded-lg border border-accent-blue/40 bg-accent-blue/5 overflow-hidden">
-      <div class="px-3 py-2 bg-accent-blue/10 text-[11px] text-accent-blue
-                  flex items-center justify-between gap-2 border-b border-accent-blue/20">
+      <div
+        class="px-3 py-2 bg-accent-blue/10 text-[11px] text-accent-blue
+                  flex items-center justify-between gap-2 border-b border-accent-blue/20"
+      >
         <span>Agent is asking</span>
         <QuestionProgress
           questions={wizard.questions}
@@ -39,12 +41,16 @@ export function AskUserQuestion({ toolUseId, input, onSubmit }: Props) {
 
       <div class="p-3 space-y-3">
         {question.header && (
-          <div class="inline-block text-[10px] font-mono
-                      px-1.5 py-0.5 rounded bg-tint text-ink-200 border border-line">
+          <div
+            class="inline-block text-[10px] font-mono
+                      px-1.5 py-0.5 rounded bg-tint text-ink-200 border border-line"
+          >
             {question.header}
           </div>
         )}
-        <div class="text-[14px] text-ink-100 font-medium leading-snug">{question.question}</div>
+        <div class="text-[14px] text-ink-100 font-medium leading-snug">
+          {question.question}
+        </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {question.options.map((option, index) => (
@@ -52,7 +58,9 @@ export function AskUserQuestion({ toolUseId, input, onSubmit }: Props) {
               key={index}
               label={option.label}
               description={option.description}
-              active={wizard.selectedOptions.has(index) && !wizard.isOtherActive}
+              active={
+                wizard.selectedOptions.has(index) && !wizard.isOtherActive
+              }
               multi={multi}
               onClick={() => wizard.toggle(wizard.page, index, multi)}
             />

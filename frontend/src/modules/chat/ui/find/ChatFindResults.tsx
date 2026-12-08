@@ -37,7 +37,11 @@ export function ChatFindResults({
   const maybeLoadMore = () => {
     const list = listRef.current;
     if (!list || !hasMore || loadingMore) return;
-    if (list.scrollHeight - list.scrollTop - list.clientHeight < LOAD_MORE_MARGIN) onLoadMore();
+    if (
+      list.scrollHeight - list.scrollTop - list.clientHeight <
+      LOAD_MORE_MARGIN
+    )
+      onLoadMore();
   };
 
   // A first page shorter than the list leaves nothing to scroll; fill it.
@@ -62,7 +66,10 @@ export function ChatFindResults({
         </li>
       ))}
       {hasMore && (
-        <li class="px-2.5 py-2 text-center text-[11px] text-ink-400" aria-live="polite">
+        <li
+          class="px-2.5 py-2 text-center text-[11px] text-ink-400"
+          aria-live="polite"
+        >
           {loadingMore ? "Loading more…" : "Scroll for older matches"}
         </li>
       )}

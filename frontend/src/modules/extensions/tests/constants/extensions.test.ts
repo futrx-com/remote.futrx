@@ -8,10 +8,7 @@ import {
 } from "@/modules/extensions/constants/extensions.ts";
 
 test("slot names are unique", () => {
-  assert.equal(
-    new Set(EXTENSION_SLOT_NAMES).size,
-    EXTENSION_SLOT_NAMES.length
-  );
+  assert.equal(new Set(EXTENSION_SLOT_NAMES).size, EXTENSION_SLOT_NAMES.length);
 });
 
 test("every slot declares an icon appearance", () => {

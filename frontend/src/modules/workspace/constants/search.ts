@@ -5,7 +5,12 @@ import { DATE_FIELD_IDS } from "@/core/constants/conversationSearch.ts";
 
 import { DAY_MS } from "@/core/constants/time.ts";
 import type { DateField } from "@/core/models/conversationSearch.ts";
-import type { DateFilter, DatePresetId, SearchFieldId, SortId } from "@/modules/workspace/models/search.ts";
+import type {
+  DateFilter,
+  DatePresetId,
+  SearchFieldId,
+  SortId,
+} from "@/modules/workspace/models/search.ts";
 
 // ---------------------------------------------------------------------------
 // Ordered catalogs and sentinel values
@@ -23,7 +28,6 @@ export const DATE_PRESET_IDS = [
   "custom",
 ] as const;
 
-
 /** Sentinel for chats that belong to no project, so it can be a normal option. */
 export const UNASSIGNED_PROJECT = " unassigned";
 
@@ -40,7 +44,13 @@ export const UNSET_FACET_VALUE = "";
 
 // Declaration order is also evaluation order, and ties in the "best field"
 // comparison keep the earlier entry — so this order is the tie-break rule.
-export const SEARCH_FIELD_IDS = ["title", "project", "path", "skill", "model"] as const;
+export const SEARCH_FIELD_IDS = [
+  "title",
+  "project",
+  "path",
+  "skill",
+  "model",
+] as const;
 
 // ---------------------------------------------------------------------------
 // Vocabulary the filter menu renders
@@ -53,9 +63,8 @@ const SORT_LABELS: Record<SortId, string> = {
   title: "Title",
 };
 
-export const SORT_OPTIONS: readonly { value: SortId; label: string }[] = SORT_IDS.map(
-  (value) => ({ value, label: SORT_LABELS[value] })
-);
+export const SORT_OPTIONS: readonly { value: SortId; label: string }[] =
+  SORT_IDS.map((value) => ({ value, label: SORT_LABELS[value] }));
 
 export const DATE_PRESET_LABELS: Record<DatePresetId, string> = {
   any: "Any time",
@@ -67,16 +76,26 @@ export const DATE_PRESET_LABELS: Record<DatePresetId, string> = {
   custom: "Custom range",
 };
 
-export const DATE_PRESET_OPTIONS: readonly { value: DatePresetId; label: string }[] =
-  DATE_PRESET_IDS.map((value) => ({ value, label: DATE_PRESET_LABELS[value] }));
+export const DATE_PRESET_OPTIONS: readonly {
+  value: DatePresetId;
+  label: string;
+}[] = DATE_PRESET_IDS.map((value) => ({
+  value,
+  label: DATE_PRESET_LABELS[value],
+}));
 
 export const DATE_FIELD_LABELS: Record<DateField, string> = {
   lastMessageAt: "Last activity",
   createdAt: "Created",
 };
 
-export const DATE_FIELD_OPTIONS: readonly { value: DateField; label: string }[] =
-  DATE_FIELD_IDS.map((value) => ({ value, label: DATE_FIELD_LABELS[value] }));
+export const DATE_FIELD_OPTIONS: readonly {
+  value: DateField;
+  label: string;
+}[] = DATE_FIELD_IDS.map((value) => ({
+  value,
+  label: DATE_FIELD_LABELS[value],
+}));
 
 // ---------------------------------------------------------------------------
 // Defaults
@@ -93,7 +112,6 @@ export const WORKSPACE_SEARCH_DEBOUNCE_MS = 300;
 // Ranking
 // ---------------------------------------------------------------------------
 
-
 /** How much a match in each field is worth relative to the title. */
 export const SEARCH_FIELD_WEIGHTS: Record<SearchFieldId, number> = {
   title: 1,
@@ -107,7 +125,9 @@ export const SEARCH_FIELD_WEIGHTS: Record<SearchFieldId, number> = {
 const HIGHLIGHTED_SEARCH_FIELD: SearchFieldId = "title";
 
 /** Index into `ChatSearchDoc.folded` of the field that supplies highlights. */
-export const HIGHLIGHTED_FIELD_INDEX = SEARCH_FIELD_IDS.indexOf(HIGHLIGHTED_SEARCH_FIELD);
+export const HIGHLIGHTED_FIELD_INDEX = SEARCH_FIELD_IDS.indexOf(
+  HIGHLIGHTED_SEARCH_FIELD,
+);
 
 /** Tie-breakers, kept small so they never outrank a genuinely better match. */
 export const RECENCY_WEIGHT = 18;

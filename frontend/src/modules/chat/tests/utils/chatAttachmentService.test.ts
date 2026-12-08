@@ -24,15 +24,26 @@ const project: ProjectMeta = {
 };
 
 test("preserves attachment storage paths and collision-safe names", () => {
-  assert.equal(chatAttachmentService.basePath(chat, []), "/workspace/project/.uploads");
   assert.equal(
-    chatAttachmentService.basePath({ ...chat, projectId: project.id }, [project]),
-    "/workspace/.uploads"
+    chatAttachmentService.basePath(chat, []),
+    "/workspace/project/.uploads",
   );
-  assert.equal(chatAttachmentService.uniqueUploadName("folder/image.png", "abc"), "image-abc.png");
   assert.equal(
-    chatAttachmentService.absoluteUploadPath("/workspace/.uploads/", "folder/image-abc.png"),
-    "/workspace/.uploads/image-abc.png"
+    chatAttachmentService.basePath({ ...chat, projectId: project.id }, [
+      project,
+    ]),
+    "/workspace/.uploads",
+  );
+  assert.equal(
+    chatAttachmentService.uniqueUploadName("folder/image.png", "abc"),
+    "image-abc.png",
+  );
+  assert.equal(
+    chatAttachmentService.absoluteUploadPath(
+      "/workspace/.uploads/",
+      "folder/image-abc.png",
+    ),
+    "/workspace/.uploads/image-abc.png",
   );
 });
 
@@ -44,7 +55,10 @@ test("promptWithAttachments prefixes the user message with the path list", () =>
 });
 
 test("promptWithAttachments returns the user message verbatim with no paths", () => {
-  assert.equal(chatAttachmentService.promptWithAttachments("hello", []), "hello");
+  assert.equal(
+    chatAttachmentService.promptWithAttachments("hello", []),
+    "hello",
+  );
   assert.equal(chatAttachmentService.promptWithAttachments("", []), "");
 });
 

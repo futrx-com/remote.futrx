@@ -1,7 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { WorkspaceView } from "@/core/models/routes.ts";
-import { browserTitleForWorkspace, BASE_TITLE } from "@/modules/workspace/services/browserTitleService.ts";
+import {
+  browserTitleForWorkspace,
+  BASE_TITLE,
+} from "@/modules/workspace/services/browserTitleService.ts";
 import { isPushPageFocused } from "@/modules/notifications/services/pushPageFocus.ts";
 
 export function useWorkspaceTitle({
@@ -33,8 +36,18 @@ export function useWorkspaceTitle({
 
   useEffect(() => {
     if (!enabled || !loaded) return;
-    document.title = browserTitleForWorkspace(chats, activeChatId, view, focused);
+    document.title = browserTitleForWorkspace(
+      chats,
+      activeChatId,
+      view,
+      focused,
+    );
   }, [chats, activeChatId, view, focused, enabled, loaded]);
 
-  useEffect(() => () => { document.title = BASE_TITLE; }, []);
+  useEffect(
+    () => () => {
+      document.title = BASE_TITLE;
+    },
+    [],
+  );
 }

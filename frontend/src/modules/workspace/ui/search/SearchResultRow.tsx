@@ -35,7 +35,10 @@ export function SearchResultRow({
       {chat.running ? (
         <Loader class="mt-0.5 h-3.5 w-3.5 flex-none animate-spin text-accent-blue" />
       ) : unread ? (
-        <span class="mt-0.5 grid h-3.5 w-3.5 flex-none place-items-center" title="Unread">
+        <span
+          class="mt-0.5 grid h-3.5 w-3.5 flex-none place-items-center"
+          title="Unread"
+        >
           <span class="h-2.5 w-2.5 rounded-full bg-accent-green shadow-[0_0_0_3px_rgba(43,213,118,0.12)]" />
         </span>
       ) : (
@@ -65,7 +68,9 @@ export function SearchResultRow({
           <span class="flex-none">{activityAge}</span>
         </span>
         {reason && (
-          <span class="mt-0.5 block truncate text-[11px] text-accent-blue/80">Matched {reason}</span>
+          <span class="mt-0.5 block truncate text-[11px] text-accent-blue/80">
+            Matched {reason}
+          </span>
         )}
       </span>
     </button>

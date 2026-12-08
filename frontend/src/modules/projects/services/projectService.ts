@@ -6,7 +6,8 @@ export const projectService = {
   update: projectApi.update.bind(projectApi),
   addAccess: projectApi.addAccess.bind(projectApi),
   applicationCredentials: projectApi.applicationCredentials.bind(projectApi),
-  applicationInstallations: projectApi.applicationInstallations.bind(projectApi),
+  applicationInstallations:
+    projectApi.applicationInstallations.bind(projectApi),
   createShare: projectApi.createShare.bind(projectApi),
   deleteSecret: projectApi.deleteSecret.bind(projectApi),
   fetchContainerInfo: projectApi.fetchContainerInfo.bind(projectApi),

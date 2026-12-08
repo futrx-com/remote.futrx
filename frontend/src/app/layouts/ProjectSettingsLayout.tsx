@@ -8,10 +8,18 @@ import type { ProjectSettingsState } from "@/modules/projects/hooks/useProjectSe
 import { PROJECT_SETTINGS_TABS } from "@/app/routes.ts";
 
 /** `/projects/:projectId/settings/*`: header and tab navigation around the active tab's page. */
-export function ProjectSettingsLayout({ state, children }: { state: ProjectSettingsState; children?: VNode[] }) {
+export function ProjectSettingsLayout({
+  state,
+  children,
+}: {
+  state: ProjectSettingsState;
+  children?: VNode[];
+}) {
   const workspace = useWorkspaceContext();
   const { project, controller, activeTab, selectTab, context } = state;
-  const activeTabDetails = PROJECT_SETTINGS_TABS.find((tab) => tab.id === activeTab) ?? PROJECT_SETTINGS_TABS[0];
+  const activeTabDetails =
+    PROJECT_SETTINGS_TABS.find((tab) => tab.id === activeTab) ??
+    PROJECT_SETTINGS_TABS[0];
 
   return (
     <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -47,7 +55,11 @@ export function ProjectSettingsLayout({ state, children }: { state: ProjectSetti
           aria-label="Refresh"
           title="Refresh"
         >
-          {controller.refreshing ? <Loader class="w-4 h-4 animate-spin" /> : <RotateCcw class="w-4 h-4" />}
+          {controller.refreshing ? (
+            <Loader class="w-4 h-4 animate-spin" />
+          ) : (
+            <RotateCcw class="w-4 h-4" />
+          )}
         </button>
       </header>
 
@@ -71,7 +83,9 @@ export function ProjectSettingsLayout({ state, children }: { state: ProjectSetti
         >
           <div class="w-full px-4 py-5 md:px-6 md:py-7">
             <header class="mb-5">
-              <h1 class="text-xl font-semibold text-ink-50">{activeTabDetails.label}</h1>
+              <h1 class="text-xl font-semibold text-ink-50">
+                {activeTabDetails.label}
+              </h1>
               <p class="mt-1 text-[13px] leading-relaxed text-ink-300">
                 {activeTabDetails.description}
               </p>
@@ -124,7 +138,9 @@ function ProjectSettingsNavigation({
                   : "border-transparent text-ink-300 hover:text-ink-100 hover:bg-tint"
               }`}
             >
-              <Icon class={`w-4 h-4 flex-none ${active ? "text-accent-blue" : "text-ink-400"}`} />
+              <Icon
+                class={`w-4 h-4 flex-none ${active ? "text-accent-blue" : "text-ink-400"}`}
+              />
               <span>{label}</span>
             </button>
           );

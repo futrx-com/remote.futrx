@@ -19,7 +19,9 @@ test("the palette's filters never reach the sidebar's stored selection", () => {
   scoped.facets.project = ["p-remote"];
   searchPreferenceService.writeFilters(scoped);
   searchPreferenceService.writeSort("recent");
-  assert.deepEqual(searchPreferenceService.readFilters().facets.project, ["p-remote"]);
+  assert.deepEqual(searchPreferenceService.readFilters().facets.project, [
+    "p-remote",
+  ]);
 
   // The palette narrows to something else. Sharing one state, this used to
   // re-scope the sidebar behind the user's back, and outlive the session.
@@ -28,10 +30,14 @@ test("the palette's filters never reach the sidebar's stored selection", () => {
   ephemeralSearchPreferenceService.writeFilters(inPalette);
   ephemeralSearchPreferenceService.writeSort("oldest");
 
-  assert.deepEqual(searchPreferenceService.readFilters().facets.project, ["p-remote"]);
+  assert.deepEqual(searchPreferenceService.readFilters().facets.project, [
+    "p-remote",
+  ]);
   assert.equal(searchPreferenceService.readSort(), "recent");
   // And the palette itself opens clean rather than inheriting either one.
-  assert.deepEqual(ephemeralSearchPreferenceService.readFilters(), searchFilterService.defaults());
+  assert.deepEqual(
+    ephemeralSearchPreferenceService.readFilters(),
+    searchFilterService.defaults(),
+  );
   assert.equal(ephemeralSearchPreferenceService.readSort(), DEFAULT_SORT);
 });
-

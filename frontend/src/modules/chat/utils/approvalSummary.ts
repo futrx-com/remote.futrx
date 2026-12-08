@@ -10,13 +10,16 @@ interface CommandActionSummary {
   action: string;
 }
 
-export function approvalSummaryFields(input: Record<string, unknown>): ApprovalSummaryField[] {
+export function approvalSummaryFields(
+  input: Record<string, unknown>,
+): ApprovalSummaryField[] {
   const commandActions = summarizeCommandActions(input.commandActions);
   const fields: ApprovalSummaryField[] = [
     {
       label: "Command",
       value:
-        joinedValues(commandActions, "command") || firstDisplayValue(input, ["command", "cmd"]),
+        joinedValues(commandActions, "command") ||
+        firstDisplayValue(input, ["command", "cmd"]),
     },
     {
       label: "Action",
@@ -24,7 +27,10 @@ export function approvalSummaryFields(input: Record<string, unknown>): ApprovalS
         joinedValues(commandActions, "action") ||
         firstDisplayValue(input, ["action", "operation", "request"]),
     },
-    { label: "Reason", value: firstDisplayValue(input, ["reason", "why", "description"]) },
+    {
+      label: "Reason",
+      value: firstDisplayValue(input, ["reason", "why", "description"]),
+    },
     { label: "Directory", value: displayString(input.cwd) },
   ];
 
@@ -45,8 +51,14 @@ function summarizeCommandActions(value: unknown): CommandActionSummary[] {
   });
 }
 
-function joinedValues(summaries: CommandActionSummary[], key: keyof CommandActionSummary): string {
-  return summaries.map((summary) => summary[key]).filter(Boolean).join("\n");
+function joinedValues(
+  summaries: CommandActionSummary[],
+  key: keyof CommandActionSummary,
+): string {
+  return summaries
+    .map((summary) => summary[key])
+    .filter(Boolean)
+    .join("\n");
 }
 
 function describeCommandAction(action: Record<string, unknown>): string {
@@ -73,7 +85,10 @@ function describeCommandAction(action: Record<string, unknown>): string {
   }
 }
 
-function firstDisplayString(input: Record<string, unknown>, keys: string[]): string {
+function firstDisplayString(
+  input: Record<string, unknown>,
+  keys: string[],
+): string {
   for (const key of keys) {
     const value = displayString(input[key]);
     if (value) return value;
@@ -85,7 +100,10 @@ function displayString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function firstDisplayValue(input: Record<string, unknown>, keys: string[]): string {
+function firstDisplayValue(
+  input: Record<string, unknown>,
+  keys: string[],
+): string {
   for (const key of keys) {
     const value = input[key];
     const rendered = renderValue(value);
@@ -96,7 +114,8 @@ function firstDisplayValue(input: Record<string, unknown>, keys: string[]): stri
 
 function renderValue(value: unknown): string {
   if (typeof value === "string") return value.trim();
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (typeof value === "number" || typeof value === "boolean")
+    return String(value);
   if (value === null || value === undefined) return "";
   try {
     return JSON.stringify(value);

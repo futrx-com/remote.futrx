@@ -11,7 +11,10 @@ export function useSetupToken(): string {
 
   useEffect(() => {
     if (!setupToken) return;
-    route(setupTokenPolicy.strippedUrl(location.pathname, location.search), true);
+    route(
+      setupTokenPolicy.strippedUrl(location.pathname, location.search),
+      true,
+    );
     // Strip once per token; `route` changes identity on every URL change.
   }, [setupToken]);
 

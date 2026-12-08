@@ -11,8 +11,19 @@ import { startPlanQuotaUpdates } from "@/modules/usage/state/memory/planQuotaUpd
 const NOW = 1_787_500_000_000;
 
 test("refreshes serially, retains the last snapshot through failures, and accepts a real empty result", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], now: NOW });
-  onTestFinished(() => { vi.useRealTimers(); });
+  vi.useFakeTimers({
+    toFake: [
+      "setTimeout",
+      "clearTimeout",
+      "setInterval",
+      "clearInterval",
+      "Date",
+    ],
+    now: NOW,
+  });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let calls = 0;
   let resolveRequest!: (value: AccountQuota[]) => void;
   let rejectRequest!: (reason: Error) => void;
@@ -27,7 +38,9 @@ test("refreshes serially, retains the last snapshot through failures, and accept
       });
     },
     onSnapshot: (snapshot) => snapshots.push(snapshot),
-    onSettled: () => { settled++; },
+    onSettled: () => {
+      settled++;
+    },
     onClock: () => {},
   });
   onTestFinished(stop);
@@ -57,8 +70,19 @@ test("refreshes serially, retains the last snapshot through failures, and accept
 });
 
 test("clock ticks during a failed request and teardown aborts and suppresses late callbacks", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], now: NOW });
-  onTestFinished(() => { vi.useRealTimers(); });
+  vi.useFakeTimers({
+    toFake: [
+      "setTimeout",
+      "clearTimeout",
+      "setInterval",
+      "clearInterval",
+      "Date",
+    ],
+    now: NOW,
+  });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let signal!: AbortSignal;
   let resolveRequest!: (value: AccountQuota[]) => void;
   let calls = 0;
@@ -69,20 +93,34 @@ test("clock ticks during a failed request and teardown aborts and suppresses lat
     load: (requestSignal) => {
       signal = requestSignal;
       calls++;
-      return new Promise((resolve) => { resolveRequest = resolve; });
+      return new Promise((resolve) => {
+        resolveRequest = resolve;
+      });
     },
     onSnapshot: (snapshot) => snapshots.push(snapshot),
-    onSettled: () => { settled++; },
+    onSettled: () => {
+      settled++;
+    },
     onClock: (nowMs) => clocks.push(nowMs),
   });
   onTestFinished(stop);
 
   vi.advanceTimersByTime(PLAN_QUOTA_CLOCK_INTERVAL_MS);
   assert.deepEqual(clocks, [NOW + PLAN_QUOTA_CLOCK_INTERVAL_MS]);
-  assert.equal(signal.aborted, false, "a request still inside its deadline stays open");
-  vi.advanceTimersByTime(PLAN_QUOTA_REQUEST_TIMEOUT_MS - PLAN_QUOTA_CLOCK_INTERVAL_MS);
+  assert.equal(
+    signal.aborted,
+    false,
+    "a request still inside its deadline stays open",
+  );
+  vi.advanceTimersByTime(
+    PLAN_QUOTA_REQUEST_TIMEOUT_MS - PLAN_QUOTA_CLOCK_INTERVAL_MS,
+  );
   assert.equal(calls, 1, "a non-cooperative request must not be overlapped");
-  assert.equal(signal.aborted, true, "the request deadline must still abort fetch");
+  assert.equal(
+    signal.aborted,
+    true,
+    "the request deadline must still abort fetch",
+  );
   const ticks = clocks.length;
   stop();
   resolveRequest([{ provider: "claude", accountId: "work" }]);
@@ -95,19 +133,35 @@ test("clock ticks during a failed request and teardown aborts and suppresses lat
 });
 
 test("timed-out fetches settle loading and schedule a fresh request", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"], now: NOW });
-  onTestFinished(() => { vi.useRealTimers(); });
+  vi.useFakeTimers({
+    toFake: [
+      "setTimeout",
+      "clearTimeout",
+      "setInterval",
+      "clearInterval",
+      "Date",
+    ],
+    now: NOW,
+  });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let calls = 0;
   let settled = 0;
   const stop = startPlanQuotaUpdates({
     load: (signal) => {
       calls++;
       return new Promise((_resolve, reject) => {
-        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        signal.addEventListener("abort", () => reject(signal.reason), {
+          once: true,
+        });
       });
     },
-    onSnapshot: () => assert.fail("a timed-out request must not update the snapshot"),
-    onSettled: () => { settled++; },
+    onSnapshot: () =>
+      assert.fail("a timed-out request must not update the snapshot"),
+    onSettled: () => {
+      settled++;
+    },
     onClock: () => {},
   });
   onTestFinished(stop);

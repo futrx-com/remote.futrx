@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parseMarkdown, parseStreamingMarkdown } from "@/modules/chat/utils/blockParser.ts";
+import {
+  parseMarkdown,
+  parseStreamingMarkdown,
+} from "@/modules/chat/utils/blockParser.ts";
 
 test("holds an unfinished paragraph until its Markdown and inline syntax are complete", () => {
   assert.deepEqual(parseStreamingMarkdown("A **bold"), []);
@@ -24,12 +27,14 @@ test("does not reveal an incomplete table header as a paragraph", () => {
   assert.deepEqual(parseStreamingMarkdown("Name | Value\n--- | ---\nA | 1"), [
     { type: "table", header: ["Name", "Value"], rows: [] },
   ]);
-  assert.deepEqual(parseStreamingMarkdown("Name | Value\n--- | ---\nA | 1\nB | 2"), [
-    { type: "table", header: ["Name", "Value"], rows: [["A", "1"]] },
-  ]);
-  assert.deepEqual(parseStreamingMarkdown("Name | Value\n--- | ---\nA | 1\n\n"), [
-    { type: "table", header: ["Name", "Value"], rows: [["A", "1"]] },
-  ]);
+  assert.deepEqual(
+    parseStreamingMarkdown("Name | Value\n--- | ---\nA | 1\nB | 2"),
+    [{ type: "table", header: ["Name", "Value"], rows: [["A", "1"]] }],
+  );
+  assert.deepEqual(
+    parseStreamingMarkdown("Name | Value\n--- | ---\nA | 1\n\n"),
+    [{ type: "table", header: ["Name", "Value"], rows: [["A", "1"]] }],
+  );
 });
 
 test("reveals fenced code only when its matching closing fence arrives", () => {
@@ -40,7 +45,10 @@ test("reveals fenced code only when its matching closing fence arrives", () => {
   assert.deepEqual(parseStreamingMarkdown(closed), [
     { type: "code", lang: "ts", text: "const answer = 42;\n" },
   ]);
-  assert.deepEqual(parseStreamingMarkdown(`${closed}\nNext paragraph`), parseStreamingMarkdown(closed));
+  assert.deepEqual(
+    parseStreamingMarkdown(`${closed}\nNext paragraph`),
+    parseStreamingMarkdown(closed),
+  );
 });
 
 test("settling flushes the unfinished final block, including an open fence", () => {
@@ -71,23 +79,39 @@ test("visible blocks never retract during character-by-character streaming", () 
     let previous = [] as ReturnType<typeof parseStreamingMarkdown>;
     for (let end = 0; end <= document.length; end++) {
       const blocks = parseStreamingMarkdown(document.slice(0, end));
-      assert.ok(blocks.length >= previous.length, `retracted at ${JSON.stringify(document.slice(0, end))}`);
+      assert.ok(
+        blocks.length >= previous.length,
+        `retracted at ${JSON.stringify(document.slice(0, end))}`,
+      );
       previous.forEach((block, index) => {
         const current = blocks[index];
         if (block.type === "list" && current.type === "list") {
           assert.equal(current.ordered, block.ordered);
           assert.equal(current.start, block.start);
-          assert.deepEqual(current.items.slice(0, block.items.length), block.items);
+          assert.deepEqual(
+            current.items.slice(0, block.items.length),
+            block.items,
+          );
         } else if (block.type === "table" && current.type === "table") {
           assert.deepEqual(current.header, block.header);
-          assert.deepEqual(current.rows.slice(0, block.rows.length), block.rows);
+          assert.deepEqual(
+            current.rows.slice(0, block.rows.length),
+            block.rows,
+          );
         } else {
-          assert.deepEqual(current, block, `changed at ${JSON.stringify(document.slice(0, end))}`);
+          assert.deepEqual(
+            current,
+            block,
+            `changed at ${JSON.stringify(document.slice(0, end))}`,
+          );
         }
       });
       previous = blocks;
     }
-    assert.deepEqual(parseStreamingMarkdown(document, true), parseMarkdown(document));
+    assert.deepEqual(
+      parseStreamingMarkdown(document, true),
+      parseMarkdown(document),
+    );
     assert.deepEqual(previous, parseMarkdown(document));
   }
 });
@@ -97,9 +121,19 @@ test("holds a list while the next marker is incomplete", () => {
     assert.deepEqual(parseStreamingMarkdown(`- first\n${suffix}`), []);
   }
   assert.deepEqual(parseStreamingMarkdown("- first\n- second\n"), [
-    { type: "list", ordered: false, start: undefined, items: [{ text: "first" }] },
+    {
+      type: "list",
+      ordered: false,
+      start: undefined,
+      items: [{ text: "first" }],
+    },
   ]);
   assert.deepEqual(parseStreamingMarkdown("- first\n- second\n- third\n"), [
-    { type: "list", ordered: false, start: undefined, items: [{ text: "first" }, { text: "second" }] },
+    {
+      type: "list",
+      ordered: false,
+      start: undefined,
+      items: [{ text: "first" }, { text: "second" }],
+    },
   ]);
 });

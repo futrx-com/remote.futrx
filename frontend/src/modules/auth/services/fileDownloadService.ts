@@ -5,7 +5,9 @@
 // Leaf service: it knows about the browser, never about what is being saved.
 class FileDownloadService {
   save(content: Uint8Array | string, filename: string, mimeType: string): void {
-    const url = URL.createObjectURL(new Blob([content as BlobPart], { type: mimeType }));
+    const url = URL.createObjectURL(
+      new Blob([content as BlobPart], { type: mimeType }),
+    );
     try {
       const anchor = document.createElement("a");
       anchor.href = url;

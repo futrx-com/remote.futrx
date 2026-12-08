@@ -17,7 +17,11 @@ class ShortcutService {
 
   /** Cmd/Ctrl+F opens find-in-chat; the caller claims the browser's find. */
   readonly isFind = (chord: ShortcutChord): boolean => {
-    return this.#hasCommandModifier(chord) && !chord.shiftKey && chord.key.toLowerCase() === "f";
+    return (
+      this.#hasCommandModifier(chord) &&
+      !chord.shiftKey &&
+      chord.key.toLowerCase() === "f"
+    );
   };
 
   /**

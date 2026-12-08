@@ -11,7 +11,11 @@ import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useAgentCapabilities } from "@/modules/chat/hooks/useAgentCapabilities.ts";
 
 interface CapabilityPreferenceActions {
-  changeMode: (mode: ChatMode, modelPreset?: string, reasoningPreset?: string) => void;
+  changeMode: (
+    mode: ChatMode,
+    modelPreset?: string,
+    reasoningPreset?: string,
+  ) => void;
   changeReasoningEffort: (reasoningEffort: ReasoningEffort) => void;
   changeServiceTier: (serviceTier: ServiceTier) => void;
 }
@@ -38,7 +42,10 @@ export function useComposerAgentCapabilities({
 
   const unavailableProviders = useMemo(() => {
     const unavailable: Partial<Record<ChatProvider, string>> =
-      harnessAuthRegistryService.unavailableReasons(agentAuth.providers, providerAuthChecked);
+      harnessAuthRegistryService.unavailableReasons(
+        agentAuth.providers,
+        providerAuthChecked,
+      );
     for (const item of capabilities.catalog?.providers ?? []) {
       if (item.unavailableReason) {
         unavailable[item.provider] = item.unavailableReason;
@@ -52,14 +59,21 @@ export function useComposerAgentCapabilities({
   // on every render — and that effect writes to the server. Memoize on the
   // inputs so the effect runs when the capabilities actually change.
   const state = useMemo(
-    () => agentCapabilityState.resolve(
+    () =>
+      agentCapabilityState.resolve(
+        capabilities.catalog,
+        provider,
+        model,
+        capabilities.loading,
+        unavailableProviders,
+      ),
+    [
       capabilities.catalog,
       provider,
       model,
       capabilities.loading,
       unavailableProviders,
-    ),
-    [capabilities.catalog, provider, model, capabilities.loading, unavailableProviders],
+    ],
   );
 
   useEffect(() => {

@@ -16,7 +16,7 @@ test("normalizes a valid email for submission", () => {
       password: "password",
       confirmation: "",
     }),
-    { valid: true, email: "admin@example.com" }
+    { valid: true, email: "admin@example.com" },
   );
 });
 
@@ -28,7 +28,7 @@ test("preserves the credential validation order and messages", () => {
       password: "short",
       confirmation: "different",
     }),
-    { valid: false, error: "Email is required." }
+    { valid: false, error: "Email is required." },
   );
   assert.deepEqual(
     localAuthFormState.prepareSubmission({
@@ -37,7 +37,7 @@ test("preserves the credential validation order and messages", () => {
       password: "short",
       confirmation: "different",
     }),
-    { valid: false, error: "Passwords do not match." }
+    { valid: false, error: "Passwords do not match." },
   );
   assert.deepEqual(
     localAuthFormState.prepareSubmission({
@@ -46,7 +46,7 @@ test("preserves the credential validation order and messages", () => {
       password: "short",
       confirmation: "short",
     }),
-    { valid: false, error: "Use at least 12 characters." }
+    { valid: false, error: "Use at least 12 characters." },
   );
 });
 
@@ -58,6 +58,6 @@ test("login does not apply account-setup password rules", () => {
       password: "short",
       confirmation: "different",
     }),
-    { valid: true, email: "admin@example.com" }
+    { valid: true, email: "admin@example.com" },
   );
 });

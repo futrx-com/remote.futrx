@@ -24,20 +24,30 @@ export function useChatPreferences({
 }) {
   const { settings, setChatSettings } = useUserSettingsContext();
   const preferenceScope = chat.projectId ? "project" : "host";
-  const defaults = preferenceScope === "project" ? settings.projectChat : settings.chat;
-  const displayMeta = chatPreferenceState.resolveMeta(chat, loadedMeta, defaults);
+  const defaults =
+    preferenceScope === "project" ? settings.projectChat : settings.chat;
+  const displayMeta = chatPreferenceState.resolveMeta(
+    chat,
+    loadedMeta,
+    defaults,
+  );
   const displayProvider = displayMeta.provider;
   const displayModel = displayMeta.model;
   const displayMode = displayMeta.mode;
   const selectedSkills = displayMeta.selectedSkills || [];
   const metaActions = useChatMetaActions({ chatId: chat.id, refreshMeta });
 
-  function changeAgent(provider: ChatProvider, accountId: string, model: string) {
+  function changeAgent(
+    provider: ChatProvider,
+    accountId: string,
+    model: string,
+  ) {
     if (
-      provider === displayProvider
-      && accountId === displayMeta.accountId
-      && model === displayModel
-    ) return;
+      provider === displayProvider &&
+      accountId === displayMeta.accountId &&
+      model === displayModel
+    )
+      return;
     const providerChanged = provider !== displayProvider;
     const agentChanged = providerChanged || model !== displayModel;
     metaActions.applyMeta({
@@ -57,7 +67,10 @@ export function useChatPreferences({
 
   function selectSkill(skill: RegisteredSkill) {
     const next = chatPreferenceState.selectedSkill(skill, displayProvider);
-    if (chatPreferenceState.includesSkill(selectedSkills, next, displayProvider)) return;
+    if (
+      chatPreferenceState.includesSkill(selectedSkills, next, displayProvider)
+    )
+      return;
     metaActions.applyMeta({ selectedSkills: [...selectedSkills, next] });
   }
 
@@ -66,12 +79,16 @@ export function useChatPreferences({
       selectedSkills: chatPreferenceState.withoutSkill(
         selectedSkills,
         skill,
-        displayProvider
+        displayProvider,
       ),
     });
   }
 
-  function changeMode(mode: ChatMode, modelPreset?: string, reasoningPreset?: string) {
+  function changeMode(
+    mode: ChatMode,
+    modelPreset?: string,
+    reasoningPreset?: string,
+  ) {
     const patch = {
       mode,
       ...(modelPreset ? { model: modelPreset } : {}),

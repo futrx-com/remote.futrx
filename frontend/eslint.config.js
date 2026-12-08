@@ -8,11 +8,24 @@ import boundaries from "eslint-plugin-boundaries";
 import tseslint from "typescript-eslint";
 
 const layer = (name) => [
-  { type: `module-${name}`, pattern: `src/modules/*/${name}`, capture: ["module"] },
+  {
+    type: `module-${name}`,
+    pattern: `src/modules/*/${name}`,
+    capture: ["module"],
+  },
   { type: `core-${name}`, pattern: `src/core/${name}` },
 ];
 
-const LAYERS = ["ui", "hooks", "services", "state", "transport", "models", "constants", "utils"];
+const LAYERS = [
+  "ui",
+  "hooks",
+  "services",
+  "state",
+  "transport",
+  "models",
+  "constants",
+  "utils",
+];
 const ui = ["module-ui", "core-ui", "app-layouts"];
 const services = ["module-services", "core-services"];
 const state = ["module-state", "core-state"];
@@ -24,7 +37,16 @@ const moduleTypes = LAYERS.map((name) => `module-${name}`);
 const value = { kind: "value" };
 
 export default tseslint.config(
-  { ignores: ["dist/**", "coverage/**", "node_modules/**", "public/**", "**/tests/**", "**/*.test.*"] },
+  {
+    ignores: [
+      "dist/**",
+      "coverage/**",
+      "node_modules/**",
+      "public/**",
+      "**/tests/**",
+      "**/*.test.*",
+    ],
+  },
   {
     files: ["src/**/*.{ts,tsx}"],
     languageOptions: { parser: tseslint.parser },
@@ -41,51 +63,81 @@ export default tseslint.config(
       ],
     },
     rules: {
-      "boundaries/dependencies": [2, {
-        default: "allow",
-        policies: [
-          {
-            from: [{ element: { types: ui } }, { file: { categories: "app-ui" } }],
-            disallow: { to: { element: { types: [...services, ...state, ...transport] } } },
-            message: "ui must go through a hook, not {{ to.element.types.[0] }}",
-          },
-          {
-            from: { element: { types: hooks } },
-            disallow: { to: { element: { types: transport } } },
-            message: "hooks must go through a service, not {{ to.element.types.[0] }}",
-          },
-          {
-            from: { element: { types: services } },
-            disallow: { to: { element: { types: [...state, ...ui, ...hooks] } }, dependency: value },
-            message: "services hold no state and render nothing; {{ to.element.types.[0] }} is off limits",
-          },
-          {
-            from: { element: { types: coreTypes } },
-            disallow: { to: { element: { types: moduleTypes } } },
-            message: "core is shared by modules and never imports one",
-          },
-          {
-            from: { element: { types: moduleTypes } },
-            disallow: {
-              to: { element: { type: "module-state", captured: { module: "!{{ from.element.captured.module }}" } } },
-              dependency: value,
+      "boundaries/dependencies": [
+        2,
+        {
+          default: "allow",
+          policies: [
+            {
+              from: [
+                { element: { types: ui } },
+                { file: { categories: "app-ui" } },
+              ],
+              disallow: {
+                to: {
+                  element: { types: [...services, ...state, ...transport] },
+                },
+              },
+              message:
+                "ui must go through a hook, not {{ to.element.types.[0] }}",
             },
-            message: "state shared across modules belongs in core/state",
-          },
-        ],
-      }],
+            {
+              from: { element: { types: hooks } },
+              disallow: { to: { element: { types: transport } } },
+              message:
+                "hooks must go through a service, not {{ to.element.types.[0] }}",
+            },
+            {
+              from: { element: { types: services } },
+              disallow: {
+                to: { element: { types: [...state, ...ui, ...hooks] } },
+                dependency: value,
+              },
+              message:
+                "services hold no state and render nothing; {{ to.element.types.[0] }} is off limits",
+            },
+            {
+              from: { element: { types: coreTypes } },
+              disallow: { to: { element: { types: moduleTypes } } },
+              message: "core is shared by modules and never imports one",
+            },
+            {
+              from: { element: { types: moduleTypes } },
+              disallow: {
+                to: {
+                  element: {
+                    type: "module-state",
+                    captured: { module: "!{{ from.element.captured.module }}" },
+                  },
+                },
+                dependency: value,
+              },
+              message: "state shared across modules belongs in core/state",
+            },
+          ],
+        },
+      ],
     },
   },
   {
-    files: ["src/core/services/**/*.{ts,tsx}", "src/modules/*/services/**/*.{ts,tsx}"],
+    files: [
+      "src/core/services/**/*.{ts,tsx}",
+      "src/modules/*/services/**/*.{ts,tsx}",
+    ],
     rules: {
-      "no-restricted-globals": ["error", {
-        globals: [{
-          name: "fetch",
-          message: "Put HTTP requests in a transport client and call it from the service.",
-        }],
-        checkGlobalObject: true,
-      }],
+      "no-restricted-globals": [
+        "error",
+        {
+          globals: [
+            {
+              name: "fetch",
+              message:
+                "Put HTTP requests in a transport client and call it from the service.",
+            },
+          ],
+          checkGlobalObject: true,
+        },
+      ],
     },
   },
 );

@@ -19,10 +19,15 @@ class SidebarPreferenceService {
    *  missing from the map stay out of it, so `seedCollapsedProjects` can still
    *  seed them from unread state the first time they show up. */
   readCollapsedProjects(): Record<string, boolean> {
-    const parsed = browserStorageService.readJson(STORAGE_KEYS.collapsedProjects);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const parsed = browserStorageService.readJson(
+      STORAGE_KEYS.collapsedProjects,
+    );
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      return {};
     const collapsed: Record<string, boolean> = {};
-    for (const [id, value] of Object.entries(parsed as Record<string, unknown>)) {
+    for (const [id, value] of Object.entries(
+      parsed as Record<string, unknown>,
+    )) {
       if (typeof value === "boolean") collapsed[id] = value;
     }
     return collapsed;
@@ -37,7 +42,7 @@ class SidebarPreferenceService {
   seedCollapsedProjects(
     projects: ProjectMeta[],
     chats: ChatMeta[],
-    current: Record<string, boolean> = {}
+    current: Record<string, boolean> = {},
   ): Record<string, boolean> {
     const collapsed: Record<string, boolean> = {};
     for (const project of projects) {
@@ -51,7 +56,7 @@ class SidebarPreferenceService {
 
   hasSameCollapsedProjects(
     current: Record<string, boolean>,
-    next: Record<string, boolean>
+    next: Record<string, boolean>,
   ): boolean {
     const currentKeys = Object.keys(current);
     const nextKeys = Object.keys(next);
@@ -62,7 +67,8 @@ class SidebarPreferenceService {
   private projectHasUnreadChat(projectId: string, chats: ChatMeta[]): boolean {
     return chats.some(
       (chat) =>
-        chat.projectId === projectId && (chat.lastMessageAt || 0) > (chat.lastReadAt || 0)
+        chat.projectId === projectId &&
+        (chat.lastMessageAt || 0) > (chat.lastReadAt || 0),
     );
   }
 }

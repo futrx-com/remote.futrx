@@ -1,5 +1,8 @@
 import { PermissionLookupService } from "@/modules/rbac/services/permissionLookupService.ts";
-import { effectivePermissionsApi, permissionsApi } from "@/modules/permissions/transport/http/permissions.ts";
+import {
+  effectivePermissionsApi,
+  permissionsApi,
+} from "@/modules/permissions/transport/http/permissions.ts";
 
 export const permissionLookup = new PermissionLookupService({
   effective: effectivePermissionsApi.effective,

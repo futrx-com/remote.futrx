@@ -34,7 +34,7 @@ export function MultiSelectList({
     return options.filter(
       (option) =>
         option.label.toLowerCase().includes(term) ||
-        (option.hint ?? "").toLowerCase().includes(term)
+        (option.hint ?? "").toLowerCase().includes(term),
     );
   }, [options, filter]);
 
@@ -49,7 +49,9 @@ export function MultiSelectList({
           <Search class="w-3 h-3 flex-none text-ink-400" />
           <input
             value={filter}
-            onInput={(event) => setFilter((event.currentTarget as HTMLInputElement).value)}
+            onInput={(event) =>
+              setFilter((event.currentTarget as HTMLInputElement).value)
+            }
             placeholder={filterPlaceholder}
             class="min-w-0 flex-1 bg-transparent text-[11.5px] text-ink-100 placeholder:text-ink-400 focus:outline-none"
             autocomplete="off"
@@ -75,7 +77,9 @@ export function MultiSelectList({
           None
         </button>
         <span class="ml-auto">
-          {selected.length > 0 ? `${selected.length} of ${options.length}` : `${options.length}`}
+          {selected.length > 0
+            ? `${selected.length} of ${options.length}`
+            : `${options.length}`}
         </span>
       </div>
 
@@ -101,9 +105,11 @@ export function MultiSelectList({
               <span
                 aria-hidden="true"
                 class={`w-3.5 h-3.5 flex-none grid place-items-center rounded-[4px] border transition-colors
-                        ${checked
-                          ? "bg-accent-blue border-accent-blue text-on-accent"
-                          : "border-line-strong"}`}
+                        ${
+                          checked
+                            ? "bg-accent-blue border-accent-blue text-on-accent"
+                            : "border-line-strong"
+                        }`}
               >
                 {checked && <Check class="w-2.5 h-2.5" />}
               </span>

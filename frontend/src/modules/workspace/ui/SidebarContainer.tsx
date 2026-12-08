@@ -18,7 +18,7 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
     workspace.ui.sidebarOpen,
     workspace.closeSidebar,
     workspace.projects,
-    workspace.chats
+    workspace.chats,
   );
   const commands = useWorkspaceCommands();
   const signOut = useAccountSignOut(auth.email || auth.adminEmail);
@@ -29,11 +29,14 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
     () => new Map(workspace.chats.map((chat) => [chat.id, chat.title])),
     [workspace.chats],
   );
-  const chatTitle = useCallback((chatId: string) => titles.get(chatId) || "Untitled chat", [titles]);
+  const chatTitle = useCallback(
+    (chatId: string) => titles.get(chatId) || "Untitled chat",
+    [titles],
+  );
   const openMessage = useChatJumpNavigation(search.query, workspace.selectChat);
   const model = useMemo(
     () => workspaceSidebarService.model(workspace.chats, workspace.projects),
-    [workspace.chats, workspace.projects]
+    [workspace.chats, workspace.projects],
   );
 
   return (

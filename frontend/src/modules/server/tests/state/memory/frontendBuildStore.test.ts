@@ -6,7 +6,9 @@ test("records the build the server names and keeps it through failed checks", as
   const answers: Array<() => Promise<string | null>> = [
     async () => "b1",
     async () => null,
-    async () => { throw new Error("restarting"); },
+    async () => {
+      throw new Error("restarting");
+    },
     async () => "b2",
   ];
   const store = createFrontendBuildStore(() => answers.shift()!());
@@ -26,7 +28,9 @@ test("overlapping checks share one request", async () => {
   let answer: ((build: string) => void) | undefined;
   const store = createFrontendBuildStore(() => {
     calls++;
-    return new Promise((resolve) => { answer = resolve; });
+    return new Promise((resolve) => {
+      answer = resolve;
+    });
   });
 
   const first = store.getState().check();

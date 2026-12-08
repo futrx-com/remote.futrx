@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 import { chatService } from "@/modules/chat/services/chatService.ts";
 import type { ChatSearchHit } from "@/core/models/conversationSearch.ts";
 import type { WorkspaceSearchSelection } from "@/core/models/conversationSearch.ts";
@@ -27,9 +33,15 @@ interface SearchPage {
 }
 
 /** Search transcripts across chats matching the sidebar's filters. */
-export function useMessageSearch(query: string, selection: WorkspaceSearchSelection): MessageSearch {
+export function useMessageSearch(
+  query: string,
+  selection: WorkspaceSearchSelection,
+): MessageSearch {
   const trimmed = query.trim();
-  const request = useMemo(() => ({ query: trimmed, selection }), [trimmed, selection]);
+  const request = useMemo(
+    () => ({ query: trimmed, selection }),
+    [trimmed, selection],
+  );
   const requestRef = useRef(request);
   requestRef.current = request;
   const [page, setPage] = useState<SearchPage | null>(null);
@@ -41,13 +53,31 @@ export function useMessageSearch(query: string, selection: WorkspaceSearchSelect
     if (!request.query) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      chatService.searchChats(request.query, undefined, request.selection).then((hits) => {
-        if (!cancelled) setPage({ request, hits, hasMore: hits.length >= CHAT_SEARCH_PAGE_LIMIT, error: null });
-      }).catch((error: Error) => {
-        if (!cancelled) setPage({ request, hits: [], hasMore: false, error: error.message });
-      });
+      chatService
+        .searchChats(request.query, undefined, request.selection)
+        .then((hits) => {
+          if (!cancelled)
+            setPage({
+              request,
+              hits,
+              hasMore: hits.length >= CHAT_SEARCH_PAGE_LIMIT,
+              error: null,
+            });
+        })
+        .catch((error: Error) => {
+          if (!cancelled)
+            setPage({
+              request,
+              hits: [],
+              hasMore: false,
+              error: error.message,
+            });
+        });
     }, WORKSPACE_SEARCH_DEBOUNCE_MS);
-    return () => { cancelled = true; clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [request]);
 
   const loadMore = useCallback(() => {
@@ -56,15 +86,25 @@ export function useMessageSearch(query: string, selection: WorkspaceSearchSelect
     if (!last) return;
     pendingPage.current = request;
     setPaging(request);
-    chatService.searchChats(request.query, last, request.selection).then((hits) => {
-      if (requestRef.current !== request) return;
-      setPage({ request, hits: [...current.hits, ...hits], hasMore: hits.length >= CHAT_SEARCH_PAGE_LIMIT, error: null });
-    }).catch((error: Error) => {
-      if (requestRef.current === request) setPage({ ...current, error: error.message });
-    }).finally(() => {
-      if (pendingPage.current === request) pendingPage.current = null;
-      setPaging((active) => active === request ? null : active);
-    });
+    chatService
+      .searchChats(request.query, last, request.selection)
+      .then((hits) => {
+        if (requestRef.current !== request) return;
+        setPage({
+          request,
+          hits: [...current.hits, ...hits],
+          hasMore: hits.length >= CHAT_SEARCH_PAGE_LIMIT,
+          error: null,
+        });
+      })
+      .catch((error: Error) => {
+        if (requestRef.current === request)
+          setPage({ ...current, error: error.message });
+      })
+      .finally(() => {
+        if (pendingPage.current === request) pendingPage.current = null;
+        setPaging((active) => (active === request ? null : active));
+      });
   }, [current, request]);
 
   return {

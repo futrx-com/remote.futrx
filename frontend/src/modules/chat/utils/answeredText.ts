@@ -15,7 +15,10 @@ class AnsweredText {
     for (const block of text.split(/\n\n(?=Q: )/)) {
       const split = block.lastIndexOf("\nA: ");
       if (!block.startsWith("Q: ") || split < 0) return null;
-      pairs.push({ question: block.slice(3, split), answer: block.slice(split + 4) });
+      pairs.push({
+        question: block.slice(3, split),
+        answer: block.slice(split + 4),
+      });
     }
     return pairs;
   }

@@ -30,7 +30,7 @@ export function HighlightedText({
           class="bg-accent-blue/25 text-accent-blue rounded-[2px] px-px"
         >
           {text.slice(start, end)}
-        </mark>
+        </mark>,
       );
     }
     cursor = end;

@@ -3,7 +3,11 @@ import type { ModuleRouter } from "@/core/models/routes.ts";
 import type { SettingsTab } from "@/core/models/routes.ts";
 import { Users } from "@/core/ui/icons.tsx";
 
-const UsersSettingsPage = lazy(() => import("@/modules/users/ui/pages/UsersSettingsPage.tsx").then((m) => m.UsersSettingsPage));
+const UsersSettingsPage = lazy(() =>
+  import("@/modules/users/ui/pages/UsersSettingsPage.tsx").then(
+    (m) => m.UsersSettingsPage,
+  ),
+);
 
 /** What the users module mounts in the app; combined in app/router.tsx. */
 export const usersRouter: ModuleRouter<SettingsTab> = {

@@ -1,13 +1,18 @@
 import { useEffect, useState } from "preact/hooks";
 import type { EffectivePermissionSnapshot } from "@/modules/rbac/models/rbac.ts";
 import { usePermissionLookup } from "@/modules/rbac/hooks/usePermissionLookup.ts";
-import { EFFECTIVE_PERMISSIONS_REFRESH_MS, PERMISSIONS_CHANGED_EVENT } from "@/modules/rbac/constants/rbac.ts";
+import {
+  EFFECTIVE_PERMISSIONS_REFRESH_MS,
+  PERMISSIONS_CHANGED_EVENT,
+} from "@/modules/rbac/constants/rbac.ts";
 
 // UI decisions are hints only: owning services re-check every operation.
 // Hide actions while loading or after a failed refresh. Ignore stale responses.
 export function useEffectivePermissions(projectId?: string) {
   const lookup = usePermissionLookup();
-  const [snapshot, setSnapshot] = useState<EffectivePermissionSnapshot>({ values: {} });
+  const [snapshot, setSnapshot] = useState<EffectivePermissionSnapshot>({
+    values: {},
+  });
   useEffect(() => {
     let disposed = false;
     let sequence = 0;

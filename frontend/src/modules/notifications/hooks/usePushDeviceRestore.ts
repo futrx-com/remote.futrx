@@ -23,7 +23,9 @@ export function usePushDeviceRestore(account: string): void {
 
     const restore = () => {
       checkedAt = Date.now();
-      void pushSubscriptionService.ensureRegistered(account).catch(() => undefined);
+      void pushSubscriptionService
+        .ensureRegistered(account)
+        .catch(() => undefined);
     };
     const restoreIfStale = () => {
       if (cancelled || document.visibilityState !== "visible") return;

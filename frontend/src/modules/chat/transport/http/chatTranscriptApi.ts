@@ -4,7 +4,10 @@ import type {
   ChatEventPage,
   TranscriptContentPage,
 } from "@/modules/chat/models/chat.ts";
-import type { ChatSearchHit, ConversationSearchHit } from "@/core/models/conversationSearch.ts";
+import type {
+  ChatSearchHit,
+  ConversationSearchHit,
+} from "@/core/models/conversationSearch.ts";
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
 import type { WorkspaceSearchSelection } from "@/core/models/conversationSearch.ts";
 import { CHAT_SEARCH_PAGE_LIMIT } from "@/core/constants/api.ts";
@@ -31,7 +34,12 @@ interface ChatTranscriptPagePayload {
  */
 export async function fetchTranscript(
   id: string,
-  params: { limit?: number; before?: number; anchor?: number; newer?: number } = {}
+  params: {
+    limit?: number;
+    before?: number;
+    anchor?: number;
+    newer?: number;
+  } = {},
 ): Promise<ChatEventPage> {
   const search = new URLSearchParams();
   if (params.limit) search.set("limit", String(params.limit));
@@ -43,12 +51,14 @@ export async function fetchTranscript(
   const query = search.toString();
   const page = await requestJson<ChatTranscriptPagePayload>(
     "GET",
-    API_ROUTES.chats.transcript(id, query)
+    API_ROUTES.chats.transcript(id, query),
   );
   return transcriptPageToEventPage(page);
 }
 
-function transcriptPageToEventPage(page: ChatTranscriptPagePayload): ChatEventPage {
+function transcriptPageToEventPage(
+  page: ChatTranscriptPagePayload,
+): ChatEventPage {
   return {
     events: page.turns.flatMap((turn) => turn.events),
     nextBefore: page.nextBefore,
@@ -95,21 +105,46 @@ export function searchChats(
   after?: ChatSearchHit,
   selection?: WorkspaceSearchSelection,
 ): Promise<ChatSearchHit[]> {
-  const before = after ? `${after.t}:${after.chatId}:${after.startSeq}` : undefined;
+  const before = after
+    ? `${after.t}:${after.chatId}:${after.startSeq}`
+    : undefined;
   if (selection) {
-    return requestJson<ChatSearchHit[]>("POST", API_ROUTES.chats.searchAll(""), {
-      ...selection, query, before, limit: CHAT_SEARCH_PAGE_LIMIT,
-    });
+    return requestJson<ChatSearchHit[]>(
+      "POST",
+      API_ROUTES.chats.searchAll(""),
+      {
+        ...selection,
+        query,
+        before,
+        limit: CHAT_SEARCH_PAGE_LIMIT,
+      },
+    );
   }
-  const search = new URLSearchParams({ q: query, limit: String(CHAT_SEARCH_PAGE_LIMIT) });
+  const search = new URLSearchParams({
+    q: query,
+    limit: String(CHAT_SEARCH_PAGE_LIMIT),
+  });
   if (before) search.set("before", before);
-  return requestJson<ChatSearchHit[]>("GET", API_ROUTES.chats.searchAll(search.toString()));
+  return requestJson<ChatSearchHit[]>(
+    "GET",
+    API_ROUTES.chats.searchAll(search.toString()),
+  );
 }
 
 /** Matches newest first. Pass the last hit's `startSeq` as `before` for the
  *  next page; a short page is the last. */
-export function searchTranscript(id: string, query: string, before = 0): Promise<ConversationSearchHit[]> {
-  const search = new URLSearchParams({ q: query, limit: String(CHAT_SEARCH_PAGE_LIMIT) });
+export function searchTranscript(
+  id: string,
+  query: string,
+  before = 0,
+): Promise<ConversationSearchHit[]> {
+  const search = new URLSearchParams({
+    q: query,
+    limit: String(CHAT_SEARCH_PAGE_LIMIT),
+  });
   if (before > 0) search.set("before", String(before));
-  return requestJson<ConversationSearchHit[]>("GET", API_ROUTES.chats.search(id, search.toString()));
+  return requestJson<ConversationSearchHit[]>(
+    "GET",
+    API_ROUTES.chats.search(id, search.toString()),
+  );
 }

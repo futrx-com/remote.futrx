@@ -1,10 +1,17 @@
 import type { ComponentChildren } from "preact";
 import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
 import { fileService } from "@/core/utils/fileService.ts";
-import { internalPathOpenUrl, type WorkspaceLinkContext } from "@/modules/chat/utils/workspaceLinkService.ts";
+import {
+  internalPathOpenUrl,
+  type WorkspaceLinkContext,
+} from "@/modules/chat/utils/workspaceLinkService.ts";
 import { isChatMediaOpenUrl } from "@/core/constants/routes.ts";
 import { findImageSyntaxAt } from "@/modules/chat/utils/extractImageSyntax.ts";
-import { hasLtrText, isRtlText, splitBidiSegments } from "@/modules/chat/utils/bidi.ts";
+import {
+  hasLtrText,
+  isRtlText,
+  splitBidiSegments,
+} from "@/modules/chat/utils/bidi.ts";
 
 const urlPattern = /^https?:\/\/[^\s<]+/;
 
@@ -12,7 +19,11 @@ export interface InlineRenderContext extends WorkspaceLinkContext {
   isRtl?: boolean;
 }
 
-export function renderInline(text: string, keyPrefix: string, context: InlineRenderContext = {}): ComponentChildren[] {
+export function renderInline(
+  text: string,
+  keyPrefix: string,
+  context: InlineRenderContext = {},
+): ComponentChildren[] {
   const nodes: ComponentChildren[] = [];
   let plain = "";
   let index = 0;
@@ -23,7 +34,12 @@ export function renderInline(text: string, keyPrefix: string, context: InlineRen
     plain = "";
   };
 
-  const addWrapped = (tag: "strong" | "em" | "del", content: string, markerLength: number, end: number) => {
+  const addWrapped = (
+    tag: "strong" | "em" | "del",
+    content: string,
+    markerLength: number,
+    end: number,
+  ) => {
     flush();
     const key = `${keyPrefix}-${nodes.length}`;
     nodes.push(renderWrappedText(tag, content, key, context));
@@ -43,7 +59,7 @@ export function renderInline(text: string, keyPrefix: string, context: InlineRen
             class="bg-tint-strong text-ink-100 px-1 py-0.5 rounded text-[12.5px] font-mono break-all [overflow-wrap:anywhere]"
           >
             {text.slice(index + 1, end)}
-          </code>
+          </code>,
         );
         index = end + 1;
         continue;
@@ -112,8 +128,12 @@ export function renderInline(text: string, keyPrefix: string, context: InlineRen
                 class="text-accent-blue hover:underline break-all [overflow-wrap:anywhere]"
                 onClick={(event) => maybeOpenMediaViewer(event, href)}
               >
-                {renderInline(labelText, key, isLtr ? { ...context, isRtl: false } : context)}
-              </a>
+                {renderInline(
+                  labelText,
+                  key,
+                  isLtr ? { ...context, isRtl: false } : context,
+                )}
+              </a>,
             );
             index = hrefEnd + 1;
             continue;
@@ -137,7 +157,7 @@ export function renderInline(text: string, keyPrefix: string, context: InlineRen
           class="text-accent-blue hover:underline break-all [overflow-wrap:anywhere]"
         >
           {href}
-        </a>
+        </a>,
       );
       index += href.length;
       continue;
@@ -151,7 +171,12 @@ export function renderInline(text: string, keyPrefix: string, context: InlineRen
   return nodes;
 }
 
-function renderImage(src: string, alt: string, rawSrc: string, key: string): ComponentChildren {
+function renderImage(
+  src: string,
+  alt: string,
+  rawSrc: string,
+  key: string,
+): ComponentChildren {
   // Internal image paths (uploaded files, workspace images) get a clickable
   // button that opens the in-app viewer instead of navigating away; HTTP URLs
   // render as a plain <img> that opens in a new tab on click. The raw src is
@@ -217,7 +242,7 @@ function renderPlainText(
           style={{ unicodeBidi: "isolate" }}
         >
           {segment.text}
-        </span>
+        </span>,
       );
     } else if (segment.text) {
       nodes.push(segment.text);
@@ -233,12 +258,32 @@ function renderWrappedText(
   context: InlineRenderContext,
 ) {
   const isLtr = isLtrOnly(content);
-  const children = renderInline(content, key, isLtr ? { ...context, isRtl: false } : context);
-  const props = isLtr ? { dir: "ltr" as const, style: { unicodeBidi: "isolate" as const } } : {};
+  const children = renderInline(
+    content,
+    key,
+    isLtr ? { ...context, isRtl: false } : context,
+  );
+  const props = isLtr
+    ? { dir: "ltr" as const, style: { unicodeBidi: "isolate" as const } }
+    : {};
 
-  if (tag === "strong") return <strong key={key} {...props}>{children}</strong>;
-  if (tag === "em") return <em key={key} {...props}>{children}</em>;
-  return <del key={key} {...props}>{children}</del>;
+  if (tag === "strong")
+    return (
+      <strong key={key} {...props}>
+        {children}
+      </strong>
+    );
+  if (tag === "em")
+    return (
+      <em key={key} {...props}>
+        {children}
+      </em>
+    );
+  return (
+    <del key={key} {...props}>
+      {children}
+    </del>
+  );
 }
 
 function isLtrOnly(text: string): boolean {
@@ -270,7 +315,14 @@ function trimTrailingUrlPunctuation(url: string): string {
 // clicks (cmd/ctrl/shift/middle) keep the browser's default behavior.
 function maybeOpenMediaViewer(event: MouseEvent, href: string): void {
   if (event.defaultPrevented) return;
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
   if (!isChatMediaOpenUrl(href)) return;
   const name = mediaOpenFileName(href);
   const kind = name ? fileService.viewableMediaKind(name) : null;

@@ -17,7 +17,7 @@ interface ChatUploadCallbacks {
 export function startChatUpload(
   chatId: string,
   file: File,
-  cb: ChatUploadCallbacks
+  cb: ChatUploadCallbacks,
 ): UploadHandle {
   return startResumableUpload(file, {
     endpoint: API_ROUTES.uploads,

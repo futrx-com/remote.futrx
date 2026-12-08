@@ -6,7 +6,7 @@ import { ApiError } from "@/core/errors/apiError.ts";
 export async function requestJson<T>(
   method: HttpMethod,
   url: string,
-  body?: unknown
+  body?: unknown,
 ): Promise<T> {
   const response = await sendHttpRequest(method, url, body);
   if (response.status === API_RESPONSE_STATUS.unauthorized) {

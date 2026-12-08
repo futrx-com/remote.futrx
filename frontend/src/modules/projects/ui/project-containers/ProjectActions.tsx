@@ -26,11 +26,21 @@ export function ProjectActions({
   const lifecycleAllowed = permissions["projects.lifecycle.manage"] === true;
   const controlsAllowed = permissions["projects.controls.manage"] === true;
   const repairing = project.setupRepair?.state === "running";
-  const canStart = !repairing && (project.status === "stopped" || project.status === "missing" || project.status === "error");
-  const canStop = project.status === "running" || (project.status === "error" && project.setupFailed);
-  const canRestart = !repairing && (project.status === "running" || project.status === "error");
+  const canStart =
+    !repairing &&
+    (project.status === "stopped" ||
+      project.status === "missing" ||
+      project.status === "error");
+  const canStop =
+    project.status === "running" ||
+    (project.status === "error" && project.setupFailed);
+  const canRestart =
+    !repairing && (project.status === "running" || project.status === "error");
 
-  async function run(action: "start" | "stop" | "restart", operation: () => Promise<void>) {
+  async function run(
+    action: "start" | "stop" | "restart",
+    operation: () => Promise<void>,
+  ) {
     if (action === "restart") {
       const confirmed = await confirm({
         title: "Force-restart project",
@@ -60,12 +70,19 @@ export function ProjectActions({
         onDelete={onDelete}
       />
       {(project.setupFailed || project.setupRepair) && (
-        <div class="rounded-lg border border-accent-yellow/30 bg-accent-yellow/[0.08] px-3 py-2.5 text-[13px]" role="status">
+        <div
+          class="rounded-lg border border-accent-yellow/30 bg-accent-yellow/[0.08] px-3 py-2.5 text-[13px]"
+          role="status"
+        >
           {project.setupRepair?.state === "running"
             ? "An agent is automatically repairing this project's setup."
-            : project.setupRepair?.message || "Automatic setup repair is waiting for the update and active chats to finish."}
+            : project.setupRepair?.message ||
+              "Automatic setup repair is waiting for the update and active chats to finish."}
           {project.setupRepair?.chatId && (
-            <a class="mt-1 block text-accent-blue underline" href={`/chats/${encodeURIComponent(project.setupRepair.chatId)}`}>
+            <a
+              class="mt-1 block text-accent-blue underline"
+              href={`/chats/${encodeURIComponent(project.setupRepair.chatId)}`}
+            >
               Open repair chat
             </a>
           )}

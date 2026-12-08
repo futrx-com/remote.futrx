@@ -21,7 +21,9 @@ export function SMTPTestPanel({
         <input
           type="text"
           value={testRecipient}
-          onInput={(e) => setTestRecipient((e.currentTarget as HTMLInputElement).value)}
+          onInput={(e) =>
+            setTestRecipient((e.currentTarget as HTMLInputElement).value)
+          }
           class="w-full h-10 rounded-md bg-inset border border-line px-3 text-sm text-ink-100 focus:outline-none focus:border-accent-blue"
         />
       </label>

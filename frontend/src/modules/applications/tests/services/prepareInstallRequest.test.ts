@@ -6,7 +6,14 @@ import { prepareInstallRequest } from "@/modules/applications/services/prepareIn
 const application = {
   id: "editor",
   name: "Editor",
-  env: [{ key: "EDITOR_SETTINGS_JSON", label: "Editor settings.json", format: "json", default: "{}" }],
+  env: [
+    {
+      key: "EDITOR_SETTINGS_JSON",
+      label: "Editor settings.json",
+      format: "json",
+      default: "{}",
+    },
+  ],
 } as AppApplication;
 
 it("keeps install defaults and validates the complete JSON settings object", () => {
@@ -17,11 +24,35 @@ it("keeps install defaults and validates the complete JSON settings object", () 
     env: input.env,
     externalPort: undefined,
   });
-  assert.equal(prepareInstallRequest(application, { ...input, name: " Editor ", externalPort: "8400" }, true).name, "Editor");
-  assert.throws(() => prepareInstallRequest(application, { ...input, env: { EDITOR_SETTINGS_JSON: "[]" } }, false),
-    { message: "Editor settings.json must be a JSON object." });
-  assert.throws(() => prepareInstallRequest(application, { ...input, env: { EDITOR_SETTINGS_JSON: "{" } }, false),
-    { message: "Editor settings.json must be valid JSON." });
-  assert.throws(() => prepareInstallRequest(application, { ...input, externalPort: "0" }, true),
-    { message: "External port must be 1–65535." });
+  assert.equal(
+    prepareInstallRequest(
+      application,
+      { ...input, name: " Editor ", externalPort: "8400" },
+      true,
+    ).name,
+    "Editor",
+  );
+  assert.throws(
+    () =>
+      prepareInstallRequest(
+        application,
+        { ...input, env: { EDITOR_SETTINGS_JSON: "[]" } },
+        false,
+      ),
+    { message: "Editor settings.json must be a JSON object." },
+  );
+  assert.throws(
+    () =>
+      prepareInstallRequest(
+        application,
+        { ...input, env: { EDITOR_SETTINGS_JSON: "{" } },
+        false,
+      ),
+    { message: "Editor settings.json must be valid JSON." },
+  );
+  assert.throws(
+    () =>
+      prepareInstallRequest(application, { ...input, externalPort: "0" }, true),
+    { message: "External port must be 1–65535." },
+  );
 });

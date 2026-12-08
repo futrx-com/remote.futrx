@@ -24,14 +24,18 @@ export function PromptTextarea({
   onKeyDown?: (event: KeyboardEvent) => boolean;
 }) {
   // Touch keyboards need Return for multiline prompts; sending has its own button.
-  const touchInput = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+  const touchInput =
+    typeof window !== "undefined" &&
+    window.matchMedia("(pointer: coarse)").matches;
 
   return (
     <textarea
       ref={textareaRef}
       dir="auto"
       value={text}
-      onInput={(event) => onTextChange((event.currentTarget as HTMLTextAreaElement).value)}
+      onInput={(event) =>
+        onTextChange((event.currentTarget as HTMLTextAreaElement).value)
+      }
       onKeyDown={(event) => {
         if (onKeyDown?.(event)) return;
         if (
@@ -47,16 +51,23 @@ export function PromptTextarea({
       onPaste={(event) => onPaste(event as ClipboardEvent)}
       rows={1}
       enterkeyhint={touchInput ? "enter" : "send"}
-      aria-keyshortcuts={touchInput ? "Control+Enter Meta+Enter" : "Enter Control+Enter Meta+Enter"}
+      aria-keyshortcuts={
+        touchInput
+          ? "Control+Enter Meta+Enter"
+          : "Enter Control+Enter Meta+Enter"
+      }
       autocomplete="off"
       autocapitalize="off"
       autocorrect="off"
       spellcheck={false}
       placeholder={
-        uploading ? "Uploading..." :
-        streaming ? "Queue next prompt while the agent is working" :
-        disconnected ? "Connecting..." :
-        "Ask anything, @ to add files, / for commands"
+        uploading
+          ? "Uploading..."
+          : streaming
+            ? "Queue next prompt while the agent is working"
+            : disconnected
+              ? "Connecting..."
+              : "Ask anything, @ to add files, / for commands"
       }
       disabled={disconnected}
       class="codex-composer-textarea w-full resize-none border-0 bg-transparent px-1.5 py-1.5

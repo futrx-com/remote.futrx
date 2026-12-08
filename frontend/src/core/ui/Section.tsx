@@ -25,7 +25,9 @@ export function Section({
     return (
       <section class="rounded-md border border-line bg-tint overflow-hidden">
         <header class="px-3 py-2 border-b border-line">
-          <h3 class="text-[11.5px] font-semibold uppercase tracking-wide text-ink-300">{title}</h3>
+          <h3 class="text-[11.5px] font-semibold uppercase tracking-wide text-ink-300">
+            {title}
+          </h3>
         </header>
         <div class="p-2.5">{children}</div>
       </section>
@@ -39,11 +41,15 @@ export function Section({
       >
         {Icon && <Icon class="w-4 h-4 text-ink-300" />}
         <div class="flex-1 min-w-0">
-          <h2 class={`${description ? "text-[14.5px]" : "text-[14px]"} font-semibold text-ink-50`}>
+          <h2
+            class={`${description ? "text-[14.5px]" : "text-[14px]"} font-semibold text-ink-50`}
+          >
             {title}
           </h2>
           {description && (
-            <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">{description}</div>
+            <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
+              {description}
+            </div>
           )}
         </div>
         {loading && <Loader class="w-4 h-4 mt-2 text-ink-300 animate-spin" />}

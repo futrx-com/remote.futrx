@@ -41,29 +41,37 @@ export function DeleteProjectModal({
           <button
             type="button"
             onClick={() => void confirmationState.submit()}
-            disabled={!confirmationState.isConfirmed || confirmationState.deleting}
+            disabled={
+              !confirmationState.isConfirmed || confirmationState.deleting
+            }
             class="inline-flex items-center gap-[7px] rounded-lg border border-accent-red/40 bg-accent-red px-[15px] py-2 text-[13px] font-semibold text-ink-900 transition-colors hover:bg-accent-red/90 disabled:cursor-not-allowed disabled:border-line disabled:bg-tint-strong disabled:text-ink-400"
           >
-            {confirmationState.deleting && <Loader class="h-3.5 w-3.5 animate-spin" />}
+            {confirmationState.deleting && (
+              <Loader class="h-3.5 w-3.5 animate-spin" />
+            )}
             {confirmationState.deleting ? "Deleting…" : "Delete project"}
           </button>
         </>
       }
     >
       <div class="rounded-[10px] border border-accent-red/25 bg-accent-red/[0.07] px-3.5 py-3 text-[13px] leading-5 text-ink-200">
-        The <span class="font-mono text-ink-50">{projectName}</span> container, project settings, and associated chats will be permanently removed.
+        The <span class="font-mono text-ink-50">{projectName}</span> container,
+        project settings, and associated chats will be permanently removed.
       </div>
 
       <div class="flex flex-col gap-[7px]">
         <label for="delete-project-confirmation" class="text-xs text-ink-300">
-          Type <span class="font-mono text-ink-100">{projectName}</span> to confirm
+          Type <span class="font-mono text-ink-100">{projectName}</span> to
+          confirm
         </label>
         <input
           id="delete-project-confirmation"
           ref={confirmationState.inputRef}
           value={confirmationState.confirmation}
           onInput={(event) => {
-            confirmationState.updateConfirmation((event.target as HTMLInputElement).value);
+            confirmationState.updateConfirmation(
+              (event.target as HTMLInputElement).value,
+            );
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter") void confirmationState.submit();
@@ -78,7 +86,9 @@ export function DeleteProjectModal({
       {confirmationState.deleteError && (
         <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
           <AlertCircle class="mt-0.5 h-4 w-4 flex-none text-accent-red" />
-          <div class="break-words text-accent-red">{confirmationState.deleteError}</div>
+          <div class="break-words text-accent-red">
+            {confirmationState.deleteError}
+          </div>
         </div>
       )}
     </Modal>

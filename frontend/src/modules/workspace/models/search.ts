@@ -1,4 +1,9 @@
-import type { DateField, FacetId, FacetSelections, WorkspaceSearchSelection } from "@/core/models/conversationSearch.ts";
+import type {
+  DateField,
+  FacetId,
+  FacetSelections,
+  WorkspaceSearchSelection,
+} from "@/core/models/conversationSearch.ts";
 // Data shapes for workspace search. Id unions derive from the ordered catalogs
 // in modules/workspace/config/search.ts, which also fixes menu order and search-field tie breaks.
 
@@ -10,7 +15,6 @@ import type {
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { MatchSpan } from "@/core/models/textMatch.ts";
-
 
 // ---------------------------------------------------------------------------
 // Ordering
@@ -196,7 +200,9 @@ export interface CommandPaletteStoreActions {
   togglePalette: () => void;
 }
 
-export type WorkspaceSearchOutcome = SearchOutcome & { facetValues: FacetSelections };
+export type WorkspaceSearchOutcome = SearchOutcome & {
+  facetValues: FacetSelections;
+};
 
 export interface WorkspaceSearchRequest extends WorkspaceSearchSelection {
   query: string;

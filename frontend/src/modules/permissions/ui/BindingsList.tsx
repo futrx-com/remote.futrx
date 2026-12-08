@@ -1,9 +1,19 @@
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import type { RbacBinding, RbacBindingInput, RbacBindingTarget, RbacDefinition, RbacRole } from "@/modules/rbac/models/rbac.ts";
+import type {
+  RbacBinding,
+  RbacBindingInput,
+  RbacBindingTarget,
+  RbacDefinition,
+  RbacRole,
+} from "@/modules/rbac/models/rbac.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AddBindingForm } from "@/modules/permissions/ui/AddBindingForm.tsx";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
-import { PermissionBadge, PermissionsRow, ScopeBadge } from "@/modules/permissions/ui/PermissionsPrimitives.tsx";
+import {
+  PermissionBadge,
+  PermissionsRow,
+  ScopeBadge,
+} from "@/modules/permissions/ui/PermissionsPrimitives.tsx";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 import { Section } from "@/core/ui/Section.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
@@ -26,7 +36,8 @@ export function BindingsList({
   onRemove: (target: RbacBindingTarget) => Promise<void>;
 }) {
   const confirm = useConfirm();
-  const roleName = (id: string) => roles.find((role) => role.id === id)?.name ?? id;
+  const roleName = (id: string) =>
+    roles.find((role) => role.id === id)?.name ?? id;
 
   const remove = async (binding: RbacBinding) => {
     await confirm({
@@ -37,23 +48,36 @@ export function BindingsList({
       pendingLabel: "Unbinding…",
       tone: "danger",
       action: () =>
-        onRemove({ roleId: binding.roleId, userEmail: binding.userEmail, scope: binding.scope }),
+        onRemove({
+          roleId: binding.roleId,
+          userEmail: binding.userEmail,
+          scope: binding.scope,
+        }),
     });
   };
 
   return (
-    <Section padded
+    <Section
+      padded
       title="Role bindings"
       description="Roles bound to a user at a platform or project scope."
       loading={loading}
     >
-      <AddBindingForm roles={roles} definitions={definitions} projects={projects} onAdd={onAdd} />
+      <AddBindingForm
+        roles={roles}
+        definitions={definitions}
+        projects={projects}
+        onAdd={onAdd}
+      />
       {bindings.length === 0 ? (
         <EmptyState text={PERMISSIONS_EMPTY_COPY.bindings} compact />
       ) : (
         bindings.map((binding) => (
           <PermissionsRow key={binding.id}>
-            <span class="text-[12.5px] text-ink-50 truncate" title={binding.userEmail}>
+            <span
+              class="text-[12.5px] text-ink-50 truncate"
+              title={binding.userEmail}
+            >
               {binding.userEmail}
             </span>
             <PermissionBadge tone="highlight">

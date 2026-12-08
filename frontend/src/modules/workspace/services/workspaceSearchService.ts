@@ -49,15 +49,18 @@ const SEARCH_FIELDS: Record<SearchFieldId, SearchFieldDefinition> = {
     textOf: (chat) => chat.title || "",
   },
   project: {
-    textOf: (_chat, project) => (project ? `${project.name} ${project.slug}` : ""),
-    describeMatch: (doc) => (doc.project ? `project · ${doc.project.name}` : "project"),
+    textOf: (_chat, project) =>
+      project ? `${project.name} ${project.slug}` : "",
+    describeMatch: (doc) =>
+      doc.project ? `project · ${doc.project.name}` : "project",
   },
   path: {
     textOf: (chat) => chat.cwd || "",
     describeMatch: (doc) => (doc.chat.cwd ? `path · ${doc.chat.cwd}` : "path"),
   },
   skill: {
-    textOf: (chat) => chat.selectedSkills?.map((skill) => skill.name).join(" ") ?? "",
+    textOf: (chat) =>
+      chat.selectedSkills?.map((skill) => skill.name).join(" ") ?? "",
     describeMatch: () => "skill",
   },
   model: {
@@ -77,17 +80,20 @@ class WorkspaceSearchService {
    */
   buildIndex(
     chats: readonly ChatMeta[],
-    projects: readonly ProjectMeta[]
+    projects: readonly ProjectMeta[],
   ): ChatSearchDoc[] {
-    const projectsById = new Map(projects.map((project) => [project.id, project]));
+    const projectsById = new Map(
+      projects.map((project) => [project.id, project]),
+    );
 
     return chats.map((chat) => {
-      const project = (chat.projectId && projectsById.get(chat.projectId)) || null;
+      const project =
+        (chat.projectId && projectsById.get(chat.projectId)) || null;
       return {
         chat,
         project,
         folded: SEARCH_FIELD_IDS.map((id) =>
-          foldText(SEARCH_FIELDS[id].textOf(chat, project))
+          foldText(SEARCH_FIELDS[id].textOf(chat, project)),
         ),
         unread: (chat.lastMessageAt || 0) > (chat.lastReadAt || 0),
       };
@@ -104,11 +110,14 @@ class WorkspaceSearchService {
     query: string,
     sort: SortId,
     now: number,
-    options: SearchOptions = {}
+    options: SearchOptions = {},
   ): SearchOutcome {
     const tokens = textMatchService.tokenize(query);
     const scoring = tokens.length > 0;
-    const facets = searchFacetService.createMatcher(filters.facets, options.withCounts === true);
+    const facets = searchFacetService.createMatcher(
+      filters.facets,
+      options.withCounts === true,
+    );
     const hits: SearchHit[] = [];
 
     const range = searchFilterService.isDateActive(filters.date)
@@ -120,7 +129,10 @@ class WorkspaceSearchService {
       const doc = docs[d];
 
       if (range) {
-        const at = dateField === "createdAt" ? doc.chat.createdAt : doc.chat.lastMessageAt;
+        const at =
+          dateField === "createdAt"
+            ? doc.chat.createdAt
+            : doc.chat.lastMessageAt;
         if (!searchFilterService.inRange(at || 0, range)) continue;
       }
 
@@ -136,13 +148,16 @@ class WorkspaceSearchService {
 
       hits.push({
         doc,
-        score: (keyword?.score ?? 0) + this.#recencyBoost(doc.chat.lastMessageAt || 0, now),
+        score:
+          (keyword?.score ?? 0) +
+          this.#recencyBoost(doc.chat.lastMessageAt || 0, now),
         titleSpans: keyword?.spans ?? [],
         matchedField: keyword?.field ?? "none",
       });
     }
 
-    const effectiveSort: SortId = sort === "relevance" && !scoring ? "recent" : sort;
+    const effectiveSort: SortId =
+      sort === "relevance" && !scoring ? "recent" : sort;
     hits.sort((left, right) => this.#compareHits(left, right, effectiveSort));
 
     return {
@@ -192,7 +207,11 @@ class WorkspaceSearchService {
     }
 
     if (best < 0) return null;
-    return { score: best + (total - best) * SECONDARY_FIELD_BONUS, spans, field };
+    return {
+      score: best + (total - best) * SECONDARY_FIELD_BONUS,
+      spans,
+      field,
+    };
   }
 
   #recencyBoost(lastMessageAt: number, now: number): number {
@@ -209,7 +228,9 @@ class WorkspaceSearchService {
       case "oldest":
         return left.doc.chat.lastMessageAt - right.doc.chat.lastMessageAt;
       case "title":
-        return (left.doc.chat.title || "").localeCompare(right.doc.chat.title || "");
+        return (left.doc.chat.title || "").localeCompare(
+          right.doc.chat.title || "",
+        );
       case "relevance":
       default:
         if (right.score !== left.score) return right.score - left.score;

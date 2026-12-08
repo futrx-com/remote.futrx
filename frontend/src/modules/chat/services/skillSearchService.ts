@@ -17,7 +17,12 @@ import { textMatchService } from "@/core/services/textMatchService.ts";
  * hit still beats a typo-level command hit, the same trade-off the sidebar's
  * SEARCH_FIELD_WEIGHTS makes.
  */
-const FIELD_WEIGHTS = { command: 3, name: 2, description: 1, source: 0.5 } as const;
+const FIELD_WEIGHTS = {
+  command: 3,
+  name: 2,
+  description: 1,
+  source: 0.5,
+} as const;
 
 type SkillField = keyof typeof FIELD_WEIGHTS;
 
@@ -28,12 +33,18 @@ class SkillSearchService {
    * Prefix hits win outright so a short query like "b" lists `/build` alone
    * rather than every skill with a "b" somewhere in its description.
    */
-  filter(skills: RegisteredSkill[], query: string | null, fold = foldText): RegisteredSkill[] {
+  filter(
+    skills: RegisteredSkill[],
+    query: string | null,
+    fold = foldText,
+  ): RegisteredSkill[] {
     const raw = (query ?? "").trim();
     if (!raw) return skills;
     const tokens = textMatchService.tokenize(raw, fold);
 
-    const prefixHits = skills.filter((skill) => this.#commandStartsWith(skill, raw, tokens, fold));
+    const prefixHits = skills.filter((skill) =>
+      this.#commandStartsWith(skill, raw, tokens, fold),
+    );
     if (prefixHits.length > 0) return prefixHits;
 
     return skills
@@ -53,7 +64,12 @@ class SkillSearchService {
    * query word but the last must equal the command's word in that position and
    * the last must begin it, so "ui ux" and "ui-u" both start `ui-ux-pro-max`.
    */
-  #commandStartsWith(skill: RegisteredSkill, raw: string, tokens: string[], fold: typeof foldText): boolean {
+  #commandStartsWith(
+    skill: RegisteredSkill,
+    raw: string,
+    tokens: string[],
+    fold: typeof foldText,
+  ): boolean {
     const command = this.#commandTerm(skill);
     if (fold(command).startsWith(fold(raw))) return true;
     if (tokens.length === 0) return false;
@@ -68,10 +84,17 @@ class SkillSearchService {
   }
 
   /** The best weighted field score, or 0 when no field matches every token. */
-  #score(skill: RegisteredSkill, tokens: string[], fold: typeof foldText): number {
+  #score(
+    skill: RegisteredSkill,
+    tokens: string[],
+    fold: typeof foldText,
+  ): number {
     let best = 0;
     for (const field of Object.keys(FIELD_WEIGHTS) as SkillField[]) {
-      const hit = textMatchService.matchField(fold(this.#text(skill, field)), tokens);
+      const hit = textMatchService.matchField(
+        fold(this.#text(skill, field)),
+        tokens,
+      );
       if (hit) best = Math.max(best, hit.score * FIELD_WEIGHTS[field]);
     }
     return best;

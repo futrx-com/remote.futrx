@@ -8,7 +8,10 @@ import type {
 
 export interface TwoFactorSettingsActions {
   beginTwoFactorEnrollment: () => Promise<TwoFactorEnrollment>;
-  confirmTwoFactorEnrollment: (enrollmentToken: string, code: string) => Promise<string[]>;
+  confirmTwoFactorEnrollment: (
+    enrollmentToken: string,
+    code: string,
+  ) => Promise<string[]>;
   disableTwoFactor: (code: string) => Promise<void>;
   regenerateRecoveryCodes: (code: string) => Promise<string[]>;
 }
@@ -23,7 +26,9 @@ export interface SecuritySettingsController extends TwoFactorSettingsActions {
   acknowledgeAlert: () => Promise<void>;
 }
 
-export function useSecuritySettings(enabled: boolean): SecuritySettingsController {
+export function useSecuritySettings(
+  enabled: boolean,
+): SecuritySettingsController {
   const [settings, setSettings] = useState<SecuritySettings | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,16 +51,19 @@ export function useSecuritySettings(enabled: boolean): SecuritySettingsControlle
 
   const beginTwoFactorEnrollment = useCallback(
     () => securityService.beginTwoFactorEnrollment(),
-    []
+    [],
   );
 
   const confirmTwoFactorEnrollment = useCallback(
     async (enrollmentToken: string, code: string) => {
-      const recoveryCodes = await securityService.confirmTwoFactorEnrollment(enrollmentToken, code);
+      const recoveryCodes = await securityService.confirmTwoFactorEnrollment(
+        enrollmentToken,
+        code,
+      );
       await refresh();
       return recoveryCodes;
     },
-    [refresh]
+    [refresh],
   );
 
   const disableTwoFactor = useCallback(
@@ -63,7 +71,7 @@ export function useSecuritySettings(enabled: boolean): SecuritySettingsControlle
       await securityService.disableTwoFactor(code);
       await refresh();
     },
-    [refresh]
+    [refresh],
   );
 
   const regenerateRecoveryCodes = useCallback(
@@ -72,31 +80,37 @@ export function useSecuritySettings(enabled: boolean): SecuritySettingsControlle
       await refresh();
       return recoveryCodes;
     },
-    [refresh]
+    [refresh],
   );
 
-  const updatePreferences = useCallback(async (input: SecurityPreferencesInput) => {
-    setSettings(await securityService.updatePreferences(input));
-  }, []);
+  const updatePreferences = useCallback(
+    async (input: SecurityPreferencesInput) => {
+      setSettings(await securityService.updatePreferences(input));
+    },
+    [],
+  );
 
   const setSingleSessionEnabled = useCallback(
     (enabled: boolean) => updatePreferences({ singleSessionEnabled: enabled }),
-    [updatePreferences]
+    [updatePreferences],
   );
 
   const setHistoryEnabled = useCallback(
     (enabled: boolean) => updatePreferences({ historyEnabled: enabled }),
-    [updatePreferences]
+    [updatePreferences],
   );
 
   const setRecoveryCodeAlertEnabled = useCallback(
-    (enabled: boolean) => updatePreferences({ recoveryCodeAlertEnabled: enabled }),
-    [updatePreferences]
+    (enabled: boolean) =>
+      updatePreferences({ recoveryCodeAlertEnabled: enabled }),
+    [updatePreferences],
   );
 
   const acknowledgeAlert = useCallback(async () => {
     await securityService.acknowledgeAlert();
-    setSettings((current) => (current ? { ...current, securityAlert: undefined } : current));
+    setSettings((current) =>
+      current ? { ...current, securityAlert: undefined } : current,
+    );
   }, []);
 
   return {

@@ -22,20 +22,20 @@ export const projectContainerApi = {
   fetchContainerInfo: (id: string) =>
     requestJson<ProjectContainerInfoPayload>(
       "GET",
-      API_ROUTES.projects.container(id)
+      API_ROUTES.projects.container(id),
     ).then(normalizeProjectContainerInfo),
 
   setContainerLimits: (id: string, limits: ContainerLimits) =>
     requestJson<ProjectContainerInfoPayload>(
       "PUT",
       API_ROUTES.projects.limits(id),
-      limits
+      limits,
     ).then(normalizeProjectContainerInfo),
 
   repairNetwork: (id: string) =>
     requestJson<ProjectContainerInfoPayload>(
       "POST",
       API_ROUTES.projects.repairNetwork(id),
-      {}
+      {},
     ).then(normalizeProjectContainerInfo),
 };

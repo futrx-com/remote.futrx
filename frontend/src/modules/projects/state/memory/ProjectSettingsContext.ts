@@ -14,4 +14,5 @@ export interface ProjectSettingsContextValue {
   deleteProject: () => Promise<void>;
 }
 
-export const ProjectSettingsContext = createContext<ProjectSettingsContextValue | null>(null);
+export const ProjectSettingsContext =
+  createContext<ProjectSettingsContextValue | null>(null);

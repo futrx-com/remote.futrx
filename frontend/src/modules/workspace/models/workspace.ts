@@ -1,4 +1,8 @@
-import type { ProjectSettingsTab, SettingsTab, WorkspaceView } from "@/core/models/routes.ts";
+import type {
+  ProjectSettingsTab,
+  SettingsTab,
+  WorkspaceView,
+} from "@/core/models/routes.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 

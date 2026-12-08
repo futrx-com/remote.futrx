@@ -8,7 +8,10 @@ import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSear
 import { useProjectDragReorder } from "@/modules/workspace/hooks/useProjectDragReorder.ts";
 import { ChatRow } from "@/modules/workspace/ui/sidebar/ChatRow.tsx";
 import { ProjectGroup } from "@/modules/workspace/ui/sidebar/ProjectGroup.tsx";
-import { SidebarEmptyState, SidebarNoMatches } from "@/modules/workspace/ui/sidebar/SidebarEmptyState.tsx";
+import {
+  SidebarEmptyState,
+  SidebarNoMatches,
+} from "@/modules/workspace/ui/sidebar/SidebarEmptyState.tsx";
 import { SidebarSkeleton } from "@/modules/workspace/ui/sidebar/SidebarSkeleton.tsx";
 import { SearchBar } from "@/modules/workspace/ui/search/SearchBar.tsx";
 import { SearchResultRow } from "@/modules/workspace/ui/search/SearchResultRow.tsx";
@@ -17,7 +20,14 @@ import { AccountFooter } from "@/modules/workspace/ui/sidebar/AccountFooter.tsx"
 import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
 import { Skeleton } from "@/core/ui/Skeleton.tsx";
 import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
-import { ChevronLeft, ChevronRight, Plus, Search, Settings, X } from "@/core/ui/icons.tsx";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Search,
+  Settings,
+  X,
+} from "@/core/ui/icons.tsx";
 
 // Sidebar chrome is deliberately unpainted until you touch it: the list is the
 // only thing meant to carry visual weight.
@@ -86,7 +96,8 @@ export function Sidebar({
   onOpenUpdates: () => void;
   onSignOut: () => void;
 }) {
-  const canCreateProject = useEffectivePermissions()["projects.project.create"] === true;
+  const canCreateProject =
+    useEffectivePermissions()["projects.project.create"] === true;
   const sidebarWidth = sidebarCollapsed ? "md:w-[64px]" : "md:w-[300px]";
   const expandedOnly = sidebarCollapsed ? "md:hidden" : "";
   const searching = search.isSearching;
@@ -114,9 +125,15 @@ export function Sidebar({
                 bg-surface flex flex-col shadow-modal md:shadow-none
                 transition-[width,transform] duration-200 ease-out`}
       >
-        <header class={`px-2.5 pt-2.5 pb-2 ${sidebarCollapsed ? "md:px-2" : ""}`}>
-          <div class={`flex items-center gap-1 min-h-9 ${sidebarCollapsed ? "md:justify-center" : "mb-3"}`}>
-            <div class={`flex flex-1 min-w-0 items-center gap-2 pl-1 ${expandedOnly}`}>
+        <header
+          class={`px-2.5 pt-2.5 pb-2 ${sidebarCollapsed ? "md:px-2" : ""}`}
+        >
+          <div
+            class={`flex items-center gap-1 min-h-9 ${sidebarCollapsed ? "md:justify-center" : "mb-3"}`}
+          >
+            <div
+              class={`flex flex-1 min-w-0 items-center gap-2 pl-1 ${expandedOnly}`}
+            >
               <img
                 src="/icon-192.png"
                 alt=""
@@ -130,23 +147,31 @@ export function Sidebar({
             <div class={`flex items-center gap-1 ${expandedOnly}`}>
               <ExtensionSlot name={EXTENSION_SLOTS.sidebarHeaderActions} />
             </div>
-            {canCreateProject && (<button
-              type="button"
-              onClick={onNewProject}
-              class={`${ghostIconClass} ${expandedOnly}`}
-              aria-label="New project"
-              title="New project"
-            >
-              <Plus class="w-4 h-4" />
-            </button>)}
+            {canCreateProject && (
+              <button
+                type="button"
+                onClick={onNewProject}
+                class={`${ghostIconClass} ${expandedOnly}`}
+                aria-label="New project"
+                title="New project"
+              >
+                <Plus class="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onToggleSidebar}
               class={`hidden md:grid ${ghostIconClass}`}
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={
+                sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+              }
               title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
-              {sidebarCollapsed ? <ChevronRight class="w-4 h-4" /> : <ChevronLeft class="w-4 h-4" />}
+              {sidebarCollapsed ? (
+                <ChevronRight class="w-4 h-4" />
+              ) : (
+                <ChevronLeft class="w-4 h-4" />
+              )}
             </button>
             <button
               type="button"
@@ -166,15 +191,17 @@ export function Sidebar({
 
         {sidebarCollapsed && (
           <div class="hidden md:flex flex-col items-center gap-1 px-2 pb-2">
-            {canCreateProject && (<button
-              type="button"
-              onClick={onNewProject}
-              class={ghostIconClass}
-              aria-label="New project"
-              title="New project"
-            >
-              <Plus class="w-4 h-4" />
-            </button>)}
+            {canCreateProject && (
+              <button
+                type="button"
+                onClick={onNewProject}
+                class={ghostIconClass}
+                aria-label="New project"
+                title="New project"
+              >
+                <Plus class="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenPalette}
@@ -198,7 +225,9 @@ export function Sidebar({
           </div>
         )}
 
-        <div class={`flex items-baseline justify-between gap-2 px-4 pb-3 pt-3.5 ${expandedOnly}`}>
+        <div
+          class={`flex items-baseline justify-between gap-2 px-4 pb-3 pt-3.5 ${expandedOnly}`}
+        >
           <span class="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ink-400">
             {searching ? "Results" : "Projects"}
           </span>
@@ -224,7 +253,9 @@ export function Sidebar({
           )}
         </div>
 
-        <div class={`flex-1 min-h-0 overflow-y-auto touch-scroll scrollbar-thin px-2 pb-3 space-y-0.5 ${expandedOnly}`}>
+        <div
+          class={`flex-1 min-h-0 overflow-y-auto touch-scroll scrollbar-thin px-2 pb-3 space-y-0.5 ${expandedOnly}`}
+        >
           {loading && <SidebarSkeleton />}
 
           {/* "No projects yet" is a claim about the account, so it waits for
@@ -233,11 +264,22 @@ export function Sidebar({
             <SidebarEmptyState onNewProject={onNewProject} />
           )}
 
-          {searching && search.loading && <p role="status" class="px-2 py-2 text-xs text-ink-400">Searching chats…</p>}
-          {searching && search.error && <p role="alert" class="px-2 py-2 text-xs text-accent-red">{search.error}</p>}
-          {searching && !search.loading && !search.error && results.length === 0 && !messageSearch.loading && messageSearch.hits.length === 0 && (
-            <SidebarNoMatches />
+          {searching && search.loading && (
+            <p role="status" class="px-2 py-2 text-xs text-ink-400">
+              Searching chats…
+            </p>
           )}
+          {searching && search.error && (
+            <p role="alert" class="px-2 py-2 text-xs text-accent-red">
+              {search.error}
+            </p>
+          )}
+          {searching &&
+            !search.loading &&
+            !search.error &&
+            results.length === 0 &&
+            !messageSearch.loading &&
+            messageSearch.hits.length === 0 && <SidebarNoMatches />}
 
           {searching &&
             results.map((hit) => (
@@ -258,27 +300,28 @@ export function Sidebar({
             />
           )}
 
-          {!searching && model.visibleProjects.map((node) => (
-            <ProjectGroup
-              key={node.project.id}
-              project={node.project}
-              chats={node.chats}
-              activeChatId={activeChatId}
-              collapsed={collapsed[node.project.id] === true}
-              onToggle={() => onToggleProject(node.project.id)}
-              onNewChat={() => onNewChatInProject(node.project.id)}
-              onOpenContainer={() => onOpenProjectContainers(node.project.id)}
-              onSelectChat={onSelectChat}
-              onDeleteChat={onDeleteChat}
-              onToggleChatUnread={onToggleChatUnread}
-              onForkChat={onForkChat}
-              onRenameChat={onRenameChat}
-              draggable={canReorderProjects}
-              dragging={drag.isDragging(node.project.id)}
-              dropPosition={drag.dropPositionOf(node.project.id)}
-              {...drag.handlersFor(node.project.id)}
-            />
-          ))}
+          {!searching &&
+            model.visibleProjects.map((node) => (
+              <ProjectGroup
+                key={node.project.id}
+                project={node.project}
+                chats={node.chats}
+                activeChatId={activeChatId}
+                collapsed={collapsed[node.project.id] === true}
+                onToggle={() => onToggleProject(node.project.id)}
+                onNewChat={() => onNewChatInProject(node.project.id)}
+                onOpenContainer={() => onOpenProjectContainers(node.project.id)}
+                onSelectChat={onSelectChat}
+                onDeleteChat={onDeleteChat}
+                onToggleChatUnread={onToggleChatUnread}
+                onForkChat={onForkChat}
+                onRenameChat={onRenameChat}
+                draggable={canReorderProjects}
+                dragging={drag.isDragging(node.project.id)}
+                dropPosition={drag.dropPositionOf(node.project.id)}
+                {...drag.handlersFor(node.project.id)}
+              />
+            ))}
 
           {!searching && model.visibleLooseChats.length > 0 && (
             <div class="pt-2">
@@ -304,7 +347,11 @@ export function Sidebar({
         </div>
 
         {account?.authenticated && updateTag && (
-          <UpdateNotice tag={updateTag} collapsed={sidebarCollapsed} onOpen={onOpenUpdates} />
+          <UpdateNotice
+            tag={updateTag}
+            collapsed={sidebarCollapsed}
+            onOpen={onOpenUpdates}
+          />
         )}
 
         {account?.authenticated && (

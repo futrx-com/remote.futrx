@@ -1,7 +1,11 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "vitest";
 
-import { SAFE_AREA_EDGES, safeAreaInset, safeAreaStyle } from "@/core/utils/safeAreaInsets.ts";
+import {
+  SAFE_AREA_EDGES,
+  safeAreaInset,
+  safeAreaStyle,
+} from "@/core/utils/safeAreaInsets.ts";
 
 describe("safeAreaInset", () => {
   it("resolves each edge to its env() inset with a zero fallback", () => {

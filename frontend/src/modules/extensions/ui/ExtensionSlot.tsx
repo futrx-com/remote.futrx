@@ -36,7 +36,16 @@ export function ExtensionSlot({
     tooltipPlacement,
   });
   const context = useMemo<ExtensionSlotContext>(
-    () => ({ slot: name, scope, instance, projectId, projectName, chatId, cwd, tooltipPlacement }),
+    () => ({
+      slot: name,
+      scope,
+      instance,
+      projectId,
+      projectName,
+      chatId,
+      cwd,
+      tooltipPlacement,
+    }),
     [name, contextKey],
   );
   const contributions = useExtensionContributions(name, context);

@@ -38,7 +38,8 @@ export function DeleteRoleModal({
   };
 
   return (
-    <Modal open
+    <Modal
+      open
       titleId="delete-role-title"
       title="Delete role"
       subtitle="This action cannot be undone."
@@ -67,7 +68,8 @@ export function DeleteRoleModal({
       }
     >
       <div class="rounded-[10px] border border-accent-red/25 bg-accent-red/[0.07] px-3.5 py-3 text-[13px] leading-5 text-ink-200">
-        Role <span class="font-mono text-ink-50">{role.name}</span> will be deleted.
+        Role <span class="font-mono text-ink-50">{role.name}</span> will be
+        deleted.
       </div>
       {showUnbind && (
         <label class="flex items-start gap-2 text-[13px] text-ink-200">

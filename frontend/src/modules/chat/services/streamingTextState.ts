@@ -30,10 +30,14 @@ export function advanceStreamingTextState(
       hydrated: input.hydrated ?? false,
     };
   }
-  if (previous.hydrated || input.hydrated) return { ...previous, hydrated: true };
+  if (previous.hydrated || input.hydrated)
+    return { ...previous, hydrated: true };
 
   let active = previous.active;
-  if (!input.streaming || (!previous.requested && input.text === previous.text)) {
+  if (
+    !input.streaming ||
+    (!previous.requested && input.text === previous.text)
+  ) {
     active = false;
   } else if (input.text !== previous.text) {
     active = true;

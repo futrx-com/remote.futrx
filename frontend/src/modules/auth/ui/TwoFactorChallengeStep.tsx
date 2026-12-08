@@ -24,7 +24,8 @@ export function TwoFactorChallengeStep({
         <div>
           <div class="text-xl font-semibold">Two-factor authentication</div>
           <div class="text-xs text-ink-300 mt-1.5 leading-relaxed">
-            Enter the 6-digit code from your authenticator app, or one of your recovery codes.
+            Enter the 6-digit code from your authenticator app, or one of your
+            recovery codes.
           </div>
         </div>
       </div>
@@ -38,7 +39,9 @@ export function TwoFactorChallengeStep({
             autocomplete="one-time-code"
             autoFocus
             value={code}
-            onInput={(event) => onCodeChange((event.currentTarget as HTMLInputElement).value)}
+            onInput={(event) =>
+              onCodeChange((event.currentTarget as HTMLInputElement).value)
+            }
             class="w-full h-11 rounded-md bg-surface border border-line px-3 text-sm text-ink-100 tracking-widest focus:outline-none focus:border-accent-blue"
           />
         </label>

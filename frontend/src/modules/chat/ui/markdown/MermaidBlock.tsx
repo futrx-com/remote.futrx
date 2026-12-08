@@ -20,25 +20,29 @@ let mermaidPromise: Promise<MermaidAPI> | null = null;
 
 async function loadMermaid(): Promise<MermaidAPI> {
   if (!mermaidPromise) {
-    mermaidPromise = import("mermaid").then((mod) => {
-      // The mermaid package exports the default instance on the module
-      // namespace; the dynamic-import envelope handles chunk splitting.
-      const mermaid = (mod as unknown as { default: MermaidAPI }).default ?? (mod as unknown as MermaidAPI);
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: "strict",
-        theme: "dark",
-        fontFamily:
-          'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Arabic", sans-serif',
-        flowchart: { useMaxWidth: true, htmlLabels: true, curve: "basis" },
-        sequence: { useMaxWidth: true, showSequenceNumbers: false },
+    mermaidPromise = import("mermaid")
+      .then((mod) => {
+        // The mermaid package exports the default instance on the module
+        // namespace; the dynamic-import envelope handles chunk splitting.
+        const mermaid =
+          (mod as unknown as { default: MermaidAPI }).default ??
+          (mod as unknown as MermaidAPI);
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: "strict",
+          theme: "dark",
+          fontFamily:
+            'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Arabic", sans-serif',
+          flowchart: { useMaxWidth: true, htmlLabels: true, curve: "basis" },
+          sequence: { useMaxWidth: true, showSequenceNumbers: false },
+        });
+        return mermaid;
+      })
+      .catch((err) => {
+        // On import failure, clear the cache so a later render can retry.
+        mermaidPromise = null;
+        throw err;
       });
-      return mermaid;
-    }).catch((err) => {
-      // On import failure, clear the cache so a later render can retry.
-      mermaidPromise = null;
-      throw err;
-    });
   }
   return mermaidPromise;
 }
@@ -138,7 +142,12 @@ export function MermaidBlock({
   }
 
   if (outcome.status === "error") {
-    return <MermaidFallback source={source} error={outcome.error ?? "Unknown error"} />;
+    return (
+      <MermaidFallback
+        source={source}
+        error={outcome.error ?? "Unknown error"}
+      />
+    );
   }
 
   return (
@@ -147,7 +156,9 @@ export function MermaidBlock({
       class="my-3 flex h-32 items-center justify-center rounded-lg border border-line border-dashed bg-tint text-[12.5px] text-ink-300"
       data-testid="mermaid-block-pending"
     >
-      {outcome.status === "loading" ? "Rendering diagram…" : "Diagram will render when visible"}
+      {outcome.status === "loading"
+        ? "Rendering diagram…"
+        : "Diagram will render when visible"}
     </div>
   );
 }
@@ -158,9 +169,13 @@ function MermaidFallback({ source, error }: { source: string; error: string }) {
   return (
     <div class="my-3 rounded-lg border border-accent-red/35 overflow-hidden">
       <div class="flex items-center gap-1.5 bg-accent-red/15 px-3 py-1.5 text-[11.5px] text-accent-red">
-        <AlertTriangle class="h-3.5 w-3.5" /> Diagram failed to render ({error}).
+        <AlertTriangle class="h-3.5 w-3.5" /> Diagram failed to render ({error}
+        ).
       </div>
-      <pre dir="ltr" class="md-code overflow-x-auto touch-scroll-x p-3 text-[12.5px] leading-relaxed font-mono text-left bg-surface/70">
+      <pre
+        dir="ltr"
+        class="md-code overflow-x-auto touch-scroll-x p-3 text-[12.5px] leading-relaxed font-mono text-left bg-surface/70"
+      >
         <code dir="ltr">{source}</code>
       </pre>
     </div>

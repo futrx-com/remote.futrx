@@ -3,7 +3,15 @@ import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/constants/chat.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { relativeTimeService } from "@/modules/workspace/utils/relativeTimeService.ts";
 import { shortcutService } from "@/core/utils/shortcutService.ts";
-import { Edit, Eye, EyeOff, GitFork, Loader, MessageSquare, X } from "@/core/ui/icons.tsx";
+import {
+  Edit,
+  Eye,
+  EyeOff,
+  GitFork,
+  Loader,
+  MessageSquare,
+  X,
+} from "@/core/ui/icons.tsx";
 
 const rowActionClass =
   "w-7 grid place-items-center rounded-control text-ink-400 transition-colors " +
@@ -86,7 +94,9 @@ export function ChatRow({
             value={draft}
             maxLength={CHAT_TITLE_MAX_LENGTH}
             aria-label="Chat name"
-            onInput={(event) => setDraft((event.currentTarget as HTMLInputElement).value)}
+            onInput={(event) =>
+              setDraft((event.currentTarget as HTMLInputElement).value)
+            }
             onKeyDown={onEditKeyDown}
             onBlur={() => finishEditing(true)}
             class="h-6 min-w-0 flex-1 rounded-control border border-accent-blue/60 bg-inset px-1.5
@@ -103,9 +113,14 @@ export function ChatRow({
             {chat.running ? (
               <Loader class="h-3.5 w-3.5 animate-spin text-accent-blue" />
             ) : unread ? (
-              <span class="h-2 w-2 rounded-full bg-accent-green" title="Unread" />
+              <span
+                class="h-2 w-2 rounded-full bg-accent-green"
+                title="Unread"
+              />
             ) : (
-              <MessageSquare class={`h-3.5 w-3.5 ${active ? "text-ink-100" : "text-ink-400"}`} />
+              <MessageSquare
+                class={`h-3.5 w-3.5 ${active ? "text-ink-100" : "text-ink-400"}`}
+              />
             )}
           </span>
           <span
@@ -138,10 +153,18 @@ export function ChatRow({
               type="button"
               onClick={onToggleUnread}
               class={rowActionClass}
-              aria-label={rawUnread ? `Mark ${chat.title || "chat"} read` : `Mark ${chat.title || "chat"} unread`}
+              aria-label={
+                rawUnread
+                  ? `Mark ${chat.title || "chat"} read`
+                  : `Mark ${chat.title || "chat"} unread`
+              }
               title={rawUnread ? "Mark read" : "Mark unread"}
             >
-              {rawUnread ? <Eye class="h-3.5 w-3.5" /> : <EyeOff class="h-3.5 w-3.5" />}
+              {rawUnread ? (
+                <Eye class="h-3.5 w-3.5" />
+              ) : (
+                <EyeOff class="h-3.5 w-3.5" />
+              )}
             </button>
             <button
               type="button"

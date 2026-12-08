@@ -136,4 +136,7 @@ Before submitting frontend changes, run `npm test` and `npm run build` from
 `frontend/`. The build checks TypeScript and writes the production files to
 `backend/public`.
 
+Run `npm run format` from `frontend/` to apply Prettier. GitHub Actions runs
+`npm run format:check` and fails if any frontend file needs formatting.
+
 See the [frontend contributor guide](frontend/src/README.md) for the source layout.

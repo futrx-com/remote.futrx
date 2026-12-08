@@ -1,4 +1,9 @@
-import { fetchAuthSession as transportFetchAuthSession, googleOAuthApi, localAuthApi, twoFactorApi } from "@/modules/auth/transport/http/authApi.ts";
+import {
+  fetchAuthSession as transportFetchAuthSession,
+  googleOAuthApi,
+  localAuthApi,
+  twoFactorApi,
+} from "@/modules/auth/transport/http/authApi.ts";
 
 // The backend operations hooks may use. Hooks call this service, never the
 // transport directly; business rules for these calls belong here.
@@ -17,4 +22,5 @@ export const googleOAuthService = {
   save: googleOAuthApi.save.bind(googleOAuthApi),
 };
 
-export const fetchAuthSession: typeof transportFetchAuthSession = (...args) => transportFetchAuthSession(...args);
+export const fetchAuthSession: typeof transportFetchAuthSession = (...args) =>
+  transportFetchAuthSession(...args);

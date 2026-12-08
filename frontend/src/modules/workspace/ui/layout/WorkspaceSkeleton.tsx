@@ -1,6 +1,13 @@
 import { useSidebarCollapsedPreference } from "@/modules/workspace/hooks/useSidebarCollapsedPreference.ts";
 import { ChatSkeleton } from "@/modules/chat/ui/ChatSkeleton.tsx";
-import { ChevronLeft, ChevronRight, LogOut, Plus, Search, Settings } from "@/core/ui/icons.tsx";
+import {
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  Plus,
+  Search,
+  Settings,
+} from "@/core/ui/icons.tsx";
 import { Skeleton } from "@/core/ui/Skeleton.tsx";
 import { SidebarSkeleton } from "@/modules/workspace/ui/sidebar/SidebarSkeleton.tsx";
 import { AppShell } from "@/core/ui/AppShell.tsx";
@@ -28,8 +35,12 @@ export function WorkspaceSkeleton() {
                   ${collapsed ? "md:w-[64px]" : "md:w-[300px]"}`}
         >
           <header class={`px-2.5 pt-2.5 pb-2 ${collapsed ? "md:px-2" : ""}`}>
-            <div class={`flex items-center gap-1 min-h-9 ${collapsed ? "md:justify-center" : "mb-3"}`}>
-              <div class={`flex flex-1 min-w-0 items-center gap-2 pl-1 ${collapsed ? "hidden" : ""}`}>
+            <div
+              class={`flex items-center gap-1 min-h-9 ${collapsed ? "md:justify-center" : "mb-3"}`}
+            >
+              <div
+                class={`flex flex-1 min-w-0 items-center gap-2 pl-1 ${collapsed ? "hidden" : ""}`}
+              >
                 <img
                   src="/icon-192.png"
                   alt=""
@@ -46,8 +57,15 @@ export function WorkspaceSkeleton() {
               >
                 <Plus class="h-4 w-4" />
               </span>
-              <span class="grid h-8 w-8 flex-none place-items-center text-ink-500" aria-hidden="true">
-                {collapsed ? <ChevronRight class="h-4 w-4" /> : <ChevronLeft class="h-4 w-4" />}
+              <span
+                class="grid h-8 w-8 flex-none place-items-center text-ink-500"
+                aria-hidden="true"
+              >
+                {collapsed ? (
+                  <ChevronRight class="h-4 w-4" />
+                ) : (
+                  <ChevronLeft class="h-4 w-4" />
+                )}
               </span>
             </div>
 
@@ -79,10 +97,16 @@ export function WorkspaceSkeleton() {
                 <Skeleton class="h-7 w-7 flex-none rounded-full" />
                 <Skeleton class="h-2.5 w-[52%]" />
                 <div class="flex-1" />
-                <span class="grid h-8 w-8 flex-none place-items-center text-ink-500" aria-hidden="true">
+                <span
+                  class="grid h-8 w-8 flex-none place-items-center text-ink-500"
+                  aria-hidden="true"
+                >
                   <Settings class="h-4 w-4" />
                 </span>
-                <span class="grid h-8 w-8 flex-none place-items-center text-ink-500" aria-hidden="true">
+                <span
+                  class="grid h-8 w-8 flex-none place-items-center text-ink-500"
+                  aria-hidden="true"
+                >
                   <LogOut class="h-4 w-4" />
                 </span>
               </footer>

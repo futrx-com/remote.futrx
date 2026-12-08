@@ -1,5 +1,8 @@
 import type { ComponentChildren } from "preact";
-import { ConfirmContext, useConfirmController } from "@/core/state/memory/ConfirmContext.ts";
+import {
+  ConfirmContext,
+  useConfirmController,
+} from "@/core/state/memory/ConfirmContext.ts";
 import { ConfirmDialog } from "@/core/ui/ConfirmDialog.tsx";
 
 /**
@@ -7,7 +10,8 @@ import { ConfirmDialog } from "@/core/ui/ConfirmDialog.tsx";
  * meet here, in `state/`, so `ConfirmContext` never imports the dialog.
  */
 export function ConfirmProvider({ children }: { children: ComponentChildren }) {
-  const { confirm, options, pending, error, cancel, accept } = useConfirmController();
+  const { confirm, options, pending, error, cancel, accept } =
+    useConfirmController();
 
   return (
     <ConfirmContext.Provider value={confirm}>

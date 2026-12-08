@@ -16,7 +16,8 @@ export function useAdminSetupPolling(
       } catch {
         // A transient request failure should not stop setup discovery.
       } finally {
-        if (!cancelled) timer = window.setTimeout(poll, ADMIN_SETUP_POLL_INTERVAL_MS);
+        if (!cancelled)
+          timer = window.setTimeout(poll, ADMIN_SETUP_POLL_INTERVAL_MS);
       }
     };
 

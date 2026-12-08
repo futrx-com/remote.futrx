@@ -24,7 +24,11 @@ class RecoveryCodeFileService {
     "Generating new codes invalidates every code listed here.",
   ];
 
-  build(codes: string[], format: RecoveryCodeFileFormat, generatedAt: Date): RecoveryCodeFile {
+  build(
+    codes: string[],
+    format: RecoveryCodeFileFormat,
+    generatedAt: Date,
+  ): RecoveryCodeFile {
     return format === "pdf"
       ? {
           filename: this.filename("pdf", generatedAt),
@@ -49,7 +53,9 @@ class RecoveryCodeFileService {
       `${this.productName} - ${this.heading}`,
       `Generated ${this.isoDate(generatedAt)}`,
       "",
-      ...codes.map((code, index) => `${String(index + 1).padStart(2, " ")}. ${code}`),
+      ...codes.map(
+        (code, index) => `${String(index + 1).padStart(2, " ")}. ${code}`,
+      ),
       "",
       ...this.notes,
       "",
@@ -75,8 +81,20 @@ class RecoveryCodeFileService {
    *  columns of a monospaced face, then the notes. */
   private pdfLines(codes: string[], generatedAt: Date): PdfLine[] {
     const lines: PdfLine[] = [
-      { text: `${this.productName} - ${this.heading}`, x: 56, y: 780, font: "F1", size: 16 },
-      { text: `Generated ${this.isoDate(generatedAt)}`, x: 56, y: 758, font: "F1", size: 10 },
+      {
+        text: `${this.productName} - ${this.heading}`,
+        x: 56,
+        y: 780,
+        font: "F1",
+        size: 16,
+      },
+      {
+        text: `Generated ${this.isoDate(generatedAt)}`,
+        x: 56,
+        y: 758,
+        font: "F1",
+        size: 10,
+      },
     ];
     const rows = Math.ceil(codes.length / 2);
     codes.forEach((code, index) => {
@@ -101,7 +119,7 @@ class RecoveryCodeFileService {
       .map(
         (line) =>
           `BT /${line.font} ${line.size} Tf 1 0 0 1 ${line.x} ${line.y} Tm ` +
-          `(${this.escapePdfText(line.text)}) Tj ET`
+          `(${this.escapePdfText(line.text)}) Tj ET`,
       )
       .join("\n");
   }
@@ -121,7 +139,9 @@ class RecoveryCodeFileService {
       "xref",
       `0 ${objects.length + 1}`,
       "0000000000 65535 f ",
-      ...offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n `),
+      ...offsets.map(
+        (offset) => `${String(offset).padStart(10, "0")} 00000 n `,
+      ),
     ].join("\n");
     const trailer =
       `\ntrailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n` +

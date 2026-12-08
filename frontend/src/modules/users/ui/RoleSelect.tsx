@@ -1,5 +1,9 @@
 import type { RbacRole } from "@/modules/rbac/models/rbac.ts";
-import { ADMIN_ROLE_ID, MEMBER_ROLE_ID, USER_ROLES } from "@/modules/users/constants/user-roles.ts";
+import {
+  ADMIN_ROLE_ID,
+  MEMBER_ROLE_ID,
+  USER_ROLES,
+} from "@/modules/users/constants/user-roles.ts";
 import {
   decodeRoleChoice,
   encodeRoleChoice,
@@ -28,7 +32,7 @@ export function RoleSelect({
 }) {
   const hasMemberRole = customRoles.some((role) => role.id === MEMBER_ROLE_ID);
   const selectableRoles = customRoles.filter(
-    (role) => role.id !== ADMIN_ROLE_ID && role.id !== MEMBER_ROLE_ID
+    (role) => role.id !== ADMIN_ROLE_ID && role.id !== MEMBER_ROLE_ID,
   );
   return (
     <select
@@ -48,7 +52,9 @@ export function RoleSelect({
       )}
       <optgroup label="Base roles">
         {hasMemberRole && (
-          <option value={encodeRoleChoice({ kind: "base", role: "" })}>member</option>
+          <option value={encodeRoleChoice({ kind: "base", role: "" })}>
+            member
+          </option>
         )}
         {USER_ROLES.map((role) => (
           <option key={role} value={encodeRoleChoice({ kind: "base", role })}>

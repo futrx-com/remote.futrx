@@ -20,12 +20,16 @@ export function usePlanQuota(): PlanQuotaState {
   const [loading, setLoading] = useState(true);
   const [nowMs, setNowMs] = useState(Date.now);
 
-  useEffect(() => startPlanQuotaUpdates({
-    load: (signal) => agentQuotaService.list(signal),
-    onSnapshot: setQuotas,
-    onSettled: () => setLoading(false),
-    onClock: setNowMs,
-  }), []);
+  useEffect(
+    () =>
+      startPlanQuotaUpdates({
+        load: (signal) => agentQuotaService.list(signal),
+        onSnapshot: setQuotas,
+        onSettled: () => setLoading(false),
+        onClock: setNowMs,
+      }),
+    [],
+  );
 
   return {
     providers: projectPlanQuota(quotas ?? [], agentAuth.providers, { nowMs }),

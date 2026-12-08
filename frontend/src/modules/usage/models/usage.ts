@@ -1,4 +1,5 @@
-export type UsageGroupBy = "project" | "user" | "provider" | "model" | "day" | "chat";
+export type UsageGroupBy =
+  "project" | "user" | "provider" | "model" | "day" | "chat";
 
 interface UsageTotals {
   inputTokens: number;

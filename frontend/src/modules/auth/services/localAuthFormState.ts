@@ -21,7 +21,10 @@ class LocalAuthFormState {
       return { valid: false as const, error: "Passwords do not match." };
     }
 
-    if (this.isSetup(input.mode) && input.password.length < MIN_LOCAL_PASSWORD_LENGTH) {
+    if (
+      this.isSetup(input.mode) &&
+      input.password.length < MIN_LOCAL_PASSWORD_LENGTH
+    ) {
       return {
         valid: false as const,
         error: `Use at least ${MIN_LOCAL_PASSWORD_LENGTH} characters.`,

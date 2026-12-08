@@ -41,7 +41,9 @@ function workerHarness(initialCacheKeys: string[] = []) {
           addedRequests.push({ url: request.url, cache: request.cache });
         },
         match: async (url: string) =>
-          key === CURRENT_CACHE && url === "/offline.html" ? offlineResponse : undefined,
+          key === CURRENT_CACHE && url === "/offline.html"
+            ? offlineResponse
+            : undefined,
       };
     },
   };
@@ -64,7 +66,10 @@ function workerHarness(initialCacheKeys: string[] = []) {
     },
   };
 
-  const script = readFileSync(new URL("../../../../../public/sw.js", import.meta.url), "utf8");
+  const script = readFileSync(
+    new URL("../../../../../public/sw.js", import.meta.url),
+    "utf8",
+  );
   vm.runInNewContext(script, {
     self: worker,
     caches,
@@ -125,7 +130,9 @@ test("install stores a fresh offline page in the Remote-owned cache", async () =
 
   assert.equal(harness.skipWaitingCalls(), 1);
   assert.deepEqual(harness.cacheKeys(), [CURRENT_CACHE]);
-  assert.deepEqual(harness.addedRequests(), [{ url: "/offline.html", cache: "reload" }]);
+  assert.deepEqual(harness.addedRequests(), [
+    { url: "/offline.html", cache: "reload" },
+  ]);
 });
 
 test("activate deletes only stale Remote-owned offline caches", async () => {
@@ -139,10 +146,13 @@ test("activate deletes only stale Remote-owned offline caches", async () => {
 
   await harness.activate();
 
-  assert.deepEqual(harness.deletedCaches().sort(), ["offline-v1", "remote-futrx-offline-v0"]);
+  assert.deepEqual(harness.deletedCaches().sort(), [
+    "offline-v1",
+    "remote-futrx-offline-v0",
+  ]);
   assert.deepEqual(
     harness.cacheKeys().sort(),
-    [CURRENT_CACHE, "image-thumbnails-v3", "offline-v2"].sort()
+    [CURRENT_CACHE, "image-thumbnails-v3", "offline-v2"].sort(),
   );
   assert.equal(harness.claims(), 1);
 });

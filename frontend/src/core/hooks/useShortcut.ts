@@ -33,7 +33,7 @@ interface ShortcutOptions {
 export function useShortcut(
   matches: (chord: ShortcutChord) => boolean,
   onMatch: (event: KeyboardEvent) => void,
-  { enabled = true }: ShortcutOptions = {}
+  { enabled = true }: ShortcutOptions = {},
 ): void {
   const matchesRef = useRef(matches);
   matchesRef.current = matches;

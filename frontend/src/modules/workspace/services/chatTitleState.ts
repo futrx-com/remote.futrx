@@ -8,7 +8,11 @@ class ChatTitleState {
    * would then silently replace it with an auto-title.
    */
   rename(input: string, current: string | undefined): string | null {
-    const title = input.replace(/\s+/g, " ").trim().slice(0, CHAT_TITLE_MAX_LENGTH).trimEnd();
+    const title = input
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, CHAT_TITLE_MAX_LENGTH)
+      .trimEnd();
     if (!title || title === (current ?? "")) return null;
     return title;
   }

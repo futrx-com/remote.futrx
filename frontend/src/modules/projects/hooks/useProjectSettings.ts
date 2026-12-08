@@ -5,6 +5,9 @@ import type { ProjectSettingsContextValue } from "@/modules/projects/state/memor
 /** Reads the ProjectSettings state; components use this instead of the context itself. */
 export function useProjectSettings(): ProjectSettingsContextValue {
   const value = useContext(ProjectSettingsContext);
-  if (!value) throw new Error("useProjectSettings must be used inside ProjectSettingsLayout");
+  if (!value)
+    throw new Error(
+      "useProjectSettings must be used inside ProjectSettingsLayout",
+    );
   return value;
 }

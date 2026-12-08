@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 import type { RefObject } from "preact";
 import type { BrowserElementCapture } from "@/modules/chat/models/browser.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
-import type { ContainerApp, ProjectMeta } from "@/modules/projects/models/project.ts";
+import type {
+  ContainerApp,
+  ProjectMeta,
+} from "@/modules/projects/models/project.ts";
 import type { ChatMessageBlock } from "@/modules/chat/models/chatMessage.ts";
 import { projectService } from "@/modules/projects/services/projectService.ts";
 import { projectPreviewUrlService } from "@/modules/projects/utils/projectPreviewUrlService.ts";
@@ -28,7 +31,7 @@ export function useChatBrowserController({
   const [appsLoading, setAppsLoading] = useState(false);
   const [selectedAppPort, setSelectedAppPort] = useState<number | null>(null);
   const browserProject = chat.projectId
-    ? projects.find((project) => project.id === chat.projectId) ?? null
+    ? (projects.find((project) => project.id === chat.projectId) ?? null)
     : null;
   const browserUrl = browserProject
     ? chatBrowserState.latestPublicDevUrl(blocks, browserProject.slug)
@@ -52,7 +55,8 @@ export function useChatBrowserController({
         if (apps.length === 0) return null;
         if (prev != null && apps.some((app) => app.port === prev)) return prev;
         const hinted = projectPreviewUrlService.port(browserUrl);
-        if (hinted != null && apps.some((app) => app.port === hinted)) return hinted;
+        if (hinted != null && apps.some((app) => app.port === hinted))
+          return hinted;
         return apps[apps.length - 1].port;
       });
     } catch {

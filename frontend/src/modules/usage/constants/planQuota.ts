@@ -1,4 +1,7 @@
-import type { PlanQuotaPresentation, QuotaTone } from "@/modules/usage/models/planQuota.ts";
+import type {
+  PlanQuotaPresentation,
+  QuotaTone,
+} from "@/modules/usage/models/planQuota.ts";
 
 /** Visual urgency thresholds for reported subscription-plan usage. */
 export const PLAN_QUOTA_WARNING_PERCENT = 70;
@@ -15,9 +18,14 @@ export const PLAN_QUOTA_CLOCK_INTERVAL_MS = 15_000;
 export const PLAN_QUOTA_STALE_AFTER_MS = 5 * 60_000;
 
 /** Each provider's windows as its own CLI or plan API shows them. */
-export const PLAN_QUOTA_PRESENTATIONS: Readonly<Record<string, PlanQuotaPresentation>> = {
+export const PLAN_QUOTA_PRESENTATIONS: Readonly<
+  Record<string, PlanQuotaPresentation>
+> = {
   claude: {
-    windows: { session: "Current session", weekly: "Current week (all models)" },
+    windows: {
+      session: "Current session",
+      weekly: "Current week (all models)",
+    },
     measure: "used",
   },
   codex: {

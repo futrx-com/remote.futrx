@@ -12,7 +12,8 @@ export function SettingsLayout({ children }: { children?: VNode[] }) {
   const { auth } = useAuthContext();
   const workspace = useWorkspaceContext();
   const activeTab = workspace.ui.settingsTab;
-  const activeTabDetails = SETTINGS_TABS.find((tab) => tab.id === activeTab) ?? SETTINGS_TABS[0];
+  const activeTabDetails =
+    SETTINGS_TABS.find((tab) => tab.id === activeTab) ?? SETTINGS_TABS[0];
   const hiddenFromUser = activeTabDetails.adminOnly && !auth.isAdmin;
 
   // A non-admin who opens an admin-only tab by URL lands on the first tab.
@@ -41,7 +42,9 @@ export function SettingsLayout({ children }: { children?: VNode[] }) {
         </button>
         <div class="flex-1 min-w-0">
           <div class="text-[11px] text-ink-300">Preferences</div>
-          <div class="text-[15px] font-semibold text-ink-50 truncate">Settings</div>
+          <div class="text-[15px] font-semibold text-ink-50 truncate">
+            Settings
+          </div>
         </div>
       </header>
 
@@ -67,7 +70,9 @@ export function SettingsLayout({ children }: { children?: VNode[] }) {
         >
           <div class="w-full px-4 py-5 md:px-6 md:py-7">
             <header class="mb-5">
-              <h1 class="text-xl font-semibold text-ink-50">{activeTabDetails.label}</h1>
+              <h1 class="text-xl font-semibold text-ink-50">
+                {activeTabDetails.label}
+              </h1>
               <p class="mt-1 text-[13px] leading-relaxed text-ink-300">
                 {activeTabDetails.description}
               </p>
@@ -100,28 +105,32 @@ function SettingsNavigation({
         role="tablist"
         aria-orientation={mobile ? "horizontal" : "vertical"}
       >
-        {SETTINGS_TABS.filter((tab) => isAdmin || !tab.adminOnly).map(({ id, label, Icon }) => {
-          const active = id === activeTab;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls="settings-active-panel"
-              tabIndex={active ? 0 : -1}
-              onClick={() => onTabChange(id)}
-              class={`${mobile ? "h-9 px-3" : "w-full h-10 px-3"} rounded-md inline-flex items-center gap-2.5 border text-[13px] font-medium transition-colors ${
-                active
-                  ? "border-line bg-tint-strong text-ink-50"
-                  : "border-transparent text-ink-300 hover:text-ink-100 hover:bg-tint"
-              }`}
-            >
-              <Icon class={`w-4 h-4 flex-none ${active ? "text-accent-blue" : "text-ink-400"}`} />
-              <span>{label}</span>
-            </button>
-          );
-        })}
+        {SETTINGS_TABS.filter((tab) => isAdmin || !tab.adminOnly).map(
+          ({ id, label, Icon }) => {
+            const active = id === activeTab;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls="settings-active-panel"
+                tabIndex={active ? 0 : -1}
+                onClick={() => onTabChange(id)}
+                class={`${mobile ? "h-9 px-3" : "w-full h-10 px-3"} rounded-md inline-flex items-center gap-2.5 border text-[13px] font-medium transition-colors ${
+                  active
+                    ? "border-line bg-tint-strong text-ink-50"
+                    : "border-transparent text-ink-300 hover:text-ink-100 hover:bg-tint"
+                }`}
+              >
+                <Icon
+                  class={`w-4 h-4 flex-none ${active ? "text-accent-blue" : "text-ink-400"}`}
+                />
+                <span>{label}</span>
+              </button>
+            );
+          },
+        )}
       </nav>
     </aside>
   );

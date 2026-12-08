@@ -44,7 +44,7 @@ export interface PushDevicePorts<T extends EndpointSubscription> {
  */
 export async function restoreDeviceRegistration<T extends EndpointSubscription>(
   device: PushDevice<T>,
-  ports: PushDevicePorts<T>
+  ports: PushDevicePorts<T>,
 ): Promise<PushDeviceState> {
   const subscription = device.subscription;
   if (subscription) {
@@ -56,7 +56,7 @@ export async function restoreDeviceRegistration<T extends EndpointSubscription>(
       const ownership = await reconcileSubscriptionOwnership(
         subscription,
         ports.ownsEndpoint,
-        ports.invalidateLocally
+        ports.invalidateLocally,
       );
       if (ownership === "owned") return "registered";
       // Keep an unconfirmed registration exactly as it is: the server being

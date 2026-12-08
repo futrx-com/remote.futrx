@@ -1,5 +1,10 @@
 import { useState } from "preact/hooks";
-import type { RbacDefinition, RbacRole, RbacRoleInput, RbacRoleRule } from "@/modules/rbac/models/rbac.ts";
+import type {
+  RbacDefinition,
+  RbacRole,
+  RbacRoleInput,
+  RbacRoleRule,
+} from "@/modules/rbac/models/rbac.ts";
 import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
 import { Loader } from "@/core/ui/icons.tsx";
 import { BranchConfigurator } from "@/modules/permissions/ui/BranchConfigurator.tsx";
@@ -26,7 +31,8 @@ export function RoleFormModal({
   onSubmit: (input: RbacRoleInput) => Promise<void>;
   onClose: () => void;
 }) {
-  const { forms: permissionForms, branches: permissionBranches } = usePermissionEditor();
+  const { forms: permissionForms, branches: permissionBranches } =
+    usePermissionEditor();
   const [name, setName] = useState(role?.name ?? "");
   const [description, setDescription] = useState(role?.description ?? "");
   const [rules, setRules] = useState<RbacRoleRule[]>(role?.rules ?? []);
@@ -34,11 +40,22 @@ export function RoleFormModal({
   const [err, setErr] = useState<string | null>(null);
   const [openBranchId, setOpenBranchId] = useState<string | null>(null);
 
-  const branches = permissionBranches.buildBranches(definitions, rules, role?.rules ?? [], grantAll);
+  const branches = permissionBranches.buildBranches(
+    definitions,
+    rules,
+    role?.rules ?? [],
+    grantAll,
+  );
   const openBranch = branches.find((branch) => branch.id === openBranchId);
 
   const submit = async () => {
-    const result = permissionForms.validateRole({ name, description, rules }, roles, definitions, role?.id, grantAll);
+    const result = permissionForms.validateRole(
+      { name, description, rules },
+      roles,
+      definitions,
+      role?.id,
+      grantAll,
+    );
     if (!result.ok) {
       setErr(result.message);
       return;
@@ -55,7 +72,8 @@ export function RoleFormModal({
   };
 
   return (
-    <Modal open
+    <Modal
+      open
       titleId="role-form-title"
       title={role ? "Edit role" : "Create role"}
       subtitle="A role bundles allow and deny rules that can be bound to users."
@@ -85,7 +103,12 @@ export function RoleFormModal({
       }
     >
       <div class="flex flex-col gap-[7px]">
-        <label for="role-name" class="text-xs uppercase tracking-[0.08em] text-ink-300">Name</label>
+        <label
+          for="role-name"
+          class="text-xs uppercase tracking-[0.08em] text-ink-300"
+        >
+          Name
+        </label>
         <input
           id="role-name"
           value={name}
@@ -97,11 +120,18 @@ export function RoleFormModal({
         />
       </div>
       <div class="flex flex-col gap-[7px]">
-        <label for="role-description" class="text-xs uppercase tracking-[0.08em] text-ink-300">Description</label>
+        <label
+          for="role-description"
+          class="text-xs uppercase tracking-[0.08em] text-ink-300"
+        >
+          Description
+        </label>
         <textarea
           id="role-description"
           value={description}
-          onInput={(e) => setDescription((e.target as HTMLTextAreaElement).value)}
+          onInput={(e) =>
+            setDescription((e.target as HTMLTextAreaElement).value)
+          }
           rows={2}
           disabled={busy}
           class={FIELD_CLASS}
@@ -109,7 +139,9 @@ export function RoleFormModal({
       </div>
       <div class="flex flex-col gap-[7px]">
         <div class="flex items-center justify-between">
-          <div class="text-xs uppercase tracking-[0.08em] text-ink-300">Permissions</div>
+          <div class="text-xs uppercase tracking-[0.08em] text-ink-300">
+            Permissions
+          </div>
           <div class="text-[11.5px] text-ink-300">
             {rules.length} {plural(rules.length, "rule")} selected
           </div>
@@ -120,17 +152,29 @@ export function RoleFormModal({
             branch={openBranch}
             disabled={busy}
             onBack={() => setOpenBranchId(null)}
-            onSetEntry={(key, state) => setRules((current) => permissionBranches.withState(current, key, state))}
+            onSetEntry={(key, state) =>
+              setRules((current) =>
+                permissionBranches.withState(current, key, state),
+              )
+            }
             onSetBranch={(state) =>
-              setRules((current) => permissionBranches.withBranchState(current, openBranch, state))
+              setRules((current) =>
+                permissionBranches.withBranchState(current, openBranch, state),
+              )
             }
           />
         ) : branches.length === 0 ? (
-          <div class="text-[12.5px] text-ink-300">No permissions are available to grant.</div>
+          <div class="text-[12.5px] text-ink-300">
+            No permissions are available to grant.
+          </div>
         ) : (
           <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {branches.map((branch) => (
-              <BranchOverviewCard key={branch.id} branch={branch} onOpen={() => setOpenBranchId(branch.id)} />
+              <BranchOverviewCard
+                key={branch.id}
+                branch={branch}
+                onOpen={() => setOpenBranchId(branch.id)}
+              />
             ))}
           </div>
         )}

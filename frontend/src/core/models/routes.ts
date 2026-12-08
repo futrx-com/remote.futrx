@@ -28,7 +28,10 @@ export interface SettingsTabRoute<Id extends string = string> {
  * Everything a module mounts in the app. Each module exports one from its
  * `router.tsx`; `app/router.tsx` combines them.
  */
-export interface ModuleRouter<SettingsId extends string = string, ProjectSettingsId extends string = string> {
+export interface ModuleRouter<
+  SettingsId extends string = string,
+  ProjectSettingsId extends string = string,
+> {
   workspace?: WorkspaceRoute[];
   settings?: SettingsTabRoute<SettingsId>[];
   projectSettings?: SettingsTabRoute<ProjectSettingsId>[];
@@ -37,7 +40,18 @@ export interface ModuleRouter<SettingsId extends string = string, ProjectSetting
 export type WorkspaceView = "chat" | "settings" | "project-settings";
 
 export type SettingsTab =
-  | "appearance" | "notifications" | "harnesses" | "users" | "security"
-  | "applications" | "updates" | "info" | "usage" | "permissions" | "audit" | "email";
+  | "appearance"
+  | "notifications"
+  | "harnesses"
+  | "users"
+  | "security"
+  | "applications"
+  | "updates"
+  | "info"
+  | "usage"
+  | "permissions"
+  | "audit"
+  | "email";
 
-export type ProjectSettingsTab = "info" | "general" | "secrets" | "applications" | "sharing";
+export type ProjectSettingsTab =
+  "info" | "general" | "secrets" | "applications" | "sharing";

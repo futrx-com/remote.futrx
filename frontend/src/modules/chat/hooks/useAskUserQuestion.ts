@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { readAnswered, writeAnswered } from "@/modules/chat/state/persistent/askUserQuestionStorage.ts";
+import {
+  readAnswered,
+  writeAnswered,
+} from "@/modules/chat/state/persistent/askUserQuestionStorage.ts";
 import type { AskUserQuestionInput } from "@/modules/chat/models/askUserQuestion.ts";
 
 function createSelectionState(count: number): Record<number, Set<number>> {
@@ -23,8 +26,8 @@ export function useAskUserQuestion({
   const [answered, setAnswered] = useState<string | null>(initialAnswered);
   const [sendFailed, setSendFailed] = useState(false);
   const [page, setPage] = useState(0);
-  const [selections, setSelections] = useState<Record<number, Set<number>>>(() =>
-    createSelectionState(total)
+  const [selections, setSelections] = useState<Record<number, Set<number>>>(
+    () => createSelectionState(total),
   );
   const [other, setOther] = useState<Record<number, string>>({});
   const [otherActive, setOtherActive] = useState<Record<number, boolean>>({});
@@ -94,7 +97,9 @@ export function useAskUserQuestion({
   function summarize(): string {
     const parts: string[] = [];
     for (let qi = 0; qi < questions.length; qi++) {
-      parts.push(`Q: ${questions[qi].question}\nA: ${chosenLabels(qi).join("; ")}`);
+      parts.push(
+        `Q: ${questions[qi].question}\nA: ${chosenLabels(qi).join("; ")}`,
+      );
     }
     return parts.join("\n\n");
   }

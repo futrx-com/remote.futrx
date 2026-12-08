@@ -13,11 +13,17 @@ const PLACEHOLDER_TURNS = [
 
 export function MessageSkeleton() {
   return (
-    <div role="status" aria-label="Loading conversation" class="space-y-6 md:space-y-7">
+    <div
+      role="status"
+      aria-label="Loading conversation"
+      class="space-y-6 md:space-y-7"
+    >
       {PLACEHOLDER_TURNS.map((turn, turnIndex) => (
         <div key={turnIndex} class="space-y-5 md:space-y-6">
           <div class="flex justify-end">
-            <Skeleton class={`h-10 rounded-panel rounded-br-control ${turn.prompt}`} />
+            <Skeleton
+              class={`h-10 rounded-panel rounded-br-control ${turn.prompt}`}
+            />
           </div>
           <div class="space-y-3">
             {turn.reply.map((width, lineIndex) => (

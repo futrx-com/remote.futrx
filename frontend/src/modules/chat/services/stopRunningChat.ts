@@ -11,7 +11,8 @@ interface StopRunningChatOptions {
 export async function stopRunningChat({
   isRunning,
   sendCancel,
-  wait = (milliseconds) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)),
+  wait = (milliseconds) =>
+    new Promise<void>((resolve) => setTimeout(resolve, milliseconds)),
   now = Date.now,
   timeoutMs = 20_000,
   pollIntervalMs = 250,
@@ -20,7 +21,9 @@ export async function stopRunningChat({
   // cancel message that would be rejected by the WebSocket handler.
   if (!(await isRunning())) return;
   if (!sendCancel()) {
-    throw new Error("Unable to stop the agent. Reconnect to the chat and try again.");
+    throw new Error(
+      "Unable to stop the agent. Reconnect to the chat and try again.",
+    );
   }
 
   const deadline = now() + timeoutMs;
@@ -28,7 +31,9 @@ export async function stopRunningChat({
     if (!(await isRunning())) return;
     const remainingMs = deadline - now();
     if (remainingMs <= 0) {
-      throw new Error("The agent is still stopping. Rewind was not attempted; please try again.");
+      throw new Error(
+        "The agent is still stopping. Rewind was not attempted; please try again.",
+      );
     }
     await wait(Math.min(pollIntervalMs, remainingMs));
   }

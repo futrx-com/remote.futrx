@@ -53,7 +53,8 @@ export function BrowserDrawer({
   onClose: () => void;
 }) {
   const [reloadKey, setReloadKey] = useState(0);
-  const [browserWidth, setBrowserWidth] = useBrowserDrawerWidth(readBrowserWidth);
+  const [browserWidth, setBrowserWidth] =
+    useBrowserDrawerWidth(readBrowserWidth);
   const [resizing, setResizing] = useState(false);
   const [inspectMode, setInspectMode] = useState(false);
   const [useInspectorFrame, setUseInspectorFrame] = useState(false);
@@ -65,7 +66,12 @@ export function BrowserDrawer({
   const gui = useAgentBrowserSession({ projectId, enabled: open && guiMode });
 
   const url = useMemo(
-    () => projectPreviewUrlService.build(projectSlug, selectedPort, PUBLIC_HOSTNAME),
+    () =>
+      projectPreviewUrlService.build(
+        projectSlug,
+        selectedPort,
+        PUBLIC_HOSTNAME,
+      ),
     [projectSlug, selectedPort],
   );
   const inspectorUrl = useMemo(() => buildInspectorUrl(url), [url]);
@@ -109,11 +115,17 @@ export function BrowserDrawer({
     if (!inspectMode || !frameOrigin) return;
     function onMessage(event: MessageEvent) {
       if (event.origin !== frameOrigin) return;
-      const data = event.data as { type?: string; payload?: BrowserElementCapture };
+      const data = event.data as {
+        type?: string;
+        payload?: BrowserElementCapture;
+      };
       if (!data || typeof data.type !== "string") return;
       if (data.type === "remote-inspector:ready") {
         postInspectState(inspectMode);
-      } else if (data.type === "remote-inspector:element-selected" && data.payload) {
+      } else if (
+        data.type === "remote-inspector:element-selected" &&
+        data.payload
+      ) {
         onCaptureElement(data.payload);
         setInspectMode(false);
       }
@@ -132,7 +144,10 @@ export function BrowserDrawer({
       const container = asideRef.current?.parentElement;
       const bounds = container?.getBoundingClientRect();
       if (!bounds) return;
-      const availableWidth = Math.min(maxBrowserWidth, Math.max(minBrowserWidth, bounds.width - minChatWidth));
+      const availableWidth = Math.min(
+        maxBrowserWidth,
+        Math.max(minBrowserWidth, bounds.width - minChatWidth),
+      );
       setBrowserWidth((width) => clampWidth(width, availableWidth));
     }
     clampToContainer();
@@ -164,7 +179,10 @@ export function BrowserDrawer({
       const bounds = container?.getBoundingClientRect();
       if (!bounds) return;
 
-      const availableWidth = Math.min(maxBrowserWidth, Math.max(minBrowserWidth, bounds.width - minChatWidth));
+      const availableWidth = Math.min(
+        maxBrowserWidth,
+        Math.max(minBrowserWidth, bounds.width - minChatWidth),
+      );
       const next = bounds.right - moveEvent.clientX;
       setBrowserWidth(clampWidth(next, availableWidth));
     }
@@ -178,7 +196,7 @@ export function BrowserDrawer({
     if (!frameOrigin) return;
     iframeRef.current?.contentWindow?.postMessage(
       { type: "remote-inspector:set-enabled", enabled },
-      frameOrigin
+      frameOrigin,
     );
   }
 
@@ -221,7 +239,10 @@ export function BrowserDrawer({
       aria-hidden={!open}
       aria-label="Browser preview"
     >
-      <BrowserResizeHandle resizing={resizing} onPointerDown={handleResizeStart} />
+      <BrowserResizeHandle
+        resizing={resizing}
+        onPointerDown={handleResizeStart}
+      />
       <div
         class={`h-full min-h-0 w-full flex flex-col transition-transform duration-200 ease-out
                 ${open ? "translate-x-0" : "translate-x-full"}`}

@@ -30,26 +30,55 @@ export function ScopeFields({
     <>
       <select
         value={kind}
-        onChange={(e) => onKindChange((e.target as HTMLSelectElement).value as RbacScopeKind)}
+        onChange={(e) =>
+          onKindChange((e.target as HTMLSelectElement).value as RbacScopeKind)
+        }
         disabled={offered.length === 0}
         class={SELECT_CLASS}
         aria-label="Scope"
       >
         {offered.map((offeredKind) => (
-          <option key={offeredKind} value={offeredKind}>{offeredKind}</option>
+          <option key={offeredKind} value={offeredKind}>
+            {offeredKind}
+          </option>
         ))}
       </select>
-      {kind === "provider-account" && (<><input list={accountListId} value={projectId} onInput={(e) => onProjectChange((e.target as HTMLInputElement).value)} class={INPUT_CLASS} aria-label="Provider account" placeholder="provider:account-id or provider:default" spellcheck={false} /><datalist id={accountListId}>{accounts.map((account) => (<option value={account.scope.id}>{account.provider}: {account.label}</option>))}</datalist></>)}
+      {kind === "provider-account" && (
+        <>
+          <input
+            list={accountListId}
+            value={projectId}
+            onInput={(e) =>
+              onProjectChange((e.target as HTMLInputElement).value)
+            }
+            class={INPUT_CLASS}
+            aria-label="Provider account"
+            placeholder="provider:account-id or provider:default"
+            spellcheck={false}
+          />
+          <datalist id={accountListId}>
+            {accounts.map((account) => (
+              <option value={account.scope.id}>
+                {account.provider}: {account.label}
+              </option>
+            ))}
+          </datalist>
+        </>
+      )}
       {kind === "project" && (
         <select
           value={projectId}
-          onChange={(e) => onProjectChange((e.target as HTMLSelectElement).value)}
+          onChange={(e) =>
+            onProjectChange((e.target as HTMLSelectElement).value)
+          }
           class={SELECT_CLASS}
           aria-label="Project"
         >
           <option value="">Choose project…</option>
           {projects.map((project) => (
-            <option key={project.id} value={project.id}>{project.name}</option>
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
           ))}
         </select>
       )}

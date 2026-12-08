@@ -34,7 +34,10 @@ class TextHighlightService {
     this.#api()?.highlights.delete(name);
   }
 
-  #api(): { highlights: HighlightRegistry; Highlight: HighlightConstructor } | null {
+  #api(): {
+    highlights: HighlightRegistry;
+    Highlight: HighlightConstructor;
+  } | null {
     try {
       const { CSS, Highlight } = globalThis as HighlightGlobals;
       const highlights = CSS?.highlights;

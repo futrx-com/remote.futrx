@@ -10,7 +10,10 @@ import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
 import { useAdminSetupPolling } from "@/modules/auth/hooks/useAdminSetupPolling.ts";
 import { useWorkspaceBootHint } from "@/modules/workspace/hooks/useWorkspaceBootHint.ts";
 
-type WorkspaceRouteComponent = ComponentType<{ enabled: boolean; children: ComponentChildren }>;
+type WorkspaceRouteComponent = ComponentType<{
+  enabled: boolean;
+  children: ComponentChildren;
+}>;
 
 /**
  * Shows sign-in and setup screens until the workspace may open, then mounts
@@ -32,12 +35,16 @@ export function AuthGate({
     providerAuthenticated,
     gateOpen,
   } = useAuthContext();
-  const [WorkspaceRoute, setWorkspaceRoute] = useState<WorkspaceRouteComponent | null>(null);
+  const [WorkspaceRoute, setWorkspaceRoute] =
+    useState<WorkspaceRouteComponent | null>(null);
   const currentUserCanSetupLocalAdmin =
     auth.isAdmin && auth.email.toLowerCase() === auth.adminEmail.toLowerCase();
   const waitingForAdminSetup =
-    !auth.loading && auth.claimed && appAuthOk &&
-    !auth.localAdminConfigured && !currentUserCanSetupLocalAdmin;
+    !auth.loading &&
+    auth.claimed &&
+    appAuthOk &&
+    !auth.localAdminConfigured &&
+    !currentUserCanSetupLocalAdmin;
 
   useAdminSetupPolling(auth.refresh, waitingForAdminSetup);
   const bootsIntoWorkspace = useWorkspaceBootHint(auth.loading, gateOpen);
@@ -45,7 +52,10 @@ export function AuthGate({
   useEffect(() => {
     if (!gateOpen || WorkspaceRoute) return;
     let cancelled = false;
-    Promise.all([import("@/app/layouts/WorkspaceLayout.tsx"), preload?.()]).then(([module]) => {
+    Promise.all([
+      import("@/app/layouts/WorkspaceLayout.tsx"),
+      preload?.(),
+    ]).then(([module]) => {
       if (!cancelled) setWorkspaceRoute(() => module.WorkspaceRoute);
     });
     return () => {
@@ -55,7 +65,8 @@ export function AuthGate({
 
   // A returning user gets the workspace outline straight away; anyone whose
   // last visit stopped at a login screen gets the neutral boot screen instead.
-  if (auth.loading) return bootsIntoWorkspace ? <WorkspaceSkeleton /> : <LoadingScreen />;
+  if (auth.loading)
+    return bootsIntoWorkspace ? <WorkspaceSkeleton /> : <LoadingScreen />;
   if (!auth.claimed) {
     return (
       <LoginScreen

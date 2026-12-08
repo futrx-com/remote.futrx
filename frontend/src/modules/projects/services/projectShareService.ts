@@ -22,7 +22,11 @@ class ProjectShareService {
     const rows = new Map<number, SharePortRow>();
     for (const app of apps) {
       if (!this.isShareablePort(app.port) || rows.has(app.port)) continue;
-      rows.set(app.port, { port: app.port, process: app.process, shareCount: 0 });
+      rows.set(app.port, {
+        port: app.port,
+        process: app.process,
+        shareCount: 0,
+      });
     }
     for (const share of shares) {
       if (!this.isShareablePort(share.port)) continue;

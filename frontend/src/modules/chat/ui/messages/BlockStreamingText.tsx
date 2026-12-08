@@ -9,9 +9,24 @@ interface BlockStreamingTextProps {
   cwd?: string;
 }
 
-export function BlockStreamingText({ text, streaming, chatId, cwd }: BlockStreamingTextProps) {
-  const blocks = useMemo(() => parseStreamingMarkdown(text, !streaming), [text, streaming]);
+export function BlockStreamingText({
+  text,
+  streaming,
+  chatId,
+  cwd,
+}: BlockStreamingTextProps) {
+  const blocks = useMemo(
+    () => parseStreamingMarkdown(text, !streaming),
+    [text, streaming],
+  );
   const hasStreamed = useRef(streaming);
   if (streaming) hasStreamed.current = true;
-  return <MarkdownBlocks blocks={blocks} chatId={chatId} cwd={cwd} streaming={hasStreamed.current} />;
+  return (
+    <MarkdownBlocks
+      blocks={blocks}
+      chatId={chatId}
+      cwd={cwd}
+      streaming={hasStreamed.current}
+    />
+  );
 }

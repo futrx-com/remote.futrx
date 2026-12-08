@@ -15,7 +15,6 @@ import {
  * with the bars drawn from the same response.
  */
 class UsageRangeService {
-
   /**
    * Resolves a preset against "now". `7d` and `30d` include today, so "7 days"
    * spans today plus the six days before it rather than a bare now-minus-7.
@@ -24,7 +23,11 @@ class UsageRangeService {
     const to = this.endOfUtcDay(now);
     switch (preset) {
       case "7d":
-        return { preset, from: this.startOfWindow(now, USAGE_RANGE_SPAN_DAYS["7d"]), to };
+        return {
+          preset,
+          from: this.startOfWindow(now, USAGE_RANGE_SPAN_DAYS["7d"]),
+          to,
+        };
       case "month": {
         const today = new Date(this.startOfUtcDay(now));
         const from = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1);
@@ -35,7 +38,10 @@ class UsageRangeService {
       default:
         return {
           preset: preset === "custom" ? "custom" : USAGE_DEFAULT_RANGE_PRESET,
-          from: this.startOfWindow(now, USAGE_RANGE_SPAN_DAYS[USAGE_DEFAULT_RANGE_PRESET]),
+          from: this.startOfWindow(
+            now,
+            USAGE_RANGE_SPAN_DAYS[USAGE_DEFAULT_RANGE_PRESET],
+          ),
           to,
         };
     }
@@ -46,7 +52,11 @@ class UsageRangeService {
    * the picker cannot produce a window the backend rejects; malformed input
    * leaves the previous range untouched.
    */
-  fromDates(current: UsageRange, fromValue: string, toValue: string): UsageRange {
+  fromDates(
+    current: UsageRange,
+    fromValue: string,
+    toValue: string,
+  ): UsageRange {
     const from = this.fromDateInputValue(fromValue);
     const to = this.fromDateInputValue(toValue);
     if (from == null || to == null) return current;

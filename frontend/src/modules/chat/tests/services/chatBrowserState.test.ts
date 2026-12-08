@@ -22,6 +22,6 @@ test("preserves browser element context formatting", () => {
       "- color: red",
       "Text: Save",
       "[/Browser element]",
-    ].join("\n")
+    ].join("\n"),
   );
 });

@@ -1,9 +1,19 @@
 import { useMemo } from "preact/hooks";
-import type { ContainerApp, ProjectShare, SharesRecord } from "@/modules/projects/models/project.ts";
+import type {
+  ContainerApp,
+  ProjectShare,
+  SharesRecord,
+} from "@/modules/projects/models/project.ts";
 import { projectShareService } from "@/modules/projects/services/projectShareService.ts";
 
-export function useSharePortRows(apps: ContainerApp[] | undefined, shares: ProjectShare[]) {
-  return useMemo(() => projectShareService.portRows(apps ?? [], shares), [apps, shares]);
+export function useSharePortRows(
+  apps: ContainerApp[] | undefined,
+  shares: ProjectShare[],
+) {
+  return useMemo(
+    () => projectShareService.portRows(apps ?? [], shares),
+    [apps, shares],
+  );
 }
 
 export function useActiveShares(shares: ProjectShare[]) {

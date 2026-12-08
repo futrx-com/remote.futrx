@@ -11,7 +11,10 @@ export function formatRelativeTime(timestamp: number): string {
 }
 
 /** Spelled out, from unix seconds: "just now", "2 minutes ago". */
-export function formatUpdateRelativeTime(unixSeconds: number, now = Date.now()): string {
+export function formatUpdateRelativeTime(
+  unixSeconds: number,
+  now = Date.now(),
+): string {
   const elapsedSeconds = Math.max(0, Math.round(now / 1000 - unixSeconds));
   if (elapsedSeconds < 5) return "just now";
   if (elapsedSeconds < 60) return `${elapsedSeconds} seconds ago`;

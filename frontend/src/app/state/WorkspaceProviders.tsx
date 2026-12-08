@@ -8,7 +8,13 @@ import { useSelfUpdate } from "@/modules/server/hooks/useSelfUpdate.ts";
 import { SelfUpdateContext } from "@/modules/server/state/memory/SelfUpdateContext.ts";
 
 /** State every signed-in workspace screen needs. */
-export function WorkspaceProviders({ enabled, children }: { enabled: boolean; children: ComponentChildren }) {
+export function WorkspaceProviders({
+  enabled,
+  children,
+}: {
+  enabled: boolean;
+  children: ComponentChildren;
+}) {
   useExtensions(enabled);
   const { auth } = useAuthContext();
   // Admins see available updates in the sidebar and under Settings → Updates.
@@ -17,7 +23,9 @@ export function WorkspaceProviders({ enabled, children }: { enabled: boolean; ch
   return (
     <WorkspaceProvider enabled={enabled}>
       <WorkspaceSearchContext.Provider value={workspaceSearchSurfaces}>
-        <SelfUpdateContext.Provider value={selfUpdate}>{children}</SelfUpdateContext.Provider>
+        <SelfUpdateContext.Provider value={selfUpdate}>
+          {children}
+        </SelfUpdateContext.Provider>
       </WorkspaceSearchContext.Provider>
     </WorkspaceProvider>
   );

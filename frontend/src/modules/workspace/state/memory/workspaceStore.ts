@@ -28,10 +28,18 @@ export function createWorkspaceStore(subscribe: SubscribeToWorkspace) {
 
   return createStore<WorkspaceStoreState & WorkspaceStoreActions>()(
     (set, get) => {
-      function commit(chats: ChatMeta[], projects: ProjectMeta[], loaded: boolean): void {
+      function commit(
+        chats: ChatMeta[],
+        projects: ProjectMeta[],
+        loaded: boolean,
+      ): void {
         set((state) => {
           const current = state.snapshot;
-          if (chats === current.chats && projects === current.projects && loaded === current.loaded) {
+          if (
+            chats === current.chats &&
+            projects === current.projects &&
+            loaded === current.loaded
+          ) {
             return state;
           }
           return { snapshot: { chats, projects, loaded } };
@@ -40,7 +48,11 @@ export function createWorkspaceStore(subscribe: SubscribeToWorkspace) {
 
       function upsertChat(chat: ChatMeta): void {
         const { chats, projects, loaded } = get().snapshot;
-        commit(workspaceDataProjector.upsertChat(chats, chat), projects, loaded);
+        commit(
+          workspaceDataProjector.upsertChat(chats, chat),
+          projects,
+          loaded,
+        );
       }
 
       function apply(message: WorkspaceMessage): void {
@@ -49,7 +61,10 @@ export function createWorkspaceStore(subscribe: SubscribeToWorkspace) {
           case "workspace.snapshot":
             commit(
               workspaceDataProjector.replaceChats(message.chats, chats),
-              workspaceDataProjector.replaceProjects(message.projects, projects),
+              workspaceDataProjector.replaceProjects(
+                message.projects,
+                projects,
+              ),
               true,
             );
             break;
@@ -57,13 +72,25 @@ export function createWorkspaceStore(subscribe: SubscribeToWorkspace) {
             upsertChat(message.chat);
             break;
           case "chat.delete":
-            commit(workspaceDataProjector.removeChat(chats, message.id), projects, loaded);
+            commit(
+              workspaceDataProjector.removeChat(chats, message.id),
+              projects,
+              loaded,
+            );
             break;
           case "project.upsert":
-            commit(chats, workspaceDataProjector.upsertProject(projects, message.project), loaded);
+            commit(
+              chats,
+              workspaceDataProjector.upsertProject(projects, message.project),
+              loaded,
+            );
             break;
           case "project.delete":
-            commit(chats, workspaceDataProjector.removeProject(projects, message.id), loaded);
+            commit(
+              chats,
+              workspaceDataProjector.removeProject(projects, message.id),
+              loaded,
+            );
             break;
         }
       }
@@ -87,7 +114,11 @@ export function createWorkspaceStore(subscribe: SubscribeToWorkspace) {
           }
           disconnect?.();
           disconnect = undefined;
-          commit(EMPTY_WORKSPACE_SNAPSHOT.chats, EMPTY_WORKSPACE_SNAPSHOT.projects, false);
+          commit(
+            EMPTY_WORKSPACE_SNAPSHOT.chats,
+            EMPTY_WORKSPACE_SNAPSHOT.projects,
+            false,
+          );
         },
       };
     },

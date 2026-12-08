@@ -22,21 +22,27 @@ import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceConte
 import { useWorkspaceSearchResults } from "@/modules/workspace/hooks/useWorkspaceSearchResults.ts";
 
 /** The keyword box: the text, and how to change it. */
-export interface QueryControl extends Pick<WorkspaceSearchStoreActions, "setQuery"> {
+export interface QueryControl extends Pick<
+  WorkspaceSearchStoreActions,
+  "setQuery"
+> {
   query: string;
 }
 
 /** The filter menu and the chips: the selection, and every way to change it. */
-export interface FilterControl extends Pick<
-  SearchSelectionCommands,
-  | "setSort"
-  | "toggleFacetValue"
-  | "setFacetValues"
-  | "clearFacet"
-  | "setDateFilter"
-  | "clearDate"
-  | "resetFilters"
->, Pick<WorkspaceSearchStoreActions, "retainCounts"> {
+export interface FilterControl
+  extends
+    Pick<
+      SearchSelectionCommands,
+      | "setSort"
+      | "toggleFacetValue"
+      | "setFacetValues"
+      | "clearFacet"
+      | "setDateFilter"
+      | "clearDate"
+      | "resetFilters"
+    >,
+    Pick<WorkspaceSearchStoreActions, "retainCounts"> {
   filters: SearchFilters;
   facetViews: FacetView[];
   dateView: DateFilterView;
@@ -63,7 +69,8 @@ interface ResultsView {
  * results; the palette takes all of it because it genuinely is all of it.
  */
 export interface WorkspaceSearch
-  extends QueryControl,
+  extends
+    QueryControl,
     FilterControl,
     ResultsView,
     Pick<SearchSelectionCommands, "clearAll"> {}
@@ -71,20 +78,33 @@ export interface WorkspaceSearch
 // Closes over nothing, so it is built once rather than per render. Forwarded
 // rather than handed over as a method reference, which would depend on the
 // service never coming to need `this`.
-const describeMatch = (hit: SearchHit) => workspaceSearchService.describeMatch(hit);
+const describeMatch = (hit: SearchHit) =>
+  workspaceSearchService.describeMatch(hit);
 
 /** The sidebar's search: its selection is remembered across reloads. */
 export function useSidebarSearch(): WorkspaceSearch {
   const workspace = useWorkspaceContext();
   const { sidebar } = useWorkspaceSearchContext();
-  return useWorkspaceSearch(sidebar, workspace.chats, workspace.projects, workspace.loaded, false);
+  return useWorkspaceSearch(
+    sidebar,
+    workspace.chats,
+    workspace.projects,
+    workspace.loaded,
+    false,
+  );
 }
 
 /** The palette's search, independent of the sidebar's and saved nowhere. */
 export function usePaletteSearch(open: boolean): WorkspaceSearch {
   const workspace = useWorkspaceContext();
   const { palette } = useWorkspaceSearchContext();
-  return useWorkspaceSearch(palette, workspace.chats, workspace.projects, workspace.loaded && open, true);
+  return useWorkspaceSearch(
+    palette,
+    workspace.chats,
+    workspace.projects,
+    workspace.loaded && open,
+    true,
+  );
 }
 
 /** Keep selection in the store and fetch matching chats and facet counts. */
@@ -103,25 +123,46 @@ function useWorkspaceSearch(
   const setQuery = useStore(store, (state) => state.setQuery);
   const retainCounts = useStore(store, (state) => state.retainCounts);
   const {
-    setSort, toggleFacetValue, setFacetValues, clearFacet,
-    setDateFilter, clearDate, resetFilters, clearAll,
+    setSort,
+    toggleFacetValue,
+    setFacetValues,
+    clearFacet,
+    setDateFilter,
+    clearDate,
+    resetFilters,
+    clearAll,
   } = commands;
 
-  const selection = useMemo<WorkspaceSearchSelection>(() => ({
-    facets: filters.facets,
-    dateField: filters.date.field,
-    ...searchFilterService.resolveDateRange(filters.date, Date.now()),
-  }), [filters]);
+  const selection = useMemo<WorkspaceSearchSelection>(
+    () => ({
+      facets: filters.facets,
+      dateField: filters.date.field,
+      ...searchFilterService.resolveDateRange(filters.date, Date.now()),
+    }),
+    [filters],
+  );
   const activeFilterCount = searchFilterService.countActive(filters);
   const isSearching = query.trim().length > 0 || activeFilterCount > 0;
-  const fetchResults = enabled && (includeRecent || isSearching || countsEnabled);
+  const fetchResults =
+    enabled && (includeRecent || isSearching || countsEnabled);
   const request = useMemo(
     () => ({ ...selection, query, sort, withCounts: countsEnabled }),
     [selection, query, sort, countsEnabled],
   );
-  const { outcome, loading, error } = useWorkspaceSearchResults(request, fetchResults, chats, projects);
+  const { outcome, loading, error } = useWorkspaceSearchResults(
+    request,
+    fetchResults,
+    chats,
+    projects,
+  );
   const facetViews = useMemo(
-    () => searchFacetService.viewsFromValues(outcome.facetValues, filters.facets, outcome.counts, projects),
+    () =>
+      searchFacetService.viewsFromValues(
+        outcome.facetValues,
+        filters.facets,
+        outcome.counts,
+        projects,
+      ),
     [outcome, filters.facets, projects],
   );
 

@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 import { ApiError } from "@/core/errors/apiError.ts";
 import { applicationsService } from "@/modules/applications/services/applicationsService.ts";
 import { API_RESPONSE_STATUS } from "@/core/constants/api.ts";
@@ -45,7 +51,10 @@ export interface ApplicationsController {
    * without it a package that is still installed is refused, and the refusal
    * names where it is installed.
    */
-  removePackage: (packageId: string, uninstallInstalled?: boolean) => Promise<void>;
+  removePackage: (
+    packageId: string,
+    uninstallInstalled?: boolean,
+  ) => Promise<void>;
   reload: () => Promise<void>;
   install: (req: AppInstallRequest) => Promise<void>;
   start: (appId: string) => Promise<void>;
@@ -128,17 +137,35 @@ function useApplicationsCore({
       // Read instances afterwards so the catalog's Retry state agrees with it.
       const runs = await bindings.installations();
       const data = await bindings.list();
-      if (bindingsRef.current !== bindings || sequence !== reloadSequence.current) return;
-      const completed = runs.some((run) => run.state !== "running" &&
-        runsRef.current.some((previous) => previous.id === run.id && previous.state === "running"));
+      if (
+        bindingsRef.current !== bindings ||
+        sequence !== reloadSequence.current
+      )
+        return;
+      const completed = runs.some(
+        (run) =>
+          run.state !== "running" &&
+          runsRef.current.some(
+            (previous) =>
+              previous.id === run.id && previous.state === "running",
+          ),
+      );
       setInstances(data ?? []);
       runsRef.current = runs;
       setInstallRuns(runs);
       if (completed) notifySettled();
     } catch (err) {
-      if (bindingsRef.current === bindings && sequence === reloadSequence.current) setError((err as Error).message);
+      if (
+        bindingsRef.current === bindings &&
+        sequence === reloadSequence.current
+      )
+        setError((err as Error).message);
     } finally {
-      if (bindingsRef.current === bindings && sequence === reloadSequence.current) setLoading(false);
+      if (
+        bindingsRef.current === bindings &&
+        sequence === reloadSequence.current
+      )
+        setLoading(false);
     }
   }, [enabled, bindings, notifySettled]);
 
@@ -152,7 +179,10 @@ function useApplicationsCore({
       if (!stopped) timer = setTimeout(() => void poll(), 1000);
     };
     timer = setTimeout(() => void poll(), 1000);
-    return () => { stopped = true; clearTimeout(timer); };
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [enabled, hasRunningInstall, reload]);
 
   const loadCatalog = useCallback(async () => {
@@ -183,7 +213,9 @@ function useApplicationsCore({
       // answer. Reporting the failure is what keeps an operator from
       // re-uploading a package that is already there.
       setPackages([]);
-      setPackagesError(packageStoreAbsent(err) ? undefined : (err as Error).message);
+      setPackagesError(
+        packageStoreAbsent(err) ? undefined : (err as Error).message,
+      );
     }
   }, [enabled, managesPackages]);
 
@@ -250,7 +282,12 @@ function useApplicationsCore({
         const run = await bindings.install(req);
         if (bindingsRef.current !== bindings) return;
         reloadSequence.current++;
-        runsRef.current = [...runsRef.current.filter((previous) => previous.applicationId !== run.applicationId), run];
+        runsRef.current = [
+          ...runsRef.current.filter(
+            (previous) => previous.applicationId !== run.applicationId,
+          ),
+          run,
+        ];
         setInstallRuns(runsRef.current);
       } finally {
         // Accepted attempts start background work. Reconcile any prior failed
@@ -285,7 +322,7 @@ function useApplicationsCore({
       if (!bindings) return;
       upsert(await bindings.setPort(appId, port));
     },
-    [bindings, upsert]
+    [bindings, upsert],
   );
 
   const uninstall = useCallback(
@@ -300,10 +337,11 @@ function useApplicationsCore({
 
   const credentials = useCallback(
     (appId: string) => {
-      if (!bindings) return Promise.reject(new Error("applications unavailable"));
+      if (!bindings)
+        return Promise.reject(new Error("applications unavailable"));
       return bindings.credentials(appId);
     },
-    [bindings]
+    [bindings],
   );
 
   return {
@@ -335,7 +373,10 @@ function useApplicationsCore({
  * answer. It is the one reason an empty list is the truth.
  */
 function packageStoreAbsent(err: unknown): boolean {
-  return err instanceof ApiError && err.status === API_RESPONSE_STATUS.serviceUnavailable;
+  return (
+    err instanceof ApiError &&
+    err.status === API_RESPONSE_STATUS.serviceUnavailable
+  );
 }
 
 /** Global (server-wide) applications; admin-only. */
@@ -359,7 +400,7 @@ export function useGlobalApplications({
       uninstall: applicationsService.uninstall,
       credentials: applicationsService.credentials,
     }),
-    []
+    [],
   );
   return useApplicationsCore({
     scope: "global",
@@ -392,12 +433,15 @@ export function useProjectApplications({
             installations: () => projectService.applicationInstallations(id),
             start: (appId) => projectService.startApplication(id, appId),
             stop: (appId) => projectService.stopApplication(id, appId),
-            setPort: (appId, port) => projectService.setApplicationPort(id, appId, port),
-            uninstall: (appId) => projectService.uninstallApplication(id, appId),
-            credentials: (appId) => projectService.applicationCredentials(id, appId),
+            setPort: (appId, port) =>
+              projectService.setApplicationPort(id, appId, port),
+            uninstall: (appId) =>
+              projectService.uninstallApplication(id, appId),
+            credentials: (appId) =>
+              projectService.applicationCredentials(id, appId),
           }
         : null,
-    [id]
+    [id],
   );
   return useApplicationsCore({
     scope: "project",

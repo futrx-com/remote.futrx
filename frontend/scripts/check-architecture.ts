@@ -28,8 +28,18 @@ const moduleIndex = args.indexOf("--module");
 const onlyModule = moduleIndex >= 0 ? args[moduleIndex + 1] : null;
 
 const color = process.stdout.isTTY
-  ? { red: (s: string) => `\x1b[31m${s}\x1b[0m`, green: (s: string) => `\x1b[32m${s}\x1b[0m`, dim: (s: string) => `\x1b[2m${s}\x1b[0m`, bold: (s: string) => `\x1b[1m${s}\x1b[0m` }
-  : { red: (s: string) => s, green: (s: string) => s, dim: (s: string) => s, bold: (s: string) => s };
+  ? {
+      red: (s: string) => `\x1b[31m${s}\x1b[0m`,
+      green: (s: string) => `\x1b[32m${s}\x1b[0m`,
+      dim: (s: string) => `\x1b[2m${s}\x1b[0m`,
+      bold: (s: string) => `\x1b[1m${s}\x1b[0m`,
+    }
+  : {
+      red: (s: string) => s,
+      green: (s: string) => s,
+      dim: (s: string) => s,
+      bold: (s: string) => s,
+    };
 
 /** "modules/chat/ui/X.tsx: rule (target)" → file and the rest. */
 function split(entry: string): { file: string; rule: string } {
@@ -55,25 +65,51 @@ function printByFile(entries: string[], mark: string): void {
 }
 
 // ── Import rules: ESLint ────────────────────────────────────────────────
-interface EslintResult { filePath: string; messages: { ruleId: string | null; message: string; line: number }[] }
-const eslintArgs = ["src", "--format", "json", ...(prune ? ["--prune-suppressions"] : [])];
+interface EslintResult {
+  filePath: string;
+  messages: { ruleId: string | null; message: string; line: number }[];
+}
+const eslintArgs = [
+  "src",
+  "--format",
+  "json",
+  ...(prune ? ["--prune-suppressions"] : []),
+];
 let eslintOutput = "";
 try {
-  eslintOutput = execFileSync("node_modules/.bin/eslint", eslintArgs, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  eslintOutput = execFileSync("node_modules/.bin/eslint", eslintArgs, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 } catch (error) {
   eslintOutput = (error as { stdout?: string }).stdout ?? "";
   if (!eslintOutput.trim().startsWith("[")) {
     // ESLint refused to run: usually suppressions for violations that are gone.
-    console.log(color.red("\n✗ eslint: " + ((error as { stderr?: string }).stderr ?? "").trim()));
-    console.log(color.dim("  Run `npm run check:architecture -- --prune` to update eslint-suppressions.json."));
+    console.log(
+      color.red(
+        "\n✗ eslint: " + ((error as { stderr?: string }).stderr ?? "").trim(),
+      ),
+    );
+    console.log(
+      color.dim(
+        "  Run `npm run check:architecture -- --prune` to update eslint-suppressions.json.",
+      ),
+    );
     eslintOutput = "[]";
     process.exitCode = 1;
   }
 }
 const eslintNew = (JSON.parse(eslintOutput) as EslintResult[])
-  .flatMap((result) => result.messages.map((message) => ({ ...message, file: relative("src", result.filePath) })))
+  .flatMap((result) =>
+    result.messages.map((message) => ({
+      ...message,
+      file: relative("src", result.filePath),
+    })),
+  )
   .filter((message) => message.ruleId === "boundaries/dependencies");
-const suppressions = JSON.parse(readFileSync("eslint-suppressions.json", "utf8")) as Record<string, Record<string, { count: number }>>;
+const suppressions = JSON.parse(
+  readFileSync("eslint-suppressions.json", "utf8"),
+) as Record<string, Record<string, { count: number }>>;
 const suppressedByOwner = new Map<string, number>();
 let suppressed = 0;
 for (const [file, rules] of Object.entries(suppressions)) {
@@ -91,22 +127,37 @@ let failed = false;
 if (eslintNew.length > 0) {
   failed = true;
   console.log(color.red(`\n✗ ${eslintNew.length} new import violation(s)`));
-  printByFile(eslintNew.map((message) => `${message.file}: line ${message.line}: ${message.message}`), color.red("✗"));
-  console.log(color.dim("  ui/ reaches services and state through hooks/; hooks/ reach transport through services/."));
+  printByFile(
+    eslintNew.map(
+      (message) => `${message.file}: line ${message.line}: ${message.message}`,
+    ),
+    color.red("✗"),
+  );
+  console.log(
+    color.dim(
+      "  ui/ reaches services and state through hooks/; hooks/ reach transport through services/.",
+    ),
+  );
 }
 
 if (layout.length > 0) {
   failed = true;
   console.log(color.red(`\n✗ ${layout.length} module layout problem(s)`));
   for (const problem of layout) console.log(`    ${problem}`);
-  console.log(color.dim("  Run `npm run new-module -- --all` to add missing layers."));
+  console.log(
+    color.dim("  Run `npm run new-module -- --all` to add missing layers."),
+  );
 }
 
 if (added.length > 0) {
   failed = true;
   console.log(color.red(`\n✗ ${added.length} new violation(s)`));
   printByFile(added, color.red("✗"));
-  console.log(color.dim("  ui/ reaches services and state through hooks/; hooks/ reach transport through services/."));
+  console.log(
+    color.dim(
+      "  ui/ reaches services and state through hooks/; hooks/ reach transport through services/.",
+    ),
+  );
 }
 
 if (fixed.length > 0) {
@@ -114,18 +165,33 @@ if (fixed.length > 0) {
     const keep = new Set(fixed);
     const next = readBaseline().filter((entry) => !keep.has(entry));
     writeFileSync(BASELINE_PATH, `${JSON.stringify(next, null, 2)}\n`);
-    console.log(color.green(`\n✓ removed ${fixed.length} fixed violation(s) from ${relative(process.cwd(), BASELINE_PATH)}`));
+    console.log(
+      color.green(
+        `\n✓ removed ${fixed.length} fixed violation(s) from ${relative(process.cwd(), BASELINE_PATH)}`,
+      ),
+    );
     printByFile(fixed, color.green("✓"));
     fixed = [];
   } else {
     failed = true;
-    console.log(color.red(`\n✗ ${fixed.length} fixed violation(s) still listed in the baseline`));
+    console.log(
+      color.red(
+        `\n✗ ${fixed.length} fixed violation(s) still listed in the baseline`,
+      ),
+    );
     printByFile(fixed, color.green("✓"));
-    console.log(color.dim("  Run `npm run check:architecture -- --prune` to remove them."));
+    console.log(
+      color.dim(
+        "  Run `npm run check:architecture -- --prune` to remove them.",
+      ),
+    );
   }
 }
 
-if (onlyModule) remaining = remaining.filter((entry) => ownerOf(split(entry).file) === onlyModule);
+if (onlyModule)
+  remaining = remaining.filter(
+    (entry) => ownerOf(split(entry).file) === onlyModule,
+  );
 
 const byRule = new Map<string, number>();
 const byOwner = new Map<string, number>();
@@ -137,9 +203,18 @@ for (const entry of remaining) {
 }
 
 const scope = onlyModule ? ` in ${onlyModule}` : "";
-console.log(`\n${suppressed} known import violation(s)${scope} still to fix (eslint-suppressions.json)`);
+console.log(
+  `\n${suppressed} known import violation(s)${scope} still to fix (eslint-suppressions.json)`,
+);
 if (!onlyModule && suppressedByOwner.size > 0) {
-  console.log(color.dim(`  by area: ${[...suppressedByOwner].sort((a, b) => b[1] - a[1]).map(([owner, count]) => `${owner} ${count}`).join(", ")}`));
+  console.log(
+    color.dim(
+      `  by area: ${[...suppressedByOwner]
+        .sort((a, b) => b[1] - a[1])
+        .map(([owner, count]) => `${owner} ${count}`)
+        .join(", ")}`,
+    ),
+  );
 }
 if (listAll && suppressed > 0) {
   // Re-run ESLint against an empty suppressions file to see every known one.
@@ -147,32 +222,69 @@ if (listAll && suppressed > 0) {
   writeFileSync(empty, "{}");
   let all = "[]";
   try {
-    all = execFileSync("node_modules/.bin/eslint", ["src", "--format", "json", "--suppressions-location", empty, "--pass-on-unpruned-suppressions"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    all = execFileSync(
+      "node_modules/.bin/eslint",
+      [
+        "src",
+        "--format",
+        "json",
+        "--suppressions-location",
+        empty,
+        "--pass-on-unpruned-suppressions",
+      ],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
   } catch (error) {
     all = (error as { stdout?: string }).stdout ?? "[]";
   }
   const known = (JSON.parse(all) as EslintResult[])
-    .flatMap((result) => result.messages.map((message) => ({ ...message, file: relative("src", result.filePath) })))
-    .filter((message) => message.ruleId === "boundaries/dependencies" && (!onlyModule || ownerOf(message.file) === onlyModule))
-    .map((message) => `${message.file}: line ${message.line}: ${message.message}`);
+    .flatMap((result) =>
+      result.messages.map((message) => ({
+        ...message,
+        file: relative("src", result.filePath),
+      })),
+    )
+    .filter(
+      (message) =>
+        message.ruleId === "boundaries/dependencies" &&
+        (!onlyModule || ownerOf(message.file) === onlyModule),
+    )
+    .map(
+      (message) => `${message.file}: line ${message.line}: ${message.message}`,
+    );
   console.log("");
   printByFile(known, "·");
 }
-console.log(`\n${remaining.length} other known violation(s)${scope} still to fix (tests/architecture/architecture-baseline.json)`);
+console.log(
+  `\n${remaining.length} other known violation(s)${scope} still to fix (tests/architecture/architecture-baseline.json)`,
+);
 for (const [rule, count] of [...byRule].sort((a, b) => b[1] - a[1])) {
   console.log(`  ${String(count).padStart(4)}  ${rule}`);
 }
 if (!onlyModule && byOwner.size > 0) {
-  console.log(color.dim(`  by area: ${[...byOwner].sort((a, b) => b[1] - a[1]).map(([owner, count]) => `${owner} ${count}`).join(", ")}`));
+  console.log(
+    color.dim(
+      `  by area: ${[...byOwner]
+        .sort((a, b) => b[1] - a[1])
+        .map(([owner, count]) => `${owner} ${count}`)
+        .join(", ")}`,
+    ),
+  );
 }
 
 if (listAll && remaining.length > 0) {
   console.log("");
   printByFile(remaining, "·");
 } else if (remaining.length > 0) {
-  console.log(color.dim("  Add --all to list them, --module <name> to narrow."));
+  console.log(
+    color.dim("  Add --all to list them, --module <name> to narrow."),
+  );
 }
 
 const ok = !failed && process.exitCode !== 1;
-console.log(ok ? color.green("\n✓ no new violations") : color.red("\n✗ architecture check failed"));
+console.log(
+  ok
+    ? color.green("\n✓ no new violations")
+    : color.red("\n✗ architecture check failed"),
+);
 process.exit(ok ? 0 : 1);

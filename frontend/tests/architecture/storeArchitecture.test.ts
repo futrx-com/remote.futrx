@@ -10,8 +10,11 @@ const SOURCE_ROOT = fileURLToPath(new URL("../../src/", import.meta.url));
 const STORES_DIRECTORY = SOURCE_ROOT;
 
 test("stores use Zustand directly and keep models and config in their layers", async () => {
-  const files = (await typescriptSources(SOURCE_ROOT)).filter((file) =>
-    relative(SOURCE_ROOT, file).split(/[\\/]/).includes("state") && basename(file).endsWith("Store.ts"));
+  const files = (await typescriptSources(SOURCE_ROOT)).filter(
+    (file) =>
+      relative(SOURCE_ROOT, file).split(/[\\/]/).includes("state") &&
+      basename(file).endsWith("Store.ts"),
+  );
   assert.ok(files.length > 0, "expected module stores under src/**/state/");
 
   for (const file of files) {
@@ -37,12 +40,13 @@ function assertStoreLayerBoundaries(file: string, source: string): void {
   const path = relative(STORES_DIRECTORY, file);
 
   function visit(node: ts.Node): void {
-    const line = module.getLineAndCharacterOfPosition(node.getStart(module)).line + 1;
+    const line =
+      module.getLineAndCharacterOfPosition(node.getStart(module)).line + 1;
     assert.ok(
-      !ts.isInterfaceDeclaration(node)
-        && !ts.isTypeAliasDeclaration(node)
-        && !ts.isEnumDeclaration(node)
-        && !ts.isTypeLiteralNode(node),
+      !ts.isInterfaceDeclaration(node) &&
+        !ts.isTypeAliasDeclaration(node) &&
+        !ts.isEnumDeclaration(node) &&
+        !ts.isTypeLiteralNode(node),
       `${path}:${line} must declare models and contracts in models/`,
     );
     ts.forEachChild(node, visit);
@@ -65,10 +69,12 @@ function assertStoreLayerBoundaries(file: string, source: string): void {
 
 async function typescriptSources(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
-  const files = await Promise.all(entries.map(async (entry) => {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) return typescriptSources(path);
-    return entry.isFile() && entry.name.endsWith(".ts") ? [path] : [];
-  }));
+  const files = await Promise.all(
+    entries.map(async (entry) => {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) return typescriptSources(path);
+      return entry.isFile() && entry.name.endsWith(".ts") ? [path] : [];
+    }),
+  );
   return files.flat().sort();
 }

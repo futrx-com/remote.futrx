@@ -40,7 +40,7 @@ interface DismissOptions {
  */
 export function useDismissShortcut(
   onDismiss: (event: KeyboardEvent) => void,
-  { enabled = true, fallback = false }: DismissOptions = {}
+  { enabled = true, fallback = false }: DismissOptions = {},
 ): void {
   const claimRef = useRef(NO_DISMISS_CLAIM);
 
@@ -60,6 +60,6 @@ export function useDismissShortcut(
       if (!dismissStackService.owns(claimRef.current)) return;
       onDismiss(event);
     },
-    { enabled }
+    { enabled },
   );
 }

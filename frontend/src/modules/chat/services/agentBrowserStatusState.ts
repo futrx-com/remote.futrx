@@ -1,4 +1,7 @@
-import type { AgentBrowserInfo, AgentBrowserView } from "@/modules/projects/models/project.ts";
+import type {
+  AgentBrowserInfo,
+  AgentBrowserView,
+} from "@/modules/projects/models/project.ts";
 
 // Reads a backend status report as the three values the drawer renders. Kept
 // apart from the session hook so the rules — a ready browser without an address
@@ -18,7 +21,12 @@ class AgentBrowserStatusState {
           keepPolling: false,
         };
       }
-      return { status: "ready", guiUrl: info.url, error: null, keepPolling: false };
+      return {
+        status: "ready",
+        guiUrl: info.url,
+        error: null,
+        keepPolling: false,
+      };
     }
 
     if (info.status === "error") {

@@ -92,7 +92,8 @@ class TextMatchService {
     const direct = folded.indexOf(token);
     if (direct >= 0) {
       const spans = [{ start: direct, end: direct + token.length }];
-      if (folded.length === token.length) return { score: MATCH_TIER_SCORES.exact, spans };
+      if (folded.length === token.length)
+        return { score: MATCH_TIER_SCORES.exact, spans };
       if (direct === 0) return { score: MATCH_TIER_SCORES.prefix, spans };
       if (this.#isWordStart(folded, direct)) {
         return { score: MATCH_TIER_SCORES.wordStart, spans };
@@ -117,7 +118,8 @@ class TextMatchService {
     }
 
     const subsequence = this.#matchSubsequence(folded, token);
-    if (subsequence) return { score: MATCH_TIER_SCORES.subsequence, spans: subsequence };
+    if (subsequence)
+      return { score: MATCH_TIER_SCORES.subsequence, spans: subsequence };
 
     return null;
   }
@@ -156,7 +158,11 @@ class TextMatchService {
       let rowBest = current[0];
       for (let j = 1; j <= b.length; j += 1) {
         const substitution = previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1);
-        current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, substitution);
+        current[j] = Math.min(
+          current[j - 1] + 1,
+          previous[j] + 1,
+          substitution,
+        );
         if (current[j] < rowBest) rowBest = current[j];
       }
       if (rowBest > max) return false;
@@ -190,7 +196,11 @@ class TextMatchService {
         if (place(index + 1, cursor + 1)) return true;
         positions.pop();
       }
-      for (let at = folded.indexOf(char, cursor); at >= 0; at = folded.indexOf(char, at + 1)) {
+      for (
+        let at = folded.indexOf(char, cursor);
+        at >= 0;
+        at = folded.indexOf(char, at + 1)
+      ) {
         if (!this.#isWordStart(folded, at)) continue;
         positions.push(at);
         if (place(index + 1, at + 1)) return true;

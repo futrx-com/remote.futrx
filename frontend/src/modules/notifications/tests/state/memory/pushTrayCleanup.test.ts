@@ -7,9 +7,11 @@ import { closeNotificationsOfWatchedChat } from "@/modules/notifications/state/m
 test("watching a chat closes the notifications it already raised, once per claim", () => {
   pushPresenceStore.setState({ claimedChatId: null });
   const closed: string[] = [];
-  vi.spyOn(pushServiceWorkerApi, "closeChatNotifications").mockImplementation(async (chatId: string) => {
-    closed.push(chatId);
-  });
+  vi.spyOn(pushServiceWorkerApi, "closeChatNotifications").mockImplementation(
+    async (chatId: string) => {
+      closed.push(chatId);
+    },
+  );
   const unsubscribe = closeNotificationsOfWatchedChat();
   onTestFinished(unsubscribe);
 
@@ -28,9 +30,11 @@ test("watching a chat closes the notifications it already raised, once per claim
 test("unsubscribing stops closing notifications", () => {
   pushPresenceStore.setState({ claimedChatId: null });
   const closed: string[] = [];
-  vi.spyOn(pushServiceWorkerApi, "closeChatNotifications").mockImplementation(async (chatId: string) => {
-    closed.push(chatId);
-  });
+  vi.spyOn(pushServiceWorkerApi, "closeChatNotifications").mockImplementation(
+    async (chatId: string) => {
+      closed.push(chatId);
+    },
+  );
 
   closeNotificationsOfWatchedChat()();
   pushPresenceStore.setState({ claimedChatId: "chat-1" });
@@ -41,9 +45,11 @@ test("unsubscribing stops closing notifications", () => {
 test("a chat already claimed when the cleanup starts is cleared right away", () => {
   pushPresenceStore.setState({ claimedChatId: "chat-1" });
   const closed: string[] = [];
-  vi.spyOn(pushServiceWorkerApi, "closeChatNotifications").mockImplementation(async (chatId: string) => {
-    closed.push(chatId);
-  });
+  vi.spyOn(pushServiceWorkerApi, "closeChatNotifications").mockImplementation(
+    async (chatId: string) => {
+      closed.push(chatId);
+    },
+  );
 
   const unsubscribe = closeNotificationsOfWatchedChat();
   onTestFinished(unsubscribe);
