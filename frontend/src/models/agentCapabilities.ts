@@ -10,6 +10,7 @@ export interface AgentCapabilityOption {
 }
 
 export interface AgentModelCapability {
+  contextWindowTokens?: number;
   id: string;
   label: string;
   description?: string;

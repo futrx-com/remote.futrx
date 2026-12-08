@@ -14,6 +14,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
 
 var (
@@ -26,6 +29,7 @@ var (
 const lifecycleReconcileInterval = time.Second
 
 type Service struct {
+	audit          audit.Recorder
 	currentVersion string
 	installDir     string
 	host           HostClient
@@ -43,18 +47,30 @@ type Service struct {
 	dispatching     bool
 }
 
+type Option func(*Service)
+
+func WithAudit(recorder audit.Recorder) Option {
+	return func(s *Service) { s.audit = audit.RecorderOrNop(recorder) }
+}
+
 func New(
 	currentVersion, installDir, dataDir string,
 	host HostClient,
 	lifecycle UpdateLifecyclePublisher,
+	options ...Option,
 ) *Service {
-	return &Service{
+	service := &Service{
+		audit:          audit.Nop{},
 		currentVersion: currentVersion,
 		installDir:     installDir,
 		host:           host,
 		lifecycle:      lifecycle,
 		runs:           newRunState(dataDir),
 	}
+	for _, option := range options {
+		option(service)
+	}
+	return service
 }
 
 // Status reports the running version, the last check result, and the most
@@ -106,7 +122,19 @@ func (s *Service) Check(ctx context.Context) Status {
 // Apply starts the safe deployment path toward the given tag (or the newest
 // release tag when tag is empty). Single-flight: a second call while a run is
 // alive returns ErrUpdateInProgress.
-func (s *Service) Apply(ctx context.Context, startedBy, tag string) (Status, error) {
+func (s *Service) Apply(ctx context.Context, startedBy, tag string) (status Status, resultErr error) {
+	defer func() {
+		entry := audit.Result(
+			audit.ActionSelfUpdateTrigger,
+			audit.Target{Type: audit.TargetServer, ID: "self-update", Name: tag},
+			audit.Meta{"tag": tag, "from": s.currentVersion},
+			resultErr,
+		)
+		if startedBy != "" {
+			entry.Actor = audit.Actor{Email: audit.NormalizeActorEmail(startedBy), IsAdmin: true}
+		}
+		s.audit.Record(ctx, entry)
+	}()
 	tags, err := s.host.ListRemoteTags(ctx, s.installDir)
 	if err != nil {
 		return s.Status(ctx), fmt.Errorf("list origin tags: %w", err)
@@ -126,7 +154,7 @@ func (s *Service) Apply(ctx context.Context, startedBy, tag string) (Status, err
 	if resolved, _, resolveErr := s.resolveCurrentRelease(ctx, tags); resolveErr == nil {
 		currentVersion = resolved
 	}
-	status, err := s.startUpdate(ctx, startedBy, currentVersion, tag)
+	status, err = s.startUpdate(ctx, startedBy, currentVersion, tag)
 	if err != nil {
 		return status, err
 	}
@@ -438,22 +466,7 @@ func parseReleaseTag(tag string) ([]int, bool) {
 }
 
 func compareVersions(a, b []int) int {
-	for i := 0; i < len(a) || i < len(b); i++ {
-		av, bv := 0, 0
-		if i < len(a) {
-			av = a[i]
-		}
-		if i < len(b) {
-			bv = b[i]
-		}
-		if av != bv {
-			if av > bv {
-				return 1
-			}
-			return -1
-		}
-	}
-	return 0
+	return version.Release(a).Compare(b)
 }
 
 // classifyUpdate is conservative for legacy or malformed versions. Only

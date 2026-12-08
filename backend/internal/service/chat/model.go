@@ -6,19 +6,19 @@ import (
 	"strings"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 type ID string
 type ProjectID string
-type Provider = agent.ProviderID
+type Provider = harness.ProviderID
 type SessionIDs map[Provider]string
 
 const (
-	ProviderClaude      = agent.ProviderClaude
-	ProviderCodex       = agent.ProviderCodex
-	ProviderKimi        = agent.ProviderKimi
-	ProviderAntigravity = agent.ProviderAntigravity
+	ProviderClaude      = harness.ProviderClaude
+	ProviderCodex       = harness.ProviderCodex
+	ProviderKimi        = harness.ProviderKimi
+	ProviderAntigravity = harness.ProviderAntigravity
 )
 
 type Meta struct {
@@ -46,6 +46,7 @@ type Meta struct {
 	ProjectID            ProjectID  `json:"projectId,omitempty"`
 	ForkPending          bool       `json:"forkPending,omitempty"`
 	SelectedSkills       []SkillRef `json:"selectedSkills,omitempty"`
+	SetupRepair          bool       `json:"setupRepair,omitempty"`
 }
 
 type SkillRef struct {
@@ -53,6 +54,11 @@ type SkillRef struct {
 	Command  string   `json:"command,omitempty"`
 	Provider Provider `json:"provider,omitempty"`
 	Source   string   `json:"source,omitempty"`
+}
+
+type HandoffCompaction struct {
+	From Provider `json:"from"`
+	To   Provider `json:"to"`
 }
 
 type Event struct {
@@ -82,21 +88,26 @@ type Event struct {
 	KimiSessionID        string          `json:"kimiSessionId,omitempty"`
 	AntigravitySessionID string          `json:"antigravitySessionId,omitempty"`
 	Provider             Provider        `json:"provider,omitempty"`
+	Model                string          `json:"model,omitempty"`
+	AccountID            string          `json:"accountId,omitempty"`
+	Raw                  json.RawMessage `json:"raw,omitempty"`
 	Usage                json.RawMessage `json:"usage,omitempty"`
 	Message              string          `json:"message,omitempty"`
 	// NotificationSummary is transient notification metadata. It is neither
 	// written to the event log nor exposed in the chat event wire format.
-	NotificationSummary string `json:"-"`
-	Running             bool   `json:"running,omitempty"`
+	NotificationSummary string             `json:"-"`
+	Running             bool               `json:"running,omitempty"`
+	Handoff             *HandoffCompaction `json:"handoff,omitempty"`
+	HistoryVersion      string             `json:"historyVersion,omitempty"`
 	// ScheduledTaskID marks events produced by a scheduled run rather than an
 	// interactive one, so consumers can tell "your turn finished" from "a task
 	// ran while you were away".
-	ApplicationID        string                `json:"applicationId,omitempty"`
-	ApplicationRequestID string                `json:"applicationRequestId,omitempty"`
-	ScheduledTaskID      string                `json:"scheduledTaskId,omitempty"`
-	Native               *agent.NativeEnvelope `json:"native,omitempty"`
-	InteractionID        string                `json:"interactionId,omitempty"`
-	Status               string                `json:"status,omitempty"`
+	ApplicationID        string                  `json:"applicationId,omitempty"`
+	ApplicationRequestID string                  `json:"applicationRequestId,omitempty"`
+	ScheduledTaskID      string                  `json:"scheduledTaskId,omitempty"`
+	Native               *harness.NativeEnvelope `json:"native,omitempty"`
+	InteractionID        string                  `json:"interactionId,omitempty"`
+	Status               string                  `json:"status,omitempty"`
 }
 
 // NormalizeSessions makes the provider-keyed session map authoritative while
@@ -305,29 +316,29 @@ type UpdateInput struct {
 }
 
 func NormalizeProvider(provider Provider) Provider {
-	normalized := agent.NormalizeProviderID(string(provider))
-	if normalized == "" || !agent.ValidProviderID(normalized) {
+	normalized := harness.NormalizeProviderID(string(provider))
+	if normalized == "" || !harness.ValidProviderID(normalized) {
 		return ProviderCodex
 	}
 	return normalized
 }
 
 func NormalizeReasoningEffort(effort string) string {
-	return agent.NormalizePreferenceValue(effort)
+	return harness.NormalizePreferenceValue(effort)
 }
 
 // NormalizeServiceTier keeps future provider tiers usable without requiring a
 // frontend/backend release for every catalog addition. "" means Auto.
 func NormalizeServiceTier(tier string) string {
-	return agent.NormalizePreferenceValue(tier)
+	return harness.NormalizePreferenceValue(tier)
 }
 
 func NormalizeApprovalPolicy(policy string) string {
-	return agent.NormalizeApprovalPolicy(policy)
+	return harness.NormalizeApprovalPolicy(policy)
 }
 
 func NormalizeSandboxPolicy(policy string) string {
-	return agent.NormalizeSandboxPolicy(policy)
+	return harness.NormalizeSandboxPolicy(policy)
 }
 
 func NormalizeSelectedSkills(skills []SkillRef, fallbackProvider Provider) []SkillRef {

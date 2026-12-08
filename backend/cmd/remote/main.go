@@ -18,9 +18,7 @@ import (
 	"path/filepath"
 
 	remote "github.com/futrx-com/remote.futrx.com"
-	"github.com/futrx-com/remote.futrx.com/internal/agent/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/config"
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	applicationbackends "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
 	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/gitcli"
@@ -31,13 +29,22 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/integration/updatecli"
 	integrationversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/integration/versiontelemetry"
 	"github.com/futrx-com/remote.futrx.com/internal/lifecycle"
+	"github.com/futrx-com/remote.futrx.com/internal/rbac"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
+	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	servicegithistory "github.com/futrx-com/remote.futrx.com/internal/service/githistory"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 	servicemaintenance "github.com/futrx-com/remote.futrx.com/internal/service/maintenance"
+	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
 	serviceserverinfo "github.com/futrx-com/remote.futrx.com/internal/service/serverinfo"
+	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	serviceversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/service/versiontelemetry"
+	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
+	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceide"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileversiontelemetry"
@@ -60,6 +67,10 @@ func main() {
 		cancel()
 		return
 	}
+	// Maintenance serves HTTP without initializing chat stores, workers or auth.
+	if err := serveMigrationScreen(cfg.Addr(), cfg.DataDir); err != nil {
+		log.Fatalf("migration screen: %v", err)
+	}
 	publicHostname, err := config.PublicHostname(cfg.BaseURL)
 	if err != nil {
 		log.Fatalf("configure public hostname: %v", err)
@@ -68,7 +79,7 @@ func main() {
 	////////////////////////////////////////
 	// Container and workspace capabilities
 	////////////////////////////////////////
-	agentModules, err := config.NewAgentModules()
+	harnessModules, err := config.NewHarnessModules()
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}
@@ -112,11 +123,10 @@ func main() {
 
 	containerStack := config.NewContainerStack(
 		lxc.New(),
-		agentModules.Profiles(),
+		harnessModules.Profiles(),
 		config.ContainerStackOptions{
-			AgentInstructions: provisioning.InstructionsTemplate(publicHostname),
-			AppRegistry:       appRegistry,
-			DataDir:           cfg.DataDir,
+			AppRegistry: appRegistry,
+			DataDir:     cfg.DataDir,
 		},
 	)
 
@@ -127,6 +137,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("init stores: %v", err)
 	}
+	defer storeSet.Close()
 
 	////////////////////////////////////////
 	// Application services
@@ -142,49 +153,61 @@ func main() {
 	defer unsubscribeApplicationCatalog()
 	unsubscribeApplicationInstances := applicationLifecycle.SubscribeInstances(applicationEventBridge)
 	defer unsubscribeApplicationInstances()
-	selfUpdateService := serviceselfupdate.New(
-		version.Version,
-		cfg.InstallDir,
-		cfg.DataDir,
-		updatecli.New(),
-		updateLifecycle,
-	)
 
 	tmuxClient := tmuxcli.New()
+
+	// Identity and policy are composed here, the one place that knows every
+	// concrete type. Auth reads users through a view without removal cleanup:
+	// cleanup needs the project service, which needs authorization, which
+	// needs auth. Only removal differs between the two views, and auth never
+	// removes users; the user service that service.New builds keeps cleanup.
+	authService, err := newAuthService(ctx, cfg, storeSet)
+	if err != nil {
+		log.Fatalf("init auth: %v", err)
+	}
+	permissionService, err := newPermissionService(
+		ctx,
+		storeSet.Permissions,
+		authService,
+		projectMembership{access: storeSet.ProjectAccess},
+	)
+	if err != nil {
+		log.Fatalf("init permissions: %v", err)
+	}
+
 	serviceSet, err := service.New(ctx, service.Dependencies{
+		PlatformInstructions:      string(provisioning.InstructionsTemplate(publicHostname)),
+		ReadWorkspaceInstructions: hostfs.ReadWorkspaceInstructions,
+
 		Chats:             storeSet.Chats,
 		Projects:          storeSet.Projects,
 		ProjectSecrets:    storeSet.ProjectSecrets,
 		ProjectAccess:     storeSet.ProjectAccess,
 		ProjectShares:     storeSet.ProjectShares,
-		Auth:              storeSet.Auth,
+		Permissions:       permissionService,
+		Auth:              authService,
 		Users:             storeSet.Users,
 		UserSettings:      storeSet.UserSettings,
+		Audit:             storeSet.Audit,
+		AuditRetention:    cfg.Audit.RetentionMonths,
 		TwoFactor:         storeSet.TwoFactor,
 		SessionRegistry:   storeSet.SessionRegistry,
 		Push:              storeSet.Push,
 		Usage:             storeSet.Usage,
 		Email:             storeSet.Email,
-		AgentQuota:        storeSet.AgentQuota,
+		HarnessQuota:      storeSet.HarnessQuota,
 		AuthBaseURL:       cfg.BaseURL,
 		ProjectContainers: containerStack.ProjectDependencies(),
-		AgentContainers:   containerStack.AgentDependencies(),
-		AgentModules:      agentModules,
-		AgentAPIKeys:      storeSet.AgentAPIKeys,
-		AgentAccounts:     storeSet.AgentAccounts,
-		AgentOptions: service.AgentOptions{
-			CapabilityTimeout:          cfg.Agent.CapabilityTimeout,
-			CapabilityCacheTTL:         cfg.Agent.CapabilityCacheTTL,
-			DegradedCapabilityCacheTTL: cfg.Agent.DegradedCapabilityCacheTTL,
-			CredentialSyncTimeout:      cfg.Agent.CredentialSyncTimeout,
-			BrowserIdleTTL:             cfg.Agent.BrowserIdleTTL,
-		},
-		AuthOptions: service.AuthOptions{
-			PendingLoginTTL:     cfg.Auth.PendingLoginTTL,
-			EnrollmentTTL:       cfg.Auth.EnrollmentTTL,
-			RecoveryCodeCount:   cfg.Auth.RecoveryCodeCount,
-			SessionHistoryLimit: cfg.Auth.SessionHistoryLimit,
-			SetupTokenTTL:       cfg.Auth.SetupTokenTTL,
+		HarnessContainers: containerStack.HarnessDependencies(),
+		HarnessModules:    harnessModules,
+		HarnessAPIKeys:    storeSet.HarnessAPIKeys,
+		HarnessAccounts:   storeSet.HarnessAccounts,
+		HarnessOptions: service.HarnessOptions{
+			CapabilityTimeout:          cfg.Harness.CapabilityTimeout,
+			CapabilityCacheTTL:         cfg.Harness.CapabilityCacheTTL,
+			DegradedCapabilityCacheTTL: cfg.Harness.DegradedCapabilityCacheTTL,
+			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
+			BrowserIdleTTL:             cfg.Harness.BrowserIdleTTL,
 		},
 		TmuxClient:           tmuxClient,
 		ValidTmuxName:        tmuxcli.ValidName,
@@ -209,6 +232,14 @@ func main() {
 	}
 	// Terminal self-update events are reconciled from disk so a backend
 	// replacement can deliver the completion started by its predecessor.
+	selfUpdateService := serviceselfupdate.New(
+		version.Version,
+		cfg.InstallDir,
+		cfg.DataDir,
+		updatecli.New(),
+		updateLifecycle,
+		serviceselfupdate.WithAudit(serviceSet.Audit),
+	)
 	if err := selfUpdateService.StartLifecycleReconciler(ctx); err != nil {
 		log.Printf("self-update: lifecycle reconcile warning: %v", err)
 	}
@@ -231,6 +262,7 @@ func main() {
 	if err := serviceSet.Reconcile(ctx); err != nil {
 		log.Printf("services: reconcile warning: %v", err)
 	}
+	go serviceSet.SetupRepair.Run(ctx)
 
 	////////////////////////////////////////
 	// HTTP transport
@@ -263,14 +295,82 @@ func main() {
 	////////////////////////////////////////
 	address := cfg.Addr()
 	server := transport.NewHTTPServer(address, handler)
-	startChatIndexWarmup(
-		ctx,
-		storeSet,
-		configconstants.StartupChatIndexWarmupChatLimit,
-		log.Default(),
-	)
+
 	log.Printf("remote.futrx listening on %s", address)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
+}
+
+// newAuthService composes the runtime auth service from the stores and the
+// deployment's account-security policy. It reads users through a view with no
+// removal cleanup; see the note where main calls it.
+func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stores) (*serviceauth.Service, error) {
+	return service.NewAuth(
+		ctx,
+		storeSet.Auth,
+		serviceuser.New(storeSet.Users),
+		cfg.BaseURL,
+		storeSet.TwoFactor,
+		storeSet.SessionRegistry,
+		service.AuthOptions{
+			PendingLoginTTL:     cfg.Auth.PendingLoginTTL,
+			EnrollmentTTL:       cfg.Auth.EnrollmentTTL,
+			RecoveryCodeCount:   cfg.Auth.RecoveryCodeCount,
+			SessionHistoryLimit: cfg.Auth.SessionHistoryLimit,
+			SetupTokenTTL:       cfg.Auth.SetupTokenTTL,
+		},
+	)
+}
+
+// permissionDefinitions is the complete code-owned permission catalog. Each
+// owning service exports its definitions from a permissions.go file; add its
+// group here so the registry validates them together.
+func permissionDefinitions() [][]rbac.Definition {
+	return [][]rbac.Definition{
+		rbac.ManagementDefinitions(),
+		serviceproject.PermissionDefinitions(),
+		workspaceide.PermissionDefinitions(),
+		workspaceaccess.PermissionDefinitions(),
+		servicechat.PermissionDefinitions(),
+		harnessauth.PermissionDefinitions(),
+	}
+}
+
+// newPermissionService builds the permission service from the code-owned
+// registry, the persisted policy, and the identity and membership ports. It
+// fails on a policy that is unreadable or names an unregistered permission.
+func newPermissionService(
+	ctx context.Context,
+	policy rbac.Repository,
+	identity rbac.IdentityDirectory,
+	members rbac.ProjectMembership,
+) (*rbac.Service, error) {
+	registry, err := rbac.NewRegistry(permissionDefinitions()...)
+	if err != nil {
+		return nil, err
+	}
+	return rbac.NewService(
+		ctx, registry, policy, identity, members,
+		rbac.WithBuiltinAdminRole(),
+		rbac.WithBuiltinMemberRole(harnessauth.PermissionAccountUse),
+	)
+}
+
+// projectMembership adapts the project access repository to the permission
+// layer's membership port, so the evaluator does not import the project
+// service.
+type projectMembership struct {
+	access serviceproject.AccessRepository
+}
+
+func (m projectMembership) HasAccess(ctx context.Context, projectID string, email string) (bool, error) {
+	if m.access == nil {
+		return false, nil
+	}
+	email = rbac.NormalizeEmail(email)
+	if email == "" {
+		return false, nil
+	}
+	return m.access.Has(ctx, serviceproject.ID(projectID), email)
 }

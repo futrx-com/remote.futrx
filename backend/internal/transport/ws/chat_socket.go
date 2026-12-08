@@ -10,8 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceprompt "github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
@@ -24,8 +25,8 @@ type ChatLookup interface {
 
 type PromptRunner interface {
 	Start(serviceprompt.StartInput, func(servicechat.Event)) (serviceprompt.RunHandle, error)
-	CancelPrompt(id servicechat.ID) bool
-	RespondInteraction(id servicechat.ID, response agent.InteractionResponse) error
+	CancelPrompt(ctx context.Context, id servicechat.ID) bool
+	RespondInteraction(id servicechat.ID, response harness.InteractionResponse) error
 }
 
 // ProjectAccessChecker is the subset of the auth gate the chat WS needs:
@@ -98,6 +99,11 @@ func (s *ChatSocket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, 
 		}
 	}
 
+	// An agent run outlives the HTTP request that started it, so the run
+	// context is rooted in Background. It still carries the audit caller so
+	// the service layer can attribute the run to this session.
+	runCtx := serviceaudit.WithCaller(context.Background(), auditCaller(r, email, isAdmin))
+
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
@@ -161,12 +167,13 @@ func (s *ChatSocket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, 
 					Email:   email,
 					IsAdmin: isAdmin,
 				},
+				ParentContext: runCtx,
 			}, sub.SendTransient)
 			if msg.ClientID != "" {
 				sub.SendTransient(promptAckEvent(msg.ClientID, err == nil))
 			}
 		case "cancel":
-			if !s.runner.CancelPrompt(id) {
+			if !s.runner.CancelPrompt(runCtx, id) {
 				sub.SendTransient(servicechat.Event{
 					T:       time.Now().UnixMilli(),
 					Type:    "error",
@@ -174,7 +181,7 @@ func (s *ChatSocket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, 
 				})
 			}
 		case "interaction_response":
-			err := s.runner.RespondInteraction(id, agent.InteractionResponse{
+			err := s.runner.RespondInteraction(id, harness.InteractionResponse{
 				ID: msg.InteractionID, Result: msg.Result, Error: msg.Error,
 			})
 			if err != nil {

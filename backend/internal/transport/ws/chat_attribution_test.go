@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceprompt "github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filechat"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 	"github.com/gorilla/websocket"
 )
 
@@ -32,17 +32,17 @@ func (r attributionRunner) Start(input serviceprompt.StartInput, _ func(servicec
 	r.inputs <- input
 	return serviceprompt.RunHandle{}, nil
 }
-func (attributionRunner) CancelPrompt(servicechat.ID) bool { return false }
-func (attributionRunner) RespondInteraction(servicechat.ID, agent.InteractionResponse) error {
+func (attributionRunner) CancelPrompt(context.Context, servicechat.ID) bool { return false }
+func (attributionRunner) RespondInteraction(servicechat.ID, harness.InteractionResponse) error {
 	return nil
 }
 
 func TestChatPromptCannotSpoofItsRemoteAuthor(t *testing.T) {
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(context.Background(), servicechat.Meta{ID: "abcdef12", Title: "shared"})
 	if err != nil {
 		t.Fatal(err)

@@ -112,7 +112,7 @@ User guardrails:
 
 The frontend obtains ordered auth policy and normalized status from
 `GET /api/agent-auth`. Onboarding renders only gate-eligible module cards;
-**Settings → Agents** renders every compiled-in module. Managed bindings receive
+**Settings → Harnesses** renders every compiled-in module. Managed bindings receive
 live normalized status through `/ws/agent-auth/<provider>`, so the UI chooses
 authorization-code, device-code, external-instructions, or no-auth rendering
 from the descriptor rather than provider-specific components. No-auth modules
@@ -208,9 +208,9 @@ sequenceDiagram
 
 - Frontend gate: [`frontend/src/app/containers/AuthGate.tsx`](../../frontend/src/app/containers/AuthGate.tsx)
 - Frontend agent-auth registry: [`frontend/src/state/hooks/auth/useAgentAuthRegistry.ts`](../../frontend/src/state/hooks/auth/useAgentAuthRegistry.ts)
-- Agent module contract and runtime: [`backend/internal/service/agent/module/`](../../backend/internal/service/agent/module/)
-- Agent authentication bindings and lifecycle: [`backend/internal/service/agent/auth/`](../../backend/internal/service/agent/auth/)
-- Agent composition root: [`backend/internal/config/agents.go`](../../backend/internal/config/agents.go)
+- Harness module contract and runtime: [`backend/internal/service/harness/module/`](../../backend/internal/service/harness/module/)
+- Harness authentication bindings and lifecycle: [`backend/internal/service/harness/auth/`](../../backend/internal/service/harness/auth/)
+- Harness composition root: [`backend/internal/config/harnesses.go`](../../backend/internal/config/harnesses.go)
 - Agent-auth handler: [`backend/internal/transport/http/handlers/agent_auth_handler.go`](../../backend/internal/transport/http/handlers/agent_auth_handler.go)
 - Auth middleware: [`backend/internal/transport/http/middleware/auth.go`](../../backend/internal/transport/http/middleware/auth.go)
 - Auth service: [`backend/internal/service/auth/service.go`](../../backend/internal/service/auth/service.go)
@@ -219,3 +219,4 @@ sequenceDiagram
 - 2FA challenge and Security-tab handlers: [`backend/internal/transport/http/handlers/auth_twofactor_handler.go`](../../backend/internal/transport/http/handlers/auth_twofactor_handler.go), [`backend/internal/transport/http/handlers/security_handler.go`](../../backend/internal/transport/http/handlers/security_handler.go)
 - User service: [`backend/internal/service/user/service.go`](../../backend/internal/service/user/service.go)
 - Access adapter: [`backend/internal/transport/transport.go`](../../backend/internal/transport/transport.go)
+- Permissions (registry, evaluator, roles, delegation; see the [developer guide](../dev/permissions.md)): [`backend/internal/rbac/`](../../backend/internal/rbac/)

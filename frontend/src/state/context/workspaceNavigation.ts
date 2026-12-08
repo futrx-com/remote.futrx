@@ -7,8 +7,8 @@ export interface WorkspaceRoute {
 }
 
 const SETTINGS_TABS = new Set<SettingsTab>([
-  "appearance", "notifications", "agents", "users", "security",
-  "applications", "updates", "info", "usage",
+  "appearance", "notifications", "harnesses", "users", "security",
+  "applications", "updates", "info", "usage", "permissions", "audit", "email",
 ]);
 
 export function parseWorkspaceRoute(pathname: string, search = ""): WorkspaceRoute {
@@ -20,7 +20,7 @@ export function parseWorkspaceRoute(pathname: string, search = ""): WorkspaceRou
   if (chat) return { view: "chat", chatId: chat[1], tab: "appearance" };
   const settings = /^\/settings(?:\/([^/]+))?\/?$/.exec(pathname);
   if (settings) {
-    const requestedTab = settings[1] as SettingsTab | undefined;
+    const requestedTab = (settings[1] === "agents" ? "harnesses" : settings[1]) as SettingsTab | undefined;
     return {
       view: "settings",
       chatId: null,

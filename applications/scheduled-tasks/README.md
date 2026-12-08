@@ -18,7 +18,7 @@ The application schedules agent work. What the agent can actually do depends on 
 ## Get started
 
 1. Open your project's **Applications** page and install **Scheduled Tasks**. Make sure the application is running.
-2. In a project chat, ask the agent to schedule the work. Include a time and timezone, or a recurring schedule.
+2. In a project chat, select the `scheduled-tasks` skill and ask the agent to schedule the work. Include a time and timezone, or a recurring schedule.
 3. Check the agent's confirmation for the task ID, scheduled time, and timezone. New tasks are active immediately.
 4. Select the **Scheduled Tasks** calendar icon with a small clock badge in the chat header to see the saved task and its status.
 
@@ -26,7 +26,7 @@ For example:
 
 > Every day at 15:00 UTC, remind me to review the deployment.
 
-You do not need to select a skill manually or activate the task in a separate step. If the timezone is unclear, the agent should ask you to clarify it before creating the schedule.
+The task becomes active as soon as the agent creates it. If the timezone is unclear, the agent should ask you to clarify it before creating the schedule.
 
 ## Manage tasks in the chat
 
@@ -150,7 +150,7 @@ go test ./applications/scheduled-tasks/backend/...
 
 The shared catalog helper builds and starts the packaged backend to check its routes. The core integration test runs the packaged backend through the generated-module builder. It creates an active task using a scoped grant, restarts the backend, checks that the correct chat receives the scheduled turn, and verifies completion.
 
-For a manual delivery check, install the application in a disposable project, ask for a reminder one minute ahead without selecting a skill, and close the browser. Confirm that the reminder appears in the same chat. Also check stop/start behavior and that uninstall removes the Scheduled Tasks calendar icon and scheduling access.
+For a manual delivery check, install the application in a disposable project, select the `scheduled-tasks` skill and ask for a reminder one minute ahead, and close the browser. Confirm that the reminder appears in the same chat. Also check stop/start behavior and that uninstall removes the Scheduled Tasks calendar icon and scheduling access.
 
 ## Guides
 

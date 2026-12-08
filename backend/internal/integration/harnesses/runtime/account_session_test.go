@@ -1,0 +1,41 @@
+package runtime
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+)
+
+func TestVerifyAccountSessionUsesOnlySelectedHome(t *testing.T) {
+	for _, tc := range []struct {
+		provider harness.ProviderID
+		path     string
+	}{
+		{harness.ProviderCodex, "sessions/2026/12/02/rollout-date-thread.jsonl"},
+		{harness.ProviderClaude, "projects/project/thread.jsonl"},
+	} {
+		t.Run(string(tc.provider), func(t *testing.T) {
+			owner, other := t.TempDir(), t.TempDir()
+			path := filepath.Join(owner, tc.path)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, test := range []struct {
+				home, id string
+				want     error
+			}{{owner, "thread", nil}, {other, "thread", harness.ErrUnverifiedSession}, {owner, "*", harness.ErrUnverifiedSession}} {
+				err := VerifyAccountSession(context.Background(), tc.provider, test.id, "", test.home, "")
+				if !errors.Is(err, test.want) {
+					t.Fatalf("session %q: %v", test.id, err)
+				}
+			}
+		})
+	}
+}

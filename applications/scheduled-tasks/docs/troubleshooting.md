@@ -5,8 +5,8 @@
 ### Scheduling access is unavailable
 
 Install and start **Scheduled Tasks** in this project’s Applications page. New
-project turns receive the application skill and runtime access automatically;
-no project secret or manual skill selection is needed.
+project turns receive runtime access automatically. Select the
+`scheduled-tasks` skill to include its instructions in your request.
 
 ### A task has not fired
 

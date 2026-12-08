@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
@@ -127,6 +127,11 @@ func (r *recordingRuntime) State(_ context.Context, container string) (servicepr
 
 type recordingWorkspace struct{ events *[]string }
 
+func (w recordingWorkspace) PrepareProject(path string) error {
+	*w.events = append(*w.events, "prepare project "+path)
+	return os.MkdirAll(path, 0o755)
+}
+
 func (w recordingWorkspace) Prepare(path string) error {
 	*w.events = append(*w.events, "prepare "+path)
 	return os.MkdirAll(path, 0o755)
@@ -202,6 +207,9 @@ func TestEnsureCreatesStoppedContainerThenAttachesAndValidatesAllDurableMounts(t
 	}
 	if len(runtime.devices) != 5 {
 		t.Fatalf("devices = %#v, want five durable mounts", runtime.devices)
+	}
+	if !slices.Contains(events, "prepare project "+project.Cwd) {
+		t.Fatalf("workspace rules were not prepared: %v", events)
 	}
 	initAt := slices.Index(events, "runtime init local:remote-base project-1")
 	startAt := slices.Index(events, "runtime start project-1")

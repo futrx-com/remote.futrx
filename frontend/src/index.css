@@ -182,6 +182,12 @@ html[data-theme="light"] {
     overscroll-behavior: contain;
     overscroll-behavior-y: contain;
   }
+  /* Code blocks and tables scroll sideways only. Containing the y axis too
+     would swallow wheel events meant for the chat around them. */
+  .touch-scroll-x {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
   .mobile-sheet {
     height: var(--app-height, 100vh);
     height: var(--app-height, 100dvh);
@@ -408,6 +414,11 @@ html[data-theme="light"] {
     color: rgb(var(--fg-muted));
     font-size: 0.75rem;
     line-height: 1.5rem;
+  }
+
+  .turn-activity-handoff {
+    height: auto;
+    min-height: 1.5rem;
   }
 
   .turn-activity-icon {
@@ -772,7 +783,24 @@ html[data-theme="light"] {
   transform-origin: bottom;
 }
 
+@keyframes branch-card-flip {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateY(-70deg) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.branch-card-flip {
+  animation: branch-card-flip 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  transform-origin: left center;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .branch-card-flip,
   .modal-card-pop,
   .modal-backdrop-fade,
   .menu-pop,

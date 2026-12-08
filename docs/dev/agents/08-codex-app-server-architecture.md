@@ -9,7 +9,7 @@ known activity into chat concepts, and sends explicit user decisions back to
 the original server request.
 
 This chapter describes the production path. The older
-[`codex/parser.go`](../../../backend/internal/integration/agents/codex/parser.go)
+[`codex/parser.go`](../../../backend/internal/integration/harnesses/codex/parser.go)
 parses `codex exec --json` fixtures but is not used for production App Server
 turns.
 
@@ -32,7 +32,7 @@ flowchart LR
     Provider --> Harness
     Harness <-->|JSON-RPC over stdin/stdout| AppServer
 
-    Harness -->|agent.Event| Prompt
+    Harness -->|harness.Event| Prompt
     Prompt -->|ChatEvent| Hub
     Hub --> Store
     Hub -->|sequenced live event| Socket
@@ -46,8 +46,8 @@ flowchart LR
 | Component | Owns | Must not own |
 | --- | --- | --- |
 | Codex App Server | Native threads, turns, tools, approvals, questions, subagents, and terminal status | Remote chat persistence or UI rendering |
-| [`codex.Provider`](../../../backend/internal/integration/agents/codex/provider.go) | Codex identity, authentication rules, host/project preparation, command environment, and credential sync | JSON-RPC lifecycle or frontend state |
-| [`codexharness`](../../../backend/internal/integration/agents/codexharness) | JSON-RPC framing, run state, pending requests, native interruption, event parsing, and stderr/process cleanup | User policy decisions or chat storage |
+| [`codex.Provider`](../../../backend/internal/integration/harnesses/codex/provider.go) | Codex identity, authentication rules, host/project preparation, command environment, and credential sync | JSON-RPC lifecycle or frontend state |
+| [`codexharness`](../../../backend/internal/integration/harnesses/codexharness) | JSON-RPC framing, run state, pending requests, native interruption, event parsing, and stderr/process cleanup | User policy decisions or chat storage |
 | [`prompt.Service`](../../../backend/internal/service/prompt/service.go) | One active run per chat, `RunRequest` construction, run-scoped interaction routing, and agent-to-chat projection | Provider-native JSON-RPC rules |
 | [`runhub.Hub`](../../../backend/internal/service/runhub/hub.go) | Append-before-broadcast ordering, event sequence numbers, subscriptions, and cancellation handle | Provider protocol state |
 | Browser chat state | Rendering known parts, generic fallbacks, and collecting explicit user decisions | Inventing provider responses or native IDs |
@@ -86,12 +86,17 @@ sequenceDiagram
     Harness->>Server: initialized
     Harness->>Server: thread/start, thread/resume, or thread/fork
     Server-->>Harness: native thread ID and resolved model
+    opt Fork at a retained checkpoint
+        Harness->>Server: thread/turns/list for the fork's latest turn
+        Server-->>Harness: Requested turn ID with completed status
+        Note over Harness,Server: Reject a mismatched boundary before turn/start
+    end
     Harness-->>Prompt: session.updated when the thread changed
     Harness->>Server: turn/start
     Server-->>Harness: native turn ID
     loop Until authoritative terminal notification
         Server-->>Harness: notification or server request
-        Harness-->>Prompt: agent.Event
+        Harness-->>Prompt: harness.Event
         Prompt->>Hub: project and persist ChatEvent
         Hub-->>Socket: sequenced ChatEvent
         Socket-->>Browser: sequenced ChatEvent
@@ -99,12 +104,12 @@ sequenceDiagram
 ```
 
 The prompt service builds a provider-neutral
-[`agent.RunRequest`](../../../backend/internal/agent/model.go). In addition to
+[`harness.RunRequest`](../../../backend/internal/service/harness/model.go). In addition to
 the prompt, model, mode, session, project, and feature flags, it carries the
 selected reasoning effort, service tier, approval policy, sandbox policy, and
 a receive-only channel for interaction responses.
 
-[`codex.Provider.buildCmd`](../../../backend/internal/integration/agents/codex/command.go)
+[`codex.Provider.buildCmd`](../../../backend/internal/integration/harnesses/codex/command.go)
 uses `context.WithoutCancel` for the process command. This is deliberate: a
 user cancellation must reach the App Server as `turn/interrupt`; cancelling
 the Remote request context must not kill the process before that exchange can
@@ -114,8 +119,21 @@ transport failure.
 The harness creates a fresh App Server process for each Remote run. Native
 continuity survives because the returned Codex thread ID is stored in chat
 metadata and supplied as `ResumeID` on a later run. A missing resumed thread is
-mapped to `agent.ErrSessionNotFound`, after which the prompt service clears the
-stale session and retries with bounded visible history.
+mapped to `harness.ErrSessionNotFound`, after which the prompt service clears the
+stale session and retries with retained portable conversation history. This
+history is supplied as context, without Remote truncation, and remains subject
+to native input limits; see the
+[conversation storage guide](../conversation-storage.md#existing-native-sessions).
+
+For rewind and fork, preparation can select a retained successful native turn
+checkpoint. The shared Codex/MiniMax harness passes it as `lastTurnId` to
+`thread/fork`, requires a new thread ID, then calls `thread/turns/list` to verify
+that the fork ends at that completed turn. Verification precedes `turn/start`,
+so a CLI that ignores the requested cutoff cannot receive the new prompt with
+discarded history. An unavailable or unsupported boundary returns
+`harness.ErrNativeCheckpointUnavailable` for one fresh-session retry. Remote
+transfers only retained history after a usable checkpoint; the source thread
+and workspace files remain unchanged.
 
 ## Identity domains
 
@@ -126,11 +144,11 @@ Several IDs coexist and are intentionally not interchangeable:
 | Remote chat ID | Identifies the chat, run lock, subscription room, and interaction route | Chat metadata and routes |
 | Remote `ChatEvent.TurnID` | Groups persisted events produced by one Remote prompt execution | Every projected event for that run |
 | Native thread ID | Codex conversation identity used by start, resume, and fork | Provider session metadata and `NativeEnvelope.ThreadID` |
-| Native turn ID | Codex turn identity required for interruption and correlation | Harness run state and `NativeEnvelope.TurnID` |
+| Native turn ID | Codex turn identity required for interruption, correlation, and exact native forks | Harness run state, `NativeEnvelope.TurnID`, and saved successful checkpoint events |
 | Native item ID | Correlates messages, tools, and collaboration updates | Typed event ID and `NativeEnvelope.ItemID` |
 | JSON-RPC request ID | Correlates one server request with exactly one client response | Pending-request map and `InteractionID` |
 
-[`agent.NativeEnvelope`](../../../backend/internal/agent/model.go) is the
+[`harness.NativeEnvelope`](../../../backend/internal/service/harness/model.go) is the
 lossless correlation record. It carries a schema version, method, native IDs,
 and the original notification params. The request ID is stored as compact JSON
 so numeric `7` and string `"7"` remain different keys.
@@ -155,7 +173,7 @@ flowchart TD
     Classify -->|response| State["Advance initialize/thread/turn/interrupt state"]
     Classify -->|server request| Pending["Store pending request and emit interaction.request"]
     Classify -->|notification| Parser["appServerEventParser"]
-    Parser -->|known| Typed["Typed agent.Event"]
+    Parser -->|known| Typed["Typed harness.Event"]
     Parser -->|unknown or additive| Native["provider.native + NativeEnvelope"]
     Pending --> Projection["chatEventFromAgentEvent"]
     Typed --> Projection
@@ -182,9 +200,9 @@ The main projections are:
 
 [`prompt.chatEventFromAgentEvent`](../../../backend/internal/service/prompt/agent_events.go)
 copies native, interaction, and status fields into the chat event.
-[`filechat.eventRecord`](../../../backend/internal/stores/filechat/records.go)
-persists those fields. `runhub.Emit` appends before broadcasting, so replay and
-live clients receive the same sequenced representation.
+[`sqlitechat.appendEventTx`](../../../backend/internal/stores/sqlitechat/events.go)
+persists the event payload. `runhub.Emit` appends before broadcasting, so replay
+and live clients receive the same sequenced representation.
 
 The frontend folds replayed and live events through the same
 [`chatEventStateProjector`](../../../frontend/src/state/hooks/chat/chatEventStateProjector.ts)
@@ -338,13 +356,13 @@ projection.
 
 Capability discovery does not reuse a chat turn or its harness state. Codex
 starts a separate App Server probe in
-[`capability_app_server.go`](../../../backend/internal/integration/agents/codex/capability_app_server.go):
+[`capability_app_server.go`](../../../backend/internal/integration/harnesses/codex/capability_app_server.go):
 
 1. send `initialize` and wait for success;
 2. send `initialized`;
 3. page through `model/list`;
 4. request `collaborationMode/list`; and
-5. normalize the result into `agent.Capabilities` for the shared cache and
+5. normalize the result into `harness.Capabilities` for the shared cache and
    composer.
 
 Remote retains each model's reasoning efforts, service tiers, defaults, input

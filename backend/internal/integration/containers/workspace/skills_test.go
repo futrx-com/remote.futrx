@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 func TestWorkspaceSkillLinksScriptUsesConfiguredProfiles(t *testing.T) {
@@ -38,7 +38,6 @@ func TestEnsureSkillLinksPublishesEmbeddedDefaultSkill(t *testing.T) {
 		runner,
 		serviceprofiles.NewCatalog(nil),
 		assets.NewPublisher(runner),
-		nil,
 	)
 
 	if err := provisioner.EnsureSkillLinks(context.Background(), "project-container"); err != nil {

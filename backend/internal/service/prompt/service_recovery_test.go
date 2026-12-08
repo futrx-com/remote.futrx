@@ -6,43 +6,49 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
-	agentmodule "github.com/futrx-com/remote.futrx.com/internal/service/agent/module"
+	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filechat"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 type recoveryProvider struct {
-	requests  []agent.RunRequest
+	requests  []harness.RunRequest
 	failFirst bool
 }
 
-func (p *recoveryProvider) ID() agent.ProviderID                     { return agent.ProviderCodex }
-func (p *recoveryProvider) Parser(agent.RunRequest) agent.LineParser { return nil }
-func (p *recoveryProvider) Capabilities(context.Context, agent.CapabilityRequest) (agent.Capabilities, error) {
-	return agent.Capabilities{Provider: agent.ProviderCodex}, nil
+func (*recoveryProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+	return harness.PromptWithHistory(history, prompt)
 }
-func (p *recoveryProvider) Run(_ context.Context, req agent.RunRequest, emit func(agent.Event)) error {
+
+func (p *recoveryProvider) ID() harness.ProviderID                       { return harness.ProviderCodex }
+func (p *recoveryProvider) Parser(harness.RunRequest) harness.LineParser { return nil }
+func (p *recoveryProvider) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
+	return harness.Capabilities{Provider: harness.ProviderCodex}, nil
+}
+func (p *recoveryProvider) Run(_ context.Context, req harness.RunRequest, emit func(harness.Event)) error {
 	p.requests = append(p.requests, req)
 	if p.failFirst && len(p.requests) == 1 {
-		return agent.ErrSessionNotFound
+		return harness.ErrSessionNotFound
 	}
-	emit(agent.Event{
-		T: time.Now().UnixMilli(), Type: agent.EventSessionUpdated,
-		Provider: agent.ProviderCodex, SessionID: "new-thread",
+	emit(harness.Event{
+		T: time.Now().UnixMilli(), Type: harness.EventSessionUpdated,
+		Provider: harness.ProviderCodex, SessionID: "new-thread",
 	})
-	emit(agent.Event{T: time.Now().UnixMilli(), Type: agent.EventAssistantTextDelta, Text: "recovered"})
-	emit(agent.Event{T: time.Now().UnixMilli(), Type: agent.EventRunCompleted})
+	emit(harness.Event{T: time.Now().UnixMilli(), Type: harness.EventAssistantTextDelta, Text: "recovered"})
+	emit(harness.Event{T: time.Now().UnixMilli(), Type: harness.EventRunCompleted})
 	return nil
 }
 
 func TestRunPromptRecoversMissingCodexSessionFromVisibleTranscript(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(ctx, servicechat.Meta{
 		ID: "abcdef123456", Title: "existing", Provider: servicechat.ProviderCodex,
 		CodexSessionID: "missing-thread", Cwd: t.TempDir(),
@@ -60,8 +66,27 @@ func TestRunPromptRecoversMissingCodexSessionFromVisibleTranscript(t *testing.T)
 		}
 	}
 
+	// A resumable SQLite session requires a completed, accepted prior run.
+	prior, err := store.PrepareRun(ctx, servicechat.RunPreparation{
+		ChatID: meta.ID, RunID: "prior-run", Provider: servicechat.ProviderCodex,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RecordRunInput(ctx, prior.RunReference, harness.PromptContextDelivery); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AcceptRunInput(ctx, prior.RunReference, servicechat.InputAcceptance{
+		NativeSessionID: "missing-thread", Evidence: "test_native_ack",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.FinishRun(ctx, prior.RunReference, servicechat.RunOutcome{Status: "completed"}); err != nil {
+		t.Fatal(err)
+	}
+
 	provider := &recoveryProvider{failFirst: true}
-	registry := agent.NewRegistry()
+	registry := harness.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -111,10 +136,11 @@ func TestRunPromptRecoversMissingCodexSessionFromVisibleTranscript(t *testing.T)
 
 func TestRunPromptDoesNotResumeWhenModuleDisablesSessions(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(ctx, servicechat.Meta{
 		ID: "abcdef123456", Provider: servicechat.ProviderCodex,
 		CodexSessionID: "old-thread", Cwd: t.TempDir(), ForkPending: true,
@@ -129,16 +155,16 @@ func TestRunPromptDoesNotResumeWhenModuleDisablesSessions(t *testing.T) {
 	}
 
 	provider := &recoveryProvider{}
-	registry := agent.NewRegistry()
+	registry := harness.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	policy := testAgentPolicy{"codex": {
-		ID: agent.ProviderCodex, Label: "Codex",
-		ExecutionScopes: []agentmodule.ExecutionScope{agentmodule.ScopeHost},
-		Features:        agentmodule.Features{Skills: agentmodule.SkillsNone},
+	policy := testHarnessPolicy{"codex": {
+		ID: harness.ProviderCodex, Label: "Codex",
+		ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeHost},
+		Features:        harnessmodule.Features{Skills: harnessmodule.SkillsNone},
 	}}
-	service := New(store, nil, nil, runhub.New(store), registry, WithAgentPolicy(policy))
+	service := New(store, nil, nil, runhub.New(store), registry, WithHarnessPolicy(policy))
 	service.runPrompt(ctx, meta.ID, "continue", func(ChatEvent) {}, func(ChatEvent) {})
 
 	if len(provider.requests) != 1 {
@@ -158,10 +184,11 @@ func TestRunPromptDoesNotResumeWhenModuleDisablesSessions(t *testing.T) {
 
 func TestProjectRunUsesContainerWorkspaceInsteadOfHostPath(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(ctx, servicechat.Meta{
 		ID:        "abcdef123456",
 		Provider:  servicechat.ProviderCodex,
@@ -173,16 +200,16 @@ func TestProjectRunUsesContainerWorkspaceInsteadOfHostPath(t *testing.T) {
 	}
 
 	provider := &recoveryProvider{}
-	registry := agent.NewRegistry()
+	registry := harness.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	policy := testAgentPolicy{"codex": {
-		ID:              agent.ProviderCodex,
+	policy := testHarnessPolicy{"codex": {
+		ID:              harness.ProviderCodex,
 		Label:           "Codex",
-		ExecutionScopes: []agentmodule.ExecutionScope{agentmodule.ScopeProject},
+		ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeProject},
 	}}
-	service := New(store, nil, nil, runhub.New(store), registry, WithAgentPolicy(policy))
+	service := New(store, nil, nil, runhub.New(store), registry, WithHarnessPolicy(policy))
 	if err := service.runPrompt(ctx, meta.ID, "use the browser", func(ChatEvent) {}, func(ChatEvent) {}); err != nil {
 		t.Fatal(err)
 	}
@@ -190,8 +217,8 @@ func TestProjectRunUsesContainerWorkspaceInsteadOfHostPath(t *testing.T) {
 	if len(provider.requests) != 1 {
 		t.Fatalf("requests = %d, want 1", len(provider.requests))
 	}
-	if got := provider.requests[0].Cwd; got != agent.ProjectWorkspacePath {
-		t.Fatalf("project run cwd = %q, want %q", got, agent.ProjectWorkspacePath)
+	if got := provider.requests[0].Cwd; got != harness.ProjectWorkspacePath {
+		t.Fatalf("project run cwd = %q, want %q", got, harness.ProjectWorkspacePath)
 	}
 }
 
@@ -202,7 +229,7 @@ func TestClearSessionIDForProvider(t *testing.T) {
 		CodexSessionID:  "o",
 		KimiSessionID:   "k",
 	}
-	clearSessionIDForProvider(meta, agent.ProviderCodex)
+	clearSessionIDForProvider(meta, harness.ProviderCodex)
 	if meta.CodexSessionID != "" || meta.ClaudeSessionID != "c" || meta.KimiSessionID != "k" || meta.Sessions["future-agent"] != "future" {
 		t.Fatalf("wrong provider session cleared: %#v", meta)
 	}
@@ -210,10 +237,11 @@ func TestClearSessionIDForProvider(t *testing.T) {
 
 func TestRunPromptRejectsProviderOutsideChatScope(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(ctx, servicechat.Meta{
 		ID: "abcdef123456", Provider: servicechat.ProviderCodex, ProjectID: "abcd", Cwd: t.TempDir(),
 	})
@@ -221,17 +249,17 @@ func TestRunPromptRejectsProviderOutsideChatScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	provider := &recoveryProvider{}
-	registry := agent.NewRegistry()
+	registry := harness.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	policy := testAgentPolicy{"codex": {
-		ID: agent.ProviderCodex, Label: "Codex", ExecutionScopes: []agentmodule.ExecutionScope{agentmodule.ScopeHost},
+	policy := testHarnessPolicy{"codex": {
+		ID: harness.ProviderCodex, Label: "Codex", ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeHost},
 	}}
-	service := New(store, nil, nil, runhub.New(store), registry, WithAgentPolicy(policy))
+	service := New(store, nil, nil, runhub.New(store), registry, WithHarnessPolicy(policy))
 	err = service.runPrompt(ctx, meta.ID, "do work", func(ChatEvent) {}, func(ChatEvent) {})
-	if err != ErrUnsupportedAgentScope {
-		t.Fatalf("runPrompt error = %v, want ErrUnsupportedAgentScope", err)
+	if err != ErrUnsupportedHarnessScope {
+		t.Fatalf("runPrompt error = %v, want ErrUnsupportedHarnessScope", err)
 	}
 	if len(provider.requests) != 0 {
 		t.Fatalf("provider ran outside its scope: %#v", provider.requests)

@@ -8,7 +8,7 @@ declare their small policy differences and still construct native host/project
 CLI arguments, prompt transport, and run/probe protocols.
 
 The contract is defined in
-[`provisioning/profile.go`](../../../backend/internal/agent/provisioning/profile.go).
+[`provisioning/profile.go`](../../../backend/internal/service/harness/provisioning/profile.go).
 Each provider passes its profile separately from its public descriptor to
 `module.NewFactory` in `factory.go`. The factory validates and retains a
 defensive snapshot; consumers that only need metadata never receive
@@ -22,7 +22,6 @@ type Profile struct {
     CLI                 CLISpec
     Credentials         CredentialSpec
     PersistentState     []PersistentDirectory
-    Instructions        *InstructionTarget
     WorkspaceSkills     *WorkspaceSkills
     RuntimeAssets       []RuntimeAsset
     BrowserMCPTemplates []TemplateFile
@@ -34,7 +33,6 @@ type Profile struct {
 | `CLI` | Human name/image label, binary, version arguments, strict semver pin, npm package or pinned script, install mode, verification flags, install timeout, and concurrent-install wait timeout |
 | `Credentials` | Fixed files or a dynamic directory, host/container locations, required push/pull behavior, launch seeding, modes, and legacy LXD devices to remove |
 | `PersistentState` | Stable LXD device name, private host directory name, and absolute container path below `/root` |
-| `Instructions` | Destination and content-hash path for Remote's shared agent instructions |
 | `WorkspaceSkills` | Provider compatibility home under `/workspace` and optional provider-home mirror directory |
 | `RuntimeAssets` | Non-secret provider configuration published before every selected-provider run |
 | `BrowserMCPTemplates` | Provider-specific MCP configuration files, hashes, modes, and directories |
@@ -68,7 +66,7 @@ flowchart TD
     Stack --> Prepare
     Stack --> Credentials["Credential sync"]
     Stack --> Lifecycle["Persistent LXD mounts"]
-    Stack --> Workspace["Instructions and skill links"]
+    Stack --> Workspace["Workspace skills and links"]
     Stack --> RuntimeAssets["Selected-provider runtime assets"]
     Stack --> Browser["Browser MCP templates"]
     Stack --> Inspection["Workspace diagnostics"]
@@ -85,7 +83,7 @@ parallel provider list in infrastructure shell.
 ## Version pins and host convergence
 
 All external pins live in
-[`backend/internal/agent/provisioning/versions.env`](../../../backend/internal/agent/provisioning/versions.env).
+[`backend/internal/service/harness/provisioning/versions.env`](../../../backend/internal/service/harness/provisioning/versions.env).
 `infra/versions.env` is a symlink to it, while the backend embeds the same file
 through `versions.go`. `MustCLIVersion` fails fast on a missing or malformed
 strict semver pin.
@@ -104,7 +102,7 @@ systemd unit, and login-shell profile put the prefix's `bin` directory first
 on `PATH`. Before accepting a provider, convergence verifies both the managed
 executable's exact pin and that a normal command lookup resolves to that same
 path. For a checked CLI it runs the profile's version arguments with the application-wide
-`config.AgentOptions.HostCLIVersionTimeout`, currently 15 seconds, and requires
+`config.HarnessOptions.HostCLIVersionTimeout`, currently 15 seconds, and requires
 the **exact host pin**. Missing/stale npm and image-repair profiles install their exact npm
 package pin; script profiles run their pinned install program. The profile's
 `InstallTimeout` bounds the mutation. Post-install verification receives a
@@ -144,7 +142,7 @@ provider state are added through project-specific mounts and provisioning.
 
 The base image is an optimization, not the only readiness check. Before a
 project run, each provider delegates to
-[`service/agent/execution.Preparer`](../../../backend/internal/service/agent/execution/preparer.go),
+[`service/harness/execution.Preparer`](../../../backend/internal/service/harness/execution/preparer.go),
 constructed by the generic module factory with the validated profile and its
 declared `ProjectPreparationPolicy`. Provider callbacks receive the resulting
 `ProjectPreparer`; they do not receive `ProjectResolver` or full container
@@ -158,18 +156,12 @@ The current common sequence is:
 1. reconcile/start the project container;
 2. ensure the provider CLI is ready;
 3. seed credentials when that provider has a credential policy;
-4. publish shared agent instructions;
-5. publish the selected profile's non-secret runtime assets;
-6. converge workspace skill links;
-7. migrate shared browser assets where applicable;
-8. when Browser was selected and supported, provision MCP and start the shared
-   browser core;
-9. when Scheduled Tasks was selected and supported, publish its CLI/skill;
-10. ensure `boot.autostart`;
-11. load project secrets on a best-effort basis and return the prepared target;
-12. build the shared `lxc exec` envelope, then run the provider's native CLI
-    transport with short-lived runtime capabilities taking precedence over
-    project secrets.
+4. publish the selected provider's runtime assets and native instruction file, if any;
+5. converge workspace skill links;
+6. prepare shared browser assets and the selected browser runtime where applicable;
+7. ensure `boot.autostart`;
+8. load project secrets and return the prepared target;
+9. build the shared `lxc exec` envelope and run the provider's native CLI.
 
 The preparer emits `system/container_starting` before reconciliation only when
 the stored status is not running; it still calls `Start` every time. It emits
@@ -262,7 +254,7 @@ already exists.
 | Antigravity | Declares no credential transfer because the CLI has no stable documented token subpath. Its project-local login/state survives through the persistent directory. |
 
 Claude, Codex, and Kimi attempt a bounded pull after a **successful** project
-run. The shared `config.AgentOptions.CredentialSyncTimeout` currently defaults
+run. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
 to 30 seconds. `service.New` passes it through application-facing
 `module.BuildDependencies`; each module factory then projects the collector and
 timeout through provider-facing `module.Dependencies`. Providers that support
@@ -273,17 +265,25 @@ into an error. Antigravity has no sync step.
 
 ## Instructions, runtime assets, skills, Browser, and schedules
 
-Remote renders one embedded instruction template with the installation's public
-hostname. The workspace provisioner publishes it idempotently to every
-profile-declared instruction target, grouping targets that share a hash marker.
-Claude currently targets `/root/.claude/CLAUDE.md`; Codex targets
-`/root/.codex/AGENTS.md`; MiniMax targets `/root/.minimax/AGENTS.md`. Shared project preparation asks the workspace
-provisioner to converge the configured targets; provider command code does not
-embed instruction text itself.
+Remote renders the platform instructions with the installation hostname and
+project slug. Each project owns its editable `/workspace/AGENTS.md`. Creating
+or upgrading a workspace creates an empty file if it is missing. Existing
+files stay in place. Project conventions take precedence over Remote defaults.
+
+| Harness | Project instruction delivery |
+| --- | --- |
+| Claude | Appends the platform text followed by the workspace rules on each run, with system prompt snapshots disabled so resumed turns pick up edits. Uses the native prompt-file flag when the text cannot travel in one argument. |
+| Codex and MiniMax | Send the same combined text as `developerInstructions` on thread start, resume and fork. |
+| Kimi | Selects a Remote agent file when creating a native session. The template retains Kimi's base prompt and expands its native workspace instruction variable after the platform rules. Kimi binds that prompt to the session. When either layer changes, Remote starts a fresh native session in the same chat with its retained history. |
+| Antigravity | Publishes the platform text as a global `always_on` rule. The CLI loads the workspace file itself on every turn, subject to its native rule budgets (24,000 bytes per rule file). |
+
+To add a workspace migration, create `backend/cmd/migrate/releases/<version>/`
+with a `meta.json` containing a unique `id` and a retry-safe `migrate.sh`.
+See [Versioned workspace migrations](../../04-operations/09-deployment-and-operations.md#versioned-workspace-migrations).
 
 The [`runtimeassets.Adapter`](../../../backend/internal/integration/containers/runtimeassets/adapter.go)
-separately publishes only the selected profile's
-`RuntimeAssets`. Keeping that adapter out of the shared workspace
+publishes the selected profile's `RuntimeAssets` and any provider-native
+instruction file for the project run. Keeping that adapter out of the shared workspace
 provisioner prevents provider-specific runtime configuration from being
 conflated with installation-wide instructions and cross-provider skill links.
 It verifies the destination bytes even when the in-container hash marker is
@@ -357,11 +357,11 @@ not sufficient for a profile/toolchain change.
 Release classification rejects an application-only patch when changes touch
 protected infrastructure paths, including:
 
-- `backend/internal/agent/provisioning`;
+- `backend/internal/service/harness/provisioning`;
 - provider `assets/`, `factory*.go`, `profile*.go`, `install*.go`, and
-  `provisioning*.go` under `backend/internal/integration/agents`;
-- `backend/internal/config/agents.go` and
-  `backend/internal/service/agent/module`;
+  `provisioning*.go` under `backend/internal/integration/harnesses`;
+- `backend/internal/config/harnesses.go` and
+  `backend/internal/service/harness/module`;
 - host-agent installer/runtime and container-image services;
 - the relevant `infra/` installer/updater paths.
 

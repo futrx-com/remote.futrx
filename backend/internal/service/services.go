@@ -7,23 +7,29 @@ import (
 	"log"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/smtp"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
-	agentauth "github.com/futrx-com/remote.futrx.com/internal/service/agent/auth"
-	agentcapability "github.com/futrx-com/remote.futrx.com/internal/service/agent/capability"
-	agentmodule "github.com/futrx-com/remote.futrx.com/internal/service/agent/module"
-	agentquota "github.com/futrx-com/remote.futrx.com/internal/service/agent/quota"
+	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
+	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/service/email"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 	servicepresence "github.com/futrx-com/remote.futrx.com/internal/service/presence"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
+	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 	servicetmux "github.com/futrx-com/remote.futrx.com/internal/service/tmux"
@@ -31,8 +37,6 @@ import (
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/service/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
-
-	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 )
 
 type AuthStore interface {
@@ -49,7 +53,7 @@ type ChatStore interface {
 	servicechat.Repository
 	servicechat.TranscriptEventSource
 	servicechat.TranscriptEventWindowSource
-	servicechat.TranscriptProjectionSource
+	servicechat.TranscriptReader
 }
 
 // PushStore persists Web Push registrations and the server's long-lived VAPID
@@ -62,28 +66,33 @@ type PushStore interface {
 }
 
 type Dependencies struct {
+	PlatformInstructions      string
+	ReadWorkspaceInstructions func(string) (string, error)
+
 	Chats             ChatStore
 	Projects          serviceproject.Repository
 	ProjectSecrets    serviceproject.SecretsRepository
 	ProjectAccess     serviceproject.AccessRepository
 	ProjectShares     serviceshare.Repository
-	Auth              AuthStore
+	Permissions       *servicepermission.Service
+	Auth              *serviceauth.Service
 	Users             serviceuser.Repository
 	UserSettings      serviceusersettings.Repository
+	Audit             serviceaudit.Store
+	AuditRetention    int
 	TwoFactor         serviceauth.TwoFactorStore
 	SessionRegistry   serviceauth.SessionRegistryStore
 	Push              PushStore
 	Usage             serviceusage.Repository
 	Email             emailoutbound.ConfigurationStore
-	AgentQuota        agentquota.Repository
+	HarnessQuota      harnessquota.Repository
 	AuthBaseURL       string
 	ProjectContainers serviceproject.ContainerDependencies
-	AgentContainers   provisioning.ContainerDependencies
-	AgentModules      *agentmodule.Catalog
-	AgentAPIKeys      agentauth.APIKeyStore
-	AgentAccounts     agentauth.AccountStore
-	AgentOptions      AgentOptions
-	AuthOptions       AuthOptions
+	HarnessContainers provisioning.ContainerDependencies
+	HarnessModules    *harnessmodule.Catalog
+	HarnessAPIKeys    harnessauth.APIKeyStore
+	HarnessAccounts   harnessauth.AccountStore
+	HarnessOptions    HarnessOptions
 	TmuxClient        TmuxClient
 	ValidTmuxName     func(string) bool
 	PromptStartGate   prompt.StartGate
@@ -111,9 +120,9 @@ type Dependencies struct {
 	ApplicationEvents serviceapplications.EventSource
 }
 
-// AgentOptions mirrors application-wide agent policy without coupling the
+// HarnessOptions mirrors application-wide harness policy without coupling the
 // service layer to the config package.
-type AgentOptions struct {
+type HarnessOptions struct {
 	CapabilityTimeout          time.Duration
 	CapabilityCacheTTL         time.Duration
 	DegradedCapabilityCacheTTL time.Duration
@@ -132,44 +141,58 @@ type AuthOptions struct {
 }
 
 type Services struct {
-	Chats             *servicechat.Service
-	ChatAccess        *servicechat.AccessService
-	Projects          *serviceproject.Service
-	Shares            *serviceshare.Service
-	Prompt            *prompt.Service
-	Agents            *agentmodule.Runtime
-	AgentCapabilities *agentcapability.Service
-	Runs              *runhub.Hub
-	Workspace         *workspacehub.Hub
-	Auth              *serviceauth.Service
-	Users             *serviceuser.Service
-	UserSettings      *serviceusersettings.Service
-	Skills            *serviceskills.Catalog
-	Access            *serviceauth.AccessVerifier
-	Applications      *serviceapplications.Service
-	Push              *servicepush.Service
-	Presence          *servicepresence.Service
-	Usage             *serviceusage.Service
-	Email             *serviceemail.Service
+	AccountAccess       *harnessaccountaccess.Service
+	SetupRepair         *setuprepair.Service
+	Chats               *servicechat.Service
+	ChatAccess          *servicechat.AccessService
+	Projects            *serviceproject.Service
+	Shares              *serviceshare.Service
+	Prompt              *prompt.Service
+	Harnesses           *harnessmodule.Runtime
+	HarnessCapabilities *harnesscapability.Service
+	Runs                *runhub.Hub
+	Workspace           *workspacehub.Hub
+	Auth                *serviceauth.Service
+	Users               *serviceuser.Service
+	Permissions         *servicepermission.Service
+	UserSettings        *serviceusersettings.Service
+	Skills              *serviceskills.Catalog
+	Access              *serviceauth.AccessVerifier
+	Applications        *serviceapplications.Service
+	Push                *servicepush.Service
+	Presence            *servicepresence.Service
+	Usage               *serviceusage.Service
+	Email               *serviceemail.Service
 	// Mailer is the entry point every other service uses to send email. It
 	// hides credentials, MIME and HTML email markup behind a builder; see
 	// service/email.Mail.
-	Mailer     *serviceemail.Mailer
-	AgentQuota *agentquota.Service
+	Mailer       *serviceemail.Mailer
+	HarnessQuota *harnessquota.Service
+	Audit        *serviceaudit.Service
 }
 
 func New(ctx context.Context, deps Dependencies) (Services, error) {
-	if err := deps.AgentContainers.Validate(); err != nil {
+	if err := deps.HarnessContainers.Validate(); err != nil {
 		return Services{}, fmt.Errorf("agent container dependencies: %w", err)
 	}
-	if deps.AgentModules == nil {
+	if deps.HarnessModules == nil {
 		return Services{}, errors.New("agent module catalog is required")
 	}
-	if deps.Auth != nil {
-		if err := deps.AgentModules.ValidateAccessGate(); err != nil {
-			return Services{}, fmt.Errorf("agent module catalog: %w", err)
-		}
+	if deps.Auth == nil {
+		return Services{}, errors.New("authentication service is required")
 	}
+	if err := deps.HarnessModules.ValidateAccessGate(); err != nil {
+		return Services{}, fmt.Errorf("agent module catalog: %w", err)
+	}
+	if deps.Permissions == nil {
+		return Services{}, errors.New("permission service is required")
+	}
+
+	// The audit recorder is built first so every other service can take it.
+	// The configured retention already defaults to 12 months; a value below 1
+	// is the documented way to keep every audit file.
+	auditLog := serviceaudit.New(deps.Audit, serviceaudit.WithRetentionMonths(deps.AuditRetention))
+	auditLog.StartJanitor(ctx, 24*time.Hour)
 
 	workspace := workspacehub.New()
 	var runs *runhub.Hub
@@ -186,12 +209,19 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		},
 		push: pushNotifier,
 	}
+	// Authentication and authorization are built by the composition root and
+	// injected, so this layer knows neither their stores nor their adapters.
+	authService := deps.Auth
+	serviceauth.WithAudit(auditLog)(authService)
+	permissionService := deps.Permissions
 	projects := notifyingProjectRepository{Repository: deps.Projects, workspace: workspace}
 	projectService := serviceproject.New(
 		projects,
 		deps.ProjectContainers,
 		deps.ProjectSecrets,
 		deps.ProjectAccess,
+		serviceproject.WithAuthorizer(permissionService),
+		serviceproject.WithAudit(auditLog),
 		serviceproject.WithChatCleanup(projectChatCleanup{
 			chats: chats,
 			cancel: func(ctx context.Context, id servicechat.ID) error {
@@ -202,17 +232,19 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			},
 		}),
 	)
-	agentRuntime, err := deps.AgentModules.Build(agentmodule.BuildDependencies{
-		Projects:              agentProjectResolver{projects: projectService},
-		Containers:            deps.AgentContainers,
-		APIKeys:               deps.AgentAPIKeys,
-		Accounts:              agentauth.NewAccountVault(deps.AgentAccounts),
-		CredentialSyncTimeout: deps.AgentOptions.CredentialSyncTimeout,
+	harnessRuntime, err := deps.HarnessModules.Build(harnessmodule.BuildDependencies{
+		Projects:              harnessProjectResolver{projects: projectService},
+		Containers:            deps.HarnessContainers,
+		APIKeys:               deps.HarnessAPIKeys,
+		Accounts:              harnessauth.NewAccountVault(deps.HarnessAccounts, permissionService).WithAudit(auditLog),
+		AccountAuthorizer:     permissionService,
+		CredentialSyncTimeout: deps.HarnessOptions.CredentialSyncTimeout,
 	})
 	if err != nil {
 		return Services{}, fmt.Errorf("build agent modules: %w", err)
 	}
-	projectService.StartAgentBrowserReaper(ctx, deps.AgentOptions.BrowserIdleTTL)
+	accountAccess := harnessaccountaccess.New(permissionService, harnessRuntime.Bindings())
+	projectService.StartAgentBrowserReaper(ctx, deps.HarnessOptions.BrowserIdleTTL)
 	runs = runhub.New(chats)
 	runs.SetRunningSubscriber(func(id servicechat.ID, _ bool) {
 		chats.publishChat(context.Background(), id)
@@ -228,39 +260,46 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		chatProjectResolver{projects: projectService},
 		tmuxResolver,
 		runs,
+		servicechat.WithAudit(auditLog),
 		servicechat.WithTranscriptEventSource(deps.Chats),
 		servicechat.WithTranscriptEventWindowSource(deps.Chats),
-		servicechat.WithTranscriptProjectionSource(deps.Chats),
+		servicechat.WithTranscriptReader(deps.Chats),
 		servicechat.WithCopiedEventAppender(chats),
-		servicechat.WithSessionPolicy(agentRuntime),
-		servicechat.WithProviderPolicy(agentRuntime),
+		servicechat.WithSessionPolicy(harnessRuntime),
+		servicechat.WithProviderPolicy(harnessRuntime),
+		servicechat.WithAuthorizer(permissionService),
+		servicechat.WithAccountAccess(accountAccess),
 	)
+	if source, ok := deps.Chats.(servicechat.TranscriptSearchSource); ok {
+		servicechat.WithTranscriptSearchSource(source)(chatService)
+	}
+	if source, ok := deps.Chats.(servicechat.BranchForker); ok {
+		servicechat.WithBranchForker(notifyingBranchForker{source: source, chats: chats})(chatService)
+	}
+	if source, ok := deps.Chats.(servicechat.BranchRewinder); ok {
+		servicechat.WithBranchRewinder(notifyingBranchRewinder{source: source, chats: chats, runs: runs})(chatService)
+	}
 	chatAccessService := servicechat.NewAccessService(chatService, projectService)
 	pushService := newPush(deps.Push, deps.AuthBaseURL)
 	userService := serviceuser.New(
 		deps.Users,
+		serviceuser.WithAudit(auditLog),
 		serviceuser.WithRemovalCleanup(userRemovalCleanup{
 			projects:        projectService,
+			permissions:     permissionService,
 			subscriptions:   deps.Push,
 			twoFactor:       deps.TwoFactor,
 			sessionRegistry: deps.SessionRegistry,
 		}),
 	)
-	authService, err := newAuth(
-		ctx,
-		deps.Auth,
-		userService,
-		deps.AuthBaseURL,
-		deps.TwoFactor,
-		deps.SessionRegistry,
-		deps.AuthOptions,
-	)
-	if err != nil {
-		return Services{}, err
-	}
 	var usageService *serviceusage.Service
 	promptOptions := []prompt.Option{
-		prompt.WithAgentPolicy(agentRuntime),
+		prompt.WithAudit(auditLog),
+		prompt.WithHarnessPolicy(harnessRuntime),
+		prompt.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
+	}
+	if runtime, ok := deps.Chats.(servicechat.ConversationRuntime); ok {
+		promptOptions = append(promptOptions, prompt.WithConversationRuntime(runtime))
 	}
 	if deps.PromptStartGate != nil {
 		promptOptions = append(promptOptions, prompt.WithStartGate(deps.PromptStartGate))
@@ -271,36 +310,39 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	}
 	// The quota service is built even without a store: readings still show for
 	// the life of the process, they just do not survive a restart.
-	agentQuotaService := agentquota.New(ctx, deps.AgentQuota, agentRuntime.PlanUsageReaders()...)
-	promptOptions = append(promptOptions, prompt.WithQuotaRecorder(agentQuotaService))
+	harnessQuotaService := harnessquota.New(ctx, deps.HarnessQuota, harnessRuntime.PlanUsageReaders()...)
+	promptOptions = append(promptOptions, prompt.WithQuotaRecorder(harnessQuotaService))
+	promptOptions = append(promptOptions, prompt.WithAccountAccess(accountAccess))
+	harnessCapabilities := harnesscapability.New(
+		harnessRuntime,
+		projectService,
+		authService,
+		harnesscapability.Settings{
+			CapabilityTimeout:          deps.HarnessOptions.CapabilityTimeout,
+			CapabilityCacheTTL:         deps.HarnessOptions.CapabilityCacheTTL,
+			DegradedCapabilityCacheTTL: deps.HarnessOptions.DegradedCapabilityCacheTTL,
+		},
+		harnesscapability.WithModulePolicy(harnessRuntime),
+	)
+	promptOptions = append(promptOptions, prompt.WithCompactionService(compaction.New(compaction.Dependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
 	promptService := prompt.New(
 		chats,
 		deps.TmuxClient,
 		projectService,
 		runs,
-		agentRuntime,
+		harnessRuntime,
 		promptOptions...,
 	)
 	userSettingsService := serviceusersettings.New(
 		deps.UserSettings,
-		serviceusersettings.WithProviderCatalog(agentRuntime),
+		serviceusersettings.WithProviderCatalog(harnessRuntime),
 	)
-	skillService := serviceskills.New(serviceskills.WithProviderCatalog(agentRuntime))
+	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
 	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
-	agentCapabilities := agentcapability.New(
-		agentRuntime,
-		projectService,
-		authService,
-		agentcapability.Settings{
-			CapabilityTimeout:          deps.AgentOptions.CapabilityTimeout,
-			CapabilityCacheTTL:         deps.AgentOptions.CapabilityCacheTTL,
-			DegradedCapabilityCacheTTL: deps.AgentOptions.DegradedCapabilityCacheTTL,
-		},
-		agentcapability.WithModulePolicy(agentRuntime),
-	)
+
 	var accessVerifier *serviceauth.AccessVerifier
 	if authService != nil {
-		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService)
+		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAuthorizer(permissionService)
 	}
 	var shareService *serviceshare.Service
 	if deps.ProjectShares != nil {
@@ -333,6 +375,8 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			serviceapplications.WithEventSource(ctx, deps.ApplicationEvents),
 			serviceapplications.WithAgentRuntime(ctx, serviceapplications.AgentDependencies{Chats: chatService, Projects: projectService, Identities: authService, Prompts: promptService, Turns: deps.AppTurns}),
 			serviceapplications.WithAgentToolURL(deps.AuthBaseURL),
+			serviceapplications.WithWorkspaceAuthorizer(permissionService),
+			serviceapplications.WithAudit(auditLog),
 		)
 		projectService.SetContainerRestorer(applicationsService.RestoreProject)
 		projectService.SetContainerUpgrader(func(ctx context.Context, projectID string) {
@@ -364,27 +408,31 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	mailer := serviceemail.NewMailer(emailService, emailDirectory{users: userService})
 
 	return Services{
-		Chats:             chatService,
-		ChatAccess:        chatAccessService,
-		Projects:          projectService,
-		Shares:            shareService,
-		Prompt:            promptService,
-		Agents:            agentRuntime,
-		AgentCapabilities: agentCapabilities,
-		Runs:              runs,
-		Workspace:         workspace,
-		Auth:              authService,
-		Users:             userService,
-		UserSettings:      userSettingsService,
-		Skills:            skillCatalog,
-		Access:            accessVerifier,
-		Applications:      applicationsService,
-		Push:              pushService,
-		Presence:          presenceService,
-		Usage:             usageService,
-		Email:             emailService,
-		Mailer:            mailer,
-		AgentQuota:        agentQuotaService,
+		AccountAccess:       accountAccess,
+		SetupRepair:         setuprepair.New(projectService, chats, authService, promptService, deps.PromptStartGate),
+		Chats:               chatService,
+		ChatAccess:          chatAccessService,
+		Projects:            projectService,
+		Shares:              shareService,
+		Prompt:              promptService,
+		Harnesses:           harnessRuntime,
+		HarnessCapabilities: harnessCapabilities,
+		Runs:                runs,
+		Workspace:           workspace,
+		Auth:                authService,
+		Users:               userService,
+		Permissions:         permissionService,
+		UserSettings:        userSettingsService,
+		Skills:              skillCatalog,
+		Access:              accessVerifier,
+		Applications:        applicationsService,
+		Push:                pushService,
+		Presence:            presenceService,
+		Usage:               usageService,
+		Email:               emailService,
+		Mailer:              mailer,
+		HarnessQuota:        harnessQuotaService,
+		Audit:               auditLog,
 	}, nil
 }
 
@@ -402,8 +450,11 @@ func (a projectContainersAdapter) ContainerName(ctx context.Context, projectID s
 	return meta.Slug, nil
 }
 
+// EnsureRunning readies a container on behalf of an installed application
+// that a caller has already been admitted to use, so it is trusted internal
+// work rather than an explicit lifecycle action by that caller.
 func (a projectContainersAdapter) EnsureRunning(ctx context.Context, projectID string) error {
-	_, err := a.projects.Start(ctx, serviceproject.ID(projectID))
+	_, err := a.projects.Start(servicepermission.ContextWithSystemActor(ctx), serviceproject.ID(projectID))
 	return err
 }
 

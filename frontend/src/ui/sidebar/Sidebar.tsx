@@ -1,3 +1,7 @@
+import { useEffectivePermissions } from "../../state/hooks/permissions/useEffectivePermissions";
+import type { ChatSearchHit } from "../../api/chat/chatTranscriptApi";
+import type { MessageSearch } from "../../state/hooks/chat/useMessageSearch";
+import { SidebarMessageResults } from "./SidebarMessageResults";
 import type { ChatMeta } from "../../models/chat";
 import type { WorkspaceSidebarModel } from "../../models/workspace.ts";
 import type { WorkspaceSearch } from "../../state/hooks/workspace/useWorkspaceSearch";
@@ -37,6 +41,9 @@ export function Sidebar({
   onNewChatInProject,
   onToggleProject,
   onSelectChat,
+  messageSearch,
+  chatTitle,
+  onOpenMessage,
   onDeleteChat,
   onToggleChatUnread,
   onForkChat,
@@ -64,6 +71,10 @@ export function Sidebar({
   onNewChatInProject: (projectId?: string) => void;
   onToggleProject: (projectId: string) => void;
   onSelectChat: (chatId: string) => void;
+  /** Messages matching the search query, across every chat. */
+  messageSearch: MessageSearch;
+  chatTitle: (chatId: string) => string;
+  onOpenMessage: (hit: ChatSearchHit) => void;
   onDeleteChat: (chat: ChatMeta, event: Event) => void;
   onToggleChatUnread: (chat: ChatMeta, event: Event) => void;
   onForkChat: (chat: ChatMeta, event: Event) => void;
@@ -75,6 +86,7 @@ export function Sidebar({
   onOpenUpdates: () => void;
   onSignOut: () => void;
 }) {
+  const canCreateProject = useEffectivePermissions()["projects.project.create"] === true;
   const sidebarWidth = sidebarCollapsed ? "md:w-[64px]" : "md:w-[300px]";
   const expandedOnly = sidebarCollapsed ? "md:hidden" : "";
   const searching = search.isSearching;
@@ -118,7 +130,7 @@ export function Sidebar({
             <div class={`flex items-center gap-1 ${expandedOnly}`}>
               <ExtensionSlot name={EXTENSION_SLOTS.sidebarHeaderActions} />
             </div>
-            <button
+            {canCreateProject && (<button
               type="button"
               onClick={onNewProject}
               class={`${ghostIconClass} ${expandedOnly}`}
@@ -126,7 +138,7 @@ export function Sidebar({
               title="New project"
             >
               <Plus class="w-4 h-4" />
-            </button>
+            </button>)}
             <button
               type="button"
               onClick={onToggleSidebar}
@@ -154,7 +166,7 @@ export function Sidebar({
 
         {sidebarCollapsed && (
           <div class="hidden md:flex flex-col items-center gap-1 px-2 pb-2">
-            <button
+            {canCreateProject && (<button
               type="button"
               onClick={onNewProject}
               class={ghostIconClass}
@@ -162,7 +174,7 @@ export function Sidebar({
               title="New project"
             >
               <Plus class="w-4 h-4" />
-            </button>
+            </button>)}
             <button
               type="button"
               onClick={onOpenPalette}
@@ -221,7 +233,11 @@ export function Sidebar({
             <SidebarEmptyState onNewProject={onNewProject} />
           )}
 
-          {searching && results.length === 0 && <SidebarNoMatches />}
+          {searching && search.loading && <p role="status" class="px-2 py-2 text-xs text-ink-400">Searching chats…</p>}
+          {searching && search.error && <p role="alert" class="px-2 py-2 text-xs text-accent-red">{search.error}</p>}
+          {searching && !search.loading && !search.error && results.length === 0 && !messageSearch.loading && messageSearch.hits.length === 0 && (
+            <SidebarNoMatches />
+          )}
 
           {searching &&
             results.map((hit) => (
@@ -229,9 +245,18 @@ export function Sidebar({
                 key={hit.doc.chat.id}
                 hit={hit}
                 active={hit.doc.chat.id === activeChatId}
+                reason={search.describeMatch(hit)}
                 onSelect={() => onSelectChat(hit.doc.chat.id)}
               />
             ))}
+
+          {searching && (
+            <SidebarMessageResults
+              messages={messageSearch}
+              chatTitle={chatTitle}
+              onOpen={onOpenMessage}
+            />
+          )}
 
           {!searching && model.visibleProjects.map((node) => (
             <ProjectGroup

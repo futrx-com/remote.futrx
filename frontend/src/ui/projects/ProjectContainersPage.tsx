@@ -1,3 +1,4 @@
+import { useEffectivePermissions } from "../../state/hooks/permissions/useEffectivePermissions";
 import { ExtensionSlot } from "../primitives/ExtensionSlot";
 import { EXTENSION_SLOTS } from "../../config/extensions";
 import type { ComponentChildren, ComponentType } from "preact";
@@ -16,6 +17,7 @@ import {
 import { ProjectPreviewSharesSection } from "./project-containers/ProjectPreviewSharesSection";
 import { ProjectSharingSection } from "./project-containers/ProjectSharingSection";
 import { ProjectResourceLimits } from "./project-containers/ProjectResourceLimits";
+import { ProjectNameSettings } from "./project-containers/ProjectNameSettings";
 import { ProjectUsageLine } from "./project-containers/ProjectUsageLine";
 import { formatRelativeTime as fmtRelative } from "./project-containers/projectContainerFormat";
 import type {
@@ -38,6 +40,7 @@ import {
   Key,
   Loader,
   Menu,
+  Edit,
   RotateCcw,
   Server,
   Settings,
@@ -113,6 +116,7 @@ export function ProjectContainersPage({
   onRevokeShare,
   onRepairNetwork,
   onSetResourceLimits,
+  onRenameProject,
   onStartProject,
   onStopProject,
   onRestartProject,
@@ -144,12 +148,17 @@ export function ProjectContainersPage({
   onRevokeShare: (shareId: string) => Promise<void>;
   onRepairNetwork: () => Promise<void>;
   onSetResourceLimits: (limits: ContainerLimits) => Promise<void>;
+  onRenameProject: (name: string) => Promise<void>;
   onStartProject: () => Promise<void>;
   onStopProject: () => Promise<void>;
   onRestartProject: () => Promise<void>;
   onDeleteProject: () => Promise<void>;
 }) {
   const confirm = useConfirm();
+  const permissions = useEffectivePermissions(project?.id);
+  const canSecrets = permissions["projects.secrets.manage"] === true;
+  const canControls = permissions["projects.controls.manage"] === true;
+  const canManageAccess = permissions["projects.access.manage"] === true;
   const activeTabDetails = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
 
   // Draft state for the "Add new secret" form — owned here so it survives tab
@@ -268,11 +277,22 @@ export function ProjectContainersPage({
                 {activeTab === "settings" && (
                   <div class="space-y-4">
                     <ExtensionSlot name={EXTENSION_SLOTS.projectSettingsPanel} scope="project" projectId={project.id} />
+                    <ProjectSettingsPanel
+                      title="Project name"
+                      description="The name shown in the sidebar and project lists."
+                      Icon={Edit}
+                    >
+                      <ProjectNameSettings
+                        project={project}
+                        canRename={canControls}
+                        onRename={onRenameProject}
+                      />
+                    </ProjectSettingsPanel>
                     <ProjectResourceLimits
                       effective={infoRecord.data?.limits}
                       overrides={infoRecord.data ? infoRecord.data.limitOverrides : project.resourceLimits}
                       loading={infoRecord.loading}
-                      isAdmin={isAdmin}
+                      isAdmin={isAdmin && canControls}
                       serverMemoryTotalBytes={serverMemoryTotalBytes}
                       serverMemoryLoading={serverMemoryLoading}
                       onSave={onSetResourceLimits}
@@ -293,7 +313,8 @@ export function ProjectContainersPage({
                   </div>
                 )}
 
-                {activeTab === "secrets" && (
+                {activeTab === "secrets" && !canSecrets && <Empty text="You do not have permission to manage project secrets." />}
+                {activeTab === "secrets" && canSecrets && (
                   <ProjectSettingsPanel
                     title="Project secrets"
                     description={secretsDescription(secretsRecord)}
@@ -323,17 +344,19 @@ export function ProjectContainersPage({
 
                 {activeTab === "sharing" && (
                   <div class="space-y-4">
-                    <ProjectSettingsPanel
-                      title="Project access"
-                      description={accessDescription(accessRecord)}
-                      Icon={Users}
-                    >
-                      <ProjectSharingSection
-                        record={accessRecord}
-                        onAdd={onAddMember}
-                        onRemove={onRemoveMember}
-                      />
-                    </ProjectSettingsPanel>
+                    {canManageAccess && (
+                      <ProjectSettingsPanel
+                        title="Project access"
+                        description={accessDescription(accessRecord)}
+                        Icon={Users}
+                      >
+                        <ProjectSharingSection
+                          record={accessRecord}
+                          onAdd={onAddMember}
+                          onRemove={onRemoveMember}
+                        />
+                      </ProjectSettingsPanel>
+                    )}
                     <ProjectSettingsPanel
                       title="Public preview links"
                       description={sharesDescription(sharesRecord)}

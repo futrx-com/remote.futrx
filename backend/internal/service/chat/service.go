@@ -6,22 +6,32 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
-	agentmodule "github.com/futrx-com/remote.futrx.com/internal/service/agent/module"
+	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 type Service struct {
-	repo                 Repository
-	transcriptEvents     TranscriptEventSource
-	transcriptWindow     TranscriptEventWindowSource
-	transcriptProjection TranscriptProjectionSource
-	copiedEvents         CopiedEventAppender
-	projects             ProjectResolver
-	tmux                 TmuxResolver
-	runs                 RunController
-	sessions             SessionPolicy
-	providers            ProviderPolicy
+	accountAccess    AccountAccess
+	selectionMu      sync.Mutex
+	authorizer       Authorizer
+	audit            audit.Recorder
+	repo             Repository
+	transcriptEvents TranscriptEventSource
+	transcriptWindow TranscriptEventWindowSource
+	transcriptReader TranscriptReader
+	transcriptSearch TranscriptSearchSource
+	branchForker     BranchForker
+	branchRewinder   BranchRewinder
+	copiedEvents     CopiedEventAppender
+	projects         ProjectResolver
+	tmux             TmuxResolver
+	runs             RunController
+	sessions         SessionPolicy
+	providers        ProviderPolicy
 }
 
 // SessionPolicy supplies provider-native behavior from the agent module
@@ -32,11 +42,11 @@ type SessionPolicy interface {
 
 type ProviderPolicy interface {
 	HasProvider(provider string) bool
-	SupportsScope(provider string, scope agentmodule.ExecutionScope) bool
+	SupportsScope(provider string, scope harnessmodule.ExecutionScope) bool
 }
 
 type defaultProviderPolicy interface {
-	DefaultProvider(scope agentmodule.ExecutionScope) agent.ProviderID
+	DefaultProvider(scope harnessmodule.ExecutionScope) harness.ProviderID
 }
 
 // Option configures an optional chat-service collaborator.
@@ -62,6 +72,12 @@ func WithProviderPolicy(policy ProviderPolicy) Option {
 	}
 }
 
+// WithAudit records chat creation and deletion. Deleting a chat destroys its
+// event log, so it belongs in the trail even though chats hold no secrets.
+func WithAudit(recorder audit.Recorder) Option {
+	return func(s *Service) { s.audit = audit.RecorderOrNop(recorder) }
+}
+
 func New(
 	repo Repository,
 	projects ProjectResolver,
@@ -70,15 +86,31 @@ func New(
 	options ...Option,
 ) *Service {
 	service := &Service{
-		repo:     repo,
-		projects: projects,
-		tmux:     tmux,
-		runs:     runs,
+		repo:       repo,
+		authorizer: permission.SystemOnlyAuthorizer{},
+		projects:   projects,
+		tmux:       tmux,
+		runs:       runs,
+		audit:      audit.Nop{},
 	}
 	for _, option := range options {
-		option(service)
+		if option != nil {
+			option(service)
+		}
 	}
 	return service
+}
+
+func (s *Service) recordChat(ctx context.Context, action string, meta Meta, id ID, err error) {
+	if s == nil || s.audit == nil {
+		return
+	}
+	target := audit.Target{Type: audit.TargetChat, ID: string(id), Name: meta.Title}
+	entryMeta := audit.Meta{}
+	if meta.ProjectID != "" {
+		entryMeta["projectId"] = string(meta.ProjectID)
+	}
+	s.audit.Record(ctx, audit.Result(action, target, entryMeta, err))
 }
 
 func (s *Service) List(ctx context.Context) ([]Meta, error) {
@@ -104,6 +136,15 @@ func (s *Service) Get(ctx context.Context, id ID) (Meta, error) {
 }
 
 func (s *Service) Create(ctx context.Context, in CreateInput) (Meta, error) {
+	if err := s.requireCreate(ctx, in.ProjectID); err != nil {
+		return Meta{}, err
+	}
+	meta, err := s.create(ctx, in)
+	s.recordChat(ctx, audit.ActionChatCreate, meta, meta.ID, err)
+	return meta, err
+}
+
+func (s *Service) create(ctx context.Context, in CreateInput) (Meta, error) {
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
 		title = "New chat"
@@ -118,6 +159,9 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Meta, error) {
 		return Meta{}, ErrInvalidProvider
 	}
 
+	if err := s.requireAccount(ctx, provider, in.AccountID); err != nil {
+		return Meta{}, err
+	}
 	cwd := strings.TrimSpace(in.Cwd)
 	if cwd == "" && in.ProjectID != "" && s.projects != nil {
 		projectCwd, err := s.projects.WorkspaceForProject(ctx, in.ProjectID)
@@ -157,10 +201,9 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Meta, error) {
 	return s.withRunning(meta), nil
 }
 
-// Fork creates an independent copy of a chat from its latest state: same
-// metadata and full visible history, plus a pending fork of the underlying
-// agent session. The fork materializes on the next prompt through each
-// provider's native fork mechanism, so the parent is never mutated.
+// Fork preserves the current metadata and visible history. Branch-capable
+// stores share a retained prefix; next-run preparation selects a safe native
+// checkpoint when available. Legacy repositories retain the copied-history path.
 func (s *Service) Fork(ctx context.Context, id ID) (Meta, error) {
 	if !ValidID(id) {
 		return Meta{}, ErrInvalidID
@@ -169,14 +212,15 @@ func (s *Service) Fork(ctx context.Context, id ID) (Meta, error) {
 	if err != nil {
 		return Meta{}, err
 	}
+	if err := s.requireCreate(ctx, src.ProjectID); err != nil {
+		return Meta{}, err
+	}
+	if err := s.requireAccount(ctx, src.Provider, src.AccountID); err != nil {
+		return Meta{}, err
+	}
 	if !s.validProviderScope(src.Provider, src.ProjectID) {
 		return Meta{}, ErrInvalidProvider
 	}
-	events, err := s.repo.ReadEvents(ctx, id)
-	if err != nil {
-		return Meta{}, err
-	}
-
 	title := strings.TrimSpace(src.Title)
 	if title == "" {
 		title = "Untitled"
@@ -208,6 +252,18 @@ func (s *Service) Fork(ctx context.Context, id ID) (Meta, error) {
 		ForkPending:     forkPending,
 	}
 	forkMeta.NormalizeSessions()
+	if s.branchForker != nil {
+		// A new branch starts a new native session. Its first run receives the
+		// retained conversation through the harness's history adapter.
+		forkMeta.ClearSessionIDs()
+		forkMeta.ForkPending = false
+		forked, err := s.branchForker.ForkChat(ctx, id, forkMeta, -1)
+		return s.withRunning(forked), err
+	}
+	events, err := s.repo.ReadEvents(ctx, id)
+	if err != nil {
+		return Meta{}, err
+	}
 	forked, err := s.repo.Create(ctx, forkMeta)
 	if err != nil {
 		return Meta{}, err
@@ -233,6 +289,10 @@ func (s *Service) appendCopiedEvent(ctx context.Context, id ID, event Event) (Ev
 }
 
 func (s *Service) Update(ctx context.Context, id ID, in UpdateInput) (Meta, error) {
+	// Serialize selections so the authorization preflight and update see the
+	// same provider/account pair. Run-side credential checks remain independent.
+	s.selectionMu.Lock()
+	defer s.selectionMu.Unlock()
 	if !ValidID(id) {
 		return Meta{}, ErrInvalidID
 	}
@@ -247,6 +307,24 @@ func (s *Service) Update(ctx context.Context, id ID, in UpdateInput) (Meta, erro
 		nextProvider, valid = s.providerForScope(*in.Provider, current.ProjectID)
 		if !valid {
 			return Meta{}, ErrInvalidProvider
+		}
+	}
+
+	if in.Provider != nil || in.AccountID != nil {
+		current, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return Meta{}, err
+		}
+		selectedProvider, selectedID := current.Provider, current.AccountID
+		if in.Provider != nil && nextProvider != current.Provider {
+			selectedProvider = nextProvider
+			selectedID = ""
+		}
+		if in.AccountID != nil {
+			selectedID = strings.TrimSpace(*in.AccountID)
+		}
+		if err := s.requireAccount(ctx, selectedProvider, selectedID); err != nil {
+			return Meta{}, err
 		}
 	}
 
@@ -311,26 +389,26 @@ func (s *Service) validProviderScope(provider Provider, projectID ProjectID) boo
 	if !s.providers.HasProvider(string(provider)) {
 		return false
 	}
-	scope := agentmodule.ScopeHost
+	scope := harnessmodule.ScopeHost
 	if projectID != "" {
-		scope = agentmodule.ScopeProject
+		scope = harnessmodule.ScopeProject
 	}
 	return s.providers.SupportsScope(string(provider), scope)
 }
 
 func (s *Service) providerForScope(input Provider, projectID ProjectID) (Provider, bool) {
-	scope := agentmodule.ScopeHost
+	scope := harnessmodule.ScopeHost
 	if projectID != "" {
-		scope = agentmodule.ScopeProject
+		scope = harnessmodule.ScopeProject
 	}
-	normalized := agent.NormalizeProviderID(string(input))
+	normalized := harness.NormalizeProviderID(string(input))
 	if normalized == "" {
 		normalized = ProviderCodex
 		if defaults, ok := s.providers.(defaultProviderPolicy); ok {
 			normalized = defaults.DefaultProvider(scope)
 		}
 	}
-	if !agent.ValidProviderID(normalized) || !s.validProviderScope(normalized, projectID) {
+	if !harness.ValidProviderID(normalized) || !s.validProviderScope(normalized, projectID) {
 		return "", false
 	}
 	return normalized, true
@@ -374,6 +452,13 @@ func (s *Service) withRunning(meta Meta) Meta {
 }
 
 func (s *Service) Delete(ctx context.Context, id ID) error {
+	existing, _ := s.repo.Get(ctx, id)
+	err := s.delete(ctx, id)
+	s.recordChat(ctx, audit.ActionChatDelete, existing, id, err)
+	return err
+}
+
+func (s *Service) delete(ctx context.Context, id ID) error {
 	if !ValidID(id) {
 		return ErrInvalidID
 	}
@@ -408,10 +493,24 @@ func (s *Service) Rewind(ctx context.Context, id ID, beforeT int64) ([]Event, er
 	if beforeT <= 0 {
 		return nil, ErrInvalidRewindTimestamp
 	}
-	if s.runs != nil && s.runs.IsRunning(id) {
-		return nil, ErrChatRunning
+	var events []Event
+	mutate := func() error {
+		if s.runs != nil && s.runs.IsRunning(id) {
+			return ErrChatRunning
+		}
+		if s.branchRewinder != nil {
+			return s.branchRewinder.RewindBranch(ctx, id, beforeT)
+		}
+		var err error
+		events, err = s.repo.TruncateEventsBefore(ctx, id, beforeT)
+		return err
 	}
-	return s.repo.TruncateEventsBefore(ctx, id, beforeT)
+	if gate, ok := s.runs.(IdleChatMutator); ok {
+		err := gate.MutateIdle(id, mutate)
+		return events, err
+	}
+	err := mutate()
+	return events, err
 }
 
 func (s *Service) UploadTarget(ctx context.Context, id ID) (string, error) {

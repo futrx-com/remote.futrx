@@ -6,10 +6,10 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/futrx-com/remote.futrx.com/internal/agent"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filechat"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 func TestNotificationSummaryIsRemovedAcrossStreamingBoundaries(t *testing.T) {
@@ -51,12 +51,27 @@ func TestNotificationSummaryIsByteBoundedAndValidUTF8(t *testing.T) {
 	}
 }
 
+func TestStripNotificationSummaryFromCompleteMessage(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		{"trailer at end", "Fixed the route. <notification_summary>Chat links survive refresh.</notification_summary>", "Fixed the route. "},
+		{"unclosed trailer", "Answer. <notification_summary>private unfinished text", "Answer. "},
+		{"text after trailer", "Before <notification_summary>private.</notification_summary>After", "Before After"},
+		{"no trailer", "Plain reply", "Plain reply"},
+	}
+	for _, tc := range cases {
+		if got := stripNotificationSummary(tc.in); got != tc.want {
+			t.Fatalf("%s: stripNotificationSummary(%q) = %q, want %q", tc.name, tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestPromptPersistsOnlyVisibleAnswerAndCompletionSummary(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	chat, err := store.Create(ctx, servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +81,7 @@ func TestPromptPersistsOnlyVisibleAnswerAndCompletionSummary(t *testing.T) {
 		"cation_summary>Chat links survive refresh.</notification_",
 		"summary>",
 	}}
-	registry := agent.NewRegistry()
+	registry := harness.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
