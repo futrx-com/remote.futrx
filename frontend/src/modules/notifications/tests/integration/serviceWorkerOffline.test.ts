@@ -104,7 +104,12 @@ function workerHarness(initialCacheKeys: string[] = []) {
   return {
     install: () => dispatchExtendableEvent("install"),
     activate: () => dispatchExtendableEvent("activate"),
-    async fetch(mode: string, path = "/", destination = "document", method = "GET") {
+    async fetch(
+      mode: string,
+      path = "/",
+      destination = "document",
+      method = "GET",
+    ) {
       let response: Promise<unknown> | undefined;
       listeners.get("fetch")?.({
         request: { mode, url: new URL(path, origin).href, destination, method },
@@ -174,9 +179,16 @@ test("fetch uses the network for navigations and the current offline cache on fa
 
 test("top-level workspace navigations load the public shell without credentials", async () => {
   const harness = workerHarness();
-  for (const path of ["/", "/chats/abcdef12?from=push", "/settings/notifications"]) {
+  for (const path of [
+    "/",
+    "/chats/abcdef12?from=push",
+    "/settings/notifications",
+  ]) {
     await harness.fetch("navigate", path);
-    assert.deepEqual(harness.requests.at(-1), { target: "/", credentials: "omit" });
+    assert.deepEqual(harness.requests.at(-1), {
+      target: "/",
+      credentials: "omit",
+    });
   }
 });
 
@@ -192,7 +204,10 @@ test("non-shell navigations keep their original requests", async () => {
   ]) {
     await harness.fetch("navigate", path, destination, method);
     assert.deepEqual(harness.requests.at(-1)?.target, {
-      mode: "navigate", url: new URL(path, "https://remote.test").href, destination, method,
+      mode: "navigate",
+      url: new URL(path, "https://remote.test").href,
+      destination,
+      method,
     });
   }
 });

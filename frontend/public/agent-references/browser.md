@@ -29,9 +29,15 @@ cookie to attach for each host. To add a new site:
    {
      "app.example.com": {
        "cookies": [
-         { "name": "<cookie-name>", "domain": "<cookie-domain>",
-           "secret": "<ENV_VAR>", "path": "/",
-           "httpOnly": true, "secure": true, "sameSite": "None" }
+         {
+           "name": "<cookie-name>",
+           "domain": "<cookie-domain>",
+           "secret": "<ENV_VAR>",
+           "path": "/",
+           "httpOnly": true,
+           "secure": true,
+           "sameSite": "None"
+         }
        ]
      }
    }
@@ -40,8 +46,8 @@ cookie to attach for each host. To add a new site:
    put the cookie value into this file.
 2. Ask the user to paste the cookie value into **Containers → Secrets**
    under the env-var name you chose. Tell them which cookie to copy:
-   *DevTools → Application → Cookies → `<cookie-domain>` →
-   `<cookie-name>` → copy the Value column.*
+   _DevTools → Application → Cookies → `<cookie-domain>` →
+   `<cookie-name>` → copy the Value column._
 
 **Don't type passwords or complete "Sign in with Google / Apple" flows
 headlessly** — automated browsers are detected and refused. For sites that

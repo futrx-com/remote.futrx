@@ -130,7 +130,12 @@ export type ChatEvent = ChatEventBase &
       }
     | { type: "complete"; usage?: ChatUsagePayload }
     | { type: "error"; message: string }
-    | { type: "sync"; running?: boolean; historyVersion?: string; handoff?: HandoffCompaction }
+    | {
+        type: "sync";
+        running?: boolean;
+        historyVersion?: string;
+        handoff?: HandoffCompaction;
+      }
   );
 
 export interface ChatEventPage {

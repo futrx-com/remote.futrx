@@ -1,4 +1,7 @@
-import type { ChatStatus, HandoffCompaction } from "@/modules/chat/models/chat.ts";
+import type {
+  ChatStatus,
+  HandoffCompaction,
+} from "@/modules/chat/models/chat.ts";
 import type {
   AssistantMessageBlock,
   ChatMessageBlock,

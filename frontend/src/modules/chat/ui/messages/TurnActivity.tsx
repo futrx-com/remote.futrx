@@ -1,12 +1,14 @@
 import { useEffect, useState } from "preact/hooks";
-import { providerDisplayLabel } from "../../../config/chat";
-import type { HandoffCompaction } from "../../../models/chat";
+import { providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
+import type { HandoffCompaction } from "@/modules/chat/models/chat.ts";
 
 const labels = ["Thinking...", "Creating...", "Writing...", "Working on it..."];
 const spokes = Array.from({ length: 8 }, (_, index) => index);
 
 function RotatingLabel() {
-  const [label, setLabel] = useState(() => labels[Math.floor(Math.random() * labels.length)]);
+  const [label, setLabel] = useState(
+    () => labels[Math.floor(Math.random() * labels.length)],
+  );
   const [changing, setChanging] = useState(false);
 
   useEffect(() => {
@@ -30,12 +32,25 @@ function RotatingLabel() {
     };
   }, []);
 
-  return <span class={`turn-activity-label ${changing ? "turn-activity-label-changing" : ""}`}>{label}</span>;
+  return (
+    <span
+      class={`turn-activity-label ${changing ? "turn-activity-label-changing" : ""}`}
+    >
+      {label}
+    </span>
+  );
 }
 
-export function TurnActivity({ handoff }: { handoff: HandoffCompaction | null }) {
+export function TurnActivity({
+  handoff,
+}: {
+  handoff: HandoffCompaction | null;
+}) {
   return (
-    <div class={handoff ? "turn-activity turn-activity-handoff" : "turn-activity"} role="status">
+    <div
+      class={handoff ? "turn-activity turn-activity-handoff" : "turn-activity"}
+      role="status"
+    >
       <svg class="turn-activity-icon" viewBox="0 0 24 24" aria-hidden="true">
         {spokes.map((index) => (
           <line
@@ -51,9 +66,15 @@ export function TurnActivity({ handoff }: { handoff: HandoffCompaction | null })
       </svg>
       {handoff ? (
         <span class="turn-activity-label">
-          {providerDisplayLabel(handoff.from)} is compacting context for {handoff.from === handoff.to ? "the handoff" : providerDisplayLabel(handoff.to)}…
+          {providerDisplayLabel(handoff.from)} is compacting context for{" "}
+          {handoff.from === handoff.to
+            ? "the handoff"
+            : providerDisplayLabel(handoff.to)}
+          …
         </span>
-      ) : <RotatingLabel />}
+      ) : (
+        <RotatingLabel />
+      )}
     </div>
   );
 }

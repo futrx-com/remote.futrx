@@ -58,12 +58,24 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   // A pass-through fetch can lose the document destination. Only top-level
   // workspace pages can use the public shell; their URL stays in the address bar.
-  const workspacePage = url.pathname === "/" || (!url.pathname.includes(".") &&
-    (url.pathname.startsWith("/chats/") || url.pathname === "/settings" || url.pathname.startsWith("/settings/")));
-  const network = request.method === "GET" && request.destination === "document" &&
-    url.origin === self.location.origin && workspacePage
-    ? fetch("/", { mode: "same-origin", credentials: "omit", redirect: "error", cache: "no-cache" })
-    : fetch(request);
+  const workspacePage =
+    url.pathname === "/" ||
+    (!url.pathname.includes(".") &&
+      (url.pathname.startsWith("/chats/") ||
+        url.pathname === "/settings" ||
+        url.pathname.startsWith("/settings/")));
+  const network =
+    request.method === "GET" &&
+    request.destination === "document" &&
+    url.origin === self.location.origin &&
+    workspacePage
+      ? fetch("/", {
+          mode: "same-origin",
+          credentials: "omit",
+          redirect: "error",
+          cache: "no-cache",
+        })
+      : fetch(request);
   event.respondWith(
     network.catch(async () => {
       const cache = await caches.open(OFFLINE_CACHE);

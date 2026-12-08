@@ -7,15 +7,15 @@ script drive it:
 ```js
 // /workspace/.browser/recipes/<scenario>.mjs
 export default async function (page, context) {
-    await page.goto('https://app.example.com/dashboard');
-    await page.waitForLoadState('networkidle');
-    await page.click('text=Analytics');
-    await page.waitForTimeout(1500);
-    await page.click('text=Reports');
-    await page.waitForTimeout(1500);
-    // optional: return a value, it'll print as JSON on stdout
-    // return { title: await page.title() };
-};
+  await page.goto("https://app.example.com/dashboard");
+  await page.waitForLoadState("networkidle");
+  await page.click("text=Analytics");
+  await page.waitForTimeout(1500);
+  await page.click("text=Reports");
+  await page.waitForTimeout(1500);
+  // optional: return a value, it'll print as JSON on stdout
+  // return { title: await page.title() };
+}
 ```
 
 Then invoke it via the **`run`** subcommand:
@@ -31,9 +31,10 @@ recipe can navigate to any registered site without you having to specify
 which.
 
 Flags:
-- `--record`        record a `.webm` of the run (omit for headless action only)
-- `--out <path>`    where to write the video (default: `/workspace/.browser/<auto>.webm`)
-- `--timeout <ms>`  abort the recipe if it runs longer (default 300000 = 5 min)
+
+- `--record` record a `.webm` of the run (omit for headless action only)
+- `--out <path>` where to write the video (default: `/workspace/.browser/<auto>.webm`)
+- `--timeout <ms>` abort the recipe if it runs longer (default 300000 = 5 min)
 
 Recipes are throwaway — put them in `/workspace/.browser/recipes/` and
 delete them when you're done with the scenario. **Don't reach for a

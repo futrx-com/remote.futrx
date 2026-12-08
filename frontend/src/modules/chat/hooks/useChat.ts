@@ -293,7 +293,7 @@ export function useChat(chatId: string): UseChatResult {
               void refreshHistory();
             } else if (!refreshingHistory) setSynced(true);
             setStatus(event.running ? "streaming" : "ready");
-            setHandoff(event.running ? event.handoff ?? null : null);
+            setHandoff(event.running ? (event.handoff ?? null) : null);
             if (!event.running) setLocallyStartedTurn(false);
             return;
           }

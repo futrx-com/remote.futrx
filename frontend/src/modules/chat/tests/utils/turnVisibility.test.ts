@@ -59,7 +59,10 @@ test("stops activity when the turn ends or a visible thinking part takes over", 
 
 test("shows a live handoff after reconnect even if the transcript ends on a completed turn", () => {
   const handoff = { from: "codex", to: "claude" };
-  assert.equal(showTurnActivity("streaming", [completed], false, handoff), true);
+  assert.equal(
+    showTurnActivity("streaming", [completed], false, handoff),
+    true,
+  );
   assert.equal(showTurnActivity("ready", [completed], false, handoff), false);
   assert.equal(showTurnActivity("streaming", [completed], false, null), false);
 });

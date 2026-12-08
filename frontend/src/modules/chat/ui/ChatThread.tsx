@@ -1,5 +1,9 @@
 import type { ComponentChildren, RefObject } from "preact";
-import type { ChatMeta, ChatStatus, HandoffCompaction } from "@/modules/chat/models/chat.ts";
+import type {
+  ChatMeta,
+  ChatStatus,
+  HandoffCompaction,
+} from "@/modules/chat/models/chat.ts";
 import type {
   ChatMessageBlock,
   HydratedTextPart,

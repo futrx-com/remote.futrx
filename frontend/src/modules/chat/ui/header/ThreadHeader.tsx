@@ -59,14 +59,18 @@ export function ThreadHeader({
         aria-keyshortcuts="Control+f Meta+f"
         aria-expanded={find.open}
         title="Find in chat (Ctrl/⌘+F)"
-        onClick={(event) => find.open ? find.close() : find.show(event.currentTarget)}
+        onClick={(event) =>
+          find.open ? find.close() : find.show(event.currentTarget)
+        }
         class="grid h-11 w-11 flex-none place-items-center rounded-control text-ink-300
                transition-colors hover:bg-tint-strong hover:text-ink-50 md:h-8 md:w-8"
       >
         <Search aria-hidden="true" class="h-4 w-4" />
       </button>
 
-      {actions && <div class="hidden flex-none items-center md:flex">{actions}</div>}
+      {actions && (
+        <div class="hidden flex-none items-center md:flex">{actions}</div>
+      )}
     </header>
   );
 }
