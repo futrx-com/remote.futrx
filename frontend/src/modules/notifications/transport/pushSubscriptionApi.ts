@@ -9,7 +9,7 @@ import {
   type PushDeviceState,
 } from "@/modules/notifications/transport/pushDeviceRegistration.ts";
 import { revokeSubscriptionForLogout } from "@/modules/notifications/transport/pushSubscriptionOwnership.ts";
-import { pushDeviceOptInService } from "@/modules/notifications/state/pushDeviceOptInService.ts";
+import { pushDeviceOptInService } from "@/modules/notifications/state/persistent/pushDeviceOptInService.ts";
 
 class PushSubscriptionApi {
   /** Why this browser cannot subscribe, or null when it can. */

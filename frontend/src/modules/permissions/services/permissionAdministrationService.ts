@@ -4,7 +4,7 @@ import type {
 } from "@/modules/rbac/models/rbac.ts";
 import type {
   PermissionAdministrationApi, PermissionAdministrationCommands, PermissionAdministrationStore,
-} from "@/modules/permissions/ports/permissions.ts";
+} from "@/modules/permissions/models/permissions.ts";
 
 /** Owns mutation → notification → reload ordering for one administration view. */
 export class PermissionAdministrationService implements PermissionAdministrationCommands {

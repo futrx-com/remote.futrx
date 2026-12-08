@@ -205,9 +205,9 @@ persists the event payload. `runhub.Emit` appends before broadcasting, so replay
 and live clients receive the same sequenced representation.
 
 The frontend folds replayed and live events through the same
-[`chatEventStateProjector`](../../../frontend/src/modules/chat/hooks/chatEventStateProjector.ts)
+[`chatEventStateProjector`](../../../frontend/src/modules/chat/services/chatEventStateProjector.ts)
 and
-[`chatMessageBlockBuilder`](../../../frontend/src/modules/chat/hooks/chatMessageBlockBuilder.ts).
+[`chatMessageBlockBuilder`](../../../frontend/src/modules/chat/services/chatMessageBlockBuilder.ts).
 This is why an interaction, unknown provider event, or final subagent report
 survives reconnection instead of existing only as transient UI state.
 

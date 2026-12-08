@@ -1,4 +1,4 @@
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import type { AccountQuota, QuotaWindow, QuotaWindowKind } from "@/modules/usage/models/agentQuota.ts";
 import { sendHttpRequest } from "@/core/transport/http/http.ts";
 import { isRecord } from "@/core/utils/isRecord.ts";

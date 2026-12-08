@@ -301,7 +301,7 @@ failures.
 | Wrong instances or scopes returned | `service/applications/service.go` |
 | Wrong status code or authorization | `transport/http/handlers/applications_handler.go` |
 | Extension not loading in the browser | `modules/extensions/services/extensionHost.ts` |
-| Contribution not rendering | `modules/extensions/stores/extensionStore.ts`, `modules/extensions/hooks/extensionContributionState.ts`, `modules/extensions/components/ExtensionSlot.tsx` |
+| Contribution not rendering | `modules/extensions/state/extensionStore.ts`, `modules/extensions/services/extensionContributionState.ts`, `modules/extensions/components/ExtensionSlot.tsx` |
 | Button looks wrong | `modules/extensions/services/extensionApi.ts`, `modules/extensions/config/extensions.ts` |
 | Backend will not compile or start | `internal/integration/applications/builder.go`, `host.go` |
 | Backend call refused or mis-authorized | `service/applications/backend.go` |

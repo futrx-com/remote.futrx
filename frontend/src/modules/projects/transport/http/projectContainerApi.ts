@@ -3,7 +3,7 @@ import type {
   ContainerLimits,
   ProjectMeta,
 } from "@/modules/projects/models/project.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import {
   normalizeProjectContainerInfo,
   type ProjectContainerInfoPayload,

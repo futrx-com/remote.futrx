@@ -382,5 +382,5 @@ Relevant code:
   `backend/internal/transport/http/handlers/agent_auth_handler.go`;
 - status WebSockets: `backend/internal/transport/ws/agent_auth_socket.go`;
 - frontend orchestration:
-  `frontend/src/modules/agents/hooks/useAgentAuthRegistry.ts` and
-  `frontend/src/modules/agents/components/AgentAuthSettings.tsx`.
+  `frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts` and
+  `frontend/src/modules/harnesses/components/HarnessAuthSettings.tsx`.

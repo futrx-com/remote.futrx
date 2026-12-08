@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
-import { CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT } from "@/core/config/api.ts";
+import { CHAT_INITIAL_TRANSCRIPT_TURN_LIMIT } from "@/core/constants/api.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
-import type { ChatStream } from "@/modules/chat/ports/chatStream.ts";
+import type { ChatStream } from "@/modules/chat/models/chatStream.ts";
 import type {
   ChatEvent,
   ChatEventPage,

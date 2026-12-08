@@ -1,5 +1,5 @@
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import type { AuditFilters, AuditPage } from "@/modules/audit/models/audit.ts";
 import { auditQuery } from "@/modules/audit/transport/http/auditQuery.ts";
 

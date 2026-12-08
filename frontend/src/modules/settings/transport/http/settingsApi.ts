@@ -3,11 +3,11 @@ import {
   type UpdateUserSettingsInput,
   type UserSettings,
 } from "@/modules/settings/models/settings.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import {
   DEFAULT_USER_SETTINGS,
   VALID_APPEARANCE_THEMES,
-} from "@/modules/settings/config/settings.ts";
+} from "@/modules/settings/constants/settings.ts";
 
 export const settingsApi = {
   fetch: async () =>

@@ -9,8 +9,8 @@
 // attachment alone, which is the direction that cannot break a send: the file
 // is still where the composer already thinks it is.
 
-import { ATTACHMENT_CLAIM_TIMEOUT_MS } from "@/modules/chat/config/chat.ts";
-import { EXTENSION_EVENTS } from "@/modules/extensions/config/extensions.ts";
+import { ATTACHMENT_CLAIM_TIMEOUT_MS } from "@/modules/chat/constants/chat.ts";
+import { EXTENSION_EVENTS } from "@/modules/extensions/constants/extensions.ts";
 import type { CompletedUpload } from "@/modules/extensions/models/extension.ts";
 import { extensionEventService } from "@/modules/extensions/services/extensionEventService.ts";
 

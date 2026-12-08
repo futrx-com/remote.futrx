@@ -8,9 +8,9 @@ import {
 import type {
   AuthenticationMode,
   TLSMode,
-} from "@/modules/email/config/email-providers.ts";
+} from "@/modules/email/constants/email-providers.ts";
 import type { PublicSMTPConfiguration } from "@/modules/email/models/api/smtpSettings.ts";
-import type { EmailSettingsGateway } from "@/modules/email/ports/outbound/emailSettingsGateway.ts";
+import type { EmailSettingsGateway } from "@/modules/email/models/outbound/emailSettingsGateway.ts";
 
 export function useEmailSettingsController(gateway: EmailSettingsGateway = emailApi) {
   ////////////////////

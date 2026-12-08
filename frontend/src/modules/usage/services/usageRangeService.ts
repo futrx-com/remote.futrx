@@ -1,4 +1,4 @@
-import { DAY_MS } from "@/core/config/time.ts";
+import { DAY_MS } from "@/core/constants/time.ts";
 import type {
   UsageRange,
   UsageRangeLabels,
@@ -7,7 +7,7 @@ import type {
 import {
   USAGE_DEFAULT_RANGE_PRESET,
   USAGE_RANGE_SPAN_DAYS,
-} from "@/modules/usage/config/usage.ts";
+} from "@/modules/usage/constants/usage.ts";
 
 /**
  * Date-range selection for the Usage page. Days are bounded in UTC because the

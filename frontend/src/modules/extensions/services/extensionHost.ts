@@ -1,5 +1,5 @@
 import { applicationsApi } from "@/modules/applications/transport/http/applicationsApi.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import type { AppApplication, AppUIExtension } from "@/modules/applications/models/application.ts";
 import type {
   ExtensionApi,
@@ -7,8 +7,8 @@ import type {
   ExtensionVisibility,
 } from "@/modules/extensions/models/extension.ts";
 import { extensionEventService } from "@/modules/extensions/services/extensionEventService.ts";
-import { fileOpenerStore } from "@/modules/chat/state/fileOpenerStore.ts";
-import { extensionRegistry } from "@/modules/extensions/state/extensionStore.ts";
+import { fileOpenerStore } from "@/modules/chat/state/memory/fileOpenerStore.ts";
+import { extensionRegistry } from "@/modules/extensions/state/memory/extensionStore.ts";
 import { createExtensionApi } from "@/modules/extensions/services/extensionApi.ts";
 
 type EntryModule = {

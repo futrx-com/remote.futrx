@@ -1,7 +1,7 @@
 import { useEffect } from "preact/hooks";
-import { FRONTEND_BUILD } from "@/core/config/build.ts";
-import { readReloadedFor, writeReloadedFor } from "@/modules/server/state/frontendBuildReloadStorage.ts";
-import { frontendBuildStore } from "@/modules/server/state/frontendBuildStore.ts";
+import { FRONTEND_BUILD } from "@/core/constants/build.ts";
+import { readReloadedFor, writeReloadedFor } from "@/modules/server/state/persistent/frontendBuildReloadStorage.ts";
+import { frontendBuildStore } from "@/modules/server/state/memory/frontendBuildStore.ts";
 import { frontendBuildReloadState } from "@/modules/server/services/frontendBuildReloadState.ts";
 
 /**

@@ -4,7 +4,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { PermissionAdministrationState } from "@/modules/rbac/models/rbac.ts";
 import type {
   PermissionAdministrationCommands, PermissionAdministrationStateActions,
-} from "@/modules/permissions/ports/permissions.ts";
+} from "@/modules/permissions/models/permissions.ts";
 
 export interface PermissionsController
   extends PermissionAdministrationState, PermissionAdministrationCommands {}

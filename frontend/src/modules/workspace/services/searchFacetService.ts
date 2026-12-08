@@ -2,7 +2,7 @@
 // The registry keeps a facet's metadata and value rules together so matching
 // and presentation cannot disagree about what a facet means.
 
-import { modelShortLabel, providerDisplayLabel } from "@/modules/chat/config/chat.ts";
+import { modelShortLabel, providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
 import { capitalize } from "@/core/utils/capitalize.ts";
 import {
   FACET_IDS,
@@ -10,7 +10,7 @@ import {
   STATUS_UNREAD,
   UNASSIGNED_PROJECT,
   UNSET_FACET_VALUE,
-} from "@/modules/workspace/config/search.ts";
+} from "@/modules/workspace/constants/search.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type {
   ChatSearchDoc,

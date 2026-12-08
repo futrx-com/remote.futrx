@@ -1,0 +1,11 @@
+import { IconButton, type IconButtonProps } from "@/core/ui/IconButton.tsx";
+import { X } from "@/core/ui/icons.tsx";
+
+/** The row-level X that removes, revokes or deletes the item beside it. */
+export function RemoveButton(props: Omit<IconButtonProps, "tone" | "size">) {
+  return (
+    <IconButton {...props} tone="danger">
+      <X class="w-3.5 h-3.5" />
+    </IconButton>
+  );
+}

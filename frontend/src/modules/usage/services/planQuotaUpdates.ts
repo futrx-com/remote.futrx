@@ -2,7 +2,7 @@ import {
   PLAN_QUOTA_CLOCK_INTERVAL_MS,
   PLAN_QUOTA_POLL_INTERVAL_MS,
   PLAN_QUOTA_REQUEST_TIMEOUT_MS,
-} from "@/modules/usage/config/planQuota.ts";
+} from "@/modules/usage/constants/planQuota.ts";
 import type { AccountQuota } from "@/modules/usage/models/agentQuota.ts";
 
 /** One mounted quota section owns its request, refresh timer and display clock. */

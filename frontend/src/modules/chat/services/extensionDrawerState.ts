@@ -1,6 +1,6 @@
-import { EXTENSION_DRAWER_WIDTH } from "@/modules/extensions/config/extensions.ts";
+import { EXTENSION_DRAWER_WIDTH } from "@/modules/extensions/constants/extensions.ts";
 import type { ExtensionDrawerAction } from "@/modules/extensions/models/extension.ts";
-import { clamp } from "@/modules/chat/utils/clamp.ts";
+import { clamp } from "@/modules/chat/services/clamp.ts";
 
 const ACTION_ID = /^[a-z0-9-]+$/;
 

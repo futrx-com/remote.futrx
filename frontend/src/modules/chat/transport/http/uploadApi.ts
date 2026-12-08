@@ -1,7 +1,7 @@
 import { startResumableUpload } from "@/core/transport/http/tusUpload.ts";
-import type { UploadHandle } from "@/modules/chat/ports/upload.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
-import { DEFAULT_UPLOAD_MEDIA_TYPE } from "@/core/config/api.ts";
+import type { UploadHandle } from "@/modules/chat/models/uploadPorts.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
+import { DEFAULT_UPLOAD_MEDIA_TYPE } from "@/core/constants/api.ts";
 
 interface ChatUploadCallbacks {
   onProgress: (loaded: number, total: number) => void;

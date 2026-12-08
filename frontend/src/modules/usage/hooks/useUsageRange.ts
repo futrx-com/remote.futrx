@@ -1,7 +1,7 @@
 import { useCallback, useState } from "preact/hooks";
 import type { UsageRange, UsageRangePreset } from "@/modules/usage/models/usage.ts";
 import { usageRangeService } from "@/modules/usage/services/usageRangeService.ts";
-import { USAGE_DEFAULT_RANGE_PRESET } from "@/modules/usage/config/usage.ts";
+import { USAGE_DEFAULT_RANGE_PRESET } from "@/modules/usage/constants/usage.ts";
 
 /** The selected window. Owns nothing but the range and how it is chosen. */
 export function useUsageRange() {

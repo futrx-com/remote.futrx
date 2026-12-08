@@ -1,5 +1,5 @@
 import { sendHttpRequest } from "@/core/transport/http/http.ts";
-import { FRONTEND_BUILD } from "@/core/config/build.ts";
+import { FRONTEND_BUILD } from "@/core/constants/build.ts";
 import type { FrontendBuildManifest } from "@/modules/server/models/frontendBuild.ts";
 
 export const frontendBuildApi = {

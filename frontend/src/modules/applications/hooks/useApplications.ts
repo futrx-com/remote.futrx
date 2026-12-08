@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ApiError } from "@/core/transport/http/apiError.ts";
 import { applicationsApi } from "@/modules/applications/transport/http/applicationsApi.ts";
-import { API_RESPONSE_STATUS } from "@/core/config/api.ts";
+import { API_RESPONSE_STATUS } from "@/core/constants/api.ts";
 import { projectApi } from "@/modules/projects/transport/http/projectApi.ts";
 import type {
   AppCredentials,

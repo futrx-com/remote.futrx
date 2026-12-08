@@ -1,4 +1,4 @@
-import { DEFAULT_PERMISSION_CATEGORY, PERMISSION_BASELINE_LABELS } from "@/modules/permissions/config/permissions.ts";
+import { DEFAULT_PERMISSION_CATEGORY, PERMISSION_BASELINE_LABELS } from "@/modules/permissions/constants/permissions.ts";
 import type {
   PermissionBranch, PermissionEntry, RuleState, RbacDefinition, RbacRoleRule,
 } from "@/modules/rbac/models/rbac.ts";

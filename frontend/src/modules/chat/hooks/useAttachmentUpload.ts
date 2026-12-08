@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
 import { startChatUpload } from "@/modules/chat/transport/http/uploadApi.ts";
-import type { UploadHandle } from "@/modules/chat/ports/upload.ts";
-import { idService } from "@/modules/chat/utils/idService.ts";
+import type { UploadHandle } from "@/modules/chat/models/uploadPorts.ts";
+import { idService } from "@/modules/chat/services/idService.ts";
 import { chatAttachmentService } from "@/modules/chat/services/chatAttachmentService.ts";
 import { announceUpload } from "@/modules/chat/services/attachmentClaimPolicy.ts";
 

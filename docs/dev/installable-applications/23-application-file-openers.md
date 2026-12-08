@@ -60,5 +60,5 @@ projects; test an opener-only extension in the Files drawer separately.
 
 ### Responsibility boundaries
 
-- [fileOpenerStore.ts](../../../frontend/src/modules/chat/stores/fileOpenerStore.ts) — Owns registration, project visibility, subscription notifications, and disposal.
+- [fileOpenerStore.ts](../../../frontend/src/modules/chat/state/fileOpenerStore.ts) — Owns registration, project visibility, subscription notifications, and disposal.
 - [resolveFileOpener.ts](../../../frontend/src/modules/chat/services/resolveFileOpener.ts) — Tries visible openers in registration order and logs callback errors before trying the next opener.

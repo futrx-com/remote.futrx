@@ -1,5 +1,5 @@
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import type { HarnessCapabilitiesCatalog } from "@/modules/harnesses/models/harnessCapabilities.ts";
 
 export const capabilitiesApi = {

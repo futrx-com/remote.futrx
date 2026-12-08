@@ -194,39 +194,31 @@ ready immediately. External auth cannot be a gate because Remote has no
 authoritative status signal for it.
 
 The frontend's
-[`useAgentAuthRegistry`](../../../frontend/src/modules/agents/hooks/useAgentAuthRegistry.ts)
+[`useHarnessAuthRegistry`](../../../frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts)
 loads the ordered catalog and opens normalized sockets only for managed modes.
 Settings/onboarding cards are generated from the returned descriptors. A
 fundamentally new auth mode is therefore not “just another provider”: it needs
 coordinated changes to the Go enums/validation, binding contract, handlers,
 frontend types/state, and UI.
 
-## Capability metadata and the frontend
+## How the composer gets its options
 
-Each runtime adapter discovers provider-native models and controls, then
-[`capability.Service.decorate`](../../../backend/internal/service/harness/capability/service.go)
-overwrites shared metadata from the descriptor: label, default, scopes,
-authentication, sessions, skills, browser support, and application tool support. The
-registered provider ID is authoritative even if the adapter returned another
-or empty ID.
+Provider adapters discover models and their controls.
+[The capability service](../../../backend/internal/service/harness/capability/service.go)
+adds the registered provider's identity, label, default flag, execution scopes,
+and support for sign-in, sessions, skills, browsing, and application tools.
+It returns providers in catalog order for the requested host or project.
 
-The capability service filters providers by execution scope and preserves
-catalog order. `GET /api/agent-capabilities` supplies the frontend with all
-provider/model options for the selected host/project environment. The
-frontend treats provider IDs as strings and renders options from that response
-through
-[`agentCapabilityState`](../../../frontend/src/modules/chat/hooks/agentCapabilityState.ts),
-so a normal provider addition requires no provider-specific picker component.
+The composer builds the picker from `GET /api/agent-capabilities`. Start in
+[`agentCapabilityState.ts`](../../../frontend/src/modules/chat/services/agentCapabilityState.ts)
+if you're changing the picker. It disables providers that need a managed
+sign-in and can show why a provider is unavailable on the host or in the
+selected project. If discovery returns a warning and some usable models,
+those models still appear.
 
-Managed providers that are not authenticated are disabled using the auth
-catalog. A capability adapter may separately return `UnavailableReason`, for
-example when a CLI is installed but its project-local sign-in is absent.
-Warnings do not disable a provider; they indicate partial/fallback discovery.
-
-The frontend has a temporary built-in `codex` fallback while settings are
-loading, but server-side chat and user-settings defaults come from the module
-catalog. If the explicit default changes, add regression coverage for initial
-frontend loading as well as the backend default path.
+While settings load, the browser uses Codex as a temporary default. Once the
+server responds, the module catalog supplies the defaults for settings and
+new chats. Check both paths if you change the default provider.
 
 ## Session consumers
 
@@ -292,7 +284,7 @@ compatibility promise. Provider-specific legacy roots limit discovery by
 location, not by metadata embedded in `SKILL.md`.
 
 The frontend loads this catalog through
-[`skillApi`](../../../frontend/src/modules/chat/api/skillApi.ts), and the picker
+[`skillApi`](../../../frontend/src/modules/chat/transport/http/skillApi.ts), and the picker
 performs only a text filter over catalog metadata. Selecting an entry stores a
 normalized `SkillRef` on the chat. The prompt WebSocket still carries prompt
 text only; the prompt service reads the durable selection from chat metadata.

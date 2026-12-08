@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { MAX_PALETTE_RESULTS } from "@/modules/workspace/config/search.ts";
+import { MAX_PALETTE_RESULTS } from "@/modules/workspace/constants/search.ts";
 import { commandPaletteKeyService } from "@/modules/workspace/services/commandPaletteKeyService.ts";
 import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 

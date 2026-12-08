@@ -1,4 +1,4 @@
-import { MAX_RETURN_URL_LENGTH } from "@/modules/auth/config/auth.ts";
+import { MAX_RETURN_URL_LENGTH } from "@/modules/auth/constants/auth.ts";
 
 class ReturnUrlPolicy {
   safeTarget(rawUrl: string, baseUrl: string): string {

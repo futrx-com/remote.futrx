@@ -3,7 +3,7 @@ import {
   PLAN_QUOTA_STALE_AFTER_MS,
   PLAN_QUOTA_TONE_LABELS,
   PLAN_QUOTA_WARNING_PERCENT,
-} from "@/modules/usage/config/planQuota.ts";
+} from "@/modules/usage/constants/planQuota.ts";
 import type { QuotaWindow, QuotaWindowKind } from "@/modules/usage/models/agentQuota.ts";
 import type {
   PlanQuotaPresentation,

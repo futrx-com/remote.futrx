@@ -3,7 +3,7 @@ import {
   GMAIL_APP_PASSWORD_LENGTH,
   type AuthenticationMode,
   type TLSMode,
-} from "@/modules/email/config/email-providers.ts";
+} from "@/modules/email/constants/email-providers.ts";
 import type {
   PublicSMTPConfiguration,
   SaveSMTPSettingsRequest,

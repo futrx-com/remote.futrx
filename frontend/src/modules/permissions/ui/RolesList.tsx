@@ -1,0 +1,102 @@
+import { useState } from "preact/hooks";
+import type { RbacBinding, RbacDefinition, RbacRole, RbacRoleInput } from "@/modules/rbac/models/rbac.ts";
+import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
+import { DeleteRoleModal } from "@/modules/permissions/ui/DeleteRoleModal.tsx";
+import { PermissionBadge, PermissionsRow } from "@/modules/permissions/ui/PermissionsPrimitives.tsx";
+import { RoleFormModal } from "@/modules/permissions/ui/RoleFormModal.tsx";
+import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
+import { Section } from "@/core/ui/Section.tsx";
+import { EmptyState } from "@/core/ui/EmptyState.tsx";
+import { plural } from "@/core/utils/plural.ts";
+
+type RoleModal = { kind: "create" } | { kind: "edit"; role: RbacRole } | { kind: "delete"; role: RbacRole };
+
+export function RolesList({
+  roles,
+  bindings,
+  definitions,
+  grantAll,
+  loading,
+  onCreate,
+  onUpdate,
+  onDelete,
+}: {
+  roles: RbacRole[];
+  bindings: RbacBinding[];
+  definitions: RbacDefinition[];
+  grantAll: boolean;
+  loading: boolean;
+  onCreate: (input: RbacRoleInput) => Promise<void>;
+  onUpdate: (id: string, input: RbacRoleInput) => Promise<void>;
+  onDelete: (id: string, unbind: boolean) => Promise<void>;
+}) {
+  const [modal, setModal] = useState<RoleModal | null>(null);
+  const close = () => setModal(null);
+
+  return (
+    <Section padded
+      title="Roles"
+      description="Named sets of allow and deny rules that can be bound to users."
+      loading={loading}
+    >
+      <div class="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setModal({ kind: "create" })}
+          class="btn btn-primary btn-sm"
+        >
+          Create role
+        </button>
+      </div>
+      {roles.length === 0 ? (
+        <EmptyState text={PERMISSIONS_EMPTY_COPY.roles} compact />
+      ) : (
+        roles.map((role) => (
+          <PermissionsRow key={role.id}>
+            <span class="text-[12.5px] text-ink-50 truncate" title={role.description || role.name}>
+              {role.name}
+            </span>
+            <PermissionBadge tone="neutral">
+              {`${role.rules.length} ${plural(role.rules.length, "rule")}`}
+            </PermissionBadge>
+            <div class="ml-auto flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setModal({ kind: "edit", role })}
+                class="h-7 px-2 rounded text-[11px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong disabled:opacity-50"
+              >
+                edit
+              </button>
+              <RemoveButton
+                onClick={() => setModal({ kind: "delete", role })}
+                label={`Delete ${role.name}`}
+                title="Delete"
+              />
+            </div>
+          </PermissionsRow>
+        ))
+      )}
+      {modal?.kind === "create" && (
+        <RoleFormModal roles={roles} definitions={definitions} grantAll={grantAll} onSubmit={onCreate} onClose={close} />
+      )}
+      {modal?.kind === "edit" && (
+        <RoleFormModal
+          role={modal.role}
+          roles={roles}
+          definitions={definitions}
+          grantAll={grantAll}
+          onSubmit={(input) => onUpdate(modal.role.id, input)}
+          onClose={close}
+        />
+      )}
+      {modal?.kind === "delete" && (
+        <DeleteRoleModal
+          role={modal.role}
+          bindingCount={bindings.filter((binding) => binding.roleId === modal.role.id).length}
+          onDelete={(unbind) => onDelete(modal.role.id, unbind)}
+          onClose={close}
+        />
+      )}
+    </Section>
+  );
+}

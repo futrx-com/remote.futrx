@@ -1,9 +1,9 @@
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
 import { openChatStream } from "@/modules/chat/transport/socket/chatStream.ts";
 import type { ChatEventPage } from "@/modules/chat/models/chat.ts";
-import type { ChatStream } from "@/modules/chat/ports/chatStream.ts";
-import type { ChatStreamCallbacks } from "@/modules/chat/ports/chatStream.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import type { ChatStream } from "@/modules/chat/models/chatStream.ts";
+import type { ChatStreamCallbacks } from "@/modules/chat/models/chatStream.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 
 export const chatEventsApi = {
   rewind: (id: string, beforeT: number) =>

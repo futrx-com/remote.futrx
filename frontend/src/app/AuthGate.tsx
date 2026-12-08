@@ -1,17 +1,17 @@
 import type { ComponentChildren, ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { LoginScreen } from "@/modules/auth/components/LoginScreen.tsx";
-import { AdminSetupWaiting } from "@/modules/auth/components/AdminSetupWaiting.tsx";
-import { ProviderAuthWaiting } from "@/modules/auth/components/ProviderAuthWaiting.tsx";
-import { ProviderLoginScreen } from "@/modules/auth/components/ProviderLoginScreen.tsx";
-import { LoadingScreen } from "@/ui/LoadingScreen.tsx";
-import { WorkspaceSkeleton } from "@/modules/workspace/components/layout/WorkspaceSkeleton.tsx";
-import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
+import { LoginScreen } from "@/modules/auth/ui/LoginScreen.tsx";
+import { AdminSetupWaiting } from "@/modules/auth/ui/AdminSetupWaiting.tsx";
+import { ProviderAuthWaiting } from "@/modules/auth/ui/ProviderAuthWaiting.tsx";
+import { ProviderLoginScreen } from "@/modules/auth/ui/ProviderLoginScreen.tsx";
+import { LoadingScreen } from "@/core/ui/LoadingScreen.tsx";
+import { WorkspaceSkeleton } from "@/modules/workspace/ui/layout/WorkspaceSkeleton.tsx";
+import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
 import { useAdminSetupPolling } from "@/modules/auth/hooks/useAdminSetupPolling.ts";
 import {
   expectsWorkspace,
   rememberWorkspaceBoot,
-} from "@/modules/workspace/state/workspaceBootHint.ts";
+} from "@/modules/workspace/state/persistent/workspaceBootHint.ts";
 
 type WorkspaceRouteComponent = ComponentType<{ enabled: boolean; children: ComponentChildren }>;
 
@@ -55,7 +55,7 @@ export function AuthGate({
   useEffect(() => {
     if (!gateOpen || WorkspaceRoute) return;
     let cancelled = false;
-    Promise.all([import("@/app/layouts/workspace/WorkspaceRoute.tsx"), preload?.()]).then(([module]) => {
+    Promise.all([import("@/app/layouts/WorkspaceLayout.tsx"), preload?.()]).then(([module]) => {
       if (!cancelled) setWorkspaceRoute(() => module.WorkspaceRoute);
     });
     return () => {

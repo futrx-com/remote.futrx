@@ -7,7 +7,7 @@ import type {
   FACET_IDS,
   SEARCH_FIELD_IDS,
   SORT_IDS,
-} from "@/modules/workspace/config/search.ts";
+} from "@/modules/workspace/constants/search.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { MatchSpan } from "@/core/models/textMatch.ts";

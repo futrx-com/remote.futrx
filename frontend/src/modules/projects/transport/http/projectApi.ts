@@ -6,7 +6,7 @@ import { projectContainerApi } from "@/modules/projects/transport/http/projectCo
 import { projectSecretsApi } from "@/modules/projects/transport/http/projectSecretsApi.ts";
 import { projectSharesApi } from "@/modules/projects/transport/http/projectSharesApi.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 
 export const projectApi = {
   list: () => requestJson<ProjectMeta[]>("GET", API_ROUTES.projects.collection),

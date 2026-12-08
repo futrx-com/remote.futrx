@@ -7,7 +7,7 @@ import type {
 } from "@/modules/chat/models/chat.ts";
 import { agentCapabilityState } from "@/modules/chat/services/agentCapabilityState.ts";
 import { harnessAuthRegistryService } from "@/modules/harnesses/services/harnessAuthRegistryService.ts";
-import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
 import { useAgentCapabilities } from "@/modules/chat/hooks/useAgentCapabilities.ts";
 
 interface CapabilityPreferenceActions {

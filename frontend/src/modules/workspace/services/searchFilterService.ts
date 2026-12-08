@@ -9,8 +9,8 @@
 // means their calendar day, not UTC's. `now` is always injected so the
 // resolver stays pure.
 
-import { ANY_DATE, DATE_FIELD_LABELS, DATE_PRESET_LABELS, FACET_IDS } from "@/modules/workspace/config/search.ts";
-import { DAY_MS } from "@/core/config/time.ts";
+import { ANY_DATE, DATE_FIELD_LABELS, DATE_PRESET_LABELS, FACET_IDS } from "@/modules/workspace/constants/search.ts";
+import { DAY_MS } from "@/core/constants/time.ts";
 import type {
   DateFilter,
   FacetId,

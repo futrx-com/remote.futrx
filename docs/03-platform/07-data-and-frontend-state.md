@@ -230,31 +230,28 @@ snapshots, including files from before readings were kept per account, load
 as empty and do not prevent startup. Without a repository, readings remain
 available for the lifetime of the process.
 
-`GET /api/agent-quota` calls `Refresh` and then returns the view to signed-in
-users, or without a session when application authentication is disabled.
-Responses are not cached. In the frontend, `agentQuotaApi` validates the
-response and `modules/usage/models/agentQuota.ts` describes its data. The Usage section's
-`usePlanQuota` hook owns a serialized refresh every 15 seconds after the
-previous request settles, with a 45-second request timeout and cancellation
-on unmount. A failed refresh retains the last successful snapshot; a
-successful empty response clears it. Its adjacent `planQuotaState` projection
-joins readings with the agent-auth catalog from `AuthContext`. Each saved
-account that has reported a window, or whose latest read failed, is listed in
-catalog order with its label, email, plan type, active flag, and error. While
-no saved account is active, the current login's reading is listed too, under
-the provider heading when it is the only plan and as "Current login" beside
-saved accounts; once an account is active it is hidden. A removed account's
-reading is never shown.
-The projection builds display contracts in `modules/usage/models/planQuota.ts` from
-`modules/usage/config/planQuota.ts`: each provider's window labels and measure, as its CLI
-prints them (Claude's floored percentage used, Codex's and MiniMax's rounded
-percentage left), tones, and thresholds. Missing percentages stay absent, so a
-status-only window never acquires a zero-percent bar. A reported zero has zero
-bar width, and bars are capped at 100%. Reset times are absolute in the
-viewer's time zone, with the date only when the reset is not today, and an
-expired reset is marked as awaiting a new reading. A reading says how old it
-is only once it is five minutes old. Ages and reset countdowns advance every
-15 seconds even if refreshes fail.
+`GET /api/agent-quota` refreshes and returns the plan readings. The route
+requires sign-in when application authentication is enabled and sends responses
+without caching.
+
+With Usage open, `usePlanQuota` waits 15 seconds after each request finishes
+before starting the next one. Requests time out after 45 seconds and stop when
+you leave the page. A failed request leaves the previous readings in place.
+A successful empty response clears them.
+
+Usage matches readings to accounts in the auth catalog. It shows saved
+accounts with a reading or a read error, along with their name, plan, and
+active status. The provider's current login appears while no saved account is
+active. When it appears beside saved accounts, Usage labels it **Current
+login**. Removing an account also removes it from the view.
+
+Claude displays the percentage used, rounded down. Codex and MiniMax display
+the percentage left, rounded to the nearest whole number. A window with no
+percentage has no bar. A reported zero has an empty bar, and anything over
+100 fills the bar. Reset times use the viewer's time zone, with the date added
+for resets outside today. After the reset time passes, Usage waits for a new
+reading. It shows a reading's age after five minutes and updates ages and
+countdowns every 15 seconds, even after a refresh fails.
 
 ## Project persistence
 
@@ -293,30 +290,42 @@ flowchart TD
     App["App"] --> Auth["AuthContext"]
     Auth --> Settings["UserSettingsContext"]
     Settings --> Gate["AuthGate"]
-    Gate -->|"gate open"| Workspace["WorkspaceContext"]
+    Gate -->|opens router| Router["AppRouter"]
+    URL["Current URL"] --> Router
+    Router --> Workspace["Workspace route and provider"]
 
-    Workspace --> Data["Workspace WebSocket data"]
-    Workspace --> UI["View, active chat, sidebar reducer"]
-    Workspace --> Commands["Project and chat commands"]
-
-    ActiveChat["Active ChatContainer"] --> ChatHook["useChat metadata, history, stream"]
-    ActiveChat --> Composer["draft, queue, attachments"]
-    ActiveChat --> Drawers["files, history, browser, application drawers"]
+    Workspace -->|opens| Socket["Workspace WebSocket"]
+    Socket -->|updates| Store["Workspace store: project and chat summaries"]
+    Workspace --> Chat["Active chat"]
+    Chat --> Transcript["HTTP transcript and live chat events"]
+    Chat --> Composer["Composer drafts, queue, and attachments"]
+    Chat --> Drawers["Chat drawers"]
 ```
 
-| State | Lifetime |
+The browser reads authentication and user settings from the server at startup.
+Once sign-in and setup are complete, the browser opens a WebSocket for the
+workspace. Updates from that connection keep the shared project and chat
+lists current. When you create or fork a chat, the app puts it in the sidebar
+as soon as the create request returns. That way you can open it even if the
+WebSocket update is still on its way.
+
+The URL tells the app which page or chat to open. The chat view fetches its
+initial transcript over HTTP, then listens for live events and picks up where
+it left off after reconnecting. Agent sign-in starts with the
+`GET /api/agent-auth` snapshot and receives updates through one socket for
+each managed provider.
+
+| What the browser keeps | Where it lives |
 | --- | --- |
-| Authentication and user settings | Preact context; reloaded from HTTP after page reload. Host-chat and project-chat preferences each retain the last provider/account/model selection. |
-| Agent auth registry | Ordered `GET /api/agent-auth` snapshot in `AuthContext`, updated by one normalized WebSocket per managed provider |
-| Projects and chat summaries | Workspace WebSocket; server is authoritative. A chat created or forked from this client is seeded into the list on the create response so the new selection holds until its `chat.upsert` arrives |
-| Active view, selected chat, sidebar open state | In-memory reducer |
-| Chat events | Initial HTTP page plus reconnecting WebSocket updates |
-| Composer drafts and queued prompts | In-memory map mirrored to per-tab `sessionStorage`, keyed by chat ID |
-| Agent capability catalog | Last response in page memory, keyed by normalized user plus host/project scope; backend process memory owns TTL freshness |
-| Service-worker offline cache | Only the versioned, self-contained `/offline.html`; navigation and application data remain network-first |
-| Frontend build | Page's own stamp from `<meta name="remote-build">`; the served stamp from `/build.json` in `frontendBuildStore`. `useFrontendBuildSync` reloads onto a newer build (see [deployment](../04-operations/09-deployment-and-operations.md#frontend-build-after-a-deploy)). The last build this tab reloaded for is kept in per-tab `sessionStorage`. |
-| Browser drawer width | Browser `localStorage` |
-| Answered interactive question state | Browser storage used by the question renderer |
+| Drafts and queued prompts | In memory and in `sessionStorage`, per tab and chat. An unsent attachment needs to be added again after a reload. |
+| Last provider, account, and model selection | User settings keep separate preferences for host and project chats. |
+| Model catalog | In page memory by user and host or project scope. The server decides when its discovery results expire. |
+| Browser drawer width and answered-question summaries | In `localStorage`. |
+| Last build the tab reloaded for | In `sessionStorage`. See [how tabs pick up a deployment](../04-operations/09-deployment-and-operations.md#frontend-build-after-a-deploy). |
+| Offline page | In the service worker cache. Chats, project files, and the rest of the app still need the network. |
+
+See the [frontend contributor guide](../../frontend/src/README.md) for where
+to find the router, shared stores, and feature code.
 
 ## Agent capability cache ownership
 
@@ -383,8 +392,8 @@ The initial snapshot is filtered to permitted projects for members. Current live
 - Chat store: [`backend/internal/stores/sqlitechat/store.go`](../../backend/internal/stores/sqlitechat/store.go)
 - Project store: [`backend/internal/stores/fileproject/store.go`](../../backend/internal/stores/fileproject/store.go)
 - Scheduled-task persistence and clock: [`applications/scheduled-tasks/backend/api/`](../../applications/scheduled-tasks/backend/api/)
-- Workspace context: [`frontend/src/modules/workspace/context/WorkspaceContext.tsx`](../../frontend/src/modules/workspace/context/WorkspaceContext.tsx)
+- Workspace context: [`frontend/src/modules/workspace/state/WorkspaceContext.tsx`](../../frontend/src/modules/workspace/state/WorkspaceContext.tsx)
 - Workspace data hook: [`frontend/src/modules/workspace/hooks/useWorkspaceData.ts`](../../frontend/src/modules/workspace/hooks/useWorkspaceData.ts)
-- Per-tab composer persistence: [`frontend/src/modules/chat/stores/composerSessionStore.ts`](../../frontend/src/modules/chat/stores/composerSessionStore.ts)
-- Frontend build sync: [`frontend/src/modules/server/hooks/useFrontendBuildSync.ts`](../../frontend/src/modules/server/hooks/useFrontendBuildSync.ts), [`frontend/src/modules/server/hooks/frontendBuildReloadState.ts`](../../frontend/src/modules/server/hooks/frontendBuildReloadState.ts), [`frontend/src/modules/server/stores/frontendBuildStore.ts`](../../frontend/src/modules/server/stores/frontendBuildStore.ts), and the stamp plugin in [`frontend/vite.config.ts`](../../frontend/vite.config.ts)
+- Per-tab composer persistence: [`frontend/src/modules/chat/state/composerSessionStore.ts`](../../frontend/src/modules/chat/state/composerSessionStore.ts)
+- Frontend build sync: [`frontend/src/modules/server/hooks/useFrontendBuildSync.ts`](../../frontend/src/modules/server/hooks/useFrontendBuildSync.ts), [`frontend/src/modules/server/services/frontendBuildReloadState.ts`](../../frontend/src/modules/server/services/frontendBuildReloadState.ts), [`frontend/src/modules/server/state/frontendBuildStore.ts`](../../frontend/src/modules/server/state/frontendBuildStore.ts), and the stamp plugin in [`frontend/vite.config.ts`](../../frontend/vite.config.ts)
 - Scheduled-task UI: [`applications/scheduled-tasks/ui/`](../../applications/scheduled-tasks/ui/)

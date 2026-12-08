@@ -147,7 +147,7 @@ flowchart TB
         FE_Installed["modules/applications/components/InstalledApplications.tsx"]
         FE_Packages["modules/applications/components/ApplicationPackages.tsx"]
         FE_Hook["modules/applications/hooks/useApplications.ts"]
-        FE_Api["modules/applications/api/applicationsApi.ts<br/>modules/applications/api/projectApplicationsApi.ts"]
+        FE_Api["modules/applications/transport/http/applicationsApi.ts<br/>modules/applications/transport/http/projectApplicationsApi.ts"]
         FE_ExtHost["modules/extensions/services/extensionHost.ts"]
         FE_ExtBackend["modules/extensions/services/extensionBackend.ts"]
     end
@@ -242,20 +242,21 @@ runs `lxc` and never launches a process; the registry never decides who may see
 what. `pkg/applications` sits outside the layering on purpose: it is the public
 contract, so it depends on nothing but the standard library.
 
-### Frontend
+### How an extension reaches the browser
 
-| File | Responsibility |
-|---|---|
-| `modules/extensions/services/extensionHost.ts` | fetches the allowed extension list, injects CSS, imports entry modules |
-| `modules/extensions/services/extensionApi.ts` | builds the `remote` object handed to each extension |
-| `modules/extensions/stores/extensionStore.ts` | owns registered contributions and install visibility |
-| `modules/extensions/hooks/extensionContributionState.ts` | decides which contributions apply to a surface |
-| `modules/extensions/services/extensionBackend.ts` | resolves which running backend a call reaches, and calls it |
-| `modules/extensions/config/extensions.ts` | the closed set of slot names and their icon sizing |
-| `modules/extensions/services/extensionPopup.ts` | the modal an extension can open |
-| `modules/chat/components/extensions/ExtensionDrawer.tsx` | the docked pane an extension can register, with its header and resize handle |
-| `modules/chat/hooks/extensionDrawerState.ts` | a drawer's pane name, stored width and width limits |
-| `modules/extensions/components/ExtensionSlot.tsx` | renders a slot's contributions into plain DOM nodes |
+The [extension host](../../../frontend/src/modules/extensions/services/extensionHost.ts)
+fetches the list of extensions available to the signed-in user, loads their
+CSS, and imports their entry modules. The
+[extension API](../../../frontend/src/modules/extensions/services/extensionApi.ts)
+gives each module its `remote` object, which it uses to register contributions
+and call its application's backend.
+
+The [extension store](../../../frontend/src/modules/extensions/state/extensionStore.ts)
+keeps track of what each extension registered. When the chat header or another
+part of the app opens a [slot](../../../frontend/src/modules/extensions/components/ExtensionSlot.tsx),
+it adds the matching buttons or other controls to the DOM.
+The [slot reference](05-slots.md) lists the available locations.
+Drawer contributions open alongside chat and remember their width.
 
 ## What installing does
 

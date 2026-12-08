@@ -1,4 +1,4 @@
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import type {
   ChatEvent,
   ChatEventPage,
@@ -7,7 +7,7 @@ import type {
 import type { MatchSpan } from "@/core/models/textMatch.ts";
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
 import type { WorkspaceSearchSelection } from "@/modules/workspace/transport/http/workspaceSearchApi.ts";
-import { CHAT_SEARCH_PAGE_LIMIT } from "@/core/config/api.ts";
+import { CHAT_SEARCH_PAGE_LIMIT } from "@/core/constants/api.ts";
 
 interface ChatTranscriptTurnPayload {
   id: string;

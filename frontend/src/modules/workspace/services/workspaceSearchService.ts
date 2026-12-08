@@ -2,7 +2,7 @@
 // Search fields stay in evaluation order because equal scores keep the first
 // match. Facet filtering, counting, and presentation share their own owner.
 
-import { modelShortLabel } from "@/modules/chat/config/chat.ts";
+import { modelShortLabel } from "@/modules/chat/constants/chat.ts";
 import {
   HIGHLIGHTED_FIELD_INDEX,
   RECENCY_WEIGHT,
@@ -10,7 +10,7 @@ import {
   SEARCH_FIELD_IDS,
   SEARCH_FIELD_WEIGHTS,
   SECONDARY_FIELD_BONUS,
-} from "@/modules/workspace/config/search.ts";
+} from "@/modules/workspace/constants/search.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type {

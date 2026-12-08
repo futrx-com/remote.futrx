@@ -1,5 +1,5 @@
 import * as tus from "tus-js-client";
-import { RESUMABLE_UPLOAD_CONFIG } from "@/core/config/transport.ts";
+import { RESUMABLE_UPLOAD_CONFIG } from "@/core/constants/transport.ts";
 
 interface ResumableUploadOptions {
   endpoint: string;

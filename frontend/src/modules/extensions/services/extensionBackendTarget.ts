@@ -1,4 +1,4 @@
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import type { AppBackendInstance } from "@/modules/applications/models/application.ts";
 import type { ExtensionBackendTarget } from "@/modules/extensions/models/extension.ts";
 

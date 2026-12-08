@@ -299,21 +299,16 @@ and project workspaces live outside the tracked source tree.
 
 ### Frontend build after a deploy
 
-Nobody has to reload after an update. Every open page checks `/build.json`
-when it loads, when it comes back into view, when the network returns, and
-once a minute while it is visible. The Updates screen also checks each time it
-polls a running update, so the administrator's page moves as soon as the
-restarted backend answers. A release that changes only the backend keeps the
-same stamp, so it does not reload anything.
+An open tab checks `/build.json` when it starts, comes back into view, or
+regains its connection. It also checks once a minute while visible. The
+Updates screen checks while it polls a running update. A backend-only change
+leaves the web build stamp the same.
 
-When the served build differs from the page's own stamp, the page reloads
-itself right away. It does not wait for anything on the page, so an attachment
-chip that has not been sent yet is dropped.
-
-Drafts and queued prompts survive the reload through `sessionStorage`. Each
-tab reloads at most once for each served build. It records that build in
-`sessionStorage`, so a cache that keeps returning an older `index.html` causes
-one extra reload, not a reload loop.
+When a tab sees a new stamp, it reloads right away. You'll get your draft and
+queued prompts back from `sessionStorage`, but you'll need to reattach any
+files you hadn't sent. The tab remembers which build prompted the reload.
+If the browser still gets an old `index.html`, the tab won't keep trying
+for the same build.
 
 ## Startup reconciliation
 

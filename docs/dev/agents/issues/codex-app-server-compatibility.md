@@ -75,7 +75,7 @@ empty arrays for every question.
 
 The visible card is therefore no longer connected to the Codex request. Its UI
 handler in
-[`useAskUserQuestion.ts`](../../../../frontend/src/modules/chat/components/tool-calls/ask-user-question/useAskUserQuestion.ts)
+[`useAskUserQuestion.ts`](../../../../frontend/src/modules/chat/hooks/useAskUserQuestion.ts)
 formats the selection as prose and submits it through the normal composer. The
 normal prompt path in
 [`useChat.ts`](../../../../frontend/src/modules/chat/hooks/useChat.ts) rejects a
@@ -117,7 +117,7 @@ not silently stand in for a user approval policy.
 Frontend models mention permission messages, but the chat WebSocket in
 [`chat_socket.go`](../../../../backend/internal/transport/ws/chat_socket.go)
 accepts only prompt and cancel operations, and
-[`chatStream.ts`](../../../../frontend/src/modules/chat/api/chatStream.ts) has no
+[`chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/chatStream.ts) has no
 approval-response operation.
 
 Required UI-only behavior:
@@ -491,6 +491,6 @@ the only persisted representation when doing so destroys Codex semantics.
 - [`backend/internal/transport/ws/chat_socket.go`](../../../../backend/internal/transport/ws/chat_socket.go)
 - [`frontend/src/modules/chat/models/chat.ts`](../../../../frontend/src/modules/chat/models/chat.ts)
 - [`frontend/src/modules/chat/models/chatMessage.ts`](../../../../frontend/src/modules/chat/models/chatMessage.ts)
-- [`frontend/src/modules/chat/api/chatStream.ts`](../../../../frontend/src/modules/chat/api/chatStream.ts)
+- [`frontend/src/modules/chat/transport/socket/chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/chatStream.ts)
 - [`frontend/src/modules/chat/hooks/`](../../../../frontend/src/modules/chat/hooks)
 - [`frontend/src/modules/chat/components/tool-calls/`](../../../../frontend/src/modules/chat/components/tool-calls)

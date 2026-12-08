@@ -1,5 +1,5 @@
 import type { EffectivePermissionSnapshot, RbacAccountTarget } from "@/modules/rbac/models/rbac.ts";
-import type { PermissionLookup, PermissionLookupApi } from "@/modules/rbac/ports/rbac.ts";
+import type { PermissionLookup, PermissionLookupApi } from "@/modules/rbac/models/rbacPorts.ts";
 
 /** Permission hints fail closed; an unavailable account catalog has no suggestions. */
 export class PermissionLookupService implements PermissionLookup {

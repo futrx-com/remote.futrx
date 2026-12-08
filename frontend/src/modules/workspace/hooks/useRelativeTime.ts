@@ -1,4 +1,4 @@
-import { relativeTimeService } from "@/modules/workspace/utils/relativeTimeService.ts";
+import { relativeTimeService } from "@/modules/workspace/services/relativeTimeService.ts";
 
 /** Format at render time; the caller's renders determine when the label refreshes. */
 export function useRelativeTime(timestamp: number): string {

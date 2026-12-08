@@ -1,6 +1,6 @@
-import { DEFAULT_AUDIT_LOG_LIMIT } from "@/core/config/api.ts";
+import { DEFAULT_AUDIT_LOG_LIMIT } from "@/core/constants/api.ts";
 import type { AuditFilters } from "@/modules/audit/models/audit.ts";
-import type { AuditLogApi, AuditLogCommands, AuditLogStore } from "@/modules/audit/ports/audit.ts";
+import type { AuditLogApi, AuditLogCommands, AuditLogStore } from "@/modules/audit/models/auditPorts.ts";
 import { auditPageService } from "@/modules/audit/services/auditPageService.ts";
 
 /** One mounted audit view; only the most recently started request may publish. */

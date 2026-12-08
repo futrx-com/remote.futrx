@@ -1,6 +1,6 @@
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
-import { FACET_IDS } from "@/modules/workspace/config/search.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
+import { FACET_IDS } from "@/modules/workspace/constants/search.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type {

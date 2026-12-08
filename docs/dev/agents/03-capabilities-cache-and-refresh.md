@@ -163,23 +163,22 @@ replaces the completed entry.
 There is no cache-delete API. Restarting or deploying the backend clears all
 entries because the cache is process-local.
 
-## Frontend state and invalidation
+## When the model picker refreshes
 
-The frontend store in
-[`agentCapabilityCatalogStore.ts`](../../../frontend/src/modules/agents/stores/agentCapabilityCatalogStore.ts)
-is a presentation cache, not the freshness authority. It is held only for the
-open page, keyed by normalized user plus host/project scope. It keeps the last
-catalog visible during reloads, coalesces duplicate browser requests, and is
-lost on page reload.
+The composer asks for models when it opens on the host or in a project.
+[The browser store](../../../frontend/src/modules/harnesses/state/harnessCapabilityCatalogStore.ts)
+keeps the old list on screen while the request runs. If two parts of the app
+ask for the same catalog at once, they share the request. Reloading the page
+clears the browser's copy. Cache expiry is handled by the server.
 
-| Event | What happens |
-| --- | --- |
-| A composer scope mounts | The frontend requests the scope; the backend may serve its valid entry. |
-| **Refresh models** | Sends `refresh=1`, bypassing a completed backend entry. |
-| A managed provider's authenticated state changes, or a login reaches completed with a new start revision | Every currently observed scope for that user is force-refreshed. Intermediate URL/code/error/warning changes alone do not trigger it. |
-| Sidebar **Start project** | That project's scope is force-refreshed after start succeeds. |
-| Project is deleted | The frontend removes its page-memory entry. |
-| Backend restarts/deploys | All backend entries disappear; the next request discovers again. |
+**Refresh models** sends `refresh=1` to replace the backend's cached answer.
+Remote also requests a fresh catalog for open scopes when a managed provider's
+sign-in status changes or a new login completes. A new URL, code, error, or
+warning during sign-in leaves the model list alone.
+
+Starting a project from the sidebar refreshes its catalog after the start
+succeeds. Deleting a project clears its entry from the open page. Restarting
+the backend clears its cache and the next request runs discovery again.
 
 The following changes do not emit a general backend invalidation event:
 
@@ -204,5 +203,5 @@ layer:
 - HTTP query/error mapping in
   `backend/internal/transport/http/handlers/agent_capabilities_handler_test.go`;
 - page-memory coalescing and invalidation in
-  `frontend/src/modules/agents/tests/agentCapabilityCatalogStore.test.ts`;
+  `frontend/src/modules/harnesses/tests/harnessCapabilityCatalogStore.test.ts`;
 - selector correction in `frontend/src/modules/chat/tests/agentCapabilityState.test.ts`.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { usageApi } from "@/modules/usage/transport/http/usageApi.ts";
-import { USAGE_RECORD_PAGE_LIMIT } from "@/core/config/api.ts";
+import { USAGE_RECORD_PAGE_LIMIT } from "@/core/constants/api.ts";
 import type { UsageDrillDown, UsageRange } from "@/modules/usage/models/usage.ts";
 
 /** The per-project record list opened from a summary row, paged by cursor. */

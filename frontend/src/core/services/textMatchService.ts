@@ -11,7 +11,7 @@
 //
 // Leaf service: it knows about text, never about chats or filters.
 
-import { MATCH_TIER_SCORES } from "@/core/config/textMatch.ts";
+import { MATCH_TIER_SCORES } from "@/core/constants/textMatch.ts";
 import type { FieldMatch, MatchSpan } from "@/core/models/textMatch.ts";
 import { textFoldService } from "@/core/services/textFoldService.ts";
 

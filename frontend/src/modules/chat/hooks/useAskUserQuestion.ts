@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { readAnswered, writeAnswered } from "@/modules/chat/state/askUserQuestionStorage.ts";
+import { readAnswered, writeAnswered } from "@/modules/chat/state/persistent/askUserQuestionStorage.ts";
 import type { AskUserQuestionInput } from "@/modules/chat/models/askUserQuestion.ts";
 
 function createSelectionState(count: number): Record<number, Set<number>> {

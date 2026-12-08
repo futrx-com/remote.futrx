@@ -3,8 +3,8 @@ import {
   EXTENSION_API_VERSION,
   EXTENSION_SLOTS,
   SLOT_ICON_APPEARANCE,
-} from "@/modules/extensions/config/extensions.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+} from "@/modules/extensions/constants/extensions.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import type { AppBackendInstance, AppApplication } from "@/modules/applications/models/application.ts";
 import type {
   ExtensionApi,
@@ -17,8 +17,8 @@ import type {
 import { extensionEventService } from "@/modules/extensions/services/extensionEventService.ts";
 import { createBackendApi } from "@/modules/extensions/services/extensionBackend.ts";
 import { openExtensionPopup } from "@/modules/extensions/services/extensionPopup.ts";
-import { fileOpenerStore } from "@/modules/chat/state/fileOpenerStore.ts";
-import { attachWorkspaceActionTooltip } from "@/ui/workspaceActionTooltip.ts";
+import { fileOpenerStore } from "@/modules/chat/state/memory/fileOpenerStore.ts";
+import { attachWorkspaceActionTooltip } from "@/core/ui/workspaceActionTooltip.ts";
 
 const BUTTON_BASE =
   "inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-[12px] " +

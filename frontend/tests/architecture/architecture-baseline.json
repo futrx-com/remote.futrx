@@ -1,0 +1,12 @@
+[
+  "core/services/textFoldService.ts: services hold no state (#cache)",
+  "core/ui/workspaceActionTooltip.ts: ui/ holds only .tsx",
+  "modules/audit/services/auditLogService.ts: services hold no state (requestSequence)",
+  "modules/chat/services/chatJumpRequestService.ts: services hold no state (#listeners)",
+  "modules/chat/services/chatJumpRequestService.ts: services hold no state (#pending)",
+  "modules/extensions/services/extensionEventService.ts: services hold no state (subscriptions)",
+  "modules/extensions/services/extensionHost.ts: services hold no state (current)",
+  "modules/extensions/services/extensionHost.ts: services hold no state (inFlight)",
+  "modules/extensions/services/extensionHost.ts: services hold no state (loaded)",
+  "modules/extensions/services/extensionHost.ts: services hold no state (resyncRequested)"
+]

@@ -178,12 +178,14 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Frontend
 
-- **No URL routing.** The active chat, current view, and open drawers are all in-memory state — a page refresh loses your selection, and nothing is deep-linkable.
-- **The PWA is not an offline workspace.** The main app is installable and can
-  receive Web Push notifications, but navigation remains network-first. Its
-  service worker caches only a self-contained offline status page, not the app
-  shell, chats, API data, or project content. Work cannot continue without a
-  connection.
-- **Terminal shells are not durable.** The Terminal application reconnects to the same shell after a dropped connection, but ends a shell that has had no viewer for 10 minutes, and ends every shell when the application is stopped, restarted, or upgraded.
-- **The Terminal application's port is not authenticated inside the container network.** Remote's gateway checks project membership, but the service itself listens on the project container's network without credentials, as other application web services do.
-- **Automated tests cover only pure state modules.** Hooks, transport, API clients, and UI components are untested by the frontend test suite.
+If you lose your connection, Remote can show an offline page. Reconnect to
+open a chat or keep working with project files. This applies when you install
+Remote as a web app, too. The installed app can receive push notifications.
+
+The Terminal application can reconnect to the same shell after a dropped
+connection. It closes the shell after ten minutes without a viewer. Stopping,
+restarting, or upgrading the application ends all its shells.
+
+Remote's gateway checks project membership before forwarding requests to the
+Terminal application. Inside the container network, the Terminal service
+listens without its own login, like other application web services.

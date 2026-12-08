@@ -119,12 +119,21 @@ go test ./...
 
 ### Frontend
 
+Start the [Go backend](#backend) first. In a separate terminal, run these
+commands from the repository root.
+
 ```bash
 cd frontend
-npm install
+npm ci
 npm test
 npm run dev
 ```
 
-The frontend runs on port `5174` and proxies API and WebSocket requests to the
-backend on port `7682`. Run `npm run build` before submitting frontend changes.
+Open [http://localhost:5174](http://localhost:5174). Vite forwards `/api` and
+`/ws` requests to the Go backend on port `7682`.
+
+Before submitting frontend changes, run `npm test` and `npm run build` from
+`frontend/`. The build checks TypeScript and writes the production files to
+`backend/public`.
+
+See the [frontend contributor guide](frontend/src/README.md) for the source layout.

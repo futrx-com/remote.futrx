@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
-import { sidebarPreferenceService } from "@/modules/workspace/state/sidebarPreferenceService.ts";
+import { sidebarPreferenceService } from "@/modules/workspace/state/persistent/sidebarPreferenceService.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 
 export function useSidebarState(

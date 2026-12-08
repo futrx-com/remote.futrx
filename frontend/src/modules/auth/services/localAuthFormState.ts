@@ -1,4 +1,4 @@
-import { MIN_LOCAL_PASSWORD_LENGTH } from "@/modules/auth/config/auth.ts";
+import { MIN_LOCAL_PASSWORD_LENGTH } from "@/modules/auth/constants/auth.ts";
 import type { LoginMode } from "@/modules/auth/models/auth.ts";
 
 interface LocalAuthFormInput {

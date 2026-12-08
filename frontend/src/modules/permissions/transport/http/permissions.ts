@@ -11,7 +11,7 @@ import type {
   RbacRole,
   RbacRoleInput,
 } from "@/modules/rbac/models/rbac.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 
 // Canonical administration contract: modules/permissions/transport/http/permissions.contract.md.
 export const permissionsApi = {

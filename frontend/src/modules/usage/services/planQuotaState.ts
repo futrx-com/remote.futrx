@@ -1,9 +1,9 @@
-import { providerDisplayLabel } from "@/modules/chat/config/chat.ts";
+import { providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
 import {
   PLAN_QUOTA_CURRENT_LOGIN_LABEL,
   PLAN_QUOTA_DEFAULT_PRESENTATION,
   PLAN_QUOTA_PRESENTATIONS,
-} from "@/modules/usage/config/planQuota.ts";
+} from "@/modules/usage/constants/planQuota.ts";
 import type { AccountQuota } from "@/modules/usage/models/agentQuota.ts";
 import type {
   AgentAuthAccount,

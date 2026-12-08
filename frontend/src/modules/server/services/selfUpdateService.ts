@@ -1,4 +1,4 @@
-import { SELF_UPDATE_CHECK_INTERVAL_MS } from "@/modules/server/config/server.ts";
+import { SELF_UPDATE_CHECK_INTERVAL_MS } from "@/modules/server/constants/server.ts";
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 
 class SelfUpdateService {

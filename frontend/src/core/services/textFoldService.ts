@@ -11,7 +11,7 @@
 //
 // Leaf service: it knows about the language, never about chats or filters.
 
-import { FOLD_CACHE_LIMIT } from "@/core/config/textMatch.ts";
+import { FOLD_CACHE_LIMIT } from "@/core/constants/textMatch.ts";
 
 /**
  * One-to-one character equivalences that NFD cannot express, so a word matches

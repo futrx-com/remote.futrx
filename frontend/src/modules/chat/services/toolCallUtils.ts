@@ -1,7 +1,7 @@
 import {
   DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS,
   READ_TOOL_OUTPUT_PREVIEW_CHARS,
-} from "@/modules/chat/config/chat.ts";
+} from "@/modules/chat/constants/chat.ts";
 
 export function shortPath(path: string | undefined): string {
   if (!path) return "";

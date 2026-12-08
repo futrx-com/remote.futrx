@@ -1,7 +1,7 @@
 import type { DateFilter, FacetId, SearchFilters, SortId } from "@/modules/workspace/models/search.ts";
 import type {
   SearchPreferences, SearchSelectionCommands, SearchSelectionStore,
-} from "@/modules/workspace/ports/workspaceSearch.ts";
+} from "@/modules/workspace/models/workspaceSearch.ts";
 import { searchFilterService } from "@/modules/workspace/services/searchFilterService.ts";
 
 /** Applies selection rules, publishes atomically, then saves synchronously. */

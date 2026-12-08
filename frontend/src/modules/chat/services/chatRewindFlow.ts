@@ -1,5 +1,5 @@
 import type { ChatStatus } from "@/modules/chat/models/chat.ts";
-import type { ConfirmFn } from "@/core/state/ConfirmContext.ts";
+import type { ConfirmFn } from "@/core/state/memory/ConfirmContext.ts";
 
 interface ChatRewindFlowOptions {
   status: ChatStatus;

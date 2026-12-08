@@ -1,7 +1,7 @@
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
 import type { SaveSMTPSettingsRequest, SMTPSettings } from "@/modules/email/models/api/smtpSettings.ts";
-import type { EmailSettingsGateway } from "@/modules/email/ports/outbound/emailSettingsGateway.ts";
+import type { EmailSettingsGateway } from "@/modules/email/models/outbound/emailSettingsGateway.ts";
 
 export const emailApi: EmailSettingsGateway = {
   get: () => requestJson<SMTPSettings>("GET", API_ROUTES.email.settings),

@@ -1,9 +1,9 @@
 import type { FileOpenRequest, FileOpenResult } from "@/modules/chat/models/files.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import { fileService } from "@/modules/chat/services/fileService.ts";
 import { resolveFileOpener } from "@/modules/chat/services/resolveFileOpener.ts";
-import { fileOpenerStore } from "@/modules/chat/state/fileOpenerStore.ts";
-import { mediaViewerStore } from "@/modules/chat/state/mediaViewerStore.ts";
+import { fileOpenerStore } from "@/modules/chat/state/memory/fileOpenerStore.ts";
+import { mediaViewerStore } from "@/modules/chat/state/memory/mediaViewerStore.ts";
 
 /** Shared file opening for application surfaces, chat links and media viewers. */
 export function openWorkspaceFile(

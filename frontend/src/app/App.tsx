@@ -1,5 +1,5 @@
 import { LocationProvider } from "preact-iso";
-import { AppProviders } from "@/state/AppProviders.tsx";
+import { AppProviders } from "@/app/state/AppProviders.tsx";
 import { AuthGate } from "@/app/AuthGate.tsx";
 import { AppRouter, preloadPages } from "@/app/router.tsx";
 import { useViewportHeightSync } from "@/app/hooks/useViewportHeightSync.ts";

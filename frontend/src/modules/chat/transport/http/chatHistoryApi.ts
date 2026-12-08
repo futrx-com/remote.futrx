@@ -7,12 +7,12 @@ import {
   type GitHistoryDiffResponse,
   type GitHistoryReposResponse,
 } from "@/modules/chat/models/history.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import {
   API_RESPONSE_STATUS,
   DEFAULT_CHAT_HISTORY_COMMIT_LIMIT,
   DIRTY_WORKING_TREE_FALLBACK_MESSAGE,
-} from "@/core/config/api.ts";
+} from "@/core/constants/api.ts";
 
 export const chatHistoryApi = {
   fetchHistoryRepos: (id: string) =>

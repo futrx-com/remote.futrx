@@ -1,4 +1,4 @@
-import { PROJECT_MAX_SLUG_LEN } from "@/modules/projects/config/project.ts";
+import { PROJECT_MAX_SLUG_LEN } from "@/modules/projects/constants/project.ts";
 import type { CreateProjectValidation, ProjectMeta } from "@/modules/projects/models/project.ts";
 
 class CreateProjectFormLogic {

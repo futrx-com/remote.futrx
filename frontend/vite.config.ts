@@ -2,7 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import preact from "@preact/preset-vite";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { FRONTEND_BUILD } from "./src/core/config/build";
+import { FRONTEND_BUILD } from "./src/core/constants/build";
 
 // Vite writes the built bundle into backend/public/ at build time.
 // Go's //go:embed public (inside backend/) picks it up at the next `go build`.
@@ -31,7 +31,7 @@ export default defineConfig({
 });
 
 // Stamps the build so an open page can tell it has been superseded (see
-// src/core/config/build.ts). The stamp hashes the finished index.html, whose script
+// src/core/constants/build.ts). The stamp hashes the finished index.html, whose script
 // and stylesheet names carry content hashes of everything they load; it is
 // then written into that page as a meta tag and beside it as the manifest.
 function frontendBuildStamp(): Plugin {

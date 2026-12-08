@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRef, type StateUpdater } from "preact/hooks";
 import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
-import { CHAT_JUMP_CONTEXT_TURNS, CHAT_TRANSCRIPT_TURN_PAGE_LIMIT } from "@/core/config/api.ts";
+import { CHAT_JUMP_CONTEXT_TURNS, CHAT_TRANSCRIPT_TURN_PAGE_LIMIT } from "@/core/constants/api.ts";
 import type { ChatEvent, ChatRenderState } from "@/modules/chat/models/chat.ts";
 import { chatEventStateProjector } from "@/modules/chat/services/chatEventStateProjector.ts";
 

@@ -1,5 +1,5 @@
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 import { sendHttpRequest } from "@/core/transport/http/http.ts";
 import type {
   PushConfig,

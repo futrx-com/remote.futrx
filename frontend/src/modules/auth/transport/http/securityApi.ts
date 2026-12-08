@@ -4,7 +4,7 @@ import type {
   SecuritySettings,
   TwoFactorEnrollment,
 } from "@/modules/auth/models/security.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 
 export const securityApi = {
   fetchSettings: () => requestJson<SecuritySettings>("GET", API_ROUTES.security.summary),

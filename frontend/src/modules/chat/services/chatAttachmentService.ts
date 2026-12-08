@@ -1,7 +1,7 @@
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
-import { CHAT_UPLOAD_PATHS } from "@/modules/chat/config/chat.ts";
+import { CHAT_UPLOAD_PATHS } from "@/modules/chat/constants/chat.ts";
 
 const ATTACHED_FILES_HEADER = "Attached files:";
 const ATTACHED_FILES_HEADER_LINE = `${ATTACHED_FILES_HEADER}\n`;

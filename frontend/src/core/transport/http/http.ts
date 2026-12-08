@@ -1,7 +1,7 @@
 import {
   DEFAULT_HTTP_CREDENTIALS,
   HTTP_JSON_CONTENT_TYPE,
-} from "@/core/config/transport.ts";
+} from "@/core/constants/transport.ts";
 
 export type HttpMethod = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
 

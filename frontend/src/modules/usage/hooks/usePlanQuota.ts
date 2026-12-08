@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { agentQuotaApi } from "@/modules/usage/transport/http/agentQuotaApi.ts";
 import type { AccountQuota } from "@/modules/usage/models/agentQuota.ts";
 import type { PlanQuotaProvider } from "@/modules/usage/models/planQuota.ts";
-import { useAuthContext } from "@/modules/auth/state/AuthContext.tsx";
+import { useAuthContext } from "@/modules/auth/state/memory/AuthContext.tsx";
 import { projectPlanQuota } from "@/modules/usage/services/planQuotaState.ts";
 import { startPlanQuotaUpdates } from "@/modules/usage/services/planQuotaUpdates.ts";
 

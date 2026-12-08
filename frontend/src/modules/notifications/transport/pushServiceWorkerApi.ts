@@ -1,5 +1,5 @@
 import { serviceWorkerTransport } from "@/core/transport/serviceWorkerTransport.ts";
-import { chatNotificationTag, PUSH_SERVICE_WORKER } from "@/modules/notifications/config/push.ts";
+import { chatNotificationTag, PUSH_SERVICE_WORKER } from "@/modules/notifications/constants/push.ts";
 
 interface PushServiceWorkerCallbacks {
   visibleChatId: () => string | null;

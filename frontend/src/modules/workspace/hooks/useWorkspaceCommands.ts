@@ -1,6 +1,6 @@
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
-import { useConfirm } from "@/core/state/ConfirmContext.ts";
-import { useWorkspaceContext } from "@/modules/workspace/state/WorkspaceContext.tsx";
+import { useConfirm } from "@/core/state/memory/ConfirmContext.ts";
+import { useWorkspaceContext } from "@/modules/workspace/state/memory/WorkspaceContext.tsx";
 import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
 import { chatTitleState } from "@/modules/workspace/services/chatTitleState.ts";
 

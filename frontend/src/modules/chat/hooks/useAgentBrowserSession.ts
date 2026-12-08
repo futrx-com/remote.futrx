@@ -3,7 +3,7 @@ import { agentBrowserApi } from "@/modules/chat/transport/http/agentBrowserApi.t
 import {
   AGENT_BROWSER_HEARTBEAT_INTERVAL_MS,
   AGENT_BROWSER_POLL_INTERVAL_MS,
-} from "@/modules/harnesses/config/harnesses.ts";
+} from "@/modules/harnesses/constants/harnesses.ts";
 import type { AgentBrowserInfo, AgentBrowserStatus } from "@/modules/projects/models/project.ts";
 import { agentBrowserStatusState } from "@/modules/chat/services/agentBrowserStatusState.ts";
 

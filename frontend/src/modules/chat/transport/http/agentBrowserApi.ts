@@ -1,6 +1,6 @@
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
 import type { AgentBrowserInfo } from "@/modules/projects/models/project.ts";
-import { API_ROUTES } from "@/core/config/routes.ts";
+import { API_ROUTES } from "@/core/constants/routes.ts";
 
 export const agentBrowserApi = {
   fetchAgentBrowserStatus: (id: string) =>

@@ -1,4 +1,4 @@
-import { ROLE_NAME_MAX, ROLE_DESCRIPTION_MAX } from "@/modules/permissions/config/permissions.ts";
+import { ROLE_NAME_MAX, ROLE_DESCRIPTION_MAX } from "@/modules/permissions/constants/permissions.ts";
 import type {
   FormResult, AssignmentDraft, BindingDraft, RoleDraft,
   RbacAssignmentInput,

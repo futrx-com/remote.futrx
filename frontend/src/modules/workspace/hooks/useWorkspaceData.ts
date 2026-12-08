@@ -5,7 +5,7 @@ import type {
   WorkspaceSnapshot,
   WorkspaceStoreActions,
 } from "@/modules/workspace/models/workspace.ts";
-import { createWorkspaceStore } from "@/modules/workspace/state/workspaceStore.ts";
+import { createWorkspaceStore } from "@/modules/workspace/state/memory/workspaceStore.ts";
 
 interface WorkspaceFeed
   extends WorkspaceSnapshot, Pick<WorkspaceStoreActions, "seedChat"> {}

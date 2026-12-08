@@ -1,5 +1,5 @@
 import { WebSocketConnection } from "@/core/transport/socket/webSocketConnection.ts";
-import { JSON_SOCKET_RECONNECT_POLICY } from "@/core/config/transport.ts";
+import { JSON_SOCKET_RECONNECT_POLICY } from "@/core/constants/transport.ts";
 
 interface ReconnectingJsonWebSocketOptions<TMessage> {
   resolveUrl: () => string;

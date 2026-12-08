@@ -36,7 +36,7 @@ author/operator's responsibility. See [04 — Install scripts](04-install-script
 - [backend/internal/service/applications/model.go](../../../backend/internal/service/applications/model.go)
 - [frontend/src/modules/applications/models/application.ts](../../../frontend/src/modules/applications/models/application.ts)
 - [frontend/src/modules/applications/tests/applicationPresentation.test.ts](../../../frontend/src/modules/applications/tests/applicationPresentation.test.ts)
-- [frontend/src/modules/applications/components/applicationPresentation.ts](../../../frontend/src/modules/applications/components/applicationPresentation.ts)
+- [frontend/src/modules/applications/services/applicationPresentation.ts](../../../frontend/src/modules/applications/services/applicationPresentation.ts)
 
 The included unit tests verify decisions and generated requests/commands.
 No live container installation, authenticated browser flow, or QA deployment
