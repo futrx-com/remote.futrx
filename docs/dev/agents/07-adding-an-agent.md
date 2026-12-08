@@ -250,11 +250,12 @@ add a package `init`, a global mutable registry, a hard-coded auth card, a
 separate host installer entry, or a separate base-image entry. Catalog
 descriptors and profile projections drive those generic paths.
 
-The frontend accepts provider IDs as strings and renders existing auth modes,
-models, controls, and feature metadata generically. Provider-specific frontend
-code is needed only for an intentionally new contract or bespoke product
-surface, not for ordinary registration. New providers use the generic
-provider-keyed session map; do not add another legacy `...SessionID` field.
+The frontend accepts provider IDs as strings and renders the existing auth
+modes, models, controls, and feature metadata from shared contracts. Ordinary
+provider registration uses these generic surfaces. Add provider-specific
+frontend code when a new contract or product surface requires it. New
+providers use the shared provider-keyed session map. Do not add another legacy
+`...SessionID` field.
 
 ## Test the complete module
 

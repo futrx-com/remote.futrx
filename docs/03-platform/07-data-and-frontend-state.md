@@ -337,16 +337,16 @@ the catalog reduces its TTL to 2 hours. Expiry is lazy, manual refresh replaces
 the entry, and a backend restart clears all entries. Overlapping requests for
 one scope share a single discovery operation.
 
-The frontend store holds the last response per normalized user and scope only
-in the current page. It leaves that response visible while requesting the
-backend and coalesces duplicate page-level requests, but it neither persists
-the catalog nor decides when backend data is fresh. A managed provider's
-authenticated flag changing, or a login reaching completed with a new start
-revision, requests refreshes for currently subscribed scopes; intermediate
-login-status changes do not. The sidebar's project **Start** action requests
-one for that project, while the Project workspaces lifecycle actions do not. A
-request already in flight remains coalesced. Terminal-driven changes such as
-Antigravity sign-in require the user to choose **Refresh models**.
+The frontend keeps the latest response for each normalized user and scope in
+the current page. It shows that response while requesting an update and
+coalesces duplicate requests. The browser does not persist the catalog or
+control its freshness. The backend refreshes subscribed scopes when a managed
+provider's `authenticated` flag changes or a login completes with a new start
+revision. Intermediate login-status changes do not trigger a refresh. The
+sidebar's project **Start** action refreshes that project; the Project
+workspaces lifecycle actions do not. Requests already in flight remain
+coalesced. After signing in through a project terminal, including Antigravity,
+choose **Refresh models**.
 
 The capability payload also exposes immutable module metadata alongside live
 CLI discovery: execution scopes, authentication mode and instructions,
@@ -392,8 +392,8 @@ The initial snapshot is filtered to permitted projects for members. Current live
 - Chat store: [`backend/internal/stores/sqlitechat/store.go`](../../backend/internal/stores/sqlitechat/store.go)
 - Project store: [`backend/internal/stores/fileproject/store.go`](../../backend/internal/stores/fileproject/store.go)
 - Scheduled-task persistence and clock: [`applications/scheduled-tasks/backend/api/`](../../applications/scheduled-tasks/backend/api/)
-- Workspace context: [`frontend/src/modules/workspace/state/WorkspaceContext.tsx`](../../frontend/src/modules/workspace/state/WorkspaceContext.tsx)
+- Workspace context: [`frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx`](../../frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx)
 - Workspace data hook: [`frontend/src/modules/workspace/hooks/useWorkspaceData.ts`](../../frontend/src/modules/workspace/hooks/useWorkspaceData.ts)
-- Per-tab composer persistence: [`frontend/src/modules/chat/state/composerSessionStore.ts`](../../frontend/src/modules/chat/state/composerSessionStore.ts)
-- Frontend build sync: [`frontend/src/modules/server/hooks/useFrontendBuildSync.ts`](../../frontend/src/modules/server/hooks/useFrontendBuildSync.ts), [`frontend/src/modules/server/services/frontendBuildReloadState.ts`](../../frontend/src/modules/server/services/frontendBuildReloadState.ts), [`frontend/src/modules/server/state/frontendBuildStore.ts`](../../frontend/src/modules/server/state/frontendBuildStore.ts), and the stamp plugin in [`frontend/vite.config.ts`](../../frontend/vite.config.ts)
+- Per-tab composer persistence: [`frontend/src/modules/chat/state/persistent/composerSessionStore.ts`](../../frontend/src/modules/chat/state/persistent/composerSessionStore.ts)
+- Frontend build sync: [`frontend/src/modules/server/hooks/useFrontendBuildSync.ts`](../../frontend/src/modules/server/hooks/useFrontendBuildSync.ts), [`frontend/src/modules/server/services/frontendBuildReloadState.ts`](../../frontend/src/modules/server/services/frontendBuildReloadState.ts), [`frontend/src/modules/server/state/memory/frontendBuildStore.ts`](../../frontend/src/modules/server/state/memory/frontendBuildStore.ts), and the stamp plugin in [`frontend/vite.config.ts`](../../frontend/vite.config.ts)
 - Scheduled-task UI: [`applications/scheduled-tasks/ui/`](../../applications/scheduled-tasks/ui/)

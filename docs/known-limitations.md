@@ -178,9 +178,9 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Frontend
 
-If you lose your connection, Remote can show an offline page. Reconnect to
-open a chat or keep working with project files. This applies when you install
-Remote as a web app, too. The installed app can receive push notifications.
+If your connection drops, Remote shows an offline page. Reconnect to open a
+chat or continue working with project files. The offline page also appears in
+the installed web app, which can receive push notifications.
 
 The Terminal application can reconnect to the same shell after a dropped
 connection. It closes the shell after ten minutes without a viewer. Stopping,

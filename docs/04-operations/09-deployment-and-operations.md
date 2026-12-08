@@ -78,12 +78,11 @@ flowchart LR
 
 The backend embeds the compiled frontend, so Caddy only needs to proxy the main origin to the Go process.
 
-The Vite build stamps the bundle with a fingerprint of its `index.html`. That
-file names every content-hashed script and stylesheet, so the fingerprint
-changes only when the frontend itself changes. The stamp goes into the page as
-`<meta name="remote-build">` and is also served as `/build.json`, which is
-never cached. An open page compares the two and reloads itself after a deploy
-replaces its frontend. See [Frontend build after a deploy](#frontend-build-after-a-deploy).
+The Vite build fingerprints the bundle's `index.html`, which lists its
+content-hashed scripts and stylesheets. The page includes the fingerprint in
+`<meta name="remote-build">`, and the server also returns it from the
+uncached `/build.json` endpoint. An open page compares the values and reloads
+after a deploy changes the frontend. See [Frontend build after a deploy](#frontend-build-after-a-deploy).
 
 ## Host agent CLI convergence
 

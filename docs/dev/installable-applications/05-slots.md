@@ -2,7 +2,7 @@
 
 A slot is a named place in the Remote interface where an extension may render.
 They are a **closed set**, defined in
-[`frontend/src/modules/extensions/config/extensions.ts`](../../../frontend/src/modules/extensions/config/extensions.ts).
+[`frontend/src/modules/extensions/constants/extensions.ts`](../../../frontend/src/modules/extensions/constants/extensions.ts).
 
 ## Why closed
 
@@ -12,7 +12,7 @@ refactored. Open-ended DOM patching would give you everything on day one and
 break silently on every change, with no way for us to know we broke you.
 
 Adding a slot is one `<ExtensionSlot>` line at the render site plus a name in
-`modules/extensions/config/extensions.ts` — minutes of work. If you need one, ask rather than reaching into
+`modules/extensions/constants/extensions.ts` — minutes of work. If you need one, ask rather than reaching into
 the DOM.
 
 An extension naming a slot that does not exist loses that one contribution and
@@ -77,7 +77,7 @@ knowing the app's densities.
 | `sidebarHeaderActions` | 32×32 | 16×16 |
 | `sidebarSearchActions` | 20×20 | 12×12 |
 
-Sizing lives in `SLOT_ICON_APPEARANCE` in `modules/extensions/config/extensions.ts`, and a test asserts every
+Sizing lives in `SLOT_ICON_APPEARANCE` in `modules/extensions/constants/extensions.ts`, and a test asserts every
 slot has an entry.
 
 In `chatHeaderActions`, `addIconButton` also renders the workspace tooltip using

@@ -166,7 +166,7 @@ entries because the cache is process-local.
 ## When the model picker refreshes
 
 The composer asks for models when it opens on the host or in a project.
-[The browser store](../../../frontend/src/modules/harnesses/state/harnessCapabilityCatalogStore.ts)
+[The browser store](../../../frontend/src/core/state/memory/harnessCapabilityCatalogStore.ts)
 keeps the old list on screen while the request runs. If two parts of the app
 ask for the same catalog at once, they share the request. Reloading the page
 clears the browser's copy. Cache expiry is handled by the server.
@@ -203,5 +203,5 @@ layer:
 - HTTP query/error mapping in
   `backend/internal/transport/http/handlers/agent_capabilities_handler_test.go`;
 - page-memory coalescing and invalidation in
-  `frontend/src/modules/harnesses/tests/harnessCapabilityCatalogStore.test.ts`;
-- selector correction in `frontend/src/modules/chat/tests/agentCapabilityState.test.ts`.
+  `frontend/src/core/state/memory/tests/harnessCapabilityCatalogStore.test.ts`;
+- selector correction in `frontend/src/modules/chat/tests/services/agentCapabilityState.test.ts`.

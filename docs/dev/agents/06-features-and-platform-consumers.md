@@ -195,11 +195,10 @@ authoritative status signal for it.
 
 The frontend's
 [`useHarnessAuthRegistry`](../../../frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts)
-loads the ordered catalog and opens normalized sockets only for managed modes.
-Settings/onboarding cards are generated from the returned descriptors. A
-fundamentally new auth mode is therefore not “just another provider”: it needs
-coordinated changes to the Go enums/validation, binding contract, handlers,
-frontend types/state, and UI.
+loads the ordered catalog and opens normalized sockets for managed modes.
+Settings and onboarding cards come from the returned descriptors. Adding an
+auth mode requires coordinated changes to the Go enums and validation, binding
+contract, handlers, frontend types and state, and UI.
 
 ## How the composer gets its options
 

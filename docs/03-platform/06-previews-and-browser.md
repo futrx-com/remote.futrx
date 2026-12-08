@@ -173,7 +173,7 @@ Preview apps may set and receive their own cookies. Caddy removes only the platf
 ## Code map
 
 - App scanning: [`backend/internal/integration/containers/listeners/scanner.go`](../../backend/internal/integration/containers/listeners/scanner.go)
-- Browser drawer: [`frontend/src/modules/chat/components/browser/BrowserDrawer.tsx`](../../frontend/src/modules/chat/components/browser/BrowserDrawer.tsx)
+- Browser drawer: [`frontend/src/modules/chat/ui/browser/BrowserDrawer.tsx`](../../frontend/src/modules/chat/ui/browser/BrowserDrawer.tsx)
 - Inspector handler: [`backend/internal/transport/http/handlers/browser_inspector_handler.go`](../../backend/internal/transport/http/handlers/browser_inspector_handler.go)
 - Agent Browser service: [`backend/internal/service/container/browser/service.go`](../../backend/internal/service/container/browser/service.go)
 - Caddy routes: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)

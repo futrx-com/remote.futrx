@@ -246,7 +246,7 @@ process ID, status, and other native fields are dropped. Live command/file
 output deltas, terminal interaction, diffs, and MCP progress are ignored, so a
 tool generally appears as a spinner followed by one final snapshot. The Bash
 renderer in
-[`BashCall.tsx`](../../../../frontend/src/modules/chat/components/tool-calls/renderers/BashCall.tsx)
+[`BashCall.tsx`](../../../../frontend/src/modules/chat/ui/tool-calls/renderers/BashCall.tsx)
 also truncates the displayed final output to 6,000 characters.
 
 The pinned `dynamicToolCall` completion shape uses `contentItems` and
@@ -254,7 +254,7 @@ The pinned `dynamicToolCall` completion shape uses `contentItems` and
 [`appServerToolOutput`](../../../../backend/internal/integration/harnesses/codexharness/app_server_events.go)
 therefore commonly collapses rich text, image, or audio output to a status
 string. The generic renderer in
-[`GenericCall.tsx`](../../../../frontend/src/modules/chat/components/tool-calls/renderers/GenericCall.tsx)
+[`GenericCall.tsx`](../../../../frontend/src/modules/chat/ui/tool-calls/renderers/GenericCall.tsx)
 supports only JSON/text presentation.
 
 Required UI-only behavior:
@@ -270,7 +270,7 @@ Required UI-only behavior:
 ## CUI-008: native multimodal inputs and outputs are not represented
 
 Uploads are converted to an `Attached files:` prose fragment in
-[`chatAttachmentService.ts`](../../../../frontend/src/modules/chat/services/chatAttachmentService.ts).
+[`chatAttachmentService.ts`](../../../../frontend/src/modules/chat/utils/chatAttachmentService.ts).
 Every turn built by
 [`app_server_protocol.go`](../../../../backend/internal/integration/harnesses/codexharness/app_server_protocol.go)
 contains exactly one text input even though the pinned protocol supports native
@@ -493,4 +493,4 @@ the only persisted representation when doing so destroys Codex semantics.
 - [`frontend/src/modules/chat/models/chatMessage.ts`](../../../../frontend/src/modules/chat/models/chatMessage.ts)
 - [`frontend/src/modules/chat/transport/socket/chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/chatStream.ts)
 - [`frontend/src/modules/chat/hooks/`](../../../../frontend/src/modules/chat/hooks)
-- [`frontend/src/modules/chat/components/tool-calls/`](../../../../frontend/src/modules/chat/components/tool-calls)
+- [`frontend/src/modules/chat/ui/tool-calls/`](../../../../frontend/src/modules/chat/ui/tool-calls)

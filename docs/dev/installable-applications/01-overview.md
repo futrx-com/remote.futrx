@@ -142,13 +142,13 @@ limits, and restart behavior.
 ```mermaid
 flowchart TB
     subgraph Frontend["frontend/src"]
-        FE_Section["modules/applications/components/ApplicationsSection.tsx"]
-        FE_Catalog["modules/applications/components/ApplicationCatalog.tsx"]
-        FE_Installed["modules/applications/components/InstalledApplications.tsx"]
-        FE_Packages["modules/applications/components/ApplicationPackages.tsx"]
+        FE_Section["modules/applications/ui/ApplicationsSection.tsx"]
+        FE_Catalog["modules/applications/ui/ApplicationCatalog.tsx"]
+        FE_Installed["modules/applications/ui/InstalledApplications.tsx"]
+        FE_Packages["modules/applications/ui/ApplicationPackages.tsx"]
         FE_Hook["modules/applications/hooks/useApplications.ts"]
         FE_Api["modules/applications/transport/http/applicationsApi.ts<br/>modules/applications/transport/http/projectApplicationsApi.ts"]
-        FE_ExtHost["modules/extensions/services/extensionHost.ts"]
+        FE_ExtHost["modules/extensions/state/memory/extensionHost.ts"]
         FE_ExtBackend["modules/extensions/transport/http/extensionBackend.ts"]
     end
 
@@ -244,16 +244,16 @@ contract, so it depends on nothing but the standard library.
 
 ### How an extension reaches the browser
 
-The [extension host](../../../frontend/src/modules/extensions/services/extensionHost.ts)
+The [extension host](../../../frontend/src/modules/extensions/state/memory/extensionHost.ts)
 fetches the list of extensions available to the signed-in user, loads their
 CSS, and imports their entry modules. The
-[extension API](../../../frontend/src/modules/extensions/services/extensionApi.ts)
+[extension API](../../../frontend/src/modules/extensions/state/memory/extensionApi.ts)
 gives each module its `remote` object, which it uses to register contributions
 and call its application's backend.
 
-The [extension store](../../../frontend/src/modules/extensions/state/extensionStore.ts)
+The [extension store](../../../frontend/src/modules/extensions/state/memory/extensionStore.ts)
 keeps track of what each extension registered. When the chat header or another
-part of the app opens a [slot](../../../frontend/src/modules/extensions/components/ExtensionSlot.tsx),
+part of the app opens a [slot](../../../frontend/src/modules/extensions/ui/ExtensionSlot.tsx),
 it adds the matching buttons or other controls to the DOM.
 The [slot reference](05-slots.md) lists the available locations.
 Drawer contributions open alongside chat and remember their width.

@@ -335,7 +335,7 @@ The collaboration projection retains the native item ID, operation name,
 status, sender thread, receiver threads, prompt/model metadata, and
 `agentsStates`. Completed child messages remain inside the native item payload
 and are rendered by
-[`CollaborationCard`](../../../frontend/src/modules/chat/components/messages/CollaborationCard.tsx).
+[`CollaborationCard`](../../../frontend/src/modules/chat/ui/messages/CollaborationCard.tsx).
 The frontend upserts collaboration parts by item ID, so a later completed
 snapshot replaces the earlier in-progress snapshot without losing the final
 report. Transcript replay uses the same projection.

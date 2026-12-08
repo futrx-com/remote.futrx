@@ -69,16 +69,17 @@ only configured/unconfigured. Antigravity uses an external binding with no
 observable status, status stream, or managed host-login route; users
 authenticate it with `agy` inside each project.
 
-`GET /api/agent-auth` is the frontend's authoritative auth registry. Each row
-contains `provider`, `label`, optional `default`, `executionScopes`, an
-`authentication` object (`mode`, optional `instructions`, and
-`satisfiesAccessGate`, and optional API-key creation metadata), and a normalized `status` object. Status contains
-`authenticated`, an optional warning, and one login shape shared by managed
-code/device flows (`active`, URL, optional code/timestamps/completion/error).
-Managed API-key status contains only the configured boolean plus the same
-redacted account metadata when named keys are enabled.
-No-auth modules report authenticated immediately. External modules publish
-their instructions but no managed status stream or mutation controls.
+`GET /api/agent-auth` provides the frontend's auth registry. Each row contains
+the provider ID and label, an optional default flag, execution scopes, and two
+objects. `authentication` gives the mode, any instructions, whether the
+provider can satisfy the access gate, and optional API-key creation metadata.
+`status` gives the authenticated flag, an optional warning, and login details
+for managed code and device flows, including the active state, URL, and any
+code, timestamps, completion, or error. Managed API-key status reports whether
+a key is configured and includes redacted account metadata when named keys are
+enabled. Modules with no authentication report as authenticated immediately.
+External modules provide instructions but have no managed status stream or
+login controls.
 
 The auth registry is separate from model capability caching. Each
 `GET /api/agent-auth` reads current binding snapshots, and managed changes
@@ -300,6 +301,6 @@ The workspace and chat streams send ping frames every 25 seconds. The frontend c
 
 - Route composition: [`backend/internal/transport/transport.go`](../../backend/internal/transport/transport.go)
 - HTTP server: [`backend/internal/transport/http/server.go`](../../backend/internal/transport/http/server.go)
-- Frontend route constants: [`frontend/src/core/config/routes.ts`](../../frontend/src/core/config/routes.ts)
+- Frontend route constants: [`frontend/src/core/constants/routes.ts`](../../frontend/src/core/constants/routes.ts)
 - Chat socket: [`backend/internal/transport/ws/chat_socket.go`](../../backend/internal/transport/ws/chat_socket.go)
 - Workspace socket: [`backend/internal/transport/ws/workspace_socket.go`](../../backend/internal/transport/ws/workspace_socket.go)

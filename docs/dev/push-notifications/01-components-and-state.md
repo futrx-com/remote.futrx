@@ -1,7 +1,5 @@
 # Components and state
 
-The feature is split into five main parts. Each part has one clear job.
-
 ```mermaid
 flowchart LR
     UI["Settings UI"] --> API["Push API"]
@@ -47,6 +45,6 @@ the rest of Remote still starts normally.
 - [`frontend/src/modules/notifications/transport/pushSubscriptionApi.ts`](../../../frontend/src/modules/notifications/transport/pushSubscriptionApi.ts)
 - [`frontend/src/modules/notifications/transport/pushDeviceRegistration.ts`](../../../frontend/src/modules/notifications/transport/pushDeviceRegistration.ts)
 - [`frontend/src/modules/notifications/transport/pushSubscriptionOwnership.ts`](../../../frontend/src/modules/notifications/transport/pushSubscriptionOwnership.ts)
-- [`frontend/src/modules/notifications/state/pushDeviceOptInService.ts`](../../../frontend/src/modules/notifications/state/pushDeviceOptInService.ts)
-- [`frontend/src/modules/notifications/state/pushPresenceStore.ts`](../../../frontend/src/modules/notifications/state/pushPresenceStore.ts)
+- [`frontend/src/modules/notifications/state/persistent/pushDeviceOptInService.ts`](../../../frontend/src/modules/notifications/state/persistent/pushDeviceOptInService.ts)
+- [`frontend/src/modules/notifications/state/memory/pushPresenceStore.ts`](../../../frontend/src/modules/notifications/state/memory/pushPresenceStore.ts)
 - [`frontend/public/sw.js`](../../../frontend/public/sw.js)

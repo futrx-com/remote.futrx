@@ -24,24 +24,24 @@ Open the address Vite prints. It defaults to port 5174 and forwards
 
 The source has three top-level folders:
 
-- [`core/`](core/) starts the app ([`App.tsx`](core/App.tsx)), gates sign-in
+- [`core/`](core/) starts the app ([`App.tsx`](core/App.tsx)), handles sign-in
   ([`AuthGate.tsx`](core/AuthGate.tsx)), and declares routes
   ([`router.tsx`](core/router.tsx)). App-wide providers live in
-  [`core/providers/`](core/providers/) and page frames live in
-  [`core/layouts/`](core/layouts/). Core also holds shared code for modules.
+  [`core/providers/`](core/providers/) and shared page layouts live in
+  [`core/layouts/`](core/layouts/). Core also holds code used by multiple
+  modules.
 - [`pages/`](pages/) holds route screens in folders that follow their URLs.
-  The settings layouts keep their tab labels, icons, and display order in
-  their own `tabs.ts` files.
+  Each settings layout keeps its tab labels, icons, and order in a `tabs.ts`
+  file.
 - [`modules/`](modules/) is what the product does, one folder per feature.
 
-If you're changing the sidebar or search, look in [`modules/workspace/`](modules/workspace/).
-For anything inside a chat, start in [`modules/chat/`](modules/chat/). That
-includes the composer, transcript, and drawers. Container controls live in
-`projects`, and provider sign-in and model discovery live in `harnesses`.
-Look in `applications` for install and management screens, and in
-`extensions` for the buttons and panels those apps add to Remote.
-Permission checks (`useEffectivePermissions`) live in `rbac`, and the
-screens for managing roles and grants live in `permissions`.
+For the sidebar and search, start in [`modules/workspace/`](modules/workspace/).
+Chat features, including the composer, transcript, and drawers, live in
+[`modules/chat/`](modules/chat/). Project container controls are in `projects`.
+Provider sign-in and model discovery are in `harnesses`. Application install
+and management screens are in `applications`, and extension buttons and
+panels are in `extensions`. Permission checks live in `rbac`; the screens for
+managing roles and grants are in `permissions`.
 
 ## Inside a module
 
@@ -62,48 +62,45 @@ Every module has the same layers, even when a layer is empty (it then holds a
 | `tests/`            | all of the module's tests, mirroring the folders above                |
 | `README.md`         | what the module is responsible for                                    |
 
-The flow is `ui → hooks → services / state → transport`. A component may keep
-its own local state and effects; once several components need the same state
-or effect, it moves into a hook.
+The usual flow is `ui → hooks → services / state → transport`. A component
+can keep its own state and effects. Put them in a hook when other components
+need them too.
 
-Which layer may import which is checked by ESLint with
-[`eslint-plugin-boundaries`](../eslint.config.js), so a forbidden import is
-underlined in the editor and fails `npm run lint` in CI:
+ESLint checks layer imports with
+[`eslint-plugin-boundaries`](../eslint.config.js). A forbidden import appears
+as an editor error and fails `npm run lint`:
 
-- `ui/`, `pages/`, `core/layouts/`, `App.tsx`, and `AuthGate.tsx` never import `services/`, `state/`, or
-  `transport/`; they go through a hook.
-- `hooks/` never import `transport/`; they go through a service.
-- `services/` never import `state/`, `ui/`, or `hooks/`.
-- A module never imports another module's `state/`. State shared by several
-  modules belongs in `core/state/`.
-- Shared core layers never import feature modules. App entry points, layouts,
-  and providers compose feature modules.
+- UI, pages, layouts, and app entry points reach services, state, and transport
+  through hooks.
+- Hooks reach transport through services.
+- Services do not import state, UI, or hooks.
+- Modules do not import another module's state. Put state shared across
+  modules in `core/state/`.
+- Shared core layers do not import feature modules. App entry points, layouts,
+  and providers compose those modules.
 
-UI and hook import restrictions also apply to type imports. Other rules check
-value imports. What an import rule cannot express is checked
-by [`layerArchitecture.test.ts`](../tests/architecture/layerArchitecture.test.ts):
-every module has every layer, `ui/` holds only `.tsx`, `hooks/` only `use*`
-hooks, services keep no state and import no Preact or Zustand, browser storage
-is only touched in `state/persistent/`, and contexts are only created in
-`state/`.
+The UI and hook restrictions apply to type imports as well. Architecture tests
+check rules ESLint cannot express. They verify that every module has its
+required folders, `ui/` contains only `.tsx` files, hooks use the `use*` name,
+services keep no state and do not import Preact or Zustand, browser storage is
+used only in `state/persistent/`, and contexts are created only in `state/`.
 
-Violations that existed when the rules were introduced are recorded in
+Existing violations are recorded in
 [`eslint-suppressions.json`](../eslint-suppressions.json) and
 [`architecture-baseline.json`](../tests/architecture/architecture-baseline.json).
-Only new ones fail, and both lists fail when an entry no longer matches, so
-they only shrink. `npm run check:architecture` reports both in one place
-(`--all` lists every one, `--module <name>` narrows it, `--prune` drops fixed
-entries from both).
+Checks fail for new violations or when an existing violation is fixed but its
+record remains. The lists can only shrink. Run `npm run check:architecture`
+to review them, `--all` to list every violation, `--module <name>` to filter
+the results, or `--prune` to remove fixed entries.
 
 ## Shared code
 
-[`core/`](core/) holds what modules share, split like a module: shared
-controls in `core/ui/`, shared hooks in `core/hooks/`, business logic in
-`core/services/`, state in `core/state/`, backend clients in
-`core/transport/`, constants in `core/constants/`, and generic helpers in
-`core/utils/`. Code goes in `core/` only when at least two modules (or a
-module and the app shell) use it; until then it stays in the module that
-owns it.
+[`core/`](core/) holds code used by multiple modules. It follows the same
+layers: shared controls in `core/ui/`, hooks in `core/hooks/`, business logic
+in `core/services/`, state in `core/state/`, backend clients in
+`core/transport/`, constants in `core/constants/`, and helpers in
+`core/utils/`. Keep code in its feature module until another module or the app
+shell needs it.
 
 Imports starting with `@/` resolve from this directory. Checks on the code's
 structure live outside it, in [`tests/architecture/`](../tests/architecture/).

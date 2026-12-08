@@ -378,33 +378,32 @@ flowchart LR
 
 ### Inside a module
 
-Every module uses the same layers, and
-[`layerArchitecture.test.ts`](frontend/src/test-utils/layerArchitecture.test.ts)
-keeps them apart. `components/` holds `.tsx` presentation only. `hooks/` holds
-`use*` hooks that connect components to the rest. `state/` holds contexts,
-stores, and browser storage, and nothing outside it touches `localStorage` or
-`sessionStorage`. `services/` holds Remote's business rules and never imports
-Preact. `utils/` holds generic helpers that would work in any app.
-`transport/` holds backend calls, and `models/`, `config/`, and `ports/` hold
-types, constants, and interfaces.
+Modules use the same folder structure. The architecture tests in
+[`frontend/tests/architecture/`](frontend/tests/architecture/) check the
+boundaries. `ui/` holds Preact views, and `hooks/` connects them to services
+and state. `services/` holds business logic. Backend requests live in
+`transport/`, while `state/memory/` holds in-memory state and
+`state/persistent/` holds browser storage. Keep module-specific types in
+`models/`, constants in `constants/`, and stateless helpers in `utils/`.
+Shared versions of these layers live in `core/`.
 
-Audit shows how the layers fit together. Its factory connects the service to
-the API client and store through interfaces in `ports/`. Smaller modules use
-the folders they need.
+The usual flow is `ui → hooks → services / state → transport`. Smaller
+modules use only the folders they need.
 
 ```mermaid
 flowchart TD
-    factory["services/audit.ts · wires the module"]
-    service["services/ · runs audit commands"]
-    store["state/ · holds audit state"]
-    ports["ports/ · defines interfaces"]
-    api["transport/http/ · sends HTTP requests"]
+    page["pages/settings/audit.tsx"]
+    hooks["hooks/useAuditLog.ts"]
+    factory["state/memory/audit.ts · creates the service and store"]
+    service["state/memory/auditLogService.ts · runs commands through auditApi"]
+    state["state/memory/ · audit state"]
+    api["transport/http/ · sends requests"]
     backend["Go backend"]
 
-    factory --> service & store & api
-    service -->|uses interfaces from| ports
-    store -.->|implements| ports
-    api -.->|implements| ports
+    page --> hooks
+    hooks --> factory
+    factory --> service & state
+    service --> api
     api --> backend
 ```
 
