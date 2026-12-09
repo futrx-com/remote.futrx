@@ -12,6 +12,10 @@ func IsWorkspaceShellRoute(path string) bool {
 		return true
 	}
 	workspacePath := strings.HasPrefix(path, "/chats/") || path == "/settings" || strings.HasPrefix(path, "/settings/")
+	if rest, ok := strings.CutPrefix(path, "/projects/"); ok {
+		id, tail, found := strings.Cut(rest, "/")
+		workspacePath = workspacePath || (found && id != "" && (tail == "settings" || strings.HasPrefix(tail, "settings/")))
+	}
 	return workspacePath && !strings.Contains(path, ".")
 }
 
@@ -48,4 +52,17 @@ func NewStaticHandler(static fs.FS) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
+}
+
+// isWorkspaceRoute reports the frontend router's deep-linkable addresses, which
+// all load the app shell so a refresh or shared link opens the same view.
+func isWorkspaceRoute(path string) bool {
+	if strings.HasPrefix(path, "/chats/") || path == "/settings" || strings.HasPrefix(path, "/settings/") {
+		return true
+	}
+	if rest, ok := strings.CutPrefix(path, "/projects/"); ok {
+		id, tail, found := strings.Cut(rest, "/")
+		return found && id != "" && (tail == "settings" || strings.HasPrefix(tail, "settings/"))
+	}
+	return false
 }

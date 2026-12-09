@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/rbac"
 )
 
 func TestStartPersistsAndReturnsLaunchError(t *testing.T) {
@@ -390,7 +392,7 @@ func TestStartUpgradesApplicationsOnlyAfterAStoppedContainerStarts(t *testing.T)
 			service.SetContainerRestorer(func(context.Context, string) error { return nil })
 			upgraded := make(chan string, 2)
 			service.SetContainerUpgrader(func(_ context.Context, projectID string) { upgraded <- projectID })
-			if _, err := service.Start(context.Background(), repo.meta.ID); err != nil {
+			if _, err := service.Start(rbac.ContextWithSystemActor(context.Background()), repo.meta.ID); err != nil {
 				t.Fatal(err)
 			}
 			select {
@@ -403,7 +405,7 @@ func TestStartUpgradesApplicationsOnlyAfterAStoppedContainerStarts(t *testing.T)
 					t.Fatal("a started container's applications were not upgraded")
 				}
 			}
-			if _, err := service.Start(context.Background(), repo.meta.ID); err != nil {
+			if _, err := service.Start(rbac.ContextWithSystemActor(context.Background()), repo.meta.ID); err != nil {
 				t.Fatal(err)
 			}
 			select {

@@ -166,6 +166,18 @@ and [Terminal](../applications/terminal/docs/limitations.md).
 
 ## Frontend
 
+If your connection drops, Remote shows an offline page. Reconnect to open a
+chat or continue working with project files. The offline page also appears in
+the installed web app, which can receive push notifications.
+
+The Terminal application can reconnect to the same shell after a dropped
+connection. It closes the shell after ten minutes without a viewer. Stopping,
+restarting, or upgrading the application ends all its shells.
+
+Remote's gateway checks project membership before forwarding requests to the
+Terminal application. Inside the container network, the Terminal service
+listens without its own login, like other application web services.
+
 - **No URL routing.** The active chat, current view, and open drawers are all in-memory state — a page refresh loses your selection, and nothing is deep-linkable.
 - **The PWA is not an offline workspace.** The main app is installable and can
   receive Web Push notifications, but navigation remains network-first. Its

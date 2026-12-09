@@ -90,6 +90,6 @@ jobs:
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: frontend/lcov.info
+          files: frontend/coverage/lcov.info
           flags: frontend
           fail_ci_if_error: false

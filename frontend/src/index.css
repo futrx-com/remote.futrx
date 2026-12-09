@@ -44,7 +44,7 @@ html[data-theme="dark"] {
      glow behind the surface rather than a stripe on top of it. */
   --skeleton-base: rgba(255, 255, 255, 0.06);
   --skeleton-crest: rgba(255, 255, 255, 0.05);
-  --skeleton-sheen: rgba(255, 255, 255, 0.30);
+  --skeleton-sheen: rgba(255, 255, 255, 0.3);
   --skeleton-sheen-soft: rgba(255, 255, 255, 0.09);
 
   --accent-blue: 138 180 255;
@@ -111,8 +111,10 @@ html[data-theme="light"] {
   --accent-purple: 102 57 186;
   --on-accent: 255 255 255;
 
-  --shadow-pop: 0 8px 24px rgba(15, 20, 28, 0.12), 0 1px 2px rgba(15, 20, 28, 0.08);
-  --shadow-modal: 0 24px 64px rgba(15, 20, 28, 0.18), 0 2px 8px rgba(15, 20, 28, 0.08);
+  --shadow-pop:
+    0 8px 24px rgba(15, 20, 28, 0.12), 0 1px 2px rgba(15, 20, 28, 0.08);
+  --shadow-modal:
+    0 24px 64px rgba(15, 20, 28, 0.18), 0 2px 8px rgba(15, 20, 28, 0.08);
   --shadow-card: 0 1px 2px rgba(15, 20, 28, 0.05);
 
   --scrollbar-thumb: rgba(15, 20, 28, 0.18);
@@ -130,7 +132,9 @@ html[data-theme="light"] {
 }
 
 @layer base {
-  html, body, #root {
+  html,
+  body,
+  #root {
     width: 100%;
     height: 100%;
     min-height: 100%;
@@ -148,7 +152,10 @@ html[data-theme="light"] {
     text-rendering: optimizeLegibility;
     touch-action: manipulation;
   }
-  button, input, textarea, select {
+  button,
+  input,
+  textarea,
+  select {
     font: inherit;
     letter-spacing: 0;
     color: inherit;
@@ -163,7 +170,9 @@ html[data-theme="light"] {
     outline-offset: 1px;
     border-radius: 0.375rem;
   }
-  * { -webkit-tap-highlight-color: transparent; }
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 @layer components {
@@ -221,16 +230,26 @@ html[data-theme="light"] {
     }
     .workspace-extension-pane[aria-hidden="false"] {
       width: var(--workspace-extension-width, 560px);
-      max-width: var(--workspace-extension-max-width, max(420px, calc(100% - 320px)));
+      max-width: var(
+        --workspace-extension-max-width,
+        max(420px, calc(100% - 320px))
+      );
     }
   }
-  .safe-top { padding-top: env(safe-area-inset-top, 0px); }
-  .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) transparent;
   }
-  .scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
   .scrollbar-thin::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: 999px;
@@ -241,9 +260,15 @@ html[data-theme="light"] {
     background: var(--scrollbar-thumb-hover);
     background-clip: padding-box;
   }
-  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
-  .no-scrollbar { scrollbar-width: none; }
-  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 
   /* Placeholder material. A slow workspace should look like it is filling in,
      so unresolved regions carry a lit fill of their own — never a spinner over
@@ -313,7 +338,10 @@ html[data-theme="light"] {
     /* Rows are separated by space-y-px, so a row costs its height plus 1px.
        Ignoring that made the "half row" peek land on a row boundary. */
     --sidebar-chat-row-step: calc(var(--sidebar-chat-row-height) + 1px);
-    max-height: calc((var(--sidebar-chat-row-step) * 7) + (var(--sidebar-chat-row-height) * 0.5));
+    max-height: calc(
+      (var(--sidebar-chat-row-step) * 7) +
+        (var(--sidebar-chat-row-height) * 0.5)
+    );
     overscroll-behavior: contain;
   }
 
@@ -385,7 +413,9 @@ html[data-theme="light"] {
     word-break: normal;
   }
 
-  .codex-prose > * + * { margin-top: 0.85em; }
+  .codex-prose > * + * {
+    margin-top: 0.85em;
+  }
   .codex-prose h1,
   .codex-prose h2,
   .codex-prose h3 {
@@ -395,10 +425,18 @@ html[data-theme="light"] {
     color: rgb(var(--fg-bright));
     letter-spacing: -0.01em;
   }
-  .codex-prose h1 { font-size: 1.3em; }
-  .codex-prose h2 { font-size: 1.15em; }
-  .codex-prose h3 { font-size: 1.02em; }
-  .codex-prose > *:first-child { margin-top: 0; }
+  .codex-prose h1 {
+    font-size: 1.3em;
+  }
+  .codex-prose h2 {
+    font-size: 1.15em;
+  }
+  .codex-prose h3 {
+    font-size: 1.02em;
+  }
+  .codex-prose > *:first-child {
+    margin-top: 0;
+  }
 
   .turn-activity {
     height: 1.5rem;
@@ -440,9 +478,14 @@ html[data-theme="light"] {
      full contrast. Mounted blocks retain their transition state. */
   @media (prefers-reduced-motion: no-preference) {
     .turn-activity {
-      transition: height 180ms ease, opacity 180ms ease;
+      transition:
+        height 180ms ease,
+        opacity 180ms ease;
 
-      @starting-style { height: 0; opacity: 0.55; }
+      @starting-style {
+        height: 0;
+        opacity: 0.55;
+      }
     }
 
     .turn-activity-icon line {
@@ -450,7 +493,9 @@ html[data-theme="light"] {
     }
 
     .turn-activity-label {
-      transition: opacity 180ms ease, transform 180ms ease;
+      transition:
+        opacity 180ms ease,
+        transform 180ms ease;
     }
 
     .turn-activity-label-changing {
@@ -459,19 +504,26 @@ html[data-theme="light"] {
     }
 
     .markdown-block-reveal {
-      transition: height var(--stream-reveal-duration, 560ms) linear,
+      transition:
+        height var(--stream-reveal-duration, 560ms) linear,
         opacity 440ms ease-out,
         --stream-reveal-feather var(--stream-reveal-duration, 560ms) linear;
 
-      @starting-style { opacity: 0.55; }
+      @starting-style {
+        opacity: 0.55;
+      }
     }
   }
 
   @keyframes turn-activity-pulse {
-    0% { opacity: 1; }
-    40%, 100% { opacity: 0.2; }
+    0% {
+      opacity: 1;
+    }
+    40%,
+    100% {
+      opacity: 0.2;
+    }
   }
-
 
   /* -------------------------------------------------------------------------
      Buttons
@@ -491,7 +543,11 @@ html[data-theme="light"] {
     font-weight: 500;
     line-height: 1;
     white-space: nowrap;
-    transition: background-color 120ms ease, color 120ms ease, filter 120ms ease, opacity 120ms ease;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      filter 120ms ease,
+      opacity 120ms ease;
   }
   .btn:disabled {
     opacity: 0.45;
@@ -564,7 +620,9 @@ html[data-theme="light"] {
     border-radius: 0.4375rem;
     font-size: 13px;
     color: rgb(var(--fg-dim));
-    transition: background-color 120ms ease, color 120ms ease;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
   }
   .segmented-option:not(:disabled):hover {
     color: rgb(var(--fg-bright));
@@ -575,15 +633,31 @@ html[data-theme="light"] {
     box-shadow: var(--shadow-card);
   }
 
-  .md-code { color: var(--code-plain); }
-  .md-code-comment { color: var(--code-comment); }
-  .md-code-keyword { color: var(--code-keyword); }
-  .md-code-string { color: var(--code-string); }
+  .md-code {
+    color: var(--code-plain);
+  }
+  .md-code-comment {
+    color: var(--code-comment);
+  }
+  .md-code-keyword {
+    color: var(--code-keyword);
+  }
+  .md-code-string {
+    color: var(--code-string);
+  }
   .md-code-number,
-  .md-code-literal { color: var(--code-number); }
-  .md-code-addition { color: var(--code-added); }
-  .md-code-deletion { color: var(--code-removed); }
-  .md-code-meta { color: var(--code-meta); }
+  .md-code-literal {
+    color: var(--code-number);
+  }
+  .md-code-addition {
+    color: var(--code-added);
+  }
+  .md-code-deletion {
+    color: var(--code-removed);
+  }
+  .md-code-meta {
+    color: var(--code-meta);
+  }
 }
 
 @layer utilities {
@@ -702,8 +776,7 @@ html[data-theme="light"] {
    so every rule here resolves to the values above and nothing changes. */
 @media (min-width: 768px) and (min-height: 500px) {
   .codex-app {
-    padding:
-      max(0.5rem, env(safe-area-inset-top, 0px))
+    padding: max(0.5rem, env(safe-area-inset-top, 0px))
       max(0.5rem, env(safe-area-inset-right, 0px))
       max(0.5rem, env(safe-area-inset-bottom, 0px))
       max(0.5rem, env(safe-area-inset-left, 0px));
@@ -730,7 +803,9 @@ html[data-theme="light"] {
 }
 
 @keyframes skeleton-sweep {
-  to { transform: translateX(100%); }
+  to {
+    transform: translateX(100%);
+  }
 }
 
 @keyframes modal-card-pop {
@@ -745,8 +820,12 @@ html[data-theme="light"] {
 }
 
 @keyframes modal-backdrop-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes menu-pop {

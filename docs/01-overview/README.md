@@ -77,9 +77,8 @@ flowchart TD
 
 ## Scope notes
 
-- The User Guide describes the current UI and calls out source-vs-demo discrepancies rather than promoting features that are no longer implemented.
+- The User Guide describes the current UI and notes where the demo differs from the source. It covers features that are implemented.
 - Product screenshots are authentic captures from the July 22, 2026 walkthrough; diagrams explain behavior that a still image cannot prove.
-- The browser UI is Preact, TypeScript, Vite, and Tailwind.
-- The backend is one Go process serving the API, WebSockets, and embedded frontend.
+- One Go process serves the [web app](../../frontend/src/README.md), handles API requests, and keeps WebSocket connections open.
 - Project execution happens in LXD containers; the durable workspace and provider homes live on the host and are bind-mounted into each container.
-- Metadata uses JSON and JSONL files rather than a database.
+- The backend stores metadata in JSON and JSONL files. It does not use a database.

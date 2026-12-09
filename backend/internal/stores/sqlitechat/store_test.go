@@ -222,7 +222,7 @@ func TestDeleteKeepsSharedHistoryUntilLastForkIsDeleted(t *testing.T) {
 		}
 		appendEvents(t, s, string(fork), chat.Event{Type: "user", Text: "private history"})
 		if hits, err := s.SearchTranscript(testContext, fork, "history", 10); err != nil || len(hits) != 2 {
-			t.Fatalf("index fork %s: hits %v, error %v", fork, hits, err)
+			t.Fatalf("search fork %s: hits %v, error %v", fork, hits, err)
 		}
 	}
 	for _, id := range []chat.ID{"aaaa", "bbbb"} {
@@ -233,15 +233,15 @@ func TestDeleteKeepsSharedHistoryUntilLastForkIsDeleted(t *testing.T) {
 	if hits, err := s.SearchTranscript(testContext, "cccc", "shared history", 10); err != nil || len(hits) != 1 {
 		t.Fatalf("surviving fork: hits %v, error %v", hits, err)
 	}
-	var docs int
-	if err := s.db.QueryRow("SELECT count(*) FROM transcript_search").Scan(&docs); err != nil || docs != 2 {
-		t.Fatalf("after deleting first fork: %d search documents, error %v", docs, err)
+	var count int
+	if err := s.db.QueryRow("SELECT count(*) FROM events").Scan(&count); err != nil || count != 2 {
+		t.Fatalf("after deleting first fork: %d events, error %v", count, err)
 	}
 	if err := s.Delete(testContext, "cccc"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.db.QueryRow("SELECT count(*) FROM transcript_search").Scan(&docs); err != nil || docs != 0 {
-		t.Fatalf("after deleting last fork: %d search documents, error %v", docs, err)
+	if err := s.db.QueryRow("SELECT count(*) FROM events").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("after deleting last fork: %d events, error %v", count, err)
 	}
 }
 
@@ -536,5 +536,5 @@ func TestLongHistoryIndexedReadsAndIsolation(t *testing.T) {
 	if err != nil || page.LastSeq != 5000 || len(page.Turns) != 1 || page.Turns[0].ID != "t049" {
 		t.Fatalf("rewound page %+v %v", page, err)
 	}
-	t.Logf("10,000 events / 100 turns: batched import %s; indexed older page %s; cross-delta FTS %s; prefix fork %s; rewind %s", importTime, pageTime, searchTime, forkTime, rewindTime)
+	t.Logf("10,000 events / 100 turns: batched import %s; indexed older page %s; cross-delta search %s; prefix fork %s; rewind %s", importTime, pageTime, searchTime, forkTime, rewindTime)
 }

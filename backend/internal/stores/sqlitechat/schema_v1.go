@@ -64,7 +64,7 @@ DROP TABLE transcript_text_search;
 DROP TABLE transcript_search;
 DROP TABLE turns;
 DROP INDEX events_by_time;
-`+eventIndexSchema+searchSchema); err != nil {
+`+eventIndexSchema); err != nil {
 		return err
 	}
 	if err = addSenderFields(ctx, tx); err != nil {

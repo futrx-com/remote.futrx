@@ -3,12 +3,16 @@ package sqlitechat
 import (
 	"context"
 	"database/sql"
+	_ "embed"
 	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 )
+
+//go:embed migrations/drop_transcript_search.sql
+var dropTranscriptSearch string
 
 type SchemaUpgradeResult struct {
 	FromVersion int    `json:"fromVersion"`
@@ -45,7 +49,11 @@ func UpgradeSchema(ctx context.Context, root string) (result SchemaUpgradeResult
 		return result, nil
 	}
 	if result.FromVersion == schemaVersion {
-		return result, upgradeSenderFields(ctx, db)
+		if err = upgradeSenderFields(ctx, db); err != nil {
+			return result, err
+		}
+		_, err = db.ExecContext(ctx, dropTranscriptSearch)
+		return result, err
 	}
 	if result.FromVersion != 1 {
 		return result, fmt.Errorf("unsupported conversation schema %d", result.FromVersion)

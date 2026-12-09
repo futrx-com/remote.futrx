@@ -29,22 +29,22 @@ The destination HTTP route enforces filesystem containment and membership.
 ## Source and verification
 
 - [applications/file-manager/](../../../applications/file-manager/)
-- [frontend/src/services/files/openWorkspaceFile.ts](../../../frontend/src/services/files/openWorkspaceFile.ts)
-- [frontend/src/app/containers/ChatContainer.tsx](../../../frontend/src/app/containers/ChatContainer.tsx)
-- [frontend/src/app/extensions/extensionApi.ts](../../../frontend/src/app/extensions/extensionApi.ts)
-- [frontend/src/app/extensions/extensionHost.ts](../../../frontend/src/app/extensions/extensionHost.ts)
-- [frontend/src/config/workspace.ts](../../../frontend/src/config/workspace.ts)
-- [frontend/src/models/extension.ts](../../../frontend/src/models/extension.ts)
-- [frontend/src/models/files.ts](../../../frontend/src/models/files.ts)
-- [frontend/src/services/files/fileService.test.ts](../../../frontend/src/services/files/fileService.test.ts)
-- [frontend/src/services/files/fileService.ts](../../../frontend/src/services/files/fileService.ts)
-- [frontend/src/services/files/workspaceLinkService.test.ts](../../../frontend/src/services/files/workspaceLinkService.test.ts)
-- [frontend/src/services/files/workspaceLinkService.ts](../../../frontend/src/services/files/workspaceLinkService.ts)
-- [frontend/src/state/hooks/chat/useWorkspaceFileUrl.ts](../../../frontend/src/state/hooks/chat/useWorkspaceFileUrl.ts)
-- [frontend/src/ui/chat/header/WorkspaceActions.tsx](../../../frontend/src/ui/chat/header/WorkspaceActions.tsx)
-- [frontend/src/ui/chat/markdown/Markdown.tsx](../../../frontend/src/ui/chat/markdown/Markdown.tsx)
-- [frontend/src/ui/chat/markdown/inlineParser.tsx](../../../frontend/src/ui/chat/markdown/inlineParser.tsx)
-- [frontend/src/ui/chat/messages/AttachmentPreviews.tsx](../../../frontend/src/ui/chat/messages/AttachmentPreviews.tsx)
+- [frontend/src/core/state/memory/openWorkspaceFile.ts](../../../frontend/src/core/state/memory/openWorkspaceFile.ts)
+- [frontend/src/modules/chat/ui/ChatContainer.tsx](../../../frontend/src/modules/chat/ui/ChatContainer.tsx)
+- [frontend/src/modules/applications/state/memory/extensionApi.ts](../../../frontend/src/modules/applications/state/memory/extensionApi.ts)
+- [frontend/src/modules/applications/state/memory/extensionHost.ts](../../../frontend/src/modules/applications/state/memory/extensionHost.ts)
+- [frontend/src/modules/workspace/constants/workspace.ts](../../../frontend/src/modules/workspace/constants/workspace.ts)
+- [frontend/src/modules/applications/models/extension.ts](../../../frontend/src/modules/applications/models/extension.ts)
+- [frontend/src/core/models/workspaceFiles.ts](../../../frontend/src/core/models/workspaceFiles.ts)
+- [frontend/src/core/services/tests/fileService.test.ts](../../../frontend/src/core/services/tests/fileService.test.ts)
+- [frontend/src/core/services/fileService.ts](../../../frontend/src/core/services/fileService.ts)
+- [frontend/src/modules/chat/tests/services/workspaceLinkService.test.ts](../../../frontend/src/modules/chat/tests/services/workspaceLinkService.test.ts)
+- [frontend/src/modules/chat/services/workspaceLinkService.ts](../../../frontend/src/modules/chat/services/workspaceLinkService.ts)
+- [frontend/src/modules/applications/hooks/useWorkspaceFileUrl.ts](../../../frontend/src/modules/applications/hooks/useWorkspaceFileUrl.ts)
+- [frontend/src/modules/chat/ui/header/WorkspaceActions.tsx](../../../frontend/src/modules/chat/ui/header/WorkspaceActions.tsx)
+- [frontend/src/modules/chat/ui/markdown/Markdown.tsx](../../../frontend/src/modules/chat/ui/markdown/Markdown.tsx)
+- [frontend/src/modules/chat/ui/markdown/inlineParser.tsx](../../../frontend/src/modules/chat/ui/markdown/inlineParser.tsx)
+- [frontend/src/modules/chat/ui/messages/AttachmentPreviews.tsx](../../../frontend/src/modules/chat/ui/messages/AttachmentPreviews.tsx)
 
 The included unit tests verify decisions and generated requests/commands.
 No live container installation, authenticated browser flow, or QA deployment
@@ -60,5 +60,5 @@ projects; test an opener-only extension in the Files drawer separately.
 
 ### Responsibility boundaries
 
-- [fileOpenerStore.ts](../../../frontend/src/state/stores/files/fileOpenerStore.ts) — Owns registration, project visibility, subscription notifications, and disposal.
-- [resolveFileOpener.ts](../../../frontend/src/services/files/resolveFileOpener.ts) — Tries visible openers in registration order and logs callback errors before trying the next opener.
+- [fileOpenerStore.ts](../../../frontend/src/core/state/memory/fileOpenerStore.ts) — Owns registration, project visibility, subscription notifications, and disposal.
+- [resolveFileOpener.ts](../../../frontend/src/core/services/resolveFileOpener.ts) — Tries visible openers in registration order and logs callback errors before trying the next opener.
