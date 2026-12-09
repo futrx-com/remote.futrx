@@ -1,6 +1,6 @@
 import { useProjectSettingsPresentation } from "@/modules/projects/hooks/useProjectSettingsPresentation.ts";
 import { useSharesDescription } from "@/modules/projects/hooks/useSharePresentation.ts";
-import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
 import { ExternalLink, Users } from "@/core/ui/icons.tsx";
 import { ProjectPreviewSharesSection } from "@/modules/projects/ui/project-containers/ProjectPreviewSharesSection.tsx";
 import { ProjectSharingSection } from "@/modules/projects/ui/project-containers/ProjectSharingSection.tsx";

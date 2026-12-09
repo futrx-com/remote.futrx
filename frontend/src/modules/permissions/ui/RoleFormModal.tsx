@@ -5,7 +5,7 @@ import type {
   RbacRole,
   RbacRoleInput,
   RbacRoleRule,
-} from "@/modules/rbac/models/rbac.ts";
+} from "@/modules/permissions/models/rbac.ts";
 import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
 import { Loader } from "@/core/ui/icons.tsx";
 import { BranchConfigurator } from "@/modules/permissions/ui/BranchConfigurator.tsx";

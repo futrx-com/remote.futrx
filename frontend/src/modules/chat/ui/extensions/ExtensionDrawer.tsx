@@ -9,8 +9,8 @@ import type {
   ExtensionDrawerContribution,
   ExtensionDrawerStatus,
   ExtensionDrawerTarget,
-} from "@/modules/extensions/models/extension.ts";
-import { EXTENSION_DRAWER_WIDTH } from "@/modules/extensions/constants/extensions.ts";
+} from "@/modules/applications/models/extension.ts";
+import { EXTENSION_DRAWER_WIDTH } from "@/modules/applications/constants/extensions.ts";
 import { useExtensionDrawerWidth } from "@/modules/chat/hooks/useDrawerWidth.ts";
 
 import { Loader } from "@/core/ui/icons.tsx";

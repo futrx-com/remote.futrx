@@ -1,6 +1,6 @@
 import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
 import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
-import type { RbacRole } from "@/modules/rbac/models/rbac.ts";
+import type { RbacRole } from "@/modules/permissions/models/rbac.ts";
 import {
   ADMIN_ROLE_ID,
   MEMBER_ROLE_ID,

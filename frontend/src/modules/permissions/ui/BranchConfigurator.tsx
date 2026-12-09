@@ -4,7 +4,7 @@ import type {
   PermissionBranch,
   PermissionEntry,
   RuleState,
-} from "@/modules/rbac/models/rbac.ts";
+} from "@/modules/permissions/models/rbac.ts";
 import { ChevronLeft, Lock, Search } from "@/core/ui/icons.tsx";
 
 const STATE_OPTIONS: { state: RuleState; label: string; active: string }[] = [

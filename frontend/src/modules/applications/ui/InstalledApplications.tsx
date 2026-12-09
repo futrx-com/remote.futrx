@@ -6,10 +6,10 @@ import type {
   AppInstance,
   AppInstanceStatus,
 } from "@/modules/applications/models/application.ts";
-import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
-import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
+import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
 import { Check, Eye, Play, Square, Trash, X } from "@/core/ui/icons.tsx";
 import { AppIcon } from "@/modules/applications/ui/AppIcon.tsx";
 

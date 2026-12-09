@@ -1,8 +1,8 @@
 import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
 import { useMemo } from "preact/hooks";
-import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
-import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
+import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
 import { AlertCircle } from "@/core/ui/icons.tsx";
 import { ApplicationPackages } from "@/modules/applications/ui/ApplicationPackages.tsx";
 import { CatalogGrid } from "@/modules/applications/ui/ApplicationCatalog.tsx";

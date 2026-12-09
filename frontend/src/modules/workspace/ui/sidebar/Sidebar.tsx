@@ -1,4 +1,4 @@
-import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
 import type { ChatSearchHit } from "@/core/models/conversationSearch.ts";
 import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
 import { SidebarMessageResults } from "@/modules/workspace/ui/sidebar/SidebarMessageResults.tsx";
@@ -17,9 +17,9 @@ import { SearchBar } from "@/modules/workspace/ui/search/SearchBar.tsx";
 import { SearchResultRow } from "@/modules/workspace/ui/search/SearchResultRow.tsx";
 import { UpdateNotice } from "@/modules/workspace/ui/sidebar/UpdateNotice.tsx";
 import { AccountFooter } from "@/modules/workspace/ui/sidebar/AccountFooter.tsx";
-import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
+import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
 import { Skeleton } from "@/core/ui/Skeleton.tsx";
-import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import {
   ChevronLeft,
   ChevronRight,

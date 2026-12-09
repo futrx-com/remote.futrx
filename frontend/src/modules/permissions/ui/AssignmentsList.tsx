@@ -4,7 +4,7 @@ import type {
   RbacAssignmentInput,
   RbacAssignmentTarget,
   RbacDefinition,
-} from "@/modules/rbac/models/rbac.ts";
+} from "@/modules/permissions/models/rbac.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AddAssignmentForm } from "@/modules/permissions/ui/AddAssignmentForm.tsx";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";

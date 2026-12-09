@@ -9,7 +9,7 @@ import type {
   RbacDefinition,
   RbacRole,
   RbacRoleInput,
-} from "@/modules/rbac/models/rbac.ts";
+} from "@/modules/permissions/models/rbac.ts";
 
 /** Capabilities required by permission administration, independent of HTTP. */
 export interface PermissionAdministrationApi {

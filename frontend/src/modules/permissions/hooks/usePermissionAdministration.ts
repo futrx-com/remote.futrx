@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "zustand";
 import { createPermissionAdministration } from "@/modules/permissions/state/memory/permissionAdministration.ts";
-import type { PermissionAdministrationState } from "@/modules/rbac/models/rbac.ts";
+import type { PermissionAdministrationState } from "@/modules/permissions/models/rbac.ts";
 import type { PermissionAdministrationCommands } from "@/modules/permissions/models/permissions.ts";
 
 export interface PermissionsController

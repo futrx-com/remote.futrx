@@ -1,5 +1,5 @@
 import { useProjectSettingsPresentation } from "@/modules/projects/hooks/useProjectSettingsPresentation.ts";
-import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
 import { Key } from "@/core/ui/icons.tsx";
 import { ProjectSecretsSection } from "@/modules/projects/ui/project-containers/ProjectSecretsSection.tsx";

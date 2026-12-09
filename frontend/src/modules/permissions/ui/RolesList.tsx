@@ -5,7 +5,7 @@ import type {
   RbacDefinition,
   RbacRole,
   RbacRoleInput,
-} from "@/modules/rbac/models/rbac.ts";
+} from "@/modules/permissions/models/rbac.ts";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
 import { DeleteRoleModal } from "@/modules/permissions/ui/DeleteRoleModal.tsx";
 import {

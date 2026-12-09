@@ -1,4 +1,4 @@
-import { PermissionLookupContext } from "@/modules/rbac/state/memory/PermissionLookupContext.ts";
+import { PermissionLookupContext } from "@/modules/permissions/state/memory/PermissionLookupContext.ts";
 import { permissionLookup } from "@/modules/permissions/services/permissions.ts";
 import type { ComponentChildren } from "preact";
 import { AuthProvider } from "@/modules/auth/state/memory/AuthProvider.tsx";

@@ -1,4 +1,4 @@
-import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
@@ -10,8 +10,8 @@ import {
   Plus,
   Settings,
 } from "@/core/ui/icons.tsx";
-import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
-import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
+import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import { ChatRow } from "@/modules/workspace/ui/sidebar/ChatRow.tsx";
 
 const projectActionClass =

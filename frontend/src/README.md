@@ -21,4 +21,4 @@ Open the URL Vite prints. It defaults to port 5174 and proxies `/api` and `/ws` 
 - [Workspace](modules/workspace/README.md) for the sidebar, search, and navigation.
 - [Chat](modules/chat/README.md) for the composer, transcript, and drawers.
 - [Frontend state guide](../../docs/03-platform/07-data-and-frontend-state.md#frontend-state-ownership) for how data loads and what survives a reload.
-- [Extensions](modules/extensions/README.md) for how applications contribute workspace UI.
+- [Applications](modules/applications/README.md) for installations and how applications contribute workspace UI.

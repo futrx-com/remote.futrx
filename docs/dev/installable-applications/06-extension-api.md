@@ -2,7 +2,7 @@
 
 The `remote` object is what an application's entry module receives. It is the public
 surface a extension author writes against, defined in
-[`frontend/src/modules/extensions/state/memory/extensionApi.ts`](../../../frontend/src/modules/extensions/state/memory/extensionApi.ts).
+[`frontend/src/modules/applications/state/memory/extensionApi.ts`](../../../frontend/src/modules/applications/state/memory/extensionApi.ts).
 
 Agent execution controls live in the host backend SDK as `Runtime.AgentTurns`,
 served through `rpc.ServeWithRuntime` with the manifest opt-in. A UI extension

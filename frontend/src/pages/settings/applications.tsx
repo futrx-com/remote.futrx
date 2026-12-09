@@ -1,4 +1,4 @@
-import { useSyncExtensions } from "@/modules/extensions/hooks/useExtensions.ts";
+import { useSyncExtensions } from "@/modules/applications/hooks/useExtensions.ts";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useGlobalApplications } from "@/modules/applications/hooks/useApplications.ts";
 import { ApplicationsSection } from "@/modules/applications/ui/ApplicationsSection.tsx";

@@ -8,7 +8,7 @@ import type {
   RuleState,
   RbacDefinition,
   RbacRoleRule,
-} from "@/modules/rbac/models/rbac.ts";
+} from "@/modules/permissions/models/rbac.ts";
 
 class PermissionBranchService {
   /**

@@ -1,6 +1,6 @@
 import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
 import type { UploadCompletedEvent } from "@/core/models/extensionEvents.ts";
-import { EXTENSION_EVENTS } from "@/modules/extensions/constants/extensions.ts";
+import { EXTENSION_EVENTS } from "@/modules/applications/constants/extensions.ts";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
 import { startChatUpload } from "@/modules/chat/services/uploadService.ts";

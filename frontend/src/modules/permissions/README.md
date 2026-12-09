@@ -1,14 +1,16 @@
 # permissions
 
-The admin screens for access control: roles, direct permission grants, and role bindings.
+Owns access control in the frontend. The administration screens manage roles, direct permission grants, and role bindings. Other screens read the signed-in user’s effective permissions. The server enforces access when an action is requested.
 
 ## State
 
 [`permissionAdministration.ts`](state/memory/permissionAdministration.ts) creates the administration store and coordinates refreshes of definitions, roles, direct assignments, and bindings. The server persists changes.
 
+[`PermissionLookupContext`](state/memory/PermissionLookupContext.ts) supplies the lookup adapter at app startup. Each [`useEffectivePermissions`](hooks/useEffectivePermissions.ts) consumer holds its own effective snapshot and refreshes it periodically, on window focus, or when permissions change.
+
 ## Interfaces
 
-[`usePermissionAdministration`](hooks/usePermissionAdministration.ts) exposes administrative commands and the loaded collections. The [HTTP contract](transport/http/permissions.contract.md) describes the requests. Other screens use the [RBAC module](../rbac/README.md) to read effective access.
+[`usePermissionAdministration`](hooks/usePermissionAdministration.ts) exposes administrative commands and the loaded collections. The [HTTP contract](transport/http/permissions.contract.md) describes the requests. Use [`useEffectivePermissions(projectId)`](hooks/useEffectivePermissions.ts) to decide which actions to show for a project, or omit the project for platform permissions. Missing results hide unavailable actions.
 
 [User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
 

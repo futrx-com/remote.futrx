@@ -7,7 +7,7 @@ import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceConte
 import { useCommandPalette } from "@/modules/workspace/hooks/useCommandPalette.ts";
 import { usePaletteSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { CommandPalette } from "@/modules/workspace/ui/search/CommandPalette.tsx";
-import { useActiveProjectExtensions } from "@/modules/extensions/hooks/useActiveProjectExtensions.ts";
+import { useActiveProjectExtensions } from "@/modules/applications/hooks/useActiveProjectExtensions.ts";
 import { SidebarContainer } from "@/modules/workspace/ui/SidebarContainer.tsx";
 import { WorkspaceProviders } from "@/core/providers/WorkspaceProviders.tsx";
 

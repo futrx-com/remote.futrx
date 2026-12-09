@@ -1,4 +1,4 @@
-import { PERMISSIONS_CHANGED_EVENT } from "@/modules/rbac/constants/rbac.ts";
+import { PERMISSIONS_CHANGED_EVENT } from "@/modules/permissions/constants/rbac.ts";
 import { PermissionAdministrationService } from "@/modules/permissions/state/memory/permissionAdministrationService.ts";
 import { createPermissionAdministrationStore } from "@/modules/permissions/state/memory/permissionAdministrationStore.ts";
 

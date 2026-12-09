@@ -20,8 +20,8 @@ import {
   CommandPalette,
   type CommandPaletteHandle,
 } from "@/modules/chat/ui/composer/CommandPalette.tsx";
-import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
-import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
+import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import { ComposerAgentControls } from "@/modules/chat/ui/composer/ComposerAgentControls.tsx";
 import { ComposerDropOverlay } from "@/modules/chat/ui/composer/ComposerDropOverlay.tsx";
 import { ComposerExecutionControls } from "@/modules/chat/ui/composer/ComposerExecutionControls.tsx";

@@ -1,4 +1,4 @@
-/** Structural shape of a permission scope; `core/` stays independent of `modules/rbac`. */
+/** Structural shape of a permission scope; `core/` stays independent of `modules/permissions`. */
 interface PermissionScopeRef {
   kind: string;
   id?: string;

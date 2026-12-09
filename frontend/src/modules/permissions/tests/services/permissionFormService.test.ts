@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { RbacDefinition, RbacRole } from "@/modules/rbac/models/rbac.ts";
+import type {
+  RbacDefinition,
+  RbacRole,
+} from "@/modules/permissions/models/rbac.ts";
 import { permissionFormService } from "@/modules/permissions/services/permissionFormService.ts";
 
 const definitions: RbacDefinition[] = [

@@ -148,8 +148,8 @@ flowchart TB
         FE_Packages["modules/applications/ui/ApplicationPackages.tsx"]
         FE_Hook["modules/applications/hooks/useApplications.ts"]
         FE_Api["modules/applications/transport/http/applicationsApi.ts<br/>modules/applications/transport/http/projectApplicationsApi.ts"]
-        FE_ExtHost["modules/extensions/state/memory/extensionHost.ts"]
-        FE_ExtBackend["modules/extensions/transport/http/extensionBackend.ts"]
+        FE_ExtHost["modules/applications/state/memory/extensionHost.ts"]
+        FE_ExtBackend["modules/applications/transport/http/extensionBackend.ts"]
     end
 
     subgraph HTTP["transport/http/handlers — routes, authorization, JSON"]
@@ -244,16 +244,16 @@ contract, so it depends on nothing but the standard library.
 
 ### How an extension reaches the browser
 
-The [extension host](../../../frontend/src/modules/extensions/state/memory/extensionHost.ts)
+The [extension host](../../../frontend/src/modules/applications/state/memory/extensionHost.ts)
 fetches the list of extensions available to the signed-in user, loads their
 CSS, and imports their entry modules. The
-[extension API](../../../frontend/src/modules/extensions/state/memory/extensionApi.ts)
+[extension API](../../../frontend/src/modules/applications/state/memory/extensionApi.ts)
 gives each module its `remote` object, which it uses to register contributions
 and call its application's backend.
 
-The [extension store](../../../frontend/src/modules/extensions/state/memory/extensionStore.ts)
+The [extension store](../../../frontend/src/modules/applications/state/memory/extensionStore.ts)
 keeps track of what each extension registered. When the chat header or another
-part of the app opens a [slot](../../../frontend/src/modules/extensions/ui/ExtensionSlot.tsx),
+part of the app opens a [slot](../../../frontend/src/modules/applications/ui/ExtensionSlot.tsx),
 it adds the matching buttons or other controls to the DOM.
 The [slot reference](05-slots.md) lists the available locations.
 Drawer contributions open alongside chat and remember their width.

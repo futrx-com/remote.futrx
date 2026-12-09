@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import type { RbacRole } from "@/modules/rbac/models/rbac.ts";
+import type { RbacRole } from "@/modules/permissions/models/rbac.ts";
 import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
 import { Loader } from "@/core/ui/icons.tsx";
 import { Modal } from "@/core/ui/Modal.tsx";

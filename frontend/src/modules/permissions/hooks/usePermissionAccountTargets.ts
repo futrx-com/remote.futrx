@@ -2,8 +2,8 @@ import { useEffect, useState } from "preact/hooks";
 import type {
   RbacAccountTarget,
   RbacScopeKind,
-} from "@/modules/rbac/models/rbac.ts";
-import { usePermissionLookup } from "@/modules/rbac/hooks/usePermissionLookup.ts";
+} from "@/modules/permissions/models/rbac.ts";
+import { usePermissionLookup } from "@/modules/permissions/hooks/usePermissionLookup.ts";
 
 export function usePermissionAccountTargets(
   kind: RbacScopeKind,

@@ -7,7 +7,7 @@ import { useExtractImageSyntax } from "@/modules/chat/hooks/useExtractImageSynta
 import { cloneElement } from "preact";
 import { memo } from "preact/compat";
 import { useMemo, useState } from "preact/hooks";
-import { useWorkspaceFileUrl } from "@/modules/extensions/hooks/useWorkspaceFileUrl.ts";
+import { useWorkspaceFileUrl } from "@/modules/applications/hooks/useWorkspaceFileUrl.ts";
 
 import { highlightCode } from "@/modules/chat/ui/markdown/highlight.tsx";
 import {

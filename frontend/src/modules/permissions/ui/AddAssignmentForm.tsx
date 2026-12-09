@@ -5,7 +5,7 @@ import type {
   RbacDefinition,
   RbacEffect,
   RbacScopeKind,
-} from "@/modules/rbac/models/rbac.ts";
+} from "@/modules/permissions/models/rbac.ts";
 import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
 import {
   INPUT_CLASS,

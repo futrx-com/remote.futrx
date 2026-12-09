@@ -5,8 +5,8 @@ import type {
 } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { useDismissKeyDown } from "@/core/hooks/useDismissKeyDown.ts";
 import { useDismissOnOutside } from "@/core/hooks/useDismissOnOutside.ts";
-import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
-import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
+import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import { ActiveFilterChips } from "@/modules/workspace/ui/search/ActiveFilterChips.tsx";
 import { FilterPanel } from "@/modules/workspace/ui/search/FilterPanel.tsx";
 import { Search, SlidersHorizontal, X } from "@/core/ui/icons.tsx";

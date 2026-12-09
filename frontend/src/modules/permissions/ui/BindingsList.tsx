@@ -5,7 +5,7 @@ import type {
   RbacBindingTarget,
   RbacDefinition,
   RbacRole,
-} from "@/modules/rbac/models/rbac.ts";
+} from "@/modules/permissions/models/rbac.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AddBindingForm } from "@/modules/permissions/ui/AddBindingForm.tsx";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";

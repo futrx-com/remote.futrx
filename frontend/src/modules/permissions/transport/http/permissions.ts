@@ -10,7 +10,7 @@ import type {
   RbacDefinition,
   RbacRole,
   RbacRoleInput,
-} from "@/modules/rbac/models/rbac.ts";
+} from "@/modules/permissions/models/rbac.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
 
 // Canonical administration contract: modules/permissions/transport/http/permissions.contract.md.

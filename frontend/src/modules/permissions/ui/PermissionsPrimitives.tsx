@@ -1,5 +1,8 @@
 import type { ComponentChildren } from "preact";
-import type { RbacEffect, RbacScope } from "@/modules/rbac/models/rbac.ts";
+import type {
+  RbacEffect,
+  RbacScope,
+} from "@/modules/permissions/models/rbac.ts";
 
 export function PermissionsRow({ children }: { children: ComponentChildren }) {
   return (

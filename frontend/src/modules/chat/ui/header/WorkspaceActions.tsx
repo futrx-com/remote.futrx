@@ -1,13 +1,13 @@
 import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.ts";
 import { useWorkspaceActionTooltip } from "@/core/hooks/useWorkspaceActionTooltip.ts";
-import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
 import type { ComponentChildren } from "preact";
 import { useId, useState } from "preact/hooks";
 import { useDismissKeyDown } from "@/core/hooks/useDismissKeyDown.ts";
 import { Clock, Monitor } from "@/core/ui/icons.tsx";
-import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
+import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
 
-import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import { DEFAULT_WORKSPACE_PATH } from "@/modules/workspace/constants/workspace.ts";
 
 // Two states only, and they never fight over the same property: Tailwind emits

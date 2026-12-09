@@ -6,7 +6,7 @@ import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
 
 import { API_ROUTES, isChatMediaOpenUrl } from "@/core/constants/routes.ts";
 
-import { useWorkspaceFileUrl } from "@/modules/extensions/hooks/useWorkspaceFileUrl.ts";
+import { useWorkspaceFileUrl } from "@/modules/applications/hooks/useWorkspaceFileUrl.ts";
 import { File as FileIcon } from "@/core/ui/icons.tsx";
 
 // Renders the file attachments that the chat composer tucked into a user

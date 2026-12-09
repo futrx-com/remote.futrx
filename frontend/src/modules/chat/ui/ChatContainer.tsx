@@ -18,7 +18,7 @@ import { useChatBrowserController } from "@/modules/chat/hooks/useChatBrowserCon
 import { useChatComposerController } from "@/modules/chat/hooks/useChatComposerController.ts";
 import { useChatDrawerController } from "@/modules/chat/hooks/useChatDrawerController.ts";
 
-import { useExtensionDrawers } from "@/modules/extensions/hooks/useExtensionDrawers.ts";
+import { useExtensionDrawers } from "@/modules/applications/hooks/useExtensionDrawers.ts";
 import { useChatFind } from "@/modules/chat/hooks/useChatFind.ts";
 import { useChatJumpRequest } from "@/modules/chat/hooks/useChatJumpRequest.ts";
 import { useChatPreferences } from "@/modules/chat/hooks/useChatPreferences.ts";

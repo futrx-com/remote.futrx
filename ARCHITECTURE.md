@@ -467,7 +467,7 @@ state through a shared interface. See
 
 **Application extensions.** The frontend declares named slots where
 installed applications can add UI. The
-[extensions module](frontend/src/modules/extensions/) loads their assets,
+[applications module](frontend/src/modules/applications/) loads their assets,
 registers contributions, and uses the installation scope to decide which
 contributions to show. Extension scripts render into the slots through
 the DOM independently of Preact. See the

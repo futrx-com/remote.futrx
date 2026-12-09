@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { WorkspaceProvider } from "@/modules/workspace/state/memory/WorkspaceContext.tsx";
-import { useExtensions } from "@/modules/extensions/hooks/useExtensions.ts";
+import { useExtensions } from "@/modules/applications/hooks/useExtensions.ts";
 import { WorkspaceSearchContext } from "@/modules/workspace/state/memory/WorkspaceSearchContext.ts";
 import { workspaceSearchSurfaces } from "@/modules/workspace/state/memory/workspaceSearch.ts";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";

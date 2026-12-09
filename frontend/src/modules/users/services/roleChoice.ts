@@ -1,4 +1,7 @@
-import type { RbacBinding, RbacRole } from "@/modules/rbac/models/rbac.ts";
+import type {
+  RbacBinding,
+  RbacRole,
+} from "@/modules/permissions/models/rbac.ts";
 import type { User, UserRole } from "@/modules/users/models/user.ts";
 import { MEMBER_ROLE_ID } from "@/modules/users/constants/user-roles.ts";
 

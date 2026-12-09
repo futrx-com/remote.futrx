@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "vitest";
 
-import type { RbacRole } from "@/modules/rbac/models/rbac.ts";
+import type { RbacRole } from "@/modules/permissions/models/rbac.ts";
 import type { User } from "@/modules/users/models/user.ts";
 import { appliesMemberRole } from "@/modules/users/services/roleChoice.ts";
 

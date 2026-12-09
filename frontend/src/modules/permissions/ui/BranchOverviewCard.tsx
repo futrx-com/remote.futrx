@@ -1,4 +1,4 @@
-import type { PermissionBranch } from "@/modules/rbac/models/rbac.ts";
+import type { PermissionBranch } from "@/modules/permissions/models/rbac.ts";
 
 export function BranchOverviewCard({
   branch,

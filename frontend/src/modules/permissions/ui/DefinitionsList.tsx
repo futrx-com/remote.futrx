@@ -1,4 +1,4 @@
-import type { RbacDefinition } from "@/modules/rbac/models/rbac.ts";
+import type { RbacDefinition } from "@/modules/permissions/models/rbac.ts";
 import { PERMISSIONS_EMPTY_COPY } from "@/modules/permissions/constants/permissions.ts";
 import {
   PermissionBadge,

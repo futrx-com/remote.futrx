@@ -1,4 +1,4 @@
-import { PermissionLookupService } from "@/modules/rbac/services/permissionLookupService.ts";
+import { PermissionLookupService } from "@/modules/permissions/services/permissionLookupService.ts";
 import {
   effectivePermissionsApi,
   permissionsApi,

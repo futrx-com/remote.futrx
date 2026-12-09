@@ -1,8 +1,8 @@
-import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
+import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
-import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
+import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
 import { useServerInfo } from "@/modules/server/hooks/useServerInfo.ts";
-import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
+import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
 import { Edit, Settings } from "@/core/ui/icons.tsx";
 import { ProjectActions } from "@/modules/projects/ui/project-containers/ProjectActions.tsx";
 import { ProjectNameSettings } from "@/modules/projects/ui/project-containers/ProjectNameSettings.tsx";

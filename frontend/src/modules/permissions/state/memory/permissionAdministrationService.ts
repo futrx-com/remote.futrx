@@ -4,7 +4,7 @@ import type {
   RbacBindingInput,
   RbacBindingTarget,
   RbacRoleInput,
-} from "@/modules/rbac/models/rbac.ts";
+} from "@/modules/permissions/models/rbac.ts";
 import type {
   PermissionAdministrationApi,
   PermissionAdministrationCommands,
