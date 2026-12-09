@@ -15,9 +15,10 @@ import (
 var dropTranscriptSearch string
 
 type SchemaUpgradeResult struct {
-	FromVersion int    `json:"fromVersion"`
-	ToVersion   int    `json:"toVersion"`
-	BackupPath  string `json:"backupPath,omitempty"`
+	FromVersion  int            `json:"fromVersion"`
+	ToVersion    int            `json:"toVersion"`
+	BackupPath   string         `json:"backupPath,omitempty"`
+	SpaceReclaim *ReclaimResult `json:"spaceReclaim,omitempty"`
 }
 
 // UpgradeSchema runs only in the offline migration command. The exclusive
@@ -36,6 +37,11 @@ func UpgradeSchema(ctx context.Context, root string) (result SchemaUpgradeResult
 		return result, err
 	}
 	defer func() { err = errors.Join(err, lock.Close()) }()
+	// Recover working space from a killed copy before the database needs to
+	// open its WAL or perform another upgrade. These paths belong to this migration.
+	if err = clearReclaimStage(path + ".reclaiming"); err != nil {
+		return result, err
+	}
 	db, err := openSchemaDatabase(path, false)
 	if err != nil {
 		return result, err
@@ -48,33 +54,36 @@ func UpgradeSchema(ctx context.Context, root string) (result SchemaUpgradeResult
 	if result.FromVersion == 0 {
 		return result, nil
 	}
-	if result.FromVersion == schemaVersion {
+	switch result.FromVersion {
+	case schemaVersion:
 		if err = upgradeSenderFields(ctx, db); err != nil {
 			return result, err
 		}
-		_, err = db.ExecContext(ctx, dropTranscriptSearch)
-		return result, err
-	}
-	if result.FromVersion != 1 {
+		if _, err = db.ExecContext(ctx, dropTranscriptSearch); err != nil {
+			return result, err
+		}
+	case 1:
+		result.BackupPath, err = backupSchemaDatabase(ctx, root, db)
+		if err != nil {
+			return result, err
+		}
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			return result, err
+		}
+		defer tx.Rollback()
+		if err = upgradeSchemaV1(ctx, tx); err != nil {
+			return result, fmt.Errorf("upgrade conversation schema (v1 retained; backup %s): %w", result.BackupPath, err)
+		}
+		if err = tx.Commit(); err != nil {
+			return result, err
+		}
+		result.ToVersion = schemaVersion
+	default:
 		return result, fmt.Errorf("unsupported conversation schema %d", result.FromVersion)
 	}
-	result.BackupPath, err = backupSchemaDatabase(ctx, root, db)
-	if err != nil {
-		return result, err
-	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return result, err
-	}
-	defer tx.Rollback()
-	if err = upgradeSchemaV1(ctx, tx); err != nil {
-		return result, fmt.Errorf("upgrade conversation schema (v1 retained; backup %s): %w", result.BackupPath, err)
-	}
-	if err = tx.Commit(); err != nil {
-		return result, err
-	}
-	result.ToVersion = schemaVersion
-	return result, nil
+	result.SpaceReclaim, err = reclaimSearchSpace(ctx, root, db, availableDiskBytes)
+	return result, err
 }
 
 // SchemaVersion is read-only and does not take the exclusive runtime lease.

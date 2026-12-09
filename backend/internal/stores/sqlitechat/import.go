@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS conversation_migration (
  status TEXT NOT NULL CHECK (status IN ('importing','complete')),
  source_manifest TEXT NOT NULL,
  started_at INTEGER NOT NULL,
- completed_at INTEGER
+ completed_at INTEGER,
+ search_space_reclaimed INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS conversation_imports (
  chat_id TEXT PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,

@@ -125,12 +125,29 @@ checkpoints are hashed before and after conversion and must match. The schema
 change is one transaction: interruption rolls it back, and rerunning retries
 against the retained v1 database. Later upgrades skip the completed conversion.
 
-On an existing v2 database, the offline `remote migrate-chats` command drops
-the old `transcript_search` virtual table and its SQLite shadow tables. It also
-clears the old search checkpoints. SQLite can reuse the freed pages for new
-events. The database file can stay the same size on disk. Reclaiming those
-bytes for the filesystem requires a separate compaction with sufficient free
-space, such as an offline `VACUUM`.
+On an existing v2 database, `remote migrate-chats` drops the old
+`transcript_search` virtual table and its shadow tables. Version 0.41.1
+leaves those pages available for new SQLite writes.
+
+A subsequent one-time migration returns unused pages to the filesystem. It
+also handles hosts that already ran 0.41.1. With chat writes paused, Remote
+builds a compact copy beside the original database using `VACUUM INTO`,
+checks its integrity and foreign keys, and atomically installs it. Large
+installations should allow time for both the copy and verification. Fresh
+installs and databases with a completion receipt skip this work.
+
+The preflight estimates working space from occupied pages plus 10% headroom.
+If space is insufficient, the update log reports the available and required
+bytes and the application upgrade continues. A later update retries, or an
+operator can free space and run the stopped-service `remote migrate-chats`
+procedure above. An interrupted copy is discarded on retry. A completion
+receipt in the installed database prevents another rebuild on later updates.
+
+The old JSONL import files and any `conversations.before-v2-*.sqlite` snapshots
+are separate recovery copies. Archive them off-host and verify the archive
+before retiring the local files. A legacy chat deleted since the import may
+exist only in that archive. Current harness session files are also used for
+native resume and handoff.
 
 Only the active branch's current harness/account mappings carry forward. An
 unfinished or uncertain delivery remains unsafe to resume. Historical attempt

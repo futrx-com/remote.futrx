@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -51,6 +52,12 @@ func runChatMigration(ctx context.Context, root string, out io.Writer) error {
 	})
 	if err != nil {
 		return err
+	}
+	if result.SchemaUpgrade != nil {
+		if r := result.SchemaUpgrade.SpaceReclaim; r != nil && r.Status == sqlitechat.ReclaimDeferred {
+			const gib = 1 << 30
+			log.Printf("Conversation compaction deferred for disk space. Preflight found %.2f GiB available and %.2f GiB estimated required. After freeing space, retry with Remote stopped using remote migrate-chats.", float64(r.AvailableBytes)/gib, float64(r.RequiredBytes)/gib)
+		}
 	}
 	return json.NewEncoder(out).Encode(result)
 }

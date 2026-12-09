@@ -34,7 +34,7 @@ func Run(ctx context.Context, root string, options Options) (result Result, err 
 	if err != nil {
 		return result, err
 	}
-	if upgrade.FromVersion != upgrade.ToVersion {
+	if upgrade.FromVersion != upgrade.ToVersion || upgrade.SpaceReclaim != nil {
 		result.SchemaUpgrade = &upgrade
 	}
 	if options.BatchEvents <= 0 {
