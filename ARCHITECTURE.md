@@ -378,8 +378,8 @@ flowchart LR
 
 ### Inside a module
 
-Modules use the same folder structure. The architecture tests in
-[`frontend/tests/architecture/`](frontend/tests/architecture/) check the
+Modules use the same folder structure. The architecture guardrails in
+[`frontend/guardrails/architecture/`](frontend/guardrails/architecture/) check the
 boundaries. `ui/` holds Preact views, and `hooks/` connects them to services
 and state. `services/` holds business logic. Backend requests live in
 `transport/`, while `state/` holds in-memory state and browser storage.

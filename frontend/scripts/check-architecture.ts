@@ -1,7 +1,7 @@
 // Reports layer-rule violations in one place:
 //   - import rules (which layer may import which) from ESLint, eslint.config.js
 //   - the rest (folders, .tsx-only ui/, use* hooks, stateless services, where
-//     browser storage and contexts live) from tests/architecture/layerRules.ts
+//     browser storage and contexts live) from guardrails/architecture/layerRules.ts
 //
 //   npm run check:architecture                      summary; fails on new violations
 //   npm run check:architecture -- --all             also list every remaining violation
@@ -19,7 +19,9 @@ import {
   compareWithBaseline,
   layoutProblems,
   readBaseline,
-} from "../tests/architecture/layerRules.ts";
+} from "../guardrails/architecture/layerRules.ts";
+import { checkModuleNames } from "../guardrails/architecture/moduleNames.ts";
+import { checkStoreArchitecture } from "../guardrails/architecture/storeArchitecture.ts";
 
 const args = process.argv.slice(2);
 const listAll = args.includes("--all");
@@ -256,7 +258,7 @@ if (listAll && suppressed > 0) {
   printByFile(known, "·");
 }
 console.log(
-  `\n${remaining.length} other known violation(s)${scope} still to fix (tests/architecture/architecture-baseline.json)`,
+  `\n${remaining.length} other known violation(s)${scope} still to fix (guardrails/architecture/architecture-baseline.json)`,
 );
 for (const [rule, count] of [...byRule].sort((a, b) => b[1] - a[1])) {
   console.log(`  ${String(count).padStart(4)}  ${rule}`);
@@ -279,6 +281,19 @@ if (listAll && remaining.length > 0) {
   console.log(
     color.dim("  Add --all to list them, --module <name> to narrow."),
   );
+}
+
+for (const check of [checkModuleNames, checkStoreArchitecture]) {
+  try {
+    await check();
+  } catch (error) {
+    failed = true;
+    console.log(
+      color.red(
+        `\n✗ ${error instanceof Error ? error.message : String(error)}`,
+      ),
+    );
+  }
 }
 
 const ok = !failed && process.exitCode !== 1;

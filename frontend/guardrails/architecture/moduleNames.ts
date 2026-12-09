@@ -4,13 +4,12 @@
 // noticed. Every module's extensionless path must stay unique ignoring case.
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 
 const SOURCE_ROOT = fileURLToPath(new URL("../../src", import.meta.url));
 const MODULE_EXTENSION = /\.(?:tsx?|jsx?|mts|mjs|cts|cjs)$/;
 
-test("no two source modules differ only in case", () => {
+export function checkModuleNames(): void {
   const byFoldedPath = new Map<string, string[]>();
   for (const entry of readdirSync(SOURCE_ROOT, {
     recursive: true,
@@ -34,4 +33,4 @@ test("no two source modules differ only in case", () => {
     [],
     `modules that differ only in case: ${JSON.stringify(clashes)}`,
   );
-});
+}

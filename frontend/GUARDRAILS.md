@@ -13,7 +13,7 @@
 
 The UI and hook import rules apply to type imports as well.
 
-The [checker](scripts/check-architecture.ts) combines [ESLint import rules](eslint.config.js) with [module layout and state checks](tests/architecture/layerRules.ts).
+The [checker](scripts/check-architecture.ts) combines [ESLint import rules](eslint.config.js) with [architecture guardrails](guardrails/architecture/) for module layout, state placement, store structure, and case-insensitive file names.
 
 ## Entry points and pages
 

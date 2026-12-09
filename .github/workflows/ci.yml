@@ -92,8 +92,10 @@ jobs:
         run: npm run format:check
       - name: Run frontend tests
         run: npm test
-      - name: Check layer rules with ESLint
+      - name: Lint frontend
         run: npm run lint
+      - name: Run frontend architecture guardrails
+        run: npm run check:architecture
       - name: Check unused frontend code with Knip
         run: npm run knip
       - name: Build frontend

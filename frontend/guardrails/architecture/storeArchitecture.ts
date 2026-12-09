@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
-import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
@@ -9,7 +8,7 @@ const SOURCE_ROOT = fileURLToPath(new URL("../../src/", import.meta.url));
 // Each module keeps its stores (`*Store.ts`) in its own `state/` folder.
 const STORES_DIRECTORY = SOURCE_ROOT;
 
-test("stores use Zustand directly and keep models and config in their layers", async () => {
+export async function checkStoreArchitecture(): Promise<void> {
   const files = (await typescriptSources(SOURCE_ROOT)).filter(
     (file) =>
       relative(SOURCE_ROOT, file).split(/[\\/]/).includes("state") &&
@@ -33,7 +32,7 @@ test("stores use Zustand directly and keep models and config in their layers", a
       `${relative(STORES_DIRECTORY, file)} must use Zustand createStore`,
     );
   }
-});
+}
 
 function assertStoreLayerBoundaries(file: string, source: string): void {
   const module = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
