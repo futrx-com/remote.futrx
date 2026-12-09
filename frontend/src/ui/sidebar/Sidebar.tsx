@@ -52,6 +52,7 @@ export function Sidebar({
   onOpenProjectContainers,
   onOpenSettings,
   updateTag,
+  appUpdates, onOpenApplications,
   onOpenUpdates,
   onSignOut,
 }: {
@@ -83,6 +84,8 @@ export function Sidebar({
   onOpenProjectContainers: (projectId: string) => void;
   onOpenSettings?: () => void;
   updateTag: string | null;
+  appUpdates?: number;
+  onOpenApplications?: () => void;
   onOpenUpdates: () => void;
   onSignOut: () => void;
 }) {
@@ -303,6 +306,9 @@ export function Sidebar({
           )}
         </div>
 
+        {account?.authenticated && !!appUpdates && onOpenApplications && (
+          <UpdateNotice tag={String(appUpdates)} applications collapsed={sidebarCollapsed} onOpen={onOpenApplications} />
+        )}
         {account?.authenticated && updateTag && (
           <UpdateNotice tag={updateTag} collapsed={sidebarCollapsed} onOpen={onOpenUpdates} />
         )}

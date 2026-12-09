@@ -2,6 +2,17 @@
 // a user installs with one click, globally or scoped to a project. Mirrors the
 // backend service/applications model.
 
+export interface MarketplaceListing {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  localVersion?: string;
+  available: boolean;
+  update: boolean;
+  installed: boolean;
+}
+
 export type AppScope = "global" | "project";
 
 export type AppInstanceStatus =

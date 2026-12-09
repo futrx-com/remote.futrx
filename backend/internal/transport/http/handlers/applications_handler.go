@@ -86,6 +86,33 @@ func (h *ApplicationsHandler) handleCollection(w http.ResponseWriter, r *http.Re
 
 func (h *ApplicationsHandler) handleResource(w http.ResponseWriter, r *http.Request) {
 	rest := strings.TrimPrefix(r.URL.Path, "/api/applications/")
+	if rest == "marketplace" || strings.HasPrefix(rest, "marketplace/") {
+		if !h.requireAdmin(w, r) {
+			return
+		}
+		if rest == "marketplace" && r.Method == http.MethodGet {
+			listings, err := h.apps.Marketplace(r.Context())
+			if err != nil {
+				sendAppError(w, err)
+				return
+			}
+			httptransport.SendJSON(w, http.StatusOK, listings)
+			return
+		}
+		parts := strings.Split(rest, "/")
+		if len(parts) == 3 && r.Method == http.MethodPost {
+			email, _ := callerEmailFromRequest(r, h.auth)
+			result, err := h.apps.ApplyMarketplace(r.Context(), parts[1], parts[2], email)
+			if err != nil {
+				sendAppError(w, err)
+				return
+			}
+			httptransport.SendJSON(w, http.StatusOK, result)
+			return
+		}
+		httptransport.SendErr(w, http.StatusMethodNotAllowed, "unsupported marketplace operation")
+		return
+	}
 	if rest == "installations" {
 		if !h.requireAdmin(w, r) {
 			return
