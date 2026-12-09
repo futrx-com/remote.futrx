@@ -1,6 +1,7 @@
 import { requestJson } from "./apiRequest.ts";
 import { API_ROUTES } from "../config/routes.ts";
 import type {
+  MarketplaceListing,
   AppCredentials,
   AppApplication,
   AppInstance,
@@ -14,6 +15,10 @@ import type {
 // Global (server-wide) application management. Catalog is shared by the
 // project-scoped UI too.
 export const applicationsApi = {
+  marketplace: () => requestJson<MarketplaceListing[]>("GET", API_ROUTES.applications.marketplace),
+  applyRelease: (id: string, version: string) => requestJson<AppPackage>("POST",
+    API_ROUTES.applications.marketplace + "/" + encodeURIComponent(id) + "/" + encodeURIComponent(version)),
+
   catalog: () =>
     requestJson<AppApplication[]>("GET", API_ROUTES.applications.catalog),
 

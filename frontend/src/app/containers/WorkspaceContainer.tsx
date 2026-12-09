@@ -1,3 +1,4 @@
+import { MarketplaceProvider } from "../../state/context/MarketplaceContext";
 import { useAuthContext } from "../../state/context/AuthContext";
 import { useSelfUpdate } from "../../state/hooks/server/useSelfUpdate";
 import { selfUpdateService } from "../../services/server/selfUpdateService";
@@ -17,6 +18,11 @@ import { SettingsContainer } from "./SettingsContainer";
 import { SidebarContainer } from "./SidebarContainer";
 
 export function WorkspaceContainer() {
+  const { auth } = useAuthContext();
+  return <MarketplaceProvider enabled={auth.authenticated && auth.isAdmin}><WorkspaceContent /></MarketplaceProvider>;
+}
+
+function WorkspaceContent() {
   const workspace = useWorkspaceContext();
   const { auth } = useAuthContext();
   const selfUpdate = useSelfUpdate(auth.authenticated && auth.isAdmin);

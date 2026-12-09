@@ -134,6 +134,7 @@ export const API_ROUTES = {
         .split("/")
         .map(encodeURIComponent)
         .join("/")}`,
+    marketplace: "/api/applications/marketplace",
     /** Uploaded application packages: the writable half of the catalog. */
     packages: "/api/applications/packages",
     package: (packageId: string, uninstallInstalled: boolean) =>
