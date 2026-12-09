@@ -1,12 +1,11 @@
+import { useChatFindSender } from "@/core/hooks/useChatFindSender.ts";
+import { useSearchExcerpt } from "@/core/hooks/useSearchExcerpt.ts";
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
+import type { ChatFindSenderRole } from "@/core/hooks/useChatFindSender.ts";
 import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";
-import {
-  chatFindSenderService,
-  type ChatFindSenderRole,
-} from "@/core/services/chatFindSenderService.ts";
-import { searchExcerptService } from "@/core/services/searchExcerptService.ts";
+
 import { HighlightedText } from "@/core/ui/HighlightedText.tsx";
 import { AlertCircle, Bot, MessageSquare, Terminal } from "@/core/ui/icons.tsx";
-import { formatMonthDayTime } from "@/core/services/dateTime.ts";
 
 const avatarClass: Record<ChatFindSenderRole, string> = {
   user: "bg-accent-blue/15 text-accent-blue",
@@ -44,6 +43,10 @@ export function MessageHitRow({
   onSelect: () => void;
   [attribute: `data-${string}`]: string | number;
 }) {
+  const { chatFindSenderService } = useChatFindSender();
+  const { searchExcerptService } = useSearchExcerpt();
+  const { formatMonthDayTime } = useTimeFormat();
+
   const sender = chatFindSenderService.describe(hit.kind);
   const Icon = avatarIcon[sender.role];
   const excerpt = searchExcerptService.focus(

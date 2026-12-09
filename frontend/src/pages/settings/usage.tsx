@@ -1,12 +1,15 @@
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import { useCallback, useState } from "preact/hooks";
 import { useUsageRebuild } from "@/modules/usage/hooks/useUsageRebuild.ts";
-import { plural } from "@/core/services/plural.ts";
+
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useUsageDashboard } from "@/modules/usage/hooks/useUsageDashboard.ts";
 import { UsageSettings } from "@/modules/usage/ui/UsageSettings.tsx";
 
 /** `/settings/usage` (administrators only) */
 export function UsageSettingsPage() {
+  const { plural } = useTextFormat();
+
   const rebuildUsage = useUsageRebuild();
   const { auth } = useAuthContext();
   const usageDashboard = useUsageDashboard(auth.isAdmin);

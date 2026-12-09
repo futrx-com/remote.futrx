@@ -1,13 +1,11 @@
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import type { ComponentChildren, ComponentType } from "preact";
 import type {
-  AccessRecord,
   ProjectContainerInfo,
   ProjectMeta,
-  SecretsRecord,
 } from "@/modules/projects/models/project.ts";
 import type { UsageSummary } from "@/modules/usage/models/usage.ts";
-import { formatRelativeTime } from "@/core/services/relativeTime.ts";
-import { plural } from "@/core/services/plural.ts";
+
 import { Settings } from "@/core/ui/icons.tsx";
 import { ContainerStateBadge } from "@/modules/projects/ui/project-containers/ProjectInfoSection.tsx";
 import { ProjectUsageLine } from "@/modules/projects/ui/project-containers/ProjectUsageLine.tsx";
@@ -43,20 +41,6 @@ export function ProjectSettingsPanel({
   );
 }
 
-export function secretsDescription(record: SecretsRecord): string {
-  if (record.loading && !record.data) return "Loading project secrets…";
-  if (record.error) return "Project secrets could not be loaded.";
-  const count = record.data?.length ?? 0;
-  return `${count} configured ${plural(count, "secret")}`;
-}
-
-export function accessDescription(record: AccessRecord): string {
-  if (record.loading && !record.data) return "Loading project members…";
-  if (record.error) return "Project members could not be loaded.";
-  const count = record.data?.length ?? 0;
-  return `${count} project ${plural(count, "member")}`;
-}
-
 export function ProjectHeader({
   project,
   info,
@@ -72,6 +56,8 @@ export function ProjectHeader({
   usageLoading: boolean;
   usageError: string | null;
 }) {
+  const { formatRelativeTime } = useTimeFormat();
+
   return (
     <section class="rounded-card border border-line bg-surface px-4 py-3 flex items-start gap-3">
       <div class="mt-0.5 grid h-8 w-8 flex-none place-items-center rounded-control bg-tint">

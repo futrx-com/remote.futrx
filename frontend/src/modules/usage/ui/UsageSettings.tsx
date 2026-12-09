@@ -1,8 +1,9 @@
+import { useUsageRangeFormat } from "@/modules/usage/hooks/useUsageRangeFormat.ts";
+import { useUsageFormat } from "@/core/hooks/useUsageFormat.ts";
 import { USAGE_RANGE_PRESETS } from "@/modules/usage/constants/usage.ts";
 import type { UsageGroupBy } from "@/modules/usage/models/usage.ts";
 import type { UsageDashboard } from "@/modules/usage/hooks/useUsageDashboard.ts";
-import { usageFormatService } from "@/core/services/usageFormatService.ts";
-import { usageRangeService } from "@/modules/usage/services/usageRangeService.ts";
+
 import { AlertCircle, Loader, RotateCcw } from "@/core/ui/icons.tsx";
 import { PlanQuotaSection } from "@/modules/usage/ui/PlanQuotaSection.tsx";
 import { UsageBarChart } from "@/modules/usage/ui/UsageBarChart.tsx";
@@ -32,6 +33,9 @@ export function UsageSettings({
   rebuilding: boolean;
   rebuildMessage: string | null;
 }) {
+  const { usageRangeService } = useUsageRangeFormat();
+  const { usageFormatService } = useUsageFormat();
+
   const { summary, range, groupBy, drillDown } = dashboard;
   const labels = usageRangeService.labels(range);
   const totals = summary?.totals;

@@ -1,5 +1,6 @@
+import { useBytes } from "@/core/hooks/useBytes.ts";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
-import { formatBytesShort } from "@/core/services/bytes.ts";
+
 import { AlertCircle, File as FileIcon, X } from "@/core/ui/icons.tsx";
 
 export function AttachmentChip({
@@ -9,6 +10,8 @@ export function AttachmentChip({
   attachment: Attachment;
   onRemove: () => void;
 }) {
+  const { formatBytesShort } = useBytes();
+
   const failed = !!attachment.error;
   const pending = !attachment.serverPath && !failed;
   const pct =

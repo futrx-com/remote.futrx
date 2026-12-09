@@ -1,5 +1,8 @@
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
+import { useBytes } from "@/core/hooks/useBytes.ts";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import { useState } from "preact/hooks";
-import { capitalize } from "@/core/services/capitalize.ts";
+
 import type {
   AgentContainerStatus,
   AuthBundleFileStatus,
@@ -16,12 +19,7 @@ import type {
 import type { ProjectContainerRecord } from "@/modules/projects/models/project.ts";
 import { AlertCircle } from "@/core/ui/icons.tsx";
 import { Loading } from "@/modules/projects/ui/project-containers/ProjectContainerPrimitives.tsx";
-import { formatBytes } from "@/core/services/bytes.ts";
-import {
-  formatIsoDateTime,
-  formatUnixDateTime,
-} from "@/core/services/dateTime.ts";
-import { formatUptime } from "@/core/services/duration.ts";
+
 import { Field, FieldGrid } from "@/core/ui/Field.tsx";
 import { Section } from "@/core/ui/Section.tsx";
 
@@ -34,6 +32,8 @@ export function ProjectInfoSection({
   record: ProjectContainerRecord;
   onRepairNetwork: () => Promise<void>;
 }) {
+  const { formatIsoDateTime } = useTimeFormat();
+
   if (record.error) {
     return (
       <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
@@ -125,6 +125,8 @@ export function ContainerStateBadge({ state }: { state: string }) {
 }
 
 function OSPanel({ os }: { os: OSInfo }) {
+  const { formatUptime } = useTimeFormat();
+
   return (
     <Section compact title="OS">
       <FieldGrid>
@@ -147,6 +149,8 @@ function OSPanel({ os }: { os: OSInfo }) {
 }
 
 function ResourcesPanel({ res }: { res: ResourceInfo }) {
+  const { formatBytes } = useBytes();
+
   return (
     <Section compact title="Resources">
       <FieldGrid>
@@ -186,6 +190,8 @@ function ResourcesPanel({ res }: { res: ResourceInfo }) {
 }
 
 function DisksPanel({ disks }: { disks: DiskUsage[] }) {
+  const { formatBytes } = useBytes();
+
   return (
     <Section compact title="Disk usage (inside container)">
       <div class="space-y-2">
@@ -236,6 +242,8 @@ function NetworkPanel({
   ifaces: NetworkInterface[];
   onRepair: () => Promise<void>;
 }) {
+  const { formatBytes } = useBytes();
+
   const [repairing, setRepairing] = useState(false);
   const [repairErr, setRepairErr] = useState<string | null>(null);
   const noIPv4 = !ifaces.some((network) =>
@@ -343,10 +351,12 @@ function LimitsPanel({ limits }: { limits: ContainerLimits }) {
 }
 
 function AgentPanel({ agent }: { agent: AgentContainerStatus }) {
+  const { capitalize } = useTextFormat();
+
   return (
     <Section
       compact
-      title={`${agent.label || providerLabel(agent.id)} provisioning`}
+      title={`${agent.label || providerLabel(capitalize, agent.id)} provisioning`}
     >
       <FieldGrid>
         <Field
@@ -402,7 +412,10 @@ function agentStatuses(info: ProjectContainerInfo): AgentContainerStatus[] {
   ];
 }
 
-function providerLabel(provider: string): string {
+function providerLabel(
+  capitalize: ReturnType<typeof useTextFormat>["capitalize"],
+  provider: string,
+): string {
   return (
     provider.split("-").filter(Boolean).map(capitalize).join(" ") || "Agent"
   );
@@ -433,6 +446,8 @@ function AuthBundlesPanel({ bundles }: { bundles: AuthBundleStatus[] }) {
 }
 
 function AuthFileRow({ file }: { file: AuthBundleFileStatus }) {
+  const { formatUnixDateTime } = useTimeFormat();
+
   const tone = file.containerNewer
     ? "text-accent-orange"
     : file.hostNewer

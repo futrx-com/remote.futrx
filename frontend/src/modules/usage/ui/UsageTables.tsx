@@ -1,13 +1,14 @@
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import { useUsageFormat } from "@/core/hooks/useUsageFormat.ts";
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import type { ComponentChildren } from "preact";
 import type {
   UsageGroup,
   UsageGroupBy,
   UsageRecord,
 } from "@/modules/usage/models/usage.ts";
-import { usageFormatService } from "@/core/services/usageFormatService.ts";
+
 import { ChevronRight, Loader, X } from "@/core/ui/icons.tsx";
-import { formatUtcDateTime } from "@/core/services/dateTime.ts";
-import { plural } from "@/core/services/plural.ts";
 
 const GROUP_HEADINGS: Record<UsageGroupBy, string> = {
   project: "Project",
@@ -27,6 +28,9 @@ export function UsageGroupTable({
   groupBy: UsageGroupBy;
   onDrillDown: (group: UsageGroup) => void;
 }) {
+  const { plural } = useTextFormat();
+  const { usageFormatService } = useUsageFormat();
+
   if (groups.length === 0) {
     return (
       <UsagePanel
@@ -109,6 +113,10 @@ export function UsageRecordsTable({
   onClose: () => void;
   onLoadMore: () => void;
 }) {
+  const { plural } = useTextFormat();
+  const { formatUtcDateTime } = useTimeFormat();
+  const { usageFormatService } = useUsageFormat();
+
   return (
     <UsagePanel
       title={`Runs in ${label}`}

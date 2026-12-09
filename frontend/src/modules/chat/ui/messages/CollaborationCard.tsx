@@ -1,11 +1,11 @@
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import type { AssistantMessagePart } from "@/modules/chat/models/chatMessage.ts";
 import { useState } from "preact/hooks";
 import { ChevronDown, ChevronRight, Loader } from "@/core/ui/icons.tsx";
 import { Markdown } from "@/modules/chat/ui/markdown/Markdown.tsx";
 import { CodeBlock } from "@/modules/chat/ui/tool-calls/CodeBlock.tsx";
 import { useTranscriptContent } from "@/modules/chat/hooks/useTranscriptContent.ts";
-import { formatElapsed } from "@/core/services/duration.ts";
-import { plural } from "@/core/services/plural.ts";
 
 type CollaborationPart = Extract<
   AssistantMessagePart,
@@ -170,6 +170,8 @@ function SubagentTools({
   failedToolCount: number;
   chatId?: string;
 }) {
+  const { plural } = useTextFormat();
+
   const [expanded, setExpanded] = useState(false);
   const toolNames = unique(tools.map((tool) => tool.name));
   return (
@@ -231,6 +233,8 @@ function SubagentToolDetails({
   index: number;
   chatId?: string;
 }) {
+  const { formatElapsed } = useTimeFormat();
+
   const [expanded, setExpanded] = useState(false);
   const response = useTranscriptContent({
     chatId,
@@ -242,7 +246,7 @@ function SubagentToolDetails({
     tool.input !== undefined ||
     tool.output !== undefined ||
     tool.outputRef !== undefined;
-  const timing = toolTiming(tool);
+  const timing = toolTiming(formatElapsed, tool);
   return (
     <li>
       <button
@@ -440,7 +444,10 @@ function formatToolInput(input: unknown): string {
   return JSON.stringify(input, null, 2) ?? String(input);
 }
 
-function toolTiming(tool: SubagentTool): { label: string; title?: string } {
+function toolTiming(
+  formatElapsed: ReturnType<typeof useTimeFormat>["formatElapsed"],
+  tool: SubagentTool,
+): { label: string; title?: string } {
   const timestamps = [
     tool.startedAt === undefined
       ? ""

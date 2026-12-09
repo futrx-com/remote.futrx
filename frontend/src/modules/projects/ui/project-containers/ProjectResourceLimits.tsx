@@ -1,3 +1,4 @@
+import { useBytes } from "@/core/hooks/useBytes.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { ContainerLimits } from "@/modules/projects/models/project.ts";
 import {
@@ -8,7 +9,6 @@ import {
   MemoryStick,
   RotateCcw,
 } from "@/core/ui/icons.tsx";
-import { formatBytes } from "@/core/services/bytes.ts";
 
 const sizePattern = /^[1-9][0-9]*(MiB|GiB|TiB)$/;
 
@@ -29,6 +29,8 @@ export function ProjectResourceLimits({
   serverMemoryLoading: boolean;
   onSave: (limits: ContainerLimits) => Promise<void>;
 }) {
+  const { formatBytes } = useBytes();
+
   const [cpu, setCPU] = useState("");
   const [memory, setMemory] = useState("");
   const [disk, setDisk] = useState("");

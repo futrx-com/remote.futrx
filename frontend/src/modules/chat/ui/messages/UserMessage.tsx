@@ -1,10 +1,8 @@
+import { useChatAttachment } from "@/modules/chat/hooks/useChatAttachment.ts";
+import { useBidi } from "@/modules/chat/hooks/useBidi.ts";
 import { useMemo } from "preact/hooks";
 import { RotateCcw } from "@/core/ui/icons.tsx";
-import { chatAttachmentService } from "@/modules/chat/services/chatAttachmentService.ts";
-import {
-  getTextAlignClass,
-  getTextDirection,
-} from "@/modules/chat/services/bidi.ts";
+
 import { AttachmentPreviews } from "@/modules/chat/ui/messages/AttachmentPreviews.tsx";
 
 export function UserMessage({
@@ -22,6 +20,9 @@ export function UserMessage({
   cwd?: string;
   onRewind?: (t: number, text: string) => void;
 }) {
+  const { chatAttachmentService } = useChatAttachment();
+  const { getTextDirection, getTextAlignClass } = useBidi();
+
   // Strip the composer-injected "Attached files:" list and render the
   // uploads as preview chips instead of leaking the raw paths into the
   // message bubble. Older messages (no chatId) keep their raw text.

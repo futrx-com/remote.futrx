@@ -1,7 +1,8 @@
+import { useShortcutRules } from "@/core/hooks/useShortcutRules.ts";
 import { useEffect, useRef } from "preact/hooks";
 import { CHAT_FIND_SKIP_ATTRIBUTE } from "@/modules/chat/constants/chat.ts";
 import type { ChatFind } from "@/modules/chat/hooks/useChatFind.ts";
-import { shortcutService } from "@/core/services/shortcutService.ts";
+
 import { ChatFindResults } from "@/modules/chat/ui/find/ChatFindResults.tsx";
 import { ArrowDown, ArrowUp, Search, X } from "@/core/ui/icons.tsx";
 
@@ -16,6 +17,8 @@ const stepButtonClass =
  * `CHAT_FIND_SKIP_ATTRIBUTE` keeps the bar out of its own results.
  */
 export function ChatFindBar({ find }: { find: ChatFind }) {
+  const { shortcutService } = useShortcutRules();
+
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {

@@ -1,9 +1,9 @@
+import { textFormatService } from "@/core/services/textFormatService.ts";
 import type { ChatUsageTotals } from "@/modules/chat/models/chatUsage.ts";
 import type {
   ApprovalPolicy,
   SandboxPolicy,
 } from "@/modules/chat/models/chat.ts";
-import { capitalize } from "@/core/services/capitalize.ts";
 
 /** Longest title a chat can be renamed to. Auto-titles stop well short of it. */
 export const CHAT_TITLE_MAX_LENGTH = 120;
@@ -77,7 +77,11 @@ export function providerDisplayLabel(provider?: string): string {
   };
   return (
     knownLabels[provider] ??
-    provider.split("-").filter(Boolean).map(capitalize).join(" ")
+    provider
+      .split("-")
+      .filter(Boolean)
+      .map(textFormatService.capitalize)
+      .join(" ")
   );
 }
 

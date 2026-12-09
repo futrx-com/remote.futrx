@@ -1,6 +1,7 @@
+import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.ts";
 import type { AssistantMessageBlock } from "@/modules/chat/models/chatMessage.ts";
 import { AssistantPartList } from "@/modules/chat/ui/messages/AssistantPartList.tsx";
-import { hasVisibleAssistantContent } from "@/modules/chat/services/turnVisibility.ts";
+
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
 
 export function AssistantMessage({
@@ -22,6 +23,8 @@ export function AssistantMessage({
   onRespondInteraction?: ChatInteractionResponder;
   streamingPresentation: "blocks" | "tokens";
 }) {
+  const { hasVisibleAssistantContent } = useTurnVisibility();
+
   if (!hasVisibleAssistantContent(block)) return null;
   return (
     <div class="codex-assistant-block min-w-0 space-y-2 max-w-full">

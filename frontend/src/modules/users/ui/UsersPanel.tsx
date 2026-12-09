@@ -1,3 +1,5 @@
+import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
+import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
 import { useState } from "preact/hooks";
 import type { RbacBinding, RbacRole } from "@/modules/rbac/models/rbac.ts";
 import type { User, UserRole } from "@/modules/users/models/user.ts";
@@ -5,11 +7,7 @@ import { DEFAULT_USER_ROLE } from "@/modules/users/constants/user-roles.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AlertCircle, Check, Loader, X } from "@/core/ui/icons.tsx";
 import { RoleSelect } from "@/modules/users/ui/RoleSelect.tsx";
-import {
-  appliesMemberRole,
-  boundCustomRoles,
-  type RoleChoice,
-} from "@/modules/users/services/roleChoice.ts";
+
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 
 interface UsersPanelProps {
@@ -214,6 +212,8 @@ function UserList({
   onBindRole: (email: string, roleId: string) => Promise<void>;
   onUnbindRole: (email: string, roleId: string) => Promise<void>;
 }) {
+  const { boundCustomRoles } = useRoleChoice();
+
   if (loading) {
     return (
       <div class="rounded-md border border-line bg-tint px-3 py-4 text-center text-[12.5px] text-ink-300">
@@ -266,6 +266,8 @@ function UserRow({
   onBindRole: (roleId: string) => Promise<void>;
   onUnbindRole: (roleId: string) => Promise<void>;
 }) {
+  const { appliesMemberRole } = useRoleChoice();
+
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 

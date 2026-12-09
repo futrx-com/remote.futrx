@@ -1,6 +1,6 @@
+import { useBlockParser } from "@/modules/chat/hooks/useBlockParser.ts";
 import { useMemo, useRef } from "preact/hooks";
 import { MarkdownBlocks } from "@/modules/chat/ui/markdown/Markdown.tsx";
-import { parseStreamingMarkdown } from "@/modules/chat/services/blockParser.ts";
 
 interface BlockStreamingTextProps {
   text: string;
@@ -15,6 +15,8 @@ export function BlockStreamingText({
   chatId,
   cwd,
 }: BlockStreamingTextProps) {
+  const { parseStreamingMarkdown } = useBlockParser();
+
   const blocks = useMemo(
     () => parseStreamingMarkdown(text, !streaming),
     [text, streaming],

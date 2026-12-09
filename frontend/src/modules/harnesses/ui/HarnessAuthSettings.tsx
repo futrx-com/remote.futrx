@@ -1,10 +1,11 @@
+import { useHarnessAuthRegistry } from "@/core/hooks/useHarnessAuthRegistry.ts";
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   AgentAuthAccountsSnapshot,
   AgentAuthProvider,
 } from "@/core/models/auth.ts";
-import { harnessAuthRegistryService } from "@/core/services/harnessAuthRegistryService.ts";
+
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import {
@@ -55,6 +56,8 @@ export function HarnessAuthSettingsList({
 }
 
 function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
+  const { harnessAuthRegistryService } = useHarnessAuthRegistry();
+
   const { agentAuth } = useAuthContext();
   const [code, setCode] = useState("");
   const [apiKey, setAPIKey] = useState("");

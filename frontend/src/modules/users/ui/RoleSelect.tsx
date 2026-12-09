@@ -1,14 +1,11 @@
+import { useRoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
+import type { RoleChoice } from "@/modules/users/hooks/useRoleChoice.ts";
 import type { RbacRole } from "@/modules/rbac/models/rbac.ts";
 import {
   ADMIN_ROLE_ID,
   MEMBER_ROLE_ID,
   USER_ROLES,
 } from "@/modules/users/constants/user-roles.ts";
-import {
-  decodeRoleChoice,
-  encodeRoleChoice,
-  type RoleChoice,
-} from "@/modules/users/services/roleChoice.ts";
 
 // Lists every base role and every custom role known to the system.
 export function RoleSelect({
@@ -30,6 +27,8 @@ export function RoleSelect({
   class: string;
   onSelect: (choice: RoleChoice) => void;
 }) {
+  const { encodeRoleChoice, decodeRoleChoice } = useRoleChoice();
+
   const hasMemberRole = customRoles.some((role) => role.id === MEMBER_ROLE_ID);
   const selectableRoles = customRoles.filter(
     (role) => role.id !== ADMIN_ROLE_ID && role.id !== MEMBER_ROLE_ID,

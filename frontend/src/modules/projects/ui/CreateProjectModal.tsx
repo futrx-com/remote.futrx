@@ -1,7 +1,8 @@
+import { useCreateProjectForm } from "@/modules/projects/hooks/useCreateProjectForm.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { PROJECT_MAX_SLUG_LEN } from "@/modules/projects/constants/project.ts";
-import { createProjectForm } from "@/modules/projects/services/createProjectForm.ts";
+
 import { Loader } from "@/core/ui/icons.tsx";
 import { Modal } from "@/core/ui/Modal.tsx";
 
@@ -18,6 +19,8 @@ export function CreateProjectModal({
   onClose: () => void;
   onCreate: (name: string) => Promise<unknown>;
 }) {
+  const { createProjectForm } = useCreateProjectForm();
+
   const [name, setName] = useState("");
   const [touched, setTouched] = useState(false);
   const [creating, setCreating] = useState(false);

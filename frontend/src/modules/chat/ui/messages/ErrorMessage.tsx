@@ -1,7 +1,9 @@
+import { useLimitResetText } from "@/modules/chat/hooks/useLimitResetText.ts";
 import { AlertCircle } from "@/core/ui/icons.tsx";
-import { limitResetText } from "@/modules/chat/services/limitResetText.ts";
 
 export function ErrorMessage({ message, t }: { message: string; t?: number }) {
+  const { limitResetText } = useLimitResetText();
+
   const nowMs = Date.now();
   // A usage-limit error names its reset in the container's UTC; show the viewer's time.
   const text = limitResetText.localize(message, { sentMs: t || nowMs, nowMs });

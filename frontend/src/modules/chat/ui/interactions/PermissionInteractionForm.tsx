@@ -1,15 +1,17 @@
+import { useIsRecord } from "@/core/hooks/useIsRecord.ts";
 import {
   DecisionButton,
   RequestDetails,
 } from "@/modules/chat/ui/interactions/InteractionControls.tsx";
 import type { InteractionFormProps } from "@/modules/chat/models/interactions.ts";
-import { isRecord } from "@/core/services/isRecord.ts";
 
 export function PermissionInteractionForm({
   input,
   disabled,
   onSubmit,
 }: InteractionFormProps) {
+  const { isRecord } = useIsRecord();
+
   const permissions = isRecord(input.permissions) ? input.permissions : {};
   return (
     <div class="space-y-3">

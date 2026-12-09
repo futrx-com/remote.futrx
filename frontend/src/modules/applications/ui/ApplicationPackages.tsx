@@ -1,3 +1,5 @@
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import { useRef, useState } from "preact/hooks";
 import type {
   AppPackage,
@@ -5,21 +7,9 @@ import type {
   AppScope,
 } from "@/modules/applications/models/application.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
-import {
-  describeInstalls,
-  describeOutcome,
-  describeRemovedInstall,
-  packageCountLabel,
-  packageRemovalConfirmLabel,
-  packageRemovalReach,
-  packageRemovalSummary,
-  packageScopes,
-  packageSummary,
-  whereToInstall,
-} from "@/modules/applications/services/applicationPresentation.ts";
+
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { AlertCircle, Boxes, Loader, Trash, Upload } from "@/core/ui/icons.tsx";
-import { plural } from "@/core/services/plural.ts";
 
 /**
  * Uploading an application to this server's catalog.
@@ -46,6 +36,12 @@ export function ApplicationPackages({
 }: {
   controller: ApplicationsController;
 }) {
+  const {
+    packageRemovalSummary,
+    packageRemovalConfirmLabel,
+    packageCountLabel,
+  } = useApplicationPresentation();
+
   const confirm = useConfirm();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -228,6 +224,9 @@ function RemovalConsequences({
   installs: AppPackageInstall[];
   scope: AppScope;
 }) {
+  const { packageRemovalReach, describeRemovedInstall } =
+    useApplicationPresentation();
+
   return (
     <>
       It disappears from the catalog for {packageRemovalReach(scope)} and can no
@@ -258,6 +257,9 @@ function RemovalConsequences({
  * copy it failed on — matters more than a bare "uploaded".
  */
 function UploadReceipt({ pkg, scope }: { pkg: AppPackage; scope: AppScope }) {
+  const { whereToInstall, describeOutcome } = useApplicationPresentation();
+  const { plural } = useTextFormat();
+
   const upgraded = pkg.upgraded ?? [];
   const failed = upgraded.filter((outcome) => outcome.error);
   // Count what actually landed, not what was attempted: a receipt that claims
@@ -298,6 +300,9 @@ function PackageRow({
   scope: AppScope;
   onRemove: () => void;
 }) {
+  const { packageScopes, describeInstalls, packageSummary } =
+    useApplicationPresentation();
+
   return (
     <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 flex items-start gap-2.5">
       <Boxes class="w-4 h-4 mt-0.5 flex-none text-ink-300" />

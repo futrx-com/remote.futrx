@@ -1,4 +1,5 @@
-import { capitalize } from "@/core/services/capitalize.ts";
+import { textFormatService } from "@/core/services/textFormatService.ts";
+
 import type { HarnessCapabilitiesCatalog } from "@/core/models/harnessCapabilities.ts";
 import type {
   CapabilityPreferenceCorrection,
@@ -123,7 +124,7 @@ class AgentCapabilityState {
   }
 
   private providerLabel(provider: string): string {
-    return provider ? capitalize(provider) : "Agent";
+    return provider ? textFormatService.capitalize(provider) : "Agent";
   }
 
   private modelSubtitle(model: {

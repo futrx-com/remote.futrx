@@ -1,9 +1,10 @@
+import { useDiff } from "@/modules/chat/hooks/useDiff.ts";
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.ts";
 import { useEffect, useMemo, useRef } from "preact/hooks";
-import { diffService } from "@/modules/chat/services/diffService.ts";
+
 import { Edit as EditIcon } from "@/core/ui/icons.tsx";
 import type { ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
 import { ToolShell } from "@/modules/chat/ui/tool-calls/ToolShell.tsx";
-import { shortPath } from "@/modules/chat/services/toolCallUtils.ts";
 
 export function EditCall({
   input,
@@ -15,6 +16,9 @@ export function EditCall({
   onOpen,
   loadingResponse,
 }: Omit<ToolCallProps, "name">) {
+  const { diffService } = useDiff();
+  const { shortPath } = useToolCall();
+
   const path = (input?.file_path as string) ?? "";
   const oldStr = (input?.old_string as string) ?? "";
   const newStr = (input?.new_string as string) ?? "";

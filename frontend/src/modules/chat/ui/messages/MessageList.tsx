@@ -1,3 +1,5 @@
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.ts";
 import {
   INITIAL_VISIBLE_BLOCKS,
   LOAD_MORE_BLOCKS,
@@ -17,9 +19,8 @@ import { MessageBlock } from "@/modules/chat/ui/messages/MessageBlock.tsx";
 import { MessageSkeleton } from "@/modules/chat/ui/messages/MessageSkeleton.tsx";
 import { ThreadEmptyState } from "@/modules/chat/ui/messages/ThreadEmptyState.tsx";
 import { TurnActivity } from "@/modules/chat/ui/messages/TurnActivity.tsx";
-import { showTurnActivity } from "@/modules/chat/services/turnVisibility.ts";
+
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
-import { plural } from "@/core/services/plural.ts";
 
 export function MessageList({
   status,
@@ -72,6 +73,9 @@ export function MessageList({
   /** Keep the block containing this event time rendered, for find's jumps. */
   revealT?: number | null;
 }) {
+  const { plural } = useTextFormat();
+  const { showTurnActivity } = useTurnVisibility();
+
   const [visibleBlockCount, setVisibleBlockCount] = useState(
     INITIAL_VISIBLE_BLOCKS,
   );

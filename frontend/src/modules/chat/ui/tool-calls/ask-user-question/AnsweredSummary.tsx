@@ -1,7 +1,9 @@
+import { useAnsweredText } from "@/modules/chat/hooks/useAnsweredText.ts";
 import { Check } from "@/core/ui/icons.tsx";
-import { answeredText } from "@/modules/chat/services/answeredText.ts";
 
 export function AnsweredSummary({ answered }: { answered: string }) {
+  const { answeredText } = useAnsweredText();
+
   const pairs = answeredText.parse(answered);
   return (
     <div class="my-2 rounded-lg border border-line bg-tint p-3 text-sm">

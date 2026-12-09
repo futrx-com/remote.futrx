@@ -1,9 +1,11 @@
+import { useFile } from "@/core/hooks/useFile.ts";
+import { useWorkspaceLink } from "@/modules/chat/hooks/useWorkspaceLink.ts";
 import type { ComponentChildren } from "preact";
 import type { MediaKind } from "@/core/models/workspaceFiles.ts";
 import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
-import { fileService } from "@/core/services/fileService.ts";
+
 import { API_ROUTES, isChatMediaOpenUrl } from "@/core/constants/routes.ts";
-import { internalPathOpenUrl } from "@/modules/chat/services/workspaceLinkService.ts";
+
 import { useWorkspaceFileUrl } from "@/modules/extensions/hooks/useWorkspaceFileUrl.ts";
 import { File as FileIcon } from "@/core/ui/icons.tsx";
 
@@ -47,6 +49,8 @@ function AttachmentPreview({
   chatId?: string;
   cwd?: string;
 }) {
+  const { fileService } = useFile();
+
   const name = path.split("/").pop() || path;
   const mediaKind = chatId ? fileService.viewableMediaKind(name) : null;
   if (mediaKind === "image" && chatId) {
@@ -113,6 +117,8 @@ function AttachmentFile({
   cwd?: string;
   mediaKind: MediaKind | null;
 }) {
+  const { internalPathOpenUrl } = useWorkspaceLink();
+
   // Picks the installed file opener or the chat download URL for workspace
   // paths; otherwise shows the bare path as a label.
   const openFileUrl = useWorkspaceFileUrl();

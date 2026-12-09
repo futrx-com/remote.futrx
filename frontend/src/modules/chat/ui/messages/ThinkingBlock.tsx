@@ -1,9 +1,6 @@
+import { useBidi } from "@/modules/chat/hooks/useBidi.ts";
 import { useState } from "preact/hooks";
 import { ChevronRight, Loader } from "@/core/ui/icons.tsx";
-import {
-  getTextAlignClass,
-  getTextDirection,
-} from "@/modules/chat/services/bidi.ts";
 
 export function ThinkingBlock({
   text,
@@ -12,6 +9,8 @@ export function ThinkingBlock({
   text: string;
   active: boolean;
 }) {
+  const { getTextDirection, getTextAlignClass } = useBidi();
+
   const [open, setOpen] = useState(false);
   const dir = getTextDirection(text);
   const align = getTextAlignClass(text);

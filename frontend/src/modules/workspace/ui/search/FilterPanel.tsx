@@ -1,3 +1,4 @@
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { FacetView, SortId } from "@/modules/workspace/models/search.ts";
 import type { FilterControl } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
@@ -6,7 +7,6 @@ import { DateRangeControl } from "@/modules/workspace/ui/search/DateRangeControl
 import { FilterSection } from "@/modules/workspace/ui/search/FilterSection.tsx";
 import { MultiSelectList } from "@/modules/workspace/ui/search/MultiSelectList.tsx";
 import { X } from "@/core/ui/icons.tsx";
-import { plural } from "@/core/services/plural.ts";
 
 /** One facet rendered as a collapsible checkbox list. */
 function FacetFilterSection({
@@ -58,6 +58,8 @@ export function FilterPanelBody({
   resultCount: number;
   onClose: () => void;
 }) {
+  const { plural } = useTextFormat();
+
   // Keyed by section: every facet id, plus "date" and "advanced" for the two
   // sections that aren't facets. Facet ids never collide with those two.
   const [expanded, setExpanded] = useState<Record<string, boolean>>({

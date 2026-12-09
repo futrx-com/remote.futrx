@@ -1,3 +1,4 @@
+import { textFormatService } from "@/core/services/textFormatService.ts";
 // Facet meaning, matching, counts, and the options each search surface offers.
 // The registry keeps a facet's metadata and value rules together so matching
 // and presentation cannot disagree about what a facet means.
@@ -6,7 +7,7 @@ import {
   modelShortLabel,
   providerDisplayLabel,
 } from "@/modules/chat/constants/chat.ts";
-import { capitalize } from "@/core/services/capitalize.ts";
+
 import { FACET_IDS } from "@/core/constants/conversationSearch.ts";
 import {
   STATUS_RUNNING,
@@ -89,7 +90,9 @@ const FACETS: Record<FacetId, FacetDefinition> = {
     emptyHint: "No modes recorded",
     valuesOf: (doc) => [doc.chat.mode || UNSET_FACET_VALUE],
     labelFor: (value) =>
-      value === UNSET_FACET_VALUE ? "Unset" : capitalize(value),
+      value === UNSET_FACET_VALUE
+        ? "Unset"
+        : textFormatService.capitalize(value),
   },
   status: {
     label: "Status",
@@ -109,7 +112,9 @@ const FACETS: Record<FacetId, FacetDefinition> = {
     emptyHint: "No effort levels recorded",
     valuesOf: (doc) => [doc.chat.reasoningEffort || UNSET_FACET_VALUE],
     labelFor: (value) =>
-      value === UNSET_FACET_VALUE ? "Auto" : capitalize(value),
+      value === UNSET_FACET_VALUE
+        ? "Auto"
+        : textFormatService.capitalize(value),
   },
   tier: {
     label: "Service tier",
@@ -117,7 +122,9 @@ const FACETS: Record<FacetId, FacetDefinition> = {
     emptyHint: "No service tiers recorded",
     valuesOf: (doc) => [doc.chat.serviceTier || UNSET_FACET_VALUE],
     labelFor: (value) =>
-      value === UNSET_FACET_VALUE ? "Auto" : capitalize(value),
+      value === UNSET_FACET_VALUE
+        ? "Auto"
+        : textFormatService.capitalize(value),
   },
   skill: {
     label: "Skills",

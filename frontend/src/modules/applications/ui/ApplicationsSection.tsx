@@ -1,3 +1,4 @@
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
 import { useMemo } from "preact/hooks";
 import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
@@ -6,13 +7,14 @@ import { AlertCircle } from "@/core/ui/icons.tsx";
 import { ApplicationPackages } from "@/modules/applications/ui/ApplicationPackages.tsx";
 import { CatalogGrid } from "@/modules/applications/ui/ApplicationCatalog.tsx";
 import { InstalledList } from "@/modules/applications/ui/InstalledApplications.tsx";
-import { catalogInstallationState } from "@/modules/applications/services/applicationPresentation.ts";
 
 export function ApplicationsSection({
   controller,
 }: {
   controller: ApplicationsController;
 }) {
+  const { catalogInstallationState } = useApplicationPresentation();
+
   const { scope, catalog, instances } = controller;
 
   // Only applications that support this scope are installable here.

@@ -1,3 +1,4 @@
+import { useWorkspaceSidebar } from "@/modules/workspace/hooks/useWorkspaceSidebar.ts";
 import { useCallback, useMemo } from "preact/hooks";
 import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation.ts";
 import { useMessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
@@ -8,10 +9,12 @@ import { useSidebarState } from "@/modules/workspace/hooks/useSidebarState.ts";
 import { useOpenCommandPalette } from "@/modules/workspace/hooks/useCommandPalette.ts";
 import { useSidebarSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { useWorkspaceCommands } from "@/modules/workspace/hooks/useWorkspaceCommands.ts";
-import { workspaceSidebarService } from "@/modules/workspace/services/workspaceSidebarService.ts";
+
 import { useAccountSignOut } from "@/modules/auth/hooks/useAccountSignOut.ts";
 
 export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
+  const { workspaceSidebarService } = useWorkspaceSidebar();
+
   const { auth } = useAuthContext();
   const workspace = useWorkspaceContext();
   const sidebar = useSidebarState(

@@ -1,13 +1,14 @@
+import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.ts";
+import { useWorkspaceActionTooltip } from "@/core/hooks/useWorkspaceActionTooltip.ts";
 import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
 import type { ComponentChildren } from "preact";
 import { useId, useState } from "preact/hooks";
 import { useDismissKeyDown } from "@/core/hooks/useDismissKeyDown.ts";
 import { Clock, Monitor } from "@/core/ui/icons.tsx";
 import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
-import { workspaceActionTooltipClass } from "@/core/services/workspaceActionTooltip.ts";
+
 import { EXTENSION_SLOTS } from "@/modules/extensions/constants/extensions.ts";
 import { DEFAULT_WORKSPACE_PATH } from "@/modules/workspace/constants/workspace.ts";
-import { extensionDrawerState } from "@/modules/chat/services/extensionDrawerState.ts";
 
 // Two states only, and they never fight over the same property: Tailwind emits
 // utilities in file order, so an "expanded" colour appended after a base colour
@@ -53,6 +54,8 @@ export function WorkspaceActions({
   showHistory: boolean;
   orientation: "horizontal" | "vertical";
 }) {
+  const { extensionDrawerState } = useExtensionDrawerState();
+
   const permissions = useEffectivePermissions(projectId);
   const permissionPrefix = projectId ? "workspace." : "workspace.host";
   const workspacePath = cwd && cwd !== "~" ? cwd : DEFAULT_WORKSPACE_PATH;
@@ -143,6 +146,8 @@ function WorkspaceAction({
   action?: string;
   tooltipPlacement: "below" | "left";
 }) {
+  const { workspaceActionTooltipClass } = useWorkspaceActionTooltip();
+
   const tooltipId = useId();
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);

@@ -1,11 +1,10 @@
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import type {
   SelfUpdateProgress,
   SelfUpdateRun,
 } from "@/modules/server/models/selfUpdate.ts";
 import { AlertCircle, Loader, RotateCcw } from "@/core/ui/icons.tsx";
-import { formatUpdateTime } from "@/core/services/dateTime.ts";
-import { formatUpdateRelativeTime } from "@/core/services/relativeTime.ts";
-import { plural } from "@/core/services/plural.ts";
 
 export function UpdateRunCard({
   run,
@@ -18,6 +17,9 @@ export function UpdateRunCard({
   applying?: boolean;
   onRetry?: (target: string) => Promise<void> | void;
 }) {
+  const { formatUpdateTime, formatUpdateRelativeTime } = useTimeFormat();
+  const { plural } = useTextFormat();
+
   const setupFailures = run.progress?.setupFailures ?? [];
 
   return (
@@ -115,6 +117,8 @@ export function UpdateRunCard({
 }
 
 function UpdateProgress({ progress }: { progress: SelfUpdateProgress }) {
+  const { formatUpdateRelativeTime } = useTimeFormat();
+
   const completed = Math.min(progress.completed ?? 0, progress.total ?? 0);
 
   return (

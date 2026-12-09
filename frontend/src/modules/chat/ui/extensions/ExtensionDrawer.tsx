@@ -1,3 +1,4 @@
+import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.ts";
 // Hosts one drawer an application registered with `remote.ui.registerDrawer`.
 // The pane, its header and its resize handle belong to the SPA; the application
 // only draws into the body, with DOM APIs, as it does in a slot.
@@ -11,7 +12,7 @@ import type {
 } from "@/modules/extensions/models/extension.ts";
 import { EXTENSION_DRAWER_WIDTH } from "@/modules/extensions/constants/extensions.ts";
 import { useExtensionDrawerWidth } from "@/modules/chat/hooks/useDrawerWidth.ts";
-import { extensionDrawerState } from "@/modules/chat/services/extensionDrawerState.ts";
+
 import { Loader } from "@/core/ui/icons.tsx";
 import { ExtensionDrawerResizeHandle } from "@/modules/chat/ui/extensions/ExtensionDrawerResizeHandle.tsx";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";
@@ -27,6 +28,8 @@ export function ExtensionDrawer({
   open: boolean;
   onClose: () => void;
 }) {
+  const { extensionDrawerState } = useExtensionDrawerState();
+
   const { chatId, projectId, cwd } = target;
   // Keep the body mounted for this chat once it has been opened, so whatever
   // the application is running in it survives closing and reopening the pane.

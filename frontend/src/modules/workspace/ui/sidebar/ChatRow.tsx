@@ -1,8 +1,9 @@
+import { useShortcutRules } from "@/core/hooks/useShortcutRules.ts";
+import { useRelativeTimeFormat } from "@/modules/workspace/hooks/useRelativeTimeFormat.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/constants/chat.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
-import { relativeTimeService } from "@/modules/workspace/services/relativeTimeService.ts";
-import { shortcutService } from "@/core/services/shortcutService.ts";
+
 import {
   Edit,
   Eye,
@@ -34,6 +35,9 @@ export function ChatRow({
   onFork: (event: Event) => void;
   onRename: (title: string) => void;
 }) {
+  const { shortcutService } = useShortcutRules();
+  const { relativeTimeService } = useRelativeTimeFormat();
+
   const rawUnread = (chat.lastMessageAt || 0) > (chat.lastReadAt || 0);
   const unread = !active && !chat.running && rawUnread;
   const [editing, setEditing] = useState(false);

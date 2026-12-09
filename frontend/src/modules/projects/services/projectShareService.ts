@@ -1,3 +1,4 @@
+import { textFormatService } from "@/core/services/textFormatService.ts";
 import { PROJECT_PREVIEW_PORT_RANGE } from "@/core/constants/projectPreview.ts";
 import { PROJECT_RESERVED_PREVIEW_PORTS } from "@/modules/projects/constants/project.ts";
 import type {
@@ -5,7 +6,6 @@ import type {
   ProjectShare,
   SharePortRow,
 } from "@/modules/projects/models/project.ts";
-import { plural } from "@/core/services/plural.ts";
 
 class ProjectShareService {
   private readonly reservedPorts = new Set<number>(
@@ -62,7 +62,7 @@ class ProjectShareService {
 
   describeCount(count: number): string {
     if (count === 0) return "No active public links";
-    return `${count} active public ${plural(count, "link")}`;
+    return `${count} active public ${textFormatService.plural(count, "link")}`;
   }
 
   private isShareablePort(port: number): boolean {

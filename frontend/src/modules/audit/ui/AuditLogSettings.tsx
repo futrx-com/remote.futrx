@@ -1,3 +1,4 @@
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { AuditEntry, AuditFilters } from "@/modules/audit/models/audit.ts";
@@ -9,7 +10,6 @@ import {
   RotateCcw,
   X,
 } from "@/core/ui/icons.tsx";
-import { formatTimestampString } from "@/core/services/dateTime.ts";
 
 // AuditLogSettings is the admin read view over the append-only trail. It is
 // presentational: filtering and paging happen on the server, so this component
@@ -265,6 +265,8 @@ function FilterField({
 }
 
 function AuditTable({ entries }: { entries: AuditEntry[] }) {
+  const { formatTimestampString } = useTimeFormat();
+
   return (
     <div class="overflow-x-auto touch-scroll border border-white/10 rounded-lg">
       <table class="w-full text-[12px] border-collapse">

@@ -1,7 +1,8 @@
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 import { Download, Loader, RotateCcw } from "@/core/ui/icons.tsx";
 import { UpdateRunCard } from "@/modules/server/ui/UpdateRunCard.tsx";
-import { formatUpdateTime } from "@/core/services/dateTime.ts";
+
 import { ReleaseNotes } from "@/modules/server/ui/ReleaseNotes.tsx";
 import type { ReleaseNotesController } from "@/modules/server/hooks/useReleaseNotes.ts";
 
@@ -28,6 +29,8 @@ export function UpdatesSettings({
   onCheck: () => Promise<void>;
   onApply: (tag?: string) => Promise<void>;
 }) {
+  const { formatUpdateTime } = useTimeFormat();
+
   if (loading && status == null) {
     return (
       <div class="rounded-card border border-line bg-surface px-4 py-12 flex items-center justify-center gap-2 text-[13px] text-ink-300">

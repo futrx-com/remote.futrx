@@ -1,7 +1,8 @@
+import { useUsageFormat } from "@/core/hooks/useUsageFormat.ts";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import type { UsageSummary } from "@/modules/usage/models/usage.ts";
-import { usageFormatService } from "@/core/services/usageFormatService.ts";
+
 import { Activity } from "@/core/ui/icons.tsx";
-import { plural } from "@/core/services/plural.ts";
 
 /**
  * Month-to-date token usage for one project, shown under the project header.
@@ -16,6 +17,9 @@ export function ProjectUsageLine({
   loading: boolean;
   error: string | null;
 }) {
+  const { usageFormatService } = useUsageFormat();
+  const { plural } = useTextFormat();
+
   if (error) return null;
 
   const totals = summary?.totals;

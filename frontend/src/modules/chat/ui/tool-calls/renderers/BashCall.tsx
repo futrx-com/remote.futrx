@@ -1,9 +1,9 @@
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.ts";
 import { TerminalIcon } from "@/core/ui/icons.tsx";
 import type { ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
 import { CodeBlock } from "@/modules/chat/ui/tool-calls/CodeBlock.tsx";
 import { ToolShell } from "@/modules/chat/ui/tool-calls/ToolShell.tsx";
 import { DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS } from "@/modules/chat/constants/chat.ts";
-import { truncate } from "@/modules/chat/services/toolCallUtils.ts";
 
 export function BashCall({
   input,
@@ -14,6 +14,8 @@ export function BashCall({
   onOpen,
   loadingResponse,
 }: Omit<ToolCallProps, "name">) {
+  const { truncate } = useToolCall();
+
   const command = (input?.command as string) ?? "";
   const description = (input?.description as string) ?? "";
   return (

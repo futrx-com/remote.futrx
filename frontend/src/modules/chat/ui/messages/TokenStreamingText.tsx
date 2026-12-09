@@ -1,9 +1,6 @@
+import { useBidi } from "@/modules/chat/hooks/useBidi.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Markdown } from "@/modules/chat/ui/markdown/Markdown.tsx";
-import {
-  getTextAlignClass,
-  getTextDirection,
-} from "@/modules/chat/services/bidi.ts";
 
 interface TokenStreamingTextProps {
   text: string;
@@ -26,6 +23,8 @@ export function TokenStreamingText({
   chatId,
   cwd,
 }: TokenStreamingTextProps) {
+  const { getTextDirection, getTextAlignClass } = useBidi();
+
   const [displayed, setDisplayed] = useState<string>(() =>
     streaming ? "" : text,
   );

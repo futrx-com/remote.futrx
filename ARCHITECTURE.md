@@ -389,8 +389,8 @@ Modules can organize files directly in `state/` or use subfolders such as
 `services/`. Put helpers shared across modules in `core/services/`.
 Shared versions of these layers live in `core/`.
 
-UI can call services directly. Hooks connect UI to state and coordinate work
-through services.
+UI reaches services and state through hooks. Group related operations in a
+service that owns their shared responsibility.
 
 ```mermaid
 flowchart TD

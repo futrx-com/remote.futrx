@@ -1,5 +1,5 @@
 // Layer rules, enforced while you type and in CI (npm run lint).
-// The flow is ui → services or hooks → services / state → transport; see src/README.md.
+// The flow is ui → hooks → services / state → transport; see src/README.md.
 //
 // Violations that existed when the rules were introduced are recorded in
 // eslint-suppressions.json; only new ones fail. After fixing some, run
@@ -75,7 +75,7 @@ export default tseslint.config(
               ],
               disallow: {
                 to: {
-                  element: { types: [...state, ...transport] },
+                  element: { types: [...services, ...state, ...transport] },
                 },
               },
               message:

@@ -1,9 +1,9 @@
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.ts";
 import { TerminalIcon } from "@/core/ui/icons.tsx";
 import type { ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
 import { CodeBlock } from "@/modules/chat/ui/tool-calls/CodeBlock.tsx";
 import { ToolShell } from "@/modules/chat/ui/tool-calls/ToolShell.tsx";
 import { DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS } from "@/modules/chat/constants/chat.ts";
-import { shortPath, truncate } from "@/modules/chat/services/toolCallUtils.ts";
 
 export function SearchCall({
   name,
@@ -15,6 +15,8 @@ export function SearchCall({
   onOpen,
   loadingResponse,
 }: ToolCallProps) {
+  const { shortPath, truncate } = useToolCall();
+
   const pattern = (input?.pattern as string) ?? (input?.query as string) ?? "";
   const path = (input?.path as string) ?? "";
   return (

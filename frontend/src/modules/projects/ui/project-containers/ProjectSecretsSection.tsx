@@ -1,14 +1,12 @@
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
+import { useProjectContainerFormat } from "@/modules/projects/hooks/useProjectContainerFormat.ts";
 import { useState } from "preact/hooks";
 import type { ProjectSecret } from "@/modules/projects/models/project.ts";
 import type { SecretsRecord } from "@/modules/projects/models/project.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { AlertCircle } from "@/core/ui/icons.tsx";
 import { Loading } from "@/modules/projects/ui/project-containers/ProjectContainerPrimitives.tsx";
-import {
-  hasNewlines,
-  lineSummary,
-} from "@/modules/projects/services/projectContainerFormat.ts";
-import { formatUnixDateTime } from "@/core/services/dateTime.ts";
+
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
 
@@ -182,6 +180,9 @@ function SecretRow({
   onSave: (key: string, value: string) => Promise<void>;
   onDelete: (key: string) => Promise<void>;
 }) {
+  const { formatUnixDateTime } = useTimeFormat();
+  const { hasNewlines, lineSummary } = useProjectContainerFormat();
+
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [revealed, setRevealed] = useState(false);

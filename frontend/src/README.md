@@ -61,15 +61,15 @@ Every module has the same layers, even when a layer is empty (it then holds a
 Modules can put files directly in `state/` or group them in subfolders that
 fit the feature. `memory/` and `persistent/` are common choices.
 
-UI can call services directly. Hooks connect UI to state and coordinate work
-through services. A component can keep its own state and effects. Put them in
-a hook when other components need them too.
+UI reaches services and state through hooks. Group related operations in a
+service that owns their shared responsibility. A component can keep its own
+state and effects. Put them in a hook when other components need them too.
 
 ESLint checks layer imports with
 [`eslint-plugin-boundaries`](../eslint.config.js). A forbidden import appears
 as an editor error and fails `npm run lint`:
 
-- UI, pages, and layouts reach state and transport through hooks. The
+- UI, pages, and layouts reach services, state, and transport through hooks. The
   router and provider composition mount route and app state.
 - Hooks reach transport through services.
 - Services do not import state, UI, or hooks.

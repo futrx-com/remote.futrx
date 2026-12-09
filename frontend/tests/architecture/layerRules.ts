@@ -9,7 +9,7 @@
 //   constants/          every constant of this module
 //   tests/              all tests, mirroring the folders above
 //
-// UI can call services directly and goes through hooks to reach state.
+// UI reaches services and state through hooks.
 //
 // Existing violations are frozen in architecture-baseline.json. A new violation
 // fails, and so does a baseline entry that no longer happens, so the list can

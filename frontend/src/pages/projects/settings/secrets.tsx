@@ -1,15 +1,14 @@
+import { useProjectSettingsPresentation } from "@/modules/projects/hooks/useProjectSettingsPresentation.ts";
 import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
 import { Key } from "@/core/ui/icons.tsx";
 import { ProjectSecretsSection } from "@/modules/projects/ui/project-containers/ProjectSecretsSection.tsx";
 import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.ts";
-import {
-  ProjectSettingsPanel,
-  secretsDescription,
-} from "@/modules/projects/ui/ProjectSettingsPanels.tsx";
+import { ProjectSettingsPanel } from "@/modules/projects/ui/ProjectSettingsPanels.tsx";
 
 /** `/projects/:projectId/settings/secrets` */
 export function ProjectSecretsPage() {
+  const { secretsDescription } = useProjectSettingsPresentation();
   const { project, controller, secretDraft, setSecretDraft } =
     useProjectSettings();
   const permissions = useEffectivePermissions(project.id);

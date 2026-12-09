@@ -1,6 +1,7 @@
+import { usePermissionsView } from "@/modules/permissions/hooks/usePermissionsView.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { PermissionsController } from "@/modules/permissions/hooks/usePermissionAdministration.ts";
-import { permissionsViewState } from "@/modules/permissions/services/permissionsView.ts";
+
 import { AlertCircle, Loader } from "@/core/ui/icons.tsx";
 import { AssignmentsList } from "@/modules/permissions/ui/AssignmentsList.tsx";
 import { BindingsList } from "@/modules/permissions/ui/BindingsList.tsx";
@@ -14,6 +15,8 @@ export function PermissionsSettings({
   permissions: PermissionsController;
   projects: ProjectMeta[];
 }) {
+  const { permissionsViewState } = usePermissionsView();
+
   const { loading, loaded, error, definitions, roles, assignments, bindings } =
     permissions;
   const view = permissionsViewState({ loading, error, loaded });

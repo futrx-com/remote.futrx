@@ -1,3 +1,4 @@
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import { useState } from "preact/hooks";
 import type {
   RbacBinding,
@@ -15,7 +16,6 @@ import { RoleFormModal } from "@/modules/permissions/ui/RoleFormModal.tsx";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 import { Section } from "@/core/ui/Section.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
-import { plural } from "@/core/services/plural.ts";
 
 type RoleModal =
   | { kind: "create" }
@@ -41,6 +41,8 @@ export function RolesList({
   onUpdate: (id: string, input: RbacRoleInput) => Promise<void>;
   onDelete: (id: string, unbind: boolean) => Promise<void>;
 }) {
+  const { plural } = useTextFormat();
+
   const [modal, setModal] = useState<RoleModal | null>(null);
   const close = () => setModal(null);
 

@@ -1,3 +1,4 @@
+import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.ts";
 import type { ComponentChildren } from "preact";
 import { providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
 import type { AssistantMessagePart } from "@/modules/chat/models/chatMessage.ts";
@@ -8,7 +9,6 @@ import { ToolGroup } from "@/modules/chat/ui/messages/ToolGroup.tsx";
 import { InteractionCard } from "@/modules/chat/ui/interactions/InteractionCard.tsx";
 import { CollaborationCard } from "@/modules/chat/ui/messages/CollaborationCard.tsx";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
-import { showTerminalTurnStatus } from "@/modules/chat/services/turnVisibility.ts";
 
 type ToolPart = Extract<AssistantMessagePart, { kind: "tool" }>;
 
@@ -31,9 +31,11 @@ export function AssistantPartList({
   onRespondInteraction?: ChatInteractionResponder;
   streamingPresentation: "blocks" | "tokens";
 }) {
+  const { showTerminalTurnStatus } = useTurnVisibility();
+
   return (
     <>
-      {renderAssistantParts(parts, {
+      {renderAssistantParts(showTerminalTurnStatus, parts, {
         streaming,
         hydratedPartIndex,
         chatId,
@@ -47,6 +49,9 @@ export function AssistantPartList({
 }
 
 function renderAssistantParts(
+  showTerminalTurnStatus: ReturnType<
+    typeof useTurnVisibility
+  >["showTerminalTurnStatus"],
   parts: AssistantMessagePart[],
   context: {
     streaming: boolean;

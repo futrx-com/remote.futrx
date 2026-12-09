@@ -1,3 +1,4 @@
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import {
   DirtyWorkingTreeError,
@@ -8,7 +9,7 @@ import { useChatHistoryRequests } from "@/modules/chat/hooks/useChatHistoryReque
 import { Check, Clock, Loader, RotateCcw } from "@/core/ui/icons.tsx";
 import { DiffView } from "@/modules/chat/ui/history/DiffView.tsx";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";
-import { formatUnixDate } from "@/core/services/dateTime.ts";
+
 import { messageOf } from "@/core/errors/messageOf.ts";
 
 export function HistoryDrawer({
@@ -20,6 +21,8 @@ export function HistoryDrawer({
   open: boolean;
   onClose: () => void;
 }) {
+  const { formatUnixDate } = useTimeFormat();
+
   const historyRequests = useChatHistoryRequests();
   const [repos, setRepos] = useState<GitHistoryRepo[]>([]);
   const [selectedRepoId, setSelectedRepoId] = useState("");

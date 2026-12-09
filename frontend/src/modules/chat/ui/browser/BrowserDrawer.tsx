@@ -1,31 +1,19 @@
+import { useProjectPreviewUrl } from "@/core/hooks/useProjectPreviewUrl.ts";
+import { useBrowserDrawerPresentation } from "@/modules/chat/hooks/useBrowserDrawerPresentation.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PUBLIC_HOSTNAME } from "@/core/constants/runtime.ts";
 import type { BrowserElementCapture } from "@/modules/chat/models/browser.ts";
 import type { ContainerApp } from "@/modules/projects/models/project.ts";
-import { projectPreviewUrlService } from "@/core/services/projectPreviewUrlService.ts";
+
 import { useAgentBrowserSession } from "@/modules/chat/hooks/useAgentBrowserSession.ts";
 import { BrowserDrawerHeader } from "@/modules/chat/ui/browser/BrowserDrawerHeader.tsx";
 import { BrowserFrame } from "@/modules/chat/ui/browser/BrowserFrame.tsx";
 import { BrowserGuiView } from "@/modules/chat/ui/browser/BrowserGuiView.tsx";
 import { BrowserResizeHandle } from "@/modules/chat/ui/browser/BrowserResizeHandle.tsx";
-import { buildInspectorUrl } from "@/modules/chat/services/browserUrls.ts";
-import { clamp } from "@/modules/chat/services/clamp.ts";
+
 import { useBrowserDrawerWidth } from "@/modules/chat/hooks/useDrawerWidth.ts";
 
-const defaultBrowserWidth = 720;
-const minBrowserWidth = 360;
-const maxBrowserWidth = 1100;
 const minChatWidth = 360;
-
-function clampWidth(width: number, maxWidth = maxBrowserWidth): number {
-  return clamp(width, minBrowserWidth, maxWidth);
-}
-
-function readBrowserWidth(readStored: () => string | null): number {
-  if (typeof window === "undefined") return defaultBrowserWidth;
-  const stored = Number(readStored());
-  return Number.isFinite(stored) ? clampWidth(stored) : defaultBrowserWidth;
-}
 
 export function BrowserDrawer({
   open,
@@ -52,6 +40,15 @@ export function BrowserDrawer({
   onCaptureElement: (capture: BrowserElementCapture) => void;
   onClose: () => void;
 }) {
+  const { projectPreviewUrlService } = useProjectPreviewUrl();
+  const {
+    buildInspectorUrl,
+    clampWidth,
+    readBrowserWidth,
+    minBrowserWidth,
+    maxBrowserWidth,
+  } = useBrowserDrawerPresentation();
+
   const [reloadKey, setReloadKey] = useState(0);
   const [browserWidth, setBrowserWidth] =
     useBrowserDrawerWidth(readBrowserWidth);

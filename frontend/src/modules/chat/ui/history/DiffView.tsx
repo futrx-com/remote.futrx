@@ -1,17 +1,14 @@
+import { useDiffModel } from "@/modules/chat/hooks/useDiffModel.ts";
+import type { DiffFile } from "@/modules/chat/hooks/useDiffModel.ts";
+import type { DiffLine } from "@/modules/chat/hooks/useDiffModel.ts";
 import { useMemo, useState } from "preact/hooks";
 import { ChevronRight } from "@/core/ui/icons.tsx";
-import {
-  displayPath,
-  isDeletedFile,
-  isNewFile,
-  parseUnifiedDiff,
-  type DiffFile,
-  type DiffLine,
-} from "@/modules/chat/services/diffModel.ts";
 
 // Structured commit diff: one collapsible card per file with +/- counts, hunk
 // separators, dual line-number gutters, and colored add/remove rows.
 export function DiffView({ diff }: { diff: string }) {
+  const { parseUnifiedDiff } = useDiffModel();
+
   const files = useMemo(() => parseUnifiedDiff(diff), [diff]);
 
   if (files.length === 0) {
@@ -32,6 +29,8 @@ export function DiffView({ diff }: { diff: string }) {
 }
 
 function FileCard({ file }: { file: DiffFile }) {
+  const { displayPath, isNewFile, isDeletedFile } = useDiffModel();
+
   const [collapsed, setCollapsed] = useState(false);
 
   return (

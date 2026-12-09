@@ -1,3 +1,4 @@
+import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
 import { useMemo, useState } from "preact/hooks";
 import type {
   AppCredentials,
@@ -11,15 +12,7 @@ import type { ApplicationsController } from "@/modules/applications/hooks/useApp
 import { ExtensionSlot } from "@/modules/extensions/ui/ExtensionSlot.tsx";
 import { Check, Eye, Play, Square, Trash, X } from "@/core/ui/icons.tsx";
 import { AppIcon } from "@/modules/applications/ui/AppIcon.tsx";
-import {
-  hasAssignedConnection,
-  instanceSummary,
-  hasContainer,
-  hasPortBinding,
-  instanceLifecycleAction,
-  pendingUpgradeVersion,
-  uninstallConsequence,
-} from "@/modules/applications/services/applicationPresentation.ts";
+
 import { IconButton } from "@/core/ui/IconButton.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
 
@@ -68,6 +61,16 @@ function InstalledRow({
   application?: AppApplication;
   controller: ApplicationsController;
 }) {
+  const {
+    hasContainer,
+    hasPortBinding,
+    hasAssignedConnection,
+    instanceLifecycleAction,
+    pendingUpgradeVersion,
+    uninstallConsequence,
+    instanceSummary,
+  } = useApplicationPresentation();
+
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [editingPort, setEditingPort] = useState(false);

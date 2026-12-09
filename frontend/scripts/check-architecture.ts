@@ -135,7 +135,7 @@ if (eslintNew.length > 0) {
   );
   console.log(
     color.dim(
-      "  ui/ reaches state through hooks/; hooks/ reach transport through services/.",
+      "  ui/ reaches services and state through hooks/; hooks/ reach transport through services/.",
     ),
   );
 }
@@ -155,7 +155,7 @@ if (added.length > 0) {
   printByFile(added, color.red("✗"));
   console.log(
     color.dim(
-      "  ui/ reaches state through hooks/; hooks/ reach transport through services/.",
+      "  ui/ reaches services and state through hooks/; hooks/ reach transport through services/.",
     ),
   );
 }

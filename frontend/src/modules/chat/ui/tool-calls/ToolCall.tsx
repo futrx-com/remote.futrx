@@ -1,3 +1,4 @@
+import { useToolCall } from "@/modules/chat/hooks/useToolCall.ts";
 import { AskUserQuestion } from "@/modules/chat/ui/tool-calls/ask-user-question/AskUserQuestion.tsx";
 import type {
   AskInput,
@@ -10,9 +11,10 @@ import { GenericCall } from "@/modules/chat/ui/tool-calls/renderers/GenericCall.
 import { ReadCall } from "@/modules/chat/ui/tool-calls/renderers/ReadCall.tsx";
 import { SearchCall } from "@/modules/chat/ui/tool-calls/renderers/SearchCall.tsx";
 import { WriteCall } from "@/modules/chat/ui/tool-calls/renderers/WriteCall.tsx";
-import { toolOutputPreviewLimit } from "@/modules/chat/services/toolCallUtils.ts";
 
 export function ToolCall(props: ToolCallProps) {
+  const { toolOutputPreviewLimit } = useToolCall();
+
   const {
     toolUseId,
     chatId,

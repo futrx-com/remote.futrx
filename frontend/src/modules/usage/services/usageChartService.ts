@@ -1,9 +1,9 @@
+import { textFormatService } from "@/core/services/textFormatService.ts";
 import type {
   UsageChartModel,
   UsageDayPoint,
 } from "@/modules/usage/models/usage.ts";
 import { usageFormatService } from "@/core/services/usageFormatService.ts";
-import { plural } from "@/core/services/plural.ts";
 
 // Geometry and labels for the Usage page's inline-SVG bar chart. Kept out of
 // the component so the scaling rules are unit-testable and the view stays a
@@ -20,7 +20,7 @@ class UsageChartService {
         // A zero peak would divide by zero; an all-empty window draws flat.
         ratio: peak > 0 ? value / peak : 0,
         runs: point.runs,
-        label: `${point.day}: ${usageFormatService.tokens(value)} tokens · ${point.runs} ${plural(point.runs, "run")}`,
+        label: `${point.day}: ${usageFormatService.tokens(value)} tokens · ${point.runs} ${textFormatService.plural(point.runs, "run")}`,
       };
     });
     return {

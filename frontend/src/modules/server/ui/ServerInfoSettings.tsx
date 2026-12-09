@@ -1,3 +1,5 @@
+import { useTimeFormat } from "@/core/hooks/useTimeFormat.ts";
+import { useBytes } from "@/core/hooks/useBytes.ts";
 import type { ComponentChildren, ComponentType } from "preact";
 import type { ServerInfo } from "@/modules/server/models/serverInfo.ts";
 import {
@@ -10,9 +12,7 @@ import {
   RotateCcw,
   Server,
 } from "@/core/ui/icons.tsx";
-import { formatBytesRounded } from "@/core/services/bytes.ts";
-import { formatUnixDateTime } from "@/core/services/dateTime.ts";
-import { formatServerUptime } from "@/core/services/duration.ts";
+
 import { Field } from "@/core/ui/Field.tsx";
 import { Section } from "@/core/ui/Section.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
@@ -34,6 +34,9 @@ export function ServerInfoSettings({
   error: string | null;
   onRefresh: () => Promise<void>;
 }) {
+  const { formatUnixDateTime, formatServerUptime } = useTimeFormat();
+  const { formatBytesRounded } = useBytes();
+
   if (loading && info == null) {
     return (
       <div class="rounded-card border border-line bg-surface px-4 py-12 flex items-center justify-center gap-2 text-[13px] text-ink-300">

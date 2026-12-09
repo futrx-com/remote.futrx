@@ -1,8 +1,6 @@
+import { useSafeAreaInsets } from "@/core/hooks/useSafeAreaInsets.ts";
+import type { SafeAreaEdge } from "@/core/hooks/useSafeAreaInsets.ts";
 import type { ComponentChildren, JSX } from "preact";
-import {
-  safeAreaStyle,
-  type SafeAreaEdge,
-} from "@/core/services/safeAreaInsets.ts";
 
 /**
  * A container that pads its content clear of the device safe-area insets
@@ -29,6 +27,8 @@ export function SafeArea({
   style?: JSX.CSSProperties;
   children?: ComponentChildren;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, "style">) {
+  const { safeAreaStyle } = useSafeAreaInsets();
+
   return (
     <div {...rest} style={{ ...safeAreaStyle(edges), ...(style ?? {}) }}>
       {children}

@@ -1,5 +1,7 @@
+import { useHarnessAccountSelection } from "@/core/hooks/useHarnessAccountSelection.ts";
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { capitalize } from "@/core/services/capitalize.ts";
+
 import type {
   AgentAuthAccountsSnapshot,
   AgentAuthProvider,
@@ -10,10 +12,7 @@ import type {
   ComposerProviderOption,
 } from "@/modules/harnesses/models/harnessCapabilities.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
-import {
-  accountsForProvider,
-  resolveProviderAccountId,
-} from "@/core/services/harnessAccountSelectionService.ts";
+
 import {
   Bot,
   Check,
@@ -57,6 +56,10 @@ export function ComposerAgentPicker({
   onChange: (provider: ChatProvider, accountId: string, model: string) => void;
   onRefresh: () => Promise<void>;
 }) {
+  const { accountsForProvider, resolveProviderAccountId } =
+    useHarnessAccountSelection();
+  const { capitalize } = useTextFormat();
+
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [viewProvider, setViewProvider] = useState<ChatProvider>(provider);
@@ -83,7 +86,8 @@ export function ComposerAgentPicker({
     viewedProvider?.value === provider
       ? modelOptions
       : (viewedProvider?.models ?? []);
-  const providerLabel = selectedProvider?.label || displayProvider(provider);
+  const providerLabel =
+    selectedProvider?.label || displayProvider(capitalize, provider);
   const modelLabel =
     modelOptions.find((option) => option.value === model)?.label ||
     model ||
@@ -267,7 +271,8 @@ export function ComposerAgentPicker({
               {mobileStep === "accounts" && (
                 <AccountList
                   providerLabel={
-                    viewedProvider?.label || displayProvider(viewProvider)
+                    viewedProvider?.label ||
+                    displayProvider(capitalize, viewProvider)
                   }
                   accounts={viewedAccounts}
                   currentAccountId={
@@ -300,7 +305,8 @@ export function ComposerAgentPicker({
               <div class="min-w-0 border-l border-line">
                 <AccountList
                   providerLabel={
-                    viewedProvider?.label || displayProvider(viewProvider)
+                    viewedProvider?.label ||
+                    displayProvider(capitalize, viewProvider)
                   }
                   accounts={viewedAccounts}
                   currentAccountId={
@@ -712,6 +718,9 @@ function mobileStepTitle(step: PickerStep, providerLabel?: string): string {
   return "1. Choose provider";
 }
 
-function displayProvider(provider: string): string {
+function displayProvider(
+  capitalize: ReturnType<typeof useTextFormat>["capitalize"],
+  provider: string,
+): string {
   return provider ? capitalize(provider) : "Agent";
 }

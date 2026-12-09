@@ -1,16 +1,15 @@
+import { useProjectSettingsPresentation } from "@/modules/projects/hooks/useProjectSettingsPresentation.ts";
 import { useSharesDescription } from "@/modules/projects/hooks/useSharePresentation.ts";
 import { useEffectivePermissions } from "@/modules/rbac/hooks/useEffectivePermissions.ts";
 import { ExternalLink, Users } from "@/core/ui/icons.tsx";
 import { ProjectPreviewSharesSection } from "@/modules/projects/ui/project-containers/ProjectPreviewSharesSection.tsx";
 import { ProjectSharingSection } from "@/modules/projects/ui/project-containers/ProjectSharingSection.tsx";
 import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.ts";
-import {
-  ProjectSettingsPanel,
-  accessDescription,
-} from "@/modules/projects/ui/ProjectSettingsPanels.tsx";
+import { ProjectSettingsPanel } from "@/modules/projects/ui/ProjectSettingsPanels.tsx";
 
 /** `/projects/:projectId/settings/sharing` — members and public preview links. */
 export function ProjectSharingPage() {
+  const { accessDescription } = useProjectSettingsPresentation();
   const { project, controller } = useProjectSettings();
   const permissions = useEffectivePermissions(project.id);
   const { access, shares } = controller;

@@ -1,3 +1,4 @@
+import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
 import { useState } from "preact/hooks";
 import type {
   CreatedProjectShare,
@@ -23,7 +24,6 @@ import { Loading } from "@/modules/projects/ui/project-containers/ProjectContain
 import { IconButton } from "@/core/ui/IconButton.tsx";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
-import { plural } from "@/core/services/plural.ts";
 
 export function ProjectPreviewSharesSection({
   record,
@@ -166,6 +166,8 @@ function SharePortRow({
   shareCount: number;
   onShare: (ttlHours: number) => Promise<void>;
 }) {
+  const { plural } = useTextFormat();
+
   const [ttlHours, setTtlHours] = useState(PROJECT_SHARE_DEFAULT_TTL_HOURS);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

@@ -1,4 +1,5 @@
-import { usageChartService } from "@/modules/usage/services/usageChartService.ts";
+import { useUsageChart } from "@/modules/usage/hooks/useUsageChart.ts";
+
 import type { UsageDayPoint } from "@/modules/usage/models/usage.ts";
 
 const VIEW_WIDTH = 720;
@@ -11,6 +12,8 @@ const MIN_VISIBLE_RATIO = 0.015;
  * gets, so the only responsive rule needed is `w-full`.
  */
 export function UsageBarChart({ daily }: { daily: UsageDayPoint[] }) {
+  const { usageChartService } = useUsageChart();
+
   const chart = usageChartService.build(daily);
   const slot =
     chart.bars.length > 0 ? VIEW_WIDTH / chart.bars.length : VIEW_WIDTH;
