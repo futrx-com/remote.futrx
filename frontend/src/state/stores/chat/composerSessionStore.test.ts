@@ -64,3 +64,40 @@ test("store works without any storage backend", () => {
   store.getState().setQueuedPrompts("chat-1", [{ id: "q1", text: "queued" }]);
   assert.deepEqual(store.getState().promptQueues.get("chat-1"), [{ id: "q1", text: "queued" }]);
 });
+
+test("unconfirmed server queue IDs survive reload, scoped to the account and chat", () => {
+  const storage = fakeStorage();
+  const key = JSON.stringify(["person@example.com", "chat-1"]);
+  const first = createChatComposerSessionStore(storage);
+  const attempt = { id: "queue-request-1", text: "synthetic scenario", draft: "synthetic scenario", attachmentPaths: [] };
+  first.getState().setQueueAttempt(key, attempt);
+
+  const reloaded = createChatComposerSessionStore(storage);
+  assert.deepEqual(reloaded.getState().queueAttempts.get(key), attempt);
+  assert.equal(reloaded.getState().queueAttempts.get(JSON.stringify(["different@example.com", "chat-1"])), undefined);
+  // An unconfirmed server request is not a legacy queue entry that can auto-send.
+  assert.equal(reloaded.getState().promptQueues.get("chat-1"), undefined);
+  reloaded.getState().setQueueAttempt(key, null);
+  assert.equal(createChatComposerSessionStore(storage).getState().queueAttempts.size, 0);
+});
+
+test("legacy browser prompts require an explicit edit action and do not replace an existing draft", () => {
+  const storage = fakeStorage({
+    [KEY]: JSON.stringify({
+      drafts: { "chat-1": "draft in progress" },
+      queues: { "chat-1": [{ id: "legacy", text: "old queued text" }] },
+    }),
+  });
+  const store = createChatComposerSessionStore(storage);
+  assert.equal(store.getState().queueAttempts.size, 0);
+  assert.equal(store.getState().restoreQueuedDraft("chat-1", "legacy"), false);
+  assert.equal(store.getState().drafts.get("chat-1"), "draft in progress");
+  assert.equal(store.getState().promptQueues.get("chat-1")?.length, 1);
+
+  store.getState().setDraft("chat-1", "");
+  assert.equal(store.getState().restoreQueuedDraft("chat-1", "legacy"), true);
+  const reloaded = createChatComposerSessionStore(storage);
+  assert.equal(reloaded.getState().drafts.get("chat-1"), "old queued text");
+  assert.equal(reloaded.getState().promptQueues.get("chat-1"), undefined);
+  assert.equal(reloaded.getState().queueAttempts.size, 0);
+});

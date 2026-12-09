@@ -114,6 +114,9 @@ export interface TranscriptContentPage {
 
 export type ClientToServer =
   | { type: "prompt"; text: string; clientId?: string }
+  | { type: "queue_prompt"; text: string; clientId: string }
+  | { type: "remove_queued_prompt"; clientId: string }
+  | { type: "resume_prompt_queue" }
   | { type: "cancel" }
   | { type: "interaction_response"; interactionId: string; result?: unknown; error?: unknown }
   | { type: "permission"; id: string; approved: boolean };
@@ -123,23 +126,48 @@ export type ChatStatus = "loading" | "ready" | "streaming" | "error";
 export interface QueuedPrompt {
   id: string;
   text: string;
+  failed?: boolean;
+  stale?: boolean;
+  localDraft?: boolean;
+}
+
+export interface RemotePromptQueue {
+  prompts: QueuedPrompt[];
+  paused?: boolean;
+  accepted: string[];
+  connected: boolean;
+  outcome: PromptOutcome | null;
+  enqueue(text: string, clientId: string): boolean;
+  remove(clientId: string): boolean;
+  resume(): boolean;
 }
 
 export type ComposerSessionStorage = Pick<Storage, "getItem" | "setItem">;
 
+export interface QueuedPromptAttempt {
+  id: string;
+  text: string;
+  draft: string;
+  attachmentPaths: string[];
+}
+
 export interface PersistedComposerSession {
   drafts: Record<string, string>;
   queues: Record<string, QueuedPrompt[]>;
+  attempts?: Record<string, QueuedPromptAttempt>;
 }
 
 export interface ChatComposerSessionStoreState {
   drafts: ReadonlyMap<string, string>;
   promptQueues: ReadonlyMap<string, QueuedPrompt[]>;
+  queueAttempts: ReadonlyMap<string, QueuedPromptAttempt>;
 }
 
 export interface ChatComposerSessionStoreActions {
   setDraft: (chatId: string, text: string) => void;
   setQueuedPrompts: (chatId: string, prompts: QueuedPrompt[]) => void;
+  restoreQueuedDraft: (chatId: string, id: string) => boolean;
+  setQueueAttempt: (key: string, attempt: QueuedPromptAttempt | null) => void;
 }
 
 // Server verdict on a prompt sent with a clientId: accepted means a run

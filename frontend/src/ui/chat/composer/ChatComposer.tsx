@@ -29,6 +29,12 @@ export interface ChatComposerProps {
   preferences: ComposerPreferences;
   preferenceActions: ComposerPreferenceActions;
   queuedPrompts: QueuedPrompt[];
+  queuePaused?: boolean;
+  queueFeedback?: string | null;
+  queuePending?: boolean;
+  canQueuePrompt?: boolean;
+  onResumeQueue?: () => void;
+  onRestoreQueuedDraft?: (id: string) => void;
   selectedSkills: SelectedSkill[];
   attachments: Attachment[];
   uploading: boolean;
@@ -41,7 +47,7 @@ export interface ChatComposerProps {
   onPaste: (event: ClipboardEvent) => void;
   onSend: () => void;
   onCancel: () => void;
-  onRemoveQueued: (id: string) => void;
+  onRemoveQueued: (id: string, localDraft: boolean) => void;
   onRemoveAttachment: (id: string) => void;
   onSelectSkill: (skill: RegisteredSkill) => void;
   onRemoveSelectedSkill: (skill: SelectedSkill) => void;
@@ -54,6 +60,12 @@ export function ChatComposer({
   preferences,
   preferenceActions,
   queuedPrompts,
+  queuePaused,
+  queueFeedback,
+  queuePending,
+  canQueuePrompt = streaming,
+  onResumeQueue,
+  onRestoreQueuedDraft,
   selectedSkills,
   attachments,
   uploading,
@@ -97,9 +109,9 @@ export function ChatComposer({
   const commandPaletteRef = useRef<CommandPaletteHandle | null>(null);
   const commandQueryText = useMemo(() => commandPaletteState.query(text), [text]);
   const showCommandPalette = commandQueryText !== null;
-  const disconnected = !canSendPrompt && !streaming;
+  const disconnected = !canSendPrompt && !canQueuePrompt;
   const hasContent = text.trim().length > 0 || attachments.some((attachment) => attachment.serverPath);
-  const canSend = !uploading && !disconnected && hasContent;
+  const canSend = !uploading && !queuePending && !disconnected && hasContent;
   const providerLabel = providerOptions.find(
     (option) => option.value === preferences.provider,
   )?.label || providerDisplayLabel(preferences.provider);
@@ -163,7 +175,9 @@ export function ChatComposer({
       )}
 
       <SelectedSkillChips skills={selectedSkills} onRemove={onRemoveSelectedSkill} />
-      <QueuedPromptList queuedPrompts={queuedPrompts} onRemove={onRemoveQueued} />
+      <QueuedPromptList queuedPrompts={queuedPrompts} onRemove={onRemoveQueued} paused={queuePaused} onResume={onResumeQueue} onRestore={onRestoreQueuedDraft} />
+      {queuePending && <div class="px-3 pb-2 text-xs text-ink-400" role="status">Waiting for the server to confirm your queued prompt…</div>}
+      {queueFeedback && <div class="px-3 pb-2 text-xs text-accent-red" role="alert">{queueFeedback}</div>}
       <AttachmentTray attachments={attachments} onRemove={onRemoveAttachment} />
 
       {/* One card: the prompt gets the full width, controls sit beneath it. */}

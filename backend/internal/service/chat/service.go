@@ -452,8 +452,25 @@ func (s *Service) withRunning(meta Meta) Meta {
 }
 
 func (s *Service) Delete(ctx context.Context, id ID) error {
+	return s.DeleteThen(ctx, id, nil)
+}
+
+// DeleteThen runs a success hook before a previously staged run can start.
+func (s *Service) DeleteThen(ctx context.Context, id ID, after func()) error {
 	existing, _ := s.repo.Get(ctx, id)
-	err := s.delete(ctx, id)
+	mutate := func() error {
+		err := s.delete(ctx, id)
+		if err == nil && after != nil {
+			after()
+		}
+		return err
+	}
+	var err error
+	if gate, ok := s.runs.(interface{ MutateLifecycle(ID, func() error) error }); ok {
+		err = gate.MutateLifecycle(id, mutate)
+	} else {
+		err = mutate()
+	}
 	s.recordChat(ctx, audit.ActionChatDelete, existing, id, err)
 	return err
 }
@@ -487,6 +504,11 @@ func (s *Service) EventPage(ctx context.Context, id ID, query EventPageQuery) (E
 }
 
 func (s *Service) Rewind(ctx context.Context, id ID, beforeT int64) ([]Event, error) {
+	return s.RewindThen(ctx, id, beforeT, nil)
+}
+
+// RewindThen runs a success hook under the branch's lifecycle gate.
+func (s *Service) RewindThen(ctx context.Context, id ID, beforeT int64, after func()) ([]Event, error) {
 	if !ValidID(id) {
 		return nil, ErrInvalidID
 	}
@@ -498,11 +520,15 @@ func (s *Service) Rewind(ctx context.Context, id ID, beforeT int64) ([]Event, er
 		if s.runs != nil && s.runs.IsRunning(id) {
 			return ErrChatRunning
 		}
-		if s.branchRewinder != nil {
-			return s.branchRewinder.RewindBranch(ctx, id, beforeT)
-		}
 		var err error
-		events, err = s.repo.TruncateEventsBefore(ctx, id, beforeT)
+		if s.branchRewinder != nil {
+			err = s.branchRewinder.RewindBranch(ctx, id, beforeT)
+		} else {
+			events, err = s.repo.TruncateEventsBefore(ctx, id, beforeT)
+		}
+		if err == nil && after != nil {
+			after()
+		}
 		return err
 	}
 	if gate, ok := s.runs.(IdleChatMutator); ok {

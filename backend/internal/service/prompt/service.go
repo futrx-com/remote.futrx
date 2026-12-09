@@ -39,6 +39,8 @@ type agentBrowserActivityRecorder interface {
 }
 
 var ErrPromptAlreadyRunning = errors.New("a previous prompt is still running")
+
+var ErrQueuedPromptInvalidated = errors.New("queued prompt no longer pending")
 var ErrUnsupportedHarnessScope = errors.New("agent does not support this chat execution scope")
 var ErrMaintenance = errors.New("an infrastructure update is recycling workspaces; prompts will be available when it finishes")
 
@@ -56,6 +58,9 @@ type StartInput struct {
 	ApplicationRequestID  string
 	ApplicationContext    json.RawMessage
 	ParentContext         context.Context
+	// BeforeStart is used only for queued prompts. It verifies their intent
+	// has not been removed while waiting to acquire the chat lifecycle lock.
+	BeforeStart func() bool
 }
 
 type RunResult struct {
@@ -250,10 +255,21 @@ func (rnr *Service) Start(input StartInput, emitTransient func(ChatEvent)) (RunH
 		return RunHandle{}, err
 	}
 	ctx, cancel := context.WithCancel(parentCtx)
-	runID, ok := rnr.hub.StartRun(input.ChatID, cancel)
+	var invalidated bool
+	var condition func() bool
+	if input.BeforeStart != nil {
+		condition = func() bool {
+			invalidated = !input.BeforeStart()
+			return !invalidated
+		}
+	}
+	runID, ok := rnr.hub.StartRunWhen(input.ChatID, cancel, condition)
 	if !ok {
 		release()
 		cancel()
+		if invalidated {
+			return RunHandle{}, ErrQueuedPromptInvalidated
+		}
 		rnr.recordRun(parentCtx, audit.ActionAgentRunStart, input, ErrPromptAlreadyRunning)
 		emitTransient(ChatEvent{
 			T: time.Now().UnixMilli(), Type: "error",
@@ -267,9 +283,11 @@ func (rnr *Service) Start(input StartInput, emitTransient func(ChatEvent)) (RunH
 	ledgerRunID := newLedgerRunID()
 	go func() {
 		defer cancel()
-		defer release()
 		defer close(done)
 		defer rnr.hub.FinishRun(input.ChatID, runID)
+		// Release project admission before notifying the queue that the chat
+		// is idle. Otherwise the next prompt can hit our own reservation.
+		defer release()
 		defer rnr.interactions.remove(input.ChatID, runID)
 		var output strings.Builder
 		err := rnr.runPromptAs(

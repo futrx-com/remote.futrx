@@ -16,11 +16,12 @@ type EventStore interface {
 }
 
 type Hub struct {
-	store             EventStore
-	streamStore       servicechat.StreamEventAppender
-	mu                sync.Mutex
-	rooms             map[servicechat.ID]*room
-	runningSubscriber func(servicechat.ID, bool)
+	store              EventStore
+	streamStore        servicechat.StreamEventAppender
+	mu                 sync.Mutex
+	rooms              map[servicechat.ID]*room
+	runningSubscriber  func(servicechat.ID, bool)
+	finishedSubscriber func(servicechat.ID, bool)
 }
 
 type room struct {
@@ -70,6 +71,14 @@ func New(store EventStore) *Hub {
 func (h *Hub) SetRunningSubscriber(fn func(servicechat.ID, bool)) {
 	h.mu.Lock()
 	h.runningSubscriber = fn
+	h.mu.Unlock()
+}
+
+// SetFinishedSubscriber installs a lightweight end-of-run notification. The
+// callback must not start a run synchronously under the lifecycle gate.
+func (h *Hub) SetFinishedSubscriber(fn func(servicechat.ID, bool)) {
+	h.mu.Lock()
+	h.finishedSubscriber = fn
 	h.mu.Unlock()
 }
 
@@ -318,14 +327,22 @@ func (h *Hub) BeginHandoffCompaction(chatID servicechat.ID, from, to servicechat
 }
 
 func (h *Hub) StartRun(chatID servicechat.ID, cancel context.CancelFunc) (uint64, bool) {
+	return h.StartRunWhen(chatID, cancel, nil)
+}
+
+// StartRunWhen checks a queued intent under the same lifecycle lock as branch
+// mutation and cancellation. The condition may not re-enter this lifecycle.
+func (h *Hub) StartRunWhen(chatID servicechat.ID, cancel context.CancelFunc, condition func() bool) (uint64, bool) {
 	r := h.room(chatID)
 	r.lifecycleMu.Lock()
 	defer r.lifecycleMu.Unlock()
 	r.mu.Lock()
-	if r.running != nil {
-		r.mu.Unlock()
+	running := r.running != nil
+	r.mu.Unlock()
+	if running || (condition != nil && !condition()) {
 		return 0, false
 	}
+	r.mu.Lock()
 	r.nextRun++
 	r.persistenceErr = nil
 	id := r.nextRun
@@ -336,16 +353,23 @@ func (h *Hub) StartRun(chatID servicechat.ID, cancel context.CancelFunc) (uint64
 	return id, true
 }
 
-// MutateIdle prevents a run from starting between the idle check and a
-// history mutation. The callback may use ordinary repository notifications.
-func (h *Hub) MutateIdle(chatID servicechat.ID, mutate func() error) error {
+// MutateLifecycle runs a chat mutation without racing admission of a run.
+// The callback may use ordinary repository notifications.
+func (h *Hub) MutateLifecycle(chatID servicechat.ID, mutate func() error) error {
 	r := h.room(chatID)
 	r.lifecycleMu.Lock()
 	defer r.lifecycleMu.Unlock()
-	if h.IsRunning(chatID) {
-		return servicechat.ErrChatRunning
-	}
 	return mutate()
+}
+
+// MutateIdle also requires that the chat have no live run.
+func (h *Hub) MutateIdle(chatID servicechat.ID, mutate func() error) error {
+	return h.MutateLifecycle(chatID, func() error {
+		if h.IsRunning(chatID) {
+			return servicechat.ErrChatRunning
+		}
+		return mutate()
+	})
 }
 
 func (h *Hub) FinishRun(chatID servicechat.ID, runID uint64) {
@@ -357,7 +381,9 @@ func (h *Hub) FinishRun(chatID servicechat.ID, runID uint64) {
 	r.lastStreamWrite = time.Time{}
 	r.mu.Lock()
 	changed := false
+	cancelled := false
 	if r.running != nil && r.running.id == runID {
+		cancelled = r.running.cancelRequested
 		r.running = nil
 		r.broadcastLocked(r.syncEventLocked())
 		changed = true
@@ -366,6 +392,12 @@ func (h *Hub) FinishRun(chatID servicechat.ID, runID uint64) {
 	r.emitMu.Unlock()
 	if changed {
 		h.publishRunning(chatID, false)
+		h.mu.Lock()
+		fn := h.finishedSubscriber
+		h.mu.Unlock()
+		if fn != nil {
+			fn(chatID, cancelled)
+		}
 	}
 }
 

@@ -20,6 +20,9 @@ export const DIRTY_WORKING_TREE_FALLBACK_MESSAGE = "dirty working tree";
 export const DEFAULT_UPLOAD_MEDIA_TYPE = "application/octet-stream";
 export const CHAT_STREAM_MESSAGE_TYPES = {
   prompt: "prompt",
+  queuePrompt: "queue_prompt",
+  removeQueuedPrompt: "remove_queued_prompt",
+  resumePromptQueue: "resume_prompt_queue",
   cancel: "cancel",
 	interactionResponse: "interaction_response",
 } as const;
