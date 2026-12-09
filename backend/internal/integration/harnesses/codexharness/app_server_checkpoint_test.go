@@ -221,3 +221,16 @@ func TestRemoteCompactInputFieldRejection(t *testing.T) {
 		}
 	}
 }
+
+func TestGiverForkCanRecoverOnlyFromMissingThread(t *testing.T) {
+	run := appServerRun{req: harness.RunRequest{ContextOperation: harness.ReadContext, ResumeID: "source", NativeCheckpoint: "checkpoint"}}
+	for _, tc := range []struct {
+		message string
+		missing bool
+	}{{"thread not found", true}, {"no rollout found for thread 123", true}, {"lastTurnId not found", false}, {"account not found", false}, {"access denied", false}} {
+		err := run.responseError(appServerThreadRequestID, tc.message)
+		if errors.Is(err, harness.ErrCompactionUnavailable) != tc.missing || errors.Is(err, harness.ErrSessionNotFound) {
+			t.Fatalf("source fork %q: %v", tc.message, err)
+		}
+	}
+}

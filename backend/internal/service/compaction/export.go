@@ -54,6 +54,9 @@ func readExport(ctx context.Context, src chat.NativeSource, export func(context.
 	}
 	// A missing giver session must never trigger recovery of the receiver.
 	if err != nil {
+		if errors.Is(err, harness.ErrSessionNotFound) {
+			return harness.Event{}, fmt.Errorf("%w: %s native session is missing", harness.ErrCompactionUnavailable, src.Provider)
+		}
 		if compactionUnavailable(err) {
 			return harness.Event{}, fmt.Errorf("%s native handoff export: %w", src.Provider, err)
 		}

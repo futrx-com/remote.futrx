@@ -439,6 +439,12 @@ func (run *appServerRun) maybeInterrupt() error {
 
 func (run *appServerRun) responseError(responseID appServerRequestID, message string) error {
 	message = strings.TrimSpace(message)
+	if (run.req.ContextOperation == harness.ReadContext || run.req.ContextOperation == harness.CompactContext) && responseID == appServerThreadRequestID {
+		if message != "thread not found" && !strings.HasPrefix(message, "no rollout found for thread") {
+			return fmt.Errorf("%s handoff fork: %s", run.providerLabel, message)
+		}
+		return fmt.Errorf("%w: %s", harness.ErrCompactionUnavailable, message)
+	}
 	if run.req.NativeCheckpoint != "" && (responseID == appServerThreadRequestID || responseID == appServerCheckpointRequestID) {
 		return fmt.Errorf("%w: %s app-server checkpoint request: %s", harness.ErrNativeCheckpointUnavailable, run.providerLabel, message)
 	}

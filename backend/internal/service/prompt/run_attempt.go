@@ -10,6 +10,8 @@ import (
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
+var errHandoffFromImportOwner = errors.New("start a fresh receiver session from the import owner's retained history")
+
 // providerAttempt contains the inputs for one provider invocation. The caller
 // passes the prepared history explicitly again when a missing session is retried.
 type providerAttempt struct {
@@ -63,11 +65,21 @@ func (rnr *Service) runAttempt(
 			return errors.New(string(providerID) + " does not implement conversation history delivery")
 		}
 		if prepared.ImportedTurn != nil {
-			verified, err := rnr.importedAccount(ctx, prepared)
+			owner, err := rnr.importedAccount(ctx, prepared)
 			if err != nil {
 				return err
 			}
-			request.RequireAccountHome = !verified
+			if owner != "" && owner != prepared.AccountID {
+				source := prepared.Source
+				if source != nil && source.Provider == prepared.Provider && source.AccountID == owner && source.EvidenceSeq > prepared.History.AfterSeq {
+					return errHandoffFromImportOwner
+				}
+				return harness.ErrUnverifiedSession
+			}
+			if prepared.ImportedTurn.CannotFork {
+				return harness.ErrUnverifiedSession
+			}
+			request.RequireAccountHome = owner == ""
 		}
 		var method string
 		var err error
