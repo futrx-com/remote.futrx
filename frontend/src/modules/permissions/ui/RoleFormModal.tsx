@@ -10,7 +10,7 @@ import { Loader } from "@/core/ui/icons.tsx";
 import { BranchConfigurator } from "@/modules/permissions/ui/BranchConfigurator.tsx";
 import { BranchOverviewCard } from "@/modules/permissions/ui/BranchOverviewCard.tsx";
 import { Modal } from "@/core/ui/Modal.tsx";
-import { plural } from "@/core/utils/plural.ts";
+import { plural } from "@/core/services/plural.ts";
 
 const FIELD_CLASS =
   "theme-submenu-surface w-full rounded-[9px] border border-line-strong bg-raised px-3 py-2.5 text-sm text-ink-100 outline-none transition-[border-color,box-shadow] duration-150";

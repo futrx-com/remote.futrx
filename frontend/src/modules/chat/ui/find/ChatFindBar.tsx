@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import { CHAT_FIND_SKIP_ATTRIBUTE } from "@/modules/chat/constants/chat.ts";
 import type { ChatFind } from "@/modules/chat/hooks/useChatFind.ts";
-import { shortcutService } from "@/core/utils/shortcutService.ts";
+import { shortcutService } from "@/core/services/shortcutService.ts";
 import { ChatFindResults } from "@/modules/chat/ui/find/ChatFindResults.tsx";
 import { ArrowDown, ArrowUp, Search, X } from "@/core/ui/icons.tsx";
 

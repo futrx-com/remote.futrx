@@ -6,7 +6,7 @@ import type { Attachment } from "@/modules/chat/models/upload.ts";
 import { startChatUpload } from "@/modules/chat/services/uploadService.ts";
 import type { UploadHandle } from "@/modules/chat/models/uploadPorts.ts";
 import { idService } from "@/modules/chat/services/idService.ts";
-import { chatAttachmentService } from "@/modules/chat/utils/chatAttachmentService.ts";
+import { chatAttachmentService } from "@/modules/chat/services/chatAttachmentService.ts";
 import { announceUpload } from "@/modules/chat/services/attachmentClaimPolicy.ts";
 
 function emitUploadCompleted(upload: UploadCompletedEvent): void {

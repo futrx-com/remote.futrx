@@ -8,7 +8,7 @@ import { useChatHistoryRequests } from "@/modules/chat/hooks/useChatHistoryReque
 import { Check, Clock, Loader, RotateCcw } from "@/core/ui/icons.tsx";
 import { DiffView } from "@/modules/chat/ui/history/DiffView.tsx";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";
-import { formatUnixDate } from "@/core/utils/dateTime.ts";
+import { formatUnixDate } from "@/core/services/dateTime.ts";
 import { messageOf } from "@/core/errors/messageOf.ts";
 
 export function HistoryDrawer({

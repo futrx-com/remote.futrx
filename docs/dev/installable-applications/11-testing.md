@@ -113,7 +113,7 @@ The build runs `tsc -b` before Vite, so type errors fail the build. Vitest uses
 | Test file | What it checks |
 | --- | --- |
 | [Extension store](../../../frontend/src/modules/extensions/tests/state/memory/extensionStore.test.ts) | Contribution order, unknown slots, `when` callbacks, global and project visibility, drawer registration, and cleanup when a contribution or application is removed. |
-| [Drawer state](../../../frontend/src/modules/chat/tests/utils/extensionDrawerState.test.ts) | Saved widths, defaults for missing or invalid values, resize limits, and unique pane names, element IDs, and storage keys. |
+| [Drawer state](../../../frontend/src/modules/chat/tests/services/extensionDrawerState.test.ts) | Saved widths, defaults for missing or invalid values, resize limits, and unique pane names, element IDs, and storage keys. |
 | [Slot configuration](../../../frontend/src/modules/extensions/tests/constants/extensions.test.ts) | Slot names are unique, and every slot declares how its icons appear. |
 | [Backend routing](../../../frontend/src/modules/extensions/tests/transport/http/extensionBackend.test.ts) | Selecting a project or global installation, handling explicit instance IDs and unavailable backends, and escaping path segments in the request URL. |
 | [Extension host](../../../frontend/src/modules/extensions/tests/state/memory/extensionHost.test.ts) | Loading installed extensions, checking for changes when a tab regains focus, and reusing loaded extensions without registering them again. |

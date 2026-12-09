@@ -10,7 +10,7 @@
 // way out -- which is the half a test cannot reach.
 
 import { useEffect, useRef } from "preact/hooks";
-import { shortcutService } from "@/core/utils/shortcutService.ts";
+import { shortcutService } from "@/core/services/shortcutService.ts";
 import {
   NO_DISMISS_CLAIM,
   dismissStackService,

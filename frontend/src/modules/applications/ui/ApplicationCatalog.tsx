@@ -6,7 +6,7 @@ import type {
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { useApplicationInstallForm } from "@/modules/applications/hooks/useApplicationInstallForm.ts";
 import { AppIcon } from "@/modules/applications/ui/AppIcon.tsx";
-import { hasPortBinding } from "@/modules/applications/utils/applicationPresentation.ts";
+import { hasPortBinding } from "@/modules/applications/services/applicationPresentation.ts";
 import { ApplicationInstallRunCard } from "@/modules/applications/ui/ApplicationInstallRunCard.tsx";
 import { Check, Loader, Plus, RotateCcw, Server } from "@/core/ui/icons.tsx";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";

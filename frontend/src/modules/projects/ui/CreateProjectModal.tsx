@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { PROJECT_MAX_SLUG_LEN } from "@/modules/projects/constants/project.ts";
-import { createProjectForm } from "@/modules/projects/utils/createProjectForm.ts";
+import { createProjectForm } from "@/modules/projects/services/createProjectForm.ts";
 import { Loader } from "@/core/ui/icons.tsx";
 import { Modal } from "@/core/ui/Modal.tsx";
 

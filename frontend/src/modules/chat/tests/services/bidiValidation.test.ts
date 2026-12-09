@@ -6,8 +6,8 @@ import {
   isRtlText,
   hasLtrText,
   splitBidiSegments,
-} from "@/modules/chat/utils/bidi.ts";
-import { parseMarkdown } from "@/modules/chat/utils/blockParser.ts";
+} from "@/modules/chat/services/bidi.ts";
+import { parseMarkdown } from "@/modules/chat/services/blockParser.ts";
 
 test("Case 1: Arabic only", () => {
   const text = "هذا نص عربي بالكامل.";

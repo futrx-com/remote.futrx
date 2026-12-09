@@ -10,7 +10,7 @@ import { useLocation } from "preact-iso";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { WorkspaceUiState } from "@/modules/workspace/models/workspace.ts";
 import type { ProjectSettingsTab, SettingsTab } from "@/core/models/routes.ts";
-import { workspaceSidebarService } from "@/modules/workspace/utils/workspaceSidebarService.ts";
+import { workspaceSidebarService } from "@/modules/workspace/services/workspaceSidebarService.ts";
 import {
   chatPath,
   projectSettingsPath,

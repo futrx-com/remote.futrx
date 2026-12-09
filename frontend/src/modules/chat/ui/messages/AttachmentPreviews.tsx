@@ -1,9 +1,9 @@
 import type { ComponentChildren } from "preact";
 import type { MediaKind } from "@/core/models/workspaceFiles.ts";
 import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
-import { fileService } from "@/core/utils/fileService.ts";
+import { fileService } from "@/core/services/fileService.ts";
 import { API_ROUTES, isChatMediaOpenUrl } from "@/core/constants/routes.ts";
-import { internalPathOpenUrl } from "@/modules/chat/utils/workspaceLinkService.ts";
+import { internalPathOpenUrl } from "@/modules/chat/services/workspaceLinkService.ts";
 import { useWorkspaceFileUrl } from "@/modules/extensions/hooks/useWorkspaceFileUrl.ts";
 import { File as FileIcon } from "@/core/ui/icons.tsx";
 

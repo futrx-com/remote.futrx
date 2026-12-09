@@ -2,7 +2,7 @@ import type { AssistantMessagePart } from "@/modules/chat/models/chatMessage.ts"
 import { TerminalIcon } from "@/core/ui/icons.tsx";
 import { ToolCall } from "@/modules/chat/ui/tool-calls/ToolCall.tsx";
 import { ToolShell } from "@/modules/chat/ui/tool-calls/ToolShell.tsx";
-import { plural } from "@/core/utils/plural.ts";
+import { plural } from "@/core/services/plural.ts";
 
 type ToolPart = Extract<AssistantMessagePart, { kind: "tool" }>;
 

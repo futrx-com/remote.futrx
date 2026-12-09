@@ -11,7 +11,7 @@ import type {
 } from "@/modules/extensions/models/extension.ts";
 import { EXTENSION_DRAWER_WIDTH } from "@/modules/extensions/constants/extensions.ts";
 import { useExtensionDrawerWidth } from "@/modules/chat/hooks/useDrawerWidth.ts";
-import { extensionDrawerState } from "@/modules/chat/utils/extensionDrawerState.ts";
+import { extensionDrawerState } from "@/modules/chat/services/extensionDrawerState.ts";
 import { Loader } from "@/core/ui/icons.tsx";
 import { ExtensionDrawerResizeHandle } from "@/modules/chat/ui/extensions/ExtensionDrawerResizeHandle.tsx";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";

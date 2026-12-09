@@ -1,5 +1,5 @@
 import type { Attachment } from "@/modules/chat/models/upload.ts";
-import { formatBytesShort } from "@/core/utils/bytes.ts";
+import { formatBytesShort } from "@/core/services/bytes.ts";
 import { AlertCircle, File as FileIcon, X } from "@/core/ui/icons.tsx";
 
 export function AttachmentChip({

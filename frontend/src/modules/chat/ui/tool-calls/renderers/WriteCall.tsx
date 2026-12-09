@@ -2,7 +2,7 @@ import { File } from "@/core/ui/icons.tsx";
 import type { ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
 import { CodeBlock } from "@/modules/chat/ui/tool-calls/CodeBlock.tsx";
 import { ToolShell } from "@/modules/chat/ui/tool-calls/ToolShell.tsx";
-import { shortPath, truncate } from "@/modules/chat/utils/toolCallUtils.ts";
+import { shortPath, truncate } from "@/modules/chat/services/toolCallUtils.ts";
 
 export function WriteCall({
   input,

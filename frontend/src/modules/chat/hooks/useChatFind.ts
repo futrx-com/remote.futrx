@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { RefObject } from "preact";
 import { CHAT_SEARCH_PAGE_LIMIT } from "@/core/constants/api.ts";
-import { shortcutService } from "@/core/utils/shortcutService.ts";
+import { shortcutService } from "@/core/services/shortcutService.ts";
 import { chatFindHighlightService } from "@/modules/chat/state/memory/chatFindHighlightService.ts";
 import { chatService } from "@/modules/chat/services/chatService.ts";
 import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";

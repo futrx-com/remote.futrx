@@ -1,4 +1,4 @@
-import { capitalize } from "@/core/utils/capitalize.ts";
+import { capitalize } from "@/core/services/capitalize.ts";
 import type { HarnessCapabilitiesCatalog } from "@/core/models/harnessCapabilities.ts";
 import type {
   CapabilityPreferenceCorrection,

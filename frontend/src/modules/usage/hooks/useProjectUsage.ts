@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { usageService } from "@/modules/usage/services/usageService.ts";
 import type { UsageSummary } from "@/modules/usage/models/usage.ts";
-import { usageRangeService } from "@/modules/usage/utils/usageRangeService.ts";
+import { usageRangeService } from "@/modules/usage/services/usageRangeService.ts";
 
 export interface ProjectUsage {
   summary: UsageSummary | null;

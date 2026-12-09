@@ -5,7 +5,7 @@ import type {
   QuotaWindowKind,
 } from "@/modules/usage/models/agentQuota.ts";
 import { sendHttpRequest } from "@/core/transport/http/http.ts";
-import { isRecord } from "@/core/utils/isRecord.ts";
+import { isRecord } from "@/core/services/isRecord.ts";
 
 export const agentQuotaApi = {
   /** Reads stored plan windows by provider account. A response that cannot be

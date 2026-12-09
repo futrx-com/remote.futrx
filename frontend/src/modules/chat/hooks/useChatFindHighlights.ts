@@ -8,7 +8,7 @@ import {
   JUMP_RENDER_FRAMES,
 } from "@/modules/chat/constants/chat.ts";
 import { chatFindHighlightService } from "@/modules/chat/state/memory/chatFindHighlightService.ts";
-import { domTextSearchService } from "@/modules/chat/utils/domTextSearchService.ts";
+import { domTextSearchService } from "@/modules/chat/services/domTextSearchService.ts";
 
 const nextFrame = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

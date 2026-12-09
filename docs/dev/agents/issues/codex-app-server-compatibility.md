@@ -270,7 +270,7 @@ Required UI-only behavior:
 ## CUI-008: native multimodal inputs and outputs are not represented
 
 Uploads are converted to an `Attached files:` prose fragment in
-[`chatAttachmentService.ts`](../../../../frontend/src/modules/chat/utils/chatAttachmentService.ts).
+[`chatAttachmentService.ts`](../../../../frontend/src/modules/chat/services/chatAttachmentService.ts).
 Every turn built by
 [`app_server_protocol.go`](../../../../backend/internal/integration/harnesses/codexharness/app_server_protocol.go)
 contains exactly one text input even though the pinned protocol supports native

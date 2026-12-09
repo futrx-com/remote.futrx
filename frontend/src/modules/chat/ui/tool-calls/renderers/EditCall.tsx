@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from "preact/hooks";
-import { diffService } from "@/modules/chat/utils/diffService.ts";
+import { diffService } from "@/modules/chat/services/diffService.ts";
 import { Edit as EditIcon } from "@/core/ui/icons.tsx";
 import type { ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
 import { ToolShell } from "@/modules/chat/ui/tool-calls/ToolShell.tsx";
-import { shortPath } from "@/modules/chat/utils/toolCallUtils.ts";
+import { shortPath } from "@/modules/chat/services/toolCallUtils.ts";
 
 export function EditCall({
   input,

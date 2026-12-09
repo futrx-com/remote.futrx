@@ -1,7 +1,7 @@
 import { sendHttpRequest } from "@/core/transport/http/http.ts";
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
 import type { GoogleOAuthSettings } from "@/modules/auth/models/auth.ts";
-import type { AuthSession } from "@/core/models/auth.ts";
+import type { AuthSession } from "@/modules/auth/models/session.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
 import { UNAUTHENTICATED_SESSION } from "@/modules/auth/constants/auth.ts";
 

@@ -6,7 +6,7 @@ import { DateRangeControl } from "@/modules/workspace/ui/search/DateRangeControl
 import { FilterSection } from "@/modules/workspace/ui/search/FilterSection.tsx";
 import { MultiSelectList } from "@/modules/workspace/ui/search/MultiSelectList.tsx";
 import { X } from "@/core/ui/icons.tsx";
-import { plural } from "@/core/utils/plural.ts";
+import { plural } from "@/core/services/plural.ts";
 
 /** One facet rendered as a collapsible checkbox list. */
 function FacetFilterSection({

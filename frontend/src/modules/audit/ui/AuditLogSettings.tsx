@@ -9,7 +9,7 @@ import {
   RotateCcw,
   X,
 } from "@/core/ui/icons.tsx";
-import { formatTimestampString } from "@/core/utils/dateTime.ts";
+import { formatTimestampString } from "@/core/services/dateTime.ts";
 
 // AuditLogSettings is the admin read view over the append-only trail. It is
 // presentational: filtering and paging happen on the server, so this component

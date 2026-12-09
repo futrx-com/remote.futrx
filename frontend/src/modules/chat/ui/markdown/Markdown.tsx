@@ -2,16 +2,16 @@ import { cloneElement } from "preact";
 import { memo } from "preact/compat";
 import { useMemo, useState } from "preact/hooks";
 import { useWorkspaceFileUrl } from "@/modules/extensions/hooks/useWorkspaceFileUrl.ts";
-import { parseMarkdown } from "@/modules/chat/utils/blockParser.ts";
+import { parseMarkdown } from "@/modules/chat/services/blockParser.ts";
 import { highlightCode } from "@/modules/chat/ui/markdown/highlight.tsx";
 import {
   renderInline,
   type InlineRenderContext,
 } from "@/modules/chat/ui/markdown/inlineParser.tsx";
 import type { MarkdownBlock } from "@/modules/chat/models/markdown.ts";
-import { getTextAlignClass, isRtlText } from "@/modules/chat/utils/bidi.ts";
+import { getTextAlignClass, isRtlText } from "@/modules/chat/services/bidi.ts";
 import { useRevealHeight } from "@/modules/chat/hooks/useRevealHeight.ts";
-import { isMermaidLanguage } from "@/modules/chat/utils/mermaidSupport.ts";
+import { isMermaidLanguage } from "@/modules/chat/services/mermaidSupport.ts";
 import { MermaidBlock } from "@/modules/chat/ui/markdown/MermaidBlock.tsx";
 
 export function Markdown({

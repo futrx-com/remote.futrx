@@ -8,7 +8,7 @@ import {
   MemoryStick,
   RotateCcw,
 } from "@/core/ui/icons.tsx";
-import { formatBytes } from "@/core/utils/bytes.ts";
+import { formatBytes } from "@/core/services/bytes.ts";
 
 const sizePattern = /^[1-9][0-9]*(MiB|GiB|TiB)$/;
 

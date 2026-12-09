@@ -13,9 +13,9 @@ import { useWorkspaceNavigation } from "@/modules/workspace/hooks/useWorkspaceNa
 import { useUserSettingsContext } from "@/modules/settings/hooks/useUserSettingsContext.ts";
 import type { WorkspaceUiState } from "@/modules/workspace/models/workspace.ts";
 import type { ProjectSettingsTab, SettingsTab } from "@/core/models/routes.ts";
-import { workspaceSidebarService } from "@/modules/workspace/utils/workspaceSidebarService.ts";
+import { workspaceSidebarService } from "@/modules/workspace/services/workspaceSidebarService.ts";
 import { harnessCapabilityCatalogStore } from "@/core/state/memory/harnessCapabilityCatalogStore.ts";
-import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 
 export interface WorkspaceContextValue {
   chats: ChatMeta[];

@@ -1,20 +1,3 @@
-export interface AuthSession {
-  authenticated: boolean;
-  claimed: boolean;
-  localAdminConfigured: boolean;
-  googleOAuthEnabled: boolean;
-  googleClientId: string;
-  adminEmail: string;
-  email: string;
-  isAdmin: boolean;
-  isRegistered: boolean;
-}
-
-export interface AuthState extends AuthSession {
-  loading: boolean;
-  refresh: () => Promise<void>;
-}
-
 type AgentAuthMode =
   "managed-code" | "managed-device" | "managed-api-key" | "external" | "none";
 
@@ -105,13 +88,4 @@ export interface HarnessAuthRegistryState {
   ) => Promise<boolean>;
   activateAccount: (provider: string, accountId: string) => Promise<boolean>;
   deleteAccount: (provider: string, accountId: string) => Promise<boolean>;
-}
-
-export interface AuthContextValue {
-  auth: AuthState;
-  agentAuth: HarnessAuthRegistryState;
-  appAuthOk: boolean;
-  providerAuthChecked: boolean;
-  providerAuthenticated: boolean;
-  gateOpen: boolean;
 }

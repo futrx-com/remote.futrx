@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { capitalize } from "@/core/utils/capitalize.ts";
+import { capitalize } from "@/core/services/capitalize.ts";
 import type {
   AgentAuthAccountsSnapshot,
   AgentAuthProvider,
@@ -13,7 +13,7 @@ import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import {
   accountsForProvider,
   resolveProviderAccountId,
-} from "@/modules/harnesses/utils/harnessAccountSelectionService.ts";
+} from "@/core/services/harnessAccountSelectionService.ts";
 import {
   Bot,
   Check,

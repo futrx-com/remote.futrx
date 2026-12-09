@@ -3,9 +3,9 @@ import type {
   SelfUpdateRun,
 } from "@/modules/server/models/selfUpdate.ts";
 import { AlertCircle, Loader, RotateCcw } from "@/core/ui/icons.tsx";
-import { formatUpdateTime } from "@/core/utils/dateTime.ts";
-import { formatUpdateRelativeTime } from "@/core/utils/relativeTime.ts";
-import { plural } from "@/core/utils/plural.ts";
+import { formatUpdateTime } from "@/core/services/dateTime.ts";
+import { formatUpdateRelativeTime } from "@/core/services/relativeTime.ts";
+import { plural } from "@/core/services/plural.ts";
 
 export function UpdateRunCard({
   run,

@@ -6,7 +6,7 @@ import type {
   PushDeviceState,
   PushSubscriptionPayload,
 } from "@/modules/notifications/models/push.ts";
-import { webPushTransport } from "@/core/transport/webPushTransport.ts";
+import { webPushTransport } from "@/modules/notifications/transport/webPushTransport.ts";
 import {
   restoreDeviceRegistration,
   type PushDevicePorts,

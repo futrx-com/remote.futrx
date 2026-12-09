@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { useChunkReloadGuard } from "@/modules/chat/hooks/useChunkReloadGuard.ts";
 import { AlertTriangle } from "@/core/ui/icons.tsx";
-import { isChunkLoadError } from "@/modules/chat/utils/mermaidSupport.ts";
+import { isChunkLoadError } from "@/modules/chat/services/mermaidSupport.ts";
 
 // A `flowchart` / `sequenceDiagram` / etc. block lifted out of the assistant
 // markdown and rendered through the mermaid library. Mermaid is large (~

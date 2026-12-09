@@ -1,7 +1,7 @@
 import { PUBLIC_HOSTNAME } from "@/core/constants/runtime.ts";
 import type { BrowserElementCapture } from "@/modules/chat/models/browser.ts";
 import type { ChatMessageBlock } from "@/modules/chat/models/chatMessage.ts";
-import { projectPreviewUrlService } from "@/modules/projects/utils/projectPreviewUrlService.ts";
+import { projectPreviewUrlService } from "@/core/services/projectPreviewUrlService.ts";
 
 class ChatBrowserState {
   latestPublicDevUrl(blocks: ChatMessageBlock[], projectSlug: string): string {

@@ -15,7 +15,7 @@ import { RoleFormModal } from "@/modules/permissions/ui/RoleFormModal.tsx";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 import { Section } from "@/core/ui/Section.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
-import { plural } from "@/core/utils/plural.ts";
+import { plural } from "@/core/services/plural.ts";
 
 type RoleModal =
   | { kind: "create" }

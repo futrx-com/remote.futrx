@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import { fetchAuthSession } from "@/modules/auth/services/authService.ts";
 import { UNAUTHENTICATED_SESSION } from "@/modules/auth/constants/auth.ts";
-import type { AuthState } from "@/core/models/auth.ts";
+import type { AuthState } from "@/modules/auth/models/session.ts";
 
 const initial: Omit<AuthState, "refresh"> = {
   ...UNAUTHENTICATED_SESSION,

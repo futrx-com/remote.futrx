@@ -2,11 +2,11 @@ import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts"
 import {
   chatFindSenderService,
   type ChatFindSenderRole,
-} from "@/modules/chat/utils/chatFindSenderService.ts";
-import { searchExcerptService } from "@/modules/chat/utils/searchExcerptService.ts";
+} from "@/core/services/chatFindSenderService.ts";
+import { searchExcerptService } from "@/core/services/searchExcerptService.ts";
 import { HighlightedText } from "@/core/ui/HighlightedText.tsx";
 import { AlertCircle, Bot, MessageSquare, Terminal } from "@/core/ui/icons.tsx";
-import { formatMonthDayTime } from "@/core/utils/dateTime.ts";
+import { formatMonthDayTime } from "@/core/services/dateTime.ts";
 
 const avatarClass: Record<ChatFindSenderRole, string> = {
   user: "bg-accent-blue/15 text-accent-blue",

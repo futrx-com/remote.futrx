@@ -1,7 +1,7 @@
 import { PermissionLookupContext } from "@/modules/rbac/state/memory/PermissionLookupContext.ts";
 import { permissionLookup } from "@/modules/permissions/services/permissions.ts";
 import type { ComponentChildren } from "preact";
-import { AuthProvider } from "@/core/providers/AuthProvider.tsx";
+import { AuthProvider } from "@/modules/auth/state/memory/AuthProvider.tsx";
 import { ConfirmProvider } from "@/core/state/memory/ConfirmProvider.tsx";
 import { UserSettingsProvider } from "@/modules/settings/state/memory/UserSettingsContext.tsx";
 

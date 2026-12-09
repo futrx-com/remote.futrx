@@ -23,7 +23,7 @@ import { Loading } from "@/modules/projects/ui/project-containers/ProjectContain
 import { IconButton } from "@/core/ui/IconButton.tsx";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
-import { plural } from "@/core/utils/plural.ts";
+import { plural } from "@/core/services/plural.ts";
 
 export function ProjectPreviewSharesSection({
   record,

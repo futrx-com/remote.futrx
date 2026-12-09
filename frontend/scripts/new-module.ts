@@ -23,25 +23,31 @@ const LAYERS = [
   "ui",
   "hooks",
   "services",
-  "state/memory",
-  "state/persistent",
+  "state",
   "transport/http",
   "transport/socket",
   "models",
   "constants",
-  "utils",
   "tests/ui",
   "tests/hooks",
   "tests/services",
   "tests/state",
   "tests/transport",
-  "tests/utils",
 ];
 
 function readme(name: string) {
   return `# ${name}
 
-TODO: one paragraph on what this module is responsible for.
+TODO: describe the feature this module owns.
+
+## State
+
+TODO: explain where state lives, who owns it, and what persists.
+
+## Interfaces
+
+TODO: link to the hooks, components, or APIs callers use. Link to relevant
+user documentation under \`docs/\`.
 
 Layer rules are in [the frontend README](../../README.md#inside-a-module).
 `;
@@ -60,7 +66,7 @@ function scaffold(name: string) {
     else if (existsSync(keep)) rmSync(keep);
   }
   // A parent layer only needs .gitkeep when nothing below it is tracked.
-  for (const parent of ["state", "transport", "tests"])
+  for (const parent of ["transport", "tests"])
     rmSync(join(base, parent, ".gitkeep"), { force: true });
   const readmePath = join(base, "README.md");
   if (!existsSync(readmePath)) writeFileSync(readmePath, readme(name));

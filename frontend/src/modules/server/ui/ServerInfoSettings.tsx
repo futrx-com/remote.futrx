@@ -10,9 +10,9 @@ import {
   RotateCcw,
   Server,
 } from "@/core/ui/icons.tsx";
-import { formatBytesRounded } from "@/core/utils/bytes.ts";
-import { formatUnixDateTime } from "@/core/utils/dateTime.ts";
-import { formatServerUptime } from "@/core/utils/duration.ts";
+import { formatBytesRounded } from "@/core/services/bytes.ts";
+import { formatUnixDateTime } from "@/core/services/dateTime.ts";
+import { formatServerUptime } from "@/core/services/duration.ts";
 import { Field } from "@/core/ui/Field.tsx";
 import { Section } from "@/core/ui/Section.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";

@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { capitalize } from "@/core/utils/capitalize.ts";
+import { capitalize } from "@/core/services/capitalize.ts";
 import type {
   AgentContainerStatus,
   AuthBundleFileStatus,
@@ -16,12 +16,12 @@ import type {
 import type { ProjectContainerRecord } from "@/modules/projects/models/project.ts";
 import { AlertCircle } from "@/core/ui/icons.tsx";
 import { Loading } from "@/modules/projects/ui/project-containers/ProjectContainerPrimitives.tsx";
-import { formatBytes } from "@/core/utils/bytes.ts";
+import { formatBytes } from "@/core/services/bytes.ts";
 import {
   formatIsoDateTime,
   formatUnixDateTime,
-} from "@/core/utils/dateTime.ts";
-import { formatUptime } from "@/core/utils/duration.ts";
+} from "@/core/services/dateTime.ts";
+import { formatUptime } from "@/core/services/duration.ts";
 import { Field, FieldGrid } from "@/core/ui/Field.tsx";
 import { Section } from "@/core/ui/Section.tsx";
 

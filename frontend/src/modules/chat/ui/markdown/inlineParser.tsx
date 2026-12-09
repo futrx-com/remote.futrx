@@ -1,17 +1,17 @@
 import type { ComponentChildren } from "preact";
 import { openMediaViewer } from "@/modules/chat/hooks/useMediaViewer.ts";
-import { fileService } from "@/core/utils/fileService.ts";
+import { fileService } from "@/core/services/fileService.ts";
 import {
   internalPathOpenUrl,
   type WorkspaceLinkContext,
-} from "@/modules/chat/utils/workspaceLinkService.ts";
+} from "@/modules/chat/services/workspaceLinkService.ts";
 import { isChatMediaOpenUrl } from "@/core/constants/routes.ts";
-import { findImageSyntaxAt } from "@/modules/chat/utils/extractImageSyntax.ts";
+import { findImageSyntaxAt } from "@/modules/chat/services/extractImageSyntax.ts";
 import {
   hasLtrText,
   isRtlText,
   splitBidiSegments,
-} from "@/modules/chat/utils/bidi.ts";
+} from "@/modules/chat/services/bidi.ts";
 
 const urlPattern = /^https?:\/\/[^\s<]+/;
 

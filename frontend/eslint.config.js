@@ -1,5 +1,5 @@
 // Layer rules, enforced while you type and in CI (npm run lint).
-// The flow is ui → hooks → services / state → transport; see src/README.md.
+// The flow is ui → services or hooks → services / state → transport; see src/README.md.
 //
 // Violations that existed when the rules were introduced are recorded in
 // eslint-suppressions.json; only new ones fail. After fixing some, run
@@ -24,7 +24,6 @@ const LAYERS = [
   "transport",
   "models",
   "constants",
-  "utils",
 ];
 const ui = ["module-ui", "core-ui", "core-layouts", "pages"];
 const services = ["module-services", "core-services"];
@@ -54,7 +53,7 @@ export default tseslint.config(
     settings: {
       "import/resolver": { typescript: { project: "tsconfig.json" } },
       "boundaries/files": [
-        { category: "app-ui", pattern: "src/core/{App,AuthGate}.tsx" },
+        { category: "app-ui", pattern: "src/{main,App}.tsx" },
       ],
       "boundaries/elements": [
         ...LAYERS.flatMap(layer),
@@ -76,7 +75,7 @@ export default tseslint.config(
               ],
               disallow: {
                 to: {
-                  element: { types: [...services, ...state, ...transport] },
+                  element: { types: [...state, ...transport] },
                 },
               },
               message:

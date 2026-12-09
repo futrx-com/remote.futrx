@@ -3,7 +3,7 @@ import type { ToolCallProps } from "@/modules/chat/models/toolCalls.ts";
 import { CodeBlock } from "@/modules/chat/ui/tool-calls/CodeBlock.tsx";
 import { ToolShell } from "@/modules/chat/ui/tool-calls/ToolShell.tsx";
 import { DEFAULT_TOOL_OUTPUT_PREVIEW_CHARS } from "@/modules/chat/constants/chat.ts";
-import { truncate } from "@/modules/chat/utils/toolCallUtils.ts";
+import { truncate } from "@/modules/chat/services/toolCallUtils.ts";
 
 export function BashCall({
   input,

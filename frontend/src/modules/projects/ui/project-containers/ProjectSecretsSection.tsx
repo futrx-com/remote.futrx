@@ -7,8 +7,8 @@ import { Loading } from "@/modules/projects/ui/project-containers/ProjectContain
 import {
   hasNewlines,
   lineSummary,
-} from "@/modules/projects/utils/projectContainerFormat.ts";
-import { formatUnixDateTime } from "@/core/utils/dateTime.ts";
+} from "@/modules/projects/services/projectContainerFormat.ts";
+import { formatUnixDateTime } from "@/core/services/dateTime.ts";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
 

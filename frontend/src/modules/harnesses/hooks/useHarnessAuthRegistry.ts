@@ -5,7 +5,7 @@ import type {
   AgentAuthProvider,
   HarnessAuthRegistryState,
 } from "@/core/models/auth.ts";
-import { harnessAuthRegistryService } from "@/modules/harnesses/utils/harnessAuthRegistryService.ts";
+import { harnessAuthRegistryService } from "@/core/services/harnessAuthRegistryService.ts";
 
 export function useHarnessAuthRegistry(
   enabled: boolean,

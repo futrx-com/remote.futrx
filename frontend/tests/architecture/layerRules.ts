@@ -1,17 +1,15 @@
 // Every module has the same layers (see npm run new-module):
 //
 //   ui/                 markup and the component's own lifecycle effects
-//   hooks/              glue: the only way ui/ reaches state and services
-//   services/           pure business logic, no state management
-//   state/memory/       in-memory state owned by this module: contexts, stores, providers
-//   state/persistent/   browser storage (localStorage, sessionStorage, IndexedDB)
+//   hooks/              connects ui/ to state and coordinates work through services
+//   services/           stateless logic, including formatting and business rules
+//   state/              contexts, stores, providers, and browser storage
 //   transport/          how services reach the backend (http/, socket/)
 //   models/             types and interfaces used only by this module
 //   constants/          every constant of this module
-//   utils/              stateless helpers and presentation formatting
 //   tests/              all tests, mirroring the folders above
 //
-// Flow: ui → hooks → services / state → transport.
+// UI can call services directly and goes through hooks to reach state.
 //
 // Existing violations are frozen in architecture-baseline.json. A new violation
 // fails, and so does a baseline entry that no longer happens, so the list can
@@ -32,13 +30,11 @@ const REQUIRED_LAYERS = [
   "ui",
   "hooks",
   "services",
-  "state/memory",
-  "state/persistent",
+  "state",
   "transport/http",
   "transport/socket",
   "models",
   "constants",
-  "utils",
   "tests",
 ];
 const ALLOWED_TOP_LEVEL = new Set([
@@ -49,7 +45,6 @@ const ALLOWED_TOP_LEVEL = new Set([
   "transport",
   "models",
   "constants",
-  "utils",
   "tests",
   "README.md",
 ]);
@@ -87,12 +82,6 @@ export async function layoutProblems(): Promise<string[]> {
     }
     if (existsSync(join(base, "ui", "pages")))
       problems.push(`modules/${name}/ui/pages belongs in src/pages/`);
-    for (const entry of await readdir(join(base, "state")).catch(() => [])) {
-      if (entry !== "memory" && entry !== "persistent")
-        problems.push(
-          `modules/${name}/state/${entry} is not memory/ or persistent/`,
-        );
-    }
   }
   return problems;
 }
@@ -141,15 +130,14 @@ export async function violations(): Promise<string[]> {
         out.push(`${file.path}: services hold no state (${name})`);
     }
 
-    const inPersistent = file.path.includes("/state/persistent/");
-    const inState = file.path.includes("/state/");
+    const inState = layer === "state";
     const visit = (node: ts.Node): void => {
       if (
         ts.isIdentifier(node) &&
         BROWSER_STORAGE.has(node.text) &&
-        !inPersistent
+        !inState
       ) {
-        out.push(`${file.path}: ${node.text} belongs in state/persistent/`);
+        out.push(`${file.path}: ${node.text} belongs in state/`);
       }
       if (
         ts.isCallExpression(node) &&
@@ -157,7 +145,7 @@ export async function violations(): Promise<string[]> {
         node.expression.text === "createContext" &&
         !inState
       ) {
-        out.push(`${file.path}: contexts belong in state/memory/`);
+        out.push(`${file.path}: contexts belong in state/`);
       }
       ts.forEachChild(node, visit);
     };

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/constants/chat.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
-import { relativeTimeService } from "@/modules/workspace/utils/relativeTimeService.ts";
-import { shortcutService } from "@/core/utils/shortcutService.ts";
+import { relativeTimeService } from "@/modules/workspace/services/relativeTimeService.ts";
+import { shortcutService } from "@/core/services/shortcutService.ts";
 import {
   Edit,
   Eye,

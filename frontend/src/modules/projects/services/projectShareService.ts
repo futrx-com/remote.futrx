@@ -1,5 +1,5 @@
+import { PROJECT_PREVIEW_PORT_RANGE } from "@/core/constants/projectPreview.ts";
 import {
-  PROJECT_PREVIEW_PORT_RANGE,
   PROJECT_RESERVED_PREVIEW_PORTS,
 } from "@/modules/projects/constants/project.ts";
 import type {
@@ -7,7 +7,7 @@ import type {
   ProjectShare,
   SharePortRow,
 } from "@/modules/projects/models/project.ts";
-import { plural } from "@/core/utils/plural.ts";
+import { plural } from "@/core/services/plural.ts";
 
 class ProjectShareService {
   private readonly reservedPorts = new Set<number>(

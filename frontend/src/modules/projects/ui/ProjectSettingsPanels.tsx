@@ -6,8 +6,8 @@ import type {
   SecretsRecord,
 } from "@/modules/projects/models/project.ts";
 import type { UsageSummary } from "@/modules/usage/models/usage.ts";
-import { formatRelativeTime } from "@/core/utils/relativeTime.ts";
-import { plural } from "@/core/utils/plural.ts";
+import { formatRelativeTime } from "@/core/services/relativeTime.ts";
+import { plural } from "@/core/services/plural.ts";
 import { Settings } from "@/core/ui/icons.tsx";
 import { ContainerStateBadge } from "@/modules/projects/ui/project-containers/ProjectInfoSection.tsx";
 import { ProjectUsageLine } from "@/modules/projects/ui/project-containers/ProjectUsageLine.tsx";

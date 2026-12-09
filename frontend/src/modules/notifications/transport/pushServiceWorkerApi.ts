@@ -1,4 +1,4 @@
-import { serviceWorkerTransport } from "@/core/transport/serviceWorkerTransport.ts";
+import { serviceWorkerTransport } from "@/modules/notifications/transport/serviceWorkerTransport.ts";
 import {
   chatNotificationTag,
   PUSH_SERVICE_WORKER,

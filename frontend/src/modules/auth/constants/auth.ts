@@ -1,4 +1,4 @@
-import type { AuthSession } from "@/core/models/auth.ts";
+import type { AuthSession } from "@/modules/auth/models/session.ts";
 
 export const UNAUTHENTICATED_SESSION: AuthSession = {
   authenticated: false,

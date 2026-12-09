@@ -4,8 +4,8 @@ import type {
   AgentAuthAccountsSnapshot,
   AgentAuthProvider,
 } from "@/core/models/auth.ts";
-import { harnessAuthRegistryService } from "@/modules/harnesses/utils/harnessAuthRegistryService.ts";
-import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
+import { harnessAuthRegistryService } from "@/core/services/harnessAuthRegistryService.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import {
   Check,

@@ -3,7 +3,7 @@ import type {
   FileOpenResult,
 } from "@/core/models/workspaceFiles.ts";
 import { API_ROUTES } from "@/core/constants/routes.ts";
-import { fileService } from "@/core/utils/fileService.ts";
+import { fileService } from "@/core/services/fileService.ts";
 import { resolveFileOpener } from "@/core/services/resolveFileOpener.ts";
 import { fileOpenerStore } from "@/core/state/memory/fileOpenerStore.ts";
 import { mediaViewerStore } from "@/core/state/memory/mediaViewerStore.ts";

@@ -24,7 +24,7 @@ import { extensionEventService } from "@/core/state/memory/extensionEvents.ts";
 import { createBackendApi } from "@/modules/extensions/transport/http/extensionBackend.ts";
 import { openExtensionPopup } from "@/modules/extensions/services/extensionPopup.ts";
 import { fileOpenerStore } from "@/core/state/memory/fileOpenerStore.ts";
-import { attachWorkspaceActionTooltip } from "@/core/utils/workspaceActionTooltip.ts";
+import { attachWorkspaceActionTooltip } from "./workspaceActionTooltip.ts";
 
 const BUTTON_BASE =
   "inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-[12px] " +

@@ -2,7 +2,7 @@
 //
 // It lives apart from any one feature's model because the same chords are read
 // by search, find-in-chat, the sidebar, and every dismissible overlay. The
-// predicates that interpret it are in `core/utils/shortcutService.ts`;
+// predicates that interpret it are in `core/services/shortcutService.ts`;
 // the binding that listens for it is `core/hooks/useShortcut.ts`.
 
 /**

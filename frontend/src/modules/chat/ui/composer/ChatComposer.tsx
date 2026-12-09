@@ -12,7 +12,7 @@ import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
 import { useCommandQuery } from "@/modules/chat/hooks/useCommandPalette.ts";
 import { useComposerAgentCapabilities } from "@/modules/chat/hooks/useComposerAgentCapabilities.ts";
-import { useAuthContext } from "@/core/hooks/useAuthContext.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { ChevronDown, Settings } from "@/core/ui/icons.tsx";
 import { AttachmentTray } from "@/modules/chat/ui/composer/AttachmentTray.tsx";
 import { AttachButton } from "@/modules/chat/ui/composer/AttachButton.tsx";

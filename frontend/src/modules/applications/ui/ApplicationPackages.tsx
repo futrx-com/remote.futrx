@@ -16,10 +16,10 @@ import {
   packageScopes,
   packageSummary,
   whereToInstall,
-} from "@/modules/applications/utils/applicationPresentation.ts";
+} from "@/modules/applications/services/applicationPresentation.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { AlertCircle, Boxes, Loader, Trash, Upload } from "@/core/ui/icons.tsx";
-import { plural } from "@/core/utils/plural.ts";
+import { plural } from "@/core/services/plural.ts";
 
 /**
  * Uploading an application to this server's catalog.

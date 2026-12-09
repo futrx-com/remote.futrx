@@ -19,7 +19,7 @@ import {
   instanceLifecycleAction,
   pendingUpgradeVersion,
   uninstallConsequence,
-} from "@/modules/applications/utils/applicationPresentation.ts";
+} from "@/modules/applications/services/applicationPresentation.ts";
 import { IconButton } from "@/core/ui/IconButton.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
 

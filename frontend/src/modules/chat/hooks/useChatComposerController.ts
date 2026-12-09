@@ -1,7 +1,7 @@
 import { useStore } from "zustand";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { ChatStatus, PromptOutcome } from "@/modules/chat/models/chat.ts";
-import { chatAttachmentService } from "@/modules/chat/utils/chatAttachmentService.ts";
+import { chatAttachmentService } from "@/modules/chat/services/chatAttachmentService.ts";
 import { chatComposerSessionStore } from "@/modules/chat/state/persistent/composerSessionStore.ts";
 import { promptQueueState } from "@/modules/chat/services/promptQueueState.ts";
 import { useChatRewind } from "@/modules/chat/hooks/useChatRewind.ts";

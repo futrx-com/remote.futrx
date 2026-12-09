@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { PUBLIC_HOSTNAME } from "@/core/constants/runtime.ts";
 import type { BrowserElementCapture } from "@/modules/chat/models/browser.ts";
 import type { ContainerApp } from "@/modules/projects/models/project.ts";
-import { projectPreviewUrlService } from "@/modules/projects/utils/projectPreviewUrlService.ts";
+import { projectPreviewUrlService } from "@/core/services/projectPreviewUrlService.ts";
 import { useAgentBrowserSession } from "@/modules/chat/hooks/useAgentBrowserSession.ts";
 import { BrowserDrawerHeader } from "@/modules/chat/ui/browser/BrowserDrawerHeader.tsx";
 import { BrowserFrame } from "@/modules/chat/ui/browser/BrowserFrame.tsx";
 import { BrowserGuiView } from "@/modules/chat/ui/browser/BrowserGuiView.tsx";
 import { BrowserResizeHandle } from "@/modules/chat/ui/browser/BrowserResizeHandle.tsx";
-import { buildInspectorUrl } from "@/modules/chat/utils/browserUrls.ts";
-import { clamp } from "@/modules/chat/utils/clamp.ts";
+import { buildInspectorUrl } from "@/modules/chat/services/browserUrls.ts";
+import { clamp } from "@/modules/chat/services/clamp.ts";
 import { useBrowserDrawerWidth } from "@/modules/chat/hooks/useDrawerWidth.ts";
 
 const defaultBrowserWidth = 720;

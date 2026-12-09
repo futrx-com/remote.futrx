@@ -22,18 +22,16 @@ Open the address Vite prints. It defaults to port 5174 and forwards
 
 ## Where to start reading
 
-The source has three top-level folders:
+[`main.tsx`](main.tsx) mounts [`App.tsx`](App.tsx). App composes shared
+providers and the [auth gate](modules/auth/ui/AuthGate.tsx), then renders
+[`router.tsx`](router.tsx). The router loads screens from [`pages/`](pages/)
+according to the URL.
 
-- [`core/`](core/) starts the app ([`App.tsx`](core/App.tsx)), handles sign-in
-  ([`AuthGate.tsx`](core/AuthGate.tsx)), and declares routes
-  ([`router.tsx`](core/router.tsx)). App-wide providers live in
-  [`core/providers/`](core/providers/) and shared page layouts live in
-  [`core/layouts/`](core/layouts/). Core also holds code used by multiple
-  modules.
-- [`pages/`](pages/) holds route screens in folders that follow their URLs.
-  Each settings layout keeps its tab labels, icons, and order in a `tabs.ts`
-  file.
-- [`modules/`](modules/) is what the product does, one folder per feature.
+- [`modules/`](modules/) contains feature code. Each module README describes
+  its state, interfaces, and related product documentation.
+- [`core/`](core/) contains shared UI, logic, and infrastructure. App-wide
+  provider composition lives in [`core/providers/`](core/providers/) and
+  layouts shared across features live in [`core/layouts/`](core/layouts/).
 
 For the sidebar and search, start in [`modules/workspace/`](modules/workspace/).
 Chat features, including the composer, transcript, and drawers, live in
@@ -52,26 +50,27 @@ Every module has the same layers, even when a layer is empty (it then holds a
 | ------------------- | --------------------------------------------------------------------- |
 | `ui/`               | `.tsx` markup and the component's own lifecycle effects               |
 | `hooks/`            | `use*` hooks that glue state and services together for `ui/`          |
-| `services/`         | pure business logic, with no state of its own                         |
-| `state/memory/`     | in-memory state owned by this module: contexts, stores, and providers |
-| `state/persistent/` | browser storage: `localStorage`, `sessionStorage`, IndexedDB          |
+| `services/`         | stateless logic, including formatting and business rules             |
+| `state/`            | contexts, stores, providers, and browser storage                      |
 | `transport/`        | how services reach the backend: `http/` and `socket/`                 |
 | `models/`           | types and interfaces used only by this module                         |
 | `constants/`        | every constant this module uses                                       |
-| `utils/`            | stateless helpers and presentation formatting                         |
 | `tests/`            | all of the module's tests, mirroring the folders above                |
 | `README.md`         | what the module is responsible for                                    |
 
-The usual flow is `ui → hooks → services / state → transport`. A component
-can keep its own state and effects. Put them in a hook when other components
-need them too.
+Modules can put files directly in `state/` or group them in subfolders that
+fit the feature. `memory/` and `persistent/` are common choices.
+
+UI can call services directly. Hooks connect UI to state and coordinate work
+through services. A component can keep its own state and effects. Put them in
+a hook when other components need them too.
 
 ESLint checks layer imports with
 [`eslint-plugin-boundaries`](../eslint.config.js). A forbidden import appears
 as an editor error and fails `npm run lint`:
 
-- UI, pages, layouts, and app entry points reach services, state, and transport
-  through hooks.
+- UI, pages, and layouts reach state and transport through hooks. The
+  router and provider composition mount route and app state.
 - Hooks reach transport through services.
 - Services do not import state, UI, or hooks.
 - Modules do not import another module's state. Put state shared across
@@ -83,7 +82,7 @@ The UI and hook restrictions apply to type imports as well. Architecture tests
 check rules ESLint cannot express. They verify that every module has its
 required folders, `ui/` contains only `.tsx` files, hooks use the `use*` name,
 services keep no state and do not import Preact or Zustand, browser storage is
-used only in `state/persistent/`, and contexts are created only in `state/`.
+used only in `state/`, and contexts are created only in `state/`.
 
 Existing violations are recorded in
 [`eslint-suppressions.json`](../eslint-suppressions.json) and
@@ -98,9 +97,9 @@ the results, or `--prune` to remove fixed entries.
 [`core/`](core/) holds code used by multiple modules. It follows the same
 layers: shared controls in `core/ui/`, hooks in `core/hooks/`, business logic
 in `core/services/`, state in `core/state/`, backend clients in
-`core/transport/`, constants in `core/constants/`, and helpers in
-`core/utils/`. Keep code in its feature module until another module or the app
-shell needs it.
+`core/transport/`, and constants in `core/constants/`. Put stateless logic in
+a feature’s `services/` folder. Use `core/services/` when multiple modules
+use the logic or have a clear need to share it.
 
 Imports starting with `@/` resolve from this directory. Checks on the code's
 structure live outside it, in [`tests/architecture/`](../tests/architecture/).

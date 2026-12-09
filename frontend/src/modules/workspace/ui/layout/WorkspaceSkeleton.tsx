@@ -10,7 +10,7 @@ import {
 } from "@/core/ui/icons.tsx";
 import { Skeleton } from "@/core/ui/Skeleton.tsx";
 import { SidebarSkeleton } from "@/modules/workspace/ui/sidebar/SidebarSkeleton.tsx";
-import { AppShell } from "@/core/ui/AppShell.tsx";
+import { AppShell } from "@/modules/workspace/ui/layout/AppShell.tsx";
 
 /**
  * The whole workspace in outline, for the stretch before WorkspaceProvider can

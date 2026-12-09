@@ -8,7 +8,7 @@ import type {
 } from "@/modules/projects/models/project.ts";
 import type { ChatMessageBlock } from "@/modules/chat/models/chatMessage.ts";
 import { projectService } from "@/modules/projects/services/projectService.ts";
-import { projectPreviewUrlService } from "@/modules/projects/utils/projectPreviewUrlService.ts";
+import { projectPreviewUrlService } from "@/core/services/projectPreviewUrlService.ts";
 import { chatBrowserState } from "@/modules/chat/services/chatBrowserState.ts";
 
 export function useChatBrowserController({

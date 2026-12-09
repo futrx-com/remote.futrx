@@ -8,7 +8,7 @@
 // The presentation hook owns focus, state updates and scrolling, and reads
 // the next step from here.
 
-import { shortcutService } from "@/core/utils/shortcutService.ts";
+import { shortcutService } from "@/core/services/shortcutService.ts";
 import type { CommandPaletteKeyAction } from "@/modules/workspace/models/search.ts";
 import type { ShortcutChord } from "@/core/models/shortcuts.ts";
 

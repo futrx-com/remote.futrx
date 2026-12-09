@@ -4,10 +4,10 @@ import type {
   UsageGroupBy,
   UsageRecord,
 } from "@/modules/usage/models/usage.ts";
-import { usageFormatService } from "@/modules/usage/utils/usageFormatService.ts";
+import { usageFormatService } from "@/core/services/usageFormatService.ts";
 import { ChevronRight, Loader, X } from "@/core/ui/icons.tsx";
-import { formatUtcDateTime } from "@/core/utils/dateTime.ts";
-import { plural } from "@/core/utils/plural.ts";
+import { formatUtcDateTime } from "@/core/services/dateTime.ts";
+import { plural } from "@/core/services/plural.ts";
 
 const GROUP_HEADINGS: Record<UsageGroupBy, string> = {
   project: "Project",

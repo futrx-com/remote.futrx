@@ -1,7 +1,7 @@
 import type { SelfUpdateStatus } from "@/modules/server/models/selfUpdate.ts";
 import { Download, Loader, RotateCcw } from "@/core/ui/icons.tsx";
 import { UpdateRunCard } from "@/modules/server/ui/UpdateRunCard.tsx";
-import { formatUpdateTime } from "@/core/utils/dateTime.ts";
+import { formatUpdateTime } from "@/core/services/dateTime.ts";
 import { ReleaseNotes } from "@/modules/server/ui/ReleaseNotes.tsx";
 import type { ReleaseNotesController } from "@/modules/server/hooks/useReleaseNotes.ts";
 

@@ -9,7 +9,7 @@ import {
   appliesMemberRole,
   boundCustomRoles,
   type RoleChoice,
-} from "@/modules/users/utils/roleChoice.ts";
+} from "@/modules/users/services/roleChoice.ts";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 
 interface UsersPanelProps {

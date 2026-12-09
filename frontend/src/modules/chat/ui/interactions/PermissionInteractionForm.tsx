@@ -3,7 +3,7 @@ import {
   RequestDetails,
 } from "@/modules/chat/ui/interactions/InteractionControls.tsx";
 import type { InteractionFormProps } from "@/modules/chat/models/interactions.ts";
-import { isRecord } from "@/core/utils/isRecord.ts";
+import { isRecord } from "@/core/services/isRecord.ts";
 
 export function PermissionInteractionForm({
   input,

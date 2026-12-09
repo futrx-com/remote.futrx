@@ -4,8 +4,8 @@ import { ChevronDown, ChevronRight, Loader } from "@/core/ui/icons.tsx";
 import { Markdown } from "@/modules/chat/ui/markdown/Markdown.tsx";
 import { CodeBlock } from "@/modules/chat/ui/tool-calls/CodeBlock.tsx";
 import { useTranscriptContent } from "@/modules/chat/hooks/useTranscriptContent.ts";
-import { formatElapsed } from "@/core/utils/duration.ts";
-import { plural } from "@/core/utils/plural.ts";
+import { formatElapsed } from "@/core/services/duration.ts";
+import { plural } from "@/core/services/plural.ts";
 
 type CollaborationPart = Extract<
   AssistantMessagePart,

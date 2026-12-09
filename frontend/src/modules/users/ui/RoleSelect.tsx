@@ -8,7 +8,7 @@ import {
   decodeRoleChoice,
   encodeRoleChoice,
   type RoleChoice,
-} from "@/modules/users/utils/roleChoice.ts";
+} from "@/modules/users/services/roleChoice.ts";
 
 // Lists every base role and every custom role known to the system.
 export function RoleSelect({

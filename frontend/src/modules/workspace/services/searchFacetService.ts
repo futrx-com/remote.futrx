@@ -6,7 +6,7 @@ import {
   modelShortLabel,
   providerDisplayLabel,
 } from "@/modules/chat/constants/chat.ts";
-import { capitalize } from "@/core/utils/capitalize.ts";
+import { capitalize } from "@/core/services/capitalize.ts";
 import { FACET_IDS } from "@/core/constants/conversationSearch.ts";
 import {
   STATUS_RUNNING,

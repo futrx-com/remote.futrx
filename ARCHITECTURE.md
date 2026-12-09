@@ -382,13 +382,15 @@ Modules use the same folder structure. The architecture tests in
 [`frontend/tests/architecture/`](frontend/tests/architecture/) check the
 boundaries. `ui/` holds Preact views, and `hooks/` connects them to services
 and state. `services/` holds business logic. Backend requests live in
-`transport/`, while `state/memory/` holds in-memory state and
-`state/persistent/` holds browser storage. Keep module-specific types in
-`models/`, constants in `constants/`, and stateless helpers in `utils/`.
+`transport/`, while `state/` holds in-memory state and browser storage.
+Modules can organize files directly in `state/` or use subfolders such as
+`memory/` and `persistent/`. Keep module-specific types in
+`models/` and constants in `constants/`. Stateless helpers live in
+`services/`. Put helpers shared across modules in `core/services/`.
 Shared versions of these layers live in `core/`.
 
-The usual flow is `ui → hooks → services / state → transport`. Smaller
-modules use only the folders they need.
+UI can call services directly. Hooks connect UI to state and coordinate work
+through services.
 
 ```mermaid
 flowchart TD
@@ -411,7 +413,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    url(["/settings/audit"]) --> router["core/router.tsx"]
+    url(["/settings/audit"]) --> router["router.tsx"]
     router --> layout["core/layouts/settings/GlobalSettingsLayout.tsx"]
     layout --> page["pages/settings/audit.tsx"]
     page --> hook["useAuditLog · loads and reads audit state"]
@@ -426,12 +428,12 @@ flowchart TD
 ```mermaid
 flowchart TD
     start(["New code"]) --> route{"Adds a route?"}
-    route -->|Yes| page["core/router.tsx and pages/"]
-    route -->|No| frame{"Frames several pages?"}
-    frame -->|Yes| layout["core/layouts/"]
-    frame -->|No| feature{"Belongs to one feature?"}
+    route -->|Yes| page["router.tsx and pages/"]
+    route -->|No| feature{"Belongs to one feature?"}
     feature -->|Yes| module["modules/"]
-    feature -->|No| control{"Is a shared UI control?"}
+    feature -->|No| frame{"Frames pages across features?"}
+    frame -->|Yes| layout["core/layouts/"]
+    frame -->|No| control{"Is a shared UI control?"}
     control -->|Yes| ui["core/ui/"]
     control -->|No| core["core/ for shared infrastructure"]
 ```
