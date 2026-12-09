@@ -24,6 +24,8 @@ type CapabilityOption struct {
 // providers only publish provider-wide controls; their adapter expands those
 // controls onto each returned model before exposing the catalog.
 type ModelCapability struct {
+	// Zero indicates the model list did not report a context window.
+	ContextWindowTokens    int                `json:"contextWindowTokens,omitempty"`
 	ID                     string             `json:"id"`
 	Label                  string             `json:"label"`
 	Description            string             `json:"description,omitempty"`
@@ -64,7 +66,6 @@ type CapabilitySessionSupport struct {
 type CapabilityFeatures struct {
 	Sessions              CapabilitySessionSupport `json:"sessions"`
 	Skills                string                   `json:"skills"`
-	BrowserTools          bool                     `json:"browserTools"`
 	ApplicationTools      bool                     `json:"applicationTools"`
 	ExecutionPolicies     bool                     `json:"executionPolicies"`
 	StreamingPresentation string                   `json:"streamingPresentation"`

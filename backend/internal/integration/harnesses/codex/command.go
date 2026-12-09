@@ -15,7 +15,7 @@ import (
 )
 
 func (p *Provider) args(req harness.RunRequest) []string {
-	return codexharness.AppServerArgs(nil, req.EnableBrowser)
+	return codexharness.AppServerArgs(nil, req)
 }
 
 func (p *Provider) buildCmd(
@@ -68,7 +68,6 @@ func (p *Provider) buildCmdForAccount(
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
 		ProjectID:      harness.ProjectID(req.ProjectID),
 		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
 		Credentials:    credentials,
 	}, emit)
 	if err != nil {

@@ -100,14 +100,10 @@ func TestCatalogProfilesAreDefensiveCopies(t *testing.T) {
 	}
 	first := catalog.Profiles()
 	first[0].Credentials.Files[0].HostPath = "/changed"
-	first[0].BrowserMCPTemplates[0].Content[0] = 'x'
 
 	second := catalog.Profiles()
 	if second[0].Credentials.Files[0].HostPath == "/changed" {
 		t.Fatal("credential policy mutation escaped the catalog")
-	}
-	if second[0].BrowserMCPTemplates[0].Content[0] == 'x' {
-		t.Fatal("template mutation escaped the catalog")
 	}
 
 	hostFirst := catalog.HostProfiles()

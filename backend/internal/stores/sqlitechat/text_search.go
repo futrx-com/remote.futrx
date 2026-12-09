@@ -4,33 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
-
-// Read the current tail and index from one SQLite statement snapshot. Another
-// search may have indexed beyond this request's initial tail while it waited.
-const searchLineageSQL = `WITH RECURSIVE lineage(id,max_seq) AS (
- SELECT id,last_seq FROM branches WHERE id=?
- UNION ALL
- SELECT b.parent_branch_id,min(l.max_seq,b.fork_seq)
- FROM lineage l JOIN branches b ON b.id=l.id WHERE b.parent_branch_id IS NOT NULL
-) `
-
-// The start event supplies the hit's time and its real type: grouped
-// thinking and answer text share one index label.
-const searchEventTimeSQL = `coalesce((SELECT source.t FROM events source WHERE source.branch_id=transcript_search.branch_id AND source.seq=CAST(transcript_search.start_seq AS INTEGER)),0)`
-
-const searchMatchesSQL = searchLineageSQL + `SELECT transcript_search.rowid,turn_id,CAST(start_seq AS INTEGER),CAST(end_seq AS INTEGER),snippet(transcript_search,0,'` + snippetMatchOpen + `','` + snippetMatchClose + `',' … ',32),
- coalesce((SELECT source.event_type FROM events source WHERE source.branch_id=transcript_search.branch_id AND source.seq=CAST(transcript_search.start_seq AS INTEGER)),transcript_search.event_type),
- ` + searchEventTimeSQL + `
- FROM transcript_search JOIN lineage l ON l.id=transcript_search.branch_id
- WHERE transcript_search MATCH ? AND CAST(end_seq AS INTEGER)<=l.max_seq AND (?=0 OR CAST(start_seq AS INTEGER)<?)
- AND (?=0 OR ` + searchEventTimeSQL + `<=?)
- AND (CAST(item_mode AS INTEGER)=0 OR NOT EXISTS(SELECT 1 FROM events newer WHERE newer.branch_id=transcript_search.branch_id AND newer.turn_ordinal=CAST(transcript_search.turn_ordinal AS INTEGER) AND newer.item_key=transcript_search.item_key AND newer.event_type=transcript_search.event_type AND newer.seq>CAST(transcript_search.end_seq AS INTEGER) AND newer.seq<=l.max_seq))
- ORDER BY CAST(start_seq AS INTEGER) DESC LIMIT ?`
 
 func (s *Store) SearchTranscript(ctx context.Context, id chat.ID, text string, limit int) ([]chat.SearchHit, error) {
 	return s.SearchTranscriptPage(ctx, id, text, limit, 0)
@@ -63,68 +42,158 @@ func (s *Store) searchTranscript(ctx context.Context, id chat.ID, text string, l
 	if limit > 100 {
 		limit = 100
 	}
+
+	q := searchPage{phrase: newSearchPhrase(text), limit: limit, before: before, maxT: maxT, hits: []chat.SearchHit{}}
+	select {
+	case s.searchSlots <- struct{}{}:
+		defer func() { <-s.searchSlots }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	branch, last, err := activeBranch(ctx, s.db, id)
 	if err != nil {
 		return nil, err
+	}
+	if len(q.phrase) == 0 {
+		return q.hits, nil
 	}
 	segments, err := branchSegments(ctx, s.db, branch, last)
 	if err != nil {
 		return nil, err
 	}
-	for i := len(segments) - 1; i >= 0; i-- {
-		if err = s.catchUpSearch(ctx, segments[i]); err != nil {
-			return nil, err
-		}
-	}
-	if err = s.ensureSearchPrefixes(ctx, segments); err != nil {
-		return nil, err
-	}
-	scopes := make([]string, 0, len(segments))
 	for _, seg := range segments {
-		scopes = append(scopes, ftsPhrase(seg.id))
-	}
-	// The query's last word matches as a prefix, so results follow typing:
-	// "t" finds "test" and "turn", not only a standalone "t".
-	phrase := `text : ` + ftsPhrase(text) + `* AND branch_id : (` + strings.Join(scopes, ` OR `) + `)`
-	rows, err := s.db.QueryContext(ctx, searchMatchesSQL, branch, phrase, before, before, maxT, maxT, limit*3)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return readSearchHits(rows, limit)
-}
-
-func readSearchHits(rows *sql.Rows, limit int) ([]chat.SearchHit, error) {
-	out := []chat.SearchHit{}
-	for rows.Next() {
-		var h chat.SearchHit
-		var row int64
-		if err := rows.Scan(&row, &h.TurnID, &h.StartSeq, &h.EndSeq, &h.Text, &h.Kind, &h.T); err != nil {
+		if err := q.scanBranch(ctx, s.db, seg); err != nil {
 			return nil, err
 		}
-		h.Text, h.Highlights = searchSnippet(h.Text)
-		h.ItemID = strconv.FormatInt(row, 10)
-		if h.TurnID == "" {
-			h.TurnID = "legacy-" + strconv.FormatInt(h.StartSeq, 10)
-		}
-		out = append(out, h)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	unique := out[:0]
-	seen := map[string]bool{}
-	for _, hit := range out {
-		key := hit.TurnID + "\x00" + hit.Text
-		if !seen[key] {
-			seen[key] = true
-			unique = append(unique, hit)
-		}
-		if len(unique) == limit {
+		if len(q.hits) == limit {
 			break
 		}
 	}
-	return unique, nil
+	return q.hits, nil
 }
 
-func ftsPhrase(value string) string { return `"` + strings.ReplaceAll(value, `"`, `""`) + `"` }
+type searchPage struct {
+	phrase       searchPhrase
+	limit        int
+	before, maxT int64
+	hits         []chat.SearchHit
+}
+
+// Read the newest turns first so a full page can stop early. Within a turn,
+// read in sequence order to join streamed text across event boundaries.
+func (q *searchPage) scanBranch(ctx context.Context, db *sql.DB, seg branchSegment) error {
+	through := seg.through
+	if q.before > 0 {
+		through = min(through, q.before-1)
+	}
+	var first, last sql.NullInt64
+	err := db.QueryRowContext(ctx, `SELECT
+ (SELECT turn_ordinal FROM events WHERE branch_id=?1 AND seq<=?2 ORDER BY seq LIMIT 1),
+ (SELECT turn_ordinal FROM events WHERE branch_id=?1 AND seq<=?2 ORDER BY seq DESC LIMIT 1)`, seg.id, through).Scan(&first, &last)
+	if err != nil || !last.Valid {
+		return err
+	}
+	const turnsPerBatch = 16
+	for hi := last.Int64; hi >= first.Int64 && len(q.hits) < q.limit; {
+		lo := max(first.Int64, hi-turnsPerBatch+1)
+		if err := q.scanTurns(ctx, db, seg, lo, hi); err != nil {
+			return err
+		}
+		hi = lo - 1
+	}
+	return nil
+}
+
+// An updated tool or collaboration item supersedes its previous value only
+// within the retained branch. Hidden collaboration waits still break a stream.
+const searchEventsSQL = `SELECT seq,t,turn_key,event_type,
+ CASE WHEN event_type IN ('assistant_text','thinking') THEN json_array(turn_ordinal,event_type,
+ payload_json ->> '$.messageId',payload_json ->> '$.provider',payload_json ->> '$.applicationId',
+ payload_json ->> '$.applicationRequestId',payload_json ->> '$.scheduledTaskId') ELSE '' END,
+ CASE WHEN visible=0 OR (item_mode<>0 AND EXISTS (
+ SELECT 1 FROM events newer WHERE newer.branch_id=e.branch_id AND newer.turn_ordinal=e.turn_ordinal
+ AND newer.item_key=e.item_key AND newer.event_type=e.event_type AND newer.seq>e.seq AND newer.seq<=?4)) THEN ''
+ WHEN event_type IN ('assistant_text','thinking') THEN coalesce(payload_json ->> '$.text','')
+ ELSE coalesce(payload_json ->> '$.text','')||char(10)||coalesce(payload_json ->> '$.name','')||char(10)||
+ coalesce(payload_json ->> '$.output','')||char(10)||coalesce(payload_json -> '$.input','')||char(10)||
+ coalesce(payload_json ->> '$.message','')||char(10)||
+ CASE WHEN event_type='collaboration' THEN coalesce(payload_json -> '$.data','') ELSE '' END END
+ FROM events e WHERE branch_id=?1 AND turn_ordinal BETWEEN ?2 AND ?3 AND seq<=?4
+ AND (visible=1 OR event_type='collaboration') ORDER BY turn_ordinal,seq`
+
+func (q *searchPage) scanTurns(ctx context.Context, db *sql.DB, seg branchSegment, lo, hi int64) error {
+	rows, err := db.QueryContext(ctx, searchEventsSQL, seg.id, lo, hi, seg.through)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var pending pendingText
+	emit := func(p pendingText) error {
+		first := p.Parts[0]
+		return q.consider(ctx, first, p.Parts[len(p.Parts)-1].Seq, p.TurnID, p.Kind, partsText(p.Parts))
+	}
+	for rows.Next() {
+		var seq, t int64
+		var turn, kind, group, text string
+		if err := rows.Scan(&seq, &t, &turn, &kind, &group, &text); err != nil {
+			return err
+		}
+		switch kind {
+		case "assistant_text", "thinking":
+			if err := pending.appendText(seq, t, turn, kind, group, text, emit); err != nil {
+				return err
+			}
+			continue
+		case "user", "tool_use_start", "tool_use_end", "complete", "error", "collaboration", "interaction_request":
+			if err := pending.flush(false, emit); err != nil {
+				return err
+			}
+		}
+		if err := q.consider(ctx, textPart{Seq: seq, T: t}, seq, turn, kind, text); err != nil {
+			return err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	return pending.flush(false, emit)
+}
+
+func (q *searchPage) consider(ctx context.Context, first textPart, end int64, turn, kind, text string) error {
+	start, t := first.Seq, first.T
+	if text == "" || (q.before > 0 && start >= q.before) || (q.maxT > 0 && t > q.maxT) {
+		return nil
+	}
+	marked, err := q.phrase.snippet(ctx, text)
+	if err != nil || marked == "" {
+		return err
+	}
+	id := strconv.FormatInt(start, 10)
+	if turn == "" {
+		turn = "legacy-" + id
+	}
+	if first.Offset != 0 {
+		id += "-" + strconv.Itoa(first.Offset)
+	}
+	snippet, spans := searchSnippet(marked)
+	h := chat.SearchHit{TurnID: turn, ItemID: id, StartSeq: start, EndSeq: end, T: t, Kind: kind, Text: snippet, Highlights: spans}
+	// Overlapping text chunks can produce the same excerpt. Keep its newest occurrence.
+	for i, old := range q.hits {
+		if old.TurnID == turn && old.Text == snippet {
+			if old.StartSeq >= start {
+				return nil
+			}
+			q.hits = slices.Delete(q.hits, i, i+1)
+			break
+		}
+	}
+	i := 0
+	for i < len(q.hits) && q.hits[i].StartSeq > start {
+		i++
+	}
+	if i < q.limit {
+		q.hits = slices.Insert(q.hits, i, h)
+		q.hits = q.hits[:min(len(q.hits), q.limit)]
+	}
+	return nil
+}

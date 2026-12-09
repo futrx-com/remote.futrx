@@ -49,8 +49,10 @@ const (
 // SessionSupport describes which provider-native conversation operations the
 // orchestration layer may use. Fork implies resume support.
 type SessionSupport struct {
-	Resume bool
-	Fork   bool
+	// BindsInstructions fixes the system prompt at native session creation.
+	BindsInstructions bool
+	Resume            bool
+	Fork              bool
 }
 
 // Features describes optional behavior the platform may expose for a harness.
@@ -58,7 +60,6 @@ type SessionSupport struct {
 type Features struct {
 	Sessions          SessionSupport
 	Skills            SkillStrategy
-	BrowserTools      bool
 	ApplicationTools  bool
 	ExecutionPolicies bool
 	// Empty selects token streaming for modules that do not opt into block reveal.
@@ -131,12 +132,6 @@ type ProjectPreparationPolicy struct {
 	// SkillLinksRequired makes compatibility-link migration fatal. It is best
 	// effort by default.
 	SkillLinksRequired bool
-	// BrowserAssets migrates shared browser files on every prepared run. The
-	// migration remains best effort.
-	BrowserAssets bool
-	// BrowserMCPRuntime provisions MCP configuration and starts browser core when
-	// the already policy-gated request enables browser tools.
-	BrowserMCPRuntime bool
 }
 
 // Components are the runtime objects produced by a module. Auth is nil only
@@ -241,8 +236,6 @@ func (f Factory) buildComponents(deps BuildDependencies) (Components, error) {
 				CredentialErrorOperation: f.projectPreparation.CredentialErrorOperation,
 				BeforeCredentials:        f.projectPreparation.BeforeCredentials,
 				SkillLinksRequired:       f.projectPreparation.SkillLinksRequired,
-				BrowserAssets:            f.projectPreparation.BrowserAssets,
-				BrowserMCPRuntime:        f.projectPreparation.BrowserMCPRuntime,
 			},
 		)
 	}
@@ -279,9 +272,6 @@ func validateProjectPreparation(
 	if !projectScoped {
 		return nil
 	}
-	if policy.BrowserMCPRuntime && !descriptor.Features.BrowserTools {
-		return fmt.Errorf("%w: provider %q prepares browser MCP without browser support", ErrInvalidFactory, descriptor.ID)
-	}
 	if profile != nil && profile.Credentials.Empty() &&
 		(policy.CredentialErrorOperation != "" || policy.BeforeCredentials != nil) {
 		return fmt.Errorf("%w: provider %q customizes credentials without credential policy", ErrInvalidFactory, descriptor.ID)
@@ -293,9 +283,7 @@ func hasProjectPreparationPolicy(policy ProjectPreparationPolicy) bool {
 	return policy.CLIErrorOperation != "" ||
 		policy.CredentialErrorOperation != "" ||
 		policy.BeforeCredentials != nil ||
-		policy.SkillLinksRequired ||
-		policy.BrowserAssets ||
-		policy.BrowserMCPRuntime
+		policy.SkillLinksRequired
 }
 
 func supportsExecutionScope(descriptor Descriptor, scope ExecutionScope) bool {

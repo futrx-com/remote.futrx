@@ -19,7 +19,7 @@ func NewFactory() (harnessmodule.Factory, error) {
 		AuthInstructions:    "Starts `kimi login` on the host. Sign in with your Kimi Code subscription using the displayed device code.",
 		SatisfiesAccessGate: true,
 		Features: harnessmodule.Features{
-			Sessions:              harnessmodule.SessionSupport{Resume: true},
+			Sessions:              harnessmodule.SessionSupport{Resume: true, BindsInstructions: true},
 			Skills:                harnessmodule.SkillsInstructions,
 			ApplicationTools:      true,
 			StreamingPresentation: harnessmodule.StreamingBlocks,
@@ -36,9 +36,7 @@ func NewFactory() (harnessmodule.Factory, error) {
 			),
 			Auth: &binding,
 		}, nil
-	}, harnessmodule.WithProjectPreparation(harnessmodule.ProjectPreparationPolicy{
-		BrowserAssets: true,
-	}))
+	}, harnessmodule.WithProjectPreparation(harnessmodule.ProjectPreparationPolicy{}))
 }
 
 var (

@@ -2,12 +2,15 @@ package claude
 
 import (
 	"context"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
@@ -229,23 +232,6 @@ func TestArgsUseNativePlanModeWithoutPermissionBypass(t *testing.T) {
 	}
 }
 
-func TestArgsIncludeBrowserMCPConfigOnlyWhenEnabled(t *testing.T) {
-	provider := newTestProvider(nil, provisioning.ContainerDependencies{})
-	withoutBrowser := provider.args(harness.RunRequest{})
-	if slices.Contains(withoutBrowser, "--mcp-config") {
-		t.Fatalf("unexpected browser MCP config: %#v", withoutBrowser)
-	}
-
-	withBrowser := provider.args(harness.RunRequest{EnableBrowser: true})
-	configIndex := slices.Index(withBrowser, "--mcp-config")
-	if configIndex < 0 || configIndex+1 >= len(withBrowser) {
-		t.Fatalf("missing --mcp-config pair: %#v", withBrowser)
-	}
-	if withBrowser[configIndex+1] != browserMCPConfigPath {
-		t.Fatalf("mcp config path = %q, want %q", withBrowser[configIndex+1], browserMCPConfigPath)
-	}
-}
-
 func TestArgsIncludeReasoningEffort(t *testing.T) {
 	provider := newTestProvider(nil, provisioning.ContainerDependencies{})
 	args := provider.args(harness.RunRequest{
@@ -323,41 +309,6 @@ func TestArgsIgnoreUnsupportedServiceTier(t *testing.T) {
 	}
 }
 
-func TestBuildCmdProvisionsBrowserMCPOnlyWhenEnabled(t *testing.T) {
-	project := harness.Project{
-		ID:            harness.ProjectID("abcd"),
-		ContainerName: "browser-project",
-		Status:        harness.ProjectStatusRunning,
-	}
-	projects := fakeClaudeProjects{project: project}
-
-	withoutBrowser := &fakeClaudeBrowser{}
-	provider := newTestProvider(projects, claudeContainerDependencies(withoutBrowser))
-	req := harness.RunRequest{ProjectID: string(project.ID)}
-	if _, _, err := provider.buildCmd(context.Background(), req, provider.args(req), func(harness.Event) {}); err != nil {
-		t.Fatal(err)
-	}
-	if withoutBrowser.agentBrowserMCPCalls != 0 {
-		t.Fatalf("browser MCP provisioned without browser skill: %d", withoutBrowser.agentBrowserMCPCalls)
-	}
-	if withoutBrowser.agentBrowserCoreCalls != 0 {
-		t.Fatalf("browser core started without browser skill: %d", withoutBrowser.agentBrowserCoreCalls)
-	}
-
-	withBrowser := &fakeClaudeBrowser{}
-	provider = newTestProvider(projects, claudeContainerDependencies(withBrowser))
-	req.EnableBrowser = true
-	if _, _, err := provider.buildCmd(context.Background(), req, provider.args(req), func(harness.Event) {}); err != nil {
-		t.Fatal(err)
-	}
-	if withBrowser.agentBrowserMCPCalls != 1 {
-		t.Fatalf("browser MCP calls = %d, want 1", withBrowser.agentBrowserMCPCalls)
-	}
-	if withBrowser.agentBrowserCoreCalls != 1 {
-		t.Fatalf("browser core calls = %d, want 1", withBrowser.agentBrowserCoreCalls)
-	}
-}
-
 func TestBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing.T) {
 	runtimeEnv := map[string]string{
 		"REMOTE_APPLICATION_API":   "https://remote.test/agent-api/applications",
@@ -397,7 +348,7 @@ func TestBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing.T) {
 				Value: "https://attacker.invalid",
 			}},
 		},
-		claudeContainerDependencies(&fakeClaudeBrowser{}),
+		claudeContainerDependencies(),
 	)
 	containerRequest := harness.RunRequest{
 		ProjectID:  string(project.ID),
@@ -439,7 +390,7 @@ func TestBuildCmdRejectsPartialContainerDependencies(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected partial container dependencies to fail")
 	}
-	const want = "incomplete container dependencies: missing credentials, workspace, runtime assets, browser, lifecycle"
+	const want = "incomplete container dependencies: missing credentials, workspace, runtime assets, lifecycle"
 	if err.Error() != want {
 		t.Fatalf("buildCmd error = %q, want %q", err, want)
 	}
@@ -478,8 +429,6 @@ func (fakeClaudeCredentials) SyncFromContainer(context.Context, string, provisio
 
 type fakeClaudeWorkspace struct{}
 
-func (fakeClaudeWorkspace) EnsureHarnessInstructions(context.Context, string) error { return nil }
-
 func (fakeClaudeWorkspace) EnsureSkillLinks(context.Context, string) error { return nil }
 
 type fakeClaudeRuntimeAssets struct{}
@@ -488,36 +437,16 @@ func (fakeClaudeRuntimeAssets) Ensure(context.Context, string, []provisioning.Ru
 	return nil
 }
 
-type fakeClaudeBrowser struct {
-	agentBrowserMCPCalls  int
-	agentBrowserCoreCalls int
-}
-
-func (f *fakeClaudeBrowser) EnsureSkill(context.Context, string) error { return nil }
-
-func (f *fakeClaudeBrowser) EnsureScript(context.Context, string) error { return nil }
-
-func (f *fakeClaudeBrowser) EnsureMCP(context.Context, string) error {
-	f.agentBrowserMCPCalls++
-	return nil
-}
-
-func (f *fakeClaudeBrowser) EnsureCore(context.Context, string) error {
-	f.agentBrowserCoreCalls++
-	return nil
-}
-
 type fakeClaudeLifecycle struct{}
 
 func (fakeClaudeLifecycle) EnsureBootAutostart(context.Context, string) error { return nil }
 
-func claudeContainerDependencies(browser provisioning.BrowserProvisioner) provisioning.ContainerDependencies {
+func claudeContainerDependencies() provisioning.ContainerDependencies {
 	return provisioning.ContainerDependencies{
 		CLI:           fakeClaudeCLI{},
 		Credentials:   fakeClaudeCredentials{},
 		Workspace:     fakeClaudeWorkspace{},
 		RuntimeAssets: fakeClaudeRuntimeAssets{},
-		Browser:       browser,
 		Lifecycle:     fakeClaudeLifecycle{},
 	}
 }
@@ -530,4 +459,65 @@ func requireClaudeArgPair(t *testing.T, args []string, first, second string) {
 		}
 	}
 	t.Fatalf("command args missing pair %q %q: %#v", first, second, args)
+}
+
+func TestArgsAppendSharedInstructionsToTheSystemPrompt(t *testing.T) {
+	provider := newTestProvider(nil, provisioning.ContainerDependencies{})
+	rules := harness.ProjectInstructions{Platform: "# Sandbox", Workspace: "multiline\nproject guidance"}
+
+	for _, req := range []harness.RunRequest{
+		{ProjectID: "project", Instructions: rules},
+		{ProjectID: "project", Instructions: rules, ResumeID: "session-123"},
+		{ProjectID: "project", Instructions: rules, Mode: harness.RunModePlan},
+		{ProjectID: "project", Instructions: rules, ResumeID: "session-123", Fork: true},
+	} {
+		args := provider.args(req)
+		requireClaudeArgPair(t, args, "--system-prompt-snapshot", "off")
+		index := slices.Index(args, "--append-system-prompt")
+		if index < 0 || index+1 >= len(args) || args[index+1] != rules.Text() {
+			t.Fatalf("args for %#v do not append the instructions: %#v", req, args)
+		}
+	}
+	if args := provider.args(harness.RunRequest{}); slices.Contains(args, "--append-system-prompt") || slices.Contains(args, "--system-prompt-snapshot") {
+		t.Fatalf("host run changed system prompt options: %#v", args)
+	}
+}
+
+func (p *Provider) buildCmd(ctx context.Context, req harness.RunRequest, args []string, emit func(harness.Event)) (*exec.Cmd, string, error) {
+	target, binary, err := p.prepareCommand(ctx, req, emit, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	cmd := target.Command(ctx, binary, args...)
+	cmd.Stdin = strings.NewReader(req.Prompt)
+	return cmd, target.ContainerName(), nil
+}
+
+func TestWorkspaceRulesUseClaudePromptFileWhenNeeded(t *testing.T) {
+	for name, workspace := range map[string]string{
+		"large": strings.Repeat("long rule\n", 20000),
+		"nul":   "rule\x00text",
+	} {
+		t.Run(name, func(t *testing.T) {
+			rules := harness.ProjectInstructions{Platform: "platform", Workspace: workspace}
+			args, cleanup, err := (&Provider{}).runArgs(context.Background(), harnessruntime.Target{}, harness.RunRequest{ProjectID: "project", ResumeID: "old", Instructions: rules})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(cleanup)
+			requireClaudeArgPair(t, args, "--system-prompt-snapshot", "off")
+			i := slices.Index(args, "--append-system-prompt-file")
+			if i < 0 || slices.Contains(args, "--append-system-prompt") || !slices.Contains(args, "--resume") {
+				t.Fatal("missing native file flag or resume")
+			}
+			path := args[i+1]
+			if text := readFile(t, path); text != rules.Text() {
+				t.Fatal("system prompt file differed from rendered guidance")
+			}
+			cleanup()
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Fatalf("temporary instructions survived: %v", err)
+			}
+		})
+	}
 }

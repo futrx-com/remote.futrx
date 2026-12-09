@@ -30,6 +30,7 @@ ignore:
   - "**/*_test.go"
   - "**/*.test.ts"
   - "**/*.test.tsx"
+  - "**/*.test.mjs"
   - "**/*_mock.go"
   - "**/*_gen.go"
   - "**/*.pb.go"

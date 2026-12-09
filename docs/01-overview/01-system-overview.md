@@ -28,11 +28,11 @@ flowchart LR
     LXD --> P2["Project container B"]
     P1 --> Agent["Agent CLI"]
     P1 --> Apps["Project web apps"]
-    P1 --> Chromium["Agent Browser"]
+    P1 --> Chromium["Browser application"]
 
     Go -->|"authenticated /apps route"| Apps
     Caddy -->|"slug--port.dev host"| Apps
-    Caddy -->|"slug--6080.dev host"| Chromium
+    Caddy -->|"label--project host"| Chromium
 ```
 
 ## Application layers
@@ -160,7 +160,7 @@ The main shell switches between three views without browser routing:
 
 ## Code map
 
-- Frontend entry: [`frontend/src/app/App.tsx`](../../frontend/src/app/App.tsx)
+- Frontend entry: [`frontend/src/App.tsx`](../../frontend/src/App.tsx)
 - Backend composition root: [`backend/cmd/remote/main.go`](../../backend/cmd/remote/main.go)
 - Service composition: [`backend/internal/service/services.go`](../../backend/internal/service/services.go)
 - Container composition: [`backend/internal/config/containers.go`](../../backend/internal/config/containers.go)

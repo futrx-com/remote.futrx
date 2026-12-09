@@ -31,7 +31,6 @@ func NewFactory() (harnessmodule.Factory, error) {
 		Features: harnessmodule.Features{
 			Sessions:              harnessmodule.SessionSupport{Resume: true, Fork: true},
 			Skills:                harnessmodule.SkillsDollarMention,
-			BrowserTools:          true,
 			ApplicationTools:      true,
 			ExecutionPolicies:     true,
 			StreamingPresentation: harnessmodule.StreamingBlocks,
@@ -66,8 +65,6 @@ func NewFactory() (harnessmodule.Factory, error) {
 		CLIErrorOperation:  "codex CLI unavailable in container",
 		BeforeCredentials:  validateSubscriptionCredentials,
 		SkillLinksRequired: true,
-		BrowserAssets:      true,
-		BrowserMCPRuntime:  true,
 	}))
 }
 

@@ -112,8 +112,8 @@ an upgrade. See [Provisioning and updates](05-provisioning-and-updates.md).
 Use [`internal/config`](../../../backend/internal/config) only for application
 composition and cross-provider deployment policy. The current global agent
 settings are the capability-probe deadline, host CLI version-probe deadline,
-healthy/degraded capability-cache TTLs, post-run credential-sync timeout, and
-agent-browser idle TTL. Config loads those values and injects service-owned
+healthy/degraded capability-cache TTLs, and post-run credential-sync timeout.
+Config loads those values and injects service-owned
 option values; provider packages must not import `internal/config`.
 
 Keep provider-specific policy in the provider package:
@@ -150,7 +150,6 @@ func NewFactory() (module.Factory, error) {
         Features: module.Features{
             Sessions:       module.SessionSupport{Resume: true},
             Skills:         module.SkillsInstructions,
-            BrowserTools:   true,
             ApplicationTools: true,
         },
     }, &profile, func(
@@ -168,8 +167,7 @@ func NewFactory() (module.Factory, error) {
             Auth: &binding,
         }, nil
     }, module.WithProjectPreparation(module.ProjectPreparationPolicy{
-        BrowserAssets:     true,
-        BrowserMCPRuntime: true,
+        SkillLinksRequired: true,
     }))
 }
 
@@ -184,8 +182,6 @@ Declare only the preparation differences the adapter needs:
 | `CredentialErrorOperation` | Replaces the shared prefix for credential precheck or seeding failures. |
 | `BeforeCredentials` | Receives an isolated profile clone immediately before generic credential seeding; it runs only when the profile has credential policy. |
 | `SkillLinksRequired` | Makes workspace compatibility-link failure fatal instead of best effort. |
-| `BrowserAssets` | Re-publishes the shared browser skill and script on every prepared run; failures remain best effort. |
-| `BrowserMCPRuntime` | When a policy-gated request enables Browser, provisions MCP and starts browser core; failures are fatal and the descriptor must declare `BrowserTools`. |
 
 With no option, a project-scoped module still receives the common default
 preparer: project reconciliation, CLI readiness, profile credentials,
@@ -221,8 +217,7 @@ settings, such as the validated CLI binary. A provider callback never receives
 the credential push port; pre-run seeding belongs to shared preparation.
 
 Factory validation rejects project-preparation policy on a host-only module,
-Browser MCP runtime preparation without `BrowserTools`, and credential hooks
-or credential-error overrides when the profile has no credential policy. A nil
+and credential hooks or credential-error overrides when the profile has no credential policy. A nil
 factory option is also invalid.
 
 If the new module should be the default, remove the current default declaration
@@ -250,11 +245,12 @@ add a package `init`, a global mutable registry, a hard-coded auth card, a
 separate host installer entry, or a separate base-image entry. Catalog
 descriptors and profile projections drive those generic paths.
 
-The frontend accepts provider IDs as strings and renders existing auth modes,
-models, controls, and feature metadata generically. Provider-specific frontend
-code is needed only for an intentionally new contract or bespoke product
-surface, not for ordinary registration. New providers use the generic
-provider-keyed session map; do not add another legacy `...SessionID` field.
+The frontend accepts provider IDs as strings and renders the existing auth
+modes, models, controls, and feature metadata from shared contracts. Ordinary
+provider registration uses these generic surfaces. Add provider-specific
+frontend code when a new contract or product surface requires it. New
+providers use the shared provider-keyed session map. Do not add another legacy
+`...SessionID` field.
 
 ## Test the complete module
 

@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config"
@@ -26,6 +28,11 @@ func main() {
 	dryRun := flag.Bool("dry-run", false, "show the project upgrade plan without changing containers")
 	includeBusy := flag.Bool("include-busy", false, "stop and replace containers with active agent processes")
 	progressFile := flag.String("progress-file", "", "atomically publish structured workspace-upgrade progress")
+	flag.Usage = func() {
+		fmt.Fprintln(flag.CommandLine.Output(), "Usage: upgrade-workspaces [flags] [-- command [args...]]")
+		fmt.Fprintln(flag.CommandLine.Output(), "The optional command runs for each upgraded workspace before app restoration and receives --project-id, --container and --created-release.")
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 
 	cfg := config.Load()
@@ -67,6 +74,7 @@ func main() {
 		*dryRun,
 		*includeBusy,
 		progress,
+		workspaceHook(flag.Args()),
 		apps.RestoreProject,
 	)
 	if err != nil {
@@ -76,6 +84,23 @@ func main() {
 	fmt.Printf("workspace upgrade: %d upgraded, %d busy skipped, %d need setup repair, %d failed\n", upgraded, skipped, setupFailed, failed)
 	if failed > 0 {
 		os.Exit(1)
+	}
+}
+
+// workspaceHook runs the command selected by infra with the upgraded project's identity.
+func workspaceHook(command []string) func(context.Context, serviceproject.Meta) error {
+	if len(command) == 0 {
+		return nil
+	}
+	return func(ctx context.Context, project serviceproject.Meta) error {
+		args := append([]string{}, command[1:]...)
+		args = append(args, "--project-id="+string(project.ID), "--container="+project.ContainerName, "--created-release="+project.CreatedRelease)
+		cmd := exec.CommandContext(ctx, command[0], args...)
+		// Let the migration process cancel its active LXC command before exiting.
+		cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+		cmd.WaitDelay = 5 * time.Second
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		return cmd.Run()
 	}
 }
 
@@ -89,6 +114,7 @@ func upgradeAll(
 	lifecycle serviceproject.ContainerLifecycle,
 	dryRun, includeBusy bool,
 	progress progressWriter,
+	migrate func(context.Context, serviceproject.Meta) error,
 	restoreProject func(context.Context, string) error,
 ) (upgraded, skipped, setupFailed, failed int, err error) {
 	// This root-run maintenance command has no authenticated user. Upgrade is
@@ -175,6 +201,14 @@ func upgradeAll(
 			setupFailed++
 			setupFailures = append(setupFailures, meta.Slug)
 			log.Printf("WARN %s: container upgraded; project setup needs repair: %v", meta.Slug, err)
+		}
+		if migrate != nil {
+			if err := migrate(workspaceCtx, updated); err != nil {
+				cancel()
+				failed++
+				log.Printf("FAIL %s: workspace migration: %v", meta.Slug, err)
+				continue
+			}
 		}
 		if upgradeErr == nil {
 			if err := restoreProject(workspaceCtx, string(meta.ID)); err != nil {

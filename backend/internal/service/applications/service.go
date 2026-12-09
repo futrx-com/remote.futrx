@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/futrx-com/remote.futrx.com/internal/integration/marketplace"
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
 	"sync"
@@ -45,6 +46,8 @@ type Clock func() int64
 
 // Service is the policy layer for installable applications.
 type Service struct {
+	marketplace         marketplace.Client
+	packageWrites       sync.Mutex
 	audit               audit.Recorder
 	workspaceAuthorizer workspaceaccess.Authorizer
 	registry            Registry

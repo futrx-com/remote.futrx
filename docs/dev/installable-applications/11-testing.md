@@ -99,59 +99,64 @@ invisible in a diff.
 
 ## Frontend tests
 
+Run the full Vitest suite and check the production build from the repository root.
+
 ```bash
 cd frontend
-npm test          # all tests
-npm run build     # tsc -b + vite; type errors fail here
+npm test
+npm run build
 ```
 
-| File | Covers |
-|---|---|
-| `state/stores/extensions/extensionStore.test.ts` | ordering, unknown slots, `when` predicates, disposal, `removeImage`, all the scoping rules, and drawer registration |
-| `state/hooks/chat/extensionDrawerState.test.ts` | a drawer's stored width, its limits, and its pane naming |
-| `config/extensions.test.ts` | slot names are unique, and every slot declares an icon appearance |
-| `app/extensions/extensionBackend.test.ts` | which running backend a call resolves to, and the URL it builds |
+The build runs `tsc -b` before Vite, so type errors fail the build. Vitest uses
+[`frontend/vitest.config.ts`](../../../frontend/vitest.config.ts).
 
-Run one file directly while iterating:
+| Test file | What it checks |
+| --- | --- |
+| [Extension store](../../../frontend/src/modules/applications/tests/state/memory/extensionStore.test.ts) | Contribution order, unknown slots, `when` callbacks, global and project visibility, drawer registration, and cleanup when a contribution or application is removed. |
+| [Drawer state](../../../frontend/src/modules/chat/tests/services/extensionDrawerState.test.ts) | Saved widths, defaults for missing or invalid values, resize limits, and unique pane names, element IDs, and storage keys. |
+| [Slot configuration](../../../frontend/src/modules/applications/tests/constants/extensions.test.ts) | Slot names are unique, and every slot declares how its icons appear. |
+| [Backend routing](../../../frontend/src/modules/applications/tests/transport/http/extensionBackend.test.ts) | Selecting a project or global installation, handling explicit instance IDs and unavailable backends, and escaping path segments in the request URL. |
+| [Extension host](../../../frontend/src/modules/applications/tests/state/memory/extensionHost.test.ts) | Loading installed extensions, checking for changes when a tab regains focus, and reusing loaded extensions without registering them again. |
+| [Extension events](../../../frontend/src/core/state/memory/tests/extensionEvents.test.ts) | Delivery to subscribers, unsubscribe and application cleanup, and continued delivery when a handler throws. |
+
+To run a single file once, run this from `frontend/`.
 
 ```bash
-node --experimental-strip-types --test \
-  src/state/stores/extensions/extensionStore.test.ts
+npm test -- src/modules/applications/tests/state/memory/extensionStore.test.ts
 ```
 
-Note the repo convention: modules that node tests import use **explicit `.ts`
-extensions** in their relative imports (`import … from "../../../config/extensions.ts"`), because
-node's ESM resolver does not add them. `allowImportingTsExtensions` is on in
-`tsconfig.json`.
-
-## The in-app self-test
-
-`ui-playground` ships an API self-test that runs inside a real extension and
-checks the contract end to end — view resolution, asset URLs, traversal being
-refused, unknown slots degrading, disposers being idempotent.
-
-Install it, open Settings → Applications, click **Run API self-test**. Ten
-checks, pass/fail each. This is the cheapest regression check after changing
-`extensionApi.ts`, because it exercises the *served* assets and the *real* API
-object rather than a test double.
-
-`backend-playground` ships the same thing for the other half: fourteen checks
-against a real backend process, over the real route. Run it after changing
-`pkg/applications`, `applications`, or the backend handler.
-
-See [10 — Fixtures](10-fixtures.md).
+Use `npm run test:watch` to rerun tests as you edit or `npm run test:coverage`
+to generate `coverage/lcov.info`. For checks in a running app, see [manual verification](#manual-verification).
 
 ## Manual verification
 
-Some behaviour only exists in a browser: sizing, hover states, whether a
-contribution actually lands in the right row.
+Use [Hello Remote](../../../applications/hello-remote/README.md), the reference
+application included in the catalog. It needs a working LXD host and a Go
+toolchain on the server.
+
+To test local frontend or backend changes in a browser on the QA server,
+copy [`.qa.env.example`](../../../.qa.env.example) to `.qa.env` in the
+repository root and fill in the QA connection settings. Then run this from
+the repository root.
 
 ```bash
-cd backend  && go run ./cmd/remote
-cd frontend && npm run dev
+npm run qa:deploy-local
 ```
 
-Then work through the fixture matrix in [10 — Fixtures](10-fixtures.md).
+The command deploys your working tree to an existing QA installation. You
+can run it before committing or pushing. Open the QA URL after it finishes
+and follow the steps below.
+
+1. Install **Hello Remote** from **Settings → Applications** for a global
+   check or **Project → Applications** for a project-scoped check.
+2. Click a Hello Remote icon in the sidebar or chat to open the capability
+   explorer. Check the slot context and installation visibility. Use the
+   explorer controls to load a view, resolve an asset URL, and call the host
+   backend.
+3. In the Applications panel, refresh the service and container sections.
+   Check the greeting, port mapping, and container name against the
+   installation you selected. This exercises the path from the browser
+   through the host backend to the container.
 
 Remember: **editing anything under `ui/` or `backend/` requires a backend
 rebuild**, because both are embedded in the binary. `npm run dev` will not pick
@@ -162,15 +167,20 @@ or start, because the build fingerprint changed.
 
 | Behaviour | How |
 |---|---|
-| A contribution renders in the right place | Install a fixture; look |
+| A contribution renders in the right place | Check the Hello Remote icons and panels in the sidebar, chat, and settings |
 | Icons match their neighbours | Compare against the app's own icons in the same row |
 | Install gating | Confirm nothing appears before install |
 | Scope gating | Two projects, one project-scoped install; switch chats |
 | Lifecycle | Stop / start / uninstall, without reloading |
 | Failure isolation | Make an extension throw; confirm the surface still renders |
 | Theming | Toggle light/dark; confirm your CSS follows |
-| A backend is a process | Watch `backend-playground`'s pid across stop and start |
-| A backend survives a panic | Click **panic (survivable)**, then check the pid |
+| Backend state survives a restart | Increment the Hello Remote counter, restart the server, and check that the panel still shows the count |
+
+Use an application with event subscriptions for these checks. Hello Remote
+publishes events, and subscription behavior needs a separate subscriber.
+
+| Behaviour | How |
+|---|---|
 | Project event isolation | Publish from a project instance; verify only matching subscriber instances in that same project receive it, never a global instance |
 | Global/catalog event reach | Publish globally or mutate the uploaded catalog; verify every matching running subscriber scope is eligible |
 | Subscription lifecycle | Stop a subscriber, publish, start it, and confirm there is no replay of the missed event |

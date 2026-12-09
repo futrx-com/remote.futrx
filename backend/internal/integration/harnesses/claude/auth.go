@@ -28,7 +28,7 @@ var (
 	// The CLI prints the URL as an OSC 8 terminal hyperlink, so the match must
 	// stop at the ESC and BEL bytes that wrap it; otherwise they end up inside
 	// the OAuth state parameter.
-	claudeAuthURLRE = regexp.MustCompile(`https://claude\.com/cai/oauth/authorize\?[^\s\x07\x1b]+`)
+	claudeAuthURLRE = regexp.MustCompile(`https://(?:claude\.ai|claude\.com/cai)/oauth/authorize\?[^[:space:][:cntrl:]]+`)
 )
 
 // claudeFullSignInLinkEnv makes newer CLIs print the full authorization URL
@@ -72,12 +72,8 @@ func NewAuth(vault *harnessauth.AccountVault) (*Auth, error) {
 			PTYStart: func(err error) error {
 				return fmt.Errorf("pty start: %w", err)
 			},
-			URLReadTimeout: func(wait time.Duration, output string) error {
-				return fmt.Errorf(
-					"did not see Anthropic OAuth URL within %s; first 500 bytes of claude output: %s",
-					wait,
-					output,
-				)
+			URLReadTimeout: func(wait time.Duration, _ string) error {
+				return fmt.Errorf("Claude did not provide a recognized sign-in link within %s. Start sign-in again", wait)
 			},
 			ExitBeforeURL: func(err error, output string) error {
 				message := "claude exited before printing OAuth URL"

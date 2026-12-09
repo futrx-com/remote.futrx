@@ -69,16 +69,17 @@ only configured/unconfigured. Antigravity uses an external binding with no
 observable status, status stream, or managed host-login route; users
 authenticate it with `agy` inside each project.
 
-`GET /api/agent-auth` is the frontend's authoritative auth registry. Each row
-contains `provider`, `label`, optional `default`, `executionScopes`, an
-`authentication` object (`mode`, optional `instructions`, and
-`satisfiesAccessGate`, and optional API-key creation metadata), and a normalized `status` object. Status contains
-`authenticated`, an optional warning, and one login shape shared by managed
-code/device flows (`active`, URL, optional code/timestamps/completion/error).
-Managed API-key status contains only the configured boolean plus the same
-redacted account metadata when named keys are enabled.
-No-auth modules report authenticated immediately. External modules publish
-their instructions but no managed status stream or mutation controls.
+`GET /api/agent-auth` provides the frontend's auth registry. Each row contains
+the provider ID and label, an optional default flag, execution scopes, and two
+objects. `authentication` gives the mode, any instructions, whether the
+provider can satisfy the access gate, and optional API-key creation metadata.
+`status` gives the authenticated flag, an optional warning, and login details
+for managed code and device flows, including the active state, URL, and any
+code, timestamps, completion, or error. Managed API-key status reports whether
+a key is configured and includes redacted account metadata when named keys are
+enabled. Modules with no authentication report as authenticated immediately.
+External modules provide instructions but have no managed status stream or
+login controls.
 
 The auth registry is separate from model capability caching. Each
 `GET /api/agent-auth` reads current binding snapshots, and managed changes
@@ -130,10 +131,6 @@ whole-catalog timeout.
 | PUT | `/api/projects/{id}/limits` | Set CPU, memory, and disk overrides; admin only |
 | POST | `/api/projects/{id}/repair-network` | Reconfigure container networking and reinspect |
 | GET | `/api/projects/{id}/apps` | List externally reachable container listeners |
-| GET | `/api/projects/{id}/agent-browser` | Get Agent Browser core/view status and record activity |
-| POST | `/api/projects/{id}/agent-browser/start` | Ensure Agent Browser is starting or ready |
-| DELETE | `/api/projects/{id}/agent-browser` | Stop the complete Agent Browser |
-| DELETE | `/api/projects/{id}/agent-browser?scope=view` | Stop only the noVNC view |
 | GET | `/api/projects/{id}/secrets` | List project secrets |
 | PUT, DELETE | `/api/projects/{id}/secrets/{key}` | Set or delete one secret |
 | GET, POST | `/api/projects/{id}/access` | List members or add a registered email |
@@ -164,7 +161,7 @@ Every `{id}` project route first requires admin status or project membership. Re
 
 Directory browsing, filename search, and folder ZIPs belong to the optional
 [File Manager application](../../applications/file-manager/README.md), reached
-through its authenticated project application web route. Shared single-file
+through its project application backend routes. Shared single-file
 downloads and media remain core chat capabilities.
 
 All chat routes resolve the caller and enforce the chat's project membership. Loose chats have no project membership check.
@@ -214,7 +211,6 @@ and [agent runtime guide](../dev/installable-applications/25-application-agent-r
 | Method | Route | Purpose |
 | --- | --- | --- |
 | POST, HEAD, PATCH, GET, DELETE | `/api/uploads[/<upload-id>]` | tus resumable upload lifecycle |
-| GET | `/__remote_inspector` | Same-origin preview inspection wrapper |
 
 The upload access check happens when the random upload URL is created. Later chunk requests rely on possession of that URL.
 
@@ -300,6 +296,6 @@ The workspace and chat streams send ping frames every 25 seconds. The frontend c
 
 - Route composition: [`backend/internal/transport/transport.go`](../../backend/internal/transport/transport.go)
 - HTTP server: [`backend/internal/transport/http/server.go`](../../backend/internal/transport/http/server.go)
-- Frontend route constants: [`frontend/src/config/routes.ts`](../../frontend/src/config/routes.ts)
+- Frontend route constants: [`frontend/src/core/constants/routes.ts`](../../frontend/src/core/constants/routes.ts)
 - Chat socket: [`backend/internal/transport/ws/chat_socket.go`](../../backend/internal/transport/ws/chat_socket.go)
 - Workspace socket: [`backend/internal/transport/ws/workspace_socket.go`](../../backend/internal/transport/ws/workspace_socket.go)

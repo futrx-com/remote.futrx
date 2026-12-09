@@ -23,7 +23,6 @@ runtime: each provider still has to implement the behavior it advertises.
 | `LegacySkillRoots` | skill catalog | Adds provider-specific host skill locations behind the canonical `.agents/skills` root. |
 | `Features.Sessions` | prompt service and chat forking | Enables saved-session resume and, separately, native fork. Fork requires resume. |
 | `Features.Skills` | skill catalog and prompt preparation | Chooses no selected-skill injection, slash-style skill triggers, dollar mentions, or `SKILL.md` instructions. `slash-command` describes skill delivery; it is not a general composer-command system. |
-| `Features.BrowserTools` | capability API and prompt service | Allows the selected `browser` skill to request browser provisioning and provider launch wiring. |
 | `Features.ApplicationTools` | skill catalog, prompt service, capability API/frontend | Permits scoped application tools and application-owned skill injection. |
 | `Features.ExecutionPolicies` | capability API and frontend composer | Exposes approval and sandbox policy controls for providers whose harness accepts both normalized policies. |
 
@@ -67,7 +66,6 @@ starts. The current feature contracts are:
 | --- | --- | --- | --- | --- |
 | Sessions | `Features.Sessions.Resume` and `.Fork` | Persists provider-keyed session IDs, controls resume input, and preserves eligible sessions when chats fork. | Emit native session IDs and translate resume/fork into the native command or protocol. | Automatic when a saved session exists; fork is requested by the chat workflow. |
 | Skills | `Features.Skills` strategy | Discovers skill metadata, stores explicit chat selections, and renders the selected skills into the effective prompt. | Make the declared slash, dollar, or instruction-path form usable in the provider runtime. | User selection in the skill picker; running applications may add their own skills. |
-| Browser tools | `Features.BrowserTools` | Publishes support metadata and gates browser preparation and activity keepalive after the Browser skill is selected. | Pass working native MCP/tool configuration into the run. | The `browser` skill is selected and the provider declaration permits it. |
 | Application tools | `Features.ApplicationTools` | Issues and revokes scoped grants and injects running applications' skills and runtime variables. | Preserve the runtime environment through the native host/container launch. | Eligible running installations opt in through `backend.agentTools`. |
 | Execution policies | `Features.ExecutionPolicies` | Shows the Approvals and Sandbox composer controls and persists the selected normalized policies. | Forward both policies through the provider harness on thread and turn requests. | Automatic for every turn when the provider declares support. |
 
@@ -194,39 +192,30 @@ ready immediately. External auth cannot be a gate because Remote has no
 authoritative status signal for it.
 
 The frontend's
-[`useAgentAuthRegistry`](../../../frontend/src/state/hooks/auth/useAgentAuthRegistry.ts)
-loads the ordered catalog and opens normalized sockets only for managed modes.
-Settings/onboarding cards are generated from the returned descriptors. A
-fundamentally new auth mode is therefore not “just another provider”: it needs
-coordinated changes to the Go enums/validation, binding contract, handlers,
-frontend types/state, and UI.
+[`useHarnessAuthRegistry`](../../../frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts)
+loads the ordered catalog and opens normalized sockets for managed modes.
+Settings and onboarding cards come from the returned descriptors. Adding an
+auth mode requires coordinated changes to the Go enums and validation, binding
+contract, handlers, frontend types and state, and UI.
 
-## Capability metadata and the frontend
+## How the composer gets its options
 
-Each runtime adapter discovers provider-native models and controls, then
-[`capability.Service.decorate`](../../../backend/internal/service/harness/capability/service.go)
-overwrites shared metadata from the descriptor: label, default, scopes,
-authentication, sessions, skills, browser support, and application tool support. The
-registered provider ID is authoritative even if the adapter returned another
-or empty ID.
+Provider adapters discover models and their controls.
+[The capability service](../../../backend/internal/service/harness/capability/service.go)
+adds the registered provider's identity, label, default flag, execution scopes,
+and support for sign-in, sessions, skills, browsing, and application tools.
+It returns providers in catalog order for the requested host or project.
 
-The capability service filters providers by execution scope and preserves
-catalog order. `GET /api/agent-capabilities` supplies the frontend with all
-provider/model options for the selected host/project environment. The
-frontend treats provider IDs as strings and renders options from that response
-through
-[`agentCapabilityState`](../../../frontend/src/state/hooks/chat/agentCapabilityState.ts),
-so a normal provider addition requires no provider-specific picker component.
+The composer builds the picker from `GET /api/agent-capabilities`. Start in
+[`agentCapabilityState.ts`](../../../frontend/src/modules/chat/services/agentCapabilityState.ts)
+if you're changing the picker. It disables providers that need a managed
+sign-in and can show why a provider is unavailable on the host or in the
+selected project. If discovery returns a warning and some usable models,
+those models still appear.
 
-Managed providers that are not authenticated are disabled using the auth
-catalog. A capability adapter may separately return `UnavailableReason`, for
-example when a CLI is installed but its project-local sign-in is absent.
-Warnings do not disable a provider; they indicate partial/fallback discovery.
-
-The frontend has a temporary built-in `codex` fallback while settings are
-loading, but server-side chat and user-settings defaults come from the module
-catalog. If the explicit default changes, add regression coverage for initial
-frontend loading as well as the backend default path.
+While settings load, the browser uses Codex as a temporary default. Once the
+server responds, the module catalog supplies the defaults for settings and
+new chats. Check both paths if you change the default provider.
 
 ## Session consumers
 
@@ -292,7 +281,7 @@ compatibility promise. Provider-specific legacy roots limit discovery by
 location, not by metadata embedded in `SKILL.md`.
 
 The frontend loads this catalog through
-[`skillApi`](../../../frontend/src/api/agents/skillApi.ts), and the picker
+[`skillApi`](../../../frontend/src/modules/chat/transport/http/skillApi.ts), and the picker
 performs only a text filter over catalog metadata. Selecting an entry stores a
 normalized `SkillRef` on the chat. The prompt WebSocket still carries prompt
 text only; the prompt service reads the durable selection from chat metadata.
@@ -317,25 +306,6 @@ factory's preparation policy plus the shared preparer must make them usable.
 With `ApplicationTools=true`, eligible running applications supply their own
 skills and scoped runtime access through the applications service. The
 application installer owns provisioning those CLI/skill assets.
-
-## Browser consumers
-
-`BrowserTools=true` makes browser support visible in capabilities and permits
-the prompt service to set `RunRequest.EnableBrowser` when the user selected the
-`browser` skill. That declaration alone does not connect the provider:
-
-1. the profile may need provider-specific Browser MCP template files;
-2. the factory's shared project-preparation options must request the browser
-   asset and/or MCP/core paths it needs;
-3. the CLI launch must receive its native MCP/config arguments;
-4. provider tests must demonstrate that browser wiring appears only when
-   enabled.
-
-Claude, Codex, and MiniMax currently select the shared preparer's full MCP/core
-launch path. A module must not claim `BrowserTools` merely because the generic
-browser skill exists.
-The prompt service also keeps project browser activity alive once per minute
-during an enabled run so the browser reaper does not stop an active session.
 
 ## Application tool consumers
 
@@ -516,7 +486,6 @@ Before enabling a feature flag, verify both sides of the contract:
 | `Resume` | Native session ID is emitted, stored, and translated back into the next launch. |
 | `Fork` | Native fork operation creates a different provider session without mutating the parent. |
 | `Skills` | Generated trigger/path is valid for the provider's CLI and provisioned filesystem. |
-| `BrowserTools` | Provider command receives working browser MCP/tool configuration. |
 | `ApplicationTools` | Application installation provisions tools; the provider forwards the issued environment through the common command builder. |
 | `ExecutionPolicies` | The provider forwards both normalized approval and sandbox policies, and supports the resulting interaction requests. |
 | capability model/effort/tier/mode | The run adapter actually forwards every selectable value, or deliberately omits it from discovery. |

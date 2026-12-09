@@ -28,6 +28,9 @@ func TestBrowserProtection(t *testing.T) {
 		{"logout navigation", "GET", platform, "/auth/logout", "", "same-site", "navigate", "document", 403},
 		{"embedded platform", "GET", platform, "/", "", "same-site", "navigate", "iframe", 403},
 		{"main page link", "GET", platform, "/", "", "same-site", "navigate", "document", 204},
+		{"chat notification link", "GET", platform, "/chats/abcdef12", "", "cross-site", "navigate", "document", 204},
+		{"settings deep link", "GET", platform, "/settings/notifications", "", "cross-site", "navigate", "document", 204},
+		{"embedded chat", "GET", platform, "/chats/abcdef12", "", "cross-site", "navigate", "iframe", 403},
 		{"OAuth callback", "GET", platform, "/auth/google/callback", "", "cross-site", "navigate", "document", 204},
 		{"launch link", "GET", platform, "/apps/project/editor/", "", "same-site", "navigate", "document", 204},
 		{"application navigation", "GET", app, "/", "", "same-site", "navigate", "document", 204},
@@ -35,7 +38,6 @@ func TestBrowserProtection(t *testing.T) {
 		{"application own API", "POST", app, "/api/save", "https://" + app, "same-origin", "cors", "empty", 204},
 		{"cross application write", "POST", "other--project.remote.test", "/api/save", "https://" + app, "same-site", "cors", "empty", 403},
 		{"preview forward auth", "GET", "project--3000.dev.remote.test", "/auth/verify", "", "same-site", "navigate", "iframe", 204},
-		{"preview inspector", "GET", "project--3000.dev.remote.test", "/__remote_inspector", "", "same-site", "navigate", "iframe", 204},
 		{"non-browser API client", "POST", platform, "/api/projects", "", "", "", "", 204},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

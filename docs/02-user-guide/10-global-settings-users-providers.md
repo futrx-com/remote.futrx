@@ -1,7 +1,7 @@
 # Global settings, users, and providers
 
 Open **Settings** from the account footer or the collapsed sidebar gear. The
-page has six tabs: **Appearance**, **Notifications**, **Agents**, **Users**,
+page has six tabs: **Appearance**, **Notifications**, **Harnesses**, **Users**,
 **Updates**, and **Info**.
 
 ## Appearance
@@ -14,10 +14,10 @@ Choose how Remote looks on the current device:
 
 The preference is saved to your Remote user settings. Wait for the **Saved** state before leaving if the network is slow.
 
-## Agents
+## Harnesses
 
-For an administrator, the **Agents** list is generated from the server's
-ordered agent module catalog.
+For an administrator, the **Harnesses** list is generated from the server's
+ordered harness catalog.
 Each card uses the module label, authentication mode, current normalized
 status, and provider-owned instructions. Managed authorization-code and device
 flows expose the appropriate controls; external providers show their sign-in
@@ -33,7 +33,7 @@ key. Antigravity uses a project-local sign-in flow; both are described below.
 
 ### Connect Claude
 
-1. Open **Settings → Agents**.
+1. Open **Settings → Harnesses**.
 2. Under **Claude authentication**, choose **Sign in with Claude**.
 3. Open the displayed Anthropic authorization link.
 4. Complete sign-in in the new tab.
@@ -68,7 +68,7 @@ project.
 
 Configure one or more MiniMax accounts for the Remote installation:
 
-1. Open **Settings → Agents**, expand **MiniMax Saved accounts**, and choose
+1. Open **Settings → Harnesses**, expand **MiniMax Saved accounts**, and choose
    **Add account** (or **Reconnect** when replacing one account's key).
 2. Follow the **Get a MiniMax Token Plan subscription key** link to subscribe,
    create, or retrieve the supported key from MiniMax. Remote does not link to
@@ -98,7 +98,7 @@ its model list remains unavailable until a validated key exists.
 ### Use Antigravity
 
 Antigravity appears in both the chat provider picker and the administrator's
-global **Agents** list. Its card is informational and marked provider-managed: the `agy` CLI does
+global **Harnesses** list. Its card is informational and marked provider-managed: the `agy` CLI does
 not expose a host-wide sign-in flow that Remote can complete and distribute,
 so Remote's supported sign-in workflow is project-local.
 

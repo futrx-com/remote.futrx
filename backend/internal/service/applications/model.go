@@ -193,6 +193,18 @@ type WebTarget struct {
 	Port       int
 }
 
+// ApplicationSocket lets the signed-in browser open WebSocket connections to a
+// project application's service through Remote, on Remote's own origin:
+// /api/projects/<project>/applications/<instance>/socket[/<path>]. Backend
+// routes carry no WebSocket, so a live view or terminal-like surface declares
+// the port its service listens on here. Remote authorizes the caller as it
+// does every other application route, then relays the connection; the service
+// still decides what the connection may do, and Remote strips the caller's
+// cookies before forwarding.
+type ApplicationSocket struct {
+	Port int `json:"port"`
+}
+
 // ApplicationWeb exposes a project application's HTTP service through Remote.
 // The launch route /apps/<project-slug>/<application-id>/ redirects to an
 // isolated <subdomain>--<project-slug>.<public-host> origin when named,
@@ -247,6 +259,12 @@ type Application struct {
 	// the target container.
 	Service *ApplicationService `json:"service,omitempty"`
 	Web     *ApplicationWeb     `json:"web,omitempty"`
+	// Socket declares the service port Remote relays browser WebSockets to.
+	Socket *ApplicationSocket `json:"socket,omitempty"`
+	// Preinstall optionally runs before everything else an install does,
+	// including the build of backend/container/, so it can retire what an
+	// earlier version left in the container before the new version lands.
+	Preinstall string `json:"preinstall,omitempty"`
 	// Install is the install-script filename relative to the application directory.
 	Install string `json:"install"`
 	// Uninstall optionally removes application-owned files from a project container.
@@ -390,6 +408,25 @@ type View struct {
 	Instance
 	// EnvPublic contains only non-secret env values, keyed by var name.
 	EnvPublic map[string]string `json:"envPublic,omitempty"`
+}
+
+// UpgradeOutcome is what happened to one instance when its application's version
+// moved. It is reported rather than logged: an upgrade re-runs an install
+// script inside a container someone is using, so its result is something the
+// administrator who triggered it has to be able to read.
+type UpgradeOutcome struct {
+	InstanceID string `json:"instanceId"`
+	Name       string `json:"name"`
+	Scope      Scope  `json:"scope"`
+	ProjectID  string `json:"projectId,omitempty"`
+	// From is the version the instance had recorded; empty for an instance
+	// installed before versions were tracked.
+	From string `json:"fromVersion,omitempty"`
+	To   string `json:"toVersion"`
+	// Error is set when the re-install failed. The instance is left in the
+	// error state with its old version recorded, so the next upload — or a
+	// manual start — tries again rather than skipping it as already current.
+	Error string `json:"error,omitempty"`
 }
 
 // Credentials is the full connection detail for an installed instance,

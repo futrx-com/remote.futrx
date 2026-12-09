@@ -1,6 +1,7 @@
 package sqlitechat
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -159,42 +160,54 @@ func (s *Store) ReadEventsPage(ctx context.Context, id servicechat.ID, q service
 	return servicechat.EventPage{Events: events, LastSeq: last, HasMore: more, NextBefore: next}, nil
 }
 func (s *Store) AppendEvent(ctx context.Context, id servicechat.ID, ev servicechat.Event) (servicechat.Event, error) {
-	return s.append(ctx, id, ev, true)
+	events := []servicechat.Event{ev}
+	err := s.append(ctx, id, events, true)
+	return events[0], err
 }
 func (s *Store) AppendCopiedEvent(ctx context.Context, id servicechat.ID, ev servicechat.Event) (servicechat.Event, error) {
-	return s.append(ctx, id, ev, false)
+	events := []servicechat.Event{ev}
+	err := s.append(ctx, id, events, false)
+	return events[0], err
 }
-func (s *Store) append(ctx context.Context, id servicechat.ID, ev servicechat.Event, touch bool) (servicechat.Event, error) {
+
+func (s *Store) AppendStreamEvents(ctx context.Context, id servicechat.ID, events []servicechat.Event) error {
+	return s.append(ctx, id, events, false)
+}
+
+func (s *Store) append(ctx context.Context, id servicechat.ID, events []servicechat.Event, touch bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ev, err
+		return err
 	}
 	defer tx.Rollback()
 	branch, _, err := activeBranch(ctx, tx, id)
 	if err != nil {
-		return ev, err
+		return err
 	}
-	ev.Seq = 0
-	if ev.T == 0 {
-		ev.T = time.Now().UnixMilli()
-	}
-	ev, err = s.appendEventTx(ctx, tx, branch, ev, nil)
-	if err != nil {
-		return ev, err
-	}
-	if touch && (ev.Type == "user" || ev.Type == "complete" || ev.Type == "error") {
+	for i, ev := range events {
+		ev.Seq = 0
+		if ev.T == 0 {
+			ev.T = time.Now().UnixMilli()
+		}
+		events[i], err = s.appendEventTx(ctx, tx, branch, ev, nil)
+		if err != nil {
+			return err
+		}
+		if !touch || (ev.Type != "user" && ev.Type != "complete" && ev.Type != "error") {
+			continue
+		}
 		meta, raw, err := readMeta(ctx, tx, id)
 		if err != nil {
-			return ev, err
+			return err
 		}
 		meta.LastMessageAt = ev.T
 		if err = writeMetaTx(ctx, tx, meta, raw); err != nil {
-			return ev, err
+			return err
 		}
 	}
-	return ev, tx.Commit()
+	return tx.Commit()
 }
 
 // appendEventTx deliberately does not mutate chat metadata: import must retain
@@ -216,6 +229,10 @@ func (s *Store) appendEventTx(ctx context.Context, tx *sql.Tx, branch string, ev
 	payload, err := json.Marshal(ev)
 	if err != nil {
 		return ev, err
+	}
+	// Imported events need a separate source record only when normalization changed its bytes.
+	if bytes.Equal(raw, payload) {
+		raw = nil
 	}
 	fresh := start == 0 || servicechat.EventStartsTranscriptTurn(turnID, hasUser, true, ev)
 	if fresh {

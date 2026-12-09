@@ -18,6 +18,7 @@ type Parser struct {
 	messageUUID        string
 	streamMessageID    string
 	nativeCheckpoint   string
+	contextTokens      int64
 }
 
 func NewParser(req harness.RunRequest) *Parser {
@@ -89,6 +90,14 @@ func (p *Parser) ParseLine(line []byte) ([]harness.Event, error) {
 		}
 
 	case "assistant":
+		if raw.Error == "prompt_too_long" {
+			events = append(events, p.event(now, harness.EventRunFailed, rawLine, func(e *harness.Event) {
+				e.Subtype = "context_limit"
+				e.IsError = true
+				e.Message = "Prompt is too long"
+			}))
+			return events, nil
+		}
 		// Only main-thread transcript messages can identify a continuation
 		// boundary. Stream envelopes and subagent messages have unrelated UUIDs.
 		if raw.ParentToolUseID == "" {
@@ -104,6 +113,12 @@ func (p *Parser) ParseLine(line []byte) ([]harness.Event, error) {
 		var msg message
 		if err := json.Unmarshal(raw.Message, &msg); err != nil {
 			return events, nil
+		}
+		if raw.ParentToolUseID == "" {
+			p.contextTokens = 0
+			if u, ok := harness.ParseUsage(msg.Usage); ok && u.InputTokens+u.CacheReadTokens+u.CacheWriteTokens > 0 {
+				p.contextTokens = u.TotalTokens()
+			}
 		}
 		if raw.ParentToolUseID == "" && raw.UUID != "" && raw.Error == "" && terminalAssistantMessage(msg) {
 			p.nativeCheckpoint = raw.UUID
@@ -155,6 +170,9 @@ func (p *Parser) ParseLine(line []byte) ([]harness.Event, error) {
 				message = "Claude returned an error"
 			}
 			events = append(events, p.event(now, harness.EventRunFailed, rawLine, func(ev *harness.Event) {
+				if raw.TerminalReason == "prompt_too_long" {
+					ev.Subtype = "context_limit"
+				}
 				ev.Message = message
 				ev.IsError = true
 				ev.Usage = p.normalizeUsage(raw).Raw()
@@ -164,6 +182,7 @@ func (p *Parser) ParseLine(line []byte) ([]harness.Event, error) {
 		events = append(events, p.event(now, harness.EventRunCompleted, rawLine, func(ev *harness.Event) {
 			ev.Usage = p.normalizeUsage(raw).Raw()
 			ev.NativeCheckpoint = p.nativeCheckpoint
+			ev.ContextTokens = p.contextTokens
 		}))
 	}
 	return events, nil
@@ -231,6 +250,7 @@ func (p *Parser) event(
 // stream-json --include-partial-messages --verbose`. We parse the relevant
 // subset; unknown fields are allowed.
 type streamMsg struct {
+	TerminalReason  string          `json:"terminal_reason,omitempty"`
 	Type            string          `json:"type"`
 	UUID            string          `json:"uuid,omitempty"`
 	Subtype         string          `json:"subtype,omitempty"`
@@ -271,10 +291,11 @@ type streamInner struct {
 }
 
 type message struct {
-	ID         string         `json:"id,omitempty"`
-	Role       string         `json:"role,omitempty"`
-	Content    []contentBlock `json:"content,omitempty"`
-	StopReason string         `json:"stop_reason,omitempty"`
+	Usage      json.RawMessage `json:"usage,omitempty"`
+	ID         string          `json:"id,omitempty"`
+	Role       string          `json:"role,omitempty"`
+	Content    []contentBlock  `json:"content,omitempty"`
+	StopReason string          `json:"stop_reason,omitempty"`
 }
 
 type contentBlock struct {

@@ -26,7 +26,7 @@ This documentation maps the complete `remote.futrx` application: how to use ever
 | [05-workspace-tools.md](../02-workspaces/05-workspace-tools.md) | Attachments, files, terminal, Git history, and browser IDE |
 | [06-scheduled-tasks.md](../02-workspaces/06-scheduled-tasks.md) | Optional scheduler application, scoped agent access, same-chat delivery, and recovery |
 | [10-usage-and-cost.md](../02-workspaces/10-usage-and-cost.md) | Token and cost ledger, per-provider accuracy, price table, aggregation API, and rebuild |
-| [06-previews-and-browser.md](../03-platform/06-previews-and-browser.md) | App discovery, HTTPS preview URLs, element inspection, and Agent Browser |
+| [06-previews-and-browser.md](../03-platform/06-previews-and-browser.md) | App discovery, HTTPS preview URLs, element inspection, and the Browser application |
 | [07-data-and-frontend-state.md](../03-platform/07-data-and-frontend-state.md) | File-backed persistence, workspace files, entities, and UI state |
 | [08-api-and-realtime.md](../03-platform/08-api-and-realtime.md) | HTTP endpoints, WebSockets, events, and access gates |
 | [09-deployment-and-operations.md](../04-operations/09-deployment-and-operations.md) | Install, proxying, base images, updates, recovery, and security hardening |
@@ -77,9 +77,8 @@ flowchart TD
 
 ## Scope notes
 
-- The User Guide describes the current UI and calls out source-vs-demo discrepancies rather than promoting features that are no longer implemented.
+- The User Guide describes the current UI and notes where the demo differs from the source. It covers features that are implemented.
 - Product screenshots are authentic captures from the July 22, 2026 walkthrough; diagrams explain behavior that a still image cannot prove.
-- The browser UI is Preact, TypeScript, Vite, and Tailwind.
-- The backend is one Go process serving the API, WebSockets, and embedded frontend.
+- One Go process serves the [web app](../../frontend/src/README.md), handles API requests, and keeps WebSocket connections open.
 - Project execution happens in LXD containers; the durable workspace and provider homes live on the host and are bind-mounted into each container.
-- Metadata uses JSON and JSONL files rather than a database.
+- The backend stores metadata in JSON and JSONL files. It does not use a database.

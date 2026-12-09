@@ -88,6 +88,9 @@ func TestBuildCapabilitiesUsesResolvedVersionedLabels(t *testing.T) {
 	)
 	caps := buildCapabilities(catalog, reasoning)
 
+	if caps.Models[0].ContextWindowTokens != 1_000_000 || caps.Models[3].ContextWindowTokens != 1_000_000 || caps.Models[1].ContextWindowTokens != 0 {
+		t.Fatal("incorrect model windows")
+	}
 	if len(caps.Models) != 4 || caps.Models[0].Label != "Auto · Opus 4.8 (1M context)" {
 		t.Fatalf("models = %+v", caps.Models)
 	}

@@ -2,7 +2,6 @@ package claude
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -58,20 +57,7 @@ func TestProfilePreservesClaudeProvisioningPolicy(t *testing.T) {
 		t.Fatalf("refresh credential = %#v", got)
 	}
 
-	if profile.Instructions == nil || profile.Instructions.Path != "/root/.claude/CLAUDE.md" || profile.Instructions.HashPath != "/root/.claude/.agents-md.sha256" {
-		t.Fatalf("instruction target = %#v", profile.Instructions)
-	}
 	if profile.WorkspaceSkills == nil || profile.WorkspaceSkills.WorkspaceHome != "/workspace/.claude" || profile.WorkspaceSkills.HomeSkillsDir != "" {
 		t.Fatalf("workspace skills = %#v", profile.WorkspaceSkills)
-	}
-	if len(profile.BrowserMCPTemplates) != 1 {
-		t.Fatalf("browser MCP templates = %#v", profile.BrowserMCPTemplates)
-	}
-	template := profile.BrowserMCPTemplates[0]
-	if template.Path != browserMCPConfigPath || template.HashPath != browserMCPConfigHash || template.Mode != "644" || template.Directory != browserGUIDir || template.DirectoryMode != "755" {
-		t.Fatalf("browser MCP template = %#v", template)
-	}
-	if !strings.Contains(string(template.Content), `"@playwright/mcp"`) {
-		t.Fatalf("browser MCP content = %q", template.Content)
 	}
 }

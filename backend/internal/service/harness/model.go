@@ -8,6 +8,7 @@ import (
 
 var ErrRunFailed = errors.New("agent run failed")
 var ErrSessionNotFound = errors.New("agent session not found")
+var ErrUnverifiedSession = errors.New("could not verify the saved conversation for this account; select its original account or start a new chat")
 
 // ErrNativeCheckpointUnavailable means native branching failed before the
 // current prompt was delivered. Callers may reconstruct a fresh session.
@@ -104,12 +105,30 @@ type NativeEnvelope struct {
 	Payload       json.RawMessage `json:"payload,omitempty"`
 }
 
+// ContextOperation is empty for normal prompts.
+type ContextOperation string
+
+const (
+	ReadContext            ContextOperation = "read"
+	CompactContext         ContextOperation = "compact"
+	CompactIncomingContext ContextOperation = "compact_incoming"
+)
+
 // RunRequest is provider-neutral. Provider adapters translate it into the
 // concrete CLI flags and runtime setup required by Claude Code, Codex, etc.
 type RunRequest struct {
+	ContextOperation ContextOperation
+	// HistoryPrefix is quoted historical context for native import before the
+	// current prompt. A compact-only run can import it into an isolated thread.
+	HistoryPrefix string
+	// RestoreCompactedSession reopens an archived receiver trial for the real turn.
+	// ResumeID is the isolated thread whose native compaction succeeded.
+	RestoreCompactedSession bool
 	// TrackInputAcceptance asks the adapter for evidence the native run consumed input.
 	TrackInputAcceptance bool
-	Provider             ProviderID
+	// RequireAccountHome permits a resume only inside the selected account's isolated CLI home.
+	RequireAccountHome bool
+	Provider           ProviderID
 	// AccountID selects a saved provider account for this run. An empty value
 	// keeps the provider's current active account for backwards compatibility.
 	AccountID      string
@@ -128,16 +147,17 @@ type RunRequest struct {
 	// owns this session. A fork keeps that home while receiving a new session ID.
 	NativeConversationID string
 	Preferences          RunPreferences
-	// EnableBrowser wires the Agent Browser MCP tools into the agent launch.
-	// Set when the `browser` skill is selected for the prompt.
-	EnableBrowser bool
 	// RuntimeEnv carries short-lived, backend-issued capabilities into a run.
 	// Provider adapters must not persist these values in project configuration.
 	RuntimeEnv map[string]string
 	// InteractionResponses carries UI answers back to server-initiated
 	// requests while the provider turn remains active.
 	InteractionResponses <-chan InteractionResponse
+	// Instructions contains the two layers of project guidance for this run.
+	Instructions ProjectInstructions
 }
+
+func (r RunRequest) ExportsContext() bool { return r.ContextOperation != "" }
 
 // Event is the normalized backend event shape emitted by headless harness
 // providers. Transport-specific chat events are derived from this at the edge.
@@ -178,6 +198,9 @@ type Event struct {
 
 	// NotificationSummary is an internal completion hint, never provider input.
 	NotificationSummary string `json:"-"`
+	// ContextTokens is the size of the latest main-thread inference, including
+	// cached input and generated output. It excludes cumulative billing totals.
+	ContextTokens int64 `json:"-"`
 	// NativeCheckpoint is reported only with successful completion. Its format
 	// belongs to the provider and must support exact native branching.
 	NativeCheckpoint string `json:"-"`
@@ -192,3 +215,5 @@ type Provider interface {
 	CapabilityProvider
 	Run(ctx context.Context, req RunRequest, emit func(Event)) error
 }
+
+var ErrContextLimit = errors.New("recipient rejected the handoff because its context window is full")

@@ -576,3 +576,34 @@ func TestPackageSupersededByABuiltInApplicationCanStillBeRemoved(t *testing.T) {
 		t.Fatalf("RemovePackage(%q) err = %v, want %v", fixtureUI, err, svc.ErrPackageReserved)
 	}
 }
+
+func TestMarketplaceOverrideSurvivesRestartAndReservesBuiltinID(t *testing.T) {
+	registry, store, _ := newTestRegistry(t)
+	originalCount := len(registry.List())
+	files := map[string]string{"application.json": `{"id":"fixture-service","name":"Updated Service","version":"2","scopes":["global"]}`, "._remote-marketplace-replaces": `["1.0.0"]`}
+	files["ui/scripts/main.js"] = "export default () => {}"
+	archive := zipOf(t, files)
+	plain := svc.PackageUpload{Filename: "update.zip", Data: archive}
+	if _, err := registry.AddPackage(plain); !errors.Is(err, svc.ErrPackageReserved) {
+		t.Fatal(err)
+	}
+	release := plain
+	release.ReleaseID = fixtureService
+	release.ReleaseVersion = "2"
+	release.Predecessors = []string{"1.0.0"}
+	mutation, err := registry.AddPackage(release)
+	if err != nil || !mutation.Replaced {
+		t.Fatalf("override: %+v, %v", mutation, err)
+	}
+	restarted, err := NewRegistry(fixtureCatalog(), store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := restarted.Get(fixtureService)
+	if got.Version != "2" || len(restarted.List()) != originalCount {
+		t.Fatalf("catalog after restart: %+v", restarted.List())
+	}
+	if _, err := restarted.AddPackage(plain); !errors.Is(err, svc.ErrPackageReserved) {
+		t.Fatal(err)
+	}
+}

@@ -112,7 +112,7 @@ User guardrails:
 
 The frontend obtains ordered auth policy and normalized status from
 `GET /api/agent-auth`. Onboarding renders only gate-eligible module cards;
-**Settings → Agents** renders every compiled-in module. Managed bindings receive
+**Settings → Harnesses** renders every compiled-in module. Managed bindings receive
 live normalized status through `/ws/agent-auth/<provider>`, so the UI chooses
 authorization-code, device-code, external-instructions, or no-auth rendering
 from the descriptor rather than provider-specific components. No-auth modules
@@ -206,8 +206,8 @@ sequenceDiagram
 
 ## Code map
 
-- Frontend gate: [`frontend/src/app/containers/AuthGate.tsx`](../../frontend/src/app/containers/AuthGate.tsx)
-- Frontend agent-auth registry: [`frontend/src/state/hooks/auth/useAgentAuthRegistry.ts`](../../frontend/src/state/hooks/auth/useAgentAuthRegistry.ts)
+- Frontend gate: [`frontend/src/modules/auth/ui/AuthGate.tsx`](../../frontend/src/modules/auth/ui/AuthGate.tsx)
+- Frontend harness-auth registry: [`frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts`](../../frontend/src/modules/harnesses/hooks/useHarnessAuthRegistry.ts)
 - Harness module contract and runtime: [`backend/internal/service/harness/module/`](../../backend/internal/service/harness/module/)
 - Harness authentication bindings and lifecycle: [`backend/internal/service/harness/auth/`](../../backend/internal/service/harness/auth/)
 - Harness composition root: [`backend/internal/config/harnesses.go`](../../backend/internal/config/harnesses.go)

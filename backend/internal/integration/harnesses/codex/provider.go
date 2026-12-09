@@ -3,6 +3,7 @@ package codex
 import (
 	"context"
 	"log"
+	"path/filepath"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codexharness"
@@ -48,10 +49,16 @@ func (p *Provider) Parser(req harness.RunRequest) harness.LineParser {
 func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
 	var run *accountRun
 	var releaseAccount func()
+	if req.RequireAccountHome && p.accounts == nil {
+		return harness.ErrUnverifiedSession
+	}
 	if p.accounts != nil {
 		saved, isolated, err := p.accounts.CredentialForRun(ctx, req.AccountID)
 		if err != nil {
 			return err
+		}
+		if req.RequireAccountHome && (!isolated || saved.AccountID != req.AccountID) {
+			return harness.ErrUnverifiedSession
 		}
 		if isolated {
 			run, err = newAccountRun(req, saved)
@@ -83,7 +90,26 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 	if err != nil {
 		return err
 	}
-	err = codexharness.Run(ctx, cmd, req, "Codex", emit)
+	if req.RequireAccountHome {
+		if err := harnessruntime.VerifyAccountSession(ctx, req.Provider, req.ResumeID, containerName, run.hostHome, run.containerHome); err != nil {
+			return err
+		}
+	}
+	if req.ExportsContext() {
+		home := filepath.Dir(codexCredentialPath())
+		if containerName != "" {
+			home = containerCodexDir
+		}
+		if run != nil {
+			home = run.hostHome
+			if containerName != "" {
+				home = run.containerHome
+			}
+		}
+		err = codexharness.ExportContext(ctx, cmd, req, "Codex", emit, containerName, home)
+	} else {
+		err = codexharness.Run(ctx, cmd, req, "Codex", emit)
+	}
 	// An isolated account run refreshes only its private home. Pull that exact
 	// home back from a project container, then offer it to the matching vault
 	// record without changing another chat's credential files.

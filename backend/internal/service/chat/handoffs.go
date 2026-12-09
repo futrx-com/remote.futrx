@@ -11,13 +11,17 @@ import (
 // missing-session retry ThroughSeq keeps the same history boundary so that the
 // new user message is never also replayed as historical context.
 type RunPreparation struct {
-	ChatID          ID
-	RunID           string
-	Provider        Provider
-	AccountID       string
-	ForceFresh      bool
-	AllowNativeFork bool
-	ThroughSeq      *int64
+	// Nonempty for providers that must start a fresh session to change instructions.
+	BoundInstructionsKey string
+
+	ChatID            ID
+	RunID             string
+	Provider          Provider
+	AccountID         string
+	ForceFresh        bool
+	RestoreCheckpoint bool
+	AllowNativeFork   bool
+	ThroughSeq        *int64
 }
 
 // RunReference identifies the current delivery without keeping an attempt ledger.
@@ -30,8 +34,33 @@ type RunReference struct {
 	AccountID string
 }
 
+// NativeSource identifies the giver's retained state at the selected branch boundary.
+type NativeSource struct {
+	NativeThroughSeq int64 // Last retained event covered by the native export.
+	EvidenceSeq      int64 // Last retained input receipt or visible output from the giver.
+	Provider         Provider
+	AccountID        string
+	Model            string
+	SessionID        string
+	ConversationID   string
+	Checkpoint       string
+}
+
+// ImportedTurn identifies the original provider run whose saved thread is being recovered.
+type ImportedTurn struct {
+	AccountID   string
+	TurnID      string
+	CompletedAt int64
+	CannotFork  bool // The retained branch requires a fork that the receiver cannot perform.
+}
+
 type PreparedRun struct {
+	ContextTokens     int64
+	FirstUnseenPrompt string
+	ReadRetained      func(context.Context, int64) ([]conversation.Record, error)
+	ImportedTurn      *ImportedTurn
 	RunReference
+	Source               *NativeSource
 	ResumeID             string
 	NativeCheckpoint     string
 	NativeConversationID string
@@ -44,6 +73,7 @@ type InputAcceptance struct {
 }
 
 type RunOutcome struct {
+	ContextTokens    int64
 	Status           string // completed, failed, interrupted, or uncertain
 	NativeSessionID  string
 	NativeCheckpoint string
@@ -76,7 +106,7 @@ func ConversationRecords(events []Event) []conversation.Record {
 	for _, event := range events {
 		record := conversation.Record{
 			Seq: event.Seq, EndSeq: event.Seq, TurnID: event.TurnID, Provider: string(event.Provider),
-			MessageID: event.MessageID, AccountID: event.AccountID,
+			Model: event.Model, MessageID: event.MessageID, AccountID: event.AccountID,
 		}
 		switch event.Type {
 		case "user":

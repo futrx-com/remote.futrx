@@ -1,0 +1,30 @@
+import { useSyncExtensions } from "@/modules/applications/hooks/useExtensions.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useProjectApplications } from "@/modules/applications/hooks/useApplications.ts";
+import { ApplicationsSection } from "@/modules/applications/ui/ApplicationsSection.tsx";
+import { Server } from "@/core/ui/icons.tsx";
+import { useProjectSettings } from "@/modules/projects/hooks/useProjectSettings.ts";
+import { ProjectSettingsPanel } from "@/modules/projects/ui/ProjectSettingsPanels.tsx";
+
+/** `/projects/:projectId/settings/applications` */
+export function ProjectApplicationsPage() {
+  const { auth } = useAuthContext();
+  const syncExtensions = useSyncExtensions();
+  const { project } = useProjectSettings();
+  const applications = useProjectApplications({
+    project,
+    enabled: true,
+    managesPackages: auth.isAdmin,
+    onApplicationsSettled: syncExtensions,
+  });
+
+  return (
+    <ProjectSettingsPanel
+      title="Applications"
+      description="Install and manage databases and services in this project's container."
+      Icon={Server}
+    >
+      <ApplicationsSection controller={applications} />
+    </ProjectSettingsPanel>
+  );
+}

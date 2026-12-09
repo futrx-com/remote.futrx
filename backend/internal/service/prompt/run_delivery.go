@@ -15,6 +15,7 @@ type runDelivery struct {
 	run              chat.RunReference
 	nativeID         string
 	nativeCheckpoint string
+	contextTokens    int64
 	completed        bool
 	failed           bool
 	interrupted      bool
@@ -38,6 +39,7 @@ func (d *runDelivery) observe(ctx context.Context, event harness.Event) {
 		d.accepted = d.acceptanceErr == nil
 	case harness.EventRunCompleted:
 		d.completed = true
+		d.contextTokens = event.ContextTokens
 		d.nativeCheckpoint = event.NativeCheckpoint
 	case harness.EventRunFailed:
 		d.failed = true
@@ -57,11 +59,13 @@ func (d *runDelivery) finish(ctx context.Context, cancellation, errorFromRun err
 	switch {
 	case cancellation != nil || d.interrupted:
 		status = "interrupted"
+	case !d.inputObserved && (errors.Is(err, harness.ErrUnverifiedSession) || errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)):
+		status = "unverified"
 	case err != nil || d.failed:
 		status = "failed"
 	case d.completed:
 		status = "completed"
 	}
-	outcome := chat.RunOutcome{Status: status, NativeSessionID: d.nativeID, NativeCheckpoint: d.nativeCheckpoint}
+	outcome := chat.RunOutcome{Status: status, ContextTokens: d.contextTokens, NativeSessionID: d.nativeID, NativeCheckpoint: d.nativeCheckpoint}
 	return errors.Join(err, d.store.FinishRun(ctx, d.run, outcome))
 }

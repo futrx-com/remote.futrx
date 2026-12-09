@@ -96,6 +96,9 @@ func (s *PackageStore) add(
 	if err != nil {
 		return svc.PackageMutation{}, err
 	}
+	if upload.ReleaseID != "" && upload.ReleaseID != id {
+		return svc.PackageMutation{}, fmt.Errorf("%w: release id mismatch", svc.ErrPackageInvalid)
+	}
 	if err := reserve(id); err != nil {
 		return svc.PackageMutation{}, err
 	}
@@ -121,6 +124,20 @@ func (s *PackageStore) add(
 		return svc.PackageMutation{}, fmt.Errorf("%w: %s", svc.ErrPackageInvalid, err)
 	}
 
+	if upload.ReleaseID != "" {
+		if application.Version != upload.ReleaseVersion {
+			return svc.PackageMutation{}, fmt.Errorf("%w: release version mismatch", svc.ErrPackageInvalid)
+		}
+		// Archive extraction always discards ._ files. Only verified releases can
+		// carry this marker, and it is swapped atomically with the application.
+		marker, err := json.Marshal(upload.Predecessors)
+		if err != nil {
+			return svc.PackageMutation{}, err
+		}
+		if err = os.WriteFile(filepath.Join(stagedDir, releaseMarker), marker, 0600); err != nil {
+			return svc.PackageMutation{}, err
+		}
+	}
 	replaced, err := s.publish(id, stagedDir)
 	if err != nil {
 		return svc.PackageMutation{}, err

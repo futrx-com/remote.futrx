@@ -182,6 +182,9 @@ func (s *Store) FinishImportChat(ctx context.Context, meta servicechat.Meta, raw
 			rows.Close()
 			return err
 		}
+		if raw == nil {
+			raw = payload
+		}
 		if seq <= last {
 			rows.Close()
 			return errors.New("imported sequence is not strictly increasing")
@@ -273,6 +276,17 @@ func (s *Store) CompleteImport(ctx context.Context) error {
 	if invalid {
 		return errors.New("conversation database foreign key check failed")
 	}
-	_, err = s.DB().ExecContext(ctx, `UPDATE conversation_migration SET status='complete',completed_at=? WHERE id=1 AND status='importing'`, time.Now().UnixMilli())
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, backfillSenderFields); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE conversation_migration SET status='complete',completed_at=? WHERE id=1 AND status='importing'`, time.Now().UnixMilli())
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }

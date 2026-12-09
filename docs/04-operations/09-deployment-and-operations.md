@@ -78,12 +78,11 @@ flowchart LR
 
 The backend embeds the compiled frontend, so Caddy only needs to proxy the main origin to the Go process.
 
-The Vite build stamps the bundle with a fingerprint of its `index.html`. That
-file names every content-hashed script and stylesheet, so the fingerprint
-changes only when the frontend itself changes. The stamp goes into the page as
-`<meta name="remote-build">` and is also served as `/build.json`, which is
-never cached. An open page compares the two and reloads itself after a deploy
-replaces its frontend. See [Frontend build after a deploy](#frontend-build-after-a-deploy).
+The Vite build fingerprints the bundle's `index.html`, which lists its
+content-hashed scripts and stylesheets. The page includes the fingerprint in
+`<meta name="remote-build">`, and the server also returns it from the
+uncached `/build.json` endpoint. An open page compares the values and reloads
+after a deploy changes the frontend. See [Frontend build after a deploy](#frontend-build-after-a-deploy).
 
 ## Host agent CLI convergence
 
@@ -135,7 +134,6 @@ flowchart TD
     Main --> Launch["/apps/slug/app → redirect to installation origin"]
     Caddy --> AppWeb["label--project.host → Go gateway → declared project web port"]
     Caddy --> Preview["slug--port.dev.host → slug.lxd:port"]
-    Caddy --> Inspector["preview /__remote_inspector → Go backend"]
 
     Preview --> Auth["forward_auth /auth/verify"]
     AppWeb --> Membership["project membership and running install"]
@@ -238,7 +236,6 @@ sequenceDiagram
     Builder->>LXD: Delete leftover builder if present
     Builder->>Ubuntu: Launch temporary container
     Builder->>Ubuntu: Install system tools, Node, GitHub CLI, catalog-declared project CLIs
-    Builder->>Ubuntu: Install Chromium and Agent Browser
     Builder->>Ubuntu: Stop container
     Builder->>Alias: Publish reusable image
     Builder->>LXD: Remove temporary builder
@@ -297,23 +294,42 @@ requested tag/ref, defaulting to `origin/main` when none is supplied. The
 in-app updater supplies its selected release tag. Persistent application data
 and project workspaces live outside the tracked source tree.
 
+### Versioned workspace migrations
+
+The full infrastructure updater builds `backend/cmd/migrate` and supplies it
+to `upgrade-workspaces` as a per-project command with the selected release tag. After a project container is replaced and running,
+the command applies outstanding workspace scripts in numeric release order
+before restoring its applications. Busy projects and `--skip-workspaces`
+remain eligible on a later workspace upgrade. Dry runs execute no scripts.
+Patch-only deployments do not run the workspace phase.
+
+Add a release folder to
+[`backend/cmd/migrate/releases`](../../backend/cmd/migrate/releases).
+Use the numeric release as the directory name, a `meta.json` with a stable,
+unique `id`, and a `migrate.sh` that runs under `sh -eu` inside the project
+container. Keep released scripts and IDs immutable. Scripts must tolerate a
+retry after interruption. Successful executions have a host-owned receipt in
+`DATA_DIR/workspace-migrations/<project-id>/<id>.done`. A failed script stops
+that project's migration sequence and makes the upgrade command report failure.
+
+Projects created by a release build skip scripts at or before their creation
+release. Older projects have no recorded baseline and apply outstanding scripts
+through the target release. Untagged development checkouts skip versioned
+scripts by default. To exercise one on a QA checkout, pass
+`--target-version=X.Y.Z` to `infra/upgrade-workspaces.sh`.
+
 ### Frontend build after a deploy
 
-Nobody has to reload after an update. Every open page checks `/build.json`
-when it loads, when it comes back into view, when the network returns, and
-once a minute while it is visible. The Updates screen also checks each time it
-polls a running update, so the administrator's page moves as soon as the
-restarted backend answers. A release that changes only the backend keeps the
-same stamp, so it does not reload anything.
+An open tab checks `/build.json` when it starts, comes back into view, or
+regains its connection. It also checks once a minute while visible. The
+Updates screen checks while it polls a running update. A backend-only change
+leaves the web build stamp the same.
 
-When the served build differs from the page's own stamp, the page reloads
-itself right away. It does not wait for anything on the page, so an attachment
-chip that has not been sent yet is dropped.
-
-Drafts and queued prompts survive the reload through `sessionStorage`. Each
-tab reloads at most once for each served build. It records that build in
-`sessionStorage`, so a cache that keeps returning an older `index.html` causes
-one extra reload, not a reload loop.
+When a tab sees a new stamp, it reloads right away. You'll get your draft and
+queued prompts back from `sessionStorage`, but you'll need to reattach any
+files you hadn't sent. The tab remembers which build prompted the reload.
+If the browser still gets an old `index.html`, the tab won't keep trying
+for the same build.
 
 ## Startup reconciliation
 
@@ -324,9 +340,8 @@ When the backend starts, it:
 3. compares project metadata with LXD state;
 4. updates stored project status;
 5. reapplies the fleet resource profile and project overrides;
-6. starts the Agent Browser idle reaper;
-7. starts the scheduled-task loop and restores persisted deadlines/claims;
-8. begins serving the embedded SPA, API, and WebSockets.
+6. starts the scheduled-task loop and restores persisted deadlines/claims;
+7. begins serving the embedded SPA, API, and WebSockets.
 
 ## Pseudonymous version telemetry
 
@@ -502,7 +517,7 @@ The server-info settings page reports host, CPU, memory, storage, network, and G
 - SSH password and keyboard-interactive authentication are disabled after install.
 - On-demand TLS issuance is restricted to valid, existing project hosts.
 - Project containers are unprivileged and receive host workspaces through mapped ownership.
-- Project containers currently share the LXD bridge without lateral ACLs; application web services and noVNC rely on Remote for public authentication and do not independently authenticate direct bridge traffic.
+- Project containers currently share the LXD bridge without lateral ACLs; application web services rely on Remote for public authentication and do not independently authenticate direct bridge traffic.
 
 ## Operational commands
 

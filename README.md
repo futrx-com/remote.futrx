@@ -88,25 +88,18 @@ mark it read or unread, fork its history, or delete it.
   </tr>
 </table>
 
-### See the application and point the agent at details
+### See the application
 
-The live preview above is not a mockup: Remote found the demo server listening
-on port 4173 and opened its authenticated project URL beside the chat. Preview
-controls switch ports, resize or reload the pane, and open the app in a new tab.
+Every app a project serves is reachable at an authenticated project URL, and a
+project member can hand out a time-boxed public link to one preview.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/assets/readme/feature-element-inspector.webp" alt="Remote element inspector adding selected UI context to a prompt">
-      <br>
-      <strong>Visual element inspector</strong><br>
-      Select an element in the preview and Remote inserts its selector, text, HTML, bounds, parents, and computed styles directly into the composer.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/assets/readme/feature-agent-browser.webp" alt="A connected headed Chromium session in Remote Agent Browser">
+      <img src="docs/assets/readme/feature-agent-browser.webp" alt="A shared Chromium session in the Remote Browser application">
       <br>
       <strong>One browser for agents and humans</strong><br>
-      Start a headed Chromium session with a durable profile, sign in yourself when needed, watch the agent work, and take over the same page at any moment.
+      Install the Browser application for a shared Chromium session with a durable profile: sign in yourself when needed, watch the agent work, and take over the same page at any moment.
     </td>
   </tr>
 </table>
@@ -332,9 +325,9 @@ for cadence and counting limitations.
    this is the login you'll use to manage the server. Only someone who can
    read that link on the server (not just visit the page) can do this, so a
    stranger who finds the URL cannot claim the server before you do.
-3. Open **Settings → Agents** and connect Codex, Claude Code, or Kimi.
+3. Open **Settings → Harnesses** and connect Codex, Claude Code, or Kimi.
 4. Select **New project**.
-5. To use MiniMax, open **Settings → Agents**, add a named MiniMax account, and save its Token Plan subscription key. Pay-as-you-go MiniMax API keys are not supported.
+5. To use MiniMax, open **Settings → Harnesses**, add a named MiniMax account, and save its Token Plan subscription key. Pay-as-you-go MiniMax API keys are not supported.
 6. Start a chat and describe what you want in normal language.
 7. To send email from this server, open **Settings → Email** and choose the Gmail preset
    (address plus an app password; the Google account needs 2-Step Verification
@@ -376,6 +369,7 @@ The full updater preserves project files and provider homes. Coordinate a mainte
 
 - [Documentation](https://docs.remote.futrx.com/) — operator and user guides
 - [System architecture](ARCHITECTURE.md) — components, data flow, and trust boundaries
+- [Frontend guardrails](frontend/GUARDRAILS.md) — architecture rules and checks for frontend changes
 - [Project philosophy](docs/01-overview/00-philosophy.md) — why Remote treats each project as a computer
 - [Contributing](CONTRIBUTING.md) — local development and contribution workflow
 - [Issue tracker](https://github.com/futrx-com/remote.futrx/issues) — bugs, ideas, and roadmap

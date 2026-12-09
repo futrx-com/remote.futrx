@@ -18,6 +18,10 @@ func cloneApplication(application svc.Application) svc.Application {
 		web := *application.Web
 		cloned.Web = &web
 	}
+	if application.Socket != nil {
+		socket := *application.Socket
+		cloned.Socket = &socket
+	}
 	cloned.UI = cloneApplicationUI(application.UI)
 	cloned.Backend = cloneApplicationBackend(application.Backend)
 	cloned.Publishers = clonePublishers(application.Publishers)

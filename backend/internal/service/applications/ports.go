@@ -106,6 +106,12 @@ type ProjectContainers interface {
 	ListProjectIDs(ctx context.Context) ([]string, error)
 }
 
+// RunningProjects is the optional project-state capability used when deciding
+// whether startup upgrades can run without waking an idle project container.
+type RunningProjects interface {
+	Running(ctx context.Context, projectID string) (bool, error)
+}
+
 // PortAllocator picks a free host port for a new proxy device.
 type PortAllocator interface {
 	// Allocate returns the first free host port at or after preferred, skipping
@@ -128,6 +134,9 @@ type ApplicationLifecyclePublisher interface {
 
 // PackageUpload is one archive submitted for installation into the catalog.
 type PackageUpload struct {
+	// Set only by ApplyMarketplace after signature and digest verification.
+	ReleaseID, ReleaseVersion string
+	Predecessors              []string
 	// Filename is the client's name for the archive. It is recorded, never
 	// used to derive the application id: the id comes from application.json.
 	Filename string

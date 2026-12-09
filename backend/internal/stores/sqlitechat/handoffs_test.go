@@ -117,7 +117,7 @@ func TestHandoffRangeKeepsLargeContentAndExcludesTelemetry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	prepared, err := store.PrepareRun(ctx, chat.RunPreparation{ChatID: meta.ID, RunID: "run-large", Provider: chat.ProviderClaude})
+	prepared, err := store.PrepareRun(ctx, chat.RunPreparation{ChatID: meta.ID, RunID: "run-large", Provider: chat.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
 	}

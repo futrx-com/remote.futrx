@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"context"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -89,4 +90,38 @@ func (rnr *Service) recordRunCancellation(ctx context.Context, id servicechat.ID
 			nil,
 		))
 	}
+}
+
+// A completed run records the resolved provider account even when chat metadata
+// used the implicit default. Older or expired audit records may be absent.
+func (s *Service) importedAccount(ctx context.Context, run servicechat.PreparedRun) (string, error) {
+	turn := run.ImportedTurn
+	if turn.AccountID != "" {
+		return turn.AccountID, nil
+	}
+	reader, ok := s.audit.(interface {
+		VisitQuery(context.Context, audit.Query, func(audit.Entry) error) error
+	})
+	if !ok || turn.TurnID == "" || turn.CompletedAt == 0 {
+		return "", nil
+	}
+	t := time.UnixMilli(turn.CompletedAt)
+	query := audit.Query{Action: audit.ActionAgentRunComplete, Target: string(run.ChatID), From: t.Add(-time.Hour), To: t.Add(time.Hour)}
+	var owner string
+	err := reader.VisitQuery(ctx, query, func(e audit.Entry) error {
+		if !e.OK || e.Target.Type != audit.TargetChat || e.Action != audit.ActionAgentRunComplete ||
+			e.Meta["runId"] != turn.TurnID || e.Meta["provider"] != string(run.Provider) {
+			return nil
+		}
+		account, _ := e.Meta["accountId"].(string)
+		if account == "" {
+			return nil
+		}
+		if owner != "" && owner != account {
+			return harness.ErrUnverifiedSession
+		}
+		owner = account
+		return nil
+	})
+	return owner, err
 }

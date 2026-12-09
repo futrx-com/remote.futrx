@@ -142,19 +142,50 @@ func (s *Store) Delete(ctx context.Context, id servicechat.ID) error {
 	if _, err = tx.ExecContext(ctx, "DELETE FROM chats WHERE id=?", id); err != nil {
 		return err
 	}
-	// Keep history referenced by a live fork, including ancestors owned by a
-	// deleted source chat. Unreferenced history is physically removed.
-	const unreachable = `WITH RECURSIVE retained(id) AS (
- SELECT b.id FROM branches b JOIN chats c ON c.id=b.chat_id
- UNION SELECT b.parent_branch_id FROM branches b JOIN retained r ON b.id=r.id WHERE b.parent_branch_id IS NOT NULL
- ) `
-	if _, err = tx.ExecContext(ctx, unreachable+`DELETE FROM transcript_search WHERE branch_id NOT IN (SELECT id FROM retained)`); err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx, unreachable+`DELETE FROM branches WHERE id NOT IN (SELECT id FROM retained)`); err != nil {
+	if err = pruneChatBranches(ctx, tx, id); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+func pruneChatBranches(ctx context.Context, tx *sql.Tx, id servicechat.ID) error {
+	rows, err := tx.QueryContext(ctx, "SELECT id FROM branches WHERE chat_id=?", id)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var candidates []string
+	for rows.Next() {
+		var branch string
+		if err := rows.Scan(&branch); err != nil {
+			return err
+		}
+		candidates = append(candidates, branch)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	// Removing a leaf can free its parent, even if the parent's chat was deleted earlier.
+	for len(candidates) > 0 {
+		branch := candidates[len(candidates)-1]
+		candidates = candidates[:len(candidates)-1]
+		var parent sql.NullString
+		err := tx.QueryRowContext(ctx, `DELETE FROM branches WHERE id=?
+ AND NOT EXISTS (SELECT 1 FROM chats WHERE id=branches.chat_id)
+ AND NOT EXISTS (SELECT 1 FROM branches child WHERE child.parent_branch_id=branches.id)
+ RETURNING parent_branch_id`, branch).Scan(&parent)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if parent.Valid {
+			candidates = append(candidates, parent.String)
+		}
+	}
+	return nil
 }
 
 // Verify performs an explicit, potentially expensive maintenance integrity

@@ -31,12 +31,14 @@ var _ servicechat.TranscriptReader = (*Store)(nil)
 var _ servicechat.CopiedEventAppender = (*Store)(nil)
 
 type Store struct {
-	db        *sql.DB
-	root      string
-	mu        sync.Mutex
-	lockFile  *os.File
-	closeOnce sync.Once
-	closeErr  error
+	db *sql.DB
+	// Leave connections available for chat writes during long search scans.
+	searchSlots chan struct{}
+	root        string
+	mu          sync.Mutex
+	lockFile    *os.File
+	closeOnce   sync.Once
+	closeErr    error
 }
 
 type rowQuerier interface {
@@ -82,7 +84,7 @@ func New(root string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(4)
 	db.SetMaxIdleConns(4)
-	s := &Store{db: db, root: root, lockFile: lock}
+	s := &Store{db: db, root: root, lockFile: lock, searchSlots: make(chan struct{}, 2)}
 	if err = s.initialize(); err != nil {
 		s.Close()
 		return nil, fmt.Errorf("open authoritative conversation database: %w", err)
@@ -116,29 +118,19 @@ func (s *Store) initialize() error {
 				return fmt.Errorf("missing conversation table %s", table)
 			}
 		}
+		var hasSenderFields bool
+		if err := s.db.QueryRow(senderFieldsPresent).Scan(&hasSenderFields); err != nil {
+			return err
+		}
+		if !hasSenderFields {
+			return errors.New("conversation sender metadata requires migration; stop the backend and run remote migrate-chats")
+		}
 		// Additive indexes preserve schema-v2 compatibility. Deployment opens
 		// this store in the offline migration step before restarting the server.
-		if _, err := s.db.Exec(nativeCheckpointIndexSchema); err != nil {
+		if _, err := s.db.Exec(nativeCheckpointIndexSchema + branchDeletionIndexes); err != nil {
 			return err
 		}
-		var searchExists int
-		if err := s.db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='transcript_search'").Scan(&searchExists); err != nil {
-			return err
-		}
-		if searchExists != 0 {
-			return nil
-		}
-		// A missing search cache can be reconstructed. Reset its progress in
-		// the same transaction so an old checkpoint cannot skip saved events.
-		tx, err := s.db.Begin()
-		if err != nil {
-			return err
-		}
-		defer tx.Rollback()
-		if _, err = tx.Exec(searchSchema + "UPDATE branches SET search_seq=0,search_pending_json='{}';"); err != nil {
-			return err
-		}
-		return tx.Commit()
+		return nil
 	}
 	var tables int
 	if err := s.db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").Scan(&tables); err != nil {
@@ -152,7 +144,7 @@ func (s *Store) initialize() error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err = tx.Exec(schema + searchSchema + importSchema); err != nil {
+	if _, err = tx.Exec(schema + importSchema + branchDeletionIndexes); err != nil {
 		return err
 	}
 	if _, err = tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", schemaVersion)); err != nil {

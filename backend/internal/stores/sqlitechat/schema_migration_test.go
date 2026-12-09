@@ -61,7 +61,7 @@ INSERT INTO runs(id,branch_id,turn_id,harness_session_id,provider,account_id,mod
 		{"root", 3, `{"seq":3,"t":33,"type":"tool_use_end","turnId":"first","id":"tool-1","output":"fruit"}`},
 		{"root", 4, `{"seq":4,"t":44,"type":"assistant_text","turnId":"first","text":"kiwi is fruit"}`},
 		{"root", 5, `{"seq":5,"t":55,"type":"user","turnId":"second","text":"discarded in fork"}`},
-		{"root", 6, `{"seq":6,"t":66,"type":"complete","turnId":"second"}`},
+		{"root", 6, `{"seq":6,"t":66,"type":"complete","turnId":"second","provider":"claude","usage":{"model":"a"}}`},
 		{"fork", 4, `{"seq":4,"t":44,"type":"user","turnId":"fork-turn","text":"fork only"}`},
 		{"fork", 5, `{"seq":5,"t":55,"type":"assistant_text","turnId":"fork-turn","text":"isolated"}`},
 	}
@@ -124,7 +124,7 @@ func TestUpgradeSchemaPreservesCanonicalDataAndCurrentSessions(t *testing.T) {
 	if err != nil || after != before {
 		t.Fatalf("canonical digest changed: %q -> %q (%v)", before, after, err)
 	}
-	for _, table := range []string{"turns", "harness_sessions", "runs", "handoffs", "content_blobs", "transcript_items", "transcript_content_refs", "transcript_text_runs", "transcript_text_search", "transcript_text_pending"} {
+	for _, table := range []string{"transcript_search", "turns", "harness_sessions", "runs", "handoffs", "content_blobs", "transcript_items", "transcript_content_refs", "transcript_text_runs", "transcript_text_search", "transcript_text_pending"} {
 		var count int
 		if err = store.DB().QueryRow("SELECT count(*) FROM sqlite_schema WHERE name=?", table).Scan(&count); err != nil || count != 0 {
 			t.Fatalf("obsolete table %s remains: %v", table, err)
@@ -161,6 +161,10 @@ func TestUpgradeSchemaPreservesCanonicalDataAndCurrentSessions(t *testing.T) {
 	}
 	if len(sessions) != 1 || sessions[sessionKey("codex", "main")].State != "uncertain" {
 		t.Fatalf("pending/retired states: %s", raw)
+	}
+	var recovered string
+	if err := store.DB().QueryRow(`SELECT sender_fields FROM events WHERE branch_id='root' AND seq=5`).Scan(&recovered); err != nil || recovered != `{"provider":"claude","model":"a"}` {
+		t.Fatalf("sender fields after v1 upgrade: %q, %v", recovered, err)
 	}
 	var ordinal, start, itemStart int64
 	var key, item string
@@ -341,34 +345,5 @@ func TestUpgradeSchemaPreservesToolGroupingAcrossByteBoundedPages(t *testing.T) 
 	var indexed int
 	if err = store.db.QueryRow(`SELECT count(*) FROM events WHERE turn_ordinal>0 AND item_start_seq>0`).Scan(&indexed); err != nil || indexed != 8 {
 		t.Fatalf("events after oversized record were skipped: count=%d error=%v", indexed, err)
-	}
-}
-
-func TestSearchByteBoundedBatchRetainsLaterEvents(t *testing.T) {
-	store := testStore(t)
-	makeChat(t, store, "abcd")
-	// Search text previews are bounded already; unusually large native message
-	// identifiers can still fill the metadata budget before the row-count limit.
-	messageID := strings.Repeat("m", searchBatchBytes/2)
-	appendEvents(t, store, "abcd",
-		chat.Event{Type: "assistant_text", TurnID: "one", MessageID: messageID, Text: "first "},
-		chat.Event{Type: "assistant_text", TurnID: "one", MessageID: messageID, Text: "second "},
-		chat.Event{Type: "assistant_text", TurnID: "one", Text: "afterlimit"},
-	)
-	branch, tail, err := activeBranch(testContext, store.db, "abcd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	done, err := store.searchBatch(testContext, branchSegment{id: branch, through: tail})
-	if err != nil || done {
-		t.Fatalf("byte-limited batch marked the tail indexed: done=%v error=%v", done, err)
-	}
-	var cursor int64
-	if err = store.db.QueryRow("SELECT search_seq FROM branches WHERE id=?", branch).Scan(&cursor); err != nil || cursor != 2 {
-		t.Fatalf("byte-limited cursor=%d; expected 2: %v", cursor, err)
-	}
-	hits, err := store.SearchTranscript(testContext, "abcd", "afterlimit", 10)
-	if err != nil || len(hits) != 1 {
-		t.Fatalf("events after byte-limited page were skipped: %+v %v", hits, err)
 	}
 }

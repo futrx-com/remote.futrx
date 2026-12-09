@@ -3,6 +3,7 @@ package codexharness
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -113,6 +114,7 @@ func (parser *appServerEventParser) ParseNotification(method string, raw json.Ra
 		if json.Unmarshal(raw, &params) == nil && strings.TrimSpace(params.Error.Message) != "" {
 			return []harness.Event{parser.event(now, method, harness.EventError, raw, func(event *harness.Event) {
 				event.Message = strings.TrimSpace(params.Error.Message)
+				event.Subtype = appServerLimitSubtype(params.Error.CodexErrorInfo, event.Message)
 				event.IsError = true
 				if params.WillRetry {
 					event.Status = "retrying"
@@ -123,6 +125,27 @@ func (parser *appServerEventParser) ParseNotification(method string, raw json.Ra
 		}
 	}
 	return parser.nativeEvent(now, method, raw)
+}
+
+var inputTextTooLong = regexp.MustCompile(`^Invalid response\.create payload: Invalid 'input\[[0-9]+\]\.content\[[0-9]+\]\.text': string too long\.`)
+
+func appServerLimitSubtype(info json.RawMessage, message string) string {
+	switch string(info) {
+	case `"contextWindowExceeded"`:
+		return "context_limit"
+	case `"rateLimitExceeded"`, `"usageLimitExceeded"`:
+		return "quota_limit"
+	}
+	if body, ok := strings.CutPrefix(message, "Error running remote compact task: "); ok {
+		var failure struct {
+			Status int
+			Error  struct{ Code, Type, Message string }
+		}
+		if json.Unmarshal([]byte(body), &failure) == nil && failure.Status == 400 && (failure.Error.Code == "context_length_exceeded" || (failure.Error.Type == "invalid_request_error" && inputTextTooLong.MatchString(failure.Error.Message))) {
+			return "context_limit"
+		}
+	}
+	return ""
 }
 
 func (parser *appServerEventParser) turnCompleted(now int64, method string, raw json.RawMessage) []harness.Event {
@@ -136,6 +159,9 @@ func (parser *appServerEventParser) turnCompleted(now int64, method string, raw 
 		return []harness.Event{parser.event(now, method, harness.EventRunCompleted, raw, func(event *harness.Event) {
 			event.Status = status
 			event.Usage = cloneRaw(parser.lastUsage)
+			if usage, ok := harness.ParseUsage(parser.lastUsage); ok && usage.InputTokens+usage.CacheReadTokens+usage.CacheWriteTokens > 0 {
+				event.ContextTokens = usage.TotalTokens()
+			}
 			event.NativeCheckpoint = strings.TrimSpace(params.Turn.ID)
 		})}
 	case "interrupted":
@@ -151,6 +177,9 @@ func (parser *appServerEventParser) turnCompleted(now int64, method string, raw 
 		return []harness.Event{parser.event(now, method, harness.EventRunFailed, raw, func(event *harness.Event) {
 			event.Status = status
 			event.Message = message
+			if params.Turn.Error != nil {
+				event.Subtype = appServerLimitSubtype(params.Turn.Error.CodexErrorInfo, message)
+			}
 			event.IsError = true
 			event.Usage = cloneRaw(parser.lastUsage)
 		})}

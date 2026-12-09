@@ -24,9 +24,10 @@
     "allowSyntheticDefaultImports": true,
 
     "paths": {
+      "@/*": ["./src/*"],
       "react": ["./node_modules/preact/compat/"],
       "react-dom": ["./node_modules/preact/compat/"]
     }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "scripts", "guardrails", "vite.config.ts"]
 }

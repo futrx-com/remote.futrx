@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/rbac"
 )
 
 func TestStartPersistsAndReturnsLaunchError(t *testing.T) {
@@ -125,17 +127,13 @@ func TestUpgradeSkipsBusyProjectUnlessExplicitlyIncluded(t *testing.T) {
 		ID: ID("abcd"), Name: "project", ContainerName: "project", Status: StatusRunning,
 	}}
 	lifecycle := &startTestLifecycle{state: ContainerStateRunning, busy: true}
-	browser := &upgradeTestBrowser{}
-	service := New(repo, ContainerDependencies{Lifecycle: lifecycle, Browser: browser}, nil, nil, WithAuthorizer(allowAllAuthorizer{}))
+	service := New(repo, ContainerDependencies{Lifecycle: lifecycle}, nil, nil, WithAuthorizer(allowAllAuthorizer{}))
 
 	if _, err := service.Upgrade(context.Background(), repo.meta.ID, false); !errors.Is(err, ErrProjectBusy) {
 		t.Fatalf("Upgrade() error = %v, want busy", err)
 	}
 	if lifecycle.launchCalls != 0 {
 		t.Fatalf("busy project was changed: ensure calls = %d", lifecycle.launchCalls)
-	}
-	if browser.stopCalls != 0 {
-		t.Fatalf("busy project browser was stopped: calls = %d", browser.stopCalls)
 	}
 
 	if _, err := service.Upgrade(context.Background(), repo.meta.ID, true); err != nil {
@@ -147,25 +145,7 @@ func TestUpgradeSkipsBusyProjectUnlessExplicitlyIncluded(t *testing.T) {
 	if lifecycle.state != ContainerStateRunning {
 		t.Fatalf("state = %q, want running", lifecycle.state)
 	}
-	if browser.stopCalls != 1 {
-		t.Fatalf("browser Stop() calls = %d, want 1 before replacement", browser.stopCalls)
-	}
 }
-
-type upgradeTestBrowser struct {
-	stopCalls int
-}
-
-func (*upgradeTestBrowser) Ensure(context.Context, string) error { return nil }
-func (b *upgradeTestBrowser) Stop(context.Context, string) error {
-	b.stopCalls++
-	return nil
-}
-func (*upgradeTestBrowser) StopView(context.Context, string) error { return nil }
-func (*upgradeTestBrowser) Status(context.Context, string) (AgentBrowserInfo, error) {
-	return AgentBrowserInfo{}, nil
-}
-func (*upgradeTestBrowser) Port() int { return 6080 }
 
 func TestRunStateTransitionsWaitForConcurrentStart(t *testing.T) {
 	tests := []struct {
@@ -392,4 +372,47 @@ func (l *startTestLifecycle) recordTransition(name string, state ContainerState)
 func (l *startTestLifecycle) EnsureResources(context.Context, string) error { return nil }
 func (l *startTestLifecycle) SetResourceLimits(context.Context, string, ContainerLimits) error {
 	return nil
+}
+
+// Copies that went out of date while a container was down catch up when it
+// starts again, without the start waiting for them. A container that was
+// already up, or that was just restored in full, has nothing to catch up.
+func TestStartUpgradesApplicationsOnlyAfterAStoppedContainerStarts(t *testing.T) {
+	for _, tc := range []struct {
+		state ContainerState
+		want  bool
+	}{
+		{ContainerStateStopped, true},
+		{ContainerStateRunning, false},
+		{ContainerStateMissing, false},
+	} {
+		t.Run(string(tc.state), func(t *testing.T) {
+			repo := &startTestRepository{meta: Meta{ID: ID("abcd"), Name: "project", ContainerName: "project", Status: StatusStopped}}
+			service := New(repo, ContainerDependencies{Lifecycle: &startTestLifecycle{state: tc.state}}, nil, nil, WithAuthorizer(allowAllAuthorizer{}))
+			service.SetContainerRestorer(func(context.Context, string) error { return nil })
+			upgraded := make(chan string, 2)
+			service.SetContainerUpgrader(func(_ context.Context, projectID string) { upgraded <- projectID })
+			if _, err := service.Start(rbac.ContextWithSystemActor(context.Background()), repo.meta.ID); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case projectID := <-upgraded:
+				if !tc.want || projectID != "abcd" {
+					t.Fatalf("upgraded %q, want upgrade=%v", projectID, tc.want)
+				}
+			case <-time.After(200 * time.Millisecond):
+				if tc.want {
+					t.Fatal("a started container's applications were not upgraded")
+				}
+			}
+			if _, err := service.Start(rbac.ContextWithSystemActor(context.Background()), repo.meta.ID); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-upgraded:
+				t.Fatal("starting a running container upgraded its applications again")
+			case <-time.After(50 * time.Millisecond):
+			}
+		})
+	}
 }

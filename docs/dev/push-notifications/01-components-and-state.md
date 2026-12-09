@@ -1,7 +1,5 @@
 # Components and state
 
-The feature is split into five main parts. Each part has one clear job.
-
 ```mermaid
 flowchart LR
     UI["Settings UI"] --> API["Push API"]
@@ -44,9 +42,9 @@ the rest of Remote still starts normally.
 - [`backend/internal/service/push/`](../../../backend/internal/service/push/)
 - [`backend/internal/integration/webpush/`](../../../backend/internal/integration/webpush/)
 - [`backend/internal/stores/filepush/`](../../../backend/internal/stores/filepush/)
-- [`frontend/src/api/pushSubscriptionApi.ts`](../../../frontend/src/api/pushSubscriptionApi.ts)
-- [`frontend/src/api/pushDeviceRegistration.ts`](../../../frontend/src/api/pushDeviceRegistration.ts)
-- [`frontend/src/api/pushSubscriptionOwnership.ts`](../../../frontend/src/api/pushSubscriptionOwnership.ts)
-- [`frontend/src/services/push/pushDeviceOptInService.ts`](../../../frontend/src/services/push/pushDeviceOptInService.ts)
-- [`frontend/src/state/stores/push/pushPresenceStore.ts`](../../../frontend/src/state/stores/push/pushPresenceStore.ts)
+- [`frontend/src/modules/notifications/transport/pushSubscriptionApi.ts`](../../../frontend/src/modules/notifications/transport/pushSubscriptionApi.ts)
+- [`frontend/src/modules/notifications/transport/pushDeviceRegistration.ts`](../../../frontend/src/modules/notifications/transport/pushDeviceRegistration.ts)
+- [`frontend/src/modules/notifications/transport/pushSubscriptionOwnership.ts`](../../../frontend/src/modules/notifications/transport/pushSubscriptionOwnership.ts)
+- [`frontend/src/modules/notifications/state/persistent/pushDeviceOptInService.ts`](../../../frontend/src/modules/notifications/state/persistent/pushDeviceOptInService.ts)
+- [`frontend/src/modules/notifications/state/memory/pushPresenceStore.ts`](../../../frontend/src/modules/notifications/state/memory/pushPresenceStore.ts)
 - [`frontend/public/sw.js`](../../../frontend/public/sw.js)

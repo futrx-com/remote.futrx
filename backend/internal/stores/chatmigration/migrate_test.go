@@ -3,6 +3,7 @@ package chatmigration
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,7 +14,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
-func legacyChat(t *testing.T, root, id, meta, events string) {
+func legacyChat(t testing.TB, root, id, meta, events string) {
 	t.Helper()
 	dir := filepath.Join(root, "chats", id)
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -26,6 +27,38 @@ func legacyChat(t *testing.T, root, id, meta, events string) {
 		if err := os.WriteFile(filepath.Join(dir, "events.jsonl"), []byte(events), 0600); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func BenchmarkChatImport(b *testing.B) {
+	for _, size := range []int{128, 768 * 1024} {
+		b.Run(fmt.Sprintf("tool-output-%dB", size), func(b *testing.B) {
+			const chats, turns, chunks = 8, 32, 64
+			var events strings.Builder
+			output := strings.Repeat("z", size)
+			for turn := range turns {
+				fmt.Fprintf(&events, `{"type":"user","turnId":"t%d","text":"hello"}`+"\n", turn)
+				fmt.Fprintf(&events, `{"type":"tool_use_end","turnId":"t%d","output":"%s"}`+"\n", turn, output)
+				for range chunks {
+					fmt.Fprintf(&events, `{"type":"assistant_text","turnId":"t%d","text":"some streamed text"}`+"\n", turn)
+				}
+				fmt.Fprintf(&events, `{"type":"complete","turnId":"t%d"}`+"\n", turn)
+			}
+			b.SetBytes(int64(chats * events.Len()))
+			for b.Loop() {
+				b.StopTimer()
+				root := b.TempDir()
+				for chat := range chats {
+					id := fmt.Sprintf("%012x", chat+1)
+					legacyChat(b, root, id, fmt.Sprintf(`{"id":%q}`, id), events.String())
+				}
+				b.StartTimer()
+				result, err := Run(b.Context(), root, Options{})
+				if err != nil || result.Events != chats*turns*(chunks+3) {
+					b.Fatalf("migrated %d events: %v", result.Events, err)
+				}
+			}
+		})
 	}
 }
 
@@ -290,9 +323,42 @@ func TestQAVerifierChecksMigratedHistoryAndUnchangedBackup(t *testing.T) {
 	if err != nil {
 		t.Skip("python3 unavailable")
 	}
+	ctx := context.Background()
 	root := t.TempDir()
-	legacyChat(t, root, "abcd", `{"id":"abcd","provider":"claude","sessions":{"claude":"session"}}`, "{\"type\":\"user\",\"text\":\"original\"}\n{\"type\":\"complete\"}\n")
-	if _, err := Run(context.Background(), root, Options{}); err != nil {
+	const changed = `{"type":"complete","extra":"legacy"}`
+	legacyChat(t, root, "abcd", `{"id":"abcd","provider":"claude","sessions":{"claude":"session"}}`, strings.Join([]string{
+		`{"seq":1,"t":1,"type":"user","text":"original"}`,
+		`{"seq":2,"t":2,"type":"assistant_text","text":"reply"}`,
+		changed,
+	}, "\n"))
+	stop := errors.New("interrupt after first batch")
+	if _, err := Run(ctx, root, Options{BatchEvents: 1, Progress: func(sqlitechat.ImportProgress) error { return stop }}); !errors.Is(err, stop) {
+		t.Fatalf("interrupt import: %v", err)
+	}
+	store, err := sqlitechat.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Model a checkpoint written by 0.39.0, which stored both copies.
+	if _, err := store.DB().Exec("UPDATE events SET raw_json=payload_json WHERE seq=1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(ctx, root, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	store, err = sqlitechat.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var matches int
+	if err := store.DB().QueryRow(`SELECT count(*) FROM events WHERE
+		(seq=1 AND raw_json=payload_json) OR (seq=2 AND raw_json IS NULL) OR (seq=3 AND raw_json=?)`, []byte(changed)).Scan(&matches); err != nil || matches != 3 {
+		t.Fatalf("mixed import representations: matches=%d err=%v", matches, err)
+	}
+	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
 	script := filepath.Join("..", "..", "..", "..", "infra", "qa", "verify-conversation-migration.py")
@@ -300,7 +366,7 @@ func TestQAVerifierChecksMigratedHistoryAndUnchangedBackup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("QA verification: %s: %v", output, err)
 	}
-	if !strings.Contains(string(output), `"events": 2`) || strings.Contains(string(output), "original") {
+	if !strings.Contains(string(output), `"events": 3`) || strings.Contains(string(output), "original") {
 		t.Fatalf("unexpected verification output: %s", output)
 	}
 	path := filepath.Join(root, "chats", "abcd", "events.jsonl")
@@ -309,5 +375,86 @@ func TestQAVerifierChecksMigratedHistoryAndUnchangedBackup(t *testing.T) {
 	}
 	if err := exec.Command(python, script, "--data-dir", root).Run(); err == nil {
 		t.Fatal("QA verifier accepted changed backup")
+	}
+}
+
+func TestMigrationPersistsSenderFieldsForHandoff(t *testing.T) {
+	for _, existing := range []bool{false, true} {
+		name := "new import"
+		if existing {
+			name = "completed SQLite without legacy files"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			root := t.TempDir()
+			const id = "abcd"
+			const user = `{"type":"user","turnId":"one","text":"old question"}`
+			legacyChat(t, root, id, `{"id":"abcd"}`, strings.Join([]string{
+				user,
+				`{"type":"assistant_text","turnId":"one","text":"answer"}`,
+				`{"type":"tool_use_start","turnId":"one","provider":"kimi","accountId":"other"}`,
+				`{"type":"complete","turnId":"one","provider":"claude","accountId":"alice","usage":{"model":"a"}}`,
+				`{"type":"user","turnId":"two","text":"unknown sender"}`,
+				`{"type":"complete","turnId":"two"}`,
+				`{"type":"user","turnId":"three","provider":"codex","model":"selected"}`,
+				`{"type":"complete","turnId":"three","provider":"codex","accountId":"bob","usage":{"model":"reported"}}`,
+			}, "\n")+"\n")
+			if _, err := Run(ctx, root, Options{BatchEvents: 1}); err != nil {
+				t.Fatal(err)
+			}
+			store, err := sqlitechat.New(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if existing {
+				// Reproduce a completed v2 installation predating this column.
+				if _, err := store.DB().Exec("ALTER TABLE events DROP COLUMN sender_fields"); err != nil {
+					t.Fatal(err)
+				}
+				if err := store.Close(); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.RemoveAll(filepath.Join(root, "chats")); err != nil {
+					t.Fatal(err)
+				}
+				for i := 0; i < 2; i++ {
+					result, err := Run(ctx, root, Options{})
+					if err != nil || !result.AlreadyComplete {
+						t.Fatalf("rerun %d: %+v, %v", i, result, err)
+					}
+				}
+				store, err = sqlitechat.New(root)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			defer store.Close()
+			var raw, canonical string
+			var patched int
+			if err := store.DB().QueryRow(`SELECT raw_json,payload_json,(SELECT count(*) FROM events WHERE sender_fields IS NOT NULL) FROM events WHERE seq=1`).Scan(&raw, &canonical, &patched); err != nil {
+				t.Fatal(err)
+			}
+			if raw != user || strings.Contains(canonical, "provider") || patched != 3 {
+				t.Fatalf("unexpected event or backfill count: %q, %q, %d", raw, canonical, patched)
+			}
+			prepared, err := store.PrepareRun(ctx, servicechat.RunPreparation{ChatID: id, RunID: "handoff", Provider: "codex"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if src := prepared.Source; src == nil || src.Provider != "kimi" || src.AccountID != "other" || src.Model != "" || src.SessionID != "" || len(prepared.History.Records) != 0 {
+				t.Fatalf("cross-provider handoff used incorrect provenance: %+v", src)
+			}
+			// The giver's own recovery path still reads migrated portable rows.
+			prepared, err = store.PrepareRun(ctx, servicechat.RunPreparation{ChatID: id, RunID: "recover", Provider: "kimi", AccountID: "other"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			records := prepared.History.Records
+			if len(records) != 5 || records[0].Provider != "claude" || records[0].AccountID != "alice" || records[0].Model != "a" ||
+				records[1].Provider != "claude" || records[1].AccountID != "alice" || records[2].Provider != "kimi" ||
+				records[2].AccountID != "other" || records[3].Provider != "" || records[4].Model != "selected" || records[4].AccountID != "bob" {
+				t.Fatalf("unexpected portable history: %+v", records)
+			}
+		})
 	}
 }

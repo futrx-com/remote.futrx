@@ -5,7 +5,6 @@ import "strings"
 type ID string
 type Status string
 type ContainerState string
-type AgentBrowserStatus string
 
 const (
 	StatusUnknown      Status = ""
@@ -24,15 +23,9 @@ const (
 	ContainerStateUnknown ContainerState = "UNKNOWN"
 )
 
-const (
-	AgentBrowserStatusStarting  AgentBrowserStatus = "starting"
-	AgentBrowserStatusReady     AgentBrowserStatus = "ready"
-	AgentBrowserStatusCoreReady AgentBrowserStatus = "core-ready"
-	AgentBrowserStatusError     AgentBrowserStatus = "error"
-	AgentBrowserStatusStopped   AgentBrowserStatus = "stopped"
-)
-
 type Meta struct {
+	// CreatedRelease is the migration baseline. Older and development projects have none.
+	CreatedRelease string           `json:"createdRelease,omitempty"`
 	ID             ID               `json:"id"`
 	Name           string           `json:"name"`
 	Slug           string           `json:"slug"`
@@ -227,20 +220,4 @@ type ContainerApp struct {
 	Address string `json:"address,omitempty"`
 	Process string `json:"process,omitempty"`
 	PID     int    `json:"pid,omitempty"`
-}
-
-// AgentBrowserInfo is the externally visible state of the per-project Agent
-// Browser stack. Core is the agent-facing headed Chromium/CDP layer; view is
-// the human-facing noVNC layer.
-type AgentBrowserInfo struct {
-	Status       AgentBrowserStatus `json:"status"`
-	Core         string             `json:"core,omitempty"`
-	View         string             `json:"view,omitempty"`
-	ViewerCount  int                `json:"viewerCount,omitempty"`
-	UptimeSec    int64              `json:"uptimeSec,omitempty"`
-	LastActivity int64              `json:"lastActivity,omitempty"`
-	Slug         string             `json:"slug,omitempty"`
-	Port         int                `json:"port,omitempty"`
-	URL          string             `json:"url,omitempty"`
-	Error        string             `json:"error,omitempty"`
 }

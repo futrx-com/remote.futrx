@@ -10,6 +10,15 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
+func TestStreamParserKeepsEchoedContextErrorOutOfAssistantText(t *testing.T) {
+	parser := newStreamParser(harness.RunRequest{})
+	line := []byte(`{"event":"result","result":{"status":"ERROR","error":"prompt is too long","response":"prompt is too long"}}`)
+	events, err := parser.ParseLine(line)
+	if err != nil || len(events) != 1 || events[0].Type != harness.EventRunFailed || events[0].Message != "prompt is too long" {
+		t.Fatalf("expected only the terminal capacity error, got %v, %v", events, err)
+	}
+}
+
 func TestStreamPromptUsesStdinAndPreservesLargeInput(t *testing.T) {
 	p := &Provider{}
 	prompt := "first" + strings.Repeat("λ", 100000) + "last"

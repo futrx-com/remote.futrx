@@ -84,14 +84,14 @@ func (p *BrowserProtection) allowed(r *http.Request) bool {
 			return true
 		}
 		// Caddy's forward_auth request inherits the original navigation's
-		// metadata. The inspector is likewise a platform-served preview page.
-		if r.URL.Path == "/auth/verify" || r.URL.Path == "/__remote_inspector" {
+		// metadata.
+		if r.URL.Path == "/auth/verify" {
 			return true
 		}
 		if r.Header.Get("Sec-Fetch-Dest") != "document" {
 			return false
 		}
-		return r.URL.Path == "/" || r.URL.Path == "/auth/google/login" ||
+		return httptransport.IsWorkspaceShellRoute(r.URL.Path) || r.URL.Path == "/auth/google/login" ||
 			r.URL.Path == "/auth/google/callback" || strings.HasPrefix(r.URL.Path, "/apps/")
 	}
 }
