@@ -49,7 +49,7 @@ TODO: explain where state lives, who owns it, and what persists.
 TODO: link to the hooks, components, or APIs callers use. Link to relevant
 user documentation under \`docs/\`.
 
-Layer rules are in [the frontend README](../../README.md#inside-a-module).
+See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.
 `;
 }
 

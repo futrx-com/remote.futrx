@@ -12,4 +12,4 @@ The audit log: loading, filtering, and paging the record of who changed what, sh
 
 [User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
 
-Layer rules are in [the frontend README](../../README.md#inside-a-module).
+See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.

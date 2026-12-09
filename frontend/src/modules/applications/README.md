@@ -12,4 +12,4 @@ Use `useGlobalApplications` for platform administration or `useProjectApplicatio
 
 [User documentation](../../../../docs/02-user-guide/09-project-settings.md).
 
-Layer rules are in [the frontend README](../../README.md#inside-a-module).
+See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.

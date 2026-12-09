@@ -11,6 +11,8 @@
 
 3. Fix any new violations before handing off. Report whether the check passed. Use `npm run check:architecture -- --all` for details and `--prune` to remove baseline entries for violations you fixed. Fix the dependency or file placement when the checker reports a new violation.
 
+The UI and hook import rules apply to type imports as well.
+
 The [checker](scripts/check-architecture.ts) combines [ESLint import rules](eslint.config.js) with [module layout and state checks](tests/architecture/layerRules.ts).
 
 ## Entry points and pages
@@ -47,4 +49,4 @@ The entry flow is `main.tsx → App.tsx → router.tsx → pages/`. These entry 
 - Shared core layers depend on other core layers. Modules can depend on core. Entry points, app-wide providers, and shared layouts can compose feature modules.
 - Apply the same layer rules to core. For example, shared UI reads state and calls services through hooks. Reserve `core/providers/` for app-wide composition and `core/layouts/` for layouts shared across features.
 
-See the [frontend source guide](src/README.md) for the module map and links to the state and extension documentation.
+See the [frontend source guide](src/README.md) for local setup and links to feature documentation.

@@ -12,4 +12,4 @@ The chat page renders [`ChatContainer`](ui/ChatContainer.tsx). [`useChatFind`](h
 
 [User documentation](../../../../docs/02-user-guide/03-chat-and-agent-controls.md).
 
-Layer rules are in [the frontend README](../../README.md#inside-a-module).
+See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.

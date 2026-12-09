@@ -12,4 +12,4 @@ Use [`useProjectSettings`](hooks/useProjectSettings.ts) to read the route contex
 
 [User documentation](../../../../docs/02-user-guide/09-project-settings.md).
 
-Layer rules are in [the frontend README](../../README.md#inside-a-module).
+See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.

@@ -12,4 +12,4 @@ Use [`useWorkspaceContext`](hooks/useWorkspaceContext.ts) for navigation and wor
 
 [User documentation](../../../../docs/02-user-guide/02-projects-and-sidebar.md).
 
-Layer rules are in [the frontend README](../../README.md#inside-a-module).
+See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.
