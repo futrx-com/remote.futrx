@@ -197,6 +197,9 @@ async function action(body, context) {
     throw new Error('This tab is no longer available.');
   }
   switch (action) {
+    case 'showDesktopTab':
+      await browserRequest('/json/activate/' + id);
+      return {};
     case 'activate':
       return {};
     case 'navigate': {
@@ -589,18 +592,60 @@ const server = createServer(createBrowserHttpHandler({
   touchActivity: () => { lastActivity = Date.now(); },
 }));
 
+let desktopViewers = 0;
+let lastDesktopTab;
+let checkingForeground = false;
+setInterval(async () => {
+  if (!desktopViewers || !viewers.size || checkingForeground) return;
+  checkingForeground = true;
+  try {
+    const pages = await (await browserRequest('/json/list')).json();
+    const first = pages.find(page => page.type === 'page')?.id;
+    if (first !== lastDesktopTab) {
+      lastDesktopTab = first;
+      schedulePublish();
+    }
+  } catch { /* The desktop may be starting or stopping. */ }
+  finally { checkingForeground = false; }
+}, 1500).unref();
+
+async function relayDesktop(socket, head) {
+  socket.on('error', () => socket.destroy());
+  await startBrowser();
+  if (socket.destroyed) return;
+  const peer = connect('/run/remote-browser-qa/desktop.sock');
+  desktopViewers++;
+  socket.once('close', () => { desktopViewers--; peer.destroy(); });
+  peer.on('error', () => socket.destroy());
+  peer.on('close', () => socket.destroy());
+  peer.on('data', data => {
+    writeFrame(socket, 2, data);
+    if (socket.writableNeedDrain) peer.pause();
+  });
+  socket.on('drain', () => peer.resume());
+  peer.on('drain', () => socket.resume());
+  readMessages(socket, head, (opcode, data) => {
+    if (opcode === 2 && !peer.write(data)) socket.pause();
+  });
+}
+
 server.on('upgrade', (request, socket, head) => {
   lastActivity = Date.now();
   const url = new URL(request.url ?? '/', 'http://service');
   const key = request.headers['sec-websocket-key'];
   const ticket = url.searchParams.get('ticket');
   const viewerId = ticket ? validTicket(ticket) : loopback(request) && randomUUID();
-  if (url.pathname !== '/ws' || !key || !viewerId) {
+  const desktop = url.pathname === '/ws/desktop' && Boolean(ticket);
+  if ((!desktop && url.pathname !== '/ws') || !key || !viewerId) {
     socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
     return;
   }
   const accept = createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  if (desktop) {
+    relayDesktop(socket, head).catch(() => socket.destroy());
+    return;
+  }
   new Viewer(socket, head, viewerId);
 });
 
@@ -611,7 +656,7 @@ server.listen(port, process.env.BROWSER_BIND || '0.0.0.0');
 async function stopWhenIdle() {
   try {
     const { stdout } = await run('ss', ['-H', '-tn', 'state', 'established', `( sport = :${cdpPort} )`]);
-    if (stdout.trim() || viewers.size) lastActivity = Date.now();
+    if (stdout.trim() || viewers.size || desktopViewers) lastActivity = Date.now();
     else if (Date.now() - lastActivity > idleLimitMs) {
       await run(launcher, ['stop']);
       lastActivity = Date.now();

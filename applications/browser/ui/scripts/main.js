@@ -1,3 +1,4 @@
+import { mountDesktop } from './qa-vnc.js';
 import { mountBrowserView } from "./view.js";
 import { createLinkFactory } from "./transport.js";
 
@@ -17,6 +18,7 @@ export default function activate(remote) {
     minWidth: 320,
     when: (target) => Boolean(target.projectId) && remote.backend.available,
     mount(body, context) {
+      if (context.projectId === 'fac748ef4ba2') return mountDesktop(body, context, remote.backend);
       const openLink = createLinkFactory(remote.backend, context.projectId, context.browserDeviceId, (id) => {
         context.setActions([{
           id: "copy-context",
