@@ -2,7 +2,9 @@ import { Route, Router, lazy } from "preact-iso";
 
 // Pages load lazily so the sign-in screens stay small; AuthGate fetches them
 // alongside the workspace shell once the gate opens.
-const ChatPage = lazy(() => import("@/pages/chat.tsx").then((m) => m.ChatPage));
+const ChatPage = lazy(() =>
+  import("@/pages/chat/page.tsx").then((m) => m.ChatPage),
+);
 
 const GlobalSettingsLayout = lazy(() =>
   import("@/core/layouts/settings/GlobalSettingsLayout.tsx").then(
