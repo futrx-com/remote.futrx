@@ -330,43 +330,149 @@ Project containers expose these capabilities ([deep dive](docs/03-platform/06-pr
 
 ## Frontend
 
-A **Preact** (not React) SPA built with Vite + Tailwind, whose production build is embedded into the Go binary via `go:embed` and served same-origin ([deep dive](docs/03-platform/07-data-and-frontend-state.md)). It is an installable **PWA**: `frontend/public/` supplies the manifest, icons, and a service worker for Web Push plus network-first navigation. The worker deliberately does not cache the app shell or API data; it caches only the self-contained `/offline.html` fallback and serves it when navigation cannot reach the network. Cache cleanup is restricted to Remote-owned offline-cache names.
+Remote's web app uses Preact and TypeScript. Vite builds it into
+`backend/public`, and Go bundles those files into the server binary. The
+app, HTTP API, and WebSockets share the same origin. The browser sends the
+session cookie with authenticated requests.
 
-**Notifications.** The backend raises a Web Push notification when an agent calls `AskUserQuestion`, when a turn completes or fails, and when a scheduled run finishes. The trigger hangs off the chat repository's append path ([`push_notifier.go`](backend/internal/service/push_notifier.go)), so every producer — interactive prompts, scheduled runs, crash recovery — is covered by construction. The audience mirrors chat visibility: project members plus admins, or every registered user for a loose chat. VAPID signing and RFC 8291 payload encryption are implemented against the standard library only ([`integration/webpush`](backend/internal/integration/webpush/)), so push services relay ciphertext they cannot read and the dependency list is unchanged. It is strictly layered (`config → models → transport → api → state → app → ui`), uses no external state store and no URL router, and talks to the backend over REST (`fetch`, cookie session) plus WebSockets for live data. All auth is the same-origin cookie — **no token ever touches JavaScript**, and there are no CSRF tokens (protection rests on `SameSite=Lax` and the same-origin edge). The markdown renderer emits vnodes only, with an href allowlist and no `innerHTML`, keeping the XSS surface narrow — the one place the SPA does assign markup is the catalog extension host below, which renders assets compiled into the binary rather than anything a request supplied.
+### Frontend layers
 
-**Catalog UI extensions.** An installable application may ship a `ui/`
-directory ([`applications/README.md`](applications/README.md)), and
-the SPA loads it for the apps a user has **installed** — globally, or in a
-project they belong to, and only while the instance is running
-(`GET /api/applications/ui`; being in the catalog grants nothing). The install
-scope travels with each entry and becomes the render scope: a globally
-installed extension draws everywhere, a project-installed one only while the
-user is actually working inside that project — leaving it puts the extension
-away entirely — which the registry enforces per contribution rather than
-trusting the extension. Stylesheets
-are injected, `scripts/main.js` is dynamically imported, and it registers
-contributions into a closed set of named slots ([`frontend/src/app/extensions/`](frontend/src/app/extensions/)):
-the chat header rail, the composer deck, project rows, the sidebar header and
-its search field, and the applications surfaces. This is what lets a backend add
-interface — an icon that opens a workspace in another editor, a panel, a popup,
-a pane docked beside the chat —
-alongside whatever its `install.sh` provisions in a container. Each slot carries
-its own icon sizing, so a contributed button matches its neighbours without the
-extension knowing the app's chrome densities.
-Contributions render into plain DOM nodes rather than the component tree, so
-extension code stays framework-free, and a throwing entry module, predicate, or
-handler is caught per contribution.
+In [`frontend/src/`](frontend/src/), `main.tsx` starts the app. `core/`
+holds the sign-in gate, router, layouts, app-wide providers, and shared
+infrastructure. `pages/` builds screens from feature code in `modules/`.
+Each module keeps its components, API calls, hooks, and state together.
+See the [frontend contributor guide](frontend/src/README.md).
 
-An application also declares a `type`: a `service` application runs software on a port and
-gets a container (a dedicated LXD one at global scope), while `ui` and
-`backend` applications install nothing in any container — their whole payload is the
-extension or the backend, so installing one allocates no container, port, or
-proxy device. That keeps "add a button to the UI" from provisioning a Linux
-container to do it, and both install on a host with no container runtime at
-all.
+```mermaid
+flowchart TD
+    app["core/ · app entry, routing, layouts, providers"]
+    pages["pages/ · route screens"]
+    modules["modules/ · feature code"]
+    core["core/ · shared controls and infrastructure"]
 
-**Catalog application backends.** The other half of "everything is a backend": an
-application may also ship a `backend/` directory of Go source
+    app --> pages
+    app --> modules
+    pages --> modules
+    pages --> core
+    modules --> core
+```
+
+### Feature modules
+
+```mermaid
+flowchart LR
+    modules["modules/"]
+    modules --> work["Daily work"]
+    modules --> access["People and access"]
+    modules --> apps["Agents and applications"]
+    modules --> system["Server and settings"]
+
+    work --> chat & workspace & projects
+    access --> auth & users & permissions & audit
+    apps --> agents & applications & extensions
+    system --> settings & server & usage & email & notifications
+```
+
+### Inside a module
+
+Modules use the same folder structure. The architecture guardrails in
+[`frontend/guardrails/architecture/`](frontend/guardrails/architecture/) check the
+boundaries. `ui/` holds Preact views, and `hooks/` connects them to services
+and state. `services/` holds business logic. Backend requests live in
+`transport/`, while `state/` holds in-memory state and browser storage.
+Modules can organize files directly in `state/` or use subfolders such as
+`memory/` and `persistent/`. Keep module-specific types in
+`models/` and constants in `constants/`. Stateless helpers live in
+`services/`. Put helpers shared across modules in `core/services/`.
+Shared versions of these layers live in `core/`.
+
+UI reaches services and state through hooks. Group related operations in a
+service that owns their shared responsibility.
+
+```mermaid
+flowchart TD
+    page["pages/settings/audit.tsx"]
+    hooks["hooks/useAuditLog.ts"]
+    factory["state/memory/audit.ts · creates the service and store"]
+    service["state/memory/auditLogService.ts · runs commands through auditApi"]
+    state["state/memory/ · audit state"]
+    api["transport/http/ · sends requests"]
+    backend["Go backend"]
+
+    page --> hooks
+    hooks --> factory
+    factory --> service & state
+    service --> api
+    api --> backend
+```
+
+### Opening the audit settings page
+
+```mermaid
+flowchart TD
+    url(["/settings/audit"]) --> router["router.tsx"]
+    router --> layout["core/layouts/settings/GlobalSettingsLayout.tsx"]
+    layout --> page["pages/settings/audit.tsx"]
+    page --> hook["useAuditLog · loads and reads audit state"]
+    page --> view["AuditLogSettings · renders the result"]
+    hook -->|calls| service["AuditLogService"]
+    service -->|fetches through| api["auditApi"]
+    api --> backend["Go backend"]
+```
+
+### Where new code goes
+
+```mermaid
+flowchart TD
+    start(["New code"]) --> route{"Adds a route?"}
+    route -->|Yes| page["router.tsx and pages/"]
+    route -->|No| feature{"Belongs to one feature?"}
+    feature -->|Yes| module["modules/"]
+    feature -->|No| frame{"Frames pages across features?"}
+    frame -->|Yes| layout["core/layouts/"]
+    frame -->|No| control{"Is a shared UI control?"}
+    control -->|Yes| ui["core/ui/"]
+    control -->|No| core["core/ for shared infrastructure"]
+```
+
+### State and updates
+
+The URL determines which screen is open. Shared
+contexts expose the session and user settings from the server. The
+workspace module keeps project and chat summaries in a Zustand store and
+updates them over the workspace WebSocket. The chat module loads the open
+chat's transcript over HTTP and listens for new events on a separate
+WebSocket. Drafts are stored per tab. The service worker handles push
+notifications and caches the offline fallback page. See
+[frontend state ownership](docs/03-platform/07-data-and-frontend-state.md#frontend-state-ownership).
+
+```mermaid
+flowchart LR
+    URL["Browser URL"] --> router["Router"]
+    server["Go backend"] -->|HTTP| context["Session and user settings contexts"]
+    server -->|Workspace WebSocket| workspace["Workspace store"]
+    server -->|HTTP transcript and chat WebSocket| chat["Active chat"]
+    server -->|Web Push| worker["Service worker"]
+    tab["Tab storage"] --- drafts["Composer drafts"]
+```
+
+**Agent sign-in.** The agents module reads the provider list and initial
+sign-in state from the server. It keeps managed provider state up to date
+over one WebSocket per provider. The sign-in gate and Settings read that
+state through a shared interface. See
+[agent authentication](docs/dev/agents/04-authentication-and-access.md).
+
+**Application extensions.** The frontend declares named slots where
+installed applications can add UI. The
+[applications module](frontend/src/modules/applications/) loads their assets,
+registers contributions, and uses the installation scope to decide which
+contributions to show. Extension scripts render into the slots through
+the DOM independently of Preact. See the
+[extension API](docs/dev/installable-applications/06-extension-api.md).
+
+## Catalog application backends
+
+An installable application can also ship Go source in a `backend/` directory
 ([`docs/dev/installable-applications/15-application-backends.md`](docs/dev/installable-applications/15-application-backends.md)).
 The server compiles it and runs it as a child process over
 **hashicorp/go-plugin**, one process per installed instance, and forwards HTTP
@@ -410,15 +516,6 @@ caller's own `Cookie` and `Authorization` headers are withheld, so a backend can
 authorize a user without being able to act as them. Process isolation buys
 robustness rather than containment: a panicking or hanging backend costs one
 call, not the server.
-
-**Agent authentication UI.** The frontend loads ordered module metadata and a
-normalized auth snapshot from `GET /api/agent-auth`, then subscribes to
-`/ws/agent-auth/<provider>` for each managed flow. The same descriptor fields
-drive onboarding eligibility, Settings cards, provider labels/instructions,
-and code-versus-device controls. External and no-auth modules render without
-inventing managed login actions. Legacy provider-specific status endpoints and
-WebSockets remain available for compatibility, but the current UI does not
-depend on their provider-specific payloads.
 
 ## Deployment and supply chain
 

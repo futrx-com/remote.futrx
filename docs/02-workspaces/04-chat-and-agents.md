@@ -401,7 +401,7 @@ See [conversation storage](../dev/conversation-storage.md).
 - Provider-owned adapters and factories: [`backend/internal/integration/harnesses/`](../../backend/internal/integration/harnesses/)
 - Project-run preparation: [`backend/internal/service/harness/execution/`](../../backend/internal/service/harness/execution/)
 - Capability catalog: [`backend/internal/service/harness/capability/`](../../backend/internal/service/harness/capability/)
-- Frontend chat hook: [`frontend/src/state/hooks/chat/useChat.ts`](../../frontend/src/state/hooks/chat/useChat.ts)
+- Frontend chat hook: [`frontend/src/modules/chat/hooks/useChat.ts`](../../frontend/src/modules/chat/hooks/useChat.ts)
 
 ### Prompt authors
 

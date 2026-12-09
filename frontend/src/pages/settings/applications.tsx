@@ -1,0 +1,25 @@
+import { useSyncExtensions } from "@/modules/applications/hooks/useExtensions.ts";
+import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useGlobalApplications } from "@/modules/applications/hooks/useApplications.ts";
+import { ApplicationsSection } from "@/modules/applications/ui/ApplicationsSection.tsx";
+import { SettingsNotice } from "@/core/ui/SettingsNotice.tsx";
+
+/** `/settings/applications` */
+export function ApplicationsSettingsPage() {
+  const { auth } = useAuthContext();
+  const syncExtensions = useSyncExtensions();
+  const applications = useGlobalApplications({
+    enabled: auth.isAdmin,
+    managesPackages: auth.isAdmin,
+    onApplicationsSettled: syncExtensions,
+  });
+
+  if (!auth.isAdmin) {
+    return (
+      <SettingsNotice>
+        Global applications are managed by server administrators.
+      </SettingsNotice>
+    );
+  }
+  return <ApplicationsSection controller={applications} />;
+}

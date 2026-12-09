@@ -1,0 +1,7 @@
+import { workspaceApi } from "@/modules/workspace/transport/socket/workspaceApi.ts";
+
+// The backend operations hooks may use. Hooks call this service, never the
+// transport directly; business rules for these calls belong here.
+export const workspaceService = {
+  subscribe: workspaceApi.subscribe.bind(workspaceApi),
+};

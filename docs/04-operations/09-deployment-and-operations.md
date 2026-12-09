@@ -78,12 +78,11 @@ flowchart LR
 
 The backend embeds the compiled frontend, so Caddy only needs to proxy the main origin to the Go process.
 
-The Vite build stamps the bundle with a fingerprint of its `index.html`. That
-file names every content-hashed script and stylesheet, so the fingerprint
-changes only when the frontend itself changes. The stamp goes into the page as
-`<meta name="remote-build">` and is also served as `/build.json`, which is
-never cached. An open page compares the two and reloads itself after a deploy
-replaces its frontend. See [Frontend build after a deploy](#frontend-build-after-a-deploy).
+The Vite build fingerprints the bundle's `index.html`, which lists its
+content-hashed scripts and stylesheets. The page includes the fingerprint in
+`<meta name="remote-build">`, and the server also returns it from the
+uncached `/build.json` endpoint. An open page compares the values and reloads
+after a deploy changes the frontend. See [Frontend build after a deploy](#frontend-build-after-a-deploy).
 
 ## Host agent CLI convergence
 
@@ -321,21 +320,16 @@ scripts by default. To exercise one on a QA checkout, pass
 
 ### Frontend build after a deploy
 
-Nobody has to reload after an update. Every open page checks `/build.json`
-when it loads, when it comes back into view, when the network returns, and
-once a minute while it is visible. The Updates screen also checks each time it
-polls a running update, so the administrator's page moves as soon as the
-restarted backend answers. A release that changes only the backend keeps the
-same stamp, so it does not reload anything.
+An open tab checks `/build.json` when it starts, comes back into view, or
+regains its connection. It also checks once a minute while visible. The
+Updates screen checks while it polls a running update. A backend-only change
+leaves the web build stamp the same.
 
-When the served build differs from the page's own stamp, the page reloads
-itself right away. It does not wait for anything on the page, so an attachment
-chip that has not been sent yet is dropped.
-
-Drafts and queued prompts survive the reload through `sessionStorage`. Each
-tab reloads at most once for each served build. It records that build in
-`sessionStorage`, so a cache that keeps returning an older `index.html` causes
-one extra reload, not a reload loop.
+When a tab sees a new stamp, it reloads right away. You'll get your draft and
+queued prompts back from `sessionStorage`, but you'll need to reattach any
+files you hadn't sent. The tab remembers which build prompted the reload.
+If the browser still gets an old `index.html`, the tab won't keep trying
+for the same build.
 
 ## Startup reconciliation
 

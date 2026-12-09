@@ -75,10 +75,10 @@ empty arrays for every question.
 
 The visible card is therefore no longer connected to the Codex request. Its UI
 handler in
-[`useAskUserQuestion.ts`](../../../../frontend/src/ui/chat/tool-calls/ask-user-question/useAskUserQuestion.ts)
+[`useAskUserQuestion.ts`](../../../../frontend/src/modules/chat/hooks/useAskUserQuestion.ts)
 formats the selection as prose and submits it through the normal composer. The
 normal prompt path in
-[`useChat.ts`](../../../../frontend/src/state/hooks/chat/useChat.ts) rejects a
+[`useChat.ts`](../../../../frontend/src/modules/chat/hooks/useChat.ts) rejects a
 new prompt while the current run is streaming. If submitted later, it becomes
 a separate turn rather than the answer Codex requested. The card can still be
 persisted as answered, which makes the displayed state misleading.
@@ -117,7 +117,7 @@ not silently stand in for a user approval policy.
 Frontend models mention permission messages, but the chat WebSocket in
 [`chat_socket.go`](../../../../backend/internal/transport/ws/chat_socket.go)
 accepts only prompt and cancel operations, and
-[`chatStream.ts`](../../../../frontend/src/api/chat/chatStream.ts) has no
+[`chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/chatStream.ts) has no
 approval-response operation.
 
 Required UI-only behavior:
@@ -141,7 +141,7 @@ recognizes only a subset of notification methods and item types. Raw envelopes
 are temporarily retained on `harness.Event`, then discarded by
 [`agent_events.go`](../../../../backend/internal/service/prompt/agent_events.go)
 when events become persisted chat events. The frontend message model in
-[`chatMessage.ts`](../../../../frontend/src/models/chatMessage.ts) consequently
+[`chatMessage.ts`](../../../../frontend/src/modules/chat/models/chatMessage.ts) consequently
 has no way to render the omitted structures.
 
 Pinned item families that can disappear include image generation and viewing,
@@ -246,7 +246,7 @@ process ID, status, and other native fields are dropped. Live command/file
 output deltas, terminal interaction, diffs, and MCP progress are ignored, so a
 tool generally appears as a spinner followed by one final snapshot. The Bash
 renderer in
-[`BashCall.tsx`](../../../../frontend/src/ui/chat/tool-calls/renderers/BashCall.tsx)
+[`BashCall.tsx`](../../../../frontend/src/modules/chat/ui/tool-calls/renderers/BashCall.tsx)
 also truncates the displayed final output to 6,000 characters.
 
 The pinned `dynamicToolCall` completion shape uses `contentItems` and
@@ -254,7 +254,7 @@ The pinned `dynamicToolCall` completion shape uses `contentItems` and
 [`appServerToolOutput`](../../../../backend/internal/integration/harnesses/codexharness/app_server_events.go)
 therefore commonly collapses rich text, image, or audio output to a status
 string. The generic renderer in
-[`GenericCall.tsx`](../../../../frontend/src/ui/chat/tool-calls/renderers/GenericCall.tsx)
+[`GenericCall.tsx`](../../../../frontend/src/modules/chat/ui/tool-calls/renderers/GenericCall.tsx)
 supports only JSON/text presentation.
 
 Required UI-only behavior:
@@ -270,7 +270,7 @@ Required UI-only behavior:
 ## CUI-008: native multimodal inputs and outputs are not represented
 
 Uploads are converted to an `Attached files:` prose fragment in
-[`chatAttachmentService.ts`](../../../../frontend/src/services/chat/chatAttachmentService.ts).
+[`chatAttachmentService.ts`](../../../../frontend/src/modules/chat/services/chatAttachmentService.ts).
 Every turn built by
 [`app_server_protocol.go`](../../../../backend/internal/integration/harnesses/codexharness/app_server_protocol.go)
 contains exactly one text input even though the pinned protocol supports native
@@ -489,8 +489,8 @@ the only persisted representation when doing so destroys Codex semantics.
 - [`backend/internal/service/prompt/`](../../../../backend/internal/service/prompt)
 - [`backend/internal/service/runhub/hub.go`](../../../../backend/internal/service/runhub/hub.go)
 - [`backend/internal/transport/ws/chat_socket.go`](../../../../backend/internal/transport/ws/chat_socket.go)
-- [`frontend/src/models/chat.ts`](../../../../frontend/src/models/chat.ts)
-- [`frontend/src/models/chatMessage.ts`](../../../../frontend/src/models/chatMessage.ts)
-- [`frontend/src/api/chat/chatStream.ts`](../../../../frontend/src/api/chat/chatStream.ts)
-- [`frontend/src/state/hooks/chat/`](../../../../frontend/src/state/hooks/chat)
-- [`frontend/src/ui/chat/tool-calls/`](../../../../frontend/src/ui/chat/tool-calls)
+- [`frontend/src/modules/chat/models/chat.ts`](../../../../frontend/src/modules/chat/models/chat.ts)
+- [`frontend/src/modules/chat/models/chatMessage.ts`](../../../../frontend/src/modules/chat/models/chatMessage.ts)
+- [`frontend/src/modules/chat/transport/socket/chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/chatStream.ts)
+- [`frontend/src/modules/chat/hooks/`](../../../../frontend/src/modules/chat/hooks)
+- [`frontend/src/modules/chat/ui/tool-calls/`](../../../../frontend/src/modules/chat/ui/tool-calls)
