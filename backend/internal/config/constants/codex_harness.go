@@ -12,8 +12,6 @@ const (
 	CodexHarnessInterruptTimeout     = 10 * time.Second
 	CodexHarnessTerminalDrainTimeout = 2 * time.Second
 	CodexHarnessAppServer            = "app-server"
-	CodexHarnessBrowserCommand       = `mcp_servers.browser.command="npx"`
-	CodexHarnessBrowserArgs          = `mcp_servers.browser.args=["@playwright/mcp","--cdp-endpoint","http://127.0.0.1:9222","--caps=vision"]`
 
 	CodexHarnessStderrInitialBufferSize = 8 * 1024
 	CodexHarnessStderrMaxBufferSize     = 1 * 1024 * 1024

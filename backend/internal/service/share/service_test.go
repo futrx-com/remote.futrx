@@ -44,8 +44,8 @@ func TestCreateValidatesInput(t *testing.T) {
 			wantErr: ErrInvalidPort,
 		},
 		{
-			name:    "agent browser port",
-			input:   CreateInput{Port: configconstants.ProjectPreviewAgentBrowserPort},
+			name:    "browser DevTools port",
+			input:   CreateInput{Port: configconstants.ProjectPreviewBrowserDevToolsPort},
 			project: projectOne,
 			wantErr: ErrPortNotShareable,
 		},
@@ -204,8 +204,8 @@ func TestValidate(t *testing.T) {
 			slug: slugOne, port: 3000, token: otherProject.Token, at: base,
 		},
 		{
-			name: "agent browser port",
-			slug: slugOne, port: configconstants.ProjectPreviewAgentBrowserPort, token: created.Token, at: base,
+			name: "browser DevTools port",
+			slug: slugOne, port: configconstants.ProjectPreviewBrowserDevToolsPort, token: created.Token, at: base,
 		},
 		{
 			name: "one second before expiry",

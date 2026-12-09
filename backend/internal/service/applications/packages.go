@@ -143,6 +143,12 @@ func (s *Service) installsByApplication(ctx context.Context) (map[string][]Packa
 // re-provisioned; keep it and a re-upload changes only what is free to change.
 // The per-instance results come back on the returned package.
 func (s *Service) UploadPackage(ctx context.Context, upload PackageUpload) (PackageView, error) {
+	s.packageWrites.Lock()
+	defer s.packageWrites.Unlock()
+	return s.storePackage(ctx, upload)
+}
+
+func (s *Service) storePackage(ctx context.Context, upload PackageUpload) (PackageView, error) {
 	if s.packages == nil {
 		return PackageView{}, ErrPackagesUnavailable
 	}
@@ -206,6 +212,8 @@ type RemovePackageRequest struct {
 // It returns the copies it uninstalled on the way, so the caller can report
 // what actually happened rather than just that the package is gone.
 func (s *Service) RemovePackage(ctx context.Context, req RemovePackageRequest) ([]PackageInstall, error) {
+	s.packageWrites.Lock()
+	defer s.packageWrites.Unlock()
 	if s.packages == nil {
 		return nil, ErrPackagesUnavailable
 	}

@@ -92,7 +92,7 @@ func TestFactoryProjectsApplicationDependenciesBeforeProviderBuild(t *testing.T)
 			binding := harnessauth.NewExternalBinding(descriptor.ID)
 			return Components{Provider: testProvider{id: descriptor.ID}, Auth: &binding}, nil
 		},
-		WithProjectPreparation(ProjectPreparationPolicy{BrowserAssets: true}),
+		WithProjectPreparation(ProjectPreparationPolicy{SkillLinksRequired: true}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -133,21 +133,7 @@ func TestNewFactoryRejectsInvalidProjectPreparationPolicy(t *testing.T) {
 			descriptor,
 			&profile,
 			testBuild(descriptor.ID),
-			WithProjectPreparation(ProjectPreparationPolicy{BrowserAssets: true}),
-		)
-		if !errors.Is(err, ErrInvalidFactory) {
-			t.Fatalf("NewFactory error = %v, want ErrInvalidFactory", err)
-		}
-	})
-
-	t.Run("browser runtime without feature", func(t *testing.T) {
-		descriptor := testDescriptor("future-agent")
-		profile := testProfile(descriptor.ID)
-		_, err := NewFactory(
-			descriptor,
-			&profile,
-			testBuild(descriptor.ID),
-			WithProjectPreparation(ProjectPreparationPolicy{BrowserMCPRuntime: true}),
+			WithProjectPreparation(ProjectPreparationPolicy{SkillLinksRequired: true}),
 		)
 		if !errors.Is(err, ErrInvalidFactory) {
 			t.Fatalf("NewFactory error = %v, want ErrInvalidFactory", err)
@@ -534,7 +520,6 @@ func TestCatalogReturnsDefensiveOrderedSnapshots(t *testing.T) {
 		Path:     "/root/.first/runtime.json",
 		HashPath: "/root/.first/.runtime.sha256",
 	}}
-	firstProfile.BrowserMCPTemplates = []provisioning.TemplateFile{{Content: []byte("original")}}
 	firstFactory, err := NewFactory(firstDescriptor, &firstProfile, testBuild(firstDescriptor.ID))
 	if err != nil {
 		t.Fatal(err)
@@ -550,7 +535,6 @@ func TestCatalogReturnsDefensiveOrderedSnapshots(t *testing.T) {
 	firstProfile.Credentials.Files[0].HostPath = "changed"
 	firstProfile.PersistentState[0].ContainerPath = "/changed"
 	firstProfile.RuntimeAssets[0].Content[0] = 'x'
-	firstProfile.BrowserMCPTemplates[0].Content[0] = 'x'
 
 	descriptors := catalog.Descriptors()
 	if got := []harness.ProviderID{descriptors[0].ID, descriptors[1].ID}; !slices.Equal(got, []harness.ProviderID{"first-agent", "second-agent"}) {
@@ -566,8 +550,7 @@ func TestCatalogReturnsDefensiveOrderedSnapshots(t *testing.T) {
 	profiles := catalog.Profiles()
 	if profiles[0].Credentials.Files[0].HostPath != "original" ||
 		profiles[0].PersistentState[0].ContainerPath != "/root/.first" ||
-		string(profiles[0].RuntimeAssets[0].Content) != "runtime-original" ||
-		string(profiles[0].BrowserMCPTemplates[0].Content) != "original" {
+		string(profiles[0].RuntimeAssets[0].Content) != "runtime-original" {
 		t.Fatalf("catalog profile mutated before snapshot: %#v", profiles[0])
 	}
 	profiles[0].Credentials.Files[0].HostPath = "profile-change"

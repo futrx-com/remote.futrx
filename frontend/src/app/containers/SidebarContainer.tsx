@@ -3,6 +3,7 @@ import type { ChatSearchHit } from "../../api/chat/chatTranscriptApi";
 import { chatJumpRequestService } from "../../services/chat/chatJumpRequestService.ts";
 import { useMessageSearch } from "../../state/hooks/chat/useMessageSearch";
 import { Sidebar } from "../../ui/sidebar/Sidebar";
+import { useMarketplace } from "../../state/context/MarketplaceContext";
 import { useAuthContext } from "../../state/context/AuthContext";
 import { useWorkspaceContext } from "../../state/context/WorkspaceContext";
 import { useSidebarState } from "../../state/hooks/workspace/useSidebarState";
@@ -15,6 +16,8 @@ import { useAccountSignOut } from "../../state/hooks/auth/useAccountSignOut";
 export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
   const { auth } = useAuthContext();
   const workspace = useWorkspaceContext();
+  const marketplace = useMarketplace();
+  const appUpdates = auth.isAdmin ? marketplace?.apps.filter(app => app.installed && app.update).length ?? 0 : 0;
   const sidebar = useSidebarState(
     workspace.ui.sidebarOpen,
     workspace.closeSidebar,
@@ -70,6 +73,8 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
       onRenameChat={commands.renameChat}
       onReorderProjects={commands.reorderProjects}
       onOpenProjectContainers={workspace.showProjectContainers}
+      appUpdates={appUpdates}
+      onOpenApplications={() => workspace.showSettings("applications")}
       updateTag={updateTag}
       onOpenUpdates={() => workspace.showSettings("updates")}
       onOpenSettings={() => workspace.showSettings()}

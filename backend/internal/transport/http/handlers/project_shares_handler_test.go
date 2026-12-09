@@ -64,8 +64,8 @@ func TestProjectSharesRejectBadRequests(t *testing.T) {
 		wantStatus int
 	}{
 		{
-			name: "agent browser port", method: http.MethodPost, path: base,
-			body: `{"port":6080}`, wantStatus: http.StatusBadRequest,
+			name: "browser DevTools port", method: http.MethodPost, path: base,
+			body: `{"port":9222}`, wantStatus: http.StatusBadRequest,
 		},
 		{
 			name: "port below range", method: http.MethodPost, path: base,

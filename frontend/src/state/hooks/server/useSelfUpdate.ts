@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { selfUpdateApi } from "../../../api/selfUpdateApi";
-import { SELF_UPDATE_CHECK_INTERVAL_MS, SELF_UPDATE_RUNNING_POLL_INTERVAL_MS } from "../../../config/server";
+import { SELF_UPDATE_RUNNING_POLL_INTERVAL_MS } from "../../../config/server";
 import type { SelfUpdateStatus } from "../../../models/selfUpdate";
-import { selfUpdateService } from "../../../services/server/selfUpdateService";
+import { usePeriodicUpdateCheck } from "./usePeriodicUpdateCheck";
 import { frontendBuildStore } from "../../stores/server/frontendBuildStore.ts";
 
 export function useSelfUpdate(enabled: boolean) {
@@ -102,27 +102,7 @@ export function useSelfUpdate(enabled: boolean) {
     };
   }, [enabled, check]);
 
-  // Discovery belongs to the workspace, so it continues outside Settings.
-  // Hidden tabs wait until visible again; repeated focus events are throttled.
-  useEffect(() => {
-    if (!enabled || running) return;
-    const checkIfDue = () => {
-      if (document.visibilityState === "visible" &&
-          selfUpdateService.checkDue(lastAttempt.current, Date.now())) {
-        void check();
-      }
-    };
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void check();
-    }, SELF_UPDATE_CHECK_INTERVAL_MS);
-    document.addEventListener("visibilitychange", checkIfDue);
-    window.addEventListener("online", checkIfDue);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", checkIfDue);
-      window.removeEventListener("online", checkIfDue);
-    };
-  }, [enabled, running, check]);
+  usePeriodicUpdateCheck(enabled && !running, lastAttempt, check);
 
   // While an update runs, keep polling. The updater restarts the backend, so
   // failed polls are expected mid-run — surface them as "restarting" instead

@@ -48,7 +48,6 @@ type ProjectResolver interface {
 type ProjectPreparationRequest struct {
 	ProjectID      ProjectID
 	ConversationID string
-	EnableBrowser  bool
 	// Credentials overrides the provider profile's canonical credential
 	// locations for this run. Account-aware providers use it to seed a private
 	// per-chat home instead of changing one shared container login.

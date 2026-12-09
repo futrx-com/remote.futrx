@@ -131,7 +131,7 @@ Use **Sharing** to decide which registered users can enter this project.
 4. Enter the exact registered email.
 5. Choose **Add**.
 
-The member can now use the project's chats, uploads, terminal, files, preview, Agent Browser, and secrets.
+The member can now use the project's chats, uploads, terminal, files, preview, Browser application, and secrets.
 
 ### Remove a member
 

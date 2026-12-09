@@ -3,6 +3,8 @@ package applications
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"path"
 
 	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 )
@@ -69,7 +71,13 @@ func (r *Registry) AddPackage(upload svc.PackageUpload) (svc.PackageMutation, er
 	if r.packages == nil {
 		return svc.PackageMutation{}, svc.ErrPackagesUnavailable
 	}
-	mutation, err := r.packages.add(upload, r.reservePackageID)
+	reserve := r.reservePackageID
+	existing := false
+	if upload.ReleaseID != "" {
+		_, existing = r.Get(upload.ReleaseID)
+		reserve = func(string) error { return nil }
+	}
+	mutation, err := r.packages.add(upload, reserve)
 	if err != nil {
 		return svc.PackageMutation{}, err
 	}
@@ -82,6 +90,7 @@ func (r *Registry) AddPackage(upload svc.PackageUpload) (svc.PackageMutation, er
 	if reason, failed := r.packageError(mutation.ID); failed {
 		return svc.PackageMutation{}, fmt.Errorf("%w: %s", svc.ErrPackageInvalid, reason)
 	}
+	mutation.Replaced = mutation.Replaced || existing
 	return mutation, nil
 }
 
@@ -119,10 +128,8 @@ func (r *Registry) RemovePackage(id string) error {
 // applicationIsBuiltin reports whether the catalog entry with this id came from the
 // binary rather than from an upload.
 func (r *Registry) applicationIsBuiltin(id string) bool {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	application, ok := r.view.byID[id]
-	return ok && application.Source == svc.SourceBuiltin
+	_, err := fs.Stat(r.base, path.Join(catalogRoot, id, "application.json"))
+	return fs.ValidPath(id) && err == nil
 }
 
 func (r *Registry) packageError(id string) (string, bool) {

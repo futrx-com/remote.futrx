@@ -5,6 +5,7 @@ import { ExtensionSlot } from "../primitives/ExtensionSlot";
 import { AlertCircle } from "../primitives/icons";
 import { ApplicationPackages } from "./ApplicationPackages";
 import { CatalogGrid } from "./ApplicationCatalog";
+import { MarketplaceApplications } from "./MarketplaceApplications";
 import { InstalledList } from "./InstalledApplications";
 import { catalogInstallationState } from "./applicationPresentation";
 
@@ -38,6 +39,7 @@ export function ApplicationsSection({
         </div>
       )}
 
+      {scope === "global" && controller.managesPackages && <MarketplaceApplications controller={controller} />}
       <InstalledList controller={controller} />
 
       {/* Uploading extends the server-wide catalog, so it sits above the grid

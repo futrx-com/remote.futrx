@@ -6,9 +6,11 @@
 package applications
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"sort"
 	"sync"
 
@@ -106,21 +108,13 @@ func (r *Registry) Reload() error {
 	}
 	failures := map[string]string{}
 	if r.packages != nil {
-		builtin := make(map[string]bool, len(view.byID))
-		for id := range view.byID {
-			builtin[id] = true
-		}
-		// A package may not shadow a built-in application. Letting it would mean an
-		// upload could redefine what "mysql" installs on a server, which is a
-		// far larger claim than "add an application".
-		//
-		// Reaching here means the files were stored before that id was built
-		// in — an upload cannot get past the check made when it is written —
-		// so what the operator needs told is what became of their package, not
-		// that something was refused.
 		reserve := func(id string) error {
-			if builtin[id] {
-				return errPackageSuperseded(id)
+			if base, ok := view.byID[id]; ok {
+				marker, err := fs.ReadFile(r.packages.FS(), path.Join(catalogRoot, id, releaseMarker))
+				var previous []string
+				if err != nil || json.Unmarshal(marker, &previous) != nil || !slices.Contains(previous, base.Version) {
+					return errPackageSuperseded(id)
+				}
 			}
 			return nil
 		}
@@ -206,15 +200,18 @@ func loadCatalogInto(view *catalogView, catalog fs.FS, source svc.ApplicationSou
 		view.byID[id] = application
 		view.sources[id] = catalog
 		view.scripts[id] = script
+		delete(view.uninstallScripts, id)
 		if application.Uninstall != "" {
 			view.uninstallScripts[id] = cleanup
 		}
-		view.sorted = append(view.sorted, application)
 	}
 	return skipped, nil
 }
 
 func sortCatalog(view *catalogView) {
+	for _, app := range view.byID {
+		view.sorted = append(view.sorted, app)
+	}
 	sort.Slice(view.sorted, func(i, j int) bool { return view.sorted[i].Name < view.sorted[j].Name })
 }
 
@@ -384,3 +381,5 @@ const catalogRoot = "applications"
 func isCatalogMetadataDirectory(name string) bool {
 	return name == "docs"
 }
+
+const releaseMarker = "._remote-marketplace-replaces"

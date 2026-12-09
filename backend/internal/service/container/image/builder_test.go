@@ -88,7 +88,7 @@ func configuredProfiles() []provisioning.Profile {
 func TestBuildPreservesImageWorkflowOrder(t *testing.T) {
 	runtime := &recordingRuntime{available: true}
 	profiles := &recordingProfileSource{profiles: configuredProfiles()}
-	builder := NewBuilder(runtime, profiles, "browser-install", nil)
+	builder := NewBuilder(runtime, profiles, nil)
 	builder.networkWarmup = 0
 
 	if err := builder.Build(context.Background(), ""); err != nil {
@@ -104,7 +104,6 @@ func TestBuildPreservesImageWorkflowOrder(t *testing.T) {
 		"launch " + SourceImage + " " + baseImageBuilderName,
 		"script " + baseImageBuilderName + " " + ipv4EgressProbe,
 		"script " + baseImageBuilderName + " " + installScript,
-		"script " + baseImageBuilderName + " browser-install",
 		"stop " + baseImageBuilderName,
 		"publish " + baseImageBuilderName + " " + Alias + " futrx remote dev base: ubuntu 24.04 + node 22 + alpha-cli",
 		"delete " + baseImageBuilderName,
@@ -125,7 +124,6 @@ func TestBuildStopsBeforeAnyStageWhenContainerHasNoIPv4Egress(t *testing.T) {
 	builder := NewBuilder(
 		runtime,
 		&recordingProfileSource{profiles: configuredProfiles()},
-		"browser-install",
 		nil,
 	)
 	builder.networkWarmup = 0
@@ -145,7 +143,7 @@ func TestBuildStopsBeforeAnyStageWhenContainerHasNoIPv4Egress(t *testing.T) {
 		}
 	}
 	for _, event := range runtime.events {
-		if strings.Contains(event, "browser-install") {
+		if strings.HasPrefix(event, "stop ") || strings.HasPrefix(event, "publish ") {
 			t.Fatalf("build ran install stages despite no IPv4 egress: %q", runtime.events)
 		}
 	}
@@ -159,20 +157,18 @@ func TestBuildPreservesErrorOutputAndDeferredCleanup(t *testing.T) {
 		available: true,
 		scriptResponses: []runtimeResponse{
 			{}, // IPv4 egress probe
-			{}, // install script
-			{output: strings.Repeat("x", 2001), err: errors.New("exit 1")},
+			{output: strings.Repeat("x", 2001), err: errors.New("exit 1")}, // install script
 		},
 	}
 	builder := NewBuilder(
 		runtime,
 		&recordingProfileSource{profiles: configuredProfiles()},
-		"browser-install",
 		nil,
 	)
 	builder.networkWarmup = 0
 
 	err := builder.Build(context.Background(), "custom-alias")
-	wantErr := "agent browser install script: exit 1; output: ..." + strings.Repeat("x", 2000)
+	wantErr := "install script: exit 1; output: ..." + strings.Repeat("x", 2000)
 	if err == nil || err.Error() != wantErr {
 		t.Fatalf("Build error = %v, want %q", err, wantErr)
 	}
@@ -186,7 +182,6 @@ func TestBuildUnavailablePreservesErrorAndDoesNotMutateRuntime(t *testing.T) {
 	builder := NewBuilder(
 		runtime,
 		&recordingProfileSource{profiles: configuredProfiles()},
-		"browser-install",
 		nil,
 	)
 
@@ -225,7 +220,6 @@ func TestBuildWaitsForIPv4EgressInsteadOfFailingOnABootingContainer(t *testing.T
 	builder := NewBuilder(
 		runtime,
 		&recordingProfileSource{profiles: configuredProfiles()},
-		"browser-install",
 		nil,
 	)
 	builder.networkWarmup = 0
@@ -244,7 +238,7 @@ func TestBuildWaitsForIPv4EgressInsteadOfFailingOnABootingContainer(t *testing.T
 	if probes != 3 {
 		t.Fatalf("egress probes = %d, want 3 (two failures then success)", probes)
 	}
-	if !strings.Contains(strings.Join(runtime.events, "\n"), "browser-install") {
+	if !strings.Contains(strings.Join(runtime.events, "\n"), "publish ") {
 		t.Fatalf("build did not continue past the probe: %q", runtime.events)
 	}
 }
@@ -257,7 +251,6 @@ func TestWaitForIPv4EgressStopsWhenTheBuildIsCanceled(t *testing.T) {
 	builder := NewBuilder(
 		runtime,
 		&recordingProfileSource{profiles: configuredProfiles()},
-		"browser-install",
 		nil,
 	)
 	ctx, cancel := context.WithCancel(context.Background())

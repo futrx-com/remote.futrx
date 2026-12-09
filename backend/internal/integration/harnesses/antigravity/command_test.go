@@ -105,10 +105,9 @@ func TestBuildCmdUsesAntigravityProjectPreparationPolicy(t *testing.T) {
 	}
 	provider := runtime.Lookup(harness.ProviderAntigravity).(*Provider)
 	request := harness.RunRequest{
-		ProjectID:     string(project.ID),
-		Instructions:  harness.ProjectInstructions{Platform: "Remote defaults", Workspace: "user rules"},
-		Prompt:        "test",
-		EnableBrowser: true,
+		ProjectID:    string(project.ID),
+		Instructions: harness.ProjectInstructions{Platform: "Remote defaults", Workspace: "user rules"},
+		Prompt:       "test",
 		RuntimeEnv: map[string]string{
 			"REMOTE_APPLICATION_API": "https://remote.test/agent-api/applications",
 		},
@@ -133,8 +132,7 @@ func TestBuildCmdUsesAntigravityProjectPreparationPolicy(t *testing.T) {
 		calls.skillLinks != 1 || calls.lifecycle != 1 {
 		t.Fatalf("required preparation calls = %#v", calls)
 	}
-	if calls.credentials != 0 || calls.browserSkill != 0 || calls.browserScript != 0 ||
-		calls.browserMCP != 0 || calls.browserCore != 0 {
+	if calls.credentials != 0 {
 		t.Fatalf("unsupported preparation calls = %#v", calls)
 	}
 	if len(calls.assets) != 1 {
@@ -160,16 +158,12 @@ func TestBuildCmdUsesAntigravityProjectPreparationPolicy(t *testing.T) {
 }
 
 type antigravityPreparationCalls struct {
-	assets        []provisioning.RuntimeAsset
-	start         int
-	cli           int
-	credentials   int
-	skillLinks    int
-	browserSkill  int
-	browserScript int
-	browserMCP    int
-	browserCore   int
-	lifecycle     int
+	assets      []provisioning.RuntimeAsset
+	start       int
+	cli         int
+	credentials int
+	skillLinks  int
+	lifecycle   int
 }
 
 type antigravityTestProjects struct {
@@ -223,28 +217,6 @@ func (r antigravityTestRuntimeAssets) Ensure(_ context.Context, _ string, assets
 	return nil
 }
 
-type antigravityTestBrowser struct{ calls *antigravityPreparationCalls }
-
-func (f antigravityTestBrowser) EnsureSkill(context.Context, string) error {
-	f.calls.browserSkill++
-	return nil
-}
-
-func (f antigravityTestBrowser) EnsureScript(context.Context, string) error {
-	f.calls.browserScript++
-	return nil
-}
-
-func (f antigravityTestBrowser) EnsureMCP(context.Context, string) error {
-	f.calls.browserMCP++
-	return nil
-}
-
-func (f antigravityTestBrowser) EnsureCore(context.Context, string) error {
-	f.calls.browserCore++
-	return nil
-}
-
 type antigravityTestLifecycle struct{ calls *antigravityPreparationCalls }
 
 func (f antigravityTestLifecycle) EnsureBootAutostart(context.Context, string) error {
@@ -258,7 +230,6 @@ func antigravityContainerDependencies(calls *antigravityPreparationCalls) provis
 		Credentials:   antigravityTestCredentials{calls},
 		Workspace:     antigravityTestWorkspace{calls},
 		RuntimeAssets: antigravityTestRuntimeAssets{calls},
-		Browser:       antigravityTestBrowser{calls},
 		Lifecycle:     antigravityTestLifecycle{calls},
 	}
 }

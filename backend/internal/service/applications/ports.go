@@ -134,6 +134,9 @@ type ApplicationLifecyclePublisher interface {
 
 // PackageUpload is one archive submitted for installation into the catalog.
 type PackageUpload struct {
+	// Set only by ApplyMarketplace after signature and digest verification.
+	ReleaseID, ReleaseVersion string
+	Predecessors              []string
 	// Filename is the client's name for the archive. It is recorded, never
 	// used to derive the application id: the id comes from application.json.
 	Filename string

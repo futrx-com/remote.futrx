@@ -48,8 +48,8 @@ func (h *authVerifyHandler) authorizeShare(
 	if h.shares == nil || h.auth == nil {
 		return false
 	}
-	// Guards the agent browser's noVNC port and anything outside the preview
-	// port range; the service refuses these too.
+	// Guards Chromium's DevTools port and anything outside the preview port
+	// range; the service refuses these too.
 	if err := h.shares.ShareablePort(port); err != nil {
 		return false
 	}

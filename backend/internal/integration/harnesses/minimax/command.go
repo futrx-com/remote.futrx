@@ -55,7 +55,6 @@ func (p *Provider) buildCmd(
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
 		ProjectID:      harness.ProjectID(req.ProjectID),
 		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
 	}, emit)
 	if err != nil {
 		return nil, "", err

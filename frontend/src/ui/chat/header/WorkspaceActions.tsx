@@ -2,7 +2,7 @@ import { useEffectivePermissions } from "../../../state/hooks/permissions/useEff
 import type { ComponentChildren } from "preact";
 import { useId, useState } from "preact/hooks";
 import { useDismissKeyDown } from "../../../state/hooks/shared/useDismissKeyDown.ts";
-import { Clock, Monitor } from "../../primitives/icons";
+import { Clock } from "../../primitives/icons";
 import { ExtensionSlot } from "../../primitives/ExtensionSlot";
 import { workspaceActionTooltipClass } from "../../primitives/workspaceActionTooltip.ts";
 import { EXTENSION_SLOTS } from "../../../config/extensions";
@@ -35,9 +35,7 @@ export function WorkspaceActions({
   chatId,
   projectId,
   extensionDrawers,
-  onToggleBrowser,
   onToggleHistory,
-  browserOpen,
   historyOpen,
   showHistory,
   orientation,
@@ -46,9 +44,7 @@ export function WorkspaceActions({
   chatId?: string;
   projectId?: string;
   extensionDrawers: ExtensionDrawerAction[];
-  onToggleBrowser: () => void;
   onToggleHistory: () => void;
-  browserOpen: boolean;
   historyOpen: boolean;
   showHistory: boolean;
   orientation: "horizontal" | "vertical";
@@ -98,16 +94,6 @@ export function WorkspaceActions({
           tooltipPlacement={tooltipPlacement}
         />
       )}
-      {permissions[permissionPrefix + "browser.use"] && (<WorkspaceAction
-        icon={<Monitor aria-hidden="true" focusable="false" class={actionIcon} />}
-        onClick={onToggleBrowser}
-        label={browserOpen ? "Close browser preview" : "Browser preview"}
-        tooltip={browserOpen ? "Close browser preview" : "Open browser preview"}
-        expanded={browserOpen}
-        controls="workspace-browser-pane"
-        action="browser"
-        tooltipPlacement={tooltipPlacement}
-      />)}
     </div>
   );
 }

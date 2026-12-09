@@ -147,9 +147,6 @@ type RunRequest struct {
 	// owns this session. A fork keeps that home while receiving a new session ID.
 	NativeConversationID string
 	Preferences          RunPreferences
-	// EnableBrowser wires the Agent Browser MCP tools into the agent launch.
-	// Set when the `browser` skill is selected for the prompt.
-	EnableBrowser bool
 	// RuntimeEnv carries short-lived, backend-issued capabilities into a run.
 	// Provider adapters must not persist these values in project configuration.
 	RuntimeEnv map[string]string

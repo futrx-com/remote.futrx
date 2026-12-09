@@ -86,7 +86,6 @@ input a provider receives.
 | `NativeConversationID` | Original conversation scope of the native account home; distinct from the current Remote chat ID after a fork. |
 | `ProjectID` | Empty for a loose host chat; otherwise identifies the workspace container. |
 | `Preferences` | Saved reasoning effort, service tier, approval policy, and sandbox policy. Adapters decide which supported values to forward. |
-| `EnableBrowser` | True only when the selected `browser` skill and the module's `BrowserTools` declaration both permit it. |
 | `RuntimeEnv` | Short-lived backend-issued schedule API URL and grant. Invalid environment names are discarded and these values override same-named project secrets. |
 | `InteractionResponses` | Run-scoped channel carrying explicit UI responses to provider-initiated requests. Providers without interactive protocols may ignore it. |
 
@@ -132,8 +131,7 @@ For a project chat, `execution.Preparer` owns this common workflow:
    complete set.
 4. Use the exact validated provider profile to ensure the CLI and, where
    supported, credentials. Publish shared instructions, the selected profile's
-   non-secret runtime assets, and skill compatibility links; apply the
-   provider factory's browser policy; enable LXD boot autostart.
+   non-secret runtime assets, and skill compatibility links; enable LXD boot autostart.
 5. Load project secrets. Failure is currently best-effort and yields an empty
    secret list.
 
@@ -424,7 +422,7 @@ not duplicated. Source native sessions and workspace files stay intact.
 In the concrete provider package, pin the behavior the adapter owns:
 
 - exact Default and Plan command/protocol translation;
-- model, effort, service-tier, resume, fork, browser, and schedule behavior the
+- model, effort, service-tier, resume, fork, and schedule behavior the
   descriptor claims;
 - provider preparation-policy declarations;
 - provider-native host/project arguments and environment entries;

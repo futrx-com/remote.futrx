@@ -223,10 +223,6 @@ html[data-theme="light"] {
       width: var(--workspace-extension-width, 560px);
       max-width: var(--workspace-extension-max-width, max(420px, calc(100% - 320px)));
     }
-    .workspace-browser-pane[aria-hidden="false"] {
-      width: var(--workspace-browser-width, 720px);
-      max-width: var(--workspace-browser-max-width, max(360px, calc(100% - 320px)));
-    }
   }
   .safe-top { padding-top: env(safe-area-inset-top, 0px); }
   .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }

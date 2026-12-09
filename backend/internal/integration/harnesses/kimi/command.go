@@ -91,7 +91,6 @@ func (p *Provider) prepareCommand(ctx context.Context, req harness.RunRequest, e
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
 		ProjectID:        harness.ProjectID(req.ProjectID),
 		ConversationID:   req.ConversationID,
-		EnableBrowser:    req.EnableBrowser,
 		InstructionAsset: projectAgent(req.Instructions.Platform),
 	}, emit)
 	if err != nil {

@@ -46,9 +46,6 @@ func (p *Provider) args(req harness.RunRequest) []string {
 			}
 		}
 	}
-	if req.EnableBrowser {
-		args = append(args, "--mcp-config", browserMCPConfigPath)
-	}
 	if req.ProjectID != "" {
 		// Project rules can change between turns in the same Claude session.
 		args = append(args, "--system-prompt-snapshot", "off")
@@ -121,7 +118,6 @@ func (p *Provider) prepareCommand(ctx context.Context, req harness.RunRequest, e
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
 		ProjectID:      harness.ProjectID(req.ProjectID),
 		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
 		Credentials:    credentials,
 	}, emit)
 	if err != nil {

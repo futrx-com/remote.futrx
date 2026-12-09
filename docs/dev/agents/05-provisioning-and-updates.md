@@ -24,7 +24,6 @@ type Profile struct {
     PersistentState     []PersistentDirectory
     WorkspaceSkills     *WorkspaceSkills
     RuntimeAssets       []RuntimeAsset
-    BrowserMCPTemplates []TemplateFile
 }
 ```
 
@@ -35,7 +34,6 @@ type Profile struct {
 | `PersistentState` | Stable LXD device name, private host directory name, and absolute container path below `/root` |
 | `WorkspaceSkills` | Provider compatibility home under `/workspace` and optional provider-home mirror directory |
 | `RuntimeAssets` | Non-secret provider configuration published before every selected-provider run |
-| `BrowserMCPTemplates` | Provider-specific MCP configuration files, hashes, modes, and directories |
 
 Profiles are cloned when entering or leaving the module catalog. During
 `Catalog.Build`, the module factory gives its shared project preparer and the
@@ -126,9 +124,10 @@ image builder:
 2. verifies IPv4 egress;
 3. generates the shared system/Node/tool recipe plus every project profile's
    CLI install;
-4. installs Agent Browser/Chromium; project applications are installed separately;
-5. stops the builder and publishes `futrx-remote-dev-base`;
-6. removes the disposable builder.
+4. stops the builder and publishes `futrx-remote-dev-base`;
+5. removes the disposable builder.
+
+Project applications, including Browser and its Chromium, are installed separately.
 
 Npm-backed CLIs are installed together at their exact package pins.
 `InstallWithScript` contributes a provider-owned, self-contained, idempotent,
@@ -158,10 +157,9 @@ The current common sequence is:
 3. seed credentials when that provider has a credential policy;
 4. publish the selected provider's runtime assets and native instruction file, if any;
 5. converge workspace skill links;
-6. prepare shared browser assets and the selected browser runtime where applicable;
-7. ensure `boot.autostart`;
-8. load project secrets and return the prepared target;
-9. build the shared `lxc exec` envelope and run the provider's native CLI.
+6. ensure `boot.autostart`;
+7. load project secrets and return the prepared target;
+8. build the shared `lxc exec` envelope and run the provider's native CLI.
 
 The preparer emits `system/container_starting` before reconciliation only when
 the stored status is not running; it still calls `Start` every time. It emits
@@ -298,15 +296,6 @@ skills into a provider-home directory (currently Codex's
 `/root/.codex/skills` and MiniMax's `/root/.minimax/skills`). The module descriptor's skill strategy controls how a
 selected skill reaches the prompt: slash-style skill trigger, dollar mention,
 explicit instruction path, or disabled.
-
-Browser installation is shared, but provider launch wiring is opt-in through
-`Features.BrowserTools`. Claude declares an MCP JSON template in its profile;
-Codex and MiniMax add equivalent app-server config through the shared harness
-argument builder. When Browser is selected for Claude, Codex, or MiniMax,
-their factory options ask the shared preparer to ensure `@playwright/mcp`,
-publish configured templates, and start the container's browser core. Generic
-browser script/skill migration is best-effort; required MCP/core setup fails
-the run.
 
 Application tooling is provider-neutral. A module declares `ApplicationTools`;
 the prompt service injects application-owned skills and short-lived runtime
