@@ -15,7 +15,7 @@ export function AgentAuthSettingsList({ gateOnly = false }: { gateOnly?: boolean
   if (agentAuth.loading && providers.length === 0) {
     return (
       <div class="flex items-center justify-center gap-2 py-8 text-sm text-ink-300">
-        <Loader class="h-4 w-4 animate-spin" /> Loading agent authentication
+        <Loader class="h-4 w-4 animate-spin" /> Loading harness authentication
       </div>
     );
   }

@@ -24,6 +24,8 @@ const (
 )
 
 type Meta struct {
+	// CreatedRelease is the migration baseline. Older and development projects have none.
+	CreatedRelease string           `json:"createdRelease,omitempty"`
 	ID             ID               `json:"id"`
 	Name           string           `json:"name"`
 	Slug           string           `json:"slug"`

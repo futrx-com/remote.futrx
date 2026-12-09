@@ -4,6 +4,10 @@ import type { ChatUsagePayload, ChatUsageTotals } from "./chatUsage";
 // Provider identifiers come from the backend module catalog. Built-in string
 // literals remain valid, but future modules do not require a frontend type edit.
 export type ChatProvider = string;
+export interface HandoffCompaction {
+  from: ChatProvider;
+  to: ChatProvider;
+}
 export type ChatMode = string;
 export type ReasoningEffort = string;
 export type ServiceTier = string;
@@ -88,7 +92,7 @@ export type ChatEvent = ChatEventBase & (
   | { type: "session"; sessionId?: string; claudeSessionId?: string; codexSessionId?: string; kimiSessionId?: string; antigravitySessionId?: string }
   | { type: "complete"; usage?: ChatUsagePayload }
   | { type: "error"; message: string }
-  | { type: "sync"; running?: boolean }
+  | { type: "sync"; running?: boolean; historyVersion?: string; handoff?: HandoffCompaction }
 );
 
 export interface ChatEventPage {
@@ -96,13 +100,8 @@ export interface ChatEventPage {
   nextBefore?: number;
   lastSeq: number;
   hasMore: boolean;
-  indexing?: TranscriptIndexProgress;
-}
-
-export interface TranscriptIndexProgress {
-  indexedBytes: number;
-  totalBytes: number;
-  tailSeqKnown: boolean;
+  /** Set on a window page when newer turns exist after it. */
+  newerFrom?: number;
 }
 
 export interface TranscriptContentPage {

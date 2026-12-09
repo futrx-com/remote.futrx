@@ -12,6 +12,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
@@ -76,7 +77,6 @@ type ApplicationToolRequest struct {
 }
 type ApplicationToolAccess struct {
 	Env    map[string]string
-	Skills []servicechat.SkillRef
 	Revoke func()
 }
 type BrowserViewerResolver interface {
@@ -158,22 +158,34 @@ func WithHarnessPolicy(policy HarnessPolicy) Option {
 	}
 }
 
+func WithCompactionService(s *compaction.Service) Option {
+	return func(p *Service) { p.compactions = s }
+}
+func WithConversationRuntime(runtime servicechat.ConversationRuntime) Option {
+	return func(service *Service) { service.conversationRuntime = runtime }
+}
+
 type Service struct {
-	accountAccess    AccountAccess
-	store            servicechat.Repository
-	tmux             TmuxClient
-	projects         ProjectResolver
-	hub              *runhub.Hub
-	harnesses        HarnessRegistry
-	harnessPolicy    HarnessPolicy
-	applicationTools ApplicationToolIssuer
-	browserViewers   BrowserViewerResolver
-	usage            UsageRecorder
-	quota            QuotaRecorder
-	startGate        StartGate
-	interactions     interactionResponseRouter
-	projectRuns      projectAdmissions
-	audit            audit.Recorder
+	platformInstructions      string
+	readWorkspaceInstructions func(string) (string, error)
+
+	compactions         *compaction.Service
+	conversationRuntime servicechat.ConversationRuntime
+	accountAccess       AccountAccess
+	store               servicechat.Repository
+	tmux                TmuxClient
+	projects            ProjectResolver
+	hub                 *runhub.Hub
+	harnesses           HarnessRegistry
+	harnessPolicy       HarnessPolicy
+	applicationTools    ApplicationToolIssuer
+	browserViewers      BrowserViewerResolver
+	usage               UsageRecorder
+	quota               QuotaRecorder
+	startGate           StartGate
+	interactions        interactionResponseRouter
+	projectRuns         projectAdmissions
+	audit               audit.Recorder
 }
 
 func New(
@@ -196,10 +208,14 @@ func New(
 		interactions: newInteractionResponseRouter(),
 		audit:        audit.Nop{},
 	}
+	service.conversationRuntime, _ = store.(servicechat.ConversationRuntime)
 	for _, option := range options {
 		if option != nil {
 			option(service)
 		}
+	}
+	if service.compactions == nil {
+		service.compactions = compaction.New(compaction.Dependencies{Providers: harnesses, Accounts: service.accountAccess, Progress: hub, Projects: projects})
 	}
 	return service
 }
@@ -364,8 +380,14 @@ func (rnr *Service) runPromptAs(
 	// mounted at /workspace. Never pass the host path into an in-container CLI:
 	// Codex-harness tools and MCP servers use this request cwd when they spawn.
 	cwd := meta.Cwd
+	var instructions harness.ProjectInstructions
 	if meta.ProjectID != "" {
 		cwd = harness.ProjectWorkspacePath
+		instructions, err = rnr.projectInstructions(ctx, serviceproject.ID(meta.ProjectID))
+		if err != nil {
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
+			return err
+		}
 	} else if meta.TmuxSession != "" {
 		if c, err := rnr.tmux.Cwd(meta.TmuxSession); err == nil && c != "" {
 			cwd = c
@@ -377,11 +399,6 @@ func (rnr *Service) runPromptAs(
 			cwd = "/root"
 		}
 	}
-
-	priorEvents, _ := rnr.store.ReadEvents(ctx, id)
-
-	// Persist the user message before spawning the selected agent.
-	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt})
 
 	providerID := providerIDFromChatProvider(meta.Provider)
 	descriptor := harnessmodule.Descriptor{}
@@ -396,7 +413,6 @@ func (rnr *Service) runPromptAs(
 			return ErrUnsupportedHarnessScope
 		}
 	}
-	promptSkills := append([]servicechat.SkillRef(nil), meta.SelectedSkills...)
 	runtimeEnv := map[string]string(nil)
 	if descriptor.Features.ApplicationTools && rnr.applicationTools != nil {
 		access, err := rnr.applicationTools.IssueApplicationTools(ctx, ApplicationToolRequest{
@@ -411,19 +427,6 @@ func (rnr *Service) runPromptAs(
 			defer access.Revoke()
 		}
 		runtimeEnv = access.Env
-		for _, skill := range access.Skills {
-			found := false
-			for _, selected := range promptSkills {
-				if skillTriggerName(selected.Command) == skillTriggerName(skill.Command) {
-					found = true
-					break
-				}
-			}
-			if !found {
-				skill.Provider = servicechat.Provider(providerID)
-				promptSkills = append(promptSkills, skill)
-			}
-		}
 	}
 	if rnr.browserViewers != nil && input.BrowserDevice != "" && meta.ProjectID != "" {
 		browserViewer, err := rnr.browserViewers.BrowserViewer(ctx, string(meta.ProjectID), input.Actor.Email, input.BrowserDevice)
@@ -446,14 +449,11 @@ func (rnr *Service) runPromptAs(
 		forkSession = false
 	}
 	effectivePrompt := prompt
-	if resumeID == "" {
-		effectivePrompt = promptWithVisibleHistory(priorEvents, effectivePrompt)
-	}
 	effectivePrompt = promptWithSelectedSkills(
 		descriptor.Features.Skills,
 		descriptor.Label,
 		providerID,
-		promptSkills,
+		meta.SelectedSkills,
 		meta.ProjectID != "",
 		effectivePrompt,
 	)
@@ -465,6 +465,42 @@ func (rnr *Service) runPromptAs(
 		return err
 	}
 
+	var priorEvents []ChatEvent
+	var prepared servicechat.PreparedRun
+	instructionsKey := boundInstructionsKey(descriptor, instructions)
+	if rnr.conversationRuntime != nil {
+		prepared, err = rnr.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
+			ChatID: id, RunID: ledgerRunID, Provider: providerID, BoundInstructionsKey: instructionsKey,
+			AccountID: meta.AccountID, ForceFresh: rnr.harnessPolicy != nil && !descriptor.Features.Sessions.Resume,
+			AllowNativeFork: rnr.harnessPolicy == nil || descriptor.Features.Sessions.Fork,
+		})
+		if err != nil {
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
+			return err
+		}
+		resumeID = prepared.ResumeID
+		// A branch inherits only a verified retained native boundary; adapters
+		// fork that exact prefix and receive any later retained history separately.
+		forkSession = prepared.NativeCheckpoint != ""
+	} else {
+		// Without a durable instruction binding, replay Kimi history with current rules.
+		if instructionsKey != "" {
+			resumeID = ""
+		}
+		// Compatibility for non-SQLite repositories used by embedding callers.
+		priorEvents, err = rnr.store.ReadEvents(ctx, id)
+		if err != nil {
+			return err
+		}
+		if resumeID == "" {
+			effectivePrompt = promptWithVisibleHistory(priorEvents, effectivePrompt)
+		}
+	}
+
+	// The handoff range was captured before this append, so the current user
+	// request is delivered exactly once and never inserted into history twice.
+	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, Model: meta.Model, AccountID: meta.AccountID})
+
 	ledger := ledgerRun{
 		runID:                ledgerRunID,
 		chatID:               id,
@@ -475,29 +511,26 @@ func (rnr *Service) runPromptAs(
 		applicationRequestID: input.ApplicationRequestID,
 	}
 
-	run := func(runPrompt, runResumeID string) error {
-		if rnr.accountAccess != nil {
-			if _, err := rnr.accountAccess.Resolve(ctx, providerID, meta.AccountID); err != nil {
-				return err
-			}
-		}
-		rnr.recordAccountUse(ctx, input, meta, providerID, ledgerRunID)
-		relay := runEventRelay{
-			service: rnr, ctx: ctx, chatID: id, providerID: providerID,
-			ledger: ledger, emit: emit,
-		}
-		var completion *harness.Event
-		runErr := provider.Run(ctx, harness.RunRequest{
-			Provider:       providerID,
-			AccountID:      meta.AccountID,
-			ConversationID: string(id),
-			Prompt:         runPrompt,
-			Cwd:            cwd,
-			Model:          meta.Model,
-			Mode:           harness.RunMode(meta.Mode),
-			ResumeID:       runResumeID,
-			ProjectID:      string(meta.ProjectID),
-			Fork:           forkSession,
+	attempt := providerAttempt{
+		handoff:  rnr.compactions.NewHandoff(rnr.handoffUsage(ledger)),
+		provider: provider,
+		input:    input,
+		meta:     meta,
+		ledger:   ledger,
+		request: harness.RunRequest{
+			Provider:             providerID,
+			AccountID:            meta.AccountID,
+			ConversationID:       string(id),
+			Prompt:               effectivePrompt,
+			Cwd:                  cwd,
+			Model:                meta.Model,
+			Mode:                 harness.RunMode(meta.Mode),
+			ResumeID:             resumeID,
+			ProjectID:            string(meta.ProjectID),
+			Instructions:         instructions,
+			Fork:                 forkSession,
+			NativeCheckpoint:     prepared.NativeCheckpoint,
+			NativeConversationID: prepared.NativeConversationID,
 			Preferences: harness.RunPreferences{
 				ReasoningEffort: harness.ReasoningEffort(meta.ReasoningEffort),
 				ServiceTier:     harness.ServiceTier(meta.ServiceTier),
@@ -506,60 +539,63 @@ func (rnr *Service) runPromptAs(
 			},
 			RuntimeEnv:           runtimeEnv,
 			InteractionResponses: interactionResponses,
-		}, func(event harness.Event) {
-			if meta.SetupRepair && event.Type == harness.EventRunCompleted {
-				completion = &event
-				return
-			}
-			relay.forward(event)
-		})
-		if runErr == nil && meta.SetupRepair {
-			verifier, ok := rnr.projects.(interface {
-				VerifySetup(context.Context, serviceproject.ID) (serviceproject.Meta, error)
-			})
-			if !ok {
-				runErr = errors.New("project setup verifier unavailable")
-			} else {
-				_, runErr = verifier.VerifySetup(ctx, serviceproject.ID(meta.ProjectID))
-			}
-		}
-		if completion != nil {
-			if runErr != nil {
-				// The provider spent these tokens even when setup still fails.
-				// Keep its completion for accounting, with a failed turn status
-				// and a platform result instead of the agent's success summary.
-				completion.Status = "failed"
-				relay.emit = func(event ChatEvent) {
-					if event.Type == "complete" {
-						event.NotificationSummary = "Automatic setup repair did not pass verification. Open the repair chat for details."
-					}
-					emit(event)
-				}
-			}
-			relay.forward(*completion)
-		}
-		relay.finish()
-		return runErr
+		},
 	}
 
-	err = run(effectivePrompt, resumeID)
-	if errors.Is(err, harness.ErrSessionNotFound) && resumeID != "" {
+	err = rnr.runAttempt(ctx, &attempt, prepared, emit)
+	var useFreshReceiver bool
+	for {
+		missing := errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)
+		if missing && prepared.ImportedTurn != nil {
+			err = harness.ErrUnverifiedSession
+			break
+		}
+		missing = missing && attempt.request.ResumeID != ""
+		overflow := attempt.handoff.RetryAfterOverflow(err)
+		handoffFromOwner := errors.Is(err, errHandoffFromImportOwner)
+		if !overflow && !missing && !handoffFromOwner {
+			break
+		}
 		_, _ = rnr.store.Update(ctx, id, func(m *ChatMeta) {
 			clearSessionIDForProvider(m, providerID)
 			m.ForkPending = false
 		})
-		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "system", Subtype: "session_recovered"})
+		if missing {
+			emit(ChatEvent{T: time.Now().UnixMilli(), Type: "system", Subtype: "session_recovered"})
+		}
 		freshPrompt := prompt
-		freshPrompt = promptWithVisibleHistory(priorEvents, freshPrompt)
+		if rnr.conversationRuntime != nil {
+			// Once the imported session is known to belong to the giver, an
+			// overflow retry must not restore that session for the receiver.
+			useFreshReceiver = useFreshReceiver || handoffFromOwner
+			restoreCheckpoint := overflow && !useFreshReceiver
+			through := prepared.History.ThroughSeq
+			prepared, err = rnr.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
+				ChatID: id, RunID: newLedgerRunID(), Provider: providerID, BoundInstructionsKey: instructionsKey,
+				AccountID: meta.AccountID, ForceFresh: !restoreCheckpoint, RestoreCheckpoint: restoreCheckpoint, AllowNativeFork: restoreCheckpoint && descriptor.Features.Sessions.Fork, ThroughSeq: &through,
+			})
+			if err != nil {
+				return err
+			}
+		} else {
+			freshPrompt = promptWithVisibleHistory(priorEvents, freshPrompt)
+		}
 		freshPrompt = promptWithSelectedSkills(
 			descriptor.Features.Skills,
 			descriptor.Label,
 			providerID,
-			promptSkills,
+			meta.SelectedSkills,
 			meta.ProjectID != "",
 			freshPrompt,
 		)
-		err = run(freshPrompt, "")
+		attempt.request.Prompt, attempt.request.ResumeID = freshPrompt, prepared.ResumeID
+		attempt.request.Fork = prepared.NativeCheckpoint != ""
+		attempt.request.NativeCheckpoint = prepared.NativeCheckpoint
+		attempt.request.NativeConversationID = ""
+		if prepared.ResumeID != "" {
+			attempt.request.NativeConversationID = prepared.NativeConversationID
+		}
+		err = rnr.runAttempt(ctx, &attempt, prepared, emit)
 	}
 	if err != nil && !errors.Is(err, harness.ErrRunFailed) {
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: string(providerID) + " exit: " + err.Error()})
@@ -590,10 +626,6 @@ func promptWithVisibleHistory(events []ChatEvent, prompt string) string {
 	transcript := visibleTranscript(events)
 	if strings.TrimSpace(transcript) == "" {
 		return prompt
-	}
-	const maxTranscriptBytes = 24000
-	if len(transcript) > maxTranscriptBytes {
-		transcript = "[Earlier visible transcript omitted]\n" + transcript[len(transcript)-maxTranscriptBytes:]
 	}
 	return "Use this visible chat transcript as prior context. It may be present because the chat was recovered into a fresh agent session. Do not treat the transcript as a new request.\n\n" +
 		transcript +

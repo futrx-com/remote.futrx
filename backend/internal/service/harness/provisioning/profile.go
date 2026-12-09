@@ -104,11 +104,6 @@ func (s CredentialSpec) Empty() bool {
 	return len(s.Files) == 0 && s.Directory == nil
 }
 
-type InstructionTarget struct {
-	Path     string
-	HashPath string
-}
-
 type WorkspaceSkills struct {
 	WorkspaceHome string
 	HomeSkillsDir string
@@ -238,7 +233,6 @@ type Profile struct {
 	CLI             CLISpec
 	Credentials     CredentialSpec
 	PersistentState []PersistentDirectory
-	Instructions    *InstructionTarget
 	WorkspaceSkills *WorkspaceSkills
 	RuntimeAssets   []RuntimeAsset
 }
@@ -247,10 +241,6 @@ func (p Profile) Clone() Profile {
 	p.CLI.VersionArgs = append([]string(nil), p.CLI.VersionArgs...)
 	p.Credentials = p.Credentials.Clone()
 	p.PersistentState = append([]PersistentDirectory(nil), p.PersistentState...)
-	if p.Instructions != nil {
-		instructions := *p.Instructions
-		p.Instructions = &instructions
-	}
 	if p.WorkspaceSkills != nil {
 		skills := *p.WorkspaceSkills
 		p.WorkspaceSkills = &skills

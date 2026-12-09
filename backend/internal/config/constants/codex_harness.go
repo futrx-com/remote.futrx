@@ -13,8 +13,6 @@ const (
 	CodexHarnessTerminalDrainTimeout = 2 * time.Second
 	CodexHarnessAppServer            = "app-server"
 
-	CodexHarnessStdoutInitialBufferSize = 64 * 1024
-	CodexHarnessStdoutMaxBufferSize     = 16 * 1024 * 1024
 	CodexHarnessStderrInitialBufferSize = 8 * 1024
 	CodexHarnessStderrMaxBufferSize     = 1 * 1024 * 1024
 	CodexHarnessStderrCaptureLimit      = 64 * 1024

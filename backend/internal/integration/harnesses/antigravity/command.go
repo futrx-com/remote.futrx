@@ -2,12 +2,14 @@ package antigravity
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"strings"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 // printTimeout bounds one agy print-mode run. The CLI default (5m) is far too
@@ -15,11 +17,26 @@ import (
 // well before this backstop.
 const printTimeout = "240m"
 
+func projectRule(platform string) *provisioning.RuntimeAsset {
+	if platform == "" {
+		return nil
+	}
+	const rules = "/root/.gemini/config/rules/"
+	return &provisioning.RuntimeAsset{
+		Path:     rules + "remote-project.md",
+		HashPath: rules + ".remote-project.sha256",
+		Content:  []byte("---\ntrigger: always_on\n---\n\n" + platform + "\n"),
+	}
+}
+
 func (p *Provider) args(req harness.RunRequest) []string {
 	// agy takes the prompt via --print (positional value). Default mode disables
 	// interactive permission prompts for headless execution. Plan uses agy's
 	// native mode and deliberately omits that bypass.
 	args := []string{"--print", req.Prompt, "--print-timeout", printTimeout}
+	if req.TrackInputAcceptance {
+		args = []string{"--input-format", "stream-json", "--output-format", "stream-json", "--print-timeout", printTimeout}
+	}
 	if req.Mode == harness.RunModePlan {
 		args = append(args, "--mode", string(harness.RunModePlan))
 	} else {
@@ -70,12 +87,14 @@ func (p *Provider) buildCmd(
 		cmd := exec.CommandContext(ctx, "agy", args...)
 		cmd.Dir = cwd
 		cmd.Env = harness.WithRuntimeEnvironment(os.Environ(), req.RuntimeEnv)
+		setStreamInput(cmd, req)
 		return cmd, "", nil
 	}
 
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
-		ProjectID:      harness.ProjectID(req.ProjectID),
-		ConversationID: req.ConversationID,
+		ProjectID:        harness.ProjectID(req.ProjectID),
+		ConversationID:   req.ConversationID,
+		InstructionAsset: projectRule(req.Instructions.Platform),
 	}, emit)
 	if err != nil {
 		return nil, "", err
@@ -88,5 +107,23 @@ func (p *Provider) buildCmd(
 		Binary:             p.binary,
 		Arguments:          args,
 	})
+	setStreamInput(cmd, req)
 	return cmd, project.ContainerName, nil
+}
+
+func setStreamInput(cmd *exec.Cmd, req harness.RunRequest) {
+	if !req.TrackInputAcceptance {
+		return
+	}
+	// Documented agy stdin protocol: one user event followed by EOF runs one
+	// turn and exits. Prompt bytes never pass through a shell or argv.
+	encoded, _ := json.Marshal(struct {
+		Event   string `json:"event"`
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+	}{Event: "user", Message: struct {
+		Content string `json:"content"`
+	}{Content: req.Prompt}})
+	cmd.Stdin = strings.NewReader(string(encoded) + "\n")
 }

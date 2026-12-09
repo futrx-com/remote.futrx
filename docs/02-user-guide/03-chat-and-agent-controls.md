@@ -53,7 +53,7 @@ The composer therefore follows the installed CLI version and the connected
 account rather than a model list compiled into the frontend.
 
 MiniMax appears only for project chats. Before an administrator saves its API
-key under **Settings → Agents**, the project picker shows it as locked under
+key under **Settings → Harnesses**, the project picker shows it as locked under
 **Sign in to use** without exposing its models. It remains absent from
 loose-chat capability catalogs.
 
@@ -180,7 +180,7 @@ not currently implement general-purpose user `@` mentions or slash commands.
 
 ## Antigravity sign-in and output
 
-Antigravity appears in the administrator's **Settings → Agents** list as a
+Antigravity appears in the administrator's **Settings → Harnesses** list as a
 provider-managed, instruction-only card. Its `agy` CLI has no host-wide login flow that Remote
 can safely complete and copy.
 

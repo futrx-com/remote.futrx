@@ -45,9 +45,13 @@ Concurrent chats in one project share the same files, processes, ports, browser 
 
 ![The same durable project with provider controls available in the composer](/assets/docs/screenshots/20-agent-switching-controls-15m15s.webp)
 
-The files stay in the project. Provider-native session state does not transfer
-cleanly; when a provider session is missing, Remote supplies a bounded visible
-transcript to a fresh session. Kimi and Antigravity forks start fresh.
+The files stay in the project. Remote supplies the selected session's missing
+user and assistant messages, tool records and attachments as historical
+context. A fresh session receives the retained conversation history. Remote
+does not truncate that history, but native input limits still apply and
+provider-internal state does not transfer between providers. Forks prefer a
+native fork at a retained checkpoint; a fresh session with retained history is
+the fallback when no safe native operation is available.
 
 Antigravity must first be signed in by running `agy` in that project's
 Terminal. Exit the CLI and choose **Refresh models** in the chat picker before
@@ -56,16 +60,7 @@ provider-home mounts.
 
 ## Schedule a monitor and walk away
 
-1. Install and start **Scheduled Tasks** in the project’s Applications page.
-2. Open the chat that should own future work.
-3. Ask the agent to schedule a check with an explicit timezone, completion
-   condition and maximum run count.
-4. Wait for the active task’s ID and timing, then close the browser if desired.
-5. Return to the same chat to read its ordinary agent turns.
-
-Use the application clock action to pause, resume or delete tasks. Let the agent
-complete its current schedule after the goal is terminal. See
-[Scheduled tasks](09-scheduled-tasks.md).
+See the [Scheduled Tasks workflows](../../applications/scheduled-tasks/docs/usage.md).
 
 ## Give an agent a signed-in website
 
@@ -136,13 +131,7 @@ Force restart is driven by the host, so it can recover a container that cannot r
 
 ## Download a deliverable
 
-1. Ask the agent to put the final artifact in `/workspace`.
-2. Choose **Files**.
-3. Expand folders or use filename search.
-4. Hover the file and choose download.
-5. For a directory, choose the folder download action to receive a ZIP.
-
-Folder archives are limited to 1 GiB and two concurrent downloads server-wide. For larger artifacts, use the terminal, Git, or an external object store.
+See the [File Manager usage](../../applications/file-manager/docs/usage.md).
 
 ## Keep the laptop lightweight
 

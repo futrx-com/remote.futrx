@@ -46,6 +46,7 @@ type applicationManifestSchema struct {
 	Service       *svc.ApplicationService               `json:"service,omitempty"`
 	Web           *svc.ApplicationWeb                   `json:"web,omitempty"`
 	Socket        *svc.ApplicationSocket                `json:"socket,omitempty"`
+	Preinstall    string                                `json:"preinstall,omitempty"`
 	Install       string                                `json:"install"`
 	Uninstall     string                                `json:"uninstall,omitempty"`
 	Healthcheck   svc.Healthcheck                       `json:"healthcheck,omitempty"`

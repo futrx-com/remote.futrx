@@ -39,7 +39,7 @@ func TestPreparerAppliesSharedWorkflowInOrder(t *testing.T) {
 	}
 	wantCalls := []string{
 		"get", "start", "cli:future", "before-credentials", "credentials",
-		"instructions", "runtime-assets", "skill-links", "lifecycle", "secrets",
+		"runtime-assets", "skill-links", "lifecycle", "secrets",
 	}
 	if !slices.Equal(recorder.calls, wantCalls) {
 		t.Fatalf("preparation calls\n got: %v\nwant: %v", recorder.calls, wantCalls)
@@ -122,7 +122,7 @@ func TestPreparerRuntimeAssetFailurePreservesErrorAndShortCircuits(t *testing.T)
 		t.Fatalf("Prepare error = %v", err)
 	}
 	wantCalls := []string{
-		"get", "start", "cli:future", "credentials", "instructions", "runtime-assets",
+		"get", "start", "cli:future", "credentials", "runtime-assets",
 	}
 	if !slices.Equal(recorder.calls, wantCalls) {
 		t.Fatalf("preparation calls\n got: %v\nwant: %v", recorder.calls, wantCalls)
@@ -175,11 +175,6 @@ func (p preparationCredentials) SyncFromContainer(context.Context, string, provi
 }
 
 type preparationWorkspace struct{ recorder *preparationRecorder }
-
-func (p preparationWorkspace) EnsureHarnessInstructions(context.Context, string) error {
-	p.recorder.calls = append(p.recorder.calls, "instructions")
-	return nil
-}
 
 func (p preparationWorkspace) EnsureSkillLinks(context.Context, string) error {
 	p.recorder.calls = append(p.recorder.calls, "skill-links")

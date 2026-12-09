@@ -91,7 +91,7 @@ func (p *BrowserProtection) allowed(r *http.Request) bool {
 		if r.Header.Get("Sec-Fetch-Dest") != "document" {
 			return false
 		}
-		return r.URL.Path == "/" || r.URL.Path == "/auth/google/login" ||
+		return httptransport.IsWorkspaceShellRoute(r.URL.Path) || r.URL.Path == "/auth/google/login" ||
 			r.URL.Path == "/auth/google/callback" || strings.HasPrefix(r.URL.Path, "/apps/")
 	}
 }

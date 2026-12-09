@@ -64,9 +64,9 @@ const tabs: Array<{
     Icon: Bell,
   },
   {
-    id: "agents",
-    label: "Agents",
-    description: "Configure coding-agent access and authentication.",
+    id: "harnesses",
+    label: "Harnesses",
+    description: "Configure harness access and authentication.",
     Icon: Bot,
   },
   {
@@ -274,13 +274,13 @@ export function SettingsPage({
 
             {activeTab === "notifications" && <NotificationSettings push={push} />}
 
-            {activeTab === "agents" && (
+            {activeTab === "harnesses" && (
               isAdmin ? (
                 <div class="rounded-card border border-line bg-surface overflow-hidden">
                   <div class="px-4 py-3 border-b border-line">
-                    <div class="text-[14.5px] font-semibold text-ink-50">Agent authentication</div>
+                    <div class="text-[14.5px] font-semibold text-ink-50">Harness authentication</div>
                     <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
-                      Configure each agent using its declared host-managed, project-external, or no-auth flow.
+                      Configure each harness using its declared host-managed, project-external, or no-auth flow.
                     </div>
                   </div>
                   <div class="p-3 space-y-3">
@@ -289,7 +289,7 @@ export function SettingsPage({
                 </div>
               ) : (
                 <SettingsNotice>
-                  Agent authentication is managed by server administrators.
+                  Harness authentication is managed by server administrators.
                 </SettingsNotice>
               )
             )}

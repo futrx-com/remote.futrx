@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Updating conversations · Remote</title>
+<style>
+:root { color-scheme: light dark; font: 1rem/1.5 system-ui,sans-serif }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center }
+main { width: min(28rem, 85vw) } progress { width: 100% }
+</style>
+<main><h1>Updating conversations</h1>
+<p>Chat is paused while Remote upgrades conversation storage. This page will reopen automatically.</p>
+<progress aria-label="Conversation migration"></progress><p role="status">Preparing migration…</p></main>
+<script>
+const bar = document.querySelector("progress");
+const status = document.querySelector("[role=status]");
+async function refresh() {
+  try {
+    const response = await fetch("/build.json", {cache: "no-store"});
+    if (response.ok) {
+      const state = await response.json();
+      if (state.build && !state.maintenance) {
+        location.reload();
+        return;
+      }
+      if (state.failed) {
+        bar.hidden = true;
+        status.textContent = "Migration paused. An administrator can check the update log and retry.";
+      } else {
+        bar.hidden = false;
+        if (state.percent >= 0) {
+          bar.max = 100;
+          bar.value = state.percent;
+          status.textContent = state.percent + "% of conversations imported";
+        } else {
+          bar.removeAttribute("value");
+          status.textContent = "Preparing migration…";
+        }
+      }
+    }
+  } catch { /* The application may be restarting. */ }
+  setTimeout(refresh, 2000);
+}
+refresh();
+</script></html>

@@ -112,7 +112,7 @@ User guardrails:
 
 The frontend obtains ordered auth policy and normalized status from
 `GET /api/agent-auth`. Onboarding renders only gate-eligible module cards;
-**Settings → Agents** renders every compiled-in module. Managed bindings receive
+**Settings → Harnesses** renders every compiled-in module. Managed bindings receive
 live normalized status through `/ws/agent-auth/<provider>`, so the UI chooses
 authorization-code, device-code, external-instructions, or no-auth rendering
 from the descriptor rather than provider-specific components. No-auth modules

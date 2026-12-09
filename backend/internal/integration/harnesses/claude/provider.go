@@ -2,7 +2,9 @@ package claude
 
 import (
 	"context"
+	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
@@ -45,12 +47,24 @@ func (p *Provider) Parser(req harness.RunRequest) harness.LineParser {
 }
 
 func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+	if req.NativeCheckpoint != "" && (!req.Fork || req.ResumeID == "") {
+		return fmt.Errorf("Claude native checkpoint requires a source session and fork")
+	}
+	if req.NativeCheckpoint != "" {
+		req.TrackInputAcceptance = true
+	}
 	var run *accountRun
 	var releaseAccount func()
+	if req.RequireAccountHome && p.accounts == nil {
+		return harness.ErrUnverifiedSession
+	}
 	if p.accounts != nil {
 		saved, isolated, err := p.accounts.CredentialForRun(ctx, req.AccountID)
 		if err != nil {
 			return err
+		}
+		if req.RequireAccountHome && (!isolated || saved.AccountID != req.AccountID) {
+			return harness.ErrUnverifiedSession
 		}
 		if isolated {
 			run, err = newAccountRun(req, saved)
@@ -78,16 +92,53 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		req.Provider = harness.ProviderClaude
 	}
 
-	cmd, containerName, err := p.buildCmdForAccount(ctx, req, p.args(req), emit, run)
+	target, binary, err := p.prepareCommand(ctx, req, emit, run)
 	if err != nil {
 		return err
 	}
-	err = harnessruntime.RunProcess(ctx, cmd, p.Parser(req), emit, harnessruntime.ProcessOptions{
-		Name:           "claude",
-		LogID:          req.ConversationID,
-		Provider:       harness.ProviderClaude,
-		ConversationID: req.ConversationID,
-	})
+	containerName := target.ContainerName()
+	if req.RequireAccountHome {
+		if err := harnessruntime.VerifyAccountSession(ctx, req.Provider, req.ResumeID, containerName, run.hostHome, run.containerHome); err != nil {
+			return err
+		}
+	}
+	args, cleanup, err := p.runArgs(ctx, target, req)
+	if err != nil {
+		return err
+	}
+	if cleanup != nil {
+		defer cleanup()
+	}
+	missingSession := false
+	missingCheckpoint := false
+	inputStarted := false
+	runEmit := func(event harness.Event) {
+		switch event.Type {
+		case harness.EventInputAccepted, harness.EventAssistantTextDelta, harness.EventToolStarted, harness.EventReasoningDelta:
+			inputStarted = true
+		}
+		if req.ResumeID != "" && event.Type == harness.EventRunFailed && isMissingSessionMessage(event.Message, req.ResumeID) {
+			missingSession = true
+		}
+		if event.Type == harness.EventRunFailed && isUnavailableCheckpointMessage(event.Message, req.NativeCheckpoint) {
+			missingCheckpoint = true
+		}
+		emit(event)
+	}
+	opts := harnessruntime.ProcessOptions{Name: "claude", LogID: req.ConversationID, Provider: req.Provider, ConversationID: req.ConversationID}
+	if req.ExportsContext() {
+		err = exportClaudeContext(ctx, target, binary, req, args, runEmit, opts)
+	} else {
+		cmd := target.Command(ctx, binary, args...)
+		cmd.Stdin = strings.NewReader(req.Prompt)
+		err = harnessruntime.RunProcess(ctx, cmd, p.Parser(req), runEmit, opts)
+	}
+	if !inputStarted && (missingCheckpoint || isUnavailableCheckpointMessage(harnessruntime.ErrorStderr(err), req.NativeCheckpoint)) {
+		return fmt.Errorf("%w: Claude cannot fork at the selected message", harness.ErrNativeCheckpointUnavailable)
+	}
+	if !inputStarted && req.ResumeID != "" && (missingSession || isMissingSessionMessage(harnessruntime.ErrorStderr(err), req.ResumeID)) {
+		return fmt.Errorf("%w: Claude cannot resume the selected session", harness.ErrSessionNotFound)
+	}
 	// An isolated account run refreshes only its private home. Pull that exact
 	// home back from a project container, then offer it to the matching vault
 	// record without changing another chat's credential files.
@@ -139,4 +190,22 @@ func (p *Provider) Run(ctx context.Context, req harness.RunRequest, emit func(ha
 		}
 	}
 	return err
+}
+
+// Keep recovery narrow: authentication/tool/model errors mentioning a missing
+// resource must not silently launch a new native session.
+func isMissingSessionMessage(message, sessionID string) bool {
+	return sessionID != "" && strings.Contains(message, "No conversation found with session ID: "+sessionID)
+}
+
+func isUnavailableCheckpointMessage(message, checkpoint string) bool {
+	if checkpoint == "" {
+		return false
+	}
+	if strings.Contains(message, "No message found with message.uuid of: "+checkpoint) {
+		return true
+	}
+	// Older CLIs reject an unsupported flag before launching the run. Never
+	// retry by dropping just the boundary: that would restore discarded turns.
+	return strings.Contains(message, "unknown option '--resume-session-at")
 }

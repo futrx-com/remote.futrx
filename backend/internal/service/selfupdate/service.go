@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
 
 var (
@@ -465,22 +466,7 @@ func parseReleaseTag(tag string) ([]int, bool) {
 }
 
 func compareVersions(a, b []int) int {
-	for i := 0; i < len(a) || i < len(b); i++ {
-		av, bv := 0, 0
-		if i < len(a) {
-			av = a[i]
-		}
-		if i < len(b) {
-			bv = b[i]
-		}
-		if av != bv {
-			if av > bv {
-				return 1
-			}
-			return -1
-		}
-	}
-	return 0
+	return version.Release(a).Compare(b)
 }
 
 // classifyUpdate is conservative for legacy or malformed versions. Only

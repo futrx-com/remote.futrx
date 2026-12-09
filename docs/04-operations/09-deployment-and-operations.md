@@ -295,6 +295,30 @@ requested tag/ref, defaulting to `origin/main` when none is supplied. The
 in-app updater supplies its selected release tag. Persistent application data
 and project workspaces live outside the tracked source tree.
 
+### Versioned workspace migrations
+
+The full infrastructure updater builds `backend/cmd/migrate` and supplies it
+to `upgrade-workspaces` as a per-project command with the selected release tag. After a project container is replaced and running,
+the command applies outstanding workspace scripts in numeric release order
+before restoring its applications. Busy projects and `--skip-workspaces`
+remain eligible on a later workspace upgrade. Dry runs execute no scripts.
+Patch-only deployments do not run the workspace phase.
+
+Add a release folder to
+[`backend/cmd/migrate/releases`](../../backend/cmd/migrate/releases).
+Use the numeric release as the directory name, a `meta.json` with a stable,
+unique `id`, and a `migrate.sh` that runs under `sh -eu` inside the project
+container. Keep released scripts and IDs immutable. Scripts must tolerate a
+retry after interruption. Successful executions have a host-owned receipt in
+`DATA_DIR/workspace-migrations/<project-id>/<id>.done`. A failed script stops
+that project's migration sequence and makes the upgrade command report failure.
+
+Projects created by a release build skip scripts at or before their creation
+release. Older projects have no recorded baseline and apply outstanding scripts
+through the target release. Untagged development checkouts skip versioned
+scripts by default. To exercise one on a QA checkout, pass
+`--target-version=X.Y.Z` to `infra/upgrade-workspaces.sh`.
+
 ### Frontend build after a deploy
 
 Nobody has to reload after an update. Every open page checks `/build.json`

@@ -26,6 +26,11 @@ const (
 	appServerThreadRequestID
 	appServerTurnRequestID
 	appServerInterruptRequestID
+	appServerCheckpointRequestID
+	appServerCompactRequestID
+	appServerArchiveRequestID
+	appServerInjectRequestID
+	appServerUnarchiveRequestID
 )
 
 type appServerRun struct {
@@ -38,6 +43,7 @@ type appServerRun struct {
 	eventParser        *appServerEventParser
 	subagents          *appServerSubagentTracker
 	requestHandler     *appServerRequestHandler
+	rollout            *exportRollout
 	threadID           string
 	turnID             string
 	cancelRequested    bool
@@ -73,6 +79,9 @@ func newAppServerRun(
 	providerLabel string,
 	emit func(harness.Event),
 ) *appServerRun {
+	if req.HistoryPrefix != "" && req.ResumeID != "" {
+		req.Fork = true
+	}
 	return &appServerRun{
 		ctx:                ctx,
 		req:                req,
@@ -84,6 +93,19 @@ func newAppServerRun(
 }
 
 func (run *appServerRun) execute() error {
+	if run.req.RestoreCompactedSession && (run.req.ResumeID == "" || run.req.Fork || run.req.ExportsContext() || run.req.HistoryPrefix != "" || run.req.NativeCheckpoint != "") {
+		return fmt.Errorf("expected a compacted receiver session to resume")
+	}
+	if run.req.ContextOperation == harness.CompactIncomingContext && run.req.HistoryPrefix == "" {
+		return fmt.Errorf("receiver compaction requires staged history")
+	}
+	importCompact := (run.req.ContextOperation == harness.CompactContext || run.req.ContextOperation == harness.CompactIncomingContext) && run.req.HistoryPrefix != "" && run.req.ResumeID == ""
+	if run.req.ExportsContext() && (run.rollout == nil || !importCompact && (!run.req.Fork || run.req.ResumeID == "") || run.req.Prompt != "") {
+		return fmt.Errorf("native compaction requires a retained source session and an isolated fork")
+	}
+	if run.req.NativeCheckpoint != "" && (!run.req.Fork || run.req.ResumeID == "") {
+		return fmt.Errorf("%w: native checkpoint requires a source session and fork", harness.ErrNativeCheckpointUnavailable)
+	}
 	if err := run.start(); err != nil {
 		return err
 	}
@@ -192,6 +214,10 @@ func (run *appServerRun) consumeOutput() {
 			}
 
 		case <-ctxDone:
+			if run.req.ExportsContext() {
+				run.protocolErr = run.ctx.Err()
+				return
+			}
 			ctxDone = nil
 			run.cancelRequested = true
 			if err := run.maybeInterrupt(); err != nil {
@@ -308,6 +334,16 @@ func (run *appServerRun) beginTerminal(event harness.Event) {
 	if run.terminal {
 		return
 	}
+	if run.req.ExportsContext() && (event.Type == harness.EventRunCompleted || run.req.ContextOperation == harness.CompactIncomingContext) {
+		if run.rollout.completion == nil {
+			run.protocolErr = run.archiveExportedFork(event)
+		}
+		return
+	}
+	run.endTurn(event)
+}
+
+func (run *appServerRun) endTurn(event harness.Event) {
 	run.terminal = true
 	run.runFailed = event.Type == harness.EventRunFailed
 	run.interrupted = event.Type == harness.EventRunInterrupted
@@ -403,10 +439,24 @@ func (run *appServerRun) maybeInterrupt() error {
 
 func (run *appServerRun) responseError(responseID appServerRequestID, message string) error {
 	message = strings.TrimSpace(message)
-	if responseID == appServerThreadRequestID && run.req.ResumeID != "" && isMissingThread(message) {
+	if (run.req.ContextOperation == harness.ReadContext || run.req.ContextOperation == harness.CompactContext) && responseID == appServerThreadRequestID {
+		if message != "thread not found" && !strings.HasPrefix(message, "no rollout found for thread") {
+			return fmt.Errorf("%s handoff fork: %s", run.providerLabel, message)
+		}
+		return fmt.Errorf("%w: %s", harness.ErrCompactionUnavailable, message)
+	}
+	if run.req.NativeCheckpoint != "" && (responseID == appServerThreadRequestID || responseID == appServerCheckpointRequestID) {
+		return fmt.Errorf("%w: %s app-server checkpoint request: %s", harness.ErrNativeCheckpointUnavailable, run.providerLabel, message)
+	}
+	if responseID == appServerThreadRequestID && !run.req.RestoreCompactedSession && run.req.ResumeID != "" && isMissingThread(message) {
 		return fmt.Errorf("%w: %s", harness.ErrSessionNotFound, message)
 	}
 	return fmt.Errorf("%s app-server request %d: %s", run.providerLabel, responseID, message)
+}
+
+func (run *appServerRun) requestThread() error {
+	request := buildAppServerThreadRequest(run.req)
+	return run.process.write(map[string]any{"method": request.Method, "id": appServerThreadRequestID, "params": request.Params})
 }
 
 func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSON json.RawMessage) {
@@ -416,12 +466,18 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 			run.protocolErr = err
 			return
 		}
-		request := buildAppServerThreadRequest(run.req)
-		run.protocolErr = run.process.write(map[string]any{
-			"method": request.Method,
-			"id":     appServerThreadRequestID,
-			"params": request.Params,
-		})
+		if run.req.RestoreCompactedSession {
+			run.protocolErr = run.process.write(map[string]any{"method": "thread/unarchive", "id": appServerUnarchiveRequestID, "params": map[string]string{"threadId": run.req.ResumeID}})
+			return
+		}
+		run.protocolErr = run.requestThread()
+	case appServerUnarchiveRequestID:
+		var restored struct{ Thread appServerThread }
+		if err := json.Unmarshal(resultJSON, &restored); err != nil || restored.Thread.ID != run.req.ResumeID {
+			run.protocolErr = fmt.Errorf("app-server did not restore the selected compacted session")
+			return
+		}
+		run.protocolErr = run.requestThread()
 
 	case appServerThreadRequestID:
 		var result appServerThreadResult
@@ -433,25 +489,43 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 			run.protocolErr = fmt.Errorf("%s app-server returned an incomplete thread", run.providerLabel)
 			return
 		}
+		if run.req.ResumeID != "" && !run.req.Fork && result.Thread.ID != run.req.ResumeID {
+			run.protocolErr = harness.ErrSessionNotFound
+			return
+		}
 		run.threadID = result.Thread.ID
+		if run.req.HistoryPrefix != "" && run.req.NativeCheckpoint == "" && run.threadID == run.req.ResumeID {
+			run.protocolErr = fmt.Errorf("history import requires an isolated receiver thread")
+			return
+		}
+		if run.req.ExportsContext() {
+			if run.threadID == run.req.ResumeID || (run.req.ContextOperation == harness.CompactContext && result.Thread.ModelProvider != compactModelProvider(run.req.Provider)) {
+				run.protocolErr = fmt.Errorf("native compaction fork did not select the local compaction provider")
+				return
+			}
+			run.rollout.path = result.Thread.Path
+		}
 		// The server resolves aliases such as "auto" to the concrete model.
 		// Carry that model into the completion usage persisted for rebuilds.
 		run.eventParser.req.Model = result.Model
-		if result.Thread.ID != run.req.ResumeID {
-			run.emit(harness.Event{
-				T:              time.Now().UnixMilli(),
-				Type:           harness.EventSessionUpdated,
-				Provider:       run.req.Provider,
-				ConversationID: run.req.ConversationID,
-				SessionID:      result.Thread.ID,
-				Model:          result.Model,
-			})
+		if run.req.NativeCheckpoint != "" {
+			run.protocolErr = run.verifyForkCheckpoint()
+			return
 		}
-		run.protocolErr = run.process.write(map[string]any{
-			"method": "turn/start",
-			"id":     appServerTurnRequestID,
-			"params": buildAppServerTurnParams(run.req, result.Thread.ID, result.Model),
-		})
+		run.protocolErr = run.startThreadTurn()
+
+	case appServerArchiveRequestID:
+		if run.rollout != nil && run.rollout.completion != nil {
+			if run.rollout.exportErr != nil {
+				run.protocolErr = run.rollout.exportErr
+				return
+			}
+			run.endTurn(*run.rollout.completion)
+		}
+	case appServerCheckpointRequestID:
+		run.protocolErr = run.handleForkCheckpoint(resultJSON)
+	case appServerInjectRequestID:
+		run.protocolErr = run.startAfterImport()
 
 	case appServerTurnRequestID:
 		var result struct {
@@ -466,6 +540,13 @@ func (run *appServerRun) handleResponse(responseID appServerRequestID, resultJSO
 			return
 		}
 		run.turnID = result.Turn.ID
+		if run.req.TrackInputAcceptance {
+			run.emit(harness.Event{
+				Type: harness.EventInputAccepted, Provider: run.req.Provider,
+				SessionID: run.threadID, Status: "codex_turn_start_acknowledged",
+				Native: &harness.NativeEnvelope{SchemaVersion: harness.NativeEnvelopeSchemaVersion, Method: "turn/start", ThreadID: run.threadID, TurnID: run.turnID, Payload: resultJSON},
+			})
+		}
 		if run.cancelRequested {
 			run.protocolErr = run.maybeInterrupt()
 		}

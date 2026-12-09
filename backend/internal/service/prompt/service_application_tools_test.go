@@ -10,10 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filechat"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 type applicationPromptProvider struct {
@@ -23,6 +24,10 @@ type applicationPromptProvider struct {
 	release  <-chan struct{}
 	once     sync.Once
 	output   []string
+}
+
+func (*applicationPromptProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+	return harness.PromptWithHistory(history, prompt)
 }
 
 func (p *applicationPromptProvider) ID() harness.ProviderID { return harness.ProviderCodex }
@@ -96,10 +101,11 @@ func (i *recordingApplicationIssuer) request(t *testing.T, index int) Applicatio
 
 func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(ctx, servicechat.Meta{
 		ID:        "aabbcc11",
 		Title:     "watch deploy",
@@ -109,7 +115,7 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 		ProjectID: "project-1",
 		SelectedSkills: []servicechat.SkillRef{{
 			Name:     "Scheduled Tasks",
-			Command:  "example-app",
+			Command:  "scheduled-tasks",
 			Provider: servicechat.ProviderCodex,
 		}},
 	})
@@ -124,7 +130,7 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 	}
 	var revoked atomic.Bool
 	issuer := &recordingApplicationIssuer{access: ApplicationToolAccess{
-		Env: map[string]string{"REMOTE_APPLICATION_API": "https://remote.test/agent-api/schedules", "REMOTE_APPLICATION_GRANT": "manage-token"}, Skills: []servicechat.SkillRef{{Name: "Example App", Command: "example-app", Source: "remote"}},
+		Env: map[string]string{"REMOTE_APPLICATION_API": "https://remote.test/agent-api/schedules", "REMOTE_APPLICATION_GRANT": "manage-token"},
 		Revoke: func() {
 			revoked.Store(true)
 		},
@@ -172,23 +178,24 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 		t.Fatalf("run account = %q, want work-account", request.AccountID)
 	}
 	if len(request.RuntimeEnv) == 0 {
-		t.Fatal("scheduled-tasks skill did not enable schedule tools")
+		t.Fatal("scheduled tasks runtime access was not issued")
 	}
 	if request.RuntimeEnv["REMOTE_APPLICATION_API"] != issuer.access.Env["REMOTE_APPLICATION_API"] ||
 		request.RuntimeEnv["REMOTE_APPLICATION_GRANT"] != issuer.access.Env["REMOTE_APPLICATION_GRANT"] {
 		t.Fatalf("runtime env = %#v", request.RuntimeEnv)
 	}
-	if !strings.Contains(request.Prompt, "$"+"example-app") {
+	if !strings.Contains(request.Prompt, "$scheduled-tasks") {
 		t.Fatalf("provider prompt missing selected skill trigger: %q", request.Prompt)
 	}
 }
 
 func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(ctx, servicechat.Meta{
 		ID:        "aabbcc22",
 		Title:     "scheduled run",
@@ -206,7 +213,7 @@ func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 		t.Fatal(err)
 	}
 	issuer := &recordingApplicationIssuer{access: ApplicationToolAccess{
-		Env: map[string]string{"REMOTE_APPLICATION_API": "https://remote.test/agent-api/schedules", "REMOTE_APPLICATION_GRANT": "complete-only-token"}, Skills: []servicechat.SkillRef{{Name: "Example App", Command: "example-app", Source: "remote"}},
+		Env: map[string]string{"REMOTE_APPLICATION_API": "https://remote.test/agent-api/schedules", "REMOTE_APPLICATION_GRANT": "complete-only-token"},
 	}}
 	service := New(
 		store,
@@ -220,9 +227,10 @@ func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 
 	const scheduledTaskID = "task-123"
 	const scheduledRunID = "run-456"
+	const scheduledPrompt = `[Scheduled task "watch deploy", fire 3/12] Continue the standing task.`
 	handle, err := service.Start(StartInput{
 		ChatID:                meta.ID,
-		Prompt:                `[Scheduled task "watch deploy", fire 3/12] Continue the standing task.`,
+		Prompt:                scheduledPrompt,
 		Actor:                 Actor{Email: "owner@example.com"},
 		ApplicationInstanceID: scheduledTaskID,
 		ApplicationRequestID:  scheduledRunID,
@@ -248,17 +256,18 @@ func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 	if request.RuntimeEnv["REMOTE_APPLICATION_GRANT"] != "complete-only-token" {
 		t.Fatalf("runtime grant = %q", request.RuntimeEnv["REMOTE_APPLICATION_GRANT"])
 	}
-	if !strings.Contains(request.Prompt, "$"+"example-app") {
-		t.Fatalf("scheduled run prompt missing required skill trigger: %q", request.Prompt)
+	if request.Prompt != scheduledPrompt {
+		t.Fatalf("scheduled run prompt = %q, want %q", request.Prompt, scheduledPrompt)
 	}
 }
 
 func TestStartReturnsBusyWhilePriorRunIsActive(t *testing.T) {
 	ctx := context.Background()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(ctx, servicechat.Meta{
 		ID:       "aabbcc33",
 		Title:    "busy",
@@ -302,10 +311,11 @@ func TestStartReturnsBusyWhilePriorRunIsActive(t *testing.T) {
 
 func TestStartCancelsRunWithParentContext(t *testing.T) {
 	t.Parallel()
-	store, err := filechat.New(t.TempDir())
+	store, err := sqlitechat.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = store.Close() })
 	meta, err := store.Create(context.Background(), servicechat.Meta{
 		ID:       "aabbcc44",
 		Title:    "scheduled cancellation",
@@ -372,14 +382,16 @@ func (i installedScheduleIssuer) IssueApplicationTools(ctx context.Context, requ
 	}
 	return i.recordingApplicationIssuer.IssueApplicationTools(ctx, request)
 }
-func TestInstalledSchedulerInjectsAccessWithoutSelectedSkill(t *testing.T) {
+
+func TestInstalledSchedulerGrantsAccessWithoutAddingSkills(t *testing.T) {
 	for _, installed := range []bool{true, false} {
 		t.Run(fmt.Sprintf("installed=%t", installed), func(t *testing.T) {
 			ctx := context.Background()
-			store, err := filechat.New(t.TempDir())
+			store, err := sqlitechat.New(t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
+			t.Cleanup(func() { _ = store.Close() })
 			meta, err := store.Create(ctx, servicechat.Meta{ID: "aabbcc66", Provider: servicechat.ProviderCodex, ProjectID: "project"})
 			if err != nil {
 				t.Fatal(err)
@@ -389,9 +401,10 @@ func TestInstalledSchedulerInjectsAccessWithoutSelectedSkill(t *testing.T) {
 			if err := registry.Register(provider); err != nil {
 				t.Fatal(err)
 			}
-			issuer := installedScheduleIssuer{recordingApplicationIssuer: &recordingApplicationIssuer{access: ApplicationToolAccess{Env: map[string]string{"REMOTE_APPLICATION_API": "https://remote.test/agent-api/applications", "REMOTE_APPLICATION_GRANT": "grant"}, Skills: []servicechat.SkillRef{{Name: "Example App", Command: "example-app", Source: "remote"}}}}, available: installed}
+			issuer := installedScheduleIssuer{recordingApplicationIssuer: &recordingApplicationIssuer{access: ApplicationToolAccess{Env: map[string]string{"REMOTE_APPLICATION_API": "https://remote.test/agent-api/applications", "REMOTE_APPLICATION_GRANT": "grant"}}}, available: installed}
 			service := New(store, nil, nil, runhub.New(store), registry, WithApplicationToolIssuer(issuer), WithHarnessPolicy(codexTestHarnessPolicy()))
-			handle, err := service.Start(StartInput{ChatID: meta.ID, Prompt: "notify me daily at 15:00 UTC", Actor: Actor{Email: "owner@example.com"}}, nil)
+			const message = "hello"
+			handle, err := service.Start(StartInput{ChatID: meta.ID, Prompt: message, Actor: Actor{Email: "owner@example.com"}}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -402,11 +415,11 @@ func TestInstalledSchedulerInjectsAccessWithoutSelectedSkill(t *testing.T) {
 			if (len(request.RuntimeEnv) > 0) != installed {
 				t.Fatalf("tools enabled=%t", len(request.RuntimeEnv) > 0)
 			}
-			if installed && (request.RuntimeEnv["REMOTE_APPLICATION_API"] == "" || request.RuntimeEnv["REMOTE_APPLICATION_GRANT"] == "" || !strings.Contains(request.Prompt, "$example-app")) {
-				t.Fatal("installed app missing runtime access or skill")
+			if installed && (request.RuntimeEnv["REMOTE_APPLICATION_API"] == "" || request.RuntimeEnv["REMOTE_APPLICATION_GRANT"] == "") {
+				t.Fatal("installed app missing runtime access")
 			}
-			if !installed && len(request.RuntimeEnv) != 0 {
-				t.Fatal("uninstalled app received runtime grant")
+			if request.Prompt != message {
+				t.Fatalf("prompt = %q, want %q", request.Prompt, message)
 			}
 		})
 	}

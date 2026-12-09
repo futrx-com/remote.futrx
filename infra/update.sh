@@ -137,6 +137,7 @@ fi
 
 # Keep install.sh's checkout step (steps/00-checkout.sh) on the same ref this
 # updater just checked out instead of resolving the latest release again.
+# The workspace upgrader uses this same ref to select versioned migrations.
 export FUTRX_CHECKOUT_REF="$TARGET_REF"
 }
 

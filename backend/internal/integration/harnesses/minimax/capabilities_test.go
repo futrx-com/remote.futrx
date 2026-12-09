@@ -78,6 +78,10 @@ type miniMaxTestModels struct {
 	err    error
 }
 
-func (s miniMaxTestModels) Models(context.Context, string) ([]string, error) {
-	return append([]string(nil), s.models...), s.err
+func (s miniMaxTestModels) Models(context.Context, string) ([]catalogModel, error) {
+	items := make([]catalogModel, len(s.models))
+	for i, id := range s.models {
+		items[i] = catalogModel{ID: id}
+	}
+	return items, s.err
 }

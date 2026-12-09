@@ -105,8 +105,9 @@ func TestBuildCmdUsesAntigravityProjectPreparationPolicy(t *testing.T) {
 	}
 	provider := runtime.Lookup(harness.ProviderAntigravity).(*Provider)
 	request := harness.RunRequest{
-		ProjectID: string(project.ID),
-		Prompt:    "test",
+		ProjectID:    string(project.ID),
+		Instructions: harness.ProjectInstructions{Platform: "Remote defaults", Workspace: "user rules"},
+		Prompt:       "test",
 		RuntimeEnv: map[string]string{
 			"REMOTE_APPLICATION_API": "https://remote.test/agent-api/applications",
 		},
@@ -127,13 +128,24 @@ func TestBuildCmdUsesAntigravityProjectPreparationPolicy(t *testing.T) {
 	if !slices.Equal(subtypes, []string{"container_starting", "container_preparing"}) {
 		t.Fatalf("preparation events = %v", subtypes)
 	}
-	if calls.start != 1 || calls.cli != 1 || calls.instructions != 1 ||
+	if calls.start != 1 || calls.cli != 1 ||
 		calls.skillLinks != 1 || calls.lifecycle != 1 {
 		t.Fatalf("required preparation calls = %#v", calls)
 	}
 	if calls.credentials != 0 {
 		t.Fatalf("unsupported preparation calls = %#v", calls)
 	}
+	if len(calls.assets) != 1 {
+		t.Fatalf("published assets = %v", calls.assets)
+	}
+	rule := calls.assets[0]
+	if err := rule.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if rule.Path != "/root/.gemini/config/rules/remote-project.md" || string(rule.Content) != "---\ntrigger: always_on\n---\n\nRemote defaults\n" {
+		t.Fatalf("invalid global rule: %#v", rule)
+	}
+	requireAntigravityArgPair(t, command.Args, "--cwd", "/workspace")
 	requireAntigravityArgPair(t, command.Args, "--env", "HOME=/root")
 	requireAntigravityArgPair(t, command.Args, "--env", "SAFE_SECRET=safe")
 	requireAntigravityArgPair(t, command.Args, "--env", "REMOTE_APPLICATION_API=https://remote.test/agent-api/applications")
@@ -146,12 +158,12 @@ func TestBuildCmdUsesAntigravityProjectPreparationPolicy(t *testing.T) {
 }
 
 type antigravityPreparationCalls struct {
-	start        int
-	cli          int
-	credentials  int
-	instructions int
-	skillLinks   int
-	lifecycle    int
+	assets      []provisioning.RuntimeAsset
+	start       int
+	cli         int
+	credentials int
+	skillLinks  int
+	lifecycle   int
 }
 
 type antigravityTestProjects struct {
@@ -193,19 +205,15 @@ func (f antigravityTestCredentials) SyncFromContainer(context.Context, string, p
 
 type antigravityTestWorkspace struct{ calls *antigravityPreparationCalls }
 
-func (f antigravityTestWorkspace) EnsureHarnessInstructions(context.Context, string) error {
-	f.calls.instructions++
-	return nil
-}
-
 func (f antigravityTestWorkspace) EnsureSkillLinks(context.Context, string) error {
 	f.calls.skillLinks++
 	return errors.New("stale skill link")
 }
 
-type antigravityTestRuntimeAssets struct{}
+type antigravityTestRuntimeAssets struct{ calls *antigravityPreparationCalls }
 
-func (antigravityTestRuntimeAssets) Ensure(context.Context, string, []provisioning.RuntimeAsset) error {
+func (r antigravityTestRuntimeAssets) Ensure(_ context.Context, _ string, assets []provisioning.RuntimeAsset) error {
+	r.calls.assets = assets
 	return nil
 }
 
@@ -221,7 +229,7 @@ func antigravityContainerDependencies(calls *antigravityPreparationCalls) provis
 		CLI:           antigravityTestCLI{calls},
 		Credentials:   antigravityTestCredentials{calls},
 		Workspace:     antigravityTestWorkspace{calls},
-		RuntimeAssets: antigravityTestRuntimeAssets{},
+		RuntimeAssets: antigravityTestRuntimeAssets{calls},
 		Lifecycle:     antigravityTestLifecycle{calls},
 	}
 }
@@ -262,6 +270,15 @@ func TestInstallScriptPinsVersionedRelease(t *testing.T) {
 	}
 	if strings.Contains(script, "/manifests/") {
 		t.Fatal("install script must not consult the moving latest manifest")
+	}
+}
+
+func TestIsSignInError(t *testing.T) {
+	if !isSignInError("Authentication required. Please visit the URL to log in:") {
+		t.Fatal("missed Antigravity's headless login message")
+	}
+	if isSignInError("Command rejected by the enterprise policy") {
+		t.Fatal("policy rejection should retain the original error")
 	}
 }
 

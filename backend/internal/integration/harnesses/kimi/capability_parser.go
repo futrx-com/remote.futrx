@@ -12,7 +12,7 @@ import (
 
 type rawObject map[string]json.RawMessage
 
-func parseProviderCatalog(raw []byte, help, defaults string) (harness.Capabilities, error) {
+func parseProviderCatalog(raw []byte, defaults string) (harness.Capabilities, error) {
 	models, err := parseProviderModels(raw, parseDefaultModel(defaults))
 	if err != nil {
 		return harness.Capabilities{}, err
@@ -22,7 +22,7 @@ func parseProviderCatalog(raw []byte, help, defaults string) (harness.Capabiliti
 		Label:       "Kimi",
 		Source:      harness.CapabilitySourceLive,
 		Models:      harness.WithAutoModel(models, "Kimi default"),
-		Modes:       harness.ProviderModes(strings.Contains(help, "--plan")),
+		Modes:       harness.ProviderModes(false), // Kimi rejects --plan in print mode.
 		DefaultMode: harness.RunModeDefault,
 	}, nil
 }
@@ -148,6 +148,7 @@ func parseModel(
 		defaultEffort = ""
 	}
 	return harness.ModelCapability{
+		ContextWindowTokens:    kimiContextWindow(overrides, object),
 		ID:                     alias,
 		Label:                  displayName,
 		Description:            description,
@@ -237,4 +238,16 @@ func capabilityLabel(value string) string {
 		return value
 	}
 	return strings.Join(parts, " ")
+}
+
+func kimiContextWindow(sources ...rawObject) int {
+	for _, obj := range sources {
+		for _, key := range []string{"max_context_size", "maxContextSize", "max_context_tokens", "context_length", "context_window", "contextWindow"} {
+			var n int
+			if json.Unmarshal(obj[key], &n) == nil && n > 0 {
+				return n
+			}
+		}
+	}
+	return 0
 }

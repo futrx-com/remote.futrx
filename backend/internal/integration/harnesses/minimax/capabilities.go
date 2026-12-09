@@ -21,20 +21,28 @@ func (p *Provider) Capabilities(ctx context.Context, _ harness.CapabilityRequest
 		caps.Warning = "Add a MiniMax Token Plan subscription key to discover models"
 		return caps, ErrMiniMaxAPIKeyMissing
 	}
-	modelIDs, err := p.models.Models(ctx, key)
+	discovered, err := p.models.Models(ctx, key)
 	if err != nil {
 		caps := fallbackCapabilities()
 		caps.Warning = "MiniMax models could not be read from the provider"
 		return caps, fmt.Errorf("minimax capability discovery: %w", err)
 	}
 
-	models := make([]harness.ModelCapability, 0, len(modelIDs))
-	for index, id := range modelIDs {
+	models := make([]harness.ModelCapability, 0, len(discovered))
+	for index, item := range discovered {
+		id := item.ID
+		window := item.ContextWindow
+		if window <= 0 {
+			window = item.ContextLength
+		}
+		// The app-server can impose a smaller window than the upstream model.
+		window = min(window, miniMaxModelContextWindow(id))
 		reasoning, defaultReasoning := miniMaxReasoningCapabilities(id)
 		models = append(models, harness.ModelCapability{
 			ID:                     id,
 			Label:                  id,
 			Description:            configconstants.MiniMaxLabel,
+			ContextWindowTokens:    window,
 			ProviderDefault:        index == 0,
 			ReasoningEfforts:       reasoning,
 			DefaultReasoningEffort: string(defaultReasoning),

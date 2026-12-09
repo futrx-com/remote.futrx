@@ -16,12 +16,12 @@ import (
 
 var (
 	ErrProjectRequired           = errors.New("MiniMax is available in project chats")
-	ErrMiniMaxAPIKeyMissing      = errors.New("MiniMax Token Plan subscription key is not configured; add it in Settings → Agent authentication")
+	ErrMiniMaxAPIKeyMissing      = errors.New("MiniMax Token Plan subscription key is not configured; add it in Settings → Harnesses")
 	ErrMiniMaxRuntimeUnavailable = errors.New("MiniMax runtime model catalog cannot be provisioned")
 )
 
 func (p *Provider) args(req harness.RunRequest) []string {
-	return codexharness.AppServerArgs(miniMaxConfigArgs(req.Model))
+	return codexharness.AppServerArgs(miniMaxConfigArgs(req.Model), req)
 }
 
 func miniMaxConfigArgs(model string) []string {
@@ -45,29 +45,29 @@ func (p *Provider) buildCmd(
 	apiKey string,
 	modelCatalog []byte,
 	emit func(harness.Event),
-) (*exec.Cmd, error) {
+) (*exec.Cmd, string, error) {
 	if req.ProjectID == "" || p.projectPreparer == nil {
-		return nil, ErrProjectRequired
+		return nil, "", ErrProjectRequired
 	}
 	if apiKey == "" {
-		return nil, ErrMiniMaxAPIKeyMissing
+		return nil, "", ErrMiniMaxAPIKeyMissing
 	}
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
 		ProjectID:      harness.ProjectID(req.ProjectID),
 		ConversationID: req.ConversationID,
 	}, emit)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if p.runtimeAssets == nil {
-		return nil, ErrMiniMaxRuntimeUnavailable
+		return nil, "", ErrMiniMaxRuntimeUnavailable
 	}
 	if err := p.runtimeAssets.Ensure(
 		ctx,
 		project.ContainerName,
 		[]provisioning.RuntimeAsset{miniMaxRuntimeCatalogAsset(modelCatalog)},
 	); err != nil {
-		return nil, fmt.Errorf("publish MiniMax model catalog: %w", err)
+		return nil, "", fmt.Errorf("publish MiniMax model catalog: %w", err)
 	}
 	runtimeEnvironment := make(map[string]string, len(req.RuntimeEnv)+1)
 	for key, value := range req.RuntimeEnv {
@@ -86,7 +86,7 @@ func (p *Provider) buildCmd(
 		RuntimeEnvironment: runtimeEnvironment,
 		Binary:             p.binary,
 		Arguments:          args,
-	}), nil
+	}), project.ContainerName, nil
 }
 
 func miniMaxModelContextWindow(model string) int {

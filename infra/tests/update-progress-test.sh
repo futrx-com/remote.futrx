@@ -49,4 +49,16 @@ UPGRADE
 grep -Fq '"setupFailures":["needs-repair"]' "$FUTRX_UPDATE_PROGRESS_PATH"
 grep -Fq 'update complete' "$TEST_DIR/update.log"
 
+# --skip-workspaces must leave pending release migrations for a future run.
+(
+    . "$UPDATE_SCRIPT"
+    SCRIPT_INFRA_DIR="$TESTS_DIR/.."
+    INFRA_DIR="$TEST_DIR/infra"
+    HOSTNAME="test.invalid"
+    remote_parse_update_arguments --skip-workspaces
+    printf 'exit 1\n' > "$INFRA_DIR/upgrade-workspaces.sh"
+    remote_converge_update > "$TEST_DIR/skip.log"
+)
+grep -Fq '"phase":"finishing"' "$FUTRX_UPDATE_PROGRESS_PATH"
+
 echo "update progress writer tests passed"

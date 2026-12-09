@@ -3,6 +3,7 @@ package chat
 import "context"
 
 type Repository interface {
+	StreamEventAppender
 	List(ctx context.Context) ([]Meta, error)
 	Create(ctx context.Context, meta Meta) (Meta, error)
 	Get(ctx context.Context, id ID) (Meta, error)
@@ -14,6 +15,12 @@ type Repository interface {
 	ReadEventsAfter(ctx context.Context, id ID, afterSeq int64) ([]Event, error)
 	AppendEvent(ctx context.Context, id ID, ev Event) (Event, error)
 	TruncateEventsBefore(ctx context.Context, id ID, beforeT int64) ([]Event, error)
+}
+
+// AppendStreamEvents commits a batch of text or reasoning deltas atomically
+// and fills their sequence numbers in place. Callers publish only on success.
+type StreamEventAppender interface {
+	AppendStreamEvents(context.Context, ID, []Event) error
 }
 
 // TranscriptEventSource exposes storage-order events without making the
@@ -34,9 +41,9 @@ type TranscriptEventWindowSource interface {
 	) (TranscriptEventWindow, error)
 }
 
-// TranscriptProjectionSource serves the durable, compact read model directly.
-// The canonical JSONL stream remains the source of truth and fallback.
-type TranscriptProjectionSource interface {
+// TranscriptReader reads bounded display pages and large content fields from
+// saved events. Implementations may use indexed event grouping to select items.
+type TranscriptReader interface {
 	ReadTranscriptPage(ctx context.Context, id ID, query TranscriptPageQuery) (TranscriptPage, error)
 	ReadTranscriptContent(
 		ctx context.Context,

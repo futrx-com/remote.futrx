@@ -104,6 +104,48 @@ mapfile -t update_state < "$TEST_DIR/update-selected-state"
 [ "${update_state[2]}" = "0.21.1" ] ||
     fail "no-ref infrastructure update lost its selected release during re-exec"
 
+# Exercise the actual upgrade-workspaces -> Go argument boundary, using the
+# same checkout and ref exported by update.sh without running LXD.
+(
+    . "$TESTS_DIR/../upgrade-workspaces.sh"
+    remote_load_configuration
+    INFRA_DIR="$SELECTED_INSTALL/infra"
+    mkdir -p "$INFRA_DIR" "$SELECTED_INSTALL/backend"
+    begin_maintenance() { :; }
+    end_maintenance() { :; }
+    go() { printf '%s\n' "$@" > "$TEST_DIR/upgrade-go-args"; }
+    assert_migration_target() {
+        local expected="$1"
+        shift
+        remote_parse_workspace_arguments --no-rebake "$@"
+        remote_select_migration_target
+        remote_migrate_containers
+        if [ -n "$expected" ]; then
+            grep -Eq '^/.*/migrate$' "$TEST_DIR/upgrade-go-args" || fail "missing migration command"
+            grep -Fxq -- "--target-version=$expected" "$TEST_DIR/upgrade-go-args" ||
+                fail "expected Go workspace migration target $expected"
+        elif grep -q -- '--target-version' "$TEST_DIR/upgrade-go-args"; then
+            fail "untagged checkout forwarded an implicit migration version"
+        fi
+    }
+
+    export FUTRX_CHECKOUT_REF=0.21.0
+    assert_migration_target 0.21.0
+    if (remote_parse_workspace_arguments --target-version=0.22.0 && remote_select_migration_target); then
+        fail "allowed an override for a tagged release"
+    fi
+    unset FUTRX_CHECKOUT_REF
+    assert_migration_target 0.21.1
+
+    git -C "$SELECTED_INSTALL" reset --quiet --hard origin/main
+    export FUTRX_CHECKOUT_REF=main
+    assert_migration_target ""
+    assert_migration_target 0.22.0 --target-version=v0.22.0
+    if remote_parse_workspace_arguments --target-version=next; then
+        fail "allowed a non-numeric migration target"
+    fi
+) > "$TEST_DIR/workspace-versions.log"
+
 # A retracted release must not remain eligible merely because an installed
 # checkout fetched it previously. Production selection follows the current
 # remote tag set.

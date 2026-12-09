@@ -17,6 +17,12 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 			ServiceName:    "remote-futrx",
 		},
 	}
+	if req.ExportsContext() {
+		if req.ContextOperation == harness.CompactContext {
+			request.Params.ModelProvider = compactModelProvider(req.Provider)
+		}
+		request.Params.DeferGoalContinuation = true
+	}
 	if cwd := strings.TrimSpace(req.Cwd); cwd != "" {
 		request.Params.Cwd = cwd
 	}
@@ -26,16 +32,28 @@ func buildAppServerThreadRequest(req harness.RunRequest) appServerThreadRequest 
 	if tier := serviceTierArg(req.Preferences.ServiceTier); tier != "" {
 		request.Params.ServiceTier = tier
 	}
+	// Sent on start, resume and fork alike. A resumed or forked thread may
+	// still see its stored instructions on the first turn after a cold resume
+	// (openai/codex#19045); new threads are not affected.
+	request.Params.DeveloperInstructions = req.Instructions.Text()
 	if req.ResumeID == "" {
 		return request
 	}
 	request.Params.ServiceName = ""
 	request.Params.ThreadID = req.ResumeID
+	// Only the thread metadata is used here. Returning a long chat's turn
+	// history can otherwise make the resume or fork response many MiB.
+	request.Params.ExcludeTurns = true
 	if req.Fork {
 		request.Method = "thread/fork"
+		if req.NativeCheckpoint != "" || req.HistoryPrefix != "" {
+			request.Params.LastTurnID = req.NativeCheckpoint
+			request.Params.DeferGoalContinuation = true
+		}
 		return request
 	}
 	request.Method = "thread/resume"
+	request.Params.DeferGoalContinuation = req.RestoreCompactedSession
 	return request
 }
 
