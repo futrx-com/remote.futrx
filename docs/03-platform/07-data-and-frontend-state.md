@@ -2,8 +2,8 @@
 
 The application does not use an external database service. Conversations use
 an authoritative embedded SQLite database, including metadata, ordered events,
-branches, native session bookmarks, indexed event grouping and a rebuildable
-full-text search index. Other platform metadata remains in JSON files.
+branches, native session bookmarks and indexed event grouping. Message search
+reads the retained events directly. Other platform metadata remains in JSON files.
 Project source files and native
 harness state live in separate persistent host trees.
 

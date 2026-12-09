@@ -91,3 +91,16 @@ func TestSearchTranscriptReturnsPlainHighlightedSnippet(t *testing.T) {
 		t.Fatalf("got %q %+v, want %q %+v", hits[0].Text, hits[0].Highlights, want.Text, want.Highlights)
 	}
 }
+
+func TestSearchPreservesOriginalUnicodeHighlightOffsets(t *testing.T) {
+	s := testStore(t)
+	makeChat(t, s, "aaaa")
+	appendEvents(t, s, "aaaa", chat.Event{Type: "user", Text: "🙂 Café—RÉSUMÉ. Outside."})
+	hits, err := s.SearchTranscript(testContext, "aaaa", "cafe res", 10)
+	if err != nil || len(hits) != 1 {
+		t.Fatalf("accented phrase: %+v %v", hits, err)
+	}
+	if want := []chat.TextSpan{{Start: 3, End: 16}}; !reflect.DeepEqual(hits[0].Highlights, want) {
+		t.Fatalf("highlight offsets for %q: got %v, want %v", hits[0].Text, hits[0].Highlights, want)
+	}
+}

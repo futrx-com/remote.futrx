@@ -258,7 +258,6 @@ A chat with **no project** ("loose chat") runs the CLI directly on the host inst
 | Public preview links | `DATA_DIR/projectshares/<id>.json` | JSON | SHA-256 token digests only, mode 0600 |
 | Conversations | `DATA_DIR/conversations.sqlite` | SQLite | authoritative metadata, events, branches and current native-session state; WAL transactions |
 | Agent quota snapshots | `DATA_DIR/agent-quota.json` | JSON | latest provider-reported plan windows per provider account, mode 0600 |
-| Conversation search index | `transcript_search` in `DATA_DIR/conversations.sqlite` | SQLite/FTS5 | rebuildable cache derived from saved events when search is requested |
 | Legacy chat backup | `DATA_DIR/chats/<id>/` after migration | JSON/JSONL | inactive pre-cutover backup; never receives new writes |
 | Application agent receipts | `DATA_DIR/application-turns/<instance-hash>/<request-hash>.json` | JSON | accepted input, turn identity and execution results |
 | Application workflow state | each backend instance's `DataDir` | application-owned | Scheduled Tasks stores definitions, deadlines and claims in `tasks.json` |
@@ -276,8 +275,7 @@ A chat with **no project** ("loose chat") runs the CLI directly on the host inst
 Conversations use transactional SQLite with WAL, full synchronous durability,
 foreign keys and an exclusive store lease. Event payloads, indexed grouping
 fields, branch counters and relevant metadata commit together. Transcript
-pages are assembled from those events on demand. The search index catches up
-separately when requested, so an indexing failure does not reject a message.
+pages and message searches read the retained events directly.
 Other JSON stores continue using temp-file + rename and do not share a
 cross-store transaction. Application agent receipts and Scheduled Tasks
 snapshots fsync both file and directory. The design still

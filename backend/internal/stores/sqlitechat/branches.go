@@ -24,8 +24,8 @@ func (s *Store) ForkChat(ctx context.Context, source servicechat.ID, target serv
 	}
 	target.ClearSessionIDs()
 	target.ForkPending = false
-	s.lockChatCreation()
-	defer s.unlockChatCreation()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return target, err
@@ -179,10 +179,6 @@ func pruneChatBranches(ctx context.Context, tx *sql.Tx, id servicechat.ID) error
 			continue
 		}
 		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM transcript_search WHERE transcript_search MATCH ? AND branch_id=?`,
-			"branch_id : "+ftsPhrase(branch), branch); err != nil {
 			return err
 		}
 		if parent.Valid {

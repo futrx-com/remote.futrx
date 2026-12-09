@@ -9,32 +9,60 @@ import (
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
-func TestMissingSearchCacheRebuildsAfterRestart(t *testing.T) {
+func TestUpgradeRemovesSearchStorageAndPreservesHistory(t *testing.T) {
 	root := t.TempDir()
 	s, err := New(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { s.Close() })
+	defer s.Close()
+	assertNoSearchTables := func(s *Store) {
+		t.Helper()
+		var count int
+		if err := s.db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name='transcript_search' OR name GLOB 'transcript_search_*'").Scan(&count); err != nil || count != 0 {
+			t.Fatalf("found %d search tables or shadow tables: %v", count, err)
+		}
+	}
+	assertNoSearchTables(s)
 	makeChat(t, s, "aaaa")
 	appendEvents(t, s, "aaaa", chat.Event{Type: "user", Text: "recoverableword"})
-	if _, err = s.SearchTranscript(testContext, "aaaa", "recoverableword", 10); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = s.db.Exec("DROP TABLE transcript_search"); err != nil {
+	if _, err = s.db.Exec(`CREATE VIRTUAL TABLE transcript_search USING fts5(text);
+ INSERT INTO transcript_search VALUES('stale cache');
+ UPDATE branches SET search_seq=1, search_pending_json='{"parts":[{"text":"stale cache"}]}'`); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.Close(); err != nil {
 		t.Fatal(err)
 	}
+	for i := 0; i < 2; i++ {
+		if _, err := UpgradeSchema(testContext, root); err != nil {
+			t.Fatal(err)
+		}
+	}
 	s, err = New(root)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer s.Close()
 	hits, err := s.SearchTranscript(testContext, "aaaa", "recoverableword", 10)
 	if err != nil || len(hits) != 1 {
-		t.Fatalf("cache was not rebuilt from saved history: %d hits, %v", len(hits), err)
+		t.Fatalf("saved history after migration: %+v %v", hits, err)
 	}
+	assertNoSearchTables(s)
+	var pending string
+	var cursor int64
+	if err := s.db.QueryRow("SELECT search_seq, search_pending_json FROM branches").Scan(&cursor, &pending); err != nil || cursor != 0 || pending != "{}" {
+		t.Fatalf("retained search state: %d %q %v", cursor, pending, err)
+	}
+}
+
+func TestMissingEventsTableStillFailsStartup(t *testing.T) {
+	root := t.TempDir()
+	s, err := New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
 	if _, err = s.db.Exec("DROP TABLE events"); err != nil {
 		t.Fatal(err)
 	}
