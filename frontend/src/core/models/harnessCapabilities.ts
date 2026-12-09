@@ -51,7 +51,6 @@ export interface AgentProviderCapabilities {
   features?: {
     sessions: { resume: boolean; fork: boolean };
     skills: "none" | "slash-command" | "dollar-mention" | "instructions";
-    browserTools: boolean;
     applicationTools: boolean;
     executionPolicies: boolean;
     streamingPresentation?: "blocks" | "tokens";

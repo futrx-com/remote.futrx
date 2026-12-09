@@ -245,13 +245,6 @@ export const Code = (p: P) => (
     <path d="m16 18 6-6-6-6M8 6l-6 6 6 6" />
   </svg>
 );
-export const Crosshair = (p: P) => (
-  <svg {...base} {...p}>
-    <circle cx="12" cy="12" r="10" />
-    <path d="M22 12h-4M6 12H2M12 6V2M12 22v-4" />
-    <circle cx="12" cy="12" r="2" />
-  </svg>
-);
 export const Bot = (p: P) => (
   <svg {...base} {...p}>
     <rect x="4" y="6" width="16" height="13" rx="2" />

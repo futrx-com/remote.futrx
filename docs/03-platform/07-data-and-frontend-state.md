@@ -34,7 +34,7 @@ harness state live in separate persistent host trees.
 ├── workspace/                          durable project files
 │   ├── .env                             generated project secrets
 │   ├── .uploads/                        chat attachments
-│   ├── .browser-gui/                    browser launch assets and profile data
+│   ├── .browser/                        Browser application profile and log
 │   └── ...                              user source and generated files
 └── agent-home/                         durable provider-owned state
     ├── codex/                           mounted at /root/.codex
@@ -320,7 +320,7 @@ each managed provider.
 | Drafts and queued prompts | In memory and in `sessionStorage`, per tab and chat. An unsent attachment needs to be added again after a reload. |
 | Last provider, account, and model selection | User settings keep separate preferences for host and project chats. |
 | Model catalog | In page memory by user and host or project scope. The server decides when its discovery results expire. |
-| Browser drawer width and answered-question summaries | In `localStorage`. |
+| Application drawer widths and answered-question summaries | In `localStorage`. |
 | Last build the tab reloaded for | In `sessionStorage`. See [how tabs pick up a deployment](../04-operations/09-deployment-and-operations.md#frontend-build-after-a-deploy). |
 | Offline page | In the service worker cache. Chats, project files, and the rest of the app still need the network. |
 
@@ -384,7 +384,6 @@ The initial snapshot is filtered to permitted projects for members. Current live
 | Delete project | Does not currently cascade to separate chat records that reference it |
 | Delete secret | Authoritative secret entry; removal from generated `.env` and LXD environment is attempted best-effort, so stale copies are possible on sync failure |
 | Delete user | User-directory entry; project access records are not globally swept |
-| Stop Agent Browser | Processes stop; persistent profile remains in the workspace |
 
 ## Code map
 

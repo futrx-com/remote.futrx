@@ -127,7 +127,6 @@ type HarnessOptions struct {
 	CapabilityCacheTTL         time.Duration
 	DegradedCapabilityCacheTTL time.Duration
 	CredentialSyncTimeout      time.Duration
-	BrowserIdleTTL             time.Duration
 }
 
 // AuthOptions mirrors application-wide account security policy without
@@ -244,7 +243,6 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		return Services{}, fmt.Errorf("build agent modules: %w", err)
 	}
 	accountAccess := harnessaccountaccess.New(permissionService, harnessRuntime.Bindings())
-	projectService.StartAgentBrowserReaper(ctx, deps.HarnessOptions.BrowserIdleTTL)
 	runs = runhub.New(chats)
 	runs.SetRunningSubscriber(func(id servicechat.ID, _ bool) {
 		chats.publishChat(context.Background(), id)
@@ -352,7 +350,8 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 					return false
 				}
 				for _, application := range deps.AppRegistry.List() {
-					if application.Web != nil && application.Web.Port == port {
+					if (application.Web != nil && application.Web.Port == port) ||
+						(application.Socket != nil && application.Socket.Port == port) {
 						return true
 					}
 				}
@@ -389,6 +388,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			host.SetAgentTurns(applicationsService)
 		}
 		promptService.SetApplicationToolIssuer(applicationsService)
+		promptService.SetBrowserViewerResolver(applicationsService)
 		applicationsService.StartBackground(ctx)
 		// A Remote release may carry new container programs for copies that
 		// are already running; bring them current instead of waiting for a

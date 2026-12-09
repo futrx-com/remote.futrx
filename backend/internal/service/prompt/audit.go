@@ -94,23 +94,20 @@ func (rnr *Service) recordRunCancellation(ctx context.Context, id servicechat.ID
 
 // A completed run records the resolved provider account even when chat metadata
 // used the implicit default. Older or expired audit records may be absent.
-func (s *Service) importedAccount(ctx context.Context, run servicechat.PreparedRun) (bool, error) {
+func (s *Service) importedAccount(ctx context.Context, run servicechat.PreparedRun) (string, error) {
 	turn := run.ImportedTurn
 	if turn.AccountID != "" {
-		if turn.AccountID != run.AccountID {
-			return false, harness.ErrUnverifiedSession
-		}
-		return true, nil
+		return turn.AccountID, nil
 	}
 	reader, ok := s.audit.(interface {
 		VisitQuery(context.Context, audit.Query, func(audit.Entry) error) error
 	})
 	if !ok || turn.TurnID == "" || turn.CompletedAt == 0 {
-		return false, nil
+		return "", nil
 	}
 	t := time.UnixMilli(turn.CompletedAt)
 	query := audit.Query{Action: audit.ActionAgentRunComplete, Target: string(run.ChatID), From: t.Add(-time.Hour), To: t.Add(time.Hour)}
-	verified := false
+	var owner string
 	err := reader.VisitQuery(ctx, query, func(e audit.Entry) error {
 		if !e.OK || e.Target.Type != audit.TargetChat || e.Action != audit.ActionAgentRunComplete ||
 			e.Meta["runId"] != turn.TurnID || e.Meta["provider"] != string(run.Provider) {
@@ -120,11 +117,11 @@ func (s *Service) importedAccount(ctx context.Context, run servicechat.PreparedR
 		if account == "" {
 			return nil
 		}
-		if account != run.AccountID {
+		if owner != "" && owner != account {
 			return harness.ErrUnverifiedSession
 		}
-		verified = true
+		owner = account
 		return nil
 	})
-	return verified, err
+	return owner, err
 }

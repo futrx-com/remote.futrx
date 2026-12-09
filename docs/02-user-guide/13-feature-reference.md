@@ -91,7 +91,6 @@ are sent when the harness starts or resumes a thread and again for each turn.
 | Usage telemetry | Yes | Yes | Yes | No | No |
 | Provider session fork / rewind | Native fork at a saved assistant checkpoint | Native fork at a verified completed turn | Native fork at a verified completed turn | Starts fresh with retained history | Starts fresh with retained history |
 | Selected skill trigger | Slash command | Dollar mention | Dollar mention | Canonical `SKILL.md` instruction | Canonical `SKILL.md` instruction |
-| Browser MCP | Yes | Yes | Yes | No equivalent plumbing | No equivalent plumbing |
 | Structured tool stream | Yes | Yes | Yes | Yes | No; plain streamed text |
 
 Antigravity's project-local `/root/.gemini/antigravity-cli` state survives
@@ -111,7 +110,7 @@ separately from `/root/.codex`. Its key remains in the project secret store.
 | Application agent workflows | An enabled app can start work in an existing chat, read its results, and offer its own commands to the agent | Requires the app's declared capabilities, a running installation, and the owner's current access; uses the chat's existing agent settings |
 | [Terminal](../../applications/terminal/docs/usage.md) | See the application guide | Application-owned shell lifecycle |
 | Open History | Choose **History** | Git repositories only |
-| Open Browser | Choose **Open Browser** | Preview or Agent Browser |
+| [Browser](../../applications/browser/USER-GUIDE.md) | Open the installed Browser app | Shared project Chromium |
 | Inline media link | Open a supported workspace link from chat | Images, audio, video, PDF allowlist and full-screen viewer |
 | IDE file link | Open a validated workspace path from chat or Files | Path-contained redirect with optional exact `:line[:column]` |
 
@@ -124,35 +123,17 @@ new/deleted/binary badges; unparseable patches fall back to raw text.
 
 See the [Scheduled Tasks feature reference](../../applications/scheduled-tasks/docs/usage.md).
 
-## App preview and inspection
+## App previews
 
 | Feature | How to use it | Boundary |
 | --- | --- | --- |
-| Discover apps | Open Browser or choose refresh | Non-loopback listeners, ports 1024–65535 |
-| Select app | Use the process/port picker | One preview target at a time |
-| Remember mentioned URL | Agent mentions a matching project preview URL | UI prefers the recent matching URL |
-| Resize drawer | Drag the divider | Persists in browser local storage |
-| Reload | Use the reload control | Reloads selected frame |
-| Open externally | Use the external-link control | New authenticated tab |
-| Inspect element | Toggle crosshair, then click the element | Same-origin inspector wrapper |
-| Insert element context | Happens after selection | Selector, text, HTML, bounds, styles, parents |
-| Preview authentication | Sign in to Remote | Admin or project member |
+| Open a preview | Visit `slug--port.dev.<host>` | Ports 1024–65535, non-loopback listeners |
+| Preview authentication | Sign in to Remote | Admin or project member, or a share link |
 | Preview hostname | `slug--port.dev.<host>` | On-demand TLS and known-project check |
 
-## Agent Browser
+## Browser application
 
-| Feature | How to use it | Boundary |
-| --- | --- | --- |
-| Start human browser view | Toggle the key control in Browser | Starts project Chromium/noVNC as needed |
-| Share login with agent | Sign in visually, then select `browser` skill | Claude, Codex, and MiniMax share the same profile/window |
-| Human intervention | Type or click in the live pane | Same session as agent |
-| Reload view | Use reload while ready | Reloads noVNC iframe |
-| Close drawer | Close Browser | Stops only the human view |
-| Stop complete stack | Use the square stop control | Stops browser core and view; keeps profile |
-| Persist site sessions | Reopen the project browser | Profile lives in workspace |
-| Automatic reaping | Leave view and agent inactive | Stops after roughly 20 minutes |
-
-There is one fixed 1366×768 browser session per project, unrestricted network egress, and no per-task browser isolation.
+See the [Browser feature reference](../../applications/browser/USER-GUIDE.md#feature-reference).
 
 ## Git history
 
@@ -198,14 +179,14 @@ Resource defaults are 6 CPUs, 4 GiB memory, and 2,000 processes. Admins alone ma
 | `/workspace` | Yes | Yes |
 | Provider homes | Yes | Yes |
 | Project secrets | Yes | Yes |
-| Agent Browser profile | Yes | Yes |
+| Browser application profile | Yes | Yes |
 | Antigravity sign-in and conversation state | Yes | Yes |
 | Container root filesystem additions | Yes until replacement | No |
 | Active run control and event streaming | No; an `lxc exec` child can remain alive but orphaned after backend restart | No reattachment |
 | Composer draft | Yes, in the same browser tab session | Not applicable |
 | Prompt queue | Yes, in the same browser tab session | Not applicable |
 | Active chat and open drawers | No | Not applicable |
-| Sidebar width/collapse, Browser drawer width, and Terminal pane width | Yes, in the same browser | Yes, in the same browser |
+| Sidebar width/collapse and Terminal pane width | Yes, in the same browser | Yes, in the same browser |
 | Project-group collapsed state | No | Recomputed from unread state rather than stored |
 
 ## Features Remote does not currently provide

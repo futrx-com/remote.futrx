@@ -10,7 +10,6 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:project-preview-urls": "vitest run src/core/services/tests/projectPreviewUrlService.test.ts",
     "knip": "knip --production",
     "lint": "eslint src",
     "check:architecture": "node scripts/check-architecture.ts",

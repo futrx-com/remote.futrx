@@ -1,3 +1,4 @@
+import { useMarketplace } from "@/modules/applications/hooks/useMarketplace.ts";
 import { useWorkspaceSidebar } from "@/modules/workspace/hooks/useWorkspaceSidebar.ts";
 import { useCallback, useMemo } from "preact/hooks";
 import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation.ts";
@@ -16,6 +17,11 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
   const { workspaceSidebarService } = useWorkspaceSidebar();
 
   const { auth } = useAuthContext();
+  const marketplace = useMarketplace();
+  const appUpdates = auth.isAdmin
+    ? (marketplace?.apps.filter((app) => app.installed && app.update).length ??
+      0)
+    : 0;
   const workspace = useWorkspaceContext();
   const sidebar = useSidebarState(
     workspace.ui.sidebarOpen,
@@ -71,6 +77,8 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
       onRenameChat={commands.renameChat}
       onReorderProjects={commands.reorderProjects}
       onOpenProjectContainers={workspace.showProjectSettings}
+      appUpdates={appUpdates}
+      onOpenApplications={() => workspace.showSettings("applications")}
       updateTag={updateTag}
       onOpenUpdates={() => workspace.showSettings("updates")}
       onOpenSettings={() => workspace.showSettings()}

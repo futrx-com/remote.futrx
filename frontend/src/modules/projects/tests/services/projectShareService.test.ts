@@ -27,7 +27,7 @@ test("rejects ports outside the preview range and reserved platform ports", () =
     { port: 65535 },
     { port: 1023 },
     { port: 65536 },
-    { port: PROJECT_RESERVED_PREVIEW_PORTS.agentBrowser },
+    { port: PROJECT_RESERVED_PREVIEW_PORTS.browserDevtools },
     { port: 3000.5 },
   ];
 
@@ -41,7 +41,7 @@ test("rejects ports outside the preview range and reserved platform ports", () =
 test("lists shareable ports with their link counts", () => {
   const apps: ContainerApp[] = [
     { port: 5173, process: "vite" },
-    { port: PROJECT_RESERVED_PREVIEW_PORTS.agentBrowser, process: "novnc" },
+    { port: PROJECT_RESERVED_PREVIEW_PORTS.browserDevtools, process: "chrome" },
     { port: 3000, process: "node" },
     { port: 3000, process: "node" },
   ];

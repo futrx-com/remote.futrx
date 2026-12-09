@@ -1,3 +1,4 @@
+import { browserDeviceId } from "@/core/state/persistent/browserDevice.ts";
 import { ReconnectingJsonWebSocket } from "@/core/transport/socket/reconnectingJsonSocket.ts";
 import { webSocketUrl } from "@/core/transport/socket/webSocketUrl.ts";
 import type { ChatEvent } from "@/modules/chat/models/chat.ts";
@@ -48,6 +49,7 @@ class ReconnectingChatStream implements ChatStream {
       type: CHAT_STREAM_MESSAGE_TYPES.prompt,
       text,
       clientId,
+      browserDevice: browserDeviceId(),
     });
   }
 

@@ -42,7 +42,7 @@ func (d *Delivery) Observe(e harness.Event) bool {
 
 // Result reports a recoverable rejection only before the receiver starts work.
 func (d *Delivery) Result(ctx context.Context, err error) error {
-	if d.retryable && !d.workStarted && !d.completed && ctx.Err() == nil && (d.rejected || errors.Is(err, harness.ErrContextLimit)) {
+	if d.retryable && !d.workStarted && !d.completed && ctx.Err() == nil && (d.rejected || handoffTooLarge(err)) {
 		return harness.ErrContextLimit
 	}
 	if errors.Is(err, harness.ErrContextLimit) {

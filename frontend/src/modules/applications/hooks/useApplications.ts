@@ -45,6 +45,7 @@ export interface ApplicationsController {
   packagesError?: string;
   managesPackages: boolean;
   /** Adds a .zip to the catalog, or replaces the package with the same id. */
+  applyRelease: (id: string, version: string) => Promise<AppPackage>;
   uploadPackage: (file: File) => Promise<AppPackage>;
   /**
    * Removes an uploaded app. `uninstallInstalled` uninstalls every copy first;
@@ -356,6 +357,12 @@ function useApplicationsCore({
     packages,
     packagesError,
     managesPackages,
+    applyRelease: async (id: string, version: string) => {
+      const result = await applicationsService.applyRelease(id, version);
+      await Promise.all([loadCatalog(), loadPackages(), reload()]);
+      notifySettled();
+      return result;
+    },
     uploadPackage,
     removePackage,
     reload,

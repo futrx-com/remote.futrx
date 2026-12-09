@@ -133,7 +133,6 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		ServerInfo:        httphandlers.NewServerInfoHandler(deps.ServerInfo),
 		SelfUpdate:        httphandlers.NewSelfUpdateHandler(deps.SelfUpdate, deps.Services.Auth),
 		Skills:            httphandlers.NewSkillHandler(deps.Services.Skills),
-		BrowserInspector:  httphandlers.NewBrowserInspectorHandler(),
 		AgentApplications: agentApplicationsHandler,
 		Permissions:       httphandlers.NewPermissionsHandler(deps.Services.Permissions).WithAccounts(deps.Services.AccountAccess),
 		Usage:             usageHandler,

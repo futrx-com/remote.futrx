@@ -5,7 +5,6 @@ import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { ConversationSearchHit } from "@/core/models/conversationSearch.ts";
-import { BrowserDrawer } from "@/modules/chat/ui/browser/BrowserDrawer.tsx";
 import { ExtensionDrawer } from "@/modules/chat/ui/extensions/ExtensionDrawer.tsx";
 import { ChatThread } from "@/modules/chat/ui/ChatThread.tsx";
 import { MediaViewerOverlay } from "@/modules/chat/ui/files/MediaViewerOverlay.tsx";
@@ -14,7 +13,6 @@ import { WorkspaceActions } from "@/modules/chat/ui/header/WorkspaceActions.tsx"
 import { HistoryDrawer } from "@/modules/chat/ui/history/HistoryDrawer.tsx";
 
 import { useChat } from "@/modules/chat/hooks/useChat.ts";
-import { useChatBrowserController } from "@/modules/chat/hooks/useChatBrowserController.ts";
 import { useChatComposerController } from "@/modules/chat/hooks/useChatComposerController.ts";
 import { useChatDrawerController } from "@/modules/chat/hooks/useChatDrawerController.ts";
 
@@ -99,19 +97,7 @@ export function ChatContainer({
     attachmentBasePath,
     projectId: displayMeta.projectId,
   });
-  const browser = useChatBrowserController({
-    chat: displayMeta,
-    projects,
-    blocks,
-    text: composer.text,
-    setText: composer.setText,
-    textareaRef: composer.textareaRef,
-  });
-  const drawers = useChatDrawerController({
-    chatId: chat.id,
-    showBrowser: browser.openBrowserDrawer,
-    hideBrowser: browser.closeBrowserDrawer,
-  });
+  const drawers = useChatDrawerController({ chatId: chat.id });
   const extensionDrawerTarget = {
     chatId: chat.id,
     projectId: displayMeta.projectId,
@@ -192,13 +178,9 @@ export function ChatContainer({
           ? drawers.closeExtensionDrawer
           : () => drawers.openExtensionDrawer(drawer.id),
     })),
-    onToggleBrowser: browser.browserOpen
-      ? browser.closeBrowserDrawer
-      : drawers.openBrowser,
     onToggleHistory: drawers.historyOpen
       ? drawers.closeHistory
       : drawers.openHistory,
-    browserOpen: browser.browserOpen,
     historyOpen: drawers.historyOpen,
     showHistory: hasRepos,
   };
@@ -206,9 +188,7 @@ export function ChatContainer({
     ? "history"
     : openExtensionDrawer
       ? extensionDrawerState.paneName(openExtensionDrawer.id)
-      : browser.browserOpen
-        ? "browser"
-        : null;
+      : null;
   const previousMobilePane = useRef<typeof activePane>(null);
 
   useEffect(() => {
@@ -327,24 +307,12 @@ export function ChatContainer({
           open={drawers.historyOpen}
           onClose={drawers.closeHistory}
         />
-        <BrowserDrawer
-          open={browser.browserOpen}
-          projectId={browser.browserProject?.id || ""}
-          projectName={browser.browserProject?.name || ""}
-          projectSlug={browser.browserProject?.slug || ""}
-          apps={browser.containerApps}
-          appsLoading={browser.appsLoading}
-          selectedPort={browser.selectedAppPort}
-          onSelectPort={browser.setSelectedAppPort}
-          onRefreshApps={() => void browser.loadContainerApps()}
-          onCaptureElement={browser.insertBrowserElementContext}
-          onClose={browser.closeBrowserDrawer}
-        />
         {extensionDrawers.map((drawer) => (
           <ExtensionDrawer
             key={drawer.id}
             drawer={drawer}
             target={extensionDrawerTarget}
+            projectSlug={project?.slug}
             open={drawer === openExtensionDrawer}
             onClose={drawers.closeExtensionDrawer}
           />

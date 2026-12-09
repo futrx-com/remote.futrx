@@ -131,10 +131,6 @@ whole-catalog timeout.
 | PUT | `/api/projects/{id}/limits` | Set CPU, memory, and disk overrides; admin only |
 | POST | `/api/projects/{id}/repair-network` | Reconfigure container networking and reinspect |
 | GET | `/api/projects/{id}/apps` | List externally reachable container listeners |
-| GET | `/api/projects/{id}/agent-browser` | Get Agent Browser core/view status and record activity |
-| POST | `/api/projects/{id}/agent-browser/start` | Ensure Agent Browser is starting or ready |
-| DELETE | `/api/projects/{id}/agent-browser` | Stop the complete Agent Browser |
-| DELETE | `/api/projects/{id}/agent-browser?scope=view` | Stop only the noVNC view |
 | GET | `/api/projects/{id}/secrets` | List project secrets |
 | PUT, DELETE | `/api/projects/{id}/secrets/{key}` | Set or delete one secret |
 | GET, POST | `/api/projects/{id}/access` | List members or add a registered email |
@@ -215,7 +211,6 @@ and [agent runtime guide](../dev/installable-applications/25-application-agent-r
 | Method | Route | Purpose |
 | --- | --- | --- |
 | POST, HEAD, PATCH, GET, DELETE | `/api/uploads[/<upload-id>]` | tus resumable upload lifecycle |
-| GET | `/__remote_inspector` | Same-origin preview inspection wrapper |
 
 The upload access check happens when the random upload URL is created. Later chunk requests rely on possession of that URL.
 

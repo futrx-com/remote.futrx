@@ -24,8 +24,8 @@ func (s *Store) ForkChat(ctx context.Context, source servicechat.ID, target serv
 	}
 	target.ClearSessionIDs()
 	target.ForkPending = false
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.lockChatCreation()
+	defer s.unlockChatCreation()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return target, err

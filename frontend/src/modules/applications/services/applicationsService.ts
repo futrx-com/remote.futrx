@@ -8,6 +8,8 @@ export const applicationsService = {
   install: applicationsApi.install.bind(applicationsApi),
   installations: applicationsApi.installations.bind(applicationsApi),
   listGlobal: applicationsApi.listGlobal.bind(applicationsApi),
+  applyRelease: applicationsApi.applyRelease.bind(applicationsApi),
+  marketplace: applicationsApi.marketplace.bind(applicationsApi),
   packages: applicationsApi.packages.bind(applicationsApi),
   removePackage: applicationsApi.removePackage.bind(applicationsApi),
   setPort: applicationsApi.setPort.bind(applicationsApi),

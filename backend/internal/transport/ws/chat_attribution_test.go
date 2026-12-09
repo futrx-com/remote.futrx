@@ -56,11 +56,14 @@ func TestChatPromptCannotSpoofItsRemoteAuthor(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	if err := conn.WriteJSON(map[string]any{"type": "prompt", "text": "hello", "userEmail": "spoofed@example.com", "actor": map[string]string{"email": "spoofed@example.com"}}); err != nil {
+	if err := conn.WriteJSON(map[string]any{"type": "prompt", "text": "hello", "browserDevice": "9f821c91-9bb0-4c6d-be77-c60e3f89591e", "userEmail": "spoofed@example.com", "actor": map[string]string{"email": "spoofed@example.com"}}); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case input := <-runner.inputs:
+		if input.BrowserDevice != "9f821c91-9bb0-4c6d-be77-c60e3f89591e" {
+			t.Fatalf("Browser device missing from prompt: %q", input.BrowserDevice)
+		}
 		if input.Actor.Email != "authenticated@example.com" {
 			t.Fatalf("client-controlled author: %#v", input.Actor)
 		}

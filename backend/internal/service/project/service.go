@@ -41,9 +41,6 @@ type Service struct {
 	// to the workspace .env file and the container environment.
 	secrets *secretStore
 
-	// browsers owns all Agent Browser state and its idle reaper.
-	browsers *agentBrowsers
-
 	// runState serializes container run-state transitions per project so a
 	// container deleted out-of-band (e.g. a workspace recycle onto a new base
 	// image) is relaunched exactly once even under concurrent prompts. It also
@@ -86,7 +83,6 @@ func New(
 		authorizer:         permission.SystemOnlyAuthorizer{},
 		access:             newAccessList(access),
 		secrets:            newSecretStore(secrets, containers.Environment),
-		browsers:           newAgentBrowsers(containers.Browser, repo),
 		audit:              audit.Nop{},
 	}
 	for _, option := range options {
@@ -454,7 +450,6 @@ func (s *Service) delete(ctx context.Context, id ID) (Meta, error) {
 			return m, fmt.Errorf("delete project chats: %w", err)
 		}
 	}
-	s.browsers.clearState(id)
 	if s.containerLifecycle != nil && m.ContainerName != "" {
 		if err := s.containerLifecycle.Delete(ctx, m.ContainerName); err != nil {
 			log.Printf("projects: delete container %s: %v", m.ContainerName, err)
@@ -598,7 +593,6 @@ func (s *Service) upgrade(ctx context.Context, id ID, includeBusy bool) (Meta, e
 		if err := s.containerLifecycle.Ensure(ctx, m); err != nil {
 			return s.setStartError(ctx, id, err)
 		}
-		s.browsers.stopBeforeUpgrade(ctx, id, m.ContainerName)
 		if err := s.containerLifecycle.Delete(ctx, m.ContainerName); err != nil {
 			return s.setStartError(ctx, id, err)
 		}
@@ -815,90 +809,6 @@ func (s *Service) ListContainerApps(ctx context.Context, id ID) ([]ContainerApp,
 		return nil, nil
 	}
 	return s.containerListeners.List(ctx, m.ContainerName)
-}
-
-// TouchAgentBrowserActivity records a browser-use heartbeat for idle reaping.
-func (s *Service) TouchAgentBrowserActivity(ctx context.Context, id ID) {
-	_ = ctx
-	s.browsers.touch(id)
-}
-
-// StartAgentBrowser ensures the project's container is running, records the
-// Agent Browser as starting, and provisions the stack in the background.
-// Idempotent while a start is already in flight.
-func (s *Service) StartAgentBrowser(ctx context.Context, id ID) (AgentBrowserInfo, error) {
-	if err := workspaceaccess.Require(ctx, s.authorizer, "browser", string(id)); err != nil {
-		return AgentBrowserInfo{}, err
-	}
-	info, err := s.startAgentBrowser(ctx, id)
-	s.record(ctx, audit.ActionProjectBrowserStart, auditTargetID(id), nil, err)
-	return info, err
-}
-
-func (s *Service) startAgentBrowser(ctx context.Context, id ID) (AgentBrowserInfo, error) {
-	m, err := s.start(ctx, id)
-	if err != nil {
-		return AgentBrowserInfo{}, err
-	}
-	return s.browsers.start(ctx, id, m)
-}
-
-// AgentBrowserStatus returns split core/view browser state and records a
-// heartbeat so an open pane keeps the idle reaper from tearing down the stack.
-func (s *Service) AgentBrowserStatus(ctx context.Context, id ID) (AgentBrowserInfo, error) {
-	if err := workspaceaccess.Require(ctx, s.authorizer, "browser", string(id)); err != nil {
-		return AgentBrowserInfo{}, err
-	}
-	m, err := s.Get(ctx, id)
-	if err != nil {
-		return AgentBrowserInfo{}, err
-	}
-	return s.browsers.status(ctx, id, m)
-}
-
-// StopAgentBrowser tears down the Agent Browser stack in the project's
-// container, leaving the container running and the persistent browser
-// profile on disk so logins survive.
-func (s *Service) StopAgentBrowser(ctx context.Context, id ID) error {
-	if err := workspaceaccess.Require(ctx, s.authorizer, "browser", string(id)); err != nil {
-		return err
-	}
-	err := s.stopAgentBrowser(ctx, id)
-	s.record(ctx, audit.ActionProjectBrowserStop, auditTargetID(id), nil, err)
-	return err
-}
-
-func (s *Service) stopAgentBrowser(ctx context.Context, id ID) error {
-	m, err := s.Get(ctx, id)
-	if err != nil {
-		return err
-	}
-	return s.browsers.stop(ctx, id, m)
-}
-
-// StopAgentBrowserView tears down only the human noVNC layer.
-func (s *Service) StopAgentBrowserView(ctx context.Context, id ID) error {
-	if err := workspaceaccess.Require(ctx, s.authorizer, "browser", string(id)); err != nil {
-		return err
-	}
-	err := s.stopAgentBrowserView(ctx, id)
-	s.record(ctx, audit.ActionProjectBrowserStop, auditTargetID(id), audit.Meta{"scope": "view"}, err)
-	return err
-}
-
-func (s *Service) stopAgentBrowserView(ctx context.Context, id ID) error {
-	m, err := s.Get(ctx, id)
-	if err != nil {
-		return err
-	}
-	return s.browsers.stopView(ctx, m)
-}
-
-// StartAgentBrowserReaper stops browser stacks that have had no agent or pane
-// activity for ttl. It is safe to call multiple times; only the first call
-// starts a ticker.
-func (s *Service) StartAgentBrowserReaper(ctx context.Context, ttl time.Duration) {
-	s.browsers.startReaper(ctx, ttl)
 }
 
 func (s *Service) Reconcile(ctx context.Context) error {

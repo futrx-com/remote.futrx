@@ -1,3 +1,4 @@
+import { MarketplaceApplications } from "./MarketplaceApplications.tsx";
 import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
 import { useMemo } from "preact/hooks";
 import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
@@ -40,6 +41,9 @@ export function ApplicationsSection({
         </div>
       )}
 
+      {scope === "global" && controller.managesPackages && (
+        <MarketplaceApplications controller={controller} />
+      )}
       <InstalledList controller={controller} />
 
       {/* Uploading extends the server-wide catalog, so it sits above the grid

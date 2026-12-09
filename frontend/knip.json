@@ -3,7 +3,7 @@
     "public/sw.js!",
     "scripts/check-architecture.ts",
     "scripts/new-module.ts",
-    "guardrails/architecture/layerRules.ts"
+    "guardrails/architecture/*.ts"
   ],
   "ignoreExportsUsedInFile": true
 }

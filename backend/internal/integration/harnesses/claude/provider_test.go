@@ -232,23 +232,6 @@ func TestArgsUseNativePlanModeWithoutPermissionBypass(t *testing.T) {
 	}
 }
 
-func TestArgsIncludeBrowserMCPConfigOnlyWhenEnabled(t *testing.T) {
-	provider := newTestProvider(nil, provisioning.ContainerDependencies{})
-	withoutBrowser := provider.args(harness.RunRequest{})
-	if slices.Contains(withoutBrowser, "--mcp-config") {
-		t.Fatalf("unexpected browser MCP config: %#v", withoutBrowser)
-	}
-
-	withBrowser := provider.args(harness.RunRequest{EnableBrowser: true})
-	configIndex := slices.Index(withBrowser, "--mcp-config")
-	if configIndex < 0 || configIndex+1 >= len(withBrowser) {
-		t.Fatalf("missing --mcp-config pair: %#v", withBrowser)
-	}
-	if withBrowser[configIndex+1] != browserMCPConfigPath {
-		t.Fatalf("mcp config path = %q, want %q", withBrowser[configIndex+1], browserMCPConfigPath)
-	}
-}
-
 func TestArgsIncludeReasoningEffort(t *testing.T) {
 	provider := newTestProvider(nil, provisioning.ContainerDependencies{})
 	args := provider.args(harness.RunRequest{
@@ -326,41 +309,6 @@ func TestArgsIgnoreUnsupportedServiceTier(t *testing.T) {
 	}
 }
 
-func TestBuildCmdProvisionsBrowserMCPOnlyWhenEnabled(t *testing.T) {
-	project := harness.Project{
-		ID:            harness.ProjectID("abcd"),
-		ContainerName: "browser-project",
-		Status:        harness.ProjectStatusRunning,
-	}
-	projects := fakeClaudeProjects{project: project}
-
-	withoutBrowser := &fakeClaudeBrowser{}
-	provider := newTestProvider(projects, claudeContainerDependencies(withoutBrowser))
-	req := harness.RunRequest{ProjectID: string(project.ID)}
-	if _, _, err := provider.buildCmd(context.Background(), req, provider.args(req), func(harness.Event) {}); err != nil {
-		t.Fatal(err)
-	}
-	if withoutBrowser.agentBrowserMCPCalls != 0 {
-		t.Fatalf("browser MCP provisioned without browser skill: %d", withoutBrowser.agentBrowserMCPCalls)
-	}
-	if withoutBrowser.agentBrowserCoreCalls != 0 {
-		t.Fatalf("browser core started without browser skill: %d", withoutBrowser.agentBrowserCoreCalls)
-	}
-
-	withBrowser := &fakeClaudeBrowser{}
-	provider = newTestProvider(projects, claudeContainerDependencies(withBrowser))
-	req.EnableBrowser = true
-	if _, _, err := provider.buildCmd(context.Background(), req, provider.args(req), func(harness.Event) {}); err != nil {
-		t.Fatal(err)
-	}
-	if withBrowser.agentBrowserMCPCalls != 1 {
-		t.Fatalf("browser MCP calls = %d, want 1", withBrowser.agentBrowserMCPCalls)
-	}
-	if withBrowser.agentBrowserCoreCalls != 1 {
-		t.Fatalf("browser core calls = %d, want 1", withBrowser.agentBrowserCoreCalls)
-	}
-}
-
 func TestBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing.T) {
 	runtimeEnv := map[string]string{
 		"REMOTE_APPLICATION_API":   "https://remote.test/agent-api/applications",
@@ -400,7 +348,7 @@ func TestBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing.T) {
 				Value: "https://attacker.invalid",
 			}},
 		},
-		claudeContainerDependencies(&fakeClaudeBrowser{}),
+		claudeContainerDependencies(),
 	)
 	containerRequest := harness.RunRequest{
 		ProjectID:  string(project.ID),
@@ -442,7 +390,7 @@ func TestBuildCmdRejectsPartialContainerDependencies(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected partial container dependencies to fail")
 	}
-	const want = "incomplete container dependencies: missing credentials, workspace, runtime assets, browser, lifecycle"
+	const want = "incomplete container dependencies: missing credentials, workspace, runtime assets, lifecycle"
 	if err.Error() != want {
 		t.Fatalf("buildCmd error = %q, want %q", err, want)
 	}
@@ -489,36 +437,16 @@ func (fakeClaudeRuntimeAssets) Ensure(context.Context, string, []provisioning.Ru
 	return nil
 }
 
-type fakeClaudeBrowser struct {
-	agentBrowserMCPCalls  int
-	agentBrowserCoreCalls int
-}
-
-func (f *fakeClaudeBrowser) EnsureSkill(context.Context, string) error { return nil }
-
-func (f *fakeClaudeBrowser) EnsureScript(context.Context, string) error { return nil }
-
-func (f *fakeClaudeBrowser) EnsureMCP(context.Context, string) error {
-	f.agentBrowserMCPCalls++
-	return nil
-}
-
-func (f *fakeClaudeBrowser) EnsureCore(context.Context, string) error {
-	f.agentBrowserCoreCalls++
-	return nil
-}
-
 type fakeClaudeLifecycle struct{}
 
 func (fakeClaudeLifecycle) EnsureBootAutostart(context.Context, string) error { return nil }
 
-func claudeContainerDependencies(browser provisioning.BrowserProvisioner) provisioning.ContainerDependencies {
+func claudeContainerDependencies() provisioning.ContainerDependencies {
 	return provisioning.ContainerDependencies{
 		CLI:           fakeClaudeCLI{},
 		Credentials:   fakeClaudeCredentials{},
 		Workspace:     fakeClaudeWorkspace{},
 		RuntimeAssets: fakeClaudeRuntimeAssets{},
-		Browser:       browser,
 		Lifecycle:     fakeClaudeLifecycle{},
 	}
 }

@@ -1,11 +1,15 @@
 # Previews and browser features
 
-There are two browser systems:
+There are two systems:
 
 | System | Purpose | Browser process |
 | --- | --- | --- |
-| App preview | Show a web app already running in the project | The user's normal browser loads the project app in an iframe |
-| Agent Browser | Share a signed-in, headed browser between user and agent | Chromium runs inside the project container |
+| App preview URLs | Reach a web app already running in the project | The user's normal browser opens `slug--port.dev.<host>` |
+| Browser application | Share a signed-in browser between user and agent | Chromium runs inside the project container, installed by the [`browser` application](../../applications/browser/README.md) |
+
+Core owns preview URLs and public share links; it has no preview drawer or
+element inspector. The Browser application owns everything about the shared
+Chromium: its install, launcher, idle shutdown, drawer, and agent skill.
 
 ## App discovery and preview URLs
 
@@ -13,14 +17,14 @@ There are two browser systems:
 flowchart LR
     App["Project process listens on TCP port"] --> Scan["Backend scans with ss"]
     Scan --> Filter["Exclude loopback-only listeners and deduplicate ports"]
-    Filter --> Picker["Browser drawer app picker"]
-    Picker --> URL["https://slug--port.dev.host"]
+    Filter --> Shares["Project sharing port list"]
+    Filter --> URL["https://slug--port.dev.host"]
     URL --> Caddy["Caddy authenticates request"]
     Caddy --> DNS["slug.lxd:port"]
     DNS --> App
 ```
 
-The UI prefers a preview URL recently mentioned in chat when it matches the current project and a discovered port. Otherwise it selects a discovered listener.
+The discovered ports feed the project sharing settings; a preview URL can also be opened directly for any listening port.
 
 Preview host rules:
 
@@ -55,7 +59,7 @@ sequenceDiagram
 
 Properties that make this safe to hand out:
 
-- **One port, one project.** The token is bound to the project slug and the port. It is refused on any other host, on port 6080 (Agent Browser noVNC), on ports declared by application web services, and on the main application.
+- **One port, one project.** The token is bound to the project slug and the port. It is refused on any other host, on Chromium's DevTools port (9222), on ports declared by application web services, and on the main application.
 - **Nothing replayable is stored.** `DATA_DIR/projectshares/<projectId>.json` holds only a SHA-256 digest of each token, plus port, label, creator, timestamps, and a revocation stamp.
 - **Time-boxed.** Default lifetime 24 hours; the UI offers 1 hour, 24 hours, and 7 days; the service refuses anything under 1 hour or over 30 days.
 - **Revocable immediately.** Every request re-reads the link from the store, so revoking one stops the next request, cookie or not.
@@ -75,73 +79,9 @@ Operators create and revoke links under **Project settings → Sharing → Publi
 
 Changing the cookie-strip list means the Caddyfile template changed, so an existing box needs `sudo bash infra/install.sh` (step `03-caddy.sh`) or `infra/update.sh` before share cookies stop reaching containers.
 
-## Preview inspection
+## Browser application architecture
 
-Inspect mode wraps the selected app with `/__remote_inspector` on the same preview origin. Same-origin access lets the wrapper inspect the inner app iframe.
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant UI as Main chat UI
-    participant Wrapper as Inspector wrapper
-    participant App as Project app iframe
-
-    User->>UI: Enable inspect mode
-    UI->>Wrapper: Load wrapper with app URL
-    Wrapper->>App: Load app on the same preview origin
-    Wrapper-->>UI: remote-inspector:ready
-    UI->>Wrapper: Enable selection
-    User->>App: Hover and click element
-    Wrapper->>Wrapper: Collect selector, text, HTML, box, styles, parents
-    Wrapper-->>UI: element-selected payload
-    UI->>UI: Insert Browser element block into composer
-```
-
-The payload is bounded and includes enough layout and accessibility context for an agent to identify the selected element. Selecting an element exits inspect mode.
-
-## Agent Browser architecture
-
-```mermaid
-flowchart LR
-    User["User"] -->|"noVNC iframe"| View["VNC and noVNC view"]
-    Agent["Selected agent CLI"] -->|"MCP over CDP"| Chrome["Headed Chromium"]
-    View --> Display["Shared virtual display"]
-    Chrome --> Display
-    Chrome --> Profile["Persistent browser profile in workspace"]
-    Display --> Xvfb["Xvfb and window manager"]
-```
-
-The user can sign in visually while the agent controls the same Chromium session. Browser profile data lives under the project workspace, so site logins survive container replacement.
-
-## Agent Browser lifecycle
-
-```mermaid
-stateDiagram-v2
-    [*] --> Stopped
-    Stopped --> Starting: open Agent Browser or select browser skill
-    Starting --> CoreReady: Chromium and CDP ready, no human view
-    Starting --> Ready: core and noVNC ready
-    CoreReady --> Ready: start human view
-    Ready --> CoreReady: close drawer, stop view only
-    CoreReady --> Stopped: explicit stop or idle reaper
-    Ready --> Stopped: explicit stop or idle reaper
-    Starting --> Error: provision or start failure
-    Error --> Starting: retry
-```
-
-Frontend behavior:
-
-- Opening Agent Browser calls the start endpoint, polls every 1.5 seconds, and sends a status heartbeat every 15 seconds.
-- Closing the drawer stops only the noVNC view; the agent-facing core stays available.
-- Explicit Stop tears down the complete browser stack but keeps the profile.
-
-Backend behavior:
-
-- Starting the browser first ensures the project container is running.
-- Provisioning installs missing browser packages and republishes versioned scripts.
-- A selected `browser` skill enables the provider's browser MCP config.
-- Active browser-enabled prompts send a keepalive every minute.
-- A reaper checks every minute and stops a browser after 20 minutes without pane or agent activity, unless a viewer is connected.
+See the [Browser app overview](../../applications/browser/OVERVIEW.md) for the shared profile, WebSocket streaming, and agent tab targeting.
 
 ## URL and proxy layout
 
@@ -151,7 +91,6 @@ flowchart TD
     AppLaunch["https://host/apps/slug/app/"] -->|302| AppWeb["https://label--project.host/"]
     AppWeb --> WebProxy["Authorized Go web proxy → declared app port"]
     Preview["https://slug--port.dev.host"] --> ProjectApp["slug.lxd:port"]
-    AgentView["https://slug--6080.dev.host"] --> NoVNC["slug.lxd:6080"]
 ```
 
 The installer configures host DNS resolution for `.lxd` names through the LXD bridge. Caddy handles public HTTPS and routes to private container addresses.
@@ -165,7 +104,7 @@ flowchart LR
     Auth -->|"preview hosts only"| Share["Share link or share cookie check"]
     Auth --> Strip["Strip platform cookies"]
     Share --> Strip
-    Strip --> Container["Untrusted project app or noVNC"]
+    Strip --> Container["Untrusted project app"]
 ```
 
 Preview apps may set and receive their own cookies. Caddy removes only the platform's session, OAuth-state, return-location, and share cookies from preview traffic. Application web routes remove all cookies and upstream `Set-Cookie` headers.
@@ -173,9 +112,7 @@ Preview apps may set and receive their own cookies. Caddy removes only the platf
 ## Code map
 
 - App scanning: [`backend/internal/integration/containers/listeners/scanner.go`](../../backend/internal/integration/containers/listeners/scanner.go)
-- Browser drawer: [`frontend/src/modules/chat/ui/browser/BrowserDrawer.tsx`](../../frontend/src/modules/chat/ui/browser/BrowserDrawer.tsx)
-- Inspector handler: [`backend/internal/transport/http/handlers/browser_inspector_handler.go`](../../backend/internal/transport/http/handlers/browser_inspector_handler.go)
-- Agent Browser service: [`backend/internal/service/container/browser/service.go`](../../backend/internal/service/container/browser/service.go)
+- Browser application: [`applications/browser`](../../applications/browser/)
 - Caddy routes: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)
 - Share links service: [`backend/internal/service/share/service.go`](../../backend/internal/service/share/service.go)
 - Share links store: [`backend/internal/stores/fileprojectshares/store.go`](../../backend/internal/stores/fileprojectshares/store.go)

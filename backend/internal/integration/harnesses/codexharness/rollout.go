@@ -10,6 +10,7 @@ import (
 	"time"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/google/uuid"
 )
 
@@ -205,6 +206,9 @@ func (h *rolloutHistory) parent(ctx context.Context, id string) (string, error) 
 			}
 			found = append(found, resolved)
 		}
+	}
+	if len(found) == 0 {
+		return "", fmt.Errorf("%w: missing Codex parent rollout", harness.ErrCompactionUnavailable)
 	}
 	if len(found) != 1 {
 		return "", errors.New("cannot locate unique parent rollout")

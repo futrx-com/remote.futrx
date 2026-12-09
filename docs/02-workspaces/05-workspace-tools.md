@@ -11,7 +11,7 @@ flowchart TD
     Chat["Project chat"] --> Terminal["Terminal application drawer"]
     Chat --> Files["File manager"]
     Chat --> History["Git history"]
-    Chat --> Browser["Browser drawer"]
+    Chat --> Browser["Browser application drawer"]
     Chat --> Apps["Installed application actions"]
     Chat --> Schedules["Scheduled tasks drawer"]
     Chat --> Upload["Attachments"]

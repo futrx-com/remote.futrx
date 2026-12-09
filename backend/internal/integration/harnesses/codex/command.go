@@ -68,7 +68,6 @@ func (p *Provider) buildCmdForAccount(
 	project, err := p.projectPreparer.Prepare(ctx, harness.ProjectPreparationRequest{
 		ProjectID:      harness.ProjectID(req.ProjectID),
 		ConversationID: req.ConversationID,
-		EnableBrowser:  req.EnableBrowser,
 		Credentials:    credentials,
 	}, emit)
 	if err != nil {

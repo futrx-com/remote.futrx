@@ -8,7 +8,7 @@ import (
 
 func TestWorkspacePreparerDoesNotFollowSymlinks(t *testing.T) {
 	root := t.TempDir()
-	profile := filepath.Join(root, ".browser-gui", "profile")
+	profile := filepath.Join(root, ".browser", "profile")
 	if err := os.MkdirAll(profile, 0o755); err != nil {
 		t.Fatal(err)
 	}

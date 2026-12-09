@@ -28,11 +28,11 @@ flowchart LR
     LXD --> P2["Project container B"]
     P1 --> Agent["Agent CLI"]
     P1 --> Apps["Project web apps"]
-    P1 --> Chromium["Agent Browser"]
+    P1 --> Chromium["Browser application"]
 
     Go -->|"authenticated /apps route"| Apps
     Caddy -->|"slug--port.dev host"| Apps
-    Caddy -->|"slug--6080.dev host"| Chromium
+    Caddy -->|"label--project host"| Chromium
 ```
 
 ## Application layers

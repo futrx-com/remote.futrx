@@ -13,7 +13,6 @@ const catalog: HarnessCapabilitiesCatalog = {
       features: {
         sessions: { resume: true, fork: true },
         skills: "dollar-mention",
-        browserTools: true,
         applicationTools: true,
         executionPolicies: true,
       },
@@ -160,7 +159,6 @@ test("keeps a managed API-key provider locked until its credential exists", () =
         features: {
           sessions: { resume: true, fork: true },
           skills: "dollar-mention",
-          browserTools: true,
           applicationTools: true,
           executionPolicies: true,
         },

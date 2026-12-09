@@ -4,7 +4,7 @@ Installs and manages applications: the ones that ship with Remote and the ones a
 
 ## State
 
-Global and project controllers in [`useApplications.ts`](hooks/useApplications.ts) keep catalog, installation, and action status in hook state. The server persists installations. [`useApplicationInstallForm`](hooks/useApplicationInstallForm.ts) owns form input before install.
+Global and project controllers in [`useApplications.ts`](hooks/useApplications.ts) keep catalog, installation, and action status in hook state. The server persists installations. The workspace mounts [`MarketplaceContext`](state/memory/MarketplaceContext.tsx) for admins so the marketplace and the sidebar share release discovery and update counts. [`useApplicationInstallForm`](hooks/useApplicationInstallForm.ts) owns form input before install.
 
 ## Interfaces
 

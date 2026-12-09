@@ -98,8 +98,8 @@ func TestRewoundResumedClaudeHandoffUsesSameTurnInit(t *testing.T) {
 				if src.SessionID != "source" || src.Checkpoint != "latest-result" {
 					t.Fatalf("wrong recovery boundary: %+v", src)
 				}
-			} else if src.SessionID != "" || src.Checkpoint != "" {
-				t.Fatalf("accepted an unverified boundary: %+v", src)
+			} else if src.SessionID != "source" || src.Checkpoint != "previous-turn" || src.NativeThroughSeq >= src.EvidenceSeq {
+				t.Fatalf("expected the verified prefix and a separate interrupted tail: %+v", src)
 			}
 		})
 	}
@@ -153,8 +153,8 @@ func TestClaudeQuotaOnFirstResponseHandoff(t *testing.T) {
 				if src.SessionID != "new" || src.Checkpoint != "quota-uuid" || src.ConversationID != "aaaa" {
 					t.Fatalf("lost quota boundary: %+v", src)
 				}
-			} else if src.SessionID != "" || src.Checkpoint != "" {
-				t.Fatalf("exported unverified history: %+v", src)
+			} else if src.SessionID != "old" || src.Checkpoint != "old-cursor" || src.NativeThroughSeq >= src.EvidenceSeq {
+				t.Fatalf("expected only the older verified cursor for native export: %+v", src)
 			}
 		})
 	}

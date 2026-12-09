@@ -1,3 +1,4 @@
+import { useExtensionDrawerContext } from "@/modules/chat/hooks/useExtensionDrawerContext.ts";
 import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.ts";
 // Hosts one drawer an application registered with `remote.ui.registerDrawer`.
 // The pane, its header and its resize handle belong to the SPA; the application
@@ -20,11 +21,13 @@ import { CloseButton } from "@/core/ui/CloseButton.tsx";
 export function ExtensionDrawer({
   drawer,
   target,
+  projectSlug,
   open,
   onClose,
 }: {
   drawer: ExtensionDrawerContribution;
   target: ExtensionDrawerTarget;
+  projectSlug?: string;
   open: boolean;
   onClose: () => void;
 }) {
@@ -39,6 +42,8 @@ export function ExtensionDrawer({
   );
   const [status, setStatus] = useState<ExtensionDrawerStatus | null>(null);
   const [actions, setActions] = useState<ExtensionDrawerAction[]>([]);
+  const { browserDeviceId, projectPreviewUrl } =
+    useExtensionDrawerContext(projectSlug);
   const [width, setWidth] = useExtensionDrawerWidth(drawer.id, (stored) =>
     extensionDrawerState.storedWidth(stored, drawer),
   );
@@ -67,6 +72,8 @@ export function ExtensionDrawer({
         chatId,
         projectId,
         cwd,
+        browserDeviceId: browserDeviceId() ?? "",
+        projectPreviewUrl,
         setStatus: (next) => {
           if (!disposed)
             setStatus(next ? { label: next.label, active: next.active } : null);
@@ -89,7 +96,7 @@ export function ExtensionDrawer({
       setStatus(null);
       setActions([]);
     };
-  }, [drawer, mounted, chatId, projectId, cwd]);
+  }, [drawer, mounted, chatId, projectId, projectSlug, cwd]);
 
   // Keep the pane within the container as the viewport changes, always leaving
   // room for the chat beside it.

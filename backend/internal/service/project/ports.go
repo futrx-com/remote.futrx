@@ -78,15 +78,6 @@ type ContainerListeners interface {
 	List(ctx context.Context, containerName string) ([]ContainerApp, error)
 }
 
-// ContainerBrowser manages the browser capabilities consumed by projects.
-type ContainerBrowser interface {
-	Ensure(ctx context.Context, containerName string) error
-	Stop(ctx context.Context, containerName string) error
-	StopView(ctx context.Context, containerName string) error
-	Status(ctx context.Context, containerName string) (AgentBrowserInfo, error)
-	Port() int
-}
-
 // ContainerDependencies groups the independently replaceable container
 // capabilities used by Service. A nil capability preserves the behavior of a
 // nil container manager for the operations that consume it.
@@ -96,6 +87,5 @@ type ContainerDependencies struct {
 	Inspector   ContainerInspector
 	Network     ContainerNetwork
 	Listeners   ContainerListeners
-	Browser     ContainerBrowser
 	Setup       ContainerSetup
 }

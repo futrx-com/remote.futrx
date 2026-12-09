@@ -36,12 +36,14 @@ type RunReference struct {
 
 // NativeSource identifies the giver's retained state at the selected branch boundary.
 type NativeSource struct {
-	Provider       Provider
-	AccountID      string
-	Model          string
-	SessionID      string
-	ConversationID string
-	Checkpoint     string
+	NativeThroughSeq int64 // Last retained event covered by the native export.
+	EvidenceSeq      int64 // Last retained input receipt or visible output from the giver.
+	Provider         Provider
+	AccountID        string
+	Model            string
+	SessionID        string
+	ConversationID   string
+	Checkpoint       string
 }
 
 // ImportedTurn identifies the original provider run whose saved thread is being recovered.
@@ -49,11 +51,13 @@ type ImportedTurn struct {
 	AccountID   string
 	TurnID      string
 	CompletedAt int64
+	CannotFork  bool // The retained branch requires a fork that the receiver cannot perform.
 }
 
 type PreparedRun struct {
 	ContextTokens     int64
 	FirstUnseenPrompt string
+	ReadRetained      func(context.Context, int64) ([]conversation.Record, error)
 	ImportedTurn      *ImportedTurn
 	RunReference
 	Source               *NativeSource

@@ -8,12 +8,11 @@ func ShareablePort(port int) error {
 		return ErrInvalidPort
 	}
 
-	// These in-container listeners are platform plumbing, not user
-	// applications. Public access to any of them would bypass its intended edge
+	// Chromium's DevTools listener is platform plumbing, not a user
+	// application. Public access to it would bypass its intended edge
 	// authorization boundary.
 	switch port {
-	case configconstants.ProjectPreviewAgentBrowserPort,
-		configconstants.ProjectPreviewBrowserDevToolsPort:
+	case configconstants.ProjectPreviewBrowserDevToolsPort:
 		return ErrPortNotShareable
 	default:
 		return nil

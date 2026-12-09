@@ -38,7 +38,7 @@ const (
 	baseImageNetworkTimeout  = 90 * time.Second
 	baseImageNetworkPoll     = 2 * time.Second
 	baseImageProgressTick    = 30 * time.Second
-	baseImageBuildStageCount = 5
+	baseImageBuildStageCount = 4
 	deleteTimeout            = 30 * time.Second
 )
 
@@ -108,31 +108,28 @@ func (b *Builder) reportProgress(progress Progress) {
 // Builder owns the disposable builder lifecycle and publishes the
 // profile-derived development image consumed by project containers.
 type Builder struct {
-	runtime              Runtime
-	profiles             ProfileSource
-	browserInstallScript string
-	networkWarmup        time.Duration
-	networkTimeout       time.Duration
-	networkPoll          time.Duration
-	progress             ProgressReporter
+	runtime        Runtime
+	profiles       ProfileSource
+	networkWarmup  time.Duration
+	networkTimeout time.Duration
+	networkPoll    time.Duration
+	progress       ProgressReporter
 }
 
-// NewBuilder returns an image builder configured with the feature install
-// programs layered onto the provider-neutral development image.
+// NewBuilder returns an image builder for the provider-neutral development
+// image.
 func NewBuilder(
 	runtime Runtime,
 	profileSource ProfileSource,
-	browserInstallScript string,
 	progress ProgressReporter,
 ) *Builder {
 	return &Builder{
-		runtime:              runtime,
-		profiles:             profileSource,
-		browserInstallScript: browserInstallScript,
-		networkWarmup:        baseImageNetworkWarmup,
-		networkTimeout:       baseImageNetworkTimeout,
-		networkPoll:          baseImageNetworkPoll,
-		progress:             progress,
+		runtime:        runtime,
+		profiles:       profileSource,
+		networkWarmup:  baseImageNetworkWarmup,
+		networkTimeout: baseImageNetworkTimeout,
+		networkPoll:    baseImageNetworkPoll,
+		progress:       progress,
 	}
 }
 
@@ -200,14 +197,7 @@ func (b *Builder) Build(ctx context.Context, alias string) error {
 		return fmt.Errorf("install script: %w; output: %s", err, output.TruncateTail(out, 2000))
 	}
 
-	out, err = b.runBuildStage(3, "Installing the agent browser and Chromium", func() (string, error) {
-		return b.runtime.ExecuteScript(bctx, baseImageBuilderName, b.browserInstallScript)
-	})
-	if err != nil {
-		return fmt.Errorf("agent browser install script: %w; output: %s", err, output.TruncateTail(out, 2000))
-	}
-
-	out, err = b.runBuildStage(4, "Finalizing the builder container", func() (string, error) {
+	out, err = b.runBuildStage(3, "Finalizing the builder container", func() (string, error) {
 		return b.runtime.StopContainer(bctx, baseImageBuilderName)
 	})
 	if err != nil {
@@ -216,7 +206,7 @@ func (b *Builder) Build(ctx context.Context, alias string) error {
 
 	pctx, pcancel := context.WithTimeout(ctx, baseImagePublishTimeout)
 	defer pcancel()
-	out, err = b.runBuildStage(5, "Publishing the reusable workspace image", func() (string, error) {
+	out, err = b.runBuildStage(4, "Publishing the reusable workspace image", func() (string, error) {
 		return b.runtime.PublishImage(
 			pctx,
 			baseImageBuilderName,

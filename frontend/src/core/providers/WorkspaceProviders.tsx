@@ -1,3 +1,4 @@
+import { MarketplaceProvider } from "@/modules/applications/state/memory/MarketplaceContext.tsx";
 import type { ComponentChildren } from "preact";
 import { WorkspaceProvider } from "@/modules/workspace/state/memory/WorkspaceContext.tsx";
 import { useExtensions } from "@/modules/applications/hooks/useExtensions.ts";
@@ -24,7 +25,9 @@ export function WorkspaceProviders({
     <WorkspaceProvider enabled={enabled}>
       <WorkspaceSearchContext.Provider value={workspaceSearchSurfaces}>
         <SelfUpdateContext.Provider value={selfUpdate}>
-          {children}
+          <MarketplaceProvider enabled={auth.authenticated && auth.isAdmin}>
+            {children}
+          </MarketplaceProvider>
         </SelfUpdateContext.Provider>
       </WorkspaceSearchContext.Provider>
     </WorkspaceProvider>

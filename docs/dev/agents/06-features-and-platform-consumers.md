@@ -23,7 +23,6 @@ runtime: each provider still has to implement the behavior it advertises.
 | `LegacySkillRoots` | skill catalog | Adds provider-specific host skill locations behind the canonical `.agents/skills` root. |
 | `Features.Sessions` | prompt service and chat forking | Enables saved-session resume and, separately, native fork. Fork requires resume. |
 | `Features.Skills` | skill catalog and prompt preparation | Chooses no selected-skill injection, slash-style skill triggers, dollar mentions, or `SKILL.md` instructions. `slash-command` describes skill delivery; it is not a general composer-command system. |
-| `Features.BrowserTools` | capability API and prompt service | Allows the selected `browser` skill to request browser provisioning and provider launch wiring. |
 | `Features.ApplicationTools` | skill catalog, prompt service, capability API/frontend | Permits scoped application tools and application-owned skill injection. |
 | `Features.ExecutionPolicies` | capability API and frontend composer | Exposes approval and sandbox policy controls for providers whose harness accepts both normalized policies. |
 
@@ -67,7 +66,6 @@ starts. The current feature contracts are:
 | --- | --- | --- | --- | --- |
 | Sessions | `Features.Sessions.Resume` and `.Fork` | Persists provider-keyed session IDs, controls resume input, and preserves eligible sessions when chats fork. | Emit native session IDs and translate resume/fork into the native command or protocol. | Automatic when a saved session exists; fork is requested by the chat workflow. |
 | Skills | `Features.Skills` strategy | Discovers skill metadata, stores explicit chat selections, and renders the selected skills into the effective prompt. | Make the declared slash, dollar, or instruction-path form usable in the provider runtime. | User selection in the skill picker; running applications may add their own skills. |
-| Browser tools | `Features.BrowserTools` | Publishes support metadata and gates browser preparation and activity keepalive after the Browser skill is selected. | Pass working native MCP/tool configuration into the run. | The `browser` skill is selected and the provider declaration permits it. |
 | Application tools | `Features.ApplicationTools` | Issues and revokes scoped grants and injects running applications' skills and runtime variables. | Preserve the runtime environment through the native host/container launch. | Eligible running installations opt in through `backend.agentTools`. |
 | Execution policies | `Features.ExecutionPolicies` | Shows the Approvals and Sandbox composer controls and persists the selected normalized policies. | Forward both policies through the provider harness on thread and turn requests. | Automatic for every turn when the provider declares support. |
 
@@ -309,25 +307,6 @@ With `ApplicationTools=true`, eligible running applications supply their own
 skills and scoped runtime access through the applications service. The
 application installer owns provisioning those CLI/skill assets.
 
-## Browser consumers
-
-`BrowserTools=true` makes browser support visible in capabilities and permits
-the prompt service to set `RunRequest.EnableBrowser` when the user selected the
-`browser` skill. That declaration alone does not connect the provider:
-
-1. the profile may need provider-specific Browser MCP template files;
-2. the factory's shared project-preparation options must request the browser
-   asset and/or MCP/core paths it needs;
-3. the CLI launch must receive its native MCP/config arguments;
-4. provider tests must demonstrate that browser wiring appears only when
-   enabled.
-
-Claude, Codex, and MiniMax currently select the shared preparer's full MCP/core
-launch path. A module must not claim `BrowserTools` merely because the generic
-browser skill exists.
-The prompt service also keeps project browser activity alive once per minute
-during an enabled run so the browser reaper does not stop an active session.
-
 ## Application tool consumers
 
 `ApplicationTools=true` allows a provider to receive per-turn access to running
@@ -507,7 +486,6 @@ Before enabling a feature flag, verify both sides of the contract:
 | `Resume` | Native session ID is emitted, stored, and translated back into the next launch. |
 | `Fork` | Native fork operation creates a different provider session without mutating the parent. |
 | `Skills` | Generated trigger/path is valid for the provider's CLI and provisioned filesystem. |
-| `BrowserTools` | Provider command receives working browser MCP/tool configuration. |
 | `ApplicationTools` | Application installation provisions tools; the provider forwards the issued environment through the common command builder. |
 | `ExecutionPolicies` | The provider forwards both normalized approval and sandbox policies, and supports the resulting interaction requests. |
 | capability model/effort/tier/mode | The run adapter actually forwards every selectable value, or deliberately omits it from discovery. |

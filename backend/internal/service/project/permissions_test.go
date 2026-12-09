@@ -257,24 +257,6 @@ func TestAccessManagementKeepsItsDomainInvariantsAfterAuthorization(t *testing.T
 	}
 }
 
-// StartAgentBrowser acts under its own capability; it must not start
-// consulting the lifecycle permission through Start.
-func TestAgentBrowserStartIsNotGatedByTheLifecyclePermission(t *testing.T) {
-	authorizer := &recordingAuthorizer{err: permission.ErrDenied}
-	repo := &startTestRepository{meta: Meta{ID: "abcd", Name: "p", ContainerName: "p", Status: StatusStopped}}
-	lifecycle := &startTestLifecycle{state: ContainerStateRunning}
-	service := New(
-		repo, ContainerDependencies{Lifecycle: lifecycle, Browser: &upgradeTestBrowser{}}, nil, nil,
-		WithAuthorizer(authorizer),
-	)
-
-	_, _ = service.StartAgentBrowser(context.Background(), "abcd")
-
-	if checks := authorizer.recorded(); len(checks) != 1 || checks[0].Permission != "workspace.browser.use" {
-		t.Fatalf("StartAgentBrowser did not consult only its browser capability: %#v", checks)
-	}
-}
-
 func TestPermissionDefinitionsRegisterCleanly(t *testing.T) {
 	registry, err := permission.NewRegistry(PermissionDefinitions())
 	if err != nil {

@@ -17,7 +17,7 @@ const searchSchema = `CREATE VIRTUAL TABLE transcript_search USING fts5(
 
 const searchBatchBytes = 4 * 1024 * 1024
 
-func readPendingText(ctx context.Context, tx *sql.Tx, branch string) (pendingText, error) {
+func readPendingText(ctx context.Context, tx *sql.Conn, branch string) (pendingText, error) {
 	var p pendingText
 	var raw []byte
 	err := tx.QueryRowContext(ctx, `SELECT search_pending_json FROM branches WHERE id=?`, branch).Scan(&raw)
@@ -27,7 +27,7 @@ func readPendingText(ctx context.Context, tx *sql.Tx, branch string) (pendingTex
 	return p, err
 }
 
-func writePendingText(ctx context.Context, tx *sql.Tx, branch string, p pendingText) error {
+func writePendingText(ctx context.Context, tx *sql.Conn, branch string, p pendingText) error {
 	raw, err := json.Marshal(p)
 	if err != nil {
 		return err
@@ -36,7 +36,7 @@ func writePendingText(ctx context.Context, tx *sql.Tx, branch string, p pendingT
 	return err
 }
 
-func insertTextDocument(ctx context.Context, tx *sql.Tx, branch string, p pendingText) error {
+func insertTextDocument(ctx context.Context, tx *sql.Conn, branch string, p pendingText) error {
 	if len(p.Parts) == 0 || partsBytes(p.Parts) == 0 {
 		return nil
 	}
@@ -61,15 +61,18 @@ func (s *Store) catchUpSearch(ctx context.Context, seg branchSegment) error {
 }
 
 func (s *Store) searchBatch(ctx context.Context, seg branchSegment) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback()
+	var done bool
+	err := s.writeSearch(ctx, func(ctx context.Context, tx *sql.Conn) error {
+		var err error
+		done, err = indexSearchBatch(ctx, tx, seg)
+		return err
+	})
+	return done, err
+}
+
+func indexSearchBatch(ctx context.Context, tx *sql.Conn, seg branchSegment) (bool, error) {
 	var cursor int64
-	err = tx.QueryRowContext(ctx, `SELECT search_seq FROM branches WHERE id=?`, seg.id).Scan(&cursor)
+	err := tx.QueryRowContext(ctx, `SELECT search_seq FROM branches WHERE id=?`, seg.id).Scan(&cursor)
 	if err != nil {
 		return false, err
 	}
@@ -106,7 +109,7 @@ func (s *Store) searchBatch(ctx context.Context, seg branchSegment) (bool, error
 	if _, err = tx.ExecContext(ctx, `UPDATE branches SET search_seq=? WHERE id=?`, cursor, seg.id); err != nil {
 		return false, err
 	}
-	return done, tx.Commit()
+	return done, nil
 }
 
 type searchEvent struct {
@@ -115,7 +118,7 @@ type searchEvent struct {
 	visible                 bool
 }
 
-func readSearchBatch(ctx context.Context, tx *sql.Tx, seg branchSegment, cursor int64) ([]searchEvent, bool, error) {
+func readSearchBatch(ctx context.Context, tx *sql.Conn, seg branchSegment, cursor int64) ([]searchEvent, bool, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT seq,event_type,turn_ordinal,turn_key,visible,
  CASE WHEN event_type IN ('assistant_text','thinking') THEN coalesce(substr(json_extract(payload_json,'$.text'),1,8192),'') ELSE '' END,
  CASE WHEN event_type IN ('assistant_text','thinking') THEN coalesce(length(CAST(json_extract(payload_json,'$.text') AS BLOB)),0) ELSE 0 END,
@@ -147,7 +150,7 @@ func readSearchBatch(ctx context.Context, tx *sql.Tx, seg branchSegment, cursor 
 	return batch, byteLimitReached, nil
 }
 
-func indexSearchEvent(ctx context.Context, tx *sql.Tx, branch string, p *pendingText, e searchEvent, emit func(pendingText) error) error {
+func indexSearchEvent(ctx context.Context, tx *sql.Conn, branch string, p *pendingText, e searchEvent, emit func(pendingText) error) error {
 	if e.typ == "assistant_text" || e.typ == "thinking" {
 		return indexSearchText(ctx, tx, branch, p, e, emit)
 	}
@@ -169,7 +172,7 @@ func indexSearchEvent(ctx context.Context, tx *sql.Tx, branch string, p *pending
 	return nil
 }
 
-func indexSearchText(ctx context.Context, tx *sql.Tx, branch string, p *pendingText, e searchEvent, emit func(pendingText) error) error {
+func indexSearchText(ctx context.Context, tx *sql.Conn, branch string, p *pendingText, e searchEvent, emit func(pendingText) error) error {
 	if err := p.appendText(e.seq, e.ordinal, e.turn, e.group, e.text, emit); err != nil {
 		return err
 	}
@@ -204,13 +207,12 @@ func (s *Store) ensureSearchPrefixes(ctx context.Context, segments []branchSegme
 	if len(segments) < 2 {
 		return nil
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
+	return s.writeSearch(ctx, func(ctx context.Context, tx *sql.Conn) error {
+		return indexSearchPrefixes(ctx, tx, segments)
+	})
+}
+
+func indexSearchPrefixes(ctx context.Context, tx *sql.Conn, segments []branchSegment) error {
 	child := segments[0].id
 	state, err := readPendingText(ctx, tx, child)
 	if err != nil {
@@ -259,8 +261,5 @@ func (s *Store) ensureSearchPrefixes(ctx context.Context, segments []branchSegme
 		}
 	}
 	state.PrefixBuilt = true
-	if err = writePendingText(ctx, tx, child, state); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return writePendingText(ctx, tx, child, state)
 }

@@ -38,7 +38,6 @@ func TestBrowserProtection(t *testing.T) {
 		{"application own API", "POST", app, "/api/save", "https://" + app, "same-origin", "cors", "empty", 204},
 		{"cross application write", "POST", "other--project.remote.test", "/api/save", "https://" + app, "same-site", "cors", "empty", 403},
 		{"preview forward auth", "GET", "project--3000.dev.remote.test", "/auth/verify", "", "same-site", "navigate", "iframe", 204},
-		{"preview inspector", "GET", "project--3000.dev.remote.test", "/__remote_inspector", "", "same-site", "navigate", "iframe", 204},
 		{"non-browser API client", "POST", platform, "/api/projects", "", "", "", "", 204},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

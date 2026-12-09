@@ -164,7 +164,7 @@ retrying the prompt. Its `/root/.gemini/antigravity-cli` state is durable
 across container replacement.
 
 Antigravity also differs from Claude, Codex, and MiniMax: it streams plain text rather
-than structured tool/usage events, the Browser skill is not wired, and a fork
+than structured tool/usage events, the `browser` skill is not installed, and a fork
 starts fresh. Selected skills are injected as canonical `SKILL.md` instruction
 paths, and Scheduled Tasks also receives its scoped capability.
 
@@ -198,35 +198,17 @@ container may reach application sockets directly; see the
 
 ## Preview and browser
 
-### Open Browser says “No running apps”
+### The preview URL does not load
 
 1. Start the development server inside the project.
 2. Bind it to `0.0.0.0`, not `127.0.0.1`.
 3. Use a port from 1024 through 65535.
-4. Choose the refresh control in the Browser drawer.
-5. Select the discovered process and port.
 
-### The preview URL exists but does not load
+### The preview URL still does not load
 
 Check project membership, project IPv4 state, Caddy, DNS, and the process listener. The first request for a new project/port hostname may wait for on-demand TLS issuance.
 
-### Inspect mode does not select anything
-
-Reload the preview, confirm the app is loading on the expected project preview origin, then toggle the crosshair again. Agent Browser mode and app-inspection mode are mutually exclusive.
-
-### Agent Browser stays on starting
-
-1. Confirm the project is running.
-2. Wait for Chromium, CDP, and noVNC provisioning.
-3. Reload the pane.
-4. Stop the Agent Browser explicitly and start it again.
-5. Check container capacity and browser-service logs.
-
-Closing the drawer stops only the human view. The browser core can stay running until explicit stop or the idle reaper.
-
-### The website asks for consent or blocks automation
-
-Take control in the shared browser, complete the permitted human step, then let the agent continue. Some sites prohibit automation; follow the site's terms and never bypass an access-control challenge.
+See [Browser troubleshooting](../../applications/browser/USER-GUIDE.md#troubleshooting) for the Browser drawer and sites that need human input.
 
 ## Git history
 

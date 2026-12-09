@@ -223,3 +223,22 @@ func TestReadClaudeContextAtCheckpointWithoutStartingCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestMissingAndAmbiguousGiverTranscript(t *testing.T) {
+	root := t.TempDir()
+	id := "2866fff8-9db0-40aa-8dff-609e23c381ce"
+	if _, err := transcript(context.Background(), harnessruntime.Target{}, root, id); !errors.Is(err, harness.ErrCompactionUnavailable) {
+		t.Fatalf("missing transcript: %v", err)
+	}
+	for _, folder := range []string{"one", "two"} {
+		if err := os.Mkdir(filepath.Join(root, folder), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, folder, id+".jsonl"), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := transcript(context.Background(), harnessruntime.Target{}, root, id); err == nil || errors.Is(err, harness.ErrCompactionUnavailable) {
+		t.Fatalf("ambiguous transcript: %v", err)
+	}
+}
