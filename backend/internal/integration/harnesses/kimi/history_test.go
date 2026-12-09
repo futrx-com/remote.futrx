@@ -3,6 +3,7 @@ package kimi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,28 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
+
+func TestContextRejectionAfterResumeHintDoesNotCompleteTurn(t *testing.T) {
+	dir := t.TempDir()
+	script := `#!/bin/sh
+echo '{"role":"meta","type":"session.resume_hint","session_id":"saved-session"}'
+echo 'error: failed to run prompt: APIContextOverflowError: context window exceeded' >&2
+exit 1
+`
+	if err := os.WriteFile(filepath.Join(dir, "kimi"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	p := &Provider{accountAuthorizer: &runAccountAuthorizer{allowChecks: 2}}
+	err := p.Run(context.Background(), harness.RunRequest{Cwd: dir, Prompt: "continue", TrackInputAcceptance: true}, func(e harness.Event) {
+		if e.Type == harness.EventRunCompleted {
+			t.Error("failed turn emitted completion")
+		}
+	})
+	if !errors.Is(err, harness.ErrContextLimit) {
+		t.Fatalf("expected native context rejection, got %v", err)
+	}
+}
 
 func TestLargeNativeContextReachesKimiPrintWithoutOSArgument(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {

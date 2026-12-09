@@ -22,10 +22,7 @@ func exportClaudeContext(ctx context.Context, target harnessruntime.Target, bina
 	if err != nil {
 		return err
 	}
-	projects, err := target.Resolve(ctx, filepath.Join(string(home), "projects"))
-	if err != nil {
-		return err
-	}
+	projects := filepath.Join(string(home), "projects")
 	completion := harness.Event{Type: harness.EventRunCompleted, Provider: req.Provider}
 	var path, boundary, summary string
 	if req.ContextOperation == harness.ReadContext {
@@ -38,6 +35,10 @@ func exportClaudeContext(ctx context.Context, target harnessruntime.Target, bina
 			return err
 		}
 	} else {
+		projects, err = target.Resolve(ctx, projects)
+		if err != nil {
+			return err
+		}
 		fork := uuid.NewString()
 		defer func() {
 			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
@@ -159,8 +160,15 @@ func transcript(ctx context.Context, t harnessruntime.Target, projects, id strin
 	if err != nil {
 		return "", err
 	}
+	if len(paths) == 0 {
+		return "", fmt.Errorf("%w: missing Claude transcript", harness.ErrCompactionUnavailable)
+	}
 	if len(paths) != 1 {
 		return "", fmt.Errorf("cannot locate unique Claude transcript for %s", id)
+	}
+	projects, err = t.Resolve(ctx, projects)
+	if err != nil {
+		return "", err
 	}
 	path, err := t.SessionFile(ctx, projects, paths[0])
 	if err != nil {

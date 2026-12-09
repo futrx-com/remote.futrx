@@ -58,7 +58,9 @@ type Handoff struct {
 	retryableDelivery bool
 	incoming          *incomingHistory
 	incomingAfterSeq  int64
-	giverUnavailable  bool
+	triedGiver        bool
+	tailAfterSeq      int64
+	tail              []conversation.Record
 }
 
 const directDelivery = "native_context_direct"
@@ -68,42 +70,35 @@ const directDelivery = "native_context_direct"
 func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harness.RunRequest, adapter harness.HistoryInputAdapter) (string, string, error) {
 	h.retryableDelivery = false
 	h.receiver = configFor(adapter)
-	if run.Source == nil {
+	recovering := run.Source == nil
+	if recovering && (len(run.History.Records) == 0 || dst.RequireAccountHome) {
 		return adapter.HistoryInput(run.History, dst.Prompt)
 	}
-	if h.child == nil || h.source != *run.Source {
-		child, err := h.service.newCompactor(ctx, *dst, *run.Source)
+	giver := dst.Provider
+	var incoming json.RawMessage
+	giverAccount := dst.AccountID
+	if src := run.Source; src != nil {
+		giver, giverAccount = src.Provider, src.AccountID
+		var err error
+		incoming, err = h.giverHistory(ctx, run, *dst)
 		if err != nil {
 			return "", "", err
 		}
-		h.child, h.source, h.direct, h.compacted = child, *run.Source, nil, nil
-		h.retryCompacted, h.giverUnavailable, h.incoming = false, false, nil
 	}
 	capacity := h.service.capacity(ctx, *dst, h.receiver)
-	if h.direct == nil {
-		snapshot, err := readExport(ctx, h.source, h.child.Read, nil)
-		if err != nil {
-			return "", "", err
-		}
-		h.direct = snapshot.Data
-	}
-	unseen := func() json.RawMessage {
-		return unseenNativeContext(h.direct, run.History, dst.Provider, run.FirstUnseenPrompt)
-	}
 	historyFor := func(items json.RawMessage) conversation.History {
 		history := run.History
 		history.Records = nil
 		if len(items) > 0 {
-			history.Records = []conversation.Record{{Kind: "handoff_context", Provider: string(h.source.Provider), Seq: history.ThroughSeq, Data: items}}
+			history.Records = []conversation.Record{{Kind: "handoff_context", Provider: string(giver), AccountID: giverAccount, Seq: history.ThroughSeq, Data: items}}
 		}
 		return history
 	}
-	render := func(items json.RawMessage, method string) (string, string, error) {
-		history := historyFor(items)
+	render := func(history conversation.History, method string) (string, string, error) {
 		dst.HistoryPrefix = ""
 		input, _, err := adapter.HistoryInput(history, dst.Prompt)
 		var staged string
-		if len(items) > 0 && h.receiver.NativeHistoryImport && errors.Is(err, harness.ErrPromptTransportLimit) {
+		if len(history.Records) > 0 && h.receiver.NativeHistoryImport && errors.Is(err, harness.ErrPromptTransportLimit) {
 			dst.HistoryPrefix, _, err = harness.PromptWithHistory(history, "")
 			input, method = dst.Prompt, harness.StagedContextDelivery
 			staged = harness.StagedHistoryPreamble + dst.HistoryPrefix
@@ -112,7 +107,7 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 			return "", "", err
 		}
 		occupied := run.ContextTokens
-		if len(items) == 0 && h.receiver.ProbeIncoming != nil {
+		if len(history.Records) == 0 && h.receiver.ProbeIncoming != nil {
 			// The receiver can compact its prior history. Only reject the current
 			// request up front if it exceeds the model window on its own.
 			occupied = 0
@@ -130,16 +125,20 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 	}
 	// The current request must fit on its own, including turn/start limits.
 	// Only retained history can be staged, reduced or trimmed.
-	if _, _, err := render(nil, directDelivery); err != nil {
+	if _, _, err := render(historyFor(nil), directDelivery); err != nil {
 		if !handoffTooLarge(err) {
 			return "", "", err
 		}
 		return "", "", fmt.Errorf("current request does not fit the receiver: %w", err)
 	}
 	if !h.retryCompacted {
-		input, method, err := render(unseen(), directDelivery)
+		history, method := run.History, harness.PromptContextDelivery
+		if !recovering {
+			history, method = historyFor(incoming), directDelivery
+		}
+		input, method, err := render(history, method)
 		if err == nil {
-			h.retryableDelivery = true
+			h.retryableDelivery = !dst.RequireAccountHome
 			return input, method, nil
 		}
 		if !handoffTooLarge(err) {
@@ -151,62 +150,73 @@ func (h *Handoff) Prepare(ctx context.Context, run chat.PreparedRun, dst *harnes
 		return "", "", harness.ErrUnverifiedSession
 	}
 	if progress := h.service.deps.Progress; progress != nil {
-		defer progress.BeginHandoffCompaction(run.ChatID, h.source.Provider, dst.Provider)()
+		defer progress.BeginHandoffCompaction(run.ChatID, giver, dst.Provider)()
 	}
-	if h.compacted == nil && !h.giverUnavailable {
+	if !recovering && h.child != nil && !h.triedGiver {
+		h.triedGiver = true
 		snapshot, err := h.export(ctx, h.source, h.child.Compact)
-		if ctx.Err() != nil {
-			return "", "", ctx.Err()
-		}
-		h.giverUnavailable = compactionUnavailable(err)
-		if err != nil && !h.giverUnavailable {
+		if err != nil && !compactionUnavailable(err) {
 			return "", "", err
 		}
-		h.compacted = snapshot.Data
-	}
-	if h.giverUnavailable {
-		if h.receiver.ProbeIncoming != nil {
-			winner, err := h.compactOnReceiver(ctx, *dst, unseen(), historyFor)
+		if err == nil {
+			h.compacted = snapshot.Data
+			incoming, err = appendRetained(h.compacted, h.tail)
 			if err != nil {
 				return "", "", err
 			}
-			if winner == "" {
-				return render(nil, "native_context_reduced")
+			input, method, err := render(historyFor(incoming), "native_context_v2")
+			if !handoffTooLarge(err) {
+				h.retryableDelivery = err == nil
+				return input, method, err
 			}
-			dst.ResumeID, dst.NativeCheckpoint, dst.HistoryPrefix = winner, "", ""
-			dst.RestoreCompactedSession, dst.Fork = true, false
-			return dst.Prompt, harness.StagedContextDelivery, nil
 		}
-		if h.incoming == nil || h.incomingAfterSeq != run.History.AfterSeq {
-			items, err := newIncomingHistory(ctx, unseen())
-			if err != nil {
-				return "", "", err
-			}
-			h.incoming, h.incomingAfterSeq = items, run.History.AfterSeq
-		}
-		input, method, err := h.incoming.fit(ctx, func(items json.RawMessage) (string, string, error) {
-			return render(items, "native_context_reduced")
-		})
-		h.retryableDelivery = err == nil && h.incoming.hasHistory()
-		return input, method, err
 	}
-	return render(h.compacted, "native_context_v2")
+
+	// Recovery uses the retained branch range. It starts after a verified
+	// checkpoint when one exists, or at the beginning of the branch otherwise.
+	needRows := h.incoming == nil || h.incomingAfterSeq != run.History.AfterSeq
+	if recovering && (needRows || h.receiver.ProbeIncoming != nil) {
+		var err error
+		incoming, err = json.Marshal(run.History.Records)
+		if err != nil {
+			return "", "", err
+		}
+	}
+	if h.receiver.ProbeIncoming != nil {
+		winner, err := h.compactOnReceiver(ctx, *dst, incoming, historyFor)
+		if err != nil {
+			return "", "", err
+		}
+		if winner == "" {
+			return "", "", errNoHistoryFits
+		}
+		dst.ResumeID, dst.NativeCheckpoint, dst.HistoryPrefix = winner, "", ""
+		dst.RestoreCompactedSession, dst.Fork = true, false
+		return dst.Prompt, harness.StagedContextDelivery, nil
+	}
+	if needRows {
+		items, err := newIncomingHistory(ctx, incoming)
+		if err != nil {
+			return "", "", err
+		}
+		h.incoming, h.incomingAfterSeq = items, run.History.AfterSeq
+	}
+	input, method, err := h.incoming.fit(ctx, func(items json.RawMessage) (string, string, error) {
+		return render(historyFor(items), "native_context_reduced")
+	})
+	if err == nil && !h.incoming.hasHistory() {
+		return "", "", errNoHistoryFits
+	}
+	h.retryableDelivery = err == nil
+	return input, method, err
 }
 
-func (s *Service) newCompactor(ctx context.Context, dst harness.RunRequest, src chat.NativeSource) (Compactor, error) {
-	if src.SessionID == "" {
-		return nil, fmt.Errorf("%s has no retained native session at this handoff boundary", src.Provider)
-	}
-	sender := s.deps.Providers.Lookup(src.Provider)
-	if sender == nil {
-		return nil, fmt.Errorf("handoff giver %q is unavailable", src.Provider)
-	}
-	factory := configFor(sender).NewCompactor
-	if factory == nil {
-		return nil, fmt.Errorf("%s cannot export retained native context through its headless interface", src.Provider)
-	}
-	if s.deps.Accounts != nil {
-		account, err := s.deps.Accounts.Resolve(ctx, src.Provider, src.AccountID)
+// A completed checkpoint covers only a prefix when the giver accepted or
+// produced more data before an interruption. Read the remainder on demand.
+func (h *Handoff) giverHistory(ctx context.Context, run chat.PreparedRun, dst harness.RunRequest) (json.RawMessage, error) {
+	src := *run.Source
+	if h.service.deps.Accounts != nil {
+		account, err := h.service.deps.Accounts.Resolve(ctx, src.Provider, src.AccountID)
 		if err != nil {
 			return nil, err
 		}
@@ -214,12 +224,97 @@ func (s *Service) newCompactor(ctx context.Context, dst harness.RunRequest, src 
 			return nil, errors.New("the original handoff account is unavailable")
 		}
 	}
+	if h.source != src {
+		h.source = src
+		h.child = h.service.newCompactor(dst, src)
+		h.direct, h.compacted, h.incoming, h.tail = nil, nil, nil, nil
+		h.retryCompacted, h.triedGiver = false, false
+	}
+	if h.child != nil && h.direct == nil {
+		snapshot, err := readExport(ctx, src, h.child.Read, nil)
+		if err != nil && !compactionUnavailable(err) {
+			return nil, err
+		}
+		if err != nil {
+			h.child = nil
+		}
+		h.direct = snapshot.Data
+	}
+
+	prefix := h.compacted
+	after := max(src.NativeThroughSeq, run.History.AfterSeq)
+	if h.direct == nil {
+		if dst.RequireAccountHome {
+			return nil, harness.ErrUnverifiedSession
+		}
+		after = run.History.AfterSeq
+	} else if prefix == nil {
+		prefix = unseenNativeContext(h.direct, run.History, dst.Provider, dst.AccountID, run.FirstUnseenPrompt)
+	}
+	if after >= src.EvidenceSeq {
+		h.tail = nil
+		if prefix == nil {
+			return nil, errors.New("no verified conversation history is available for this handoff")
+		}
+		return prefix, nil
+	}
+	if dst.RequireAccountHome {
+		return nil, harness.ErrUnverifiedSession
+	}
+	if h.tail == nil || h.tailAfterSeq != after {
+		if run.ReadRetained == nil {
+			return nil, errors.New("retained conversation history is unavailable")
+		}
+		tail, err := run.ReadRetained(ctx, after)
+		if err != nil {
+			return nil, err
+		}
+		if len(tail) == 0 {
+			return nil, errors.New("cannot reconstruct the retained giver turn after its last native checkpoint")
+		}
+		h.tail, h.tailAfterSeq = tail, after
+	}
+	return appendRetained(prefix, h.tail)
+}
+
+var errNoHistoryFits = errors.New("cannot continue this handoff because none of the retained history fits in the receiver's available context")
+
+// Append only the verified rows beyond the native boundary. Keep native
+// entries and portable records in order through every reduction attempt.
+func appendRetained(native json.RawMessage, tail []conversation.Record) (json.RawMessage, error) {
+	if len(tail) == 0 {
+		return native, nil
+	}
+	var rows []json.RawMessage
+	if native != nil {
+		if err := json.Unmarshal(native, &rows); err != nil {
+			return nil, err
+		}
+	}
+	for _, record := range tail {
+		raw, err := json.Marshal(record)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, raw)
+	}
+	return json.Marshal(rows)
+}
+
+func (s *Service) newCompactor(dst harness.RunRequest, src chat.NativeSource) Compactor {
+	if src.SessionID == "" {
+		return nil
+	}
+	factory := configFor(s.deps.Providers.Lookup(src.Provider)).NewCompactor
+	if factory == nil {
+		return nil
+	}
 	return factory(harness.RunRequest{
 		Provider: src.Provider, AccountID: src.AccountID, Model: src.Model, ProjectID: dst.ProjectID, Cwd: dst.Cwd, Instructions: dst.Instructions,
 		ConversationID: dst.ConversationID, NativeConversationID: src.ConversationID, ResumeID: src.SessionID,
 		NativeCheckpoint: src.Checkpoint, Fork: true,
 		Preferences: harness.RunPreferences{SandboxPolicy: "readOnly", ApprovalPolicy: "never"},
-	}), nil
+	})
 }
 
 func (h *Handoff) export(ctx context.Context, src chat.NativeSource, compact func(context.Context, func(harness.Event)) error) (harness.Event, error) {
