@@ -29,7 +29,7 @@ func TestFactoryDeclaresProjectCodexHarnessFeatures(t *testing.T) {
 	}
 	if !descriptor.Features.Sessions.Resume || !descriptor.Features.Sessions.Fork ||
 		descriptor.Features.Skills != harnessmodule.SkillsDollarMention ||
-		!descriptor.Features.BrowserTools || !descriptor.Features.ApplicationTools ||
+		!descriptor.Features.ApplicationTools ||
 		!descriptor.Features.ExecutionPolicies {
 		t.Fatalf("features = %#v", descriptor.Features)
 	}

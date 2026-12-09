@@ -1,14 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 
-export function useChatDrawerController({
-  chatId,
-  showBrowser,
-  hideBrowser,
-}: {
-  chatId: string;
-  showBrowser: () => void;
-  hideBrowser: () => void;
-}) {
+export function useChatDrawerController({ chatId }: { chatId: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [extensionDrawerId, setExtensionDrawerId] = useState<string | null>(null);
 
@@ -17,20 +9,12 @@ export function useChatDrawerController({
     setExtensionDrawerId(null);
   }, [chatId]);
 
-  function openBrowser() {
-    setHistoryOpen(false);
-    setExtensionDrawerId(null);
-    showBrowser();
-  }
-
   function openHistory() {
-    hideBrowser();
     setExtensionDrawerId(null);
     setHistoryOpen(true);
   }
 
   function openExtensionDrawer(drawerId: string) {
-    hideBrowser();
     setHistoryOpen(false);
     setExtensionDrawerId(drawerId);
   }
@@ -38,7 +22,6 @@ export function useChatDrawerController({
   return {
     historyOpen,
     extensionDrawerId,
-    openBrowser,
     openHistory,
     openExtensionDrawer,
     closeHistory: () => setHistoryOpen(false),

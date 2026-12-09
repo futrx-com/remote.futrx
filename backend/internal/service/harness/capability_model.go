@@ -66,7 +66,6 @@ type CapabilitySessionSupport struct {
 type CapabilityFeatures struct {
 	Sessions              CapabilitySessionSupport `json:"sessions"`
 	Skills                string                   `json:"skills"`
-	BrowserTools          bool                     `json:"browserTools"`
 	ApplicationTools      bool                     `json:"applicationTools"`
 	ExecutionPolicies     bool                     `json:"executionPolicies"`
 	StreamingPresentation string                   `json:"streamingPresentation"`

@@ -5,6 +5,7 @@ import type { ChatStream, ChatStreamCallbacks } from "../../types/chatApi";
 import { WEB_SOCKET_ROUTES } from "../../config/routes";
 import { CHAT_STREAM_MESSAGE_TYPES } from "../../config/api";
 import type { ChatInteractionIntent } from "../../models/chatInteraction";
+import { browserDeviceId } from "../../services/browser/browserDeviceService.ts";
 import { chatInteractionService } from "../../services/chat/chatInteractionService.ts";
 
 export function openChatStream(
@@ -42,7 +43,7 @@ class ReconnectingChatStream implements ChatStream {
   }
 
   sendPrompt(text: string, clientId?: string): boolean {
-    return this.#connection.send({ type: CHAT_STREAM_MESSAGE_TYPES.prompt, text, clientId });
+    return this.#connection.send({ type: CHAT_STREAM_MESSAGE_TYPES.prompt, text, clientId, browserDevice: browserDeviceId() });
   }
 
   cancel(): boolean {
