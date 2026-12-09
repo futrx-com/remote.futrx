@@ -1,0 +1,9 @@
+[Unit]
+Description=QA Browser VNC viewer
+[Service]
+User=browser
+ExecStart=/opt/remote-browser/qa-vnc-session
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+NoNewPrivileges=yes
