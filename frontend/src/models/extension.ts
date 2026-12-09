@@ -135,6 +135,10 @@ export interface ExtensionDrawerAction {
 }
 
 export interface ExtensionDrawerContext extends ExtensionDrawerTarget {
+  /** Stable browser profile ID shared with prompts sent from this profile. */
+  browserDeviceId: string;
+  /** Build a routed HTTPS preview URL for a port in the active project. */
+  projectPreviewUrl: (port: number) => string | undefined;
   /** Replace the header's status line; `null` removes it. */
   setStatus: (status: ExtensionDrawerStatus | null) => void;
   /** Replace the header's buttons; `null` removes them. */

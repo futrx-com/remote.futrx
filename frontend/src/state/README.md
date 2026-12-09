@@ -122,8 +122,8 @@ instances stay together so each domain has one obvious composition point.
 **Not here.** A data shape belongs in `models/` and a tunable belongs in
 `config/`, whichever module happens to compute or consume it. `ChatRenderState`
 is declared beside `ChatMeta`, not inside the projector that builds it; the
-agent-browser poll interval sits in `config/agents.ts`, not in the hook that
-passes it to `setTimeout`.
+project-share TTL options sit in `config/project.ts`, not in the hook that
+renders them.
 
 **Stores have no local-type exception.** Store state/actions, persistence
 shapes, listener signatures, request options, and injected boundary contracts

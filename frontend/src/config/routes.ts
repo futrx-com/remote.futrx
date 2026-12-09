@@ -99,10 +99,6 @@ export const API_ROUTES = {
     repairNetwork: (id: string) =>
       `/api/projects/${encodeURIComponent(id)}/repair-network`,
     apps: (id: string) => `/api/projects/${encodeURIComponent(id)}/apps`,
-    agentBrowser: (id: string, scope?: string) =>
-      `/api/projects/${encodeURIComponent(id)}/agent-browser${scope ? `?scope=${encodeURIComponent(scope)}` : ""}`,
-    startAgentBrowser: (id: string) =>
-      `/api/projects/${encodeURIComponent(id)}/agent-browser/start`,
     secrets: (id: string) =>
       `/api/projects/${encodeURIComponent(id)}/secrets`,
     secret: (id: string, key: string) =>

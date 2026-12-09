@@ -1,0 +1,51 @@
+{
+  "id": "browser",
+  "name": "Browser",
+  "description": "Share Chromium tabs and site sign-ins with your project and its agents.",
+  "category": "development",
+  "version": "0.6.7",
+  "icon": "globe",
+  "scopes": [
+    "project",
+    "global"
+  ],
+  "uninstall": "infra/uninstall.sh",
+  "env": [
+    {
+      "key": "BROWSER_ACCESS_TOKEN",
+      "label": "Access token (leave blank to generate one)",
+      "secret": true,
+      "generate": "password"
+    }
+  ],
+  "service": {
+    "name": "remote-browser",
+    "description": "Browser",
+    "command": [
+      "/usr/bin/node",
+      "/opt/remote-browser/server.mjs"
+    ],
+    "restart": "on-failure",
+    "restartSec": 2,
+    "environment": [
+      {
+        "key": "BROWSER_ACCESS_TOKEN_B64",
+        "fromEnv": "BROWSER_ACCESS_TOKEN",
+        "encoding": "base64"
+      }
+    ]
+  },
+  "socket": {
+    "port": 8856
+  },
+  "backend": {
+    "background": true,
+    "timeoutMs": 30000
+  },
+  "ui": {
+    "entry": "scripts/main.js",
+    "styles": [
+      "style/browser.css"
+    ]
+  }
+}

@@ -101,7 +101,7 @@ func TestArgsUseCodexAppServer(t *testing.T) {
 
 func TestSummaryLaunchConfig(t *testing.T) {
 	provider := newTestProvider(nil, provisioning.ContainerDependencies{})
-	args := provider.args(harness.RunRequest{ContextOperation: harness.CompactContext, EnableBrowser: true})
+	args := provider.args(harness.RunRequest{ContextOperation: harness.CompactContext})
 	want := []string{"app-server", "-c", `model_providers.openai_local_compact.name="OpenAI"`, "-c", `model_providers.openai_local_compact.wire_api="responses"`, "-c", "model_providers.openai_local_compact.requires_openai_auth=true", "-c", `model_providers.openai_local_compact.capabilities.remote_compaction="unsupported"`, "-c", "features.token_budget=false", "-c", "mcp_servers={}", "-c", "features.shell_tool=false", "-c", "features.unified_exec=false", "-c", "features.apps=false", "-c", "features.hooks=false", "-c", "features.multi_agent=false", "-c", `web_search="disabled"`}
 	if !slices.Equal(args, want) {
 		t.Fatalf("summary launch: %q", args)
@@ -140,20 +140,6 @@ func TestCodexAuthEnvForOverridesInheritedCredentialHome(t *testing.T) {
 	}
 }
 
-func TestArgsIncludeBrowserMCPConfig(t *testing.T) {
-	provider := newTestProvider(nil, provisioning.ContainerDependencies{})
-	args := provider.args(harness.RunRequest{EnableBrowser: true})
-
-	want := []string{
-		"app-server",
-		"-c", `mcp_servers.browser.command="npx"`,
-		"-c", `mcp_servers.browser.args=["@playwright/mcp","--cdp-endpoint","http://127.0.0.1:9222","--caps=vision"]`,
-	}
-	if !slices.Equal(args, want) {
-		t.Fatalf("args mismatch\n got: %#v\nwant: %#v", args, want)
-	}
-}
-
 func TestEnsureHostSubscriptionAuthRejectsAPIKeyAuth(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
@@ -186,7 +172,7 @@ func TestContainerCredentialsRejectAPIKeyAuthBeforeProvisioning(t *testing.T) {
 	}
 	preparer := harnessexecution.New(
 		fakeCodexProjects{project: project},
-		codexContainerDependencies(credentials, &fakeCodexBrowser{}),
+		codexContainerDependencies(credentials),
 		harnessexecution.Options{
 			Provider:          harness.ProviderCodex,
 			Profile:           profile,
@@ -218,41 +204,6 @@ func TestProfileReturnsIndependentProvisioningPolicy(t *testing.T) {
 	}
 	if second.Credentials.Files[0].HostPath != hostCodexAuth {
 		t.Fatalf("profile mutation escaped clone: %q", second.Credentials.Files[0].HostPath)
-	}
-}
-
-func TestBuildCmdProvisionsBrowserMCPOnlyWhenEnabled(t *testing.T) {
-	project := harness.Project{
-		ID:            harness.ProjectID("abcd"),
-		ContainerName: "browser-project",
-		Status:        harness.ProjectStatusRunning,
-	}
-	projects := fakeCodexProjects{project: project}
-
-	withoutBrowser := &fakeCodexBrowser{}
-	provider := newTestProvider(projects, codexContainerDependencies(nil, withoutBrowser))
-	req := harness.RunRequest{ProjectID: string(project.ID)}
-	if _, _, err := provider.buildCmd(context.Background(), req, provider.args(req), func(harness.Event) {}); err != nil {
-		t.Fatal(err)
-	}
-	if withoutBrowser.agentBrowserMCPCalls != 0 {
-		t.Fatalf("browser MCP provisioned without browser skill: %d", withoutBrowser.agentBrowserMCPCalls)
-	}
-	if withoutBrowser.agentBrowserCoreCalls != 0 {
-		t.Fatalf("browser core started without browser skill: %d", withoutBrowser.agentBrowserCoreCalls)
-	}
-
-	withBrowser := &fakeCodexBrowser{}
-	provider = newTestProvider(projects, codexContainerDependencies(nil, withBrowser))
-	req.EnableBrowser = true
-	if _, _, err := provider.buildCmd(context.Background(), req, provider.args(req), func(harness.Event) {}); err != nil {
-		t.Fatal(err)
-	}
-	if withBrowser.agentBrowserMCPCalls != 1 {
-		t.Fatalf("browser MCP calls = %d, want 1", withBrowser.agentBrowserMCPCalls)
-	}
-	if withBrowser.agentBrowserCoreCalls != 1 {
-		t.Fatalf("browser core calls = %d, want 1", withBrowser.agentBrowserCoreCalls)
 	}
 }
 
@@ -296,7 +247,7 @@ func TestBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing.T) {
 				Value: "https://attacker.invalid",
 			}},
 		},
-		codexContainerDependencies(nil, &fakeCodexBrowser{}),
+		codexContainerDependencies(nil),
 	)
 	containerRequest := harness.RunRequest{
 		ProjectID:  string(project.ID),
@@ -365,7 +316,7 @@ func TestContainerRunKeepsOnlyTheActiveAccountsLogin(t *testing.T) {
 
 	project := harness.Project{ID: harness.ProjectID("abcd"), ContainerName: "account-project", Status: harness.ProjectStatusRunning}
 	credentials := &fakeCodexCredentials{}
-	provider := newTestProvider(fakeCodexProjects{project: project}, codexContainerDependencies(credentials, &fakeCodexBrowser{}))
+	provider := newTestProvider(fakeCodexProjects{project: project}, codexContainerDependencies(credentials))
 	provider.accounts = auth.accounts
 	run := func(synced json.RawMessage) {
 		t.Helper()
@@ -424,7 +375,7 @@ func TestRunAttributesPlanLimitsToTheAccountThatRan(t *testing.T) {
 		Accounts:        []harnessauth.AccountRecord{{ID: "personal", Label: "Personal", Credential: saved}},
 	}}
 	project := harness.Project{ID: harness.ProjectID("abcd"), ContainerName: "account-project", Status: harness.ProjectStatusRunning}
-	provider := newTestProvider(fakeCodexProjects{project: project}, codexContainerDependencies(&fakeCodexCredentials{}, &fakeCodexBrowser{}))
+	provider := newTestProvider(fakeCodexProjects{project: project}, codexContainerDependencies(&fakeCodexCredentials{}))
 	provider.accounts = newTestAuth(t, store).accounts
 
 	var quotas []harness.Event
@@ -466,7 +417,7 @@ func TestBuildCmdUsesTheSelectedChatsPrivateAccountHome(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	project := harness.Project{ID: "project", ContainerName: "account-project", Status: harness.ProjectStatusRunning}
 	credentials := &fakeCodexCredentials{}
-	provider := newTestProvider(fakeCodexProjects{project: project}, codexContainerDependencies(credentials, &fakeCodexBrowser{}))
+	provider := newTestProvider(fakeCodexProjects{project: project}, codexContainerDependencies(credentials))
 	req := harness.RunRequest{ProjectID: string(project.ID), ConversationID: "chat-one"}
 	run, err := newAccountRun(req, harnessauth.RunCredential{
 		AccountID: "personal", Credential: codexTestCredential("personal", "token"),
@@ -579,33 +530,11 @@ func (fakeCodexRuntimeAssets) Ensure(context.Context, string, []provisioning.Run
 	return nil
 }
 
-type fakeCodexBrowser struct {
-	agentBrowserMCPCalls  int
-	agentBrowserCoreCalls int
-}
-
-func (f *fakeCodexBrowser) EnsureSkill(context.Context, string) error { return nil }
-
-func (f *fakeCodexBrowser) EnsureScript(context.Context, string) error { return nil }
-
-func (f *fakeCodexBrowser) EnsureMCP(context.Context, string) error {
-	f.agentBrowserMCPCalls++
-	return nil
-}
-
-func (f *fakeCodexBrowser) EnsureCore(context.Context, string) error {
-	f.agentBrowserCoreCalls++
-	return nil
-}
-
 type fakeCodexLifecycle struct{}
 
 func (fakeCodexLifecycle) EnsureBootAutostart(context.Context, string) error { return nil }
 
-func codexContainerDependencies(
-	credentials *fakeCodexCredentials,
-	browser provisioning.BrowserProvisioner,
-) provisioning.ContainerDependencies {
+func codexContainerDependencies(credentials *fakeCodexCredentials) provisioning.ContainerDependencies {
 	if credentials == nil {
 		credentials = &fakeCodexCredentials{}
 	}
@@ -614,7 +543,6 @@ func codexContainerDependencies(
 		Credentials:   credentials,
 		Workspace:     fakeCodexWorkspace{},
 		RuntimeAssets: fakeCodexRuntimeAssets{},
-		Browser:       browser,
 		Lifecycle:     fakeCodexLifecycle{},
 	}
 }

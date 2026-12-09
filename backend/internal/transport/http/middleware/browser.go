@@ -84,8 +84,8 @@ func (p *BrowserProtection) allowed(r *http.Request) bool {
 			return true
 		}
 		// Caddy's forward_auth request inherits the original navigation's
-		// metadata. The inspector is likewise a platform-served preview page.
-		if r.URL.Path == "/auth/verify" || r.URL.Path == "/__remote_inspector" {
+		// metadata.
+		if r.URL.Path == "/auth/verify" {
 			return true
 		}
 		if r.Header.Get("Sec-Fetch-Dest") != "document" {

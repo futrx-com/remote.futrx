@@ -177,30 +177,6 @@ export interface ContainerApp {
   pid?: number;
 }
 
-export type AgentBrowserStatus = "idle" | "starting" | "ready" | "core-ready" | "error" | "stopped";
-export type AgentBrowserServerStatus = Exclude<AgentBrowserStatus, "idle">;
-
-export interface AgentBrowserInfo {
-  status: AgentBrowserServerStatus;
-  url?: string;
-  slug?: string;
-  port?: number;
-  error?: string;
-  core?: string;
-  view?: string;
-  viewerCount?: number;
-  uptimeSec?: number;
-  lastActivity?: number;
-}
-
-/** What one agent-browser status report means for the drawer. */
-export interface AgentBrowserView {
-  status: AgentBrowserStatus;
-  guiUrl: string;
-  error: string | null;
-  keepPolling: boolean;
-}
-
 export interface CreateProjectValidation {
   ok: boolean;
   slug: string;

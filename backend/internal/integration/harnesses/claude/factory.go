@@ -28,7 +28,6 @@ func NewFactory() (harnessmodule.Factory, error) {
 		Features: harnessmodule.Features{
 			Sessions:              harnessmodule.SessionSupport{Resume: true, Fork: true},
 			Skills:                harnessmodule.SkillsSlashCommand,
-			BrowserTools:          true,
 			ApplicationTools:      true,
 			StreamingPresentation: harnessmodule.StreamingBlocks,
 		},
@@ -52,10 +51,7 @@ func NewFactory() (harnessmodule.Factory, error) {
 			),
 			Auth: &binding,
 		}, nil
-	}, harnessmodule.WithProjectPreparation(harnessmodule.ProjectPreparationPolicy{
-		BrowserAssets:     true,
-		BrowserMCPRuntime: true,
-	}))
+	}, harnessmodule.WithProjectPreparation(harnessmodule.ProjectPreparationPolicy{}))
 }
 
 var (

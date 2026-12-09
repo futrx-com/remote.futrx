@@ -247,6 +247,10 @@ func (h *ApplicationsHandler) HandleProject(w http.ResponseWriter, r *http.Reque
 		h.serveBackend(w, r, id, path)
 		return
 	}
+	if path, ok := isSocketPath(action); ok {
+		h.serveSocket(w, r, id, projectID, path)
+		return
+	}
 	h.instanceAction(w, r, id, action)
 }
 

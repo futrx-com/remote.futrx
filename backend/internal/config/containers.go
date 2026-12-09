@@ -1,11 +1,9 @@
 package config
 
 import (
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
 	containerbaseimage "github.com/futrx-com/remote.futrx.com/internal/integration/containers/baseimage"
-	containerbrowser "github.com/futrx-com/remote.futrx.com/internal/integration/containers/browser"
 	containercli "github.com/futrx-com/remote.futrx.com/internal/integration/containers/cli"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
 	containercredentials "github.com/futrx-com/remote.futrx.com/internal/integration/containers/credentials"
@@ -19,7 +17,6 @@ import (
 	containerusersetup "github.com/futrx-com/remote.futrx.com/internal/integration/containers/usersetup"
 	containerworkspace "github.com/futrx-com/remote.futrx.com/internal/integration/containers/workspace"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
-	servicebrowser "github.com/futrx-com/remote.futrx.com/internal/service/container/browser"
 	servicecli "github.com/futrx-com/remote.futrx.com/internal/service/container/cli"
 	servicecredentials "github.com/futrx-com/remote.futrx.com/internal/service/container/credentials"
 	serviceimage "github.com/futrx-com/remote.futrx.com/internal/service/container/image"
@@ -41,7 +38,6 @@ type ContainerStack struct {
 	Credentials   *servicecredentials.Service
 	Environment   *containerenvironment.Client
 	CLI           *servicecli.Provisioner
-	Browser       *servicebrowser.Service
 	Listeners     *containerlisteners.Scanner
 	Network       *containernetwork.Repairer
 	Workspace     *containerworkspace.Provisioner
@@ -75,7 +71,6 @@ func (s ContainerStack) ProjectDependencies() serviceproject.ContainerDependenci
 		Inspector:   s.Inspection,
 		Network:     s.Network,
 		Listeners:   s.Listeners,
-		Browser:     s.Browser,
 		Setup:       s.UserSetup,
 	}
 }
@@ -88,7 +83,6 @@ func (s ContainerStack) HarnessDependencies() provisioning.ContainerDependencies
 		Credentials:   s.Credentials,
 		Workspace:     s.Workspace,
 		RuntimeAssets: s.RuntimeAssets,
-		Browser:       s.Browser,
 		Lifecycle:     s.Lifecycle,
 	}
 }
@@ -107,12 +101,6 @@ func NewContainerStack(
 	network := containernetwork.NewRepairer(runner)
 	cliRuntime := containercli.NewClient(runner)
 	cli := servicecli.NewProvisioner(cliRuntime, profiles, serviceimage.InstallScript)
-	browserAdapter := containerbrowser.NewAdapter(runner, profiles, publisher)
-	browser := servicebrowser.NewService(servicebrowser.Dependencies{
-		Provisioner: browserAdapter,
-		Runtime:     browserAdapter,
-		Tooling:     browserAdapter,
-	}, configconstants.ProjectPreviewAgentBrowserPort)
 	workspace := containerworkspace.NewProvisioner(
 		runner,
 		profiles,
@@ -122,13 +110,11 @@ func NewContainerStack(
 	images := serviceimage.NewBuilder(
 		containerbaseimage.NewClient(runner),
 		profiles,
-		containerbrowser.InstallScript(),
 		options.ImageBuildProgress,
 	)
 	launchProvisioner := containerlaunch.NewProvisioner(
 		credentials,
 		workspace,
-		browser,
 	)
 	resources := containerresources.NewManager(runner)
 	lifecycle := servicelifecycle.NewService(
@@ -162,7 +148,6 @@ func NewContainerStack(
 		Credentials:   credentials,
 		Environment:   environment,
 		CLI:           cli,
-		Browser:       browser,
 		Listeners:     listeners,
 		Network:       network,
 		Workspace:     workspace,

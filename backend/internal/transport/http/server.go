@@ -33,7 +33,6 @@ type Handlers struct {
 	ServerInfo          RouteRegistrar
 	SelfUpdate          RouteRegistrar
 	Skills              RouteRegistrar
-	BrowserInspector    RouteRegistrar
 	AgentApplications   RouteRegistrar
 	Uploads             RouteRegistrar
 	ChatWS              WebSocketRegistrar
@@ -71,7 +70,6 @@ func NewHandler(handlers Handlers) http.Handler {
 	register(handlers.ServerInfo)
 	register(handlers.SelfUpdate)
 	register(handlers.Skills)
-	register(handlers.BrowserInspector)
 	register(handlers.AgentApplications)
 	register(handlers.Usage)
 	register(handlers.HarnessQuota)

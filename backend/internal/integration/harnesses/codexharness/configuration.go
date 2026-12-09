@@ -28,7 +28,7 @@ func NewCLISpec(name, imageLabel string) provisioning.CLISpec {
 	}
 }
 
-// AppServerArgs builds the shared app-server and optional Browser MCP
+// AppServerArgs builds the shared app-server
 // arguments around provider-specific Codex configuration arguments.
 func AppServerArgs(providerConfig []string, req harness.RunRequest) []string {
 	args := make([]string, 1, 1+len(providerConfig)+4)
@@ -59,12 +59,6 @@ func AppServerArgs(providerConfig []string, req harness.RunRequest) []string {
 	// receiver's normal model, tool declarations and native compact provider.
 	if req.ContextOperation == harness.CompactIncomingContext {
 		args = append(args, "-c", "features.hooks=false")
-	}
-	if req.EnableBrowser {
-		args = append(args,
-			"-c", configconstants.CodexHarnessBrowserCommand,
-			"-c", configconstants.CodexHarnessBrowserArgs,
-		)
 	}
 	return args
 }

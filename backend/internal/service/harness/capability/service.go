@@ -264,7 +264,6 @@ func (c *Service) decorate(capabilities *harness.Capabilities) {
 			Fork:   descriptor.Features.Sessions.Fork,
 		},
 		Skills:                string(descriptor.Features.Skills),
-		BrowserTools:          descriptor.Features.BrowserTools,
 		ApplicationTools:      descriptor.Features.ApplicationTools,
 		ExecutionPolicies:     descriptor.Features.ExecutionPolicies,
 		StreamingPresentation: string(descriptor.Features.StreamingPresentation),

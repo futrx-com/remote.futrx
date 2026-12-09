@@ -37,7 +37,7 @@ state. See [Scheduled tasks](02-workspaces/06-scheduled-tasks.md).
 | 6 | Prompt-injected agent exfiltrates secrets over unrestricted egress | Agent | Information disclosure | **High** | cited |
 | 7 | Provider OAuth tokens copied into every container, readable/exfiltrable by an injected agent | Secrets | Information disclosure | **High** | cited |
 | 8 | Untrusted container poisons host-canonical provider tokens via post-run sync-back | Secrets | Tampering | **High** | ✓ |
-| 9 | Agent Browser skill drives the user's live authenticated web sessions | Agent | Elevation of privilege | **High** | cited |
+| 9 | Browser application skill drives the user's live authenticated web sessions | Agent | Elevation of privilege | **High** | cited |
 | 10 | Project members read plaintext secrets and can re-share the project | Secrets | Information disclosure | **High** | ✓ |
 | 11 | Google OAuth authorizes on an unverified email claim | Web | Spoofing | **High**¹ | ✓ |
 | 12 | Unpinned/unverified upstream fetches baked into host and every container as root | Supply chain | Tampering | **High** | cited |
@@ -160,7 +160,7 @@ do not protect against scripts already executing on the platform's own origin.
 
 ## Boundary 2 — Registered user → the AI agent (confused deputy)
 
-The agent runs as root with approvals disabled and ingests untrusted content — web pages via the Agent Browser, project files, chat attachments, tool output. Any of these can carry injected instructions. This is the highest-leverage boundary because the agent is powerful by design.
+The agent runs as root with approvals disabled and ingests untrusted content — web pages via the Browser application, project files, chat attachments, tool output. Any of these can carry injected instructions. This is the highest-leverage boundary because the agent is powerful by design.
 
 ### 1. Loose chat → root code execution on the host — **Critical** ✓ code-verified
 
@@ -174,13 +174,13 @@ The agent runs as root with approvals disabled and ingests untrusted content —
 **Information disclosure.** Project secrets are injected into the agent's environment (`lxc exec --env KEY=VALUE`) and mirrored to `/workspace/.env` ([`env_writer.go`](../backend/internal/service/project/env_writer.go)), and the bundled `AGENTS.md` tells the agent the network is fully open and even how to enumerate tokens. There is no egress filtering ([`resources/manager.go`](../backend/internal/integration/containers/resources/manager.go) adds none) and no data-loss guardrail. Injected content (web page, project file, attachment) can steer the agent to read `GITHUB_SSH_KEY`, cloud tokens, etc. and POST them to an attacker endpoint.
 
 - **Existing mitigations:** secret files are 0600 on the host; Codex drops `OPENAI_API_KEY` from container env; multiline values are kept out of persistent LXD env.
-- **Residual gap:** no outbound allowlist, no exfiltration guardrail. The only "policy" is prose in the browser skill, and it covers browser writes only.
+- **Residual gap:** no outbound allowlist, no exfiltration guardrail. The only "policy" is prose in the `browser` skill, and it covers browser writes only.
 
-### 9. Agent Browser drives the user's authenticated web sessions — **High**
+### 9. The Browser application drives the user's authenticated web sessions — **High**
 
-**Elevation of privilege.** When the `browser` skill is enabled, `@playwright/mcp` attaches to the **same** Chromium the user logs into by hand ([`browser/mcp.go`](../backend/internal/integration/containers/browser/mcp.go), CDP `127.0.0.1:9222`). The agent inherits the user's cookies for whatever they signed into, and its perception loop reads page content — so a visited page can inject instructions to post, DM, buy, change settings, or read and exfiltrate private data on the user's behalf.
+**Elevation of privilege.** When the Browser application is installed and the `browser` skill is selected, the agent drives the **same** Chromium the user logs into by hand, through the `browser` command over CDP on `127.0.0.1:9222` ([`applications/browser`](../applications/browser/)). The agent inherits the user's cookies for whatever they signed into, and it reads page content — so a visited page can inject instructions to post, DM, buy, change settings, or read and exfiltrate private data on the user's behalf.
 
-- **Existing mitigations:** the MCP is wired only when the skill is selected; CDP and RFB are loopback-only inside the container; the skill prose asks for confirmation before writes.
+- **Existing mitigations:** the application is opt-in per project; CDP is loopback-only inside the container; Chromium runs as an unprivileged user with its sandbox on; the skill prose tells the agent never to type credentials and to ask before writes.
 - **Residual gap:** no technical enforcement of write-approval, no URL allowlist, unrestricted reads of authenticated content. Classic confused deputy over a live session.
 
 ### Related: default runs and skill instructions are approval-free
@@ -312,7 +312,7 @@ Roughly in order of risk reduction per unit effort:
    operator approval; SHA-pin GitHub Actions used for release publication.
 6. **Finish validating credential sync-back** (finding 8): give Claude a server-backed identity check, clean up retired private run homes, cover providers without saved accounts, and scope provider authority per user/project if feasible (findings 7, 8).
 7. **Harden auth details:** check `verified_email` + bind to `sub` (11); fix the rate-limiter IP source / set `trusted_proxies` (14); filter `/ws/workspace` events (15); add per-session revocation (16).
-8. **Constrain the confused-deputy surface:** egress allowlist and/or secret-access policy for agents (6), enforced write-approval and URL allowlist for the Agent Browser (9).
+8. **Constrain the confused-deputy surface:** egress allowlist and/or secret-access policy for agents (6), enforced write-approval and URL allowlist for the Browser application (9).
 9. **Treat `DATA_DIR` + root's home as secrets at rest** — encrypted backups, tight host access, and a plan for `session.key` rotation (18).
 
 ## What this model does not cover

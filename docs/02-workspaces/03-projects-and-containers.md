@@ -110,15 +110,12 @@ The reusable Ubuntu 24.04 base image contains:
 - Node.js 22, Git, SSH client, `jq`, build tools, Python, and GitHub CLI.
 - Claude Code, Codex, Kimi Code, and Antigravity at pinned versions. MiniMax
   reuses the pinned Codex CLI with an isolated provider configuration.
-- The Agent Browser stack and Chromium.
 
 Launch-time provisioning then:
 
 1. Seeds or synchronizes registered agent credentials into project credential locations, primarily the durable provider homes.
 2. Links agent skill directories into the workspace.
-3. Publishes current browser scripts and browser skill.
-4. Applies browser process limits.
-5. Installs project applications separately when requested.
+3. Installs project applications, including Browser, separately when requested.
 
 When a prompt selects **Scheduled Tasks**, Remote also publishes the
 provider-neutral `remote-schedule` CLI and skill under `/workspace` before
@@ -202,7 +199,7 @@ Fleet CPU, memory, and process defaults are reapplied best-effort: an applicatio
 
 ## Port discovery
 
-The backend runs `ss` inside a running container and returns non-loopback TCP listeners on allowed ports from 1024 through 65535. The browser drawer turns a selected listener into a `slug--port.dev` URL.
+The backend runs `ss` inside a running container and returns non-loopback TCP listeners on allowed ports from 1024 through 65535. Each listener is reachable at its `slug--port.dev` URL, and the discovered ports feed the project sharing settings.
 
 ## Deletion
 

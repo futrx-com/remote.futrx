@@ -28,12 +28,6 @@ type Options struct {
 	// SkillLinksRequired turns the otherwise best-effort compatibility-link
 	// migration into a fatal run prerequisite.
 	SkillLinksRequired bool
-	// BrowserAssets migrates the shared browser skill and script on every
-	// prepared run. Both operations remain best effort.
-	BrowserAssets bool
-	// BrowserMCPRuntime provisions MCP configuration and starts browser core when
-	// the already policy-gated run request enables Browser tools.
-	BrowserMCPRuntime bool
 }
 
 type Preparer struct {
@@ -121,18 +115,6 @@ func (p *Preparer) prepareContainer(
 	}
 	if err := p.containers.Workspace.EnsureSkillLinks(ctx, containerName); err != nil && p.options.SkillLinksRequired {
 		return fmt.Errorf("prepare workspace skill links: %w", err)
-	}
-	if p.options.BrowserAssets {
-		_ = p.containers.Browser.EnsureSkill(ctx, containerName)
-		_ = p.containers.Browser.EnsureScript(ctx, containerName)
-	}
-	if p.options.BrowserMCPRuntime && request.EnableBrowser {
-		if err := p.containers.Browser.EnsureMCP(ctx, containerName); err != nil {
-			return fmt.Errorf("provision browser MCP: %w", err)
-		}
-		if err := p.containers.Browser.EnsureCore(ctx, containerName); err != nil {
-			return fmt.Errorf("start browser core: %w", err)
-		}
 	}
 	if err := p.containers.Lifecycle.EnsureBootAutostart(ctx, containerName); err != nil {
 		return fmt.Errorf("set container boot.autostart: %w", err)
