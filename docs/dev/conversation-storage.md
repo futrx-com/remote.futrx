@@ -20,13 +20,11 @@ The normal conversation model has three tables:
 | Table | Purpose |
 | --- | --- |
 | `chats` | Metadata, active branch, and a small `sessions_json` map keyed by harness/account for that branch |
-| `branches` | Parent and retained-history cutoff, append counters, and search progress |
+| `branches` | Parent, retained-history cutoff, and append counters |
 | `events` | Ordered authoritative event JSON, with indexed scalar turn and item identifiers |
 
-`transcript_search` is the single derived full-text index. The two legacy import
-bookkeeping tables, `conversation_migration` and `conversation_imports`, retain
-cutover status and resumable checkpoints. SQLite's internal FTS tables are
-implementation details of that one index.
+The two legacy import bookkeeping tables, `conversation_migration` and
+`conversation_imports`, retain cutover status and resumable checkpoints.
 
 Turns, tool-call grouping, and display items are located through indexed fields
 on events. There are no stored transcript snapshots, separate content blobs,
@@ -62,18 +60,10 @@ a large turn. Large tool inputs and outputs use previews, with expanded content
 read from the original event fields on demand. Content reads must remain within
 the active branch's retained history.
 
-Search catches up lazily from saved events when requested, using bounded text
-chunks to match text split across streaming fragments. Its per-branch checkpoint
-avoids reindexing unchanged history on later searches. Search respects each
-ancestor's retained cutoff, including a document that crosses that cutoff.
-Creating or forking a chat interrupts an active indexing transaction. Once
-queued creations finish, the search resumes from its last committed checkpoint.
-Search processing is outside the message-save transaction, so a search-index
-failure does not reject a message. The first search after upgrading can take
-longer while its index is populated. If the search table is missing at startup,
-only that cache is recreated and its checkpoints reset so subsequent searches
-rebuild from saved events. The index and catch-up logic live in
-[`search_index.go`](../../backend/internal/stores/sqlitechat/search_index.go).
+Message search reads searchable fields directly from the retained `events` on
+each request. It starts with the newest turns and joins streamed text in order
+within each turn. A query with few or no matches can scan the entire retained
+chat. Project-wide search can do this for each selected chat.
 
 ## Upgrade migration
 
@@ -134,6 +124,13 @@ Exact canonical event bytes, metadata, branch relationships, and import
 checkpoints are hashed before and after conversion and must match. The schema
 change is one transaction: interruption rolls it back, and rerunning retries
 against the retained v1 database. Later upgrades skip the completed conversion.
+
+On an existing v2 database, the offline `remote migrate-chats` command drops
+the old `transcript_search` virtual table and its SQLite shadow tables. It also
+clears the old search checkpoints. SQLite can reuse the freed pages for new
+events. The database file can stay the same size on disk. Reclaiming those
+bytes for the filesystem requires a separate compaction with sufficient free
+space, such as an offline `VACUUM`.
 
 Only the active branch's current harness/account mappings carry forward. An
 unfinished or uncertain delivery remains unsafe to resume. Historical attempt

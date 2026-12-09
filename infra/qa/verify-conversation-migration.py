@@ -215,10 +215,10 @@ def validate_schema_upgrade(root, backup):
             require(actual == expected[chat_id], "current native session mapping changed during upgrade")
             sessions += len(actual)
         obsolete = {"turns", "harness_sessions", "runs", "handoffs", "content_blobs", "transcript_content_refs",
-                    "transcript_items", "transcript_text_runs", "transcript_text_search", "transcript_text_pending"}
+                    "transcript_items", "transcript_text_runs", "transcript_text_search", "transcript_text_pending", "transcript_search"}
         tables = {row[0] for row in target.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         require(not tables.intersection(obsolete), "obsolete conversation tables remain")
-        require({"chats", "branches", "events", "transcript_search", "conversation_migration", "conversation_imports"} <= tables,
+        require({"chats", "branches", "events", "conversation_migration", "conversation_imports"} <= tables,
                 "required v2 conversation tables are missing")
         return {"verification": "schema-upgrade", "from_schema": 1, "schema_version": 2,
                 "counts": counts, "current_sessions": sessions, "canonical_sha256": digest.hexdigest(),

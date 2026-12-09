@@ -1,6 +1,7 @@
 package sqlitechat
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -93,26 +94,20 @@ func TestCollaborationContentComesFromRetainedEvent(t *testing.T) {
 	}
 }
 
-func TestSearchFailureCannotRejectCanonicalAppendAndCanCatchUp(t *testing.T) {
+func TestSearchReadsSavedEventsWhileAnotherConnectionHoldsTheWriter(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	if _, err := s.db.Exec(`DROP TABLE transcript_search`); err != nil {
+	appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", TurnID: "one", Text: "durable message"})
+	tx, err := s.db.Begin() // The store opens IMMEDIATE write transactions.
+	if err != nil {
 		t.Fatal(err)
 	}
-	appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", TurnID: "one", Text: "durable even when search is unavailable"})
-	if _, err := s.SearchTranscript(testContext, "aaaa", "durable", 10); err == nil {
-		t.Fatal("search failure was hidden")
-	}
-	if _, err := s.db.Exec(searchSchema); err != nil {
-		t.Fatal(err)
-	}
-	hits, err := s.SearchTranscript(testContext, "aaaa", "durable", 10)
+	defer tx.Rollback()
+	ctx, cancel := context.WithTimeout(testContext, 2*time.Second)
+	defer cancel()
+	hits, err := s.SearchTranscript(ctx, "aaaa", "durable", 10)
 	if err != nil || len(hits) != 1 {
-		t.Fatalf("search did not resume: %+v %v", hits, err)
-	}
-	events, err := s.ReadEvents(testContext, "aaaa")
-	if err != nil || len(events) != 1 {
-		t.Fatalf("canonical append lost: %+v %v", events, err)
+		t.Fatalf("search while writer held: %+v %v", hits, err)
 	}
 }
 
@@ -123,7 +118,7 @@ func TestLargeSingleTextEventSearchAndForkPrefix(t *testing.T) {
 	appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: text}, chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "futureword"})
 	hits, err := s.SearchTranscript(testContext, "aaaa", "midneedle", 10)
 	if err != nil || len(hits) != 1 {
-		t.Fatalf("large text indexing: %+v %v", hits, err)
+		t.Fatalf("large text search: %+v %v", hits, err)
 	}
 	if _, err = s.ForkChat(testContext, "aaaa", chat.Meta{ID: "bbbb"}, 1); err != nil {
 		t.Fatal(err)
@@ -138,10 +133,10 @@ func TestLargeSingleTextEventSearchAndForkPrefix(t *testing.T) {
 	}
 }
 
-// Indexing an oversized answer must scale linearly with its size. Re-extracting
+// Searching an oversized answer must scale linearly with its size. Re-extracting
 // the payload per chunk was quadratic and timed searches out behind the proxy.
-func TestLargeTextEventIndexingScalesLinearly(t *testing.T) {
-	indexTime := func(megabytes int) time.Duration {
+func TestLargeTextEventSearchScalesLinearly(t *testing.T) {
+	searchTime := func(megabytes int) time.Duration {
 		s := testStore(t)
 		makeChat(t, s, "aaaa")
 		text := strings.Repeat("🙂 alpha ", megabytes*1024*1024/11) + "tailneedle"
@@ -153,10 +148,10 @@ func TestLargeTextEventIndexingScalesLinearly(t *testing.T) {
 		}
 		return time.Since(start)
 	}
-	small, large := indexTime(1), indexTime(8)
-	// Linear indexing costs ~8x here; the quadratic path cost ~64x.
+	small, large := searchTime(1), searchTime(8)
+	// Linear scanning costs ~8x here; the quadratic path cost ~64x.
 	if large > 24*small {
-		t.Fatalf("8MB answer took %v, 1MB took %v: indexing is superlinear", large, small)
+		t.Fatalf("8MB answer took %v, 1MB took %v: search is superlinear", large, small)
 	}
 }
 
@@ -374,5 +369,36 @@ func TestSearchUntilBoundsMatchesByTime(t *testing.T) {
 	}
 	if len(hits) != 3 || hits[0].T != 300 || hits[2].T != 100 {
 		t.Fatalf("hits until t=300: %+v", hits)
+	}
+}
+
+func TestSearchUsesLatestRetainedToolOutputAcrossPaginationAndRewind(t *testing.T) {
+	s := testStore(t)
+	makeChat(t, s, "aaaa")
+	appendEvents(t, s, "aaaa",
+		chat.Event{Type: "tool_use_end", ID: "tool", TurnID: "one", T: 10, Output: "old value"},
+		chat.Event{Type: "tool_use_end", ID: "tool", TurnID: "one", T: 20, Output: "updated value"},
+	)
+	// A page cursor restricts hits, but must not resurrect a superseded item.
+	hits, err := s.SearchTranscriptPage(testContext, "aaaa", "old", 10, 2)
+	if err != nil || len(hits) != 0 {
+		t.Fatalf("superseded output returned: %+v %v", hits, err)
+	}
+	if err := s.RewindBranch(testContext, "aaaa", 20); err != nil {
+		t.Fatal(err)
+	}
+	hits, err = s.SearchTranscript(testContext, "aaaa", "value", 10)
+	if err != nil || len(hits) != 1 || hits[0].Text != "old value" {
+		t.Fatalf("wrong result after rewind: %+v %v", hits, err)
+	}
+}
+
+func TestSearchReturnsDistinctExcerptsFromLargeEvent(t *testing.T) {
+	s := testStore(t)
+	makeChat(t, s, "aaaa")
+	appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", Text: "first needle " + strings.Repeat("gap ", 4000) + "last needle"})
+	hits, err := s.SearchTranscript(testContext, "aaaa", "needle", 10)
+	if err != nil || len(hits) != 2 || hits[0].ItemID == hits[1].ItemID {
+		t.Fatalf("distinct excerpts: %+v %v", hits, err)
 	}
 }

@@ -9,7 +9,7 @@ import (
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
-// FTS5 wraps each matched phrase in these private-use runes, which survive
+// The search matcher wraps phrases in these private-use runes, which survive
 // Markdown stripping and are then turned into highlight offsets.
 const (
 	snippetMatchOpen  = ""
@@ -26,7 +26,7 @@ var (
 	snippetDelimiters = strings.NewReplacer("**", "", "__", "", "~~", "", "`", "", "|", " ")
 )
 
-// searchSnippet turns an FTS5 snippet into display text: Markdown syntax is
+// searchSnippet turns a marked excerpt into display text: Markdown syntax is
 // removed, whitespace collapsed, and the match markers become offsets.
 func searchSnippet(marked string) (string, []chat.TextSpan) {
 	text := snippetImage.ReplaceAllString(marked, "$1")
