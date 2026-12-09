@@ -132,11 +132,7 @@ export async function violations(): Promise<string[]> {
 
     const inState = layer === "state";
     const visit = (node: ts.Node): void => {
-      if (
-        ts.isIdentifier(node) &&
-        BROWSER_STORAGE.has(node.text) &&
-        !inState
-      ) {
+      if (ts.isIdentifier(node) && BROWSER_STORAGE.has(node.text) && !inState) {
         out.push(`${file.path}: ${node.text} belongs in state/`);
       }
       if (

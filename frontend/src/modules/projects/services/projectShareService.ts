@@ -1,7 +1,5 @@
 import { PROJECT_PREVIEW_PORT_RANGE } from "@/core/constants/projectPreview.ts";
-import {
-  PROJECT_RESERVED_PREVIEW_PORTS,
-} from "@/modules/projects/constants/project.ts";
+import { PROJECT_RESERVED_PREVIEW_PORTS } from "@/modules/projects/constants/project.ts";
 import type {
   ContainerApp,
   ProjectShare,

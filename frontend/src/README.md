@@ -46,17 +46,17 @@ managing roles and grants are in `permissions`.
 Every module has the same layers, even when a layer is empty (it then holds a
 `.gitkeep`). Create a module with `npm run new-module -- <name>`.
 
-| Folder              | Holds                                                                 |
-| ------------------- | --------------------------------------------------------------------- |
-| `ui/`               | `.tsx` markup and the component's own lifecycle effects               |
-| `hooks/`            | `use*` hooks that glue state and services together for `ui/`          |
-| `services/`         | stateless logic, including formatting and business rules             |
-| `state/`            | contexts, stores, providers, and browser storage                      |
-| `transport/`        | how services reach the backend: `http/` and `socket/`                 |
-| `models/`           | types and interfaces used only by this module                         |
-| `constants/`        | every constant this module uses                                       |
-| `tests/`            | all of the module's tests, mirroring the folders above                |
-| `README.md`         | what the module is responsible for                                    |
+| Folder       | Holds                                                        |
+| ------------ | ------------------------------------------------------------ |
+| `ui/`        | `.tsx` markup and the component's own lifecycle effects      |
+| `hooks/`     | `use*` hooks that glue state and services together for `ui/` |
+| `services/`  | stateless logic, including formatting and business rules     |
+| `state/`     | contexts, stores, providers, and browser storage             |
+| `transport/` | how services reach the backend: `http/` and `socket/`        |
+| `models/`    | types and interfaces used only by this module                |
+| `constants/` | every constant this module uses                              |
+| `tests/`     | all of the module's tests, mirroring the folders above       |
+| `README.md`  | what the module is responsible for                           |
 
 Modules can put files directly in `state/` or group them in subfolders that
 fit the feature. `memory/` and `persistent/` are common choices.
