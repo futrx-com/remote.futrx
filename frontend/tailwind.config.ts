@@ -10,6 +10,11 @@ export default {
   darkMode: "class",
   theme: {
     extend: {
+      // Blue text and icons take the theme's readable blue, while
+      // `bg-accent-blue` and borders stay Remote Blue.
+      textColor: {
+        accent: { blue: channel("--brand-text") },
+      },
       colors: {
         // Text scale. Kept under the historical `ink` name so existing markup
         // keeps working, but the steps now mean something: 50-200 are content,
@@ -55,8 +60,8 @@ export default {
         },
       },
       fontFamily: {
-        mono: ['ui-monospace', '"SF Mono"', 'Menlo', 'Consolas', 'monospace'],
-        sans: ['-apple-system', 'system-ui', '"Segoe UI"', 'sans-serif'],
+        mono: ['"Geist Mono Variable"', 'ui-monospace', '"SF Mono"', 'Menlo', 'Consolas', 'monospace'],
+        sans: ['"Geist Variable"', '-apple-system', 'system-ui', '"Segoe UI"', 'sans-serif'],
       },
       borderRadius: {
         // One rounding rhythm: control -> card -> panel.

@@ -166,7 +166,7 @@ export function ApplicationPackages({
           type="button"
           disabled={busy}
           onClick={() => input.current?.click()}
-          class="h-8 px-3 rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[12px] font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
+          class="h-8 px-3 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           {busy ? <Loader class="w-3.5 h-3.5 animate-spin" /> : <Upload class="w-3.5 h-3.5" />}
           {busy ? "Uploading…" : "Upload app (.zip)"}

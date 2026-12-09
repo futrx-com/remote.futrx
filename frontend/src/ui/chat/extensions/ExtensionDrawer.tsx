@@ -141,9 +141,9 @@ export function ExtensionDrawer({
     <aside
       ref={asideRef}
       id={extensionDrawerState.paneElementId(drawer.id)}
-      class={`workspace-pane workspace-extension-pane relative z-20 h-full flex-none overflow-hidden bg-surface border-l border-line
+      class={`workspace-pane workspace-extension-pane relative z-20 h-full flex-none overflow-hidden bg-canvas border-l border-line
               ${resizing ? "transition-none" : "transition-[width,opacity] duration-200 ease-out"}
-              ${open ? "opacity-100 shadow-2xl" : "opacity-0 border-l-0 shadow-none pointer-events-none"}`}
+              ${open ? "opacity-100" : "opacity-0 border-l-0 pointer-events-none"}`}
       style={`--workspace-extension-width: ${width}px; --workspace-extension-max-width: max(${drawer.minWidth}px, calc(100% - ${EXTENSION_DRAWER_WIDTH.minChat}px));`}
       aria-hidden={!open}
       aria-label={drawer.title}
@@ -156,32 +156,26 @@ export function ExtensionDrawer({
       <div
         class={`h-full min-h-0 w-full flex flex-col transition-transform duration-200 ease-out ${open ? "translate-x-0" : "translate-x-full"}`}
       >
-        <header class="workspace-pane-header codex-header flex-none bg-surface border-b border-line px-3 md:px-4 pb-2.5 flex items-center gap-2">
-          <div class="h-9 w-9 rounded-md bg-tint border border-line grid place-items-center flex-none">
+        <header class="workspace-pane-header surface-header">
+          <div class="surface-tab">
             <span
               aria-hidden="true"
-              class="grid h-4 w-4 place-items-center text-accent-blue [&>svg]:h-full [&>svg]:w-full"
+              class="grid h-3.5 w-3.5 flex-none place-items-center [&>svg]:h-full [&>svg]:w-full"
               dangerouslySetInnerHTML={{ __html: drawer.icon }}
             />
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2 min-w-0">
-              <h2 class="truncate text-[15px] md:text-base font-semibold text-ink-50">{drawer.title}</h2>
-              {status && status.active !== undefined && (
-                <span class={`h-2 w-2 rounded-full flex-none ${status.active ? "bg-accent-green" : "bg-ink-400"}`} />
-              )}
-            </div>
-            {status && (
-              <div class="truncate text-[12px] text-ink-300 font-mono">{status.label}</div>
+            <h2 class="truncate">{drawer.title}</h2>
+            {status && status.active !== undefined && (
+              <span class={`h-1.5 w-1.5 flex-none rounded-full ${status.active ? "bg-accent-green" : "bg-ink-400"}`} />
             )}
           </div>
+          <div class="surface-status truncate" title={status?.label}>{status?.label}</div>
           {actions.map((action) => (
             <button
               key={action.id}
               type="button"
               onClick={() => runAction(drawer.id, action)}
               disabled={action.disabled || action.busy}
-              class="h-9 w-9 rounded-md bg-tint hover:bg-tint-strong border border-line text-ink-200 grid place-items-center disabled:cursor-wait"
+              class="surface-action"
               title={action.label}
               aria-label={action.label}
             >
@@ -199,7 +193,7 @@ export function ExtensionDrawer({
           <button
             type="button"
             onClick={onClose}
-            class="h-9 w-9 rounded-md bg-tint hover:bg-tint-strong border border-line text-ink-200 grid place-items-center"
+            class="surface-action"
             title={`Close ${drawer.title}`}
             aria-label={`Close ${drawer.title}`}
             data-workspace-pane-close

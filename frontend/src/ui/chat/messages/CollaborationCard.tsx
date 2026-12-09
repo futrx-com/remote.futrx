@@ -43,7 +43,7 @@ export function CollaborationCard({
   const status = part.status || "inProgress";
   const [expanded, setExpanded] = useState(() => !isTerminalStatus(status));
   return (
-    <section class="my-2 overflow-hidden rounded-lg border border-line bg-surface">
+    <section class="my-2 overflow-hidden rounded-xl border border-line bg-surface">
       <header class="bg-tint">
         <button
           type="button"

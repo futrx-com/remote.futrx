@@ -32,7 +32,6 @@ export function EditCall({ input, output, outputRef, outputExpanded, status, isE
       badge={edits ? `${edits.length} edits` : undefined}
       status={status}
       isError={isError}
-      defaultOpen
       revealSignal={outputExpanded}
       onOpen={onOpen}
       loadingResponse={loadingResponse}

@@ -2,7 +2,7 @@ import { useEffectivePermissions } from "../../../state/hooks/permissions/useEff
 import type { ComponentChildren } from "preact";
 import { useId, useState } from "preact/hooks";
 import { useDismissKeyDown } from "../../../state/hooks/shared/useDismissKeyDown.ts";
-import { Clock, Monitor } from "../../primitives/icons";
+import { Clock, Monitor, PanelRight } from "../../primitives/icons";
 import { ExtensionSlot } from "../../primitives/ExtensionSlot";
 import { workspaceActionTooltipClass } from "../../primitives/workspaceActionTooltip.ts";
 import { EXTENSION_SLOTS } from "../../../config/extensions";
@@ -40,6 +40,8 @@ export function WorkspaceActions({
   browserOpen,
   historyOpen,
   showHistory,
+  surfacesOpen,
+  onToggleSurfaces,
   orientation,
 }: {
   cwd: string;
@@ -51,6 +53,8 @@ export function WorkspaceActions({
   browserOpen: boolean;
   historyOpen: boolean;
   showHistory: boolean;
+  surfacesOpen: boolean;
+  onToggleSurfaces: () => void;
   orientation: "horizontal" | "vertical";
 }) {
   const permissions = useEffectivePermissions(projectId);
@@ -108,6 +112,17 @@ export function WorkspaceActions({
         action="browser"
         tooltipPlacement={tooltipPlacement}
       />)}
+      <span class="mx-1 h-4 w-px bg-line-strong" aria-hidden="true" />
+      <WorkspaceAction
+        icon={<PanelRight aria-hidden="true" focusable="false" class={actionIcon} />}
+        onClick={onToggleSurfaces}
+        label={surfacesOpen ? "Close surfaces" : "Open a surface"}
+        tooltip={surfacesOpen ? "Close surfaces" : "Open a surface"}
+        expanded={surfacesOpen}
+        controls="workspace-surfaces-pane"
+        action="surfaces"
+        tooltipPlacement={tooltipPlacement}
+      />
     </div>
   );
 }

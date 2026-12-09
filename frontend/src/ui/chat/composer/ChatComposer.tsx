@@ -7,7 +7,10 @@ import type { Attachment } from "../../../models/upload";
 import { commandPaletteState } from "../../../state/hooks/chat/commandPaletteState";
 import { useComposerAgentCapabilities } from "../../../state/hooks/chat/useComposerAgentCapabilities";
 import { useAuthContext } from "../../../state/context/AuthContext";
-import { ChevronDown, Settings } from "../../primitives/icons";
+import { useIsNarrow } from "../../../state/hooks/shared/useIsNarrow";
+import { COMPOSER_NARROW_WIDTH } from "../../../config/viewport.ts";
+import { ChevronDown } from "../../primitives/icons";
+import { ProviderIcon } from "../../primitives/ProviderIcon";
 import { AttachmentTray } from "./AttachmentTray";
 import { AttachButton } from "./AttachButton";
 import { CommandPalette, type CommandPaletteHandle } from "./CommandPalette";
@@ -94,6 +97,8 @@ export function ChatComposer({
     refresh: refreshCapabilities,
   } = capabilityState;
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const narrow = useIsNarrow(cardRef, COMPOSER_NARROW_WIDTH);
   const commandPaletteRef = useRef<CommandPaletteHandle | null>(null);
   const commandQueryText = useMemo(() => commandPaletteState.query(text), [text]);
   const showCommandPalette = commandQueryText !== null;
@@ -149,6 +154,7 @@ export function ChatComposer({
 
   return (
     <div class="codex-composer-shell relative z-20 flex-none bg-canvas">
+      <div class="mx-auto w-full max-w-[54rem]">
       {dragging && <ComposerDropOverlay />}
 
       {showCommandPalette && commandQueryText !== null && (
@@ -167,13 +173,13 @@ export function ChatComposer({
       <AttachmentTray attachments={attachments} onRemove={onRemoveAttachment} />
 
       {/* One card: the prompt gets the full width, controls sit beneath it. */}
-      <div class="codex-composer-card mx-3 mb-3 overflow-visible rounded-panel border border-line bg-surface shadow-pop">
+      <div ref={cardRef} data-narrow={narrow ? "true" : "false"} class="codex-composer-card mx-3 mb-3 overflow-visible" data-working={streaming ? "true" : "false"}>
         <form
           onSubmit={(event) => {
             event.preventDefault();
             onSend();
           }}
-          class="codex-composer-form composer-form flex flex-col px-2.5 pt-2"
+          class="codex-composer-form composer-form flex flex-col px-3 pt-2.5"
         >
           <PromptTextarea
             textareaRef={textareaRef}
@@ -188,13 +194,6 @@ export function ChatComposer({
           />
 
           <div class="codex-composer-control-deck flex min-w-0 items-center gap-1.5 pt-1.5">
-            <AttachButton
-              fileInputRef={fileInputRef}
-              uploading={uploading}
-              disconnected={disconnected}
-              unsupported={attachmentsUnsupported}
-              onFilesSelected={onFilesSelected}
-            />
 
             {/* Outside the md-only wrapper below, so a contributed action is
                 reachable on a phone too. */}
@@ -203,7 +202,9 @@ export function ChatComposer({
               projectId={projectId}
             />
 
-            <div class="hidden min-w-0 flex-1 items-center gap-1.5 md:flex">
+            {/* Beside an open pane this wraps as two whole groups, agent then
+                execution, never control by control. */}
+            <div class="hidden min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 md:flex">
               <ComposerAgentControls
                 projectId={projectId}
                 model={preferences.model}
@@ -224,8 +225,6 @@ export function ChatComposer({
                 onRefreshModels={refreshCapabilities}
               />
               {hasExecutionControls && (
-                <>
-                  <span class="h-4 w-px flex-none bg-line-strong" aria-hidden="true" />
                   <ComposerExecutionControls
                     preferences={preferences}
                     preferenceActions={preferenceActions}
@@ -235,7 +234,6 @@ export function ChatComposer({
                     modeOptions={modeOptions}
                     supportsExecutionPolicies={supportsExecutionPolicies}
                   />
-                </>
               )}
             </div>
 
@@ -248,7 +246,7 @@ export function ChatComposer({
               aria-controls="mobile-composer-settings"
               aria-expanded={mobileSettingsOpen}
             >
-              <Settings class="h-3.5 w-3.5 flex-none" aria-hidden="true" />
+              <ProviderIcon provider={preferences.provider} />
               <span class="min-w-0 flex-1 truncate text-[12px] font-medium">{settingsSummary}</span>
               <ChevronDown
                 class={`h-3 w-3 flex-none transition-transform ${mobileSettingsOpen ? "rotate-180" : ""}`}
@@ -256,8 +254,17 @@ export function ChatComposer({
               />
             </button>
 
+            <AttachButton
+              fileInputRef={fileInputRef}
+              uploading={uploading}
+              disconnected={disconnected}
+              unsupported={attachmentsUnsupported}
+              onFilesSelected={onFilesSelected}
+            />
+
             <SendControls
               streaming={streaming}
+              hasContent={hasContent}
               canSend={canSend}
               disconnected={disconnected}
               onCancel={onCancel}
@@ -313,6 +320,7 @@ export function ChatComposer({
             )}
           </div>
         )}
+      </div>
       </div>
     </div>
   );

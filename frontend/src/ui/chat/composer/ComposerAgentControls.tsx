@@ -47,7 +47,7 @@ export function ComposerAgentControls({
 }) {
   const selectedCount = selectedSkills.length;
   return (
-    <div class="codex-composer-agent-controls flex min-w-0 flex-wrap items-center gap-1">
+    <div class="codex-composer-agent-controls flex min-w-0 max-w-full items-center gap-0.5">
       <ComposerAgentPicker
         provider={provider}
         accountId={accountId}

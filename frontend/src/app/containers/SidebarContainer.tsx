@@ -2,15 +2,16 @@ import { useCallback, useMemo } from "preact/hooks";
 import type { ChatSearchHit } from "../../api/chat/chatTranscriptApi";
 import { chatJumpRequestService } from "../../services/chat/chatJumpRequestService.ts";
 import { useMessageSearch } from "../../state/hooks/chat/useMessageSearch";
+import { WorkspaceNavigationRail } from "../../ui/sidebar/WorkspaceNavigationRail";
 import { Sidebar } from "../../ui/sidebar/Sidebar";
 import { useAuthContext } from "../../state/context/AuthContext";
 import { useWorkspaceContext } from "../../state/context/WorkspaceContext";
 import { useSidebarState } from "../../state/hooks/workspace/useSidebarState";
-import { useOpenCommandPalette } from "../../state/hooks/workspace/useCommandPalette";
 import { useSidebarSearch } from "../../state/hooks/workspace/useWorkspaceSearch";
 import { useWorkspaceCommands } from "../../state/hooks/workspace/useWorkspaceCommands";
 import { workspaceSidebarService } from "../../services/workspace/workspaceSidebarService.ts";
 import { useAccountSignOut } from "../../state/hooks/auth/useAccountSignOut";
+import { workspaceNavigationService } from "../../services/workspace/workspaceNavigationService.ts";
 
 export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
   const { auth } = useAuthContext();
@@ -24,7 +25,6 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
   const commands = useWorkspaceCommands();
   const signOut = useAccountSignOut(auth.email || auth.adminEmail);
   const search = useSidebarSearch();
-  const openPalette = useOpenCommandPalette();
   const messageSearch = useMessageSearch(search.query, search.selection);
   const titles = useMemo(
     () => new Map(workspace.chats.map((chat) => [chat.id, chat.title])),
@@ -41,8 +41,33 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
     [workspace.chats, workspace.projects]
   );
 
+  const newChat = () => commands.newChatInProject(
+    workspaceNavigationService.newChatProjectId(workspace.chats, workspace.projects, workspace.ui.activeChatId),
+  );
+
+  const activeDestination = workspace.ui.view === "chat"
+    ? "home"
+    : workspace.ui.view === "settings"
+      ? workspace.ui.settingsTab
+      : undefined;
+
   return (
     <Sidebar
+      navigation={
+        <WorkspaceNavigationRail
+          activeDestination={activeDestination}
+          sidebarCollapsed={sidebar.sidebarCollapsed}
+          onToggleSidebar={sidebar.toggleSidebarCollapsed}
+          updateTag={updateTag}
+          onHome={() => {
+            workspace.showChat();
+            workspace.closeSidebar();
+          }}
+          onApplications={() => workspace.showSettings("applications")}
+          onUpdates={() => workspace.showSettings("updates")}
+        />
+      }
+      onNewChat={() => void newChat()}
       open={workspace.ui.sidebarOpen}
       model={model}
       search={search}
@@ -55,8 +80,6 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
         authenticated: auth.authenticated,
       }}
       onClose={workspace.closeSidebar}
-      onOpenPalette={openPalette}
-      onToggleSidebar={sidebar.toggleSidebarCollapsed}
       onNewProject={commands.newProject}
       onNewChatInProject={commands.newChatInProject}
       onToggleProject={sidebar.toggleCollapsed}

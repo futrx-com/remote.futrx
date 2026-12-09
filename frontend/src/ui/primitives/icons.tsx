@@ -5,6 +5,7 @@ type P = JSX.SVGAttributes<SVGSVGElement>;
 
 const base = { fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round" as const, "stroke-linejoin": "round" as const, viewBox: "0 0 24 24" };
 
+export const Home = (p: P) => (<svg {...base} {...p}><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/></svg>);
 export const Plus = (p: P) => (<svg {...base} {...p}><path d="M12 5v14M5 12h14"/></svg>);
 export const X = (p: P) => (<svg {...base} {...p}><path d="M18 6 6 18M6 6l12 12"/></svg>);
 export const Menu = (p: P) => (<svg {...base} {...p}><path d="M3 6h18M3 12h18M3 18h18"/></svg>);
@@ -21,6 +22,7 @@ export const Archive = (p: P) => (<svg {...base} {...p}><rect x="2" y="4" width=
 export const FileText = (p: P) => (<svg {...base} {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>);
 export const ChevronsUpDown = (p: P) => (<svg {...base} {...p}><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg>);
 export const ChevronsDownUp = (p: P) => (<svg {...base} {...p}><path d="M7 4l5 5 5-5M7 20l5-5 5 5"/></svg>);
+export const InstallPackage = (p: P) => (<svg {...base} {...p}><path d="M12 2v9m-3-3 3 3 3-3M7 9H5l-3 5h20l-3-5h-2M4 14v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/></svg>);
 export const Boxes = (p: P) => (<svg {...base} {...p}><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>);
 export const Terminal = (p: P) => (<svg {...base} {...p}><path d="m4 17 6-6-6-6M12 19h8"/></svg>);
 export const MessageSquare = (p: P) => (<svg {...base} {...p}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>);
@@ -74,3 +76,18 @@ export const Calendar = (p: P) => (<svg {...base} {...p}><rect x="3" y="5" width
 export const SlidersHorizontal = (p: P) => (<svg {...base} {...p}><path d="M3 6h10M17 6h4M3 12h4M11 12h10M3 18h10M17 18h4"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg>);
 export const CornerDownLeft = (p: P) => (<svg {...base} {...p}><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg>);
 export const AlertTriangle = (p: P) => (<svg {...base} {...p}><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>);
+export const Brain = (p: P) => (<svg {...base} {...p}><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/></svg>);
+export const Copy = (p: P) => (<svg {...base} {...p}><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>);
+export const Compose = (p: P) => (<svg {...base} {...p}><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>);
+export const MoreHorizontal = (p: P) => (<svg {...base} {...p}><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>);
+export const PanelLeft = (p: P) => (<svg {...base} {...p}><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/></svg>);
+export const PanelRight = (p: P) => (<svg {...base} {...p}><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M15 3v18"/></svg>);
+export const ChatBubble = (p: P) => (<svg {...base} {...p}><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>);
+export const Briefcase = (p: P) => (<svg {...base} {...p}><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>);
+export const Maximize = (p: P) => (<svg {...base} {...p}><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>);
+export const Minimize = (p: P) => (<svg {...base} {...p}><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>);
+export const FolderPlus = (p: P) => (<svg {...base} {...p}><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 10v6M9 13h6"/></svg>);
+export const Sparkle = (p: P) => (<svg {...base} {...p}><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8Z"/></svg>);
+export const Wrench = (p: P) => (<svg {...base} {...p}><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg>);
+export const Paperclip = (p: P) => (<svg {...base} {...p}><path d="m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 1 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>);
+export const Star = (p: P) => (<svg {...base} {...p}><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2L5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>);

@@ -25,6 +25,9 @@ import { streamingPresentationFor } from "../../services/chat/streamingPresentat
 import { useChatReadMarker } from "../../state/hooks/chat/useChatReadMarker";
 import { useDismissShortcut } from "../../state/hooks/shared/useDismissShortcut.ts";
 import { useWorkspaceGitRepos } from "../../state/hooks/chat/useWorkspaceGitRepos";
+import { useEffectivePermissions } from "../../state/hooks/permissions/useEffectivePermissions";
+import { SurfaceLauncher } from "../../ui/chat/surfaces/SurfaceLauncher";
+import { Clock, Monitor } from "../../ui/primitives/icons";
 
 export function ChatContainer({
   chat,
@@ -150,7 +153,43 @@ export function ChatContainer({
   // Escape only reaches the run when nothing is open over it.
   useDismissShortcut(cancel, { enabled: status === "streaming", fallback: true });
   const { hasRepos } = useWorkspaceGitRepos({ chatId: chat.id, status });
+  const [surfacesOpen, setSurfacesOpen] = useState(false);
+  const docked = drawers.historyOpen || !!openExtensionDrawer || browser.browserOpen;
+  // The launcher gives way to whatever it, or a header button, opened.
+  useEffect(() => { if (docked) setSurfacesOpen(false); }, [docked]);
+  function closeDocked() {
+    if (drawers.historyOpen) drawers.closeHistory();
+    if (openExtensionDrawer) drawers.closeExtensionDrawer();
+    if (browser.browserOpen) browser.closeBrowserDrawer();
+  }
+  const permissions = useEffectivePermissions(displayMeta.projectId);
+  const permissionPrefix = displayMeta.projectId ? "workspace." : "workspace.host";
+  const surfaces = [
+    ...(permissions[permissionPrefix + "browser.use"] ? [{
+      id: "browser",
+      label: "Browser",
+      icon: <Monitor class="h-full w-full" />,
+      onOpen: () => { setSurfacesOpen(false); drawers.openBrowser(); },
+    }] : []),
+    ...extensionDrawers.map((drawer) => ({
+      id: `extension-${drawer.id}`,
+      label: drawer.label,
+      icon: <span class="grid h-full w-full [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: drawer.icon }} />,
+      onOpen: () => { setSurfacesOpen(false); drawers.openExtensionDrawer(drawer.id); },
+    })),
+    ...(hasRepos && permissions[permissionPrefix + "git.use"] ? [{
+      id: "history",
+      label: "Git history",
+      icon: <Clock class="h-full w-full" />,
+      onOpen: () => { setSurfacesOpen(false); drawers.openHistory(); },
+    }] : []),
+  ];
   const workspaceActions = {
+    surfacesOpen,
+    onToggleSurfaces: () => {
+      if (!surfacesOpen) closeDocked();
+      setSurfacesOpen(!surfacesOpen);
+    },
     cwd: displayMeta.cwd || "~",
     chatId: chat.id,
     projectId: displayMeta.projectId,
@@ -175,7 +214,9 @@ export function ChatContainer({
       ? extensionDrawerState.paneName(openExtensionDrawer.id)
       : browser.browserOpen
         ? "browser"
-        : null;
+        : surfacesOpen
+          ? "surfaces"
+          : null;
   const previousMobilePane = useRef<typeof activePane>(null);
 
   useEffect(() => {
@@ -276,9 +317,22 @@ export function ChatContainer({
             revealT={revealT}
             onRewind={composer.handleRewind}
             projectName={project?.name}
+            projectStatus={project?.status}
             actions={<WorkspaceActions {...workspaceActions} orientation="horizontal" />}
+            onToggleWork={composer.scroll.preservePositionOnToggle}
+            onPickStarter={(prompt) => {
+              composer.setText(prompt);
+              requestAnimationFrame(() => {
+                const textarea = composer.textareaRef.current;
+                textarea?.focus();
+                textarea?.setSelectionRange(prompt.length, prompt.length);
+              });
+            }}
           />
         </div>
+        {surfacesOpen && !docked && (
+          <SurfaceLauncher surfaces={surfaces} onClose={() => setSurfacesOpen(false)} />
+        )}
         <HistoryDrawer
           chatId={chat.id}
           open={drawers.historyOpen}

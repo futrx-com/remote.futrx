@@ -127,7 +127,7 @@ function IssuedLink({
         <button
           type="button"
           onClick={copy}
-          class="h-8 px-2.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[12px] font-medium inline-flex items-center gap-1.5 flex-none"
+          class="h-8 px-2.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium inline-flex items-center gap-1.5 flex-none"
         >
           {copied ? <Check class="w-3.5 h-3.5" /> : null}
           {copied ? "Copied" : "Copy"}
@@ -197,7 +197,7 @@ function SharePortRow({
             type="button"
             onClick={share}
             disabled={busy}
-            class="h-8 px-3 rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[12px] font-medium disabled:opacity-50"
+            class="h-8 px-3 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium disabled:opacity-50"
           >
             {busy ? "Creating…" : "Share"}
           </button>

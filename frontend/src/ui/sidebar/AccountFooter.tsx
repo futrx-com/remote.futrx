@@ -15,11 +15,11 @@ export function AccountFooter({
   }
 
   return (
-    <footer class="safe-bottom-control flex items-center gap-2 border-t border-line px-2.5 pt-2.5 text-sm">
-      <div class="grid h-7 w-7 flex-none place-items-center rounded-full bg-tint-strong text-[12px] font-semibold text-ink-200">
+    <footer class="safe-bottom-control flex items-center gap-2 border-t border-line px-3 pt-2.5 text-sm">
+      <div class="grid h-7 w-7 flex-none place-items-center rounded-full bg-accent-blue/20 text-[12px] font-semibold text-accent-blue">
         {(email[0] || "?").toUpperCase()}
       </div>
-      <span class="min-w-0 flex-1 truncate text-[12.5px] text-ink-300" title={email}>{email}</span>
+      <span class="min-w-0 flex-1 truncate text-[0.8125rem] text-ink-300" title={email}>{email}</span>
       {onOpenSettings && (
         <button
           type="button"

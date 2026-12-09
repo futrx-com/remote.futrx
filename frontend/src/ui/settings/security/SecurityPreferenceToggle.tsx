@@ -28,6 +28,7 @@ export function SecurityPreferenceToggle({
       <button
         type="button"
         role="switch"
+        aria-label={title}
         aria-checked={checked}
         disabled={disabled || saving}
         onClick={async () => {
@@ -43,8 +44,8 @@ export function SecurityPreferenceToggle({
         }`}
       >
         <span
-          class={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
-            checked ? "translate-x-5" : ""
+          class={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full transition-transform ${
+            checked ? "translate-x-5 bg-on-accent" : "bg-white"
           }`}
         />
       </button>

@@ -36,7 +36,7 @@ export function InteractionCard({
   }
 
   return (
-    <section class="my-2 overflow-hidden rounded-lg border border-accent-blue/35 bg-accent-blue/[0.05]">
+    <section class="my-2 overflow-hidden rounded-xl border border-accent-blue/35 bg-accent-blue/[0.05]">
       <header class="flex items-center justify-between gap-3 border-b border-accent-blue/20 bg-accent-blue/[0.08] px-3 py-2">
         <div class="min-w-0">
           <div class="text-[11px] font-semibold text-accent-blue">Agent needs your decision</div>

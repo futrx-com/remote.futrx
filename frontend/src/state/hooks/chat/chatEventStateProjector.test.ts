@@ -34,6 +34,7 @@ test("projects chat events into the existing message and usage model", () => {
         },
       ],
       t: 2,
+      endedAt: 6,
       isComplete: true,
     },
   ]);
@@ -70,6 +71,7 @@ test("coalesces streamed reasoning deltas into one message part", () => {
         { kind: "text", text: "I opened the page." },
       ],
       t: 2,
+      endedAt: 6,
       isComplete: true,
     },
   ]);
@@ -312,6 +314,7 @@ test("retains provider events without rendering them in the transcript", () => {
       type: "assistant",
       parts: [{ kind: "text", text: "hello" }],
       t: 3,
+      endedAt: 4,
       isComplete: true,
     },
   ]);
@@ -343,6 +346,7 @@ test("prepends an older event page before current blocks and adopts hasMore", ()
       type: "assistant",
       parts: [{ kind: "text", text: "older answer" }],
       t: 2,
+      endedAt: 3,
       isComplete: true,
     },
     { type: "user", text: "new question", t: 4 },
@@ -350,6 +354,7 @@ test("prepends an older event page before current blocks and adopts hasMore", ()
       type: "assistant",
       parts: [{ kind: "text", text: "a complete long answer" }],
       t: 5,
+      endedAt: 305,
       isComplete: true,
     },
   ]);

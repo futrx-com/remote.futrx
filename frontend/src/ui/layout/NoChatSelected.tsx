@@ -16,7 +16,7 @@ export function NoChatSelected({
   const canCreateProject = permissions["projects.project.create"] === true;
   return (
     <div class="flex-1 flex flex-col min-h-0">
-      <header class="codex-header top-chrome z-20 flex min-h-[46px] flex-none items-center gap-2 border-b border-line px-2.5 pb-2">
+      <header class="codex-header top-chrome z-20 flex min-h-[3.25rem] flex-none items-center gap-2 border-b border-line px-2.5 pb-2">
         <button
           type="button"
           onClick={onHamburger}
@@ -29,18 +29,18 @@ export function NoChatSelected({
       </header>
       <div class="flex-1 grid place-items-center text-center p-5">
         <div class="space-y-5 max-w-sm">
-          <div class="mx-auto w-16 h-16 rounded-lg bg-tint border border-line grid place-items-center">
+          <div class="mx-auto w-14 h-14 rounded-2xl bg-tint border border-line grid place-items-center">
             {hasProjects ? (
-              <MessageSquare class="w-8 h-8 opacity-70" />
+              <MessageSquare class="w-6 h-6 opacity-70" />
             ) : (
-              <Folder class="w-8 h-8 opacity-70" />
+              <Folder class="w-6 h-6 opacity-70" />
             )}
           </div>
           <div class="text-ink-200">
-            <div class="font-semibold text-lg text-ink-50">
+            <div class="font-semibold text-[24px] tracking-[-0.02em] text-ink-50">
               {hasProjects ? "Choose a chat or start fresh" : "Create your first project"}
             </div>
-            <div class="text-xs mt-2 leading-relaxed text-ink-300">
+            <div class="text-[13px] mt-2 leading-relaxed text-ink-300">
               {hasProjects
                 ? "Pick a project on the left, then create a chat inside it. Each project is its own sandboxed container."
                 : "Projects are sandboxed dev environments. Agent CLIs install and run inside each project's container, isolated from the rest of the host."}

@@ -30,10 +30,10 @@ export function AuditLogSettings({
   onLoadMore: () => Promise<void>;
 }) {
   return (
-    <section class="rounded-lg border border-white/10 bg-[#101318] overflow-hidden">
-      <header class="px-4 py-3 flex items-start gap-3 border-b border-white/[0.06]">
+    <section class="rounded-lg border border-line bg-surface overflow-hidden">
+      <header class="px-4 py-3 flex items-start gap-3 border-b border-line">
         <div class="flex-1 min-w-0">
-          <div class="text-[14.5px] font-semibold text-ink-50">Audit log</div>
+          <div class="text-[14.5px] font-semibold text-ink-50">Activity records</div>
           <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
             Who signed in, changed projects, read secrets, ran agents, and changed
             settings. Entries are append-only and kept for the configured retention
@@ -44,9 +44,10 @@ export function AuditLogSettings({
           <button
             type="button"
             onClick={() => void onRefresh()}
+            aria-label="Refresh audit log"
             disabled={loading}
             class="h-9 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200
-                   hover:text-ink-50 hover:bg-white/[0.08] disabled:opacity-60"
+                   hover:text-ink-50 hover:bg-tint-strong disabled:opacity-60"
           >
             <RotateCcw class={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span class="hidden sm:inline">Refresh</span>
@@ -54,8 +55,9 @@ export function AuditLogSettings({
           <a
             href={exportUrl}
             download="audit-log.jsonl"
+            aria-label="Export audit log"
             class="h-9 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200
-                   hover:text-ink-50 hover:bg-white/[0.08]"
+                   hover:text-ink-50 hover:bg-tint-strong"
             title="Download the matching date range as JSONL"
           >
             <Download class="w-3.5 h-3.5" />
@@ -75,11 +77,11 @@ export function AuditLogSettings({
         )}
 
         {loading && entries.length === 0 ? (
-          <div class="rounded-md border border-white/10 bg-white/[0.03] px-3 py-8 flex items-center justify-center gap-2 text-[12.5px] text-ink-300">
+          <div class="rounded-md border border-line bg-tint px-3 py-8 flex items-center justify-center gap-2 text-[12.5px] text-ink-300">
             <Loader class="w-4 h-4 animate-spin" /> Loading audit entries…
           </div>
         ) : entries.length === 0 ? (
-          <div class="rounded-md border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[13px] text-ink-300">
+          <div class="rounded-md border border-line bg-tint px-3 py-2.5 text-[13px] text-ink-300">
             No audit entries match these filters.
           </div>
         ) : (
@@ -93,7 +95,7 @@ export function AuditLogSettings({
               onClick={() => void onLoadMore()}
               disabled={loadingMore}
               class="h-8 px-3 rounded-md text-[12px] text-ink-300 hover:text-ink-100
-                     hover:bg-white/[0.07] border border-white/10 disabled:opacity-50"
+                     hover:bg-tint-strong border border-line disabled:opacity-50"
             >
               {loadingMore ? "Loading older entries…" : "Load older entries"}
             </button>
@@ -139,7 +141,7 @@ function AuditFilterBar({
   return (
     <form
       onSubmit={submit}
-      class="rounded-md border border-white/10 bg-white/[0.03] p-2.5 space-y-2"
+      class="rounded-md border border-line bg-tint p-2.5 space-y-2"
     >
       <div class="grid gap-2 sm:grid-cols-2">
         <FilterField label="Project ID">
@@ -153,7 +155,7 @@ function AuditFilterBar({
             placeholder="someone@example.com"
             spellcheck={false}
             autoComplete="off"
-            class="h-8 w-full rounded-md border border-white/10 bg-black/30 px-2 text-[12px] text-ink-100
+            class="h-8 w-full rounded-md border border-line bg-inset px-2 text-[12px] text-ink-100
                    placeholder-ink-400 focus:outline-none focus:border-accent-blue/60"
           />
         </FilterField>
@@ -165,7 +167,7 @@ function AuditFilterBar({
             placeholder="project.secret."
             spellcheck={false}
             autoComplete="off"
-            class="h-8 w-full rounded-md border border-white/10 bg-black/30 px-2 text-[12px] text-ink-100
+            class="h-8 w-full rounded-md border border-line bg-inset px-2 text-[12px] text-ink-100
                    placeholder-ink-400 focus:outline-none focus:border-accent-blue/60"
           />
         </FilterField>
@@ -176,7 +178,7 @@ function AuditFilterBar({
             type="datetime-local"
             value={draft.from}
             onInput={(event) => update({ from: (event.target as HTMLInputElement).value })}
-            class="h-8 w-full rounded-md border border-white/10 bg-black/30 px-2 text-[12px] text-ink-100
+            class="h-8 w-full rounded-md border border-line bg-inset px-2 text-[12px] text-ink-100
                    focus:outline-none focus:border-accent-blue/60"
           />
         </FilterField>
@@ -185,7 +187,7 @@ function AuditFilterBar({
             type="datetime-local"
             value={draft.to}
             onInput={(event) => update({ to: (event.target as HTMLInputElement).value })}
-            class="h-8 w-full rounded-md border border-white/10 bg-black/30 px-2 text-[12px] text-ink-100
+            class="h-8 w-full rounded-md border border-line bg-inset px-2 text-[12px] text-ink-100
                    focus:outline-none focus:border-accent-blue/60"
           />
         </FilterField>
@@ -194,7 +196,7 @@ function AuditFilterBar({
         <button
           type="submit"
           disabled={!dirty}
-          class="h-8 px-3 rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[12px]
+          class="h-8 px-3 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px]
                  font-medium disabled:opacity-50"
         >
           Apply filters
@@ -204,7 +206,7 @@ function AuditFilterBar({
             type="button"
             onClick={clear}
             class="h-8 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[12px] text-ink-300
-                   hover:text-ink-100 hover:bg-white/[0.08]"
+                   hover:text-ink-100 hover:bg-tint-strong"
           >
             <X class="w-3.5 h-3.5" /> Clear
           </button>
@@ -228,9 +230,9 @@ function FilterField({ label, children }: { label: string; children: ComponentCh
 
 function AuditTable({ entries }: { entries: AuditEntry[] }) {
   return (
-    <div class="overflow-x-auto touch-scroll border border-white/10 rounded-lg">
+    <div class="overflow-x-auto touch-scroll border border-line rounded-lg">
       <table class="w-full text-[12px] border-collapse">
-        <thead class="bg-white/[0.04]">
+        <thead class="bg-tint">
           <tr>
             <AuditHeaderCell>Time</AuditHeaderCell>
             <AuditHeaderCell>Actor</AuditHeaderCell>
@@ -280,14 +282,14 @@ function AuditTable({ entries }: { entries: AuditEntry[] }) {
 
 function AuditHeaderCell({ children }: { children: ComponentChildren }) {
   return (
-    <th class="text-left px-3 py-1.5 font-semibold border-b border-white/10 text-ink-100 whitespace-nowrap">
+    <th class="text-left px-3 py-1.5 font-semibold border-b border-line text-ink-100 whitespace-nowrap">
       {children}
     </th>
   );
 }
 
 function AuditCell({ children }: { children: ComponentChildren }) {
-  return <td class="px-3 py-1.5 border-b border-white/[0.06] align-top">{children}</td>;
+  return <td class="px-3 py-1.5 border-b border-line align-top">{children}</td>;
 }
 
 function AuditTargetCell({ entry }: { entry: AuditEntry }) {

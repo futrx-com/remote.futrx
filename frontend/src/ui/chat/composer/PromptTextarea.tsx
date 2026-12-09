@@ -47,6 +47,7 @@ export function PromptTextarea({
       onPaste={(event) => onPaste(event as ClipboardEvent)}
       rows={1}
       enterkeyhint={touchInput ? "enter" : "send"}
+      aria-label="Message"
       aria-keyshortcuts={touchInput ? "Control+Enter Meta+Enter" : "Enter Control+Enter Meta+Enter"}
       autocomplete="off"
       autocapitalize="off"
@@ -54,15 +55,15 @@ export function PromptTextarea({
       spellcheck={false}
       placeholder={
         uploading ? "Uploading..." :
-        streaming ? "Queue next prompt while the agent is working" :
+        streaming ? (touchInput ? "Queue a follow-up" : "Queue next prompt while the agent is working") :
         disconnected ? "Connecting..." :
-        "Ask anything, @ to add files, / for commands"
+        "Describe what you want to do"
       }
       disabled={disconnected}
       class="codex-composer-textarea w-full resize-none border-0 bg-transparent px-1.5 py-1.5
              text-[16px] leading-relaxed text-ink-100 placeholder:text-ink-400
              focus:outline-none disabled:opacity-60
-             min-h-[44px] max-h-[220px] sm:text-[14.5px]"
+             min-h-[48px] max-h-[220px] sm:text-[15px]"
     />
   );
 }

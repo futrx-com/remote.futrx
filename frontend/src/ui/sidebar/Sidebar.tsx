@@ -1,12 +1,13 @@
+import type { ComponentChildren } from "preact";
 import { useEffectivePermissions } from "../../state/hooks/permissions/useEffectivePermissions";
 import type { ChatSearchHit } from "../../api/chat/chatTranscriptApi";
 import type { MessageSearch } from "../../state/hooks/chat/useMessageSearch";
 import { SidebarMessageResults } from "./SidebarMessageResults";
 import type { ChatMeta } from "../../models/chat";
 import type { WorkspaceSidebarModel } from "../../models/workspace.ts";
+import { useId, useMemo, useState } from "preact/hooks";
 import type { WorkspaceSearch } from "../../state/hooks/workspace/useWorkspaceSearch";
 import { useProjectDragReorder } from "../../state/hooks/workspace/useProjectDragReorder";
-import { ChatRow } from "./ChatRow";
 import { ProjectGroup } from "./ProjectGroup";
 import { SidebarEmptyState, SidebarNoMatches } from "./SidebarEmptyState";
 import { SidebarSkeleton } from "./SidebarSkeleton";
@@ -15,18 +16,18 @@ import { SearchResultRow } from "../search/SearchResultRow";
 import { UpdateNotice } from "./UpdateNotice";
 import { AccountFooter } from "./AccountFooter";
 import { ExtensionSlot } from "../primitives/ExtensionSlot";
-import { Skeleton } from "../primitives/Skeleton";
 import { EXTENSION_SLOTS } from "../../config/extensions";
-import { ChevronLeft, ChevronRight, Plus, Search, Settings, X } from "../primitives/icons";
+import { ChevronRight, Compose, Plus, X } from "../primitives/icons";
+import { RecentChats } from "./RecentChats";
+import { RunningChats } from "./RunningChats";
 
-// Sidebar chrome is deliberately unpainted until you touch it: the list is the
-// only thing meant to carry visual weight.
 const ghostIconClass =
-  "h-8 w-8 flex-none grid place-items-center rounded-control text-ink-300 " +
-  "hover:bg-tint-strong hover:text-ink-50 active:scale-[0.97] transition";
+  "pressable h-8 w-8 flex-none grid place-items-center rounded-lg text-ink-300 " +
+  "hover:bg-tint-strong hover:text-ink-50";
 
 export function Sidebar({
   open,
+  navigation,
   model,
   loading,
   search,
@@ -35,8 +36,6 @@ export function Sidebar({
   activeChatId,
   account,
   onClose,
-  onOpenPalette,
-  onToggleSidebar,
   onNewProject,
   onNewChatInProject,
   onToggleProject,
@@ -54,8 +53,10 @@ export function Sidebar({
   updateTag,
   onOpenUpdates,
   onSignOut,
+  onNewChat,
 }: {
   open: boolean;
+  navigation: ComponentChildren;
   model: WorkspaceSidebarModel;
   /** The first workspace snapshot has not landed yet. */
   loading: boolean;
@@ -65,8 +66,6 @@ export function Sidebar({
   activeChatId: string | null;
   account?: { email: string; authenticated: boolean };
   onClose: () => void;
-  onOpenPalette: () => void;
-  onToggleSidebar: () => void;
   onNewProject: () => void;
   onNewChatInProject: (projectId?: string) => void;
   onToggleProject: (projectId: string) => void;
@@ -85,9 +84,11 @@ export function Sidebar({
   updateTag: string | null;
   onOpenUpdates: () => void;
   onSignOut: () => void;
+  /** Starts a chat in whichever project the user is working in. */
+  onNewChat: () => void;
 }) {
   const canCreateProject = useEffectivePermissions()["projects.project.create"] === true;
-  const sidebarWidth = sidebarCollapsed ? "md:w-[64px]" : "md:w-[300px]";
+  const sidebarWidth = sidebarCollapsed ? "md:w-11 md:border-e-0" : "md:w-[328px]";
   const expandedOnly = sidebarCollapsed ? "md:hidden" : "";
   const searching = search.isSearching;
   const results = search.outcome.hits;
@@ -99,6 +100,24 @@ export function Sidebar({
     onReorder: onReorderProjects,
   });
 
+  const allChats = useMemo(
+    () => [...model.visibleProjects.flatMap((node) => node.chats), ...model.visibleLooseChats],
+    [model],
+  );
+  const projectsById = useMemo(
+    () => new Map(model.visibleProjects.map((node) => [node.project.id, node.project])),
+    [model],
+  );
+  const standaloneChats = model.visibleLooseChats;
+  const [projectsExpanded, setProjectsExpanded] = useState(true);
+  const projectsListId = useId();
+  const activityChats = useMemo(
+    () => allChats
+      .filter((chat) => chat.running || (chat.id !== activeChatId && (chat.lastMessageAt || 0) > (chat.lastReadAt || 0)))
+      .sort((left, right) => Number(!!right.running) - Number(!!left.running) || right.lastMessageAt - left.lastMessageAt),
+    [allChats, activeChatId],
+  );
+
   return (
     <>
       <div
@@ -109,45 +128,28 @@ export function Sidebar({
       <aside
         data-open={open ? "true" : "false"}
         data-collapsed={sidebarCollapsed ? "true" : "false"}
-        class={`codex-sidebar codex-window-frame drawer-panel mobile-sheet safe-top fixed md:static z-40 inset-y-0 left-0 w-[min(92vw,380px)] ${sidebarWidth}
+        class={`codex-sidebar drawer-panel mobile-sheet safe-top fixed md:relative z-40 inset-y-0 left-0 w-[min(92vw,380px)] ${sidebarWidth}
                 ${open ? "translate-x-0" : "-translate-x-full"} md:translate-x-0
-                bg-surface flex flex-col shadow-modal md:shadow-none
+                bg-app flex flex-col ps-12 md:ps-11 shadow-modal md:shadow-none
                 transition-[width,transform] duration-200 ease-out`}
       >
-        <header class={`px-2.5 pt-2.5 pb-2 ${sidebarCollapsed ? "md:px-2" : ""}`}>
-          <div class={`flex items-center gap-1 min-h-9 ${sidebarCollapsed ? "md:justify-center" : "mb-3"}`}>
-            <div class={`flex flex-1 min-w-0 items-center gap-2 pl-1 ${expandedOnly}`}>
+        {navigation}
+        <header class={`px-2.5 pt-2.5 pb-1 ${expandedOnly}`}>
+          <div class="flex min-h-9 items-center gap-1">
+            <div class={`flex min-w-0 flex-1 items-center gap-2 pl-1.5 ${expandedOnly}`}>
               <img
-                src="/icon-192.png"
+                src="/brand-mark.png"
                 alt=""
                 aria-hidden="true"
-                class="h-5 w-5 flex-none rounded object-cover"
+                class="h-[22px] w-[22px] flex-none"
               />
-              <span class="truncate text-[13px] font-semibold tracking-[-0.01em] text-ink-50">
-                Remote workspace
+              <span class="truncate text-[0.9375rem] font-semibold text-ink-50">
+                Remote
               </span>
             </div>
             <div class={`flex items-center gap-1 ${expandedOnly}`}>
               <ExtensionSlot name={EXTENSION_SLOTS.sidebarHeaderActions} />
             </div>
-            {canCreateProject && (<button
-              type="button"
-              onClick={onNewProject}
-              class={`${ghostIconClass} ${expandedOnly}`}
-              aria-label="New project"
-              title="New project"
-            >
-              <Plus class="w-4 h-4" />
-            </button>)}
-            <button
-              type="button"
-              onClick={onToggleSidebar}
-              class={`hidden md:grid ${ghostIconClass}`}
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              {sidebarCollapsed ? <ChevronRight class="w-4 h-4" /> : <ChevronLeft class="w-4 h-4" />}
-            </button>
             <button
               type="button"
               onClick={onClose}
@@ -159,77 +161,73 @@ export function Sidebar({
             </button>
           </div>
 
-          <div class={expandedOnly}>
+          <div class={`mt-2.5 ${expandedOnly}`}>
+            <div class="space-y-px">
+              <button type="button" onClick={onNewChat} disabled={loading} class="sidebar-compose pressable">
+                <Compose class="h-4 w-4 flex-none text-accent-blue" aria-hidden="true" />
+                New chat
+              </button>
+
+            </div>
             <SearchBar search={search} resultCount={results.length} />
           </div>
         </header>
 
-        {sidebarCollapsed && (
-          <div class="hidden md:flex flex-col items-center gap-1 px-2 pb-2">
-            {canCreateProject && (<button
-              type="button"
-              onClick={onNewProject}
-              class={ghostIconClass}
-              aria-label="New project"
-              title="New project"
-            >
-              <Plus class="w-4 h-4" />
-            </button>)}
-            <button
-              type="button"
-              onClick={onOpenPalette}
-              class={ghostIconClass}
-              aria-label="Search"
-              title="Search (Ctrl/Cmd + P)"
-            >
-              <Search class="w-4 h-4" />
-            </button>
-            {onOpenSettings && account?.authenticated && (
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                class={ghostIconClass}
-                aria-label="Settings"
-                title="Settings"
-              >
-                <Settings class="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        )}
-
-        <div class={`flex items-baseline justify-between gap-2 px-4 pb-3 pt-3.5 ${expandedOnly}`}>
-          <span class="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ink-400">
-            {searching ? "Results" : "Projects"}
-          </span>
-          {loading ? (
-            <Skeleton class="h-2 w-7" />
-          ) : searching ? (
-            <span class="flex items-baseline gap-2">
-              <span class="text-[11px] tabular-nums text-ink-400">
-                {results.length} of {model.totalChats}
+        <div class={`flex min-h-0 flex-1 flex-col overflow-y-auto touch-scroll scrollbar-thin px-2.5 pb-3 ${expandedOnly}`}>
+          {searching && (
+            <div class="flex items-baseline justify-between gap-2 px-2 pb-1.5 pt-3">
+              <span class="text-[11.5px] font-medium text-ink-400">Results</span>
+              <span class="flex items-baseline gap-2">
+                <span class="text-[11px] tabular-nums text-ink-400">
+                  {results.length} of {model.totalChats}
+                </span>
+                <button
+                  type="button"
+                  onClick={search.clearAll}
+                  class="rounded px-1 text-[11px] text-ink-400 transition-colors hover:text-ink-100"
+                >
+                  Clear
+                </button>
               </span>
-              <button
-                type="button"
-                onClick={search.clearAll}
-                class="rounded px-1 text-[11px] text-ink-400 transition-colors hover:text-ink-100"
-              >
-                Clear
-              </button>
-            </span>
-          ) : (
-            <span class="text-[11px] tabular-nums text-ink-400">
-              {model.totalProjects} · {model.totalChats}
-            </span>
+            </div>
           )}
-        </div>
 
-        <div class={`flex-1 min-h-0 overflow-y-auto touch-scroll scrollbar-thin px-2 pb-3 space-y-0.5 ${expandedOnly}`}>
+          {!searching && !loading && (
+            <RunningChats
+              chats={activityChats}
+              projects={projectsById}
+              activeChatId={activeChatId}
+              onSelectChat={onSelectChat}
+            />
+          )}
+
+          {!searching && (
+            <div class="sidebar-section-label flex items-center justify-between">
+              <h2 class="min-w-0 flex-1">
+                <button type="button" aria-expanded={projectsExpanded} aria-controls={loading ? undefined : projectsListId}
+                  onClick={() => setProjectsExpanded((expanded) => !expanded)}
+                  class="flex min-h-8 w-full items-center gap-1.5 rounded-md text-start hover:text-ink-100 max-md:min-h-11">
+                  <ChevronRight class={`h-3 w-3 flex-none ${projectsExpanded ? "rotate-90" : "rtl:rotate-180"}`} aria-hidden="true" />
+                  <span>Projects</span>
+                {!loading && (
+                  <span class="rounded-md bg-tint-strong px-1.5 py-0.5 leading-none tabular-nums text-ink-300" aria-label={`${model.totalProjects} projects`}>
+                    {model.totalProjects}
+                  </span>
+                )}
+                </button>
+              </h2>
+              {canCreateProject && (
+                <button type="button" onClick={onNewProject} aria-label="New project" title="New project"
+                  class="grid h-7 w-7 place-items-center rounded-lg bg-tint text-ink-300 hover:bg-tint-strong hover:text-ink-50 max-md:h-11 max-md:w-11">
+                  <Plus class="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
           {loading && <SidebarSkeleton />}
 
-          {/* "No projects yet" is a claim about the account, so it waits for
-              the snapshot that can actually support it. */}
-          {!loading && model.totalProjects === 0 && model.totalChats === 0 && (
+          {!searching && !loading && model.totalProjects === 0 && model.totalChats === 0 && (
             <SidebarEmptyState onNewProject={onNewProject} />
           )}
 
@@ -258,53 +256,49 @@ export function Sidebar({
             />
           )}
 
-          {!searching && model.visibleProjects.map((node) => (
-            <ProjectGroup
-              key={node.project.id}
-              project={node.project}
-              chats={node.chats}
+          {!searching && !loading && (
+            <div id={projectsListId} hidden={!projectsExpanded}>
+              {model.visibleProjects.map((node) => (
+                <ProjectGroup
+                  key={node.project.id}
+                  project={node.project}
+                  chats={node.chats}
+                  activeChatId={activeChatId}
+                  collapsed={collapsed[node.project.id] === true}
+                  onToggle={() => onToggleProject(node.project.id)}
+                  onNewChat={() => onNewChatInProject(node.project.id)}
+                  onOpenContainer={() => onOpenProjectContainers(node.project.id)}
+                  onSelectChat={onSelectChat}
+                  onDeleteChat={onDeleteChat}
+                  onToggleChatUnread={onToggleChatUnread}
+                  onForkChat={onForkChat}
+                  onRenameChat={onRenameChat}
+                  draggable={canReorderProjects}
+                  dragging={drag.isDragging(node.project.id)}
+                  dropPosition={drag.dropPositionOf(node.project.id)}
+                  {...drag.handlersFor(node.project.id)}
+                />
+              ))}
+            </div>
+          )}
+
+          {!searching && standaloneChats.length > 0 && (
+            <RecentChats
+              chats={standaloneChats}
               activeChatId={activeChatId}
-              collapsed={collapsed[node.project.id] === true}
-              onToggle={() => onToggleProject(node.project.id)}
-              onNewChat={() => onNewChatInProject(node.project.id)}
-              onOpenContainer={() => onOpenProjectContainers(node.project.id)}
               onSelectChat={onSelectChat}
               onDeleteChat={onDeleteChat}
               onToggleChatUnread={onToggleChatUnread}
               onForkChat={onForkChat}
               onRenameChat={onRenameChat}
-              draggable={canReorderProjects}
-              dragging={drag.isDragging(node.project.id)}
-              dropPosition={drag.dropPositionOf(node.project.id)}
-              {...drag.handlersFor(node.project.id)}
             />
-          ))}
-
-          {!searching && model.visibleLooseChats.length > 0 && (
-            <div class="pt-2">
-              <div class="px-2 pt-2 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ink-400">
-                Unassigned
-              </div>
-              <div class="space-y-0.5">
-                {model.visibleLooseChats.map((chat) => (
-                  <ChatRow
-                    key={chat.id}
-                    chat={chat}
-                    active={chat.id === activeChatId}
-                    onSelect={() => onSelectChat(chat.id)}
-                    onDelete={(event) => onDeleteChat(chat, event)}
-                    onToggleUnread={(event) => onToggleChatUnread(chat, event)}
-                    onFork={(event) => onForkChat(chat, event)}
-                    onRename={(title) => onRenameChat(chat, title)}
-                  />
-                ))}
-              </div>
-            </div>
           )}
         </div>
 
         {account?.authenticated && updateTag && (
-          <UpdateNotice tag={updateTag} collapsed={sidebarCollapsed} onOpen={onOpenUpdates} />
+          <div class={expandedOnly}>
+            <UpdateNotice tag={updateTag} collapsed={false} onOpen={onOpenUpdates} />
+          </div>
         )}
 
         {account?.authenticated && (

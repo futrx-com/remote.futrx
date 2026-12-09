@@ -10,6 +10,8 @@ import { getTextAlignClass, isRtlText } from "./bidi";
 import { useRevealHeight } from "./useRevealHeight";
 import { isMermaidLanguage } from "./mermaidSupport";
 import { MermaidBlock } from "./MermaidBlock";
+import { DataTable } from "./DataTable";
+import { CopyButton } from "../messages/CopyButton";
 
 export function Markdown({ children, chatId, cwd }: { children: string; chatId?: string; cwd?: string }) {
   const openFileUrl = useWorkspaceFileUrl();
@@ -104,13 +106,12 @@ function renderCode(block: Extract<MarkdownBlock, { type: "code" }>, key: string
     return <MermaidBlock key={key} source={block.text} idHint={block.lang} />;
   }
   return (
-    <div key={key} dir="ltr" class={`relative my-3 rounded-lg border border-line bg-surface overflow-hidden text-left${reveal}`}>
-      {block.lang && (
-        <div dir="ltr" class="px-3 py-1 text-[11px] text-ink-300 border-b border-line bg-tint text-left">
-          {block.lang}
-        </div>
-      )}
-      <pre dir="ltr" class="md-code overflow-x-auto touch-scroll p-3 text-[12.5px] leading-relaxed font-mono text-left">
+    <div key={key} dir="ltr" class={`relative my-3 overflow-hidden rounded-xl border border-line bg-inset text-left${reveal}`}>
+      <div dir="ltr" data-find-skip class="flex min-h-9 items-center justify-between gap-2 border-b border-line bg-tint py-1 pl-3.5 pr-1.5 text-left">
+        <span class="font-mono text-[11.5px] text-ink-400">{block.lang || "text"}</span>
+        <CopyButton text={() => block.text} label="Copy code" />
+      </div>
+      <pre dir="ltr" class="md-code overflow-x-auto touch-scroll p-3.5 text-[12.5px] leading-relaxed font-mono text-left">
         <code dir="ltr">{highlightCode(block.text, block.lang)}</code>
       </pre>
     </div>
@@ -148,60 +149,16 @@ function renderTable(
   context: MarkdownRenderContext,
   reveal = "",
 ) {
+  // The wrapper is a plain element so the streaming reveal can hold a ref to it.
   return (
-    <div key={key} class={`max-w-full overflow-x-auto touch-scroll my-3 border border-line rounded-lg${reveal}`}>
-      <table class="md-table w-full text-sm border-collapse">
-        <thead class="bg-tint">
-          <tr>
-            {block.header.map((cell, index) => renderTableHeaderCell(cell, index, key, context))}
-          </tr>
-        </thead>
-        <tbody>
-          {block.rows.map((row, rowIndex) => (
-            <tr key={rowIndex}>
-              {row.map((cell, cellIndex) => renderTableDataCell(cell, cellIndex, rowIndex, key, context))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div key={key} class={`max-w-full${reveal}`}>
+      <DataTable
+        header={block.header}
+        rows={block.rows}
+        sortable={!reveal}
+        renderCell={(cell, cellKey, isRtl) => renderInline(cell, `${key}-${cellKey}`, { ...context, isRtl })}
+      />
     </div>
-  );
-}
-
-function renderTableHeaderCell(
-  cell: string,
-  index: number,
-  blockKey: string,
-  context: MarkdownRenderContext,
-) {
-  const isRtl = isRtlText(cell);
-  return (
-    <th
-      key={index}
-      dir={isRtl ? "rtl" : "ltr"}
-      class={`${getTextAlignClass(cell)} whitespace-nowrap px-3 py-1.5 font-semibold border-b border-line text-ink-100`}
-    >
-      {renderInline(cell, `${blockKey}-h-${index}`, { ...context, isRtl })}
-    </th>
-  );
-}
-
-function renderTableDataCell(
-  cell: string,
-  cellIndex: number,
-  rowIndex: number,
-  blockKey: string,
-  context: MarkdownRenderContext,
-) {
-  const isRtl = isRtlText(cell);
-  return (
-    <td
-      key={cellIndex}
-      dir={isRtl ? "rtl" : "ltr"}
-      class={`${getTextAlignClass(cell)} px-3 py-1.5 border-b border-line`}
-    >
-      {renderInline(cell, `${blockKey}-r-${rowIndex}-${cellIndex}`, { ...context, isRtl })}
-    </td>
   );
 }
 

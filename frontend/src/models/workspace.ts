@@ -27,6 +27,11 @@ export interface WorkspaceStoreActions {
   seedChat: (chat: ChatMeta) => void;
 }
 
+export interface ChatTimeGroup {
+  label: string;
+  chats: ChatMeta[];
+}
+
 export type WorkspaceView = "chat" | "settings" | "project-containers";
 
 export type SettingsTab =

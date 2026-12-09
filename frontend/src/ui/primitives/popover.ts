@@ -1,9 +1,5 @@
 // Shared popover dismissal behaviour.
 //
-// `ComposerOptionDropdown`, `SkillPicker`, and `WorkspaceActions` each grew
-// their own copy of this logic. New menus use these hooks instead of adding a
-// fourth; the existing three can be migrated onto them separately.
-
 import { useEffect } from "preact/hooks";
 import type { RefObject } from "preact";
 import { useDismissShortcut } from "../../state/hooks/shared/useDismissShortcut.ts";

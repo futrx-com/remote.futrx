@@ -1,5 +1,5 @@
 import type { RefObject } from "preact";
-import { Plus } from "../../primitives/icons";
+import { Paperclip } from "../../primitives/icons";
 
 export function AttachButton({
   fileInputRef,
@@ -20,13 +20,13 @@ export function AttachButton({
         type="button"
         onClick={() => fileInputRef.current?.click()}
         disabled={uploading || disconnected || unsupported}
-        class="codex-icon-button grid h-8 w-8 flex-none place-items-center rounded-control
+        class="codex-icon-button ml-auto grid h-9 w-9 flex-none place-items-center rounded-control
                text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100
                active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100"
 		aria-label={unsupported ? "Attachments are unavailable for this model" : "Attach files"}
 		title={unsupported ? "The selected model reports text-only input" : "Attach (or drag-and-drop / paste images)"}
       >
-        <Plus class="w-4 h-4" />
+        <Paperclip class="w-4 h-4" />
       </button>
       <input
         ref={fileInputRef}

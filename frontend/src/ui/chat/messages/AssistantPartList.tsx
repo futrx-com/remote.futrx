@@ -1,161 +1,117 @@
-import type { ComponentChildren } from "preact";
 import { providerDisplayLabel } from "../../../config/chat";
 import type { AssistantMessagePart } from "../../../models/chatMessage";
 import { ToolCall } from "../tool-calls/ToolCall";
 import { StreamingText } from "./StreamingText";
 import { ThinkingBlock } from "./ThinkingBlock";
-import { ToolGroup } from "./ToolGroup";
 import { InteractionCard } from "../interactions/InteractionCard";
 import { CollaborationCard } from "./CollaborationCard";
 import type { ChatInteractionResponder } from "../../../types/chatApi";
 import { showTerminalTurnStatus } from "./turnVisibility";
 
-type ToolPart = Extract<AssistantMessagePart, { kind: "tool" }>;
-
-export function AssistantPartList({
-  parts,
-  hydratedPartIndex,
-  streaming,
-  chatId,
-  cwd,
-  onAnswerQuestion,
-  onRespondInteraction,
-  streamingPresentation,
-}: {
-  parts: AssistantMessagePart[];
-  hydratedPartIndex?: number;
+interface PartContext {
   streaming: boolean;
+  hydratedPartIndex?: number;
   chatId?: string;
   cwd?: string;
   onAnswerQuestion?: (text: string) => boolean;
   onRespondInteraction?: ChatInteractionResponder;
   streamingPresentation: "blocks" | "tokens";
-}) {
-  return <>{renderAssistantParts(parts, { streaming, hydratedPartIndex, chatId, cwd, onAnswerQuestion, onRespondInteraction, streamingPresentation })}</>;
 }
 
-function renderAssistantParts(
-  parts: AssistantMessagePart[],
-  context: {
-    streaming: boolean;
-    hydratedPartIndex?: number;
-    chatId?: string;
-    cwd?: string;
-    onAnswerQuestion?: (text: string) => boolean;
-    onRespondInteraction?: ChatInteractionResponder;
-    streamingPresentation: "blocks" | "tokens";
-  }
-): ComponentChildren[] {
-  const rendered: ComponentChildren[] = [];
-  let toolGroup: ToolPart[] = [];
-  let toolGroupStart = 0;
+export function AssistantPartList({
+  parts,
+  hidden,
+  secondary,
+  timeline = false,
+  ...context
+}: PartContext & {
+  parts: AssistantMessagePart[];
+  /** Indexes folded away right now. */
+  hidden?: ReadonlySet<number>;
+  /** Indexes that belong to the work log and read as secondary. */
+  secondary?: ReadonlySet<number>;
+  /** The turn is running, so every part hangs on the timeline rail. */
+  timeline?: boolean;
+}) {
+  // Every part keeps the same wrapper and key whether the turn is running,
+  // finished, folded or open, so folding never remounts the reply (which would
+  // replay its streaming reveal).
+  return (
+    <>
+      {parts.map((part, index) => {
+        if (hidden?.has(index)) return null;
+        const content = renderPart(part, index, parts.length, context);
+        if (content === null) return null;
+        return (
+          <div
+            key={`part-${index}`}
+            class={`min-w-0 ${secondary?.has(index) ? "turn-work turn-enter run-step" : timeline ? "run-step" : ""}`}
+            data-node={part.kind === "tool" && part.name !== "AskUserQuestion" || part.kind === "thinking" ? "icon" : "dot"}
+          >
+            {content}
+          </div>
+        );
+      })}
+    </>
+  );
+}
 
-  const flushToolGroup = () => {
-    if (!toolGroup.length) return;
-    rendered.push(
-      <ToolGroup
-        key={`tools-${toolGroupStart}`}
-        parts={toolGroup}
-        startIndex={toolGroupStart}
-        chatId={context.chatId}
-        onAnswerQuestion={context.onAnswerQuestion}
-      />
-    );
-    toolGroup = [];
-  };
-
-  parts.forEach((part, index) => {
-    if (part.kind === "tool" && isGroupableTool(part)) {
-      if (!toolGroup.length) toolGroupStart = index;
-      toolGroup.push(part);
-      return;
-    }
-
-    flushToolGroup();
-
-    if (part.kind === "text") {
-      rendered.push(
-        <div key={index} class="codex-prose min-w-0 max-w-full text-[14.5px] leading-[1.7] text-ink-100 [overflow-wrap:anywhere]">
-          <StreamingText
-            text={part.text}
-            hydrated={index === context.hydratedPartIndex}
-            streaming={context.streaming && index === parts.length - 1}
-            presentation={context.streamingPresentation}
-            chatId={context.chatId}
-            cwd={context.cwd}
-          />
-        </div>
-      );
-      return;
-    }
-
-    if (part.kind === "thinking") {
-      rendered.push(
-        <ThinkingBlock
-          key={`thinking-${index}`}
+function renderPart(part: AssistantMessagePart, index: number, count: number, context: PartContext) {
+  if (part.kind === "text") {
+    return (
+      <div class="codex-prose min-w-0 max-w-full text-[15px] leading-[1.72] text-ink-100 [overflow-wrap:anywhere]">
+        <StreamingText
           text={part.text}
-          active={context.streaming && index === parts.length - 1}
-        />
-      );
-      return;
-    }
-
-    if (part.kind === "interaction") {
-      rendered.push(
-        <InteractionCard key={part.id} part={part} onRespond={context.onRespondInteraction} />
-      );
-      return;
-    }
-
-    if (part.kind === "collaboration") {
-      rendered.push(
-        <CollaborationCard
-          key={part.id}
-          part={part}
+          hydrated={index === context.hydratedPartIndex}
+          streaming={context.streaming && index === count - 1}
+          presentation={context.streamingPresentation}
           chatId={context.chatId}
           cwd={context.cwd}
         />
-      );
-      return;
-    }
-
-    if (part.kind === "turn-status") {
-      // The thread-level activity label represents a running turn. Only
-      // Failures need a persistent transcript status line. An interruption
-      // ends the activity indicator without adding another message row.
-      if (!showTerminalTurnStatus(part.status)) return;
-      const providerLabel = part.provider ? providerDisplayLabel(part.provider) : "Agent";
-      rendered.push(
-        <div key={`status-${index}`} class="my-2 flex items-center gap-2 text-[11px] text-ink-400">
-          <span class="h-1.5 w-1.5 rounded-full bg-accent-blue" aria-hidden="true" />
-          {providerLabel} turn: {part.status}
-        </div>
-      );
-      return;
-    }
-
-    rendered.push(
-      <ToolCall
-        key={part.id || index}
-        toolUseId={part.id}
-        chatId={context.chatId}
-        name={part.name}
-        input={part.input}
-        output={part.output}
-        outputRef={part.outputRef}
-        outputBytes={part.outputBytes}
-        outputTruncated={part.outputTruncated}
-        isError={part.isError}
-        status={part.status}
-        onAnswerQuestion={context.onAnswerQuestion}
-      />
+      </div>
     );
-  });
+  }
 
-  flushToolGroup();
-  return rendered;
-}
+  if (part.kind === "thinking") {
+    return <ThinkingBlock text={part.text} active={context.streaming && index === count - 1} />;
+  }
 
-function isGroupableTool(part: ToolPart): boolean {
-  return part.name !== "AskUserQuestion";
+  if (part.kind === "interaction") {
+    return <InteractionCard key={part.id} part={part} onRespond={context.onRespondInteraction} />;
+  }
+
+  if (part.kind === "collaboration") {
+    return <CollaborationCard key={part.id} part={part} chatId={context.chatId} cwd={context.cwd} />;
+  }
+
+  if (part.kind === "turn-status") {
+    // The turn header represents a running turn. Only failures need a
+    // persistent transcript status line. An interruption ends the activity
+    // indicator without adding another message row.
+    if (!showTerminalTurnStatus(part.status)) return null;
+    const providerLabel = part.provider ? providerDisplayLabel(part.provider) : "Agent";
+    return (
+      <div class="my-2 flex items-center gap-2 text-[12px] text-accent-red">
+        <span class="h-1.5 w-1.5 rounded-full bg-accent-red" aria-hidden="true" />
+        {providerLabel} turn: {part.status}
+      </div>
+    );
+  }
+
+  return (
+    <ToolCall
+      key={part.id}
+      toolUseId={part.id}
+      chatId={context.chatId}
+      name={part.name}
+      input={part.input}
+      output={part.output}
+      outputRef={part.outputRef}
+      outputBytes={part.outputBytes}
+      outputTruncated={part.outputTruncated}
+      isError={part.isError}
+      status={part.status}
+      onAnswerQuestion={context.onAnswerQuestion}
+    />
+  );
 }

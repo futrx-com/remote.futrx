@@ -1,17 +1,16 @@
-import { MessageSquare } from "../../primitives/icons";
-
-export function ThreadEmptyState({ cwd }: { cwd?: string }) {
+/** The headline above a new thread's centred composer. */
+export function ThreadEmptyState() {
   return (
-    <div class="mx-auto max-w-md px-4 py-16 text-center text-sm text-ink-300">
-      <div class="mx-auto mb-4 grid h-11 w-11 place-items-center rounded-card border border-line text-ink-400">
-        <MessageSquare class="h-5 w-5" />
+    <div class="turn-enter mx-auto w-full max-w-[48rem] px-6 pb-6 text-center">
+      <div class="hero-mark" aria-hidden="true">
+        <img src="/brand-mark.png" alt="" />
       </div>
-      <div class="text-[15px] font-semibold tracking-[-0.01em] text-ink-50">Start a conversation</div>
-      <div class="mt-2 text-[12.5px] leading-relaxed text-ink-400">
-        The selected agent runs with full tool access in{" "}
-        <span class="font-mono text-ink-100">{cwd || "~"}</span>.
-        Drop, paste, or upload files to reference them.
-      </div>
+      <h2 class="text-balance text-[24px] font-semibold leading-tight tracking-[-0.035em] text-ink-50 sm:text-[28px]">
+        What would you like to work on?
+      </h2>
+      <p class="mx-auto mt-2.5 max-w-lg text-[13px] leading-relaxed text-ink-400">
+        Start with a goal, some notes, or a file you’d like help with.
+      </p>
     </div>
   );
 }

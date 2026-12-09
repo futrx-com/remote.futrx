@@ -1,15 +1,29 @@
 import { useEffectivePermissions } from "../../state/hooks/permissions/useEffectivePermissions";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useId, useState } from "preact/hooks";
 import type { ChatMeta } from "../../models/chat";
 import type { ProjectMeta } from "../../models/project";
 import type { DropPosition } from "../../models/workspace";
-import { ChevronDown, ChevronRight, Loader, Plus, Settings } from "../primitives/icons";
+import { ChevronRight, Compose, Plus, Settings } from "../primitives/icons";
+import { ProjectBadge } from "../primitives/ProjectBadge";
+import { ProjectStatusDot } from "./ProjectStatusDot";
 import { ExtensionSlot } from "../primitives/ExtensionSlot";
 import { EXTENSION_SLOTS } from "../../config/extensions";
 import { ChatRow } from "./ChatRow";
 
+const projectStatusLabel: Record<ProjectMeta["status"], string> = {
+  running: "Running",
+  stopped: "Stopped",
+  provisioning: "Provisioning",
+  error: "Container error",
+  missing: "Container missing",
+  "": "Status unknown",
+};
+
+const CHATS_PER_PROJECT = 5;
+const CHATS_PAGE = 20;
+
 const projectActionClass =
-  "grid h-7 w-7 place-items-center rounded-control text-ink-400 transition-colors " +
+  "grid h-7 w-7 place-items-center rounded-lg text-ink-400 transition-colors " +
   "hover:bg-tint-strong hover:text-ink-50";
 
 export function ProjectGroup({
@@ -55,35 +69,19 @@ export function ProjectGroup({
   onDrop?: (event: DragEvent) => void;
   onDragEnd?: (event: DragEvent) => void;
 }) {
+  const statusId = useId();
   const canCreateChat = useEffectivePermissions(project.id)["chats.project.create"] === true;
   const provisioning = project.status === "provisioning";
   const hasUnread = chats.some((chat) => (chat.lastMessageAt || 0) > (chat.lastReadAt || 0));
-  const listRef = useRef<HTMLDivElement | null>(null);
-  const [moreBelow, setMoreBelow] = useState(false);
-
-  // The clipped list gives no hint that chats continue past the fold, so we
-  // track the remaining scroll distance and fade the last visible row.
-  useLayoutEffect(() => {
-    const node = listRef.current;
-    if (collapsed || !node) {
-      setMoreBelow(false);
-      return;
-    }
-    const measure = () =>
-      setMoreBelow(node.scrollHeight - node.scrollTop - node.clientHeight > 1);
-    measure();
-    node.addEventListener("scroll", measure, { passive: true });
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => {
-      node.removeEventListener("scroll", measure);
-      observer.disconnect();
-    };
-  }, [collapsed, chats.length]);
+  // The list grows in place instead of scrolling inside the scrolling
+  // sidebar. The open chat is always among the rows shown.
+  const [limit, setLimit] = useState(CHATS_PER_PROJECT);
+  const shown = chats.filter((chat, index) => index < limit || chat.id === activeChatId);
+  const remaining = chats.length - shown.length;
 
   return (
     <div
-      class={`relative min-h-0 rounded-card transition ${dragging ? "opacity-40" : ""}`}
+      class={`sidebar-project relative min-h-0 ${dragging ? "opacity-40" : ""}`}
       onDragOver={onDragOver as any}
       onDragLeave={onDragLeave as any}
       onDrop={onDrop as any}
@@ -99,8 +97,7 @@ export function ProjectGroup({
       )}
 
       <div
-        class={`group/head flex items-center rounded-control pr-1 hover:bg-tint
-                ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+        class={`group/head sidebar-project-header sidebar-row relative min-h-8 pe-6 ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
         draggable={draggable}
         onDragStart={onDragStart as any}
         onDragEnd={onDragEnd as any}
@@ -108,27 +105,29 @@ export function ProjectGroup({
         <button
           type="button"
           onClick={onToggle}
-          class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pl-1 pr-1 text-left"
+          class="flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-lg px-2 py-1 text-left"
           aria-expanded={!collapsed}
+          aria-describedby={statusId}
           aria-label={collapsed ? `Expand ${project.name}` : `Collapse ${project.name}`}
         >
-          <span class="grid h-4 w-4 flex-none place-items-center text-ink-400">
-            {collapsed ? <ChevronRight class="h-3.5 w-3.5" /> : <ChevronDown class="h-3.5 w-3.5" />}
-          </span>
-          <span class="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-300">
+          <ProjectBadge id={project.id} name={project.name} />
+          <span dir="auto" class="min-w-0 flex-1 truncate text-sm font-semibold text-ink-50" title={project.name}>
             {project.name}
           </span>
-          {hasUnread && (
-            <span
-              class="h-1.5 w-1.5 flex-none rounded-full bg-accent-green"
-              title="Unread chats"
-            />
+          <span id={statusId} class="sr-only">{projectStatusLabel[project.status]}</span>
+          {(provisioning || project.status === "error" || project.status === "missing") && (
+            <ProjectStatusDot status={project.status} />
           )}
-          {provisioning && <Loader class="h-3 w-3 flex-none animate-spin text-accent-yellow" />}
+          {hasUnread && collapsed && (
+            <span class="h-1.5 w-1.5 flex-none rounded-full bg-accent-blue" title="Unread chats" />
+          )}
+          <span class="absolute inset-y-0 end-0 grid w-6 place-items-center" aria-hidden="true">
+            <ChevronRight class={`h-3 w-3 text-ink-400 ${collapsed ? "rtl:rotate-180" : "rotate-90"}`} />
+          </span>
         </button>
 
         {/* Project-level actions stay out of the way until the header is touched. */}
-        <div class="flex flex-none items-center gap-0.5 md:opacity-0 md:transition-opacity md:group-hover/head:opacity-100 md:group-focus-within/head:opacity-100">
+        <div class="flex flex-none items-center md:opacity-0 md:group-hover/head:opacity-100 md:group-focus-within/head:opacity-100">
           <ExtensionSlot
             name={EXTENSION_SLOTS.projectRowActions}
             projectId={project.id}
@@ -157,7 +156,7 @@ export function ProjectGroup({
             aria-label="New chat in project"
             title={provisioning ? "Project is still provisioning" : "New chat in this project"}
           >
-            <Plus class="h-3.5 w-3.5" />
+            <Compose class="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
@@ -172,38 +171,43 @@ export function ProjectGroup({
       )}
 
       {!collapsed && (
-        <div class="sidebar-project-chat-frame relative mb-1 mt-1.5">
-        <div
-          ref={listRef}
-          class="sidebar-project-chat-list space-y-px overflow-y-auto pl-3 pr-0.5 touch-scroll scrollbar-thin"
-        >
-          {chats.length === 0 ? (
+        <div class="project-chats ms-4 mt-0.5">
+          <div class="project-chat-list space-y-px border-s border-line">
+            {chats.length === 0 ? (
+              <button
+                type="button"
+                onClick={onNewChat}
+                disabled={provisioning || !canCreateChat}
+                class="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2
+                       text-[12.5px] text-ink-400 transition-colors hover:bg-tint hover:text-ink-100
+                       disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Plus class="h-3.5 w-3.5" /> New chat
+              </button>
+            ) : (
+              shown.map((chat) => (
+                <ChatRow
+                  key={chat.id}
+                  chat={chat}
+                  active={chat.id === activeChatId}
+                  onSelect={() => onSelectChat(chat.id)}
+                  onDelete={(event) => onDeleteChat(chat, event)}
+                  onToggleUnread={(event) => onToggleChatUnread(chat, event)}
+                  onFork={(event) => onForkChat(chat, event)}
+                  onRename={(title) => onRenameChat(chat, title)}
+                />
+              ))
+            )}
+          </div>
+          {(remaining > 0 || limit > CHATS_PER_PROJECT) && (
             <button
               type="button"
-              onClick={onNewChat}
-              disabled={provisioning || !canCreateChat}
-              class="mb-1 ml-2 inline-flex h-7 items-center gap-1.5 rounded-control px-2
-                     text-[12px] text-ink-400 transition-colors hover:bg-tint hover:text-ink-100
-                     disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => setLimit((current) => remaining > 0 ? current + CHATS_PAGE : CHATS_PER_PROJECT)}
+              class="min-h-8 w-full rounded-md ps-3 pe-2 text-start text-sm text-ink-300 transition-colors hover:bg-tint hover:text-ink-100"
             >
-              <Plus class="h-3.5 w-3.5" /> New chat
+              {remaining > 0 ? "Show more" : "Show less"}
             </button>
-          ) : (
-            chats.map((chat) => (
-              <ChatRow
-                key={chat.id}
-                chat={chat}
-                active={chat.id === activeChatId}
-                onSelect={() => onSelectChat(chat.id)}
-                onDelete={(event) => onDeleteChat(chat, event)}
-                onToggleUnread={(event) => onToggleChatUnread(chat, event)}
-                onFork={(event) => onForkChat(chat, event)}
-                onRename={(title) => onRenameChat(chat, title)}
-              />
-            ))
           )}
-        </div>
-        {moreBelow && <div class="sidebar-project-chat-fade" aria-hidden="true" />}
         </div>
       )}
     </div>

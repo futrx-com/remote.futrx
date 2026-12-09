@@ -1,28 +1,30 @@
 import type { ComponentChildren } from "preact";
 import type { ChatMeta } from "../../../models/chat";
-import { providerDisplayLabel } from "../../../config/chat";
-import { ChevronRight, Menu } from "../../primitives/icons";
+import { Menu } from "../../primitives/icons";
+import { ProjectBadge } from "../../primitives/ProjectBadge";
+import { ProjectStatusDot } from "../../sidebar/ProjectStatusDot";
+import type { ProjectStatus } from "../../../models/project";
 
 export function ThreadHeader({
   chat,
-  streaming,
   projectName,
+  projectStatus,
   actions,
   onHamburger,
 }: {
   chat: ChatMeta;
-  streaming: boolean;
   projectName?: string;
+  projectStatus?: ProjectStatus;
   actions?: ComponentChildren;
   onHamburger: () => void;
 }) {
   return (
-    <header class="codex-header top-chrome z-20 flex flex-none items-center gap-2 border-b border-line px-5 pb-2">
+    <header class="codex-header top-chrome z-20 flex min-h-[3.25rem] flex-none items-center gap-2 px-4 pb-2 md:px-5">
       <button
         type="button"
         onClick={onHamburger}
-        class="grid h-8 w-8 flex-none place-items-center rounded-control text-ink-300
-               transition-colors hover:bg-tint-strong hover:text-ink-50 md:hidden"
+        class="pressable grid h-8 w-8 flex-none place-items-center rounded-lg text-ink-300
+               hover:bg-tint-strong hover:text-ink-50 md:hidden"
         aria-label="Open chats"
         title="Chats"
       >
@@ -30,24 +32,21 @@ export function ThreadHeader({
       </button>
 
       {/* Breadcrumb: where you are, then what you are looking at. */}
-      <div class="codex-thread-heading flex min-w-0 flex-1 items-center gap-1.5">
-        {projectName && (
+      <div class="codex-thread-heading flex min-w-0 flex-1 items-center gap-2">
+        {projectName && chat.projectId && (
           <>
-            <span class="hidden max-w-[10rem] truncate text-[13px] text-ink-400 sm:block">
+            <ProjectBadge id={chat.projectId} name={projectName} class="!h-[1.125rem] !w-[1.125rem] !rounded-[0.3125rem] !text-[8.5px]" />
+            <span class="hidden max-w-[12rem] truncate text-[14px] text-ink-400 sm:block">
               {projectName}
             </span>
-            <ChevronRight class="hidden h-3 w-3 flex-none text-ink-500 sm:block" />
+            {/* A running container is the norm; only a problem earns a mark. */}
+            {projectStatus && projectStatus !== "running" && <ProjectStatusDot status={projectStatus} />}
+            <span class="mx-1 hidden flex-none text-[14px] text-ink-400 sm:block" aria-hidden="true">/</span>
           </>
         )}
-        <h1 class="min-w-0 truncate text-[13.5px] font-medium tracking-[-0.005em] text-ink-50">
+        <h1 dir="auto" class="min-w-0 truncate text-[14px] font-medium text-ink-50">
           {chat.title || "Untitled chat"}
         </h1>
-        <span
-          class={`ml-0.5 h-1.5 w-1.5 flex-none rounded-full ${
-            streaming ? "animate-pulse bg-accent-green" : "bg-ink-500"
-          }`}
-          title={`${providerDisplayLabel(chat.provider)} · ${streaming ? "Working" : "Ready"}`}
-        />
       </div>
 
       {actions && <div class="hidden flex-none items-center md:flex">{actions}</div>}

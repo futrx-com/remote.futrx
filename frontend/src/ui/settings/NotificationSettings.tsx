@@ -40,9 +40,9 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
           )}
         </div>
         <div class="flex-1 min-w-0">
-          <div class="text-[14.5px] font-semibold text-ink-50">Notifications</div>
+          <div class="text-[14.5px] font-semibold text-ink-50">Push notifications</div>
           <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
-            Get notified on this device when an agent needs you
+            Manage alerts for this browser.
           </div>
         </div>
         {(push.status === "loading" || push.busy) && (
@@ -115,7 +115,7 @@ export function NotificationSettings({ push }: { push: PushNotifications }) {
           </>
         )}
 
-        <div class="min-h-5 text-[12px]">
+        <div class="text-[12px] empty:hidden" role="status">
           {push.error ? (
             <span class="text-accent-red">{push.error}</span>
           ) : push.notice ? (

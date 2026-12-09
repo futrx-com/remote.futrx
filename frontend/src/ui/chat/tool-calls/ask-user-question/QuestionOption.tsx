@@ -26,7 +26,7 @@ export function QuestionOption({
         <div class={`flex-none mt-0.5 w-4 h-4 ${multi ? "rounded-sm" : "rounded-full"}
                      border ${active ? "bg-accent-blue border-accent-blue" : "border-ink-300"}
                      grid place-items-center`}>
-          {active && <Check class="w-3 h-3 text-white" />}
+          {active && <Check class="w-3 h-3 text-on-accent" />}
         </div>
         <div class="flex-1 min-w-0">
           <div class={`text-[13px] font-medium ${active ? "text-accent-blue" : "text-ink-100"}`}>

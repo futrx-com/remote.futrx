@@ -31,16 +31,16 @@ export function AppearanceSettings({
           <Monitor class="h-4 w-4" />
         </div>
         <div class="flex-1 min-w-0">
-          <div class="text-[14.5px] font-semibold text-ink-50">Appearance</div>
-          <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">Theme preference</div>
+          <div class="text-[14.5px] font-semibold text-ink-50">Color theme</div>
+          <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">Choose a theme or follow your device setting.</div>
         </div>
         {(loading || saving) && <Loader class="w-4 h-4 mt-2 text-ink-300 animate-spin" />}
       </header>
 
       <div class="p-4 space-y-3">
         <div
-          class="segmented grid-cols-3"
-          role="radiogroup"
+          class="grid grid-cols-3 gap-2 sm:gap-3"
+          role="group"
           aria-label="Theme"
         >
           {options.map(({ theme: optionTheme, label, Icon }) => {
@@ -51,20 +51,28 @@ export function AppearanceSettings({
                 type="button"
                 disabled={loading || saving}
                 onClick={() => onThemeChange(optionTheme)}
-                class="segmented-option disabled:cursor-wait"
-                aria-checked={selected}
-                role="radio"
+                class="settings-theme-option disabled:cursor-wait"
+                aria-pressed={selected}
               >
-                <Icon class="w-4 h-4" />
-                <span class="truncate">{label}</span>
+                <span class="settings-theme-preview" data-theme-choice={optionTheme} aria-hidden="true">
+                  <span />
+                  <span />
+                </span>
+                <span class="flex items-center gap-1.5 text-xs font-medium">
+                  <Icon class="hidden sm:block h-3.5 w-3.5 flex-none" />
+                  {label}
+                  {selected && <Check class="ml-auto h-3.5 w-3.5 flex-none text-accent-blue" />}
+                </span>
               </button>
             );
           })}
         </div>
 
-        <div class="min-h-5 text-[12px]">
+        <div class="min-h-5 text-[12px]" role="status">
           {error ? (
             <span class="text-accent-red">{error}</span>
+          ) : loading ? (
+            <span class="text-ink-300">Loading theme…</span>
           ) : saving ? (
             <span class="text-ink-300">Saving</span>
           ) : (

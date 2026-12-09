@@ -126,7 +126,7 @@ function CatalogCard({
           title={failed || run?.state === "failed"
             ? "The last install failed. Retrying removes that attempt and installs again."
             : undefined}
-          class="h-8 px-2.5 flex-none rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[12px] font-medium inline-flex items-center gap-1"
+          class="h-8 px-2.5 flex-none rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium inline-flex items-center gap-1"
         >
           {failed || run?.state === "failed" ? <RotateCcw class="w-3.5 h-3.5" /> : <Plus class="w-3.5 h-3.5" />}
           {failed || run?.state === "failed" ? "Retry" : "Install"}
@@ -170,7 +170,7 @@ function InstallDialog({
           else void submit(event);
         }}
         onClick={(event) => event.stopPropagation()}
-        class={`${application.env?.some((variable) => variable.format === "json") ? "max-w-2xl" : "max-w-md"} w-full min-w-0 max-h-[calc(100dvh-2rem)] flex flex-col rounded-lg border border-white/10 bg-[#0f1217] shadow-xl`}
+        class={`${application.env?.some((variable) => variable.format === "json") ? "max-w-2xl" : "max-w-md"} w-full min-w-0 max-h-[calc(100dvh-2rem)] flex flex-col rounded-lg border border-white/10 bg-surface shadow-xl`}
       >
         <div class="flex-none flex items-center gap-2 px-4 pt-4 pb-3">
           <Server class="w-4 h-4 text-ink-200" />
@@ -298,7 +298,7 @@ function InstallDialog({
             {!succeeded && <button
               type="submit"
               disabled={busy}
-              class="h-9 px-3.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[13px] font-medium disabled:opacity-50 inline-flex items-center gap-1.5"
+              class="h-9 px-3.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[13px] font-medium disabled:opacity-50 inline-flex items-center gap-1.5"
             >
               {busy && <Loader class="w-3.5 h-3.5 animate-spin" />}
               {!busy && run?.state === "failed" && <RotateCcw class="w-3.5 h-3.5" />}

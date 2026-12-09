@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from "preact/hooks";
+import "./settings.css";
 import type { ProjectMeta } from "../../models/project";
 import type { AppearanceTheme } from "../../models/settings";
 import type { UserDirectory } from "../../state/hooks/users/useUserDirectory";
@@ -11,14 +13,17 @@ import {
   Activity,
   Bell,
   Bot,
+  ChevronDown,
   ChevronLeft,
+  ChevronRight,
   Download,
   Info,
   Mail,
   Menu,
   Monitor,
+  Settings,
   ShieldCheck,
-  Server,
+  InstallPackage,
   Users,
 } from "../primitives/icons";
 import { AppearanceSettings } from "./AppearanceSettings";
@@ -104,7 +109,7 @@ const tabs: Array<{
     id: "applications",
     label: "Applications",
     description: "Install databases and services that run globally on this server.",
-    Icon: Server,
+    Icon: InstallPackage,
   },
   {
     id: "updates",
@@ -124,6 +129,12 @@ const tabs: Array<{
     description: "Send mail from this server through SMTP.",
     Icon: Mail,
   },
+];
+
+const groups: Array<{ label: string; sections: SettingsTab[] }> = [
+  { label: "Preferences", sections: ["appearance", "notifications", "security"] },
+  { label: "Administration", sections: ["agents", "usage", "users", "permissions", "audit"] },
+  { label: "Server", sections: ["applications", "email", "updates", "info"] },
 ];
 
 export function SettingsPage({
@@ -209,13 +220,20 @@ export function SettingsPage({
     : requestedTab;
   const activeTabDetails = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
 
+  const panel = useRef<HTMLElement>(null);
+  const ActiveIcon = activeTabDetails.Icon;
+
+  useLayoutEffect(() => {
+    panel.current?.scrollTo(0, 0);
+  }, [activeTab]);
+
   return (
-    <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
+    <div class="settings-page flex flex-1 flex-col min-h-0 min-w-0 overflow-hidden">
       <header class="codex-header top-chrome z-20 flex-none border-b border-line px-3 pb-2 flex items-center gap-2 min-h-[52px]">
         <button
           type="button"
           onClick={onHamburger}
-          class="md:hidden h-10 w-10 text-ink-100 rounded-md hover:bg-tint-strong grid place-items-center"
+          class="settings-menu h-10 w-10 text-ink-100 rounded-md hover:bg-tint-strong grid place-items-center"
           aria-label="Toggle sidebar"
         >
           <Menu class="w-5 h-5" />
@@ -223,43 +241,33 @@ export function SettingsPage({
         <button
           type="button"
           onClick={onBack}
-          class="hidden md:inline-flex items-center gap-1.5 h-10 px-2 text-ink-200 hover:text-ink-50
+          class="settings-back inline-flex items-center gap-1.5 h-10 px-2 text-ink-200 hover:text-ink-50
                  hover:bg-tint-strong rounded-md text-sm"
         >
           <ChevronLeft class="w-4 h-4" /> Chats
         </button>
-        <div class="flex-1 min-w-0">
-          <div class="text-[11px] text-ink-300">Preferences</div>
-          <div class="text-[15px] font-semibold text-ink-50 truncate">Settings</div>
+        <div class="flex flex-1 min-w-0 items-center gap-2 text-sm font-semibold text-ink-50">
+          <Settings class="h-4 w-4 text-ink-300" /> Settings
         </div>
       </header>
 
-      <div class="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
-        <SettingsNavigation
-          activeTab={activeTab}
-          isAdmin={isAdmin}
-          onTabChange={onTabChange}
-          className="theme-submenu-surface hidden md:flex w-56 flex-none border-r border-line bg-inset p-3"
-        />
-        <SettingsNavigation
-          activeTab={activeTab}
-          isAdmin={isAdmin}
-          onTabChange={onTabChange}
-          mobile
-          className="theme-submenu-surface md:hidden flex-none border-b border-line bg-inset px-3 py-2 overflow-x-auto no-scrollbar"
-        />
+      <div class="settings-layout flex flex-1 min-h-0 overflow-hidden">
+        <SettingsNavigation activeTab={activeTab} isAdmin={isAdmin} onTabChange={onTabChange} />
 
         <main
-          id="settings-active-panel"
-          role="tabpanel"
-          class="flex-1 min-w-0 overflow-y-auto touch-scroll"
+          ref={panel}
+          aria-labelledby="settings-section-title"
+          class="flex-1 min-w-0 min-h-0 overflow-y-auto touch-scroll"
         >
-          <div class="w-full px-4 py-5 md:px-6 md:py-7">
-            <header class="mb-5">
-              <h1 class="text-xl font-semibold text-ink-50">{activeTabDetails.label}</h1>
-              <p class="mt-1 text-[13px] leading-relaxed text-ink-300">
-                {activeTabDetails.description}
-              </p>
+          <div class="settings-content" data-section={activeTab}>
+            <header class="settings-section-heading">
+              <span class="settings-section-icon" aria-hidden="true">
+                <ActiveIcon class="h-5 w-5" />
+              </span>
+              <div class="min-w-0">
+                <h1 id="settings-section-title">{activeTabDetails.label}</h1>
+                <p>{activeTabDetails.description}</p>
+              </div>
             </header>
 
             {activeTab === "appearance" && (
@@ -276,14 +284,14 @@ export function SettingsPage({
 
             {activeTab === "agents" && (
               isAdmin ? (
-                <div class="rounded-card border border-line bg-surface overflow-hidden">
-                  <div class="px-4 py-3 border-b border-line">
+                <div class="settings-panel overflow-hidden">
+                  <header class="px-4 py-3 border-b border-line">
                     <div class="text-[14.5px] font-semibold text-ink-50">Agent authentication</div>
                     <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
                       Configure each agent using its declared host-managed, project-external, or no-auth flow.
                     </div>
-                  </div>
-                  <div class="p-3 space-y-3">
+                  </header>
+                  <div class="p-4 space-y-3">
                     <AgentAuthSettingsList />
                   </div>
                 </div>
@@ -420,46 +428,58 @@ function SettingsNavigation({
   activeTab,
   isAdmin,
   onTabChange,
-  mobile = false,
-  className,
 }: {
   activeTab: SettingsTab;
   isAdmin: boolean;
   onTabChange: (tab: SettingsTab) => void;
-  mobile?: boolean;
-  className: string;
 }) {
+  const sections = groups.map(({ label, sections }) => ({
+    label,
+    items: sections.flatMap((id) =>
+      tabs.filter((tab) => tab.id === id && (isAdmin || !tab.adminOnly)),
+    ),
+  }));
+
   return (
-    <aside class={className} aria-label="Settings sections">
-      <nav
-        class={mobile ? "flex gap-1 min-w-max" : "w-full space-y-1"}
-        role="tablist"
-        aria-orientation={mobile ? "horizontal" : "vertical"}
-      >
-        {tabs.filter((tab) => isAdmin || !tab.adminOnly).map(({ id, label, Icon }) => {
-          const active = id === activeTab;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls="settings-active-panel"
-              tabIndex={active ? 0 : -1}
-              onClick={() => onTabChange(id)}
-              class={`${mobile ? "h-9 px-3" : "w-full h-10 px-3"} rounded-md inline-flex items-center gap-2.5 border text-[13px] font-medium transition-colors ${
-                active
-                  ? "border-line bg-tint-strong text-ink-50"
-                  : "border-transparent text-ink-300 hover:text-ink-100 hover:bg-tint"
-              }`}
-            >
-              <Icon class={`w-4 h-4 flex-none ${active ? "text-accent-blue" : "text-ink-400"}`} />
-              <span>{label}</span>
-            </button>
-          );
-        })}
-      </nav>
-    </aside>
+    <nav class="settings-nav" aria-label="Settings sections">
+      <div class="settings-nav-groups">
+        {sections.map(({ label, items }) => (
+          <div key={label} class="settings-nav-group">
+            <h2>{label}</h2>
+            {items.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={id === activeTab ? "page" : undefined}
+                onClick={() => onTabChange(id)}
+                class="settings-nav-item"
+              >
+                <Icon class="h-4 w-4 flex-none" />
+                <span class="flex-1">{label}</span>
+                {id === activeTab && <ChevronRight class="h-3.5 w-3.5" />}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <label class="settings-picker">
+        <span class="sr-only">Settings section</span>
+        <select
+          value={activeTab}
+          onChange={(event) => {
+            const selected = tabs.find((tab) => tab.id === event.currentTarget.value);
+            if (selected) onTabChange(selected.id);
+          }}
+        >
+          {sections.map(({ label, items }) => (
+            <optgroup key={label} label={label}>
+              {items.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </optgroup>
+          ))}
+        </select>
+        <ChevronDown class="h-4 w-4" />
+      </label>
+    </nav>
   );
 }
 

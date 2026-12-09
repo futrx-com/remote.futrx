@@ -20,24 +20,30 @@
 html[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-app-rgb: 8 9 11;
-  --bg-canvas-rgb: 14 15 18;
-  --bg-surface-rgb: 20 21 25;
-  --bg-raised-rgb: 27 28 33;
-  --bg-inset-rgb: 11 12 15;
+  /* Brand. Both blues come from the logo. `--accent-blue` (Remote Blue,
+     #046CFC) fills actions and carries white text; `--brand-text` is the same
+     role for text and icons, lightened to the logo's sky on dark and deepened
+     on light so it stays readable. Green, amber and red are status only. */
+  --brand-text: 76 196 252;
 
-  --fg-bright: 244 244 246;
-  --fg: 227 227 231;
-  --fg-dim: 181 182 189;
-  --fg-muted: 142 143 153;
-  --fg-subtle: 106 107 117;
-  --fg-faint: 62 63 71;
+  --bg-app-rgb: 10 10 10;
+  --bg-canvas-rgb: 13 13 13;
+  --bg-surface-rgb: 17 17 17;
+  --bg-raised-rgb: 26 26 26;
+  --bg-inset-rgb: 8 8 8;
 
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.13);
-  --tint: rgba(255, 255, 255, 0.035);
-  --tint-strong: rgba(255, 255, 255, 0.07);
-  --tint-active: rgba(255, 255, 255, 0.11);
+  --fg-bright: 250 250 250;
+  --fg: 234 234 234;
+  --fg-dim: 200 200 200;
+  --fg-muted: 161 161 161;
+  --fg-subtle: 138 138 138;
+  --fg-faint: 72 72 72;
+
+  --line: rgba(255, 255, 255, 0.065);
+  --line-strong: rgba(255, 255, 255, 0.11);
+  --tint: rgba(255, 255, 255, 0.03);
+  --tint-strong: rgba(255, 255, 255, 0.06);
+  --tint-active: rgba(255, 255, 255, 0.09);
 
   /* Placeholder material. The base is the resting fill; the sheen is the light
      that crosses it, bright in the core and falling off wide so it reads as a
@@ -47,22 +53,32 @@ html[data-theme="dark"] {
   --skeleton-sheen: rgba(255, 255, 255, 0.30);
   --skeleton-sheen-soft: rgba(255, 255, 255, 0.09);
 
-  --accent-blue: 138 180 255;
+  --accent-blue: 4 108 252;
   --accent-green: 123 216 143;
-  --accent-red: 255 123 114;
-  --accent-yellow: 226 184 109;
+  --accent-red: 255 128 120;
+  --accent-yellow: 232 192 118;
   --accent-orange: 240 164 93;
   --accent-purple: 184 168 255;
   /* Text/iconography that sits on top of a filled accent. */
-  --on-accent: 8 9 11;
+  --on-accent: 255 255 255;
 
-  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.4);
+  /* Translucent material for chrome that content scrolls beneath. */
+  --material: rgba(13, 13, 13, 0.8);
+  --material-solid: rgb(13, 13, 13);
+  --bubble: #1a1a1a;
+  --link: #4cc4fc;
+  --composer-bg: #141414;
+  --composer-edge: rgba(255, 255, 255, 0.1);
+  --composer-highlight: rgba(255, 255, 255, 0);
+
+  --shadow-pop: 0 12px 32px -8px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.04);
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-composer: 0 12px 32px -18px rgba(0, 0, 0, 0.9);
 
   --scrollbar-thumb: rgba(255, 255, 255, 0.14);
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.24);
-  --selection-bg: rgba(138, 180, 255, 0.28);
+  --selection-bg: rgba(4, 108, 252, 0.4);
 
   --code-plain: #e4e4e7;
   --code-comment: #8e8f99;
@@ -72,29 +88,39 @@ html[data-theme="dark"] {
   --code-added: #b7f7c2;
   --code-removed: #ffc4bf;
   --code-meta: #c8bbff;
+
+  /* The moving signal runs between the logo's two blues. It marks work in
+     progress, and nothing else. */
+  --signal-from: #046cfc;
+  --signal-to: #4cc4fc;
+  --signal: linear-gradient(100deg, var(--signal-from), var(--signal-to));
+  --ambient: transparent;
+  --stage-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 18px 50px -26px rgba(0, 0, 0, 0.7);
 }
 
 html[data-theme="light"] {
   color-scheme: light;
 
-  --bg-app-rgb: 223 226 231;
+  --brand-text: 3 91 214;
+
+  --bg-app-rgb: 250 250 250;
   --bg-canvas-rgb: 255 255 255;
-  --bg-surface-rgb: 244 245 248;
+  --bg-surface-rgb: 250 250 250;
   --bg-raised-rgb: 255 255 255;
-  --bg-inset-rgb: 240 242 245;
+  --bg-inset-rgb: 247 247 247;
 
-  --fg-bright: 13 17 23;
-  --fg: 31 36 44;
-  --fg-dim: 65 72 82;
-  --fg-muted: 94 100 110;
-  --fg-subtle: 131 138 148;
-  --fg-faint: 176 181 189;
+  --fg-bright: 10 10 10;
+  --fg: 23 23 23;
+  --fg-dim: 55 55 55;
+  --fg-muted: 82 82 82;
+  --fg-subtle: 102 102 102;
+  --fg-faint: 178 178 178;
 
-  --line: rgba(15, 20, 28, 0.1);
-  --line-strong: rgba(15, 20, 28, 0.17);
-  --tint: rgba(15, 20, 28, 0.035);
-  --tint-strong: rgba(15, 20, 28, 0.065);
-  --tint-active: rgba(15, 20, 28, 0.1);
+  --line: rgba(0, 0, 0, 0.075);
+  --line-strong: rgba(0, 0, 0, 0.13);
+  --tint: rgba(0, 0, 0, 0.025);
+  --tint-strong: rgba(0, 0, 0, 0.045);
+  --tint-active: rgba(0, 0, 0, 0.075);
 
   /* Same idea inverted: the fill darkens the page, the sheen lifts back toward
      white, so the light still travels in the same direction. */
@@ -103,21 +129,30 @@ html[data-theme="light"] {
   --skeleton-sheen: rgba(255, 255, 255, 0.6);
   --skeleton-sheen-soft: rgba(255, 255, 255, 0.18);
 
-  --accent-blue: 47 111 235;
-  --accent-green: 31 136 61;
-  --accent-red: 207 34 46;
-  --accent-yellow: 154 103 0;
+  --accent-blue: 4 108 252;
+  --accent-green: 23 116 52;
+  --accent-red: 194 30 42;
+  --accent-yellow: 138 90 0;
   --accent-orange: 188 76 0;
   --accent-purple: 102 57 186;
   --on-accent: 255 255 255;
 
+  --material: rgba(255, 255, 255, 0.74);
+  --material-solid: rgb(255, 255, 255);
+  --bubble: #f4f4f4;
+  --link: #035bd6;
+  --composer-bg: rgb(255, 255, 255);
+  --composer-edge: rgba(0, 0, 0, 0.11);
+  --composer-highlight: rgba(255, 255, 255, 0.9);
+
   --shadow-pop: 0 8px 24px rgba(15, 20, 28, 0.12), 0 1px 2px rgba(15, 20, 28, 0.08);
   --shadow-modal: 0 24px 64px rgba(15, 20, 28, 0.18), 0 2px 8px rgba(15, 20, 28, 0.08);
   --shadow-card: 0 1px 2px rgba(15, 20, 28, 0.05);
+  --shadow-composer: 0 10px 28px -18px rgba(0, 0, 0, 0.22);
 
   --scrollbar-thumb: rgba(15, 20, 28, 0.18);
   --scrollbar-thumb-hover: rgba(15, 20, 28, 0.3);
-  --selection-bg: rgba(47, 111, 235, 0.18);
+  --selection-bg: rgba(4, 108, 252, 0.2);
 
   --code-plain: #1f242c;
   --code-comment: #5e646e;
@@ -127,6 +162,32 @@ html[data-theme="light"] {
   --code-added: #116329;
   --code-removed: #cf222e;
   --code-meta: #8250df;
+
+  --signal-from: #046cfc;
+  --signal-to: #035bd6;
+  --ambient: transparent;
+  --stage-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 14px 38px -24px rgba(0, 0, 0, 0.22);
+}
+
+/* ---------------------------------------------------------------------------
+   Motion
+
+   Critically damped springs sampled into `linear()`, so CSS transitions settle
+   the way a physical spring does. `--ease-spring` has no overshoot and is the
+   default; `--ease-spring-bounce` is reserved for small selection thumbs.
+--------------------------------------------------------------------------- */
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring-bounce: cubic-bezier(0.32, 1.25, 0.5, 1);
+  --spring-duration: 380ms;
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(0, 0.054, 0.177, 0.33, 0.482, 0.62, 0.732, 0.818,
+      0.88, 0.923, 0.952, 0.971, 0.983, 0.99, 0.995, 0.997, 1);
+    --ease-spring-bounce: linear(0, 0.069, 0.231, 0.433, 0.629, 0.793, 0.913,
+      0.989, 1.027, 1.039, 1.035, 1.024, 1.014, 1.006, 1.001, 0.999, 1);
+  }
 }
 
 @layer base {
@@ -144,6 +205,8 @@ html[data-theme="light"] {
     overscroll-behavior: none;
     background: rgb(var(--bg-app-rgb));
     color: rgb(var(--fg));
+    font-family: "Geist Variable", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif;
+    font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     touch-action: manipulation;
@@ -159,7 +222,7 @@ html[data-theme="light"] {
   /* One focus treatment for the whole app: a soft accent ring, never the
      default browser outline, and never on mouse interaction. */
   :focus-visible {
-    outline: 2px solid rgb(var(--accent-blue) / 0.75);
+    outline: 2px solid rgb(var(--brand-text) / 0.8);
     outline-offset: 1px;
     border-radius: 0.375rem;
   }
@@ -209,8 +272,10 @@ html[data-theme="light"] {
     .workspace-pane {
       padding-bottom: 0;
     }
+    /* Sized from the space beside the sidebar, so the chat keeps a width its
+       composer fits in. */
     .workspace-history-pane[aria-hidden="false"] {
-      width: min(820px, calc(100vw - 360px));
+      width: min(820px, max(360px, calc(100% - 480px)));
       max-width: none;
     }
     .workspace-extension-pane[aria-hidden="false"] {
@@ -275,77 +340,17 @@ html[data-theme="light"] {
     animation: skeleton-sweep 1.9s cubic-bezier(0.45, 0.05, 0.35, 1) infinite;
   }
 
-  /* The two window cards (sidebar, main) and the composer share one edge so
-     the workspace reads as a single piece of hardware. */
-  .codex-window-frame {
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow-card);
-    /* `clip`, not `hidden`: hidden still makes this card a scroll container,
-       so focusing anything inside a popover taller than the card -- the filter
-       menu's option checkboxes, say -- scrolls the card's own header out of
-       sight, with no scrollbar to bring it back. `clip` cannot scroll at all.
-       `hidden` stays as the fallback for browsers without `clip`, where the
-       card must still clip even though it keeps the scroll behaviour. */
-    overflow: hidden;
-    overflow: clip;
-  }
-
   /* Find-in-chat matches. The Custom Highlight API only honours a handful of
      properties -- colour, background, text-decoration, text-shadow -- so the
      current match is distinguished by weight of colour, not by a ring. */
   ::highlight(chat-find) {
     background-color: rgb(var(--accent-blue) / 0.28);
-    color: rgb(var(--ink-50));
+    color: rgb(var(--fg-bright));
   }
 
   ::highlight(chat-find-current) {
     background-color: rgb(var(--accent-blue));
     color: rgb(var(--on-accent));
-  }
-
-  .sidebar-project-chat-frame {
-    --sidebar-chat-row-height: 2rem;
-  }
-
-  .sidebar-project-chat-list {
-    /* Rows are separated by space-y-px, so a row costs its height plus 1px.
-       Ignoring that made the "half row" peek land on a row boundary. */
-    --sidebar-chat-row-step: calc(var(--sidebar-chat-row-height) + 1px);
-    max-height: calc((var(--sidebar-chat-row-step) * 7) + (var(--sidebar-chat-row-height) * 0.5));
-    overscroll-behavior: contain;
-  }
-
-  .sidebar-project-chat-list > .group {
-    min-height: var(--sidebar-chat-row-height);
-  }
-
-  /* Ghosts the row sitting on the fold so the cut reads as "more below"
-     rather than as the end of the list. */
-  .sidebar-project-chat-fade {
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    height: calc(var(--sidebar-chat-row-height) * 1.25);
-    pointer-events: none;
-    /* Ramps hard across the half-row peek so that row visibly dissolves into
-       the surface, then clears before it touches the last whole row. */
-    background: linear-gradient(
-      to top,
-      rgb(var(--bg-surface-rgb) / 0.96) 0%,
-      rgb(var(--bg-surface-rgb) / 0.62) 40%,
-      rgb(var(--bg-surface-rgb) / 0.18) 72%,
-      rgb(var(--bg-surface-rgb) / 0) 100%
-    );
-  }
-
-  .codex-tool-group-list > .codex-tool-shell {
-    margin-top: 0;
-    margin-bottom: 0;
-    box-shadow: none;
-  }
-
-  .codex-tool-group-list > .codex-tool-shell + .codex-tool-shell {
-    margin-top: 0.5rem;
   }
 
   .codex-composer-card .codex-composer-form,
@@ -383,6 +388,11 @@ html[data-theme="light"] {
     word-break: normal;
   }
 
+  .codex-prose p { line-height: 1.7; }
+  .codex-prose li { line-height: 1.68; }
+  .codex-prose li + li { margin-top: 0.35em; }
+  .codex-prose li::marker { color: rgb(var(--fg-subtle)); }
+  .codex-prose strong { font-weight: 600; color: rgb(var(--fg-bright)); }
   .codex-prose > * + * { margin-top: 0.85em; }
   .codex-prose h1,
   .codex-prose h2,
@@ -398,59 +408,9 @@ html[data-theme="light"] {
   .codex-prose h3 { font-size: 1.02em; }
   .codex-prose > *:first-child { margin-top: 0; }
 
-  .turn-activity {
-    height: 1.5rem;
-    overflow: hidden;
-    opacity: 1;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: rgb(var(--fg-muted));
-    font-size: 0.75rem;
-    line-height: 1.5rem;
-  }
-
-  .turn-activity-icon {
-    width: 1rem;
-    height: 1rem;
-    flex: none;
-    color: rgb(var(--accent-orange));
-  }
-
-  .turn-activity-icon line {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    opacity: 0.35;
-  }
-
-  .turn-activity-label {
-    opacity: 1;
-  }
-
   /* Keep new content legible while its box opens, then gently bring it to
      full contrast. Mounted blocks retain their transition state. */
   @media (prefers-reduced-motion: no-preference) {
-    .turn-activity {
-      transition: height 180ms ease, opacity 180ms ease;
-
-      @starting-style { height: 0; opacity: 0.55; }
-    }
-
-    .turn-activity-icon line {
-      animation: turn-activity-pulse 1.2s ease-out infinite;
-    }
-
-    .turn-activity-label {
-      transition: opacity 180ms ease, transform 180ms ease;
-    }
-
-    .turn-activity-label-changing {
-      opacity: 0.4;
-      transform: translateY(2px);
-    }
-
     .markdown-block-reveal {
       transition: height var(--stream-reveal-duration, 560ms) linear,
         opacity 440ms ease-out,
@@ -458,11 +418,6 @@ html[data-theme="light"] {
 
       @starting-style { opacity: 0.55; }
     }
-  }
-
-  @keyframes turn-activity-pulse {
-    0% { opacity: 1; }
-    40%, 100% { opacity: 0.2; }
   }
 
 
@@ -568,6 +523,595 @@ html[data-theme="light"] {
     box-shadow: var(--shadow-card);
   }
 
+  /* ---------------------------------------------------------------------------
+     Press feedback: respond on pointer-down, not on release.
+  --------------------------------------------------------------------------- */
+  .pressable {
+    transition: transform 200ms var(--ease-spring), background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  }
+  .pressable:not(:disabled):active {
+    transform: scale(0.965);
+    transition-duration: 60ms;
+  }
+
+  /* A project's monogram. The hue is picked from a fixed set by project
+     id, so a project keeps its colour everywhere it appears. */
+  .project-badge {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 0.3125rem;
+    font-size: 8.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    background: hsl(var(--badge-hue) 45% 55% / 0.18);
+    color: hsl(var(--badge-hue) 60% 74%);
+  }
+  html[data-theme="light"] .project-badge {
+    background: hsl(var(--badge-hue) 45% 45% / 0.13);
+    color: hsl(var(--badge-hue) 55% 28%);
+  }
+
+  .sidebar-row {
+    display: flex;
+    align-items: center;
+    border-radius: 0.375rem;
+    transition: background-color 100ms ease;
+  }
+  .sidebar-row:hover { background: var(--tint); }
+  .sidebar-row[data-active="true"] { background: var(--tint-strong); }
+
+  .codex-sidebar {
+    font-family: system-ui, -apple-system, "Segoe UI", "Geist Variable", sans-serif;
+  }
+
+  .sidebar-compose {
+    @apply flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm font-medium text-ink-100 hover:bg-tint-strong disabled:opacity-40;
+  }
+  .sidebar-project { margin-block-end: 0.375rem; }
+  .project-chat-list {
+    --project-chat-indent: 0.25rem;
+    padding-inline-start: var(--project-chat-indent);
+  }
+  .project-chats .sidebar-chat-select { padding-inline-start: 0.375rem; }
+  .project-chats .sidebar-row[data-active="true"] { position: relative; }
+  .project-chats .sidebar-row[data-active="true"] .sidebar-chat-age { display: none; }
+  .project-chats .sidebar-row[data-active="true"] .sidebar-chat-actions { display: flex; }
+  .project-chats .sidebar-row[data-active="true"]::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.1875rem;
+    inset-inline-start: calc(-1 * var(--project-chat-indent) - 2px);
+    width: 3px;
+    border-radius: 999px;
+    background: rgb(var(--brand-text));
+    pointer-events: none;
+  }
+  .project-chats .sidebar-row span[dir="auto"] { color: rgb(var(--fg-muted)); }
+  .project-chats .sidebar-row[data-active="true"] span[dir="auto"],
+  .project-chats .sidebar-row:hover span[dir="auto"],
+  .project-chats .sidebar-row[data-unread="true"] span[dir="auto"] { color: rgb(var(--fg-bright)); }
+  @media (pointer: coarse) {
+    .sidebar-compose,
+    .sidebar-project-header,
+    .project-chats .sidebar-row { min-height: 2.75rem; }
+  }
+
+  .sidebar-section-label {
+    padding: 1.125rem 0.5rem 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: rgb(var(--fg-muted));
+  }
+
+  /* Chrome that content scrolls under. */
+  .material-chrome {
+    background: var(--material);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+
+  /* Scroll edge: the transcript dissolves into the composer instead of being
+     cut by a rule. */
+  .scroll-edge-bottom {
+    pointer-events: none;
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 2rem;
+    background: linear-gradient(to top, rgb(var(--bg-canvas-rgb)), rgb(var(--bg-canvas-rgb) / 0));
+  }
+
+  /* ---------------------------------------------------------------------------
+     Docked panes (terminal, browser, files, history)
+
+     One slim header for every pane, the height of the chat's: the surface as
+     a tab, its status beside it, and bare icon buttons.
+  --------------------------------------------------------------------------- */
+  .surface-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: calc(3.25rem + env(safe-area-inset-top, 0px));
+    padding-inline: 0.75rem 0.625rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .surface-tab {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2rem;
+    max-width: 60%;
+    padding-inline: 0.625rem;
+    border-radius: 0.5rem;
+    background: var(--tint-strong);
+    font-size: 13.5px;
+    font-weight: 500;
+    color: rgb(var(--fg-bright));
+  }
+  .surface-status {
+    min-width: 0;
+    flex: 1;
+    padding-inline-start: 0.375rem;
+    font-size: 12px;
+    color: rgb(var(--fg-subtle));
+  }
+  .surface-action {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.5rem;
+    color: rgb(var(--fg-muted));
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .surface-action:hover { background: var(--tint-strong); color: rgb(var(--fg-bright)); }
+  .surface-action:disabled,
+  .surface-action[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
+  .surface-action[aria-pressed="true"] { background: var(--tint-active); color: rgb(var(--fg-bright)); }
+
+  /* A pane's drag edge draws nothing at rest. A hairline appears only once the
+     pointer lingers on it, so passing over the edge shows nothing either. */
+  .pane-resize-handle {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    z-index: 30;
+    width: 0.375rem;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .pane-resize-handle::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 2px;
+    background: var(--line-strong);
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .pane-resize-handle:hover::after { opacity: 1; transition-delay: 250ms; }
+  .pane-resize-handle:focus-visible { outline: none; }
+  .pane-resize-handle:focus-visible::after,
+  .pane-resize-handle[data-resizing="true"]::after { opacity: 1; transition-delay: 0s; }
+
+  /* With no rule under the header, the transcript fades out beneath it. */
+  .scroll-edge-top {
+    pointer-events: none;
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1.25rem;
+    background: linear-gradient(to bottom, rgb(var(--bg-canvas-rgb)), rgb(var(--bg-canvas-rgb) / 0));
+  }
+
+  .codex-composer-card {
+    background: var(--composer-bg);
+    border: 1px solid var(--composer-edge);
+    border-radius: 1rem;
+    /* No backdrop-filter here: it would become the containing block for the
+       fixed-position pickers that open from inside the card. */
+    box-shadow: var(--shadow-composer);
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+  }
+  .codex-composer-card { position: relative; }
+  .codex-composer-card:focus-within {
+    border-color: rgb(var(--accent-blue) / 0.55);
+  }
+  /* While the agent works, the signal circles the composer's edge. */
+  .codex-composer-card[data-working="true"]::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 25%, var(--signal-from) 42%, var(--signal-to) 52%, transparent 70%) 0 0 / 260% 100%;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: shimmer-text 3.2s linear infinite;
+  }
+  /* The send button is always recognisably the brand's: dimmed until there is
+     something to send. */
+  .codex-send-button { background: rgb(var(--accent-blue)); color: #fff; }
+  .codex-send-button:disabled { opacity: 0.38; cursor: not-allowed; }
+
+  /* A hairline between neighbouring composer settings. */
+  .codex-composer-execution-controls > .codex-option-control + .codex-option-control,
+  .codex-composer-agent-controls > * + * { position: relative; margin-inline-start: 0.5625rem; }
+  .codex-composer-execution-controls > .codex-option-control + .codex-option-control::before,
+  .codex-composer-agent-controls > * + *::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -0.375rem;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 1px;
+    background: var(--line-strong);
+  }
+  /* Once the settings wrap, a divider would start a row with nothing to
+     divide. */
+  .codex-composer-card[data-narrow="true"] :is(.codex-composer-execution-controls, .codex-composer-agent-controls) > * + * {
+    margin-inline-start: 0;
+  }
+  .codex-composer-card[data-narrow="true"] :is(.codex-composer-execution-controls, .codex-composer-agent-controls) > * + *::before {
+    content: none;
+  }
+  .codex-composer-textarea:focus-visible { outline: none; }
+
+  /* The empty thread lifts the composer to the middle of the pane; the first
+     message lets it settle to the bottom. Only flex-grow moves, so it is the
+     same textarea, with its focus and draft, the whole way down. */
+  .thread-stage-body { flex: 1 1 0%; min-height: 0; }
+
+  /* ---------------------------------------------------------------------------
+     Turn activity: "Working for 7s" / "Worked for 11m 39s"
+  --------------------------------------------------------------------------- */
+  .run-card {
+    position: relative;
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    padding: 0.4375rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.625rem;
+    text-align: start;
+  }
+  button.run-card { transition: border-color 140ms ease, background-color 140ms ease, transform 200ms var(--ease-spring); }
+  button.run-card:hover { border-color: var(--line-strong); background: var(--tint); }
+  button.run-card:active { transform: scale(0.995); }
+  .run-card-done[aria-expanded="false"] { margin-bottom: 0.375rem; }
+  .run-chevron { transition: transform 280ms var(--ease-spring); }
+  .run-card[aria-expanded="true"] .run-chevron { transform: rotate(180deg); }
+
+  .run-seal,
+  .run-orb {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.4375rem;
+    height: 1.4375rem;
+    border-radius: 999px;
+  }
+
+  .run-seal { background: rgb(var(--accent-green) / 0.15); color: rgb(var(--accent-green)); }
+
+  .run-tally {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    height: 1.375rem;
+    padding-inline: 0.375rem;
+    border-radius: 0.3125rem;
+    font-size: 12px;
+    color: rgb(var(--fg-muted));
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .run-tally[data-failed="true"] { background: rgb(var(--accent-red) / 0.13); color: rgb(var(--accent-red)); }
+
+  /* Running: light travels along the top edge and the orb turns. Both stop
+     the moment the turn is waiting on the reader. */
+  .run-card-live { overflow: hidden; }
+  .run-card-live::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--signal-from), var(--signal-to), transparent) 0 0 / 45% 100% no-repeat;
+    animation: signal-sweep 2.2s cubic-bezier(0.45, 0.05, 0.35, 1) infinite;
+  }
+  .run-orb {
+    position: relative;
+    background: conic-gradient(from 0deg, transparent 8%, var(--signal-from) 60%, var(--signal-to));
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    animation: spin 0.95s linear infinite;
+  }
+  .run-card-live[data-waiting="true"] { border-color: rgb(var(--accent-yellow) / 0.5); }
+  .run-card-live[data-waiting="true"]::before { display: none; }
+  .run-card-live[data-waiting="true"] .run-orb {
+    background: rgb(var(--accent-yellow) / 0.18);
+    color: rgb(var(--accent-yellow));
+    -webkit-mask: none;
+    mask: none;
+    animation: none;
+  }
+
+  /* The timeline: one rail from the run card through every step. */
+  .run-step { position: relative; padding-inline-start: 2.25rem; }
+  .run-step::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0.6875rem;
+    top: -0.5rem;
+    bottom: 0;
+    width: 1px;
+    background: var(--line);
+  }
+  .run-step:not(:has(+ .run-step))::before { bottom: auto; height: 1.375rem; }
+  .run-step[data-node="dot"]::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0.46875rem;
+    top: 0.625rem;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 999px;
+    background: rgb(var(--fg-faint));
+    box-shadow: 0 0 0 3px rgb(var(--bg-canvas-rgb));
+  }
+  .step-icon { display: grid; flex: none; place-items: center; }
+  .run-step[data-node="icon"] .step-icon:first-child {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: 0;
+    top: 0.15625rem;
+    width: 1.4375rem;
+    height: 1.4375rem;
+    background: rgb(var(--bg-canvas-rgb));
+  }
+  .run-step[data-node="icon"] .step-icon:first-child svg { width: 0.875rem; height: 0.875rem; }
+
+  .file-changes {
+    overflow: hidden;
+    margin-top: 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: 0.625rem;
+  }
+  .file-changes li + li { border-top: 1px solid var(--line); }
+
+  /* ---------------------------------------------------------------------------
+     Empty thread
+  --------------------------------------------------------------------------- */
+  .hero-mark {
+    width: 3rem;
+    height: 3rem;
+    margin: 0 auto 1rem;
+  }
+  .hero-mark img { width: 100%; height: 100%; }
+  .starter-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: 0.625rem;
+    text-align: start;
+  }
+  .starter-card:hover { border-color: var(--line-strong); background: var(--tint); }
+
+  .turn-step {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 1.75rem;
+    font-size: 13.5px;
+    color: rgb(var(--fg-muted));
+  }
+
+  /* Light travelling across the label of whatever is happening right now. */
+  .shimmer-text {
+    background: linear-gradient(
+      90deg,
+      rgb(var(--fg-subtle)) 0%,
+      rgb(var(--fg-subtle)) 35%,
+      rgb(var(--fg-bright)) 50%,
+      rgb(var(--fg-subtle)) 65%,
+      rgb(var(--fg-subtle)) 100%
+    );
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmer-text 2.1s linear infinite;
+  }
+
+  /* Intermediate narration inside a work log reads as secondary. */
+  .turn-work .codex-prose { font-size: 14px; color: rgb(var(--fg-dim)); }
+  .turn-work .codex-prose strong { color: rgb(var(--fg)); }
+
+  /* Tool calls are quiet single lines until opened. */
+  .codex-tool-trigger { border-radius: 0.5rem; }
+  .codex-tool-trigger:hover { background: var(--tint); }
+  .codex-tool-shell[data-open="true"] > .codex-tool-trigger { background: var(--tint); }
+
+  .codex-assistant-block .turn-work > .codex-tool-shell + .codex-tool-shell { margin-top: 0; }
+
+  /* ---------------------------------------------------------------------------
+     Data tables
+  --------------------------------------------------------------------------- */
+  .data-table {
+    margin-block: 1rem;
+    max-width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 0.625rem;
+  }
+  .data-table-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.25rem;
+    padding: 0.25rem 0.375rem 0.25rem 0.875rem;
+    border-bottom: 1px solid var(--line);
+    font-size: 11.5px;
+    color: rgb(var(--fg-subtle));
+    font-variant-numeric: tabular-nums;
+  }
+  .data-table-scroll { overflow: auto; max-height: min(30rem, 70vh); }
+  .data-table table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .data-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0;
+    background: rgb(var(--bg-canvas-rgb));
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+    font-weight: 600;
+    color: rgb(var(--fg-muted));
+    white-space: nowrap;
+  }
+  .data-table .data-table-head {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.5rem 0.875rem;
+    font: inherit;
+    color: inherit;
+  }
+  .data-table button.data-table-head:hover { color: rgb(var(--fg-bright)); }
+  .data-table .data-table-sort { opacity: 0; transition: opacity 120ms ease, transform 220ms var(--ease-spring); }
+  .data-table button.data-table-head:hover .data-table-sort,
+  .data-table button.data-table-head:focus-visible .data-table-sort { opacity: 0.45; }
+  .data-table th[aria-sort] .data-table-sort { opacity: 1; }
+  .data-table th[aria-sort="ascending"] .data-table-sort { transform: rotate(180deg); }
+  .data-table td {
+    padding: 0.625rem 0.875rem;
+    vertical-align: top;
+    border-bottom: 1px solid var(--line);
+    min-width: 4rem;
+    max-width: 28rem;
+  }
+  .data-table tbody tr:last-child td { border-bottom: 0; }
+  .data-table tbody tr { transition: background-color 100ms ease; }
+  .data-table tbody tr:hover { background: var(--tint); }
+  .data-table td:first-child { color: rgb(var(--fg-bright)); font-weight: 500; }
+  .data-table [data-numeric="true"] { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .data-table th[data-numeric="true"] .data-table-head { justify-content: flex-end; }
+  .data-table th[data-ordinal="true"] { width: 1%; }
+  .data-table[data-expanded="true"] {
+    position: fixed;
+    inset: max(1rem, 4vh) max(1rem, 4vw);
+    z-index: 70;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: rgb(var(--bg-surface-rgb));
+    box-shadow: var(--shadow-modal);
+  }
+  .data-table[data-expanded="true"] .data-table-scroll { flex: 1; max-height: none; }
+  .data-table-backdrop { position: fixed; inset: 0; z-index: 69; background: rgba(0, 0, 0, 0.6); }
+
+  /* ---------------------------------------------------------------------------
+     Model picker
+  --------------------------------------------------------------------------- */
+  .model-picker {
+    overflow: hidden;
+    border: 1px solid var(--line-strong);
+    border-radius: 0.875rem;
+    background: var(--composer-bg);
+    box-shadow: var(--shadow-modal);
+  }
+  .model-picker-sources {
+    @apply flex flex-none items-center gap-1 overflow-x-auto border-b border-line bg-tint p-1.5 md:w-14 md:flex-col md:items-stretch md:overflow-x-hidden md:overflow-y-auto md:border-b-0 md:border-r;
+  }
+  .model-picker-source {
+    @apply relative grid h-10 w-10 flex-none place-items-center rounded-lg border border-transparent text-ink-300 hover:bg-tint-strong hover:text-ink-50;
+  }
+  .model-picker-source[aria-pressed="true"] {
+    @apply border-accent-blue/25 bg-accent-blue/10 text-accent-blue;
+  }
+  .model-picker-source:first-child {
+    @apply mr-1 md:mr-0 md:mb-1;
+  }
+  .model-picker-source > svg { flex: none; }
+  .model-picker-icon-button {
+    @apply grid h-8 w-8 flex-none place-items-center rounded-md text-ink-300 hover:bg-tint-strong hover:text-ink-50 disabled:opacity-50;
+  }
+  .model-picker :is(button, input):focus-visible {
+    outline: 2px solid rgb(var(--accent-blue));
+    outline-offset: -2px;
+  }
+  .model-picker-account {
+    border: 1px solid var(--line);
+    border-radius: 0.625rem;
+    background: var(--tint);
+  }
+  .model-picker-account summary::-webkit-details-marker { display: none; }
+  .model-picker .model-picker-account :is(summary, button):focus-visible {
+    outline: 2px solid rgb(var(--fg-dim));
+    outline-offset: -2px;
+  }
+  @media (pointer: coarse) {
+    .model-picker-source { width: 2.75rem; }
+    .model-picker-source,
+    .model-picker .touch-target-account { min-height: 2.75rem; }
+    .model-picker-icon-button { width: 2.75rem; height: 2.75rem; }
+  }
+  .model-picker-search {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    border-bottom: 2px solid transparent;
+    transition: border-color 160ms ease;
+  }
+  .model-picker-search:focus-within { border-color: rgb(var(--accent-blue)); }
+  .model-picker-search input {
+    min-width: 0;
+    flex: 1;
+    background: transparent;
+    font-size: 14px;
+    color: rgb(var(--fg-bright));
+  }
+  .model-picker-search input::placeholder { color: rgb(var(--fg-subtle)); }
+  /* The field wrapper shows focus around the icon and input. */
+  .model-picker-search input:focus,
+  .model-picker .model-picker-search input:focus-visible { outline: none; }
+  .model-picker-row {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    padding-right: 0.25rem;
+  }
+  .model-picker-row[data-highlighted="true"] { background: var(--tint-strong); }
+  .model-picker-row[data-selected="true"] {
+    border-color: rgb(var(--accent-blue) / 0.25);
+    background: rgb(var(--accent-blue) / 0.08);
+  }
+
   .md-code { color: var(--code-plain); }
   .md-code-comment { color: var(--code-comment); }
   .md-code-keyword { color: var(--code-keyword); }
@@ -585,7 +1129,7 @@ html[data-theme="light"] {
   }
   /* Keep top spacing here at every width; env() is zero when no inset exists. */
   .workspace-pane-header {
-    padding-top: calc(0.625rem + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
   }
   .safe-bottom-control {
     padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
@@ -624,7 +1168,6 @@ html[data-theme="light"] {
 @media (max-width: 767px) {
   .codex-composer-card {
     margin: 0 0.75rem max(0.5rem, env(safe-area-inset-bottom, 0px)) !important;
-    border-radius: 1.25rem;
   }
 
   .codex-composer-textarea {
@@ -670,36 +1213,30 @@ html[data-theme="light"] {
 
 /* ---------------------------------------------------------------------------
    Desktop window chrome
+
+   Panes are flush and separated by a single hairline: the sidebar is one
+   tonal step off the canvas, and nothing is framed as a floating card.
 --------------------------------------------------------------------------- */
 @media (min-width: 768px) {
-  .codex-app {
-    gap: 0.5rem;
-    padding: 0.5rem;
-  }
-
-  .codex-main,
-  .codex-sidebar {
-    border-radius: 0.875rem;
-  }
-
+  /* Two neutral planes divided by a single hairline. */
   .codex-sidebar {
     height: auto;
     min-height: 0;
     max-height: none;
+    border-inline-end: 1px solid var(--line);
   }
 }
 
 /* Tablet-sized viewports only (phones in landscape clear 768px width but not
-   this height): keep the window cards clear of the device status bar / home
-   indicator (iPad PWA with viewport-fit=cover). On desktop the insets are 0,
-   so every rule here resolves to the values above and nothing changes. */
+   this height): keep the panes clear of the device status bar / home
+   indicator (iPad PWA with viewport-fit=cover). On desktop the insets are 0. */
 @media (min-width: 768px) and (min-height: 500px) {
   .codex-app {
     padding:
-      max(0.5rem, env(safe-area-inset-top, 0px))
-      max(0.5rem, env(safe-area-inset-right, 0px))
-      max(0.5rem, env(safe-area-inset-bottom, 0px))
-      max(0.5rem, env(safe-area-inset-left, 0px));
+      env(safe-area-inset-top, 0px)
+      env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px)
+      env(safe-area-inset-left, 0px);
   }
 
   /* The app frame absorbs the insets above; the per-surface safe-area
@@ -713,12 +1250,16 @@ html[data-theme="light"] {
   }
 
   .workspace-pane-header {
-    padding-top: 0.625rem;
+    padding-top: 0;
+  }
+
+  .surface-header {
+    min-height: 3.25rem;
   }
 
   .safe-bottom-control,
   .composer-form {
-    padding-bottom: 0.75rem;
+    padding-bottom: 0.625rem;
   }
 }
 
@@ -797,4 +1338,50 @@ html[data-theme="light"] {
   .skeleton::after {
     animation: none;
   }
+}
+
+@keyframes shimmer-text {
+  from { background-position: 120% 0; }
+  to { background-position: -100% 0; }
+}
+
+@keyframes signal-sweep {
+  from { background-position: -80% 0; }
+  to { background-position: 180% 0; }
+}
+
+@keyframes turn-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* `backwards`, not `both`: a held transform would become the containing block
+   for fixed descendants, such as a table opened to full view. */
+.turn-enter { animation: turn-enter 320ms var(--ease-spring) backwards; }
+
+/* Reduced motion keeps every state change, without the travel. */
+@media (prefers-reduced-motion: reduce) {
+  .turn-enter { animation: none; }
+  .shimmer-text { animation: none; color: rgb(var(--fg-muted)); background: none; }
+  .run-orb,
+  .run-card-live::before,
+  .codex-composer-card[data-working="true"]::after { animation: none; }
+  .run-chevron { transition: none; }
+  .pressable { transition: none; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .material-chrome {
+    background: var(--material-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root { --line: rgba(128, 128, 128, 0.55); --line-strong: rgba(128, 128, 128, 0.75); }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }

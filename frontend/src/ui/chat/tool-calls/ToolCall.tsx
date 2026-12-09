@@ -4,6 +4,7 @@ import { useTranscriptContent } from "../../../state/hooks/chat/useTranscriptCon
 import { BashCall } from "./renderers/BashCall";
 import { EditCall } from "./renderers/EditCall";
 import { GenericCall } from "./renderers/GenericCall";
+import { PatchCall } from "./renderers/PatchCall";
 import { ReadCall } from "./renderers/ReadCall";
 import { SearchCall } from "./renderers/SearchCall";
 import { WriteCall } from "./renderers/WriteCall";
@@ -56,6 +57,9 @@ export function ToolCall(props: ToolCallProps) {
     case "Edit":
     case "MultiEdit":
       rendered = <EditCall {...rendererProps} />;
+      break;
+    case "Patch":
+      rendered = <PatchCall {...rendererProps} />;
       break;
     case "Write":
       rendered = <WriteCall {...rendererProps} />;

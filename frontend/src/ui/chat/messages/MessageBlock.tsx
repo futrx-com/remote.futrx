@@ -14,6 +14,9 @@ export function MessageBlock({
   onRespondInteraction,
   onRewind,
   streamingPresentation,
+  startedAt,
+  expandWork,
+  onToggleWork,
 }: {
   block: ChatMessageBlock;
   hydratedPartIndex?: number;
@@ -24,6 +27,9 @@ export function MessageBlock({
   onRespondInteraction?: ChatInteractionResponder;
   onRewind?: (t: number, text: string) => void;
   streamingPresentation: "blocks" | "tokens";
+  startedAt?: number;
+  expandWork?: boolean;
+  onToggleWork?: () => void;
 }) {
   if (block.type === "user") {
     return (
@@ -47,6 +53,9 @@ export function MessageBlock({
       block={block}
       hydratedPartIndex={hydratedPartIndex}
       streaming={streaming}
+      startedAt={startedAt}
+      expandWork={expandWork}
+      onToggleWork={onToggleWork}
       streamingPresentation={streamingPresentation}
       chatId={chatId}
       cwd={cwd}

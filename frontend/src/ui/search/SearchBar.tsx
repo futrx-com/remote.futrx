@@ -43,7 +43,7 @@ export function SearchBar({
   return (
     <div ref={rootRef} class="relative mt-2">
       <div class="flex items-center gap-1.5">
-        <label class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control bg-tint px-2.5 transition-colors
+        <label class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-line px-2 transition-colors
                       focus-within:bg-inset focus-within:ring-1 focus-within:ring-accent-blue/50">
           <Search class="h-3.5 w-3.5 flex-none text-ink-400" />
           <input
@@ -51,8 +51,8 @@ export function SearchBar({
             value={search.query}
             onInput={(event) => search.setQuery((event.currentTarget as HTMLInputElement).value)}
             onKeyDown={onKeyDown}
-            placeholder="Search chats and projects"
-            class="min-w-0 flex-1 bg-transparent text-[13px] text-ink-100 placeholder:text-ink-400 focus:outline-none"
+            placeholder="Search"
+            class="min-w-0 flex-1 bg-transparent text-sm text-ink-100 placeholder:text-ink-400 focus:outline-none"
             autocomplete="off"
             spellcheck={false}
             // An Arabic or Hebrew query reads right-to-left; let the browser
@@ -79,7 +79,7 @@ export function SearchBar({
         <button
           type="button"
           onClick={() => setFiltersOpen((open) => !open)}
-          class={`relative grid h-8 w-8 flex-none place-items-center rounded-control transition-colors
+          class={`relative grid h-8 w-8 flex-none place-items-center rounded-md transition-colors
                   ${filtersOpen || search.hasActiveFilters
                     ? "bg-accent-blue/[0.16] text-accent-blue"
                     : "text-ink-300 hover:bg-tint-strong hover:text-ink-50"}`}

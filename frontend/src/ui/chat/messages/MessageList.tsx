@@ -5,9 +5,8 @@ import type { ChatStatus } from "../../../models/chat";
 import type { ChatMessageBlock, HydratedTextPart } from "../../../models/chatMessage";
 import { MessageBlock } from "./MessageBlock";
 import { MessageSkeleton } from "./MessageSkeleton";
-import { ThreadEmptyState } from "./ThreadEmptyState";
 import { TurnActivity } from "./TurnActivity";
-import { showTurnActivity } from "./turnVisibility";
+import { hasVisibleAssistantContent, showTurnActivity } from "./turnVisibility";
 import type { ChatInteractionResponder } from "../../../types/chatApi";
 
 const INITIAL_VISIBLE_BLOCKS = 80;
@@ -36,6 +35,8 @@ export function MessageList({
   loadingNewer = false,
   onLoadNewer,
   revealT = null,
+  expandWork = false,
+  onToggleWork,
 }: {
   status: ChatStatus;
   locallyStartedTurn: boolean;
@@ -61,6 +62,9 @@ export function MessageList({
   onLoadNewer?: () => Promise<void>;
   /** Keep the block containing this event time rendered, for find's jumps. */
   revealT?: number | null;
+  /** Open every work log, so find-in-chat can search inside them. */
+  expandWork?: boolean;
+  onToggleWork?: () => void;
 }) {
   const [visibleBlockCount, setVisibleBlockCount] = useState(INITIAL_VISIBLE_BLOCKS);
   const firstVisibleIndex = Math.max(0, blocks.length - visibleBlockCount);
@@ -100,17 +104,24 @@ export function MessageList({
     });
   }
 
+  // A turn's duration runs from the prompt it answers.
+  const lastBlock = blocks.at(-1);
+  const promptAt = (index: number): number | undefined => {
+    const previous = blocks[index - 1];
+    return previous?.type === "user" ? previous.t : undefined;
+  };
+  const liveTurnShown = lastBlock?.type === "assistant" && !lastBlock.isComplete
+    && hasVisibleAssistantContent(lastBlock);
+
   return (
     <div
       ref={scrollRef}
       onScroll={onScroll}
-      class="codex-message-scroll h-full overflow-y-auto overflow-x-hidden touch-scroll scrollbar-thin px-3 pb-6 pt-4 sm:px-5 md:px-8 md:pt-7"
+      class="codex-message-scroll h-full overflow-y-auto overflow-x-hidden touch-scroll scrollbar-thin px-4 pb-10 pt-5 sm:px-6 md:px-8 md:pt-8"
     >
-      {/* A measured column: long assistant prose stays readable on wide panes. */}
-      <div ref={contentRef} class="mx-auto w-full min-w-0 max-w-[54rem] space-y-5 md:space-y-6">
+      {/* Position the reading column so WebKit paints selection gaps inside it. */}
+      <div ref={contentRef} class="relative mx-auto w-full min-w-0 max-w-[48rem] space-y-6 md:space-y-8">
         {status === "loading" && <MessageSkeleton />}
-
-        {status !== "loading" && status !== "streaming" && blocks.length === 0 && <ThreadEmptyState cwd={cwd} />}
 
         {(hiddenCount > 0 || hasOlder) && (
           <div class="flex justify-center">
@@ -131,10 +142,15 @@ export function MessageList({
 
         {visibleBlocks.map((block, index) => {
           const blockIndex = firstVisibleIndex + index;
+          const holdsReveal = revealT !== null && block.type === "assistant"
+            && revealT >= block.t && revealT <= (block.endedAt ?? block.t);
           return (
             <div key={`${block.type}-${block.t}-${blockIndex}`} {...{ [CHAT_BLOCK_TIME_ATTRIBUTE]: block.t }}>
               <MessageBlock
                 block={block}
+                startedAt={promptAt(blockIndex)}
+                expandWork={expandWork || holdsReveal}
+                onToggleWork={onToggleWork}
                 hydratedPartIndex={block.type === "assistant" && block.t === hydratedTextPart?.assistantT
                   ? hydratedTextPart.partIndex : -1}
                 streaming={!hasNewer && status === "streaming" && blockIndex === blocks.length - 1}
@@ -162,9 +178,12 @@ export function MessageList({
           </div>
         )}
 
-        {!hasNewer && showTurnActivity(status, blocks, locallyStartedTurn) && <TurnActivity />}
+        {/* A turn already on screen carries its own run card. */}
+        {!hasNewer && !liveTurnShown && showTurnActivity(status, blocks, locallyStartedTurn) && (
+          <TurnActivity startedAt={lastBlock?.type === "user" ? lastBlock.t : undefined} />
+        )}
 
-        {error && (
+        {error && !(lastBlock?.type === "error" && lastBlock.message === error) && (
           <div class="rounded-card border border-accent-red/25 bg-accent-red/[0.08] p-3 text-[13px] text-accent-red [overflow-wrap:anywhere]">
             {error}
           </div>

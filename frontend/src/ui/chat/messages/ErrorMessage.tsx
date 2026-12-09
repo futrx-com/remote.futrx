@@ -5,10 +5,23 @@ export function ErrorMessage({ message, t }: { message: string; t?: number }) {
   const nowMs = Date.now();
   // A usage-limit error names its reset in the container's UTC; show the viewer's time.
   const text = limitResetText.localize(message, { sentMs: t || nowMs, nowMs });
+  const usageLimit = /^you['’]ve hit your usage limit\. Upgrade to Pro \(https:\/\/chatgpt\.com\/explore\/pro\), visit https:\/\/chatgpt\.com\/codex\/settings\/usage to purchase more credits or try again at (.+)\.$/iu.exec(text.trim());
+
   return (
-    <div class="flex items-start gap-2 text-accent-red text-sm rounded-card border border-accent-red/25 bg-accent-red/[0.08] px-3 py-2">
-      <AlertCircle class="w-4 h-4 flex-none mt-0.5" />
-      <div class="min-w-0 flex-1 [overflow-wrap:anywhere]" title={text === message ? undefined : message}>{text}</div>
+    <div class="flex items-start gap-2.5 rounded-card border border-line bg-tint px-3 py-2.5 text-sm text-ink-100">
+      <AlertCircle class="mt-0.5 h-4 w-4 flex-none text-accent-red" aria-hidden="true" />
+      {usageLimit ? (
+        <div class="min-w-0 flex-1">
+          <p class="font-semibold">Usage limit reached</p>
+          <p class="mt-1 text-ink-300 [overflow-wrap:anywhere]">Try again at {usageLimit[1]} or add credits to continue.</p>
+          <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <a class="rounded-sm font-medium underline underline-offset-2" href="https://chatgpt.com/codex/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage</a>
+            <a class="rounded-sm text-ink-300 underline underline-offset-2" href="https://chatgpt.com/explore/pro" target="_blank" rel="noopener noreferrer">View Pro plan</a>
+          </div>
+        </div>
+      ) : (
+        <div class="min-w-0 flex-1 [overflow-wrap:anywhere]" title={text === message ? undefined : message}>{text}</div>
+      )}
     </div>
   );
 }

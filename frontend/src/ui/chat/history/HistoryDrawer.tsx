@@ -186,30 +186,26 @@ export function HistoryDrawer({
   return (
     <aside
       id="workspace-history-pane"
-      class={`workspace-pane workspace-history-pane relative z-20 h-full flex-none overflow-hidden bg-surface border-l border-line shadow-2xl
+      class={`workspace-pane workspace-history-pane relative z-20 h-full flex-none overflow-hidden bg-canvas border-l border-line
               transition-[width,opacity] duration-200 ease-out ${open ? "opacity-100" : "opacity-0 border-l-0 pointer-events-none"}`}
       aria-hidden={!open}
       aria-label="History"
     >
       <div class={`h-full min-h-0 w-full flex flex-col transition-transform duration-200 ease-out ${open ? "translate-x-0" : "translate-x-full"}`}>
-        <header class="workspace-pane-header codex-header flex-none bg-surface border-b border-line px-3 md:px-4 pb-2.5 flex items-center gap-2">
-          <div class="h-9 w-9 rounded-md bg-tint border border-line grid place-items-center flex-none">
-            <Clock class="w-4 h-4 text-accent-blue" />
+        <header class="workspace-pane-header surface-header">
+          <div class="surface-tab">
+            <Clock class="h-3.5 w-3.5 flex-none" />
+            <h2 class="truncate">History</h2>
+            <span class={`h-1.5 w-1.5 flex-none rounded-full ${selectedRepo ? "bg-accent-green" : "bg-ink-400"}`} />
           </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2 min-w-0">
-              <h2 class="truncate text-[15px] md:text-base font-semibold text-ink-50">History</h2>
-              <span class={`h-2 w-2 rounded-full flex-none ${selectedRepo ? "bg-accent-green" : "bg-ink-400"}`} />
-            </div>
-            <div class="truncate text-[12px] text-ink-300">
-              {selectedRepo ? `${repoLabel(selectedRepo)} · ${shortSha(selectedRepo.currentSha)} · ${selectedRepo.currentRef}` : reposLoading ? "Loading repos..." : "No git repos"}
-            </div>
+          <div class="surface-status truncate">
+            {selectedRepo ? `${repoLabel(selectedRepo)} · ${shortSha(selectedRepo.currentSha)} · ${selectedRepo.currentRef}` : reposLoading ? "Loading repos..." : "No git repos"}
           </div>
           <button
             type="button"
             onClick={() => void loadRepos(true)}
             disabled={reposLoading || checkoutLoading}
-            class="h-9 w-9 rounded-md bg-tint hover:bg-tint-strong border border-line text-ink-200 grid place-items-center disabled:cursor-wait"
+            class="surface-action"
             title="Refresh history"
             aria-label="Refresh history"
           >
@@ -218,7 +214,7 @@ export function HistoryDrawer({
           <button
             type="button"
             onClick={onClose}
-            class="h-9 w-9 rounded-md bg-tint hover:bg-tint-strong border border-line text-ink-200 grid place-items-center"
+            class="surface-action"
             title="Close history"
             aria-label="Close history"
             data-workspace-pane-close
