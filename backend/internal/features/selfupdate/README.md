@@ -105,7 +105,7 @@ and for the maintenance marker's owner. It implements the service's
   creates the run store, and `internal/service/services.go` builds the service
   from the running version, the install directory, and the lifecycle publisher
   (`coreevents.UpdatePublisher`) that `cmd/remote/main.go` passes in.
-  `services.go` builds it before the prompt service and hands it to the
-  prompt and setup-repair services as their `prompt.StartGate`.
+  `services.go` builds it before the run service and hands it to the run
+  feature's `Service` and `Repairer` as their `runservice.StartGate`.
   `cmd/remote/main.go` starts the reconciler before the server accepts
   requests.

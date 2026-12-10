@@ -10,12 +10,11 @@ import (
 	"strings"
 	"time"
 
+	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceprompt "github.com/futrx-com/remote.futrx.com/internal/service/prompt"
-	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
 	"github.com/gorilla/websocket"
 )
 
@@ -24,7 +23,7 @@ type ChatLookup interface {
 }
 
 type PromptRunner interface {
-	Start(serviceprompt.StartInput, func(servicechat.Event)) (serviceprompt.RunHandle, error)
+	Start(runservice.StartInput, func(servicechat.Event)) (runservice.RunHandle, error)
 	CancelPrompt(ctx context.Context, id servicechat.ID) bool
 	RespondInteraction(id servicechat.ID, response harness.InteractionResponse) error
 }
@@ -39,12 +38,12 @@ type ProjectAccessChecker interface {
 
 type ChatSocket struct {
 	chats  ChatLookup
-	hub    *runhub.Hub
+	hub    *runservice.Hub
 	runner PromptRunner
 	access ProjectAccessChecker
 }
 
-func NewChatSocket(chats ChatLookup, hub *runhub.Hub, runner PromptRunner) *ChatSocket {
+func NewChatSocket(chats ChatLookup, hub *runservice.Hub, runner PromptRunner) *ChatSocket {
 	return &ChatSocket{chats: chats, hub: hub, runner: runner}
 }
 
@@ -161,10 +160,10 @@ func (s *ChatSocket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, 
 		}
 		switch msg.Type {
 		case "prompt":
-			_, err := s.runner.Start(serviceprompt.StartInput{
+			_, err := s.runner.Start(runservice.StartInput{
 				ChatID: id,
 				Prompt: msg.Text,
-				Actor: serviceprompt.Actor{
+				Actor: runservice.Actor{
 					Email:   email,
 					IsAdmin: isAdmin,
 				},

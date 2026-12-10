@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
@@ -14,6 +15,7 @@ import (
 	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
+	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/integration/updatecli"
 	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
@@ -24,7 +26,6 @@ import (
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
@@ -32,9 +33,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
-	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
-	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
@@ -134,15 +132,15 @@ type AuthOptions struct {
 
 type Services struct {
 	AccountAccess       *harnessaccountaccess.Service
-	SetupRepair         *setuprepair.Service
+	SetupRepair         *runservice.Repairer
 	Chats               *servicechat.Service
 	ChatAccess          *servicechat.AccessService
 	Projects            *serviceproject.Service
 	Shares              *serviceshare.Service
-	Prompt              *prompt.Service
+	Prompt              *runservice.Service
 	Harnesses           *harnessmodule.Runtime
 	HarnessCapabilities *harnesscapability.Service
-	Runs                *runhub.Hub
+	Runs                *runservice.Hub
 	Workspace           *workspacehubservice.Service
 	Auth                *serviceauth.Service
 	Users               *serviceuser.Service
@@ -191,7 +189,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	auditLog.StartJanitor(ctx, 24*time.Hour)
 
 	workspace := workspacehubservice.NewHub()
-	var runs *runhub.Hub
+	var runs *runservice.Hub
 	// The notifier needs services that are built further down, so it is
 	// created empty here and populated once they exist — the same late
 	// binding the run hub uses above.
@@ -241,7 +239,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		return Services{}, fmt.Errorf("build agent modules: %w", err)
 	}
 	accountAccess := harnessaccountaccess.New(permissionService, harnessRuntime.Bindings())
-	runs = runhub.New(chats)
+	runs = runservice.NewHub(chats)
 	runs.SetRunningSubscriber(func(id servicechat.ID, _ bool) {
 		chats.publishChat(context.Background(), id)
 	})
@@ -293,24 +291,25 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		serviceselfupdate.WithAudit(auditLog),
 	)
 	var usageService *serviceusage.Service
-	promptOptions := []prompt.Option{
-		prompt.WithAudit(auditLog),
-		prompt.WithHarnessPolicy(harnessRuntime),
-		prompt.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
+	promptOptions := []runservice.Option{
+		runservice.WithAudit(auditLog),
+		runservice.WithHarnessPolicy(harnessRuntime),
+		runservice.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
+		runservice.WithHomeDir(os.Getenv("HOME")),
 	}
 	if runtime, ok := deps.Chats.(servicechat.ConversationRuntime); ok {
-		promptOptions = append(promptOptions, prompt.WithConversationRuntime(runtime))
+		promptOptions = append(promptOptions, runservice.WithConversationRuntime(runtime))
 	}
-	promptOptions = append(promptOptions, prompt.WithStartGate(selfUpdateService))
+	promptOptions = append(promptOptions, runservice.WithStartGate(selfUpdateService))
 	if deps.Usage != nil {
 		usageService = serviceusage.New(deps.Usage, projectService, chats)
-		promptOptions = append(promptOptions, prompt.WithUsageRecorder(usageService))
+		promptOptions = append(promptOptions, runservice.WithUsageRecorder(usageService))
 	}
 	// The quota service is built even without a store: readings still show for
 	// the life of the process, they just do not survive a restart.
 	harnessQuotaService := harnessquota.New(ctx, deps.HarnessQuota, harnessRuntime.PlanUsageReaders()...)
-	promptOptions = append(promptOptions, prompt.WithQuotaRecorder(harnessQuotaService))
-	promptOptions = append(promptOptions, prompt.WithAccountAccess(accountAccess))
+	promptOptions = append(promptOptions, runservice.WithQuotaRecorder(harnessQuotaService))
+	promptOptions = append(promptOptions, runservice.WithAccountAccess(accountAccess))
 	harnessCapabilities := harnesscapability.New(
 		harnessRuntime,
 		projectService,
@@ -322,8 +321,8 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
 	)
-	promptOptions = append(promptOptions, prompt.WithCompactionService(compaction.New(compaction.Dependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
-	promptService := prompt.New(
+	promptOptions = append(promptOptions, runservice.WithCompaction(runservice.NewCompaction(runservice.CompactionDependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
+	promptService := runservice.New(
 		chats,
 		projectService,
 		runs,
@@ -405,7 +404,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 
 	return Services{
 		AccountAccess:       accountAccess,
-		SetupRepair:         setuprepair.New(projectService, chats, authService, promptService, selfUpdateService),
+		SetupRepair:         runservice.NewRepairer(projectService, chats, authService, promptService, selfUpdateService),
 		Chats:               chatService,
 		ChatAccess:          chatAccessService,
 		Projects:            projectService,

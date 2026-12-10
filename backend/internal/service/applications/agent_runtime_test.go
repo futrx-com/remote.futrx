@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
+	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	project "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileapplicationturns"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -125,24 +125,24 @@ func (c runtimeChats) EventPage(_ context.Context, _ chat.ID, q chat.EventPageQu
 
 type runtimePrompts struct {
 	mu     sync.Mutex
-	inputs []prompt.StartInput
-	done   []chan prompt.RunResult
+	inputs []runservice.StartInput
+	done   []chan runservice.RunResult
 	err    error
 }
 
-func (p *runtimePrompts) Start(in prompt.StartInput, _ func(chat.Event)) (prompt.RunHandle, error) {
+func (p *runtimePrompts) Start(in runservice.StartInput, _ func(chat.Event)) (runservice.RunHandle, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.err != nil {
-		return prompt.RunHandle{}, p.err
+		return runservice.RunHandle{}, p.err
 	}
-	done := make(chan prompt.RunResult, 1)
+	done := make(chan runservice.RunResult, 1)
 	p.inputs = append(p.inputs, in)
 	p.done = append(p.done, done)
-	return prompt.RunHandle{TurnID: fmt.Sprintf("turn-%d", len(p.inputs)), Done: done}, nil
+	return runservice.RunHandle{TurnID: fmt.Sprintf("turn-%d", len(p.inputs)), Done: done}, nil
 }
 func (p *runtimePrompts) count() int { p.mu.Lock(); defer p.mu.Unlock(); return len(p.inputs) }
-func (p *runtimePrompts) finish(index int, result prompt.RunResult) {
+func (p *runtimePrompts) finish(index int, result runservice.RunResult) {
 	p.mu.Lock()
 	done := p.done[index]
 	p.mu.Unlock()
@@ -242,7 +242,7 @@ func TestAgentTurnsAreReusableScopedAndDurable(t *testing.T) {
 	if err := a.Forget(in.RequestID); !errors.Is(err, api.ErrAgentBusy) {
 		t.Fatalf("forgot active turn: %v", err)
 	}
-	f.prompts.finish(0, prompt.RunResult{Output: "job done"})
+	f.prompts.finish(0, runservice.RunResult{Output: "job done"})
 	eventually(t, func() bool {
 		turn, err := a.Read(api.AgentTurnQuery{RequestID: in.RequestID, Limit: 1})
 		return err == nil && turn.Status == "succeeded"
@@ -310,7 +310,7 @@ func TestAgentExecutionRechecksInstallationOwnerAndProject(t *testing.T) {
 func TestApplicationToolsFenceCallsAndStampOpaqueContext(t *testing.T) {
 	f := newRuntimeFixture(t)
 	s := f.service(t)
-	request := prompt.ApplicationToolRequest{Actor: prompt.Actor{Email: "owner@example.com"}, ChatID: "chat", ProjectID: "project", ApplicationInstanceID: "reminders", ApplicationRequestID: "job", Context: json.RawMessage(`{"job":42}`)}
+	request := runservice.ApplicationToolRequest{Actor: runservice.Actor{Email: "owner@example.com"}, ChatID: "chat", ProjectID: "project", ApplicationInstanceID: "reminders", ApplicationRequestID: "job", Context: json.RawMessage(`{"job":42}`)}
 	access, err := s.IssueApplicationTools(context.Background(), request)
 	if err != nil {
 		t.Fatal(err)
@@ -370,7 +370,7 @@ func TestNoEligibleApplicationsDoNotBlockOrdinaryPromptTools(t *testing.T) {
 	f.store.instances = map[string]svc.Instance{}
 	f.access.registered = false
 	s := f.service(t)
-	access, err := s.IssueApplicationTools(context.Background(), prompt.ApplicationToolRequest{Actor: prompt.Actor{Email: "owner@example.com"}, ChatID: "chat", ProjectID: "project"})
+	access, err := s.IssueApplicationTools(context.Background(), runservice.ApplicationToolRequest{Actor: runservice.Actor{Email: "owner@example.com"}, ChatID: "chat", ProjectID: "project"})
 	if err != nil || len(access.Env) != 0 {
 		t.Fatalf("absent applications blocked ordinary turn: %+v %v", access, err)
 	}
@@ -402,7 +402,7 @@ func TestResultWriteFailureKeepsAcceptedTurnAndAdmission(t *testing.T) {
 	if _, err := a.Start(in); err != nil {
 		t.Fatal(err)
 	}
-	f.prompts.finish(0, prompt.RunResult{Output: "done"})
+	f.prompts.finish(0, runservice.RunResult{Output: "done"})
 	eventually(t, func() bool { return receipts.attempts.Load() > 0 })
 	if _, err := a.Start(in); err != nil || f.prompts.count() != 1 {
 		t.Fatal("failed receipt write duplicated accepted turn")
@@ -431,7 +431,7 @@ func TestUninstallRemovesReceiptsAndLateCompletionCannotRestoreThem(t *testing.T
 	if err := s.Uninstall(context.Background(), "reminders"); err != nil {
 		t.Fatal(err)
 	}
-	f.prompts.finish(0, prompt.RunResult{Output: "late result"})
+	f.prompts.finish(0, runservice.RunResult{Output: "late result"})
 	s.Close()
 	if _, found, err := f.repo.Get(context.Background(), "reminders", "job"); err != nil || found {
 		t.Fatalf("uninstalled receipt recreated: %t %v", found, err)
