@@ -10,9 +10,11 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
+	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
+	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
+	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
@@ -25,10 +27,8 @@ import (
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
-	servicepresence "github.com/futrx-com/remote.futrx.com/internal/service/presence"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
 	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
@@ -55,15 +55,6 @@ type ChatStore interface {
 	servicechat.TranscriptReader
 }
 
-// PushStore persists Web Push registrations and the server's long-lived VAPID
-// key pair. VAPIDKeys mints the pair on first use and returns the stored one
-// thereafter; rotating it would invalidate every browser subscription.
-type PushStore interface {
-	servicepush.Repository
-	removedUserSubscriptions
-	VAPIDKeys(generate func() (private string, public string, err error)) (string, string, error)
-}
-
 type Dependencies struct {
 	PlatformInstructions      string
 	ReadWorkspaceInstructions func(string) (string, error)
@@ -81,7 +72,7 @@ type Dependencies struct {
 	AuditRetention    int
 	TwoFactor         serviceauth.TwoFactorStore
 	SessionRegistry   serviceauth.SessionRegistryStore
-	Push              PushStore
+	Push              *pushstorage.Store
 	Usage             serviceusage.Repository
 	Email             serviceemail.ConfigurationStore
 	HarnessQuota      harnessquota.Repository
@@ -158,7 +149,7 @@ type Services struct {
 	Access              *serviceauth.AccessVerifier
 	Applications        *serviceapplications.Service
 	Push                *servicepush.Service
-	Presence            *servicepresence.Service
+	Presence            *servicepush.Presence
 	Usage               *serviceusage.Service
 	Email               *serviceemail.Service
 	// Mailer is the entry point every other service uses to send email. It
@@ -197,7 +188,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// The notifier needs services that are built further down, so it is
 	// created empty here and populated once they exist — the same late
 	// binding the run hub uses above.
-	presenceService := servicepresence.New()
+	presenceService := servicepush.NewPresence(time.Now)
 	pushNotifier := &chatPushNotifier{chats: deps.Chats, projects: deps.Projects, presence: presenceService}
 	chats := notifyingChatRepository{
 		Repository: deps.Chats,
@@ -284,7 +275,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		serviceuser.WithRemovalCleanup(userRemovalCleanup{
 			projects:        projectService,
 			permissions:     permissionService,
-			subscriptions:   deps.Push,
+			subscriptions:   pushService,
 			twoFactor:       deps.TwoFactor,
 			sessionRegistry: deps.SessionRegistry,
 		}),
@@ -478,12 +469,12 @@ func (a projectContainersAdapter) ListProjectIDs(ctx context.Context) ([]string,
 
 // newPush builds the Web Push service. A deployment without a usable VAPID key
 // simply has notifications switched off; it is not a reason to refuse to boot.
-func newPush(store PushStore, baseURL string) *servicepush.Service {
+func newPush(store *pushstorage.Store, baseURL string) *servicepush.Service {
 	if store == nil {
 		return servicepush.New(nil, nil)
 	}
 	private, public, err := store.VAPIDKeys(func() (string, string, error) {
-		key, err := webpush.GenerateVAPIDKey()
+		key, err := pushwebpush.GenerateVAPIDKey()
 		if err != nil {
 			return "", "", err
 		}
@@ -493,17 +484,17 @@ func newPush(store PushStore, baseURL string) *servicepush.Service {
 		log.Printf("push: notifications disabled: %v", err)
 		return servicepush.New(store, nil)
 	}
-	key, err := webpush.ParseVAPIDKey(private, public)
+	key, err := pushwebpush.ParseVAPIDKey(private, public)
 	if err != nil {
 		log.Printf("push: notifications disabled: %v", err)
 		return servicepush.New(store, nil)
 	}
-	client, err := webpush.NewClient(key, baseURL)
+	client, err := pushwebpush.NewClient(key, baseURL, pushwebpush.NewSafeHTTPClient())
 	if err != nil {
 		log.Printf("push: notifications disabled: %v", err)
 		return servicepush.New(store, nil)
 	}
-	return servicepush.New(store, webPushSender{client: client})
+	return servicepush.New(store, client)
 }
 
 func (s Services) AuthEnabled() bool {

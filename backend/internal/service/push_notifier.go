@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/push"
+	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	servicepresence "github.com/futrx-com/remote.futrx.com/internal/service/presence"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 )
 
 // askUserQuestionTool is the agent tool that blocks a run on a human answer.
@@ -32,7 +32,7 @@ type chatPushNotifier struct {
 		Get(context.Context, serviceproject.ID) (serviceproject.Meta, error)
 	}
 	audience chatNotificationAudience
-	presence *servicepresence.Service
+	presence *servicepush.Presence
 
 	// parked records chats whose run stopped on an unanswered question. A run
 	// ends right after AskUserQuestion, so without this the "turn finished"
@@ -65,7 +65,7 @@ func (n *chatPushNotifier) ChatEvent(chatID servicechat.ID, event servicechat.Ev
 	}
 	n.trackUserPrompt(chatID, event)
 	kind, urgent, ok := notificationKind(event)
-	if !n.trackParkedRun(chatID, event, ok && kind == servicepush.KindQuestion) {
+	if !n.trackParkedRun(chatID, event, ok && kind == push.KindQuestion) {
 		return
 	}
 	if !ok {
@@ -93,7 +93,7 @@ func (n *chatPushNotifier) ChatEvent(chatID servicechat.ID, event servicechat.Ev
 	if len(recipients) == 0 {
 		return
 	}
-	claim, ok := n.claimUnreadSlot(chatID, meta.LastReadAt, kind == servicepush.KindQuestion)
+	claim, ok := n.claimUnreadSlot(chatID, meta.LastReadAt, kind == push.KindQuestion)
 	if !ok {
 		return
 	}
@@ -225,23 +225,23 @@ func notificationKind(event servicechat.Event) (kind servicepush.Kind, urgent, o
 			return "", false, false
 		}
 		// The run is now parked waiting on a human, so this one is urgent.
-		return servicepush.KindQuestion, true, true
+		return push.KindQuestion, true, true
 	case "complete":
 		if application {
-			return servicepush.KindApplication, false, true
+			return push.KindApplication, false, true
 		}
 		if legacyScheduled {
-			return servicepush.KindScheduled, false, true
+			return push.KindScheduled, false, true
 		}
-		return servicepush.KindComplete, false, true
+		return push.KindComplete, false, true
 	case "error":
 		if application {
-			return servicepush.KindApplication, false, true
+			return push.KindApplication, false, true
 		}
 		if legacyScheduled {
-			return servicepush.KindScheduled, false, true
+			return push.KindScheduled, false, true
 		}
-		return servicepush.KindError, false, true
+		return push.KindError, false, true
 	default:
 		return "", false, false
 	}

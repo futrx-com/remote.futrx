@@ -681,30 +681,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/integration/webpush/client.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/webpush/endpoint.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/webpush/key.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/webpush/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/webpush/subscriber.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/webpush/transport.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/lifecycle/application_event_bridge.go"
   },
   {
@@ -1325,18 +1301,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/presence/claims.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/presence/identity.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/presence/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/project/access.go"
   },
   {
@@ -1438,30 +1402,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/service/prompt/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/push/identity.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/push/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/push/notifications.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/push/ports.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/push/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/push/subscriptions.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1581,10 +1521,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/web_push_sender.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/workspaceaccess/permissions.go"
   },
   {
@@ -1682,10 +1618,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/stores/fileprojectshares/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filepush/store.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1926,10 +1858,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/project_shares_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/push_handler.go"
   },
   {
     "rule": "legacy-freeze",

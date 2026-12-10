@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
+	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
@@ -121,9 +122,8 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		UserSettings:        usersettingstransport.New(deps.Services.UserSettings),
 		Audit:               httphandlers.NewAuditHandler(deps.Services.Audit, deps.Services.Auth),
 		Security:            httphandlers.NewSecurityHandler(deps.Services.Auth),
-		Push: httphandlers.NewPushHandler(
+		Push: pushtransport.New(
 			deps.Services.Push,
-			deps.Services.Auth,
 			deps.Services.Presence,
 		),
 		EmailSettings:     emailtransport.New(deps.Services.Email),
