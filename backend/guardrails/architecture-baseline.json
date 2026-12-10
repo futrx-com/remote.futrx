@@ -705,26 +705,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/lifecycle/application_event_bridge.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/lifecycle/application_publisher.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/lifecycle/dispatcher.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/lifecycle/event_bus.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/lifecycle/update_publisher.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/model/conversation/history.go"
   },
   {

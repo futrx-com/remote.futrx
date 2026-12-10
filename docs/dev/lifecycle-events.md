@@ -1,14 +1,18 @@
-# Lifecycle publishers and subscribers
+# Lifecycle publishers and subscribers (core/events)
 
-`internal/lifecycle` owns two related in-process notification layers:
+`internal/core/events` owns two related in-process notification layers:
 
 - typed publishers for core workflows, with domain-specific event values and
   subscriber interfaces; and
-- `EventBus`, the dynamic envelope used for validated application-manifest
+- `ApplicationBus`, the dynamic envelope used for validated application-manifest
   publishers and subscriptions.
 
-Neither layer is durable: there is no persistence, replay, retry, external
-transport, automatic discovery, or package-level global registry.
+Both are in core so any service can publish to or subscribe through them, and
+both are built on the package's two generic mechanisms: `Dispatcher`
+(synchronous, in subscription order) and `Bus` (asynchronous through a bounded,
+ordered queue). Neither layer is durable: there is no persistence, replay,
+retry, external transport, automatic discovery, or package-level global
+registry.
 
 The current runtime has two typed domain publishers. `UpdatePublisher` reports
 Remote self-updates. `ApplicationPublisher` reports application-catalog
@@ -16,7 +20,7 @@ mutations and installed-copy transitions through two precise subscriptions
 because those events have different payloads. Both are injected into their
 producers through narrow producer-owned ports. `ApplicationEventBridge` is the
 production subscriber that translates the latter into the public
-`remote.applications` version-1 event family on `EventBus`.
+`remote.applications` version-1 event family on `ApplicationBus`.
 
 This guide explains how to:
 
@@ -31,13 +35,13 @@ Each part has one owner:
 
 | Part | Responsibility | Current example |
 | --- | --- | --- |
-| Event contract | Defines a small typed fact and its states | [`UpdateEvent`](../../backend/internal/lifecycle/update_publisher.go), [`ApplicationCatalogEvent` and `ApplicationInstanceEvent`](../../backend/internal/lifecycle/application_publisher.go) |
-| Publisher | Owns typed subscriptions and delegates shared delivery mechanics | [`UpdatePublisher`](../../backend/internal/lifecycle/update_publisher.go), [`ApplicationPublisher`](../../backend/internal/lifecycle/application_publisher.go) |
+| Event contract | Defines a small typed fact and its states | [`UpdateEvent`](../../backend/internal/core/events/update.go), [`ApplicationCatalogEvent` and `ApplicationInstanceEvent`](../../backend/internal/core/events/application.go) |
+| Publisher | Owns typed subscriptions and delegates shared delivery mechanics | [`UpdatePublisher`](../../backend/internal/core/events/update.go), [`ApplicationPublisher`](../../backend/internal/core/events/application.go) |
 | Producer port | Exposes only the publish methods one producer needs | [`selfupdate.UpdateLifecyclePublisher`](../../backend/internal/service/selfupdate/ports.go), [`applications.ApplicationLifecyclePublisher`](../../backend/internal/service/applications/ports.go) |
 | Producer | Publishes at the workflow transition it owns | [`selfupdate.Service`](../../backend/internal/service/selfupdate/service.go), [`applications.Service`](../../backend/internal/service/applications/service.go) |
-| Typed subscriber | Owns one reaction to a typed event; none is registered for self-update today | `lifecycle.UpdateSubscriber` implementation |
-| Core-to-application bridge | Translates typed application lifecycle facts into the public event envelope | [`ApplicationEventBridge`](../../backend/internal/lifecycle/application_event_bridge.go) |
-| Dynamic bus | Dispatches host-stamped `applications.Event` values to explicitly registered in-process callbacks | [`EventBus`](../../backend/internal/lifecycle/event_bus.go) |
+| Typed subscriber | Owns one reaction to a typed event; none is registered for self-update today | `coreevents.UpdateSubscriber` implementation |
+| Core-to-application bridge | Translates typed application lifecycle facts into the public event envelope | [`ApplicationEventBridge`](../../backend/internal/core/events/application_bridge.go) |
+| Dynamic bus | Dispatches host-stamped `applications.Event` values to explicitly registered in-process callbacks | [`ApplicationBus`](../../backend/internal/core/events/application_bus.go) |
 | Application delivery adapter | Queues accepted events, applies scope/subscription policy, and calls running backends | [`applicationEventRouter`](../../backend/internal/service/applications/event_routing.go) |
 | Composition root | Constructs publishers, injects producer ports, and registers subscribers | [`cmd/remote/main.go`](../../backend/cmd/remote/main.go) |
 
@@ -49,7 +53,7 @@ that connects those roles.
 ```mermaid
 flowchart LR
     Main["cmd/remote/main.go<br/>composition root"]
-    Publisher["lifecycle.UpdatePublisher"]
+    Publisher["coreevents.UpdatePublisher"]
     Port["selfupdate.UpdateLifecyclePublisher<br/>producer-owned port"]
     Producer["selfupdate.Service<br/>producer"]
     State["DATA_DIR/self-update<br/>durable run state"]
@@ -69,7 +73,7 @@ flowchart LR
 ```
 
 There is intentionally no automatic package registration or package-level
-singleton. Typed publishers and `EventBus` are ordinary process dependencies
+singleton. Typed publishers and `ApplicationBus` are ordinary process dependencies
 with explicit construction and wiring. The application catalog is the
 validated declaration registry for dynamic publisher and event names; core
 typed publishers do not acquire a parallel string catalog.
@@ -144,7 +148,7 @@ must observe every mutation.
 
 The typed `ApplicationPublisher` remains the authoritative core contract.
 `ApplicationEventBridge` subscribes to both of its streams and publishes a
-host-owned `applications.Event` on `EventBus`:
+host-owned `applications.Event` on `ApplicationBus`:
 
 | Typed state | Dynamic publisher | Name | Version |
 |---|---|---|---|
@@ -165,7 +169,7 @@ identity plus canonical publisher
 `applications.<application-id>.<local-publisher>`. Backends never construct a
 trusted source.
 
-`EventBus.Publish` uses `eventDispatcher` only to snapshot callbacks. It copies
+`ApplicationBus.Publish` uses `Dispatcher` only to snapshot callbacks. It copies
 the event and nonblockingly submits that snapshot to a 256-item, drop-new queue;
 one worker later invokes callbacks in publication and registration order with
 an independent payload copy for each. Core code may subscribe directly when it
@@ -177,7 +181,7 @@ so a direct core subscriber applies its own side-effect audience policy. A
 callback panic is recovered and logged; a slow callback still delays later
 dynamic events and should enqueue its own bounded work.
 
-Application backends do not subscribe directly to `EventBus`. The application
+Application backends do not subscribe directly to `ApplicationBus`. The application
 service registers one router during construction and unregisters it when its
 lifecycle context ends or the service closes. Shutdown joins this worker before
 stopping child backends. The router adds a second bounded boundary, so the bus
@@ -342,7 +346,7 @@ Use the smallest contract that matches the real lifecycle:
 | Same lifecycle owner, required payload, subscriber audience, and delivery rules | Add a state and semantic publish method to the existing publisher |
 | Same family, and every state now requires one additional field | Add a required field and migrate every producer, subscriber, and test together |
 | Different payload, lifecycle owner, or subscriber audience, but the same synchronous in-memory delivery contract | Add a separate precise event family and publisher |
-| Public application-to-application notification with manifest namespace and scope routing | Declare it in `application.json` and publish through the validated `EventBus` bridge |
+| Public application-to-application notification with manifest namespace and scope routing | Declare it in `application.json` and publish through the validated `ApplicationBus` bridge |
 | Replayable, retryable, or externally transported delivery | Use durable workflow state, an outbox, or transport designed for that guarantee; neither in-memory publisher provides it |
 
 ```mermaid
@@ -371,7 +375,7 @@ state is illustrative; it is not currently implemented.
 
 ### 1. Add the typed state and publish method
 
-In [`update_publisher.go`](../../backend/internal/lifecycle/update_publisher.go):
+In [`update.go`](../../backend/internal/core/events/update.go):
 
 ```go
 const (
@@ -457,13 +461,13 @@ type UpdateAudit struct {
     // Subscriber-owned dependencies.
 }
 
-var _ lifecycle.UpdateSubscriber = (*UpdateAudit)(nil)
+var _ coreevents.UpdateSubscriber = (*UpdateAudit)(nil)
 
-func (s *UpdateAudit) OnUpdate(ctx context.Context, event lifecycle.UpdateEvent) {
+func (s *UpdateAudit) OnUpdate(ctx context.Context, event coreevents.UpdateEvent) {
     switch event.State {
-    case lifecycle.UpdateSucceeded, lifecycle.UpdateFailed:
+    case coreevents.UpdateSucceeded, coreevents.UpdateFailed:
         // Perform a fast, concurrency-safe, idempotent, non-panicking reaction.
-    case lifecycle.UpdateStarted:
+    case coreevents.UpdateStarted:
         // This subscriber does not own a reaction to the started state.
     }
 }
@@ -478,7 +482,7 @@ Construct all subscriber dependencies first, then subscribe before any
 reconciler, background worker, request handler, or startup hook can publish:
 
 ```go
-updateLifecycle := lifecycle.NewUpdatePublisher()
+updateLifecycle := coreevents.NewUpdatePublisher()
 selfUpdateService := selfupdate.New(
     version.Version,
     cfg.InstallDir,
@@ -529,10 +533,10 @@ family is illustrative; it is not production code.
 
 ### 1. Define the event list and subscriber contract
 
-Create `backend/internal/lifecycle/job_publisher.go`:
+Create `backend/internal/core/events/job.go`:
 
 ```go
-package lifecycle
+package events
 
 import "context"
 
@@ -576,7 +580,7 @@ NewJobPublisher() *JobPublisher
 
 Use `UpdatePublisher` or `ApplicationPublisher` as the implementation
 reference. Publishers in this package preserve these delivery mechanics
-through the private `eventDispatcher`:
+through the shared `Dispatcher`:
 
 - snapshot under a read lock and invoke callbacks after releasing it;
 - synchronous registration-order dispatch for one publish call;
@@ -584,9 +588,9 @@ through the private `eventDispatcher`:
 - idempotent unsubscribe; and
 - private subscription storage and raw dispatch.
 
-`eventDispatcher` shares only subscription storage and dispatch. Event states,
+`Dispatcher` shares only subscription storage and dispatch. Event states,
 payloads, subscriber interfaces, and semantic publish methods stay on the
-domain publisher. `EventBus` intentionally specializes the same helper for the
+domain publisher. `ApplicationBus` is the asynchronous `Bus` configured for the
 validated `applications.Event` envelope; that does not make it a global
 singleton or a replacement for precise core contracts. If a domain needs
 different delivery guarantees, use a mechanism designed for those guarantees
@@ -605,7 +609,7 @@ type JobLifecyclePublisher interface {
 ```
 
 Store that interface on the producer and inject it through the producer's
-constructor. Do not import or construct `lifecycle.JobPublisher` inside the
+constructor. Do not import or construct `coreevents.JobPublisher` inside the
 service.
 
 ### 4. Compose producers and subscribers explicitly
@@ -613,7 +617,7 @@ service.
 In `cmd/remote/main.go`:
 
 ```go
-jobLifecycle := lifecycle.NewJobPublisher()
+jobLifecycle := coreevents.NewJobPublisher()
 jobService := job.New(/* dependencies */, jobLifecycle)
 jobAudit := jobaudit.New(/* dependencies */)
 
@@ -626,7 +630,7 @@ jobService.Start(ctx)
 
 Keep each publisher as a named local dependency. Do not introduce reflection,
 automatic package discovery, or a package-level singleton. Use string-keyed
-routing only through the existing validated application `EventBus` contract;
+routing only through the existing validated application `ApplicationBus` contract;
 do not replace an internal typed domain contract merely to avoid defining its
 event type.
 
@@ -653,7 +657,7 @@ Use the narrowest affected packages first:
 
 ```bash
 cd backend
-go test -race ./internal/lifecycle ./internal/service/selfupdate
+go test -race ./internal/core/events ./internal/service/selfupdate
 go test -race ./internal/service/applications ./internal/integration/applications
 go test ./internal/integration/containers/applications ./pkg/applications/...
 ```
@@ -671,11 +675,11 @@ go build ./...
 
 The existing behavioral examples are:
 
-- [`update_publisher_test.go`](../../backend/internal/lifecycle/update_publisher_test.go)
+- [`update_test.go`](../../backend/internal/core/events/update_test.go)
   for order, context, unsubscribe, re-entrant subscription changes, snapshot
   behavior, and concurrent dispatch; and
-- [`event_bus_test.go`](../../backend/internal/lifecycle/event_bus_test.go) and
-  [`application_event_bridge_test.go`](../../backend/internal/lifecycle/application_event_bridge_test.go)
+- [`application_bus_test.go`](../../backend/internal/core/events/application_bus_test.go) and
+  [`application_bridge_test.go`](../../backend/internal/core/events/application_bridge_test.go)
   for dynamic dispatch copies and canonical core envelopes;
 - application service and host event tests for scope routing, bounded overload,
   manifest authorization, payload validation, timeout/error isolation, and the

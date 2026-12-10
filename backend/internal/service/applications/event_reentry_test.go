@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/lifecycle"
+	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
 	applicationapi "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -14,7 +14,7 @@ import (
 // OnEvent. A direct core event hook is then allowed to request a lifecycle
 // write without forming a lock cycle with that publication.
 type reentryHost struct {
-	bus         *lifecycle.EventBus
+	bus         *coreevents.ApplicationBus
 	callEvent   *applicationapi.Event
 	notifyEvent *applicationapi.Event
 	notified    chan struct{}
@@ -63,7 +63,7 @@ func (*reentryHost) InvalidateApplication(string)         {}
 
 func TestBackendCallPublicationAllowsCoreLifecycleReentry(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	bus := lifecycle.NewEventBus(ctx)
+	bus := coreevents.NewApplicationBus(ctx)
 	t.Cleanup(func() {
 		cancel()
 		bus.Close()
@@ -115,7 +115,7 @@ func TestBackendCallPublicationAllowsCoreLifecycleReentry(t *testing.T) {
 
 func TestBackendEventPublicationAllowsCoreLifecycleReentry(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	bus := lifecycle.NewEventBus(ctx)
+	bus := coreevents.NewApplicationBus(ctx)
 	t.Cleanup(func() {
 		cancel()
 		bus.Close()

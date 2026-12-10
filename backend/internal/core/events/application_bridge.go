@@ -1,4 +1,4 @@
-package lifecycle
+package events
 
 import (
 	"context"
@@ -18,8 +18,8 @@ const (
 )
 
 // ApplicationEventSink is the dynamic event capability used by the bridge.
-// EventBus implements it; keeping the port narrow makes bridge tests and future
-// transports independent of the concrete bus.
+// ApplicationBus implements it; keeping the port narrow makes bridge tests and
+// future transports independent of the concrete bus.
 type ApplicationEventSink interface {
 	Publish(context.Context, applications.Event)
 }
@@ -34,6 +34,16 @@ var (
 	_ ApplicationCatalogSubscriber  = (*ApplicationEventBridge)(nil)
 	_ ApplicationInstanceSubscriber = (*ApplicationEventBridge)(nil)
 )
+
+// coreApplicationPayload is the JSON payload of every canonical application
+// lifecycle event.
+type coreApplicationPayload struct {
+	Version       int    `json:"version"`
+	ApplicationID string `json:"applicationId"`
+	InstanceID    string `json:"instanceId,omitempty"`
+	Scope         string `json:"scope,omitempty"`
+	ProjectID     string `json:"projectId,omitempty"`
+}
 
 // NewApplicationEventBridge creates a lifecycle subscriber that forwards to
 // the supplied dynamic event sink.
@@ -98,14 +108,7 @@ func (b *ApplicationEventBridge) OnApplicationInstance(
 	})
 }
 
-type coreApplicationPayload struct {
-	Version       int    `json:"version"`
-	ApplicationID string `json:"applicationId"`
-	InstanceID    string `json:"instanceId,omitempty"`
-	Scope         string `json:"scope,omitempty"`
-	ProjectID     string `json:"projectId,omitempty"`
-}
-
+// marshalCoreApplicationPayload encodes payload as the event's JSON body.
 func marshalCoreApplicationPayload(payload coreApplicationPayload) json.RawMessage {
 	// This struct contains only strings and an integer, so encoding/json cannot
 	// fail. Keeping marshaling here gives every canonical event one wire shape.
@@ -113,6 +116,8 @@ func marshalCoreApplicationPayload(payload coreApplicationPayload) json.RawMessa
 	return encoded
 }
 
+// catalogEventName is the public event name of a catalog state, or false for
+// a state that has none.
 func catalogEventName(state ApplicationCatalogState) (string, bool) {
 	switch state {
 	case ApplicationAdded:
@@ -126,6 +131,8 @@ func catalogEventName(state ApplicationCatalogState) (string, bool) {
 	}
 }
 
+// instanceEventName is the public event name of an installed-copy state, or
+// false for a state that has none.
 func instanceEventName(state ApplicationInstanceState) (string, bool) {
 	switch state {
 	case ApplicationInstalled:

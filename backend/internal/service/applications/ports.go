@@ -122,7 +122,7 @@ type PortAllocator interface {
 
 // ApplicationLifecyclePublisher is the success-notification capability used
 // by this service. Its concrete publisher and subscriber registry live in
-// internal/lifecycle; the producer depends only on the facts it emits.
+// internal/core/events; the producer depends only on the facts it emits.
 type ApplicationLifecyclePublisher interface {
 	PublishApplicationAdded(context.Context, string)
 	PublishApplicationUpdated(context.Context, string)

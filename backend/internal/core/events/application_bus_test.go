@@ -1,8 +1,11 @@
-package lifecycle
+package events
 
 import (
 	"context"
+	"log"
+	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,9 +15,9 @@ import (
 
 type eventBusContextKey struct{}
 
-func TestEventBusQueuesWithoutWaitingAndDispatchesInOrder(t *testing.T) {
+func TestApplicationBusQueuesWithoutWaitingAndDispatchesInOrder(t *testing.T) {
 	parent := context.WithValue(context.Background(), eventBusContextKey{}, "bus")
-	bus := newEventBus(parent, 4)
+	bus := newApplicationBus(parent, 4)
 	t.Cleanup(bus.Close)
 
 	firstEntered := make(chan struct{})
@@ -58,8 +61,8 @@ func TestEventBusQueuesWithoutWaitingAndDispatchesInOrder(t *testing.T) {
 	}
 }
 
-func TestEventBusDefensivelyCopiesPayloadForCallerAndSubscribers(t *testing.T) {
-	bus := newEventBus(context.Background(), 4)
+func TestApplicationBusDefensivelyCopiesPayloadForCallerAndSubscribers(t *testing.T) {
+	bus := newApplicationBus(context.Background(), 4)
 	t.Cleanup(bus.Close)
 	original := []byte(`{"state":"original"}`)
 	want := append([]byte(nil), original...)
@@ -84,8 +87,8 @@ func TestEventBusDefensivelyCopiesPayloadForCallerAndSubscribers(t *testing.T) {
 	}
 }
 
-func TestEventBusUnsubscribeDoesNotChangeQueuedSnapshots(t *testing.T) {
-	bus := newEventBus(context.Background(), 4)
+func TestApplicationBusUnsubscribeDoesNotChangeQueuedSnapshots(t *testing.T) {
+	bus := newApplicationBus(context.Background(), 4)
 	t.Cleanup(bus.Close)
 	blockerEntered := make(chan struct{})
 	releaseBlocker := make(chan struct{})
@@ -114,8 +117,8 @@ func TestEventBusUnsubscribeDoesNotChangeQueuedSnapshots(t *testing.T) {
 	assertNoEventBusValue(t, received, "delivery after unsubscribe")
 }
 
-func TestEventBusUsesBoundedDropNewQueue(t *testing.T) {
-	bus := newEventBus(context.Background(), 2)
+func TestApplicationBusUsesBoundedDropNewQueue(t *testing.T) {
+	bus := newApplicationBus(context.Background(), 2)
 	t.Cleanup(bus.Close)
 	entered := make(chan struct{})
 	release := make(chan struct{})
@@ -146,8 +149,8 @@ func TestEventBusUsesBoundedDropNewQueue(t *testing.T) {
 	assertNoEventBusValue(t, received, "drop-new event")
 }
 
-func TestEventBusRecoversSubscriberPanics(t *testing.T) {
-	bus := newEventBus(context.Background(), 4)
+func TestApplicationBusRecoversSubscriberPanics(t *testing.T) {
+	bus := newApplicationBus(context.Background(), 4)
 	t.Cleanup(bus.Close)
 	received := make(chan string, 2)
 	bus.Subscribe(func(context.Context, applications.Event) {
@@ -166,8 +169,8 @@ func TestEventBusRecoversSubscriberPanics(t *testing.T) {
 	}
 }
 
-func TestEventBusCloseCancelsCallbackAndWaitsForWorker(t *testing.T) {
-	bus := newEventBus(context.Background(), 1)
+func TestApplicationBusCloseCancelsCallbackAndWaitsForWorker(t *testing.T) {
+	bus := newApplicationBus(context.Background(), 1)
 	started := make(chan struct{})
 	exited := make(chan struct{})
 	bus.Subscribe(func(ctx context.Context, _ applications.Event) {
@@ -220,3 +223,61 @@ func assertNoEventBusValue[T any](t *testing.T, values <-chan T, description str
 	case <-time.After(50 * time.Millisecond):
 	}
 }
+
+// The application bus logs dropped events and panicking subscribers with
+// the same lines it always has.
+func TestApplicationBusLogsDropsAndPanics(t *testing.T) {
+	var logged strings.Builder
+	var mu sync.Mutex
+	log.SetOutput(writerFunc(func(p []byte) (int, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return logged.Write(p)
+	}))
+	defer log.SetOutput(os.Stderr)
+	read := func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		return logged.String()
+	}
+
+	bus := newApplicationBus(context.Background(), 1)
+	t.Cleanup(bus.Close)
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan struct{}, 4)
+	bus.Subscribe(func(_ context.Context, event applications.Event) {
+		defer func() { done <- struct{}{} }()
+		switch event.Name {
+		case "broken":
+			panic("boom")
+		case "active":
+			close(entered)
+			<-release
+		}
+	})
+	source := applications.EventSource{Publisher: "remote.applications"}
+	bus.Publish(context.Background(), applications.Event{Source: source, Name: "broken"})
+	awaitEventBusValue(t, done, "panicking subscriber")
+	bus.Publish(context.Background(), applications.Event{Source: source, Name: "active"})
+	awaitEventBusSignal(t, entered, "active subscriber")
+	bus.Publish(context.Background(), applications.Event{Source: source, Name: "queued"})
+	bus.Publish(context.Background(), applications.Event{Source: source, Name: "dropped"})
+	close(release)
+	awaitEventBusValue(t, done, "active subscriber")
+	awaitEventBusValue(t, done, "queued subscriber")
+
+	for _, want := range []string{
+		"lifecycle: application event subscriber 0 panicked handling remote.applications event broken: boom",
+		"lifecycle: application event queue full; dropping remote.applications event dropped",
+	} {
+		if !strings.Contains(read(), want) {
+			t.Errorf("log = %q, want a line %q", read(), want)
+		}
+	}
+}
+
+// writerFunc adapts a function to io.Writer.
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
