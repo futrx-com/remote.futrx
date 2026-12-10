@@ -11,10 +11,10 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
+	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
 )
 
 // chatRepoStub is the minimum of servicechat.Repository the append path
@@ -242,7 +242,7 @@ func newNotifyingChat(t *testing.T, meta servicechat.Meta) (
 
 	return notifyingChatRepository{
 		Repository: chats,
-		workspace:  workspacehub.New(),
+		workspace:  workspacehubservice.NewHub(),
 		push: &chatPushNotifier{
 			push:     pushService,
 			chats:    chats,

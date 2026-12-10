@@ -113,7 +113,7 @@ project processes, and it does not fix the other host/network findings below.
 
 ### 15. `/ws/workspace` leaks non-member project/chat metadata — **Medium** ✓ code-verified
 
-**Information disclosure.** [`workspace_socket.go`](../backend/internal/transport/ws/workspace_socket.go) filters the initial snapshot by membership for non-admins, but the live relay loop forwards **every** `project.upsert/delete` and `chat.upsert/delete` hub event to every subscriber with no per-event check. A non-admin passively harvests slugs, names, and lifecycle changes of projects they cannot access — and those slugs are exactly what finding 4 needs to target a victim.
+**Information disclosure.** [`workspacehub`](../backend/internal/features/workspacehub/README.md) filters the initial snapshot by membership for non-admins, but the live relay loop forwards **every** `project.upsert/delete` and `chat.upsert/delete` hub event to every subscriber with no per-event check. A non-admin passively harvests slugs, names, and lifecycle changes of projects they cannot access — and those slugs are exactly what finding 4 needs to target a victim.
 
 - **Residual gap:** apply the membership predicate per event, not only to the snapshot.
 

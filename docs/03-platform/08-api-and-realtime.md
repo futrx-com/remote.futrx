@@ -297,4 +297,4 @@ The workspace and chat streams send ping frames every 25 seconds. The frontend c
 - HTTP server: [`backend/internal/transport/http/server.go`](../../backend/internal/transport/http/server.go)
 - Frontend route constants: [`frontend/src/core/constants/routes.ts`](../../frontend/src/core/constants/routes.ts)
 - Chat socket: [`backend/internal/transport/ws/chat_socket.go`](../../backend/internal/transport/ws/chat_socket.go)
-- Workspace socket: [`backend/internal/transport/ws/workspace_socket.go`](../../backend/internal/transport/ws/workspace_socket.go)
+- Workspace socket and hub: [`backend/internal/features/workspacehub/`](../../backend/internal/features/workspacehub/README.md)
