@@ -29,10 +29,11 @@ func TestStreamPromptUsesStdinAndPreservesLargeInput(t *testing.T) {
 			t.Fatalf("prompt leaked into argv: %#v", args)
 		}
 	}
-	cmd, _, err := p.buildCmd(context.Background(), req, args, nil)
+	target, binary, err := p.prepareTarget(context.Background(), req, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	cmd := p.command(context.Background(), target, binary, req)
 	raw, err := io.ReadAll(cmd.Stdin)
 	if err != nil {
 		t.Fatal(err)

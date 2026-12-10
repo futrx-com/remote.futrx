@@ -113,16 +113,16 @@ func TestBuildCmdUsesAntigravityProjectPreparationPolicy(t *testing.T) {
 		},
 	}
 	var subtypes []string
-	command, containerName, err := provider.buildCmd(
+	target, binary, err := provider.prepareTarget(
 		context.Background(),
 		request,
-		provider.args(request),
 		func(event service.Event) { subtypes = append(subtypes, event.Subtype) },
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if containerName != project.ContainerName {
+	command := provider.command(context.Background(), target, binary, request)
+	if containerName := target.ContainerName(); containerName != project.ContainerName {
 		t.Fatalf("container name = %q, want %q", containerName, project.ContainerName)
 	}
 	if !slices.Equal(subtypes, []string{"container_starting", "container_preparing"}) {

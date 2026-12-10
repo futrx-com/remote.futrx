@@ -45,41 +45,44 @@ func (p *Provider) Parser(req service.RunRequest) service.LineParser {
 	return NewParser(req)
 }
 
-// Run runs one agy turn for req and blocks until it ends, reporting progress
-// through emit. The caller must be allowed to use the host login (checked
-// before and after preparation); saved accounts fail with
-// auth.ErrAccountNotFound, and a forked chat starts fresh. Tracked runs use
+// Run runs one agy turn for req through the shared turn runner and blocks
+// until it ends, reporting progress through emit. agy runs only on the
+// default host login (runtime.DefaultLoginAccess), and a forked chat starts
+// fresh. Tracked runs use
 // agy's stream-json protocol and return service.ErrContextLimit on a context
 // overflow. Other runs stream plain text: a failure emits EventRunFailed with
 // the output tail or a sign-in hint and returns service.ErrRunFailed, a
 // cancelled run returns nil, and a new chat's conversation id is found by
 // comparing agy's conversation folders before and after the run.
 func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
-	if err := auth.RequireAccountUse(ctx, p.accountAuthorizer, service.ProviderAntigravity, ""); err != nil {
-		return err
-	}
-	if strings.TrimSpace(req.AccountID) != "" {
-		return auth.ErrAccountNotFound
-	}
-	if emit == nil {
-		emit = func(service.Event) {}
-	}
-	if req.Provider == "" {
-		req.Provider = service.ProviderAntigravity
-	}
-	// agy has no fork primitive; a forked chat simply starts fresh.
-	if req.Fork {
-		req.ResumeID = ""
-	}
+	return harnessruntime.RunTurn(ctx, harnessruntime.TurnSpec{
+		Provider: service.ProviderAntigravity,
+		Access:   harnessruntime.DefaultLoginAccess(service.ProviderAntigravity, p.accountAuthorizer),
+		Prepare:  p.prepare,
+		Execute:  p.execute,
+	}, req, emit)
+}
 
-	cmd, containerName, err := p.buildCmd(ctx, req, p.args(req), emit)
+// prepare starts a forked chat fresh, since agy has no fork primitive, and
+// prepares the host or project target agy runs in.
+func (p *Provider) prepare(ctx context.Context, turn *harnessruntime.Turn) error {
+	if turn.Request.Fork {
+		turn.Request.ResumeID = ""
+	}
+	target, binary, err := p.prepareTarget(ctx, turn.Request, turn.Emit)
 	if err != nil {
 		return err
 	}
+	turn.Target, turn.Binary = target, binary
+	return nil
+}
 
-	if err := auth.RequireAccountUse(ctx, p.accountAuthorizer, service.ProviderAntigravity, ""); err != nil {
-		return err
-	}
+// execute runs one prepared agy turn. With input tracking it streams agy's
+// JSON events; otherwise it runs print mode, finds the conversation agy
+// created, and reports the outcome itself.
+func (p *Provider) execute(ctx context.Context, turn *harnessruntime.Turn) error {
+	req, emit := turn.Request, turn.Emit
+	cmd := p.command(ctx, turn.Target, turn.Binary, req)
 	if req.TrackInputAcceptance {
 		err := harnessruntime.RunProcess(ctx, cmd, p.Parser(req), emit, harnessruntime.ProcessOptions{
 			Name: "agy", LogID: req.ConversationID, Provider: req.Provider, ConversationID: req.ConversationID,
@@ -89,7 +92,7 @@ func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 		}
 		return err
 	}
-	store := conversationStore{containerName: containerName, home: p.host.Home}
+	store := conversationStore{containerName: turn.ContainerName(), home: p.host.Home}
 	var before map[string]struct{}
 	if req.ResumeID == "" {
 		before = store.list(ctx)
@@ -210,18 +213,14 @@ func (p *Provider) args(req service.RunRequest) []string {
 	return args
 }
 
-// buildCmd returns the agy command for req with args, and the project
-// container's name ("" on the host). A host run uses agy from PATH in req.Cwd
-// (or the home folder) with the host environment. A project run first prepares
-// the project container, installing the project rule and reporting progress
-// through emit, then runs the profile's binary there with the project's
-// secrets. Tracked runs get the prompt on stdin.
-func (p *Provider) buildCmd(
+// prepareTarget returns where agy runs and the command to run: the host in
+// the request's directory with the server's environment, or the project's
+// container after preparing it for agy.
+func (p *Provider) prepareTarget(
 	ctx context.Context,
 	req service.RunRequest,
-	args []string,
 	emit func(service.Event),
-) (*exec.Cmd, string, error) {
+) (harnessruntime.Target, string, error) {
 	cwd := req.Cwd
 	if cwd == "" {
 		cwd = p.host.Home
@@ -229,33 +228,34 @@ func (p *Provider) buildCmd(
 			cwd = "/root"
 		}
 	}
-
 	if req.ProjectID == "" || p.projectPreparer == nil {
-		cmd := exec.CommandContext(ctx, "agy", args...)
-		cmd.Dir = cwd
-		cmd.Env = service.WithRuntimeEnvironment(p.host.Variables(), req.RuntimeEnv)
-		setStreamInput(cmd, req)
-		return cmd, "", nil
+		return harnessruntime.Target{
+			Dir: cwd,
+			Env: service.WithRuntimeEnvironment(p.host.Variables(), req.RuntimeEnv),
+		}, "agy", nil
 	}
-
 	project, err := p.projectPreparer.Prepare(ctx, service.ProjectPreparationRequest{
 		ProjectID:        service.ProjectID(req.ProjectID),
 		ConversationID:   req.ConversationID,
 		InstructionAsset: projectRule(req.Instructions.Platform),
 	}, emit)
 	if err != nil {
-		return nil, "", err
+		return harnessruntime.Target{}, "", err
 	}
-	cmd := harnessruntime.BuildContainerCommand(ctx, harnessruntime.ContainerCommandSpec{
+	return harnessruntime.Target{Container: &harnessruntime.ContainerCommandSpec{
 		ContainerName:      project.ContainerName,
 		PrefixEnvironment:  []string{"HOME=" + containerAgentHome},
 		Secrets:            project.Secrets,
 		RuntimeEnvironment: req.RuntimeEnv,
-		Binary:             p.binary,
-		Arguments:          args,
-	})
+	}}, p.binary, nil
+}
+
+// command builds agy's process for req in target, feeding the prompt on
+// stdin when the run tracks input acceptance.
+func (p *Provider) command(ctx context.Context, target harnessruntime.Target, binary string, req service.RunRequest) *exec.Cmd {
+	cmd := target.Command(ctx, binary, p.args(req)...)
 	setStreamInput(cmd, req)
-	return cmd, project.ContainerName, nil
+	return cmd
 }
 
 // CompactionConfig tells the compaction service how Antigravity takes part:

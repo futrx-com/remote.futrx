@@ -48,7 +48,11 @@ var builtins = []builtin{
 
 // knownDivergences are checks a CLI does not meet yet, keyed by check and then
 // provider ID, with the reason. Unifying the integrations empties this map.
-var knownDivergences = map[string]map[service.ProviderID]string{}
+var knownDivergences = map[string]map[service.ProviderID]string{
+	"refuses a resume without its account home": {
+		service.ProviderKimi: "Run ignores RequireAccountHome and resumes in the shared host home; moving it onto the shared turn runner fixes this",
+	},
+}
 
 // skipKnown skips the current subtest when provider is a known divergence
 // from check, and fails when a listed divergence no longer applies, so the map
@@ -221,7 +225,8 @@ func TestHostCredentialPathsComeFromTheHostEnvironment(t *testing.T) {
 }
 
 // fakeCLIs puts a fake of every CLI binary first on PATH. Each records that it
-// ran and fails, so a test can tell whether a CLI was started.
+// ran and fails. ran reports the fakes started since it was last called, so a
+// subtest calls it once before running to start clean.
 func fakeCLIs(t *testing.T) (ran func() []string) {
 	t.Helper()
 	bin, marks := t.TempDir(), t.TempDir()
@@ -237,6 +242,7 @@ func fakeCLIs(t *testing.T) (ran func() []string) {
 		var names []string
 		for _, entry := range entries {
 			names = append(names, entry.Name())
+			_ = os.Remove(filepath.Join(marks, entry.Name()))
 		}
 		return names
 	}
@@ -379,6 +385,7 @@ func TestEveryProviderRefusesARunWithoutAccess(t *testing.T) {
 			continue
 		}
 		t.Run(string(d.ID), func(t *testing.T) {
+			ran()
 			ctx := rbac.ContextWithActor(context.Background(), rbac.UserActor("member@example.com"))
 			err := runtime.Lookup(d.ID).Run(ctx, service.RunRequest{
 				Provider: d.ID, ConversationID: "chat", Prompt: "hello", Cwd: t.TempDir(),
@@ -452,6 +459,7 @@ func TestEveryProviderRefusesAProjectRunBeforePreparingIt(t *testing.T) {
 			continue
 		}
 		t.Run(string(d.ID), func(t *testing.T) {
+			ran()
 			ctx := rbac.ContextWithActor(context.Background(), rbac.UserActor("member@example.com"))
 			err := runtime.Lookup(d.ID).Run(ctx, service.RunRequest{
 				Provider: d.ID, ConversationID: "chat", ProjectID: "project", Prompt: "hello",
@@ -538,6 +546,37 @@ func TestEveryProviderStopsWhenTheRequestIsCancelled(t *testing.T) {
 			case <-done:
 			case <-time.After(5 * time.Second):
 				t.Fatal("Run kept going after the request was cancelled")
+			}
+		})
+	}
+}
+
+// A resume that may only continue inside an isolated account home is refused
+// when the run has no such home, here because no saved account exists.
+func TestEveryProviderRefusesAResumeWithoutItsAccountHome(t *testing.T) {
+	ran := fakeCLIs(t)
+	runtime := buildRuntime(t, true)
+	for _, d := range runtime.Descriptors() {
+		t.Run(string(d.ID), func(t *testing.T) {
+			req := service.RunRequest{
+				Provider: d.ID, ConversationID: "chat", Prompt: "hello", Cwd: t.TempDir(),
+				ResumeID: "11111111-1111-4111-8111-111111111111", RequireAccountHome: true,
+			}
+			if !slices.Contains(d.ExecutionScopes, module.ScopeHost) {
+				req.ProjectID = "project"
+			}
+			ran()
+			ctx := rbac.ContextWithActor(context.Background(), rbac.UserActor("member@example.com"))
+			err := runtime.Lookup(d.ID).Run(ctx, req, func(service.Event) {})
+			diverges := !errors.Is(err, service.ErrUnverifiedSession)
+			if skipKnown(t, "refuses a resume without its account home", d.ID, diverges) {
+				return
+			}
+			if diverges {
+				t.Fatalf("Run = %v, want an unverified session", err)
+			}
+			if started := ran(); len(started) > 0 {
+				t.Fatalf("started %v before refusing", started)
 			}
 		})
 	}

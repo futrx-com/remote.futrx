@@ -204,6 +204,13 @@ func (s *AccountService) CredentialForRun(ctx context.Context, accountID string)
 	}, true, nil
 }
 
+// RequireRunAccess checks again that the caller in ctx may use accountID, or
+// the default host login when it is empty, as CredentialForRun did. A run
+// calls it after a long preparation, so access revoked meanwhile stops it.
+func (s *AccountService) RequireRunAccess(ctx context.Context, accountID string) error {
+	return RequireAccountUse(ctx, s.authorizer, s.config.Provider, strings.TrimSpace(accountID))
+}
+
 // CaptureRunCredential validates a credential refreshed in an isolated run
 // and saves it back to the account that started the run. If that account was
 // reconnected while the run was active, its newer saved credential wins and
