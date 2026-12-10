@@ -276,7 +276,7 @@ project secret once an operator applies it.
   `go.sum`.
 - **Residual gap:** neither the installer nor updater requires signed commits
   or tags. Branch protection and release approval policy, if configured, live
-  outside the repository. GitHub Actions used for release/vendor publication
+  outside the repository. GitHub Actions used for release publication
   are pinned to mutable major tags such as `@v4`, although those workflows do
   not directly deploy production.
 

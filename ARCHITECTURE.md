@@ -551,7 +551,7 @@ Deployment is a single-box, root-driven, idempotent-converge model ([deep dive](
   creates a GitHub Release for a semantic-version tag after classifying it.
   Production changes are applied separately by an operator through Remote's
   updater or `infra/update.sh`.
-- **Version pinning:** core pins for agent CLIs, the host toolchain, and Playwright/Chrome-for-Testing live in one manifest ([`versions.env`](backend/internal/service/harness/provisioning/versions.env), symlinked at [`infra/versions.env`](infra/versions.env)), embedded by the backend and sourced by the infra scripts. Applications pin their own dependencies. The Playwright browser archives additionally have sha256 pins backing a vendored fallback ([`vendors/`](vendors/README.md)) for servers geo-blocked by Google's CDN; the remaining upstream fetches (NodeSource, the Go tarball, the Ubuntu base image) are version-pinned but not checksum- or signature-verified.
+- The backend embeds the [core version manifest](backend/internal/service/harness/provisioning/versions.env) for agent CLIs and the host toolchain. Infrastructure scripts source the same file through [infra/versions.env](infra/versions.env). Each marketplace application owns its dependencies. The [Browser package](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser) pins Chrome for Testing and verifies downloads from both upstream and the fallback mirror.
 
 The security consequences of applying unsigned update refs as root and of
 unverified upstream fetches are covered in the
