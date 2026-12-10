@@ -85,7 +85,7 @@ func TestPromptPersistsOnlyVisibleAnswerAndCompletionSummary(t *testing.T) {
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	service := New(store, nil, nil, runhub.New(store), registry)
+	service := New(store, nil, runhub.New(store), registry)
 	var summary string
 	emit := func(event ChatEvent) {
 		if event.Type == "complete" {

@@ -81,7 +81,7 @@ func TestForkUsesBranchPortWithoutReadingOrCopyingHistory(t *testing.T) {
 			if fail {
 				repo.branchErr = errors.New("branch failed")
 			}
-			service := New(repo, nil, nil, nil, WithBranchForker(repo), WithSessionPolicy(forkSessionPolicy{string(ProviderCodex): true}))
+			service := New(repo, nil, nil, WithBranchForker(repo), WithSessionPolicy(forkSessionPolicy{string(ProviderCodex): true}))
 			fork, err := service.Fork(permission.ContextWithSystemActor(context.Background()), "deadbeef")
 			if !errors.Is(err, repo.branchErr) {
 				t.Fatalf("error %v", err)
@@ -110,7 +110,7 @@ func TestRewindUsesBranchPortInsideIdleGateWithoutLoadingHistory(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			gate := &branchIdleGate{running: tc.running}
 			repo := &branchOnlyRepository{forkRepository: &forkRepository{source: Meta{ID: "deadbeef"}}, gate: gate, branchErr: tc.branchErr}
-			service := New(repo, nil, nil, gate, WithBranchRewinder(repo))
+			service := New(repo, nil, gate, WithBranchRewinder(repo))
 			events, err := service.Rewind(context.Background(), "deadbeef", 123)
 			wantErr := tc.branchErr
 			if tc.running {
@@ -138,7 +138,7 @@ func TestRewindUsesBranchPortInsideIdleGateWithoutLoadingHistory(t *testing.T) {
 
 func TestBranchForkStillAuthorizesBeforeStorage(t *testing.T) {
 	repo := &branchOnlyRepository{forkRepository: &forkRepository{source: Meta{ID: "deadbeef", ProjectID: "project", Provider: ProviderCodex}}}
-	service := New(repo, nil, nil, nil, WithBranchForker(repo), WithAuthorizer(&denyCreation{}))
+	service := New(repo, nil, nil, WithBranchForker(repo), WithAuthorizer(&denyCreation{}))
 	if _, err := service.Fork(context.Background(), "deadbeef"); !errors.Is(err, permission.ErrDenied) {
 		t.Fatalf("error=%v", err)
 	}

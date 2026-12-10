@@ -10,7 +10,7 @@ type blockedStartGate bool
 func (g blockedStartGate) Blocked() bool { return bool(g) }
 
 func TestStartRejectsPromptDuringWorkspaceMaintenance(t *testing.T) {
-	service := New(nil, nil, nil, nil, nil, WithStartGate(blockedStartGate(true)))
+	service := New(nil, nil, nil, nil, WithStartGate(blockedStartGate(true)))
 	var transient ChatEvent
 	_, err := service.Start(StartInput{ChatID: "aabbcc11", Prompt: "hello"}, func(event ChatEvent) {
 		transient = event

@@ -388,7 +388,6 @@ func sendChatError(w http.ResponseWriter, err error) {
 	case errors.Is(err, servicechat.ErrInvalidID),
 		errors.Is(err, servicechat.ErrInvalidSearch),
 		errors.Is(err, servicechat.ErrInvalidProvider),
-		errors.Is(err, servicechat.ErrInvalidTmuxSession),
 		errors.Is(err, servicechat.ErrInvalidRewindTimestamp):
 		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, servicechat.ErrNotFound):

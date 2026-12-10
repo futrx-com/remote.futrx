@@ -13,7 +13,7 @@ flowchart LR
     Handler --> Access["Role and project access checks"]
     Access --> Service["Application service"]
     Service --> Store["File store"]
-    Service --> Integration["LXD, Git, tmux, host filesystem"]
+    Service --> Integration["LXD, Git, host filesystem"]
 ```
 
 All `/api/*` and `/ws*` requests require a signed session for a registered user.

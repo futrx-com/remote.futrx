@@ -90,7 +90,7 @@ func TestRunPromptRecoversMissingCodexSessionFromVisibleTranscript(t *testing.T)
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	service := New(store, nil, nil, runhub.New(store), registry)
+	service := New(store, nil, runhub.New(store), registry)
 	emit := func(event ChatEvent) {
 		if _, err := store.AppendEvent(ctx, meta.ID, event); err != nil {
 			t.Fatal(err)
@@ -164,7 +164,7 @@ func TestRunPromptDoesNotResumeWhenModuleDisablesSessions(t *testing.T) {
 		ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeHost},
 		Features:        harnessmodule.Features{Skills: harnessmodule.SkillsNone},
 	}}
-	service := New(store, nil, nil, runhub.New(store), registry, WithHarnessPolicy(policy))
+	service := New(store, nil, runhub.New(store), registry, WithHarnessPolicy(policy))
 	service.runPrompt(ctx, meta.ID, "continue", func(ChatEvent) {}, func(ChatEvent) {})
 
 	if len(provider.requests) != 1 {
@@ -215,7 +215,7 @@ func TestProjectRunUsesContainerWorkspaceAndSendersBrowserViewer(t *testing.T) {
 		Label:           "Codex",
 		ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeProject},
 	}}
-	service := New(store, nil, nil, runhub.New(store), registry, WithHarnessPolicy(policy))
+	service := New(store, nil, runhub.New(store), registry, WithHarnessPolicy(policy))
 	service.SetBrowserViewerResolver(browserViewerResolverFunc(func(_ context.Context, projectID, email, device string) (string, error) {
 		if projectID != "project-1" || email != "sender@example.com" || device != "sender-device" {
 			t.Fatalf("unexpected Browser identity: %q %q %q", projectID, email, device)
@@ -275,7 +275,7 @@ func TestRunPromptRejectsProviderOutsideChatScope(t *testing.T) {
 	policy := testHarnessPolicy{"codex": {
 		ID: harness.ProviderCodex, Label: "Codex", ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeHost},
 	}}
-	service := New(store, nil, nil, runhub.New(store), registry, WithHarnessPolicy(policy))
+	service := New(store, nil, runhub.New(store), registry, WithHarnessPolicy(policy))
 	err = service.runPrompt(ctx, meta.ID, "do work", func(ChatEvent) {}, func(ChatEvent) {})
 	if err != ErrUnsupportedHarnessScope {
 		t.Fatalf("runPrompt error = %v, want ErrUnsupportedHarnessScope", err)

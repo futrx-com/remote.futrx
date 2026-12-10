@@ -99,7 +99,7 @@ func newUsagePromptService(
 		t.Fatal(err)
 	}
 	service := New(
-		store, nil, nil, runhub.New(store), registry,
+		store, nil, runhub.New(store), registry,
 		append([]Option{WithUsageRecorder(ledger)}, options...)...,
 	)
 	return service, store, meta

@@ -138,7 +138,6 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 	service := New(
 		store,
 		nil,
-		nil,
 		runhub.New(store),
 		registry,
 		WithApplicationToolIssuer(issuer),
@@ -218,7 +217,6 @@ func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 	service := New(
 		store,
 		nil,
-		nil,
 		runhub.New(store),
 		registry,
 		WithApplicationToolIssuer(issuer),
@@ -287,7 +285,7 @@ func TestStartReturnsBusyWhilePriorRunIsActive(t *testing.T) {
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	service := New(store, nil, nil, runhub.New(store), registry)
+	service := New(store, nil, runhub.New(store), registry)
 
 	first, err := service.Start(StartInput{ChatID: meta.ID, Prompt: "first"}, nil)
 	if err != nil {
@@ -334,7 +332,7 @@ func TestStartCancelsRunWithParentContext(t *testing.T) {
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	service := New(store, nil, nil, runhub.New(store), registry)
+	service := New(store, nil, runhub.New(store), registry)
 	parentCtx, cancel := context.WithCancel(context.Background())
 	handle, err := service.Start(StartInput{
 		ChatID:        meta.ID,
@@ -402,7 +400,7 @@ func TestInstalledSchedulerGrantsAccessWithoutAddingSkills(t *testing.T) {
 				t.Fatal(err)
 			}
 			issuer := installedScheduleIssuer{recordingApplicationIssuer: &recordingApplicationIssuer{access: ApplicationToolAccess{Env: map[string]string{"REMOTE_APPLICATION_API": "https://remote.test/agent-api/applications", "REMOTE_APPLICATION_GRANT": "grant"}}}, available: installed}
-			service := New(store, nil, nil, runhub.New(store), registry, WithApplicationToolIssuer(issuer), WithHarnessPolicy(codexTestHarnessPolicy()))
+			service := New(store, nil, runhub.New(store), registry, WithApplicationToolIssuer(issuer), WithHarnessPolicy(codexTestHarnessPolicy()))
 			const message = "hello"
 			handle, err := service.Start(StartInput{ChatID: meta.ID, Prompt: message, Actor: Actor{Email: "owner@example.com"}}, nil)
 			if err != nil {

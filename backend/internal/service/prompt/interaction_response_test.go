@@ -72,7 +72,7 @@ func TestRespondInteractionRoutesAnswerToActiveRun(t *testing.T) {
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	service := New(store, nil, nil, runhub.New(store), registry)
+	service := New(store, nil, runhub.New(store), registry)
 	handle, err := service.Start(StartInput{ChatID: meta.ID, Prompt: "continue"}, nil)
 	if err != nil {
 		t.Fatal(err)

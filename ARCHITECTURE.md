@@ -76,14 +76,14 @@ transport/  ── HTTP handlers, WebSocket sockets, auth middleware
     │
 service/    ── business logic: chat, prompt, project, user, auth, container/*, workspacefiles, ...
     │
-integration/ & stores/  ── the outside world: lxc CLI, git CLI, tmux, host fs, Google OAuth; file-backed stores
+integration/ & stores/  ── the outside world: lxc CLI, git CLI, host fs, Google OAuth; file-backed stores
 ```
 
 | Layer | Responsibility | Entry points |
 | --- | --- | --- |
 | **transport** | Route parsing, session/membership gates, JSON encoding, WS upgrades | [`transport/transport.go`](backend/internal/transport/transport.go), [`http/middleware/auth.go`](backend/internal/transport/http/middleware/auth.go) |
 | **service** | All policy: what a request is allowed to do and what it means | [`service/services.go`](backend/internal/service/services.go) |
-| **integration** | Typed wrappers over host tools (`lxc`, `git`, `tmux`, `/proc`, Google) | [`integration/`](backend/internal/integration/) |
+| **integration** | Typed wrappers over host tools (`lxc`, `git`, `/proc`, Google) | [`integration/`](backend/internal/integration/) |
 | **stores** | File-backed persistence with in-process mutexes | [`stores/`](backend/internal/stores/) |
 
 Composition roots: [`backend/cmd/remote/main.go`](backend/cmd/remote/main.go) (server), [`backend/internal/service/services.go`](backend/internal/service/services.go) (services), [`backend/internal/config/containers.go`](backend/internal/config/containers.go) (the container-capability stack).

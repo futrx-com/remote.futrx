@@ -31,7 +31,7 @@ func TestWorkspaceSearchRoutesScopeMetadataCountsAndMessages(t *testing.T) {
 		}
 	}
 
-	chats := servicechat.New(store, nil, nil, nil, servicechat.WithTranscriptSearchSource(store))
+	chats := servicechat.New(store, nil, nil, servicechat.WithTranscriptSearchSource(store))
 	mux := http.NewServeMux()
 	NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth, nil).
 		WithSearchProjects(f.projects).RegisterRoutes(mux)
