@@ -12,10 +12,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 )
 
@@ -36,7 +38,7 @@ type Store struct {
 }
 
 func New(dataDir string) (*Store, error) {
-	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+	if err := os.MkdirAll(dataDir, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
 	}
 	return &Store{root: dataDir}, nil
@@ -81,29 +83,16 @@ func (s *Store) Save(ctx context.Context, readings []harnessquota.AccountQuota) 
 	if readings == nil {
 		readings = []harnessquota.AccountQuota{}
 	}
-	if err := os.MkdirAll(s.root, 0o700); err != nil {
+	if err := os.MkdirAll(s.root, corestorage.DirMode); err != nil {
 		return fmt.Errorf("create data dir: %w", err)
 	}
-	tmp, err := os.CreateTemp(s.root, ".agent-quota-*.tmp")
+	err := corestorage.ReplaceFileWith(s.path(), corestorage.FileMode, func(w io.Writer) error {
+		encoder := json.NewEncoder(w)
+		encoder.SetIndent("", "  ")
+		return encoder.Encode(document{Accounts: readings})
+	})
 	if err != nil {
-		return fmt.Errorf("create temp agent quota: %w", err)
-	}
-	defer os.Remove(tmp.Name())
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return fmt.Errorf("secure temp agent quota: %w", err)
-	}
-	encoder := json.NewEncoder(tmp)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(document{Accounts: readings}); err != nil {
-		tmp.Close()
-		return fmt.Errorf("write agent quota: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("close temp agent quota: %w", err)
-	}
-	if err := os.Rename(tmp.Name(), s.path()); err != nil {
-		return fmt.Errorf("replace agent quota: %w", err)
+		return fmt.Errorf("save agent quota: %w", err)
 	}
 	return nil
 }

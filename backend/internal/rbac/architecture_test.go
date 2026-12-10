@@ -129,7 +129,8 @@ func TestEvaluatorImportsOnlyModels(t *testing.T) {
 }
 
 // The file store implements the rbac contracts and nothing else from the
-// application.
+// application. It may use core/storage, the file plumbing every store shares,
+// which holds no application rules.
 func TestFilePermissionsDependOnRBACContractsOnly(t *testing.T) {
 	seen := false
 	for _, source := range productionSources(t) {
@@ -138,8 +139,8 @@ func TestFilePermissionsDependOnRBACContractsOnly(t *testing.T) {
 		}
 		seen = true
 		for _, imported := range source.imports {
-			if imported != "rbac" && imported != "rbac/models" {
-				t.Errorf("%s imports %s; the store may import only rbac contracts", source.path, imported)
+			if imported != "rbac" && imported != "rbac/models" && imported != "core/storage" {
+				t.Errorf("%s imports %s; the store may import only rbac contracts and core/storage", source.path, imported)
 			}
 		}
 	}

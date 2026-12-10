@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 )
 
@@ -43,7 +44,7 @@ type vapidRecord struct {
 
 func New(dataDir string) (*Store, error) {
 	root := filepath.Join(dataDir, "push-subscriptions")
-	if err := os.MkdirAll(root, 0o700); err != nil {
+	if err := os.MkdirAll(root, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create push subscriptions dir: %w", err)
 	}
 	return &Store{root: root, dataDir: dataDir}, nil
@@ -173,8 +174,8 @@ func (s *Store) VAPIDKeys(generate func() (private string, public string, err er
 	if err != nil {
 		return "", "", fmt.Errorf("marshal vapid keys: %w", err)
 	}
-	if err := writeFileAtomic(s.dataDir, path, encoded); err != nil {
-		return "", "", err
+	if err := corestorage.ReplaceFile(path, encoded, corestorage.FileMode); err != nil {
+		return "", "", fmt.Errorf("save vapid keys: %w", err)
 	}
 	return private, public, nil
 }
@@ -207,10 +208,13 @@ func (s *Store) write(email string, record userRecord) error {
 	if err != nil {
 		return fmt.Errorf("marshal push subscriptions: %w", err)
 	}
-	if err := os.MkdirAll(s.root, 0o700); err != nil {
+	if err := os.MkdirAll(s.root, corestorage.DirMode); err != nil {
 		return fmt.Errorf("create push subscriptions dir: %w", err)
 	}
-	return writeFileAtomic(s.root, path, data)
+	if err := corestorage.ReplaceFile(path, data, corestorage.FileMode); err != nil {
+		return fmt.Errorf("save push subscriptions: %w", err)
+	}
+	return nil
 }
 
 // path hashes the email so a directory listing does not enumerate the users of
@@ -222,29 +226,4 @@ func (s *Store) path(email string) (string, error) {
 	}
 	sum := sha256.Sum256([]byte(normalized))
 	return filepath.Join(s.root, "sha256-"+hex.EncodeToString(sum[:])+".json"), nil
-}
-
-func writeFileAtomic(dir, path string, data []byte) error {
-	tmp, err := os.CreateTemp(dir, "push-*.tmp")
-	if err != nil {
-		return fmt.Errorf("create temp push file: %w", err)
-	}
-	tmpPath := tmp.Name()
-	defer os.Remove(tmpPath)
-
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("secure temp push file: %w", err)
-	}
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("write temp push file: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("close temp push file: %w", err)
-	}
-	if err := os.Rename(tmpPath, path); err != nil {
-		return fmt.Errorf("replace push file: %w", err)
-	}
-	return nil
 }

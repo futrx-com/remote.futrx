@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
@@ -36,7 +37,7 @@ func New(dataDir string) (*Store, error) {
 
 func NewWithWorkspaceRoot(dataDir, workspaceRoot string) (*Store, error) {
 	dir := filepath.Join(dataDir, "projects")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create projects dir: %w", err)
 	}
 	if err := os.MkdirAll(workspaceRoot, 0o755); err != nil {
@@ -266,19 +267,14 @@ func (s *Store) readMeta(id serviceproject.ID) (serviceproject.Meta, error) {
 
 func (s *Store) writeMeta(m serviceproject.Meta) error {
 	dir := s.projectDir(m.ID)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, corestorage.DirMode); err != nil {
 		return err
 	}
-	tmp := filepath.Join(dir, ".meta.json.tmp")
-	final := filepath.Join(dir, "meta.json")
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, final)
+	return corestorage.ReplaceFile(filepath.Join(dir, "meta.json"), data, corestorage.FileMode)
 }
 
 func (s *Store) loadSlugIndex() error {

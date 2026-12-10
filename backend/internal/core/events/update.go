@@ -1,9 +1,6 @@
-// Package lifecycle provides typed, in-process application lifecycle events.
-package lifecycle
+package events
 
-import (
-	"context"
-)
+import "context"
 
 // UpdateState identifies the transition represented by an UpdateEvent.
 type UpdateState string
@@ -31,7 +28,7 @@ type UpdateSubscriber interface {
 // UpdatePublisher owns application self-update subscribers and dispatches
 // events to them synchronously in registration order.
 type UpdatePublisher struct {
-	events eventDispatcher[UpdateEvent]
+	events Dispatcher[UpdateEvent]
 }
 
 // NewUpdatePublisher creates a publisher with no subscribers.
@@ -42,7 +39,7 @@ func NewUpdatePublisher() *UpdatePublisher {
 // Subscribe registers a subscriber and returns an idempotent function that
 // removes it.
 func (p *UpdatePublisher) Subscribe(subscriber UpdateSubscriber) (unsubscribe func()) {
-	return p.events.subscribe(func(ctx context.Context, event UpdateEvent) {
+	return p.events.Subscribe(func(ctx context.Context, event UpdateEvent) {
 		subscriber.OnUpdate(ctx, event)
 	})
 }
@@ -70,6 +67,7 @@ func (p *UpdatePublisher) PublishUpdateFailed(ctx context.Context, target, kind,
 	})
 }
 
+// publish delivers event to every subscriber.
 func (p *UpdatePublisher) publish(ctx context.Context, event UpdateEvent) {
-	p.events.publish(ctx, event)
+	p.events.Publish(ctx, event)
 }

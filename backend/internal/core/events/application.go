@@ -1,4 +1,4 @@
-package lifecycle
+package events
 
 import "context"
 
@@ -51,8 +51,8 @@ type ApplicationInstanceSubscriber interface {
 // ApplicationPublisher owns the two precise application lifecycle streams:
 // server-wide catalog mutations and transitions of an installed copy.
 type ApplicationPublisher struct {
-	catalog   eventDispatcher[ApplicationCatalogEvent]
-	instances eventDispatcher[ApplicationInstanceEvent]
+	catalog   Dispatcher[ApplicationCatalogEvent]
+	instances Dispatcher[ApplicationInstanceEvent]
 }
 
 // NewApplicationPublisher creates an application publisher with no subscribers.
@@ -65,7 +65,7 @@ func NewApplicationPublisher() *ApplicationPublisher {
 func (p *ApplicationPublisher) SubscribeCatalog(
 	subscriber ApplicationCatalogSubscriber,
 ) (unsubscribe func()) {
-	return p.catalog.subscribe(func(ctx context.Context, event ApplicationCatalogEvent) {
+	return p.catalog.Subscribe(func(ctx context.Context, event ApplicationCatalogEvent) {
 		subscriber.OnApplicationCatalog(ctx, event)
 	})
 }
@@ -75,7 +75,7 @@ func (p *ApplicationPublisher) SubscribeCatalog(
 func (p *ApplicationPublisher) SubscribeInstances(
 	subscriber ApplicationInstanceSubscriber,
 ) (unsubscribe func()) {
-	return p.instances.subscribe(func(ctx context.Context, event ApplicationInstanceEvent) {
+	return p.instances.Subscribe(func(ctx context.Context, event ApplicationInstanceEvent) {
 		subscriber.OnApplicationInstance(ctx, event)
 	})
 }
@@ -128,20 +128,23 @@ func (p *ApplicationPublisher) PublishApplicationStopped(
 	p.publishInstance(ctx, ApplicationStopped, applicationID, instanceID, scope, projectID)
 }
 
+// publishCatalog delivers a catalog event to every catalog subscriber.
 func (p *ApplicationPublisher) publishCatalog(
 	ctx context.Context,
 	state ApplicationCatalogState,
 	applicationID string,
 ) {
-	p.catalog.publish(ctx, ApplicationCatalogEvent{State: state, ApplicationID: applicationID})
+	p.catalog.Publish(ctx, ApplicationCatalogEvent{State: state, ApplicationID: applicationID})
 }
 
+// publishInstance delivers an installed-copy event to every instance
+// subscriber.
 func (p *ApplicationPublisher) publishInstance(
 	ctx context.Context,
 	state ApplicationInstanceState,
 	applicationID, instanceID, scope, projectID string,
 ) {
-	p.instances.publish(ctx, ApplicationInstanceEvent{
+	p.instances.Publish(ctx, ApplicationInstanceEvent{
 		State:         state,
 		ApplicationID: applicationID,
 		InstanceID:    instanceID,

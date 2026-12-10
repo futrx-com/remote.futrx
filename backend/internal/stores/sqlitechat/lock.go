@@ -5,13 +5,14 @@ import (
 	"os"
 	"path/filepath"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"golang.org/x/sys/unix"
 )
 
 // The server and offline importer must never own the conversation store at
 // the same time. Keep the descriptor open for the entire Store lifetime.
 func acquireStoreLock(root string) (*os.File, error) {
-	f, err := os.OpenFile(filepath.Join(root, ".conversations.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	f, err := os.OpenFile(filepath.Join(root, ".conversations.lock"), os.O_CREATE|os.O_RDWR, corestorage.FileMode)
 	if err != nil {
 		return nil, err
 	}

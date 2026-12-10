@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	_ "modernc.org/sqlite"
 )
@@ -50,7 +51,7 @@ type sqlQuerier interface {
 }
 
 func New(root string) (*Store, error) {
-	if err := os.MkdirAll(root, 0700); err != nil {
+	if err := os.MkdirAll(root, corestorage.DirMode); err != nil {
 		return nil, err
 	}
 	lock, err := acquireStoreLock(root)
@@ -58,13 +59,13 @@ func New(root string) (*Store, error) {
 		return nil, err
 	}
 	path := filepath.Join(root, Filename)
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, corestorage.FileMode)
 	if err != nil {
 		lock.Close()
 		return nil, err
 	}
 	file.Close()
-	if err = os.Chmod(path, 0600); err != nil {
+	if err = os.Chmod(path, corestorage.FileMode); err != nil {
 		lock.Close()
 		return nil, err
 	}
@@ -90,7 +91,7 @@ func New(root string) (*Store, error) {
 		return nil, fmt.Errorf("open authoritative conversation database: %w", err)
 	}
 	for _, suffix := range []string{"-wal", "-shm"} {
-		if err = os.Chmod(path+suffix, 0600); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err = os.Chmod(path+suffix, corestorage.FileMode); err != nil && !errors.Is(err, os.ErrNotExist) {
 			s.Close()
 			return nil, err
 		}

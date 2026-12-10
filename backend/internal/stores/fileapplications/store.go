@@ -15,11 +15,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"sync"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 )
 
@@ -44,11 +46,11 @@ type Store struct {
 // New prepares the applications storage directory.
 func New(dataDir string) (*Store, error) {
 	root := filepath.Join(dataDir, "applications")
-	if err := os.MkdirAll(filepath.Join(root, "projects"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "projects"), corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create applications dir: %w", err)
 	}
-	_ = os.Chmod(root, 0o700)
-	_ = os.Chmod(filepath.Join(root, "projects"), 0o700)
+	_ = os.Chmod(root, corestorage.DirMode)
+	_ = os.Chmod(filepath.Join(root, "projects"), corestorage.DirMode)
 	return &Store{
 		root:  root,
 		locks: map[string]*sync.Mutex{},
@@ -135,26 +137,11 @@ func loadFile(path string) (map[string]svc.Instance, error) {
 }
 
 func saveFile(path string, m map[string]svc.Instance) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".apps-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return err
-	}
-	enc := json.NewEncoder(tmp)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(m); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return corestorage.ReplaceFileWith(path, corestorage.FileMode, func(w io.Writer) error {
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		return enc.Encode(m)
+	})
 }
 
 func sorted(m map[string]svc.Instance) []svc.Instance {

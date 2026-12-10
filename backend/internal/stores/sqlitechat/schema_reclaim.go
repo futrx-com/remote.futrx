@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"golang.org/x/sys/unix"
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
@@ -121,7 +122,7 @@ func replaceWithCompactCopy(ctx context.Context, root string, source *sql.DB, st
 	if busy != 0 {
 		return 0, errors.New("conversation WAL checkpoint is busy")
 	}
-	f, err := os.OpenFile(stage, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
+	f, err := os.OpenFile(stage, os.O_CREATE|os.O_EXCL|os.O_RDWR, corestorage.FileMode)
 	if err != nil {
 		return 0, err
 	}

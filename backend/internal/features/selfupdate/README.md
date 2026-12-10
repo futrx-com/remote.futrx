@@ -91,6 +91,6 @@ broken updater. It implements the service's `HostClient`.
 - The wiring builds it like any other feature: `internal/stores/stores.go`
   creates the run store, and `internal/service/services.go` builds the service
   from the running version, the install directory, and the lifecycle publisher
-  (`lifecycle.UpdatePublisher`) that `cmd/remote/main.go` passes in.
+  (`coreevents.UpdatePublisher`) that `cmd/remote/main.go` passes in.
   `cmd/remote/main.go` starts the reconciler before the server accepts
   requests.

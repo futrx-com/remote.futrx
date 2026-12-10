@@ -19,6 +19,7 @@ import (
 
 	remote "github.com/futrx-com/remote.futrx.com"
 	"github.com/futrx-com/remote.futrx.com/internal/config"
+	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
 	applicationbackends "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
 	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
@@ -26,7 +27,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/tmuxcli"
 	integrationversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/integration/versiontelemetry"
-	"github.com/futrx-com/remote.futrx.com/internal/lifecycle"
 	"github.com/futrx-com/remote.futrx.com/internal/rbac"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
@@ -99,7 +99,7 @@ func main() {
 	}
 	// This dynamic bus is the one process-wide boundary shared by core lifecycle
 	// publishers and manifest-declared application publishers/subscribers.
-	applicationEvents := lifecycle.NewEventBus(ctx)
+	applicationEvents := coreevents.NewApplicationBus(ctx)
 	// Application backends are compiled from the catalog's embedded Go source and
 	// run as child processes. Their binaries and per-instance data live beside
 	// the rest of the server's state so an uninstall leaves nothing behind.
@@ -143,9 +143,9 @@ func main() {
 
 	// Lifecycle publishers are process-wide. Producers receive only the
 	// publishing capability declared by their own service contract.
-	updateLifecycle := lifecycle.NewUpdatePublisher()
-	applicationLifecycle := lifecycle.NewApplicationPublisher()
-	applicationEventBridge := lifecycle.NewApplicationEventBridge(applicationEvents)
+	updateLifecycle := coreevents.NewUpdatePublisher()
+	applicationLifecycle := coreevents.NewApplicationPublisher()
+	applicationEventBridge := coreevents.NewApplicationEventBridge(applicationEvents)
 	unsubscribeApplicationCatalog := applicationLifecycle.SubscribeCatalog(applicationEventBridge)
 	defer unsubscribeApplicationCatalog()
 	unsubscribeApplicationInstances := applicationLifecycle.SubscribeInstances(applicationEventBridge)
