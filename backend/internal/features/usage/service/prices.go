@@ -1,15 +1,11 @@
-package usage
+package service
 
 import (
-	"errors"
 	"sort"
 	"strings"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 )
-
-// PriceTableVersion is the schema version written to prices.json.
-const PriceTableVersion = 1
-
-var ErrInvalidPrice = errors.New("invalid price entry")
 
 // ModelPrice is one row of the editable price table. Rates are US dollars per
 // one million tokens, matching how every vendor publishes them.
@@ -41,7 +37,7 @@ type PriceTable struct {
 // expected to edit them.
 func DefaultPriceTable() PriceTable {
 	return PriceTable{
-		Version:  PriceTableVersion,
+		Version:  usage.PriceTableVersion,
 		Currency: "USD",
 		Models: []ModelPrice{
 			// Anthropic — Claude Code reports exact cost, so these only
@@ -83,7 +79,7 @@ func DefaultPriceTable() PriceTable {
 // that ends up empty so a bad edit cannot silently disable all estimation.
 func (t PriceTable) Normalize() (PriceTable, error) {
 	out := PriceTable{
-		Version:   PriceTableVersion,
+		Version:   usage.PriceTableVersion,
 		UpdatedAt: t.UpdatedAt,
 		Currency:  strings.ToUpper(strings.TrimSpace(t.Currency)),
 	}
@@ -94,11 +90,11 @@ func (t PriceTable) Normalize() (PriceTable, error) {
 	for _, model := range t.Models {
 		match := strings.ToLower(strings.TrimSpace(model.Match))
 		if match == "" {
-			return PriceTable{}, ErrInvalidPrice
+			return PriceTable{}, usage.ErrInvalidPrice
 		}
 		if model.InputPerMTok < 0 || model.OutputPerMTok < 0 ||
 			model.CacheReadPerMTok < 0 || model.CacheWritePerMTok < 0 {
-			return PriceTable{}, ErrInvalidPrice
+			return PriceTable{}, usage.ErrInvalidPrice
 		}
 		if seen[match] {
 			continue
@@ -109,7 +105,7 @@ func (t PriceTable) Normalize() (PriceTable, error) {
 		out.Models = append(out.Models, model)
 	}
 	if len(out.Models) == 0 {
-		return PriceTable{}, ErrInvalidPrice
+		return PriceTable{}, usage.ErrInvalidPrice
 	}
 	// Longest match first so lookup can stop at the first hit.
 	sort.SliceStable(out.Models, func(i, j int) bool {

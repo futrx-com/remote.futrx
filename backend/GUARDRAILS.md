@@ -22,7 +22,7 @@ internal/
   features/   one folder per feature
 ```
 
-Every other folder under `internal/` predates this layout. Those folders are frozen: no new Go files go there, and each migration moves files out (`legacy-freeze` in the baseline counts what is left). Until `internal/app` and `internal/core` exist, `internal/service/services.go`, `internal/stores/stores.go`, and `internal/transport/transport.go` do the wiring, and these legacy packages stand in for core:
+Every other folder under `internal/` predates this layout. Those folders are frozen: no new Go files go there, and each migration moves files out (`legacy-freeze` in the baseline counts what is left). Until `internal/app` and `internal/core` exist, `internal/service/services.go`, `internal/stores/stores.go`, and `internal/transport/transport.go` do the wiring (as does `cmd/usage-rebuild`, the offline ledger rebuild, which builds its own usage service), and these legacy packages stand in for core:
 
 | Core area        | Stand-in today            |
 | ---------------- | ------------------------- |

@@ -1,4 +1,4 @@
-package httphandlers
+package transport
 
 import (
 	"context"
@@ -10,49 +10,43 @@ import (
 	"strconv"
 	"strings"
 
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
-const usageRequestLimit = 256 << 10
-
-// UsageService is the HTTP layer's narrow view of the usage ledger.
-type UsageService interface {
-	Summary(
-		ctx context.Context,
-		query serviceusage.Query,
-		callerEmail string,
-		isAdmin bool,
-	) (serviceusage.Summary, error)
-	Records(
-		ctx context.Context,
-		query serviceusage.RecordQuery,
-		callerEmail string,
-		isAdmin bool,
-	) (serviceusage.RecordPage, error)
-	Prices(ctx context.Context) (serviceusage.PriceTable, error)
-	SetPrices(ctx context.Context, table serviceusage.PriceTable) (serviceusage.PriceTable, error)
-	Rebuild(ctx context.Context) (serviceusage.RebuildResult, error)
+// Handler is the HTTP API for the usage ledger. It works out who is calling,
+// reads the request, and asks the service, which decides what the caller may
+// see and do.
+type Handler struct {
+	service    *service.Service
+	principals Principals
 }
 
-type UsageHandler struct {
-	usage UsageService
-	auth  *serviceauth.Service
+// Principals finds the signed-in caller of a request and whether they are an
+// administrator. httptransport.PrincipalResolver implements it.
+type Principals interface {
+	EmailAndAdmin(ctx context.Context, request *http.Request) (string, bool, error)
 }
 
-func NewUsageHandler(usage UsageService, auth *serviceauth.Service) *UsageHandler {
-	return &UsageHandler{usage: usage, auth: auth}
+// New returns a Handler for svc. A nil principals means no authentication is
+// configured, and every caller is treated as an administrator.
+func New(svc *service.Service, principals Principals) *Handler {
+	return &Handler{service: svc, principals: principals}
 }
 
-func (h *UsageHandler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("/api/usage/summary", h.HandleSummary)
-	mux.HandleFunc("/api/usage/records", h.HandleRecords)
-	mux.HandleFunc("/api/admin/usage/prices", h.HandlePrices)
-	mux.HandleFunc("/api/admin/usage/rebuild", h.HandleRebuild)
+// RegisterRoutes mounts the usage routes on mux. The per-project summary is
+// mounted by the project routes, which call HandleProjectSummary.
+func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc(usage.SummaryRoute, h.HandleSummary)
+	mux.HandleFunc(usage.RecordsRoute, h.HandleRecords)
+	mux.HandleFunc(usage.PricesRoute, h.HandlePrices)
+	mux.HandleFunc(usage.RebuildRoute, h.HandleRebuild)
 }
 
-func (h *UsageHandler) HandleSummary(w http.ResponseWriter, r *http.Request) {
+// HandleSummary answers GET with the caller's usage summary for the window,
+// grouping, and filters in the query.
+func (h *Handler) HandleSummary(w http.ResponseWriter, r *http.Request) {
 	if !h.available(w) {
 		return
 	}
@@ -60,9 +54,8 @@ func (h *UsageHandler) HandleSummary(w http.ResponseWriter, r *http.Request) {
 		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	email, isAdmin, err := h.caller(r)
-	if err != nil {
-		httptransport.SendErr(w, http.StatusUnauthorized, "authentication required")
+	caller, ok := h.caller(w, r)
+	if !ok {
 		return
 	}
 
@@ -72,13 +65,13 @@ func (h *UsageHandler) HandleSummary(w http.ResponseWriter, r *http.Request) {
 		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	summary, err := h.usage.Summary(r.Context(), serviceusage.Query{
+	summary, err := h.service.Summary(r.Context(), caller, service.Query{
 		From:      from,
 		To:        to,
-		GroupBy:   serviceusage.NormalizeGroupBy(query.Get("groupBy")),
+		GroupBy:   service.GroupBy(query.Get("groupBy")),
 		ProjectID: strings.TrimSpace(query.Get("projectId")),
 		ChatID:    strings.TrimSpace(query.Get("chatId")),
-	}, email, isAdmin)
+	})
 	if err != nil {
 		sendUsageError(w, err)
 		return
@@ -89,7 +82,7 @@ func (h *UsageHandler) HandleSummary(w http.ResponseWriter, r *http.Request) {
 // HandleProjectSummary is called by ProjectHandler after it has authorized
 // the caller for the project, keeping /api/projects/{id}/usage under the
 // existing project route instead of registering an overlapping pattern.
-func (h *UsageHandler) HandleProjectSummary(
+func (h *Handler) HandleProjectSummary(
 	w http.ResponseWriter,
 	r *http.Request,
 	projectID string,
@@ -108,12 +101,8 @@ func (h *UsageHandler) HandleProjectSummary(
 		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	summary, err := h.usage.Summary(r.Context(), serviceusage.Query{
-		From:      from,
-		To:        to,
-		GroupBy:   serviceusage.GroupByModel,
-		ProjectID: projectID,
-	}, callerEmail, isAdmin)
+	caller := service.Caller{Email: callerEmail, IsAdmin: isAdmin}
+	summary, err := h.service.ProjectSummary(r.Context(), caller, projectID, from, to)
 	if err != nil {
 		sendUsageError(w, err)
 		return
@@ -121,7 +110,9 @@ func (h *UsageHandler) HandleProjectSummary(
 	httptransport.SendJSON(w, http.StatusOK, summary)
 }
 
-func (h *UsageHandler) HandleRecords(w http.ResponseWriter, r *http.Request) {
+// HandleRecords answers GET with one page of the caller's raw records,
+// newest first.
+func (h *Handler) HandleRecords(w http.ResponseWriter, r *http.Request) {
 	if !h.available(w) {
 		return
 	}
@@ -129,9 +120,8 @@ func (h *UsageHandler) HandleRecords(w http.ResponseWriter, r *http.Request) {
 		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	email, isAdmin, err := h.caller(r)
-	if err != nil {
-		httptransport.SendErr(w, http.StatusUnauthorized, "authentication required")
+	caller, ok := h.caller(w, r)
+	if !ok {
 		return
 	}
 
@@ -150,35 +140,34 @@ func (h *UsageHandler) HandleRecords(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = parsed
 	}
-	page, err := h.usage.Records(r.Context(), serviceusage.RecordQuery{
+	page, err := h.service.Records(r.Context(), caller, service.RecordQuery{
 		From:      from,
 		To:        to,
 		ProjectID: strings.TrimSpace(query.Get("projectId")),
 		ChatID:    strings.TrimSpace(query.Get("chatId")),
 		Limit:     limit,
 		Cursor:    strings.TrimSpace(query.Get("cursor")),
-	}, email, isAdmin)
+	})
 	if err != nil {
 		sendUsageError(w, err)
 		return
 	}
-	if page.Records == nil {
-		page.Records = []serviceusage.Record{}
-	}
 	httptransport.SendJSON(w, http.StatusOK, page)
 }
 
-func (h *UsageHandler) HandlePrices(w http.ResponseWriter, r *http.Request) {
+// HandlePrices answers GET with the price table and PUT by replacing it.
+func (h *Handler) HandlePrices(w http.ResponseWriter, r *http.Request) {
 	if !h.available(w) {
 		return
 	}
-	if !h.requireAdmin(w, r) {
+	caller, ok := h.caller(w, r)
+	if !ok {
 		return
 	}
 
 	switch r.Method {
 	case http.MethodGet:
-		table, err := h.usage.Prices(r.Context())
+		table, err := h.service.Prices(r.Context(), caller)
 		if err != nil {
 			sendUsageError(w, err)
 			return
@@ -186,12 +175,12 @@ func (h *UsageHandler) HandlePrices(w http.ResponseWriter, r *http.Request) {
 		httptransport.SendJSON(w, http.StatusOK, table)
 
 	case http.MethodPut:
-		var table serviceusage.PriceTable
-		if err := json.NewDecoder(io.LimitReader(r.Body, usageRequestLimit)).Decode(&table); err != nil {
+		var table service.PriceTable
+		if err := json.NewDecoder(io.LimitReader(r.Body, usage.MaxRequestBytes)).Decode(&table); err != nil {
 			httptransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return
 		}
-		saved, err := h.usage.SetPrices(r.Context(), table)
+		saved, err := h.service.SetPrices(r.Context(), caller, table)
 		if err != nil {
 			sendUsageError(w, err)
 			return
@@ -203,7 +192,8 @@ func (h *UsageHandler) HandlePrices(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *UsageHandler) HandleRebuild(w http.ResponseWriter, r *http.Request) {
+// HandleRebuild answers POST by rebuilding the ledger from the chat history.
+func (h *Handler) HandleRebuild(w http.ResponseWriter, r *http.Request) {
 	if !h.available(w) {
 		return
 	}
@@ -211,10 +201,11 @@ func (h *UsageHandler) HandleRebuild(w http.ResponseWriter, r *http.Request) {
 		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	if !h.requireAdmin(w, r) {
+	caller, ok := h.caller(w, r)
+	if !ok {
 		return
 	}
-	result, err := h.usage.Rebuild(r.Context())
+	result, err := h.service.Rebuild(r.Context(), caller)
 	if err != nil {
 		sendUsageError(w, err)
 		return
@@ -222,32 +213,28 @@ func (h *UsageHandler) HandleRebuild(w http.ResponseWriter, r *http.Request) {
 	httptransport.SendJSON(w, http.StatusOK, result)
 }
 
-func (h *UsageHandler) available(w http.ResponseWriter) bool {
-	if h == nil || h.usage == nil {
+// available answers 503 when there is no handler. A nil service answers
+// ErrUnavailable from each call, which sendUsageError turns into 503.
+func (h *Handler) available(w http.ResponseWriter) bool {
+	if h == nil {
 		httptransport.SendErr(w, http.StatusServiceUnavailable, "usage ledger unavailable")
 		return false
 	}
 	return true
 }
 
-func (h *UsageHandler) requireAdmin(w http.ResponseWriter, r *http.Request) bool {
-	_, isAdmin, err := h.caller(r)
+// caller works out who sent the request, or answers 401 and reports false
+// when the session cannot be resolved.
+func (h *Handler) caller(w http.ResponseWriter, r *http.Request) (service.Caller, bool) {
+	if h.principals == nil {
+		return service.Caller{IsAdmin: true}, true
+	}
+	email, isAdmin, err := h.principals.EmailAndAdmin(r.Context(), r)
 	if err != nil {
 		httptransport.SendErr(w, http.StatusUnauthorized, "authentication required")
-		return false
+		return service.Caller{}, false
 	}
-	if !isAdmin {
-		httptransport.SendErr(w, http.StatusForbidden, "administrator access required")
-		return false
-	}
-	return true
-}
-
-func (h *UsageHandler) caller(r *http.Request) (string, bool, error) {
-	if h.auth == nil {
-		return "", true, nil
-	}
-	return httptransport.NewPrincipalResolver(h.auth).EmailAndAdmin(r.Context(), r)
+	return service.Caller{Email: email, IsAdmin: isAdmin}, true
 }
 
 // usageWindow reads the from/to query parameters as Unix milliseconds. Both
@@ -264,6 +251,7 @@ func usageWindow(query url.Values) (int64, int64, error) {
 	return from, to, nil
 }
 
+// usageTimestamp reads one optional Unix-millisecond query parameter.
 func usageTimestamp(query url.Values, key string) (int64, error) {
 	raw := strings.TrimSpace(query.Get(key))
 	if raw == "" {
@@ -276,13 +264,16 @@ func usageTimestamp(query url.Values, key string) (int64, error) {
 	return parsed, nil
 }
 
+// sendUsageError answers a failed service call: 403 for a project the caller
+// cannot read or an administrator-only change, 400 for a bad window or price
+// table, 503 when the ledger is unavailable, and 500 for anything else.
 func sendUsageError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, serviceusage.ErrForbidden):
+	case errors.Is(err, usage.ErrForbidden), errors.Is(err, usage.ErrAdminRequired):
 		httptransport.SendErr(w, http.StatusForbidden, err.Error())
-	case errors.Is(err, serviceusage.ErrInvalidTime), errors.Is(err, serviceusage.ErrInvalidPrice):
+	case errors.Is(err, usage.ErrInvalidTime), errors.Is(err, usage.ErrInvalidPrice):
 		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, serviceusage.ErrUnavailable):
+	case errors.Is(err, usage.ErrUnavailable):
 		httptransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
 	default:
 		httptransport.SendErr(w, http.StatusInternalServerError, err.Error())

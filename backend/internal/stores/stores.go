@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
@@ -16,7 +18,6 @@ import (
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
-	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileapplications"
@@ -32,7 +33,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepush"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusage"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusers"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 
@@ -152,7 +152,7 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init session registry store: %w", err)
 	}
 
-	usage, err := fileusage.New(dataDir)
+	usage, err := usagestorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init usage store: %w", err)
 	}

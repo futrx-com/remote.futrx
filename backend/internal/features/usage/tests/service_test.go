@@ -1,157 +1,22 @@
-package usage
+package tests
 
 import (
 	"context"
 	"encoding/json"
 	"math"
-	"sort"
 	"testing"
-	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
-// fakeRepository is an in-memory ledger. Aggregation math is independent of
-// the file layout, which fileusage tests separately.
-type fakeRepository struct {
-	records []Record
-	prices  PriceTable
-	written [][]Record
-}
-
-func newFakeRepository(records ...Record) *fakeRepository {
-	table, err := DefaultPriceTable().Normalize()
-	if err != nil {
-		panic(err)
-	}
-	return &fakeRepository{records: records, prices: table}
-}
-
-func (r *fakeRepository) Append(_ context.Context, record Record) error {
-	r.records = append(r.records, record)
-	return nil
-}
-
-func (r *fakeRepository) Scan(_ context.Context, from, to int64, visit func(Record) bool) error {
-	ordered := append([]Record(nil), r.records...)
-	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].At < ordered[j].At })
-	for _, record := range ordered {
-		if from > 0 && record.At < from {
-			continue
-		}
-		if to > 0 && record.At > to {
-			continue
-		}
-		if !visit(record) {
-			return nil
-		}
-	}
-	return nil
-}
-
-func (r *fakeRepository) ReplaceAll(_ context.Context, records []Record) ([]string, error) {
-	r.written = append(r.written, append([]Record(nil), records...))
-	r.records = append([]Record(nil), records...)
-	months := map[string]struct{}{}
-	for _, record := range records {
-		months[MonthKey(record.At)] = struct{}{}
-	}
-	out := make([]string, 0, len(months))
-	for month := range months {
-		out = append(out, month)
-	}
-	sort.Strings(out)
-	return out, nil
-}
-
-func (r *fakeRepository) Prices(context.Context) (PriceTable, error) { return r.prices, nil }
-
-func (r *fakeRepository) SetPrices(_ context.Context, table PriceTable) (PriceTable, error) {
-	r.prices = table
-	return table, nil
-}
-
-type fakeProjects struct {
-	metas   []serviceproject.Meta
-	visible map[string][]string
-}
-
-func (p fakeProjects) Get(_ context.Context, id serviceproject.ID) (serviceproject.Meta, error) {
-	for _, meta := range p.metas {
-		if meta.ID == id {
-			return meta, nil
-		}
-	}
-	return serviceproject.Meta{}, serviceproject.ErrNotFound
-}
-
-func (p fakeProjects) ListVisible(
-	_ context.Context,
-	email string,
-	isAdmin bool,
-) ([]serviceproject.Meta, error) {
-	if isAdmin {
-		return p.metas, nil
-	}
-	allowed := p.visible[email]
-	out := make([]serviceproject.Meta, 0, len(allowed))
-	for _, meta := range p.metas {
-		for _, id := range allowed {
-			if string(meta.ID) == id {
-				out = append(out, meta)
-			}
-		}
-	}
-	return out, nil
-}
-
-type fakeChats struct {
-	metas  []servicechat.Meta
-	events map[servicechat.ID][]servicechat.Event
-}
-
-func (c fakeChats) List(context.Context) ([]servicechat.Meta, error) { return c.metas, nil }
-
-func (c fakeChats) ReadEvents(
-	_ context.Context,
-	id servicechat.ID,
-) ([]servicechat.Event, error) {
-	return c.events[id], nil
-}
-
-func ms(day int, hour int) int64 {
-	return time.Date(2026, time.August, day, hour, 0, 0, 0, time.UTC).UnixMilli()
-}
-
-func cost(value float64) *float64 { return &value }
-
-func testProjects() fakeProjects {
-	return fakeProjects{
-		metas: []serviceproject.Meta{
-			{ID: "aaaa1111", Name: "Alpha", Slug: "alpha"},
-			{ID: "bbbb2222", Name: "Beta", Slug: "beta"},
-		},
-		visible: map[string][]string{"member@example.com": {"aaaa1111"}},
-	}
-}
-
-func testLedger() *fakeRepository {
-	return newFakeRepository(
-		Record{At: ms(1, 9), ProjectID: "aaaa1111", ProjectSlug: "alpha", ChatID: "c1", UserEmail: "member@example.com", Provider: "claude", Model: "claude-sonnet-4-5", InputTokens: 100, OutputTokens: 200, CostUSD: cost(0.5)},
-		Record{At: ms(2, 9), ProjectID: "aaaa1111", ProjectSlug: "alpha", ChatID: "c1", UserEmail: "admin@example.com", Provider: "codex", Model: "gpt-5-codex", InputTokens: 10, OutputTokens: 20, CacheReadTokens: 5, CostUSD: cost(0.25), Estimated: true},
-		Record{At: ms(3, 9), ProjectID: "bbbb2222", ProjectSlug: "beta", ChatID: "c2", UserEmail: "admin@example.com", Provider: "claude", Model: "claude-opus-4-5", InputTokens: 1, OutputTokens: 2, CostUSD: cost(1.25)},
-		Record{At: ms(3, 10), ChatID: "c3", UserEmail: "member@example.com", Provider: "kimi", Model: "kimi-k2"},
-	)
-}
-
 func TestSummaryAggregatesTotalsAndGroups(t *testing.T) {
-	service := New(testLedger(), testProjects(), nil)
-	summary, err := service.Summary(
+	svc := service.New(testLedger(), testProjects(), nil)
+	summary, err := svc.Summary(
 		context.Background(),
-		Query{From: ms(1, 0), To: ms(4, 0), GroupBy: GroupByProject},
-		"admin@example.com",
-		true,
+		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		service.Query{From: ms(1, 0), To: ms(4, 0), GroupBy: usage.GroupByProject},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -192,28 +57,27 @@ func TestSummaryAggregatesTotalsAndGroups(t *testing.T) {
 }
 
 func TestSummaryGroupByDimensions(t *testing.T) {
-	service := New(testLedger(), testProjects(), nil)
+	svc := service.New(testLedger(), testProjects(), nil)
 	tests := []struct {
-		groupBy GroupBy
+		groupBy service.GroupBy
 		want    map[string]int64
 	}{
-		{groupBy: GroupByProvider, want: map[string]int64{"claude": 2, "codex": 1, "kimi": 1}},
+		{groupBy: usage.GroupByProvider, want: map[string]int64{"claude": 2, "codex": 1, "kimi": 1}},
 		{
-			groupBy: GroupByModel,
+			groupBy: usage.GroupByModel,
 			want:    map[string]int64{"claude-sonnet-4-5": 1, "gpt-5-codex": 1, "claude-opus-4-5": 1, "kimi-k2": 1},
 		},
-		{groupBy: GroupByUser, want: map[string]int64{"member@example.com": 2, "admin@example.com": 2}},
-		{groupBy: GroupByDay, want: map[string]int64{"2026-08-01": 1, "2026-08-02": 1, "2026-08-03": 2}},
-		{groupBy: GroupByChat, want: map[string]int64{"c1": 2, "c2": 1, "c3": 1}},
+		{groupBy: usage.GroupByUser, want: map[string]int64{"member@example.com": 2, "admin@example.com": 2}},
+		{groupBy: usage.GroupByDay, want: map[string]int64{"2026-08-01": 1, "2026-08-02": 1, "2026-08-03": 2}},
+		{groupBy: usage.GroupByChat, want: map[string]int64{"c1": 2, "c2": 1, "c3": 1}},
 	}
 
 	for _, test := range tests {
 		t.Run(string(test.groupBy), func(t *testing.T) {
-			summary, err := service.Summary(
+			summary, err := svc.Summary(
 				context.Background(),
-				Query{From: ms(1, 0), To: ms(4, 0), GroupBy: test.groupBy},
-				"admin@example.com",
-				true,
+				service.Caller{Email: "admin@example.com", IsAdmin: true},
+				service.Query{From: ms(1, 0), To: ms(4, 0), GroupBy: test.groupBy},
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -235,12 +99,11 @@ func TestSummaryGroupByDimensions(t *testing.T) {
 }
 
 func TestSummaryDailySeriesFillsEmptyDays(t *testing.T) {
-	service := New(testLedger(), testProjects(), nil)
-	summary, err := service.Summary(
+	svc := service.New(testLedger(), testProjects(), nil)
+	summary, err := svc.Summary(
 		context.Background(),
-		Query{From: ms(1, 0), To: ms(5, 0)},
-		"admin@example.com",
-		true,
+		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		service.Query{From: ms(1, 0), To: ms(5, 0)},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -263,12 +126,11 @@ func TestSummaryDailySeriesFillsEmptyDays(t *testing.T) {
 }
 
 func TestSummaryFiltersByMembership(t *testing.T) {
-	service := New(testLedger(), testProjects(), nil)
-	summary, err := service.Summary(
+	svc := service.New(testLedger(), testProjects(), nil)
+	summary, err := svc.Summary(
 		context.Background(),
-		Query{From: ms(1, 0), To: ms(4, 0), GroupBy: GroupByProject},
-		"member@example.com",
-		false,
+		service.Caller{Email: "member@example.com", IsAdmin: false},
+		service.Query{From: ms(1, 0), To: ms(4, 0), GroupBy: usage.GroupByProject},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -289,37 +151,34 @@ func TestSummaryFiltersByMembership(t *testing.T) {
 }
 
 func TestSummaryRejectsForeignProjectFilter(t *testing.T) {
-	service := New(testLedger(), testProjects(), nil)
-	_, err := service.Summary(
+	svc := service.New(testLedger(), testProjects(), nil)
+	_, err := svc.Summary(
 		context.Background(),
-		Query{From: ms(1, 0), To: ms(4, 0), ProjectID: "bbbb2222"},
-		"member@example.com",
-		false,
+		service.Caller{Email: "member@example.com", IsAdmin: false},
+		service.Query{From: ms(1, 0), To: ms(4, 0), ProjectID: "bbbb2222"},
 	)
-	if err != ErrForbidden {
-		t.Fatalf("err = %v, want ErrForbidden", err)
+	if err != usage.ErrForbidden {
+		t.Fatalf("err = %v, want usage.ErrForbidden", err)
 	}
 }
 
 func TestSummaryRejectsInvertedWindow(t *testing.T) {
-	service := New(testLedger(), testProjects(), nil)
-	if _, err := service.Summary(
+	svc := service.New(testLedger(), testProjects(), nil)
+	if _, err := svc.Summary(
 		context.Background(),
-		Query{From: ms(4, 0), To: ms(1, 0)},
-		"admin@example.com",
-		true,
-	); err != ErrInvalidTime {
-		t.Fatalf("err = %v, want ErrInvalidTime", err)
+		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		service.Query{From: ms(4, 0), To: ms(1, 0)},
+	); err != usage.ErrInvalidTime {
+		t.Fatalf("err = %v, want usage.ErrInvalidTime", err)
 	}
 }
 
 func TestRecordsPageNewestFirst(t *testing.T) {
-	service := New(testLedger(), testProjects(), nil)
-	first, err := service.Records(
+	svc := service.New(testLedger(), testProjects(), nil)
+	first, err := svc.Records(
 		context.Background(),
-		RecordQuery{From: ms(1, 0), To: ms(4, 0), Limit: 2},
-		"admin@example.com",
-		true,
+		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		service.RecordQuery{From: ms(1, 0), To: ms(4, 0), Limit: 2},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -331,11 +190,10 @@ func TestRecordsPageNewestFirst(t *testing.T) {
 		t.Fatalf("expected newest first, got %d then %d", first.Records[0].At, first.Records[1].At)
 	}
 
-	second, err := service.Records(
+	second, err := svc.Records(
 		context.Background(),
-		RecordQuery{From: ms(1, 0), To: ms(4, 0), Limit: 2, Cursor: first.NextCursor},
-		"admin@example.com",
-		true,
+		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		service.RecordQuery{From: ms(1, 0), To: ms(4, 0), Limit: 2, Cursor: first.NextCursor},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -346,12 +204,11 @@ func TestRecordsPageNewestFirst(t *testing.T) {
 }
 
 func TestRecordsFilterByChat(t *testing.T) {
-	service := New(testLedger(), testProjects(), nil)
-	page, err := service.Records(
+	svc := service.New(testLedger(), testProjects(), nil)
+	page, err := svc.Records(
 		context.Background(),
-		RecordQuery{From: ms(1, 0), To: ms(4, 0), ChatID: "c1"},
-		"admin@example.com",
-		true,
+		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		service.RecordQuery{From: ms(1, 0), To: ms(4, 0), ChatID: "c1"},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -368,8 +225,8 @@ func TestRecordsFilterByChat(t *testing.T) {
 
 func TestRecordRunUsesProviderCostWhenReported(t *testing.T) {
 	repo := newFakeRepository()
-	service := New(repo, testProjects(), nil)
-	service.RecordRun(context.Background(), RunEvent{
+	svc := service.New(repo, testProjects(), nil)
+	svc.RecordRun(context.Background(), service.RunEvent{
 		At:        ms(9, 12),
 		ChatID:    "c9",
 		ProjectID: "aaaa1111",
@@ -427,8 +284,8 @@ func TestRecordRunEstimatesAndMarksUnknownCost(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			repo := newFakeRepository()
-			service := New(repo, testProjects(), nil)
-			service.RecordRun(context.Background(), RunEvent{
+			svc := service.New(repo, testProjects(), nil)
+			svc.RecordRun(context.Background(), service.RunEvent{
 				At:       ms(9, 12),
 				ChatID:   "c9",
 				Provider: "codex",
@@ -456,7 +313,7 @@ func TestRecordRunEstimatesAndMarksUnknownCost(t *testing.T) {
 
 func TestRecordRunSkipsRunsWithoutAChat(t *testing.T) {
 	repo := newFakeRepository()
-	New(repo, testProjects(), nil).RecordRun(context.Background(), RunEvent{Provider: "claude"})
+	service.New(repo, testProjects(), nil).RecordRun(context.Background(), service.RunEvent{Provider: "claude"})
 	if len(repo.records) != 0 {
 		t.Fatalf("records = %d, want 0", len(repo.records))
 	}
@@ -485,13 +342,13 @@ func TestRebuildIsIdempotentAndPreservesAttribution(t *testing.T) {
 	}
 	// A live record already exists for the first completion; its user, run id
 	// and scheduled flag must survive the rebuild.
-	repo := newFakeRepository(Record{
+	repo := newFakeRepository(service.Record{
 		At: ms(1, 10), ChatID: "aaaa", ProjectID: "aaaa1111", RunID: "live-run",
 		UserEmail: "member@example.com", Provider: "claude", Scheduled: true,
 	})
-	service := New(repo, testProjects(), chats)
+	svc := service.New(repo, testProjects(), chats)
 
-	result, err := service.Rebuild(context.Background())
+	result, err := svc.Rebuild(context.Background(), admin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -530,7 +387,7 @@ func TestRebuildIsIdempotentAndPreservesAttribution(t *testing.T) {
 		t.Fatalf("rebuilt run id = %q, want chat-seq derived", first[1].RunID)
 	}
 
-	if _, err := service.Rebuild(context.Background()); err != nil {
+	if _, err := svc.Rebuild(context.Background(), admin); err != nil {
 		t.Fatal(err)
 	}
 	second := repo.written[1]
@@ -545,7 +402,7 @@ func TestRebuildIsIdempotentAndPreservesAttribution(t *testing.T) {
 }
 
 func TestRecordFromChatEventNormalizesOnlyLegacyCodexInput(t *testing.T) {
-	prices, err := PriceTable{Models: []ModelPrice{{
+	prices, err := service.PriceTable{Models: []service.ModelPrice{{
 		Match: "test-model", InputPerMTok: 3, OutputPerMTok: 15,
 		CacheReadPerMTok: 0.3, CacheWritePerMTok: 3.75,
 	}}}.Normalize()
@@ -568,10 +425,10 @@ func TestRecordFromChatEventNormalizesOnlyLegacyCodexInput(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			record, ok := recordFromChatEvent(chat, servicechat.Event{
+			record, ok := rebuildOne(t, prices, chat, servicechat.Event{
 				Seq: 1, T: ms(1, 9), Type: "complete", Provider: servicechat.ProviderCodex,
 				Usage: json.RawMessage(test.usage),
-			}, nil, prices)
+			})
 			if !ok {
 				t.Fatal("completion was not rebuilt")
 			}
@@ -602,11 +459,11 @@ func TestRebuildPrefersLiveProviderAndModelForLegacyCompletion(t *testing.T) {
 			}},
 		},
 	}
-	repo := newFakeRepository(Record{
+	repo := newFakeRepository(service.Record{
 		At: at, ChatID: "switched", Provider: "codex", Model: "gpt-5-codex",
 	})
-	service := New(repo, testProjects(), chats)
-	if _, err := service.Rebuild(context.Background()); err != nil {
+	svc := service.New(repo, testProjects(), chats)
+	if _, err := svc.Rebuild(context.Background(), admin); err != nil {
 		t.Fatal(err)
 	}
 	record := repo.written[0][0]
@@ -616,24 +473,11 @@ func TestRebuildPrefersLiveProviderAndModelForLegacyCompletion(t *testing.T) {
 	}
 }
 
-// recordsEqual compares two records including the pointer-valued cost.
-func recordsEqual(left, right Record) bool {
-	leftCost, rightCost := left.CostUSD, right.CostUSD
-	if (leftCost == nil) != (rightCost == nil) {
-		return false
-	}
-	if leftCost != nil && *leftCost != *rightCost {
-		return false
-	}
-	left.CostUSD, right.CostUSD = nil, nil
-	return left == right
-}
-
 func TestSetPricesNormalizesAndStamps(t *testing.T) {
 	repo := newFakeRepository()
-	service := New(repo, testProjects(), nil)
-	saved, err := service.SetPrices(context.Background(), PriceTable{
-		Models: []ModelPrice{{Match: "MY-MODEL", InputPerMTok: 1, OutputPerMTok: 2}},
+	svc := service.New(repo, testProjects(), nil)
+	saved, err := svc.SetPrices(context.Background(), admin, service.PriceTable{
+		Models: []service.ModelPrice{{Match: "MY-MODEL", InputPerMTok: 1, OutputPerMTok: 2}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -641,15 +485,15 @@ func TestSetPricesNormalizesAndStamps(t *testing.T) {
 	if saved.Models[0].Match != "my-model" || saved.UpdatedAt == 0 {
 		t.Fatalf("unexpected saved table: %+v", saved)
 	}
-	if _, err := service.SetPrices(context.Background(), PriceTable{}); err != ErrInvalidPrice {
-		t.Fatalf("err = %v, want ErrInvalidPrice", err)
+	if _, err := svc.SetPrices(context.Background(), admin, service.PriceTable{}); err != usage.ErrInvalidPrice {
+		t.Fatalf("err = %v, want usage.ErrInvalidPrice", err)
 	}
 }
 
 func TestRebuiltRecordUsesPersistedRunAttribution(t *testing.T) {
-	record, ok := recordFromChatEvent(servicechat.Meta{ID: "chat", Provider: servicechat.ProviderClaude}, servicechat.Event{
+	record, ok := rebuildOne(t, service.PriceTable{}, servicechat.Meta{ID: "chat", Provider: servicechat.ProviderClaude}, servicechat.Event{
 		T: 1234, Seq: 8, Type: "complete", TurnID: "durable-run", UserEmail: "removed-user@example.com", ScheduledTaskID: "task",
-	}, nil, PriceTable{})
+	})
 	if !ok || record.UserEmail != "removed-user@example.com" || record.RunID != "durable-run" || !record.Scheduled {
 		t.Fatalf("lost event attribution: %#v", record)
 	}
@@ -665,10 +509,10 @@ func TestApplicationUsageMatchesLiveAndRebuiltRecords(t *testing.T) {
 				ApplicationID: applicationID, ApplicationRequestID: "request-1", Provider: servicechat.ProviderClaude, Usage: usage,
 			}
 			repo := newFakeRepository()
-			service := New(repo, testProjects(), fakeChats{
+			svc := service.New(repo, testProjects(), fakeChats{
 				metas: []servicechat.Meta{meta}, events: map[servicechat.ID][]servicechat.Event{"chat": {completion}},
 			})
-			service.RecordRun(context.Background(), RunEvent{
+			svc.RecordRun(context.Background(), service.RunEvent{
 				At: completion.T, ChatID: string(meta.ID), ProjectID: string(meta.ProjectID), RunID: completion.TurnID,
 				UserEmail: completion.UserEmail, ApplicationID: applicationID, ApplicationRequestID: "request-1",
 				Provider: string(meta.Provider), Usage: usage,
@@ -680,7 +524,7 @@ func TestApplicationUsageMatchesLiveAndRebuiltRecords(t *testing.T) {
 			if live.ApplicationID != applicationID || live.ApplicationRequestID != "request-1" || live.Scheduled {
 				t.Fatalf("lost application origin: %+v", live)
 			}
-			if _, err := service.Rebuild(context.Background()); err != nil {
+			if _, err := svc.Rebuild(context.Background(), admin); err != nil {
 				t.Fatal(err)
 			}
 			if len(repo.records) != 1 || !recordsEqual(live, repo.records[0]) {
@@ -708,17 +552,17 @@ func TestRebuildRepairsApplicationScheduledFlagAndPreservesLegacy(t *testing.T) 
 			if completion.ApplicationID != "" {
 				completion.ApplicationRequestID = "request-1"
 			}
-			prior := Record{At: completion.T, ChatID: "chat", RunID: completion.TurnID, Scheduled: true, ApplicationID: tc.priorApplication}
+			prior := service.Record{At: completion.T, ChatID: "chat", RunID: completion.TurnID, Scheduled: true, ApplicationID: tc.priorApplication}
 			if prior.ApplicationID != "" {
 				prior.ApplicationRequestID = "request-1"
 			}
 			repo := newFakeRepository(prior)
-			service := New(repo, nil, fakeChats{
+			svc := service.New(repo, nil, fakeChats{
 				metas:  []servicechat.Meta{{ID: "chat", Provider: servicechat.ProviderClaude}},
 				events: map[servicechat.ID][]servicechat.Event{"chat": {completion}},
 			})
 			for n := 0; n < 2; n++ {
-				if _, err := service.Rebuild(context.Background()); err != nil {
+				if _, err := svc.Rebuild(context.Background(), admin); err != nil {
 					t.Fatal(err)
 				}
 				if len(repo.records) != 1 {
@@ -730,5 +574,66 @@ func TestRebuildRepairsApplicationScheduledFlagAndPreservesLegacy(t *testing.T) 
 				}
 			}
 		})
+	}
+}
+
+// rebuildOne rebuilds an empty ledger from one chat with one event, priced
+// by prices, and returns the record it produced, if any.
+func rebuildOne(t *testing.T, prices service.PriceTable, chat servicechat.Meta, event servicechat.Event) (service.Record, bool) {
+	t.Helper()
+	repo := newFakeRepository()
+	repo.prices = prices
+	svc := service.New(repo, nil, fakeChats{
+		metas:  []servicechat.Meta{chat},
+		events: map[servicechat.ID][]servicechat.Event{chat.ID: {event}},
+	})
+	if _, err := svc.Rebuild(context.Background(), admin); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.written) != 1 || len(repo.written[0]) == 0 {
+		return service.Record{}, false
+	}
+	return repo.written[0][0], true
+}
+
+// admin is an administrator caller.
+var admin = service.Caller{Email: "admin@example.com", IsAdmin: true}
+
+func TestAdministratorOnlyOperationsRefuseMembers(t *testing.T) {
+	repo := newFakeRepository()
+	svc := service.New(repo, testProjects(), fakeChats{})
+	member := service.Caller{Email: "member@example.com"}
+	ctx := context.Background()
+
+	if _, err := svc.Prices(ctx, member); err != usage.ErrAdminRequired {
+		t.Fatalf("Prices err = %v, want ErrAdminRequired", err)
+	}
+	if _, err := svc.SetPrices(ctx, member, service.PriceTable{
+		Models: []service.ModelPrice{{Match: "x", InputPerMTok: 1}},
+	}); err != usage.ErrAdminRequired {
+		t.Fatalf("SetPrices err = %v, want ErrAdminRequired", err)
+	}
+	if _, err := svc.Rebuild(ctx, member); err != usage.ErrAdminRequired {
+		t.Fatalf("Rebuild err = %v, want ErrAdminRequired", err)
+	}
+	if len(repo.written) != 0 || repo.prices.Models[0].Match == "x" {
+		t.Fatal("a refused operation changed the ledger")
+	}
+}
+
+func TestSummaryFallsBackToProjectGrouping(t *testing.T) {
+	svc := service.New(testLedger(), testProjects(), nil)
+	for _, groupBy := range []service.GroupBy{"", "nonsense", " MODEL "} {
+		summary, err := svc.Summary(context.Background(), admin, service.Query{From: ms(1, 0), To: ms(4, 0), GroupBy: groupBy})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := service.GroupBy(usage.GroupByProject)
+		if groupBy == " MODEL " {
+			want = usage.GroupByModel
+		}
+		if summary.GroupBy != want {
+			t.Fatalf("groupBy %q = %q, want %q", groupBy, summary.GroupBy, want)
+		}
 	}
 }

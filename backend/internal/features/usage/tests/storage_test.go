@@ -1,4 +1,4 @@
-package fileusage
+package tests
 
 import (
 	"context"
@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 )
 
 func at(year int, month time.Month, day int) int64 {
@@ -17,20 +18,20 @@ func at(year int, month time.Month, day int) int64 {
 
 // newStore returns a store plus the data directory it was opened on and the
 // usage directory inside it.
-func newStore(t *testing.T) (*Store, string, string) {
+func newStore(t *testing.T) (*storage.Store, string, string) {
 	t.Helper()
 	dataDir := t.TempDir()
-	store, err := New(dataDir)
+	store, err := storage.New(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return store, dataDir, filepath.Join(dataDir, "usage")
 }
 
-func collect(t *testing.T, store *Store, from, to int64) []serviceusage.Record {
+func collect(t *testing.T, store *storage.Store, from, to int64) []service.Record {
 	t.Helper()
-	var out []serviceusage.Record
-	if err := store.Scan(context.Background(), from, to, func(record serviceusage.Record) bool {
+	var out []service.Record
+	if err := store.Scan(context.Background(), from, to, func(record service.Record) bool {
 		out = append(out, record)
 		return true
 	}); err != nil {
@@ -42,7 +43,7 @@ func collect(t *testing.T, store *Store, from, to int64) []serviceusage.Record {
 func TestAppendRotatesFilesByMonth(t *testing.T) {
 	store, _, dir := newStore(t)
 	ctx := context.Background()
-	records := []serviceusage.Record{
+	records := []service.Record{
 		{At: at(2026, time.July, 30), ChatID: "c1", Provider: "claude", InputTokens: 1},
 		{At: at(2026, time.July, 31), ChatID: "c2", Provider: "claude", InputTokens: 2},
 		{At: at(2026, time.August, 1), ChatID: "c3", Provider: "codex", InputTokens: 4},
@@ -78,7 +79,7 @@ func TestAppendRotatesFilesByMonth(t *testing.T) {
 func TestScanHonoursTheTimeWindow(t *testing.T) {
 	store, _, _ := newStore(t)
 	ctx := context.Background()
-	for _, record := range []serviceusage.Record{
+	for _, record := range []service.Record{
 		{At: at(2026, time.July, 15), ChatID: "july"},
 		{At: at(2026, time.August, 15), ChatID: "august"},
 		{At: at(2026, time.September, 15), ChatID: "september"},
@@ -129,7 +130,7 @@ func TestScanHonoursTheTimeWindow(t *testing.T) {
 func TestScanSkipsCorruptLines(t *testing.T) {
 	store, _, dir := newStore(t)
 	ctx := context.Background()
-	if err := store.Append(ctx, serviceusage.Record{At: at(2026, time.August, 1), ChatID: "good"}); err != nil {
+	if err := store.Append(ctx, service.Record{At: at(2026, time.August, 1), ChatID: "good"}); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "usage-2026-08.jsonl")
@@ -141,7 +142,7 @@ func TestScanSkipsCorruptLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	file.Close()
-	if err := store.Append(ctx, serviceusage.Record{At: at(2026, time.August, 2), ChatID: "after"}); err != nil {
+	if err := store.Append(ctx, service.Record{At: at(2026, time.August, 2), ChatID: "after"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -154,7 +155,7 @@ func TestScanSkipsCorruptLines(t *testing.T) {
 func TestReplaceAllRewritesAndPrunesMonths(t *testing.T) {
 	store, _, dir := newStore(t)
 	ctx := context.Background()
-	for _, record := range []serviceusage.Record{
+	for _, record := range []service.Record{
 		{At: at(2026, time.July, 1), ChatID: "old"},
 		{At: at(2026, time.August, 1), ChatID: "keep"},
 	} {
@@ -163,7 +164,7 @@ func TestReplaceAllRewritesAndPrunesMonths(t *testing.T) {
 		}
 	}
 
-	months, err := store.ReplaceAll(ctx, []serviceusage.Record{
+	months, err := store.ReplaceAll(ctx, []service.Record{
 		{At: at(2026, time.August, 1), ChatID: "keep"},
 		{At: at(2026, time.August, 2), ChatID: "new"},
 	})
@@ -204,9 +205,9 @@ func TestPricesSeedDefaultsOnFirstRead(t *testing.T) {
 func TestSetPricesReplacesTheTable(t *testing.T) {
 	store, dataDir, _ := newStore(t)
 	ctx := context.Background()
-	saved, err := store.SetPrices(ctx, serviceusage.PriceTable{
+	saved, err := store.SetPrices(ctx, service.PriceTable{
 		UpdatedAt: 1234,
-		Models:    []serviceusage.ModelPrice{{Match: "House-Model", InputPerMTok: 7, OutputPerMTok: 9}},
+		Models:    []service.ModelPrice{{Match: "House-Model", InputPerMTok: 7, OutputPerMTok: 9}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -215,7 +216,7 @@ func TestSetPricesReplacesTheTable(t *testing.T) {
 		t.Fatalf("unexpected saved table: %+v", saved)
 	}
 
-	reopened, err := New(dataDir)
+	reopened, err := storage.New(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +228,7 @@ func TestSetPricesReplacesTheTable(t *testing.T) {
 		t.Fatalf("table did not survive a reopen: %+v", reloaded)
 	}
 
-	if _, err := store.SetPrices(ctx, serviceusage.PriceTable{}); err == nil {
+	if _, err := store.SetPrices(ctx, service.PriceTable{}); err == nil {
 		t.Fatal("expected an empty table to be rejected")
 	}
 }

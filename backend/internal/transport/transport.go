@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
@@ -84,7 +85,13 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		agentApplications = deps.Services.Applications
 	}
 	agentApplicationsHandler := httphandlers.NewAgentApplicationsHandler(agentApplications)
-	usageHandler := httphandlers.NewUsageHandler(deps.Services.Usage, deps.Services.Auth)
+	// Without an auth service every caller is an administrator, as before the
+	// usage feature moved; a resolver around a nil service would refuse them.
+	var usagePrincipals usagetransport.Principals
+	if deps.Services.Auth != nil {
+		usagePrincipals = httptransport.NewPrincipalResolver(deps.Services.Auth)
+	}
+	usageHandler := usagetransport.New(deps.Services.Usage, usagePrincipals)
 	agentQuotaHandler := httphandlers.NewAgentQuotaHandler(deps.Services.HarnessQuota, deps.Services.Auth).WithAccountAccess(deps.Services.AccountAccess)
 	chatHandler := httphandlers.NewChatHandler(
 		deps.Services.Chats,

@@ -53,7 +53,7 @@ var rules = map[string]rule{
 	},
 	ruleWiring: {
 		"a feature's subfolder is imported outside the wiring",
-		"Only internal/app (and, until it exists, internal/service, internal/stores, and internal/transport) may import storage/, transport/, or integration/. Call the feature's service/ instead.",
+		"Only internal/app (and, until it exists, internal/service, internal/stores, and internal/transport) and the offline cmd/usage-rebuild command may import storage/, transport/, or integration/. Call the feature's service/ instead.",
 	},
 	ruleImportName: {
 		"a feature package imported under another name",
@@ -163,4 +163,7 @@ var legacyWiring = map[string]bool{
 	"internal/service":   true,
 	"internal/stores":    true,
 	"internal/transport": true,
+	// usage-rebuild is a separate offline command that builds the usage
+	// service on its own store, so it is its own composition root.
+	"cmd/usage-rebuild": true,
 }

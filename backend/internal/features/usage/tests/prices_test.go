@@ -1,12 +1,15 @@
-package usage
+package tests
 
 import (
 	"math"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 )
 
 func TestPriceTableLookupPrefersTheLongestMatch(t *testing.T) {
-	table, err := DefaultPriceTable().Normalize()
+	table, err := service.DefaultPriceTable().Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +46,7 @@ func TestPriceTableLookupPrefersTheLongestMatch(t *testing.T) {
 }
 
 func TestDefaultOpenAIPricesIncludeCacheWrites(t *testing.T) {
-	table, err := DefaultPriceTable().Normalize()
+	table, err := service.DefaultPriceTable().Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,9 +61,9 @@ func TestDefaultOpenAIPricesIncludeCacheWrites(t *testing.T) {
 }
 
 func TestPriceTableEstimate(t *testing.T) {
-	table, err := PriceTable{
+	table, err := service.PriceTable{
 		Currency: "usd",
-		Models: []ModelPrice{{
+		Models: []service.ModelPrice{{
 			Match:             "test-model",
 			InputPerMTok:      3,
 			OutputPerMTok:     15,
@@ -121,13 +124,13 @@ func TestPriceTableEstimate(t *testing.T) {
 func TestPriceTableNormalizeRejectsUnusableTables(t *testing.T) {
 	tests := []struct {
 		name  string
-		table PriceTable
+		table service.PriceTable
 	}{
-		{name: "no rows", table: PriceTable{}},
-		{name: "empty match", table: PriceTable{Models: []ModelPrice{{Match: "  "}}}},
+		{name: "no rows", table: service.PriceTable{}},
+		{name: "empty match", table: service.PriceTable{Models: []service.ModelPrice{{Match: "  "}}}},
 		{
 			name:  "negative rate",
-			table: PriceTable{Models: []ModelPrice{{Match: "x", InputPerMTok: -1}}},
+			table: service.PriceTable{Models: []service.ModelPrice{{Match: "x", InputPerMTok: -1}}},
 		},
 	}
 	for _, test := range tests {
@@ -140,8 +143,8 @@ func TestPriceTableNormalizeRejectsUnusableTables(t *testing.T) {
 }
 
 func TestPriceTableNormalizeCleansRows(t *testing.T) {
-	table, err := PriceTable{
-		Models: []ModelPrice{
+	table, err := service.PriceTable{
+		Models: []service.ModelPrice{
 			{Match: " GPT-5 ", InputPerMTok: 1},
 			{Match: "gpt-5", InputPerMTok: 99},
 			{Match: "gpt-5-codex", InputPerMTok: 2},
@@ -150,7 +153,7 @@ func TestPriceTableNormalizeCleansRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if table.Currency != "USD" || table.Version != PriceTableVersion {
+	if table.Currency != "USD" || table.Version != usage.PriceTableVersion {
 		t.Fatalf("unexpected header: %+v", table)
 	}
 	if len(table.Models) != 2 {

@@ -1,0 +1,237 @@
+package tests
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
+	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+)
+
+// newTestHandler serves repo with no auth configured, which the handler
+// treats as an administrator so tests can exercise every route.
+func newTestHandler(repo *fakeRepository) *transport.Handler {
+	return transport.New(service.New(repo, testProjects(), fakeChats{}), nil)
+}
+
+// serveUsage sends one request through the handler's routes.
+func serveUsage(handler *transport.Handler, method, target, body string) *httptest.ResponseRecorder {
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+	recorder := httptest.NewRecorder()
+	mux.ServeHTTP(recorder, httptest.NewRequest(method, target, strings.NewReader(body)))
+	return recorder
+}
+
+// decodeBody decodes a JSON response into value.
+func decodeBody(t *testing.T, recorder *httptest.ResponseRecorder, value any) {
+	t.Helper()
+	if err := json.Unmarshal(recorder.Body.Bytes(), value); err != nil {
+		t.Fatalf("decode %s: %v", recorder.Body, err)
+	}
+}
+
+func TestUsageSummaryParsesQuery(t *testing.T) {
+	repo := newFakeRepository(
+		service.Record{At: 1500, ProjectID: "abcd1234", ChatID: "in", Provider: "claude"},
+		service.Record{At: 1500, ProjectID: "other", ChatID: "other-project", Provider: "claude"},
+		service.Record{At: 2500, ProjectID: "abcd1234", ChatID: "late", Provider: "claude"},
+	)
+	recorder := serveUsage(newTestHandler(repo), http.MethodGet,
+		"/api/usage/summary?from=1000&to=2000&groupBy=provider&projectId=abcd1234", "")
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", recorder.Code, recorder.Body)
+	}
+	var summary service.Summary
+	decodeBody(t, recorder, &summary)
+	if summary.From != 1000 || summary.To != 2000 {
+		t.Fatalf("window = %d..%d", summary.From, summary.To)
+	}
+	if summary.GroupBy != usage.GroupByProvider {
+		t.Fatalf("groupBy = %q", summary.GroupBy)
+	}
+	if summary.Totals.Runs != 1 {
+		t.Fatalf("runs = %d, want only the project's run inside the window", summary.Totals.Runs)
+	}
+}
+
+func TestUsageSummaryRejectsBadInput(t *testing.T) {
+	member := fakePrincipals{email: "member@example.com"}
+	tests := []struct {
+		name       string
+		url        string
+		method     string
+		principals transport.Principals
+		status     int
+	}{
+		{name: "non numeric from", url: "/api/usage/summary?from=yesterday", status: http.StatusBadRequest},
+		{name: "negative to", url: "/api/usage/summary?to=-5", status: http.StatusBadRequest},
+		{name: "method not allowed", url: "/api/usage/summary", method: http.MethodPost, status: http.StatusMethodNotAllowed},
+		{name: "forbidden project", url: "/api/usage/summary?projectId=bbbb2222", principals: member, status: http.StatusForbidden},
+		{name: "inverted window", url: "/api/usage/summary?from=9&to=1", status: http.StatusBadRequest},
+		{
+			name:       "unknown caller",
+			url:        "/api/usage/summary",
+			principals: fakePrincipals{err: errors.New("no session")},
+			status:     http.StatusUnauthorized,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			method := test.method
+			if method == "" {
+				method = http.MethodGet
+			}
+			handler := transport.New(service.New(testLedger(), testProjects(), nil), test.principals)
+			recorder := serveUsage(handler, method, test.url, "")
+			if recorder.Code != test.status {
+				t.Fatalf("status = %d, want %d: %s", recorder.Code, test.status, recorder.Body)
+			}
+		})
+	}
+}
+
+func TestUsageRecordsAlwaysReturnsAnArray(t *testing.T) {
+	recorder := serveUsage(newTestHandler(newFakeRepository()), http.MethodGet, "/api/usage/records?chatId=abcd&limit=25", "")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", recorder.Code, recorder.Body)
+	}
+	if !strings.Contains(recorder.Body.String(), `"records":[]`) {
+		t.Fatalf("records must serialize as [] not null: %s", recorder.Body)
+	}
+}
+
+func TestUsageRecordsParsesQuery(t *testing.T) {
+	repo := newFakeRepository(
+		service.Record{At: ms(1, 9), ChatID: "abcd"},
+		service.Record{At: ms(1, 10), ChatID: "abcd"},
+		service.Record{At: ms(1, 11), ChatID: "abcd"},
+		service.Record{At: ms(1, 12), ChatID: "other"},
+	)
+	recorder := serveUsage(newTestHandler(repo), http.MethodGet, "/api/usage/records?from=1&chatId=abcd&limit=2", "")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", recorder.Code, recorder.Body)
+	}
+	var page service.RecordPage
+	decodeBody(t, recorder, &page)
+	if len(page.Records) != 2 || page.NextCursor != "2" {
+		t.Fatalf("page = %+v, want two records and cursor 2", page)
+	}
+	for _, record := range page.Records {
+		if record.ChatID != "abcd" {
+			t.Fatalf("unexpected chat in page: %+v", record)
+		}
+	}
+
+	if recorder := serveUsage(newTestHandler(repo), http.MethodGet, "/api/usage/records?limit=-1", ""); recorder.Code != http.StatusBadRequest {
+		t.Fatalf("negative limit status = %d, want 400", recorder.Code)
+	}
+}
+
+func TestUsagePricesAndRebuild(t *testing.T) {
+	repo := newFakeRepository()
+	handler := transport.New(service.New(repo, testProjects(), fakeChats{
+		metas: []servicechat.Meta{{ID: "c1", Provider: servicechat.ProviderClaude}},
+		events: map[servicechat.ID][]servicechat.Event{"c1": {
+			{Seq: 1, T: ms(1, 9), Type: "complete", Usage: json.RawMessage(`{"input_tokens":1,"total_cost_usd":0.1}`)},
+		}},
+	}), nil)
+
+	recorder := serveUsage(handler, http.MethodPut, "/api/admin/usage/prices",
+		`{"currency":"USD","models":[{"match":"x","inputPerMTok":1,"outputPerMTok":2}]}`)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", recorder.Code, recorder.Body)
+	}
+	if len(repo.prices.Models) != 1 || repo.prices.Models[0].Match != "x" {
+		t.Fatalf("saved prices = %+v", repo.prices)
+	}
+
+	recorder = serveUsage(handler, http.MethodGet, "/api/admin/usage/prices", "")
+	var table service.PriceTable
+	decodeBody(t, recorder, &table)
+	if recorder.Code != http.StatusOK || len(table.Models) != 1 {
+		t.Fatalf("status = %d, table = %+v", recorder.Code, table)
+	}
+
+	if recorder := serveUsage(handler, http.MethodPut, "/api/admin/usage/prices", "not json"); recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", recorder.Code)
+	}
+	if recorder := serveUsage(handler, http.MethodDelete, "/api/admin/usage/prices", ""); recorder.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d, want 405", recorder.Code)
+	}
+
+	recorder = serveUsage(handler, http.MethodPost, "/api/admin/usage/rebuild", "")
+	var result service.RebuildResult
+	decodeBody(t, recorder, &result)
+	if recorder.Code != http.StatusOK || result.Records != 1 {
+		t.Fatalf("status = %d, result = %+v", recorder.Code, result)
+	}
+
+	if recorder := serveUsage(handler, http.MethodGet, "/api/admin/usage/rebuild", ""); recorder.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d, want 405", recorder.Code)
+	}
+}
+
+func TestUsageAdminRoutesRequireAnAdministrator(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		principals fakePrincipals
+		status     int
+		message    string
+	}{
+		{"member", fakePrincipals{email: "member@example.com"}, http.StatusForbidden, "administrator access required"},
+		{"unknown caller", fakePrincipals{err: errors.New("no session")}, http.StatusUnauthorized, "authentication required"},
+		{"administrator", fakePrincipals{email: "admin@example.com", isAdmin: true}, http.StatusOK, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			handler := transport.New(service.New(newFakeRepository(), testProjects(), fakeChats{}), test.principals)
+			for _, route := range []struct{ method, path string }{
+				{http.MethodGet, "/api/admin/usage/prices"},
+				{http.MethodPost, "/api/admin/usage/rebuild"},
+			} {
+				recorder := serveUsage(handler, route.method, route.path, "")
+				if recorder.Code != test.status || !strings.Contains(recorder.Body.String(), test.message) {
+					t.Fatalf("%s %s = %d %s, want %d %q", route.method, route.path, recorder.Code, recorder.Body, test.status, test.message)
+				}
+			}
+		})
+	}
+}
+
+func TestUsageMemberSeesOnlyTheirOwnRecords(t *testing.T) {
+	handler := transport.New(service.New(testLedger(), testProjects(), nil), fakePrincipals{email: "member@example.com"})
+	recorder := serveUsage(handler, http.MethodGet, "/api/usage/summary?from=1&to="+itoa(ms(4, 0)), "")
+	var summary service.Summary
+	decodeBody(t, recorder, &summary)
+	if recorder.Code != http.StatusOK || summary.Totals.Runs != 3 {
+		t.Fatalf("status = %d, runs = %d, want the member's 3 runs", recorder.Code, summary.Totals.Runs)
+	}
+}
+
+func TestUsageProjectSummaryGroupsByModel(t *testing.T) {
+	handler := newTestHandler(testLedger())
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/api/projects/aaaa1111/usage?from=1&to="+itoa(ms(4, 0)), nil)
+	handler.HandleProjectSummary(recorder, request, "aaaa1111", "admin@example.com", true)
+
+	var summary service.Summary
+	decodeBody(t, recorder, &summary)
+	if recorder.Code != http.StatusOK || summary.GroupBy != usage.GroupByModel || summary.Totals.Runs != 2 {
+		t.Fatalf("status = %d, summary = %+v", recorder.Code, summary)
+	}
+}
+
+func TestUsageHandlerWithoutServiceIsUnavailable(t *testing.T) {
+	recorder := serveUsage(transport.New(nil, nil), http.MethodGet, "/api/usage/summary", "")
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503", recorder.Code)
+	}
+}

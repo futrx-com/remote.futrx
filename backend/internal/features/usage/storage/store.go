@@ -1,4 +1,4 @@
-// Package fileusage persists the usage ledger as append-only monthly JSONL
+// Package storage persists the usage ledger as append-only monthly JSONL
 // files plus one editable price table, all under DATA_DIR/usage.
 //
 // Layout:
@@ -9,7 +9,7 @@
 //
 // Records carry token counts, model ids and cost, so the files are treated as
 // operator-only data and never get the 0644 mode chat logs use.
-package fileusage
+package storage
 
 import (
 	"bufio"
@@ -23,20 +23,14 @@ import (
 	"sort"
 	"sync"
 
-	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 )
 
-var _ serviceusage.Repository = (*Store)(nil)
+var _ service.Repository = (*Store)(nil)
 
-const (
-	dirMode  = 0o700
-	fileMode = 0o600
-	// scanBufferMax bounds one JSONL line; records are small, but a corrupt
-	// file must not be able to exhaust memory.
-	scanBufferMax = 1 << 20
-)
-
-var monthFilePattern = regexp.MustCompile(`^usage-(\d{4}-\d{2})\.jsonl$`)
+// monthFilePattern matches a monthly ledger file and captures its YYYY-MM.
+var monthFilePattern = regexp.MustCompile(`^` + regexp.QuoteMeta(usage.MonthFilePrefix) + `(\d{4}-\d{2})` + regexp.QuoteMeta(usage.MonthFileSuffix) + `$`)
 
 // Store is the file-backed usage ledger. One mutex serializes every write and
 // every rebuild; reads take it too because appends are not atomic per line
@@ -46,18 +40,21 @@ type Store struct {
 	pricesPath string
 
 	mu     sync.RWMutex
-	prices *serviceusage.PriceTable
+	prices *service.PriceTable
 }
 
+// New returns a Store that keeps the ledger in dataDir/usage, creating the
+// folder if it is missing.
 func New(dataDir string) (*Store, error) {
-	dir := filepath.Join(dataDir, "usage")
-	if err := os.MkdirAll(dir, dirMode); err != nil {
+	dir := filepath.Join(dataDir, usage.StorageDir)
+	if err := os.MkdirAll(dir, usage.DirMode); err != nil {
 		return nil, fmt.Errorf("create usage directory: %w", err)
 	}
-	return &Store{dir: dir, pricesPath: filepath.Join(dir, "prices.json")}, nil
+	return &Store{dir: dir, pricesPath: filepath.Join(dir, usage.PricesFile)}, nil
 }
 
-func (s *Store) Append(ctx context.Context, record serviceusage.Record) error {
+// Append adds one record to the end of the file for its UTC month.
+func (s *Store) Append(ctx context.Context, record service.Record) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -69,7 +66,7 @@ func (s *Store) Append(ctx context.Context, record serviceusage.Record) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	file, err := os.OpenFile(s.monthPath(serviceusage.MonthKey(record.At)), os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
+	file, err := os.OpenFile(s.monthPath(service.MonthKey(record.At)), os.O_APPEND|os.O_CREATE|os.O_WRONLY, usage.FileMode)
 	if err != nil {
 		return err
 	}
@@ -78,10 +75,12 @@ func (s *Store) Append(ctx context.Context, record serviceusage.Record) error {
 	return err
 }
 
+// Scan visits every record in [from, to], oldest month first, until visit
+// returns false. A non-positive bound is open on that side.
 func (s *Store) Scan(
 	ctx context.Context,
 	from, to int64,
-	visit func(serviceusage.Record) bool,
+	visit func(service.Record) bool,
 ) error {
 	if visit == nil {
 		return nil
@@ -111,11 +110,13 @@ func (s *Store) Scan(
 	return nil
 }
 
+// scanMonth visits the matching records of one month file and reports
+// whether visit asked to stop.
 func (s *Store) scanMonth(
 	ctx context.Context,
 	month string,
 	from, to int64,
-	visit func(serviceusage.Record) bool,
+	visit func(service.Record) bool,
 ) (bool, error) {
 	file, err := os.Open(s.monthPath(month))
 	if err != nil {
@@ -127,7 +128,7 @@ func (s *Store) scanMonth(
 	defer file.Close()
 
 	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 0, 8192), scanBufferMax)
+	scanner.Buffer(make([]byte, 0, 8192), usage.ScanBufferMax)
 	for scanner.Scan() {
 		if err := ctx.Err(); err != nil {
 			return false, err
@@ -136,7 +137,7 @@ func (s *Store) scanMonth(
 		if len(line) == 0 {
 			continue
 		}
-		var record serviceusage.Record
+		var record service.Record
 		if err := json.Unmarshal(line, &record); err != nil {
 			// A truncated tail from an interrupted append must not hide the
 			// rest of the ledger.
@@ -160,14 +161,14 @@ func (s *Store) scanMonth(
 // are removed so a rebuild cannot leave stale data behind.
 func (s *Store) ReplaceAll(
 	ctx context.Context,
-	records []serviceusage.Record,
+	records []service.Record,
 ) ([]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	byMonth := map[string][]serviceusage.Record{}
+	byMonth := map[string][]service.Record{}
 	for _, record := range records {
-		month := serviceusage.MonthKey(record.At)
+		month := service.MonthKey(record.At)
 		byMonth[month] = append(byMonth[month], record)
 	}
 
@@ -199,10 +200,11 @@ func (s *Store) ReplaceAll(
 	return written, nil
 }
 
-func (s *Store) writeMonth(month string, records []serviceusage.Record) error {
+// writeMonth replaces one month file with records through a temporary file.
+func (s *Store) writeMonth(month string, records []service.Record) error {
 	final := s.monthPath(month)
 	tmp := final + ".tmp"
-	file, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, fileMode)
+	file, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, usage.FileMode)
 	if err != nil {
 		return err
 	}
@@ -231,9 +233,11 @@ func (s *Store) writeMonth(month string, records []serviceusage.Record) error {
 	return nil
 }
 
-func (s *Store) Prices(ctx context.Context) (serviceusage.PriceTable, error) {
+// Prices returns the price table, reading it from disk on first use and
+// caching it after that.
+func (s *Store) Prices(ctx context.Context) (service.PriceTable, error) {
 	if err := ctx.Err(); err != nil {
-		return serviceusage.PriceTable{}, err
+		return service.PriceTable{}, err
 	}
 	s.mu.RLock()
 	cached := s.prices
@@ -249,7 +253,7 @@ func (s *Store) Prices(ctx context.Context) (serviceusage.PriceTable, error) {
 	}
 	table, err := s.readPrices()
 	if err != nil {
-		return serviceusage.PriceTable{}, err
+		return service.PriceTable{}, err
 	}
 	s.prices = &table
 	return table, nil
@@ -258,58 +262,61 @@ func (s *Store) Prices(ctx context.Context) (serviceusage.PriceTable, error) {
 // readPrices loads prices.json, seeding it with the shipped defaults the
 // first time the ledger is used. A malformed file is reported rather than
 // silently replaced, so an operator's bad edit is visible.
-func (s *Store) readPrices() (serviceusage.PriceTable, error) {
+func (s *Store) readPrices() (service.PriceTable, error) {
 	data, err := os.ReadFile(s.pricesPath)
 	if errors.Is(err, os.ErrNotExist) {
-		table, normalizeErr := serviceusage.DefaultPriceTable().Normalize()
+		table, normalizeErr := service.DefaultPriceTable().Normalize()
 		if normalizeErr != nil {
-			return serviceusage.PriceTable{}, normalizeErr
+			return service.PriceTable{}, normalizeErr
 		}
 		if writeErr := s.writePrices(table); writeErr != nil {
-			return serviceusage.PriceTable{}, writeErr
+			return service.PriceTable{}, writeErr
 		}
 		return table, nil
 	}
 	if err != nil {
-		return serviceusage.PriceTable{}, err
+		return service.PriceTable{}, err
 	}
-	var table serviceusage.PriceTable
+	var table service.PriceTable
 	if err := json.Unmarshal(data, &table); err != nil {
-		return serviceusage.PriceTable{}, fmt.Errorf("parse %s: %w", s.pricesPath, err)
+		return service.PriceTable{}, fmt.Errorf("parse %s: %w", s.pricesPath, err)
 	}
 	return table.Normalize()
 }
 
+// SetPrices normalizes and writes the price table, keeping the caller's
+// UpdatedAt, and replaces the cached copy.
 func (s *Store) SetPrices(
 	ctx context.Context,
-	table serviceusage.PriceTable,
-) (serviceusage.PriceTable, error) {
+	table service.PriceTable,
+) (service.PriceTable, error) {
 	if err := ctx.Err(); err != nil {
-		return serviceusage.PriceTable{}, err
+		return service.PriceTable{}, err
 	}
 	normalized, err := table.Normalize()
 	if err != nil {
-		return serviceusage.PriceTable{}, err
+		return service.PriceTable{}, err
 	}
 	normalized.UpdatedAt = table.UpdatedAt
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.writePrices(normalized); err != nil {
-		return serviceusage.PriceTable{}, err
+		return service.PriceTable{}, err
 	}
 	s.prices = &normalized
 	return normalized, nil
 }
 
-func (s *Store) writePrices(table serviceusage.PriceTable) error {
+// writePrices writes the price table through a temporary file.
+func (s *Store) writePrices(table service.PriceTable) error {
 	data, err := json.MarshalIndent(table, "", "  ")
 	if err != nil {
 		return err
 	}
 	data = append(data, '\n')
 	tmp := s.pricesPath + ".tmp"
-	if err := os.WriteFile(tmp, data, fileMode); err != nil {
+	if err := os.WriteFile(tmp, data, usage.FileMode); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, s.pricesPath); err != nil {
@@ -343,17 +350,18 @@ func (s *Store) monthKeys() ([]string, error) {
 	return months, nil
 }
 
+// monthPath returns the ledger file for a YYYY-MM month.
 func (s *Store) monthPath(month string) string {
-	return filepath.Join(s.dir, "usage-"+month+".jsonl")
+	return filepath.Join(s.dir, usage.MonthFilePrefix+month+usage.MonthFileSuffix)
 }
 
 // monthInWindow keeps the scan from opening files that cannot contain a
 // matching record. Comparison is lexical because YYYY-MM sorts chronologically.
 func monthInWindow(month string, from, to int64) bool {
-	if from > 0 && month < serviceusage.MonthKey(from) {
+	if from > 0 && month < service.MonthKey(from) {
 		return false
 	}
-	if to > 0 && month > serviceusage.MonthKey(to) {
+	if to > 0 && month > service.MonthKey(to) {
 		return false
 	}
 	return true
