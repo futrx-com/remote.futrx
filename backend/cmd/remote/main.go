@@ -33,7 +33,6 @@ import (
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	servicemaintenance "github.com/futrx-com/remote.futrx.com/internal/service/maintenance"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceserverinfo "github.com/futrx-com/remote.futrx.com/internal/service/serverinfo"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
@@ -139,8 +138,6 @@ func main() {
 	////////////////////////////////////////
 	// Application services
 	////////////////////////////////////////
-	maintenanceGuard := servicemaintenance.New(cfg.DataDir)
-
 	// Lifecycle publishers are process-wide. Producers receive only the
 	// publishing capability declared by their own service contract.
 	updateLifecycle := coreevents.NewUpdatePublisher()
@@ -216,7 +213,6 @@ func main() {
 		AppPackages:          appRegistry,
 		ApplicationLifecycle: applicationLifecycle,
 		ApplicationEvents:    applicationEvents,
-		PromptStartGate:      maintenanceGuard,
 		CurrentVersion:       version.Version,
 		InstallDir:           cfg.InstallDir,
 		SelfUpdate:           storeSet.SelfUpdate,
