@@ -22,14 +22,21 @@ internal/
   features/   one folder per feature
 ```
 
-Every other folder under `internal/` predates this layout. Those folders are frozen: no new Go files go there, and each migration moves files out (`legacy-freeze` in the baseline counts what is left). Until `internal/app` and `internal/core` exist, `internal/service/services.go`, `internal/stores/stores.go`, and `internal/transport/transport.go` do the wiring (as does `cmd/usage-rebuild`, the offline ledger rebuild, which builds its own usage service), and these legacy packages stand in for core:
+Every other folder under `internal/` predates this layout. Those folders are frozen: no new Go files go there, and each migration moves files out (`legacy-freeze` in the baseline counts what is left). Until `internal/app` exists, `internal/service/services.go`, `internal/stores/stores.go`, and `internal/transport/transport.go` do the wiring (as does `cmd/usage-rebuild`, the offline ledger rebuild, which builds its own usage service).
 
-| Core area        | Stand-in today            |
-| ---------------- | ------------------------- |
-| `core/transport` | `internal/transport/http` |
-| `core/access`    | `internal/rbac`           |
-| `core/events`    | `internal/lifecycle`      |
-| `core/config`    | `internal/config`         |
+## Core
+
+`internal/core/` holds the mechanisms features share, never a feature's rules. It grows from repetition: something moves into core once two features need it, not before. Each area is one package:
+
+| Core area        | What it holds today                                                                                       | Still in the legacy stand-in |
+| ---------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `core/transport` | The signed-in `Caller` (attached by the auth middleware), `DecodeJSON` with a size limit, `SendJSON`, and `SendErr` | Everything else in `internal/transport/http` |
+| `core/storage`   | `ReplaceFile` and `ReplaceFileWith`, which replace a file through a temporary copy                       | (none)                       |
+| `core/access`    | Not created yet                                                                                           | `internal/rbac`              |
+| `core/events`    | Not created yet                                                                                           | `internal/lifecycle`         |
+| `core/config`    | Not created yet                                                                                           | `internal/config`            |
+
+A feature's handler finds out who is calling with `coretransport.CallerFrom(r.Context())`; it never looks the session up itself. Its store writes files with `corestorage.ReplaceFile`. Inside a feature, import core packages as `coretransport` and `corestorage`, because the feature's own layers share their names. When a legacy helper moves into core, keep the legacy function as a one-line call to core, as `httptransport.SendJSON` does, until nothing uses it.
 
 ## Features
 
@@ -87,8 +94,9 @@ Every other folder under `internal/` predates this layout. Those folders are fro
 - Keep disk access out of `service/`; it goes in `storage/`.
 - Hand a handler its feature's `*Service`, never storage. The import rules stop `transport/` from importing storage, but a handler could
   still accept an interface that storage satisfies, so reviewers check this.
-- The baseline never grows, so new code cannot add exceptions. If a migration needs one, close the gap first; for example, handlers need the
-  logged-in caller from the request instead of the auth service. Exceptions that predate a rule are listed under "Known exceptions" in the feature README.
+- The baseline never grows, so new code cannot add exceptions. If a migration needs one, close the gap first, usually by adding the missing
+  mechanism to core; that is how handlers got the signed-in caller from `core/transport` instead of the auth service. Exceptions that predate
+  a rule are listed under "Known exceptions" in the feature README.
 
 ### Imports
 

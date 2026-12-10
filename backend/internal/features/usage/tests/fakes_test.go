@@ -2,7 +2,6 @@ package tests
 
 import (
 	"context"
-	"net/http"
 	"sort"
 	"strconv"
 	"time"
@@ -156,17 +155,6 @@ func recordsEqual(left, right service.Record) bool {
 	}
 	left.CostUSD, right.CostUSD = nil, nil
 	return left == right
-}
-
-// fakePrincipals answers every request as one caller, or with err when set.
-type fakePrincipals struct {
-	email   string
-	isAdmin bool
-	err     error
-}
-
-func (p fakePrincipals) EmailAndAdmin(context.Context, *http.Request) (string, bool, error) {
-	return p.email, p.isAdmin, p.err
 }
 
 // itoa formats a millisecond timestamp for a query string.

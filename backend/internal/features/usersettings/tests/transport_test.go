@@ -7,25 +7,28 @@ import (
 	"strings"
 	"testing"
 
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 )
 
-// newMux serves the feature to a signed-in user.
+// newMux serves the feature.
 func newMux(t *testing.T) *http.ServeMux {
 	t.Helper()
-	sessions := signedInSessions{session: serviceauth.Session{Email: "user@example.com", Sub: "user-1"}}
 	mux := http.NewServeMux()
-	transport.New(service.New(&memoryRepo{}, everyProvider{}), sessions).RegisterRoutes(mux)
+	transport.New(service.New(&memoryRepo{}, everyProvider{})).RegisterRoutes(mux)
 	return mux
 }
 
-// serve sends a request with a session cookie.
+// serve sends a request from a signed-in user, with the caller the auth
+// middleware would attach.
 func serve(mux *http.ServeMux, method, body string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(method, "/api/me/settings", strings.NewReader(body))
-	request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: "session"})
+	request = request.WithContext(coretransport.WithCaller(request.Context(), coretransport.Caller{
+		Email: "user@example.com",
+		Sub:   "user-1",
+	}))
 	recorder := httptest.NewRecorder()
 	mux.ServeHTTP(recorder, request)
 	return recorder

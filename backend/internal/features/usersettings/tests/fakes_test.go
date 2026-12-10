@@ -2,11 +2,9 @@ package tests
 
 import (
 	"context"
-	"errors"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
@@ -41,17 +39,4 @@ func (everyProvider) HasProvider(string) bool                                 { 
 func (everyProvider) SupportsScope(string, harnessmodule.ExecutionScope) bool { return true }
 func (everyProvider) DefaultProvider(harnessmodule.ExecutionScope) harness.ProviderID {
 	return ""
-}
-
-// signedInSessions treats any request carrying a session cookie as the user
-// session, and rejects requests without one.
-type signedInSessions struct {
-	session serviceauth.Session
-}
-
-func (s signedInSessions) CurrentSession(_ context.Context, cookieValue string) (*serviceauth.Session, error) {
-	if cookieValue == "" {
-		return nil, errors.New("no session")
-	}
-	return &s.session, nil
 }

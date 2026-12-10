@@ -2,30 +2,46 @@ package tests
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
-// newTestHandler serves repo with no auth configured, which the handler
-// treats as an administrator so tests can exercise every route.
+// Callers the auth middleware would attach to a request.
+var (
+	adminCaller  = coretransport.Caller{Email: "admin@example.com", IsAdmin: true}
+	memberCaller = coretransport.Caller{Email: "member@example.com"}
+)
+
+// newTestHandler serves repo.
 func newTestHandler(repo *fakeRepository) *transport.Handler {
-	return transport.New(service.New(repo, testProjects(), fakeChats{}), nil)
+	return transport.New(service.New(repo, testProjects(), fakeChats{}))
 }
 
-// serveUsage sends one request through the handler's routes.
+// serveUsage sends one request from an administrator through the handler's
+// routes.
 func serveUsage(handler *transport.Handler, method, target, body string) *httptest.ResponseRecorder {
+	return serveAs(handler, &adminCaller, method, target, body)
+}
+
+// serveAs sends one request from caller, or from nobody when caller is nil,
+// through the handler's routes.
+func serveAs(handler *transport.Handler, caller *coretransport.Caller, method, target, body string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
+	request := httptest.NewRequest(method, target, strings.NewReader(body))
+	if caller != nil {
+		request = request.WithContext(coretransport.WithCaller(request.Context(), *caller))
+	}
 	recorder := httptest.NewRecorder()
-	mux.ServeHTTP(recorder, httptest.NewRequest(method, target, strings.NewReader(body)))
+	mux.ServeHTTP(recorder, request)
 	return recorder
 }
 
@@ -63,25 +79,20 @@ func TestUsageSummaryParsesQuery(t *testing.T) {
 }
 
 func TestUsageSummaryRejectsBadInput(t *testing.T) {
-	member := fakePrincipals{email: "member@example.com"}
 	tests := []struct {
-		name       string
-		url        string
-		method     string
-		principals transport.Principals
-		status     int
+		name      string
+		url       string
+		method    string
+		caller    *coretransport.Caller
+		signedOut bool
+		status    int
 	}{
 		{name: "non numeric from", url: "/api/usage/summary?from=yesterday", status: http.StatusBadRequest},
 		{name: "negative to", url: "/api/usage/summary?to=-5", status: http.StatusBadRequest},
 		{name: "method not allowed", url: "/api/usage/summary", method: http.MethodPost, status: http.StatusMethodNotAllowed},
-		{name: "forbidden project", url: "/api/usage/summary?projectId=bbbb2222", principals: member, status: http.StatusForbidden},
+		{name: "forbidden project", url: "/api/usage/summary?projectId=bbbb2222", caller: &memberCaller, status: http.StatusForbidden},
 		{name: "inverted window", url: "/api/usage/summary?from=9&to=1", status: http.StatusBadRequest},
-		{
-			name:       "unknown caller",
-			url:        "/api/usage/summary",
-			principals: fakePrincipals{err: errors.New("no session")},
-			status:     http.StatusUnauthorized,
-		},
+		{name: "not signed in", url: "/api/usage/summary", signedOut: true, status: http.StatusUnauthorized},
 	}
 
 	for _, test := range tests {
@@ -90,8 +101,15 @@ func TestUsageSummaryRejectsBadInput(t *testing.T) {
 			if method == "" {
 				method = http.MethodGet
 			}
-			handler := transport.New(service.New(testLedger(), testProjects(), nil), test.principals)
-			recorder := serveUsage(handler, method, test.url, "")
+			caller := &adminCaller
+			if test.caller != nil {
+				caller = test.caller
+			}
+			if test.signedOut {
+				caller = nil
+			}
+			handler := transport.New(service.New(testLedger(), testProjects(), nil))
+			recorder := serveAs(handler, caller, method, test.url, "")
 			if recorder.Code != test.status {
 				t.Fatalf("status = %d, want %d: %s", recorder.Code, test.status, recorder.Body)
 			}
@@ -143,7 +161,7 @@ func TestUsagePricesAndRebuild(t *testing.T) {
 		events: map[servicechat.ID][]servicechat.Event{"c1": {
 			{Seq: 1, T: ms(1, 9), Type: "complete", Usage: json.RawMessage(`{"input_tokens":1,"total_cost_usd":0.1}`)},
 		}},
-	}), nil)
+	}))
 
 	recorder := serveUsage(handler, http.MethodPut, "/api/admin/usage/prices",
 		`{"currency":"USD","models":[{"match":"x","inputPerMTok":1,"outputPerMTok":2}]}`)
@@ -182,22 +200,22 @@ func TestUsagePricesAndRebuild(t *testing.T) {
 
 func TestUsageAdminRoutesRequireAnAdministrator(t *testing.T) {
 	for _, test := range []struct {
-		name       string
-		principals fakePrincipals
-		status     int
-		message    string
+		name    string
+		caller  *coretransport.Caller
+		status  int
+		message string
 	}{
-		{"member", fakePrincipals{email: "member@example.com"}, http.StatusForbidden, "administrator access required"},
-		{"unknown caller", fakePrincipals{err: errors.New("no session")}, http.StatusUnauthorized, "authentication required"},
-		{"administrator", fakePrincipals{email: "admin@example.com", isAdmin: true}, http.StatusOK, ""},
+		{"member", &memberCaller, http.StatusForbidden, "administrator access required"},
+		{"not signed in", nil, http.StatusUnauthorized, "authentication required"},
+		{"administrator", &adminCaller, http.StatusOK, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			handler := transport.New(service.New(newFakeRepository(), testProjects(), fakeChats{}), test.principals)
+			handler := transport.New(service.New(newFakeRepository(), testProjects(), fakeChats{}))
 			for _, route := range []struct{ method, path string }{
 				{http.MethodGet, "/api/admin/usage/prices"},
 				{http.MethodPost, "/api/admin/usage/rebuild"},
 			} {
-				recorder := serveUsage(handler, route.method, route.path, "")
+				recorder := serveAs(handler, test.caller, route.method, route.path, "")
 				if recorder.Code != test.status || !strings.Contains(recorder.Body.String(), test.message) {
 					t.Fatalf("%s %s = %d %s, want %d %q", route.method, route.path, recorder.Code, recorder.Body, test.status, test.message)
 				}
@@ -207,8 +225,8 @@ func TestUsageAdminRoutesRequireAnAdministrator(t *testing.T) {
 }
 
 func TestUsageMemberSeesOnlyTheirOwnRecords(t *testing.T) {
-	handler := transport.New(service.New(testLedger(), testProjects(), nil), fakePrincipals{email: "member@example.com"})
-	recorder := serveUsage(handler, http.MethodGet, "/api/usage/summary?from=1&to="+itoa(ms(4, 0)), "")
+	handler := transport.New(service.New(testLedger(), testProjects(), nil))
+	recorder := serveAs(handler, &memberCaller, http.MethodGet, "/api/usage/summary?from=1&to="+itoa(ms(4, 0)), "")
 	var summary service.Summary
 	decodeBody(t, recorder, &summary)
 	if recorder.Code != http.StatusOK || summary.Totals.Runs != 3 {
@@ -230,7 +248,7 @@ func TestUsageProjectSummaryGroupsByModel(t *testing.T) {
 }
 
 func TestUsageHandlerWithoutServiceIsUnavailable(t *testing.T) {
-	recorder := serveUsage(transport.New(nil, nil), http.MethodGet, "/api/usage/summary", "")
+	recorder := serveUsage(transport.New(nil), http.MethodGet, "/api/usage/summary", "")
 	if recorder.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want 503", recorder.Code)
 	}

@@ -17,10 +17,10 @@ projects visible to them, plus the project-less runs attributed to their own
 account. Only administrators may read or change the price table and rebuild
 the ledger.
 
-The service makes all of these decisions. The handler only works out who is
-calling (their email and whether they are an administrator, through the
-caller lookup in `internal/transport/http`), reads the request, and turns the
-service's result or error into a response.
+The service makes all of these decisions. The handler only reads who is
+calling (their email and whether they are an administrator, as the auth
+middleware recorded them in `core/transport`), reads the request, and turns
+the service's result or error into a response.
 
 ## Storage
 
@@ -48,6 +48,10 @@ Everything is under `DATA_DIR/usage/` (mode 0700):
 - `service/project`: project slugs and which projects a caller can see.
 - `service/harness`: parsing the provider usage blob of a run.
 - `service/prompt` records each completed run through `RecordRun`.
+- `core/transport`: the signed-in caller and the JSON request and response
+  helpers.
+- `core/storage`: rewriting month files and the price table through a
+  temporary copy.
 - `cmd/usage-rebuild` rebuilds the ledger offline, with the backend stopped.
   It builds the service on its own store, so it is allowed to wire the
   feature.

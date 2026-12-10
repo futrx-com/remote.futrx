@@ -1,38 +1,27 @@
 package transport
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 // Handler is the HTTP API for the usage ledger. It works out who is calling,
 // reads the request, and asks the service, which decides what the caller may
 // see and do.
 type Handler struct {
-	service    *service.Service
-	principals Principals
+	service *service.Service
 }
 
-// Principals finds the signed-in caller of a request and whether they are an
-// administrator. httptransport.PrincipalResolver implements it.
-type Principals interface {
-	EmailAndAdmin(ctx context.Context, request *http.Request) (string, bool, error)
-}
-
-// New returns a Handler for svc. A nil principals means no authentication is
-// configured, and every caller is treated as an administrator.
-func New(svc *service.Service, principals Principals) *Handler {
-	return &Handler{service: svc, principals: principals}
+// New returns a Handler for svc.
+func New(svc *service.Service) *Handler {
+	return &Handler{service: svc}
 }
 
 // RegisterRoutes mounts the usage routes on mux. The per-project summary is
@@ -51,7 +40,7 @@ func (h *Handler) HandleSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodGet {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	caller, ok := h.caller(w, r)
@@ -62,7 +51,7 @@ func (h *Handler) HandleSummary(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	from, to, err := usageWindow(query)
 	if err != nil {
-		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	summary, err := h.service.Summary(r.Context(), caller, service.Query{
@@ -76,7 +65,7 @@ func (h *Handler) HandleSummary(w http.ResponseWriter, r *http.Request) {
 		sendUsageError(w, err)
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, summary)
+	coretransport.SendJSON(w, http.StatusOK, summary)
 }
 
 // HandleProjectSummary is called by ProjectHandler after it has authorized
@@ -93,12 +82,12 @@ func (h *Handler) HandleProjectSummary(
 		return
 	}
 	if r.Method != http.MethodGet {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	from, to, err := usageWindow(r.URL.Query())
 	if err != nil {
-		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	caller := service.Caller{Email: callerEmail, IsAdmin: isAdmin}
@@ -107,7 +96,7 @@ func (h *Handler) HandleProjectSummary(
 		sendUsageError(w, err)
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, summary)
+	coretransport.SendJSON(w, http.StatusOK, summary)
 }
 
 // HandleRecords answers GET with one page of the caller's raw records,
@@ -117,7 +106,7 @@ func (h *Handler) HandleRecords(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodGet {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	caller, ok := h.caller(w, r)
@@ -128,14 +117,14 @@ func (h *Handler) HandleRecords(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	from, to, err := usageWindow(query)
 	if err != nil {
-		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	limit := 0
 	if raw := strings.TrimSpace(query.Get("limit")); raw != "" {
 		parsed, convErr := strconv.Atoi(raw)
 		if convErr != nil || parsed < 0 {
-			httptransport.SendErr(w, http.StatusBadRequest, "invalid limit")
+			coretransport.SendErr(w, http.StatusBadRequest, "invalid limit")
 			return
 		}
 		limit = parsed
@@ -152,7 +141,7 @@ func (h *Handler) HandleRecords(w http.ResponseWriter, r *http.Request) {
 		sendUsageError(w, err)
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, page)
+	coretransport.SendJSON(w, http.StatusOK, page)
 }
 
 // HandlePrices answers GET with the price table and PUT by replacing it.
@@ -172,12 +161,12 @@ func (h *Handler) HandlePrices(w http.ResponseWriter, r *http.Request) {
 			sendUsageError(w, err)
 			return
 		}
-		httptransport.SendJSON(w, http.StatusOK, table)
+		coretransport.SendJSON(w, http.StatusOK, table)
 
 	case http.MethodPut:
 		var table service.PriceTable
-		if err := json.NewDecoder(io.LimitReader(r.Body, usage.MaxRequestBytes)).Decode(&table); err != nil {
-			httptransport.SendErr(w, http.StatusBadRequest, "invalid json")
+		if err := coretransport.DecodeJSON(r, usage.MaxRequestBytes, &table); err != nil {
+			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return
 		}
 		saved, err := h.service.SetPrices(r.Context(), caller, table)
@@ -185,10 +174,10 @@ func (h *Handler) HandlePrices(w http.ResponseWriter, r *http.Request) {
 			sendUsageError(w, err)
 			return
 		}
-		httptransport.SendJSON(w, http.StatusOK, saved)
+		coretransport.SendJSON(w, http.StatusOK, saved)
 
 	default:
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -198,7 +187,7 @@ func (h *Handler) HandleRebuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodPost {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	caller, ok := h.caller(w, r)
@@ -210,31 +199,28 @@ func (h *Handler) HandleRebuild(w http.ResponseWriter, r *http.Request) {
 		sendUsageError(w, err)
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, result)
+	coretransport.SendJSON(w, http.StatusOK, result)
 }
 
 // available answers 503 when there is no handler. A nil service answers
 // ErrUnavailable from each call, which sendUsageError turns into 503.
 func (h *Handler) available(w http.ResponseWriter) bool {
 	if h == nil {
-		httptransport.SendErr(w, http.StatusServiceUnavailable, "usage ledger unavailable")
+		coretransport.SendErr(w, http.StatusServiceUnavailable, "usage ledger unavailable")
 		return false
 	}
 	return true
 }
 
-// caller works out who sent the request, or answers 401 and reports false
-// when the session cannot be resolved.
+// caller returns who sent the request, as the auth middleware recorded it,
+// or answers 401 and reports false when the request is not signed in.
 func (h *Handler) caller(w http.ResponseWriter, r *http.Request) (service.Caller, bool) {
-	if h.principals == nil {
-		return service.Caller{IsAdmin: true}, true
-	}
-	email, isAdmin, err := h.principals.EmailAndAdmin(r.Context(), r)
-	if err != nil {
-		httptransport.SendErr(w, http.StatusUnauthorized, "authentication required")
+	caller, ok := coretransport.CallerFrom(r.Context())
+	if !ok {
+		coretransport.SendErr(w, http.StatusUnauthorized, "authentication required")
 		return service.Caller{}, false
 	}
-	return service.Caller{Email: email, IsAdmin: isAdmin}, true
+	return service.Caller{Email: caller.Email, IsAdmin: caller.IsAdmin}, true
 }
 
 // usageWindow reads the from/to query parameters as Unix milliseconds. Both
@@ -270,12 +256,12 @@ func usageTimestamp(query url.Values, key string) (int64, error) {
 func sendUsageError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, usage.ErrForbidden), errors.Is(err, usage.ErrAdminRequired):
-		httptransport.SendErr(w, http.StatusForbidden, err.Error())
+		coretransport.SendErr(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, usage.ErrInvalidTime), errors.Is(err, usage.ErrInvalidPrice):
-		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, usage.ErrUnavailable):
-		httptransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
+		coretransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
 	default:
-		httptransport.SendErr(w, http.StatusInternalServerError, err.Error())
+		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())
 	}
 }

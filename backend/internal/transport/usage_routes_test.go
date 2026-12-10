@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
@@ -31,7 +32,7 @@ func TestUsageRoutesRegisterAlongsideProjectRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	usage := usagetransport.New(usageservice.New(store, nil, noChats{}), nil)
+	usage := usagetransport.New(usageservice.New(store, nil, noChats{}))
 	usage.RegisterRoutes(mux)
 	httphandlers.NewProjectHandler(nil, nil, nil, "example.com", nil).WithUsage(usage).RegisterRoutes(mux)
 
@@ -45,6 +46,9 @@ func TestUsageRoutesRegisterAlongsideProjectRoutes(t *testing.T) {
 		{http.MethodPost, "/api/admin/usage/rebuild"},
 	} {
 		request := httptest.NewRequest(route.method, route.path, nil)
+		request = request.WithContext(coretransport.WithCaller(request.Context(), coretransport.Caller{
+			Email: "admin@example.com", IsAdmin: true,
+		}))
 		handler, pattern := mux.Handler(request)
 		if pattern != route.path {
 			t.Fatalf("%s resolved to pattern %q", route.path, pattern)

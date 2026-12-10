@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 )
@@ -29,7 +30,7 @@ type Store struct {
 // the folder if it is missing.
 func New(dataDir string) (*Store, error) {
 	dir := filepath.Join(dataDir, usersettings.StorageDir)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, usersettings.DirMode); err != nil {
 		return nil, fmt.Errorf("create user settings dir: %w", err)
 	}
 	return &Store{root: dir}, nil
@@ -88,25 +89,11 @@ func (s *Store) Save(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if err := os.MkdirAll(s.root, 0o700); err != nil {
+	if err := os.MkdirAll(s.root, usersettings.DirMode); err != nil {
 		return service.Settings{}, fmt.Errorf("create user settings dir: %w", err)
 	}
-	tmp, err := os.CreateTemp(s.root, "settings-*.tmp")
-	if err != nil {
-		return service.Settings{}, fmt.Errorf("create temp user settings: %w", err)
-	}
-	tmpPath := tmp.Name()
-	defer os.Remove(tmpPath)
-
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return service.Settings{}, fmt.Errorf("write temp user settings: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return service.Settings{}, fmt.Errorf("close temp user settings: %w", err)
-	}
-	if err := os.Rename(tmpPath, path); err != nil {
-		return service.Settings{}, fmt.Errorf("replace user settings: %w", err)
+	if err := corestorage.ReplaceFile(path, data, usersettings.FileMode); err != nil {
+		return service.Settings{}, fmt.Errorf("save user settings: %w", err)
 	}
 	return settings, nil
 }

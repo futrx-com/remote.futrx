@@ -33,10 +33,6 @@ Every signed-in user reads and changes only their own settings.
   `harness` when it migrates.
 - The harness provider catalog, passed to `New`: which providers are installed,
   where they can run, and each scope's default provider.
-
-## Known exceptions
-
-- `transport` looks up the caller's session through the auth service, so it
-  imports `internal/service/auth`. This breaks the rule that transport talks
-  only to its own service. It goes away once a shared principal-in-context
-  mechanism exists.
+- `core/transport`: the signed-in caller the auth middleware attached, whose
+  session subject and email make the settings key.
+- `core/storage`: replacing a settings file through a temporary copy.

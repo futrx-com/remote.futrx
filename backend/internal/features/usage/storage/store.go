@@ -17,12 +17,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"sync"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 )
@@ -200,37 +202,17 @@ func (s *Store) ReplaceAll(
 	return written, nil
 }
 
-// writeMonth replaces one month file with records through a temporary file.
+// writeMonth replaces one month file with records, one JSON line each.
 func (s *Store) writeMonth(month string, records []service.Record) error {
-	final := s.monthPath(month)
-	tmp := final + ".tmp"
-	file, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, usage.FileMode)
-	if err != nil {
-		return err
-	}
-	writer := bufio.NewWriter(file)
-	encoder := json.NewEncoder(writer)
-	for _, record := range records {
-		if err := encoder.Encode(record); err != nil {
-			_ = file.Close()
-			_ = os.Remove(tmp)
-			return err
+	return corestorage.ReplaceFileWith(s.monthPath(month), usage.FileMode, func(w io.Writer) error {
+		encoder := json.NewEncoder(w)
+		for _, record := range records {
+			if err := encoder.Encode(record); err != nil {
+				return err
+			}
 		}
-	}
-	if err := writer.Flush(); err != nil {
-		_ = file.Close()
-		_ = os.Remove(tmp)
-		return err
-	}
-	if err := file.Close(); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	if err := os.Rename(tmp, final); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return nil
+		return nil
+	})
 }
 
 // Prices returns the price table, reading it from disk on first use and
@@ -308,22 +290,14 @@ func (s *Store) SetPrices(
 	return normalized, nil
 }
 
-// writePrices writes the price table through a temporary file.
+// writePrices replaces prices.json with the indented table.
 func (s *Store) writePrices(table service.PriceTable) error {
 	data, err := json.MarshalIndent(table, "", "  ")
 	if err != nil {
 		return err
 	}
 	data = append(data, '\n')
-	tmp := s.pricesPath + ".tmp"
-	if err := os.WriteFile(tmp, data, usage.FileMode); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, s.pricesPath); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return nil
+	return corestorage.ReplaceFile(s.pricesPath, data, usage.FileMode)
 }
 
 // monthKeys lists the YYYY-MM keys present on disk, oldest first.

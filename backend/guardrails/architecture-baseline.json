@@ -52,11 +52,6 @@
     "path": "internal/config/harnesses.go"
   },
   {
-    "rule": "imports",
-    "path": "internal/features/usersettings/transport/handler.go",
-    "detail": "internal/service/auth"
-  },
-  {
     "rule": "legacy-freeze",
     "path": "internal/integration/applications/builder.go"
   },

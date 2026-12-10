@@ -85,13 +85,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		agentApplications = deps.Services.Applications
 	}
 	agentApplicationsHandler := httphandlers.NewAgentApplicationsHandler(agentApplications)
-	// Without an auth service every caller is an administrator, as before the
-	// usage feature moved; a resolver around a nil service would refuse them.
-	var usagePrincipals usagetransport.Principals
-	if deps.Services.Auth != nil {
-		usagePrincipals = httptransport.NewPrincipalResolver(deps.Services.Auth)
-	}
-	usageHandler := usagetransport.New(deps.Services.Usage, usagePrincipals)
+	usageHandler := usagetransport.New(deps.Services.Usage)
 	agentQuotaHandler := httphandlers.NewAgentQuotaHandler(deps.Services.HarnessQuota, deps.Services.Auth).WithAccountAccess(deps.Services.AccountAccess)
 	chatHandler := httphandlers.NewChatHandler(
 		deps.Services.Chats,
@@ -123,12 +117,9 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 			deps.Services.Harnesses,
 		).WithAccountAccess(deps.Services.AccountAccess).WithAudit(auditLog),
 		HarnessCapabilities: httphandlers.NewAgentCapabilitiesHandler(deps.Services.HarnessCapabilities),
-		UserSettings: usersettingstransport.New(
-			deps.Services.UserSettings,
-			deps.Services.Auth,
-		),
-		Audit:    httphandlers.NewAuditHandler(deps.Services.Audit, deps.Services.Auth),
-		Security: httphandlers.NewSecurityHandler(deps.Services.Auth),
+		UserSettings:        usersettingstransport.New(deps.Services.UserSettings),
+		Audit:               httphandlers.NewAuditHandler(deps.Services.Audit, deps.Services.Auth),
+		Security:            httphandlers.NewSecurityHandler(deps.Services.Auth),
 		Push: httphandlers.NewPushHandler(
 			deps.Services.Push,
 			deps.Services.Auth,
