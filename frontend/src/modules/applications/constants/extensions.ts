@@ -68,4 +68,6 @@ export const SLOT_ICON_APPEARANCE: Record<
 export const EXTENSION_EVENTS = {
   /** One chat attachment finished uploading and is on disk in the workspace. */
   uploadCompleted: "upload.completed",
+  /** An agent run in the open chat stopped streaming. */
+  chatRunFinished: "chat.run.finished",
 } as const satisfies ExtensionEventCatalog;

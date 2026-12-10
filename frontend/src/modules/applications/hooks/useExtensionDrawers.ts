@@ -14,6 +14,11 @@ export function useExtensionDrawers({
     extensionStore,
     (state) => state.activeProjectId,
   );
+  // Not read below: a change asks every drawer's `when` again.
+  const visibilityRevision = useStore(
+    extensionStore,
+    (state) => state.visibilityRevision,
+  );
   return useMemo(
     () =>
       visibleExtensionDrawers(
@@ -21,6 +26,6 @@ export function useExtensionDrawers({
         { chatId, projectId, cwd },
         activeProjectId,
       ),
-    [drawers, chatId, projectId, cwd, activeProjectId],
+    [drawers, chatId, projectId, cwd, activeProjectId, visibilityRevision],
   );
 }

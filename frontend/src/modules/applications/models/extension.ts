@@ -164,12 +164,19 @@ export interface ExtensionRegistry {
     visibility: ExtensionVisibility,
   ) => void;
   removeApplication: (applicationId: string) => void;
+  /** Ask every surface to re-run its `when` predicates. */
+  refreshVisibility: () => void;
 }
 
 export interface ExtensionStoreState {
   bySlot: ReadonlyMap<ExtensionSlotName, ExtensionContribution[]>;
   drawers: ExtensionDrawerContribution[];
   activeProjectId: string | null;
+  /**
+   * Bumped by `refreshVisibility`. Surfaces depend on it so a `when` that
+   * reads state the application changed is asked again.
+   */
+  visibilityRevision: number;
 }
 
 export interface ExtensionStoreActions extends ExtensionRegistry {
@@ -280,6 +287,11 @@ export interface ExtensionApi {
      * header. Returns a function that removes it.
      */
     registerDrawer: (options: ExtensionDrawerOptions) => () => void;
+    /**
+     * Re-run `when` for every slot contribution and drawer, after something a
+     * predicate reads has changed. Calls in the same task are coalesced.
+     */
+    refreshVisibility: () => void;
   };
   /**
    * Subscribe to something the SPA finished doing. `on` returns an

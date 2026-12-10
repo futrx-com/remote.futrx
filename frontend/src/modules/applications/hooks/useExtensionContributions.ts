@@ -22,9 +22,14 @@ export function useExtensionContributions(
     extensionStore,
     (state) => state.activeProjectId,
   );
+  // Not read below: a change asks every contribution's `when` again.
+  const visibilityRevision = useStore(
+    extensionStore,
+    (state) => state.visibilityRevision,
+  );
   return useMemo(
     () =>
       visibleExtensionContributions(contributions, context, activeProjectId),
-    [contributions, context, activeProjectId],
+    [contributions, context, activeProjectId, visibilityRevision],
   );
 }
