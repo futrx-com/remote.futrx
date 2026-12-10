@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	serviceemail "github.com/futrx-com/remote.futrx.com/internal/service/email"
+	"github.com/futrx-com/remote.futrx.com/internal/features/email"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
@@ -39,7 +39,7 @@ func TestEmailDirectoryUnknownUser(t *testing.T) {
 	dir := emailDirectory{users: serviceuser.New(repo)}
 
 	_, err := dir.Address(context.Background(), "nobody@example.com")
-	if !errors.Is(err, serviceemail.ErrUnknownRecipient) {
+	if !errors.Is(err, email.ErrUnknownRecipient) {
 		t.Fatalf("err = %v, want ErrUnknownRecipient for a user that does not exist", err)
 	}
 }
@@ -73,7 +73,7 @@ func TestEmailDirectoryDoesNotMaskInfrastructureErrors(t *testing.T) {
 	if !errors.Is(err, infraErr) {
 		t.Fatalf("err = %v, want the underlying infrastructure error", err)
 	}
-	if errors.Is(err, serviceemail.ErrUnknownRecipient) {
+	if errors.Is(err, email.ErrUnknownRecipient) {
 		t.Error("an infrastructure failure must not be reported as ErrUnknownRecipient")
 	}
 }
@@ -81,7 +81,7 @@ func TestEmailDirectoryDoesNotMaskInfrastructureErrors(t *testing.T) {
 func TestEmailDirectoryNilUsers(t *testing.T) {
 	dir := emailDirectory{}
 	_, err := dir.Address(context.Background(), "owner@example.com")
-	if !errors.Is(err, serviceemail.ErrUnknownRecipient) {
+	if !errors.Is(err, email.ErrUnknownRecipient) {
 		t.Fatalf("err = %v, want ErrUnknownRecipient when there is no user directory", err)
 	}
 }

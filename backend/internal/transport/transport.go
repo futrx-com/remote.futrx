@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
@@ -125,7 +126,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 			deps.Services.Auth,
 			deps.Services.Presence,
 		),
-		EmailSettings:     httphandlers.NewEmailSettingsHandler(deps.Services.Email, deps.Services.Auth),
+		EmailSettings:     emailtransport.New(deps.Services.Email),
 		ServerInfo:        httphandlers.NewServerInfoHandler(deps.ServerInfo),
 		SelfUpdate:        httphandlers.NewSelfUpdateHandler(deps.SelfUpdate, deps.Services.Auth),
 		Skills:            httphandlers.NewSkillHandler(deps.Services.Skills),

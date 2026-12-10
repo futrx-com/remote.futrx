@@ -8,18 +8,17 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
+	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/smtp"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
-	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
-	serviceemail "github.com/futrx-com/remote.futrx.com/internal/service/email"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
@@ -84,7 +83,7 @@ type Dependencies struct {
 	SessionRegistry   serviceauth.SessionRegistryStore
 	Push              PushStore
 	Usage             serviceusage.Repository
-	Email             emailoutbound.ConfigurationStore
+	Email             serviceemail.ConfigurationStore
 	HarnessQuota      harnessquota.Repository
 	AuthBaseURL       string
 	ProjectContainers serviceproject.ContainerDependencies
@@ -401,7 +400,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// configuration); every feature that merely wants to send mail takes the
 	// Mailer facade. smtp.Client satisfies emailoutbound.Sender directly, so
 	// composition needs no adapter between the two.
-	emailService := serviceemail.New(deps.Email, smtp.New(constants.SMTPDialTimeout))
+	emailService := serviceemail.New(deps.Email, emailsmtp.New(constants.SMTPDialTimeout))
 	mailer := serviceemail.NewMailer(emailService, emailDirectory{users: userService})
 
 	return Services{

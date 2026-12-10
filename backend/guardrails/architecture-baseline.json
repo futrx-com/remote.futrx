@@ -669,18 +669,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/integration/smtp/client.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/smtp/login_auth.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/smtp/message.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/integration/tmuxcli/client.go"
   },
   {
@@ -738,42 +726,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/model/conversation/history.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/model/email/api/smtp_settings.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/model/email/application/smtp_configuration.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/model/email/application/smtp_settings.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/model/email/domain/address.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/model/email/domain/logo.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/model/email/domain/message.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/port/email/outbound/configuration_store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/port/email/outbound/directory.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/port/email/outbound/sender.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1194,38 +1146,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/service/container/profiles/catalog.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/email/block.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/email/builder.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/email/layout.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/email/mailer.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/email/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/email/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/email/template.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/email/validate.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1737,10 +1657,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/stores/fileemail/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/stores/filepermissions/records.go"
   },
   {
@@ -1998,10 +1914,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/chat_search.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/email_settings_handler.go"
   },
   {
     "rule": "legacy-freeze",

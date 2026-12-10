@@ -5,10 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	serviceemail "github.com/futrx-com/remote.futrx.com/internal/service/email"
+	"github.com/futrx-com/remote.futrx.com/internal/features/email"
+	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
-
-	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 )
 
 // emailDirectory wraps *user.Service to satisfy email.Directory, the same way
@@ -22,7 +21,7 @@ type emailDirectory struct {
 	users *serviceuser.Service
 }
 
-var _ emailoutbound.Directory = emailDirectory{}
+var _ serviceemail.Directory = emailDirectory{}
 
 // Address resolves userKey via the user directory. Only "this key names
 // nobody we may mail" becomes ErrUnknownRecipient - a real lookup failure
@@ -32,16 +31,16 @@ var _ emailoutbound.Directory = emailDirectory{}
 // unknown recipient is a caller bug, an infrastructure failure is not.
 func (d emailDirectory) Address(ctx context.Context, userKey string) (string, error) {
 	if d.users == nil {
-		return "", fmt.Errorf("%w: %q: no user directory", serviceemail.ErrUnknownRecipient, userKey)
+		return "", fmt.Errorf("%w: %q: no user directory", email.ErrUnknownRecipient, userKey)
 	}
 	user, err := d.users.Get(ctx, userKey)
 	switch {
 	case errors.Is(err, serviceuser.ErrUserNotFound), errors.Is(err, serviceuser.ErrInvalidEmail):
-		return "", fmt.Errorf("%w: %q", serviceemail.ErrUnknownRecipient, userKey)
+		return "", fmt.Errorf("%w: %q", email.ErrUnknownRecipient, userKey)
 	case err != nil:
 		return "", fmt.Errorf("resolve mail recipient %q: %w", userKey, err)
 	case user == nil || user.Email == "":
-		return "", fmt.Errorf("%w: %q", serviceemail.ErrUnknownRecipient, userKey)
+		return "", fmt.Errorf("%w: %q", email.ErrUnknownRecipient, userKey)
 	}
 	return user.Email, nil
 }

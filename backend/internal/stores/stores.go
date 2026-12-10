@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
+	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
@@ -24,7 +26,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileapplicationturns"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileaudit"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileemail"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectaccess"
@@ -35,8 +36,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusers"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
-
-	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
 )
 
 type AuthStore interface {
@@ -76,7 +75,7 @@ type Stores struct {
 	Push             PushStore
 	Usage            serviceusage.Repository
 	HarnessAPIKeys   harnessauth.APIKeyStore
-	Email            emailoutbound.ConfigurationStore
+	Email            serviceemail.ConfigurationStore
 	HarnessQuota     harnessquota.Repository
 	HarnessAccounts  harnessauth.AccountStore
 	ProjectShares    serviceshare.Repository
@@ -177,7 +176,7 @@ func New(dataDir string) (Stores, error) {
 	}
 
 	authStore := fileauth.New(dataDir)
-	email := fileemail.New(dataDir)
+	email := emailstorage.New(dataDir)
 	ready = true
 	return Stores{
 		Audit:            auditLog,
