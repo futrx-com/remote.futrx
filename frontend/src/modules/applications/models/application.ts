@@ -258,6 +258,7 @@ export interface AppUpgradeOutcome {
 
 /** One installed copy of an uploaded package. */
 export interface AppPackageInstall {
+  applicationVersion?: string;
   instanceId: string;
   name: string;
   scope: AppScope;
@@ -324,4 +325,20 @@ export interface AppInstallRun {
     completed?: number;
     total?: number;
   };
+}
+
+/** The catalog, stored package, marketplace release and scoped copies of one app. */
+export interface ApplicationDirectoryEntry {
+  id: string;
+  application?: AppApplication;
+  instances: AppInstance[];
+  pkg?: AppPackage;
+  release?: MarketplaceListing;
+}
+
+export interface ApplicationDirectoryCard extends ApplicationDirectoryEntry {
+  name: string;
+  version?: string;
+  installed: boolean;
+  listed: boolean;
 }

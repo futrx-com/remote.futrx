@@ -10,8 +10,8 @@ that mismatch at two call sites:
    container and synchronizing secrets. Normal starts of an existing container
    do not invoke that recovery callback.
 2. `cmd/upgrade-workspaces` invokes it after successfully upgrading a workspace.
-   That command now loads both the embedded catalog and administrator-uploaded
-   packages from `<dataDir>/app-packages`.
+   That command now loads both the embedded catalog and the stored packages
+   (marketplace releases) from `<dataDir>/app-packages`.
 
 | Persisted state or condition | Recovery behavior |
 |---|---|

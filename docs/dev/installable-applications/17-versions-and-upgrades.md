@@ -23,9 +23,10 @@ Two things follow from "differs" rather than "is newer":
   applications agree on. A version that changes in either direction re-installs; a
   deliberate rollback is therefore a real rollback.
 - **Not bumping the version means "nothing in a container changed".** That is
-  the author's control. Re-upload the same version as often as you like while
-  iterating on UI or host-backend source; those edits alone do not reinstall
-  the container. Changed `backend/container/` source or a replaced container
+  the author's control while iterating in a local build: edit UI or host-backend
+  source under the same version as often as you like; those edits alone do not
+  reinstall the container. A published marketplace version is immutable, so
+  every release changes it and re-provisions installed copies. Changed `backend/container/` source or a replaced container
   still requires convergence independently of the manifest version.
 
 ## What re-runs, and what does not
@@ -35,9 +36,9 @@ Two things follow from "differs" rather than "is newer":
 | `infra/install.sh` | Initial install, failed-install Retry, version/container-build upgrade, running-app restoration after container replacement, or Start when the declared service-unit check fails |
 | Manifest `service` | Materialized on install, upgrade and restoration; normal Start uses its service or socket, and reinstalls if the declared service unit is missing |
 | `backend/container/` programs | On install/restoration when their build marker is absent, or when their source digest/application version differs |
-| `ui/` assets | Every upload — they are served from the catalog, not a container |
-| `backend/` Go source | Every upload — the backend process is stopped and rebuilt on its next call, event, or eligible background recovery |
-| Catalog metadata (name, description, env fields, scopes) | Every upload |
+| `ui/` assets | Every new release — they are served from the catalog, not a container |
+| `backend/` Go source | Every new release — the backend process is stopped and rebuilt on its next call, event, or eligible background recovery |
+| Catalog metadata (name, description, env fields, scopes) | Every new release |
 
 A UI-only or host-backend-only application reaches no container at all, so a
 version bump on one changes the catalog entry and nothing else.
@@ -50,12 +51,12 @@ uninstall removes both. See [Application agent runtime](25-application-agent-run
 
 ## When the upgrade happens
 
-**On upload**, for every copy that is *running* or in *error*. Uploading a
-package with a new version re-provisions them immediately, in every scope —
-the global install and each project's install.
+**When a release is applied**, for every copy that is *running* or in
+*error*. Adding or updating to a release with a new version re-provisions them
+immediately, in every scope — the global install and each project's install.
 
 **On start**, for a copy that is *stopped*. Re-running an install script also
-brings the app up, and an upload has no business resurrecting an app someone
+brings the app up, and a release has no business resurrecting an app someone
 deliberately stopped. A stopped copy therefore keeps its old version, is
 badged in the UI with the version it will move to, and upgrades the moment its
 owner starts it.
@@ -79,7 +80,7 @@ Outcomes of these two automatic upgrades go to the server log.
 applications with container capabilities after project container recreation,
 even when their version is unchanged. The project start path calls it after
 recreating a missing container; `cmd/upgrade-workspaces` calls it after a
-successful workspace upgrade and loads uploaded packages as well as the
+successful workspace upgrade and loads stored packages as well as the
 embedded catalog. Stopped/error/installing instances and apps without container
 capabilities are skipped.
 
@@ -129,15 +130,17 @@ container already holds software it may not is a guess about someone's data.
 
 ## When an upgrade fails
 
-The upload still succeeds — the package is stored and the catalog entry is
-live. The instance that failed:
+Applying the release still succeeds — the package is stored and the catalog
+entry is live. The instance that failed:
 
 - is left in the **error** state with the script's output as its error;
-- **keeps its old recorded version**, so it is retried by the next upload or by
-  a manual start, rather than skipped as already current.
+- **keeps its old recorded version**, so it is retried by **Update** under
+  Marketplace releases — offered again for the same release, without
+  downloading it — or by a manual start, rather than skipped as already current.
 
-Per-instance results come back on the upload response as `upgraded[]`, and the
-UI reports them under the upload:
+Per-instance results come back on the
+`POST /api/applications/marketplace/{id}/{version}` response as `upgraded[]`,
+and Marketplace releases reports any failures under the release:
 
 ```json
 {
@@ -154,8 +157,11 @@ UI reports them under the upload:
 
 ## Built-in applications
 
-The same mechanism, the same recorded version. What differs is the trigger:
-there is no upload event for an application compiled into the binary.
+Remote ships none — every application arrives as a marketplace release and
+follows the package path above — but the loader still supports them, and a
+local or QA build compiles in whatever is in `applications/`. The same
+mechanism, the same recorded version. What differs is the trigger: there is no
+release event for an application compiled into the binary.
 `infra/update.sh` recycles eligible workspaces onto the new image, and
 [container replacement recovery](#container-replacement-recovery) reinstalls
 their applications. Workspaces it skips (busy ones, or every one with
@@ -166,8 +172,8 @@ instance still upgrades on its next start.
 
 ## Related
 
-- [16 — Uploaded packages](16-uploaded-packages.md) — how a package gets into
-  the catalog in the first place.
+- [16 — Application packages](16-uploaded-packages.md) — how a release gets
+  into the catalog in the first place.
 - [04 — Install scripts](04-install-scripts.md) — the idempotency contract this
   depends on.
 - [02 — application.json reference](02-application-json.md) — the `version` field.

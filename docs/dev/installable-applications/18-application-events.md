@@ -306,9 +306,9 @@ identify a catalog entry; instance events identify an installed copy.
 
 | Event | Kind | Emitted after |
 |---|---|---|
-| `added` | catalog | A new uploaded package is stored, validated, and in the live catalog |
-| `updated` | catalog | An uploaded package replacement is stored, validated, and live |
-| `deleted` | catalog | Cascade uninstall has completed and the uploaded package has left the catalog |
+| `added` | catalog | A marketplace release of a new application is stored, validated, and in the live catalog |
+| `updated` | catalog | A replacement release of a stored package is stored, validated, and live |
+| `deleted` | catalog | Cascade uninstall has completed and the stored package has left the catalog |
 | `installed` | instance | Provisioning, backend startup, and the final running record succeed |
 | `uninstalled` | instance | Teardown and deletion of the installed record succeed |
 | `started` | instance | A stopped copy reaches and persists running state |
@@ -342,11 +342,11 @@ For a global instance, `scope` is `global` and `projectId` is omitted. In these
 core events, `Source.ApplicationID` identifies Remote as the emitter while the
 payload's `applicationId` identifies the subject application.
 
-Built-in catalog entries loaded at startup do not emit `added`. Rejected or
+Catalog entries loaded at startup do not emit `added`. Rejected or
 failed operations emit nothing. Install emits only `installed`; start emits
 only `started`. Same-state start/stop requests and automatic upgrades do not
 invent transitions. Retry cleanup is silent, and a successful retry emits one
-`installed`. Removing an uploaded package emits committed `uninstalled` events
+`installed`. Removing a stored package emits committed `uninstalled` events
 for its copies before `deleted`.
 
 ## Delivery and overload

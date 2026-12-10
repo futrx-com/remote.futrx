@@ -181,6 +181,11 @@ echo "==> Building backend"
         -o "$stage_dir/remote" ./cmd/remote
 )
 
+echo "==> Applying host migrations"
+# shellcheck source=../lib/host-migration.sh
+. "$stage_dir/infra/lib/host-migration.sh"
+remote_run_host_migrations "$stage_dir" "$install_dir/data" "$app_version"
+
 candidate_binary="$(mktemp "$install_dir/backend/.qa-local-candidate.XXXXXX")"
 previous_binary="$(mktemp "$install_dir/backend/.qa-local-previous.XXXXXX")"
 cp -p "$binary" "$previous_binary"

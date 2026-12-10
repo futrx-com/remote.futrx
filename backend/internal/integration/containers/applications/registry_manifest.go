@@ -15,8 +15,7 @@ import (
 
 // application.json describes metadata and small declarative contracts, not
 // application payloads. Keeping it bounded prevents an uploaded package from
-// turning catalog reload into an unexpectedly large allocation even though the
-// package archive itself has a much larger, payload-oriented limit.
+// turning catalog reload into an unexpectedly large allocation.
 const maxApplicationManifestBytes = 256 << 10
 
 // globallyInstalledInsideContainersDefault is what a manifest that omits
@@ -104,11 +103,11 @@ func readApplicationManifest(fsys fs.FS, name string) ([]byte, error) {
 
 // A package already accepted by an older release may legitimately have a
 // manifest above the new metadata-oriented limit. The historical upload path
-// still bounded each archive member at maxPackageFile, so using that ceiling
+// bounded each archive member at 64 MiB, so using that historical ceiling
 // preserves every previously valid package without returning to an unbounded
 // read of mutable state-directory files.
 func readPersistedApplicationManifest(fsys fs.FS, name string) ([]byte, error) {
-	return readBoundedApplicationManifest(fsys, name, maxPackageFile)
+	return readBoundedApplicationManifest(fsys, name, 64<<20)
 }
 
 func readBoundedApplicationManifest(fsys fs.FS, name string, maximum int64) ([]byte, error) {

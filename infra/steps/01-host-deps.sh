@@ -25,7 +25,7 @@ export DEBIAN_FRONTEND=noninteractive
 # exactly the packages below.
 log "apt update + base packages"
 host_apt_get update -qq
-apt-get install -y -qq git curl ca-certificates gnupg jq tmux gettext-base dnsutils
+apt-get install -y -qq git curl ca-certificates gnupg jq tmux gettext-base dnsutils unzip openssl
 
 # ───────────────── swap (spike buffer) ─────────────────
 # Running several dev servers at once produces a large, short-lived RSS spike

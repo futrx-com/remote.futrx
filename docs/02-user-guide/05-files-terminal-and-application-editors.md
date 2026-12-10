@@ -2,7 +2,9 @@
 
 File Manager and Terminal are optional applications over the same project
 workspace. Install them in the projects where you need browsing or shell
-commands. Editor applications can add editing actions and file openers.
+commands. Editor applications can add editing actions and file openers. If an
+application is not listed, an administrator first adds it to the server from
+**Settings → Applications → Marketplace**.
 
 ## Before you begin
 
@@ -30,7 +32,7 @@ that location where supported.
 
 ## Browse and download files
 
-See the [File Manager usage](../../applications/file-manager/docs/usage.md).
+See the [File Manager usage](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/usage.md).
 
 ## Open workspace links from chat
 
@@ -59,7 +61,7 @@ rejected.
 
 ## Run a terminal command
 
-See the [Terminal usage](../../applications/terminal/docs/usage.md).
+See the [Terminal usage](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/usage.md).
 
 ## Open an application editor
 

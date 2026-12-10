@@ -56,9 +56,10 @@ jobs:
         run: go test ./...
       - name: Go build
         run: go build ./...
-      # applications/ and every application's backend/ source live in the catalog module at
-      # the repository root, which backend's ./... never reaches. Without these
-      # steps an application whose backend stopped compiling would reach a release.
+      # The catalog module at the repository root embeds applications/, which
+      # backend's ./... never reaches. Applications are published from
+      # futrx-com/remote-applications, whose checks vet and test each one inside
+      # this module, so it has to keep building on its own.
       - name: Go vet (application catalog)
         working-directory: .
         run: go vet ./...
@@ -68,9 +69,6 @@ jobs:
       - name: Go build (application catalog)
         working-directory: .
         run: go build ./...
-      - name: Code Server installer tests
-        working-directory: .
-        run: node --test applications/code-server/infra/*.test.mjs
 
   frontend:
     name: frontend (npm test/build)
@@ -125,5 +123,6 @@ jobs:
           bash infra/tests/release-version-test.sh
           bash infra/tests/deploy-app-script-test.sh
           bash infra/tests/release-entrypoints-test.sh
+          bash infra/tests/host-migration-test.sh
           bash infra/tests/qa-scripts-test.sh
           bash .github/scripts/classify-release-test.sh

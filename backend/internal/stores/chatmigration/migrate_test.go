@@ -149,8 +149,8 @@ func TestMigrationResumesWithoutDuplicatesAndPreservesRawHistory(t *testing.T) {
 			t.Fatal("obsolete projection remains")
 		}
 	}
-	if _, err := os.Stat(filepath.Join(root, "chats", "abcd", "events.jsonl")); err != nil {
-		t.Fatal("legacy backup removed")
+	if _, err := os.Stat(filepath.Join(root, "chats", "abcd", "events.jsonl")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("verified duplicate after subsequent upgrade: %v", err)
 	}
 }
 

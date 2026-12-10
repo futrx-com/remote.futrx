@@ -8,7 +8,6 @@ import type {
 } from "@/modules/applications/models/application.ts";
 import {
   describeInstalls,
-  describeOutcome,
   hasAssignedConnection,
   hasContainer,
   hasPortBinding,
@@ -18,7 +17,6 @@ import {
   packageScopes,
   packageSummary,
   uninstallConsequence,
-  whereToInstall,
 } from "@/modules/applications/services/applicationPresentation.ts";
 
 function application(
@@ -160,7 +158,7 @@ describe("application presentation", () => {
 // every project — but one catalog serves both, and a package installs only
 // where it says it does. These two lines are what stop the page a package is
 // listed on from implying an answer the app never gave.
-describe("uploaded package scope", () => {
+describe("package scope", () => {
   function pkg(scopes: AppPackage["scopes"]): AppPackage {
     return { id: "p", name: "P", scopes, size: 0, sha256: "", uploadedAt: 0 };
   }
@@ -169,26 +167,14 @@ describe("uploaded package scope", () => {
     const line = packageScopes(pkg(["global"]), "project");
     assert.match(line, /globally only/);
     assert.match(line, /not in a project/);
-    assert.match(whereToInstall(pkg(["global"]), "project"), /Settings/);
   });
 
   it("tells a global reader that a project-only app cannot be installed there", () => {
     const line = packageScopes(pkg(["project"]), "global");
     assert.match(line, /inside a project only/);
-    assert.match(whereToInstall(pkg(["project"]), "global"), /that project's/);
   });
 
-  it("points at the list below when the app installs where you are looking", () => {
-    for (const viewing of ["global", "project"] as const) {
-      assert.equal(
-        whereToInstall(pkg([viewing]), viewing),
-        "Install it below.",
-      );
-      assert.equal(
-        whereToInstall(pkg(["global", "project"]), viewing),
-        "Install it below.",
-      );
-    }
+  it("says where an app installs when it installs where you are looking", () => {
     assert.match(
       packageScopes(pkg(["project"]), "project"),
       /including this one/,
@@ -227,12 +213,11 @@ describe("uploaded package scope", () => {
   it("says an app declaring no scope cannot be installed at all", () => {
     for (const viewing of ["global", "project"] as const) {
       assert.match(packageScopes(pkg([]), viewing), /cannot be installed/);
-      assert.match(whereToInstall(pkg(undefined), viewing), /no scope/);
     }
   });
 });
 
-describe("uploaded package provenance", () => {
+describe("package provenance", () => {
   function stored(overrides: Partial<AppPackage> = {}): AppPackage {
     return {
       id: "p",
@@ -262,31 +247,9 @@ describe("uploaded package provenance", () => {
     assert.equal(line, "Installed project proj-1, globally.");
   });
 
-  it("describes an upgraded copy by its project, and a global one by name alone", () => {
-    assert.equal(
-      describeOutcome({
-        instanceId: "a",
-        name: "A",
-        scope: "project",
-        projectId: "p1",
-        toVersion: "2",
-      }),
-      "A in project p1",
-    );
-    assert.equal(
-      describeOutcome({
-        instanceId: "b",
-        name: "B",
-        scope: "global",
-        toVersion: "2",
-      }),
-      "B",
-    );
-  });
-
   it("counts what is listed, and refuses to count a listing that failed", () => {
     // "none yet" and "the request failed" are different answers, and only one
-    // of them invites the operator to upload a package they already uploaded.
+    // of them invites the operator to add a release that is already there.
     assert.equal(packageCountLabel(0, false), "none yet");
     assert.equal(packageCountLabel(1, false), "1 package");
     assert.equal(packageCountLabel(4, false), "4 packages");
@@ -302,7 +265,7 @@ describe("uploaded package provenance", () => {
     );
   });
 
-  it("leads with the upload time and joins every part it has", () => {
+  it("leads with the time it was added and joins every part it has", () => {
     // Asserted by shape, not by locale text: toLocaleString renders differently
     // per machine, and what this line owns is the order and the separator.
     assert.match(
@@ -313,7 +276,7 @@ describe("uploaded package provenance", () => {
           size: 512,
         }),
       ),
-      /^uploaded .+ · by me@example\.com · 512 B$/,
+      /^added .+ · by me@example\.com · 512 B$/,
     );
   });
 

@@ -278,6 +278,8 @@ files stay in place. Project conventions take precedence over Remote defaults.
 To add a workspace migration, create `backend/cmd/migrate/releases/<version>/`
 with a `meta.json` containing a unique `id` and a retry-safe `migrate.sh`.
 See [Versioned workspace migrations](../../04-operations/09-deployment-and-operations.md#versioned-workspace-migrations).
+A one-time change to server state instead uses `host.sh`; see
+[Host migrations](../../04-operations/09-deployment-and-operations.md#host-migrations).
 
 The [`runtimeassets.Adapter`](../../../backend/internal/integration/containers/runtimeassets/adapter.go)
 publishes the selected profile's `RuntimeAssets` and any provider-native
@@ -390,7 +392,7 @@ A project container can be recreated while the host's installed-application
 records survive. After the missing-container start path recreates it and syncs
 secrets, `service/project.Service` invokes the application restorer wired in
 `service/services.go`. `cmd/upgrade-workspaces` also invokes it after a
-successful workspace upgrade, using both embedded and uploaded catalog entries.
+successful workspace upgrade, using both embedded catalog entries and stored packages.
 
 The restorer reinstalls only running applications with container capabilities.
 Stopped installations remain stopped; busy instance locks are skipped. Project

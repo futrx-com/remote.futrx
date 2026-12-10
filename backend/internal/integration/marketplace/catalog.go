@@ -4,11 +4,9 @@ package marketplace
 import (
 	"context"
 	"crypto/ed25519"
-	"crypto/sha256"
 	"crypto/x509"
 	_ "embed"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -17,8 +15,6 @@ import (
 	"slices"
 	"sync"
 	"time"
-
-	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 )
 
 const releases = "https://github.com/futrx-com/remote-applications/releases/download/"
@@ -43,19 +39,30 @@ type Client struct {
 	checked time.Time
 }
 
-func read(ctx context.Context, url string, limit int64) ([]byte, error) {
+func open(ctx context.Context, url string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := (&http.Client{Timeout: 60 * time.Second}).Do(req)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
+		return nil, fmt.Errorf("marketplace returned %s", resp.Status)
+	}
+	return resp, nil
+}
+
+func read(ctx context.Context, url string, limit int64) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	resp, err := open(ctx, url)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("marketplace returned %s", resp.Status)
-	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if int64(len(data)) > limit {
 		return nil, fmt.Errorf("marketplace response too large")
@@ -123,14 +130,37 @@ func (e Entry) Predecessors() []string {
 	return versions
 }
 func (e Entry) Updates(local string) bool { return slices.Contains(e.Predecessors(), local) }
-func (v Version) Archive(ctx context.Context) ([]byte, error) {
-	data, err := read(ctx, v.URL, constants.MaxApplicationPackageArchiveBytes)
+
+// OpenArchive opens the release body. The caller closes it after the package
+// store verifies the streamed bytes against the signed index.
+func (v Version) OpenArchive(ctx context.Context) (*http.Response, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	idle := time.AfterFunc(time.Minute, cancel)
+	resp, err := open(ctx, v.URL)
 	if err != nil {
+		idle.Stop()
+		cancel()
 		return nil, err
 	}
-	hash := sha256.Sum256(data)
-	if hex.EncodeToString(hash[:]) != v.SHA256 {
-		return nil, fmt.Errorf("marketplace archive checksum verification failed")
-	}
-	return data, nil
+	resp.Body = &archiveBody{ReadCloser: resp.Body, idle: idle, cancel: cancel}
+	return resp, nil
+}
+
+// The release may take longer than a minute in total. Cancel stalled reads so
+// a disconnected publisher cannot hold the package write lock indefinitely.
+type archiveBody struct {
+	io.ReadCloser
+	idle   *time.Timer
+	cancel context.CancelFunc
+}
+
+func (b *archiveBody) Read(p []byte) (int, error) {
+	b.idle.Reset(time.Minute)
+	return b.ReadCloser.Read(p)
+}
+
+func (b *archiveBody) Close() error {
+	b.idle.Stop()
+	b.cancel()
+	return b.ReadCloser.Close()
 }

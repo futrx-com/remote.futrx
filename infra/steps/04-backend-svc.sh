@@ -36,6 +36,10 @@ HOST_CLI_PROFILE_PATH="/etc/profile.d/remote-futrx-host-clis.sh"
 . "$INFRA_DIR/lib/health-check.sh"
 # shellcheck source=../lib/chat-migration.sh
 . "$INFRA_DIR/lib/chat-migration.sh"
+# shellcheck source=../lib/release-version.sh
+. "$INFRA_DIR/lib/release-version.sh"
+# shellcheck source=../lib/host-migration.sh
+. "$INFRA_DIR/lib/host-migration.sh"
 
 # A legacy service binary cannot read the new authoritative database. Keep
 # rollback conservative after cutover, even if startup fails before health.
@@ -91,6 +95,18 @@ log "Rendering $SERVICE_UNIT_PATH"
 render_template "${INFRA_DIR}/templates/remote.futrx.service.tmpl" \
                 "$SERVICE_UNIT_PATH"
 systemctl daemon-reload
+
+# ───────────────── host migrations ─────────────────
+# One-time release scripts prepare server state the new binary expects on its
+# first start. Run them while the previous service is still serving, so a
+# failure leaves it running and a rerun resumes from the last receipt.
+log "Applying host migrations"
+local migration_release
+if ! migration_release="$(release_build_version "$INSTALL_DIR" "${FUTRX_CHECKOUT_REF:-}")" ||
+    ! remote_run_host_migrations "$INSTALL_DIR" "$INSTALL_DIR/data" "$migration_release"; then
+    err "A host migration failed; $SERVICE_NAME was not restarted. Fix the reported problem and rerun the update."
+    exit 1
+fi
 
 if ! prepare_legacy_service_migration "$LEGACY_SERVICE_NAME" "$LEGACY_SERVICE_UNIT_PATH"; then
     err "Could not pause $LEGACY_SERVICE_NAME; the existing service was left in place."

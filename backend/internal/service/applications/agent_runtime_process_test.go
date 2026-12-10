@@ -8,7 +8,6 @@ import (
 	"testing/fstest"
 	"time"
 
-	"futrx.local/catalog"
 	hostapps "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
 	catalogapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/lifecycle"
@@ -71,15 +70,52 @@ func TestIndependentApplicationStartsAndReadsThroughGeneratedSDK(t *testing.T) {
 	}
 }
 
-func TestPackagedSchedulerOwnsDeliveryAcrossChildRestart(t *testing.T) {
+// scheduledBackendMain is the smallest background application that owns a
+// durable, agent-created reminder: it stores the task, wakes on its own clock,
+// starts one agent turn per task, and settles it only after the turn's receipt
+// says it finished.
+const scheduledBackendMain = `package main
+import("encoding/json";"os";"path/filepath";"strings";"sync";"time";"github.com/futrx-com/remote.futrx.com/pkg/applications";"github.com/futrx-com/remote.futrx.com/pkg/applications/rpc")
+type task struct{ID,ChatID,Owner,Prompt string;At time.Time;Archived bool;RunCount int}
+type backend struct{turns applications.AgentTurns;mu sync.Mutex;file string;tasks map[string]task}
+func main(){rpc.ServeWithRuntime(func(r applications.Runtime)applications.Backend{return &backend{turns:r.AgentTurns,tasks:map[string]task{}}})}
+func(b *backend) Describe()(applications.Descriptor,error){return applications.Descriptor{APIVersion:applications.APIVersion},nil}
+func(b *backend) Init(i applications.Instance)error{
+ b.file=filepath.Join(i.DataDir,"tasks.json");if err:=os.MkdirAll(i.DataDir,0o700);err!=nil{return err}
+ if data,err:=os.ReadFile(b.file);err==nil{if err:=json.Unmarshal(data,&b.tasks);err!=nil{return err}}
+ go func(){for range time.Tick(100*time.Millisecond){b.tick()}}();return nil}
+func(b *backend) save()error{data,_:=json.Marshal(b.tasks);return os.WriteFile(b.file,data,0o600)}
+func(b *backend) tick(){
+ b.mu.Lock();due:=[]task{};for _,t:=range b.tasks{if !t.Archived&&!time.Now().Before(t.At){due=append(due,t)}};b.mu.Unlock()
+ for _,t:=range due{
+  turn,err:=b.turns.Start(applications.AgentTurnRequest{RequestID:t.ID,ChatID:t.ChatID,OwnerEmail:t.Owner,Prompt:t.Prompt})
+  if err!=nil||turn.Status!="succeeded"{continue}
+  b.mu.Lock();t.Archived=true;t.RunCount++;b.tasks[t.ID]=t;err=b.save();b.mu.Unlock()
+  if err==nil{_=b.turns.Forget(t.ID)}}}
+func(b *backend) Handle(r applications.Request)(applications.Response,error){
+ b.mu.Lock();defer b.mu.Unlock()
+ if r.Method=="POST"&&r.Path=="tasks"&&r.Agent!=nil{
+  var in struct{Prompt string;At time.Time};if err:=json.Unmarshal(r.Body,&in);err!=nil{return applications.JSON(400,"bad task"),nil}
+  t:=task{ID:"reminder",ChatID:r.Agent.ChatID,Owner:r.Caller.Email,Prompt:in.Prompt,At:in.At};b.tasks[t.ID]=t
+  if err:=b.save();err!=nil{return applications.Response{},err};return applications.JSON(201,t),nil}
+ if t,ok:=b.tasks[strings.TrimPrefix(r.Path,"tasks/")];ok&&r.Method=="GET"{return applications.JSON(200,t),nil}
+ return applications.JSON(404,"missing"),nil}`
+
+func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	registry, err := catalogapps.NewRegistry(catalog.FS, nil)
+	const id = "reminders"
+	manifest := `{"id":"reminders","name":"Reminders","description":"Runtime fixture","version":"1","scopes":["project"],` +
+		`"backend":{"access":"registered","background":true,"agentTurns":true,"agentTools":true}}`
+	registry, err := catalogapps.NewRegistry(fstest.MapFS{
+		"applications/" + id + "/application.json": &fstest.MapFile{Data: []byte(manifest)},
+		"applications/" + id + "/backend/main.go":  &fstest.MapFile{Data: []byte(scheduledBackendMain)},
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f := newRuntimeFixture(t)
-	f.store.instances = map[string]svc.Instance{"scheduler": {ID: "scheduler", ApplicationID: "scheduled-tasks", Scope: svc.ScopeProject, ProjectID: "project", Status: svc.StatusRunning}}
+	f.store.instances = map[string]svc.Instance{"scheduler": {ID: "scheduler", ApplicationID: id, Scope: svc.ScopeProject, ProjectID: "project", Status: svc.StatusRunning}}
 	events := lifecycle.NewEventBus(ctx)
 	defer events.Close()
 	host := hostapps.New(t.TempDir(), registry, hostapps.Options{Events: events})
@@ -93,16 +129,17 @@ func TestPackagedSchedulerOwnsDeliveryAcrossChildRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer access.Revoke()
-	body, _ := json.Marshal(map[string]any{"name": "remember", "prompt": "Check build_123", "chatId": "forged", "kind": "once", "at": time.Now().Add(3 * time.Second).UTC().Format(time.RFC3339Nano)})
-	response, err := s.CallAgentApplication(ctx, access.Env["REMOTE_APPLICATION_GRANT"], "scheduled-tasks", api.Request{Method: "POST", Path: "tasks", Body: body})
+	body, _ := json.Marshal(map[string]any{"prompt": "Check build_123", "chatId": "forged", "at": time.Now().Add(3 * time.Second).UTC().Format(time.RFC3339Nano)})
+	response, err := s.CallAgentApplication(ctx, access.Env["REMOTE_APPLICATION_GRANT"], id, api.Request{Method: "POST", Path: "tasks", Body: body})
 	if err != nil || response.Status != 201 {
 		t.Fatalf("create: %d %s %v", response.Status, response.Body, err)
 	}
 	var task struct{ ID, ChatID string }
 	_ = json.Unmarshal(response.Body, &task)
 	if task.ChatID != "chat" {
-		t.Fatal("application failed to bind chat context")
+		t.Fatal("agent call was not bound to the granting chat")
 	}
+	// The task outlives its process: the restored child fires it on its own clock.
 	if err := host.Stop(ctx, "scheduler"); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +148,7 @@ func TestPackagedSchedulerOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	f.prompts.mu.Lock()
 	input := f.prompts.inputs[0]
 	f.prompts.mu.Unlock()
-	if input.ApplicationID != "scheduled-tasks" || input.ApplicationRequestID == "" || input.ChatID != "chat" || input.Actor.Email != "owner@example.com" {
+	if input.ApplicationID != id || input.ApplicationRequestID == "" || input.ChatID != "chat" || input.Actor.Email != "owner@example.com" {
 		t.Fatalf("origin: %+v", input)
 	}
 	// A child crash while Remote executes the turn must reconnect to its receipt.

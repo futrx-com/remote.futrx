@@ -16,8 +16,7 @@ var versionManifest string
 
 var (
 	semanticVersionPattern = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$`)
-	// Pins that are not semver: major streams ("22"), four-part Chrome
-	// versions, sha256 hex, release tags, owner/repo slugs.
+	// Non-semver pins include the Node major and agent archive checksums.
 	pinPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 )
 
@@ -52,9 +51,8 @@ func ValidCLIVersion(value string) bool {
 	return semanticVersionPattern.MatchString(value)
 }
 
-// MustPin returns any pinned value from the manifest (versions that are not
-// strict semver: Node major, Chrome-for-Testing builds, sha256 pins, release
-// tags). Same fail-fast contract as MustCLIVersion.
+// MustPin returns a manifest value such as the Node major or a checksum.
+// It panics on a missing or malformed entry.
 func MustPin(key string) string {
 	value, ok := manifestValue(key)
 	if !ok {

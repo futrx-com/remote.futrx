@@ -1,7 +1,7 @@
+import { applicationDirectory } from "@/modules/applications/services/applicationDirectory.ts";
 import {
   hasPortBinding,
   describeInstalls,
-  describeOutcome,
   describeRemovedInstall,
   packageCountLabel,
   packageRemovalConfirmLabel,
@@ -9,7 +9,6 @@ import {
   packageRemovalSummary,
   packageScopes,
   packageSummary,
-  whereToInstall,
   catalogInstallationState,
   hasAssignedConnection,
   instanceSummary,
@@ -20,9 +19,9 @@ import {
 } from "@/modules/applications/services/applicationPresentation.ts";
 
 const applicationPresentation = {
+  applicationDirectory,
   hasPortBinding,
   describeInstalls,
-  describeOutcome,
   describeRemovedInstall,
   packageCountLabel,
   packageRemovalConfirmLabel,
@@ -30,7 +29,6 @@ const applicationPresentation = {
   packageRemovalSummary,
   packageScopes,
   packageSummary,
-  whereToInstall,
   catalogInstallationState,
   hasAssignedConnection,
   instanceSummary,
