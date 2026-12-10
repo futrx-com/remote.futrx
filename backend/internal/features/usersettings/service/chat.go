@@ -3,9 +3,8 @@ package service
 import (
 	"strings"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // Chat is what a new chat starts with. Host chats and project chats each have
@@ -34,7 +33,7 @@ type ChatUpdate struct {
 }
 
 // ChatProvider is an installed harness provider, such as codex.
-type ChatProvider = harness.ProviderID
+type ChatProvider = harnessservice.ProviderID
 
 // ChatMode is how a new chat starts: default or plan.
 type ChatMode string
@@ -58,12 +57,12 @@ type SandboxPolicy string
 // defaultChat is the Chat every scope starts with.
 func defaultChat() Chat {
 	return Chat{
-		Provider:        harness.ProviderCodex,
+		Provider:        harnessservice.ProviderCodex,
 		Mode:            usersettings.ChatModeDefault,
 		ReasoningEffort: usersettings.ReasoningEffortAuto,
 		ServiceTier:     usersettings.ServiceTierAuto,
-		ApprovalPolicy:  ApprovalPolicy(configconstants.DefaultHarnessApprovalPolicy),
-		SandboxPolicy:   SandboxPolicy(configconstants.DefaultHarnessSandboxPolicy),
+		ApprovalPolicy:  ApprovalPolicy(harnessservice.DefaultApprovalPolicy),
+		SandboxPolicy:   SandboxPolicy(harnessservice.DefaultSandboxPolicy),
 	}
 }
 
@@ -152,15 +151,15 @@ func (m ChatMode) valid() bool {
 
 // valid reports whether the effort is empty or made only of letters, digits,
 // '-', '_', and '.', which is what every provider's values look like.
-func (e ReasoningEffort) valid() bool { return harness.ValidPreferenceValue(string(e)) }
+func (e ReasoningEffort) valid() bool { return harnessservice.ValidPreferenceValue(string(e)) }
 
 // valid reports whether the tier is empty or made only of letters, digits,
 // '-', '_', and '.', which is what every provider's values look like.
-func (t ServiceTier) valid() bool { return harness.ValidPreferenceValue(string(t)) }
+func (t ServiceTier) valid() bool { return harnessservice.ValidPreferenceValue(string(t)) }
 
 // valid reports whether the policy is never, untrusted, or on-request.
-func (p ApprovalPolicy) valid() bool { return harness.ValidApprovalPolicy(string(p)) }
+func (p ApprovalPolicy) valid() bool { return harnessservice.ValidApprovalPolicy(string(p)) }
 
 // valid reports whether the policy is readOnly, workspaceWrite, or
 // dangerFullAccess.
-func (p SandboxPolicy) valid() bool { return harness.ValidSandboxPolicy(string(p)) }
+func (p SandboxPolicy) valid() bool { return harnessservice.ValidSandboxPolicy(string(p)) }

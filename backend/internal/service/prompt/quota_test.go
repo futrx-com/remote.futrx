@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 type recordedQuota struct {

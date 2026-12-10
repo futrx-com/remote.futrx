@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 )
 
 // streamParser uses the documented headless NDJSON protocol. In particular,

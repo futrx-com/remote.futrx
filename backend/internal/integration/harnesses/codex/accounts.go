@@ -11,7 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
 // accountCredentials is Codex's half of saved accounts: the host auth.json
@@ -30,7 +31,7 @@ func (c *accountCredentials) ReadHost() (json.RawMessage, error) {
 }
 
 func (c *accountCredentials) WriteHost(credential json.RawMessage) error {
-	return harnessauth.WriteCredentialFile(codexCredentialPath(), credential)
+	return replaceCredentialFile(codexCredentialPath(), credential)
 }
 
 func (c *accountCredentials) Validate(ctx context.Context, credential json.RawMessage) (harnessauth.ValidatedAccount, error) {
@@ -267,7 +268,7 @@ func (w watchedCredential) changed() ([]byte, bool) {
 
 func (w watchedCredential) restore() error {
 	if w.existed {
-		return harnessauth.WriteCredentialFile(w.path, w.previous)
+		return replaceCredentialFile(w.path, w.previous)
 	}
 	err := os.Remove(w.path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -291,4 +292,13 @@ func prepareIsolatedCodexHome(pattern string) (string, string, error) {
 		return "", "", err
 	}
 	return root, home, nil
+}
+
+// replaceCredentialFile atomically replaces path with a mode-0600 file, creating
+// its folder, so a concurrent CLI never observes a partially written credential.
+func replaceCredentialFile(path string, credential []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), corestorage.DirMode); err != nil {
+		return err
+	}
+	return corestorage.ReplaceFile(path, credential, corestorage.FileMode)
 }

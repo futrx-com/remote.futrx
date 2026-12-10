@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 func newTestProvider(

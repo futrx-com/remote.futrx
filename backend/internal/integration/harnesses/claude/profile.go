@@ -3,8 +3,8 @@ package claude
 import (
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 // Profile defines Claude-owned CLI and project-container provisioning policy.

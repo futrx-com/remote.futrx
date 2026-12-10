@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 // Representative kimi-code stream-json output for a tool-using turn:

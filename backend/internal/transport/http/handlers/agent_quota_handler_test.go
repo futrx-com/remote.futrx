@@ -6,9 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 )
 
 type stubAgentQuota struct {

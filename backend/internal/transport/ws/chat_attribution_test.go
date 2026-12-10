@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceprompt "github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"

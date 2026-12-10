@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnessexecution "github.com/futrx-com/remote.futrx.com/internal/service/harness/execution"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessexecution "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/execution"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 func newTestProvider(
@@ -517,7 +517,7 @@ func (f *fakeCodexCredentials) SyncFromContainer(_ context.Context, _ string, sp
 	if f.synced == nil {
 		return nil
 	}
-	return harnessauth.WriteCredentialFile(spec.Files[0].HostPath, f.synced)
+	return replaceCredentialFile(spec.Files[0].HostPath, f.synced)
 }
 
 type fakeCodexWorkspace struct{}

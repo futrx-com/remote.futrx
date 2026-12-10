@@ -7,9 +7,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
 )
 
 type stubAgentCapabilitiesService struct {

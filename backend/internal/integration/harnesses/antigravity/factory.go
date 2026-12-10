@@ -1,10 +1,10 @@
 package antigravity
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 // NewFactory returns Antigravity's complete module definition. Authentication is

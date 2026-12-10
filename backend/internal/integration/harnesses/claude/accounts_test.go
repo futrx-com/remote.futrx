@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
 func TestParseClaudeAuthStatusReadsSubscriptionMetadata(t *testing.T) {
@@ -369,7 +369,7 @@ func TestNewAuthRestoresActiveAccountOverDifferentHostLogin(t *testing.T) {
 		ActiveAccountID: "one",
 		Accounts:        []harnessauth.AccountRecord{{ID: "one", Label: "One", Credential: testClaudeCredential("saved", "uuid-1", "")}},
 	}}
-	if _, err := NewAuth(harnessauth.NewAccountVault(store, allowAccountUse{})); err != nil {
+	if _, err := NewAuth(harnessauth.NewAccountVault(store, allowAccountUse{}), testLauncher{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readFile(t, filepath.Join(host, ".credentials.json")); !strings.Contains(got, "saved") {
@@ -392,7 +392,7 @@ func (s *memoryAccountStore) SaveHarnessAccounts(_ context.Context, _ harness.Pr
 // every credential.
 func newTestAuth(t *testing.T, store harnessauth.AccountStore) *Auth {
 	t.Helper()
-	auth, err := NewAuth(harnessauth.NewAccountVault(store, allowAccountUse{}))
+	auth, err := NewAuth(harnessauth.NewAccountVault(store, allowAccountUse{}), testLauncher{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -415,12 +415,12 @@ func acceptCredential(_ context.Context, credential json.RawMessage) (harnessaut
 // fail returns true for the path.
 func failCredentialWrites(t *testing.T, fail func(path string) bool) {
 	t.Helper()
-	t.Cleanup(func() { writeCredentialFile = harnessauth.WriteCredentialFile })
+	t.Cleanup(func() { writeCredentialFile = replaceCredentialFile })
 	writeCredentialFile = func(path string, data []byte) error {
 		if fail(path) {
 			return fmt.Errorf("write %s: disk full", filepath.Base(path))
 		}
-		return harnessauth.WriteCredentialFile(path, data)
+		return replaceCredentialFile(path, data)
 	}
 }
 

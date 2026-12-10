@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 // streamPrintRun executes one agy print-mode process, forwarding stdout to the

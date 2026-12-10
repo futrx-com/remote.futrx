@@ -5,12 +5,12 @@ package config
 // reviewed registration order and has no provider construction details.
 
 import (
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	antigravityharness "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/antigravity"
 	claudeharness "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/claude"
 	codexharness "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codex"
 	kimiharness "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/kimi"
 	minimaxharness "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/minimax"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 func NewHarnessModules() (*harnessmodule.Catalog, error) {

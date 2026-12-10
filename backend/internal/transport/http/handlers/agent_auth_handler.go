@@ -7,11 +7,11 @@ import (
 	"net/http"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 

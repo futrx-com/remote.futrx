@@ -3,8 +3,8 @@ package codexharness
 import (
 	"unicode/utf8"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // The pinned app-server enforces this character count across all text items

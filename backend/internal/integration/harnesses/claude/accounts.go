@@ -9,7 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
 // accountCredentialKeys are the .credentials.json entries that belong to one
@@ -20,7 +21,16 @@ var accountCredentialKeys = []string{"claudeAiOauth", "organizationUuid"}
 // writeCredentialFile replaces one CLI file atomically. Tests replace it to
 // provoke write failures that file permissions cannot, since they may run as
 // root.
-var writeCredentialFile = harnessauth.WriteCredentialFile
+var writeCredentialFile = replaceCredentialFile
+
+// replaceCredentialFile atomically replaces path with a mode-0600 file, creating
+// its folder, so a concurrent CLI never observes a partially written credential.
+func replaceCredentialFile(path string, credential []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), corestorage.DirMode); err != nil {
+		return err
+	}
+	return corestorage.ReplaceFile(path, credential, corestorage.FileMode)
+}
 
 // accountCredential is the opaque value saved per account: the account's
 // token entries plus the oauthAccount profile the CLI keeps in .claude.json.

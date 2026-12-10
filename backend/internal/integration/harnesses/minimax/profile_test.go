@@ -3,7 +3,7 @@ package minimax
 import (
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 func TestProfileUsesIsolatedCodexHome(t *testing.T) {

@@ -18,7 +18,7 @@ import (
 	"sync"
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 )
 
 var _ harnessquota.Repository = (*Store)(nil)

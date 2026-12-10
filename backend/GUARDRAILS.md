@@ -55,8 +55,10 @@ A feature's handler gets who is calling with `coretransport.RequireCaller(w, r)`
 | `README.md`                | What the feature owns, where it keeps data, its routes, and what it depends on. Leave out what doesn't apply. |
 
 - Every feature has `service/`; create the other folders only when the feature uses them. Don't add code, files, options, or branches that nothing uses yet. Features do not nest; make a sub-feature a sibling feature.
+- A large feature may split `service/` into subpackages, one level deep, such as `harness/service/auth/`, when its parts depend on each other in one direction and would form an import cycle as one package. Every subpackage is part of the service layer and follows its rules. In a split feature, each `service/` and `integration/<system>/` package keeps its own `constants.go` and `errors.go`, and the README names each package's entry point instead of `service/service.go`.
 - `constants.go` and `errors.go` are package `<name>`, and every layer imports it under that name. Inside the feature, `service/` keeps its
-  own name; outside the feature it is imported as `<name>service`:
+  own name; outside the feature it is imported as `<name>service`. A `service/` subpackage keeps its folder name inside the feature and
+  is imported as `<name><folder>` outside it, such as `harnessauth`:
 
   ```go
   import (
@@ -82,7 +84,7 @@ A feature's handler gets who is calling with `coretransport.RequireCaller(w, r)`
   (`doc-comment`). In a `type ( ... )` group, each type needs its own. Test files are exempt.
 - Each layer starts from one file named after its main type: `Store` in `store.go`, `Handler` in `handler.go`. Every feature has
   `service/service.go` with the `Service` struct, the interfaces it needs, and `New` (`service-entry`); open it first to see what a
-  feature depends on and what it does.
+  feature depends on and what it does. In a split `service/`, any `service.go` still declares `Service` and `New`.
 - The service's data gets one file per noun, with the rules as methods of that data: `settings.go` holds `Settings`, and `chat.go`
   holds `Chat` with `repaired` and `applied` and the values it uses, such as `ChatMode` and its `valid` method. `service.go` then only
   orchestrates: load, repair or apply, save. Add a file for a new noun, never one per small type.
@@ -105,7 +107,7 @@ Imports point inward, toward `service/` and the feature root. Every layer of a f
 | From            | May import                                                                                     | Never                                                                                    |
 | --------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | feature root    | Shared packages                                                                                | Its own layers, other features, `net/http`, `database/sql`, `os/exec`                    |
-| `service/`      | Other features' root and `service/`, legacy services, `core/access`, `core/events`, shared packages | Its own `storage/`, `transport/`, `integration/`; `net/http`, `database/sql`, `os/exec`  |
+| `service/`      | Its own other `service/` packages, other features' root and `service/`, legacy services, `core/access`, `core/events`, shared packages | Its own `storage/`, `transport/`, `integration/`; `net/http`, `database/sql`, `os/exec`  |
 | `storage/`      | Its own `service/`, `core/storage`, shared packages                                            | Other features, legacy services or stores, `net/http`, `os/exec`                         |
 | `transport/`    | Its own `service/`, `core/transport`, shared packages                                          | Other features, legacy services, `core/access`, `database/sql`, `os/exec`               |
 | `integration/x` | Its own `service/`, core, legacy integrations, shared packages                                 | Other features, its own `storage/` or `transport/`                                       |
@@ -121,6 +123,8 @@ A feature's tests live in `tests/` and test it through its exported API. They us
 
 Because `tests/` is its own package, the coverage workflow runs each feature's tests with `-coverpkg=./internal/features/<name>/...` so Codecov credits the feature's code.
 
+One feature is an exception: `harness` keeps its tests beside the code they test, in its own package, because they exercise unexported parsers and protocol handling the feature does not export. `colocatedTests` in the architecture check lists it, and its README records it under "Known exceptions". Those tests follow the `tests/` import rules.
+
 ## Rules
 
 Each violation names its rule. The checker's [rule list](cmd/check-architecture/rules.go) has the fix for each one.
@@ -130,7 +134,7 @@ Each violation names its rule. The checker's [rule list](cmd/check-architecture/
 | `imports`, `wiring`, `app-wiring`, `import-name`                                                      | The import table and import naming above                     |
 | `feature-layout`, `feature-name`, `feature-readme`, `feature-tests`, `test-placement`                 | Feature folder shape, README, and `tests/`                   |
 | `service-io`, `env-access`, `process-exit`, `init-func`, `package-state`                              | Pure business logic                                          |
-| `const-placement`, `error-placement`                                                                  | The feature's constants and errors are in its root files     |
+| `const-placement`, `error-placement`                                                                  | The feature's constants and errors are in its root files, or in each package's own in a split feature |
 | `type-file`, `types-first`, `service-entry`, `doc-comment`                                            | Every method is in its type's file; types come before functions; `service/service.go` declares `Service` and `New`; every function and type has a doc comment |
 | `file-name`, `banned-name`, `package-name`, `core-layout`                                             | Naming and the core areas                                    |
 | `legacy-freeze`                                                                                       | No new Go files in legacy folders                            |

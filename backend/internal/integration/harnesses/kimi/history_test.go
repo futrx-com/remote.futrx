@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 func TestContextRejectionAfterResumeHintDoesNotCompleteTurn(t *testing.T) {

@@ -10,8 +10,8 @@ import (
 	"log"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config"
+	harnesshostcli "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/hostcli"
 	hostcliruntime "github.com/futrx-com/remote.futrx.com/internal/integration/hostcli"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/hostcli"
 )
 
 const defaultManagedPrefix = "/opt/remote.futrx/data/host-clis"
@@ -46,7 +46,7 @@ func run(ctx context.Context, cfg config.Config, plan bool, managedPrefix string
 		return nil
 	}
 
-	results, err := hostcli.New(
+	results, err := harnesshostcli.New(
 		hostcliruntime.New(),
 		cfg.Harness.HostCLIVersionTimeout,
 		managedPrefix,

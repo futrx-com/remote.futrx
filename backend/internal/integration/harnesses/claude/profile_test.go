@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 func TestProfilePreservesClaudeProvisioningPolicy(t *testing.T) {

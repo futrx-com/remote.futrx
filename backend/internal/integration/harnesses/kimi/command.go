@@ -7,9 +7,9 @@ import (
 	"os/exec"
 	"strings"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 // containerKimiHome is the KIMI_CODE_HOME inside a project container — where

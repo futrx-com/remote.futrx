@@ -5,7 +5,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 type AccountAccess interface {

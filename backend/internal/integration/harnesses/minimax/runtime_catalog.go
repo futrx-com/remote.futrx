@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 type runtimeModelCatalog struct {
@@ -90,8 +90,8 @@ func miniMaxRuntimeCatalogAsset(content []byte) provisioning.RuntimeAsset {
 		Content:       content,
 		Path:          configconstants.MiniMaxContainerCatalog,
 		HashPath:      configconstants.MiniMaxContainerCatalogHash,
-		Mode:          configconstants.DefaultRuntimeAssetFileMode,
+		Mode:          provisioning.DefaultRuntimeAssetFileMode,
 		Directory:     configconstants.MiniMaxContainerHome,
-		DirectoryMode: configconstants.DefaultRuntimeAssetDirectoryMode,
+		DirectoryMode: provisioning.DefaultRuntimeAssetDirectoryMode,
 	}
 }

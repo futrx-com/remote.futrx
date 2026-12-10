@@ -9,9 +9,9 @@ import (
 	"sync"
 
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 type Service struct {

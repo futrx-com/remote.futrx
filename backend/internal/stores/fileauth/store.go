@@ -14,9 +14,9 @@ import (
 	"time"
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 )
 
 const (

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
 type forkRepository struct {

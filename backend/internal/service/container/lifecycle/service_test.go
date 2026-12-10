@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 

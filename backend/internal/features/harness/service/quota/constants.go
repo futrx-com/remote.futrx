@@ -1,0 +1,15 @@
+package quota
+
+import "time"
+
+// readErrorLimit bounds the provider error text kept for one account.
+const readErrorLimit = 300
+
+const (
+	// refreshInterval is how long plan limits read from the providers stay
+	// current. Usage requests within it share the last answer instead of
+	// asking every provider account again.
+	refreshInterval = time.Minute
+	// readTimeout bounds one read of every provider account.
+	readTimeout = 30 * time.Second
+)

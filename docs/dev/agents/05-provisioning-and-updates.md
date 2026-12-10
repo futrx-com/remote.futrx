@@ -8,7 +8,7 @@ declare their small policy differences and still construct native host/project
 CLI arguments, prompt transport, and run/probe protocols.
 
 The contract is defined in
-[`provisioning/profile.go`](../../../backend/internal/service/harness/provisioning/profile.go).
+[`provisioning/profile.go`](../../../backend/internal/features/harness/service/provisioning/profile.go).
 Each provider passes its profile separately from its public descriptor to
 `module.NewFactory` in `factory.go`. The factory validates and retains a
 defensive snapshot; consumers that only need metadata never receive
@@ -81,7 +81,7 @@ parallel provider list in infrastructure shell.
 ## Version pins and host convergence
 
 All external pins live in
-[`backend/internal/service/harness/provisioning/versions.env`](../../../backend/internal/service/harness/provisioning/versions.env).
+[`backend/internal/features/harness/service/provisioning/versions.env`](../../../backend/internal/features/harness/service/provisioning/versions.env).
 `infra/versions.env` is a symlink to it, while the backend embeds the same file
 through `versions.go`. `MustCLIVersion` fails fast on a missing or malformed
 strict semver pin.
@@ -141,7 +141,7 @@ provider state are added through project-specific mounts and provisioning.
 
 The base image is an optimization, not the only readiness check. Before a
 project run, each provider delegates to
-[`service/harness/execution.Preparer`](../../../backend/internal/service/harness/execution/preparer.go),
+[`harness/service/execution.Preparer`](../../../backend/internal/features/harness/service/execution/preparer.go),
 constructed by the generic module factory with the validated profile and its
 declared `ProjectPreparationPolicy`. Provider callbacks receive the resulting
 `ProjectPreparer`; they do not receive `ProjectResolver` or full container
@@ -348,11 +348,11 @@ not sufficient for a profile/toolchain change.
 Release classification rejects an application-only patch when changes touch
 protected infrastructure paths, including:
 
-- `backend/internal/service/harness/provisioning`;
+- `backend/internal/features/harness/service/provisioning`;
 - provider `assets/`, `factory*.go`, `profile*.go`, `install*.go`, and
   `provisioning*.go` under `backend/internal/integration/harnesses`;
 - `backend/internal/config/harnesses.go` and
-  `backend/internal/service/harness/module`;
+  `backend/internal/features/harness/service/module`;
 - host-agent installer/runtime and container-image services;
 - the relevant `infra/` installer/updater paths.
 

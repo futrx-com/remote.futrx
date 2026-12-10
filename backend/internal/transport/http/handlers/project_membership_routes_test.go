@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceide"

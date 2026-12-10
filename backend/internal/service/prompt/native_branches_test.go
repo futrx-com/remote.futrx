@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 func forkHandoffFixture(t *testing.T, f *handoffFixture) chat.ID {

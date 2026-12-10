@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
 const (
@@ -39,11 +39,12 @@ type AuthStatus struct {
 type DeviceLoginState = harnessauth.DeviceState
 type Auth = harnessauth.DeviceService[AuthStatus]
 
-func NewAuth() *Auth {
+func NewAuth(launcher harnessauth.Launcher) *Auth {
 	return harnessauth.NewDeviceService(harnessauth.DeviceConfig[AuthStatus]{
 		Command:         "kimi",
 		Args:            []string{"login"},
 		Env:             kimiEnv,
+		Launcher:        launcher,
 		NotFound:        ErrKimiNotFound,
 		StartErrorLabel: "kimi login",
 		ReadyTimeout:    deviceLoginReadyTimeout,

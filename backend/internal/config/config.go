@@ -53,6 +53,9 @@ type HarnessOptions struct {
 	// CredentialSyncTimeout bounds the best-effort post-run copy of refreshed
 	// provider credentials from a project container back to the host.
 	CredentialSyncTimeout time.Duration
+	// Environ is the server's environment, read once at startup. The
+	// harness CLIs' login commands start from it.
+	Environ []string
 }
 
 // AuthOptions are application-wide policies for optional account security
@@ -87,6 +90,7 @@ func Load() Config {
 			CapabilityCacheTTL:         24 * time.Hour,
 			DegradedCapabilityCacheTTL: 2 * time.Hour,
 			CredentialSyncTimeout:      30 * time.Second,
+			Environ:                    os.Environ(),
 		},
 		Auth: AuthOptions{
 			PendingLoginTTL:     5 * time.Minute,

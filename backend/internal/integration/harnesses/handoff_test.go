@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/antigravity"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 func TestAllReceiversPreserveNativeContext(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
 func TestModelCatalogDiscoversLanguageModelsFromMiniMax(t *testing.T) {

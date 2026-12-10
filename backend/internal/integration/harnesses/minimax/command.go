@@ -8,10 +8,10 @@ import (
 	"strconv"
 
 	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codexharness"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 var (

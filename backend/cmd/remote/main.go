@@ -21,6 +21,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/config"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	applicationbackends "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
 	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
@@ -32,8 +34,6 @@ import (
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 	servicemaintenance "github.com/futrx-com/remote.futrx.com/internal/service/maintenance"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
@@ -175,7 +175,7 @@ func main() {
 	}
 
 	serviceSet, err := service.New(ctx, service.Dependencies{
-		PlatformInstructions:      string(provisioning.InstructionsTemplate(publicHostname)),
+		PlatformInstructions:      string(harnessprovisioning.InstructionsTemplate(publicHostname)),
 		ReadWorkspaceInstructions: hostfs.ReadWorkspaceInstructions,
 
 		Chats:             storeSet.Chats,
@@ -206,6 +206,7 @@ func main() {
 			CapabilityCacheTTL:         cfg.Harness.CapabilityCacheTTL,
 			DegradedCapabilityCacheTTL: cfg.Harness.DegradedCapabilityCacheTTL,
 			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
+			Environ:                    cfg.Harness.Environ,
 		},
 		TmuxClient:           tmuxClient,
 		ValidTmuxName:        tmuxcli.ValidName,

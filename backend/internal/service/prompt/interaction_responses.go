@@ -6,8 +6,8 @@ import (
 	"sync"
 
 	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 var ErrNoPendingInteraction = errors.New("no active agent interaction for this chat")

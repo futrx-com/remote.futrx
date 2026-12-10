@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // An import bookmark may refer to the implicit default account. On a rewind the

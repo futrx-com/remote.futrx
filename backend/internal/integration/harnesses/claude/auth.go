@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
 const (
@@ -53,12 +53,13 @@ type Auth struct {
 // NewAuth configures the shared authorization-code service for the Claude CLI
 // and, given a vault, opens Claude's saved accounts. Opening keeps a host
 // login for the active account and replaces any other with the saved one.
-func NewAuth(vault *harnessauth.AccountVault) (*Auth, error) {
+func NewAuth(vault *harnessauth.AccountVault, launcher harnessauth.Launcher) (*Auth, error) {
 	auth := &Auth{credentials: &accountCredentials{validate: validateAccountCredential}}
 	auth.code = harnessauth.NewCodeService(harnessauth.CodeConfig{
 		Command:           "claude",
 		Args:              []string{"auth", "login", "--claudeai"},
 		Env:               auth.codeAuthEnv,
+		Launcher:          launcher,
 		ResolveCompletion: auth.resolveCompletion,
 		URLPattern:        claudeAuthURLRE,
 		LoginTimeout:      claudeLoginTimeout,

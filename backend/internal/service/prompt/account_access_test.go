@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 

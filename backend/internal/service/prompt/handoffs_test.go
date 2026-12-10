@@ -10,6 +10,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/antigravity"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codex"
@@ -18,9 +21,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )

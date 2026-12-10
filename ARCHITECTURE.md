@@ -122,7 +122,7 @@ Three **separate** concerns, deliberately not conflated ([deep dive](docs/02-wor
    users** on the box. Claude and Codex can each retain multiple named
    subscription credentials but expose one validated active host identity at
    a time. The saved-account vault (`agent-accounts.json`) and its activation
-   rules belong to [`service/harness/auth`](backend/internal/service/harness/auth);
+   rules belong to [`harness/service/auth`](backend/internal/features/harness/service/auth);
    provider adapters supply only credential placement, validation, identity,
    and isolated login. MiniMax instead reads `MINIMAX_API_KEY` from each
    project's secret store, while Antigravity authenticates through `agy`
@@ -188,7 +188,7 @@ provider's available output into a shared event stream. Antigravity print mode
 provides plain streamed text rather than structured tool/usage events.
 
 Harness composition uses the validated provider-owned factory contract in
-[`service/harness/module`](backend/internal/service/harness/module). Each adapter
+[`harness/service/module`](backend/internal/features/harness/service/module). Each adapter
 package exposes one `NewFactory()` from its local `factory.go` and is
 compile-time checked against `module.FactoryBuilder`. The factory keeps public
 descriptor metadata separate from its private provisioning profile and
@@ -209,9 +209,9 @@ Provider-specific commands, protocols, parsers, credentials, capability
 probes, and profiles live in the concrete
 [`integration/harnesses`](backend/internal/integration/harnesses) adapters. Neutral
 provider contracts belong to the services layer in
-[`service/harness`](backend/internal/service/harness), and shared project
+[`features/harness/service`](backend/internal/features/harness/service), and shared project
 start/provision/secret orchestration lives in
-[`service/harness/execution`](backend/internal/service/harness/execution), while
+[`harness/service/execution`](backend/internal/features/harness/service/execution), while
 [`integration/harnesses/runtime`](backend/internal/integration/harnesses/runtime)
 assembles the common process and `lxc exec` command shapes used by those
 adapters. Each provider factory declares its small preparation policy and
@@ -222,7 +222,7 @@ The explicit composition root in
 `NewFactory` functions in deterministic order. There is no backend discovery or
 package `init` registration. `service.New` passes application-facing
 `module.BuildDependencies`—the narrow
-[`ProjectResolver`](backend/internal/service/harness/project.go), full container ports,
+[`ProjectResolver`](backend/internal/features/harness/service/project.go), full container ports,
 and global credential-sync timeout—to `Catalog.Build`. For every project-scoped
 module, `module.Factory` constructs `execution.Preparer` from a deep clone of
 the validated profile and the provider's `ProjectPreparationPolicy`. It then
@@ -551,7 +551,7 @@ Deployment is a single-box, root-driven, idempotent-converge model ([deep dive](
   creates a GitHub Release for a semantic-version tag after classifying it.
   Production changes are applied separately by an operator through Remote's
   updater or `infra/update.sh`.
-- The backend embeds the [core version manifest](backend/internal/service/harness/provisioning/versions.env) for agent CLIs and the host toolchain. Infrastructure scripts source the same file through [infra/versions.env](infra/versions.env). Each marketplace application owns its dependencies. The [Browser package](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser) pins Chrome for Testing and verifies downloads from both upstream and the fallback mirror.
+- The backend embeds the [core version manifest](backend/internal/features/harness/service/provisioning/versions.env) for agent CLIs and the host toolchain. Infrastructure scripts source the same file through [infra/versions.env](infra/versions.env). Each marketplace application owns its dependencies. The [Browser package](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser) pins Chrome for Testing and verifies downloads from both upstream and the fallback mirror.
 
 The security consequences of applying unsigned update refs as root and of
 unverified upstream fetches are covered in the

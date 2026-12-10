@@ -5,10 +5,10 @@ import (
 	"os"
 	"path/filepath"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 const codexAccountCommand = `set -eu
@@ -45,7 +45,7 @@ func newAccountRun(req harness.RunRequest, saved harnessauth.RunCredential) (*ac
 	if err := os.Chmod(hostHome, 0o700); err != nil {
 		return nil, fmt.Errorf("secure isolated Codex account home: %w", err)
 	}
-	if err := harnessauth.WriteCredentialFile(filepath.Join(hostHome, "auth.json"), saved.Credential); err != nil {
+	if err := replaceCredentialFile(filepath.Join(hostHome, "auth.json"), saved.Credential); err != nil {
 		return nil, fmt.Errorf("materialize Codex account: %w", err)
 	}
 	if err := linkCodexSharedState(hostHome, codexHomeDir()); err != nil {

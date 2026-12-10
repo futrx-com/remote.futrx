@@ -3,20 +3,19 @@ package tests
 import (
 	"context"
 	"errors"
-	"testing"
-
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
+	"testing"
 )
 
 func TestDefaultSettingsUseCodexChatDefaults(t *testing.T) {
 	settings := service.DefaultSettings()
-	if settings.Chat.Provider != harness.ProviderCodex {
+	if settings.Chat.Provider != harnessservice.ProviderCodex {
 		t.Fatalf("expected codex default provider, got %q", settings.Chat.Provider)
 	}
-	if settings.ProjectChat.Provider != harness.ProviderCodex {
+	if settings.ProjectChat.Provider != harnessservice.ProviderCodex {
 		t.Fatalf("expected codex project default provider, got %q", settings.ProjectChat.Provider)
 	}
 	if settings.Chat.Mode != usersettings.ChatModeDefault {
@@ -36,7 +35,7 @@ func TestUpdatePersistsProjectOnlyProviderAsProjectPreference(t *testing.T) {
 		"codex":   {harnessmodule.ScopeHost: true, harnessmodule.ScopeProject: true},
 		"minimax": {harnessmodule.ScopeProject: true},
 	})
-	provider := harness.ProviderMiniMax
+	provider := harnessservice.ProviderMiniMax
 	accountID := "minimax-work"
 	model := "MiniMax-M3"
 	approvalPolicy := service.ApprovalPolicy("never")
@@ -54,7 +53,7 @@ func TestUpdatePersistsProjectOnlyProviderAsProjectPreference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.ProjectChat.Provider != harness.ProviderMiniMax ||
+	if settings.ProjectChat.Provider != harnessservice.ProviderMiniMax ||
 		settings.ProjectChat.AccountID != accountID || settings.ProjectChat.Model != model {
 		t.Fatalf("unexpected project chat settings: %+v", settings.ProjectChat)
 	}
@@ -62,7 +61,7 @@ func TestUpdatePersistsProjectOnlyProviderAsProjectPreference(t *testing.T) {
 		settings.ProjectChat.SandboxPolicy != sandboxPolicy {
 		t.Fatalf("unexpected project execution policy: %+v", settings.ProjectChat)
 	}
-	if settings.Chat.Provider != harness.ProviderCodex {
+	if settings.Chat.Provider != harnessservice.ProviderCodex {
 		t.Fatalf("host chat provider = %q, want codex", settings.Chat.Provider)
 	}
 
@@ -76,7 +75,7 @@ func TestUpdatePersistsProjectOnlyProviderAsProjectPreference(t *testing.T) {
 
 func TestGetMigratesLegacyChatPreferenceToProjectScope(t *testing.T) {
 	legacy := service.DefaultSettings()
-	legacy.Chat.Provider = harness.ProviderKimi
+	legacy.Chat.Provider = harnessservice.ProviderKimi
 	legacy.Chat.AccountID = "kimi-personal"
 	legacy.Chat.Model = "kimi-model"
 	legacy.ProjectChat = service.Chat{}
@@ -90,7 +89,7 @@ func TestGetMigratesLegacyChatPreferenceToProjectScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.ProjectChat.Provider != harness.ProviderKimi ||
+	if settings.ProjectChat.Provider != harnessservice.ProviderKimi ||
 		settings.ProjectChat.AccountID != "kimi-personal" || settings.ProjectChat.Model != "kimi-model" {
 		t.Fatalf("legacy project preference was not preserved: %+v", settings.ProjectChat)
 	}
@@ -99,7 +98,7 @@ func TestGetMigratesLegacyChatPreferenceToProjectScope(t *testing.T) {
 func TestUpdatePersistsChatPreferences(t *testing.T) {
 	repo := &memoryRepo{}
 	svc := service.New(repo, everyProvider{})
-	provider := harness.ProviderClaude
+	provider := harnessservice.ProviderClaude
 	accountID := " claude-work "
 	model := " sonnet "
 	mode := service.ChatMode(usersettings.ChatModePlan)
@@ -117,7 +116,7 @@ func TestUpdatePersistsChatPreferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.Chat.Provider != harness.ProviderClaude || settings.Chat.AccountID != "claude-work" ||
+	if settings.Chat.Provider != harnessservice.ProviderClaude || settings.Chat.AccountID != "claude-work" ||
 		settings.Chat.Model != "sonnet" || settings.Chat.Mode != usersettings.ChatModePlan ||
 		settings.Chat.ReasoningEffort != service.ReasoningEffort("high") {
 		t.Fatalf("unexpected chat settings: %+v", settings.Chat)
@@ -131,7 +130,7 @@ func TestUpdateClearsAnOldProvidersAccountWhenAnOlderClientChangesProvider(t *te
 	stored := service.DefaultSettings()
 	stored.Chat.AccountID = "codex-work"
 	repo := &memoryRepo{settings: stored, exists: true}
-	provider := harness.ProviderClaude
+	provider := harnessservice.ProviderClaude
 
 	settings, err := service.New(repo, everyProvider{}).Update(context.Background(), "sub:user", service.UpdateInput{
 		Chat: &service.ChatUpdate{Provider: &provider},
@@ -139,7 +138,7 @@ func TestUpdateClearsAnOldProvidersAccountWhenAnOlderClientChangesProvider(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.Chat.Provider != harness.ProviderClaude || settings.Chat.AccountID != "" {
+	if settings.Chat.Provider != harnessservice.ProviderClaude || settings.Chat.AccountID != "" {
 		t.Fatalf("provider-only update retained another provider's account: %+v", settings.Chat)
 	}
 }
@@ -232,7 +231,7 @@ func (c testProviderCatalog) HasProvider(provider string) bool { return c[provid
 func (c testProviderCatalog) SupportsScope(provider string, _ harnessmodule.ExecutionScope) bool {
 	return c[provider]
 }
-func (testProviderCatalog) DefaultProvider(harnessmodule.ExecutionScope) harness.ProviderID {
+func (testProviderCatalog) DefaultProvider(harnessmodule.ExecutionScope) harnessservice.ProviderID {
 	return ""
 }
 
@@ -247,7 +246,7 @@ func (c scopedTestProviderCatalog) SupportsScope(provider string, scope harnessm
 	return c[provider][scope]
 }
 
-func (scopedTestProviderCatalog) DefaultProvider(harnessmodule.ExecutionScope) harness.ProviderID {
+func (scopedTestProviderCatalog) DefaultProvider(harnessmodule.ExecutionScope) harnessservice.ProviderID {
 	return ""
 }
 

@@ -3,10 +3,10 @@ package codex
 import (
 	"path/filepath"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 // NewFactory returns Codex's complete module definition. Runtime and auth state
@@ -36,7 +36,7 @@ func NewFactory() (harnessmodule.Factory, error) {
 			StreamingPresentation: harnessmodule.StreamingBlocks,
 		},
 	}, &profile, func(deps harnessmodule.Dependencies, validatedProfile *provisioning.Profile) (harnessmodule.Components, error) {
-		auth, err := NewAuth(deps.Accounts)
+		auth, err := NewAuth(deps.Accounts, deps.Launcher)
 		if err != nil {
 			return harnessmodule.Components{}, err
 		}

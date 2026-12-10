@@ -10,7 +10,7 @@ files, or the harness's compaction state.
 ## Ownership and schema
 
 `internal/stores/sqlitechat` implements the chat repository and run persistence
-ports. `internal/service/harness` owns common runtime contracts;
+ports. `internal/features/harness/service` owns common runtime contracts;
 `internal/integration/harnesses/<provider>` owns native protocol translation.
 The prompt service coordinates history delivery, without putting SQL inside
 harness adapters.
@@ -210,7 +210,7 @@ covers that turn. A completed session on the active branch can also supply
 its current head. A failed destination attempt cannot become the giver
 merely by appending a user message.
 
-The compaction service in `backend/internal/service/compaction` owns handoff policy.
+The compaction service in `backend/internal/features/harness/service/compaction` owns handoff policy.
 It creates a child compactor bound to the giver's account, session and checkpoint.
 Each harness declares its `NewCompactor` factory, optional model `Tokenizer` and
 `IsContextLimit` error recognizer in its integration's `compaction.go`.

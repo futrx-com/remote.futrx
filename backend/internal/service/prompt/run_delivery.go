@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // runDelivery separates protocol acceptance from UI completion. A completed

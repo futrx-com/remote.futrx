@@ -6,6 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/antigravity"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codex"
@@ -13,9 +16,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 func seedPostImportCheckpoint(t *testing.T, f *handoffFixture, account string, provider harness.ProviderID, cursor string) {

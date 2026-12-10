@@ -1,10 +1,10 @@
 package kimi
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 // NewFactory returns Kimi's complete module definition, including its runtime,
@@ -25,7 +25,7 @@ func NewFactory() (harnessmodule.Factory, error) {
 			StreamingPresentation: harnessmodule.StreamingBlocks,
 		},
 	}, &profile, func(deps harnessmodule.Dependencies, validatedProfile *provisioning.Profile) (harnessmodule.Components, error) {
-		binding := harnessauth.NewDeviceBinding(harness.ProviderKimi, NewAuth())
+		binding := harnessauth.NewDeviceBinding(harness.ProviderKimi, NewAuth(deps.Launcher))
 		return harnessmodule.Components{
 			Provider: newProvider(
 				deps.ProjectPreparer,

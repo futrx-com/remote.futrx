@@ -394,13 +394,13 @@ See [conversation storage](../dev/conversation-storage.md).
 - Chat service: [`backend/internal/service/chat/service.go`](../../backend/internal/service/chat/service.go)
 - Prompt service: [`backend/internal/service/prompt/service.go`](../../backend/internal/service/prompt/service.go)
 - Run hub: [`backend/internal/service/runhub/hub.go`](../../backend/internal/service/runhub/hub.go)
-- Harness runtime contracts: [`backend/internal/service/harness/model.go`](../../backend/internal/service/harness/model.go)
-- Harness module contract and runtime: [`backend/internal/service/harness/module/`](../../backend/internal/service/harness/module/)
-- Harness authentication: [`backend/internal/service/harness/auth/`](../../backend/internal/service/harness/auth/)
+- Harness runtime contracts: [`backend/internal/features/harness/service/provider.go`](../../backend/internal/features/harness/service/provider.go)
+- Harness module contract and runtime: [`backend/internal/features/harness/service/module/`](../../backend/internal/features/harness/service/module/)
+- Harness authentication: [`backend/internal/features/harness/service/auth/`](../../backend/internal/features/harness/service/auth/)
 - Harness composition root: [`backend/internal/config/harnesses.go`](../../backend/internal/config/harnesses.go)
 - Provider-owned adapters and factories: [`backend/internal/integration/harnesses/`](../../backend/internal/integration/harnesses/)
-- Project-run preparation: [`backend/internal/service/harness/execution/`](../../backend/internal/service/harness/execution/)
-- Capability catalog: [`backend/internal/service/harness/capability/`](../../backend/internal/service/harness/capability/)
+- Project-run preparation: [`backend/internal/features/harness/service/execution/`](../../backend/internal/features/harness/service/execution/)
+- Capability catalog: [`backend/internal/features/harness/service/capability/`](../../backend/internal/features/harness/service/capability/)
 - Frontend chat hook: [`frontend/src/modules/chat/hooks/useChat.ts`](../../frontend/src/modules/chat/hooks/useChat.ts)
 
 ### Prompt authors

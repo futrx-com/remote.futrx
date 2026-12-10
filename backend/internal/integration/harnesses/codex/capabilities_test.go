@@ -6,7 +6,7 @@ import (
 	"io"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 func TestReadAppServerCapabilitiesPaginatesModelCatalog(t *testing.T) {

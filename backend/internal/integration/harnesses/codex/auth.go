@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
 const (
@@ -50,12 +50,13 @@ type Auth struct {
 	credentials *accountCredentials
 }
 
-func NewAuth(vault *harnessauth.AccountVault) (*Auth, error) {
+func NewAuth(vault *harnessauth.AccountVault, launcher harnessauth.Launcher) (*Auth, error) {
 	auth := &Auth{credentials: &accountCredentials{validate: validateAccountCredential}}
 	auth.device = harnessauth.NewDeviceService(harnessauth.DeviceConfig[AuthStatus]{
 		Command:         "codex",
 		Args:            []string{"login", "--device-auth"},
 		Env:             auth.deviceAuthEnv,
+		Launcher:        launcher,
 		NotFound:        ErrCodexNotFound,
 		StartErrorLabel: "codex login",
 		ReadyTimeout:    deviceLoginReadyTimeout,

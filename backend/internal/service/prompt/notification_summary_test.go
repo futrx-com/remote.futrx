@@ -6,8 +6,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )

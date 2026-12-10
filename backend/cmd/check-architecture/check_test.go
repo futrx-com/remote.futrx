@@ -498,3 +498,62 @@ func TestServiceLayerRules(t *testing.T) {
 		}
 	}
 }
+
+// A feature may split service/ into subpackages. Each keeps its own constants
+// and errors, is imported under its folder name inside the feature and as
+// <feature><folder> outside it, and declares Service and New only where it
+// has a service.go. Only features in colocatedTests keep tests beside the code.
+func TestSplitServiceRules(t *testing.T) {
+	const h = "internal/features/harness/"
+	harness := fixtureModule + "/internal/features/harness"
+	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
+		"internal/stores/filething/store.go": "package filething\n",
+		h + "README.md":                      goodReadme,
+		h + "service/registry.go":            "package service\n\n// Registry lists providers.\ntype Registry struct{}\n",
+		h + "service/constants.go":           "package service\n\nconst Limit = 3\n",
+		h + "service/errors.go":              "package service\n\nimport \"errors\"\n\nvar ErrMissing = errors.New(\"missing\")\n",
+		h + "service/auth/constants.go":      "package auth\n\nconst Timeout = 1\n",
+		h + "service/auth/vault.go": "package auth\n\nimport \"" + harness + "/service\"\n\n" +
+			"const Retries = 2\n\n// Vault keeps accounts.\ntype Vault struct{ registry *service.Registry }\n",
+		h + "service/auth/service.go":     "package auth\n\n// Engine signs in.\ntype Engine struct{}\n",
+		h + "service/auth/vault_test.go":  "package auth\n\nimport _ \"" + fixtureModule + "/internal/stores/filething\"\n",
+		h + "service/auth/deep/nested.go": "package deep\n",
+		h + "service/quota/service.go": "package quota\n\n// Service keeps readings.\ntype Service struct{}\n\n" +
+			"// New returns a Service.\nfunc New() *Service { return &Service{} }\n",
+		h + "service/quota/renamed.go":                 "package quota\n\nimport harnessauth \"" + harness + "/service/auth\"\n\nvar _ harnessauth.Vault\n",
+		h + "service/quota/sibling.go":                 "package quota\n\nimport \"" + harness + "/service/auth\"\n\nvar _ auth.Vault\n",
+		"internal/features/other/service/wrong.go":     "package service\n\nimport \"" + harness + "/service/auth\"\n\nvar _ auth.Vault\n",
+		"internal/features/other/service/right.go":     "package service\n\nimport harnessauth \"" + harness + "/service/auth\"\n\nvar _ harnessauth.Vault\n",
+		"internal/features/thing/service/constants.go": "package service\n\nconst Extra = 1\n",
+	})
+	got := checkModule(t, files)
+	expect(t, got,
+		Violation{Rule: ruleConstPlacement, Path: h + "service/auth/vault.go", Detail: "Retries"},
+		Violation{Rule: ruleServiceEntry, Path: h + "service/auth/service.go", Detail: "type Service"},
+		Violation{Rule: ruleServiceEntry, Path: h + "service/auth/service.go", Detail: "func New"},
+		Violation{Rule: ruleImports, Path: h + "service/auth/vault_test.go", Detail: "internal/stores/filething"},
+		Violation{Rule: ruleFeatureLayout, Path: h + "service/auth/deep"},
+		Violation{Rule: ruleImportName, Path: h + "service/quota/renamed.go", Detail: "internal/features/harness/service/auth"},
+		Violation{Rule: ruleImportName, Path: "internal/features/other/service/wrong.go", Detail: "internal/features/harness/service/auth"},
+		Violation{Rule: ruleConstPlacement, Path: "internal/features/thing/service/constants.go", Detail: "Extra"},
+	)
+	for _, v := range got {
+		switch {
+		case v.Rule == ruleFeatureTests && v.Path == "internal/features/harness":
+			t.Errorf("a feature with colocated tests needs no tests/: %+v", v)
+		case v.Rule == ruleTestPlacement && strings.HasPrefix(v.Path, h):
+			t.Errorf("colocated tests may sit beside the code: %+v", v)
+		case v.Rule == ruleServiceEntry && v.Path == h+"service/service.go":
+			t.Errorf("a split service/ needs no root service.go: %+v", v)
+		case v.Rule == ruleServiceEntry && strings.HasPrefix(v.Path, h+"service/quota/"):
+			t.Errorf("quota declares Service and New: %+v", v)
+		case (v.Rule == ruleConstPlacement || v.Rule == ruleErrorPlacement) && strings.HasSuffix(v.Path, "s.go") &&
+			strings.HasPrefix(v.Path, h) && !strings.HasSuffix(v.Path, "vault.go"):
+			t.Errorf("a split service keeps constants and errors per package: %+v", v)
+		case v.Rule == ruleImports && strings.HasPrefix(v.Path, h+"service/") && !strings.HasSuffix(v.Path, "_test.go"):
+			t.Errorf("service packages may import each other: %+v", v)
+		case v.Rule == ruleImportName && (strings.HasSuffix(v.Path, "vault.go") || strings.HasSuffix(v.Path, "sibling.go") || strings.HasSuffix(v.Path, "right.go")):
+			t.Errorf("import named as the rule wants: %+v", v)
+		}
+	}
+}

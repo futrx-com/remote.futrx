@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 

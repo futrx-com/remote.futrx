@@ -4,7 +4,7 @@ import (
 	"context"
 	"os/exec"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 const localOpenAIProvider = "openai_local_compact"

@@ -57,7 +57,7 @@ var rules = map[string]rule{
 	},
 	ruleImportName: {
 		"a feature package imported under another name",
-		"Import a feature's root package as <name>, so code reads usersettings.ErrNotFound. Import its service/ as service inside the feature and as <name>service outside it.",
+		"Import a feature's root package as <name>, so code reads usersettings.ErrNotFound. Import its service/ as service inside the feature and as <name>service outside it, and a service/ subpackage under its folder name inside the feature and as <name><folder>, such as harnessauth, outside it.",
 	},
 	ruleAppWiring: {
 		"an app file wires another feature",
@@ -65,7 +65,7 @@ var rules = map[string]rule{
 	},
 	ruleFeatureLayout: {
 		"unexpected folder or Go file in a feature",
-		"A feature holds only README.md, constants.go, errors.go, and the folders service/, storage/, transport/, integration/<system>/, internal/, tests/, and testdata/. Every feature has service/. Make a sub-feature a sibling feature.",
+		"A feature holds only README.md, constants.go, errors.go, and the folders service/ (optionally split into service/<name>/ subpackages, one level deep), storage/, transport/, integration/<system>/, internal/, tests/, and testdata/. Every feature has service/. Make a sub-feature a sibling feature.",
 	},
 	ruleFeatureName: {
 		"feature folder name is not lowercase letters",
@@ -77,11 +77,11 @@ var rules = map[string]rule{
 	},
 	ruleFeatureTests: {
 		"feature has no tests",
-		"Add tests in features/<name>/tests/ (package tests).",
+		"Add tests in features/<name>/tests/ (package tests). Features listed in colocatedTests keep their tests beside the code instead.",
 	},
 	ruleTestPlacement: {
 		"test file outside tests/",
-		"A feature's tests live in features/<name>/tests/, and that folder holds only _test.go files.",
+		"A feature's tests live in features/<name>/tests/, and that folder holds only _test.go files. Features listed in colocatedTests keep their tests beside the code instead.",
 	},
 	ruleServiceIO: {
 		"disk access in business logic",
@@ -105,11 +105,11 @@ var rules = map[string]rule{
 	},
 	ruleConstPlacement: {
 		"constant declared outside the feature's constants.go",
-		"Declare every constant of the feature in constants.go at the top of the feature folder. constants.go holds only constants.",
+		"Declare every constant of the feature in constants.go at the top of the feature folder. A feature whose service/ is split into subpackages may instead declare them in the constants.go of the service/ or integration/<system>/ package that uses them. constants.go holds only constants.",
 	},
 	ruleErrorPlacement: {
 		"sentinel error declared outside the feature's errors.go",
-		"Declare every sentinel error of the feature (Err... variables) in errors.go at the top of the feature folder. errors.go holds only sentinel errors.",
+		"Declare every sentinel error of the feature (Err... variables) in errors.go at the top of the feature folder. A feature whose service/ is split into subpackages may instead declare them in the errors.go of the service/ or integration/<system>/ package that returns them. errors.go holds only sentinel errors.",
 	},
 	ruleTypeFile: {
 		"a method is not in the file of its type",
@@ -121,7 +121,7 @@ var rules = map[string]rule{
 	},
 	ruleServiceEntry: {
 		"service/service.go does not declare Service and New",
-		"Every feature's service/service.go declares the Service struct, the interfaces it needs, and New, which returns the Service. It is where a reader starts.",
+		"Every feature's service/service.go declares the Service struct, the interfaces it needs, and New, which returns the Service. It is where a reader starts. When service/ is split into subpackages, the README names each package's entry point instead, and any service.go still declares Service and New.",
 	},
 	ruleDocComment: {
 		"function or type without a doc comment",
@@ -148,6 +148,12 @@ var rules = map[string]rule{
 		"Put new backend code in internal/features/<name>/ or internal/core/. Legacy folders only shrink as features move out.",
 	},
 }
+
+// colocatedTests are the features whose tests stay beside the code they test,
+// in its own package, instead of in tests/. harness tests unexported parsers
+// and protocol handling that the feature does not export; its README lists
+// this under "Known exceptions".
+var colocatedTests = map[string]bool{"harness": true}
 
 var coreAreas = map[string]bool{"access": true, "config": true, "events": true, "storage": true, "transport": true}
 

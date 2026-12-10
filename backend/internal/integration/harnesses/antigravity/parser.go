@@ -3,7 +3,7 @@ package antigravity
 import (
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 // Parser translates line-oriented Antigravity output for focused parser tests.

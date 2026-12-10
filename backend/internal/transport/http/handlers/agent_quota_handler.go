@@ -4,10 +4,10 @@ import (
 	"context"
 	"net/http"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 

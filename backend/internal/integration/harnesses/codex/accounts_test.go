@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
 func TestReadCodexAccountRefreshesAndReturnsPlanMetadata(t *testing.T) {
@@ -373,7 +373,7 @@ func echoCodexValidator(email string) func(context.Context, json.RawMessage) (ha
 
 func newTestAuth(t *testing.T, store harnessauth.AccountStore) *Auth {
 	t.Helper()
-	auth, err := NewAuth(harnessauth.NewAccountVault(store, allowAccountUse{}))
+	auth, err := NewAuth(harnessauth.NewAccountVault(store, allowAccountUse{}), testLauncher{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +382,7 @@ func newTestAuth(t *testing.T, store harnessauth.AccountStore) *Auth {
 
 func writeCodexHostCredential(t *testing.T, path string, credential json.RawMessage) {
 	t.Helper()
-	if err := harnessauth.WriteCredentialFile(path, credential); err != nil {
+	if err := replaceCredentialFile(path, credential); err != nil {
 		t.Fatal(err)
 	}
 }

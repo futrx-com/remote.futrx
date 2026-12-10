@@ -11,6 +11,14 @@ import (
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
+	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
@@ -18,13 +26,6 @@ import (
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 	servicepresence "github.com/futrx-com/remote.futrx.com/internal/service/presence"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
@@ -126,6 +127,8 @@ type HarnessOptions struct {
 	CapabilityCacheTTL         time.Duration
 	DegradedCapabilityCacheTTL time.Duration
 	CredentialSyncTimeout      time.Duration
+	// Environ is the server's environment, which login commands start from.
+	Environ []string
 }
 
 // AuthOptions mirrors application-wide account security policy without
@@ -237,6 +240,9 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Accounts:              harnessauth.NewAccountVault(deps.HarnessAccounts, permissionService).WithAudit(auditLog),
 		AccountAuthorizer:     permissionService,
 		CredentialSyncTimeout: deps.HarnessOptions.CredentialSyncTimeout,
+		Launcher: harnessprocess.New(func() []string {
+			return deps.HarnessOptions.Environ
+		}),
 	})
 	if err != nil {
 		return Services{}, fmt.Errorf("build agent modules: %w", err)

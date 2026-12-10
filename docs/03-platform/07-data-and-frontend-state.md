@@ -210,7 +210,7 @@ empty. The prompt service's run event relay
 records `EventQuotaUpdated` through its `QuotaRecorder` contract with the
 provider and account; quota events are not chat transcript events, and a
 cancelled prompt still records readings that arrived before the cancel.
-`service/harness/quota` owns the latest session and weekly readings per
+`harness/service/quota` owns the latest session and weekly readings per
 provider account and lists them by provider and then account ID. It keys
 readings only by account ID; which saved accounts exist and what they are
 called stays with the saved-account service. Its `Refresh` asks every plan

@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 func TestClaudeHandoffCLI(t *testing.T) {

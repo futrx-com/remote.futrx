@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
 // authStatusResponse is the subset of `claude auth status --json` used to

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 // Parser converts @moonshot-ai/kimi-code `kimi -p --output-format stream-json`
