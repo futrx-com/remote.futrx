@@ -4,13 +4,12 @@ import (
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // notificationText owns the title and bounded body sent through browser push.
 func notificationText(
-	kind servicepush.Kind,
+	kind Kind,
 	projectName string,
 	event servicechat.Event,
 ) (title, body string) {
@@ -41,6 +40,8 @@ func notificationText(
 	}
 }
 
+// errorBody is a failed run's error detail on one line, bounded to fit an
+// encrypted push payload, or a pointer to the chat when there is none.
 func errorBody(detail string) string {
 	detail = strings.Join(strings.Fields(detail), " ")
 	if detail == "" {
@@ -49,6 +50,8 @@ func errorBody(detail string) string {
 	return truncatePushText(detail, 180)
 }
 
+// completionBody is the run's private summary on one line, bounded to fit an
+// encrypted push payload, or fallback when the run left none.
 func completionBody(event servicechat.Event, fallback string) string {
 	summary := strings.Join(strings.Fields(event.NotificationSummary), " ")
 	if summary == "" {
@@ -57,6 +60,8 @@ func completionBody(event servicechat.Event, fallback string) string {
 	return truncatePushText(summary, 240)
 }
 
+// truncatePushText cuts value to at most maxBytes on a rune boundary, ending
+// it with an ellipsis when anything was cut.
 func truncatePushText(value string, maxBytes int) string {
 	if len(value) <= maxBytes {
 		return value

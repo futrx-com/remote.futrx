@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
@@ -123,17 +124,17 @@ func TestTheSameProjectRefusesAnActorlessOrDeniedDirectCaller(t *testing.T) {
 
 func TestNotificationAudienceReadsMembersWithoutAnActor(t *testing.T) {
 	projects, _ := realAuthorizerProjects(t)
-	audience := chatNotificationAudience{
-		projects: projects,
-		users:    registeredUsers{{Email: "member@example.com", Role: ""}},
-	}
+	pushService, sender := newPushWithDevice(t, "member@example.com")
+	pushService.SetChatSources(servicepush.ChatSources{
+		Chats:   &chatRepoStub{meta: servicechat.Meta{ID: "abcdef12", ProjectID: servicechat.ProjectID(systemCallerProjectID)}},
+		Members: projects,
+		Users:   registeredUsers{{Email: "member@example.com", Role: ""}},
+	})
 
-	recipients, err := audience.recipients(context.Background(), servicechat.Meta{ProjectID: servicechat.ProjectID(systemCallerProjectID)})
-	if err != nil {
-		t.Fatalf("recipients() error = %v", err)
-	}
-	if len(recipients) != 1 || recipients[0] != "member@example.com" {
-		t.Fatalf("recipients = %v, want the member even though they are denied access management", recipients)
+	pushService.ChatEvent("abcdef12", servicechat.Event{Type: "complete"})
+	pushService.Wait()
+	if sent := sender.captured(); len(sent) != 1 || sent[0].ChatID != "abcdef12" {
+		t.Fatalf("notifications = %+v, want one to the member even though they are denied access management", sent)
 	}
 }
 

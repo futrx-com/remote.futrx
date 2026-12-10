@@ -22,7 +22,7 @@ them away from a user who is already looking. Its frontend pair is
   so the chat event path never waits on a push service. Urgent notifications
   (the agent waiting on an answer) go out at high urgency and expire after
   `UrgentDeliveryTTL`; the rest at normal urgency after `DeliveryTTL`.
-- Presence: which chat each user's clients have on screen, so the notifier
+- Presence: which chat each user's clients have on screen, so chat alerts
   can skip a user who is already watching. Each client's reports are ordered
   by revision, so a delayed claim cannot undo a newer release. A claim lasts
   `PresenceTTL` unless renewed, an empty chat id releases it, and a user
@@ -31,15 +31,30 @@ them away from a user who is already looking. Its frontend pair is
   presence and sends the test notification only to themselves. The service
   takes the caller; the handler only reads who is calling from the auth
   middleware's record and maps errors to status codes.
+- Chat alerts: `ChatEvent` turns a stored chat event into a notification
+  and `ChatDeleted` forgets a deleted chat. Delivery stays independent of
+  why a notification is raised; the chat policy sits on top of it:
+  - Which events notify (`chat_alert.go`): the agent calling
+    `AskUserQuestionTool` is an urgent question; a finished or failed run is
+    a completion or error, labelled as an application result when an
+    application started it and as a scheduled result for a legacy scheduled
+    task. Everything else is quiet. The finish that follows a question is
+    swallowed so it cannot bury the question in the tray.
+  - Unread limiting: once a chat has notified, it stays quiet until its read
+    marker moves or the user types a prompt; a question always goes
+    through. The slot is claimed before delivery and released if no device
+    accepts the notification.
+  - Who (`audience.go`): for a project chat, the registered members plus
+    administrators; for a chat outside a project, every registered user.
+    Members are read as the system actor, within `AudienceTimeout`, and
+    anyone watching the chat is left out.
+  - What it says (`notification_text.go`): the project name and outcome as
+    the title, and the run's summary or error, bounded, as the body. One tag
+    per chat, so a newer notification replaces the chat's older one.
 
 Without a usable VAPID key, push is disabled rather than fatal: the config
 reports `enabled: false`, registering and the test answer 503, and fan-out
-does nothing. Removing a user's devices still works.
-
-Who to notify about a chat event, and what the notification says, is not part
-of the feature: `internal/service/push_notifier.go`,
-`push_notification_text.go`, and `chat_notification_audience.go` join chat,
-project, user, and push in the wiring.
+and chat alerts do nothing. Removing a user's devices still works.
 
 ## Storage
 
@@ -49,8 +64,9 @@ project, user, and push in the wiring.
 - `DATA_DIR/webpush-vapid.json` (mode 0600): the VAPID key pair, minted on
   first start. Rotating it invalidates every browser subscription.
 
-Files are replaced through a temporary copy. Presence is kept in memory only;
-losing it costs at most one extra notification.
+Files are replaced through a temporary copy. Presence and the chat alerts'
+unread and waiting-on-a-question state are kept in memory only; losing them
+costs at most one extra notification per chat.
 
 ## Routes
 
@@ -81,11 +97,21 @@ follows a redirect.
 
 ## Depends on
 
-- `core/access` and `core/transport`: the signed-in caller, JSON decoding,
-  and responses.
+- `core/access` and `core/transport`: the signed-in caller, the system actor,
+  JSON decoding, and responses.
 - `core/storage`: replacing files through a temporary copy.
+- The chat, project, and user services, for their types and through the
+  narrow interfaces `service.go` declares for chat alerts: `ChatReader` (a
+  chat's project and read marker), `ProjectReader` (the project name),
+  `MemberLister` (project members), and `UserLister` (registered users).
 - The wiring (`internal/service/services.go`) loads or mints the VAPID key
   through the store, builds the Web Push client with the server's base URL as
-  the VAPID subject, and turns push off if any step fails. It hands the
-  `Service` and `Presence` to the chat push notifier, and the `Service` to
-  user-removal cleanup, which calls `UnsubscribeAll`.
+  the VAPID subject, and turns push off if any step fails. Push is built
+  before the chat repository, whose wrapper in
+  `internal/service/notifying_repositories.go` calls `ChatEvent` for every
+  appended event (not for history copied into a fork) and `ChatDeleted`
+  after a delete. `SetChatSources` then switches chat alerts on once the
+  project and user services exist; it is a setter because those services
+  are built on that chat repository. The wiring also hands `Presence` to the
+  handler and to chat alerts, and the `Service` to user-removal cleanup,
+  which calls `UnsubscribeAll`.

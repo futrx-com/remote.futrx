@@ -905,10 +905,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/chat_notification_audience.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/container/cli/provisioner.go"
   },
   {
@@ -1186,14 +1182,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/service/project_chat_cleanup.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/push_notification_text.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/push_notifier.go"
   },
   {
     "rule": "legacy-freeze",

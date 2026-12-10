@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -14,8 +15,8 @@ type notifyingChatRepository struct {
 	workspace *workspacehubservice.Hub
 	running   func(servicechat.ID) bool
 	// push receives every appended event so it can raise notifications for
-	// the few that matter. Nil when push is not configured.
-	push *chatPushNotifier
+	// the few that matter, and forgets a chat once it is deleted.
+	push *servicepush.Service
 }
 
 type notifyingBranchRewinder struct {

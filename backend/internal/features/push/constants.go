@@ -66,6 +66,15 @@ const (
 	TestNotificationTag   = "push-test"
 )
 
+// AskUserQuestionTool is the agent tool that blocks a run on a human answer.
+// The frontend renders it as an inline question card; the same event is what
+// makes a push notification worth sending.
+const AskUserQuestionTool = "AskUserQuestion"
+
+// AudienceTimeout bounds the reads that resolve who to notify about a chat
+// event. The delivery itself runs separately, within DeliveryTimeout.
+const AudienceTimeout = 5 * time.Second
+
 // DeliveryTimeout bounds one background fan-out. Push services are third
 // parties on the public internet; a wedged one must not pin a goroutine
 // forever.

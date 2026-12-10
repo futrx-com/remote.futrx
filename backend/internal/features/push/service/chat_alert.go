@@ -5,34 +5,21 @@ import (
 	"log"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
-// askUserQuestionTool is the agent tool that blocks a run on a human answer.
-// The frontend renders it as an inline question card; the same event is what
-// makes a push notification worth sending.
-const askUserQuestionTool = "AskUserQuestion"
-
-// audienceTimeout bounds the store reads that resolve who to notify. The
-// delivery itself runs separately, on the push service's own deadline.
-const audienceTimeout = 5 * time.Second
-
-// chatPushNotifier turns persisted chat events into push notifications. It
-// hangs off the chat repository so every path that appends an event —
-// interactive prompts, application turns, recovery — is covered by construction.
-type chatPushNotifier struct {
-	push     *servicepush.Service
-	chats    servicechat.Repository
-	projects interface {
-		Get(context.Context, serviceproject.ID) (serviceproject.Meta, error)
-	}
-	audience chatNotificationAudience
-	presence *servicepush.Presence
+// chatAlerts turns stored chat events into push notifications. The chat
+// repository hands the Service every appended event, so every path that
+// appends one — interactive prompts, application turns, recovery — is covered
+// by construction.
+type chatAlerts struct {
+	chats    ChatReader
+	projects ProjectReader
+	audience audience
+	presence *Presence
 
 	// parked records chats whose run stopped on an unanswered question. A run
 	// ends right after AskUserQuestion, so without this the "turn finished"
@@ -57,68 +44,87 @@ type unreadNotice struct {
 	claim  uint64
 }
 
-// ChatEvent decides whether an appended event deserves a notification and, if
-// so, who receives it. It never blocks the caller on network I/O.
-func (n *chatPushNotifier) ChatEvent(chatID servicechat.ID, event servicechat.Event) {
-	if n == nil || !n.push.Enabled() {
-		return
+// alert is a notification chatAlerts decided to send: who receives it, what
+// it says, and the unread claim to release if no device accepts it.
+type alert struct {
+	recipients   []string
+	notification Notification
+	claim        uint64
+}
+
+// newChatAlerts returns chat alerts that read from sources and hold no
+// per-chat state yet.
+func newChatAlerts(sources ChatSources) *chatAlerts {
+	return &chatAlerts{
+		chats:    sources.Chats,
+		projects: sources.Projects,
+		audience: audience{members: sources.Members, users: sources.Users},
+		presence: sources.Presence,
+		parked:   map[servicechat.ID]struct{}{},
+		notified: map[servicechat.ID]unreadNotice{},
 	}
-	n.trackUserPrompt(chatID, event)
+}
+
+// alertFor decides whether an appended event deserves a notification and, if
+// so, who receives it and what it says. It reads the chat, its project, and
+// the audience within AudienceTimeout, and never touches a push service.
+func (a *chatAlerts) alertFor(chatID servicechat.ID, event servicechat.Event) (alert, bool) {
+	a.trackUserPrompt(chatID, event)
 	kind, urgent, ok := notificationKind(event)
-	if !n.trackParkedRun(chatID, event, ok && kind == push.KindQuestion) {
-		return
+	if !a.trackParkedRun(chatID, event, ok && kind == push.KindQuestion) {
+		return alert{}, false
 	}
 	if !ok {
-		return
+		return alert{}, false
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), audienceTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), push.AudienceTimeout)
 	defer cancel()
 
-	meta, err := n.chats.Get(ctx, chatID)
+	meta, err := a.chats.Get(ctx, chatID)
 	if err != nil {
 		log.Printf("push: resolve chat %s: %v", chatID, err)
-		return
+		return alert{}, false
 	}
-	recipients, err := n.audience.recipients(ctx, meta)
+	recipients, err := a.audience.recipients(ctx, meta)
 	if err != nil {
 		log.Printf("push: resolve audience for chat %s: %v", chatID, err)
-		return
+		return alert{}, false
 	}
 	// Someone with this chat on screen is already watching the thing the
 	// notification would announce. Dropping them here silences every device
 	// they own, which the service worker cannot do: it only sees the tabs of
 	// the browser it runs in, so their other phone would buzz regardless.
-	recipients = n.presence.Filter(recipients, string(chatID))
+	recipients = a.presence.Filter(recipients, string(chatID))
 	if len(recipients) == 0 {
-		return
+		return alert{}, false
 	}
-	claim, ok := n.claimUnreadSlot(chatID, meta.LastReadAt, kind == push.KindQuestion)
+	claim, ok := a.claimUnreadSlot(chatID, meta.LastReadAt, kind == push.KindQuestion)
 	if !ok {
-		return
+		return alert{}, false
 	}
 
 	projectName := "Remote"
-	if meta.ProjectID != "" && n.projects != nil {
-		if project, err := n.projects.Get(ctx, serviceproject.ID(meta.ProjectID)); err == nil {
+	if meta.ProjectID != "" && a.projects != nil {
+		if project, err := a.projects.Get(ctx, serviceproject.ID(meta.ProjectID)); err == nil {
 			projectName = project.Name
 		}
 	}
 	title, body := notificationText(kind, projectName, event)
-	n.push.NotifyAsync(recipients, servicepush.Notification{
-		Kind:   kind,
-		ChatID: string(chatID),
-		Title:  title,
-		Body:   body,
-		// One tag per chat: a later notification replaces the chat's earlier
-		// tray entry instead of stacking behind it.
-		Tag:    "chat:" + string(chatID),
-		Urgent: urgent,
-	}, func(delivered int) {
-		if delivered == 0 {
-			n.releaseUnreadSlot(chatID, claim)
-		}
-	})
+	return alert{
+		recipients: recipients,
+		notification: Notification{
+			Kind:   kind,
+			ChatID: string(chatID),
+			Title:  title,
+			Body:   body,
+			// One tag per chat: a later notification replaces the chat's
+			// earlier tray entry instead of stacking behind it.
+			Tag:    "chat:" + string(chatID),
+			Urgent: urgent,
+		},
+		claim: claim,
+	}, true
 }
 
 // claimUnreadSlot reports whether the chat may notify again and, if so,
@@ -128,83 +134,74 @@ func (n *chatPushNotifier) ChatEvent(chatID servicechat.ID, event servicechat.Ev
 //
 // The slot is claimed before delivery so two events racing through here
 // cannot both send; releaseUnreadSlot hands it back if nothing arrived.
-func (n *chatPushNotifier) claimUnreadSlot(
+func (a *chatAlerts) claimUnreadSlot(
 	chatID servicechat.ID,
 	lastReadAt int64,
 	isQuestion bool,
 ) (uint64, bool) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.notified == nil {
-		n.notified = map[servicechat.ID]unreadNotice{}
-	}
-	if notice, pending := n.notified[chatID]; pending && lastReadAt <= notice.readAt && !isQuestion {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if notice, pending := a.notified[chatID]; pending && lastReadAt <= notice.readAt && !isQuestion {
 		return 0, false
 	}
-	n.claims++
-	n.notified[chatID] = unreadNotice{readAt: lastReadAt, claim: n.claims}
-	return n.claims, true
+	a.claims++
+	a.notified[chatID] = unreadNotice{readAt: lastReadAt, claim: a.claims}
+	return a.claims, true
 }
 
 // releaseUnreadSlot forgets a claim whose notification reached no device, so
 // the chat is not kept quiet about something the user never saw. A newer
 // claim for the same chat is left alone.
-func (n *chatPushNotifier) releaseUnreadSlot(chatID servicechat.ID, claim uint64) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if notice, ok := n.notified[chatID]; ok && notice.claim == claim {
-		delete(n.notified, chatID)
+func (a *chatAlerts) releaseUnreadSlot(chatID servicechat.ID, claim uint64) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if notice, ok := a.notified[chatID]; ok && notice.claim == claim {
+		delete(a.notified, chatID)
 	}
 }
 
-// ChatDeleted drops everything held for a chat that no longer exists.
-func (n *chatPushNotifier) ChatDeleted(chatID servicechat.ID) {
-	if n == nil {
-		return
-	}
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	delete(n.parked, chatID)
-	delete(n.notified, chatID)
+// forget drops everything held for a chat that no longer exists.
+func (a *chatAlerts) forget(chatID servicechat.ID) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.parked, chatID)
+	delete(a.notified, chatID)
 }
 
 // trackUserPrompt treats a prompt the user typed as having seen the chat, so
 // the run it starts may notify again. An application or legacy scheduled prompt
 // does not indicate that the user has seen the chat and leaves it unread.
-func (n *chatPushNotifier) trackUserPrompt(chatID servicechat.ID, event servicechat.Event) {
+func (a *chatAlerts) trackUserPrompt(chatID servicechat.ID, event servicechat.Event) {
 	if event.Type != "user" || strings.TrimSpace(event.ScheduledTaskID) != "" || event.ApplicationID != "" {
 		return
 	}
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	delete(n.notified, chatID)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.notified, chatID)
 }
 
 // trackParkedRun maintains the "waiting on an answer" flag and reports whether
 // the event should still be allowed to notify. It swallows exactly one
 // terminal event per parked run: the one the agent emits when it stops to ask.
-func (n *chatPushNotifier) trackParkedRun(
+func (a *chatAlerts) trackParkedRun(
 	chatID servicechat.ID,
 	event servicechat.Event,
 	isQuestion bool,
 ) bool {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.parked == nil {
-		n.parked = map[servicechat.ID]struct{}{}
-	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
 
 	switch {
 	case isQuestion:
-		n.parked[chatID] = struct{}{}
+		a.parked[chatID] = struct{}{}
 		return true
 	case event.Type == "user":
 		// A new prompt answers the question and starts a fresh run.
-		delete(n.parked, chatID)
+		delete(a.parked, chatID)
 		return true
 	case event.Type == "complete" || event.Type == "error":
-		if _, waiting := n.parked[chatID]; waiting {
-			delete(n.parked, chatID)
+		if _, waiting := a.parked[chatID]; waiting {
+			delete(a.parked, chatID)
 			return false
 		}
 		return true
@@ -216,12 +213,12 @@ func (n *chatPushNotifier) trackParkedRun(
 // notificationKind maps a chat event onto a notification, or reports that the
 // event is not worth interrupting anyone for. Streaming deltas, tool traffic,
 // and session bookkeeping all fall through.
-func notificationKind(event servicechat.Event) (kind servicepush.Kind, urgent, ok bool) {
+func notificationKind(event servicechat.Event) (kind Kind, urgent, ok bool) {
 	application := event.ApplicationID != ""
 	legacyScheduled := strings.TrimSpace(event.ScheduledTaskID) != ""
 	switch event.Type {
 	case "tool_use_start":
-		if event.Name != askUserQuestionTool {
+		if event.Name != push.AskUserQuestionTool {
 			return "", false, false
 		}
 		// The run is now parked waiting on a human, so this one is urgent.

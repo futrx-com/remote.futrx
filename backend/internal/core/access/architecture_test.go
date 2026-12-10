@@ -183,10 +183,10 @@ func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 	allowed := map[string][]string{
 		"ContextWithSystemActor": {
 			"cmd/upgrade-workspaces/main.go",                      // root-run fleet maintenance has no user actor
+			"internal/features/push/service/audience.go",          // notification fan-out reads members
 			"internal/integration/harnesses/claude/plan_usage.go", // internal quota sampling, outward reads are filtered
 			"internal/integration/harnesses/codex/plan_usage.go",  // internal quota sampling, outward reads are filtered
 			"internal/service/harness_project_resolver.go",        // agent runs start containers from background contexts
-			"internal/service/chat_notification_audience.go",      // notification fan-out reads members
 			"internal/service/services.go",                        // application container readiness
 			"internal/service/user_removal_cleanup.go",            // removing a user revokes their access
 			"internal/core/access/service.go",                     // RemoveUserPolicy cleanup

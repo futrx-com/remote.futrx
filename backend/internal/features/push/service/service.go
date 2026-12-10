@@ -1,7 +1,12 @@
 // Package service is the push feature's business logic: per-user Web Push
-// registrations, fanning notifications out to them, and which chat each user
-// has on screen right now. It knows nothing about why a notification was
-// raised: callers decide the audience and the copy.
+// registrations, fanning notifications out to them, which chat each user has
+// on screen right now, and chat alerts.
+//
+// Delivery is independent of why a notification was raised: Notify and
+// NotifyAsync take any recipients and copy. Chat alerts sit on top of it and
+// hold the chat policy: ChatEvent picks the stored chat events worth a
+// notification, who receives it, and what it says, and keeps an unread chat
+// from piling up notifications.
 //
 // The feature's constants and errors are in the push package one folder up.
 // Code outside the feature imports this package as pushservice.
@@ -9,19 +14,27 @@ package service
 
 import (
 	"context"
+	"sync/atomic"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
+	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
-// Service is the stable Push entry point. Registration policy and notification
-// delivery are delegated to separate collaborators because they have different
-// lifecycles and reasons to change.
+// Service is the stable Push entry point. Registration policy, notification
+// delivery, and chat alerts are delegated to separate collaborators because
+// they have different lifecycles and reasons to change.
 type Service struct {
 	repo          Repository
 	sender        Sender
 	subscriptions subscriptionRegistry
 	deliveries    notificationDispatcher
+	// chatAlerts is empty until SetChatSources switches chat alerts on. It is
+	// atomic because chat events may arrive on other goroutines while the
+	// wiring is still starting up.
+	chatAlerts atomic.Pointer[chatAlerts]
 }
 
 // Repository stores each user's registered devices, keyed by lowercased email.
@@ -43,6 +56,43 @@ type Sender interface {
 	// Send returns push.ErrGone when the push service has retired the
 	// subscription.
 	Send(ctx context.Context, subscription Subscription, payload []byte, urgent bool) error
+}
+
+// ChatSources is what chat alerts read: the chat an event belongs to, its
+// project's name and members, the registered users, and who is watching.
+// Chats and Members are required. Without Projects every title names Remote,
+// without Users nobody is registered to notify, and without Presence nobody
+// is skipped for watching.
+type ChatSources struct {
+	Chats    ChatReader
+	Projects ProjectReader
+	Members  MemberLister
+	Users    UserLister
+	Presence *Presence
+}
+
+// ChatReader reads a chat's metadata: its project and when it was last read.
+// The chat repository implements it.
+type ChatReader interface {
+	Get(ctx context.Context, id servicechat.ID) (servicechat.Meta, error)
+}
+
+// ProjectReader reads a project's metadata for the project name a chat
+// alert's title starts with. The project repository implements it.
+type ProjectReader interface {
+	Get(ctx context.Context, id serviceproject.ID) (serviceproject.Meta, error)
+}
+
+// MemberLister lists the emails with access to a project. The project service
+// implements it; chat alerts call it as the system actor.
+type MemberLister interface {
+	ListAccess(ctx context.Context, id serviceproject.ID) ([]string, error)
+}
+
+// UserLister lists the registered users, the only people a chat alert
+// reaches. The user service implements it.
+type UserLister interface {
+	List(ctx context.Context) ([]serviceuser.User, error)
 }
 
 // Status is what the settings page needs to offer notifications to the
@@ -160,6 +210,52 @@ func (s *Service) NotifyAsync(recipients []string, notification Notification, do
 		return
 	}
 	s.deliveries.notifyAsync(recipients, notification, done)
+}
+
+// SetChatSources switches chat alerts on, reading from sources. The wiring
+// calls it once, before chat events flow. It is a setter rather than an
+// argument to New because of a cycle: the chat repository that calls
+// ChatEvent is built first, and the project and user services that supply
+// Members and Users are built on top of it.
+func (s *Service) SetChatSources(sources ChatSources) {
+	s.chatAlerts.Store(newChatAlerts(sources))
+}
+
+// ChatEvent raises the notification a stored chat event deserves, if any:
+// an agent asking a question (urgent), or a run finishing or failing. It
+// reads who to notify within push.AudienceTimeout and delivers in the
+// background, so the chat event path never waits on a push service. A claim
+// on the chat's unread slot is released when no device accepts the
+// notification. It does nothing while push is disabled or before
+// SetChatSources.
+func (s *Service) ChatEvent(chatID servicechat.ID, event servicechat.Event) {
+	if !s.Enabled() {
+		return
+	}
+	alerts := s.chatAlerts.Load()
+	if alerts == nil {
+		return
+	}
+	alert, ok := alerts.alertFor(chatID, event)
+	if !ok {
+		return
+	}
+	s.NotifyAsync(alert.recipients, alert.notification, func(delivered int) {
+		if delivered == 0 {
+			alerts.releaseUnreadSlot(chatID, alert.claim)
+		}
+	})
+}
+
+// ChatDeleted drops everything chat alerts hold for a chat that no longer
+// exists.
+func (s *Service) ChatDeleted(chatID servicechat.ID) {
+	if s == nil {
+		return
+	}
+	if alerts := s.chatAlerts.Load(); alerts != nil {
+		alerts.forget(chatID)
+	}
 }
 
 // Wait blocks until background deliveries finish. Used by tests.

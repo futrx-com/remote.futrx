@@ -198,18 +198,18 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 
 	workspace := workspacehubservice.NewHub()
 	var runs *runservice.Hub
-	// The notifier needs services that are built further down, so it is
-	// created empty here and populated once they exist — the same late
-	// binding the run hub uses above.
+	// Push depends on nothing else, so it is built before the chat
+	// repository that hands it every stored event. Its chat alerts are
+	// switched on below, once the project and user services exist.
 	presenceService := servicepush.NewPresence(time.Now)
-	pushNotifier := &chatPushNotifier{chats: deps.Chats, projects: deps.Projects, presence: presenceService}
+	pushService := newPush(deps.Push, deps.AuthBaseURL)
 	chats := notifyingChatRepository{
 		Repository: deps.Chats,
 		workspace:  workspace,
 		running: func(id servicechat.ID) bool {
 			return runs != nil && runs.IsRunning(id)
 		},
-		push: pushNotifier,
+		push: pushService,
 	}
 	// Authentication and authorization are built by the composition root and
 	// injected, so this layer knows neither their stores nor their adapters.
@@ -276,7 +276,6 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		servicechat.WithBranchRewinder(notifyingBranchRewinder{source: source, chats: chats, runs: runs})(chatService)
 	}
 	chatAccessService := servicechat.NewAccessService(chatService, projectService)
-	pushService := newPush(deps.Push, deps.AuthBaseURL)
 	userService := serviceuser.New(
 		deps.Users,
 		serviceuser.WithAudit(auditLog),
@@ -288,6 +287,17 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			sessionRegistry: deps.SessionRegistry,
 		}),
 	)
+	// Chat alerts reach project members and registered users. The project
+	// service is built on `chats`, which feeds push, and the user service on
+	// the project service, so they are handed to push here rather than to
+	// newPush.
+	pushService.SetChatSources(servicepush.ChatSources{
+		Chats:    deps.Chats,
+		Projects: deps.Projects,
+		Members:  projectService,
+		Users:    userService,
+		Presence: presenceService,
+	})
 	// The server feature is built before the prompt service because its
 	// maintenance window is the prompt start gate.
 	serverService := serverservice.New(
@@ -405,10 +415,6 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		// restart that may never come.
 		go applicationsService.UpgradeOutdated(ctx)
 	}
-
-	pushNotifier.push = pushService
-	pushNotifier.audience.projects = projectService
-	pushNotifier.audience.users = userService
 
 	// The admin settings handler takes the Service (it manages the
 	// configuration); every feature that merely wants to send mail takes the

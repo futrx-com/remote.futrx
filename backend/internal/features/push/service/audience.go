@@ -3,29 +3,22 @@ package service
 import (
 	"context"
 
-	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
-type projectAccessReader interface {
-	ListAccess(ctx context.Context, projectID serviceproject.ID) ([]string, error)
+// audience mirrors chat visibility: project chats reach registered members
+// plus administrators, while loose chats reach every registered user.
+type audience struct {
+	members MemberLister
+	users   UserLister
 }
 
-type registeredUserReader interface {
-	List(ctx context.Context) ([]serviceuser.User, error)
-}
-
-// chatNotificationAudience mirrors chat visibility: project chats reach
-// registered members plus administrators, while loose chats reach every
-// registered user.
-type chatNotificationAudience struct {
-	projects projectAccessReader
-	users    registeredUserReader
-}
-
-func (a chatNotificationAudience) recipients(
+// recipients returns the normalized emails of everyone who may see the chat,
+// each once.
+func (a audience) recipients(
 	ctx context.Context,
 	meta servicechat.Meta,
 ) ([]string, error) {
@@ -39,8 +32,8 @@ func (a chatNotificationAudience) recipients(
 
 	// Notification fan-out runs from background work with no authenticated
 	// actor; it reads the member list on the system's behalf.
-	members, err := a.projects.ListAccess(
-		servicepermission.ContextWithSystemActor(ctx), serviceproject.ID(meta.ProjectID),
+	members, err := a.members.ListAccess(
+		coreaccess.ContextWithSystemActor(ctx), serviceproject.ID(meta.ProjectID),
 	)
 	if err != nil {
 		return nil, err
@@ -66,13 +59,16 @@ func (a chatNotificationAudience) recipients(
 	return recipients, nil
 }
 
-func (a chatNotificationAudience) registeredUsers(ctx context.Context) ([]serviceuser.User, error) {
+// registeredUsers lists every registered user, or nobody when no user
+// directory is wired.
+func (a audience) registeredUsers(ctx context.Context) ([]serviceuser.User, error) {
 	if a.users == nil {
 		return nil, nil
 	}
 	return a.users.List(ctx)
 }
 
+// userEmails returns the normalized email of each user.
 func userEmails(users []serviceuser.User) []string {
 	emails := make([]string, 0, len(users))
 	for _, user := range users {
@@ -81,6 +77,8 @@ func userEmails(users []serviceuser.User) []string {
 	return emails
 }
 
+// appendUniqueEmail appends the normalized email unless it is blank or
+// already in seen, which it records.
 func appendUniqueEmail(emails []string, seen map[string]struct{}, email string) []string {
 	email = serviceuser.NormalizeEmail(email)
 	if email == "" {
