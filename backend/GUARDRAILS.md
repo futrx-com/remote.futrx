@@ -1,0 +1,125 @@
+# Backend guardrails
+
+## Run the architecture check
+
+1. Before editing backend code, find the feature that owns the change and read its README in `internal/features/<name>/`.
+2. After editing, run the architecture check from `backend/`.
+
+   ```sh
+   go run ./cmd/check-architecture
+   ```
+
+3. Fix any new violations before handing off, and report whether the check passed. Use `--all` to list known violations, `--all --feature <name>` to narrow to one feature, and `--prune` to remove baseline entries for violations you fixed.
+
+`go test ./...` runs the same check as `TestArchitecture`, so CI fails on a new violation or on a baseline entry that is already fixed. The baseline is [guardrails/architecture-baseline.json](guardrails/architecture-baseline.json). `--prune` only removes entries; never add one by hand.
+
+## Where code goes
+
+```
+internal/
+  app/        wiring: builds each feature and connects them
+  core/       shared mechanisms: access, config, events, storage, transport
+  features/   one folder per feature
+```
+
+Every other folder under `internal/` predates this layout. Those folders are frozen: no new Go files go there, and each migration moves files out (`legacy-freeze` in the baseline counts what is left). Until `internal/app` and `internal/core` exist, `internal/service/services.go`, `internal/stores/stores.go`, and `internal/transport/transport.go` do the wiring, and these legacy packages stand in for core:
+
+| Core area        | Stand-in today            |
+| ---------------- | ------------------------- |
+| `core/transport` | `internal/transport/http` |
+| `core/access`    | `internal/rbac`           |
+| `core/events`    | `internal/lifecycle`      |
+| `core/config`    | `internal/config`         |
+
+## Features
+
+`internal/features/<name>/` owns one feature end to end. Each layer is its own folder, and requests flow `transport/ → service/ → storage/ or integration/`. The feature folder itself holds only these folders, the README, and two Go files: `constants.go` and `errors.go`.
+
+| Part                       | What belongs there                                                                                        |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `constants.go`             | Every constant of the feature, from any layer, such as its route and theme names. Nothing else.        |
+| `errors.go`                | Every sentinel error of the feature (`Err...`), from any layer. Nothing else.                             |
+| `service/`                 | Business logic: the data types, their rules, and the operations. Checks permissions, publishes events, and uses its `Config`. |
+| `storage/`                 | State the feature keeps: files and databases, and in-memory stores and caches.                           |
+| `transport/`               | HTTP and WebSocket handlers. The handler's `RegisterRoutes` method mounts the feature's routes.         |
+| `integration/<system>/`    | One package per outside system, such as `smtp/` or `lxd/`.                                               |
+| `internal/`                | Helpers shared by this feature's packages and nobody else.                                                |
+| `tests/`                   | Every test for the feature, as package `tests`. Only `_test.go` files.                                    |
+| `README.md`                | What the feature owns, where it keeps data, its routes, and what it depends on. Leave out what doesn't apply. |
+
+- Every feature has `service/`; create the other folders only when the feature uses them. Don't add code, files, options, or branches that nothing uses yet. Features do not nest; make a sub-feature a sibling feature.
+- `constants.go` and `errors.go` are package `<name>`, and every layer imports it under that name. Inside the feature, `service/` keeps its
+  own name; outside the feature it is imported as `<name>service`:
+
+  ```go
+  import (
+  	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
+  	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
+  )
+
+  settings, err := h.settings.Get(ctx, key) // h.settings is a *service.Service
+  if errors.Is(err, usersettings.ErrInvalidIdentity) { ... }
+  ```
+- Constants in `constants.go` are untyped, as in `net/http`, because their types live in `service/`. They still assign to and compare
+  with those types: `Appearance{Theme: usersettings.ThemeSystem}`.
+- Name a feature folder with lowercase letters, singular. Name Go files in lowercase snake_case, after what they do; `util`, `helper`, `common`, `misc`, `shared`, `base`, `model(s)`, `port(s)`, and `services` are not allowed.
+- Every file reads like `handler.go`, in this order:
+  1. Every type, before the first function: the main struct first, then the interfaces and small types it uses.
+  2. Constructors, such as `New` and `DefaultSettings`.
+  3. The main type's methods, public before private, helpers after the methods that call them.
+  4. The small types' methods, such as `ChatMode.valid`.
+
+  The check enforces step 1 (`types-first`); review keeps the rest. Test files are exempt.
+- Each layer starts from one file named after its main type: `Store` in `store.go`, `Handler` in `handler.go`. Every feature has
+  `service/service.go` with the `Service` struct, the interfaces it needs, and `New` (`service-entry`); open it first to see what a
+  feature depends on and what it does.
+- The service's data gets one file per noun, with the rules as methods of that data: `settings.go` holds `Settings`, and `chat.go`
+  holds `Chat` with `repaired` and `applied` and the values it uses, such as `ChatMode` and its `valid` method. `service.go` then only
+  orchestrates: load, repair or apply, save. Add a file for a new noun, never one per small type.
+- Every method is in the same file as its type. Split a large type into smaller types, not across files. Test files are exempt.
+- Everything other than constants and sentinel errors goes next to the code that uses it, as Go does. Types, the `Config` struct,
+  permission keys, and event types go in the file for their topic, such as `settings.go`. An interface goes beside its consumer: the
+  service declares the `Repository` it needs, and `storage/` implements it.
+- Keep features free of mutable package-level variables, `init()`, environment reads, and `os.Exit` or `log.Fatal`. Sentinel errors, `var _` checks, `regexp.MustCompile`, and `//go:embed` are allowed.
+- Keep disk access out of `service/`; it goes in `storage/`.
+- Hand a handler its feature's `*Service`, never storage. The import rules stop `transport/` from importing storage, but a handler could
+  still accept an interface that storage satisfies, so reviewers check this.
+- The baseline never grows, so new code cannot add exceptions. If a migration needs one, close the gap first; for example, handlers need the
+  logged-in caller from the request instead of the auth service. Exceptions that predate a rule are listed under "Known exceptions" in the feature README.
+
+### Imports
+
+Imports point inward, toward `service/` and the feature root. Every layer of a feature may import its own root (`constants.go` and `errors.go`). Only the wiring imports a feature's `storage/`, `transport/`, or `integration/`; everyone else calls its `service/`.
+
+| From            | May import                                                                                     | Never                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| feature root    | Shared packages                                                                                | Its own layers, other features, `net/http`, `database/sql`, `os/exec`                    |
+| `service/`      | Other features' root and `service/`, legacy services, `core/access`, `core/events`, shared packages | Its own `storage/`, `transport/`, `integration/`; `net/http`, `database/sql`, `os/exec`  |
+| `storage/`      | Its own `service/`, `core/storage`, shared packages                                            | Other features, legacy services or stores, `net/http`, `os/exec`                         |
+| `transport/`    | Its own `service/`, `core/transport`, shared packages                                          | Other features, legacy services, `core/access`, `database/sql`, `os/exec`               |
+| `integration/x` | Its own `service/`, core, legacy integrations, shared packages                                 | Other features, its own `storage/` or `transport/`                                       |
+| `tests/`        | Anything of its own feature, other features' root and `service/`, core, shared packages        | Other features' subfolders, legacy stores, transport, and integrations                  |
+| `core/`         | Core, shared packages                                                                          | Features, legacy services, stores, transport, and integrations                          |
+| `app/`          | Everything; `app/<feature>.go` imports only that feature's subfolders                          |                                                                                          |
+
+"Shared packages" are the standard library, third-party modules, `pkg/`, and legacy folders that are not services, stores, transport, or integrations, such as `internal/config/constants`.
+
+## Tests and coverage
+
+A feature's tests live in `tests/` and test it through its exported API. They use fakes for the interfaces the service declares, such as an in-memory `Repository`, and temporary directories for storage. Run them with `go test ./internal/features/<name>/...`.
+
+Because `tests/` is its own package, the coverage workflow runs each feature's tests with `-coverpkg=./internal/features/<name>/...` so Codecov credits the feature's code.
+
+## Rules
+
+Each violation names its rule. The checker's [rule list](cmd/check-architecture/rules.go) has the fix for each one.
+
+| Rule                                                                                                  | Checks                                                       |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `imports`, `wiring`, `app-wiring`, `import-name`                                                      | The import table and import naming above                     |
+| `feature-layout`, `feature-name`, `feature-readme`, `feature-tests`, `test-placement`                 | Feature folder shape, README, and `tests/`                   |
+| `service-io`, `env-access`, `process-exit`, `init-func`, `package-state`                              | Pure business logic                                          |
+| `const-placement`, `error-placement`                                                                  | The feature's constants and errors are in its root files     |
+| `type-file`, `types-first`, `service-entry`                                                           | Every method is in its type's file; types come before functions; `service/service.go` declares `Service` and `New` |
+| `file-name`, `banned-name`, `package-name`, `core-layout`                                             | Naming and the core areas                                    |
+| `legacy-freeze`                                                                                       | No new Go files in legacy folders                            |

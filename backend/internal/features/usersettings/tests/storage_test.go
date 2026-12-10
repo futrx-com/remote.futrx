@@ -1,4 +1,4 @@
-package fileusersettings
+package tests
 
 import (
 	"context"
@@ -7,21 +7,24 @@ import (
 	"strings"
 	"testing"
 
-	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/service/usersettings"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 )
 
 func TestStoreRoundTripUsesHashedFilename(t *testing.T) {
-	store, err := New(t.TempDir())
+	dataDir := t.TempDir()
+	store, err := storage.New(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	settings := serviceusersettings.DefaultSettings()
-	settings.Appearance.Theme = serviceusersettings.ThemeLight
+	settings := service.DefaultSettings()
+	settings.Appearance.Theme = usersettings.ThemeLight
 	settings.Chat.AccountID = "codex-work"
 	settings.UpdatedAt = 123
 
-	key := serviceusersettings.Key("sub:google-user-123")
+	key := service.Key("sub:google-user-123")
 	if _, err := store.Save(context.Background(), key, settings); err != nil {
 		t.Fatal(err)
 	}
@@ -30,12 +33,14 @@ func TestStoreRoundTripUsesHashedFilename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Appearance.Theme != serviceusersettings.ThemeLight ||
+	if got.Appearance.Theme != usersettings.ThemeLight ||
 		got.Chat.AccountID != "codex-work" || got.UpdatedAt != 123 {
 		t.Fatalf("unexpected settings: %+v", got)
 	}
 
-	entries, err := os.ReadDir(store.root)
+	// Settings live in DATA_DIR/user-settings, as the feature README documents.
+	settingsDir := filepath.Join(dataDir, "user-settings")
+	entries, err := os.ReadDir(settingsDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,19 +54,19 @@ func TestStoreRoundTripUsesHashedFilename(t *testing.T) {
 	if strings.Contains(name, "google-user-123") {
 		t.Fatalf("settings filename leaked the identity: %s", name)
 	}
-	if _, err := os.Stat(filepath.Join(store.root, name)); err != nil {
+	if _, err := os.Stat(filepath.Join(settingsDir, name)); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestStoreMissingSettings(t *testing.T) {
-	store, err := New(t.TempDir())
+	store, err := storage.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, err = store.Get(context.Background(), serviceusersettings.Key("sub:missing"))
-	if err != serviceusersettings.ErrNotFound {
+	_, err = store.Get(context.Background(), service.Key("sub:missing"))
+	if err != usersettings.ErrNotFound {
 		t.Fatalf("expected ErrNotFound, got %v", err)
 	}
 }

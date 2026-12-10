@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/smtp"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
 	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
@@ -35,7 +36,6 @@ import (
 	servicetmux "github.com/futrx-com/remote.futrx.com/internal/service/tmux"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
-	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/service/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
 )
 
@@ -331,10 +331,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		harnessRuntime,
 		promptOptions...,
 	)
-	userSettingsService := serviceusersettings.New(
-		deps.UserSettings,
-		serviceusersettings.WithProviderCatalog(harnessRuntime),
-	)
+	userSettingsService := serviceusersettings.New(deps.UserSettings, harnessRuntime)
 	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
 	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
 

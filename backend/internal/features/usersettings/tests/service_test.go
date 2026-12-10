@@ -1,22 +1,25 @@
-package usersettings
+package tests
 
 import (
 	"context"
 	"errors"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 func TestDefaultSettingsUseCodexChatDefaults(t *testing.T) {
-	settings := DefaultSettings()
-	if settings.Chat.Provider != ChatProviderCodex {
+	settings := service.DefaultSettings()
+	if settings.Chat.Provider != harness.ProviderCodex {
 		t.Fatalf("expected codex default provider, got %q", settings.Chat.Provider)
 	}
-	if settings.ProjectChat.Provider != ChatProviderCodex {
+	if settings.ProjectChat.Provider != harness.ProviderCodex {
 		t.Fatalf("expected codex project default provider, got %q", settings.ProjectChat.Provider)
 	}
-	if settings.Chat.Mode != ChatModeDefault {
+	if settings.Chat.Mode != usersettings.ChatModeDefault {
 		t.Fatalf("expected provider default mode, got %q", settings.Chat.Mode)
 	}
 	if settings.Chat.AccountID != "" || settings.Chat.Model != "" || settings.Chat.ReasoningEffort != "" {
@@ -29,18 +32,18 @@ func TestDefaultSettingsUseCodexChatDefaults(t *testing.T) {
 
 func TestUpdatePersistsProjectOnlyProviderAsProjectPreference(t *testing.T) {
 	repo := &memoryRepo{}
-	service := New(repo, WithProviderCatalog(scopedTestProviderCatalog{
+	svc := service.New(repo, scopedTestProviderCatalog{
 		"codex":   {harnessmodule.ScopeHost: true, harnessmodule.ScopeProject: true},
 		"minimax": {harnessmodule.ScopeProject: true},
-	}))
-	provider := ChatProviderMiniMax
+	})
+	provider := harness.ProviderMiniMax
 	accountID := "minimax-work"
 	model := "MiniMax-M3"
-	approvalPolicy := ApprovalPolicy("never")
-	sandboxPolicy := SandboxPolicy("readOnly")
+	approvalPolicy := service.ApprovalPolicy("never")
+	sandboxPolicy := service.SandboxPolicy("readOnly")
 
-	settings, err := service.Update(context.Background(), "sub:user", UpdateInput{
-		ProjectChat: &ChatUpdate{
+	settings, err := svc.Update(context.Background(), "sub:user", service.UpdateInput{
+		ProjectChat: &service.ChatUpdate{
 			Provider:       &provider,
 			AccountID:      &accountID,
 			Model:          &model,
@@ -51,7 +54,7 @@ func TestUpdatePersistsProjectOnlyProviderAsProjectPreference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.ProjectChat.Provider != ChatProviderMiniMax ||
+	if settings.ProjectChat.Provider != harness.ProviderMiniMax ||
 		settings.ProjectChat.AccountID != accountID || settings.ProjectChat.Model != model {
 		t.Fatalf("unexpected project chat settings: %+v", settings.ProjectChat)
 	}
@@ -59,35 +62,35 @@ func TestUpdatePersistsProjectOnlyProviderAsProjectPreference(t *testing.T) {
 		settings.ProjectChat.SandboxPolicy != sandboxPolicy {
 		t.Fatalf("unexpected project execution policy: %+v", settings.ProjectChat)
 	}
-	if settings.Chat.Provider != ChatProviderCodex {
+	if settings.Chat.Provider != harness.ProviderCodex {
 		t.Fatalf("host chat provider = %q, want codex", settings.Chat.Provider)
 	}
 
-	_, err = service.Update(context.Background(), "sub:user", UpdateInput{
-		Chat: &ChatUpdate{Provider: &provider},
+	_, err = svc.Update(context.Background(), "sub:user", service.UpdateInput{
+		Chat: &service.ChatUpdate{Provider: &provider},
 	})
-	if !errors.Is(err, ErrInvalidChatProvider) {
+	if !errors.Is(err, usersettings.ErrInvalidChatProvider) {
 		t.Fatalf("host Update error = %v, want ErrInvalidChatProvider", err)
 	}
 }
 
 func TestGetMigratesLegacyChatPreferenceToProjectScope(t *testing.T) {
-	legacy := DefaultSettings()
-	legacy.Chat.Provider = ChatProviderKimi
+	legacy := service.DefaultSettings()
+	legacy.Chat.Provider = harness.ProviderKimi
 	legacy.Chat.AccountID = "kimi-personal"
 	legacy.Chat.Model = "kimi-model"
-	legacy.ProjectChat = Chat{}
+	legacy.ProjectChat = service.Chat{}
 	repo := &memoryRepo{settings: legacy, exists: true}
-	service := New(repo, WithProviderCatalog(scopedTestProviderCatalog{
+	svc := service.New(repo, scopedTestProviderCatalog{
 		"codex": {harnessmodule.ScopeHost: true, harnessmodule.ScopeProject: true},
 		"kimi":  {harnessmodule.ScopeHost: true, harnessmodule.ScopeProject: true},
-	}))
+	})
 
-	settings, err := service.Get(context.Background(), "sub:user")
+	settings, err := svc.Get(context.Background(), "sub:user")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.ProjectChat.Provider != ChatProviderKimi ||
+	if settings.ProjectChat.Provider != harness.ProviderKimi ||
 		settings.ProjectChat.AccountID != "kimi-personal" || settings.ProjectChat.Model != "kimi-model" {
 		t.Fatalf("legacy project preference was not preserved: %+v", settings.ProjectChat)
 	}
@@ -95,15 +98,15 @@ func TestGetMigratesLegacyChatPreferenceToProjectScope(t *testing.T) {
 
 func TestUpdatePersistsChatPreferences(t *testing.T) {
 	repo := &memoryRepo{}
-	service := New(repo)
-	provider := ChatProviderClaude
+	svc := service.New(repo, everyProvider{})
+	provider := harness.ProviderClaude
 	accountID := " claude-work "
 	model := " sonnet "
-	mode := ChatModePlan
-	effort := ReasoningEffortHigh
+	mode := service.ChatMode(usersettings.ChatModePlan)
+	effort := service.ReasoningEffort("high")
 
-	settings, err := service.Update(context.Background(), "sub:user", UpdateInput{
-		Chat: &ChatUpdate{
+	settings, err := svc.Update(context.Background(), "sub:user", service.UpdateInput{
+		Chat: &service.ChatUpdate{
 			Provider:        &provider,
 			AccountID:       &accountID,
 			Model:           &model,
@@ -114,9 +117,9 @@ func TestUpdatePersistsChatPreferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.Chat.Provider != ChatProviderClaude || settings.Chat.AccountID != "claude-work" ||
-		settings.Chat.Model != "sonnet" || settings.Chat.Mode != ChatModePlan ||
-		settings.Chat.ReasoningEffort != ReasoningEffortHigh {
+	if settings.Chat.Provider != harness.ProviderClaude || settings.Chat.AccountID != "claude-work" ||
+		settings.Chat.Model != "sonnet" || settings.Chat.Mode != usersettings.ChatModePlan ||
+		settings.Chat.ReasoningEffort != service.ReasoningEffort("high") {
 		t.Fatalf("unexpected chat settings: %+v", settings.Chat)
 	}
 	if !repo.saved {
@@ -125,29 +128,29 @@ func TestUpdatePersistsChatPreferences(t *testing.T) {
 }
 
 func TestUpdateClearsAnOldProvidersAccountWhenAnOlderClientChangesProvider(t *testing.T) {
-	stored := DefaultSettings()
+	stored := service.DefaultSettings()
 	stored.Chat.AccountID = "codex-work"
 	repo := &memoryRepo{settings: stored, exists: true}
-	provider := ChatProviderClaude
+	provider := harness.ProviderClaude
 
-	settings, err := New(repo).Update(context.Background(), "sub:user", UpdateInput{
-		Chat: &ChatUpdate{Provider: &provider},
+	settings, err := service.New(repo, everyProvider{}).Update(context.Background(), "sub:user", service.UpdateInput{
+		Chat: &service.ChatUpdate{Provider: &provider},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.Chat.Provider != ChatProviderClaude || settings.Chat.AccountID != "" {
+	if settings.Chat.Provider != harness.ProviderClaude || settings.Chat.AccountID != "" {
 		t.Fatalf("provider-only update retained another provider's account: %+v", settings.Chat)
 	}
 }
 
 func TestUpdatePreservesProviderDefinedCapabilityValues(t *testing.T) {
 	repo := &memoryRepo{}
-	effort := ReasoningEffort(" Future.V2 ")
-	tier := ServiceTier(" Burst_2 ")
+	effort := service.ReasoningEffort(" Future.V2 ")
+	tier := service.ServiceTier(" Burst_2 ")
 
-	settings, err := New(repo).Update(context.Background(), "sub:user", UpdateInput{
-		Chat: &ChatUpdate{ReasoningEffort: &effort, ServiceTier: &tier},
+	settings, err := service.New(repo, everyProvider{}).Update(context.Background(), "sub:user", service.UpdateInput{
+		Chat: &service.ChatUpdate{ReasoningEffort: &effort, ServiceTier: &tier},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -158,9 +161,9 @@ func TestUpdatePreservesProviderDefinedCapabilityValues(t *testing.T) {
 }
 
 func TestUpdateAcceptsFutureProviderIdentifiers(t *testing.T) {
-	provider := ChatProvider("future-agent")
-	settings, err := New(&memoryRepo{}).Update(context.Background(), "sub:user", UpdateInput{
-		Chat: &ChatUpdate{Provider: &provider},
+	provider := service.ChatProvider("future-agent")
+	settings, err := service.New(&memoryRepo{}, everyProvider{}).Update(context.Background(), "sub:user", service.UpdateInput{
+		Chat: &service.ChatUpdate{Provider: &provider},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -173,49 +176,49 @@ func TestUpdateAcceptsFutureProviderIdentifiers(t *testing.T) {
 func TestUpdateRejectsInvalidChatPreferences(t *testing.T) {
 	tests := []struct {
 		name string
-		in   UpdateInput
+		in   service.UpdateInput
 		want error
 	}{
 		{
 			name: "provider",
-			in: UpdateInput{Chat: &ChatUpdate{
-				Provider: ptr(ChatProvider("bad provider")),
+			in: service.UpdateInput{Chat: &service.ChatUpdate{
+				Provider: ptr(service.ChatProvider("bad provider")),
 			}},
-			want: ErrInvalidChatProvider,
+			want: usersettings.ErrInvalidChatProvider,
 		},
 		{
 			name: "mode",
-			in: UpdateInput{Chat: &ChatUpdate{
-				Mode: ptr(ChatMode("bad")),
+			in: service.UpdateInput{Chat: &service.ChatUpdate{
+				Mode: ptr(service.ChatMode("bad")),
 			}},
-			want: ErrInvalidChatMode,
+			want: usersettings.ErrInvalidChatMode,
 		},
 		{
 			name: "reasoning effort",
-			in: UpdateInput{Chat: &ChatUpdate{
-				ReasoningEffort: ptr(ReasoningEffort("bad value")),
+			in: service.UpdateInput{Chat: &service.ChatUpdate{
+				ReasoningEffort: ptr(service.ReasoningEffort("bad value")),
 			}},
-			want: ErrInvalidReasoningEffort,
+			want: usersettings.ErrInvalidReasoningEffort,
 		},
 		{
 			name: "approval policy",
-			in: UpdateInput{Chat: &ChatUpdate{
-				ApprovalPolicy: ptr(ApprovalPolicy("bad")),
+			in: service.UpdateInput{Chat: &service.ChatUpdate{
+				ApprovalPolicy: ptr(service.ApprovalPolicy("bad")),
 			}},
-			want: ErrInvalidApprovalPolicy,
+			want: usersettings.ErrInvalidApprovalPolicy,
 		},
 		{
 			name: "sandbox policy",
-			in: UpdateInput{Chat: &ChatUpdate{
-				SandboxPolicy: ptr(SandboxPolicy("bad")),
+			in: service.UpdateInput{Chat: &service.ChatUpdate{
+				SandboxPolicy: ptr(service.SandboxPolicy("bad")),
 			}},
-			want: ErrInvalidSandboxPolicy,
+			want: usersettings.ErrInvalidSandboxPolicy,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := New(&memoryRepo{}).Update(context.Background(), "sub:user", tt.in)
+			_, err := service.New(&memoryRepo{}, everyProvider{}).Update(context.Background(), "sub:user", tt.in)
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("expected %v, got %v", tt.want, err)
 			}
@@ -229,6 +232,9 @@ func (c testProviderCatalog) HasProvider(provider string) bool { return c[provid
 func (c testProviderCatalog) SupportsScope(provider string, _ harnessmodule.ExecutionScope) bool {
 	return c[provider]
 }
+func (testProviderCatalog) DefaultProvider(harnessmodule.ExecutionScope) harness.ProviderID {
+	return ""
+}
 
 type scopedTestProviderCatalog map[string]map[harnessmodule.ExecutionScope]bool
 
@@ -241,24 +247,28 @@ func (c scopedTestProviderCatalog) SupportsScope(provider string, scope harnessm
 	return c[provider][scope]
 }
 
-type defaultTestProviderCatalog struct {
-	testProviderCatalog
-	provider ChatProvider
+func (scopedTestProviderCatalog) DefaultProvider(harnessmodule.ExecutionScope) harness.ProviderID {
+	return ""
 }
 
-func (c defaultTestProviderCatalog) DefaultProvider(harnessmodule.ExecutionScope) ChatProvider {
+type defaultTestProviderCatalog struct {
+	testProviderCatalog
+	provider service.ChatProvider
+}
+
+func (c defaultTestProviderCatalog) DefaultProvider(harnessmodule.ExecutionScope) service.ChatProvider {
 	return c.provider
 }
 
 func TestGetUsesConfiguredDefaultProvider(t *testing.T) {
-	service := New(
+	svc := service.New(
 		&memoryRepo{},
-		WithProviderCatalog(defaultTestProviderCatalog{
+		defaultTestProviderCatalog{
 			testProviderCatalog: testProviderCatalog{"future-agent": true},
 			provider:            "future-agent",
-		}),
+		},
 	)
-	settings, err := service.Get(context.Background(), "sub:user")
+	settings, err := svc.Get(context.Background(), "sub:user")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,36 +278,16 @@ func TestGetUsesConfiguredDefaultProvider(t *testing.T) {
 }
 
 func TestUpdateRejectsProviderMissingFromConfiguredCatalog(t *testing.T) {
-	provider := ChatProvider("future-agent")
-	_, err := New(
+	provider := service.ChatProvider("future-agent")
+	_, err := service.New(
 		&memoryRepo{},
-		WithProviderCatalog(testProviderCatalog{"codex": true}),
-	).Update(context.Background(), "sub:user", UpdateInput{Chat: &ChatUpdate{Provider: &provider}})
-	if !errors.Is(err, ErrInvalidChatProvider) {
+		testProviderCatalog{"codex": true},
+	).Update(context.Background(), "sub:user", service.UpdateInput{Chat: &service.ChatUpdate{Provider: &provider}})
+	if !errors.Is(err, usersettings.ErrInvalidChatProvider) {
 		t.Fatalf("Update error = %v, want ErrInvalidChatProvider", err)
 	}
 }
 
 func ptr[T any](v T) *T {
 	return &v
-}
-
-type memoryRepo struct {
-	settings Settings
-	exists   bool
-	saved    bool
-}
-
-func (r *memoryRepo) Get(context.Context, Key) (Settings, error) {
-	if !r.exists {
-		return Settings{}, ErrNotFound
-	}
-	return r.settings, nil
-}
-
-func (r *memoryRepo) Save(_ context.Context, _ Key, settings Settings) (Settings, error) {
-	r.settings = settings
-	r.exists = true
-	r.saved = true
-	return settings, nil
 }

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
@@ -115,7 +116,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 			deps.Services.Harnesses,
 		).WithAccountAccess(deps.Services.AccountAccess).WithAudit(auditLog),
 		HarnessCapabilities: httphandlers.NewAgentCapabilitiesHandler(deps.Services.HarnessCapabilities),
-		UserSettings: httphandlers.NewUserSettingsHandler(
+		UserSettings: usersettingstransport.New(
 			deps.Services.UserSettings,
 			deps.Services.Auth,
 		),

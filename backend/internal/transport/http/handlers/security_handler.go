@@ -11,7 +11,7 @@ import (
 // SecurityHandler exposes the authenticated account's own 2FA
 // enrollment/disable, recovery-code regeneration, the three independent
 // SecurityPreferences toggles, and alert acknowledgement under
-// /api/me/security/*, mirroring how UserSettingsHandler owns /api/me/settings.
+// /api/me/security/*, mirroring how the usersettings feature owns /api/me/settings.
 type SecurityHandler struct {
 	auth *serviceauth.Service
 }
