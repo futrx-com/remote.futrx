@@ -3,6 +3,8 @@
 // infrastructure convergence detached from the service unit. The run state
 // is kept by a RunStore on disk, so it survives the backend restart that
 // every successful update performs. Only administrators may use any of it.
+// It also reports whether an infrastructure job holds the maintenance window,
+// which keeps new agent runs from starting.
 package service
 
 import (
@@ -59,8 +61,9 @@ type UpdateLifecyclePublisher interface {
 }
 
 // RunStore keeps the durable files of the most recent update run, which
-// survive an updater-triggered backend restart. Update selection and launch
-// policy remain in Service. storage/ implements it.
+// survive an updater-triggered backend restart, and reads the maintenance
+// marker beside them. Update selection, launch policy, and the maintenance
+// rule remain in Service. storage/ implements it.
 type RunStore interface {
 	// Reset clears every durable record of the previous run and empties its
 	// log.
@@ -84,6 +87,9 @@ type RunStore interface {
 	RemoveProgress()
 	// Log returns the tail of the updater's output.
 	Log() RunLog
+	// Maintenance returns the marker of the infrastructure job that owns the
+	// maintenance window, or an error when there is none or it cannot be read.
+	Maintenance() (MaintenanceMarker, error)
 }
 
 // Option configures a Service.
@@ -262,6 +268,18 @@ func (s *Service) StartLifecycleReconciler(ctx context.Context) error {
 		}
 	}()
 	return nil
+}
+
+// Blocked reports whether a live infrastructure job owns the maintenance
+// window, so new agent runs and setup repairs must wait. It is the prompt
+// start gate. A missing, unreadable, invalid, stale, or orphaned marker fails
+// open, so an interrupted job cannot block them indefinitely.
+func (s *Service) Blocked() bool {
+	marker, err := s.runs.Maintenance()
+	if err != nil {
+		return false
+	}
+	return marker.held(time.Now(), s.host.ProcessAlive)
 }
 
 // currentStatus reports the status under the lock.

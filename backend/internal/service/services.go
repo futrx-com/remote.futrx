@@ -87,7 +87,6 @@ type Dependencies struct {
 	HarnessOptions    HarnessOptions
 	TmuxClient        TmuxClient
 	ValidTmuxName     func(string) bool
-	PromptStartGate   prompt.StartGate
 
 	// Installable-application capabilities. When AppStore and
 	// AppRegistry are set the Applications service is enabled.
@@ -112,7 +111,8 @@ type Dependencies struct {
 	ApplicationEvents serviceapplications.EventSource
 
 	// Self-update needs the running version and the checkout it updates; its
-	// terminal events go to UpdateLifecycle.
+	// terminal events go to UpdateLifecycle. Its maintenance window, read
+	// through SelfUpdate, gates new prompts and setup repairs.
 	CurrentVersion  string
 	InstallDir      string
 	SelfUpdate      serviceselfupdate.RunStore
@@ -290,6 +290,16 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			sessionRegistry: deps.SessionRegistry,
 		}),
 	)
+	// Self-update is built before the prompt service because its maintenance
+	// window is the prompt start gate.
+	selfUpdateService := serviceselfupdate.New(
+		deps.CurrentVersion,
+		deps.InstallDir,
+		deps.SelfUpdate,
+		updatecli.New(),
+		deps.UpdateLifecycle,
+		serviceselfupdate.WithAudit(auditLog),
+	)
 	var usageService *serviceusage.Service
 	promptOptions := []prompt.Option{
 		prompt.WithAudit(auditLog),
@@ -299,9 +309,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	if runtime, ok := deps.Chats.(servicechat.ConversationRuntime); ok {
 		promptOptions = append(promptOptions, prompt.WithConversationRuntime(runtime))
 	}
-	if deps.PromptStartGate != nil {
-		promptOptions = append(promptOptions, prompt.WithStartGate(deps.PromptStartGate))
-	}
+	promptOptions = append(promptOptions, prompt.WithStartGate(selfUpdateService))
 	if deps.Usage != nil {
 		usageService = serviceusage.New(deps.Usage, projectService, chats)
 		promptOptions = append(promptOptions, prompt.WithUsageRecorder(usageService))
@@ -406,7 +414,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 
 	return Services{
 		AccountAccess:       accountAccess,
-		SetupRepair:         setuprepair.New(projectService, chats, authService, promptService, deps.PromptStartGate),
+		SetupRepair:         setuprepair.New(projectService, chats, authService, promptService, selfUpdateService),
 		Chats:               chatService,
 		ChatAccess:          chatAccessService,
 		Projects:            projectService,
@@ -430,14 +438,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Mailer:              mailer,
 		HarnessQuota:        harnessQuotaService,
 		Audit:               auditLog,
-		SelfUpdate: serviceselfupdate.New(
-			deps.CurrentVersion,
-			deps.InstallDir,
-			deps.SelfUpdate,
-			updatecli.New(),
-			deps.UpdateLifecycle,
-			serviceselfupdate.WithAudit(auditLog),
-		),
+		SelfUpdate:          selfUpdateService,
 	}, nil
 }
 

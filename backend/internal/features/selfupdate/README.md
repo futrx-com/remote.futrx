@@ -28,6 +28,13 @@ Updating the installed server to a newer release from its checkout's origin:
   audited as `self-update.trigger`.
 - The notes of a release, read from its tagged commit's body. Reading notes
   never changes whether an update is available.
+- The maintenance window. While an infrastructure update recycles
+  workspaces, `infra/upgrade-workspaces.sh` holds the window through a marker
+  naming its process and start time. `Blocked` reports it held, so new agent
+  runs and setup repairs wait, only while that process is alive and the
+  marker is at most two hours old (`MaintenanceMaxAge`). A missing,
+  unreadable, malformed, future-dated, stale, or orphaned marker fails open,
+  so an interrupted job cannot block prompts indefinitely.
 - Who may use it: only administrators may read the status, check, read
   notes, or apply. The service makes that decision. The handler only reads
   who is calling from the auth middleware's record and maps errors to status
@@ -46,10 +53,14 @@ Everything is under `DATA_DIR/self-update/` (mode 0700):
   update through `FUTRX_UPDATE_PROGRESS_PATH`.
 - `done.json`: the exit code and finish time, which the updater writes when
   it finishes.
+- `maintenance.json`: `{"pid":...,"startedAt":...}` (Unix seconds), the
+  maintenance marker. `infra/upgrade-workspaces.sh` writes it when it starts
+  recycling workspaces and removes it when it exits. The feature only reads
+  it.
 
 The service's own writes go through a temporary file with mode 0600. An apply
-clears the previous run's files and records a "preparing" phase before it
-starts the updater.
+clears the previous run's files, but never the maintenance marker, and
+records a "preparing" phase before it starts the updater.
 
 ## Routes
 
@@ -78,7 +89,9 @@ notes by fetching only that tag, without touching the checkout, index, or
 positional parameters. Application updates run `infra/deploy-app.sh`.
 Infrastructure updates first reset the checkout to the target tag and then
 run that release's `infra/update.sh`, so a fixed release can recover from a
-broken updater. It implements the service's `HostClient`.
+broken updater. It also reports whether a process is alive, for the updater
+and for the maintenance marker's owner. It implements the service's
+`HostClient`.
 
 ## Depends on
 
@@ -92,5 +105,7 @@ broken updater. It implements the service's `HostClient`.
   creates the run store, and `internal/service/services.go` builds the service
   from the running version, the install directory, and the lifecycle publisher
   (`coreevents.UpdatePublisher`) that `cmd/remote/main.go` passes in.
+  `services.go` builds it before the prompt service and hands it to the
+  prompt and setup-repair services as their `prompt.StartGate`.
   `cmd/remote/main.go` starts the reconciler before the server accepts
   requests.

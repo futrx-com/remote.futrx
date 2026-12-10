@@ -2,7 +2,9 @@
 // in DATA_DIR/self-update/ (mode 0700): run.json once the updater has
 // started, the updater's run.log and progress.json while it runs, and the
 // done.json marker it writes when it finishes. The files survive the backend
-// restart that every successful update performs.
+// restart that every successful update performs. It also reads the
+// maintenance.json marker an infrastructure job keeps there while it owns the
+// maintenance window.
 package storage
 
 import (
@@ -134,6 +136,15 @@ func (s *Store) Log() service.RunLog {
 	return service.RunLog{Text: string(data), UpdatedAt: info.ModTime().Unix()}
 }
 
+// Maintenance returns the marker an infrastructure job writes while it owns
+// the maintenance window. The store only reads it; the job writes and removes
+// it.
+func (s *Store) Maintenance() (service.MaintenanceMarker, error) {
+	var marker service.MaintenanceMarker
+	err := readJSONFile(s.maintenancePath(), &marker)
+	return marker, err
+}
+
 // runPath is the run record's file.
 func (s *Store) runPath() string { return filepath.Join(s.dir, selfupdate.RunFile) }
 
@@ -145,6 +156,9 @@ func (s *Store) logPath() string { return filepath.Join(s.dir, selfupdate.LogFil
 
 // progressPath is the reported phase's file.
 func (s *Store) progressPath() string { return filepath.Join(s.dir, selfupdate.ProgressFile) }
+
+// maintenancePath is the maintenance marker's file.
+func (s *Store) maintenancePath() string { return filepath.Join(s.dir, selfupdate.MaintenanceFile) }
 
 // removeIfPresent removes path, treating a missing file as removed.
 func removeIfPresent(path string) error {

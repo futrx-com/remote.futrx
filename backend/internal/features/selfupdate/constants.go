@@ -45,6 +45,16 @@ const (
 	ProgressFile = "progress.json"
 )
 
+// MaintenanceFile in StateDir is the marker an infrastructure job writes
+// while it owns the maintenance window, as {"pid":...,"startedAt":...}.
+// infra/upgrade-workspaces.sh writes it at this path.
+const MaintenanceFile = "maintenance.json"
+
+// MaintenanceMaxAge is how long a maintenance marker may hold the window. An
+// older marker is stale and no longer blocks new runs, even if its owner is
+// still alive.
+const MaintenanceMaxAge = 2 * time.Hour
+
 // LogTailBytes is how much of the end of the updater's log a status reports.
 const LogTailBytes = 16 * 1024
 

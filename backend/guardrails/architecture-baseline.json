@@ -1185,10 +1185,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/maintenance/guard.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/notifying_repositories.go"
   },
   {
