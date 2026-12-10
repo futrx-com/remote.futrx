@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -34,6 +35,7 @@ func newRunner(container command.Runner, targetVersion, dataDir string) (*Runner
 	if err != nil {
 		return nil, err
 	}
+	migrations = slices.DeleteFunc(migrations, func(m migration) bool { return m.script == "" })
 	return &Runner{container, filepath.Join(dataDir, "workspace-migrations"), migrations}, nil
 }
 

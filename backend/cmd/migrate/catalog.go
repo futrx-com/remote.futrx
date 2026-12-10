@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -17,12 +18,20 @@ var releases embed.FS
 
 var migrationID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
+// migration is one release folder. A folder carries a workspace script
+// (migrate.sh, run inside every project container), a host script (host.sh, run
+// once on the server), or both; they share the folder's ID and receipts are kept
+// per scope.
 type migration struct {
 	release version.Release
 	id      string
 	script  string
+	host    string
 }
 
+// catalog reads every release folder and returns those through target, in
+// release order. A nil target selects every folder: an untagged build carries
+// all of the code its scripts prepare for.
 func catalog(files fs.FS, target version.Release) ([]migration, error) {
 	entries, err := fs.ReadDir(files, "releases")
 	if err != nil {
@@ -50,14 +59,34 @@ func catalog(files fs.FS, target version.Release) ([]migration, error) {
 			return nil, fmt.Errorf("%s: invalid or repeated migration ID %q", dir, manifest.ID)
 		}
 		ids[manifest.ID] = true
-		script, err := fs.ReadFile(files, path.Join(dir, "migrate.sh"))
+		script, err := optionalScript(files, path.Join(dir, "migrate.sh"))
 		if err != nil {
 			return nil, err
 		}
-		if release.Compare(target) <= 0 {
-			selected = append(selected, migration{release, manifest.ID, string(script)})
+		host, err := optionalScript(files, path.Join(dir, "host.sh"))
+		if err != nil {
+			return nil, err
+		}
+		if script == "" && host == "" {
+			return nil, fmt.Errorf("%s: needs migrate.sh, host.sh, or both", dir)
+		}
+		// Host scripts run from the infrastructure updater, which every minor
+		// release goes through. A patch deployment never runs them.
+		if host != "" && release[2] != 0 {
+			return nil, fmt.Errorf("%s: host.sh may ship only in a MAJOR.MINOR.0 release", dir)
+		}
+		if target == nil || release.Compare(target) <= 0 {
+			selected = append(selected, migration{release, manifest.ID, script, host})
 		}
 	}
 	slices.SortFunc(selected, func(a, b migration) int { return a.release.Compare(b.release) })
 	return selected, nil
+}
+
+func optionalScript(files fs.FS, name string) (string, error) {
+	data, err := fs.ReadFile(files, name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	return string(data), err
 }
