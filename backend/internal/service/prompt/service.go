@@ -23,10 +23,6 @@ import (
 type ChatEvent = servicechat.Event
 type ChatMeta = servicechat.Meta
 
-type TmuxClient interface {
-	Cwd(session string) (string, error)
-}
-
 // ProjectResolver decouples runner from project service internals. Lets tests
 // stub project lookup/start without pulling in HTTP or persistence.
 type ProjectResolver interface {
@@ -173,7 +169,6 @@ type Service struct {
 	conversationRuntime servicechat.ConversationRuntime
 	accountAccess       AccountAccess
 	store               servicechat.Repository
-	tmux                TmuxClient
 	projects            ProjectResolver
 	hub                 *runhub.Hub
 	harnesses           HarnessRegistry
@@ -190,7 +185,6 @@ type Service struct {
 
 func New(
 	store servicechat.Repository,
-	tmux TmuxClient,
 	projects ProjectResolver,
 	hub *runhub.Hub,
 	harnesses HarnessRegistry,
@@ -201,7 +195,6 @@ func New(
 	}
 	service := &Service{
 		store:        store,
-		tmux:         tmux,
 		projects:     projects,
 		hub:          hub,
 		harnesses:    harnesses,
@@ -387,10 +380,6 @@ func (rnr *Service) runPromptAs(
 		if err != nil {
 			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
 			return err
-		}
-	} else if meta.TmuxSession != "" {
-		if c, err := rnr.tmux.Cwd(meta.TmuxSession); err == nil && c != "" {
-			cwd = c
 		}
 	}
 	if cwd == "" {

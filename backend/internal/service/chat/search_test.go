@@ -37,7 +37,7 @@ func TestSearchChatsPagesAcrossChatsByTime(t *testing.T) {
 		// Same millisecond as a hit in aaaa: the cursor must not skip either.
 		"bbbb": {{StartSeq: 7, T: 700}, {StartSeq: 4, T: 500}, {StartSeq: 2, T: 200}},
 	}
-	service := New(nil, nil, nil, nil, WithTranscriptSearchSource(source))
+	service := New(nil, nil, nil, WithTranscriptSearchSource(source))
 	ids := []ID{"aaaa", "bbbb", "cccc"} // cccc has no transcript and is skipped
 
 	var got []string

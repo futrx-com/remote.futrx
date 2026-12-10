@@ -27,7 +27,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostinfo"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/tmuxcli"
 	integrationversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/integration/versiontelemetry"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
@@ -147,8 +146,6 @@ func main() {
 	unsubscribeApplicationInstances := applicationLifecycle.SubscribeInstances(applicationEventBridge)
 	defer unsubscribeApplicationInstances()
 
-	tmuxClient := tmuxcli.New()
-
 	// Identity and policy are composed here, the one place that knows every
 	// concrete type. Auth reads users through a view without removal cleanup:
 	// cleanup needs the project service, which needs authorization, which
@@ -201,8 +198,6 @@ func main() {
 			DegradedCapabilityCacheTTL: cfg.Harness.DegradedCapabilityCacheTTL,
 			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
 		},
-		TmuxClient:           tmuxClient,
-		ValidTmuxName:        tmuxcli.ValidName,
 		AppStore:             storeSet.Applications,
 		AppTurns:             storeSet.ApplicationTurns,
 		AppRegistry:          appRegistry,

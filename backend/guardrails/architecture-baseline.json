@@ -669,10 +669,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/integration/tmuxcli/client.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/integration/versiontelemetry/client.go"
   },
   {
@@ -1354,10 +1350,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/service/skills/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/tmux/service.go"
   },
   {
     "rule": "legacy-freeze",

@@ -26,7 +26,7 @@ func (p uploadProjects) WorkspaceForProject(context.Context, ProjectID) (string,
 func uploadTarget(t *testing.T, projects ProjectResolver) (string, error) {
 	t.Helper()
 	repo := &uploadRepository{meta: Meta{ID: "deadbeef", ProjectID: "p1", Cwd: "/chat/cwd"}}
-	return New(repo, projects, nil, nil).UploadTarget(context.Background(), "deadbeef")
+	return New(repo, projects, nil).UploadTarget(context.Background(), "deadbeef")
 }
 
 // The workspace root is what the frontend predicts the upload path from, so it

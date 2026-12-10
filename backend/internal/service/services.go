@@ -36,17 +36,12 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
-	servicetmux "github.com/futrx-com/remote.futrx.com/internal/service/tmux"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
 )
 
 type AuthStore interface {
 	serviceauth.Store
-}
-
-type TmuxClient interface {
-	servicetmux.SessionClient
 }
 
 // ChatStore is the complete persistence capability required at composition;
@@ -86,8 +81,6 @@ type Dependencies struct {
 	HarnessAPIKeys    harnessauth.APIKeyStore
 	HarnessAccounts   harnessauth.AccountStore
 	HarnessOptions    HarnessOptions
-	TmuxClient        TmuxClient
-	ValidTmuxName     func(string) bool
 
 	// Installable-application capabilities. When AppStore and
 	// AppRegistry are set the Applications service is enabled.
@@ -253,15 +246,9 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		chats.publishChat(context.Background(), id)
 	})
 
-	var tmuxResolver servicechat.TmuxResolver
-	if deps.TmuxClient != nil {
-		tmuxResolver = chatTmuxResolver{client: deps.TmuxClient, validName: deps.ValidTmuxName}
-	}
-
 	chatService := servicechat.New(
 		chats,
 		chatProjectResolver{projects: projectService},
-		tmuxResolver,
 		runs,
 		servicechat.WithAudit(auditLog),
 		servicechat.WithTranscriptEventSource(deps.Chats),
@@ -338,7 +325,6 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	promptOptions = append(promptOptions, prompt.WithCompactionService(compaction.New(compaction.Dependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
 	promptService := prompt.New(
 		chats,
-		deps.TmuxClient,
 		projectService,
 		runs,
 		harnessRuntime,
@@ -546,17 +532,4 @@ func (r chatProjectResolver) WorkspaceForProject(ctx context.Context, id service
 		return "", servicechat.ErrProjectNotFound
 	}
 	return cwd, err
-}
-
-type chatTmuxResolver struct {
-	client    TmuxClient
-	validName func(string) bool
-}
-
-func (r chatTmuxResolver) ValidName(name string) bool {
-	return r.validName != nil && r.validName(name)
-}
-
-func (r chatTmuxResolver) Cwd(ctx context.Context, session string) (string, error) {
-	return r.client.Cwd(session)
 }

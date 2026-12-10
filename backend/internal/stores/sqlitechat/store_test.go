@@ -99,6 +99,53 @@ func TestCRUDDurabilityAndExclusiveOwnership(t *testing.T) {
 	}
 }
 
+func TestChatStoredWithTmuxSessionStillLoads(t *testing.T) {
+	s := testStore(t)
+	makeChat(t, s, "abcd")
+	// Chats created while tmux sessions were supported carry the session
+	// name in their stored metadata.
+	var raw []byte
+	if err := s.db.QueryRow("SELECT meta_json FROM chats WHERE id=?", "abcd").Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	var stored map[string]any
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		t.Fatal(err)
+	}
+	stored["tmuxSession"] = "main"
+	stored["cwd"] = "/srv/app"
+	raw, err := json.Marshal(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.db.Exec("UPDATE chats SET meta_json=? WHERE id=?", raw, "abcd"); err != nil {
+		t.Fatal(err)
+	}
+
+	meta, err := s.Get(testContext, "abcd")
+	if err != nil || meta.Title != "abcd" || meta.Cwd != "/srv/app" {
+		t.Fatalf("meta %+v err %v", meta, err)
+	}
+	list, err := s.List(testContext)
+	if err != nil || len(list) != 1 || list[0].ID != "abcd" {
+		t.Fatalf("list %+v err %v", list, err)
+	}
+	if _, err = s.Update(testContext, "abcd", func(m *chat.Meta) { m.Title = "renamed" }); err != nil {
+		t.Fatal(err)
+	}
+	meta, err = s.Get(testContext, "abcd")
+	if err != nil || meta.Title != "renamed" || meta.Cwd != "/srv/app" {
+		t.Fatalf("updated meta %+v err %v", meta, err)
+	}
+	encoded, err := json.Marshal(meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "tmuxSession") {
+		t.Fatalf("chat JSON still carries tmuxSession: %s", encoded)
+	}
+}
+
 func TestAppendAtomicOnMetadataFailure(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "abcd")

@@ -195,7 +195,7 @@ func newHandoffFixture(t *testing.T) *handoffFixture {
 	}
 	hub := runhub.New(store)
 	plans := compaction.New(compaction.Dependencies{Providers: registry, Windows: handoffWindow(4 << 20), Progress: hub})
-	return &handoffFixture{store: store, service: New(store, nil, nil, hub, registry, WithCompactionService(plans)), claude: claude, codex: codex, id: meta.ID}
+	return &handoffFixture{store: store, service: New(store, nil, hub, registry, WithCompactionService(plans)), claude: claude, codex: codex, id: meta.ID}
 }
 func (f *handoffFixture) run(t *testing.T, provider harness.ProviderID, account, prompt string) error {
 	t.Helper()

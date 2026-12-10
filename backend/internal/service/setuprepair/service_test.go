@@ -172,7 +172,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	gate := &gate{}
 	usage := &usageRecorder{}
-	prompts := prompt.New(chats, nil, projects, runhub.New(chats), registry, prompt.WithStartGate(gate), prompt.WithUsageRecorder(usage))
+	prompts := prompt.New(chats, projects, runhub.New(chats), registry, prompt.WithStartGate(gate), prompt.WithUsageRecorder(usage))
 	identities := &identities{registered: true, admin: true}
 	f := &fixture{projects: projects, chats: chats, prompts: prompts, project: project, source: source, provider: provider, setup: setup, identities: identities, gate: gate, usage: usage}
 	f.worker = setuprepair.New(projects, chats, identities, prompts, gate)

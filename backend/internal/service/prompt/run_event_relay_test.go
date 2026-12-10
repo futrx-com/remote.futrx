@@ -173,7 +173,7 @@ func TestRelayStripsNotificationSummaryFromSubagentMessages(t *testing.T) {
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	service := New(store, nil, nil, runhub.New(store), registry)
+	service := New(store, nil, runhub.New(store), registry)
 	var live []ChatEvent
 	emit := func(event ChatEvent) {
 		live = append(live, event)

@@ -77,7 +77,7 @@ input a provider receives.
 | `Provider` | Normalized chat provider ID. Chat creation/update and the prompt boundary both enforce module membership and host/project scope. |
 | `ConversationID` | Remote chat ID, used to correlate events and logs. It is not the provider-native session ID. |
 | `Prompt` | Current prompt including provider-specific skill triggers; the adapter composes any shared history handoff. |
-| `Cwd` | Live tmux working directory when available, otherwise stored chat cwd, then host home as a fallback. |
+| `Cwd` | `/workspace` for project chats; otherwise the stored chat cwd, then host home as a fallback. |
 | `Model` | Saved model ID. The adapter must validate or safely pass it as one process/protocol argument. |
 | `Mode` | Provider-neutral `default` or `plan`; the adapter translates it to native flags or protocol settings. |
 | `ResumeID` | Session ID stored for the selected provider, but only when the descriptor declares resume support. |
