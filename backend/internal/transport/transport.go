@@ -10,6 +10,8 @@ import (
 
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
 	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
+	selfupdateservice "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
+	selfupdatetransport "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/transport"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
@@ -17,7 +19,6 @@ import (
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
 	serviceserverinfo "github.com/futrx-com/remote.futrx.com/internal/service/serverinfo"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
@@ -32,7 +33,7 @@ type Dependencies struct {
 	DataDir        string
 	PublicHostname string
 	ServerInfo     *serviceserverinfo.Service
-	SelfUpdate     *serviceselfupdate.Service
+	SelfUpdate     *selfupdateservice.Service
 	Files          *serviceworkspacefiles.Service
 }
 
@@ -128,7 +129,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		),
 		EmailSettings:     emailtransport.New(deps.Services.Email),
 		ServerInfo:        httphandlers.NewServerInfoHandler(deps.ServerInfo),
-		SelfUpdate:        httphandlers.NewSelfUpdateHandler(deps.SelfUpdate, deps.Services.Auth),
+		SelfUpdate:        selfupdatetransport.New(deps.SelfUpdate),
 		Skills:            httphandlers.NewSkillHandler(deps.Services.Skills),
 		AgentApplications: agentApplicationsHandler,
 		Permissions:       httphandlers.NewPermissionsHandler(deps.Services.Permissions).WithAccounts(deps.Services.AccountAccess),

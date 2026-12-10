@@ -1,5 +1,5 @@
 // Package updatecli shells out to git and the repo's installer scripts on
-// behalf of the self-update flow. Deliberately policy-free: the selfupdate
+// behalf of the self-update flow. Deliberately policy-free: the feature's
 // service decides what runs and when; this package only knows how.
 package updatecli
 
@@ -11,15 +11,26 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
-	"time"
 
-	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate"
+	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
 )
 
-const lsRemoteTimeout = 30 * time.Second
+var _ service.HostClient = Client{}
 
+// Client runs git against the checkout's origin and starts the release
+// scripts. It holds no state.
 type Client struct{}
 
+// remoteTagRef is one tag on origin and the commit it points at, with
+// annotated tags peeled to their commit.
+type remoteTagRef struct {
+	name string
+	sha  string
+}
+
+// New returns a Client.
 func New() Client { return Client{} }
 
 // ListRemoteTags returns the tag names on the checkout's origin remote,
@@ -60,16 +71,11 @@ func (Client) ListRemoteTagsForCommit(ctx context.Context, installDir, commitPre
 	return tags, nil
 }
 
-type remoteTagRef struct {
-	name string
-	sha  string
-}
-
 // ReadReleaseNotes reads the release commit's body, as release-on-tag.yml does.
 // Missing tags are fetched individually using origin's existing credentials;
 // reading notes leaves the checkout, index and FETCH_HEAD untouched.
 func (Client) ReadReleaseNotes(ctx context.Context, installDir, tag string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, lsRemoteTimeout)
+	ctx, cancel := context.WithTimeout(ctx, selfupdate.RemoteTimeout)
 	defer cancel()
 	ref := "refs/tags/" + tag
 	read := func() ([]byte, error) {
@@ -88,8 +94,9 @@ func (Client) ReadReleaseNotes(ctx context.Context, installDir, tag string) (str
 	return strings.TrimSpace(string(out)), nil
 }
 
+// listRemoteTagRefs lists the tags on origin with the commit each points at.
 func listRemoteTagRefs(ctx context.Context, installDir string) ([]remoteTagRef, error) {
-	ctx, cancel := context.WithTimeout(ctx, lsRemoteTimeout)
+	ctx, cancel := context.WithTimeout(ctx, selfupdate.RemoteTimeout)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "git", "-C", installDir, "ls-remote", "--tags", "origin").Output()
 	if err != nil {
@@ -130,21 +137,24 @@ func listRemoteTagRefs(ctx context.Context, installDir string) ([]remoteTagRef, 
 // exit code is written to donePath — that file, not the process, is the
 // durable record of the outcome, because the backend that spawned the run is
 // usually replaced before the run ends.
-func (Client) StartUpdater(launch serviceselfupdate.UpdaterLaunch) (int, error) {
-	if launch.Kind != serviceselfupdate.UpdateKindApplication && launch.Kind != serviceselfupdate.UpdateKindInfrastructure {
+func (Client) StartUpdater(launch service.UpdaterLaunch) (int, error) {
+	if launch.Kind != selfupdate.UpdateKindApplication && launch.Kind != selfupdate.UpdateKindInfrastructure {
 		return 0, fmt.Errorf("unknown update kind: %s", launch.Kind)
 	}
-	logFile, err := os.OpenFile(launch.LogPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	logFile, err := os.OpenFile(launch.LogPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, corestorage.FileMode)
 	if err != nil {
 		return 0, err
 	}
 	defer logFile.Close()
 
 	// Values reach the script as positional parameters, never by string
-	// interpolation. Infrastructure updates select the requested tag before
-	// executing its entrypoint, so a broken updater left in the current checkout
-	// cannot prevent a fixed release from recovering the installation.
-	const script = `run_infrastructure() {
+	// interpolation; the progress path is exported to the release scripts as
+	// FUTRX_UPDATE_PROGRESS_PATH. Infrastructure updates select the requested
+	// tag before executing its entrypoint, so a broken updater left in the
+	// current checkout cannot prevent a fixed release from recovering the
+	// installation.
+	const script = `export FUTRX_UPDATE_PROGRESS_PATH="$5"
+run_infrastructure() {
 install_dir="$1"
 target="$2"
 git -C "$install_dir" fetch --quiet --tags origin || return
@@ -163,11 +173,11 @@ esac
 status=$?
 printf '{"exitCode":%d,"finishedAt":%d}\n' "$status" "$(date +%s)" > "$3.tmp" && mv "$3.tmp" "$3"
 exit "$status"`
-	cmd := exec.Command("bash", "-c", script, "self-update", launch.InstallDir, launch.Target, launch.DonePath, string(launch.Kind))
+	cmd := exec.Command("bash", "-c", script, "self-update",
+		launch.InstallDir, launch.Target, launch.DonePath, string(launch.Kind), launch.ProgressPath)
 	cmd.Dir = launch.InstallDir
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
-	cmd.Env = append(os.Environ(), "FUTRX_UPDATE_PROGRESS_PATH="+launch.ProgressPath)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
 		return 0, err
