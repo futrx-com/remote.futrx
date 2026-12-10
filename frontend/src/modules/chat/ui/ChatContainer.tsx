@@ -25,6 +25,7 @@ import { useAgentCapabilities } from "@/modules/chat/hooks/useAgentCapabilities.
 import { useChatReadMarker } from "@/modules/chat/hooks/useChatReadMarker.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import { useWorkspaceGitRepos } from "@/modules/chat/hooks/useWorkspaceGitRepos.ts";
+import { useChatRunFinishedEvent } from "@/modules/chat/hooks/useChatRunFinishedEvent.ts";
 
 export function ChatContainer({
   chat,
@@ -164,6 +165,12 @@ export function ChatContainer({
     fallback: true,
   });
   const { hasRepos } = useWorkspaceGitRepos({ chatId: chat.id, status });
+  useChatRunFinishedEvent({
+    chatId: chat.id,
+    projectId: displayMeta.projectId,
+    cwd: displayMeta.cwd,
+    status,
+  });
   const workspaceActions = {
     cwd: displayMeta.cwd || "~",
     chatId: chat.id,
