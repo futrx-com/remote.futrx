@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
@@ -14,8 +15,11 @@ import (
 	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/integration/updatecli"
-	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/server"
+	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/hostinfo"
+	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/updatecli"
+	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/versiontelemetry"
+	serverservice "github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
@@ -104,13 +108,18 @@ type Dependencies struct {
 	// subscribed application backends.
 	ApplicationEvents serviceapplications.EventSource
 
-	// Self-update needs the running version and the checkout it updates; its
-	// terminal events go to UpdateLifecycle. Its maintenance window, read
-	// through SelfUpdate, gates new prompts and setup repairs.
-	CurrentVersion  string
-	InstallDir      string
-	SelfUpdate      serviceselfupdate.RunStore
-	UpdateLifecycle serviceselfupdate.UpdateLifecyclePublisher
+	// The server feature needs the running version and the checkout it
+	// updates; its terminal update events go to UpdateLifecycle. Its
+	// maintenance window, read through SelfUpdate, gates new prompts and setup
+	// repairs. Server info reports DataDir and WorkspaceRoot, and the weekly
+	// version report keeps its state in VersionTelemetry.
+	CurrentVersion   string
+	InstallDir       string
+	DataDir          string
+	WorkspaceRoot    string
+	SelfUpdate       serverservice.RunStore
+	VersionTelemetry serverservice.TelemetryStore
+	UpdateLifecycle  serverservice.UpdateLifecyclePublisher
 }
 
 // HarnessOptions mirrors application-wide harness policy without coupling the
@@ -161,7 +170,7 @@ type Services struct {
 	Mailer       *serviceemail.Mailer
 	HarnessQuota *harnessquota.Service
 	Audit        *serviceaudit.Service
-	SelfUpdate   *serviceselfupdate.Service
+	Server       *serverservice.Service
 	// WorkspaceAccess guards the workspace tools and the IDE for transport
 	// entry points: file routes, uploads, and preview ports.
 	WorkspaceAccess *workspaceaccessservice.Service
@@ -282,15 +291,22 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			sessionRegistry: deps.SessionRegistry,
 		}),
 	)
-	// Self-update is built before the prompt service because its maintenance
-	// window is the prompt start gate.
-	selfUpdateService := serviceselfupdate.New(
-		deps.CurrentVersion,
-		deps.InstallDir,
+	// The server feature is built before the prompt service because its
+	// maintenance window is the prompt start gate.
+	serverService := serverservice.New(
+		serverservice.Config{
+			Version:       deps.CurrentVersion,
+			InstallDir:    deps.InstallDir,
+			DataDir:       deps.DataDir,
+			WorkspaceRoot: deps.WorkspaceRoot,
+		},
 		deps.SelfUpdate,
 		updatecli.New(),
 		deps.UpdateLifecycle,
-		serviceselfupdate.WithAudit(auditLog),
+		hostinfo.New(os.DirFS("/")),
+		deps.VersionTelemetry,
+		versiontelemetry.New(server.TelemetryEndpoint, server.TelemetryTimeout),
+		serverservice.WithAudit(auditLog),
 	)
 	var usageService *serviceusage.Service
 	promptOptions := []prompt.Option{
@@ -301,7 +317,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	if runtime, ok := deps.Chats.(servicechat.ConversationRuntime); ok {
 		promptOptions = append(promptOptions, prompt.WithConversationRuntime(runtime))
 	}
-	promptOptions = append(promptOptions, prompt.WithStartGate(selfUpdateService))
+	promptOptions = append(promptOptions, prompt.WithStartGate(serverService))
 	if deps.Usage != nil {
 		usageService = serviceusage.New(deps.Usage, projectService, chats)
 		promptOptions = append(promptOptions, prompt.WithUsageRecorder(usageService))
@@ -405,7 +421,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 
 	return Services{
 		AccountAccess:       accountAccess,
-		SetupRepair:         setuprepair.New(projectService, chats, authService, promptService, selfUpdateService),
+		SetupRepair:         setuprepair.New(projectService, chats, authService, promptService, serverService),
 		Chats:               chatService,
 		ChatAccess:          chatAccessService,
 		Projects:            projectService,
@@ -429,7 +445,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Mailer:              mailer,
 		HarnessQuota:        harnessQuotaService,
 		Audit:               auditLog,
-		SelfUpdate:          selfUpdateService,
+		Server:              serverService,
 		WorkspaceAccess:     workspaceAccess,
 	}, nil
 }

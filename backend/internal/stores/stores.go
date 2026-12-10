@@ -8,8 +8,8 @@ import (
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
 	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
-	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
-	selfupdatestorage "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/storage"
+	serverservice "github.com/futrx-com/remote.futrx.com/internal/features/server/service"
+	serverstorage "github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
@@ -67,7 +67,8 @@ type Stores struct {
 	ApplicationTurns serviceapplications.AgentTurnRepository
 	Push             *pushstorage.Store
 	Usage            serviceusage.Repository
-	SelfUpdate       serviceselfupdate.RunStore
+	SelfUpdate       serverservice.RunStore
+	VersionTelemetry serverservice.TelemetryStore
 	HarnessAPIKeys   harnessauth.APIKeyStore
 	Email            serviceemail.ConfigurationStore
 	HarnessQuota     harnessquota.Repository
@@ -188,7 +189,8 @@ func New(dataDir string) (Stores, error) {
 		ApplicationTurns: fileapplicationturns.New(dataDir),
 		Push:             push,
 		Usage:            usage,
-		SelfUpdate:       selfupdatestorage.New(dataDir),
+		SelfUpdate:       serverstorage.New(dataDir),
+		VersionTelemetry: serverstorage.NewTelemetryStore(dataDir),
 		HarnessAPIKeys:   authStore,
 		Email:            email,
 		HarnessQuota:     harnessQuota,

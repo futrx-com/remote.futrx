@@ -10,8 +10,7 @@ import (
 
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
 	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
-	selfupdateservice "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
-	selfupdatetransport "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/transport"
+	servertransport "github.com/futrx-com/remote.futrx.com/internal/features/server/transport"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
@@ -21,7 +20,6 @@ import (
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceserverinfo "github.com/futrx-com/remote.futrx.com/internal/service/serverinfo"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
@@ -34,8 +32,6 @@ type Dependencies struct {
 	Static         fs.FS
 	DataDir        string
 	PublicHostname string
-	ServerInfo     *serviceserverinfo.Service
-	SelfUpdate     *selfupdateservice.Service
 	Files          *serviceworkspacefiles.Service
 }
 
@@ -124,8 +120,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 			deps.Services.Presence,
 		),
 		EmailSettings:     emailtransport.New(deps.Services.Email),
-		ServerInfo:        httphandlers.NewServerInfoHandler(deps.ServerInfo),
-		SelfUpdate:        selfupdatetransport.New(deps.SelfUpdate),
+		Server:            servertransport.New(deps.Services.Server),
 		Skills:            httphandlers.NewSkillHandler(deps.Services.Skills),
 		AgentApplications: agentApplicationsHandler,
 		Permissions:       httphandlers.NewPermissionsHandler(deps.Services.Permissions).WithAccounts(deps.Services.AccountAccess),

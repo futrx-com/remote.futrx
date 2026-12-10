@@ -37,8 +37,8 @@ Each part has one owner:
 | --- | --- | --- |
 | Event contract | Defines a small typed fact and its states | [`UpdateEvent`](../../backend/internal/core/events/update.go), [`ApplicationCatalogEvent` and `ApplicationInstanceEvent`](../../backend/internal/core/events/application.go) |
 | Publisher | Owns typed subscriptions and delegates shared delivery mechanics | [`UpdatePublisher`](../../backend/internal/core/events/update.go), [`ApplicationPublisher`](../../backend/internal/core/events/application.go) |
-| Producer port | Exposes only the publish methods one producer needs | [`selfupdate.UpdateLifecyclePublisher`](../../backend/internal/features/selfupdate/service/service.go), [`applications.ApplicationLifecyclePublisher`](../../backend/internal/service/applications/ports.go) |
-| Producer | Publishes at the workflow transition it owns | [`selfupdate.Service`](../../backend/internal/features/selfupdate/service/service.go), [`applications.Service`](../../backend/internal/service/applications/service.go) |
+| Producer port | Exposes only the publish methods one producer needs | [`serverservice.UpdateLifecyclePublisher`](../../backend/internal/features/server/service/service.go), [`applications.ApplicationLifecyclePublisher`](../../backend/internal/service/applications/ports.go) |
+| Producer | Publishes at the workflow transition it owns | [`serverservice.Service`](../../backend/internal/features/server/service/service.go), [`applications.Service`](../../backend/internal/service/applications/service.go) |
 | Typed subscriber | Owns one reaction to a typed event; none is registered for self-update today | `coreevents.UpdateSubscriber` implementation |
 | Core-to-application bridge | Translates typed application lifecycle facts into the public event envelope | [`ApplicationEventBridge`](../../backend/internal/core/events/application_bridge.go) |
 | Dynamic bus | Dispatches host-stamped `applications.Event` values to explicitly registered in-process callbacks | [`ApplicationBus`](../../backend/internal/core/events/application_bus.go) |
@@ -54,8 +54,8 @@ that connects those roles.
 flowchart LR
     Main["cmd/remote/main.go<br/>composition root"]
     Publisher["coreevents.UpdatePublisher"]
-    Port["selfupdate.UpdateLifecyclePublisher<br/>producer-owned port"]
-    Producer["selfupdate.Service<br/>producer"]
+    Port["serverservice.UpdateLifecyclePublisher<br/>producer-owned port"]
+    Producer["serverservice.Service<br/>producer"]
     State["DATA_DIR/self-update<br/>durable run state"]
     Reconciler["self-update reconciler"]
     Subscriber["UpdateSubscriber<br/>none registered today"]
@@ -406,7 +406,7 @@ or unsupported states.
 
 Add only the method used by that producer to its local port. For self-update,
 that port is in
-[`internal/features/selfupdate/service/service.go`](../../backend/internal/features/selfupdate/service/service.go):
+[`internal/features/server/service/service.go`](../../backend/internal/features/server/service/service.go):
 
 ```go
 type UpdateLifecyclePublisher interface {
@@ -656,7 +656,7 @@ Use the narrowest affected packages first:
 
 ```bash
 cd backend
-go test -race ./internal/core/events ./internal/features/selfupdate/...
+go test -race ./internal/core/events ./internal/features/server/...
 go test -race ./internal/service/applications ./internal/integration/applications
 go test ./internal/integration/containers/applications ./pkg/applications/...
 ```
@@ -683,7 +683,7 @@ The existing behavioral examples are:
 - application service and host event tests for scope routing, bounded overload,
   manifest authorization, payload validation, timeout/error isolation, and the
   RPC capability handshake; and
-- [`selfupdate/tests/service_test.go`](../../backend/internal/features/selfupdate/tests/service_test.go)
+- [`server/tests/service_test.go`](../../backend/internal/features/server/tests/service_test.go)
   for start-before-launch ordering, terminal publication, restart
   reconciliation, checkpointing, and launch failure.
 
