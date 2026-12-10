@@ -3,7 +3,7 @@ package chat
 import (
 	"context"
 	"errors"
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"testing"
 )
 

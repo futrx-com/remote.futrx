@@ -3,7 +3,7 @@ package httphandlers
 import (
 	"context"
 	"fmt"
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceide"

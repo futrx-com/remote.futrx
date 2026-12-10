@@ -2,7 +2,7 @@ package chat
 
 import (
 	"context"
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
 
 const (

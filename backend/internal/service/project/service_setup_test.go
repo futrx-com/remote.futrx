@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
 
 type setupFunc func(context.Context, string, map[string]string) error

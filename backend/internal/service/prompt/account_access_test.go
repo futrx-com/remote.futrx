@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"

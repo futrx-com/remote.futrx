@@ -14,8 +14,8 @@ import (
 	"path/filepath"
 	"sync"
 
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 )
 
 var _ permission.Repository = (*Store)(nil)

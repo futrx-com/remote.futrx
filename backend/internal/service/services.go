@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
-	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"

@@ -16,9 +16,9 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	containerapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceapps "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"

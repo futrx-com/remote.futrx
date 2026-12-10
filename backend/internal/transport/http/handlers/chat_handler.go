@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"

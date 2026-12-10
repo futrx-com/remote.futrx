@@ -2,7 +2,7 @@ package applications
 
 import (
 	"context"
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceide"

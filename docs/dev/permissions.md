@@ -1,6 +1,6 @@
 # Permissions
 
-`internal/rbac` decides whether an existing authenticated user may perform a
+`internal/core/access` decides whether an existing authenticated user may perform a
 registered action. Authorization happens **inside the service that owns the
 operation**, never in an HTTP handler. Administrators are the root policy: they
 are allowed everything, and no stored record can remove that.
@@ -23,19 +23,19 @@ are allowed everything, and no stored record can remove that.
 // Actor: the principal making the request.   (actor.go)
 Actor{Email string, system bool}
 
-// Scope: what the action applies to.         (models/definition.go)
+// Scope: what the action applies to.         (policy/definition.go)
 Scope{Kind ScopeKind, ID string}
 
-// Definition: a registered permission (code-only).   (models/definition.go)
+// Definition: a registered permission (code-only).   (policy/definition.go)
 Definition{Key, Description, Scopes []ScopeKind, Baseline, Delegable bool}
 
-// Role: a reusable bundle of rules — a template, not a user record.  (models/state.go)
+// Role: a reusable bundle of rules — a template, not a user record.  (policy/state.go)
 Role{ID, Name, Description, Rules []{Permission, Effect}}  // plus bookkeeping fields
 
-// Assignment: one direct allow or deny.   (models/state.go)
+// Assignment: one direct allow or deny.   (policy/state.go)
 Assignment{UserEmail, Permission, Scope, Effect}           // plus bookkeeping fields
 
-// RoleBinding: attaches a role to a user at a scope.   (models/state.go)
+// RoleBinding: attaches a role to a user at a scope.   (policy/state.go)
 RoleBinding{UserEmail, RoleID, Scope}                      // plus bookkeeping fields
 ```
 
@@ -44,21 +44,21 @@ A **Role** is a template; what a user holds comes from their **Bindings** and **
 ## Layout
 
 ```
-rbac/models      vocabulary and persisted records; imports no RBAC package
-rbac/evaluator   pure Decide(definition, policy, facts, check); imports only models
-rbac             registry, ports, orchestration, mutations, audit; facade in models.go
-stores/filepermissions   permissions.json + audit log, depends on rbac contracts only
+core/access/policy       vocabulary and persisted records; imports no RBAC package
+core/access/evaluator    pure Decide(definition, policy, facts, check); imports only policy
+core/access              registry, ports, orchestration, mutations, audit; facade in vocabulary.go
+stores/filepermissions   permissions.json + audit log, depends on core/access contracts only
 cmd/remote/main.go       the only place that knows every concrete type
 ```
 
-`Decide` does no I/O. `rbac` resolves the facts first (actor, administrator,
+`Decide` does no I/O. `core/access` resolves the facts first (actor, administrator,
 registered, and project membership when the decision needs it) from the
 `IdentityDirectory` and `ProjectMembership` ports, loads the current policy on
 every check (no caching), then calls `Decide`.
 
 ```mermaid
 flowchart LR
-    A["Registry + persisted policy + actor facts"] --> B["rbac resolves facts"]
+    A["Registry + persisted policy + actor facts"] --> B["core/access resolves facts"]
     B --> C["evaluator.Decide (pure)"]
     C --> D["owning service"]
 ```
@@ -105,7 +105,7 @@ Renaming a key needs a stored-record migration first.
 - Trusted internal work calls `ContextWithSystemActor(ctx)`.
 - Every caller of `ContextWithSystemActor`, `SystemActor`, and `ContextWithActor`
   is allowlisted in
-  [`architecture_test.go`](../../backend/internal/rbac/architecture_test.go);
+  [`architecture_test.go`](../../backend/internal/core/access/architecture_test.go);
   adding one puts it in review.
 
 ## Testing
@@ -147,9 +147,9 @@ refuses to start. Removing a user deletes their assignments and bindings.
 
 ## Architecture rules
 
-[`architecture_test.go`](../../backend/internal/rbac/architecture_test.go)
-asserts that models import no RBAC parent, the evaluator imports only models,
-`filepermissions` imports only rbac contracts, the permission domain does not
+[`architecture_test.go`](../../backend/internal/core/access/architecture_test.go)
+asserts that policy imports no RBAC parent, the evaluator imports only policy,
+`filepermissions` imports only core/access contracts, the permission domain does not
 import auth, user, project, chat, stores, or transport, enforcing services do
 not import concrete auth, transport, or stores, only allowlisted files mint
 actors, and nothing creates a permission definition at runtime.

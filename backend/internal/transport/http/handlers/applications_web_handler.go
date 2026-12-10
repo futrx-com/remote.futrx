@@ -2,7 +2,7 @@ package httphandlers
 
 import (
 	"fmt"
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"net"
 	"net/http"
 	"net/url"

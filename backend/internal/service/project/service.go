@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
 	"log"
 	"regexp"

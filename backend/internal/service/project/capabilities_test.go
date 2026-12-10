@@ -3,7 +3,7 @@ package project
 import (
 	"context"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"testing"
 )
 

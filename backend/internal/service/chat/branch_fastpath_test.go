@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
 
 // Any accidental use of the legacy copying path fails immediately, without

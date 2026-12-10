@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
 
 // allowAllAuthorizer lets tests that exercise lifecycle behavior, not

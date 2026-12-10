@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"

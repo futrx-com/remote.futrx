@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
 

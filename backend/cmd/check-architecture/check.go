@@ -307,8 +307,6 @@ func legacyClass(dir string) string {
 		return "core:config"
 	case dir == "internal/transport/http":
 		return "core:transport"
-	case parts[1] == "rbac":
-		return "core:access"
 	case parts[1] == "service":
 		return classLegacyService
 	case parts[1] == "stores":

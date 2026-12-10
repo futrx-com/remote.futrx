@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"

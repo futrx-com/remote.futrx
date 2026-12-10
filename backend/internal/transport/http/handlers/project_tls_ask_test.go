@@ -2,7 +2,7 @@ package httphandlers
 
 import (
 	"context"
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
