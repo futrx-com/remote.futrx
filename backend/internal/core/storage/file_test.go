@@ -101,3 +101,16 @@ func TestModesArePrivate(t *testing.T) {
 		t.Fatalf("DirMode = %o, FileMode = %o; want 700 and 600", storage.DirMode, storage.FileMode)
 	}
 }
+
+func TestSyncDirFlushesAnExistingFolder(t *testing.T) {
+	if err := storage.SyncDir(t.TempDir()); err != nil {
+		t.Fatalf("SyncDir = %v, want nil", err)
+	}
+}
+
+func TestSyncDirFailsWhenTheFolderIsMissing(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing")
+	if err := storage.SyncDir(missing); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("SyncDir = %v, want a not-exist error", err)
+	}
+}

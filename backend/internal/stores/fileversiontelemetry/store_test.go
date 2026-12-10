@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	serviceversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/service/versiontelemetry"
 )
 
@@ -36,10 +37,10 @@ func TestInstallationIDReplacesInvalidFile(t *testing.T) {
 		t.Run(existing, func(t *testing.T) {
 			dataDir := t.TempDir()
 			path := filepath.Join(dataDir, "telemetry", "installation-id")
-			if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+			if err := os.MkdirAll(filepath.Dir(path), corestorage.DirMode); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(path, []byte(existing), fileMode); err != nil {
+			if err := os.WriteFile(path, []byte(existing), corestorage.FileMode); err != nil {
 				t.Fatal(err)
 			}
 
@@ -87,10 +88,10 @@ func TestAttemptPersistsAcrossStoreInstances(t *testing.T) {
 func TestMalformedAttemptIsTreatedAsMissing(t *testing.T) {
 	dataDir := t.TempDir()
 	path := filepath.Join(dataDir, "telemetry", "version-report-state.json")
-	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), corestorage.DirMode); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(`{"version":""}`), fileMode); err != nil {
+	if err := os.WriteFile(path, []byte(`{"version":""}`), corestorage.FileMode); err != nil {
 		t.Fatal(err)
 	}
 
@@ -109,7 +110,7 @@ func assertPrivateFile(t *testing.T, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := info.Mode().Perm(); got != fileMode {
-		t.Fatalf("%s mode = %o, want %o", path, got, fileMode)
+	if got := info.Mode().Perm(); got != corestorage.FileMode {
+		t.Fatalf("%s mode = %o, want %o", path, got, corestorage.FileMode)
 	}
 }

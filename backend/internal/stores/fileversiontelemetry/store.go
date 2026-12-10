@@ -14,12 +14,11 @@ import (
 	"sync"
 	"time"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	serviceversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/service/versiontelemetry"
 )
 
 const (
-	dirMode        = 0o700
-	fileMode       = 0o600
 	identityBytes  = 16
 	identityLength = identityBytes * 2
 )
@@ -119,33 +118,10 @@ func (s *Store) SaveAttempt(attempt serviceversiontelemetry.Attempt) error {
 }
 
 func writePrivateFile(path string, content []byte) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, dirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), corestorage.DirMode); err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(dir, ".telemetry-*")
-	if err != nil {
-		return err
-	}
-	temporaryPath := temporary.Name()
-	defer os.Remove(temporaryPath)
-
-	if err := temporary.Chmod(fileMode); err != nil {
-		_ = temporary.Close()
-		return err
-	}
-	if _, err := temporary.Write(content); err != nil {
-		_ = temporary.Close()
-		return err
-	}
-	if err := temporary.Sync(); err != nil {
-		_ = temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temporaryPath, path)
+	return corestorage.ReplaceFile(path, content, corestorage.FileMode)
 }
 
 func readInstallationID(path string) (string, error) {
