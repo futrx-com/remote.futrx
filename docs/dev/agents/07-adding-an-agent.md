@@ -66,6 +66,23 @@ Implement `harness.Provider`:
 3. `Run` translates `harness.RunRequest` into the native CLI/protocol, honors
    context cancellation, and emits normalized `harness.Event` values.
 
+`Run` is a call to the shared turn runner,
+[`runtime.RunTurn`](../../../backend/internal/features/harness/integration/runtime/turn.go),
+with a `runtime.TurnSpec`. The runner does what every CLI shares: it grants
+access and reserves the account, calls your `Prepare`, checks access again
+(preparation can take long), verifies a resume that must stay in the account's
+isolated home, calls your `Execute`, and copies a refreshed login back. You
+supply only what is native to the CLI:
+
+| `TurnSpec` field | What you supply |
+| --- | --- |
+| `Access` | One of the three strategies in [`access.go`](../../../backend/internal/features/harness/integration/runtime/access.go): `DefaultLoginAccess` (the host login only), `SavedAccountAccess` (saved accounts, each in its own isolated home), or `APIKeyAccess` (API keys). A new strategy is a shared-contract change |
+| `Prepare` | Request rules the CLI needs (such as refusing a mode it lacks), the isolated account home when `Turn.Account` is set, and the host or project `runtime.Target` with the binary |
+| `Execute` | The native run: build the command with `turn.Target.Command`, run it with your parser or protocol, and map native failures to shared errors such as `ErrSessionNotFound` or `ErrContextLimit` |
+| `WriteBack` | A `runtime.CredentialWriteBack` when runs refresh a login that must be copied back; nil otherwise |
+
+See the Antigravity integration for the smallest complete example.
+
 Use the injected `harness.ProjectPreparer` rather than importing project-service
 models or copying the start/provision/secret sequence. The generic module
 factory constructs it; declare only genuine differences with
