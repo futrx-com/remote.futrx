@@ -11,12 +11,6 @@ const MaxUpdateBytes = 64 << 10
 // StorageDir is the folder in DATA_DIR that holds one settings file per user.
 const StorageDir = "user-settings"
 
-// Settings files and their folder are readable only by the service.
-const (
-	DirMode  = 0o700
-	FileMode = 0o600
-)
-
 // A settings key is one of these prefixes followed by the session subject or
 // the lower-cased email.
 const (

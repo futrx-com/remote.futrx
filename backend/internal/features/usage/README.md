@@ -19,7 +19,7 @@ the ledger.
 
 The service makes all of these decisions. The handler only reads who is
 calling (their email and whether they are an administrator, as the auth
-middleware recorded them in `core/transport`), reads the request, and turns
+middleware recorded them, through `core/transport`), reads the request, and turns
 the service's result or error into a response.
 
 ## Storage
@@ -48,8 +48,8 @@ Everything is under `DATA_DIR/usage/` (mode 0700):
 - `service/project`: project slugs and which projects a caller can see.
 - `service/harness`: parsing the provider usage blob of a run.
 - `service/prompt` records each completed run through `RecordRun`.
-- `core/transport`: the signed-in caller and the JSON request and response
-  helpers.
+- `core/access` and `core/transport`: the signed-in caller, and the JSON
+  request and response helpers.
 - `core/storage`: rewriting month files and the price table through a
   temporary copy.
 - `cmd/usage-rebuild` rebuilds the ledger offline, with the backend stopped.

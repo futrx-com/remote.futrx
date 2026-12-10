@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -87,8 +88,8 @@ func (s *Service) RecordRun(ctx context.Context, event RunEvent) {
 }
 
 // Prices returns the editable price table to an administrator.
-func (s *Service) Prices(ctx context.Context, caller Caller) (PriceTable, error) {
-	if err := caller.requireAdmin(); err != nil {
+func (s *Service) Prices(ctx context.Context, caller coreaccess.Caller) (PriceTable, error) {
+	if err := requireAdmin(caller); err != nil {
 		return PriceTable{}, err
 	}
 	if s == nil || s.repo == nil {
@@ -99,8 +100,8 @@ func (s *Service) Prices(ctx context.Context, caller Caller) (PriceTable, error)
 
 // SetPrices replaces the editable price table after normalizing it. Only an
 // administrator may change it.
-func (s *Service) SetPrices(ctx context.Context, caller Caller, table PriceTable) (PriceTable, error) {
-	if err := caller.requireAdmin(); err != nil {
+func (s *Service) SetPrices(ctx context.Context, caller coreaccess.Caller, table PriceTable) (PriceTable, error) {
+	if err := requireAdmin(caller); err != nil {
 		return PriceTable{}, err
 	}
 	if s == nil || s.repo == nil {
@@ -116,7 +117,7 @@ func (s *Service) SetPrices(ctx context.Context, caller Caller, table PriceTable
 
 // Summary aggregates the caller's visible records over a time window. An
 // unknown or empty grouping falls back to grouping by project.
-func (s *Service) Summary(ctx context.Context, caller Caller, query Query) (Summary, error) {
+func (s *Service) Summary(ctx context.Context, caller coreaccess.Caller, query Query) (Summary, error) {
 	if s == nil || s.repo == nil {
 		return Summary{}, usage.ErrUnavailable
 	}
@@ -180,7 +181,7 @@ func (s *Service) Summary(ctx context.Context, caller Caller, query Query) (Summ
 
 // ProjectSummary is the per-project quick total used by the project page,
 // grouped by model.
-func (s *Service) ProjectSummary(ctx context.Context, caller Caller, projectID string, from, to int64) (Summary, error) {
+func (s *Service) ProjectSummary(ctx context.Context, caller coreaccess.Caller, projectID string, from, to int64) (Summary, error) {
 	return s.Summary(ctx, caller, Query{
 		From:      from,
 		To:        to,
@@ -192,7 +193,7 @@ func (s *Service) ProjectSummary(ctx context.Context, caller Caller, projectID s
 // Records pages the caller's visible records newest-first. The cursor is the
 // number of records already returned within the same window and filter. The
 // page's Records is never nil, so it encodes as [] rather than null.
-func (s *Service) Records(ctx context.Context, caller Caller, query RecordQuery) (RecordPage, error) {
+func (s *Service) Records(ctx context.Context, caller coreaccess.Caller, query RecordQuery) (RecordPage, error) {
 	if s == nil || s.repo == nil {
 		return RecordPage{}, usage.ErrUnavailable
 	}
@@ -260,8 +261,8 @@ func (s *Service) Records(ctx context.Context, caller Caller, query RecordQuery)
 // is carried over from the current ledger where available; an unknown actor
 // is never inferred from the chat's current viewer or project owner. Only an
 // administrator may rebuild.
-func (s *Service) Rebuild(ctx context.Context, caller Caller) (RebuildResult, error) {
-	if err := caller.requireAdmin(); err != nil {
+func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (RebuildResult, error) {
+	if err := requireAdmin(caller); err != nil {
 		return RebuildResult{}, err
 	}
 	if s == nil || s.repo == nil {
@@ -439,7 +440,7 @@ func (s *Service) projectSlug(ctx context.Context, projectID string) string {
 
 // scopeFor builds the caller's visibility filter: everything for an
 // administrator, otherwise the projects they can see and their own loose runs.
-func (s *Service) scopeFor(ctx context.Context, caller Caller) (scope, error) {
+func (s *Service) scopeFor(ctx context.Context, caller coreaccess.Caller) (scope, error) {
 	email := strings.ToLower(strings.TrimSpace(caller.Email))
 	if caller.IsAdmin {
 		return scope{isAdmin: true, email: email}, nil

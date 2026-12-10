@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
@@ -83,7 +84,7 @@ func (m *Auth) Wrap(next http.Handler) http.Handler {
 		r = httptransport.WithAuditCaller(r, caller)
 		// Feature handlers read who is calling from the context instead of
 		// looking the session up again.
-		r = r.WithContext(coretransport.WithCaller(r.Context(), coretransport.Caller{
+		r = r.WithContext(coretransport.WithCaller(r.Context(), coreaccess.Caller{
 			Email:   strings.ToLower(strings.TrimSpace(session.Email)),
 			Sub:     session.Sub,
 			IsAdmin: isAdmin,

@@ -30,13 +30,13 @@ Every other folder under `internal/` predates this layout. Those folders are fro
 
 | Core area        | What it holds today                                                                                       | Still in the legacy stand-in |
 | ---------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `core/transport` | The signed-in `Caller` (attached by the auth middleware), `DecodeJSON` with a size limit, `SendJSON`, and `SendErr` | Everything else in `internal/transport/http` |
-| `core/storage`   | `ReplaceFile` and `ReplaceFileWith`, which replace a file through a temporary copy                       | (none)                       |
-| `core/access`    | Not created yet                                                                                           | `internal/rbac`              |
+| `core/transport` | `RequireCaller` (the signed-in caller the auth middleware recorded, or 401), `DecodeJSON` with a size limit, `SendJSON`, and `SendErr` | Everything else in `internal/transport/http` |
+| `core/storage`   | `ReplaceFile` and `ReplaceFileWith`, which replace a file through a temporary copy, and the private `DirMode` and `FileMode` | (none)                       |
+| `core/access`    | `Caller`: who is calling (email, session subject, administrator flag)                                    | Permissions: `internal/rbac` |
 | `core/events`    | Not created yet                                                                                           | `internal/lifecycle`         |
 | `core/config`    | Not created yet                                                                                           | `internal/config`            |
 
-A feature's handler finds out who is calling with `coretransport.CallerFrom(r.Context())`; it never looks the session up itself. Its store writes files with `corestorage.ReplaceFile`. Inside a feature, import core packages as `coretransport` and `corestorage`, because the feature's own layers share their names. When a legacy helper moves into core, keep the legacy function as a one-line call to core, as `httptransport.SendJSON` does, until nothing uses it.
+A feature's handler gets who is calling with `coretransport.RequireCaller(w, r)`, which answers 401 when nobody is signed in; it never looks the session up itself. It passes the caller to its service unchanged, and the service decides what that caller may do. The caller's type lives in `core/access`, so a service can name it (`coreaccess.Caller`) while the handler, which may not import `core/access`, only passes it along. A store writes files with `corestorage.ReplaceFile` and `corestorage.FileMode`. Inside a feature, import core packages as `coreaccess`, `coretransport`, and `corestorage`, because the feature's own layers share their names. When a legacy helper moves into core, keep the legacy function as a one-line call to core, as `httptransport.SendJSON` does, until nothing uses it.
 
 ## Features
 

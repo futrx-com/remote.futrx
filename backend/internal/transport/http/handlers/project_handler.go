@@ -34,7 +34,7 @@ type ProjectHandler struct {
 // ProjectUsage serves a project's usage summary once the project route has
 // authorized the caller. The usage feature's transport.Handler implements it.
 type ProjectUsage interface {
-	HandleProjectSummary(w http.ResponseWriter, r *http.Request, projectID, callerEmail string, isAdmin bool)
+	HandleProjectSummary(w http.ResponseWriter, r *http.Request, projectID string)
 }
 
 // NewProjectHandler builds the handler. apps may be nil, which leaves the
@@ -209,7 +209,7 @@ func (h *ProjectHandler) HandleResource(w http.ResponseWriter, r *http.Request) 
 			httptransport.SendErr(w, http.StatusServiceUnavailable, "usage ledger unavailable")
 			return
 		}
-		h.usage.HandleProjectSummary(w, r, string(id), email, isAdmin)
+		h.usage.HandleProjectSummary(w, r, string(id))
 		return
 	}
 	if len(parts) >= 2 && parts[1] == "shares" {

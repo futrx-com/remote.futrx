@@ -6,6 +6,7 @@ import (
 	"math"
 	"testing"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -15,7 +16,7 @@ func TestSummaryAggregatesTotalsAndGroups(t *testing.T) {
 	svc := service.New(testLedger(), testProjects(), nil)
 	summary, err := svc.Summary(
 		context.Background(),
-		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		coreaccess.Caller{Email: "admin@example.com", IsAdmin: true},
 		service.Query{From: ms(1, 0), To: ms(4, 0), GroupBy: usage.GroupByProject},
 	)
 	if err != nil {
@@ -76,7 +77,7 @@ func TestSummaryGroupByDimensions(t *testing.T) {
 		t.Run(string(test.groupBy), func(t *testing.T) {
 			summary, err := svc.Summary(
 				context.Background(),
-				service.Caller{Email: "admin@example.com", IsAdmin: true},
+				coreaccess.Caller{Email: "admin@example.com", IsAdmin: true},
 				service.Query{From: ms(1, 0), To: ms(4, 0), GroupBy: test.groupBy},
 			)
 			if err != nil {
@@ -102,7 +103,7 @@ func TestSummaryDailySeriesFillsEmptyDays(t *testing.T) {
 	svc := service.New(testLedger(), testProjects(), nil)
 	summary, err := svc.Summary(
 		context.Background(),
-		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		coreaccess.Caller{Email: "admin@example.com", IsAdmin: true},
 		service.Query{From: ms(1, 0), To: ms(5, 0)},
 	)
 	if err != nil {
@@ -129,7 +130,7 @@ func TestSummaryFiltersByMembership(t *testing.T) {
 	svc := service.New(testLedger(), testProjects(), nil)
 	summary, err := svc.Summary(
 		context.Background(),
-		service.Caller{Email: "member@example.com", IsAdmin: false},
+		coreaccess.Caller{Email: "member@example.com", IsAdmin: false},
 		service.Query{From: ms(1, 0), To: ms(4, 0), GroupBy: usage.GroupByProject},
 	)
 	if err != nil {
@@ -154,7 +155,7 @@ func TestSummaryRejectsForeignProjectFilter(t *testing.T) {
 	svc := service.New(testLedger(), testProjects(), nil)
 	_, err := svc.Summary(
 		context.Background(),
-		service.Caller{Email: "member@example.com", IsAdmin: false},
+		coreaccess.Caller{Email: "member@example.com", IsAdmin: false},
 		service.Query{From: ms(1, 0), To: ms(4, 0), ProjectID: "bbbb2222"},
 	)
 	if err != usage.ErrForbidden {
@@ -166,7 +167,7 @@ func TestSummaryRejectsInvertedWindow(t *testing.T) {
 	svc := service.New(testLedger(), testProjects(), nil)
 	if _, err := svc.Summary(
 		context.Background(),
-		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		coreaccess.Caller{Email: "admin@example.com", IsAdmin: true},
 		service.Query{From: ms(4, 0), To: ms(1, 0)},
 	); err != usage.ErrInvalidTime {
 		t.Fatalf("err = %v, want usage.ErrInvalidTime", err)
@@ -177,7 +178,7 @@ func TestRecordsPageNewestFirst(t *testing.T) {
 	svc := service.New(testLedger(), testProjects(), nil)
 	first, err := svc.Records(
 		context.Background(),
-		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		coreaccess.Caller{Email: "admin@example.com", IsAdmin: true},
 		service.RecordQuery{From: ms(1, 0), To: ms(4, 0), Limit: 2},
 	)
 	if err != nil {
@@ -192,7 +193,7 @@ func TestRecordsPageNewestFirst(t *testing.T) {
 
 	second, err := svc.Records(
 		context.Background(),
-		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		coreaccess.Caller{Email: "admin@example.com", IsAdmin: true},
 		service.RecordQuery{From: ms(1, 0), To: ms(4, 0), Limit: 2, Cursor: first.NextCursor},
 	)
 	if err != nil {
@@ -207,7 +208,7 @@ func TestRecordsFilterByChat(t *testing.T) {
 	svc := service.New(testLedger(), testProjects(), nil)
 	page, err := svc.Records(
 		context.Background(),
-		service.Caller{Email: "admin@example.com", IsAdmin: true},
+		coreaccess.Caller{Email: "admin@example.com", IsAdmin: true},
 		service.RecordQuery{From: ms(1, 0), To: ms(4, 0), ChatID: "c1"},
 	)
 	if err != nil {
@@ -597,12 +598,12 @@ func rebuildOne(t *testing.T, prices service.PriceTable, chat servicechat.Meta, 
 }
 
 // admin is an administrator caller.
-var admin = service.Caller{Email: "admin@example.com", IsAdmin: true}
+var admin = coreaccess.Caller{Email: "admin@example.com", IsAdmin: true}
 
 func TestAdministratorOnlyOperationsRefuseMembers(t *testing.T) {
 	repo := newFakeRepository()
 	svc := service.New(repo, testProjects(), fakeChats{})
-	member := service.Caller{Email: "member@example.com"}
+	member := coreaccess.Caller{Email: "member@example.com"}
 	ctx := context.Background()
 
 	if _, err := svc.Prices(ctx, member); err != usage.ErrAdminRequired {

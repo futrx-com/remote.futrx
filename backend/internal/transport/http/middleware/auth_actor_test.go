@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
@@ -155,7 +156,7 @@ func TestWrapDoesNotTrustAnActorAlreadyInTheRequestContext(t *testing.T) {
 
 func TestWrapAttachesTheCallerForFeatureHandlers(t *testing.T) {
 	auth := newActorTestAuth(t)
-	var got coretransport.Caller
+	var got coreaccess.Caller
 	var found bool
 	handler := NewAuth(auth).Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got, found = coretransport.CallerFrom(r.Context())
@@ -174,7 +175,7 @@ func TestWrapAttachesTheCallerForFeatureHandlers(t *testing.T) {
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 
-	want := coretransport.Caller{Email: "member@example.com", Sub: "member"}
+	want := coreaccess.Caller{Email: "member@example.com", Sub: "member"}
 	if response.Code != http.StatusNoContent || !found || got != want {
 		t.Fatalf("status = %d, caller = %+v (found %t), want %+v", response.Code, got, found, want)
 	}

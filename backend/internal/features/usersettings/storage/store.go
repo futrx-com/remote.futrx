@@ -30,7 +30,7 @@ type Store struct {
 // the folder if it is missing.
 func New(dataDir string) (*Store, error) {
 	dir := filepath.Join(dataDir, usersettings.StorageDir)
-	if err := os.MkdirAll(dir, usersettings.DirMode); err != nil {
+	if err := os.MkdirAll(dir, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create user settings dir: %w", err)
 	}
 	return &Store{root: dir}, nil
@@ -89,10 +89,10 @@ func (s *Store) Save(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if err := os.MkdirAll(s.root, usersettings.DirMode); err != nil {
+	if err := os.MkdirAll(s.root, corestorage.DirMode); err != nil {
 		return service.Settings{}, fmt.Errorf("create user settings dir: %w", err)
 	}
-	if err := corestorage.ReplaceFile(path, data, usersettings.FileMode); err != nil {
+	if err := corestorage.ReplaceFile(path, data, corestorage.FileMode); err != nil {
 		return service.Settings{}, fmt.Errorf("save user settings: %w", err)
 	}
 	return settings, nil
