@@ -262,11 +262,3 @@ func isolatedClaudeAuthEnvFor(base []string, configDir string) []string {
 	}
 	return append(out, "CLAUDE_CONFIG_DIR="+configDir)
 }
-
-// truncate shortens s to n bytes, appending "..." when it cut anything.
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "..."
-}

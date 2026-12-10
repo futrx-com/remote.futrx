@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
@@ -52,7 +53,7 @@ func validateAccountCredential(ctx context.Context, credential json.RawMessage, 
 	}
 	defer os.RemoveAll(root)
 	credentialPath := filepath.Join(home, "auth.json")
-	if err := os.WriteFile(credentialPath, credential, 0o600); err != nil {
+	if err := os.WriteFile(credentialPath, credential, corestorage.FileMode); err != nil {
 		return auth.ValidatedAccount{}, err
 	}
 	return inspectAccountCredential(ctx, home, credentialPath, paths.host.Variables())

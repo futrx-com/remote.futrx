@@ -58,7 +58,7 @@ type APIKeyService struct {
 	mu         sync.RWMutex
 	key        string
 	accounts   AccountSet
-	subs       map[chan APIKeyStatus]struct{}
+	subs       subscribers[APIKeyStatus]
 }
 
 // RunAPIKey is a private runtime credential paired with its resolved account.
@@ -157,7 +157,6 @@ func NewAPIKeyService(
 ) (*APIKeyService, error) {
 	svc := &APIKeyService{
 		id: id, store: store, validator: validator, authorizer: authorizer,
-		subs: make(map[chan APIKeyStatus]struct{}),
 	}
 	if store == nil {
 		return svc, nil
@@ -300,29 +299,7 @@ func (s *APIKeyService) Status() APIKeyStatus {
 // dropped and its channel closed. The returned function unsubscribes and closes
 // the channel.
 func (s *APIKeyService) Subscribe() (<-chan APIKeyStatus, func()) {
-	ch := make(chan APIKeyStatus, subscriptionBuffer)
-	s.mu.Lock()
-	if s.subs == nil {
-		s.subs = make(map[chan APIKeyStatus]struct{})
-	}
-	s.subs[ch] = struct{}{}
-	authenticated := s.key != ""
-	if s.accountsStore != nil {
-		_, authenticated = apiKeyFromAccounts(s.accounts, "")
-	}
-	status := APIKeyStatus{Authenticated: authenticated}
-	s.mu.Unlock()
-	ch <- status
-
-	cancel := func() {
-		s.mu.Lock()
-		if _, ok := s.subs[ch]; ok {
-			delete(s.subs, ch)
-			close(ch)
-		}
-		s.mu.Unlock()
-	}
-	return ch, cancel
+	return s.subs.subscribe(&s.mu, subscriptionBuffer, s.statusLocked)
 }
 
 // Set validates key with the provider, saves it in place of the previous key,
@@ -473,19 +450,17 @@ func (s *APIKeyService) Delete(ctx context.Context) error {
 // broadcastLocked sends the current status to every subscriber, dropping and
 // closing any whose buffer is full. The caller must hold s.mu for writing.
 func (s *APIKeyService) broadcastLocked() {
+	s.subs.broadcast(s.statusLocked())
+}
+
+// statusLocked returns the public status from the stored key, or from the
+// active account once accounts are enabled. The caller must hold s.mu.
+func (s *APIKeyService) statusLocked() APIKeyStatus {
 	authenticated := s.key != ""
 	if s.accountsStore != nil {
 		_, authenticated = apiKeyFromAccounts(s.accounts, "")
 	}
-	status := APIKeyStatus{Authenticated: authenticated}
-	for ch := range s.subs {
-		select {
-		case ch <- status:
-		default:
-			delete(s.subs, ch)
-			close(ch)
-		}
-	}
+	return APIKeyStatus{Authenticated: authenticated}
 }
 
 // AccountsSnapshot returns the saved API key accounts with keys redacted. It is

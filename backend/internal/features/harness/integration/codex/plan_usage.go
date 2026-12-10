@@ -14,6 +14,7 @@ import (
 	"time"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -160,7 +161,7 @@ func (r planUsageReader) readSavedAccountUsage(ctx context.Context, accountID st
 	}
 	defer os.RemoveAll(root)
 	credentialPath := filepath.Join(home, "auth.json")
-	if err := os.WriteFile(credentialPath, saved.Credential, 0o600); err != nil {
+	if err := os.WriteFile(credentialPath, saved.Credential, corestorage.FileMode); err != nil {
 		usage.Err = err
 		return usage
 	}

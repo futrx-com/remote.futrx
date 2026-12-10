@@ -13,6 +13,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 var (
@@ -67,7 +68,7 @@ func NewAuth(launcher auth.Launcher, host service.HostEnvironment) *Auth {
 			case authenticated():
 				return auth.DeviceCompletion{Completed: true}
 			case err != nil:
-				return auth.DeviceCompletion{Error: fmt.Sprintf("kimi login failed: %s", truncate(err.Error(), 300))}
+				return auth.DeviceCompletion{Error: fmt.Sprintf("kimi login failed: %s", output.TruncateHead(err.Error(), 300))}
 			default:
 				return auth.DeviceCompletion{Error: "Kimi login ended before authentication completed."}
 			}
@@ -116,13 +117,4 @@ func kimiEnv(base []string, home string) []string {
 		}
 	}
 	return append(base, "KIMI_CODE_HOME="+home)
-}
-
-// truncate returns s cut to its first n bytes plus "..." when it is longer
-// than n, or s unchanged otherwise. It may split a multibyte character.
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "..."
 }

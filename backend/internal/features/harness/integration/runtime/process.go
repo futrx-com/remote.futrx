@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 // ProcessOptions configures RunProcess: the name and log ID in its log lines,
@@ -125,7 +126,7 @@ func RunProcess(
 		}
 		events, err := parser.ParseLine(line)
 		if err != nil {
-			log.Printf("%s[%s] parse: %v line=%s", name, logID, err, truncate(string(line), 200))
+			log.Printf("%s[%s] parse: %v line=%s", name, logID, err, output.TruncateHead(string(line), 200))
 			if streamErr == nil {
 				streamErr = fmt.Errorf("%s stream decode: %w", name, err)
 			}
@@ -179,13 +180,4 @@ func maxBytes(value, fallback int) int {
 		return value
 	}
 	return fallback
-}
-
-// truncate shortens s to n bytes for a log line, appending "..." when it cut
-// anything.
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "..."
 }

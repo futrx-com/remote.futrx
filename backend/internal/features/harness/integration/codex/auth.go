@@ -11,6 +11,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 var (
@@ -83,9 +84,9 @@ func NewAuth(vault *auth.AccountVault, launcher auth.Launcher, host service.Host
 				}
 			}
 		},
-		ResolveCompletion: func(err error, output string) auth.DeviceCompletion {
+		ResolveCompletion: func(err error, loginOutput string) auth.DeviceCompletion {
 			if cliAuth.accounts != nil {
-				if handled, loginErr := cliAuth.accounts.FinishLogin(err, output); handled {
+				if handled, loginErr := cliAuth.accounts.FinishLogin(err, loginOutput); handled {
 					if loginErr != nil {
 						return auth.DeviceCompletion{Error: loginErr.Error()}
 					}
@@ -99,7 +100,7 @@ func NewAuth(vault *auth.AccountVault, launcher auth.Launcher, host service.Host
 			case usesAPIKey:
 				return auth.DeviceCompletion{Error: "Codex is still logged in with an API key. Sign in with ChatGPT to use subscription limits."}
 			case err != nil:
-				return auth.DeviceCompletion{Error: fmt.Sprintf("codex login failed: %s", truncate(err.Error(), 300))}
+				return auth.DeviceCompletion{Error: fmt.Sprintf("codex login failed: %s", output.TruncateHead(err.Error(), 300))}
 			default:
 				return auth.DeviceCompletion{Error: "Codex login ended before authentication completed."}
 			}
@@ -199,13 +200,4 @@ func isolatedCodexAuthEnvFor(base []string, home string) []string {
 		out = append(out, env)
 	}
 	return append(out, "HOME="+filepath.Dir(home), "CODEX_HOME="+home)
-}
-
-// truncate returns s cut to its first n bytes followed by "..." when it is
-// longer than n, and s unchanged otherwise.
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "..."
 }

@@ -89,7 +89,7 @@ type CodeService struct {
 	mu      sync.Mutex
 	session *codeLoginSession
 	state   CodeLoginState
-	subs    map[chan CodeStatus]struct{}
+	subs    subscribers[CodeStatus]
 }
 
 // codeLoginSession is one CLI login running on a pseudo-terminal: its process,
@@ -124,7 +124,6 @@ func NewCodeService(config CodeConfig) *CodeService {
 	}
 	return &CodeService{
 		config: config,
-		subs:   map[chan CodeStatus]struct{}{},
 	}
 }
 
@@ -163,25 +162,7 @@ func (s *CodeService) statusLocked() CodeStatus {
 // Subscribe registers a status channel and immediately delivers the current
 // snapshot. The returned function unsubscribes and closes the channel.
 func (s *CodeService) Subscribe() (<-chan CodeStatus, func()) {
-	ch := make(chan CodeStatus, codeSubscriptionBuffer)
-	s.mu.Lock()
-	if s.subs == nil {
-		s.subs = map[chan CodeStatus]struct{}{}
-	}
-	s.subs[ch] = struct{}{}
-	status := s.statusLocked()
-	s.mu.Unlock()
-	ch <- status
-
-	cancel := func() {
-		s.mu.Lock()
-		if _, ok := s.subs[ch]; ok {
-			delete(s.subs, ch)
-			close(ch)
-		}
-		s.mu.Unlock()
-	}
-	return ch, cancel
+	return s.subs.subscribe(&s.mu, codeSubscriptionBuffer, s.statusLocked)
 }
 
 // Broadcast pushes the current status to every subscriber.
@@ -194,15 +175,7 @@ func (s *CodeService) Broadcast() {
 // broadcastLocked sends the current status to every subscriber, dropping and
 // closing any whose buffer is full. The caller must hold s.mu.
 func (s *CodeService) broadcastLocked() {
-	status := s.statusLocked()
-	for ch := range s.subs {
-		select {
-		case ch <- status:
-		default:
-			delete(s.subs, ch)
-			close(ch)
-		}
-	}
+	s.subs.broadcast(s.statusLocked())
 }
 
 // setStateLocked replaces the login state and broadcasts the new status. The

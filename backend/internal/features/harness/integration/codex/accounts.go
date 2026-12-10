@@ -13,6 +13,7 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 // accountCredentials is Codex's half of saved accounts: the host auth.json
@@ -200,17 +201,17 @@ func (l *accountLogin) Env(base []string) []string {
 
 // Finish takes the login's credential, then puts every host file the CLI
 // touched back as it was. Saving the account decides what becomes active.
-func (l *accountLogin) Finish(exitErr error, output string) (json.RawMessage, error) {
+func (l *accountLogin) Finish(exitErr error, loginOutput string) (json.RawMessage, error) {
 	defer os.RemoveAll(l.root)
 	credential, readErr := l.credential()
 	if err := l.restoreExternal(); err != nil {
-		return nil, errors.New("restore previous Codex credential: " + truncate(err.Error(), 160))
+		return nil, errors.New("restore previous Codex credential: " + output.TruncateHead(err.Error(), 160))
 	}
 	if exitErr != nil {
-		return nil, accountLoginFailure(fmt.Sprintf("codex login failed: %s", truncate(exitErr.Error(), 300)), output)
+		return nil, accountLoginFailure(fmt.Sprintf("codex login failed: %s", output.TruncateHead(exitErr.Error(), 300)), loginOutput)
 	}
 	if readErr != nil {
-		return nil, accountLoginFailure(truncate(readErr.Error(), 400), output)
+		return nil, accountLoginFailure(output.TruncateHead(readErr.Error(), 400), loginOutput)
 	}
 	return credential, nil
 }
@@ -306,12 +307,12 @@ func prepareIsolatedCodexHome(pattern string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	if err := os.Chmod(root, 0o700); err != nil {
+	if err := os.Chmod(root, corestorage.DirMode); err != nil {
 		_ = os.RemoveAll(root)
 		return "", "", err
 	}
 	home := filepath.Join(root, ".codex")
-	if err := os.Mkdir(home, 0o700); err != nil {
+	if err := os.Mkdir(home, corestorage.DirMode); err != nil {
 		_ = os.RemoveAll(root)
 		return "", "", err
 	}

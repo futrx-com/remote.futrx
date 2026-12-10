@@ -65,7 +65,7 @@ type DeviceService[S any] struct {
 	mu     sync.Mutex
 	device DeviceState
 	cancel context.CancelFunc
-	subs   map[chan S]struct{}
+	subs   subscribers[S]
 	output string
 	// generation identifies the current login process so a replaced one
 	// cannot report its exit or output as the current login's.
@@ -75,7 +75,7 @@ type DeviceService[S any] struct {
 // NewDeviceService creates a device-code login service that applies the
 // provider policy in config.
 func NewDeviceService[S any](config DeviceConfig[S]) *DeviceService[S] {
-	return &DeviceService[S]{config: config, subs: map[chan S]struct{}{}}
+	return &DeviceService[S]{config: config}
 }
 
 // Authenticated reports whether the provider's credentials are present, using
@@ -105,25 +105,7 @@ func (s *DeviceService[S]) LoginState() DeviceState {
 // dropped and its channel closed. The returned function unsubscribes and closes
 // the channel.
 func (s *DeviceService[S]) Subscribe() (<-chan S, func()) {
-	ch := make(chan S, subscriptionBuffer)
-	s.mu.Lock()
-	if s.subs == nil {
-		s.subs = map[chan S]struct{}{}
-	}
-	s.subs[ch] = struct{}{}
-	status := s.statusLocked()
-	s.mu.Unlock()
-	ch <- status
-
-	cancel := func() {
-		s.mu.Lock()
-		if _, ok := s.subs[ch]; ok {
-			delete(s.subs, ch)
-			close(ch)
-		}
-		s.mu.Unlock()
-	}
-	return ch, cancel
+	return s.subs.subscribe(&s.mu, subscriptionBuffer, s.statusLocked)
 }
 
 // StartDeviceLogin starts the provider's device-code login, or returns the
@@ -318,13 +300,5 @@ func (s *DeviceService[S]) statusLocked() S {
 // broadcastLocked sends the current status to every subscriber, dropping and
 // closing any whose buffer is full. The caller must hold s.mu.
 func (s *DeviceService[S]) broadcastLocked() {
-	status := s.statusLocked()
-	for ch := range s.subs {
-		select {
-		case ch <- status:
-		default:
-			delete(s.subs, ch)
-			close(ch)
-		}
-	}
+	s.subs.broadcast(s.statusLocked())
 }

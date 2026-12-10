@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
@@ -33,10 +34,10 @@ func newAccountRun(req service.RunRequest, saved auth.RunCredential, paths *host
 	scope := harnessruntime.AccountHomeScope(saved.AccountID, req.ProjectID, nativeConversationID)
 	hostHome := filepath.Join(paths.homeDir(), "run-accounts", scope, ".codex")
 	containerHome := filepath.Join(containerCodexDir, "run-accounts", scope, ".codex")
-	if err := os.MkdirAll(hostHome, 0o700); err != nil {
+	if err := os.MkdirAll(hostHome, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create isolated Codex account home: %w", err)
 	}
-	if err := os.Chmod(hostHome, 0o700); err != nil {
+	if err := os.Chmod(hostHome, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("secure isolated Codex account home: %w", err)
 	}
 	if err := replaceCredentialFile(filepath.Join(hostHome, "auth.json"), saved.Credential); err != nil {

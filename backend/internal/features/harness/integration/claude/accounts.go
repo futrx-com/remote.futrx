@@ -12,6 +12,7 @@ import (
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 // credentialWriter replaces one CLI file atomically. Production passes
@@ -157,18 +158,18 @@ func (l *accountLogin) Env(base []string) []string {
 }
 
 // Finish reads the login the CLI wrote to the private directory.
-func (l *accountLogin) Finish(exitErr error, output string) (json.RawMessage, error) {
+func (l *accountLogin) Finish(exitErr error, loginOutput string) (json.RawMessage, error) {
 	defer l.Abort()
 	if exitErr != nil && !errors.Is(exitErr, context.Canceled) {
-		return nil, accountLoginFailure(fmt.Sprintf("claude login failed: %s", truncate(exitErr.Error(), 300)), output)
+		return nil, accountLoginFailure(fmt.Sprintf("claude login failed: %s", output.TruncateHead(exitErr.Error(), 300)), loginOutput)
 	}
 	credentialPath := filepath.Join(l.home, ".credentials.json")
 	credential, err := readAccountCredential(credentialPath, filepath.Join(l.home, ".claude.json"))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, accountLoginFailure("Claude login completed without writing credentials to "+credentialPath, output)
+		return nil, accountLoginFailure("Claude login completed without writing credentials to "+credentialPath, loginOutput)
 	}
 	if err != nil {
-		return nil, accountLoginFailure("read Claude login credential: "+truncate(err.Error(), 300), output)
+		return nil, accountLoginFailure("read Claude login credential: "+output.TruncateHead(err.Error(), 300), loginOutput)
 	}
 	return credential, nil
 }
@@ -195,12 +196,12 @@ func prepareIsolatedClaudeHome(pattern string) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	if err := os.Chmod(root, 0o700); err != nil {
+	if err := os.Chmod(root, corestorage.DirMode); err != nil {
 		_ = os.RemoveAll(root)
 		return "", "", err
 	}
 	home := filepath.Join(root, ".claude")
-	if err := os.Mkdir(home, 0o700); err != nil {
+	if err := os.Mkdir(home, corestorage.DirMode); err != nil {
 		_ = os.RemoveAll(root)
 		return "", "", err
 	}

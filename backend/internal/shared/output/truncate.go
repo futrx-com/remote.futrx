@@ -11,3 +11,14 @@ func TruncateTail(value string, max int) string {
 	}
 	return "..." + value[len(value)-max:]
 }
+
+// TruncateHead limits text to its first max bytes and marks truncated values
+// with a trailing ellipsis. It suits short messages such as error strings and
+// log excerpts, where the start says what went wrong. It may split a
+// multibyte character.
+func TruncateHead(value string, max int) string {
+	if len(value) <= max {
+		return value
+	}
+	return value[:max] + "..."
+}
