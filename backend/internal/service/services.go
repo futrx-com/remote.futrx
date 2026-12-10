@@ -415,7 +415,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// Mailer facade. smtp.Client satisfies emailoutbound.Sender directly, so
 	// composition needs no adapter between the two.
 	emailService := serviceemail.New(deps.Email, emailsmtp.New(constants.SMTPDialTimeout))
-	mailer := serviceemail.NewMailer(emailService, emailDirectory{users: userService})
+	mailer := serviceemail.NewMailer(emailService, serviceemail.NewUserDirectory(userService))
 
 	return Services{
 		AccountAccess:       accountAccess,

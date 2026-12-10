@@ -957,10 +957,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/email_directory.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/harness/accountaccess/service.go"
   },
   {
