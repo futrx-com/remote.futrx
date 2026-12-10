@@ -40,7 +40,7 @@ If this is your first session:
 | Open the browser IDE | [Files, Terminal, and application editors](05-files-terminal-and-application-editors.md) |
 | Preview a local web app | [Previews](06-previews.md) |
 | Let an agent use a website where I am signed in | [Browser application](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md) |
-| Inspect commits, prepare a recovery point, or switch clean versions | [Git history and restore](08-git-history-and-restore.md) |
+| Inspect commits, prepare a recovery point, or switch versions | [Git history and restore](08-git-history-and-restore.md) |
 | Schedule, pause, edit, run, or delete future agent work | [Scheduled tasks](09-scheduled-tasks.md) |
 | Add secrets, share a project, set limits, or recover a container | [Project settings](09-project-settings.md) |
 | Invite a user, change a role, choose a theme, or inspect the host | [Global settings](10-global-settings-users-providers.md) |

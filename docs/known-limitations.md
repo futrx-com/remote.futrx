@@ -158,11 +158,11 @@ See the [Scheduled Tasks limitations](https://github.com/futrx-com/remote-applic
 
 ## Workspace tools and files
 
-See application-owned limits for [File Manager](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/limitations.md)
-and [Terminal](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/limitations.md).
+See application-owned limits for [File Manager](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/limitations.md),
+[Terminal](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/limitations.md),
+and [Git History](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#limits).
 
-- **Git history detection is bounded.** Repository discovery skips a fixed directory blocklist at depth ≤ 6, so deeper or oddly-placed repos are invisible to the history UI. Commit lists cap at 200, diffs truncate at 768 KiB.
-- **The dirty-tree safety-checkpoint UI is incomplete.** The backend checkout route can stage all changes, create a `remote.futrx` checkpoint commit, and switch to a detached commit, but the current History drawer does not render the form that submits the checkpoint message. Clean the tree through Terminal or IDE before using **Switch**.
+- **Git History needs a project.** It runs Git only inside the project container, never on the Remote server, so chats outside a project, which have no container, have no History drawer. Its backend answers any project member; the `workspace.git.use` permission no longer restricts it.
 
 ## Frontend
 

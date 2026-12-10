@@ -109,15 +109,11 @@ separately from `/root/.codex`. Its key remains in the project secret store.
 | Installable apps | Use the Applications page in Remote; an administrator adds applications to the server from **Settings → Applications → Marketplace** | App web routes check project membership and installation status |
 | Application agent workflows | An enabled app can start work in an existing chat, read its results, and offer its own commands to the agent | Requires the app's declared capabilities, a running installation, and the owner's current access; uses the chat's existing agent settings |
 | [Terminal](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/usage.md) | See the application guide | Application-owned shell lifecycle |
-| Open History | Choose **History** | Git repositories only |
+| [Git History](08-git-history-and-restore.md) | Install the application, then choose **History** | Project chats with a Git repository |
 | [Browser](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md) | Open the installed Browser app | Shared project Chromium |
 | Inline media link | Open a supported workspace link from chat | Images, audio, video, PDF allowlist and full-screen viewer |
 | IDE file link | Open a validated workspace path from chat or Files | Path-contained redirect with optional exact `:line[:column]` |
 
-The **History** button is hidden until Remote discovers at least one repository.
-It checks again after every completed run. The diff view groups files into
-collapsible cards with line-number gutters, hunk headers, change counts, and
-new/deleted/binary badges; unparseable patches fall back to raw text.
 
 ## Scheduled tasks
 
@@ -137,16 +133,8 @@ See the [Browser feature reference](https://github.com/futrx-com/remote-applicat
 
 ## Git history
 
-| Feature | How to use it | Behavior |
-| --- | --- | --- |
-| Discover repositories | Open **History** | Workspace root through depth 6 with exclusions |
-| Select repository | Use repository picker | Shows path and dirty/clean state |
-| List commits | Select repository | UI asks for 100; backend caps at 200 |
-| View commit | Select a commit | Shows subject, author, date, SHA |
-| View diff | Select a commit | Structured per-file view; truncates at 768 KiB |
-| Refresh | Use refresh control | Re-discovers repository state |
-| Switch commit | Select a commit and choose **Switch** on a clean tree | Detached HEAD checkout |
-| Safety checkpoint backend | Checkout API accepts a checkpoint message | Backend stages all, commits, then switches; current drawer does not render the required dirty-tree form |
+See [Git history and restore](08-git-history-and-restore.md) and the
+[Git History application](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md#use).
 
 ## Project settings
 

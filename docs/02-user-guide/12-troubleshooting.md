@@ -212,6 +212,13 @@ See [Browser troubleshooting](https://github.com/futrx-com/remote-applications/b
 
 ## Git history
 
+### There is no History button
+
+Git History is an optional application. Install it in the project, or ask an
+administrator to add it from **Settings → Applications → Marketplace**. Its
+button appears only in project chats, once the workspace holds a Git
+repository; it checks again after each agent run.
+
 ### History says “No git repos”
 
 Confirm that a Git repository exists under `/workspace`. Discovery is bounded to depth 6 and skips common generated or heavy directories. A deeper repository may not appear.
@@ -219,10 +226,6 @@ Confirm that a Git repository exists under `/workspace`. Discovery is bounded to
 ### The diff is incomplete
 
 Commit diffs are capped at 768 KiB. Open the repository in the IDE or Terminal for the full diff.
-
-### Switch does not complete on a dirty repository
-
-The backend supports creating a safety checkpoint before checkout, but the current History drawer does not render the checkpoint form needed to submit it. Open **Terminal**, commit or stash the dirty work, refresh **History**, and choose **Switch** again.
 
 ## Scheduled tasks
 

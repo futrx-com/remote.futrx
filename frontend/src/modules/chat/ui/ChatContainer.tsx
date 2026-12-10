@@ -10,7 +10,6 @@ import { ChatThread } from "@/modules/chat/ui/ChatThread.tsx";
 import { MediaViewerOverlay } from "@/modules/chat/ui/files/MediaViewerOverlay.tsx";
 import type { ChatComposerProps } from "@/modules/chat/ui/composer/ChatComposer.tsx";
 import { WorkspaceActions } from "@/modules/chat/ui/header/WorkspaceActions.tsx";
-import { HistoryDrawer } from "@/modules/chat/ui/history/HistoryDrawer.tsx";
 
 import { useChat } from "@/modules/chat/hooks/useChat.ts";
 import { useChatComposerController } from "@/modules/chat/hooks/useChatComposerController.ts";
@@ -24,7 +23,6 @@ import { useAgentCapabilities } from "@/modules/chat/hooks/useAgentCapabilities.
 
 import { useChatReadMarker } from "@/modules/chat/hooks/useChatReadMarker.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
-import { useWorkspaceGitRepos } from "@/modules/chat/hooks/useWorkspaceGitRepos.ts";
 import { useChatRunFinishedEvent } from "@/modules/chat/hooks/useChatRunFinishedEvent.ts";
 
 export function ChatContainer({
@@ -164,7 +162,6 @@ export function ChatContainer({
     enabled: status === "streaming",
     fallback: true,
   });
-  const { hasRepos } = useWorkspaceGitRepos({ chatId: chat.id, status });
   useChatRunFinishedEvent({
     chatId: chat.id,
     projectId: displayMeta.projectId,
@@ -185,17 +182,10 @@ export function ChatContainer({
           ? drawers.closeExtensionDrawer
           : () => drawers.openExtensionDrawer(drawer.id),
     })),
-    onToggleHistory: drawers.historyOpen
-      ? drawers.closeHistory
-      : drawers.openHistory,
-    historyOpen: drawers.historyOpen,
-    showHistory: hasRepos,
   };
-  const activePane = drawers.historyOpen
-    ? "history"
-    : openExtensionDrawer
-      ? extensionDrawerState.paneName(openExtensionDrawer.id)
-      : null;
+  const activePane = openExtensionDrawer
+    ? extensionDrawerState.paneName(openExtensionDrawer.id)
+    : null;
   const previousMobilePane = useRef<typeof activePane>(null);
 
   useEffect(() => {
@@ -309,11 +299,6 @@ export function ChatContainer({
             }
           />
         </div>
-        <HistoryDrawer
-          chatId={chat.id}
-          open={drawers.historyOpen}
-          onClose={drawers.closeHistory}
-        />
         {extensionDrawers.map((drawer) => (
           <ExtensionDrawer
             key={drawer.id}
