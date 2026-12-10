@@ -35,7 +35,7 @@ there.
 | `integration/claude/`, `codex/`, `minimax/`, `kimi/`, `antigravity/` | `NewFactory`, `Provider` | One CLI each: its module definition, runs, event parsing, capabilities, sign-in, saved accounts, and plan usage |
 | `integration/codexharness/` | `Run`, `AppServerArgs`, `NewCLISpec` | The Codex app-server protocol, shared by `codex/` and `minimax/` |
 | `integration/runtime/` | `Target`, `NewCapabilityCommand` | Process and container command mechanics every CLI package uses |
-| `tests/` | | Cross-CLI tests, such as every receiver keeping native context in a handoff |
+| `tests/` | | The conformance suite every CLI passes (`conformance_test.go`, with the checks a CLI does not meet yet in `knownDivergences`), and other cross-CLI tests, such as every receiver keeping native context in a handoff |
 
 Each package keeps its own constants in `constants.go` and its sentinel
 errors in `errors.go`. Integration packages may import each other; nothing

@@ -240,6 +240,10 @@ builders := []module.FactoryBuilder{
 }
 ```
 
+Add the same constructor, with its package folder, to `builtins` in the
+[conformance suite](../../../backend/internal/features/harness/tests/conformance_test.go).
+The suite fails while a CLI package with a `factory.go` is missing from it.
+
 The selected position controls presentation and fallback-default order. Do not
 add a package `init`, a global mutable registry, a hard-coded auth card, a
 separate host installer entry, or a separate base-image entry. Catalog
@@ -254,7 +258,18 @@ providers use the shared provider-keyed session map. Do not add another legacy
 
 ## Test the complete module
 
-Add focused tests for every provider-owned boundary:
+Every CLI first passes the conformance suite in
+[`internal/features/harness/tests/conformance_test.go`](../../../backend/internal/features/harness/tests/conformance_test.go),
+which runs all of them through the same contract: descriptor and profile
+rules, host paths that follow the host environment, a provider built from its
+factory, history input, compaction, a fallback catalog when the CLI is
+missing, refusing a host or project run before anything starts when the caller
+may not use the account, reporting a missing CLI, and stopping when the request
+is cancelled. A check a CLI cannot meet yet goes in `knownDivergences` with the
+reason; never weaken the check. The suite fails when a listed divergence no
+longer applies, so remove the entry when you fix it.
+
+Then add focused tests for every provider-owned boundary:
 
 - command arguments, environment, cancellation, resume, and session behavior;
 - factory wiring for the provider's project-preparation options;
@@ -326,7 +341,9 @@ full path in QA before publishing the release. See
 
 - The provider owns its factory, runtime translation, parsers, auth adapter,
   capability discovery, and provisioning policy.
-- `app.NewHarnessModules` is the only registration edit.
+- `app.NewHarnessModules` and the conformance suite's `builtins` are the only
+  registration edits, and the suite passes without a new `knownDivergences`
+  entry.
 - Factory and catalog validation pass without weakening an invariant.
 - Host/project scopes and all feature declarations match demonstrated behavior.
 - Generic APIs and frontend surfaces show the provider without a special-case
