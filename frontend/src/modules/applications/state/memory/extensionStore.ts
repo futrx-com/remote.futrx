@@ -20,11 +20,13 @@ import type {
 export function createExtensionStore() {
   const counters = new Map<string, number>();
   const visibilityByImage = new Map<string, ExtensionVisibility>();
+  let visibilityRefreshQueued = false;
 
   return createStore<ExtensionStoreState & ExtensionStoreActions>()((set) => ({
     bySlot: new Map(),
     drawers: [],
     activeProjectId: null,
+    visibilityRevision: 0,
 
     setVisibility: (applicationId, visibility) => {
       const current = visibilityByImage.get(applicationId);
@@ -144,6 +146,17 @@ export function createExtensionStore() {
       };
     },
 
+    // Deferred to a microtask: a burst of calls re-renders once, and a call
+    // made while a surface is rendering does not update the store mid-render.
+    refreshVisibility: () => {
+      if (visibilityRefreshQueued) return;
+      visibilityRefreshQueued = true;
+      queueMicrotask(() => {
+        visibilityRefreshQueued = false;
+        set((state) => ({ visibilityRevision: state.visibilityRevision + 1 }));
+      });
+    },
+
     removeApplication: (applicationId) => {
       visibilityByImage.delete(applicationId);
       set((state) =>
@@ -220,4 +233,5 @@ export const extensionRegistry: ExtensionRegistry = {
   setVisibility: (...args) => extensionStore.getState().setVisibility(...args),
   removeApplication: (...args) =>
     extensionStore.getState().removeApplication(...args),
+  refreshVisibility: () => extensionStore.getState().refreshVisibility(),
 };

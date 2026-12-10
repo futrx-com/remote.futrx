@@ -56,9 +56,6 @@ func workspaceTarget(r *http.Request) (string, string) {
 			if parts[1] == "media-open" || parts[1] == "files" || strings.HasPrefix(parts[1], "files/") {
 				return "files", parts[0]
 			}
-			if strings.HasPrefix(parts[1], "history/") {
-				return "git", parts[0]
-			}
 		}
 	}
 	return "", ""

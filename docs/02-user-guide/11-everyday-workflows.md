@@ -14,7 +14,7 @@ These recipes combine the individual controls into complete ways of working.
 8. Open the app's preview URL in your browser.
 9. Inspect the result.
 10. Ask for tests and a Git commit.
-11. Open **History** or **Open in IDE** for independent verification.
+11. Open **History** (with the Git History application installed) or **Open in IDE** for independent verification.
 
 ![A completed implementation visible beside the agent conversation](/assets/docs/screenshots/live-preview.webp)
 
@@ -89,17 +89,17 @@ Project secrets are readable by every project member and every agent run. They a
 
 ## Make a risky change with a recovery point
 
+This uses the [Git History](08-git-history-and-restore.md) application.
+
 1. Open **History** and check whether the repository is clean.
 2. If the tree is dirty, ask the agent to make a meaningful commit or create one in **Terminal**.
 3. Fork the chat if you want to preserve the original conversational branch.
 4. Run the experiment.
 5. Inspect the diff and application result.
 6. If you need the old code, select the earlier commit and choose **Switch**.
-7. If new dirty changes block **Switch**, commit or stash them in **Terminal**, refresh **History**, and try again.
+7. If new dirty changes are present, **Switch** asks for a checkpoint message, commits every visible change as a checkpoint, and then switches. Commit or stash in **Terminal** instead when the changes should not all be committed together.
 
 Git protects tracked project files. It does not back up chats, secrets, users, browser sessions, or untracked external state.
-
-The backend supports an automatic safety-checkpoint checkout, but the current History drawer does not render the checkpoint form needed to complete that path. Use Terminal for dirty-tree recovery until the UI is finished.
 
 ## Collaborate with another person
 

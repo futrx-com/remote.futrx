@@ -1,5 +1,6 @@
 export interface ExtensionEventCatalog {
   uploadCompleted: "upload.completed";
+  chatRunFinished: "chat.run.finished";
 }
 
 export type ExtensionEventName =
@@ -37,8 +38,22 @@ export interface UploadCompletedEvent extends CompletedUpload {
   claim: (work: Promise<string | void>) => void;
 }
 
+/**
+ * An agent run in the chat open in this tab stopped streaming. It carries no
+ * outcome: a run that failed or was stopped can have changed the workspace
+ * just as much as one that succeeded.
+ */
+export interface ChatRunFinishedEvent {
+  chatId: string;
+  /** Set for a project chat; absent for one that is not in a project. */
+  projectId?: string;
+  /** The chat's working directory, when the chat reports one. */
+  cwd?: string;
+}
+
 export interface ExtensionEventMap {
   "upload.completed": UploadCompletedEvent;
+  "chat.run.finished": ChatRunFinishedEvent;
 }
 
 export type ExtensionEventHandler<Name extends ExtensionEventName> = (

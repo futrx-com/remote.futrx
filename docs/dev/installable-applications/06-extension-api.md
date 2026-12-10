@@ -41,6 +41,7 @@ remote.ui.addButton(slot, button)               → dispose
 remote.ui.addIconButton(slot, button)           → dispose
 remote.ui.openPopup(options?)                   → { body, close }
 remote.ui.registerDrawer(options)               → dispose
+remote.ui.refreshVisibility()                   // re-run every `when`
 
 remote.views.load(name)        // Promise<string>
 remote.views.url(name)         // string | null
@@ -120,7 +121,7 @@ const dispose = remote.ui.register(
 | `slot` | A value from `remote.slots`. An unknown name logs a warning and is dropped. |
 | `render(host, context)` | `host` is an empty `<div>` you own. Return a cleanup function, or nothing. |
 | `options.order` | Ascending; default `0`. Ties keep registration order. |
-| `options.when(context)` | Return `false` to skip this contribution for that context. |
+| `options.when(context)` | Return `false` to skip this contribution for that context. Call [`remote.ui.refreshVisibility()`](#remoteuirefreshvisibility) when something it reads changes. |
 
 Returns a disposer. Calling it removes the contribution; calling it twice is
 safe.
@@ -226,7 +227,7 @@ const dispose = remote.ui.registerDrawer({
 
 | Behaviour | Detail |
 |---|---|
-| Scope | A project installation's drawer appears only in that project's chats, following the same scope rules as slots. Use `when` to limit it further; it receives `{ chatId, projectId, cwd }`. If `when` throws, the drawer is hidden. |
+| Scope | A project installation's drawer appears only in that project's chats, following the same scope rules as slots. Use `when` to limit it further; it receives `{ chatId, projectId, cwd }`. If `when` throws, the drawer is hidden. When the answer depends on something your application learns later, call [`remote.ui.refreshVisibility()`](#remoteuirefreshvisibility). |
 | One pane at a time | Opening a drawer closes any other open workspace pane. Opening history, preview or another application drawer closes it. On a phone, the pane covers the chat. |
 | `mount` lifecycle | Runs the first time the drawer is opened for a chat. The body then **stays mounted while the pane is closed**, so a connection or an editor in it survives closing and reopening. The cleanup runs when the user switches chat, when `chatId`, `projectId` or `cwd` changes, or when the drawer is removed. |
 | Closed pane | A closed pane has zero width. Use a `ResizeObserver` to watch the body size if your content needs to pause while hidden. |
@@ -255,6 +256,64 @@ for an example. If your drawer really needs a WebSocket,
 load a page from the application's
 [web route](19-project-application-web-routes.md) in an iframe, so the page and
 WebSocket share an origin.
+
+## `remote.ui.refreshVisibility()`
+
+Asks every surface to run its `when` predicates again: slot contributions and
+drawers alike. Remote re-runs `when` when the chat, project, or installation
+changes, but it cannot see state your application keeps. Call this after that
+state changes.
+
+A predicate must stay synchronous and cheap. Do the slow part elsewhere, keep
+its answer, and let `when` read the answer:
+
+```js
+const hasRepository = new Map();   // chatId → boolean, once known
+
+async function check(target) {
+  try {
+    const { repos } = await remote.backend.call("repos", {
+      projectId: target.projectId,
+    });
+    hasRepository.set(target.chatId, repos.length > 0);
+    remote.ui.refreshVisibility();
+  } catch (error) {
+    remote.log("repository check failed", error);
+  }
+}
+
+remote.ui.registerDrawer({
+  id: "history",
+  title: "History",
+  icon: '<svg viewBox="0 0 24 24">…</svg>',
+  when: (target) => {
+    if (!hasRepository.has(target.chatId)) {
+      hasRepository.set(target.chatId, false);  // one check per chat
+      void check(target);
+    }
+    return hasRepository.get(target.chatId);
+  },
+  mount: (body, context) => { /* … */ },
+});
+
+// An agent may have just created or cloned a repository.
+remote.events.on("chat.run.finished", (event) => {
+  if (!hasRepository.get(event.chatId)) void check(event);
+});
+```
+
+| Behaviour | Detail |
+|---|---|
+| Coalesced | Calls in the same task become one re-evaluation, after the task ends. Calling it from inside `when` does not update the page mid-render. |
+| Scope | Every predicate runs again, not only your application's. Keep predicates free of side effects other than starting work they have not already started. |
+| Mounted drawers | An open or kept-alive drawer whose `when` now returns `false` is hidden and its `mount` cleanup runs, as when it is uninstalled. |
+
+Older hosts lack this method. Check that it exists if your application
+must support them:
+
+```js
+if (remote.ui.refreshVisibility) remote.ui.refreshVisibility();
+```
 
 ## `remote.views.load(name)`
 
@@ -408,6 +467,7 @@ remote.events.on("upload.completed", (event) => {
 | Event | Fires when | Payload |
 |---|---|---|
 | `upload.completed` | One chat attachment finished uploading and is on disk | `{ chatId, projectId?, fileName, directory, path, size, claim }` |
+| `chat.run.finished` | The agent run in the chat open in this tab stopped streaming | `{ chatId, projectId?, cwd? }` |
 
 `fileName` is the unique name the attachment was stored under, not the label
 shown in the composer, and `path` is the container path the prompt hands the
@@ -421,7 +481,11 @@ Three properties are worth being deliberate about:
   The one exception is `claim`, below.
 - **Events are browser-side.** `upload.completed` fires because *this tab*
   uploaded something. An agent or a terminal writing the same file emits
-  nothing, and closing the tab mid-handler ends the work.
+  nothing, and closing the tab mid-handler ends the work. `chat.run.finished`
+  fires only for the chat on screen, once per run, whichever tab started it.
+  Opening a chat, switching to another chat while a run streams, and runs in
+  chats that are not open emit nothing. The event carries no outcome: a run
+  that failed or was stopped can have changed the workspace too.
 - **Subscriptions are dropped when your application is uninstalled**, so you do not
   have to dispose on the way out — though you may.
 

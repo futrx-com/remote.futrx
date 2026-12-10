@@ -1,10 +1,8 @@
 import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.ts";
 import { useWorkspaceActionTooltip } from "@/core/hooks/useWorkspaceActionTooltip.ts";
-import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
 import type { ComponentChildren } from "preact";
 import { useId, useState } from "preact/hooks";
 import { useDismissKeyDown } from "@/core/hooks/useDismissKeyDown.ts";
-import { Clock } from "@/core/ui/icons.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
 
 import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
@@ -36,24 +34,16 @@ export function WorkspaceActions({
   chatId,
   projectId,
   extensionDrawers,
-  onToggleHistory,
-  historyOpen,
-  showHistory,
   orientation,
 }: {
   cwd: string;
   chatId?: string;
   projectId?: string;
   extensionDrawers: ExtensionDrawerAction[];
-  onToggleHistory: () => void;
-  historyOpen: boolean;
-  showHistory: boolean;
   orientation: "horizontal" | "vertical";
 }) {
   const { extensionDrawerState } = useExtensionDrawerState();
 
-  const permissions = useEffectivePermissions(projectId);
-  const permissionPrefix = projectId ? "workspace." : "workspace.host";
   const workspacePath = cwd && cwd !== "~" ? cwd : DEFAULT_WORKSPACE_PATH;
   const tooltipPlacement = orientation === "horizontal" ? "below" : "left";
 
@@ -89,20 +79,6 @@ export function WorkspaceActions({
           tooltipPlacement={tooltipPlacement}
         />
       ))}
-      {showHistory && permissions[permissionPrefix + "git.use"] && (
-        <WorkspaceAction
-          icon={
-            <Clock aria-hidden="true" focusable="false" class={actionIcon} />
-          }
-          onClick={onToggleHistory}
-          label={historyOpen ? "Close git history" : "Git history"}
-          tooltip={historyOpen ? "Close git history" : "Review git history"}
-          expanded={historyOpen}
-          controls="workspace-history-pane"
-          action="history"
-          tooltipPlacement={tooltipPlacement}
-        />
-      )}
     </div>
   );
 }

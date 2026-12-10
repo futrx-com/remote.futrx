@@ -108,6 +108,7 @@ function createRegistry() {
     registerDrawer: (...args) => store.getState().registerDrawer(...args),
     setVisibility: (...args) => store.getState().setVisibility(...args),
     removeApplication: (...args) => store.getState().removeApplication(...args),
+    refreshVisibility: () => store.getState().refreshVisibility(),
   };
   return {
     registry,

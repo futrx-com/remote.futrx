@@ -124,7 +124,7 @@ project member can hand out a time-boxed public link to one preview.
       <img src="docs/assets/readme/feature-git-history.webp" alt="Remote Git history showing commits and a structured source diff">
       <br>
       <strong>Repository-aware Git history</strong><br>
-      Discover repositories, review commits and structured file diffs, refresh state, and switch a clean worktree to an earlier commit.
+      Install the Git History application to discover repositories, review commits and structured file diffs, and switch to an earlier commit, with a checkpoint commit first when the tree is dirty.
     </td>
   </tr>
 </table>
@@ -231,7 +231,7 @@ See the continuous five-step product tour at [remote.futrx.com](https://remote.f
 - **One project computer per project** — an unprivileged LXC container with durable files and agent homes.
 - **Your choice of agent** — use Codex, MiniMax, Claude Code, Kimi, or Antigravity with provider-specific models, thinking, speed, mode, approval, and sandbox controls where supported.
 - **Durable, inspectable conversations** — stream Markdown, reasoning, tools, questions, errors, and usage; queue, cancel, rewind, fork, mark unread, or continue later.
-- **A complete development surface** — chat, files, uploads, Git history, structured diffs, reusable skills, and optional terminal and editor applications.
+- **A complete development surface** — chat, files, uploads, reusable skills, and optional terminal, Git history, and editor applications.
 - **Live applications** — Remote finds listening ports, creates project URLs, adds HTTPS, and shows the app beside the conversation.
 - **A browser agents and humans can share** — reuse authenticated sessions, let an agent browse visually, watch it work, or take over.
 - **Scheduled work** — install Scheduled Tasks and create one-time or recurring prompts that run later, even when your browser is closed.
