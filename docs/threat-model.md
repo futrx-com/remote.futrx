@@ -178,7 +178,7 @@ The agent runs as root with approvals disabled and ingests untrusted content —
 
 ### 9. The Browser application drives the user's authenticated web sessions — **High**
 
-**Elevation of privilege.** When the Browser application is installed and the `browser` skill is selected, the agent drives the **same** Chromium the user logs into by hand, through the `browser` command over CDP on `127.0.0.1:9222` ([`applications/browser`](../applications/browser/)). The agent inherits the user's cookies for whatever they signed into, and it reads page content — so a visited page can inject instructions to post, DM, buy, change settings, or read and exfiltrate private data on the user's behalf.
+**Elevation of privilege.** When the Browser application is installed and the `browser` skill is selected, the agent drives the **same** Chromium the user logs into by hand, through the `browser` command over CDP on `127.0.0.1:9222` ([`applications/browser`](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser/)). The agent inherits the user's cookies for whatever they signed into, and it reads page content — so a visited page can inject instructions to post, DM, buy, change settings, or read and exfiltrate private data on the user's behalf.
 
 - **Existing mitigations:** the application is opt-in per project; CDP is loopback-only inside the container; Chromium runs as an unprivileged user with its sandbox on; the skill prose tells the agent never to type credentials and to ask before writes.
 - **Residual gap:** no technical enforcement of write-approval, no URL allowlist, unrestricted reads of authenticated content. Classic confused deputy over a live session.

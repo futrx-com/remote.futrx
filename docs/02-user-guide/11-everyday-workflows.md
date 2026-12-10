@@ -60,13 +60,13 @@ provider-home mounts.
 
 ## Schedule a monitor and walk away
 
-See the [Scheduled Tasks workflows](../../applications/scheduled-tasks/docs/usage.md).
+See the [Scheduled Tasks workflows](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/usage.md).
 
 ## Give an agent a signed-in website
 
 Use the Browser application when the task needs a real login, consent screen, anti-bot checkpoint, or visual interaction that the project preview cannot provide.
 
-1. Install **Browser** from Settings → Applications, if it is not installed.
+1. Install **Browser** from Settings → Applications, if it is not installed. If it is not listed, an administrator first adds it from **Marketplace releases** on the same page.
 2. Open the **Browser** drawer (globe).
 3. Sign in yourself.
 4. Return to the composer.
@@ -131,7 +131,7 @@ Force restart is driven by the host, so it can recover a container that cannot r
 
 ## Download a deliverable
 
-See the [File Manager usage](../../applications/file-manager/docs/usage.md).
+See the [File Manager usage](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/usage.md).
 
 ## Keep the laptop lightweight
 

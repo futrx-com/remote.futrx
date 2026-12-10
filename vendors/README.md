@@ -22,7 +22,7 @@ configuration from self-hosters:
    downloads Chrome and FFmpeg from their official upstreams on a GitHub runner, verifies the sha256
    pins, uploads, and round-trips the published URLs.
 3. **The installer falls back automatically.**
-   [`applications/browser/infra/install.sh`](../applications/browser/infra/install.sh)
+   [`applications/browser/infra/install.sh`](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/infra/install.sh)
    tries the normal direct download first; on failure it fetches the vendored
    assets and **verifies them against the sha256 pins in `versions.env`**.
    Chrome is pinned independently of Playwright and used by the Browser

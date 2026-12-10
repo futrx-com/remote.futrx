@@ -15,7 +15,7 @@ the first nonempty returned URL wins in registry iteration order; there is no
 priority field or user-facing editor selection. Returning `null` or throwing
 allows the next opener to be tried; exceptions are logged.
 
-The optional [File Manager application](../../../applications/file-manager/README.md)
+The optional [File Manager application](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/README.md)
 uses `remote.files.open` with the drawer's project and chat context. Supported
 media opens in the shared viewer, text/code files use a matching opener, and
 other files download. Registering only an opener is sufficient; no header
@@ -28,7 +28,7 @@ The destination HTTP route enforces filesystem containment and membership.
 
 ## Source and verification
 
-- [applications/file-manager/](../../../applications/file-manager/)
+- [applications/file-manager/](https://github.com/futrx-com/remote-applications/tree/main/applications/f/file-manager/)
 - [frontend/src/core/state/memory/openWorkspaceFile.ts](../../../frontend/src/core/state/memory/openWorkspaceFile.ts)
 - [frontend/src/modules/chat/ui/ChatContainer.tsx](../../../frontend/src/modules/chat/ui/ChatContainer.tsx)
 - [frontend/src/modules/applications/state/memory/extensionApi.ts](../../../frontend/src/modules/applications/state/memory/extensionApi.ts)

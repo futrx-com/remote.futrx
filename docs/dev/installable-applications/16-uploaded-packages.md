@@ -46,6 +46,27 @@ has, and loads through the same `loadApplication` the built-in one does. There i
 second loader to keep in step, and no validation a package can pass that a
 built-in application would not.
 
+## Marketplace releases
+
+Reviewed applications are published from
+[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications).
+Its release workflow signs an index of every published version, and Remote
+verifies that index with the Ed25519 key compiled into the binary
+([`marketplace/catalog.go`](../../../backend/internal/integration/marketplace/catalog.go)).
+
+**Settings → Applications → Marketplace releases** lists the latest release of
+each application, admin-only. **Add to catalog** and **Update** download that
+release, check its SHA-256 against the signed index, and store it through the
+same path and validation as an upload, so everything on this page applies to it.
+**Update** is offered only when the stored version is an earlier release in the
+index. When re-provisioning an installed copy to the current release failed, the
+same action retries it without downloading again.
+
+| Request | Does |
+|---|---|
+| `GET /api/applications/marketplace` | Lists each application's latest release, its local version, and whether it can be added or updated |
+| `POST /api/applications/marketplace/{id}/{version}` | Adds or updates to `version`, which must be the latest release; the response is a package view with `upgraded[]` |
+
 ## What a package archive holds
 
 A `.zip` of exactly what an `applications/<id>/` directory holds:

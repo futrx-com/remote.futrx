@@ -154,8 +154,11 @@ UI reports them under the upload:
 
 ## Built-in applications
 
-The same mechanism, the same recorded version. What differs is the trigger:
-there is no upload event for an application compiled into the binary.
+Remote currently ships none — every application arrives as a marketplace
+release or an upload and follows the package path above — but the loader still
+supports them. The same mechanism, the same recorded version. What differs is
+the trigger: there is no upload event for an application compiled into the
+binary.
 `infra/update.sh` recycles eligible workspaces onto the new image, and
 [container replacement recovery](#container-replacement-recovery) reinstalls
 their applications. Workspaces it skips (busy ones, or every one with

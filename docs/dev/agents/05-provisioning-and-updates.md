@@ -278,6 +278,8 @@ files stay in place. Project conventions take precedence over Remote defaults.
 To add a workspace migration, create `backend/cmd/migrate/releases/<version>/`
 with a `meta.json` containing a unique `id` and a retry-safe `migrate.sh`.
 See [Versioned workspace migrations](../../04-operations/09-deployment-and-operations.md#versioned-workspace-migrations).
+A one-time change to server state instead uses `host.sh`; see
+[Host migrations](../../04-operations/09-deployment-and-operations.md#host-migrations).
 
 The [`runtimeassets.Adapter`](../../../backend/internal/integration/containers/runtimeassets/adapter.go)
 publishes the selected profile's `RuntimeAssets` and any provider-native

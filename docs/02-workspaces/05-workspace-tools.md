@@ -61,11 +61,11 @@ Important behavior:
 
 ## File manager
 
-See the [File Manager architecture](../../applications/file-manager/docs/architecture.md).
+See the [File Manager architecture](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/architecture.md).
 
 ## Terminal
 
-See the [Terminal architecture](../../applications/terminal/docs/architecture.md).
+See the [Terminal architecture](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/architecture.md).
 
 ## Git history
 
@@ -96,7 +96,7 @@ The checkout API supports the checkpoint message, but the current History drawer
 
 ## Scheduled tasks
 
-See the [Scheduled Tasks workspace integration](../../applications/scheduled-tasks/docs/architecture.md).
+See the [Scheduled Tasks workspace integration](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/architecture.md).
 
 ## Application web routes and workspace links
 
@@ -115,10 +115,10 @@ line and column. Without one, the file downloads.
 ## Code map
 
 - Upload handler: [`backend/internal/transport/http/upload_tus.go`](../../backend/internal/transport/http/upload_tus.go)
-- File Manager application: [`applications/file-manager/`](../../applications/file-manager/)
+- File Manager application: [`applications/file-manager/`](https://github.com/futrx-com/remote-applications/tree/main/applications/f/file-manager/)
 - Shared chat file retrieval: [`backend/internal/service/workspacefiles/service.go`](../../backend/internal/service/workspacefiles/service.go)
-- Terminal application: [`applications/terminal/`](../../applications/terminal/)
+- Terminal application: [`applications/terminal/`](https://github.com/futrx-com/remote-applications/tree/main/applications/t/terminal/)
 - Extension drawer host: [`frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx`](../../frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx)
 - Git history: [`backend/internal/service/githistory/service.go`](../../backend/internal/service/githistory/service.go)
 - Application web routes: [`backend/internal/transport/http/handlers/applications_web_handler.go`](../../backend/internal/transport/http/handlers/applications_web_handler.go)
-- Schedules UI: [`applications/scheduled-tasks/ui/`](../../applications/scheduled-tasks/ui/)
+- Schedules UI: [`applications/scheduled-tasks/ui/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/ui/)

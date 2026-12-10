@@ -9,14 +9,14 @@ Turn the user's requested behavior into a complete, minimal Remote application. 
 
 ## Establish the target
 
-1. Locate the `remote.futrx` repository root and inspect its instructions, Git status, and existing application/package context before editing.
+1. Locate the working checkout — a `remote-applications` fork for a marketplace application, otherwise the target directory — and inspect its instructions, Git status, and existing application/package context before editing. Remote core ships no applications.
 2. Determine the application ID, display name, supported scope, delivery form, and observable behavior from the request. Ask only when a missing choice would materially change the product; otherwise make a narrow, explicit assumption.
-3. Decide whether the user wants a built-in catalog entry under `applications/<id>/` or a standalone directory/ZIP for upload. Preserve the repository's policy when the location is already clear.
+3. Decide whether the user wants a marketplace application (a pull request to `futrx-com/remote-applications` under `applications/<first letter>/<id>/`) or a standalone directory/ZIP for upload. Preserve the repository's policy when the location is already clear.
 4. Read [references/capability-selection.md](references/capability-selection.md) before selecting folders or manifest fields.
 
 ## Read the live contract
 
-The repository documentation is authoritative and may have changed since this skill was written. Always read these files from the current checkout before implementing:
+Remote's documentation is authoritative and may have changed since this skill was written. Always read these files from a current `remote.futrx` checkout before implementing:
 
 - `applications/README.md`
 - `docs/dev/installable-applications/01-overview.md`
@@ -33,7 +33,7 @@ Then read only the capability-specific documents that apply:
 - uploaded package or ZIP: `16-uploaded-packages.md`
 - publishers or subscriptions: `18-application-events.md`
 
-Use `applications/hello-remote/` as the worked architectural example when the request involves multiple layers, a service, or events. Do not copy its unrelated showcase capabilities.
+Use `applications/h/hello-remote/` in `futrx-com/remote-applications` as the worked architectural example when the request involves multiple layers, a service, or events. Do not copy its unrelated showcase capabilities.
 
 ## Design the smallest honest application
 
@@ -66,10 +66,10 @@ Avoid speculative abstractions, placeholder screens, fake resources, and broad s
 
 Run focused checks first, then the repository suites affected by the package:
 
-- `jq empty applications/<id>/application.json`
+- `jq empty <app dir>/application.json`
 - `bash -n` for each shell script
 - application package tests and the catalog registry tests
-- `go test ./...` from the catalog module when Go source is present
+- `tools/marketplace check <id>` from the remote-applications checkout, with a `remote.futrx` checkout in `.core`; it validates with Remote's loader and runs the app's Go and Node tests inside Remote's catalog module
 - `go test ./...` from `backend/` for catalog, installer, host-builder, or core integration changes
 - `npm test` and `npm run build` from `frontend/` when UI behavior or its contract changed
 - `go vet ./...` in every changed Go module when the change is ready to hand off

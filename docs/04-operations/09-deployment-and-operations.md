@@ -307,7 +307,8 @@ Add a release folder to
 [`backend/cmd/migrate/releases`](../../backend/cmd/migrate/releases).
 Use the numeric release as the directory name, a `meta.json` with a stable,
 unique `id`, and a `migrate.sh` that runs under `sh -eu` inside the project
-container. Keep released scripts and IDs immutable. Scripts must tolerate a
+container. A folder may carry a [host script](#host-migrations) instead of, or
+as well as, `migrate.sh`. Keep released scripts and IDs immutable. Scripts must tolerate a
 retry after interruption. Successful executions have a host-owned receipt in
 `DATA_DIR/workspace-migrations/<project-id>/<id>.done`. A failed script stops
 that project's migration sequence and makes the upgrade command report failure.
@@ -317,6 +318,40 @@ release. Older projects have no recorded baseline and apply outstanding scripts
 through the target release. Untagged development checkouts skip versioned
 scripts by default. To exercise one on a QA checkout, pass
 `--target-version=X.Y.Z` to `infra/upgrade-workspaces.sh`.
+
+### Host migrations
+
+A release folder may also carry `host.sh`: a one-time script for the server
+itself rather than for each project. Step 04 of the installer builds
+`backend/cmd/migrate` and runs `migrate --host` after the new binary is built
+and before `remote.futrx.service` restarts onto it, so the new release finds the
+state it expects on its first start, and so does the workspace phase that
+follows. The QA `deploy-app.sh` and `deploy-local.sh` wrappers run the same step
+before swapping the binary.
+
+Each script runs as root under `sh -eu` with `DATA_DIR` set, once per server:
+receipts live in `DATA_DIR/host-migrations/<id>.done`. Scripts apply in release
+order through the selected release tag. A build that is not a numeric release,
+such as a QA candidate or an untagged checkout, applies every host script it
+contains, because its binary already has every change they prepare for. A failed script stops the update before the restart and leaves the
+previous service running; rerunning the update resumes at that script, so
+scripts must be retry-safe and must do nothing on a fresh installation.
+
+`host.sh` may ship only in a `MAJOR.MINOR.0` release folder. Every minor
+release reaches a server through the infrastructure updater, while patch-only
+deployments skip this step.
+
+**0.42.0** uses it to move installed applications out of the binary. Remote
+no longer builds in Browser, Code Server, File Manager, Hello Remote, Scheduled
+Tasks, or Terminal. For each of them that is installed anywhere on the server
+and is not already in the package store, the script verifies the signed
+marketplace index, downloads the release of the version the server last
+shipped, checks its digest, and stores it as a package. Installed copies keep
+their records, settings, and data, and see the same version and container build,
+so none is reinstalled. Administrators then update them from **Marketplace
+releases** like any other package. The update needs to reach
+`github.com/futrx-com/remote-applications` release downloads; without it the
+update stops before the restart and can be retried.
 
 ### Frontend build after a deploy
 
@@ -491,7 +526,7 @@ uninstall. Scheduled work uses the shared application agent runtime and its
 admission limits. Each Scheduled Tasks installation keeps at most 100
 definitions. Use `maxRuns` for bounded monitoring. The retired core scheduler’s
 deployment environment settings are no longer used. See the
-[application README](../../applications/scheduled-tasks/README.md).
+[application README](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/README.md).
 
 ## Health and recovery
 

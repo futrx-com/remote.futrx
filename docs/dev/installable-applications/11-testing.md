@@ -1,35 +1,47 @@
 # 11 — Testing
 
-## The catalog validates itself at build time
+## Validate an application with the marketplace check
 
-`NewRegistry()` loads and validates every application at server startup, and the tests
-call it directly. So the fastest check that a new or edited application is well formed
-is:
+Applications live in
+[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications).
+From a checkout of it, with a Remote checkout in `.core`:
 
 ```bash
-cd backend && go test ./internal/integration/containers/applications/
+git clone https://github.com/futrx-com/remote.futrx .core
+tools/marketplace check <id>
 ```
 
-This catches: a mismatched `id`, a missing `name`, an invalid capability layout or
+The check first loads the application through Remote's own `NewRegistry()`, the
+validator every release and upload passes. This catches: a mismatched `id`, a missing `name`, an invalid capability layout or
 `scopes`, a `service` application with no port or no install script, a `ui` or
 `backend` application declaring a port, a `ui` block naming a file that does not
 exist, an empty `ui/` directory, a `backend/` root that is not a `package main`
 program, or a host backend tree that carries `go.mod`, `go.sum`, `go.work`, or
 `go.work.sum` instead of using Remote's generated module.
 
-Backend source is also compiled by the repository's own build. The catalog is
-a Go module: `backend/` is the executable package and child host directories
-such as `backend/api/` and `backend/lifecycle/` are normal importable packages:
+It then copies the application into `.core/applications/<id>/` and runs
+`go vet` and `go test` for it in Remote's catalog module. There `backend/` is
+the executable package and child host directories such as `backend/api/` and
+`backend/lifecycle/` are normal importable packages, so a backend or one of its
+imported host siblings that does not compile fails there, not on someone's
+server. The runtime build reproduces that layout in a generated module,
+compiles `.`, and omits `backend/container/` entirely. Finally the check runs
+any `*.test.mjs` files with `node --test`.
+
+The application's own Go checks belong in its `tests/` package and use
+[`backend/pkg/applicationtest`](../../../backend/pkg/applicationtest/catalog.go):
+`Registry` for the loaded entry and its install script, `BackendRoutes` to
+build and start the host backend and compare its advertised routes, and
+`BuildContainer` for each `backend/container/` command. See
+[the catalog checks](../../../applications/README.md#catalog-checks).
+
+The marketplace runs the same check on every pull request and before every
+release, so a malformed application never reaches a browser as a 404. The
+loader itself is tested in Remote:
 
 ```bash
-go build ./... && go vet ./...
+cd backend && go test ./internal/integration/containers/applications/
 ```
-
-A backend or one of its imported host siblings that does not compile fails
-there, not on someone's server. The runtime build reproduces that layout in a
-generated module, compiles `.`, and omits `backend/container/` entirely.
-
-A malformed application fails the build — it never reaches a browser as a 404.
 
 ## Backend tests
 
@@ -55,7 +67,7 @@ go build ./... && go vet ./...
 | `service/applications/backend_test.go` | who may call a backend, when, and what lifecycle does to its process |
 | `service/applications/agent_runtime_test.go` | owner/project authority, idempotent requests, durable results, transcript pagination, scoped grants, trusted context, and background recovery |
 | `service/applications/agent_tools_test.go` | expired grant removal before dispatch |
-| `service/applications/agent_runtime_process_test.go` | independent app and Scheduled Tasks backends exercising the shared runtime through generated child processes and child-restart recovery |
+| `service/applications/agent_runtime_process_test.go` | an independent app and a background reminder fixture exercising the shared runtime through generated child processes and child-restart recovery |
 | `service/applications/instance_locks_test.go` | nonblocking callback admission during lifecycle transitions |
 | `applications/host_test.go` | compiling, launching, one process per instance, restart, timeout, panic isolation, data retention |
 | `applications/events_test.go` | publication authorization, host-stamped identity, payload limits, runtime binding, and delivery |
@@ -130,8 +142,8 @@ to generate `coverage/lcov.info`. For checks in a running app, see [manual verif
 
 ## Manual verification
 
-Use [Hello Remote](../../../applications/hello-remote/README.md), the reference
-application included in the catalog. It needs a working LXD host and a Go
+Use [Hello Remote](https://github.com/futrx-com/remote-applications/blob/main/applications/h/hello-remote/README.md), the reference
+application published in the marketplace. It needs a working LXD host and a Go
 toolchain on the server.
 
 To test local frontend or backend changes in a browser on the QA server,
@@ -147,8 +159,10 @@ The command deploys your working tree to an existing QA installation. You
 can run it before committing or pushing. Open the QA URL after it finishes
 and follow the steps below.
 
-1. Install **Hello Remote** from **Settings → Applications** for a global
-   check or **Project → Applications** for a project-scoped check.
+1. If Hello Remote is not in the catalog yet, add it from **Settings →
+   Applications → Marketplace releases**, or upload your working copy as a
+   ZIP. Then install it from **Settings → Applications** for a global check or
+   **Project → Applications** for a project-scoped check.
 2. Click a Hello Remote icon in the sidebar or chat to open the capability
    explorer. Check the slot context and installation visibility. Use the
    explorer controls to load a view, resolve an asset URL, and call the host
@@ -158,10 +172,13 @@ and follow the steps below.
    installation you selected. This exercises the path from the browser
    through the host backend to the container.
 
-Remember: **editing anything under `ui/` or `backend/` requires a backend
-rebuild**, because both are embedded in the binary. `npm run dev` will not pick
-them up. A `backend/` edit is then recompiled by the server on the next install
-or start, because the build fingerprint changed.
+Remember: **an application's `ui/` and `backend/` come from its package, not
+from the Remote build.** `npm run dev` and `qa:deploy-local` will not pick up
+an edit to them. Upload the changed directory as a ZIP with the same id to
+replace the package; that refreshes the UI and backend source, and the next
+call, event, or eligible background recovery recompiles the backend because
+its build fingerprint changed. See
+[16 — Uploaded packages](16-uploaded-packages.md#replacing-and-removing).
 
 ### What is worth checking by hand
 
@@ -229,7 +246,7 @@ cd frontend && npm run build && npm test
 ```
 
 Then, if you touched the extension surface or the backend contract, install
-[`hello-remote`](../../../applications/hello-remote/README.md) at both scopes and confirm its
+[`hello-remote`](https://github.com/futrx-com/remote-applications/blob/main/applications/h/hello-remote/README.md) at both scopes and confirm its
 panel still greets you, reaches the supervised service, inspects the container,
 and keeps its counter across a server restart. In a project install, also
 confirm that the `hello-remote-inspector` skill is present.

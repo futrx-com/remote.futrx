@@ -106,11 +106,11 @@ separately from `/root/.codex`. Its key remains in the project secret store.
 | Feature | How to use it | Limits or lifecycle |
 | --- | --- | --- |
 | Application actions | Install a project application to add its chat actions | Available only while the application runs in that project |
-| Installable apps | Use the Applications page in Remote | App web routes check project membership and installation status |
+| Installable apps | Use the Applications page in Remote; an administrator adds applications to the server from **Settings → Applications → Marketplace releases** or as an uploaded ZIP | App web routes check project membership and installation status |
 | Application agent workflows | An enabled app can start work in an existing chat, read its results, and offer its own commands to the agent | Requires the app's declared capabilities, a running installation, and the owner's current access; uses the chat's existing agent settings |
-| [Terminal](../../applications/terminal/docs/usage.md) | See the application guide | Application-owned shell lifecycle |
+| [Terminal](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/usage.md) | See the application guide | Application-owned shell lifecycle |
 | Open History | Choose **History** | Git repositories only |
-| [Browser](../../applications/browser/USER-GUIDE.md) | Open the installed Browser app | Shared project Chromium |
+| [Browser](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md) | Open the installed Browser app | Shared project Chromium |
 | Inline media link | Open a supported workspace link from chat | Images, audio, video, PDF allowlist and full-screen viewer |
 | IDE file link | Open a validated workspace path from chat or Files | Path-contained redirect with optional exact `:line[:column]` |
 
@@ -121,7 +121,7 @@ new/deleted/binary badges; unparseable patches fall back to raw text.
 
 ## Scheduled tasks
 
-See the [Scheduled Tasks feature reference](../../applications/scheduled-tasks/docs/usage.md).
+See the [Scheduled Tasks feature reference](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/usage.md).
 
 ## App previews
 
@@ -133,7 +133,7 @@ See the [Scheduled Tasks feature reference](../../applications/scheduled-tasks/d
 
 ## Browser application
 
-See the [Browser feature reference](../../applications/browser/USER-GUIDE.md#feature-reference).
+See the [Browser feature reference](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md#feature-reference).
 
 ## Git history
 
