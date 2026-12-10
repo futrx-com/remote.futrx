@@ -63,7 +63,7 @@ re-provisioning an installed copy to the current release failed, the same
 action retries it without downloading again.
 
 The **Installed** list shows the version on the server and any available update.
-Open **Manage** on an app to see its installations or remove the package.
+Expand an app to see its project names, installed versions and statuses. The trash icon opens a confirmation before removing the package.
 
 To try an application before it is released, put it in `applications/<id>/` of
 a local Remote checkout, where it is compiled into that build, and run it

@@ -376,6 +376,7 @@ func TestPackagesReportWhereTheyAreInstalled(t *testing.T) {
 			"p1": {instance("uploaded-app", "p1", StatusStopped)},
 		},
 	}
+	store.byProject["p1"][0].ApplicationVersion = "1.2.0"
 	catalog := &recordingCatalog{stored: []PackageView{{Package: Package{ID: "uploaded-app"}}, {Package: Package{ID: "unused"}}}}
 	service := packageService(store, catalog, nil)
 
@@ -392,6 +393,9 @@ func TestPackagesReportWhereTheyAreInstalled(t *testing.T) {
 	scopes := map[Scope]string{}
 	for _, install := range list[0].Installs {
 		scopes[install.Scope] = install.ProjectID
+		if install.Scope == ScopeProject && install.ApplicationVersion != "1.2.0" {
+			t.Fatalf("project installation version = %q, want 1.2.0", install.ApplicationVersion)
+		}
 	}
 	if _, ok := scopes[ScopeGlobal]; !ok {
 		t.Fatalf("the global copy is missing: %+v", list[0].Installs)

@@ -9,13 +9,20 @@ import { ExtensionSlot } from "./ExtensionSlot.tsx";
 import { InstallControl } from "./ApplicationCatalog.tsx";
 import { InstalledRow } from "./InstalledApplications.tsx";
 import { ReleaseButton } from "./MarketplaceApplications.tsx";
-import { RemovePackageButton } from "./ApplicationPackages.tsx";
+import { ChevronDown, ChevronRight } from "@/core/ui/icons.tsx";
+import { IconButton } from "@/core/ui/IconButton.tsx";
+import {
+  InstallLocations,
+  RemovePackageButton,
+} from "./ApplicationPackages.tsx";
 import { AppIcon } from "./AppIcon.tsx";
 
 export function ApplicationsSection({
   controller,
+  projectNames,
 }: {
   controller: ApplicationsController;
+  projectNames?: ReadonlyMap<string, string>;
 }) {
   const [view, setView] = useState<"installed" | "marketplace">("installed");
   const { applicationDirectory } = useApplicationPresentation();
@@ -89,6 +96,7 @@ export function ApplicationsSection({
             app={app}
             controller={controller}
             actions={actions}
+            projectNames={projectNames}
             installedView={installed}
           />
         ))}
@@ -122,15 +130,16 @@ function ApplicationCard({
   controller,
   actions,
   installedView,
+  projectNames,
 }: {
   app: ApplicationDirectoryCard;
   controller: ApplicationsController;
   actions: ReturnType<typeof useMarketplaceActions>;
   installedView: boolean;
+  projectNames?: ReadonlyMap<string, string>;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const { describeInstalls, packageScopes, packageSummary } =
-    useApplicationPresentation();
+
   const { application, pkg, release, instances } = app;
   const { scope } = controller;
   const run = controller.installRuns.find(
@@ -176,15 +185,19 @@ function ApplicationCard({
             <ReleaseButton release={release} actions={actions} />
           )}
           {installedView ? (
-            <button
-              type="button"
+            <IconButton
+              size="lg"
               aria-expanded={expanded}
-              aria-label={`Manage ${app.name}`}
+              label={`${expanded ? "Hide" : "Show"} details for ${app.name}`}
+              title={expanded ? "Hide details" : "Show details"}
               onClick={() => setExpanded(!expanded)}
-              class="rounded-control px-2 py-1.5 text-xs text-ink-300 hover:bg-white/10"
             >
-              {expanded ? "Close" : "Manage"}
-            </button>
+              {expanded ? (
+                <ChevronDown class="w-4 h-4" />
+              ) : (
+                <ChevronRight class="w-4 h-4" />
+              )}
+            </IconButton>
           ) : scope === "project" && !installedHere ? (
             installControl
           ) : app.installed && !release?.update && !release?.available ? (
@@ -206,10 +219,16 @@ function ApplicationCard({
             </p>
           )}
           {scope === "global" && pkg && (
-            <div class="space-y-1 text-xs text-ink-300">
-              <p>{packageScopes(pkg, scope)}</p>
-              {pkg.installs?.length ? <p>{describeInstalls(pkg)}</p> : null}
-              <p class="text-ink-400">{packageSummary(pkg)}</p>
+            <div class="space-y-1.5">
+              <h4 class="text-xs font-medium text-ink-300">Installations</h4>
+              {pkg.installs?.length ? (
+                <InstallLocations
+                  installs={pkg.installs}
+                  projectNames={projectNames}
+                />
+              ) : (
+                <p class="text-xs text-ink-400">No installations yet.</p>
+              )}
             </div>
           )}
           {installControl}
@@ -222,7 +241,11 @@ function ApplicationCard({
             />
           ))}
           {scope === "global" && controller.managesPackages && pkg && (
-            <RemovePackageButton pkg={pkg} controller={controller} />
+            <RemovePackageButton
+              pkg={pkg}
+              controller={controller}
+              projectNames={projectNames}
+            />
           )}
         </div>
       )}

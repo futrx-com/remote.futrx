@@ -67,11 +67,12 @@ type PackageView struct {
 // PackageInstall is one installed copy of a package, named well enough for a
 // caller to recognise it before agreeing to remove it.
 type PackageInstall struct {
-	InstanceID string         `json:"instanceId"`
-	Name       string         `json:"name"`
-	Scope      Scope          `json:"scope"`
-	ProjectID  string         `json:"projectId,omitempty"`
-	Status     InstanceStatus `json:"status"`
+	ApplicationVersion string         `json:"applicationVersion,omitempty"`
+	InstanceID         string         `json:"instanceId"`
+	Name               string         `json:"name"`
+	Scope              Scope          `json:"scope"`
+	ProjectID          string         `json:"projectId,omitempty"`
+	Status             InstanceStatus `json:"status"`
 }
 
 // Packages lists the uploaded application packages this server stores.
@@ -119,11 +120,12 @@ func (s *Service) installsByApplication(ctx context.Context) (map[string][]Packa
 	byApplication := map[string][]PackageInstall{}
 	for _, inst := range instances {
 		byApplication[inst.ApplicationID] = append(byApplication[inst.ApplicationID], PackageInstall{
-			InstanceID: inst.ID,
-			Name:       inst.Name,
-			Scope:      inst.Scope,
-			ProjectID:  inst.ProjectID,
-			Status:     inst.Status,
+			ApplicationVersion: inst.ApplicationVersion,
+			InstanceID:         inst.ID,
+			Name:               inst.Name,
+			Scope:              inst.Scope,
+			ProjectID:          inst.ProjectID,
+			Status:             inst.Status,
 		})
 	}
 	return byApplication, nil

@@ -1,3 +1,5 @@
+import { IconButton } from "@/core/ui/IconButton.tsx";
+import { Folder, Server, Trash } from "@/core/ui/icons.tsx";
 import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
 import type {
   AppPackage,
@@ -10,9 +12,11 @@ import type { ApplicationsController } from "@/modules/applications/hooks/useApp
 export function RemovePackageButton({
   pkg,
   controller,
+  projectNames,
 }: {
   pkg: AppPackage;
   controller: ApplicationsController;
+  projectNames?: ReadonlyMap<string, string>;
 }) {
   const { packageRemovalSummary, packageRemovalConfirmLabel } =
     useApplicationPresentation();
@@ -30,7 +34,13 @@ export function RemovePackageButton({
     await confirm({
       title: `Remove ${pkg.name || pkg.id}?`,
       description: packageRemovalSummary(installs),
-      message: <RemovalConsequences installs={installs} scope={scope} />,
+      message: (
+        <RemovalConsequences
+          installs={installs}
+          scope={scope}
+          projectNames={projectNames}
+        />
+      ),
       confirmLabel: packageRemovalConfirmLabel(installs),
       pendingLabel: "Removing…",
       tone: "danger",
@@ -39,13 +49,15 @@ export function RemovePackageButton({
   };
 
   return (
-    <button
-      type="button"
-      class="text-xs text-accent-red"
+    <IconButton
+      size="lg"
+      tone="danger"
+      label={`Remove ${pkg.name || pkg.id} from server`}
+      title="Remove from server"
       onClick={() => void remove()}
     >
-      Remove from server
-    </button>
+      <Trash class="h-4 w-4" />
+    </IconButton>
   );
 }
 
@@ -58,12 +70,13 @@ export function RemovePackageButton({
 function RemovalConsequences({
   installs,
   scope,
+  projectNames,
 }: {
   installs: AppPackageInstall[];
   scope: AppScope;
+  projectNames?: ReadonlyMap<string, string>;
 }) {
-  const { packageRemovalReach, describeRemovedInstall } =
-    useApplicationPresentation();
+  const { packageRemovalReach } = useApplicationPresentation();
 
   return (
     <>
@@ -73,13 +86,7 @@ function RemovalConsequences({
       {installs.length > 0 && (
         <>
           <span class="mt-2 block">Uninstalling first removes:</span>
-          <ul class="mt-1 space-y-0.5">
-            {installs.map((install) => (
-              <li key={install.instanceId} class="font-mono text-[11.5px]">
-                · {install.name} {describeRemovedInstall(install)}
-              </li>
-            ))}
-          </ul>
+          <InstallLocations installs={installs} projectNames={projectNames} />
           <span class="mt-2 block">
             Anything those copies provisioned in a container — a database and
             its data included — goes with them.
@@ -87,5 +94,54 @@ function RemovalConsequences({
         </>
       )}
     </>
+  );
+}
+
+export function InstallLocations({
+  installs,
+  projectNames,
+}: {
+  installs: AppPackageInstall[];
+  projectNames?: ReadonlyMap<string, string>;
+}) {
+  return (
+    <ul class="space-y-1">
+      {installs.map((copy) => {
+        const global = copy.scope === "global";
+        const Icon = global ? Server : Folder;
+        const name = global
+          ? "Server-wide"
+          : projectNames?.get(copy.projectId ?? "") ||
+            (copy.name
+              ? `Unavailable project (${copy.name})`
+              : "Unavailable project");
+        return (
+          <li
+            key={copy.instanceId}
+            class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-white/[0.035] px-2.5 py-2 text-xs"
+          >
+            <Icon class="h-3.5 w-3.5 shrink-0 text-ink-400" />
+            <span
+              class="min-w-0 flex-1 break-words text-ink-100"
+              title={global ? undefined : copy.projectId}
+            >
+              {name}
+            </span>
+            <span class="font-mono text-ink-300">
+              {copy.applicationVersion
+                ? "Version " + copy.applicationVersion
+                : "Version unknown"}
+            </span>
+            <span class="inline-flex items-center gap-1.5 capitalize text-ink-300">
+              <span
+                aria-hidden="true"
+                class={`h-1.5 w-1.5 rounded-full ${{ running: "bg-accent-green", stopped: "bg-ink-400", error: "bg-accent-red", installing: "bg-accent-blue" }[copy.status]}`}
+              />
+              {copy.status}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

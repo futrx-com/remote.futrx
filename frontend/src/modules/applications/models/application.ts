@@ -258,6 +258,7 @@ export interface AppUpgradeOutcome {
 
 /** One installed copy of an uploaded package. */
 export interface AppPackageInstall {
+  applicationVersion?: string;
   instanceId: string;
   name: string;
   scope: AppScope;
