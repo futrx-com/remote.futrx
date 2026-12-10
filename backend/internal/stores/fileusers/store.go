@@ -9,11 +9,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"sync"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
@@ -24,20 +26,16 @@ type usersFile struct {
 }
 
 type Store struct {
-	dir  string
 	path string
 
 	mu sync.Mutex
 }
 
 func New(dataDir string) (*Store, error) {
-	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+	if err := os.MkdirAll(dataDir, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
 	}
-	return &Store{
-		dir:  dataDir,
-		path: filepath.Join(dataDir, "users.json"),
-	}, nil
+	return &Store{path: filepath.Join(dataDir, "users.json")}, nil
 }
 
 func (s *Store) loadLocked() (map[string]user.User, error) {
@@ -77,26 +75,11 @@ func (s *Store) saveLocked(m map[string]user.User) error {
 		return out.Users[i].Email < out.Users[j].Email
 	})
 
-	tmp, err := os.CreateTemp(s.dir, ".users-*.json.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return err
-	}
-	enc := json.NewEncoder(tmp)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(out); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, s.path)
+	return corestorage.ReplaceFileWith(s.path, corestorage.FileMode, func(w io.Writer) error {
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		return enc.Encode(out)
+	})
 }
 
 func (s *Store) List(_ context.Context) ([]user.User, error) {

@@ -8,9 +8,9 @@ import (
 	"testing/fstest"
 	"time"
 
+	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
 	hostapps "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
 	catalogapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/lifecycle"
 	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
@@ -116,7 +116,7 @@ func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	}
 	f := newRuntimeFixture(t)
 	f.store.instances = map[string]svc.Instance{"scheduler": {ID: "scheduler", ApplicationID: id, Scope: svc.ScopeProject, ProjectID: "project", Status: svc.StatusRunning}}
-	events := lifecycle.NewEventBus(ctx)
+	events := coreevents.NewApplicationBus(ctx)
 	defer events.Close()
 	host := hostapps.New(t.TempDir(), registry, hostapps.Options{Events: events})
 	defer host.Shutdown()

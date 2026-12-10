@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 )
 
@@ -57,43 +58,19 @@ func (s *Store) Put(ctx context.Context, id string, record svc.AgentTurnRecord) 
 		return err
 	}
 	dir := s.directory(id)
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, corestorage.DirMode); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, "turn-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(f.Name(), s.filename(id, record.Request.RequestID)); err != nil {
+	if err := corestorage.ReplaceFile(s.filename(id, record.Request.RequestID), data, corestorage.FileMode); err != nil {
 		return err
 	}
 	// Persist newly created directory entries as well as the receipt rename.
 	for _, directory := range []string{dir, s.root, filepath.Dir(s.root)} {
-		if err := syncDirectory(directory); err != nil {
+		if err := corestorage.SyncDir(directory); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-func syncDirectory(path string) error {
-	directory, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer directory.Close()
-	return directory.Sync()
 }
 
 func (s *Store) Delete(ctx context.Context, id, request string) error {
@@ -109,7 +86,7 @@ func (s *Store) Delete(ctx context.Context, id, request string) error {
 	if err != nil {
 		return err
 	}
-	return syncDirectory(s.directory(id))
+	return corestorage.SyncDir(s.directory(id))
 }
 func (s *Store) Remove(ctx context.Context, id string) error {
 	s.mu.Lock()
@@ -123,5 +100,5 @@ func (s *Store) Remove(ctx context.Context, id string) error {
 	if _, err := os.Stat(s.root); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	return syncDirectory(s.root)
+	return corestorage.SyncDir(s.root)
 }

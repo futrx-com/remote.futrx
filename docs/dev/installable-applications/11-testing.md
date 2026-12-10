@@ -50,7 +50,7 @@ cd backend
 go test ./internal/integration/containers/applications/   # catalog + installer
 go test ./internal/service/applications/                  # scoping + policy
 go test ./internal/integration/applications/                # compiling and running backends
-go test -race ./internal/lifecycle/                         # typed publishers + dynamic event bus/bridge
+go test -race ./internal/core/events/                         # typed publishers + dynamic event bus/bridge
 go test ./pkg/applications/...                               # the backend SDK
 go test -race ./internal/service/applications ./pkg/applications/rpc # agent/runtime concurrency
 go test ./internal/transport/http/handlers -run TestAgentApplications # agent tool transport
@@ -76,7 +76,7 @@ go build ./... && go vet ./...
 | `pkg/applications/mux_test.go` | route matching, method fallbacks, request helpers |
 | `pkg/applications/rpc/events_test.go` | core-owned emitter binding and subscriber delivery across the backend RPC boundary |
 | `pkg/applications/rpc/agent_turns_test.go` | start/read/forget calls, typed error identity, and panic recovery across RPC |
-| `lifecycle/event_bus_test.go`, `application_event_bridge_test.go` | defensive payload copies and canonical version-1 core event envelopes |
+| `core/events/application_bus_test.go`, `application_bridge_test.go` | defensive payload copies and canonical version-1 core event envelopes |
 | `handlers/applications_backend_handler_test.go` | which headers cross the boundary in each direction |
 | `handlers/agent_applications_handler_test.go` | bearer-only access, forwarded method/path/query/body, and transport error status |
 

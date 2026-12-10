@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -17,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
@@ -36,10 +38,10 @@ type Store struct {
 
 func New(dataDir string) (*Store, error) {
 	dir := filepath.Join(dataDir, "projectaccess")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create projectaccess dir: %w", err)
 	}
-	_ = os.Chmod(dir, 0o700)
+	_ = os.Chmod(dir, corestorage.DirMode)
 	return &Store{root: dir, locks: map[serviceproject.ID]*sync.Mutex{}}, nil
 }
 
@@ -104,26 +106,11 @@ func (s *Store) saveLocked(id serviceproject.ID, members map[string]struct{}) er
 	}
 	sort.Strings(out.Members)
 
-	tmp, err := os.CreateTemp(s.root, "."+string(id)+"-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return err
-	}
-	enc := json.NewEncoder(tmp)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(out); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, s.path(id))
+	return corestorage.ReplaceFileWith(s.path(id), corestorage.FileMode, func(w io.Writer) error {
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		return enc.Encode(out)
+	})
 }
 
 func (s *Store) List(_ context.Context, projectID serviceproject.ID) ([]string, error) {

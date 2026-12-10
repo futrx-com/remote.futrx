@@ -175,7 +175,7 @@ func (s *Store) VAPIDKeys(generate func() (private string, public string, err er
 		return "", "", fmt.Errorf("marshal vapid keys: %w", err)
 	}
 	if err := corestorage.ReplaceFile(path, encoded, corestorage.FileMode); err != nil {
-		return "", "", fmt.Errorf("write vapid keys: %w", err)
+		return "", "", fmt.Errorf("save vapid keys: %w", err)
 	}
 	return private, public, nil
 }
@@ -226,7 +226,7 @@ func (s *Store) write(email string, record userRecord) error {
 		return fmt.Errorf("create push subscriptions dir: %w", err)
 	}
 	if err := corestorage.ReplaceFile(path, data, corestorage.FileMode); err != nil {
-		return fmt.Errorf("write push subscriptions: %w", err)
+		return fmt.Errorf("save push subscriptions: %w", err)
 	}
 	return nil
 }

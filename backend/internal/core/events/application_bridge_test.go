@@ -1,4 +1,4 @@
-package lifecycle
+package events
 
 import (
 	"context"
@@ -151,7 +151,7 @@ func TestApplicationEventBridgeIgnoresUnknownLifecycleStates(t *testing.T) {
 }
 
 func TestApplicationEventBridgeConnectsTypedPublisherToDynamicBus(t *testing.T) {
-	bus := NewEventBus(context.Background())
+	bus := NewApplicationBus(context.Background())
 	t.Cleanup(bus.Close)
 	bridge := NewApplicationEventBridge(bus)
 	publisher := NewApplicationPublisher()

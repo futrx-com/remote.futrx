@@ -405,7 +405,7 @@ func TestSaveFailsInAReadOnlyFolderWithoutLosingDevices(t *testing.T) {
 		readOnly(t, filepath.Join(dir, push.SubscriptionsDir))
 
 		err = store.Save(ctx, "ops@example.com", storedSubscription("https://push.example.com/b", 20))
-		if err == nil || !strings.Contains(err.Error(), "write push subscriptions") {
+		if err == nil || !strings.Contains(err.Error(), "save push subscriptions") {
 			t.Fatalf("Save() error = %v, want a write error", err)
 		}
 		if got, _ := store.List(ctx, "ops@example.com"); len(got) != 1 || got[0].Endpoint != "https://push.example.com/a" {
@@ -494,7 +494,7 @@ func TestVAPIDKeysRefuseAKeyTheyCannotPersist(t *testing.T) {
 	private, public, err := store.VAPIDKeys(func() (string, string, error) {
 		return "private-key", "public-key", nil
 	})
-	if err == nil || !strings.Contains(err.Error(), "write vapid keys") || private != "" || public != "" {
+	if err == nil || !strings.Contains(err.Error(), "save vapid keys") || private != "" || public != "" {
 		t.Fatalf("VAPIDKeys() = %q, %q, %v; want a write error and no key", private, public, err)
 	}
 }

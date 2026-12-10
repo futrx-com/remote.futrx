@@ -344,3 +344,34 @@ func TestConfigureRejectsUnrecognizedModesFirst(t *testing.T) {
 		t.Errorf("err = %v, want ErrUnrecognizedAuthentication", err)
 	}
 }
+
+func TestConfigureValidatesTheHost(t *testing.T) {
+	for host, valid := range map[string]bool{
+		"smtp.example.com":               true,
+		"  smtp.example.com  ":           true,
+		"192.0.2.10":                     true,
+		"2001:db8::1":                    true,
+		"[2001:db8::1]":                  true,
+		"":                               false,
+		"https://smtp.example.com":       false,
+		"smtp.example.com:587":           false,
+		"smtp example.com":               false,
+		"user@smtp.example.com":          false,
+		"smtp.example.com/path":          false,
+		"[192.0.2.10]":                   false,
+		"-bad.example.com":               false,
+		"smtp..example.com":              false,
+		strings.Repeat("a", 64) + ".com": false,
+	} {
+		svc := service.New(&fakeStore{}, &fakeSender{})
+		_, err := svc.Configure(context.Background(), admin, authenticatedRequest(func(r *service.ConfigureRequest) {
+			r.Host = host
+		}))
+		switch {
+		case valid && err != nil:
+			t.Errorf("host %q: err = %v, want it accepted", host, err)
+		case !valid && !errors.Is(err, email.ErrInvalidConfiguration):
+			t.Errorf("host %q: err = %v, want ErrInvalidConfiguration", host, err)
+		}
+	}
+}
