@@ -657,19 +657,11 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/integration/hostinfo/collector.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/integration/lxc/client.go"
   },
   {
     "rule": "legacy-freeze",
     "path": "internal/integration/marketplace/catalog.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/versiontelemetry/client.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1285,14 +1277,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/serverinfo/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/serverinfo/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/services.go"
   },
   {
@@ -1354,18 +1338,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/service/user_removal_cleanup.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/versiontelemetry/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/versiontelemetry/ports.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/versiontelemetry/service.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1466,10 +1438,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/stores/fileusers/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/fileversiontelemetry/store.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1698,10 +1666,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/security_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/server_info_handler.go"
   },
   {
     "rule": "legacy-freeze",

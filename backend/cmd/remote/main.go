@@ -25,22 +25,17 @@ import (
 	applicationbackends "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
 	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/hostinfo"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	integrationversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/integration/versiontelemetry"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceserverinfo "github.com/futrx-com/remote.futrx.com/internal/service/serverinfo"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
-	serviceversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/service/versiontelemetry"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileversiontelemetry"
 	"github.com/futrx-com/remote.futrx.com/internal/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
@@ -209,7 +204,10 @@ func main() {
 		ApplicationEvents:    applicationEvents,
 		CurrentVersion:       version.Version,
 		InstallDir:           cfg.InstallDir,
+		DataDir:              cfg.DataDir,
+		WorkspaceRoot:        fileproject.WorkspaceRoot,
 		SelfUpdate:           storeSet.SelfUpdate,
+		VersionTelemetry:     storeSet.VersionTelemetry,
 		UpdateLifecycle:      updateLifecycle,
 	})
 	if err != nil {
@@ -222,14 +220,10 @@ func main() {
 	}
 	// Terminal self-update events are reconciled from disk so a backend
 	// replacement can deliver the completion started by its predecessor.
-	if err := serviceSet.SelfUpdate.StartLifecycleReconciler(ctx); err != nil {
+	if err := serviceSet.Server.StartLifecycleReconciler(ctx); err != nil {
 		log.Printf("self-update: lifecycle reconcile warning: %v", err)
 	}
-	serviceversiontelemetry.New(
-		version.Version,
-		fileversiontelemetry.New(cfg.DataDir),
-		integrationversiontelemetry.New(),
-	).Start(ctx)
+	serviceSet.Server.StartTelemetry(ctx)
 	log.Printf(
 		"auth: local admin enabled; Google OAuth configured=%t; BASE_URL=%s",
 		serviceSet.Auth.GoogleOAuthEnabled(),
@@ -258,14 +252,7 @@ func main() {
 		Static:         static,
 		DataDir:        cfg.DataDir,
 		PublicHostname: publicHostname,
-		ServerInfo: serviceserverinfo.New(
-			hostinfo.New(),
-			version.Version,
-			cfg.DataDir,
-			fileproject.WorkspaceRoot,
-		),
-		SelfUpdate: serviceSet.SelfUpdate,
-		Files:      serviceworkspacefiles.New(hostfs.NewWorkspaceFileStore()),
+		Files:          serviceworkspacefiles.New(hostfs.NewWorkspaceFileStore()),
 	})
 	if err != nil {
 		log.Fatalf("init http handler: %v", err)
