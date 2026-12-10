@@ -16,9 +16,13 @@ func TestOfflineUpgradeCleansOnlyVerifiedLegacyEventsOnce(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	const event = "{\"seq\":6,\"type\":\"user\",\"text\":\"old\",\"extra\":true}\n"
-	ids := []string{"aaaa", "bbbb", "cccc", "dddd", "eeee", "ffff", "abcd"}
+	ids := []string{"aaaa", "bbbb", "cccc", "dddd", "eeee", "ffff", "abcd", "abce"}
 	for _, id := range ids {
-		legacyChat(t, root, id, fmt.Sprintf(`{"id":%q}`, id), event)
+		history := event
+		if id == "abce" {
+			history = ""
+		}
+		legacyChat(t, root, id, fmt.Sprintf(`{"id":%q}`, id), history)
 	}
 	if r, err := Run(ctx, root, Options{}); err != nil || r.LegacyEvents != nil {
 		t.Fatalf("initial import: %+v %v", r, err)
@@ -43,7 +47,7 @@ func TestOfflineUpgradeCleansOnlyVerifiedLegacyEventsOnce(t *testing.T) {
 	if _, err := store.DB().Exec(`ALTER TABLE conversation_migration DROP COLUMN legacy_events_checked;
 		ALTER TABLE conversation_migration DROP COLUMN search_space_reclaimed;
 		CREATE TABLE dropped(v); INSERT INTO dropped VALUES(zeroblob(1048576)); DROP TABLE dropped;
-		UPDATE events SET raw_json='{"type":"user","text":"changed in SQLite"}' WHERE branch_id=(SELECT branch_id FROM conversation_imports WHERE chat_id='dddd')`); err != nil {
+		DELETE FROM events WHERE branch_id=(SELECT branch_id FROM conversation_imports WHERE chat_id='dddd')`); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {
@@ -70,20 +74,22 @@ func TestOfflineUpgradeCleansOnlyVerifiedLegacyEventsOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := result.LegacyEvents
-	if c == nil || c.RemovedFiles != 1 || c.RemovedBytes != int64(len(event)) || c.RetainedFiles != 5 {
+	if c == nil || c.RemovedFiles != 2 || c.RemovedBytes != int64(len(event)) || c.RetainedFiles != 5 {
 		t.Fatalf("cleanup result: %+v", c)
 	}
 	if result.SchemaUpgrade == nil || result.SchemaUpgrade.SpaceReclaim == nil || result.SchemaUpgrade.SpaceReclaim.Status != "complete" {
 		t.Fatalf("compaction: %+v", result.SchemaUpgrade)
 	}
-	if _, err := os.Stat(path("aaaa", "events.jsonl")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("verified archive: %v", err)
+	for _, id := range []string{"aaaa", "abce"} {
+		if _, err := os.Stat(path(id, "events.jsonl")); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("verified archive for %s: %v", id, err)
+		}
 	}
 	for _, id := range ids {
 		if _, err := os.Stat(path(id, "meta.json")); err != nil {
 			t.Fatal(err)
 		}
-		if id != "aaaa" && id != "abcd" {
+		if id != "aaaa" && id != "abcd" && id != "abce" {
 			if _, err := os.Lstat(path(id, "events.jsonl")); err != nil {
 				t.Fatal(err)
 			}

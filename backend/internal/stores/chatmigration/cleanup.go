@@ -1,11 +1,8 @@
 package chatmigration
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding"
 	"errors"
 	"io/fs"
 	"log"
@@ -13,7 +10,6 @@ import (
 	"path/filepath"
 
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 type CleanupResult struct {
@@ -23,7 +19,7 @@ type CleanupResult struct {
 }
 
 // The importer has already verified both stores and committed the receipt.
-// Recheck the frozen source identity and the current SQLite history before unlinking.
+// Match the frozen source to that receipt before unlinking it.
 func cleanImportedEvents(ctx context.Context, root string, db *sql.DB) (*CleanupResult, error) {
 	var imported, hasFlag bool
 	err := db.QueryRowContext(ctx, `SELECT
@@ -77,7 +73,7 @@ func cleanEventsDirectory(ctx context.Context, path string, db *sql.DB, result *
 	if err != nil {
 		return err
 	}
-	log.Print("Verifying legacy events against imported SQLite history before removing duplicate files")
+	log.Print("Checking legacy event files against completed import receipts")
 	var fileErrors error
 	for _, entry := range entries {
 		if err := ctx.Err(); err != nil {
@@ -117,13 +113,16 @@ func cleanChatEvents(ctx context.Context, db *sql.DB, id string, dir *os.Root, r
 		return nil
 	}
 
-	var branch, fingerprint string
-	var count, last int64
-	var hashState []byte
-	err = db.QueryRowContext(ctx, `SELECT i.branch_id,i.fingerprint,i.event_count,i.last_seq,i.hash_state
+	// Imported payloads are immutable in Remote. A rewind creates a new branch,
+	// and deleting the chat removes its receipt. The last imported event is
+	// one lookup in the (branch_id, seq) index, even after new events arrive.
+	var fingerprint string
+	err = db.QueryRowContext(ctx, `SELECT i.fingerprint
 		FROM conversation_imports i JOIN chats c ON c.id=i.chat_id JOIN branches b ON b.id=i.branch_id AND b.chat_id=c.id
-		WHERE i.chat_id=? AND i.status='complete' AND i.byte_offset=? AND b.last_seq>=i.last_seq`, id, info.Size()).
-		Scan(&branch, &fingerprint, &count, &last, &hashState)
+		WHERE i.chat_id=? AND i.status='complete' AND i.byte_offset=? AND b.last_seq>=i.last_seq
+		  AND ((i.event_count=0 AND i.last_seq=0) OR
+		       (i.event_count>0 AND i.last_seq>0 AND EXISTS (
+		            SELECT 1 FROM events e WHERE e.branch_id=i.branch_id AND e.seq=i.last_seq)))`, id, info.Size()).Scan(&fingerprint)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -138,16 +137,10 @@ func cleanChatEvents(ctx context.Context, db *sql.DB, id string, dir *os.Root, r
 		return err
 	}
 	rawMeta, err := dir.ReadFile("meta.json")
-	if err != nil || sourceFingerprint(rawMeta, info) != fingerprint {
+	if err != nil {
 		return err
 	}
-	match, err := matchesImportedHistory(ctx, db, branch, count, last, hashState)
-	if err != nil || !match {
-		return err
-	}
-
-	// Reading a long history can take time. Verify the identity of the
-	// directory entry again immediately before unlinking it.
+	// Match the file identity at the point of removal.
 	current, err := dir.Lstat(filename)
 	if err != nil || sourceFingerprint(rawMeta, current) != fingerprint {
 		return err
@@ -168,31 +161,4 @@ func cleanChatEvents(ctx context.Context, db *sql.DB, id string, dir *os.Root, r
 	}
 	defer parent.Close()
 	return parent.Sync()
-}
-
-func matchesImportedHistory(ctx context.Context, db *sql.DB, branch string, count, last int64, state []byte) (bool, error) {
-	expected := sha256.New()
-	if err := expected.(encoding.BinaryUnmarshaler).UnmarshalBinary(state); err != nil {
-		return false, nil
-	}
-	rows, err := db.QueryContext(ctx, `SELECT seq,coalesce(raw_json,payload_json) FROM events
-		WHERE branch_id=? AND seq<=? ORDER BY seq`, branch, last)
-	if err != nil {
-		return false, err
-	}
-	defer rows.Close()
-	h := sha256.New()
-	var seen, seq int64
-	for rows.Next() {
-		var raw sql.RawBytes
-		if err := rows.Scan(&seq, &raw); err != nil {
-			return false, err
-		}
-		sqlitechat.HashImportEvent(h, seq, raw)
-		seen++
-	}
-	if err := rows.Err(); err != nil {
-		return false, err
-	}
-	return seen == count && seq == last && bytes.Equal(h.Sum(nil), expected.Sum(nil)), nil
 }

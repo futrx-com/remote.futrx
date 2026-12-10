@@ -127,13 +127,17 @@ On an existing v2 database, `remote migrate-chats` drops the old
 `transcript_search` virtual table and its shadow tables. Version 0.41.1
 leaves those pages available for new SQLite writes.
 
-On the next offline upgrade after a completed JSONL import, Remote checks
-each legacy `chats/<id>/events.jsonl`. It removes a file only when its
-fingerprint and size match its completed import receipt and the events still
-in SQLite through the imported sequence have the same count and checksum.
-Newer events can follow that sequence. Changed files, files for deleted chats,
-and files without a matching receipt stay on disk. The check reads the imported
-SQLite history once and records completion independently of database compaction.
+On the next offline upgrade, Remote reuses the completed import receipt for
+each legacy `chats/<id>/events.jsonl`. The initial import already checked the
+event contents, count, and order. Cleanup checks the file's fingerprint and
+size, the original chat and branch, and, for a nonempty import, the last
+imported event through the sequence index. It reads the small `meta.json`
+and filesystem attributes without rereading either copy of the event payloads.
+This relies on Remote keeping imported event contents immutable. Direct SQL
+edits to those contents after import would require a separate audit to detect.
+
+Changed files, files for deleted chats, and files without a matching receipt
+stay on disk. Cleanup records completion independently of database compaction.
 An interrupted check resumes with the remaining files on the next run.
 
 Remote then measures the available space on the database filesystem.
