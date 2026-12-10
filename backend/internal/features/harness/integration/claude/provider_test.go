@@ -37,6 +37,11 @@ func newTestRuntime(dependencies module.BuildDependencies) *module.Runtime {
 		panic(err)
 	}
 	dependencies.CredentialSyncTimeout = 30 * time.Second
+	// Without saved accounts a run needs the caller's permission for the host
+	// login; these tests run as a caller who has it.
+	if dependencies.AccountAuthorizer == nil {
+		dependencies.AccountAuthorizer = allowAccountUse{}
+	}
 	runtime, err := catalog.Build(dependencies)
 	if err != nil {
 		panic(err)

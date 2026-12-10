@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,10 +14,9 @@ import (
 )
 
 // accountRun is one run's private Claude config directory for a saved
-// account: the account's login, the directory's host and container paths,
-// and the credential spec that copies its files between them.
+// account: the directory's host and container paths, and the credential spec
+// that copies its files between them.
 type accountRun struct {
-	saved         auth.RunCredential
 	hostHome      string
 	containerHome string
 	credentials   provisioning.CredentialSpec
@@ -52,7 +52,7 @@ func newAccountRun(req service.RunRequest, saved auth.RunCredential, host servic
 		return nil, err
 	}
 	return &accountRun{
-		saved: saved, hostHome: hostHome, containerHome: containerHome,
+		hostHome: hostHome, containerHome: containerHome,
 		credentials: provisioning.CredentialSpec{
 			Name: "claude-run-account", HostDir: hostHome, ContainerDir: containerHome,
 			Files: []provisioning.CredentialFile{
@@ -97,7 +97,7 @@ func linkClaudeSharedState(runHome, sharedHome string) error {
 
 // hostCredential reads the account login from the run's host-side home,
 // including any token refresh the CLI saved during the run.
-func (r *accountRun) hostCredential() ([]byte, error) {
+func (r *accountRun) hostCredential() (json.RawMessage, error) {
 	return readAccountCredential(
 		filepath.Join(r.hostHome, ".credentials.json"),
 		filepath.Join(r.hostHome, ".claude.json"),

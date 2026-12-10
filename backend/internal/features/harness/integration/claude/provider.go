@@ -3,7 +3,6 @@ package claude
 import (
 	"context"
 	"fmt"
-	"log"
 	"path/filepath"
 	"strings"
 	"time"
@@ -26,17 +25,22 @@ type Provider struct {
 	credentialSyncTimeout time.Duration
 	// accounts is nil when saved accounts are unavailable.
 	accounts *auth.AccountService
-	host     service.HostEnvironment
+	// accountAuthorizer decides whether the caller may run on the host login
+	// when saved accounts are unavailable.
+	accountAuthorizer auth.AccountAuthorizer
+	host              service.HostEnvironment
 }
 
 // newProvider returns a Provider with its own copy of profile. accounts is
-// nil when saved accounts are unavailable.
+// nil when saved accounts are unavailable; accountAuthorizer then decides who
+// may run on the host login.
 func newProvider(
 	projectPreparer service.ProjectPreparer,
 	credentialCollector provisioning.CredentialCollector,
 	profile provisioning.Profile,
 	credentialSyncTimeout time.Duration,
 	accounts *auth.AccountService,
+	accountAuthorizer auth.AccountAuthorizer,
 	host service.HostEnvironment,
 ) *Provider {
 	return &Provider{
@@ -45,6 +49,7 @@ func newProvider(
 		profile:               profile.Clone(),
 		credentialSyncTimeout: credentialSyncTimeout,
 		accounts:              accounts,
+		accountAuthorizer:     accountAuthorizer,
 		host:                  host,
 	}
 }
@@ -59,13 +64,36 @@ func (p *Provider) Parser(req service.RunRequest) service.LineParser {
 	return NewParser(req)
 }
 
-// Run runs one Claude Code turn or native context operation for req, streaming
-// events to emit, and blocks until the CLI exits. A saved account runs in its
-// own isolated home. A missing resume session or fork checkpoint returns
+// Run runs one Claude Code turn or native context operation for req through
+// the shared turn runner, streaming events to emit, and blocks until the CLI
+// exits. Access is runtime.SavedAccountAccess: a saved account runs in its own
+// isolated home, otherwise the host login runs, and without saved accounts the
+// caller must be allowed to use the host login. A native checkpoint requires a
+// source session and fork. A missing resume session or fork checkpoint returns
 // service.ErrSessionNotFound or service.ErrNativeCheckpointUnavailable. After a
 // successful run, a login the CLI refreshed is synced back from the container
 // and offered to the account service.
 func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
+	return harnessruntime.RunTurn(ctx, harnessruntime.TurnSpec{
+		Provider: service.ProviderClaude,
+		Access:   harnessruntime.SavedAccountAccess(service.ProviderClaude, p.accounts, p.accountAuthorizer),
+		Prepare:  p.prepare,
+		Execute:  p.execute,
+		WriteBack: &harnessruntime.CredentialWriteBack{
+			Collector:       p.credentialCollector,
+			Timeout:         p.credentialSyncTimeout,
+			Accounts:        p.accounts,
+			HostCredentials: p.profile.Credentials,
+		},
+	}, req, emit)
+}
+
+// prepare rejects a native checkpoint without a source session and fork, and
+// tracks input acceptance for one. It then materializes the saved account's
+// isolated home when the turn runs on one, and prepares the host or project
+// target Claude runs in.
+func (p *Provider) prepare(ctx context.Context, turn *harnessruntime.Turn) error {
+	req := &turn.Request
 	if req.NativeCheckpoint != "" && (!req.Fork || req.ResumeID == "") {
 		return fmt.Errorf("Claude native checkpoint requires a source session and fork")
 	}
@@ -73,54 +101,34 @@ func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 		req.TrackInputAcceptance = true
 	}
 	var run *accountRun
-	var releaseAccount func()
-	if req.RequireAccountHome && p.accounts == nil {
-		return service.ErrUnverifiedSession
-	}
-	if p.accounts != nil {
-		saved, isolated, err := p.accounts.CredentialForRun(ctx, req.AccountID)
+	if turn.Account != nil {
+		var err error
+		run, err = newAccountRun(turn.Request, *turn.Account, p.host)
 		if err != nil {
 			return err
 		}
-		if req.RequireAccountHome && (!isolated || saved.AccountID != req.AccountID) {
-			return service.ErrUnverifiedSession
-		}
-		if isolated {
-			run, err = newAccountRun(req, saved, p.host)
-			if err != nil {
-				return err
-			}
-			// Plan-usage reads leave the account alone until this run has
-			// offered its refreshed login back.
-			defer p.accounts.BeginIsolatedRun(saved.AccountID)()
-		} else {
-			releaseAccount, err = p.accounts.BeginRunFor(ctx, req.AccountID)
-			if err != nil {
-				return err
-			}
-			defer releaseAccount()
+		turn.AccountHome = &harnessruntime.AccountHome{
+			HostHome:       run.hostHome,
+			ContainerHome:  run.containerHome,
+			Credentials:    run.credentials,
+			ReadCredential: run.hostCredential,
 		}
 	}
-	if emit == nil {
-		emit = func(service.Event) {}
-	}
-	if run != nil {
-		emit = harnessruntime.EmitForAccount(emit, run.saved.AccountID)
-	}
-	if req.Provider == "" {
-		req.Provider = service.ProviderClaude
-	}
-
-	target, binary, err := p.prepareCommand(ctx, req, emit, run)
+	target, binary, err := p.prepareCommand(ctx, turn.Request, turn.Emit, run)
 	if err != nil {
 		return err
 	}
-	containerName := target.ContainerName()
-	if req.RequireAccountHome {
-		if err := harnessruntime.VerifyAccountSession(ctx, req.Provider, req.ResumeID, containerName, run.hostHome, run.containerHome); err != nil {
-			return err
-		}
-	}
+	turn.Target, turn.Binary = target, binary
+	return nil
+}
+
+// execute runs one prepared Claude turn: the native context export for a
+// context operation, otherwise the CLI with the prompt on stdin. A failure
+// before any input started that names the fork checkpoint or the resumed
+// session returns service.ErrNativeCheckpointUnavailable or
+// service.ErrSessionNotFound.
+func (p *Provider) execute(ctx context.Context, turn *harnessruntime.Turn) error {
+	req, target, emit := turn.Request, turn.Target, turn.Emit
 	args, cleanup, err := p.runArgs(ctx, target, req)
 	if err != nil {
 		return err
@@ -146,9 +154,9 @@ func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 	}
 	opts := harnessruntime.ProcessOptions{Name: "claude", LogID: req.ConversationID, Provider: req.Provider, ConversationID: req.ConversationID}
 	if req.ExportsContext() {
-		err = exportClaudeContext(ctx, target, binary, req, args, runEmit, opts)
+		err = exportClaudeContext(ctx, target, turn.Binary, req, args, runEmit, opts)
 	} else {
-		cmd := target.Command(ctx, binary, args...)
+		cmd := target.Command(ctx, turn.Binary, args...)
 		cmd.Stdin = strings.NewReader(req.Prompt)
 		err = harnessruntime.RunProcess(ctx, cmd, p.Parser(req), runEmit, opts)
 	}
@@ -158,61 +166,13 @@ func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 	if !inputStarted && req.ResumeID != "" && (missingSession || isMissingSessionMessage(harnessruntime.ErrorStderr(err), req.ResumeID)) {
 		return fmt.Errorf("%w: Claude cannot resume the selected session", service.ErrSessionNotFound)
 	}
-	// An isolated account run refreshes only its private home. Pull that exact
-	// home back from a project container, then offer it to the matching vault
-	// record without changing another chat's credential files.
-	if run != nil {
-		credentialTouched := err == nil && containerName == ""
-		if err == nil && containerName != "" && p.credentialCollector != nil {
-			syncCtx, cancel := context.WithTimeout(context.Background(), p.credentialSyncTimeout)
-			if syncErr := p.credentialCollector.SyncFromContainer(syncCtx, containerName, run.credentials); syncErr != nil {
-				log.Printf("claude[%s] sync isolated auth from %s: %v", req.ConversationID, containerName, syncErr)
-			}
-			cancel()
-			credentialTouched = true
-		}
-		if credentialTouched {
-			credential, readErr := run.hostCredential()
-			if readErr != nil {
-				log.Printf("claude[%s] read isolated account login: %v", req.ConversationID, readErr)
-			} else {
-				captureCtx, cancel := context.WithTimeout(context.Background(), p.credentialSyncTimeout)
-				if captureErr := p.accounts.CaptureRunCredential(captureCtx, run.saved, credential); captureErr != nil {
-					log.Printf("claude[%s] keep isolated account login after run: %v", req.ConversationID, captureErr)
-				}
-				cancel()
-			}
-		}
-		return err
-	}
-
-	// A successful legacy run may leave a refreshed login on the host, written by
-	// the host CLI or copied back from the project container.
-	hostLoginTouched := err == nil && containerName == ""
-	if err == nil && containerName != "" && p.credentialCollector != nil {
-		syncCtx, cancel := context.WithTimeout(context.Background(), p.credentialSyncTimeout)
-		defer cancel()
-		if syncErr := p.credentialCollector.SyncFromContainer(syncCtx, containerName, p.profile.Credentials); syncErr != nil {
-			log.Printf("claude[%s] sync auth from %s: %v", req.ConversationID, containerName, syncErr)
-		}
-		// Check the host login even when the copy failed: one of the two
-		// files may already have been replaced.
-		hostLoginTouched = true
-	}
-	// A login copied back from a project container is untrusted: the account
-	// service saves it only once it validates as the active account.
-	if hostLoginTouched && p.accounts != nil {
-		captureCtx, cancel := context.WithTimeout(context.Background(), p.credentialSyncTimeout)
-		defer cancel()
-		if captureErr := p.accounts.CaptureAfterRun(captureCtx); captureErr != nil {
-			log.Printf("claude[%s] keep account login after run: %v", req.ConversationID, captureErr)
-		}
-	}
 	return err
 }
 
-// Keep recovery narrow: authentication/tool/model errors mentioning a missing
-// resource must not silently launch a new native session.
+// isMissingSessionMessage reports whether a CLI error says the session
+// sessionID does not exist. Keep recovery narrow: authentication, tool and
+// model errors mentioning a missing resource must not silently launch a new
+// native session.
 func isMissingSessionMessage(message, sessionID string) bool {
 	return sessionID != "" && strings.Contains(message, "No conversation found with session ID: "+sessionID)
 }
@@ -313,7 +273,10 @@ func (p *Provider) args(req service.RunRequest) []string {
 	return args
 }
 
-// Use Claude's file flag for instructions that cannot travel in a single exec argument.
+// runArgs returns the CLI arguments for req in target, and a cleanup to call
+// after the run. Instructions that cannot travel in a single exec argument
+// (too long, or holding a NUL byte) go through Claude's file flag instead, in
+// a private directory of target that cleanup removes.
 func (p *Provider) runArgs(ctx context.Context, target harnessruntime.Target, req service.RunRequest) ([]string, func(), error) {
 	instructions := req.Instructions.Text()
 	if len(instructions) <= 120<<10 && strings.IndexByte(instructions, 0) < 0 {
