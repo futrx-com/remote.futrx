@@ -32,13 +32,14 @@ func goodFeature(name string) map[string]string {
 		dir + "constants.go": "// Package " + name + " holds the feature's constants and errors.\npackage " + name + "\n\nconst Route = \"/x\"\n\nconst Limit = 3\n",
 		dir + "errors.go":    "package " + name + "\n\nimport \"errors\"\n\nvar ErrMissing = errors.New(\"missing\")\n",
 		dir + "service/service.go": "// Package service owns things.\npackage service\n\nimport " + root + "\n\n" +
-			"type Service struct{ items []string }\n\nfunc New() *Service { return &Service{items: make([]string, 0, " + name + ".Limit)} }\n",
+			"// Service owns things.\ntype Service struct{ items []string }\n\n" +
+			"// New returns an empty Service.\nfunc New() *Service { return &Service{items: make([]string, 0, " + name + ".Limit)} }\n",
 		dir + "storage/store.go": "package storage\n\nimport (\n\t\"os\"\n\n\t" + root + "\n\t" + service +
-			"\n)\n\nvar _ *service.Service\n\ntype Store struct{}\n\nfunc (s *Store) Save(path string) error {\n\t_ = " + name + ".ErrMissing\n\treturn os.WriteFile(path, nil, 0o600)\n}\n",
+			"\n)\n\nvar _ *service.Service\n\n// Store keeps things.\ntype Store struct{}\n\n// Save writes things.\nfunc (s *Store) Save(path string) error {\n\t_ = " + name + ".ErrMissing\n\treturn os.WriteFile(path, nil, 0o600)\n}\n",
 		dir + "transport/handler.go": "package transport\n\nimport (\n\t\"net/http\"\n\n\t" + root + "\n\t" + service +
-			"\n)\n\ntype Handler struct{ svc *service.Service }\n\n" +
-			"func (h *Handler) RegisterRoutes(mux *http.ServeMux) { mux.HandleFunc(" + name + ".Route, h.serve) }\n\n" +
-			"func (h *Handler) serve(http.ResponseWriter, *http.Request) {}\n",
+			"\n)\n\n// Handler serves things.\ntype Handler struct{ svc *service.Service }\n\n" +
+			"// RegisterRoutes mounts the routes.\nfunc (h *Handler) RegisterRoutes(mux *http.ServeMux) { mux.HandleFunc(" + name + ".Route, h.serve) }\n\n" +
+			"// serve answers a request.\nfunc (h *Handler) serve(http.ResponseWriter, *http.Request) {}\n",
 		dir + "tests/service_test.go": "package tests\n\nimport (\n\t\"testing\"\n\n\t" + service +
 			"\n)\n\nconst want = 3\n\nfunc TestNew(t *testing.T) { _ = service.New(); _ = want }\n",
 		"internal/app/" + name + ".go": "package app\n\nimport (\n\t_ \"" + fixtureModule + "/internal/features/" + name +
@@ -214,8 +215,10 @@ var cache = map[string]string{}
 
 var pattern = regexp.MustCompile("x")
 
+// Config is the feature's settings.
 type Config struct{}
 
+// CreatedEvent is published when a thing is created.
 type CreatedEvent struct{}
 
 func init() {}
@@ -227,7 +230,7 @@ func load() {
 	_ = pattern
 }
 `,
-		f + "transport/handler.go": "package transport\n\nimport \"net/http\"\n\nconst other = \"/y\"\n\ntype Finder interface{ Find() }\n\n" +
+		f + "transport/handler.go": "package transport\n\nimport \"net/http\"\n\nconst other = \"/y\"\n\n// Finder finds things.\ntype Finder interface{ Find() }\n\n" +
 			"func extra(mux *http.ServeMux, h http.HandlerFunc) { mux.HandleFunc(other, h) }\n",
 		f + "storage/store.go": "package storage\n\nimport \"os\"\n\ntype Store struct{}\n\nfunc (s *Store) Save(path string) error { return os.WriteFile(path, nil, 0o600) }\n",
 		f + "constants.go": "package thing\n\nimport \"errors\"\n\nconst Limit = 3\n\nvar ErrInConstants = errors.New(\"x\")\n\n" +
@@ -310,6 +313,54 @@ func TestTypesFirstRules(t *testing.T) {
 	for _, v := range got {
 		if v.Rule == ruleTypesFirst && v.Detail != "ChatMode" {
 			t.Errorf("unexpected types-first violation: %+v", v)
+		}
+	}
+}
+
+func TestDocCommentRules(t *testing.T) {
+	const f = "internal/features/thing/"
+	files := merge(goodFeature("thing"), map[string]string{
+		f + "service/item.go": `package service
+
+// Item is one thing.
+type Item struct{}
+
+type Bare struct{}
+
+// Kinds of item.
+type (
+	// Small is a small item.
+	Small int
+	Large int
+)
+
+//go:generate echo
+type OnlyDirective int
+
+// NewItem returns an Item.
+func NewItem() Item { return Item{} }
+
+func helper() {}
+
+//
+func (i Item) empty() {}
+
+// size reports the item's size.
+func (i Item) size() int { return 0 }
+
+func (b *Bare) reset() {}
+`,
+		// Test files are exempt.
+		f + "tests/fakes_test.go": "package tests\n\ntype repo struct{}\n\nfunc (repo) Get() {}\n",
+	})
+	got := checkModule(t, files)
+	want := []string{"Bare", "Large", "OnlyDirective", "helper", "Item.empty", "Bare.reset"}
+	for _, detail := range want {
+		expect(t, got, Violation{Rule: ruleDocComment, Path: f + "service/item.go", Detail: detail})
+	}
+	for _, v := range got {
+		if v.Rule == ruleDocComment && !slices.Contains(want, v.Detail) {
+			t.Errorf("unexpected doc-comment violation: %+v", v)
 		}
 	}
 }

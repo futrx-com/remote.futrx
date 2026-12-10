@@ -18,11 +18,15 @@ import (
 
 var _ service.Repository = (*Store)(nil)
 
+// Store keeps each user's settings in its own JSON file. It implements
+// service.Repository.
 type Store struct {
 	root string
 	mu   sync.Mutex
 }
 
+// New returns a Store that keeps its files in dataDir/user-settings, creating
+// the folder if it is missing.
 func New(dataDir string) (*Store, error) {
 	dir := filepath.Join(dataDir, usersettings.StorageDir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -31,6 +35,8 @@ func New(dataDir string) (*Store, error) {
 	return &Store{root: dir}, nil
 }
 
+// Get reads the user's settings, or returns ErrNotFound when they have never
+// saved any.
 func (s *Store) Get(ctx context.Context, key service.Key) (service.Settings, error) {
 	select {
 	case <-ctx.Done():
@@ -57,6 +63,8 @@ func (s *Store) Get(ctx context.Context, key service.Key) (service.Settings, err
 	return settings, nil
 }
 
+// Save writes the user's settings and returns them. It writes a temporary file
+// and renames it over the old one, so a crash never leaves a half-written file.
 func (s *Store) Save(
 	ctx context.Context,
 	key service.Key,
@@ -103,6 +111,8 @@ func (s *Store) Save(
 	return settings, nil
 }
 
+// path returns the file for key, named after the key's SHA-256 so the key
+// itself never appears on disk, or ErrInvalidIdentity when the key is empty.
 func (s *Store) path(key service.Key) (string, error) {
 	value := strings.TrimSpace(string(key))
 	if value == "" {

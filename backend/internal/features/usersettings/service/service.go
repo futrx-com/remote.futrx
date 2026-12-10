@@ -39,6 +39,8 @@ type ProviderCatalog interface {
 	DefaultProvider(scope harnessmodule.ExecutionScope) harness.ProviderID
 }
 
+// New returns a Service that keeps settings in repo and checks chat providers
+// against providers.
 func New(repo Repository, providers ProviderCatalog) *Service {
 	return &Service{repo: repo, providers: providers}
 }

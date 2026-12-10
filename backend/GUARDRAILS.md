@@ -70,6 +70,9 @@ Every other folder under `internal/` predates this layout. Those folders are fro
   4. The small types' methods, such as `ChatMode.valid`.
 
   The check enforces step 1 (`types-first`); review keeps the rest. Test files are exempt.
+- Every function, method, and type has a doc comment directly above it that says what it is or does, starting with its name, as Go
+  does: `// Get returns the user's settings.` This includes private helpers and one-line methods such as `ChatMode.valid`
+  (`doc-comment`). In a `type ( ... )` group, each type needs its own. Test files are exempt.
 - Each layer starts from one file named after its main type: `Store` in `store.go`, `Handler` in `handler.go`. Every feature has
   `service/service.go` with the `Service` struct, the interfaces it needs, and `New` (`service-entry`); open it first to see what a
   feature depends on and what it does.
@@ -120,6 +123,6 @@ Each violation names its rule. The checker's [rule list](cmd/check-architecture/
 | `feature-layout`, `feature-name`, `feature-readme`, `feature-tests`, `test-placement`                 | Feature folder shape, README, and `tests/`                   |
 | `service-io`, `env-access`, `process-exit`, `init-func`, `package-state`                              | Pure business logic                                          |
 | `const-placement`, `error-placement`                                                                  | The feature's constants and errors are in its root files     |
-| `type-file`, `types-first`, `service-entry`                                                           | Every method is in its type's file; types come before functions; `service/service.go` declares `Service` and `New` |
+| `type-file`, `types-first`, `service-entry`, `doc-comment`                                            | Every method is in its type's file; types come before functions; `service/service.go` declares `Service` and `New`; every function and type has a doc comment |
 | `file-name`, `banned-name`, `package-name`, `core-layout`                                             | Naming and the core areas                                    |
 | `legacy-freeze`                                                                                       | No new Go files in legacy folders                            |

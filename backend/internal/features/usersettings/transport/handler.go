@@ -28,10 +28,12 @@ type sessionLookup interface {
 	CurrentSession(ctx context.Context, cookieValue string) (*serviceauth.Session, error)
 }
 
+// New returns a Handler that serves svc to the user found through sessions.
 func New(svc *service.Service, sessions sessionLookup) *Handler {
 	return &Handler{service: svc, sessions: sessions}
 }
 
+// RegisterRoutes mounts the settings API at usersettings.Route on mux.
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc(usersettings.Route, h.serve)
 }

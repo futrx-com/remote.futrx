@@ -558,6 +558,7 @@ func (c *checker) checkDecls(f *sourceFile) {
 	names := importNames(f.ast)
 	inFeature := f.loc.zone == zoneFeature
 	c.checkTypesFirst(f)
+	c.checkDocComments(f)
 	// In constants.go and errors.go, anything else is reported under the rule
 	// for that file.
 	var root rootFile
@@ -789,6 +790,46 @@ func (c *checker) checkTypesFirst(f *sourceFile) {
 			}
 		}
 	}
+}
+
+// checkDocComments requires a doc comment on every function, method, and
+// type. A comment that holds only directives, such as //go:embed, does not
+// count. A feature's constants.go and errors.go are skipped: a function or
+// type there is already reported under their own rule.
+func (c *checker) checkDocComments(f *sourceFile) {
+	if f.loc.zone == zoneFeature && f.loc.layer == layerRoot {
+		return
+	}
+	for _, decl := range f.ast.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			if !hasDoc(d.Doc) {
+				name := d.Name.Name
+				if d.Recv != nil && len(d.Recv.List) == 1 {
+					name = typeName(d.Recv.List[0].Type) + "." + name
+				}
+				c.add(ruleDocComment, f.path, name, fmt.Sprintf("add a comment above %s saying what it does", name))
+			}
+		case *ast.GenDecl:
+			if d.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range d.Specs {
+				ts := spec.(*ast.TypeSpec)
+				// A lone type takes the declaration's comment; in a group,
+				// each type needs its own.
+				if hasDoc(ts.Doc) || (len(d.Specs) == 1 && hasDoc(d.Doc)) {
+					continue
+				}
+				c.add(ruleDocComment, f.path, ts.Name.Name, fmt.Sprintf("add a comment above %s saying what it is", ts.Name.Name))
+			}
+		}
+	}
+}
+
+// hasDoc reports whether a comment has text other than directives.
+func hasDoc(doc *ast.CommentGroup) bool {
+	return doc != nil && strings.TrimSpace(doc.Text()) != ""
 }
 
 // --- feature and folder structure -----------------------------------------

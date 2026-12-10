@@ -145,14 +145,22 @@ func (c Chat) trimmed() Chat {
 	return c
 }
 
+// valid reports whether the mode is default or plan.
 func (m ChatMode) valid() bool {
 	return m == usersettings.ChatModeDefault || m == usersettings.ChatModePlan
 }
 
+// valid reports whether the effort is empty or made only of letters, digits,
+// '-', '_', and '.', which is what every provider's values look like.
 func (e ReasoningEffort) valid() bool { return harness.ValidPreferenceValue(string(e)) }
 
+// valid reports whether the tier is empty or made only of letters, digits,
+// '-', '_', and '.', which is what every provider's values look like.
 func (t ServiceTier) valid() bool { return harness.ValidPreferenceValue(string(t)) }
 
+// valid reports whether the policy is never, untrusted, or on-request.
 func (p ApprovalPolicy) valid() bool { return harness.ValidApprovalPolicy(string(p)) }
 
+// valid reports whether the policy is readOnly, workspaceWrite, or
+// dangerFullAccess.
 func (p SandboxPolicy) valid() bool { return harness.ValidSandboxPolicy(string(p)) }

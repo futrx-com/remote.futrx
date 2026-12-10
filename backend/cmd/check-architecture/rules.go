@@ -23,6 +23,7 @@ const (
 	ruleTypeFile       = "type-file"
 	ruleTypesFirst     = "types-first"
 	ruleServiceEntry   = "service-entry"
+	ruleDocComment     = "doc-comment"
 	ruleFileName       = "file-name"
 	ruleBannedName     = "banned-name"
 	rulePackageName    = "package-name"
@@ -41,6 +42,7 @@ var ruleOrder = []string{
 	ruleFeatureTests, ruleTestPlacement,
 	ruleServiceIO, ruleEnvAccess, ruleProcessExit, ruleInitFunc, rulePackageState,
 	ruleConstPlacement, ruleErrorPlacement, ruleTypeFile, ruleTypesFirst, ruleServiceEntry,
+	ruleDocComment,
 	ruleFileName, ruleBannedName, rulePackageName, ruleCoreLayout, ruleLegacyFreeze,
 }
 
@@ -120,6 +122,10 @@ var rules = map[string]rule{
 	ruleServiceEntry: {
 		"service/service.go does not declare Service and New",
 		"Every feature's service/service.go declares the Service struct, the interfaces it needs, and New, which returns the Service. It is where a reader starts.",
+	},
+	ruleDocComment: {
+		"function or type without a doc comment",
+		"Write a comment directly above every function, method, and type that says what it is or does, starting with its name: \"// Get returns the user's settings.\" Test files are exempt.",
 	},
 	ruleFileName: {
 		"file name is not lowercase snake_case",

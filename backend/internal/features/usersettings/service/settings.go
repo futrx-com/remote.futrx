@@ -87,6 +87,7 @@ func (a Appearance) applied(update AppearanceUpdate) (Appearance, error) {
 	return a, nil
 }
 
+// valid reports whether the theme is system, dark, or light.
 func (t Theme) valid() bool {
 	return t == usersettings.ThemeSystem || t == usersettings.ThemeDark || t == usersettings.ThemeLight
 }
