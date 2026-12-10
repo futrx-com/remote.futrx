@@ -1,6 +1,5 @@
 import { requestJson } from "@/core/transport/http/apiRequest.ts";
 import { chatEventsApi } from "@/modules/chat/transport/http/chatEventsApi.ts";
-import { chatHistoryApi } from "@/modules/chat/transport/http/chatHistoryApi.ts";
 import {
   fetchFullTranscriptContent,
   fetchTranscript,
@@ -37,6 +36,5 @@ export const chatApi = {
   fetchTranscriptContent,
   fetchFullTranscriptContent,
   rewind: chatEventsApi.rewind,
-  ...chatHistoryApi,
   openStream: chatEventsApi.openStream,
 };

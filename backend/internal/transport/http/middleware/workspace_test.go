@@ -29,8 +29,7 @@ func TestWorkspaceDenialsPrecedeFilesystemOperationsOperations(t *testing.T) {
 	for _, tc := range []struct{ path, capability string }{
 		{"/api/chats/abcd/files", "files"}, {"/api/chats/abcd/files/search", "files"},
 		{"/api/chats/abcd/files/download", "files"}, {"/api/chats/abcd/files/download-folder", "files"},
-		{"/api/chats/abcd/media-open", "files"}, {"/api/chats/abcd/history/checkout", "git"},
-		{"/api/chats/abcd/history/repos", "git"}, {"/api/chats/abcd/history/diff", "git"},
+		{"/api/chats/abcd/media-open", "files"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			policy := &workspacePolicy{err: rbac.ErrDenied}

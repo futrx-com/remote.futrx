@@ -12,7 +12,6 @@ import (
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	servicegithistory "github.com/futrx-com/remote.futrx.com/internal/service/githistory"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
 	serviceserverinfo "github.com/futrx-com/remote.futrx.com/internal/service/serverinfo"
@@ -31,7 +30,6 @@ type Dependencies struct {
 	ServerInfo     *serviceserverinfo.Service
 	SelfUpdate     *serviceselfupdate.Service
 	Files          *serviceworkspacefiles.Service
-	GitHistory     *servicegithistory.Service
 }
 
 func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
@@ -92,7 +90,6 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		deps.Services.ChatAccess,
 		deps.Services.Auth,
 		deps.Files,
-		deps.GitHistory,
 	).WithAudit(auditLog).WithSearchProjects(deps.Services.Projects)
 
 	applicationsHandler := httphandlers.NewApplicationsHandler(

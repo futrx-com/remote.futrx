@@ -4,10 +4,6 @@ import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
 // transport directly; business rules for these calls belong here.
 export const chatService = {
   fetch: chatApi.fetch.bind(chatApi),
-  fetchHistoryCommits: chatApi.fetchHistoryCommits.bind(chatApi),
-  fetchHistoryDiff: chatApi.fetchHistoryDiff.bind(chatApi),
-  fetchHistoryRepos: chatApi.fetchHistoryRepos.bind(chatApi),
-  historyCheckout: chatApi.historyCheckout.bind(chatApi),
   fetchTranscript: chatApi.fetchTranscript.bind(chatApi),
   markRead: chatApi.markRead.bind(chatApi),
   markUnread: chatApi.markUnread.bind(chatApi),

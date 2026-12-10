@@ -224,10 +224,6 @@ html[data-theme="light"] {
     .workspace-pane {
       padding-bottom: 0;
     }
-    .workspace-history-pane[aria-hidden="false"] {
-      width: min(820px, calc(100vw - 360px));
-      max-width: none;
-    }
     .workspace-extension-pane[aria-hidden="false"] {
       width: var(--workspace-extension-width, 560px);
       max-width: var(
