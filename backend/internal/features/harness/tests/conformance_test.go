@@ -48,11 +48,7 @@ var builtins = []builtin{
 
 // knownDivergences are checks a CLI does not meet yet, keyed by check and then
 // provider ID, with the reason. Unifying the integrations empties this map.
-var knownDivergences = map[string]map[service.ProviderID]string{
-	"refuses a resume without its account home": {
-		service.ProviderKimi: "Run ignores RequireAccountHome and resumes in the shared host home; moving it onto the shared turn runner fixes this",
-	},
-}
+var knownDivergences = map[string]map[service.ProviderID]string{}
 
 // skipKnown skips the current subtest when provider is a known divergence
 // from check, and fails when a listed divergence no longer applies, so the map

@@ -3,7 +3,6 @@ package kimi
 import (
 	"context"
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
@@ -59,49 +58,61 @@ func (p *Provider) Parser(req service.RunRequest) service.LineParser {
 	return NewParser(req)
 }
 
-// Run runs one Kimi turn for req and blocks until it ends, reporting progress
-// through emit. The caller must be allowed to use the host Kimi login (checked
-// before and after preparation); saved accounts fail with
-// auth.ErrAccountNotFound and Plan mode with errHeadlessPlanMode. A context
-// operation exports native context through ACP; any other request runs
-// `kimi -p`, holding back run completion until the process exits cleanly. A
-// forked chat without a context operation starts a fresh session. A context
-// overflow returns service.ErrContextLimit. After a successful container run,
-// credentials Kimi may have refreshed in the container are collected; a
-// failure there is only logged.
+// Run runs one Kimi turn for req through the shared turn runner and blocks
+// until it ends, reporting progress through emit. Kimi runs only on the
+// default host login (runtime.DefaultLoginAccess): saved accounts fail with
+// auth.ErrAccountNotFound and a resume that requires an isolated account home
+// with service.ErrUnverifiedSession. Plan mode fails with errHeadlessPlanMode.
+// A context operation exports native context through ACP; any other request
+// runs `kimi -p`, holding back run completion until the process exits
+// cleanly. A forked chat without a context operation starts a fresh session.
+// A context overflow returns service.ErrContextLimit. After a successful
+// container run, credentials Kimi may have refreshed in the container are
+// copied back to the host; a failure there is only logged.
 func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
-	if err := auth.RequireAccountUse(ctx, p.accountAuthorizer, service.ProviderKimi, ""); err != nil {
-		return err
-	}
-	if strings.TrimSpace(req.AccountID) != "" {
-		return auth.ErrAccountNotFound
-	}
-	if req.Mode == service.RunModePlan {
+	return harnessruntime.RunTurn(ctx, harnessruntime.TurnSpec{
+		Provider: service.ProviderKimi,
+		Access:   harnessruntime.DefaultLoginAccess(service.ProviderKimi, p.accountAuthorizer),
+		Prepare:  p.prepare,
+		Execute:  p.execute,
+		WriteBack: &harnessruntime.CredentialWriteBack{
+			Collector:       p.credentialCollector,
+			Timeout:         p.credentialSyncTimeout,
+			HostCredentials: p.profile.Credentials,
+		},
+	}, req, emit)
+}
+
+// prepare refuses Plan mode, which needs Kimi's interactive terminal, starts a
+// forked chat fresh unless it exports context, and prepares the host or
+// project target Kimi runs in.
+func (p *Provider) prepare(ctx context.Context, turn *harnessruntime.Turn) error {
+	if turn.Request.Mode == service.RunModePlan {
 		return errHeadlessPlanMode
-	}
-	if emit == nil {
-		emit = func(service.Event) {}
-	}
-	if req.Provider == "" {
-		req.Provider = service.ProviderKimi
 	}
 	// ACP forks the current head for compaction. Ordinary branch recovery
 	// needs a historical turn cursor, which Kimi does not expose.
-	if req.Fork && !req.ExportsContext() {
-		req.ResumeID = ""
+	if turn.Request.Fork && !turn.Request.ExportsContext() {
+		turn.Request.ResumeID = ""
 	}
-
-	target, binary, err := p.prepareCommand(ctx, req, emit)
+	target, binary, err := p.prepareCommand(ctx, turn.Request, turn.Emit)
 	if err != nil {
 		return err
 	}
-	if err := auth.RequireAccountUse(ctx, p.accountAuthorizer, service.ProviderKimi, ""); err != nil {
-		return err
-	}
-	containerName := target.ContainerName()
+	turn.Target, turn.Binary = target, binary
+	return nil
+}
+
+// execute runs one prepared Kimi turn. A context operation exports native
+// context through ACP; any other request runs `kimi -p`, holding back run
+// completion until the process exits cleanly. A context overflow returns
+// service.ErrContextLimit.
+func (p *Provider) execute(ctx context.Context, turn *harnessruntime.Turn) error {
+	req, emit := turn.Request, turn.Emit
+	var err error
 	if req.ExportsContext() {
 		var result []byte
-		result, err = exportKimiContext(ctx, target, binary, req)
+		result, err = exportKimiContext(ctx, turn.Target, turn.Binary, req)
 		if err != nil {
 			err = fmt.Errorf("Kimi did not complete its native compaction export: %w", err)
 		}
@@ -110,7 +121,7 @@ func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 			emit(service.Event{Type: service.EventRunCompleted})
 		}
 	} else {
-		cmd := kimiPrintCommand(ctx, target, binary, req, p.args(req))
+		cmd := kimiPrintCommand(ctx, turn.Target, turn.Binary, req, p.args(req))
 		// A resume hint identifies the session even if Kimi exits with a context
 		// error. Only a successful exit confirms the completion inferred from it.
 		var completion *service.Event
@@ -132,13 +143,6 @@ func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 	}
 	if err != nil && kimiContextOverflow(harnessruntime.ErrorStderr(err)) {
 		return service.ErrContextLimit
-	}
-	if err == nil && containerName != "" && p.credentialCollector != nil {
-		syncCtx, cancel := context.WithTimeout(context.Background(), p.credentialSyncTimeout)
-		defer cancel()
-		if syncErr := p.credentialCollector.SyncFromContainer(syncCtx, containerName, p.profile.Credentials); syncErr != nil {
-			log.Printf("kimi[%s] sync auth from %s: %v", req.ConversationID, containerName, syncErr)
-		}
 	}
 	return err
 }
