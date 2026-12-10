@@ -3,13 +3,16 @@ package applications
 import (
 	"context"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceide"
 )
 
-func WithWorkspaceAuthorizer(a workspaceaccess.Authorizer) Option {
-	return func(s *Service) { s.workspaceAuthorizer = a }
+// WithWorkspaceAccess supplies the checks that guard opening the IDE,
+// terminal, and file manager. Without it the IDE admits only the system actor
+// and the terminal and file manager are denied.
+func WithWorkspaceAccess(access *workspaceaccessservice.Service) Option {
+	return func(s *Service) { s.workspaceAccess = access }
 }
 
 // RequireWebAccess guards current application launch, direct HTTP and WebSocket
@@ -40,16 +43,16 @@ func (s *Service) RequireWebAccess(ctx context.Context, instanceID string) (resu
 		if instance.Scope != ScopeProject {
 			return rbac.ErrDenied
 		}
-		return workspaceide.RequireAccess(ctx, s.workspaceAuthorizer, instance.ProjectID)
+		return s.workspaceAccess.RequireIDE(ctx, instance.ProjectID)
 	case "terminal":
 		if instance.Scope != ScopeProject {
 			return rbac.ErrDenied
 		}
-		return workspaceaccess.Require(ctx, s.workspaceAuthorizer, "terminal", instance.ProjectID)
+		return s.workspaceAccess.RequireTool(ctx, workspaceaccess.Terminal, instance.ProjectID)
 	case "file-manager":
 		// A project copy needs the project's files permission; an instance
 		// outside any project falls back to the host files permission.
-		return workspaceaccess.Require(ctx, s.workspaceAuthorizer, "files", instance.ProjectID)
+		return s.workspaceAccess.RequireTool(ctx, workspaceaccess.Files, instance.ProjectID)
 	}
 	return nil
 }
