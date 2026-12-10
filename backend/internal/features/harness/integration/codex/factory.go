@@ -58,6 +58,7 @@ func NewFactory(host service.HostEnvironment) (module.Factory, error) {
 				*validatedProfile,
 				deps.CredentialSyncTimeout,
 				cliAuth.accounts,
+				deps.AccountAuthorizer,
 				cliAuth.paths,
 			),
 			Auth: &binding,

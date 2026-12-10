@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,10 +14,9 @@ import (
 )
 
 // accountRun is one chat run on a saved Codex account in a private CODEX_HOME:
-// the saved credential, the run's home on the host and in the container, and
-// the credential spec that copies its auth.json between them.
+// the run's home on the host and in the container, and the credential spec
+// that copies its auth.json between them.
 type accountRun struct {
-	saved         auth.RunCredential
 	hostHome      string
 	containerHome string
 	credentials   provisioning.CredentialSpec
@@ -47,7 +47,7 @@ func newAccountRun(req service.RunRequest, saved auth.RunCredential, paths *host
 		return nil, err
 	}
 	return &accountRun{
-		saved: saved, hostHome: hostHome, containerHome: containerHome,
+		hostHome: hostHome, containerHome: containerHome,
 		credentials: provisioning.CredentialSpec{
 			Name: "codex-run-account", HostDir: hostHome, ContainerDir: containerHome,
 			Files: []provisioning.CredentialFile{{
@@ -85,7 +85,7 @@ func linkCodexSharedState(runHome, sharedHome string) error {
 
 // hostCredential reads the run's auth.json from its host home, where a login
 // Codex refreshed during the run ends up, after a container sync if needed.
-func (r *accountRun) hostCredential() ([]byte, error) {
+func (r *accountRun) hostCredential() (json.RawMessage, error) {
 	return os.ReadFile(filepath.Join(r.hostHome, "auth.json"))
 }
 

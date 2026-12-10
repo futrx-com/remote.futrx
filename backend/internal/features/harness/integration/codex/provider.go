@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"os/exec"
 	"path/filepath"
 	"time"
@@ -28,18 +27,23 @@ type Provider struct {
 	credentialSyncTimeout time.Duration
 	// accounts is nil when saved accounts are unavailable.
 	accounts *auth.AccountService
+	// accountAuthorizer decides whether the caller may use the host login
+	// when saved accounts are unavailable.
+	accountAuthorizer auth.AccountAuthorizer
 	// paths locates the host's Codex files.
 	paths *hostPaths
 }
 
 // newProvider returns a Provider with its dependencies, keeping a clone of
-// profile. accounts is nil when saved accounts are unavailable.
+// profile. accounts is nil when saved accounts are unavailable;
+// accountAuthorizer then decides who may run on the host login.
 func newProvider(
 	projectPreparer service.ProjectPreparer,
 	credentialCollector provisioning.CredentialCollector,
 	profile provisioning.Profile,
 	credentialSyncTimeout time.Duration,
 	accounts *auth.AccountService,
+	accountAuthorizer auth.AccountAuthorizer,
 	paths *hostPaths,
 ) *Provider {
 	return &Provider{
@@ -48,6 +52,7 @@ func newProvider(
 		profile:               profile.Clone(),
 		credentialSyncTimeout: credentialSyncTimeout,
 		accounts:              accounts,
+		accountAuthorizer:     accountAuthorizer,
 		paths:                 paths,
 	}
 }
@@ -63,126 +68,83 @@ func (p *Provider) Parser(req service.RunRequest) service.LineParser {
 	return NewParser(req)
 }
 
-// Run runs one Codex turn or context export for req and streams its events to
-// emit. With saved accounts, the run's account gets a private CODEX_HOME, or,
-// before any account is saved, the host login is leased for the run. After a
-// successful run it pulls a refreshed login back from the container and offers
-// it to the account vault. It returns service.ErrUnverifiedSession when req
-// requires an account home that is not available.
+// Run runs one Codex turn or context export for req through the shared turn
+// runner and streams its events to emit. Access is
+// runtime.SavedAccountAccess: a run on a saved account gets a private
+// CODEX_HOME, and before any account is saved the host login is leased for
+// the run; without saved accounts the caller must be allowed to use the host
+// login. After a successful run a refreshed login is pulled back from a
+// project container and offered to the account vault. It returns
+// service.ErrUnverifiedSession when req requires an account home that is not
+// available.
 func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
+	return harnessruntime.RunTurn(ctx, harnessruntime.TurnSpec{
+		Provider: service.ProviderCodex,
+		Access:   harnessruntime.SavedAccountAccess(service.ProviderCodex, p.accounts, p.accountAuthorizer),
+		Prepare:  p.prepare,
+		Execute:  p.execute,
+		WriteBack: &harnessruntime.CredentialWriteBack{
+			Collector:       p.credentialCollector,
+			Timeout:         p.credentialSyncTimeout,
+			Accounts:        p.accounts,
+			HostCredentials: p.profile.Credentials,
+			SyncHost:        p.syncCredentialsFromContainer,
+		},
+	}, req, emit)
+}
+
+// prepare materializes the private CODEX_HOME of the turn's saved account,
+// when it has one, and prepares the host or project target Codex runs in.
+func (p *Provider) prepare(ctx context.Context, turn *harnessruntime.Turn) error {
 	var run *accountRun
-	var releaseAccount func()
-	if req.RequireAccountHome && p.accounts == nil {
-		return service.ErrUnverifiedSession
-	}
-	if p.accounts != nil {
-		saved, isolated, err := p.accounts.CredentialForRun(ctx, req.AccountID)
+	if turn.Account != nil {
+		var err error
+		run, err = newAccountRun(turn.Request, *turn.Account, p.paths)
 		if err != nil {
 			return err
 		}
-		if req.RequireAccountHome && (!isolated || saved.AccountID != req.AccountID) {
-			return service.ErrUnverifiedSession
-		}
-		if isolated {
-			run, err = newAccountRun(req, saved, p.paths)
-			if err != nil {
-				return err
-			}
-			// Plan-usage reads leave the account alone until this run has
-			// offered its refreshed login back.
-			defer p.accounts.BeginIsolatedRun(saved.AccountID)()
-		} else {
-			releaseAccount, err = p.accounts.BeginRunFor(ctx, req.AccountID)
-			if err != nil {
-				return err
-			}
-			defer releaseAccount()
+		turn.AccountHome = &harnessruntime.AccountHome{
+			HostHome:       run.hostHome,
+			ContainerHome:  run.containerHome,
+			Credentials:    run.credentials,
+			ReadCredential: run.hostCredential,
 		}
 	}
-	if emit == nil {
-		emit = func(service.Event) {}
-	}
-	if run != nil {
-		emit = harnessruntime.EmitForAccount(emit, run.saved.AccountID)
-	}
-	if req.Provider == "" {
-		req.Provider = service.ProviderCodex
-	}
-
-	cmd, containerName, err := p.buildCmdForAccount(ctx, req, p.args(req), emit, run)
+	target, binary, err := p.prepareTarget(ctx, turn.Request, turn.Emit, run)
 	if err != nil {
 		return err
 	}
-	if req.RequireAccountHome {
-		if err := harnessruntime.VerifyAccountSession(ctx, req.Provider, req.ResumeID, containerName, run.hostHome, run.containerHome); err != nil {
-			return err
-		}
-	}
-	if req.ExportsContext() {
-		home := filepath.Dir(p.paths.credentialPath())
-		if containerName != "" {
-			home = containerCodexDir
-		}
-		if run != nil {
-			home = run.hostHome
-			if containerName != "" {
-				home = run.containerHome
-			}
-		}
-		err = codexharness.ExportContext(ctx, cmd, req, "Codex", emit, containerName, home)
-	} else {
-		err = codexharness.Run(ctx, cmd, req, "Codex", emit)
-	}
-	// An isolated account run refreshes only its private home. Pull that exact
-	// home back from a project container, then offer it to the matching vault
-	// record without changing another chat's credential files.
-	if run != nil {
-		credentialTouched := err == nil && containerName == ""
-		if err == nil && containerName != "" && p.credentialCollector != nil {
-			syncCtx, cancel := context.WithTimeout(context.Background(), p.credentialSyncTimeout)
-			if syncErr := p.credentialCollector.SyncFromContainer(syncCtx, containerName, run.credentials); syncErr != nil {
-				log.Printf("codex[%s] sync isolated auth from %s: %v", req.ConversationID, containerName, syncErr)
-			}
-			cancel()
-			credentialTouched = true
-		}
-		if credentialTouched {
-			credential, readErr := run.hostCredential()
-			if readErr != nil {
-				log.Printf("codex[%s] read isolated account login: %v", req.ConversationID, readErr)
-			} else {
-				captureCtx, cancel := context.WithTimeout(context.Background(), p.credentialSyncTimeout)
-				if captureErr := p.accounts.CaptureRunCredential(captureCtx, run.saved, credential); captureErr != nil {
-					log.Printf("codex[%s] keep isolated account login after run: %v", req.ConversationID, captureErr)
-				}
-				cancel()
-			}
-		}
-		return err
-	}
+	turn.Target, turn.Binary = target, binary
+	return nil
+}
 
-	// A successful legacy run may leave a refreshed login on the host, written by
-	// the host CLI or copied back from the project container.
-	hostLoginTouched := err == nil && containerName == ""
-	if err == nil && containerName != "" && p.credentialCollector != nil {
-		syncCtx, cancel := context.WithTimeout(context.Background(), p.credentialSyncTimeout)
-		defer cancel()
-		if syncErr := p.syncCredentialsFromContainer(syncCtx, containerName); syncErr != nil {
-			log.Printf("codex[%s] sync auth from %s: %v", req.ConversationID, containerName, syncErr)
-		}
-		// Check the host login even when the copy failed: the container's
-		// login may already have replaced it, as a rejected API-key login
-		// does.
-		hostLoginTouched = true
+// execute runs one prepared Codex turn through the app server: a context
+// export extracts the checkpoint its native compaction appends, and any other
+// request runs an ordinary turn.
+func (p *Provider) execute(ctx context.Context, turn *harnessruntime.Turn) error {
+	req := turn.Request
+	cmd := p.command(ctx, turn.Target, turn.Binary, req)
+	if req.ExportsContext() {
+		return codexharness.ExportContext(ctx, cmd, req, "Codex", turn.Emit, turn.ContainerName(), p.exportHome(turn))
 	}
-	if hostLoginTouched && p.accounts != nil {
-		captureCtx, cancel := context.WithTimeout(context.Background(), p.credentialSyncTimeout)
-		defer cancel()
-		if captureErr := p.accounts.CaptureAfterRun(captureCtx); captureErr != nil {
-			log.Printf("codex[%s] keep account login after run: %v", req.ConversationID, captureErr)
+	return codexharness.Run(ctx, cmd, req, "Codex", turn.Emit)
+}
+
+// exportHome returns the Codex home a context export reads its rollout from:
+// the saved account's private home when the turn has one, otherwise the host
+// login's home, each as seen inside the project container for a project run.
+func (p *Provider) exportHome(turn *harnessruntime.Turn) string {
+	containerName := turn.ContainerName()
+	if turn.AccountHome != nil {
+		if containerName != "" {
+			return turn.AccountHome.ContainerHome
 		}
+		return turn.AccountHome.HostHome
 	}
-	return err
+	if containerName != "" {
+		return containerCodexDir
+	}
+	return filepath.Dir(p.paths.credentialPath())
 }
 
 // Capabilities reads Codex's models and collaboration modes from the app
@@ -238,30 +200,18 @@ func (p *Provider) args(req service.RunRequest) []string {
 	return codexharness.AppServerArgs(nil, req)
 }
 
-// buildCmd builds the Codex command for req without a saved-account home; see
-// buildCmdForAccount.
-func (p *Provider) buildCmd(
+// prepareTarget returns where Codex runs for req and the binary it runs. A
+// host run uses the host login, or run's home when set, and fails with
+// ErrCodexAPIKeyAuth on an API-key login. A project run prepares the
+// container, copying run's credential into it when set; with run, the binary
+// is wrapped in a shell that links the shared Codex state into run's home
+// first.
+func (p *Provider) prepareTarget(
 	ctx context.Context,
 	req service.RunRequest,
-	args []string,
-	emit func(service.Event),
-) (*exec.Cmd, string, error) {
-	return p.buildCmdForAccount(ctx, req, args, emit, nil)
-}
-
-// buildCmdForAccount builds the Codex command for req and returns it with the
-// project container's name, or "" for a host run. A host run uses the host
-// login, or run's home when set, and fails with ErrCodexAPIKeyAuth on an
-// API-key login. A project run prepares the container, copying run's
-// credential into it when set. The command outlives ctx cancellation so a turn
-// can still be interrupted.
-func (p *Provider) buildCmdForAccount(
-	ctx context.Context,
-	req service.RunRequest,
-	args []string,
 	emit func(service.Event),
 	run *accountRun,
-) (*exec.Cmd, string, error) {
+) (harnessruntime.Target, string, error) {
 	cwd := req.Cwd
 	if cwd == "" {
 		cwd = p.paths.host.Home
@@ -278,14 +228,12 @@ func (p *Provider) buildCmdForAccount(
 			env = isolatedCodexAuthEnvFor(p.paths.host.Variables(), run.hostHome)
 		}
 		if err := ensureSubscriptionAuth(authPath); err != nil {
-			return nil, "", err
+			return harnessruntime.Target{}, "", err
 		}
-		// The app-server process must outlive request cancellation long enough for
-		// runAppServer to send turn/interrupt and receive the terminal status.
-		cmd := exec.CommandContext(context.WithoutCancel(ctx), "codex", args...)
-		cmd.Dir = cwd
-		cmd.Env = service.WithRuntimeEnvironment(env, req.RuntimeEnv)
-		return cmd, "", nil
+		return harnessruntime.Target{
+			Dir: cwd,
+			Env: service.WithRuntimeEnvironment(env, req.RuntimeEnv),
+		}, "codex", nil
 	}
 
 	var credentials *provisioning.CredentialSpec
@@ -299,27 +247,32 @@ func (p *Provider) buildCmdForAccount(
 		Credentials:    credentials,
 	}, emit)
 	if err != nil {
-		return nil, "", err
+		return harnessruntime.Target{}, "", err
 	}
-	prefixEnvironment := []string{"HOME=/root", "CODEX_HOME=/root/.codex"}
-	binary := p.profile.CLI.Binary
-	arguments := args
-	if run != nil {
-		prefixEnvironment = []string{"HOME=" + filepath.Dir(run.containerHome), "CODEX_HOME=" + run.containerHome}
-		binary = "sh"
-		arguments = codexAccountContainerArgs(run.containerHome, p.profile.CLI.Binary, args)
-	}
-	cmd := harnessruntime.BuildContainerCommand(context.WithoutCancel(ctx), harnessruntime.ContainerCommandSpec{
+	target := harnessruntime.Target{Container: &harnessruntime.ContainerCommandSpec{
 		ContainerName:      project.ContainerName,
-		PrefixEnvironment:  prefixEnvironment,
+		PrefixEnvironment:  []string{"HOME=/root", "CODEX_HOME=/root/.codex"},
 		Secrets:            project.Secrets,
 		ExcludedSecrets:    []string{"OPENAI_API_KEY"},
 		SuffixEnvironment:  []string{"OPENAI_API_KEY="},
 		RuntimeEnvironment: req.RuntimeEnv,
-		Binary:             binary,
-		Arguments:          arguments,
-	})
-	return cmd, project.ContainerName, nil
+	}}
+	if run != nil {
+		containerHome := run.containerHome
+		target.Container.PrefixEnvironment = []string{"HOME=" + filepath.Dir(containerHome), "CODEX_HOME=" + containerHome}
+		target.Wrap = func(binary string, args []string) (string, []string) {
+			return "sh", codexAccountContainerArgs(containerHome, binary, args)
+		}
+	}
+	return target, p.profile.CLI.Binary, nil
+}
+
+// command builds Codex's app-server process for req in target. The process
+// outlives ctx's cancellation so a turn can still be interrupted.
+func (p *Provider) command(ctx context.Context, target harnessruntime.Target, binary string, req service.RunRequest) *exec.Cmd {
+	// The app-server process must outlive request cancellation long enough for
+	// runAppServer to send turn/interrupt and receive the terminal status.
+	return target.Command(context.WithoutCancel(ctx), binary, p.args(req)...)
 }
 
 // CompactionConfig returns Codex's compaction settings: native history import,

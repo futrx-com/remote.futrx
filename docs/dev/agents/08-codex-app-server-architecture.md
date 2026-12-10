@@ -109,7 +109,7 @@ the prompt, model, mode, session, project, and feature flags, it carries the
 selected reasoning effort, service tier, approval policy, sandbox policy, and
 a receive-only channel for interaction responses.
 
-[`codex.Provider.buildCmd`](../../../backend/internal/features/harness/integration/codex/command.go)
+[`codex.Provider.command`](../../../backend/internal/features/harness/integration/codex/provider.go)
 uses `context.WithoutCancel` for the process command. This is deliberate: a
 user cancellation must reach the App Server as `turn/interrupt`; cancelling
 the Remote request context must not kill the process before that exchange can

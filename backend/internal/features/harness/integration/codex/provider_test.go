@@ -216,16 +216,17 @@ func TestBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	hostProvider := newTestProvider(nil, provisioning.ContainerDependencies{})
 	hostRequest := service.RunRequest{Cwd: t.TempDir(), RuntimeEnv: runtimeEnv}
-	hostCmd, containerName, err := hostProvider.buildCmd(
+	hostTarget, hostBinary, err := hostProvider.prepareTarget(
 		context.Background(),
 		hostRequest,
-		hostProvider.args(hostRequest),
 		func(service.Event) {},
+		nil,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if containerName != "" {
+	hostCmd := hostProvider.command(context.Background(), hostTarget, hostBinary, hostRequest)
+	if containerName := hostTarget.ContainerName(); containerName != "" {
 		t.Fatalf("host command container = %q", containerName)
 	}
 	for key, value := range runtimeEnv {
@@ -253,16 +254,17 @@ func TestBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing.T) {
 		ProjectID:  string(project.ID),
 		RuntimeEnv: runtimeEnv,
 	}
-	containerCmd, containerName, err := containerProvider.buildCmd(
+	containerTarget, containerBinary, err := containerProvider.prepareTarget(
 		context.Background(),
 		containerRequest,
-		containerProvider.args(containerRequest),
 		func(service.Event) {},
+		nil,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if containerName != project.ContainerName {
+	containerCmd := containerProvider.command(context.Background(), containerTarget, containerBinary, containerRequest)
+	if containerName := containerTarget.ContainerName(); containerName != project.ContainerName {
 		t.Fatalf("container name = %q, want %q", containerName, project.ContainerName)
 	}
 	for key, value := range runtimeEnv {
@@ -283,7 +285,7 @@ func TestBuildCmdReconcilesContainerEvenWhenCachedStatusIsRunning(t *testing.T) 
 	provider := newTestProvider(fakeCodexProjects{project: project, startCalls: &startCalls}, provisioning.ContainerDependencies{})
 	req := service.RunRequest{ProjectID: string(project.ID)}
 
-	if _, _, err := provider.buildCmd(context.Background(), req, provider.args(req), func(service.Event) {}); err != nil {
+	if _, _, err := provider.prepareTarget(context.Background(), req, func(service.Event) {}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if startCalls != 1 {
@@ -425,10 +427,11 @@ func TestBuildCmdUsesTheSelectedChatsPrivateAccountHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd, _, err := provider.buildCmdForAccount(context.Background(), req, provider.args(req), nil, run)
+	target, binary, err := provider.prepareTarget(context.Background(), req, nil, run)
 	if err != nil {
 		t.Fatal(err)
 	}
+	cmd := provider.command(context.Background(), target, binary, req)
 	if credentials.ensured.ContainerDir != run.containerHome ||
 		credentials.ensured.Files[0].ContainerPath != filepath.Join(run.containerHome, "auth.json") {
 		t.Fatalf("prepared credential spec = %#v, run = %#v", credentials.ensured, run)
