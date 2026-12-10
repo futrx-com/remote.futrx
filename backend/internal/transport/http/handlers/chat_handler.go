@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"

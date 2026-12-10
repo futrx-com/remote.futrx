@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
 	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
@@ -15,7 +16,6 @@ import (
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"

@@ -15,8 +15,8 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate"
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 )
 
 // Service owns the update flow: what the running version is, whether origin
@@ -24,7 +24,7 @@ import (
 // update run that may be in flight. It decides that only administrators may
 // use it.
 type Service struct {
-	audit          audit.Recorder
+	audit          coreaudit.Recorder
 	currentVersion string
 	installDir     string
 	host           HostClient
@@ -105,7 +105,7 @@ func New(
 	options ...Option,
 ) *Service {
 	service := &Service{
-		audit:          audit.Nop{},
+		audit:          coreaudit.Nop{},
 		currentVersion: currentVersion,
 		installDir:     installDir,
 		host:           host,
@@ -119,8 +119,8 @@ func New(
 }
 
 // WithAudit records every apply attempt in recorder.
-func WithAudit(recorder audit.Recorder) Option {
-	return func(s *Service) { s.audit = audit.RecorderOrNop(recorder) }
+func WithAudit(recorder coreaudit.Recorder) Option {
+	return func(s *Service) { s.audit = coreaudit.RecorderOrNop(recorder) }
 }
 
 // Authorize returns ErrAdminRequired unless caller may use the update flow.
@@ -193,14 +193,14 @@ func (s *Service) Apply(ctx context.Context, caller coreaccess.Caller, tag strin
 	}
 	startedBy := caller.Email
 	defer func() {
-		entry := audit.Result(
-			audit.ActionSelfUpdateTrigger,
-			audit.Target{Type: audit.TargetServer, ID: "self-update", Name: tag},
-			audit.Meta{"tag": tag, "from": s.currentVersion},
+		entry := coreaudit.Result(
+			coreaudit.ActionSelfUpdateTrigger,
+			coreaudit.Target{Type: coreaudit.TargetServer, ID: "self-update", Name: tag},
+			coreaudit.Meta{"tag": tag, "from": s.currentVersion},
 			resultErr,
 		)
 		if startedBy != "" {
-			entry.Actor = audit.Actor{Email: audit.NormalizeActorEmail(startedBy), IsAdmin: true}
+			entry.Actor = coreaudit.Actor{Email: coreaudit.NormalizeActorEmail(startedBy), IsAdmin: true}
 		}
 		s.audit.Record(ctx, entry)
 	}()

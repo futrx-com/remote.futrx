@@ -99,7 +99,7 @@ and for the maintenance marker's owner. It implements the service's
   and responses.
 - `core/storage`: replacing the run-state files through a temporary copy,
   and their modes.
-- `internal/service/audit`: recording every apply attempt.
+- `core/audit`: recording every apply attempt.
 - `internal/version`: ordering release versions.
 - The wiring builds it like any other feature: `internal/stores/stores.go`
   creates the run store, and `internal/service/services.go` builds the service

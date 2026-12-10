@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 const maxUserAgentBytes = 512

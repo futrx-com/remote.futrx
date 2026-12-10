@@ -785,22 +785,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/audit/actions.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/audit/context.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/audit/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/audit/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/auth/access.go"
   },
   {

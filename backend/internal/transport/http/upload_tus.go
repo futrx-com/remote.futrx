@@ -33,7 +33,7 @@ import (
 	"github.com/tus/tusd/v2/pkg/filestore"
 	tusd "github.com/tus/tusd/v2/pkg/handler"
 
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 

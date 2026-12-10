@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 // UserDirectory is the interface auth needs into the users store. It's

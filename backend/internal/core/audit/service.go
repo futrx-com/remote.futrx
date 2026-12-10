@@ -64,7 +64,18 @@ type Store interface {
 	Prune(oldest time.Time) (int, error)
 }
 
+// Option configures a Service built by New.
 type Option func(*Service)
+
+// Service is the audit log's read/write facade. It is safe for concurrent use
+// and never returns a write error to instrumented code.
+type Service struct {
+	store           Store
+	retentionMonths int
+	now             func() time.Time
+}
+
+var _ Recorder = (*Service)(nil)
 
 // WithRetentionMonths sets how many monthly files the janitor keeps. Values
 // below 1 disable pruning entirely.
@@ -81,16 +92,10 @@ func WithClock(now func() time.Time) Option {
 	}
 }
 
-// Service is the audit log's read/write facade. It is safe for concurrent use
-// and never returns a write error to instrumented code.
-type Service struct {
-	store           Store
-	retentionMonths int
-	now             func() time.Time
-}
-
-var _ Recorder = (*Service)(nil)
-
+// New returns a Service backed by store that keeps DefaultRetentionMonths
+// monthly files and reads the time from time.Now, unless options say
+// otherwise; nil options are skipped. With a nil store, Record does nothing
+// and the read API returns ErrStoreUnavailable.
 func New(store Store, options ...Option) *Service {
 	service := &Service{
 		store:           store,

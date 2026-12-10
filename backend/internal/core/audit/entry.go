@@ -21,11 +21,6 @@ type Actor struct {
 	IsAdmin bool   `json:"isAdmin,omitempty"`
 }
 
-// Empty reports whether no principal could be resolved.
-func (a Actor) Empty() bool {
-	return a.Email == "" && a.Sub == ""
-}
-
 // Target identifies the thing acted upon. Type is a stable noun ("project",
 // "user", "secret"); ID is what the read API filters on; Name is a
 // human-readable label captured at write time so the log stays readable after
@@ -64,6 +59,12 @@ type Recorder interface {
 // nil recorder so instrumented code never needs a nil check.
 type Nop struct{}
 
+// Empty reports whether no principal could be resolved.
+func (a Actor) Empty() bool {
+	return a.Email == "" && a.Sub == ""
+}
+
+// Record discards the entry.
 func (Nop) Record(context.Context, Entry) {}
 
 // RecorderOrNop normalizes a possibly-nil recorder.

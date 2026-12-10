@@ -3,9 +3,9 @@ package applications
 import (
 	"context"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 )
 
 // WithWorkspaceAccess supplies the checks that guard opening the IDE,

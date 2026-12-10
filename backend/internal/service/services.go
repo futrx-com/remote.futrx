@@ -9,6 +9,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
@@ -21,7 +22,6 @@ import (
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"

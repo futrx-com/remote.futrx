@@ -14,7 +14,12 @@ type Caller struct {
 	UserAgent string
 }
 
+// callerContextKey is the context key WithCaller stores the Caller under.
 type callerContextKey struct{}
+
+// projectContextKey is the context key WithProject stores the project ID
+// under.
+type projectContextKey struct{}
 
 // WithCaller always replaces any caller already on ctx.
 func WithCaller(ctx context.Context, caller Caller) context.Context {
@@ -44,6 +49,8 @@ func CallerFrom(ctx context.Context) (Caller, bool) {
 	return caller, ok
 }
 
+// truncate trims surrounding whitespace from value and cuts the result to at
+// most max bytes.
 func truncate(value string, max int) string {
 	value = strings.TrimSpace(value)
 	if len(value) <= max {
@@ -52,11 +59,14 @@ func truncate(value string, max int) string {
 	return value[:max]
 }
 
-type projectContextKey struct{}
-
+// WithProject returns a copy of ctx carrying the project ID id. Record falls
+// back to it when an entry names no project itself.
 func WithProject(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, projectContextKey{}, id)
 }
+
+// ProjectFrom returns the project ID WithProject attached to ctx, or "" when
+// there is none.
 func ProjectFrom(ctx context.Context) string {
 	if ctx == nil {
 		return ""

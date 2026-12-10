@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"

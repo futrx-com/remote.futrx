@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/marketplace"
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	"sync"
 	"time"
 )

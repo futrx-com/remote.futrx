@@ -3,7 +3,7 @@ package prompt
 import (
 	"context"
 	"encoding/json"
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"reflect"
 	"strings"
 	"testing"

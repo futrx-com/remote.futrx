@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/antigravity"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/minimax"
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"

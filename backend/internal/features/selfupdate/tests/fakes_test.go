@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate"
 	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 )
 
 // admin and member are the callers the auth middleware would record.
@@ -158,9 +158,9 @@ func (noopUpdateLifecyclePublisher) PublishUpdateSucceeded(context.Context, stri
 }
 func (noopUpdateLifecyclePublisher) PublishUpdateFailed(context.Context, string, string, string) {}
 
-type updateAuditRecorder struct{ entries []audit.Entry }
+type updateAuditRecorder struct{ entries []coreaudit.Entry }
 
-func (r *updateAuditRecorder) Record(_ context.Context, entry audit.Entry) {
+func (r *updateAuditRecorder) Record(_ context.Context, entry coreaudit.Entry) {
 	r.entries = append(r.entries, entry)
 }
 

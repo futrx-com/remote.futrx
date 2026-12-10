@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
 	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
 	selfupdateservice "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
@@ -17,7 +18,6 @@ import (
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
