@@ -24,11 +24,17 @@ type ProjectHandler struct {
 	projects           *serviceproject.Service
 	users              *serviceuser.Service
 	auth               *serviceauth.Service
-	usage              *UsageHandler
+	usage              ProjectUsage
 	apps               *ApplicationsHandler
 	shares             *serviceshare.Service
 	publicHostname     string
 	projectHostPattern *regexp.Regexp
+}
+
+// ProjectUsage serves a project's usage summary once the project route has
+// authorized the caller. The usage feature's transport.Handler implements it.
+type ProjectUsage interface {
+	HandleProjectSummary(w http.ResponseWriter, r *http.Request, projectID, callerEmail string, isAdmin bool)
 }
 
 // NewProjectHandler builds the handler. apps may be nil, which leaves the
@@ -57,7 +63,7 @@ func NewProjectHandler(
 // WithUsage attaches the usage handler so /api/projects/{id}/usage can be
 // served from the existing project route, which already resolves the project
 // and authorizes the caller.
-func (h *ProjectHandler) WithUsage(usage *UsageHandler) *ProjectHandler {
+func (h *ProjectHandler) WithUsage(usage ProjectUsage) *ProjectHandler {
 	h.usage = usage
 	return h
 }

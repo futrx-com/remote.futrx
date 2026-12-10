@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
+	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
-	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 

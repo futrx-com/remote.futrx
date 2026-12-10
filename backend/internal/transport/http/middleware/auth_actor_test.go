@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
@@ -149,5 +150,38 @@ func TestWrapDoesNotTrustAnActorAlreadyInTheRequestContext(t *testing.T) {
 
 	if got.IsSystem() || got.Email != "member@example.com" {
 		t.Fatalf("actor = %+v, want the authenticated member, not a pre-seeded system actor", got)
+	}
+}
+
+func TestWrapAttachesTheCallerForFeatureHandlers(t *testing.T) {
+	auth := newActorTestAuth(t)
+	var got coretransport.Caller
+	var found bool
+	handler := NewAuth(auth).Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got, found = coretransport.CallerFrom(r.Context())
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	session, err := auth.IssueSession(
+		context.Background(), serviceauth.User{Email: " Member@Example.com ", Sub: "member"},
+		serviceauth.SignInMethodGoogle, "", "",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	request := httptest.NewRequest(http.MethodGet, "/api/me/settings", nil)
+	request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+
+	want := coretransport.Caller{Email: "member@example.com", Sub: "member"}
+	if response.Code != http.StatusNoContent || !found || got != want {
+		t.Fatalf("status = %d, caller = %+v (found %t), want %+v", response.Code, got, found, want)
+	}
+
+	found = false
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/me/settings", nil))
+	if found {
+		t.Fatal("a request without a session must not reach the handler with a caller")
 	}
 }
