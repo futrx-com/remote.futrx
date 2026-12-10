@@ -60,37 +60,33 @@ func (p *Provider) ID() service.ProviderID {
 }
 
 // Run runs one MiniMax turn or context export for req in its project container
-// and streams its events to emit. It acquires the account's key, resolves the
-// model against MiniMax's live list, publishes the runtime model catalog, and
-// rechecks account access before starting. It returns
-// service.ErrUnverifiedSession when req requires a per-account home, which
-// MiniMax does not have.
+// through the shared turn runner and streams its events to emit. A run uses
+// the Token Plan key the caller may use (runtime.APIKeyAccess), pinned to the
+// key's account and rechecked after preparation, and returns
+// ErrMiniMaxAPIKeyMissing without one. MiniMax uses one project-wide CLI home
+// for all saved accounts, so a run that requires a per-account home returns
+// service.ErrUnverifiedSession. Preparation resolves the model against
+// MiniMax's live list and publishes the runtime model catalog.
 func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
-	if req.RequireAccountHome {
-		// MiniMax uses one project-wide CLI home for all saved accounts.
-		return service.ErrUnverifiedSession
-	}
-	req.Provider = service.ProviderMiniMax
-	if p.apiKeys == nil {
-		return ErrMiniMaxAPIKeyMissing
-	}
-	credential, ok, err := p.apiKeys.APIKeyForRun(ctx, req.AccountID)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return ErrMiniMaxAPIKeyMissing
-	}
-	req.AccountID = credential.AccountID
-	key := credential.Key
-	if emit == nil {
-		emit = func(service.Event) {}
-	}
-	emit = harnessruntime.EmitForAccount(emit, req.AccountID)
+	return harnessruntime.RunTurn(ctx, harnessruntime.TurnSpec{
+		Provider: service.ProviderMiniMax,
+		Access:   harnessruntime.APIKeyAccess(p.apiKeys, ErrMiniMaxAPIKeyMissing),
+		Prepare:  p.prepare,
+		Execute:  p.execute,
+	}, req, emit)
+}
+
+// prepare runs the turn as MiniMax, resolves its model against the models
+// MiniMax lists for the turn's key, adapts the reasoning effort to the model
+// and clears the service tier, and prepares the project target with the
+// runtime model catalog published into it. It returns
+// ErrMiniMaxModelDiscoveryUnavailable without a model source.
+func (p *Provider) prepare(ctx context.Context, turn *harnessruntime.Turn) error {
+	turn.Request.Provider = service.ProviderMiniMax
 	if p.models == nil {
 		return ErrMiniMaxModelDiscoveryUnavailable
 	}
-	discovered, err := p.models.Models(ctx, key)
+	discovered, err := p.models.Models(ctx, turn.APIKey)
 	if err != nil {
 		return err
 	}
@@ -98,6 +94,7 @@ func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 	for i, model := range discovered {
 		models[i] = model.ID
 	}
+	req := &turn.Request
 	req.Model, err = resolveMiniMaxModel(models, req.Model)
 	if err != nil {
 		return err
@@ -108,18 +105,21 @@ func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 	if err != nil {
 		return err
 	}
-
-	cmd, container, err := p.buildCmd(ctx, req, p.args(req), key, catalog, emit)
+	target, binary, err := p.prepareTarget(ctx, turn.Request, turn.APIKey, catalog, turn.Emit)
 	if err != nil {
 		return err
 	}
-	// Preparation and model discovery may wait on external work. Recheck the
-	// pinned account before starting the process with its acquired credential.
-	if err := p.apiKeys.RequireRunAccess(ctx, req.AccountID); err != nil {
-		return err
-	}
+	turn.Target, turn.Binary = target, binary
+	return nil
+}
+
+// execute runs one prepared MiniMax turn through the Codex app server, or
+// exports its context when the turn is a context operation.
+func (p *Provider) execute(ctx context.Context, turn *harnessruntime.Turn) error {
+	req, emit := turn.Request, turn.Emit
+	cmd := p.command(ctx, turn.Target, turn.Binary, req)
 	if req.ExportsContext() {
-		return codexharness.ExportContext(ctx, cmd, req, MiniMaxLabel, emit, container, MiniMaxContainerHome)
+		return codexharness.ExportContext(ctx, cmd, req, MiniMaxLabel, emit, turn.ContainerName(), MiniMaxContainerHome)
 	}
 	return codexharness.Run(ctx, cmd, req, MiniMaxLabel, emit)
 }
@@ -208,49 +208,46 @@ func (p *Provider) args(req service.RunRequest) []string {
 	return codexharness.AppServerArgs(miniMaxConfigArgs(req.Model), req)
 }
 
-// buildCmd prepares req's project container, publishes modelCatalog into it,
-// and returns the app-server command, with apiKey in MINIMAX_API_KEY, and the
-// container's name. It fails with ErrProjectRequired outside a project. The
-// command outlives ctx cancellation so a turn can still be interrupted.
-func (p *Provider) buildCmd(
+// prepareTarget prepares req's project container, publishes modelCatalog
+// into it, and returns the container target, with apiKey in MINIMAX_API_KEY,
+// and the app-server binary to run there. It fails with ErrProjectRequired
+// outside a project.
+func (p *Provider) prepareTarget(
 	ctx context.Context,
 	req service.RunRequest,
-	args []string,
 	apiKey string,
 	modelCatalog []byte,
 	emit func(service.Event),
-) (*exec.Cmd, string, error) {
+) (harnessruntime.Target, string, error) {
 	if req.ProjectID == "" || p.projectPreparer == nil {
-		return nil, "", ErrProjectRequired
+		return harnessruntime.Target{}, "", ErrProjectRequired
 	}
 	if apiKey == "" {
-		return nil, "", ErrMiniMaxAPIKeyMissing
+		return harnessruntime.Target{}, "", ErrMiniMaxAPIKeyMissing
 	}
 	project, err := p.projectPreparer.Prepare(ctx, service.ProjectPreparationRequest{
 		ProjectID:      service.ProjectID(req.ProjectID),
 		ConversationID: req.ConversationID,
 	}, emit)
 	if err != nil {
-		return nil, "", err
+		return harnessruntime.Target{}, "", err
 	}
 	if p.runtimeAssets == nil {
-		return nil, "", ErrMiniMaxRuntimeUnavailable
+		return harnessruntime.Target{}, "", ErrMiniMaxRuntimeUnavailable
 	}
 	if err := p.runtimeAssets.Ensure(
 		ctx,
 		project.ContainerName,
 		[]provisioning.RuntimeAsset{miniMaxRuntimeCatalogAsset(modelCatalog)},
 	); err != nil {
-		return nil, "", fmt.Errorf("publish MiniMax model catalog: %w", err)
+		return harnessruntime.Target{}, "", fmt.Errorf("publish MiniMax model catalog: %w", err)
 	}
 	runtimeEnvironment := make(map[string]string, len(req.RuntimeEnv)+1)
 	for key, value := range req.RuntimeEnv {
 		runtimeEnvironment[key] = value
 	}
 	runtimeEnvironment[MiniMaxAPIKeyEnvironment] = apiKey
-	// The app-server process must outlive request cancellation long enough for
-	// codexharness.Run to send turn/interrupt and receive the terminal status.
-	return harnessruntime.BuildContainerCommand(context.WithoutCancel(ctx), harnessruntime.ContainerCommandSpec{
+	return harnessruntime.Target{Container: &harnessruntime.ContainerCommandSpec{
 		ContainerName: project.ContainerName,
 		Secrets:       project.Secrets,
 		ExcludedSecrets: []string{
@@ -258,9 +255,15 @@ func (p *Provider) buildCmd(
 		},
 		SuffixEnvironment:  []string{"HOME=/root", "CODEX_HOME=" + MiniMaxContainerHome, "OPENAI_API_KEY="},
 		RuntimeEnvironment: runtimeEnvironment,
-		Binary:             p.binary,
-		Arguments:          args,
-	}), project.ContainerName, nil
+	}}, p.binary, nil
+}
+
+// command builds the app-server process for req in target. The process
+// outlives ctx cancellation so a turn can still be interrupted.
+func (p *Provider) command(ctx context.Context, target harnessruntime.Target, binary string, req service.RunRequest) *exec.Cmd {
+	// The app-server process must outlive request cancellation long enough for
+	// codexharness.Run to send turn/interrupt and receive the terminal status.
+	return target.Command(context.WithoutCancel(ctx), binary, p.args(req)...)
 }
 
 // CompactionConfig returns MiniMax's compaction settings: native context-limit

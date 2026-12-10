@@ -68,7 +68,31 @@ func TestProviderRequiresConfiguredMiniMaxAPIKey(t *testing.T) {
 	}
 }
 
-func TestBuildCmdPublishesLiveCatalogAndPreservesManagedSecret(t *testing.T) {
+func TestRunRefusesWithoutKeyOrWithAccountHome(t *testing.T) {
+	for name, test := range map[string]struct {
+		keys apiKeySource
+		req  service.RunRequest
+		want error
+	}{
+		"no key source": {nil, service.RunRequest{ProjectID: "project"}, ErrMiniMaxAPIKeyMissing},
+		"no key":        {miniMaxTestAPIKeys{}, service.RunRequest{ProjectID: "project"}, ErrMiniMaxAPIKeyMissing},
+		"account home":  {miniMaxTestAPIKeys{key: "managed-key"}, service.RunRequest{ProjectID: "project", RequireAccountHome: true}, service.ErrUnverifiedSession},
+	} {
+		provider := newProvider(
+			miniMaxTestPreparer{project: service.PreparedProject{ContainerName: "project-container"}},
+			test.keys,
+			miniMaxTestModels{models: []string{"MiniMax-M2.7"}},
+			&miniMaxTestRuntimeAssets{},
+			"codex",
+			nil,
+		)
+		if err := provider.Run(context.Background(), test.req, nil); !errors.Is(err, test.want) {
+			t.Fatalf("%s: error = %v, want %v", name, err, test.want)
+		}
+	}
+}
+
+func TestPrepareTargetPublishesLiveCatalogAndPreservesManagedSecret(t *testing.T) {
 	runtimeAssets := &miniMaxTestRuntimeAssets{}
 	provider := newProvider(
 		miniMaxTestPreparer{
@@ -96,10 +120,9 @@ func TestBuildCmdPublishesLiveCatalogAndPreservesManagedSecret(t *testing.T) {
 			MiniMaxAPIKeyEnvironment: "request-key-must-not-pass",
 		},
 	}
-	cmd, _, err := provider.buildCmd(
+	target, binary, err := provider.prepareTarget(
 		context.Background(),
 		req,
-		provider.args(req),
 		"managed-key",
 		modelCatalog,
 		nil,
@@ -107,6 +130,10 @@ func TestBuildCmdPublishesLiveCatalogAndPreservesManagedSecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if target.ContainerName() != "project-container" || binary != "codex" {
+		t.Fatalf("target = (%q, %q)", target.ContainerName(), binary)
+	}
+	cmd := provider.command(context.Background(), target, binary, req)
 	if runtimeAssets.container != "project-container" || len(runtimeAssets.assets) != 1 ||
 		string(runtimeAssets.assets[0].Content) != string(modelCatalog) {
 		t.Fatalf("published catalog = (%q, %#v)", runtimeAssets.container, runtimeAssets.assets)
@@ -132,7 +159,7 @@ func TestBuildCmdPublishesLiveCatalogAndPreservesManagedSecret(t *testing.T) {
 	}
 }
 
-func TestBuildCmdProcessOutlivesRequestCancellation(t *testing.T) {
+func TestCommandProcessOutlivesRequestCancellation(t *testing.T) {
 	binDir := t.TempDir()
 	lxcPath := filepath.Join(binDir, "lxc")
 	if err := os.WriteFile(lxcPath, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
@@ -149,10 +176,10 @@ func TestBuildCmdProcessOutlivesRequestCancellation(t *testing.T) {
 		newAPIKeyValidator(),
 	)
 	ctx, cancel := context.WithCancel(context.Background())
-	cmd, _, err := provider.buildCmd(
+	req := service.RunRequest{ProjectID: "project", Model: "MiniMax-M3"}
+	target, binary, err := provider.prepareTarget(
 		ctx,
-		service.RunRequest{ProjectID: "project", Model: "MiniMax-M3"},
-		provider.args(service.RunRequest{Model: "MiniMax-M3"}),
+		req,
 		"managed-key",
 		[]byte(`{"models":[]}`),
 		nil,
@@ -160,6 +187,7 @@ func TestBuildCmdProcessOutlivesRequestCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cmd := provider.command(ctx, target, binary, req)
 	cancel()
 
 	if err := cmd.Run(); err != nil {
@@ -167,7 +195,7 @@ func TestBuildCmdProcessOutlivesRequestCancellation(t *testing.T) {
 	}
 }
 
-func TestBuildCmdRequiresRuntimeCatalogProvisioner(t *testing.T) {
+func TestPrepareTargetRequiresRuntimeCatalogProvisioner(t *testing.T) {
 	provider := newProvider(
 		miniMaxTestPreparer{project: service.PreparedProject{ContainerName: "project-container"}},
 		miniMaxTestAPIKeys{key: "managed-key"},
@@ -176,10 +204,9 @@ func TestBuildCmdRequiresRuntimeCatalogProvisioner(t *testing.T) {
 		"codex",
 		newAPIKeyValidator(),
 	)
-	_, _, err := provider.buildCmd(
+	_, _, err := provider.prepareTarget(
 		context.Background(),
 		service.RunRequest{ProjectID: "project", Model: "MiniMax-M3"},
-		provider.args(service.RunRequest{Model: "MiniMax-M3"}),
 		"managed-key",
 		[]byte(`{"models":[]}`),
 		nil,
