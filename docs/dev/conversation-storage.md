@@ -103,10 +103,8 @@ import. Incomplete migration prevents backend startup; there is no automatic
 fallback to JSONL and no runtime dual writing.
 
 After successful validation the old `transcript-index.sqlite`, `-wal` and
-`-shm` files are removed. The legacy chat directory stays untouched as an
-inactive migration backup. It is not updated with new messages. Retire it
-deliberately after validation and a verified SQLite backup; do not mistake it
-for current history.
+`-shm` files are removed. The initial JSONL import keeps the original files
+for cutover verification. SQLite receives all subsequent writes.
 
 ## Upgrading an existing SQLite database
 
@@ -129,8 +127,18 @@ On an existing v2 database, `remote migrate-chats` drops the old
 `transcript_search` virtual table and its shadow tables. Version 0.41.1
 leaves those pages available for new SQLite writes.
 
-A subsequent one-time migration returns unused pages to the filesystem. It
-also handles hosts that already ran 0.41.1. With chat writes paused, Remote
+On the next offline upgrade after a completed JSONL import, Remote checks
+each legacy `chats/<id>/events.jsonl`. It removes a file only when its
+fingerprint and size match its completed import receipt and the events still
+in SQLite through the imported sequence have the same count and checksum.
+Newer events can follow that sequence. Changed files, files for deleted chats,
+and files without a matching receipt stay on disk. The check reads the imported
+SQLite history once and records completion independently of database compaction.
+An interrupted check resumes with the remaining files on the next run.
+
+Remote then measures the available space on the database filesystem.
+A one-time compaction returns unused SQLite pages to the filesystem, including
+on hosts that already ran 0.41.1. With chat writes paused, Remote
 builds a compact copy beside the original database using `VACUUM INTO`,
 checks its integrity and foreign keys, and atomically installs it. Large
 installations should allow time for both the copy and verification. Fresh
@@ -143,11 +151,10 @@ operator can free space and run the stopped-service `remote migrate-chats`
 procedure above. An interrupted copy is discarded on retry. A completion
 receipt in the installed database prevents another rebuild on later updates.
 
-The old JSONL import files and any `conversations.before-v2-*.sqlite` snapshots
-are separate recovery copies. Archive them off-host and verify the archive
-before retiring the local files. A legacy chat deleted since the import may
-exist only in that archive. Current harness session files are also used for
-native resume and handoff.
+Legacy `meta.json` files and `conversations.before-v2-*.sqlite` recovery
+snapshots remain under operator control. A retained JSONL file may hold the
+only copy of a deleted chat. Current harness session files support native
+resume and handoff.
 
 Only the active branch's current harness/account mappings carry forward. An
 unfinished or uncertain delivery remains unsafe to resume. Historical attempt

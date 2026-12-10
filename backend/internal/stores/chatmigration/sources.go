@@ -75,19 +75,23 @@ func discover(root string) ([]source, string, error) {
 		} else if !eventsStat.Mode().IsRegular() {
 			return nil, "", fmt.Errorf("chat %s events must be a regular file", id)
 		}
-		fingerprint := sha256.New()
-		_, _ = fingerprint.Write(rawMeta)
-		if src.missingEvents {
-			_, _ = fingerprint.Write([]byte("\x00missing-events"))
-		} else {
-			_, _ = fmt.Fprintf(fingerprint, "\x00%d:%d:%d", eventsStat.Size(), eventsStat.ModTime().UnixNano(), eventsStat.Mode())
-			if st, ok := eventsStat.Sys().(*syscall.Stat_t); ok {
-				_, _ = fmt.Fprintf(fingerprint, ":%d:%d:%d:%d", st.Dev, st.Ino, st.Ctim.Sec, st.Ctim.Nsec)
-			}
-		}
-		src.fingerprint = hex.EncodeToString(fingerprint.Sum(nil))
+		src.fingerprint = sourceFingerprint(rawMeta, eventsStat)
 		_, _ = fmt.Fprintf(manifest, "%s:%s\n", id, src.fingerprint)
 		sources = append(sources, src)
 	}
 	return sources, hex.EncodeToString(manifest.Sum(nil)), nil
+}
+
+func sourceFingerprint(rawMeta []byte, eventsStat os.FileInfo) string {
+	fingerprint := sha256.New()
+	_, _ = fingerprint.Write(rawMeta)
+	if eventsStat == nil {
+		_, _ = fingerprint.Write([]byte("\x00missing-events"))
+	} else {
+		_, _ = fmt.Fprintf(fingerprint, "\x00%d:%d:%d", eventsStat.Size(), eventsStat.ModTime().UnixNano(), eventsStat.Mode())
+		if st, ok := eventsStat.Sys().(*syscall.Stat_t); ok {
+			_, _ = fmt.Fprintf(fingerprint, ":%d:%d:%d:%d", st.Dev, st.Ino, st.Ctim.Sec, st.Ctim.Nsec)
+		}
+	}
+	return hex.EncodeToString(fingerprint.Sum(nil))
 }

@@ -69,7 +69,7 @@ func TestReclaimDefersThenShrinksExistingDatabaseOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	result, err := UpgradeSchema(testContext, root)
+	result, err := UpgradeSchema(testContext, root, nil)
 	r := result.SpaceReclaim
 	if err != nil || r == nil || r.Status != "complete" || r.ReclaimedBytes < 3<<20 {
 		t.Fatalf("retry: %+v %v", r, err)
@@ -97,7 +97,7 @@ func TestReclaimDefersThenShrinksExistingDatabaseOnce(t *testing.T) {
 	if err = s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	again, err := UpgradeSchema(testContext, root)
+	again, err := UpgradeSchema(testContext, root, nil)
 	if err != nil || again.SpaceReclaim != nil {
 		t.Fatalf("repeated completed work: %+v %v", again, err)
 	}
@@ -120,7 +120,7 @@ func TestReclaimSkipsFreshInstallAndKeepsSourceOnVerificationFailure(t *testing.
 		if err = s.Close(); err != nil {
 			t.Fatal(err)
 		}
-		result, err := UpgradeSchema(testContext, root)
+		result, err := UpgradeSchema(testContext, root, nil)
 		if err != nil || result.SpaceReclaim != nil {
 			t.Fatalf("fresh install: %+v %v", result, err)
 		}
@@ -143,7 +143,7 @@ func TestReclaimSkipsFreshInstallAndKeepsSourceOnVerificationFailure(t *testing.
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := UpgradeSchema(context.Background(), root); err == nil {
+		if _, err := UpgradeSchema(context.Background(), root, nil); err == nil {
 			t.Fatal("accepted invalid compact copy")
 		}
 		after, err := os.Stat(path)

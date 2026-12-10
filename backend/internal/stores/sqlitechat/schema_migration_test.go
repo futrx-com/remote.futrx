@@ -91,7 +91,7 @@ func TestUpgradeSchemaPreservesCanonicalDataAndCurrentSessions(t *testing.T) {
 		store.Close()
 		t.Fatal("runtime silently upgraded schema v1")
 	}
-	result, err := UpgradeSchema(ctx, root)
+	result, err := UpgradeSchema(ctx, root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestUpgradeSchemaPreservesCanonicalDataAndCurrentSessions(t *testing.T) {
 	if err = store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	again, err := UpgradeSchema(ctx, root)
+	again, err := UpgradeSchema(ctx, root, nil)
 	if err != nil || again.FromVersion != 2 || again.ToVersion != 2 || again.BackupPath != "" {
 		t.Fatalf("repeat upgrade: %+v %v", again, err)
 	}
@@ -210,7 +210,7 @@ func TestUpgradeSchemaFailureRollsBackAndRetainsVerifiedBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Close()
-	result, err := UpgradeSchema(context.Background(), root)
+	result, err := UpgradeSchema(context.Background(), root, nil)
 	if err == nil || !strings.Contains(err.Error(), "decode event") {
 		t.Fatalf("expected migration decode error: %+v %v", result, err)
 	}
@@ -242,7 +242,7 @@ func TestUpgradeSchemaRequiresStoppedStoreAndRejectsFutureVersion(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = UpgradeSchema(context.Background(), root); err == nil {
+	if _, err = UpgradeSchema(context.Background(), root, nil); err == nil {
 		t.Fatal("upgraded while backend owns lock")
 	}
 	lock.Close()
@@ -254,7 +254,7 @@ func TestUpgradeSchemaRequiresStoppedStoreAndRejectsFutureVersion(t *testing.T) 
 		t.Fatal(err)
 	}
 	db.Close()
-	if _, err = UpgradeSchema(context.Background(), root); err == nil || !strings.Contains(err.Error(), "unsupported") {
+	if _, err = UpgradeSchema(context.Background(), root, nil); err == nil || !strings.Contains(err.Error(), "unsupported") {
 		t.Fatalf("future schema accepted: %v", err)
 	}
 }
@@ -289,7 +289,7 @@ func TestUpgradeSchemaUncommittedConversionCanRetry(t *testing.T) {
 		t.Fatalf("uncommitted conversion changed schema version: %d %v", version, err)
 	}
 	db.Close()
-	result, err := UpgradeSchema(ctx, root)
+	result, err := UpgradeSchema(ctx, root, nil)
 	if err != nil || result.FromVersion != 1 || result.ToVersion != 2 {
 		t.Fatalf("retry failed: %+v %v", result, err)
 	}
@@ -323,7 +323,7 @@ func TestUpgradeSchemaPreservesToolGroupingAcrossByteBoundedPages(t *testing.T) 
 	if err = db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = UpgradeSchema(ctx, root); err != nil {
+	if _, err = UpgradeSchema(ctx, root, nil); err != nil {
 		t.Fatal(err)
 	}
 	store, err := New(root)

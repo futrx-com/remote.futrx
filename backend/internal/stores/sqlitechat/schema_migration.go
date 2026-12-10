@@ -25,7 +25,7 @@ type SchemaUpgradeResult struct {
 // store lease keeps the server stopped for the backup and conversion. DDL,
 // backfill, validation, and the version change share one SQLite transaction:
 // interruption leaves v1 intact and the next invocation safely retries.
-func UpgradeSchema(ctx context.Context, root string) (result SchemaUpgradeResult, err error) {
+func UpgradeSchema(ctx context.Context, root string, cleanupImportedEvents func(*sql.DB) error) (result SchemaUpgradeResult, err error) {
 	path := filepath.Join(root, Filename)
 	if _, err = os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return result, nil
@@ -81,6 +81,12 @@ func UpgradeSchema(ctx context.Context, root string) (result SchemaUpgradeResult
 		result.ToVersion = schemaVersion
 	default:
 		return result, fmt.Errorf("unsupported conversation schema %d", result.FromVersion)
+	}
+	// Cleanup and the subsequent disk measurement share the offline store lease.
+	if cleanupImportedEvents != nil {
+		if err := cleanupImportedEvents(db); err != nil {
+			return result, err
+		}
 	}
 	result.SpaceReclaim, err = reclaimSearchSpace(ctx, root, db, availableDiskBytes)
 	return result, err

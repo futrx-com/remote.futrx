@@ -4,6 +4,7 @@ package chatmigration
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -24,13 +25,18 @@ type Result struct {
 	Chats           int                             `json:"chats"`
 	Events          int64                           `json:"events"`
 	AlreadyComplete bool                            `json:"alreadyComplete"`
+	LegacyEvents    *CleanupResult                  `json:"legacyEvents,omitempty"`
 	SchemaUpgrade   *sqlitechat.SchemaUpgradeResult `json:"schemaUpgrade,omitempty"`
 }
 
 // Run must execute while the backend is stopped. The store's exclusive lease
 // also rejects concurrent new-version servers and importers.
 func Run(ctx context.Context, root string, options Options) (result Result, err error) {
-	upgrade, err := sqlitechat.UpgradeSchema(ctx, root)
+	upgrade, err := sqlitechat.UpgradeSchema(ctx, root, func(db *sql.DB) error {
+		var cleanupErr error
+		result.LegacyEvents, cleanupErr = cleanImportedEvents(ctx, root, db)
+		return cleanupErr
+	})
 	if err != nil {
 		return result, err
 	}

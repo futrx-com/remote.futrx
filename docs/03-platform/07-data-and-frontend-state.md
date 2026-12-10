@@ -13,9 +13,9 @@ harness state live in separate persistent host trees.
 /opt/remote.futrx/data/                 DATA_DIR
 ├── conversations.sqlite                authoritative conversation database
 ├── .conversations.lock                 backend/importer ownership lease
-├── chats/<chat-id>/                     inactive legacy backup after migration
+├── chats/<chat-id>/                     legacy import sources
 │   ├── meta.json
-│   └── events.jsonl
+│   └── events.jsonl                    retained until verified duplicate cleanup
 ├── projects/<project-id>/meta.json
 ├── projectaccess/<project-id>.json
 ├── projectsecrets/<project-id>.json

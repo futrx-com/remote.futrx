@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS conversation_migration (
  source_manifest TEXT NOT NULL,
  started_at INTEGER NOT NULL,
  completed_at INTEGER,
+ legacy_events_checked INTEGER NOT NULL DEFAULT 0,
  search_space_reclaimed INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS conversation_imports (
