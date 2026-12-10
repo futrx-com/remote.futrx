@@ -46,11 +46,10 @@ export function ApplicationsSection({
       )}
       <InstalledList controller={controller} />
 
-      {/* Uploading extends the server-wide catalog, so it sits above the grid
-          it feeds rather than inside it. It is shown wherever an admin manages
-          applications — Settings and every project — because the catalog they
-          are looking at is the same one either way. */}
-      {controller.managesPackages && (
+      {/* Marketplace releases are the only way into the server-wide catalog,
+          and they are added from Settings, so the list of what was added sits
+          there too, above the grid it feeds. */}
+      {scope === "global" && controller.managesPackages && (
         <ApplicationPackages controller={controller} />
       )}
 

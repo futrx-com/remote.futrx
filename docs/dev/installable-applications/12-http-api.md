@@ -48,15 +48,17 @@ project UI uses the same catalog.
 This lists what *can* be installed. It grants nothing — see
 `/api/applications/ui` below.
 
-Each entry also carries `"source"`: `"builtin"` for an application compiled into the
-server, `"uploaded"` for one that came from an uploaded package. It is stamped
-by the registry, never read from `application.json`.
+Each entry also carries `"source"`: `"uploaded"` for one from the package store
+(a marketplace release), `"builtin"` for an application compiled into the
+server. It is stamped by the registry, never read from `application.json`.
 
-### Packages
+### Packages and marketplace releases
 
-`GET`, `POST` and `DELETE` on `/api/applications/packages[/{id}]` manage
-uploaded application packages. All admin-only; documented in full in
-[16 — Uploaded packages](16-uploaded-packages.md#http).
+`GET /api/applications/marketplace` and
+`POST /api/applications/marketplace/{id}/{version}` list and add marketplace
+releases; `GET` and `DELETE` on `/api/applications/packages[/{id}]` list and
+remove stored packages. There is no upload route. All admin-only; documented in
+full in [16 — Application packages](16-uploaded-packages.md#http).
 
 ### `GET /api/applications/catalog/{applicationID}/ui/{path}`
 

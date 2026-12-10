@@ -110,8 +110,8 @@ also needs custom provisioning. Remote materializes the manifest's `service`
 only after both have completed, so its command may safely reference a newly
 built or installed binary.
 
-Applications uploaded as ZIPs may ship their own `backend/container/go.mod` for
-dependencies. The built-in catalog's container source participates in the
+A package from the package store may ship its own `backend/container/go.mod`
+for dependencies. Container source compiled into the binary participates in the
 catalog module and receives a generated module when staged.
 
 ## Legacy bundled infra files
@@ -123,14 +123,14 @@ inside the target container. The script receives that directory as
 `APP_PACKAGE_DIR`; cleanup runs when the script exits, including on failure.
 Applications without an archive retain the plain `bash -s` behavior.
 
-This transport remains supported for existing uploaded packages. New Go-based
+This transport remains supported for existing packages. New Go-based
 container programs should use `backend/container/`; it removes the possibility
 of committing a payload that is stale relative to its source.
 
 Payloads are limited to 8 MiB compressed and 32 MiB expanded. Paths outside
-`infra/`, links, duplicate entries and special files are rejected. An
-uploaded package carries its payload the same way; see
-[16 — Uploaded packages](16-uploaded-packages.md).
+`infra/`, links, duplicate entries and special files are rejected. A
+marketplace release carries its payload the same way; see
+[16 — Application packages](16-uploaded-packages.md).
 
 ## Skeleton
 

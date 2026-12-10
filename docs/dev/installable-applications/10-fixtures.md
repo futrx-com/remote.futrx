@@ -218,9 +218,10 @@ kind of headless check from its own `tests/` package, using
 ## Should fixtures ship in production?
 
 Remote's binary ships no applications, so a fixture would reach a server the
-way any application does: an administrator adds its marketplace release or
-uploads its directory as a ZIP. Until then it is in no server's catalog, and
-after that it is inert until someone installs it.
+way any application does: an administrator adds its marketplace release.
+Until then it is in no server's catalog, and after that it is inert until
+someone installs it. A local or QA build can compile one in by putting it in
+`applications/<id>/`.
 
 When the fixtures were built in, nothing referenced them by id except their own
 tests:

@@ -145,7 +145,7 @@ func TestUploadReinstallsInstancesWhenTheVersionChanges(t *testing.T) {
 	catalog := &recordingCatalog{pkg: Package{ID: "db", Name: "Database", Version: "2.0.0"}}
 	service := upgradeService(store, registry, installer, catalog, &recordingHost{})
 
-	pkg, err := service.UploadPackage(context.Background(), PackageUpload{Data: []byte("PK")})
+	pkg, err := service.storePackage(context.Background(), PackageUpload{Data: []byte("PK")})
 	if err != nil {
 		t.Fatalf("upload: %v", err)
 	}
@@ -194,7 +194,7 @@ func TestUploadDoesNotReinstallWhenTheVersionIsUnchanged(t *testing.T) {
 	host := &recordingHost{}
 	service := upgradeService(store, registry, installer, catalog, host)
 
-	pkg, err := service.UploadPackage(context.Background(), PackageUpload{Data: []byte("PK")})
+	pkg, err := service.storePackage(context.Background(), PackageUpload{Data: []byte("PK")})
 	if err != nil {
 		t.Fatalf("upload: %v", err)
 	}
@@ -221,7 +221,7 @@ func TestUploadReinstallsAnInstanceWithNoRecordedVersion(t *testing.T) {
 	service := upgradeService(
 		store, registry, installer, &recordingCatalog{pkg: Package{ID: "db"}}, nil)
 
-	pkg, err := service.UploadPackage(context.Background(), PackageUpload{Data: []byte("PK")})
+	pkg, err := service.storePackage(context.Background(), PackageUpload{Data: []byte("PK")})
 	if err != nil {
 		t.Fatalf("upload: %v", err)
 	}
@@ -257,7 +257,7 @@ func TestUploadDoesNotReinstallApplicationsWithNoContainerSide(t *testing.T) {
 				&recordingHost{},
 			)
 
-			pkg, err := service.UploadPackage(context.Background(), PackageUpload{Data: []byte("PK")})
+			pkg, err := service.storePackage(context.Background(), PackageUpload{Data: []byte("PK")})
 			if err != nil {
 				t.Fatalf("upload: %v", err)
 			}
@@ -300,7 +300,7 @@ func TestUploadLeavesStoppedInstancesAlone(t *testing.T) {
 		nil,
 	)
 
-	pkg, err := service.UploadPackage(context.Background(), PackageUpload{Data: []byte("PK")})
+	pkg, err := service.storePackage(context.Background(), PackageUpload{Data: []byte("PK")})
 	if err != nil {
 		t.Fatalf("upload: %v", err)
 	}
@@ -369,7 +369,7 @@ func TestFailedUpgradeIsReportedAndKeepsTheOldVersion(t *testing.T) {
 
 	// The upload itself still succeeds: the package is stored, and the failure
 	// belongs to one instance.
-	pkg, err := service.UploadPackage(context.Background(), PackageUpload{Data: []byte("PK")})
+	pkg, err := service.storePackage(context.Background(), PackageUpload{Data: []byte("PK")})
 	if err != nil {
 		t.Fatalf("upload: %v", err)
 	}

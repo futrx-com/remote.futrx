@@ -1,6 +1,6 @@
 # applications
 
-Installs and manages applications: the ones that ship with Remote and the ones an admin uploads. Covers the catalog, package uploads, which applications are enabled for each project, and the UI extensions those applications contribute.
+Installs and manages applications: the marketplace releases an admin adds to the server. Covers the catalog, marketplace releases, the packages on this server, which applications are enabled for each project, and the UI extensions those applications contribute.
 
 ## State
 

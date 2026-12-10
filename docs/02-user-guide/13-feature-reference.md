@@ -106,7 +106,7 @@ separately from `/root/.codex`. Its key remains in the project secret store.
 | Feature | How to use it | Limits or lifecycle |
 | --- | --- | --- |
 | Application actions | Install a project application to add its chat actions | Available only while the application runs in that project |
-| Installable apps | Use the Applications page in Remote; an administrator adds applications to the server from **Settings → Applications → Marketplace releases** or as an uploaded ZIP | App web routes check project membership and installation status |
+| Installable apps | Use the Applications page in Remote; an administrator adds applications to the server from **Settings → Applications → Marketplace releases** | App web routes check project membership and installation status |
 | Application agent workflows | An enabled app can start work in an existing chat, read its results, and offer its own commands to the agent | Requires the app's declared capabilities, a running installation, and the owner's current access; uses the chat's existing agent settings |
 | [Terminal](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/usage.md) | See the application guide | Application-owned shell lifecycle |
 | Open History | Choose **History** | Git repositories only |

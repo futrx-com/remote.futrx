@@ -4,15 +4,11 @@ Remote ships no applications. Terminal, File Manager, Browser, Code Server,
 Scheduled Tasks, Hello Remote, and every other installable application are
 published from
 [futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
-and reach a server in one of two ways:
-
-- an administrator adds a signed release from **Settings → Applications →
-  Marketplace releases**; or
-- an administrator uploads the application directory as a `.zip`. See
-  [Uploaded packages](../docs/dev/installable-applications/16-uploaded-packages.md).
-
-Either way the application lands in the server's package store under
-`$DATA_DIR`, loads through the same validator, and survives Remote updates.
+and reach a server one way: an administrator adds a signed release from
+**Settings → Applications → Marketplace releases**. The release lands in the
+server's package store under `$DATA_DIR`, loads through the same validator, and
+survives Remote updates. See
+[Application packages](../docs/dev/installable-applications/16-uploaded-packages.md).
 
 ## Why this directory still exists
 
@@ -25,8 +21,11 @@ It is intentionally empty apart from this file, and it has to stay:
   `tools/marketplace check <id>` copies it to `applications/<id>/` here, loads
   it with Remote's own registry, and runs `go vet` and `go test` for it in this
   module against [`backend/pkg/applicationtest`](../backend/pkg/applicationtest/catalog.go).
+- It is where you try an application before it is released: put it in
+  `applications/<id>/` of a local checkout, and that build compiles it in. Run
+  it locally, or deploy the working tree to QA with `npm run qa:deploy-local`.
 
-Do not add applications here. Submit them to the marketplace instead.
+Do not commit applications here. Submit them to the marketplace instead.
 
 ## Publish or update an application
 
@@ -129,7 +128,7 @@ while that instance is running. Stopping an app turns its UI off. See
 [Scoping and visibility](../docs/dev/installable-applications/08-scoping-and-visibility.md).
 
 **Extension code is frontend code.** It runs on the main origin with the SPA's
-privileges. Adding a release or uploading a package is the trust decision, so a
+privileges. Adding a release is the trust decision, so a
 new `ui/` deserves the same review as any change under `frontend/src`. See
 [Security model](../docs/dev/installable-applications/13-security-model.md).
 

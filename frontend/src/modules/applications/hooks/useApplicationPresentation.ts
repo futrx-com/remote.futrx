@@ -1,7 +1,6 @@
 import {
   hasPortBinding,
   describeInstalls,
-  describeOutcome,
   describeRemovedInstall,
   packageCountLabel,
   packageRemovalConfirmLabel,
@@ -9,7 +8,6 @@ import {
   packageRemovalSummary,
   packageScopes,
   packageSummary,
-  whereToInstall,
   catalogInstallationState,
   hasAssignedConnection,
   instanceSummary,
@@ -22,7 +20,6 @@ import {
 const applicationPresentation = {
   hasPortBinding,
   describeInstalls,
-  describeOutcome,
   describeRemovedInstall,
   packageCountLabel,
   packageRemovalConfirmLabel,
@@ -30,7 +27,6 @@ const applicationPresentation = {
   packageRemovalSummary,
   packageScopes,
   packageSummary,
-  whereToInstall,
   catalogInstallationState,
   hasAssignedConnection,
   instanceSummary,

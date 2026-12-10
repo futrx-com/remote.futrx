@@ -16,5 +16,4 @@ export const applicationsService = {
   start: applicationsApi.start.bind(applicationsApi),
   stop: applicationsApi.stop.bind(applicationsApi),
   uninstall: applicationsApi.uninstall.bind(applicationsApi),
-  uploadPackage: applicationsApi.uploadPackage.bind(applicationsApi),
 };

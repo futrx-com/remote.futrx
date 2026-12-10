@@ -9,17 +9,18 @@ There is no sandbox, and none is implied. A `ui/` directory can:
 - call any Remote API endpoint as the signed-in user;
 - read `localStorage`, and anything else same-origin JavaScript can reach.
 
-What it cannot do is get there without trusted package admission. Built-in
-assets are compiled into the server binary by `//go:embed`, next to the SPA
-itself. Uploaded application ZIPs pass the same validator and require an
-administrator, an account that is already allowed to install server-wide
-infrastructure and admit application code. Someone who can add a built-in
-`ui/` directory can already ship arbitrary frontend code by editing
-`frontend/src`; an administrator uploading a package is making the same trust
-decision at runtime.
+What it cannot do is get there without trusted package admission. Remote
+ships no applications; each one is a marketplace release, reviewed in a pull
+request to `futrx-com/remote-applications`, published in a signed index, and
+added to a server only by an administrator, an account that is already allowed
+to install server-wide infrastructure and admit application code. Assets
+compiled into a local or QA build by `//go:embed` come from that build. Someone
+who can add a `ui/` directory there can already ship arbitrary frontend code by
+editing `frontend/src`; an administrator adding a release is making the same
+trust decision at runtime.
 
-**Therefore: treat a built-in `ui/` change exactly as any other frontend
-change, and review an uploaded package before admitting it.** That is the
+**Therefore: review a `ui/` change in a marketplace pull request exactly as any
+other frontend change, and add only releases you trust.** That is the
 control. Reviewing an application's
 `infra/install.sh` carefully while skimming its `ui/` gets the risk backwards — the
 script runs in a disposable container, the extension runs in the user's
@@ -29,8 +30,8 @@ session.
 
 | Property | Enforced by | Notes |
 |---|---|---|
-| Only validated catalog applications exist | embedded catalog or admin-only package upload through `Registry` | No loose runtime source directory or unvalidated package path |
-| A malformed application cannot enter the catalog | `registry.go:validate`, `registry_ui.go:loadApplicationUI` | Fails built-in startup/tests or the package upload |
+| Only validated catalog applications exist | embedded catalog or an admin-only marketplace release through `Registry` | No loose runtime source directory, unvalidated package path, or upload route |
+| A malformed application cannot enter the catalog | `registry.go:validate`, `registry_ui.go:loadApplicationUI` | Fails the marketplace check, compiled-in startup/tests, or storing the release |
 | Assets stay inside one application's `ui/` | `registry.go:cleanUIPath` | The only path out of the package |
 | Only signed-in users fetch assets | `applications_handler.go` | Same gate as the catalog |
 | Responses are not sniffable | `Content-Type` from extension + `nosniff` | Types are pinned, never guessed |
@@ -40,7 +41,7 @@ session.
 | Global app management is admin-only | `requireAdmin` | Server-wide infrastructure |
 | A project member cannot touch another project's app | `ensureProject` | Ownership re-checked per request |
 | Secrets are not echoed to the UI | `View` / `envPublic` | Secret env values are redacted outside the credentials route |
-| Only validated catalog source becomes a backend | `registry_backend.go` for built-in and uploaded packages | the `backend/` root must be `package main`; child host packages share Remote's generated module; host `go.mod`, `go.sum`, `go.work`, and `go.work.sum` files are refused; `backend/container/` is excluded |
+| Only validated catalog source becomes a backend | `registry_backend.go` for compiled-in applications and stored packages | the `backend/` root must be `package main`; child host packages share Remote's generated module; host `go.mod`, `go.sum`, `go.work`, and `go.work.sum` files are refused; `backend/container/` is excluded |
 | A backend cannot act as its caller | `applications_backend_handler.go:forwardableHeaders` | `Cookie` and `Authorization` are withheld; the caller is supplied separately |
 | A backend's caller cannot be forged | `service/applications/backend.go:CallBackend` | `Request.Caller` is overwritten with the session's identity |
 | A stopped app's backend is unreachable | `Service.backendSpec` | `409` rather than a silent start |
@@ -68,10 +69,10 @@ backend costs one call — not for containment.
 
 ### What admits it
 
-The same authority boundary as a `ui/`: **the build or an administrator's
-package upload**. Built-in backend source arrives through a commit and
-`//go:embed`; uploaded backend source passes the same validator before it joins
-the live catalog. There is no loose runtime backend directory.
+The same authority boundary as a `ui/`: **marketplace review plus an
+administrator adding the release**, or the build. A release's backend source
+passes the same validator before it joins the live catalog; compiled-in backend
+source arrives through a commit and `//go:embed`. There is no loose runtime backend directory.
 
 **Therefore: review a new or edited `backend/` exactly as you would review
 `internal/`.** It is not "an app's config", it is server code that will run
@@ -203,8 +204,8 @@ re-checked at runtime by the `ui-playground` self-test.
 Views are served as `text/html` on the application's own origin, so a view is
 in principle a same-origin page. This is acceptable only because admission is
 trusted: those bytes were either compiled into the binary by its builder or
-accepted by an administrator through the package validator. It would not be a
-safe model for uploads from untrusted users.
+added by an administrator as a reviewed marketplace release. It would not be a
+safe model for packages from untrusted authors.
 
 ## Two flavours of "safe"
 
@@ -215,31 +216,38 @@ That is not a security boundary. A malicious extension does not need to throw �
 it can simply do the harmful thing correctly. Robustness protects against bugs;
 the builder/administrator admission boundary protects against malice.
 
-## Runtime-installable applications: uploaded packages
+## Runtime-installable applications: marketplace releases
 
-Applications are also installable at runtime, as uploaded `.zip` packages — see
-[16 — Uploaded packages](16-uploaded-packages.md). That does not weaken the
+Applications are installable at runtime only as marketplace releases — see
+[16 — Application packages](16-uploaded-packages.md). That does not weaken the
 model above, because it does not widen who may add code. It moves the boundary
-from *the build* to *the administrator*, and nowhere further:
+from *the build* to *marketplace review and the administrator*, and nowhere
+further:
 
-- **Admin-only.** Every package route requires an administrator. The same
-  account can already install a global application, change the base image, and
-  run an install script as root in a container. Uploading a package is inside
-  that authority, not beyond it.
-- **Same validator.** An uploaded package loads through the same `loadApplication`
-  the embedded catalog does. There is no path a package can take that a
-  built-in application cannot.
+- **Admin-only.** Every marketplace and package route requires an
+  administrator. The same account can already install a global application,
+  change the base image, and run an install script as root in a container.
+  Adding a release is inside that authority, not beyond it. There is no upload
+  route.
+- **Reviewed and signed.** A release is built from a merged pull request. Remote
+  verifies the release index against the Ed25519 key compiled into the binary
+  and refuses an archive whose SHA-256 differs from the index.
+- **Same validator.** A release loads through the same `loadApplication` the
+  embedded catalog does. There is no path a package can take that a
+  compiled-in application cannot.
 - **Same privileges, and no more.** The `ui/` runs on the main origin, the
   `backend/` runs as a child of the server, `infra/install.sh` runs as root in a
-  container. Exactly as they do for a built-in application.
-- **No reserved id may be taken.** A package cannot claim the id of a built-in
-  application, so it cannot redefine what an application the operator already trusts
-  installs.
+  container. Exactly as they do for a compiled-in application.
+- **No reserved id may be taken.** A stored package cannot take over the id of
+  an application compiled into the binary unless it is a marketplace release
+  that names the compiled-in version as one it replaces.
+- **Earlier uploads.** Packages an administrator uploaded before uploads were
+  removed were admitted without review or signature. They stay until removed.
 - **The extractor is the one new attack surface.** It refuses escaping paths,
   symlinks, special files, oversized members and compression bombs, and writes
   nothing executable. Everything lands under `$DATA_DIR/app-packages/applications/<id>/`.
 
-**Uploading a package is an act of trust identical to merging a directory into
+**Adding a release is an act of trust identical to merging a directory into
 `applications/`.** Review one the same way — the checklist below applies unchanged,
 and `backend/` gets the [Application backends](#application-backends) checklist too.
 
@@ -253,11 +261,11 @@ install extensions or to accept packages from an untrusted registry:
   than the ambient authority of the signed-in session.
 - **CSP.** A policy that stops an extension reaching arbitrary third-party
   origins.
-- **Signing and provenance.** Some answer to "who wrote this and did it change".
-  The store records who uploaded a package and its SHA-256; it verifies neither
-  against anything.
+- **Authorship.** The signed index proves a release is what the marketplace
+  published, not who wrote it; that rests on the marketplace's review.
 
-Do not widen the audience for uploads without them.
+Do not widen who may add applications, or accept releases from another
+registry, without them.
 
 ## Reviewing an extension
 

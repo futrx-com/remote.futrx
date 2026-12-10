@@ -46,7 +46,7 @@ capability: custom provisioning in `infra/`, a host entry point at
 package does not create another process or capability. Remote generates one
 host module from the composition root and its imported child packages and
 excludes `backend/container/`. The former `backend/api/` executable layout is
-accepted only for compatibility with older uploaded packages. Under
+accepted only for compatibility with older stored packages. Under
 `backend/container/`, `cmd/` is optional: use a root `main.go` for one binary
 named after the application ID, or `cmd/<binary>/` for explicitly named or
 multiple binaries. Once a `cmd/*` program exists, Remote builds the discovered
@@ -55,21 +55,22 @@ command packages rather than the root as an executable.
 Remote ships no applications. They are published from
 [futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
 under `applications/<first letter>/<id>/`, and an administrator adds one to a
-server from **Settings → Applications → Marketplace releases** or uploads its
-directory as a ZIP. Both land in the package store under `$DATA_DIR`, which has
-the same `applications/<id>/` shape.
+server from **Settings → Applications → Marketplace releases**. Releases land
+in the package store under `$DATA_DIR`, which has the same `applications/<id>/`
+shape.
 [`registry.go`](../../../backend/internal/integration/containers/applications/registry.go)
 validates and serves that store, together with the `applications/` directory
 compiled into the binary with `//go:embed applications` in
 [`catalog.go`](../../../catalog.go). That embedded directory is intentionally
 empty; it remains because the marketplace builds and tests each application
-inside it. There is no loose runtime source directory, and no package is loaded
+inside it, and because a local or QA build compiles in whatever a developer
+puts there to try before release. There is no loose runtime source directory, and no package is loaded
 without the same catalog validation. See
-[16 — Uploaded packages](16-uploaded-packages.md) and the
+[16 — Application packages](16-uploaded-packages.md) and the
 [security model](13-security-model.md).
 
 Adding an application to a server requires **no code changes**. The registry
-validates the release or upload as it is stored, and the new app appears in the
+validates the release as it is stored, and the new app appears in the
 Applications tab.
 
 ## One application, composable capabilities
@@ -175,7 +176,7 @@ flowchart TB
         I_Payload["infra_payload.go<br/>stages infra/payload.tar.gz into the install script"]
         I_Installer["installer.go<br/>lxc launch, infra/install.sh, systemd, proxy device"]
         I_Allocator["allocator.go — a free host port"]
-        I_Packages["packages.go — uploaded .zip packages"]
+        I_Packages["packages.go — stored release packages"]
     end
 
     subgraph Support["Supporting packages"]
@@ -184,7 +185,7 @@ flowchart TB
         P_HostTools["integration/containers/applications/hosttools<br/>checksum-pinned host binaries"]
     end
 
-    subgraph Catalog["$DATA_DIR/app-packages/applications/ — marketplace releases and uploads"]
+    subgraph Catalog["$DATA_DIR/app-packages/applications/ — marketplace releases"]
         C_Hello["hello-remote/<br/>the worked example: infra + service/port + host tool + backend + ui + skill"]
     end
 
@@ -218,7 +219,7 @@ flowchart TB
     I_Registry --> I_Payload
     I_Registry -. package store .-> C_Hello
     I_Installer --> P_HostTools
-    I_Packages -. uploaded packages join the catalog .-> I_Registry
+    I_Packages -. stored packages join the catalog .-> I_Registry
     P_ApplicationHost -. reads backend host source, excluding container/ .-> I_Registry
 ```
 
@@ -350,8 +351,8 @@ reload.
 
 An extension has to pass all three before anything of it appears:
 
-1. **It must be in the catalog.** Marketplace releases and uploaded
-   packages join the registry from the package store on disk.
+1. **It must be in the catalog.** Marketplace releases join the registry
+   from the package store on disk.
 2. **The user must have installed it**, and the instance must be *running*.
    Being in the catalog puts nothing on anyone's screen. See
    [12 — HTTP API](12-http-api.md) for `GET /api/applications/ui`.

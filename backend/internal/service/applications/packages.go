@@ -129,8 +129,9 @@ func (s *Service) installsByApplication(ctx context.Context) (map[string][]Packa
 	return byApplication, nil
 }
 
-// UploadPackage installs an uploaded archive into the catalog, replacing an
-// earlier upload of the same id.
+// storePackage adds a verified marketplace release archive to the catalog,
+// replacing the stored package with the same id. ApplyMarketplace is its only
+// caller and holds packageWrites around it.
 //
 // Replacing a package refreshes what the catalog serves from it — its
 // metadata, its browser extension, and the source its backend is compiled from
@@ -140,14 +141,7 @@ func (s *Service) installsByApplication(ctx context.Context) (map[string][]Packa
 // software inside a container someone is using, so it happens only when the
 // package's `version` differs from the one an instance recorded. That is the
 // signal an author controls: bump the version and every installed copy is
-// re-provisioned; keep it and a re-upload changes only what is free to change.
-// The per-instance results come back on the returned package.
-func (s *Service) UploadPackage(ctx context.Context, upload PackageUpload) (PackageView, error) {
-	s.packageWrites.Lock()
-	defer s.packageWrites.Unlock()
-	return s.storePackage(ctx, upload)
-}
-
+// re-provisioned. The per-instance results come back on the returned package.
 func (s *Service) storePackage(ctx context.Context, upload PackageUpload) (PackageView, error) {
 	if s.packages == nil {
 		return PackageView{}, ErrPackagesUnavailable

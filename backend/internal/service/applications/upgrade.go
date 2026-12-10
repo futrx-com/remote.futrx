@@ -53,7 +53,7 @@ func (s *Service) upgradeInstances(ctx context.Context, applicationID string, in
 }
 
 // upgradeInstance reloads and re-evaluates the candidate under its instance
-// lock. UploadPackage supplies a ListAll snapshot, but a concurrent Stop or
+// lock. storePackage supplies a ListAll snapshot, but a concurrent Stop or
 // Uninstall may have committed since that snapshot was taken; stale data must
 // never resurrect or recreate that copy.
 func (s *Service) upgradeInstance(

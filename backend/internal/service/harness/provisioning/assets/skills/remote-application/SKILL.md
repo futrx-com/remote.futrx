@@ -9,9 +9,9 @@ Turn the user's requested behavior into a complete, minimal Remote application. 
 
 ## Establish the target
 
-1. Locate the working checkout — a `remote-applications` fork for a marketplace application, otherwise the target directory — and inspect its instructions, Git status, and existing application/package context before editing. Remote core ships no applications.
-2. Determine the application ID, display name, supported scope, delivery form, and observable behavior from the request. Ask only when a missing choice would materially change the product; otherwise make a narrow, explicit assumption.
-3. Decide whether the user wants a marketplace application (a pull request to `futrx-com/remote-applications` under `applications/<first letter>/<id>/`) or a standalone directory/ZIP for upload. Preserve the repository's policy when the location is already clear.
+1. Locate the working checkout — a `remote-applications` fork, where every application is published — and inspect its instructions, Git status, and existing application context before editing. Remote core ships no applications, and servers install only marketplace releases.
+2. Determine the application ID, display name, supported scope, and observable behavior from the request. Ask only when a missing choice would materially change the product; otherwise make a narrow, explicit assumption.
+3. Build it as a marketplace application: a pull request to `futrx-com/remote-applications` under `applications/<first letter>/<id>/`. To try it on a server before release, copy it to `applications/<id>/` of a local `remote.futrx` checkout, where that build compiles it in, and run it locally or deploy the working tree to QA with `npm run qa:deploy-local`; never commit it to Remote.
 4. Read [references/capability-selection.md](references/capability-selection.md) before selecting folders or manifest fields.
 
 ## Read the live contract
@@ -30,7 +30,7 @@ Then read only the capability-specific documents that apply:
 - container provisioning, commands, a manifest service, ports, or health checks: `04-install-scripts.md` and `17-versions-and-upgrades.md`
 - UI contributions: `05-slots.md`, `06-extension-api.md`, `08-scoping-and-visibility.md`, and `09-styling-and-icons.md`
 - host backend: `15-application-backends.md`
-- uploaded package or ZIP: `16-uploaded-packages.md`
+- how a release reaches a server, replacement, and removal: `16-uploaded-packages.md`
 - publishers or subscriptions: `18-application-events.md`
 
 Use `applications/h/hello-remote/` in `futrx-com/remote-applications` as the worked architectural example when the request involves multiple layers, a service, or events. Do not copy its unrelated showcase capabilities.
@@ -77,4 +77,4 @@ Run focused checks first, then the repository suites affected by the package:
 
 When the app has a host backend, include a test that compiles it through Remote's generated-module builder rather than relying only on the repository module. When it provisions a container service, test the manifest contract and provide safe runtime verification steps.
 
-Do not push, upload, install, deploy, or mutate a live catalog unless the user explicitly asks. Report the files created, capabilities selected, checks run, and any intentionally omitted capability.
+Do not push, open a pull request, install, deploy, or mutate a live catalog unless the user explicitly asks. Report the files created, capabilities selected, checks run, and any intentionally omitted capability.

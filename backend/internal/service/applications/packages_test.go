@@ -66,11 +66,11 @@ func packageService(store *fakeStore, catalog PackageCatalog, host BackendHost) 
 	)
 }
 
-func TestUploadPackageStoresTheArchive(t *testing.T) {
+func TestStorePackageStoresTheArchive(t *testing.T) {
 	catalog := &recordingCatalog{}
 	service := packageService(&fakeStore{}, catalog, nil)
 
-	pkg, err := service.UploadPackage(context.Background(), PackageUpload{
+	pkg, err := service.storePackage(context.Background(), PackageUpload{
 		Filename: "app.zip",
 		Data:     []byte("PK\x03\x04"),
 		Actor:    "admin@example.com",
@@ -86,9 +86,9 @@ func TestUploadPackageStoresTheArchive(t *testing.T) {
 	}
 }
 
-func TestUploadPackageRejectsAnEmptyArchive(t *testing.T) {
+func TestStorePackageRejectsAnEmptyArchive(t *testing.T) {
 	service := packageService(&fakeStore{}, &recordingCatalog{}, nil)
-	if _, err := service.UploadPackage(context.Background(), PackageUpload{}); !errors.Is(
+	if _, err := service.storePackage(context.Background(), PackageUpload{}); !errors.Is(
 		err, ErrPackageInvalid,
 	) {
 		t.Fatalf("err = %v, want %v", err, ErrPackageInvalid)
@@ -99,7 +99,7 @@ func TestUploadPackageRejectsAnEmptyArchive(t *testing.T) {
 // must not depend on enumerating persisted instances: a process may be in the
 // middle of launching, and a store read can fail after the catalog already
 // committed the replacement.
-func TestUploadPackageInvalidatesBackendsOfTheReplacedApplication(t *testing.T) {
+func TestStorePackageInvalidatesBackendsOfTheReplacedApplication(t *testing.T) {
 	store := &fakeStore{
 		global: []Instance{instance("uploaded-app", "", StatusRunning)},
 		byProject: map[string][]Instance{
@@ -113,7 +113,7 @@ func TestUploadPackageInvalidatesBackendsOfTheReplacedApplication(t *testing.T) 
 	}}}}
 	service := packageService(store, catalog, host)
 
-	if _, err := service.UploadPackage(context.Background(), PackageUpload{
+	if _, err := service.storePackage(context.Background(), PackageUpload{
 		Data: []byte("PK\x03\x04"),
 	}); err != nil {
 		t.Fatalf("upload: %v", err)
@@ -126,7 +126,7 @@ func TestUploadPackageInvalidatesBackendsOfTheReplacedApplication(t *testing.T) 
 	}
 }
 
-func TestUploadPackageInvalidatesBeforeAListAllFailure(t *testing.T) {
+func TestStorePackageInvalidatesBeforeAListAllFailure(t *testing.T) {
 	store := &fakeStore{listAllErr: errors.New("store unavailable")}
 	host := &recordingHost{}
 	catalog := &recordingCatalog{stored: []PackageView{{Package: Package{
@@ -134,7 +134,7 @@ func TestUploadPackageInvalidatesBeforeAListAllFailure(t *testing.T) {
 	}}}}
 	service := packageService(store, catalog, host)
 
-	pkg, err := service.UploadPackage(context.Background(), PackageUpload{Data: []byte("PK\x03\x04")})
+	pkg, err := service.storePackage(context.Background(), PackageUpload{Data: []byte("PK\x03\x04")})
 	if err != nil {
 		t.Fatalf("upload: %v", err)
 	}
@@ -212,10 +212,10 @@ func TestPackageRoutesReportUnavailableWithoutAStore(t *testing.T) {
 	if _, err := service.Packages(ctx); !errors.Is(err, ErrPackagesUnavailable) {
 		t.Fatalf("Packages err = %v", err)
 	}
-	if _, err := service.UploadPackage(ctx, PackageUpload{Data: []byte("x")}); !errors.Is(
+	if _, err := service.storePackage(ctx, PackageUpload{Data: []byte("x")}); !errors.Is(
 		err, ErrPackagesUnavailable,
 	) {
-		t.Fatalf("UploadPackage err = %v", err)
+		t.Fatalf("storePackage err = %v", err)
 	}
 	if _, err := service.RemovePackage(ctx, RemovePackageRequest{ID: "x"}); !errors.Is(
 		err, ErrPackagesUnavailable,

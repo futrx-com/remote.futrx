@@ -392,7 +392,7 @@ A project container can be recreated while the host's installed-application
 records survive. After the missing-container start path recreates it and syncs
 secrets, `service/project.Service` invokes the application restorer wired in
 `service/services.go`. `cmd/upgrade-workspaces` also invokes it after a
-successful workspace upgrade, using both embedded and uploaded catalog entries.
+successful workspace upgrade, using both embedded catalog entries and stored packages.
 
 The restorer reinstalls only running applications with container capabilities.
 Stopped installations remain stopped; busy instance locks are skipped. Project

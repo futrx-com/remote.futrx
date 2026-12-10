@@ -233,8 +233,8 @@ git commit -m "Add Open in Cursor v1 to the application catalog"
 
 Open a pull request that changes this one application. After it is merged and
 released, an administrator adds it from **Settings → Applications →
-Marketplace releases**. To try it on a server before that, upload the directory
-as a ZIP; see [16 — Uploaded packages](16-uploaded-packages.md).
+Marketplace releases**. Until then, try it the way sections 6–9 do, in a local
+checkout, or deploy that working tree to QA with `npm run qa:deploy-local`.
 
 Remember that a `ui/` directory is frontend code running on the main origin
 with the SPA's privileges — it gets the same review as any other frontend

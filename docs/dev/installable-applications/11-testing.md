@@ -12,7 +12,7 @@ tools/marketplace check <id>
 ```
 
 The check first loads the application through Remote's own `NewRegistry()`, the
-validator every release and upload passes. This catches: a mismatched `id`, a missing `name`, an invalid capability layout or
+validator every marketplace release passes when it is stored. This catches: a mismatched `id`, a missing `name`, an invalid capability layout or
 `scopes`, a `service` application with no port or no install script, a `ui` or
 `backend` application declaring a port, a `ui` block naming a file that does not
 exist, an empty `ui/` directory, a `backend/` root that is not a `package main`
@@ -160,9 +160,9 @@ can run it before committing or pushing. Open the QA URL after it finishes
 and follow the steps below.
 
 1. If Hello Remote is not in the catalog yet, add it from **Settings →
-   Applications → Marketplace releases**, or upload your working copy as a
-   ZIP. Then install it from **Settings → Applications** for a global check or
-   **Project → Applications** for a project-scoped check.
+   Applications → Marketplace releases**. Then install it from **Settings →
+   Applications** for a global check or **Project → Applications** for a
+   project-scoped check.
 2. Click a Hello Remote icon in the sidebar or chat to open the capability
    explorer. Check the slot context and installation visibility. Use the
    explorer controls to load a view, resolve an asset URL, and call the host
@@ -173,12 +173,14 @@ and follow the steps below.
    through the host backend to the container.
 
 Remember: **an application's `ui/` and `backend/` come from its package, not
-from the Remote build.** `npm run dev` and `qa:deploy-local` will not pick up
-an edit to them. Upload the changed directory as a ZIP with the same id to
-replace the package; that refreshes the UI and backend source, and the next
-call, event, or eligible background recovery recompiles the backend because
-its build fingerprint changed. See
-[16 — Uploaded packages](16-uploaded-packages.md#replacing-and-removing).
+from the Remote build.** To test an edited or unreleased application, copy its
+directory to `applications/<id>/` of your Remote checkout and bump its
+`version`, then deploy with `npm run qa:deploy-local` (it ships untracked
+files). That build compiles it in, and it shadows a stored release of the same
+id unless that release lists your version as one it replaces. Restart or
+redeploy after each edit: compiled-in assets are embedded in the binary, so
+`npm run dev` will not pick them up. Do not commit the directory. See
+[16 — Application packages](16-uploaded-packages.md#when-a-stored-package-no-longer-loads).
 
 ### What is worth checking by hand
 
@@ -199,7 +201,7 @@ publishes events, and subscription behavior needs a separate subscriber.
 | Behaviour | How |
 |---|---|
 | Project event isolation | Publish from a project instance; verify only matching subscriber instances in that same project receive it, never a global instance |
-| Global/catalog event reach | Publish globally or mutate the uploaded catalog; verify every matching running subscriber scope is eligible |
+| Global/catalog event reach | Publish globally or add, update, or remove a marketplace release; verify every matching running subscriber scope is eligible |
 | Subscription lifecycle | Stop a subscriber, publish, start it, and confirm there is no replay of the missed event |
 | Subscriber failure isolation | Make one `OnEvent` fail or time out; verify publication succeeds and later recipients are still attempted |
 
