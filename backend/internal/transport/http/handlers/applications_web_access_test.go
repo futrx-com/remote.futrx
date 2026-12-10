@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
@@ -412,7 +413,7 @@ func TestCurrentIDEAndTerminalAdmissionAndRevocation(t *testing.T) {
 				t.Fatal(err)
 			}
 			policy := &webCapabilityPolicy{}
-			f.apps.apps = serviceapplications.New(f.registry, f.store, nil, nil, nil, serviceapplications.WithWorkspaceAuthorizer(policy))
+			f.apps.apps = serviceapplications.New(f.registry, f.store, nil, nil, nil, serviceapplications.WithWorkspaceAccess(workspaceaccessservice.New(policy)))
 			called := false
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true; w.WriteHeader(200) }))
 			defer upstream.Close()
@@ -469,7 +470,7 @@ func TestTerminalWebSocketPermissionAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	policy := &webCapabilityPolicy{}
-	f.apps.apps = serviceapplications.New(f.registry, f.store, nil, nil, nil, serviceapplications.WithWorkspaceAuthorizer(policy))
+	f.apps.apps = serviceapplications.New(f.registry, f.store, nil, nil, nil, serviceapplications.WithWorkspaceAccess(workspaceaccessservice.New(policy)))
 	upgrader := httptransport.NewUpgrader()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Cookie") != "" {

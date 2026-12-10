@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/rbac"
 )
 
@@ -34,7 +35,7 @@ func TestFileManagerWebAccessRequiresFilesPermission(t *testing.T) {
 	} {
 		t.Run(tc.instance, func(t *testing.T) {
 			policy := &recordingWorkspacePolicy{err: rbac.ErrDenied}
-			service := New(nil, store, nil, nil, nil, WithWorkspaceAuthorizer(policy))
+			service := New(nil, store, nil, nil, nil, WithWorkspaceAccess(workspaceaccessservice.New(policy)))
 			if err := service.RequireWebAccess(context.Background(), tc.instance); !errors.Is(err, rbac.ErrDenied) {
 				t.Fatalf("denied RequireWebAccess = %v", err)
 			}

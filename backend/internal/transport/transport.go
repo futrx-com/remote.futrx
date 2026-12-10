@@ -3,8 +3,8 @@ package transport
 import (
 	"context"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/rbac"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
 	"io/fs"
 	"net/http"
 
@@ -14,6 +14,7 @@ import (
 	selfupdatetransport "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/transport"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
@@ -65,7 +66,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 
 	gate := newAccessGate(deps.Services.Auth, deps.Services.Projects, deps.Services.Chats)
 	if gate != nil {
-		gate.authorizer = deps.Services.Permissions
+		gate.workspaceAccess = deps.Services.WorkspaceAccess
 	}
 
 	uploads, err := httptransport.NewUploadHandlerWithGate(deps.Services.Chats, deps.DataDir, gate)
@@ -140,7 +141,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		WorkspaceWS:       workspaceSocket,
 		AgentAuthWS:       wstransport.NewAgentAuthSocket(agentAuthBindings).WithAccountAccess(deps.Services.AccountAccess),
 		Auth:              auth,
-		Workspace:         httpmiddleware.Workspace{Authorizer: deps.Services.Permissions, Chats: deps.Services.Chats},
+		Workspace:         httpmiddleware.Workspace{Access: deps.Services.WorkspaceAccess, Chats: deps.Services.Chats},
 		Middleware:        middleware,
 		Static:            httptransport.NewStaticHandler(deps.Static),
 	})
@@ -160,11 +161,11 @@ func NewHTTPServer(addr string, handler http.Handler) *http.Server {
 // reach this project?" lookups so each socket / upload site doesn't have
 // to wire up the auth + project + chat services itself.
 type accessGate struct {
-	authorizer workspaceaccess.Authorizer
-	auth       *serviceauth.Service
-	principal  *httptransport.PrincipalResolver
-	projects   *serviceproject.Service
-	chats      chatProjectFinder
+	workspaceAccess *workspaceaccessservice.Service
+	auth            *serviceauth.Service
+	principal       *httptransport.PrincipalResolver
+	projects        *serviceproject.Service
+	chats           chatProjectFinder
 }
 
 type chatProjectFinder interface {
@@ -221,7 +222,7 @@ func (g *accessGate) CanUploadToChat(ctx context.Context, r *http.Request, chatI
 			return false, err
 		}
 	}
-	err = workspaceaccess.Require(ctx, g.authorizer, "files", string(meta.ProjectID))
+	err = g.workspaceAccess.RequireTool(ctx, workspaceaccess.Files, string(meta.ProjectID))
 	if errors.Is(err, rbac.ErrDenied) || errors.Is(err, rbac.ErrActorRequired) {
 		return false, nil
 	}

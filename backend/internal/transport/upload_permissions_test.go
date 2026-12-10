@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -62,7 +63,7 @@ func TestUploadRequiresFileCapabilityEvenForAuthenticatedAdministrator(t *testin
 	}
 	policy := &uploadPolicy{denied: true}
 	gate := newAccessGate(auth, nil, uploadChats{})
-	gate.authorizer = policy
+	gate.workspaceAccess = workspaceaccessservice.New(policy)
 	ctx := rbac.ContextWithActor(context.Background(), rbac.UserActor("admin@example.com"))
 	req := httptest.NewRequest("POST", "https://remote.test/api/uploads", nil).WithContext(ctx)
 	req.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: token})

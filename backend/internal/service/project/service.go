@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
 	"log"
 	"regexp"
 	"strconv"
@@ -33,6 +34,12 @@ type Service struct {
 	// are built in New after options, so they capture the final authorizer.
 	requireLifecycle projectAuthorizer
 	requireAccess    projectAuthorizer
+
+	// workspace guards the workspace tools the project exposes, such as its
+	// browser ports. It is built in New after options from the same
+	// authorizer, so a project without one admits only the system actor here
+	// too.
+	workspace *workspaceaccessservice.Service
 
 	// access owns per-project membership and email normalization.
 	access *accessList
@@ -92,6 +99,7 @@ func New(
 	}
 	service.requireLifecycle = bind(service.authorizer, PermissionLifecycleManage)
 	service.requireAccess = bind(service.authorizer, PermissionAccessManage)
+	service.workspace = workspaceaccessservice.New(service.authorizer)
 	return service
 }
 
@@ -795,7 +803,7 @@ func hasIPv4(info ContainerInspect) bool {
 }
 
 func (s *Service) ListContainerApps(ctx context.Context, id ID) ([]ContainerApp, error) {
-	if err := workspaceaccess.Require(ctx, s.authorizer, "browser", string(id)); err != nil {
+	if err := s.workspace.RequireTool(ctx, workspaceaccess.Browser, string(id)); err != nil {
 		return nil, err
 	}
 	if !ValidID(id) {

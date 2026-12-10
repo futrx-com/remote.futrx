@@ -3,9 +3,9 @@ package auth
 import (
 	"context"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/rbac"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceide"
 
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
@@ -23,9 +23,9 @@ type ProjectAccess interface {
 }
 
 type AccessVerifier struct {
-	workspaceAuthorizer workspaceaccess.Authorizer
-	auth                *Service
-	projects            ProjectAccess
+	workspaceAccess *workspaceaccessservice.Service
+	auth            *Service
+	projects        ProjectAccess
 }
 
 func NewAccessVerifier(auth *Service, projects ProjectAccess) *AccessVerifier {
@@ -64,8 +64,10 @@ func (v *AccessVerifier) Verify(ctx context.Context, sessionCookie, projectSlug 
 	return nil
 }
 
-func (v *AccessVerifier) WithWorkspaceAuthorizer(a workspaceaccess.Authorizer) *AccessVerifier {
-	v.workspaceAuthorizer = a
+// WithWorkspaceAccess supplies the checks VerifyWorkspace applies after
+// membership. Without it every preview capability is refused to users.
+func (v *AccessVerifier) WithWorkspaceAccess(access *workspaceaccessservice.Service) *AccessVerifier {
+	v.workspaceAccess = access
 	return v
 }
 
@@ -94,8 +96,8 @@ func (v *AccessVerifier) VerifyWorkspace(ctx context.Context, cookie, slug, capa
 		return ErrProjectNotFound
 	}
 	ctx = rbac.ContextWithActor(ctx, rbac.UserActor(session.Email))
-	if capability == "ide" {
-		return workspaceide.RequireAccess(ctx, v.workspaceAuthorizer, string(project.ID))
+	if capability == workspaceaccess.IDE {
+		return v.workspaceAccess.RequireIDE(ctx, string(project.ID))
 	}
-	return workspaceaccess.Require(ctx, v.workspaceAuthorizer, capability, string(project.ID))
+	return v.workspaceAccess.RequireTool(ctx, capability, string(project.ID))
 }

@@ -17,6 +17,7 @@ import (
 	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
@@ -168,6 +169,9 @@ type Services struct {
 	HarnessQuota *harnessquota.Service
 	Audit        *serviceaudit.Service
 	SelfUpdate   *serviceselfupdate.Service
+	// WorkspaceAccess guards the workspace tools and the IDE for transport
+	// entry points: file routes, uploads, and preview ports.
+	WorkspaceAccess *workspaceaccessservice.Service
 }
 
 func New(ctx context.Context, deps Dependencies) (Services, error) {
@@ -213,6 +217,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	authService := deps.Auth
 	serviceauth.WithAudit(auditLog)(authService)
 	permissionService := deps.Permissions
+	workspaceAccess := workspaceaccessservice.New(permissionService)
 	projects := notifyingProjectRepository{Repository: deps.Projects, workspace: workspace}
 	projectService := serviceproject.New(
 		projects,
@@ -337,7 +342,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 
 	var accessVerifier *serviceauth.AccessVerifier
 	if authService != nil {
-		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAuthorizer(permissionService)
+		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAccess(workspaceAccess)
 	}
 	var shareService *serviceshare.Service
 	if deps.ProjectShares != nil {
@@ -371,7 +376,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			serviceapplications.WithEventSource(ctx, deps.ApplicationEvents),
 			serviceapplications.WithAgentRuntime(ctx, serviceapplications.AgentDependencies{Chats: chatService, Projects: projectService, Identities: authService, Prompts: promptService, Turns: deps.AppTurns}),
 			serviceapplications.WithAgentToolURL(deps.AuthBaseURL),
-			serviceapplications.WithWorkspaceAuthorizer(permissionService),
+			serviceapplications.WithWorkspaceAccess(workspaceAccess),
 			serviceapplications.WithAudit(auditLog),
 		)
 		projectService.SetContainerRestorer(applicationsService.RestoreProject)
@@ -438,6 +443,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			deps.UpdateLifecycle,
 			serviceselfupdate.WithAudit(auditLog),
 		),
+		WorkspaceAccess: workspaceAccess,
 	}, nil
 }
 

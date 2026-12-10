@@ -1481,10 +1481,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/workspaceaccess/permissions.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/workspacefiles/model.go"
   },
   {
@@ -1494,10 +1490,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/service/workspacehub/hub.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/workspaceide/permissions.go"
   },
   {
     "rule": "legacy-freeze",
