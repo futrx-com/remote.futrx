@@ -9,14 +9,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
+	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
 var ErrInvalidAgentGrant = errors.New("invalid or expired application capability")
 
 type applicationGrant struct {
-	request   prompt.ApplicationToolRequest
+	request   runservice.ApplicationToolRequest
 	instances map[string]string
 	expires   time.Time
 }
@@ -36,16 +36,16 @@ func WithAgentToolURL(baseURL string) Option {
 // IssueApplicationTools grants a turn access only to running, explicitly
 // opted-in installations visible to that chat. A background application's
 // tools are limited to its own installation; workflow permissions stay in it.
-func (s *Service) IssueApplicationTools(ctx context.Context, request prompt.ApplicationToolRequest) (prompt.ApplicationToolAccess, error) {
+func (s *Service) IssueApplicationTools(ctx context.Context, request runservice.ApplicationToolRequest) (runservice.ApplicationToolAccess, error) {
 	if s.agentTools == nil || s.agentRuntime == nil {
-		return prompt.ApplicationToolAccess{}, nil
+		return runservice.ApplicationToolAccess{}, nil
 	}
 	if request.Actor.Email == "" {
-		return prompt.ApplicationToolAccess{}, nil
+		return runservice.ApplicationToolAccess{}, nil
 	}
 	instances, err := s.store.ListAll(ctx)
 	if err != nil {
-		return prompt.ApplicationToolAccess{}, err
+		return runservice.ApplicationToolAccess{}, err
 	}
 	candidates := []Instance{}
 	for _, i := range instances {
@@ -58,16 +58,16 @@ func (s *Service) IssueApplicationTools(ctx context.Context, request prompt.Appl
 		}
 	}
 	if len(candidates) == 0 {
-		return prompt.ApplicationToolAccess{}, nil
+		return runservice.ApplicationToolAccess{}, nil
 	}
 	actor, err := s.agentRuntime.authorize(ctx, Instance{Scope: ScopeProject, ProjectID: string(request.ProjectID)}, string(request.ChatID), strings.ToLower(strings.TrimSpace(request.Actor.Email)))
 	if err != nil {
-		return prompt.ApplicationToolAccess{}, err
+		return runservice.ApplicationToolAccess{}, err
 	}
 	request.Actor = actor
 	request.Context = append([]byte(nil), request.Context...)
 	grant := applicationGrant{request: request, instances: map[string]string{}, expires: s.agentTools.now().Add(4 * time.Hour)}
-	access := prompt.ApplicationToolAccess{}
+	access := runservice.ApplicationToolAccess{}
 	for _, i := range candidates {
 		if i.Status != StatusRunning || (i.Scope == ScopeProject && i.ProjectID != string(request.ProjectID)) {
 			continue

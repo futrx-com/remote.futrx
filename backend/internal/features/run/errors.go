@@ -1,0 +1,33 @@
+package run
+
+import "errors"
+
+var (
+	// ErrPromptAlreadyRunning means a run was started on a chat whose
+	// previous run has not finished.
+	ErrPromptAlreadyRunning = errors.New("a previous prompt is still running")
+	// ErrUnsupportedHarnessScope means the chat's agent cannot run in the
+	// chat's scope: on the host, or in a project container.
+	ErrUnsupportedHarnessScope = errors.New("agent does not support this chat execution scope")
+	// ErrMaintenance means an infrastructure update holds the maintenance
+	// window, so no new run may start.
+	ErrMaintenance = errors.New("an infrastructure update is recycling workspaces; prompts will be available when it finishes")
+	// ErrSetupRepairRunning means an automatic setup repair holds the
+	// project, so no other run may start in it.
+	ErrSetupRepairRunning = errors.New("project setup is being repaired; follow the Automatic setup repair chat and retry when it finishes")
+	// ErrNoPendingInteraction means an answer arrived for a chat without an
+	// active run, or without an interaction id and result.
+	ErrNoPendingInteraction = errors.New("no active agent interaction for this chat")
+	// ErrInteractionQueueFull means the active run has not consumed the
+	// answers already waiting for it.
+	ErrInteractionQueueFull = errors.New("agent interaction response queue is full")
+	// ErrHandoffFromImportOwner means an imported session belongs to the
+	// giver, so the receiver starts fresh from the owner's retained history.
+	ErrHandoffFromImportOwner = errors.New("start a fresh receiver session from the import owner's retained history")
+	// ErrNoHistoryFits means not even the newest retained history fits the
+	// receiver's context, so the handoff stops.
+	ErrNoHistoryFits = errors.New("cannot continue this handoff because none of the retained history fits in the receiver's available context")
+	// ErrUnmeasuredHandoff means the receiver's token budget could not be
+	// measured, so the receiver decides whether a candidate fits.
+	ErrUnmeasuredHandoff = errors.New("exact handoff token budget unavailable")
+)

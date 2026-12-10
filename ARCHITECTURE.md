@@ -143,7 +143,7 @@ sequenceDiagram
     actor User
     participant SPA as Preact SPA
     participant WS as /ws/chat/{id}
-    participant Prompt as prompt.Service
+    participant Prompt as runservice.Service
     participant Runtime as module.Runtime
     participant Provider as harness.Provider
     participant Prep as execution.Preparer
@@ -176,7 +176,7 @@ sequenceDiagram
     end
 ```
 
-The run hub ([`service/runhub/hub.go`](backend/internal/service/runhub/hub.go))
+The run hub ([`features/run/service/hub.go`](backend/internal/features/run/service/hub.go))
 enforces **one run per chat**, persists every event through the chat repository,
 and replays history to reconnecting subscribers by sequence number. Provider
 adapters ([`integration/harnesses/claude`](backend/internal/integration/harnesses/claude),

@@ -10,9 +10,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/run"
+	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -40,7 +41,7 @@ type AgentIdentities interface {
 	IsAdmin(context.Context, string) (bool, error)
 }
 type AgentPrompts interface {
-	Start(prompt.StartInput, func(servicechat.Event)) (prompt.RunHandle, error)
+	Start(runservice.StartInput, func(servicechat.Event)) (runservice.RunHandle, error)
 }
 type AgentDependencies struct {
 	Chats      AgentChats
@@ -97,41 +98,41 @@ func (s *Service) agentInstallation(ctx context.Context, id string) (Instance, e
 	}
 	return i, nil
 }
-func (r *agentRuntime) authorize(ctx context.Context, i Instance, chatID, email string) (prompt.Actor, error) {
+func (r *agentRuntime) authorize(ctx context.Context, i Instance, chatID, email string) (runservice.Actor, error) {
 	if r.Chats == nil || r.Identities == nil || email == "" {
-		return prompt.Actor{}, api.ErrAgentAccess
+		return runservice.Actor{}, api.ErrAgentAccess
 	}
 	meta, err := r.Chats.Get(ctx, servicechat.ID(chatID))
 	if err != nil {
-		return prompt.Actor{}, fmt.Errorf("%w: chat unavailable", api.ErrAgentAccess)
+		return runservice.Actor{}, fmt.Errorf("%w: chat unavailable", api.ErrAgentAccess)
 	}
 	if i.Scope == ScopeProject && string(meta.ProjectID) != i.ProjectID {
-		return prompt.Actor{}, api.ErrAgentAccess
+		return runservice.Actor{}, api.ErrAgentAccess
 	}
 	registered, err := r.Identities.IsRegistered(ctx, email)
 	if err != nil {
-		return prompt.Actor{}, err
+		return runservice.Actor{}, err
 	}
 	if !registered {
-		return prompt.Actor{}, api.ErrAgentAccess
+		return runservice.Actor{}, api.ErrAgentAccess
 	}
 	admin, err := r.Identities.IsAdmin(ctx, email)
 	if err != nil {
-		return prompt.Actor{}, err
+		return runservice.Actor{}, err
 	}
 	if !admin && meta.ProjectID != "" {
 		if r.Projects == nil {
-			return prompt.Actor{}, api.ErrAgentAccess
+			return runservice.Actor{}, api.ErrAgentAccess
 		}
 		allowed, err := r.Projects.HasAccess(ctx, serviceproject.ID(meta.ProjectID), email)
 		if err != nil {
-			return prompt.Actor{}, err
+			return runservice.Actor{}, err
 		}
 		if !allowed {
-			return prompt.Actor{}, api.ErrAgentAccess
+			return runservice.Actor{}, api.ErrAgentAccess
 		}
 	}
-	return prompt.Actor{Email: email, IsAdmin: admin}, nil
+	return runservice.Actor{Email: email, IsAdmin: admin}, nil
 }
 func (s *Service) startAgentTurn(id string, in api.AgentTurnRequest) (api.AgentTurn, error) {
 	unlock, ok := s.instanceLocks.tryRLock(id)
@@ -191,7 +192,7 @@ func (s *Service) startAgentTurn(id string, in api.AgentTurnRequest) (api.AgentT
 	if err := r.Turns.Put(ctx, id, record); err != nil {
 		return api.AgentTurn{}, err
 	}
-	run, err := r.Prompts.Start(prompt.StartInput{
+	handle, err := r.Prompts.Start(runservice.StartInput{
 		ChatID: servicechat.ID(in.ChatID), Prompt: in.Prompt, Actor: actor, ParentContext: r.ctx,
 		ApplicationInstanceID: id, ApplicationID: i.ApplicationID, ApplicationRequestID: in.RequestID, ApplicationContext: in.Context,
 	}, nil)
@@ -199,15 +200,15 @@ func (s *Service) startAgentTurn(id string, in api.AgentTurnRequest) (api.AgentT
 		if removeErr := r.Turns.Delete(ctx, id, in.RequestID); removeErr != nil {
 			return api.AgentTurn{}, removeErr
 		}
-		if errors.Is(err, prompt.ErrPromptAlreadyRunning) || errors.Is(err, prompt.ErrMaintenance) {
+		if errors.Is(err, run.ErrPromptAlreadyRunning) || errors.Is(err, run.ErrMaintenance) {
 			return api.AgentTurn{}, api.ErrAgentBusy
 		}
 		return api.AgentTurn{}, err
 	}
-	record.Turn.TurnID = run.TurnID
+	record.Turn.TurnID = handle.TurnID
 	r.active[key] = record
 	r.wait.Add(1)
-	go r.await(id, key, record, run)
+	go r.await(id, key, record, handle)
 	// The pending receipt already fences restart recovery; retain admission if
 	// recording the provider's transcript identity fails after the turn started.
 	if err := r.Turns.Put(ctx, id, record); err != nil {
@@ -218,13 +219,13 @@ func (s *Service) startAgentTurn(id string, in api.AgentTurnRequest) (api.AgentT
 func sameAgentRequest(a, b api.AgentTurnRequest) bool {
 	return a.RequestID == b.RequestID && a.ChatID == b.ChatID && a.OwnerEmail == b.OwnerEmail && a.Prompt == b.Prompt && bytes.Equal(a.Context, b.Context)
 }
-func (r *agentRuntime) await(id string, key agentRequestKey, record AgentTurnRecord, run prompt.RunHandle) {
+func (r *agentRuntime) await(id string, key agentRequestKey, record AgentTurnRecord, handle runservice.RunHandle) {
 	defer r.wait.Done()
 	defer func() { r.mu.Lock(); delete(r.active, key); r.mu.Unlock() }()
 	select {
 	case <-r.ctx.Done():
 		return
-	case result, ok := <-run.Done:
+	case result, ok := <-handle.Done:
 		if !ok {
 			result.Err = errors.New("agent run ended without a result")
 		}

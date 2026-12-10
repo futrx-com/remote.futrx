@@ -155,7 +155,7 @@ It implements the service's `TelemetryReporter`.
   from the running version, the install directory, the data directory, the
   workspace root, and the lifecycle publisher (`coreevents.UpdatePublisher`)
   that `cmd/remote/main.go` passes in. `services.go` builds it before the
-  prompt service and hands it to the prompt and setup-repair services as
-  their `prompt.StartGate`. `internal/transport/transport.go` mounts its
+  run service and hands it to the run feature's `Service` and `Repairer` as
+  their `runservice.StartGate`. `internal/transport/transport.go` mounts its
   handler. `cmd/remote/main.go` starts the reconciler and the version
   telemetry before the server accepts requests.

@@ -3,10 +3,10 @@ package service
 import (
 	"context"
 
+	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
 )
 
 type notifyingChatRepository struct {
@@ -21,7 +21,7 @@ type notifyingChatRepository struct {
 type notifyingBranchRewinder struct {
 	source servicechat.BranchRewinder
 	chats  notifyingChatRepository
-	runs   *runhub.Hub
+	runs   *runservice.Hub
 }
 
 func (r notifyingChatRepository) HistoryVersion(ctx context.Context, id servicechat.ID) (string, error) {
