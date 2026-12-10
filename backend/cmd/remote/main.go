@@ -25,7 +25,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostinfo"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/tmuxcli"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/updatecli"
 	integrationversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/integration/versiontelemetry"
 	"github.com/futrx-com/remote.futrx.com/internal/lifecycle"
 	"github.com/futrx-com/remote.futrx.com/internal/rbac"
@@ -36,7 +35,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 	servicemaintenance "github.com/futrx-com/remote.futrx.com/internal/service/maintenance"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
 	serviceserverinfo "github.com/futrx-com/remote.futrx.com/internal/service/serverinfo"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	serviceversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/service/versiontelemetry"
@@ -219,6 +217,10 @@ func main() {
 		ApplicationLifecycle: applicationLifecycle,
 		ApplicationEvents:    applicationEvents,
 		PromptStartGate:      maintenanceGuard,
+		CurrentVersion:       version.Version,
+		InstallDir:           cfg.InstallDir,
+		SelfUpdate:           storeSet.SelfUpdate,
+		UpdateLifecycle:      updateLifecycle,
 	})
 	if err != nil {
 		log.Fatalf("init services: %v", err)
@@ -230,15 +232,7 @@ func main() {
 	}
 	// Terminal self-update events are reconciled from disk so a backend
 	// replacement can deliver the completion started by its predecessor.
-	selfUpdateService := serviceselfupdate.New(
-		version.Version,
-		cfg.InstallDir,
-		cfg.DataDir,
-		updatecli.New(),
-		updateLifecycle,
-		serviceselfupdate.WithAudit(serviceSet.Audit),
-	)
-	if err := selfUpdateService.StartLifecycleReconciler(ctx); err != nil {
+	if err := serviceSet.SelfUpdate.StartLifecycleReconciler(ctx); err != nil {
 		log.Printf("self-update: lifecycle reconcile warning: %v", err)
 	}
 	serviceversiontelemetry.New(
@@ -280,7 +274,7 @@ func main() {
 			cfg.DataDir,
 			fileproject.WorkspaceRoot,
 		),
-		SelfUpdate: selfUpdateService,
+		SelfUpdate: serviceSet.SelfUpdate,
 		Files:      serviceworkspacefiles.New(hostfs.NewWorkspaceFileStore()),
 	})
 	if err != nil {

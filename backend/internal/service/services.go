@@ -10,6 +10,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/integration/updatecli"
+	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
@@ -117,6 +119,13 @@ type Dependencies struct {
 	// ApplicationEvents is the process-wide validated event stream routed to
 	// subscribed application backends.
 	ApplicationEvents serviceapplications.EventSource
+
+	// Self-update needs the running version and the checkout it updates; its
+	// terminal events go to UpdateLifecycle.
+	CurrentVersion  string
+	InstallDir      string
+	SelfUpdate      serviceselfupdate.RunStore
+	UpdateLifecycle serviceselfupdate.UpdateLifecyclePublisher
 }
 
 // HarnessOptions mirrors application-wide harness policy without coupling the
@@ -167,6 +176,7 @@ type Services struct {
 	Mailer       *serviceemail.Mailer
 	HarnessQuota *harnessquota.Service
 	Audit        *serviceaudit.Service
+	SelfUpdate   *serviceselfupdate.Service
 }
 
 func New(ctx context.Context, deps Dependencies) (Services, error) {
@@ -429,6 +439,14 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Mailer:              mailer,
 		HarnessQuota:        harnessQuotaService,
 		Audit:               auditLog,
+		SelfUpdate: serviceselfupdate.New(
+			deps.CurrentVersion,
+			deps.InstallDir,
+			deps.SelfUpdate,
+			updatecli.New(),
+			deps.UpdateLifecycle,
+			serviceselfupdate.WithAudit(auditLog),
+		),
 	}, nil
 }
 

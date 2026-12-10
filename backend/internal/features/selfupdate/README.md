@@ -1,0 +1,96 @@
+# Self-update
+
+## Owns
+
+Updating the installed server to a newer release from its checkout's origin:
+
+- The running version and whether origin has a newer release tag. Release
+  tags are numeric (`0.25.1`, `v0.2`). A build stamped with a git-describe
+  string resolves to its base tag; a build stamped with a bare commit hash or
+  a `qa-` candidate stamp is resolved through one origin lookup, cached while
+  that tag still exists. A build that cannot be resolved never claims to be
+  up to date.
+- Which deployment path a release takes: `application` (redeploy only) when
+  the running release and the target share a major and minor version, and
+  `infrastructure` (full host convergence) otherwise, including for any
+  legacy or unresolved version. Retrying a failed infrastructure update
+  toward the same target keeps the infrastructure path, even when the failed
+  run already replaced the binary.
+- The single update run. The updater runs detached from the service unit and
+  survives the backend restart it causes. Only one run may be alive at a
+  time. Its state is rebuilt from disk: the done marker decides the outcome,
+  a live process means running, and a dead process without a marker means
+  failed.
+- The run's lifecycle events. `UpdateStarted` is published before the updater
+  starts. `UpdateSucceeded` and `UpdateFailed` are published by the reconciler
+  (`StartLifecycleReconciler`) once a run has finished, and recorded so they
+  are published only once, even across restarts. Every apply attempt is
+  audited as `self-update.trigger`.
+- The notes of a release, read from its tagged commit's body. Reading notes
+  never changes whether an update is available.
+- Who may use it: only administrators may read the status, check, read
+  notes, or apply. The service makes that decision. The handler only reads
+  who is calling from the auth middleware's record and maps errors to status
+  codes.
+
+## Storage
+
+Everything is under `DATA_DIR/self-update/` (mode 0700):
+
+- `run.json`: the current run's target, kind, start time, administrator,
+  updater PID, and the terminal event already published. Written by the
+  service.
+- `run.log`: the updater's output. A status reports its last 16 KiB with
+  terminal escapes removed.
+- `progress.json`: the updater's structured phase, which the release scripts
+  update through `FUTRX_UPDATE_PROGRESS_PATH`.
+- `done.json`: the exit code and finish time, which the updater writes when
+  it finishes.
+
+The service's own writes go through a temporary file with mode 0600. An apply
+clears the previous run's files and records a "preparing" phase before it
+starts the updater.
+
+## Routes
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/admin/update/status` | The running version, last check, and most recent run |
+| `POST` | `/api/admin/update/check` | Check origin for a newer release and return the status |
+| `POST` | `/api/admin/update/apply` | Start an update toward `{"tag": ...}`, or the newest release when the body or tag is empty |
+| `GET` | `/api/admin/update/release-notes?tag=` | The notes of a release |
+
+Status codes: 405 for another method (checked first), 401 without a session,
+403 "admin only" for non-administrators (before the apply body is read), 400
+for an invalid or unknown tag, no release on origin, or a malformed body, 409
+while an update is running, 502 when release notes cannot be read, and 500
+for anything else.
+
+The frontend pair is `frontend/src/modules/server`.
+
+## Integrations
+
+`integration/updatecli` runs `git` against the checkout's origin using the
+credentials already in its git config. It lists tags (peeling annotated tags
+to their commit), finds the tags of a commit prefix, and reads a release's
+notes by fetching only that tag, without touching the checkout, index, or
+`FETCH_HEAD`. It starts the updater in its own session with values passed as
+positional parameters. Application updates run `infra/deploy-app.sh`.
+Infrastructure updates first reset the checkout to the target tag and then
+run that release's `infra/update.sh`, so a fixed release can recover from a
+broken updater. It implements the service's `HostClient`.
+
+## Depends on
+
+- `core/access` and `core/transport`: the signed-in caller, JSON decoding,
+  and responses.
+- `core/storage`: replacing the run-state files through a temporary copy,
+  and their modes.
+- `internal/service/audit`: recording every apply attempt.
+- `internal/version`: ordering release versions.
+- The wiring builds it like any other feature: `internal/stores/stores.go`
+  creates the run store, and `internal/service/services.go` builds the service
+  from the running version, the install directory, and the lifecycle publisher
+  (`lifecycle.UpdatePublisher`) that `cmd/remote/main.go` passes in.
+  `cmd/remote/main.go` starts the reconciler before the server accepts
+  requests.

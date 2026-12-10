@@ -1,16 +1,20 @@
-package updatecli
+package tests
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
+	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate"
+	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/integration/updatecli"
+	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
 )
 
 func TestListRemoteTagsForCommitResolvesLightweightAndAnnotatedTags(t *testing.T) {
@@ -36,7 +40,7 @@ func TestListRemoteTagsForCommitResolvesLightweightAndAnnotatedTags(t *testing.T
 	runGit(t, seedDir, "remote", "add", "origin", originDir)
 	runGit(t, seedDir, "push", "--quiet", "origin", "HEAD", "--tags")
 
-	tags, err := (Client{}).ListRemoteTagsForCommit(context.Background(), seedDir, oldCommit[:7])
+	tags, err := updatecli.New().ListRemoteTagsForCommit(context.Background(), seedDir, oldCommit[:7])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +89,7 @@ func TestReadReleaseNotesFetchesExactTagWithoutChangingCheckout(t *testing.T) {
 	runGit(t, seedDir, "push", "--quiet", "origin", "HEAD:refs/heads/main", "--tags")
 
 	for _, tag := range []string{"0.25.1", "0.25.2"} {
-		got, err := (Client{}).ReadReleaseNotes(context.Background(), installDir, tag)
+		got, err := updatecli.New().ReadReleaseNotes(context.Background(), installDir, tag)
 		if err != nil || got != notes {
 			t.Fatalf("%s notes = %q, error = %v", tag, got, err)
 		}
@@ -104,12 +108,12 @@ func TestReadReleaseNotesFetchesExactTagWithoutChangingCheckout(t *testing.T) {
 	// Already fetched notes and releases without notes remain readable offline.
 	runGit(t, installDir, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "unreachable"))
 	for tag, want := range map[string]string{"0.25.0": "", "0.25.1": notes} {
-		got, err := (Client{}).ReadReleaseNotes(context.Background(), installDir, tag)
+		got, err := updatecli.New().ReadReleaseNotes(context.Background(), installDir, tag)
 		if err != nil || got != want {
 			t.Fatalf("offline %s notes = %q, error = %v", tag, got, err)
 		}
 	}
-	if _, err := (Client{}).ReadReleaseNotes(context.Background(), installDir, "0.99.0"); err == nil {
+	if _, err := updatecli.New().ReadReleaseNotes(context.Background(), installDir, "0.99.0"); err == nil {
 		t.Fatal("unavailable release was reported as having empty notes")
 	}
 }
@@ -130,10 +134,10 @@ func TestStartUpdaterSelectsReleaseScript(t *testing.T) {
 	logPath := filepath.Join(installDir, "run.log")
 	donePath := filepath.Join(installDir, "done.json")
 	progressPath := filepath.Join(installDir, "progress.json")
-	if _, err := (Client{}).StartUpdater(serviceselfupdate.UpdaterLaunch{
+	if _, err := updatecli.New().StartUpdater(service.UpdaterLaunch{
 		InstallDir:   installDir,
 		Target:       "0.4.2",
-		Kind:         serviceselfupdate.UpdateKindApplication,
+		Kind:         selfupdate.UpdateKindApplication,
 		LogPath:      logPath,
 		DonePath:     donePath,
 		ProgressPath: progressPath,
@@ -191,10 +195,10 @@ func TestStartUpdaterPreselectsInfrastructureRelease(t *testing.T) {
 	logPath := filepath.Join(installDir, "run.log")
 	donePath := filepath.Join(installDir, "done.json")
 	progressPath := filepath.Join(installDir, "progress.json")
-	if _, err := (Client{}).StartUpdater(serviceselfupdate.UpdaterLaunch{
+	if _, err := updatecli.New().StartUpdater(service.UpdaterLaunch{
 		InstallDir:   installDir,
 		Target:       "0.16.2",
-		Kind:         serviceselfupdate.UpdateKindInfrastructure,
+		Kind:         selfupdate.UpdateKindInfrastructure,
 		LogPath:      logPath,
 		DonePath:     donePath,
 		ProgressPath: progressPath,
@@ -218,7 +222,7 @@ func TestStartUpdaterPreselectsInfrastructureRelease(t *testing.T) {
 
 func TestStartUpdaterRejectsUnknownKind(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := (Client{}).StartUpdater(serviceselfupdate.UpdaterLaunch{
+	if _, err := updatecli.New().StartUpdater(service.UpdaterLaunch{
 		InstallDir:   dir,
 		Target:       "0.4.2",
 		Kind:         "surprise",
@@ -263,4 +267,137 @@ func runGit(t *testing.T, dir string, args ...string) string {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
 	return strings.TrimSpace(string(out))
+}
+
+func TestListRemoteTagsListsEachTagOnce(t *testing.T) {
+	originDir := filepath.Join(t.TempDir(), "origin.git")
+	seedDir := filepath.Join(t.TempDir(), "seed")
+	runGit(t, "", "init", "--bare", "--quiet", originDir)
+	runGit(t, "", "init", "--quiet", seedDir)
+	runGit(t, seedDir, "config", "user.name", "Update Test")
+	runGit(t, seedDir, "config", "user.email", "update-test@example.invalid")
+	runGit(t, seedDir, "commit", "--allow-empty", "--quiet", "-m", "0.20.1")
+	runGit(t, seedDir, "tag", "0.20.1")
+	runGit(t, seedDir, "tag", "-a", "0.20.1.1", "-m", "release alias")
+	runGit(t, seedDir, "commit", "--allow-empty", "--quiet", "-m", "0.20.4")
+	runGit(t, seedDir, "tag", "-a", "0.20.4", "-m", "annotated release")
+	runGit(t, seedDir, "remote", "add", "origin", originDir)
+	runGit(t, seedDir, "push", "--quiet", "origin", "HEAD", "--tags")
+
+	tags, err := updatecli.New().ListRemoteTags(context.Background(), seedDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(tags)
+	if got, want := strings.Join(tags, ","), "0.20.1,0.20.1.1,0.20.4"; got != want {
+		t.Fatalf("tags = %q, want %q with annotated tags listed once", got, want)
+	}
+}
+
+func TestListingTagsReportsGitFailures(t *testing.T) {
+	client := updatecli.New()
+	list := map[string]func(installDir string) error{
+		"ListRemoteTags": func(installDir string) error {
+			_, err := client.ListRemoteTags(context.Background(), installDir)
+			return err
+		},
+		"ListRemoteTagsForCommit": func(installDir string) error {
+			_, err := client.ListRemoteTagsForCommit(context.Background(), installDir, "42989fe")
+			return err
+		},
+	}
+
+	// A checkout without an origin remote: git's own message is reported.
+	noOrigin := filepath.Join(t.TempDir(), "checkout")
+	runGit(t, "", "init", "--quiet", noOrigin)
+	for name, call := range list {
+		if err := call(noOrigin); err == nil || !strings.HasPrefix(err.Error(), "git ls-remote: ") || !strings.Contains(err.Error(), "origin") {
+			t.Errorf("%s without origin = %v, want git's message", name, err)
+		}
+	}
+
+	// A host without git.
+	t.Setenv("PATH", t.TempDir())
+	for name, call := range list {
+		if err := call(noOrigin); !errors.Is(err, exec.ErrNotFound) || !strings.HasPrefix(err.Error(), "git ls-remote: ") {
+			t.Errorf("%s without git = %v, want git not found", name, err)
+		}
+	}
+}
+
+// TestListRemoteTagsForCommitRejectsAnAmbiguousPrefix runs the client
+// against a fake git whose origin has two tagged commits sharing a short
+// hash: the prefix cannot establish a baseline, while the full hash can.
+func TestListRemoteTagsForCommitRejectsAnAmbiguousPrefix(t *testing.T) {
+	first := "1234567" + strings.Repeat("a", 33)
+	second := "1234567" + strings.Repeat("b", 33)
+	binDir := t.TempDir()
+	script := "#!/bin/sh\nprintf '" + first + "\\trefs/tags/0.1.0\\n" + second + "\\trefs/tags/0.2.0\\n'\n"
+	if err := os.WriteFile(filepath.Join(binDir, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", binDir)
+	client := updatecli.New()
+
+	if _, err := client.ListRemoteTagsForCommit(context.Background(), t.TempDir(), "1234567"); err == nil ||
+		!strings.Contains(err.Error(), "matches multiple tagged commits") {
+		t.Fatalf("ambiguous prefix = %v, want an ambiguity error", err)
+	}
+	tags, err := client.ListRemoteTagsForCommit(context.Background(), t.TempDir(), second)
+	if err != nil || strings.Join(tags, ",") != "0.2.0" {
+		t.Fatalf("full hash = %v, %v, want [0.2.0]", tags, err)
+	}
+}
+
+func TestProcessAlive(t *testing.T) {
+	finished := exec.Command("true")
+	if err := finished.Run(); err != nil {
+		t.Fatal(err)
+	}
+	client := updatecli.New()
+	for _, test := range []struct {
+		name string
+		pid  int
+		want bool
+	}{
+		{"this process", os.Getpid(), true},
+		// Signalling init is refused to an unprivileged backend, yet it is alive.
+		{"another user's process", 1, true},
+		{"an updater that has exited", finished.Process.Pid, false},
+		{"no PID recorded", 0, false},
+		{"a negative PID", -1, false},
+	} {
+		if got := client.ProcessAlive(test.pid); got != test.want {
+			t.Errorf("%s (%d): alive = %v, want %v", test.name, test.pid, got, test.want)
+		}
+	}
+}
+
+func TestStartUpdaterReportsLaunchFailures(t *testing.T) {
+	launch := func(dir string) service.UpdaterLaunch {
+		return service.UpdaterLaunch{
+			InstallDir:   dir,
+			Target:       "0.4.2",
+			Kind:         selfupdate.UpdateKindApplication,
+			LogPath:      filepath.Join(dir, "run.log"),
+			DonePath:     filepath.Join(dir, "done.json"),
+			ProgressPath: filepath.Join(dir, "progress.json"),
+		}
+	}
+
+	// The run-state folder is gone, so there is nowhere to log.
+	missing := launch(filepath.Join(t.TempDir(), "missing"))
+	if pid, err := updatecli.New().StartUpdater(missing); err == nil || pid != 0 {
+		t.Fatalf("StartUpdater without a log folder = %d, %v, want an error", pid, err)
+	}
+
+	// The host has no bash to run the release scripts with.
+	dir := t.TempDir()
+	t.Setenv("PATH", t.TempDir())
+	if pid, err := updatecli.New().StartUpdater(launch(dir)); !errors.Is(err, exec.ErrNotFound) || pid != 0 {
+		t.Fatalf("StartUpdater without bash = %d, %v, want bash not found", pid, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "done.json")); !os.IsNotExist(err) {
+		t.Fatalf("done marker after a failed launch: %v", err)
+	}
 }

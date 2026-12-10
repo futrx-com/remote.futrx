@@ -1,18 +1,13 @@
-package selfupdate
+package tests
 
 import (
 	"context"
 	"errors"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/storage"
 )
-
-type updateAuditRecorder struct{ entries []audit.Entry }
-
-func (r *updateAuditRecorder) Record(_ context.Context, entry audit.Entry) {
-	r.entries = append(r.entries, entry)
-}
 
 func TestApplyAuditsResolvedTagAlongsideLifecycle(t *testing.T) {
 	for _, fail := range []bool{false, true} {
@@ -23,8 +18,8 @@ func TestApplyAuditsResolvedTagAlongsideLifecycle(t *testing.T) {
 			}
 			recorder := &updateAuditRecorder{}
 			lifecycle := &recordingUpdateLifecyclePublisher{}
-			service := New("0.30.0", t.TempDir(), t.TempDir(), host, lifecycle, WithAudit(recorder))
-			_, err := service.Apply(context.Background(), "admin@example.com", "")
+			svc := service.New("0.30.0", t.TempDir(), storage.New(t.TempDir()), host, lifecycle, service.WithAudit(recorder))
+			_, err := svc.Apply(context.Background(), admin, "")
 			if (err != nil) != fail {
 				t.Fatalf("Apply error = %v", err)
 			}

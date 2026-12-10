@@ -33,8 +33,8 @@ Each part has one owner:
 | --- | --- | --- |
 | Event contract | Defines a small typed fact and its states | [`UpdateEvent`](../../backend/internal/lifecycle/update_publisher.go), [`ApplicationCatalogEvent` and `ApplicationInstanceEvent`](../../backend/internal/lifecycle/application_publisher.go) |
 | Publisher | Owns typed subscriptions and delegates shared delivery mechanics | [`UpdatePublisher`](../../backend/internal/lifecycle/update_publisher.go), [`ApplicationPublisher`](../../backend/internal/lifecycle/application_publisher.go) |
-| Producer port | Exposes only the publish methods one producer needs | [`selfupdate.UpdateLifecyclePublisher`](../../backend/internal/service/selfupdate/ports.go), [`applications.ApplicationLifecyclePublisher`](../../backend/internal/service/applications/ports.go) |
-| Producer | Publishes at the workflow transition it owns | [`selfupdate.Service`](../../backend/internal/service/selfupdate/service.go), [`applications.Service`](../../backend/internal/service/applications/service.go) |
+| Producer port | Exposes only the publish methods one producer needs | [`selfupdate.UpdateLifecyclePublisher`](../../backend/internal/features/selfupdate/service/service.go), [`applications.ApplicationLifecyclePublisher`](../../backend/internal/service/applications/ports.go) |
+| Producer | Publishes at the workflow transition it owns | [`selfupdate.Service`](../../backend/internal/features/selfupdate/service/service.go), [`applications.Service`](../../backend/internal/service/applications/service.go) |
 | Typed subscriber | Owns one reaction to a typed event; none is registered for self-update today | `lifecycle.UpdateSubscriber` implementation |
 | Core-to-application bridge | Translates typed application lifecycle facts into the public event envelope | [`ApplicationEventBridge`](../../backend/internal/lifecycle/application_event_bridge.go) |
 | Dynamic bus | Dispatches host-stamped `applications.Event` values to explicitly registered in-process callbacks | [`EventBus`](../../backend/internal/lifecycle/event_bus.go) |
@@ -402,7 +402,7 @@ or unsupported states.
 
 Add only the method used by that producer to its local port. For self-update,
 that port is in
-[`internal/service/selfupdate/ports.go`](../../backend/internal/service/selfupdate/ports.go):
+[`internal/features/selfupdate/service/service.go`](../../backend/internal/features/selfupdate/service/service.go):
 
 ```go
 type UpdateLifecyclePublisher interface {
@@ -479,20 +479,19 @@ reconciler, background worker, request handler, or startup hook can publish:
 
 ```go
 updateLifecycle := lifecycle.NewUpdatePublisher()
-selfUpdateService := selfupdate.New(
-    version.Version,
-    cfg.InstallDir,
-    cfg.DataDir,
-    updatecli.New(),
-    updateLifecycle,
-)
+// service.New builds the self-update service with this publisher.
+serviceSet, err := service.New(ctx, service.Dependencies{
+    // ...
+    SelfUpdate:      storeSet.SelfUpdate,
+    UpdateLifecycle: updateLifecycle,
+})
 
 updateAudit := updateaudit.New(/* dependencies */)
 unsubscribeUpdateAudit := updateLifecycle.Subscribe(updateAudit)
 defer unsubscribeUpdateAudit()
 
 // Subscription must exist before this synchronous first reconciliation pass.
-if err := selfUpdateService.StartLifecycleReconciler(ctx); err != nil {
+if err := serviceSet.SelfUpdate.StartLifecycleReconciler(ctx); err != nil {
     log.Printf("self-update: lifecycle reconcile warning: %v", err)
 }
 ```
@@ -653,7 +652,7 @@ Use the narrowest affected packages first:
 
 ```bash
 cd backend
-go test -race ./internal/lifecycle ./internal/service/selfupdate
+go test -race ./internal/lifecycle ./internal/features/selfupdate/...
 go test -race ./internal/service/applications ./internal/integration/applications
 go test ./internal/integration/containers/applications ./pkg/applications/...
 ```
@@ -680,7 +679,7 @@ The existing behavioral examples are:
 - application service and host event tests for scope routing, bounded overload,
   manifest authorization, payload validation, timeout/error isolation, and the
   RPC capability handshake; and
-- [`selfupdate/service_test.go`](../../backend/internal/service/selfupdate/service_test.go)
+- [`selfupdate/tests/service_test.go`](../../backend/internal/features/selfupdate/tests/service_test.go)
   for start-before-launch ordering, terminal publication, restart
   reconciliation, checkpointing, and launch failure.
 
