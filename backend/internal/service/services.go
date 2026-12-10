@@ -19,6 +19,7 @@ import (
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
@@ -37,7 +38,6 @@ import (
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
 )
 
 type AuthStore interface {
@@ -143,7 +143,7 @@ type Services struct {
 	Harnesses           *harnessmodule.Runtime
 	HarnessCapabilities *harnesscapability.Service
 	Runs                *runhub.Hub
-	Workspace           *workspacehub.Hub
+	Workspace           *workspacehubservice.Service
 	Auth                *serviceauth.Service
 	Users               *serviceuser.Service
 	Permissions         *servicepermission.Service
@@ -190,7 +190,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	auditLog := serviceaudit.New(deps.Audit, serviceaudit.WithRetentionMonths(deps.AuditRetention))
 	auditLog.StartJanitor(ctx, 24*time.Hour)
 
-	workspace := workspacehub.New()
+	workspace := workspacehubservice.NewHub()
 	var runs *runhub.Hub
 	// The notifier needs services that are built further down, so it is
 	// created empty here and populated once they exist — the same late
@@ -414,7 +414,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Harnesses:           harnessRuntime,
 		HarnessCapabilities: harnessCapabilities,
 		Runs:                runs,
-		Workspace:           workspace,
+		Workspace:           workspacehubservice.New(workspace, chatService, projectService),
 		Auth:                authService,
 		Users:               userService,
 		Permissions:         permissionService,

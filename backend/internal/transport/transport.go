@@ -15,6 +15,7 @@ import (
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
@@ -75,14 +76,8 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	}
 	uploads = uploads.WithAudit(auditLog)
 	chatSocket := wstransport.NewChatSocket(deps.Services.Chats, deps.Services.Runs, deps.Services.Prompt)
-	workspaceSocket := wstransport.NewWorkspaceSocket(
-		deps.Services.Chats,
-		deps.Services.Projects,
-		deps.Services.Workspace,
-	)
 	if deps.Services.Auth != nil {
 		chatSocket = chatSocket.WithAccessChecker(gate)
-		workspaceSocket = workspaceSocket.WithVisibility(gate)
 	}
 	var agentApplications httphandlers.AgentApplications
 	if deps.Services.Applications != nil {
@@ -138,7 +133,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		HarnessQuota:      agentQuotaHandler,
 		Uploads:           uploads,
 		ChatWS:            chatSocket,
-		WorkspaceWS:       workspaceSocket,
+		WorkspaceWS:       workspacehubtransport.New(deps.Services.Workspace),
 		AgentAuthWS:       wstransport.NewAgentAuthSocket(agentAuthBindings).WithAccountAccess(deps.Services.AccountAccess),
 		Auth:              auth,
 		Workspace:         httpmiddleware.Workspace{Access: deps.Services.WorkspaceAccess, Chats: deps.Services.Chats},

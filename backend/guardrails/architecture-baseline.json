@@ -1393,10 +1393,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/workspacehub/hub.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/shared/output/truncate.go"
   },
   {
@@ -1790,10 +1786,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/ws/chat_socket.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/ws/workspace_socket.go"
   },
   {
     "rule": "legacy-freeze",
