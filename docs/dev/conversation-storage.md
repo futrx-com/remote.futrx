@@ -103,10 +103,8 @@ import. Incomplete migration prevents backend startup; there is no automatic
 fallback to JSONL and no runtime dual writing.
 
 After successful validation the old `transcript-index.sqlite`, `-wal` and
-`-shm` files are removed. The legacy chat directory stays untouched as an
-inactive migration backup. It is not updated with new messages. Retire it
-deliberately after validation and a verified SQLite backup; do not mistake it
-for current history.
+`-shm` files are removed. The initial JSONL import keeps the original files
+for cutover verification. SQLite receives all subsequent writes.
 
 ## Upgrading an existing SQLite database
 
@@ -125,12 +123,42 @@ checkpoints are hashed before and after conversion and must match. The schema
 change is one transaction: interruption rolls it back, and rerunning retries
 against the retained v1 database. Later upgrades skip the completed conversion.
 
-On an existing v2 database, the offline `remote migrate-chats` command drops
-the old `transcript_search` virtual table and its SQLite shadow tables. It also
-clears the old search checkpoints. SQLite can reuse the freed pages for new
-events. The database file can stay the same size on disk. Reclaiming those
-bytes for the filesystem requires a separate compaction with sufficient free
-space, such as an offline `VACUUM`.
+On an existing v2 database, `remote migrate-chats` drops the old
+`transcript_search` virtual table and its shadow tables. Version 0.41.1
+leaves those pages available for new SQLite writes.
+
+On the next offline upgrade, Remote reuses the completed import receipt for
+each legacy `chats/<id>/events.jsonl`. The initial import already checked the
+event contents, count, and order. Cleanup checks the file's fingerprint and
+size, the original chat and branch, and, for a nonempty import, the last
+imported event through the sequence index. It reads the small `meta.json`
+and filesystem attributes without rereading either copy of the event payloads.
+This relies on Remote keeping imported event contents immutable. Direct SQL
+edits to those contents after import would require a separate audit to detect.
+
+Changed files, files for deleted chats, and files without a matching receipt
+stay on disk. Cleanup records completion independently of database compaction.
+An interrupted check resumes with the remaining files on the next run.
+
+Remote then measures the available space on the database filesystem.
+A one-time compaction returns unused SQLite pages to the filesystem, including
+on hosts that already ran 0.41.1. With chat writes paused, Remote
+builds a compact copy beside the original database using `VACUUM INTO`,
+checks its integrity and foreign keys, and atomically installs it. Large
+installations should allow time for both the copy and verification. Fresh
+installs and databases with a completion receipt skip this work.
+
+The preflight estimates working space from occupied pages plus 10% headroom.
+If space is insufficient, the update log reports the available and required
+bytes and the application upgrade continues. A later update retries, or an
+operator can free space and run the stopped-service `remote migrate-chats`
+procedure above. An interrupted copy is discarded on retry. A completion
+receipt in the installed database prevents another rebuild on later updates.
+
+Legacy `meta.json` files and `conversations.before-v2-*.sqlite` recovery
+snapshots remain under operator control. A retained JSONL file may hold the
+only copy of a deleted chat. Current harness session files support native
+resume and handoff.
 
 Only the active branch's current harness/account mappings carry forward. An
 unfinished or uncertain delivery remains unsafe to resume. Historical attempt

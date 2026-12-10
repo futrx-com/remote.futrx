@@ -35,7 +35,7 @@ func TestUpgradeRemovesSearchStorageAndPreservesHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
-		if _, err := UpgradeSchema(testContext, root); err != nil {
+		if _, err := UpgradeSchema(testContext, root, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
