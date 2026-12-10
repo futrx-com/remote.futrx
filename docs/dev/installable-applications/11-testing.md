@@ -160,7 +160,7 @@ can run it before committing or pushing. Open the QA URL after it finishes
 and follow the steps below.
 
 1. If Hello Remote is not in the catalog yet, add it from **Settings →
-   Applications → Marketplace releases**. Then install it from **Settings →
+   Applications → Marketplace**. Then install it from **Settings →
    Applications** for a global check or **Project → Applications** for a
    project-scoped check.
 2. Click a Hello Remote icon in the sidebar or chat to open the capability

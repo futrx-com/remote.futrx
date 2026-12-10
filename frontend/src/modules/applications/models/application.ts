@@ -325,3 +325,19 @@ export interface AppInstallRun {
     total?: number;
   };
 }
+
+/** The catalog, stored package, marketplace release and scoped copies of one app. */
+export interface ApplicationDirectoryEntry {
+  id: string;
+  application?: AppApplication;
+  instances: AppInstance[];
+  pkg?: AppPackage;
+  release?: MarketplaceListing;
+}
+
+export interface ApplicationDirectoryCard extends ApplicationDirectoryEntry {
+  name: string;
+  version?: string;
+  installed: boolean;
+  listed: boolean;
+}

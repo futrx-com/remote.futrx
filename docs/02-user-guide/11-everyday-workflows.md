@@ -66,7 +66,7 @@ See the [Scheduled Tasks workflows](https://github.com/futrx-com/remote-applicat
 
 Use the Browser application when the task needs a real login, consent screen, anti-bot checkpoint, or visual interaction that the project preview cannot provide.
 
-1. Install **Browser** from Settings → Applications, if it is not installed. If it is not listed, an administrator first adds it from **Marketplace releases** on the same page.
+1. Install **Browser** from Settings → Applications, if it is not installed. If it is not listed, an administrator first adds it from **Marketplace** on the same page.
 2. Open the **Browser** drawer (globe).
 3. Sign in yourself.
 4. Return to the composer.

@@ -4,7 +4,7 @@ File Manager and Terminal are optional applications over the same project
 workspace. Install them in the projects where you need browsing or shell
 commands. Editor applications can add editing actions and file openers. If an
 application is not listed, an administrator first adds it to the server from
-**Settings → Applications → Marketplace releases**.
+**Settings → Applications → Marketplace**.
 
 ## Before you begin
 

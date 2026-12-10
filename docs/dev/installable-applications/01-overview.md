@@ -55,7 +55,7 @@ command packages rather than the root as an executable.
 Remote ships no applications. They are published from
 [futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
 under `applications/<first letter>/<id>/`, and an administrator adds one to a
-server from **Settings → Applications → Marketplace releases**. Releases land
+server from **Settings → Applications → Marketplace**. Releases land
 in the package store under `$DATA_DIR`, which has the same `applications/<id>/`
 shape.
 [`registry.go`](../../../backend/internal/integration/containers/applications/registry.go)

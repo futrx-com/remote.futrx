@@ -3,7 +3,7 @@
 Remote ships no applications. Reviewed applications are published from
 [futrx-com/remote-applications](https://github.com/futrx-com/remote-applications),
 and the only way one reaches a server is an administrator adding its release
-from **Settings → Applications → Marketplace releases**. From that moment it is
+from **Settings → Applications → Marketplace**. From that moment it is
 an ordinary catalog entry. It appears under *Available applications*, it
 installs at the scopes it declares, its `ui/` loads in the browser, its
 `backend/` is compiled and run. Nothing downstream of the registry can tell it
@@ -54,16 +54,16 @@ The marketplace's release workflow signs an index of every published version,
 and Remote verifies that index with the Ed25519 key compiled into the binary
 ([`marketplace/catalog.go`](../../../backend/internal/integration/marketplace/catalog.go)).
 
-**Settings → Applications → Marketplace releases** lists the latest release of
-each application, admin-only. **Add to catalog** and **Update** download that
+**Settings → Applications → Marketplace** lists the latest release of
+each application, admin-only. **Add to server** and **Update** download that
 release, check its SHA-256 against the signed index, and store it in the
 package store through the validator described below. **Update** is offered only
 when the stored version is an earlier release in the index. When
 re-provisioning an installed copy to the current release failed, the same
 action retries it without downloading again.
 
-The packages already on the server are listed beside it, under *Apps on this
-server*, with where each one is installed and a **Remove** action.
+The **Installed** list shows the version on the server and any available update.
+Open **Manage** on an app to see its installations or remove the package.
 
 To try an application before it is released, put it in `applications/<id>/` of
 a local Remote checkout, where it is compiled into that build, and run it

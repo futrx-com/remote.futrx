@@ -1,3 +1,4 @@
+import { applicationDirectory } from "@/modules/applications/services/applicationDirectory.ts";
 import {
   hasPortBinding,
   describeInstalls,
@@ -18,6 +19,7 @@ import {
 } from "@/modules/applications/services/applicationPresentation.ts";
 
 const applicationPresentation = {
+  applicationDirectory,
   hasPortBinding,
   describeInstalls,
   describeRemovedInstall,
