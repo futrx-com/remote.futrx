@@ -97,9 +97,9 @@ func (s *Service) ApplyMarketplace(ctx context.Context, id, version, actor strin
 	if err != nil {
 		return PackageView{}, err
 	}
-	defer archive.Close()
+	defer archive.Body.Close()
 	return s.storePackage(ctx, PackageUpload{
-		Archive: archive, ExpectedSHA256: latest.SHA256, Filename: id + "-" + version + ".zip", Actor: actor,
+		Archive: archive.Body, ContentLength: archive.ContentLength, ExpectedSHA256: latest.SHA256, Filename: id + "-" + version + ".zip", Actor: actor,
 		ReleaseID: id, ReleaseVersion: version, Predecessors: entry.Predecessors(),
 	})
 }

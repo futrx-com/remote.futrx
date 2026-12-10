@@ -8,13 +8,14 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/fstest"
 
-	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 )
 
@@ -631,26 +632,28 @@ func TestRejectedReleaseLeavesNoStagingFiles(t *testing.T) {
 	}
 }
 
-func TestDownloadStopsAtArchiveLimit(t *testing.T) {
+func TestPackageDiskSpaceAdmission(t *testing.T) {
 	registry, _, root := newTestRegistry(t)
-	input, err := os.CreateTemp(t.TempDir(), "oversized")
-	if err != nil {
+	input := zipOf(t, uploadedPackage())
+	_, err := registry.AddPackage(svc.PackageUpload{Archive: input, ContentLength: math.MaxInt64})
+	if !errors.Is(err, syscall.ENOSPC) || int64(input.Len()) != input.Size() {
+		t.Fatalf("expected insufficient space before download, got %v", err)
+	}
+
+	var buffer bytes.Buffer
+	archive := zip.NewWriter(&buffer)
+	if _, err := archive.CreateRaw(&zip.FileHeader{Name: "huge", UncompressedSize64: math.MaxUint64}); err != nil {
 		t.Fatal(err)
 	}
-	defer input.Close()
-	if err := input.Truncate(constants.MaxApplicationPackageArchiveBytes + 4096); err != nil {
+	if err := archive.Close(); err != nil {
 		t.Fatal(err)
 	}
-	_, err = registry.AddPackage(svc.PackageUpload{Archive: input})
-	if !errors.Is(err, svc.ErrPackageInvalid) || !strings.Contains(err.Error(), "larger than") {
-		t.Fatalf("expected size rejection, got %v", err)
-	}
-	n, err := input.Seek(0, io.SeekCurrent)
-	if err != nil || n != constants.MaxApplicationPackageArchiveBytes+1 {
-		t.Fatalf("consumed %d bytes: %v", n, err)
+	_, err = registry.AddPackage(svc.PackageUpload{Archive: &buffer})
+	if !errors.Is(err, syscall.ENOSPC) {
+		t.Fatalf("expected insufficient extraction space, got %v", err)
 	}
 	entries, err := os.ReadDir(filepath.Join(root, packageStagingDir))
 	if err != nil || len(entries) != 0 {
-		t.Fatalf("staging after oversized download: %v, %v", entries, err)
+		t.Fatalf("staging after disk space rejection: %v, %v", entries, err)
 	}
 }

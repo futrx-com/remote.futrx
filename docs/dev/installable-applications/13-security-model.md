@@ -244,8 +244,8 @@ further:
 - **Earlier uploads.** Packages an administrator uploaded before uploads were
   removed were admitted without review or signature. They stay until removed.
 - **The extractor is the one new attack surface.** It refuses escaping paths,
-  symlinks, special files, oversized members and compression bombs, and writes
-  nothing executable. Everything lands under `$DATA_DIR/app-packages/applications/<id>/`.
+  symlinks and special files. It checks available disk space before extraction
+  and writes regular files with mode 0600. Everything lands under `$DATA_DIR/app-packages/applications/<id>/`.
 
 **Adding a release is an act of trust identical to merging a directory into
 `applications/`.** Review one the same way — the checklist below applies unchanged,

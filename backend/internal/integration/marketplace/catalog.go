@@ -39,12 +39,12 @@ type Client struct {
 	checked time.Time
 }
 
-func open(ctx context.Context, url string) (io.ReadCloser, error) {
+func open(ctx context.Context, url string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := (&http.Client{Timeout: 60 * time.Second}).Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -52,16 +52,18 @@ func open(ctx context.Context, url string) (io.ReadCloser, error) {
 		resp.Body.Close()
 		return nil, fmt.Errorf("marketplace returned %s", resp.Status)
 	}
-	return resp.Body, nil
+	return resp, nil
 }
 
 func read(ctx context.Context, url string, limit int64) ([]byte, error) {
-	body, err := open(ctx, url)
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	resp, err := open(ctx, url)
 	if err != nil {
 		return nil, err
 	}
-	defer body.Close()
-	data, err := io.ReadAll(io.LimitReader(body, limit+1))
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if int64(len(data)) > limit {
 		return nil, fmt.Errorf("marketplace response too large")
 	}
@@ -131,6 +133,34 @@ func (e Entry) Updates(local string) bool { return slices.Contains(e.Predecessor
 
 // OpenArchive opens the release body. The caller closes it after the package
 // store verifies the streamed bytes against the signed index.
-func (v Version) OpenArchive(ctx context.Context) (io.ReadCloser, error) {
-	return open(ctx, v.URL)
+func (v Version) OpenArchive(ctx context.Context) (*http.Response, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	idle := time.AfterFunc(time.Minute, cancel)
+	resp, err := open(ctx, v.URL)
+	if err != nil {
+		idle.Stop()
+		cancel()
+		return nil, err
+	}
+	resp.Body = &archiveBody{ReadCloser: resp.Body, idle: idle, cancel: cancel}
+	return resp, nil
+}
+
+// The release may take longer than a minute in total. Cancel stalled reads so
+// a disconnected publisher cannot hold the package write lock indefinitely.
+type archiveBody struct {
+	io.ReadCloser
+	idle   *time.Timer
+	cancel context.CancelFunc
+}
+
+func (b *archiveBody) Read(p []byte) (int, error) {
+	b.idle.Reset(time.Minute)
+	return b.ReadCloser.Read(p)
+}
+
+func (b *archiveBody) Close() error {
+	b.idle.Stop()
+	b.cancel()
+	return b.ReadCloser.Close()
 }

@@ -142,6 +142,7 @@ type PackageUpload struct {
 	// used to derive the application id: the id comes from application.json.
 	Filename       string
 	Archive        io.Reader
+	ContentLength  int64 // Optional download size for disk-space preflight.
 	ExpectedSHA256 string
 	// Actor is the email of the administrator who uploaded it.
 	Actor string

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"syscall"
 
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
@@ -459,6 +460,8 @@ func sendAppError(w http.ResponseWriter, err error) {
 		// that binds none, say. That is the caller's mistake to see, not a
 		// server fault.
 		httptransport.SendErr(w, http.StatusUnprocessableEntity, err.Error())
+	case errors.Is(err, syscall.ENOSPC), errors.Is(err, syscall.EDQUOT):
+		httptransport.SendErr(w, http.StatusInsufficientStorage, err.Error())
 	case errors.Is(err, serviceapplications.ErrPackagesUnavailable):
 		httptransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
 	case errors.Is(err, serviceapplications.ErrUnknownApplication),

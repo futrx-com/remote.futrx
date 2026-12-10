@@ -132,7 +132,7 @@ anywhere is refused once, when the package is stored.
 | An `application.json` with no `version` | Without one, no later release could ever upgrade it |
 | A member path that escapes the application directory | The extractor never writes outside `applications/<id>/` |
 | A symlink or special file | A package is regular files; a link is a way out of the directory |
-| An archive over 64 MiB, unpacking over 192 MiB, or over 8192 files | Bounds what one release can make the server write |
+| Insufficient space on the package-store filesystem | Staging needs room for the downloaded ZIP and its extracted files alongside the installed version |
 | Anything `loadApplication` rejects | A package that would not have worked is refused when it is stored, not at install |
 
 Nothing reaches the live catalog until the archive has been unpacked into a

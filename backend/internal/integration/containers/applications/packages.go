@@ -96,9 +96,9 @@ func (s *PackageStore) add(
 	if err != nil {
 		return svc.PackageMutation{}, err
 	}
-	raw, err := os.ReadFile(filepath.Join(contents, "application.json"))
+	raw, err := readApplicationManifest(os.DirFS(contents), "application.json")
 	if err != nil {
-		return svc.PackageMutation{}, err
+		return svc.PackageMutation{}, fmt.Errorf("%w: %w", svc.ErrPackageInvalid, err)
 	}
 	id, err := packageID(raw)
 	if err != nil {
@@ -140,13 +140,6 @@ func (s *PackageStore) add(
 			return svc.PackageMutation{}, err
 		}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	replaced, err := s.publish(id, stagedDir)
-	if err != nil {
-		return svc.PackageMutation{}, err
-	}
-
 	pkg := svc.Package{
 		ID:         id,
 		Name:       application.Name,
@@ -158,7 +151,18 @@ func (s *PackageStore) add(
 		UploadedAt: s.now().Unix(),
 		UploadedBy: upload.Actor,
 	}
-	if err := s.writeMeta(pkg); err != nil {
+	meta, err := json.MarshalIndent(pkg, "", "  ")
+	if err != nil {
+		return svc.PackageMutation{}, err
+	}
+	stagedMeta := filepath.Join(staged, "meta.json")
+	if err := os.WriteFile(stagedMeta, meta, 0600); err != nil {
+		return svc.PackageMutation{}, fmt.Errorf("stage package metadata: %w", err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	replaced, err := s.publish(id, stagedDir, stagedMeta)
+	if err != nil {
 		return svc.PackageMutation{}, err
 	}
 	return svc.PackageMutation{Package: pkg, Replaced: replaced}, nil
@@ -168,7 +172,7 @@ func (s *PackageStore) add(
 // previous copy is moved aside first and only deleted once the new one is in
 // place, so a failure mid-swap restores what was there rather than leaving the
 // id with no directory at all.
-func (s *PackageStore) publish(id, stagedDir string) (bool, error) {
+func (s *PackageStore) publish(id, stagedDir, stagedMeta string) (bool, error) {
 	live := filepath.Join(s.root, packageApplicationsDir, id)
 	previous := live + ".replaced"
 	_ = os.RemoveAll(previous)
@@ -185,6 +189,13 @@ func (s *PackageStore) publish(id, stagedDir string) (bool, error) {
 			_ = os.Rename(previous, live)
 		}
 		return false, fmt.Errorf("publish package: %w", err)
+	}
+	if err := os.Rename(stagedMeta, s.metaPath(id)); err != nil {
+		rollback := os.Rename(live, stagedDir)
+		if hadPrevious && rollback == nil {
+			rollback = os.Rename(previous, live)
+		}
+		return false, errors.Join(fmt.Errorf("publish package metadata: %w", err), rollback)
 	}
 	if hadPrevious {
 		_ = os.RemoveAll(previous)
@@ -241,17 +252,6 @@ func (s *PackageStore) list() []svc.Package {
 
 func (s *PackageStore) metaPath(id string) string {
 	return filepath.Join(s.root, packageMetaDir, id+".json")
-}
-
-func (s *PackageStore) writeMeta(pkg svc.Package) error {
-	raw, err := json.MarshalIndent(pkg, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode package metadata: %w", err)
-	}
-	if err := os.WriteFile(s.metaPath(pkg.ID), raw, 0o600); err != nil {
-		return fmt.Errorf("write package metadata: %w", err)
-	}
-	return nil
 }
 
 func (s *PackageStore) readMeta(id string) (svc.Package, error) {

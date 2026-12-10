@@ -14,22 +14,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 
-	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
-)
-
-// Limits on an uploaded archive. They bound what a single admin request can
-// make the server write and read before the catalog loader ever sees it.
-const (
-	// maxPackageExpanded caps the total size of everything unpacked, which is
-	// what a compression bomb would otherwise blow past.
-	maxPackageExpanded = 192 << 20
-	// maxPackageFile caps any single member.
-	maxPackageFile = 64 << 20
-	// maxPackageEntries caps the member count, bounding path handling and
-	// inode use independently of size.
-	maxPackageEntries = 8192
 )
 
 // packageIDPattern is what an application id may look like. It is deliberately
@@ -37,6 +24,14 @@ const (
 // segment, a Go build directory and a container-facing identifier, so anything
 // needing escaping anywhere is refused once, here.
 var packageIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+
+func availablePackageBytes(dir string) (uint64, error) {
+	var stat syscall.Statfs_t
+	if err := syscall.Statfs(dir, &stat); err != nil {
+		return 0, fmt.Errorf("check package storage: %w", err)
+	}
+	return uint64(stat.Bavail) * uint64(stat.Bsize), nil
+}
 
 // stagePackageArchive hashes the incoming stream once and uses the private
 // staging directory for the random access required by archive/zip.
@@ -49,13 +44,19 @@ func stagePackageArchive(upload svc.PackageUpload, staged, contents string) (int
 		return 0, "", err
 	}
 	defer archive.Close()
+	if upload.ContentLength > 0 {
+		available, err := availablePackageBytes(staged)
+		if err != nil {
+			return 0, "", err
+		}
+		if uint64(upload.ContentLength) > available {
+			return 0, "", fmt.Errorf("download needs %d bytes, %d available: %w", upload.ContentLength, available, syscall.ENOSPC)
+		}
+	}
 	digest := sha256.New()
-	size, err := io.Copy(io.MultiWriter(archive, digest), io.LimitReader(upload.Archive, constants.MaxApplicationPackageArchiveBytes+1))
+	size, err := io.Copy(io.MultiWriter(archive, digest), upload.Archive)
 	if err != nil {
 		return 0, "", fmt.Errorf("download package: %w", err)
-	}
-	if size > constants.MaxApplicationPackageArchiveBytes {
-		return 0, "", fmt.Errorf("%w: the archive is larger than %d MiB", svc.ErrPackageInvalid, constants.MaxApplicationPackageArchiveBytes>>20)
 	}
 	checksum := hex.EncodeToString(digest.Sum(nil))
 	if upload.ReleaseID != "" && checksum != upload.ExpectedSHA256 {
@@ -74,9 +75,9 @@ func extractPackageArchive(data io.ReaderAt, size int64, dir string) error {
 	if err != nil {
 		return fmt.Errorf("%w: not a readable ZIP archive (%s)", svc.ErrPackageInvalid, err)
 	}
-	if len(reader.File) > maxPackageEntries {
-		return fmt.Errorf(
-			"%w: the archive holds more than %d files", svc.ErrPackageInvalid, maxPackageEntries)
+	remaining, err := availablePackageBytes(filepath.Dir(dir))
+	if err != nil {
+		return err
 	}
 
 	names := make([]string, 0, len(reader.File))
@@ -89,6 +90,10 @@ func extractPackageArchive(data io.ReaderAt, size int64, dir string) error {
 		if !keep {
 			continue
 		}
+		if entry.UncompressedSize64 > remaining {
+			return fmt.Errorf("not enough space to unpack %q: %w", name, syscall.ENOSPC)
+		}
+		remaining -= entry.UncompressedSize64
 		names = append(names, name)
 		members = append(members, entry)
 	}
@@ -97,7 +102,6 @@ func extractPackageArchive(data io.ReaderAt, size int64, dir string) error {
 		return err
 	}
 
-	var total int64
 	seen := make(map[string]bool, len(members))
 	for i, entry := range members {
 		name := strings.TrimPrefix(names[i], prefix)
@@ -105,15 +109,9 @@ func extractPackageArchive(data io.ReaderAt, size int64, dir string) error {
 			return fmt.Errorf("%w: %q appears twice in the archive", svc.ErrPackageInvalid, name)
 		}
 		seen[name] = true
-		remaining := int64(maxPackageExpanded) - total
-		if entry.UncompressedSize64 > uint64(remaining) {
-			return fmt.Errorf("%w: archive exceeds %d MiB unpacked", svc.ErrPackageInvalid, maxPackageExpanded>>20)
-		}
-		n, err := extractPackageEntry(entry, filepath.Join(dir, filepath.FromSlash(name)), min(int64(maxPackageFile), remaining))
-		if err != nil {
+		if err := extractPackageEntry(entry, filepath.Join(dir, filepath.FromSlash(name))); err != nil {
 			return err
 		}
-		total += n
 	}
 	return nil
 }
@@ -142,10 +140,6 @@ func packageEntryName(entry *zip.File) (name string, keep bool, err error) {
 		return "", false, fmt.Errorf(
 			"%w: %q is a symlink or special file; a package may contain only regular files",
 			svc.ErrPackageInvalid, entry.Name)
-	}
-	if entry.UncompressedSize64 > maxPackageFile {
-		return "", false, fmt.Errorf(
-			"%w: %q is larger than %d MiB", svc.ErrPackageInvalid, entry.Name, maxPackageFile>>20)
 	}
 	return clean, true, nil
 }
@@ -201,32 +195,29 @@ func missingManifest() error {
 			"or inside a single folder", svc.ErrPackageInvalid)
 }
 
-func extractPackageEntry(entry *zip.File, target string, limit int64) (int64, error) {
+func extractPackageEntry(entry *zip.File, target string) error {
 	source, err := entry.Open()
 	if err != nil {
-		return 0, fmt.Errorf("%w: cannot read %q (%s)", svc.ErrPackageInvalid, entry.Name, err)
+		return fmt.Errorf("%w: cannot read %q (%s)", svc.ErrPackageInvalid, entry.Name, err)
 	}
 	defer source.Close()
 	if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
-		return 0, fmt.Errorf("stage package: %w", err)
+		return fmt.Errorf("stage package: %w", err)
 	}
 	dest, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
-		return 0, fmt.Errorf("stage package: %w", err)
+		return fmt.Errorf("stage package: %w", err)
 	}
-	n, err := io.Copy(dest, io.LimitReader(source, limit+1))
+	_, err = io.Copy(dest, source)
 	closeErr := dest.Close()
 	if err != nil {
 		var writeErr *os.PathError
 		if errors.As(err, &writeErr) {
-			return 0, err
+			return err
 		}
-		return 0, fmt.Errorf("%w: cannot extract %q (%s)", svc.ErrPackageInvalid, entry.Name, err)
+		return fmt.Errorf("%w: cannot extract %q (%s)", svc.ErrPackageInvalid, entry.Name, err)
 	}
-	if n > limit {
-		return 0, fmt.Errorf("%w: unpacked size limit exceeded at %q", svc.ErrPackageInvalid, entry.Name)
-	}
-	return n, closeErr
+	return closeErr
 }
 
 // packageID reads the id the package claims. It comes from application.json and
