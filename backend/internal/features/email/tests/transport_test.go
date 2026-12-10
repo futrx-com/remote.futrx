@@ -228,3 +228,53 @@ func TestEmailSettingsHandlerGetOmitsPassword(t *testing.T) {
 		t.Errorf("response leaks the password: %s", body)
 	}
 }
+
+func TestEmailTestSendHandler(t *testing.T) {
+	configured := &service.SMTPConfiguration{
+		Host: "smtp.example.com", Port: 587, TLSMode: email.TLSModeSTARTTLS,
+		Authentication: email.AuthenticationPlain, Username: "admin@example.com",
+		Password: "abcdefghijklmnop", FromAddress: "admin@example.com",
+	}
+	to := map[string]string{"to": "someone@example.com"}
+	admins := map[string]bool{"admin@example.com": true}
+	for _, tc := range []struct {
+		name    string
+		caller  string
+		method  string
+		body    any
+		cfg     *service.SMTPConfiguration
+		sendErr error
+		status  int
+		want    string
+	}{
+		{"sends", "admin@example.com", http.MethodPost, to, configured, nil, http.StatusOK, `"sent":true`},
+		{"not configured", "admin@example.com", http.MethodPost, to, nil, nil, http.StatusConflict, "email: not configured"},
+		{"invalid recipient", "admin@example.com", http.MethodPost, map[string]string{"to": "not-an-address"}, configured, nil, http.StatusBadRequest, "email: invalid recipient"},
+		{"server refuses", "admin@example.com", http.MethodPost, to, configured, errors.New("550 rejected"), http.StatusBadGateway, "email: send failed"},
+		{"malformed body", "admin@example.com", http.MethodPost, "not an object", configured, nil, http.StatusBadRequest, "invalid request"},
+		{"wrong method", "admin@example.com", http.MethodGet, nil, configured, nil, http.StatusMethodNotAllowed, "method not allowed"},
+		{"member", "member@example.com", http.MethodPost, to, configured, nil, http.StatusForbidden, "admin only"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handler, _, store, sender := newEmailTestHandler(t, admins)
+			store.cfg = tc.cfg
+			sender.sendErr = tc.sendErr
+			mux := http.NewServeMux()
+			handler.RegisterRoutes(mux)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, sessionRequest(t, admins, tc.caller, tc.method, "/api/admin/email/test", tc.body))
+			if rec.Code != tc.status || !strings.Contains(rec.Body.String(), tc.want) {
+				t.Fatalf("status = %d %s, want %d containing %q", rec.Code, rec.Body, tc.status, tc.want)
+			}
+		})
+	}
+
+	rec := httptest.NewRecorder()
+	handler, _, _, _ := newEmailTestHandler(t, admins)
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/admin/email/test", strings.NewReader(`{"to":"a@example.com"}`)))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("without a caller status = %d, want 401", rec.Code)
+	}
+}

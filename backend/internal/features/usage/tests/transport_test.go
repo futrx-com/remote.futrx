@@ -263,3 +263,35 @@ func TestUsageProjectSummaryRequiresACaller(t *testing.T) {
 		t.Fatalf("status = %d, want 401", recorder.Code)
 	}
 }
+
+func TestUsageProjectSummaryRejectsBadRequests(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		method  string
+		target  string
+		project string
+		caller  coreaccess.Caller
+		status  int
+	}{
+		{"wrong method", http.MethodPost, "/api/projects/aaaa1111/usage", "aaaa1111", adminCaller, http.StatusMethodNotAllowed},
+		{"bad window", http.MethodGet, "/api/projects/aaaa1111/usage?from=yesterday", "aaaa1111", adminCaller, http.StatusBadRequest},
+		{"project the member cannot see", http.MethodGet, "/api/projects/bbbb2222/usage", "bbbb2222", memberCaller, http.StatusForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			request := httptest.NewRequest(tc.method, tc.target, nil)
+			request = request.WithContext(coretransport.WithCaller(request.Context(), tc.caller))
+			recorder := httptest.NewRecorder()
+			transport.New(service.New(testLedger(), testProjects(), nil)).HandleProjectSummary(recorder, request, tc.project)
+			if recorder.Code != tc.status {
+				t.Fatalf("status = %d %s, want %d", recorder.Code, recorder.Body, tc.status)
+			}
+		})
+	}
+
+	var missing *transport.Handler
+	recorder := httptest.NewRecorder()
+	missing.HandleProjectSummary(recorder, httptest.NewRequest(http.MethodGet, "/api/projects/aaaa1111/usage", nil), "aaaa1111")
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("without a handler status = %d, want 503", recorder.Code)
+	}
+}
