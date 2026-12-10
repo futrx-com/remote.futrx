@@ -27,6 +27,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
@@ -47,14 +48,7 @@ var builtins = []builtin{
 
 // knownDivergences are checks a CLI does not meet yet, keyed by check and then
 // provider ID, with the reason. Unifying the integrations empties this map.
-var knownDivergences = map[string]map[service.ProviderID]string{
-	"host paths from the host environment": {
-		service.ProviderKimi: "the profile's host credential folder is fixed at /root/.kimi-code/credentials instead of following KIMI_CODE_HOME and HOME",
-	},
-	"stops when the request is cancelled": {
-		service.ProviderCodex: "a cancel that arrives before the app-server answers the handshake has no turn to interrupt, so the run waits until the CLI exits on its own",
-	},
-}
+var knownDivergences = map[string]map[service.ProviderID]string{}
 
 // skipKnown skips the current subtest when provider is a known divergence
 // from check, and fails when a listed divergence no longer applies, so the map
@@ -79,6 +73,17 @@ var providerIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 func testHostEnvironment(t *testing.T) service.HostEnvironment {
 	t.Helper()
 	return service.HostEnvironment{Home: t.TempDir(), Environ: os.Environ}
+}
+
+// profilesByID returns the catalog's provisioning profiles keyed by CLI ID.
+// Profiles leaves out CLIs that cannot run in a project, so pairing them with
+// descriptors by position would misalign.
+func profilesByID(catalog *module.Catalog) map[service.ProviderID]provisioning.Profile {
+	profiles := map[service.ProviderID]provisioning.Profile{}
+	for _, profile := range catalog.Profiles() {
+		profiles[service.ProviderID(profile.ID)] = profile
+	}
+	return profiles
 }
 
 // buildCatalog builds the catalog of every built-in CLI for host.
@@ -159,21 +164,24 @@ func TestDescriptorsFollowTheContract(t *testing.T) {
 // fresh copy that callers may change.
 func TestProfilesMatchTheirCLIAndAreCopies(t *testing.T) {
 	host := testHostEnvironment(t)
-	first, second := buildCatalog(t, host).Profiles(), buildCatalog(t, host).Profiles()
 	catalog := buildCatalog(t, host)
-	for index, d := range catalog.Descriptors() {
+	first, second := catalog.Profiles(), catalog.Profiles()
+	byID := profilesByID(catalog)
+	for _, d := range catalog.Descriptors() {
 		if !slices.Contains(d.ExecutionScopes, module.ScopeProject) {
 			continue
 		}
 		t.Run(string(d.ID), func(t *testing.T) {
-			if index >= len(first) || first[index].ID != string(d.ID) {
-				t.Fatalf("project CLI has no profile of its own")
-			}
-			first[index].CLI.Binary = "changed"
-			if second[index].CLI.Binary == "changed" {
-				t.Fatal("profiles share state")
+			if _, ok := byID[d.ID]; !ok {
+				t.Fatal("project CLI has no profile of its own")
 			}
 		})
+	}
+	for index := range first {
+		first[index].CLI.Binary = "changed"
+		if second[index].CLI.Binary == "changed" {
+			t.Fatalf("%s: profiles share state", first[index].ID)
+		}
 	}
 }
 
@@ -182,12 +190,12 @@ func TestProfilesMatchTheirCLIAndAreCopies(t *testing.T) {
 func TestHostCredentialPathsComeFromTheHostEnvironment(t *testing.T) {
 	host := testHostEnvironment(t)
 	catalog := buildCatalog(t, host)
-	profiles := catalog.Profiles()
-	for index, d := range catalog.Descriptors() {
-		if index >= len(profiles) {
+	profiles := profilesByID(catalog)
+	for _, d := range catalog.Descriptors() {
+		profile, ok := profiles[d.ID]
+		if !ok {
 			continue
 		}
-		profile := profiles[index]
 		t.Run(string(d.ID), func(t *testing.T) {
 			var outside []string
 			check := func(path string) {

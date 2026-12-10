@@ -8,9 +8,12 @@ import (
 )
 
 // NewFactory returns Kimi's complete module definition, including its runtime,
-// authentication flow, feature declarations, and provisioning profile.
+// authentication flow, feature declarations, and provisioning profile. The
+// profile's host credential folder follows host, as Kimi's login and
+// authentication check do.
 func NewFactory(host service.HostEnvironment) (module.Factory, error) {
 	profile := Profile()
+	profile.Credentials.Directory.HostPath = kimiCredsDir(host)
 	return module.NewFactory(module.Descriptor{
 		ID:                  service.ProviderKimi,
 		Label:               "Kimi",

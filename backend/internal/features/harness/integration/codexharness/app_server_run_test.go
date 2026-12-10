@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
@@ -418,6 +419,58 @@ done`
 	}
 	if len(events) == 0 || events[len(events)-1].Type != service.EventRunInterrupted {
 		t.Fatalf("events = %#v", events)
+	}
+}
+
+// A run cancelled before its turn exists has nothing to interrupt. When the
+// app-server never starts the turn, the run stops shortly after the cancel
+// instead of waiting for the CLI to exit on its own.
+func TestRunAppServerStopsWhenCancelledBeforeTheTurnStarts(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(100*time.Millisecond, cancel)
+	started := time.Now()
+	err := Run(
+		ctx,
+		exec.Command("sh", "-c", "exec sleep 60"),
+		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "work"},
+		"Codex",
+		func(service.Event) {},
+	)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want the cancellation", err)
+	}
+	if elapsed := time.Since(started); elapsed > CodexHarnessStartCancelTimeout+3*time.Second {
+		t.Fatalf("Run returned after %v", elapsed)
+	}
+}
+
+// A cancel during the handshake of an app-server that answers ends the run as
+// soon as the handshake moves on: no turn is started, and the run does not
+// wait out the start-cancel timeout.
+func TestRunAppServerStartsNoTurnAfterACancelDuringTheHandshake(t *testing.T) {
+	script := `
+while IFS= read -r line; do
+  case "$line" in
+    *'"method":"turn/start"'*) exit 7 ;;
+    *'"id":1'*) sleep 0.3; printf '%s\n' '{"id":1,"result":{}}' ;;
+    *'"id":2'*) printf '%s\n' '{"id":2,"result":{"thread":{"id":"thread-1"},"model":"gpt-test"}}' ;;
+  esac
+done`
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(50*time.Millisecond, cancel)
+	started := time.Now()
+	err := Run(
+		ctx,
+		exec.Command("sh", "-c", script),
+		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "work"},
+		"Codex",
+		func(service.Event) {},
+	)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want the cancellation", err)
+	}
+	if elapsed := time.Since(started); elapsed >= CodexHarnessStartCancelTimeout {
+		t.Fatalf("Run waited %v for a responsive app-server", elapsed)
 	}
 }
 

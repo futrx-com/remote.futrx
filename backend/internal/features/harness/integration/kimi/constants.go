@@ -26,7 +26,6 @@ process.argv = [process.execPath, entry, "-p", readFileSync(0, "utf8"), ...proce
 await import(pathToFileURL(entry).href);`
 
 const (
-	hostKimiCredentialsDir   = "/root/.kimi-code/credentials"
 	containerCredentialsDir  = containerKimiHome + "/credentials"
 	missingCredentialsFormat = "kimi not authenticated — run `kimi login` on the host or in container %s"
 )

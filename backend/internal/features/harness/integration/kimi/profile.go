@@ -9,7 +9,9 @@ import (
 
 // Profile returns Kimi's provisioning policy. The returned value is a
 // defensive copy so application wiring can compose profiles without mutating
-// the provider's definition.
+// the provider's definition. Its host credential folder is the default host's
+// (/root/.kimi-code/credentials); NewFactory replaces it with the folder of
+// the host environment it is given.
 func Profile() provisioning.Profile {
 	return provisioning.Profile{
 		ID: string(service.ProviderKimi),
@@ -30,7 +32,7 @@ func Profile() provisioning.Profile {
 		Credentials: provisioning.CredentialSpec{
 			Name: "kimi",
 			Directory: &provisioning.CredentialDirectory{
-				HostPath:                 hostKimiCredentialsDir,
+				HostPath:                 kimiCredsDir(service.HostEnvironment{}),
 				ContainerPath:            containerCredentialsDir,
 				ContainerDirs:            []string{containerKimiHome, containerCredentialsDir},
 				AllowContainerOnly:       true,

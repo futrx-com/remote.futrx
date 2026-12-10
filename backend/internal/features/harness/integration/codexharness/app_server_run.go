@@ -168,12 +168,19 @@ func (run *appServerRun) consumeOutput() {
 	var interruptTimeout <-chan time.Time
 	var terminalTimer *time.Timer
 	var terminalTimeout <-chan time.Time
+	// startCancelTimer bounds how long a run cancelled before its turn exists
+	// waits for the turn, so it can be interrupted, before the run stops.
+	var startCancelTimer *time.Timer
+	var startCancelTimeout <-chan time.Time
 	defer func() {
 		if interruptTimer != nil {
 			interruptTimer.Stop()
 		}
 		if terminalTimer != nil {
 			terminalTimer.Stop()
+		}
+		if startCancelTimer != nil {
+			startCancelTimer.Stop()
 		}
 	}()
 	startTerminalDrain := func() {
@@ -237,6 +244,19 @@ func (run *appServerRun) consumeOutput() {
 			if run.interruptSent && interruptTimer == nil {
 				interruptTimer = time.NewTimer(CodexHarnessInterruptTimeout)
 				interruptTimeout = interruptTimer.C
+			}
+			if !run.interruptSent {
+				// No turn exists yet to interrupt. Wait briefly for one, and
+				// stop the run if the app-server does not start it.
+				startCancelTimer = time.NewTimer(CodexHarnessStartCancelTimeout)
+				startCancelTimeout = startCancelTimer.C
+			}
+
+		case <-startCancelTimeout:
+			startCancelTimeout = nil
+			if !run.interruptSent {
+				run.protocolErr = run.ctx.Err()
+				return
 			}
 
 		case <-interruptTimeout:
