@@ -146,20 +146,20 @@ These are the constraints worth understanding before you deploy or rely on remot
 
 ## Scheduled tasks
 
-See the [Scheduled Tasks limitations](../applications/scheduled-tasks/docs/limitations.md).
+See the [Scheduled Tasks limitations](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/limitations.md).
 
 ## Previews, IDE, and the Browser application
 
 - **Preview ports must be 4–5 digits.** The dev-URL scheme only routes ports 1024–65535 (`<slug>--<port>.dev.<host>`). A server on port 80/443/999 inside the container cannot be exposed without rebinding higher.
 - **Loopback-bound apps can't be previewed.** Port discovery deliberately excludes `127.0.0.1` binds, because Caddy proxies to the container's bridge address. Bind to `0.0.0.0` to get a preview URL.
 - **On-demand TLS means first-hit latency and CA dependency.** Each new project/port triggers an individual Let's Encrypt certificate at first visit, with a hard dependency on the CA being reachable and exposure to per-domain rate limits as projects × ports grow. There is no DNS-challenge wildcard option.
-- [Browser limits and shared profile behavior](../applications/browser/USER-GUIDE.md#security-and-operating-boundaries).
+- [Browser limits and shared profile behavior](https://github.com/futrx-com/remote-applications/blob/main/applications/b/browser/docs/user-guide.md#security-and-operating-boundaries).
 - **Launch provisioning is best-effort.** Credential seeding and skill links swallow their errors, so a container can come up missing credentials. Project applications are installed explicitly; install errors surface through their application status.
 
 ## Workspace tools and files
 
-See application-owned limits for [File Manager](../applications/file-manager/docs/limitations.md)
-and [Terminal](../applications/terminal/docs/limitations.md).
+See application-owned limits for [File Manager](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/limitations.md)
+and [Terminal](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/limitations.md).
 
 - **Git history detection is bounded.** Repository discovery skips a fixed directory blocklist at depth ≤ 6, so deeper or oddly-placed repos are invisible to the history UI. Commit lists cap at 200, diffs truncate at 768 KiB.
 - **The dirty-tree safety-checkpoint UI is incomplete.** The backend checkout route can stage all changes, create a `remote.futrx` checkpoint commit, and switch to a detached commit, but the current History drawer does not render the form that submits the checkpoint message. Clean the tree through Terminal or IDE before using **Switch**.

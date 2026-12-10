@@ -46,7 +46,7 @@ func main() {
 		log.Fatalf("configure agent modules: %v", err)
 	}
 	// Recycling replaces the container. Restore every running project app from
-	// the same catalog as the server, including administrator-uploaded packages.
+	// the same catalog as the server, including its stored application packages.
 	packages, err := containerapps.NewPackageStore(filepath.Join(cfg.DataDir, "app-packages"))
 	if err != nil {
 		log.Fatalf("open application packages: %v", err)

@@ -1,5 +1,5 @@
 import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
-import { useMemo, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type {
   AppCredentials,
   AppApplication,
@@ -14,44 +14,8 @@ import { Check, Eye, Play, Square, Trash, X } from "@/core/ui/icons.tsx";
 import { AppIcon } from "@/modules/applications/ui/AppIcon.tsx";
 
 import { IconButton } from "@/core/ui/IconButton.tsx";
-import { EmptyState } from "@/core/ui/EmptyState.tsx";
 
-export function InstalledList({
-  controller,
-}: {
-  controller: ApplicationsController;
-}) {
-  const { instances, loading } = controller;
-  const applicationsById = useMemo(
-    () =>
-      new Map(
-        controller.catalog.map((application) => [application.id, application]),
-      ),
-    [controller.catalog],
-  );
-  if (loading && instances.length === 0) {
-    return <EmptyState variant="dashed" text="Loading applications…" />;
-  }
-  if (instances.length === 0) {
-    return (
-      <EmptyState variant="dashed" text="No applications installed yet." />
-    );
-  }
-  return (
-    <div class="space-y-2">
-      {instances.map((instance) => (
-        <InstalledRow
-          key={instance.id}
-          instance={instance}
-          application={applicationsById.get(instance.applicationId)}
-          controller={controller}
-        />
-      ))}
-    </div>
-  );
-}
-
-function InstalledRow({
+export function InstalledRow({
   instance,
   application,
   controller,
@@ -126,7 +90,7 @@ function InstalledRow({
 
   return (
     <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 space-y-1.5">
-      <div class="flex items-center gap-2 min-w-0">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
         <span class="flex-none text-ink-300">
           <AppIcon
             application={
@@ -153,7 +117,7 @@ function InstalledRow({
             {pendingUpgrade} on start
           </span>
         )}
-        <div class="ml-auto flex items-center gap-1">
+        <div class="ml-auto flex flex-wrap items-center gap-1">
           <ExtensionSlot
             name={EXTENSION_SLOTS.applicationCardActions}
             scope={controller.scope}
@@ -280,8 +244,8 @@ function InstanceError({ message }: { message: string }) {
       class="rounded-md border border-accent-red/25 bg-accent-red/[0.06] px-2.5 py-2 text-[11.5px] text-accent-red"
     >
       <div>
-        This attempt failed. Use Retry on its catalog card below, or uninstall
-        the failed attempt.
+        This attempt failed. Retry the installation or uninstall the failed
+        attempt.
       </div>
       <details class="mt-1.5">
         <summary class="w-fit cursor-pointer select-none text-ink-300 hover:text-ink-100">

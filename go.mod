@@ -2,6 +2,9 @@ module futrx.local/catalog
 
 go 1.25.13
 
+// applications/ is empty here, but futrx-com/remote-applications builds and tests
+// every application inside this module (tools/marketplace check). Do not run
+// go mod tidy: it would drop the requirements those applications import.
 require github.com/futrx-com/remote.futrx.com v0.0.0
 
 require (

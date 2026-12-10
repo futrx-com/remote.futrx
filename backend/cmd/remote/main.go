@@ -83,15 +83,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}
-	// Uploaded application packages live in the server's state directory, not
-	// in the binary and not in the checkout. That is what makes them survive an
+	// Application packages — marketplace releases an administrator added —
+	// live in the server's state directory, not in the binary and not in the
+	// checkout. That is what makes them survive an
 	// update: updating replaces the program and its built-in catalog, and never
 	// touches this directory or the instances installed from it.
 	appPackages, err := containerapplications.NewPackageStore(
 		filepath.Join(cfg.DataDir, "app-packages"),
 	)
 	if err != nil {
-		log.Fatalf("open uploaded application packages: %v", err)
+		log.Fatalf("open application packages: %v", err)
 	}
 	appRegistry, err := containerapplications.NewRegistry(
 		containerapplications.EmbeddedCatalog(),

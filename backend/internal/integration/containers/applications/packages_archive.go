@@ -1,36 +1,22 @@
 package applications
 
-// Reading an uploaded package archive. Nothing here touches the filesystem:
-// it turns the bytes of a ZIP into the files an application directory is made
-// of, and refuses anything that could not become one. The store above writes
-// whatever survives.
-
 import (
 	"archive/zip"
-	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 
-	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
-)
-
-// Limits on an uploaded archive. They bound what a single admin request can
-// make the server write and read before the catalog loader ever sees it.
-const (
-	// maxPackageExpanded caps the total size of everything unpacked, which is
-	// what a compression bomb would otherwise blow past.
-	maxPackageExpanded = 192 << 20
-	// maxPackageFile caps any single member.
-	maxPackageFile = 64 << 20
-	// maxPackageEntries caps the member count, bounding path handling and
-	// inode use independently of size.
-	maxPackageEntries = 8192
 )
 
 // packageIDPattern is what an application id may look like. It is deliberately
@@ -39,25 +25,59 @@ const (
 // needing escaping anywhere is refused once, here.
 var packageIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
-// readPackageArchive decodes a ZIP into the files it carries, keyed by their
-// path inside the application directory.
-//
-// It accepts both shapes people actually produce: an archive whose root *is*
-// the application directory, and one holding a single folder that is the application
-// directory — which is what every desktop "compress this folder" produces.
-func readPackageArchive(data []byte) (map[string][]byte, error) {
-	if len(data) > constants.MaxApplicationPackageArchiveBytes {
-		return nil, fmt.Errorf(
-			"%w: the archive is larger than %d MiB",
-			svc.ErrPackageInvalid, constants.MaxApplicationPackageArchiveBytes>>20)
+func availablePackageBytes(dir string) (uint64, error) {
+	var stat syscall.Statfs_t
+	if err := syscall.Statfs(dir, &stat); err != nil {
+		return 0, fmt.Errorf("check package storage: %w", err)
 	}
-	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	return uint64(stat.Bavail) * uint64(stat.Bsize), nil
+}
+
+// stagePackageArchive hashes the incoming stream once and uses the private
+// staging directory for the random access required by archive/zip.
+func stagePackageArchive(upload svc.PackageUpload, staged, contents string) (int64, string, error) {
+	if upload.Archive == nil {
+		return 0, "", fmt.Errorf("%w: the archive is empty", svc.ErrPackageInvalid)
+	}
+	archive, err := os.OpenFile(filepath.Join(staged, "release.zip"), os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err != nil {
-		return nil, fmt.Errorf("%w: not a readable ZIP archive (%s)", svc.ErrPackageInvalid, err)
+		return 0, "", err
 	}
-	if len(reader.File) > maxPackageEntries {
-		return nil, fmt.Errorf(
-			"%w: the archive holds more than %d files", svc.ErrPackageInvalid, maxPackageEntries)
+	defer archive.Close()
+	if upload.ContentLength > 0 {
+		available, err := availablePackageBytes(staged)
+		if err != nil {
+			return 0, "", err
+		}
+		if uint64(upload.ContentLength) > available {
+			return 0, "", fmt.Errorf("download needs %d bytes, %d available: %w", upload.ContentLength, available, syscall.ENOSPC)
+		}
+	}
+	digest := sha256.New()
+	size, err := io.Copy(io.MultiWriter(archive, digest), upload.Archive)
+	if err != nil {
+		return 0, "", fmt.Errorf("download package: %w", err)
+	}
+	checksum := hex.EncodeToString(digest.Sum(nil))
+	if upload.ReleaseID != "" && checksum != upload.ExpectedSHA256 {
+		return 0, "", fmt.Errorf("%w: marketplace archive checksum verification failed", svc.ErrPackageInvalid)
+	}
+
+	if err := extractPackageArchive(archive, size, contents); err != nil {
+		return 0, "", err
+	}
+	return size, checksum, nil
+}
+
+// extractPackageArchive streams regular files into a private staging tree.
+func extractPackageArchive(data io.ReaderAt, size int64, dir string) error {
+	reader, err := zip.NewReader(data, size)
+	if err != nil {
+		return fmt.Errorf("%w: not a readable ZIP archive (%s)", svc.ErrPackageInvalid, err)
+	}
+	remaining, err := availablePackageBytes(filepath.Dir(dir))
+	if err != nil {
+		return err
 	}
 
 	names := make([]string, 0, len(reader.File))
@@ -65,45 +85,35 @@ func readPackageArchive(data []byte) (map[string][]byte, error) {
 	for _, entry := range reader.File {
 		name, keep, err := packageEntryName(entry)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if !keep {
 			continue
 		}
+		if entry.UncompressedSize64 > remaining {
+			return fmt.Errorf("not enough space to unpack %q: %w", name, syscall.ENOSPC)
+		}
+		remaining -= entry.UncompressedSize64
 		names = append(names, name)
 		members = append(members, entry)
 	}
 	prefix, err := packageRootPrefix(names)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
-	files := make(map[string][]byte, len(members))
-	var total int64
+	seen := make(map[string]bool, len(members))
 	for i, entry := range members {
 		name := strings.TrimPrefix(names[i], prefix)
-		if name == "" {
-			continue
+		if seen[name] {
+			return fmt.Errorf("%w: %q appears twice in the archive", svc.ErrPackageInvalid, name)
 		}
-		if _, duplicate := files[name]; duplicate {
-			return nil, fmt.Errorf("%w: %q appears twice in the archive", svc.ErrPackageInvalid, name)
+		seen[name] = true
+		if err := extractPackageEntry(entry, filepath.Join(dir, filepath.FromSlash(name))); err != nil {
+			return err
 		}
-		content, err := readPackageEntry(entry, name)
-		if err != nil {
-			return nil, err
-		}
-		total += int64(len(content))
-		if total > maxPackageExpanded {
-			return nil, fmt.Errorf(
-				"%w: the archive unpacks to more than %d MiB",
-				svc.ErrPackageInvalid, maxPackageExpanded>>20)
-		}
-		files[name] = content
 	}
-	if len(files) == 0 {
-		return nil, fmt.Errorf("%w: the archive contains no files", svc.ErrPackageInvalid)
-	}
-	return files, nil
+	return nil
 }
 
 // packageEntryName normalizes one archive member's path and decides whether it
@@ -130,10 +140,6 @@ func packageEntryName(entry *zip.File) (name string, keep bool, err error) {
 		return "", false, fmt.Errorf(
 			"%w: %q is a symlink or special file; a package may contain only regular files",
 			svc.ErrPackageInvalid, entry.Name)
-	}
-	if entry.UncompressedSize64 > maxPackageFile {
-		return "", false, fmt.Errorf(
-			"%w: %q is larger than %d MiB", svc.ErrPackageInvalid, entry.Name, maxPackageFile>>20)
 	}
 	return clean, true, nil
 }
@@ -189,34 +195,35 @@ func missingManifest() error {
 			"or inside a single folder", svc.ErrPackageInvalid)
 }
 
-func readPackageEntry(entry *zip.File, name string) ([]byte, error) {
+func extractPackageEntry(entry *zip.File, target string) error {
 	source, err := entry.Open()
 	if err != nil {
-		return nil, fmt.Errorf("%w: cannot read %q (%s)", svc.ErrPackageInvalid, name, err)
+		return fmt.Errorf("%w: cannot read %q (%s)", svc.ErrPackageInvalid, entry.Name, err)
 	}
 	defer source.Close()
-	// The declared size is a claim; reading one byte past the cap is what
-	// catches an archive whose header understates what it actually holds.
-	limited := &io.LimitedReader{R: source, N: maxPackageFile + 1}
-	content, err := io.ReadAll(limited)
+	if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
+		return fmt.Errorf("stage package: %w", err)
+	}
+	dest, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
-		return nil, fmt.Errorf("%w: cannot read %q (%s)", svc.ErrPackageInvalid, name, err)
+		return fmt.Errorf("stage package: %w", err)
 	}
-	if int64(len(content)) > maxPackageFile {
-		return nil, fmt.Errorf(
-			"%w: %q is larger than %d MiB", svc.ErrPackageInvalid, name, maxPackageFile>>20)
+	_, err = io.Copy(dest, source)
+	closeErr := dest.Close()
+	if err != nil {
+		var writeErr *os.PathError
+		if errors.As(err, &writeErr) {
+			return err
+		}
+		return fmt.Errorf("%w: cannot extract %q (%s)", svc.ErrPackageInvalid, entry.Name, err)
 	}
-	return content, nil
+	return closeErr
 }
 
 // packageID reads the id the package claims. It comes from application.json and
 // nowhere else: deriving it from the uploaded filename would let the same
 // package install under two ids depending on what the browser called the file.
-func packageID(files map[string][]byte) (string, error) {
-	raw, ok := files["application.json"]
-	if !ok {
-		return "", missingManifest()
-	}
+func packageID(raw []byte) (string, error) {
 	var manifest struct {
 		ID string `json:"id"`
 	}

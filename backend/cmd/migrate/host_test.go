@@ -1,0 +1,139 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/futrx-com/remote.futrx.com/internal/version"
+)
+
+func releaseFolder(files fstest.MapFS, release, id string, scripts map[string]string) {
+	dir := "releases/" + release + "/"
+	files[dir+"meta.json"] = &fstest.MapFile{Data: []byte(`{"id":"` + id + `"}`)}
+	for name, body := range scripts {
+		files[dir+name] = &fstest.MapFile{Data: []byte(body)}
+	}
+}
+
+func TestCatalogSeparatesHostAndWorkspaceScripts(t *testing.T) {
+	files := fstest.MapFS{}
+	releaseFolder(files, "1.1.0", "workspace-only", map[string]string{"migrate.sh": "w1"})
+	releaseFolder(files, "1.2.0", "host-only", map[string]string{"host.sh": "h2"})
+	releaseFolder(files, "1.3.0", "both", map[string]string{"migrate.sh": "w3", "host.sh": "h3"})
+	releaseFolder(files, "2.0.0", "future", map[string]string{"host.sh": "h4"})
+
+	target, _ := version.ParseRelease("1.3.2")
+	got, err := catalog(files, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, m := range got {
+		ids = append(ids, m.id+":"+m.script+":"+m.host)
+	}
+	if want := []string{"workspace-only:w1:", "host-only::h2", "both:w3:h3"}; !slices.Equal(ids, want) {
+		t.Fatalf("selected %v, want %v", ids, want)
+	}
+	all, err := catalog(files, nil)
+	if err != nil || len(all) != 4 || all[3].id != "future" {
+		t.Fatalf("a nil target must select every folder in order: %+v %v", all, err)
+	}
+}
+
+func TestCatalogRejectsMisplacedScripts(t *testing.T) {
+	for name, scripts := range map[string]map[string]string{
+		"empty folder":       {},
+		"host.sh in a patch": {"host.sh": "h"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := fstest.MapFS{}
+			release := "1.0.0"
+			if name == "host.sh in a patch" {
+				release = "1.0.1"
+			}
+			releaseFolder(files, release, "bad", scripts)
+			if _, err := catalog(files, nil); err == nil {
+				t.Fatal("catalog accepted an invalid release folder")
+			}
+		})
+	}
+}
+
+func TestShippedReleaseFoldersAreValid(t *testing.T) {
+	if _, err := catalog(releases, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHostRunnerAppliesEachScriptOnceInOrder(t *testing.T) {
+	dataDir := t.TempDir()
+	var calls []string
+	fail := true
+	run := func(_ context.Context, script string, env []string) error {
+		if !slices.Contains(env, "DATA_DIR="+dataDir) {
+			t.Fatalf("host script environment %v lacks DATA_DIR", env)
+		}
+		calls = append(calls, script)
+		if fail && script == "second" {
+			return errors.New("exit 1")
+		}
+		return nil
+	}
+	runner := func(target string) *HostRunner {
+		t.Helper()
+		r, err := newHostRunner(run, target, dataDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.migrations = []migration{
+			{release: version.Release{1, 0, 0}, id: "first", host: "first"},
+			{release: version.Release{1, 1, 0}, id: "second", host: "second"},
+		}
+		return r
+	}
+
+	if err := runner("1.1.0").Apply(context.Background()); err == nil || !strings.Contains(err.Error(), "second") {
+		t.Fatalf("a failed script must stop the run and name itself: %v", err)
+	}
+	fail = false
+	for range 2 {
+		if err := runner("").Apply(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []string{"first", "second", "second"}; !slices.Equal(calls, want) {
+		t.Fatalf("calls = %v, want %v: a receipt must stop a script from running twice", calls, want)
+	}
+	for _, id := range []string{"first", "second"} {
+		if _, err := os.Stat(filepath.Join(dataDir, "host-migrations", id+".done")); err != nil {
+			t.Fatalf("missing receipt for %s: %v", id, err)
+		}
+	}
+}
+
+func TestHostRunnerSkipsWorkspaceOnlyFolders(t *testing.T) {
+	r, err := newHostRunner(nil, "", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range r.migrations {
+		if m.host == "" {
+			t.Fatalf("host runner selected %s, which has no host.sh", m.id)
+		}
+	}
+	w, err := newRunner(nil, "9.9.9", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range w.migrations {
+		if m.script == "" {
+			t.Fatalf("workspace runner selected %s, which has no migrate.sh", m.id)
+		}
+	}
+}

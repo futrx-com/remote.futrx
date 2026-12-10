@@ -1,27 +1,21 @@
 package httphandlers
 
 import (
-	"errors"
-	"fmt"
-	"io"
 	"net/http"
 	"strings"
 
-	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
-// Uploaded application packages: /api/applications/packages[/{id}].
+// Stored application packages: /api/applications/packages[/{id}].
 //
-// The catalog is server-wide, so every route here is admin-only — the same
-// audience as installing a global application, and for the same reason: a
-// package ships an install script, a browser extension and possibly a server
-// backend, all of which run with the server's own privileges once installed.
-
-// packageFormField is the multipart field the SPA sends the archive in. A raw
-// application/zip body is accepted too, for `curl --data-binary`.
-const packageFormField = "package"
+// Packages arrive only as marketplace releases (see the marketplace routes);
+// these routes list and remove them. The catalog is server-wide, so every route
+// here is admin-only — the same audience as installing a global application,
+// and for the same reason: a package ships an install script, a browser
+// extension and possibly a server backend, all of which run with the server's
+// own privileges once installed.
 
 func (h *ApplicationsHandler) handlePackages(w http.ResponseWriter, r *http.Request, rest string) {
 	if !h.requireAdmin(w, r) {
@@ -38,19 +32,16 @@ func (h *ApplicationsHandler) handlePackages(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	switch r.Method {
-	case http.MethodGet:
-		packages, err := h.apps.Packages(r.Context())
-		if err != nil {
-			sendAppError(w, err)
-			return
-		}
-		httptransport.SendJSON(w, http.StatusOK, packages)
-	case http.MethodPost:
-		h.uploadPackage(w, r)
-	default:
+	if r.Method != http.MethodGet {
 		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
 	}
+	packages, err := h.apps.Packages(r.Context())
+	if err != nil {
+		sendAppError(w, err)
+		return
+	}
+	httptransport.SendJSON(w, http.StatusOK, packages)
 }
 
 // removePackage deletes a package, optionally uninstalling the copies that are
@@ -71,63 +62,4 @@ func (h *ApplicationsHandler) removePackage(w http.ResponseWriter, r *http.Reque
 		"ok":          true,
 		"uninstalled": orEmpty(removed),
 	})
-}
-
-func (h *ApplicationsHandler) uploadPackage(w http.ResponseWriter, r *http.Request) {
-	filename, archive, err := readUploadedPackage(w, r)
-	if err != nil {
-		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	email, _ := callerEmailFromRequest(r, h.auth)
-	pkg, err := h.apps.UploadPackage(r.Context(), serviceapplications.PackageUpload{
-		Filename: filename,
-		Data:     archive,
-		Actor:    email,
-	})
-	if err != nil {
-		sendAppError(w, err)
-		return
-	}
-	httptransport.SendJSON(w, http.StatusCreated, pkg)
-}
-
-// readUploadedPackage accepts the archive either as a multipart file — what a
-// browser form sends — or as the raw request body.
-func readUploadedPackage(w http.ResponseWriter, r *http.Request) (string, []byte, error) {
-	r.Body = http.MaxBytesReader(w, r.Body, constants.MaxApplicationPackageUploadBytes)
-
-	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
-		archive, err := io.ReadAll(r.Body)
-		if err != nil {
-			return "", nil, errUploadTooLarge(err)
-		}
-		return "", archive, nil
-	}
-
-	if err := r.ParseMultipartForm(8 << 20); err != nil {
-		return "", nil, errUploadTooLarge(err)
-	}
-	defer func() {
-		if r.MultipartForm != nil {
-			_ = r.MultipartForm.RemoveAll()
-		}
-	}()
-	file, header, err := r.FormFile(packageFormField)
-	if err != nil {
-		return "", nil, errNoPackageField
-	}
-	defer file.Close()
-	archive, err := io.ReadAll(file)
-	if err != nil {
-		return "", nil, errUploadTooLarge(err)
-	}
-	return header.Filename, archive, nil
-}
-
-var errNoPackageField = errors.New(
-	"no package in request: attach the .zip as the \"" + packageFormField + "\" field")
-
-func errUploadTooLarge(err error) error {
-	return fmt.Errorf("upload too large or malformed: %s", err)
 }

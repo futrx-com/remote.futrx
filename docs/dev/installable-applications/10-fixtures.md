@@ -1,8 +1,9 @@
 # 10 — Fixtures
 
-> **These fixture applications are not in this repository.** What ships here is one
-> worked example, [`hello-remote`](../../../applications/hello-remote/README.md), which is the
-> installable kitchen sink: every slot and frontend mechanism, a host backend,
+> **These fixture applications are not in this repository, and neither is any
+> other application.** The one worked example,
+> [`hello-remote`](https://github.com/futrx-com/remote-applications/blob/main/applications/h/hello-remote/README.md),
+> is published from the marketplace repository. It is the installable kitchen sink: every slot and frontend mechanism, a host backend,
 > container commands, a supervised service and port, a host tool, and a project
 > skill. The historical fixtures below remain useful as focused specifications
 > for developers working on one extension surface at a time.
@@ -207,26 +208,29 @@ cd backend
 go test ./internal/integration/applications/ -run TestBackendPlayground -v
 ```
 
-That compiles the shipped application from the embedded catalog, runs it, and asserts
-the same properties the in-app self-test does. Add `-short` to skip every test
-in the package that needs the Go toolchain.
+That compiled the fixture from the catalog, ran it, and asserted the same
+properties the in-app self-test does. Add `-short` to skip every test in the
+package that needs the Go toolchain. A marketplace application gets the same
+kind of headless check from its own `tests/` package, using
+`applicationtest.BackendRoutes` and run by `tools/marketplace check <id>`; see
+[11 — Testing](11-testing.md).
 
 ## Should fixtures ship in production?
 
-They are in the catalog like any other application, so they appear in the Applications
-tab of every server built from this tree — described as developer fixtures, and
-inert until someone installs them.
+Remote's binary ships no applications, so a fixture would reach a server the
+way any application does: an administrator adds its marketplace release.
+Until then it is in no server's catalog, and after that it is inert until
+someone installs it. A local or QA build can compile one in by putting it in
+`applications/<id>/`.
 
-To drop them from a build, delete the directories. Nothing references them by
-id except their own tests:
+When the fixtures were built in, nothing referenced them by id except their own
+tests:
 
-- `registry_test.go:TestRegistryLoadsDeclaredImageUI` uses `ui-playground` to
+- `registry_test.go:TestRegistryLoadsDeclaredImageUI` used `ui-playground` to
   cover the explicit `ui` manifest path.
-- `registry_test.go:TestRegistryInfersApplicationCapabilities` asserts the discovered capabilities.
+- `registry_test.go:TestRegistryInfersApplicationCapabilities` asserted the discovered capabilities.
 - `registry_backend_test.go:TestRegistryBackendSource` and
-  `applications/catalog_test.go` use `backend-playground`.
-
-Update those if you remove it.
+  `applications/catalog_test.go` used `backend-playground`.
 
 ## Writing your own fixture
 

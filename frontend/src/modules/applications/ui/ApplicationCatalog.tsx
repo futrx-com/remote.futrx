@@ -6,115 +6,31 @@ import type {
 } from "@/modules/applications/models/application.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
 import { useApplicationInstallForm } from "@/modules/applications/hooks/useApplicationInstallForm.ts";
-import { AppIcon } from "@/modules/applications/ui/AppIcon.tsx";
 
 import { ApplicationInstallRunCard } from "@/modules/applications/ui/ApplicationInstallRunCard.tsx";
 import { Check, Loader, Plus, RotateCcw, Server } from "@/core/ui/icons.tsx";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";
-import { EmptyState } from "@/core/ui/EmptyState.tsx";
 
-export function CatalogGrid({
-  applications,
-  installedIds,
-  failedIds,
-  controller,
-}: {
-  applications: AppApplication[];
-  installedIds: Set<string>;
-  failedIds: Set<string>;
-  controller: ApplicationsController;
-}) {
-  const [installing, setInstalling] = useState<AppApplication | null>(null);
-
-  if (controller.catalogLoading && applications.length === 0) {
-    return <EmptyState variant="dashed" text="Loading catalog…" />;
-  }
-  if (applications.length === 0) {
-    return (
-      <EmptyState
-        variant="dashed"
-        text="No applications available for this scope."
-      />
-    );
-  }
-  return (
-    <>
-      <div class="grid gap-2.5 sm:grid-cols-2">
-        {applications.map((application) => (
-          <CatalogCard
-            key={application.id}
-            application={application}
-            installed={installedIds.has(application.id)}
-            failed={failedIds.has(application.id)}
-            run={controller.installRuns.find(
-              (run) => run.applicationId === application.id,
-            )}
-            onInstall={() => setInstalling(application)}
-          />
-        ))}
-      </div>
-      {installing && (
-        <InstallDialog
-          application={installing}
-          onClose={() => setInstalling(null)}
-          controller={controller}
-          installed={installedIds.has(installing.id)}
-        />
-      )}
-    </>
-  );
-}
-
-function CatalogCard({
+export function InstallControl({
   application,
   installed,
   failed,
   run,
-  onInstall,
+  controller,
 }: {
   application: AppApplication;
   installed: boolean;
   failed: boolean;
   run?: AppInstallRun;
-  onInstall: () => void;
+  controller: ApplicationsController;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div class="rounded-md border border-white/[0.08] bg-white/[0.03] p-3 flex items-start gap-3">
-      <div class="h-9 w-9 flex-none rounded-md bg-white/[0.06] grid place-items-center text-ink-200">
-        <AppIcon application={application} class="w-4 h-4" />
-      </div>
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-2">
-          <span class="text-[13.5px] font-medium text-ink-50 truncate">
-            {application.name}
-          </span>
-          {application.version && (
-            <span class="text-[10.5px] text-ink-400 font-mono">
-              {application.version}
-            </span>
-          )}
-          {/* An uploaded app installs exactly like a built-in one; the badge
-              says where it came from, because that is what tells an admin it
-              can be removed from this server. */}
-          {application.source === "uploaded" && (
-            <span
-              title="Uploaded to this server"
-              class="text-[10px] px-1.5 h-4 rounded inline-flex items-center text-ink-300 bg-white/[0.08]"
-            >
-              uploaded
-            </span>
-          )}
-        </div>
-        {application.description && (
-          <p class="mt-0.5 text-[12px] text-ink-300 leading-snug line-clamp-2">
-            {application.description}
-          </p>
-        )}
-      </div>
+    <>
       {run?.state === "running" || (installed && run?.state === "succeeded") ? (
         <button
           type="button"
-          onClick={onInstall}
+          onClick={() => setOpen(true)}
           class="h-8 px-2.5 flex-none rounded border border-white/10 text-ink-200 text-[12px] font-medium inline-flex items-center gap-1"
         >
           {run.state === "running" ? (
@@ -124,18 +40,11 @@ function CatalogCard({
           )}
           {run.state === "running" ? "View progress" : "View log"}
         </button>
-      ) : installed ? (
-        <span
-          title="Already installed in this scope"
-          class="h-8 px-2.5 flex-none rounded border border-white/10 text-ink-400 text-[12px] font-medium inline-flex items-center gap-1"
-        >
-          <Check class="w-3.5 h-3.5" />
-          Installed
-        </span>
-      ) : (
+      ) : installed ? null : (
         <button
           type="button"
-          onClick={onInstall}
+          onClick={() => setOpen(true)}
+          disabled={controller.loading || Boolean(controller.error)}
           title={
             failed || run?.state === "failed"
               ? "The last install failed. Retrying removes that attempt and installs again."
@@ -148,10 +57,22 @@ function CatalogCard({
           ) : (
             <Plus class="w-3.5 h-3.5" />
           )}
-          {failed || run?.state === "failed" ? "Retry" : "Install"}
+          {failed || run?.state === "failed"
+            ? "Retry"
+            : controller.scope === "global"
+              ? "Install globally"
+              : "Install in project"}
         </button>
       )}
-    </div>
+      {open && (
+        <InstallDialog
+          application={application}
+          installed={installed}
+          controller={controller}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
   );
 }
 

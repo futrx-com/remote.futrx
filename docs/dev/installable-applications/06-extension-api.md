@@ -250,7 +250,7 @@ if (!remote.ui.registerDrawer) return;
 
 The host backend API does not support WebSocket connections. A stream can
 often be carried by ordinary backend calls instead; see the
-[Terminal architecture](../../../applications/terminal/docs/architecture.md)
+[Terminal architecture](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/architecture.md)
 for an example. If your drawer really needs a WebSocket,
 load a page from the application's
 [web route](19-project-application-web-routes.md) in an iframe, so the page and

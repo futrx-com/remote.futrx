@@ -160,7 +160,7 @@ Every `{id}` project route first requires admin status or project membership. Re
 | POST | `/api/chats/{id}/history/checkout` | Optional checkpoint and detached checkout |
 
 Directory browsing, filename search, and folder ZIPs belong to the optional
-[File Manager application](../../applications/file-manager/README.md), reached
+[File Manager application](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/README.md), reached
 through its project application backend routes. Shared single-file
 downloads and media remain core chat capabilities.
 

@@ -93,12 +93,13 @@ func (s *Service) ApplyMarketplace(ctx context.Context, id, version, actor strin
 			return PackageView{}, fmt.Errorf("%w: no newer published release for %s", ErrInvalidState, id)
 		}
 	}
-	data, err := latest.Archive(ctx)
+	archive, err := latest.OpenArchive(ctx)
 	if err != nil {
 		return PackageView{}, err
 	}
+	defer archive.Body.Close()
 	return s.storePackage(ctx, PackageUpload{
-		Data: data, Filename: id + "-" + version + ".zip", Actor: actor,
+		Archive: archive.Body, ContentLength: archive.ContentLength, ExpectedSHA256: latest.SHA256, Filename: id + "-" + version + ".zip", Actor: actor,
 		ReleaseID: id, ReleaseVersion: version, Predecessors: entry.Predecessors(),
 	})
 }

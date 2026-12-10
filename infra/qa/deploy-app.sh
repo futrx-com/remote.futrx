@@ -111,6 +111,11 @@ app_version="$(release_build_version "$install_dir" "$candidate_sha")"
         -o "$stage_dir/remote" ./cmd/remote
 )
 
+echo "==> Applying host migrations"
+# shellcheck source=../lib/host-migration.sh
+. infra/lib/host-migration.sh
+remote_run_host_migrations "$install_dir" "$install_dir/data" "$app_version"
+
 rollback() {
     if ! remote_storage_rollback_safe "$binary" "$stage_dir/previous" "$install_dir/data"; then
         systemctl stop "$service_name" || true

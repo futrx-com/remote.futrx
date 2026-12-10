@@ -32,23 +32,22 @@ export interface ApplicationsController {
   loading: boolean;
   error?: string;
   /**
-   * Uploaded application packages. The catalog they extend is server-wide, so
-   * they are the same list wherever it is shown; only an administrator may add
-   * to or remove from it.
+   * Stored application packages: the marketplace releases added to this
+   * server. The catalog they extend is server-wide; only an administrator may
+   * add to or remove from it.
    */
   packages: AppPackage[];
   /**
    * Why the package list is empty, when it is empty because listing it failed.
-   * A server built without a package store is not that: it has no uploaded
-   * applications, and says so, so it leaves this unset.
+   * A server built without a package store is not that: it has no stored
+   * packages, and says so, so it leaves this unset.
    */
   packagesError?: string;
   managesPackages: boolean;
-  /** Adds a .zip to the catalog, or replaces the package with the same id. */
+  /** Adds a marketplace release to the catalog, or updates the stored one. */
   applyRelease: (id: string, version: string) => Promise<AppPackage>;
-  uploadPackage: (file: File) => Promise<AppPackage>;
   /**
-   * Removes an uploaded app. `uninstallInstalled` uninstalls every copy first;
+   * Removes a stored package. `uninstallInstalled` uninstalls every copy first;
    * without it a package that is still installed is refused, and the refusal
    * names where it is installed.
    */
@@ -207,12 +206,12 @@ function useApplicationsCore({
       setPackagesError(undefined);
     } catch (err) {
       // A server built without a package store answers 503 here. That is not
-      // an error to show: it simply has no uploaded applications to list.
+      // an error to show: it simply has no packages to list.
       //
       // Anything else — a network failure, a 500 — leaves the catalog's
       // contents unknown, and an empty list is then a claim rather than an
       // answer. Reporting the failure is what keeps an operator from
-      // re-uploading a package that is already there.
+      // re-adding a release that is already there.
       setPackages([]);
       setPackagesError(
         packageStoreAbsent(err) ? undefined : (err as Error).message,
@@ -238,23 +237,10 @@ function useApplicationsCore({
     };
   }, [enabled, loadCatalog, reload, loadPackages, notifySettled]);
 
-  // Uploading and removing both change what the catalog holds, so both end by
-  // reloading it — the new card has to appear without a page refresh, and a
-  // removed one has to stop offering an install that would now fail.
-  const uploadPackage = useCallback(
-    async (file: File) => {
-      const uploaded = await applicationsService.uploadPackage(file);
-      // Replacing a package at a new version re-runs the install script in
-      // every container that already holds it, and rewrites each copy's
-      // recorded version and status — the upload response lists exactly which.
-      // The installed list is therefore as stale as the catalog afterwards.
-      await Promise.all([loadCatalog(), loadPackages(), reload()]);
-      notifySettled();
-      return uploaded;
-    },
-    [loadCatalog, loadPackages, reload, notifySettled],
-  );
-
+  // Adding a release and removing a package both change what the catalog
+  // holds, so both end by reloading it — the new card has to appear without a
+  // page refresh, and a removed one has to stop offering an install that would
+  // now fail.
   const removePackage = useCallback(
     async (packageId: string, uninstallInstalled = false) => {
       await applicationsService.removePackage(packageId, uninstallInstalled);
@@ -363,7 +349,6 @@ function useApplicationsCore({
       notifySettled();
       return result;
     },
-    uploadPackage,
     removePackage,
     reload,
     install,

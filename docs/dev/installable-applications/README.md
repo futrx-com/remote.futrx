@@ -49,7 +49,7 @@ ordinary agent execution and checks the captured owner's current access.
 | Call the endpoints directly | [12 — HTTP API](12-http-api.md) |
 | Understand the trust model | [13 — Security model](13-security-model.md) |
 | Fix something that is not working | [14 — Troubleshooting](14-troubleshooting.md) |
-| Ship an app to a running server without releasing Remote | [16 — Uploaded packages](16-uploaded-packages.md) |
+| Get an app onto a running server without releasing Remote | [16 — Application packages](16-uploaded-packages.md) |
 | Ship a new version of an app people already installed | [17 — Versions and upgrades](17-versions-and-upgrades.md) |
 
 ## All documents
@@ -69,7 +69,7 @@ ordinary agent execution and checks the captured owner's current access.
 13. [Security model](13-security-model.md) — what is enforced, where, and what is not.
 14. [Troubleshooting](14-troubleshooting.md) — symptoms, causes, fixes.
 15. [Application backends](15-application-backends.md) — shipping Go that runs on the server, and calling it from `ui/`.
-16. [Uploaded packages](16-uploaded-packages.md) — the same catalog entry, delivered as a `.zip` at runtime and surviving updates.
+16. [Application packages](16-uploaded-packages.md) — marketplace releases an administrator adds at runtime, stored outside the binary so they survive updates.
 17. [Versions and upgrades](17-versions-and-upgrades.md) — how `version` decides when an installed copy is re-provisioned.
 18. [Backend event lifecycle](18-application-events.md) — lifecycle-package ownership, manifest publishers and subscriptions, namespaces, routing, and delivery guarantees.
 
