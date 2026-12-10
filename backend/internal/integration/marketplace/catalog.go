@@ -4,11 +4,9 @@ package marketplace
 import (
 	"context"
 	"crypto/ed25519"
-	"crypto/sha256"
 	"crypto/x509"
 	_ "embed"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -17,8 +15,6 @@ import (
 	"slices"
 	"sync"
 	"time"
-
-	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 )
 
 const releases = "https://github.com/futrx-com/remote-applications/releases/download/"
@@ -43,7 +39,7 @@ type Client struct {
 	checked time.Time
 }
 
-func read(ctx context.Context, url string, limit int64) ([]byte, error) {
+func open(ctx context.Context, url string) (io.ReadCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -52,11 +48,20 @@ func read(ctx context.Context, url string, limit int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
 		return nil, fmt.Errorf("marketplace returned %s", resp.Status)
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	return resp.Body, nil
+}
+
+func read(ctx context.Context, url string, limit int64) ([]byte, error) {
+	body, err := open(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
+	data, err := io.ReadAll(io.LimitReader(body, limit+1))
 	if int64(len(data)) > limit {
 		return nil, fmt.Errorf("marketplace response too large")
 	}
@@ -123,14 +128,9 @@ func (e Entry) Predecessors() []string {
 	return versions
 }
 func (e Entry) Updates(local string) bool { return slices.Contains(e.Predecessors(), local) }
-func (v Version) Archive(ctx context.Context) ([]byte, error) {
-	data, err := read(ctx, v.URL, constants.MaxApplicationPackageArchiveBytes)
-	if err != nil {
-		return nil, err
-	}
-	hash := sha256.Sum256(data)
-	if hex.EncodeToString(hash[:]) != v.SHA256 {
-		return nil, fmt.Errorf("marketplace archive checksum verification failed")
-	}
-	return data, nil
+
+// OpenArchive opens the release body. The caller closes it after the package
+// store verifies the streamed bytes against the signed index.
+func (v Version) OpenArchive(ctx context.Context) (io.ReadCloser, error) {
+	return open(ctx, v.URL)
 }

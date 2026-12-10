@@ -3,7 +3,10 @@ package applications
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,11 +14,12 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 )
 
 // zipOf builds an archive from a name -> content map.
-func zipOf(t *testing.T, files map[string]string) []byte {
+func zipOf(t *testing.T, files map[string]string) *bytes.Reader {
 	t.Helper()
 	var buffer bytes.Buffer
 	archive := zip.NewWriter(&buffer)
@@ -31,7 +35,7 @@ func zipOf(t *testing.T, files map[string]string) []byte {
 	if err := archive.Close(); err != nil {
 		t.Fatalf("close archive: %v", err)
 	}
-	return buffer.Bytes()
+	return bytes.NewReader(buffer.Bytes())
 }
 
 const uploadedManifest = `{
@@ -70,7 +74,7 @@ func upload(t *testing.T, r *Registry, files map[string]string) svc.Package {
 	t.Helper()
 	pkg, err := r.AddPackage(svc.PackageUpload{
 		Filename: "app.zip",
-		Data:     zipOf(t, files),
+		Archive:  zipOf(t, files),
 		Actor:    "admin@example.com",
 	})
 	if err != nil {
@@ -194,7 +198,7 @@ func main() {}
 
 func TestUploadedBackendRejectsLifecycleModuleFile(t *testing.T) {
 	registry, _, root := newTestRegistry(t)
-	_, err := registry.AddPackage(svc.PackageUpload{Data: zipOf(t, map[string]string{
+	_, err := registry.AddPackage(svc.PackageUpload{Archive: zipOf(t, map[string]string{
 		"application.json": `{
 			"id": "uploaded-lifecycle-module",
 			"name": "Uploaded Lifecycle Module",
@@ -308,7 +312,7 @@ func TestPackageIsRejectedWhenItCannotBecomeAnApplication(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			registry, _, root := newTestRegistry(t)
-			_, err := registry.AddPackage(svc.PackageUpload{Data: zipOf(t, testCase.files)})
+			_, err := registry.AddPackage(svc.PackageUpload{Archive: zipOf(t, testCase.files)})
 			if !errors.Is(err, testCase.want) {
 				t.Fatalf("err = %v, want %v", err, testCase.want)
 			}
@@ -323,7 +327,7 @@ func TestPackageIsRejectedWhenItCannotBecomeAnApplication(t *testing.T) {
 
 func TestPackageCannotShadowABuiltInApplication(t *testing.T) {
 	registry, _, _ := newTestRegistry(t)
-	_, err := registry.AddPackage(svc.PackageUpload{Data: zipOf(t, map[string]string{
+	_, err := registry.AddPackage(svc.PackageUpload{Archive: zipOf(t, map[string]string{
 		"application.json": `{
 			"id": "` + fixtureUI + `",
 			"name": "Impostor",
@@ -347,7 +351,7 @@ func TestUploadingAgainReplacesTheStoredPackage(t *testing.T) {
 	next["application.json"] = strings.Replace(uploadedManifest, `"1.0.0"`, `"2.0.0"`, 1)
 	next["ui/scripts/main.js"] = "export default () => 2;\n"
 	delete(next, "ui/views/panel.html")
-	mutation, err := registry.AddPackage(svc.PackageUpload{Data: zipOf(t, next)})
+	mutation, err := registry.AddPackage(svc.PackageUpload{Archive: zipOf(t, next)})
 	if err != nil {
 		t.Fatalf("replace package: %v", err)
 	}
@@ -375,7 +379,7 @@ func TestFailedReplacementLeavesThePreviousPackageInstalled(t *testing.T) {
 	registry, _, _ := newTestRegistry(t)
 	upload(t, registry, uploadedPackage())
 
-	_, err := registry.AddPackage(svc.PackageUpload{Data: zipOf(t, map[string]string{
+	_, err := registry.AddPackage(svc.PackageUpload{Archive: zipOf(t, map[string]string{
 		"application.json": `{"id": "uploaded-app", "name": "Broken", "scopes": ["global"]}`,
 	})})
 	if !errors.Is(err, svc.ErrPackageInvalid) {
@@ -482,7 +486,7 @@ func TestRegistryWithoutAPackageStoreRefusesUploads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new registry: %v", err)
 	}
-	if _, err := registry.AddPackage(svc.PackageUpload{Data: []byte("x")}); !errors.Is(
+	if _, err := registry.AddPackage(svc.PackageUpload{Archive: strings.NewReader("x")}); !errors.Is(
 		err, svc.ErrPackagesUnavailable,
 	) {
 		t.Fatalf("err = %v, want %v", err, svc.ErrPackagesUnavailable)
@@ -582,14 +586,20 @@ func TestMarketplaceOverrideSurvivesRestartAndReservesBuiltinID(t *testing.T) {
 	originalCount := len(registry.List())
 	files := map[string]string{"application.json": `{"id":"fixture-service","name":"Updated Service","version":"2","scopes":["global"]}`, "._remote-marketplace-replaces": `["1.0.0"]`}
 	files["ui/scripts/main.js"] = "export default () => {}"
-	archive := zipOf(t, files)
-	plain := svc.PackageUpload{Filename: "update.zip", Data: archive}
+	archive, err := io.ReadAll(zipOf(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := svc.PackageUpload{Filename: "update.zip", Archive: bytes.NewReader(archive)}
 	if _, err := registry.AddPackage(plain); !errors.Is(err, svc.ErrPackageReserved) {
 		t.Fatal(err)
 	}
+	digest := sha256.Sum256(archive)
 	release := plain
+	release.Archive = bytes.NewReader(archive)
 	release.ReleaseID = fixtureService
 	release.ReleaseVersion = "2"
+	release.ExpectedSHA256 = hex.EncodeToString(digest[:])
 	release.Predecessors = []string{"1.0.0"}
 	mutation, err := registry.AddPackage(release)
 	if err != nil || !mutation.Replaced {
@@ -603,7 +613,44 @@ func TestMarketplaceOverrideSurvivesRestartAndReservesBuiltinID(t *testing.T) {
 	if got.Version != "2" || len(restarted.List()) != originalCount {
 		t.Fatalf("catalog after restart: %+v", restarted.List())
 	}
+	plain.Archive = bytes.NewReader(archive)
 	if _, err := restarted.AddPackage(plain); !errors.Is(err, svc.ErrPackageReserved) {
 		t.Fatal(err)
+	}
+}
+
+func TestRejectedReleaseLeavesNoStagingFiles(t *testing.T) {
+	registry, _, root := newTestRegistry(t)
+	_, err := registry.AddPackage(svc.PackageUpload{Archive: strings.NewReader("changed"), ReleaseID: "fixture-service", ExpectedSHA256: strings.Repeat("0", 64)})
+	if !errors.Is(err, svc.ErrPackageInvalid) || !strings.Contains(err.Error(), "checksum") {
+		t.Fatalf("expected checksum rejection before extracting, got %v", err)
+	}
+	entries, err := os.ReadDir(filepath.Join(root, packageStagingDir))
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("staging after failed verification: %v, %v", entries, err)
+	}
+}
+
+func TestDownloadStopsAtArchiveLimit(t *testing.T) {
+	registry, _, root := newTestRegistry(t)
+	input, err := os.CreateTemp(t.TempDir(), "oversized")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	if err := input.Truncate(constants.MaxApplicationPackageArchiveBytes + 4096); err != nil {
+		t.Fatal(err)
+	}
+	_, err = registry.AddPackage(svc.PackageUpload{Archive: input})
+	if !errors.Is(err, svc.ErrPackageInvalid) || !strings.Contains(err.Error(), "larger than") {
+		t.Fatalf("expected size rejection, got %v", err)
+	}
+	n, err := input.Seek(0, io.SeekCurrent)
+	if err != nil || n != constants.MaxApplicationPackageArchiveBytes+1 {
+		t.Fatalf("consumed %d bytes: %v", n, err)
+	}
+	entries, err := os.ReadDir(filepath.Join(root, packageStagingDir))
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("staging after oversized download: %v, %v", entries, err)
 	}
 }

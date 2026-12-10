@@ -56,8 +56,9 @@ and Remote verifies that index with the Ed25519 key compiled into the binary
 
 **Settings → Applications → Marketplace** lists the latest release of
 each application, admin-only. **Add to server** and **Update** download that
-release, check its SHA-256 against the signed index, and store it in the
-package store through the validator described below. **Update** is offered only
+release to a temporary file while computing its SHA-256. After the digest
+matches the signed index, Remote extracts one file at a time into staging,
+validates the package and publishes it. **Update** is offered only
 when the stored version is an earlier release in the index. When
 re-provisioning an installed copy to the current release failed, the same
 action retries it without downloading again.

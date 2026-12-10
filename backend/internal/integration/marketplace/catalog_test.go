@@ -21,10 +21,10 @@ func TestReleaseOrderUsesPublishedHistory(t *testing.T) {
 	}
 }
 
-func TestModifiedArchiveRefused(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("changed")) }))
+func TestOpenArchiveRefusesFailedRequest(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
 	defer server.Close()
-	if _, err := (Version{URL: server.URL, SHA256: "invalid"}).Archive(context.Background()); err == nil {
-		t.Fatal("bad digest accepted")
+	if _, err := (Version{URL: server.URL}).OpenArchive(context.Background()); err == nil {
+		t.Fatal("failed download accepted")
 	}
 }

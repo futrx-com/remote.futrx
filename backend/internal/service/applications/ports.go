@@ -2,6 +2,7 @@ package applications
 
 import (
 	"context"
+	"io"
 
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
@@ -134,13 +135,14 @@ type ApplicationLifecyclePublisher interface {
 
 // PackageUpload is one archive submitted for installation into the catalog.
 type PackageUpload struct {
-	// Set only by ApplyMarketplace after signature and digest verification.
+	// Set by ApplyMarketplace from the verified release index.
 	ReleaseID, ReleaseVersion string
 	Predecessors              []string
 	// Filename is the client's name for the archive. It is recorded, never
 	// used to derive the application id: the id comes from application.json.
-	Filename string
-	Data     []byte
+	Filename       string
+	Archive        io.Reader
+	ExpectedSHA256 string
 	// Actor is the email of the administrator who uploaded it.
 	Actor string
 }

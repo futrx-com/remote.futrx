@@ -131,7 +131,7 @@ func (s *Service) installsByApplication(ctx context.Context) (map[string][]Packa
 	return byApplication, nil
 }
 
-// storePackage adds a verified marketplace release archive to the catalog,
+// storePackage passes a release stream and its signed digest to the package store,
 // replacing the stored package with the same id. ApplyMarketplace is its only
 // caller and holds packageWrites around it.
 //
@@ -148,7 +148,7 @@ func (s *Service) storePackage(ctx context.Context, upload PackageUpload) (Packa
 	if s.packages == nil {
 		return PackageView{}, ErrPackagesUnavailable
 	}
-	if len(upload.Data) == 0 {
+	if upload.Archive == nil {
 		return PackageView{}, fmt.Errorf("%w: the archive is empty", ErrPackageInvalid)
 	}
 	stored, err := s.packages.AddPackage(upload)

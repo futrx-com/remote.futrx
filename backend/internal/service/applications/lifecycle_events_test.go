@@ -3,6 +3,7 @@ package applications
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -196,7 +197,7 @@ func TestApplicationCatalogLifecycleDistinguishesAddUpdateAndDelete(t *testing.T
 	ctx := context.Background()
 
 	for range 2 {
-		if _, err := service.storePackage(ctx, PackageUpload{Data: []byte("PK")}); err != nil {
+		if _, err := service.storePackage(ctx, PackageUpload{Archive: strings.NewReader("PK")}); err != nil {
 			t.Fatalf("upload: %v", err)
 		}
 	}
@@ -225,7 +226,7 @@ func TestApplicationAddedPublishesEvenWhenUpgradeEnumerationFails(t *testing.T) 
 		WithLifecyclePublisher(publisher),
 	)
 
-	if _, err := service.storePackage(context.Background(), PackageUpload{Data: []byte("PK")}); err != nil {
+	if _, err := service.storePackage(context.Background(), PackageUpload{Archive: strings.NewReader("PK")}); err != nil {
 		t.Fatalf("upload: %v", err)
 	}
 	if len(publisher.events) != 1 || publisher.events[0].kind != "added" {

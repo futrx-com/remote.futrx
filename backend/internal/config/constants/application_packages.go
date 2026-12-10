@@ -1,6 +1,5 @@
 package constants
 
-// MaxApplicationPackageArchiveBytes caps a package archive: a marketplace
-// release is refused while it downloads once it grows past this, and the
-// package store refuses a larger one outright.
+// MaxApplicationPackageArchiveBytes bounds disk and network use when staging
+// a compressed marketplace release. Extraction has a separate expanded limit.
 const MaxApplicationPackageArchiveBytes = 64 << 20

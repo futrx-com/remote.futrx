@@ -72,7 +72,7 @@ func TestStorePackageStoresTheArchive(t *testing.T) {
 
 	pkg, err := service.storePackage(context.Background(), PackageUpload{
 		Filename: "app.zip",
-		Data:     []byte("PK\x03\x04"),
+		Archive:  strings.NewReader("PK\x03\x04"),
 		Actor:    "admin@example.com",
 	})
 	if err != nil {
@@ -114,7 +114,7 @@ func TestStorePackageInvalidatesBackendsOfTheReplacedApplication(t *testing.T) {
 	service := packageService(store, catalog, host)
 
 	if _, err := service.storePackage(context.Background(), PackageUpload{
-		Data: []byte("PK\x03\x04"),
+		Archive: strings.NewReader("PK\x03\x04"),
 	}); err != nil {
 		t.Fatalf("upload: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestStorePackageInvalidatesBeforeAListAllFailure(t *testing.T) {
 	}}}}
 	service := packageService(store, catalog, host)
 
-	pkg, err := service.storePackage(context.Background(), PackageUpload{Data: []byte("PK\x03\x04")})
+	pkg, err := service.storePackage(context.Background(), PackageUpload{Archive: strings.NewReader("PK\x03\x04")})
 	if err != nil {
 		t.Fatalf("upload: %v", err)
 	}
@@ -212,7 +212,7 @@ func TestPackageRoutesReportUnavailableWithoutAStore(t *testing.T) {
 	if _, err := service.Packages(ctx); !errors.Is(err, ErrPackagesUnavailable) {
 		t.Fatalf("Packages err = %v", err)
 	}
-	if _, err := service.storePackage(ctx, PackageUpload{Data: []byte("x")}); !errors.Is(
+	if _, err := service.storePackage(ctx, PackageUpload{Archive: strings.NewReader("x")}); !errors.Is(
 		err, ErrPackagesUnavailable,
 	) {
 		t.Fatalf("storePackage err = %v", err)
