@@ -3,8 +3,9 @@ package service
 import (
 	"strings"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/push"
+	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 )
 
 // notificationText owns the title and bounded body sent through browser push.
@@ -19,18 +20,18 @@ func notificationText(
 	}
 
 	switch kind {
-	case servicepush.KindQuestion:
+	case push.KindQuestion:
 		return projectName + " - Agent needs your answer", "Open the chat to answer the question."
-	case servicepush.KindComplete:
+	case push.KindComplete:
 		return projectName + " - Agent finished", completionBody(event, "Open the chat to see the result.")
-	case servicepush.KindError:
+	case push.KindError:
 		return projectName + " - Agent encountered an error", errorBody(event.Message)
-	case servicepush.KindApplication:
+	case push.KindApplication:
 		if event.Type == "error" {
 			return projectName + " - Agent encountered an error", errorBody(event.Message)
 		}
 		return projectName + " - Agent finished", completionBody(event, "An application-started turn finished.")
-	case servicepush.KindScheduled:
+	case push.KindScheduled:
 		if event.Type == "error" {
 			return projectName + " - Agent encountered an error", errorBody(event.Message)
 		}

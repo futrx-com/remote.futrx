@@ -1,0 +1,493 @@
+// Package service checks the installed checkout's origin for newer release
+// tags and applies them with either application deployment or full
+// infrastructure convergence detached from the service unit. The run state
+// is kept by a RunStore on disk, so it survives the backend restart that
+// every successful update performs. Only administrators may use any of it.
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/selfupdate"
+	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
+)
+
+// Service owns the update flow: what the running version is, whether origin
+// has a newer release, which deployment path reaches it, and the single
+// update run that may be in flight. It decides that only administrators may
+// use it.
+type Service struct {
+	audit          audit.Recorder
+	currentVersion string
+	installDir     string
+	host           HostClient
+	lifecycle      UpdateLifecyclePublisher
+	runs           RunStore
+
+	mu        sync.Mutex
+	lastCheck *CheckResult
+	// resolvedCurrent caches the release tag associated with a hash-stamped
+	// running binary. The running version is immutable for this Service, so the
+	// mapping can be reused while that tag still exists on origin.
+	resolvedCurrent string
+	launching       bool
+	reconciling     bool
+	dispatching     bool
+}
+
+// HostClient reaches origin and starts the detached updater.
+// integration/updatecli implements it.
+type HostClient interface {
+	ListRemoteTags(ctx context.Context, installDir string) ([]string, error)
+	ListRemoteTagsForCommit(ctx context.Context, installDir, commitPrefix string) ([]string, error)
+	ReadReleaseNotes(ctx context.Context, installDir, tag string) (string, error)
+	StartUpdater(launch UpdaterLaunch) (int, error)
+	ProcessAlive(pid int) bool
+}
+
+// UpdateLifecyclePublisher is the lifecycle notification capability used by
+// the self-update workflow. The concrete publisher is supplied at composition.
+type UpdateLifecyclePublisher interface {
+	PublishUpdateStarted(ctx context.Context, target, kind, startedBy string)
+	PublishUpdateSucceeded(ctx context.Context, target, kind, startedBy string)
+	PublishUpdateFailed(ctx context.Context, target, kind, startedBy string)
+}
+
+// RunStore keeps the durable files of the most recent update run, which
+// survive an updater-triggered backend restart. Update selection and launch
+// policy remain in Service. storage/ implements it.
+type RunStore interface {
+	// Reset clears every durable record of the previous run and empties its
+	// log.
+	Reset() error
+	// Launch describes an updater run toward target that reports into the
+	// store's files.
+	Launch(installDir, target string, kind UpdateKind) UpdaterLaunch
+	// Record returns the run record, or ErrNoRun when none is stored.
+	Record() (RunRecord, error)
+	// SaveRecord replaces the run record.
+	SaveRecord(record RunRecord) error
+	// RemoveRecord discards the run record, if any.
+	RemoveRecord()
+	// Done returns the marker the updater writes when it finishes.
+	Done() (DoneRecord, error)
+	// Progress returns the updater's last reported phase.
+	Progress() (Progress, error)
+	// SaveProgress replaces the reported phase.
+	SaveProgress(progress Progress) error
+	// RemoveProgress discards the reported phase, if any.
+	RemoveProgress()
+	// Log returns the tail of the updater's output.
+	Log() RunLog
+}
+
+// Option configures a Service.
+type Option func(*Service)
+
+// New returns a Service for the running currentVersion of the checkout in
+// installDir, keeping its run state in runs.
+func New(
+	currentVersion, installDir string,
+	runs RunStore,
+	host HostClient,
+	lifecycle UpdateLifecyclePublisher,
+	options ...Option,
+) *Service {
+	service := &Service{
+		audit:          audit.Nop{},
+		currentVersion: currentVersion,
+		installDir:     installDir,
+		host:           host,
+		lifecycle:      lifecycle,
+		runs:           runs,
+	}
+	for _, option := range options {
+		option(service)
+	}
+	return service
+}
+
+// WithAudit records every apply attempt in recorder.
+func WithAudit(recorder audit.Recorder) Option {
+	return func(s *Service) { s.audit = audit.RecorderOrNop(recorder) }
+}
+
+// Authorize returns ErrAdminRequired unless caller may use the update flow.
+// Every operation checks this itself; the apply handler also asks first, so
+// a non-administrator is refused before their request body is read.
+func (s *Service) Authorize(caller coreaccess.Caller) error {
+	return requireAdmin(caller)
+}
+
+// Status reports the running version, the last check result, and the most
+// recent apply run.
+func (s *Service) Status(_ context.Context, caller coreaccess.Caller) (Status, error) {
+	if err := requireAdmin(caller); err != nil {
+		return Status{}, err
+	}
+	return s.currentStatus(), nil
+}
+
+// ReleaseNotes reads the tagged commit's body, which is also the source used
+// by the release workflow. Notes failures never change update availability.
+func (s *Service) ReleaseNotes(ctx context.Context, caller coreaccess.Caller, tag string) (ReleaseNotes, error) {
+	if err := requireAdmin(caller); err != nil {
+		return ReleaseNotes{}, err
+	}
+	if _, ok := parseReleaseTag(tag); !ok {
+		return ReleaseNotes{}, selfupdate.ErrInvalidReleaseTag
+	}
+	body, err := s.host.ReadReleaseNotes(ctx, s.installDir, tag)
+	return ReleaseNotes{Tag: tag, Body: body}, err
+}
+
+// Check queries origin for release tags and records whether one is newer
+// than the running version.
+func (s *Service) Check(ctx context.Context, caller coreaccess.Caller) (Status, error) {
+	if err := requireAdmin(caller); err != nil {
+		return Status{}, err
+	}
+	result := CheckResult{CheckedAt: time.Now().Unix()}
+	tags, err := s.host.ListRemoteTags(ctx, s.installDir)
+	if err != nil {
+		result.Error = err.Error()
+	} else {
+		latest, latestSegments := latestReleaseTag(tags)
+		result.LatestTag = latest
+		if latest != "" {
+			currentVersion, current, resolveErr := s.resolveCurrentRelease(ctx, tags)
+			if resolveErr == nil {
+				result.UpdateAvailable = compareVersions(latestSegments, current) > 0
+				if result.UpdateAvailable {
+					result.UpdateKind = classifyUpdate(currentVersion, latest)
+				}
+			} else {
+				result.Error = resolveErr.Error()
+			}
+		}
+	}
+	s.mu.Lock()
+	s.lastCheck = &result
+	s.mu.Unlock()
+	return s.currentStatus(), nil
+}
+
+// Apply starts the safe deployment path toward the given tag (or the newest
+// release tag when tag is empty) on behalf of caller. Single-flight: a second
+// call while a run is alive returns ErrUpdateInProgress. Every attempt by an
+// administrator is audited.
+func (s *Service) Apply(ctx context.Context, caller coreaccess.Caller, tag string) (status Status, resultErr error) {
+	if err := requireAdmin(caller); err != nil {
+		return Status{}, err
+	}
+	startedBy := caller.Email
+	defer func() {
+		entry := audit.Result(
+			audit.ActionSelfUpdateTrigger,
+			audit.Target{Type: audit.TargetServer, ID: "self-update", Name: tag},
+			audit.Meta{"tag": tag, "from": s.currentVersion},
+			resultErr,
+		)
+		if startedBy != "" {
+			entry.Actor = audit.Actor{Email: audit.NormalizeActorEmail(startedBy), IsAdmin: true}
+		}
+		s.audit.Record(ctx, entry)
+	}()
+	tags, err := s.host.ListRemoteTags(ctx, s.installDir)
+	if err != nil {
+		return s.currentStatus(), fmt.Errorf("list origin tags: %w", err)
+	}
+	if tag == "" {
+		if tag, _ = latestReleaseTag(tags); tag == "" {
+			return s.currentStatus(), selfupdate.ErrNoReleaseTag
+		}
+	} else if !containsTag(tags, tag) {
+		return s.currentStatus(), fmt.Errorf("%w: %s", selfupdate.ErrUnknownTag, tag)
+	}
+
+	// Resolution failures deliberately do not prevent an explicitly requested
+	// update. Passing the original version keeps classifyUpdate conservative:
+	// an untagged or ambiguous hash takes the infrastructure path.
+	currentVersion := s.currentVersion
+	if resolved, _, resolveErr := s.resolveCurrentRelease(ctx, tags); resolveErr == nil {
+		currentVersion = resolved
+	}
+	status, err = s.startUpdate(ctx, startedBy, currentVersion, tag)
+	if err != nil {
+		return status, err
+	}
+	return status, nil
+}
+
+// StartLifecycleReconciler delivers terminal update events from the durable
+// run state. A successful updater restarts the backend before it writes its
+// done marker, so the replacement process must resume this reconciliation;
+// an in-memory callback owned by the process that launched the updater cannot
+// observe completion reliably. The first pass runs before it returns, and
+// its error is returned for logging; later passes run every
+// LifecycleReconcileInterval until ctx ends.
+func (s *Service) StartLifecycleReconciler(ctx context.Context) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := s.reconcileLifecycle(ctx); err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	if s.reconciling {
+		s.mu.Unlock()
+		return nil
+	}
+	s.reconciling = true
+	s.mu.Unlock()
+
+	go func() {
+		ticker := time.NewTicker(selfupdate.LifecycleReconcileInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				// A transient read/write failure is retried on the next tick. The
+				// synchronous first pass above is returned to startup for logging.
+				_ = s.reconcileLifecycle(ctx)
+			}
+		}
+	}()
+	return nil
+}
+
+// currentStatus reports the status under the lock.
+func (s *Service) currentStatus() Status {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.statusLocked()
+}
+
+// startUpdate clears the previous run, records the preparing phase, announces
+// the start, and launches the detached updater. Only one launch may be in
+// flight, and none while the previous run is still alive.
+func (s *Service) startUpdate(ctx context.Context, startedBy, currentVersion, tag string) (Status, error) {
+	s.mu.Lock()
+	if s.launching {
+		status := s.statusLocked()
+		s.mu.Unlock()
+		return status, selfupdate.ErrUpdateInProgress
+	}
+	// Capture the previous run BEFORE reset so we can reuse its classification
+	// on retry; reset clears run.json as part of the fresh-slate contract.
+	prevRun := s.runStatus()
+	if prevRun != nil && prevRun.State == selfupdate.RunStateRunning {
+		status := s.statusLocked()
+		s.mu.Unlock()
+		return status, selfupdate.ErrUpdateInProgress
+	}
+	if err := s.runs.Reset(); err != nil {
+		status := s.statusLocked()
+		s.mu.Unlock()
+		return status, err
+	}
+	// A failed infrastructure update may have already replaced the binary,
+	// so classifyUpdate against currentVersion would collapse to an
+	// application-only deploy and skip the host convergence that actually
+	// failed. Fall back to the previous failed run's kind when retrying
+	// toward the same target.
+	kind := classifyUpdate(currentVersion, tag)
+	if prevRun != nil && prevRun.State == selfupdate.RunStateFailed && prevRun.Target == tag && prevRun.UpdateKind != "" {
+		kind = prevRun.UpdateKind
+	}
+	message := "Preparing the infrastructure update"
+	if kind == selfupdate.UpdateKindApplication {
+		message = "Preparing the application update"
+	}
+	if err := s.runs.SaveProgress(Progress{
+		Phase: "preparing", Message: message, UpdatedAt: time.Now().Unix(),
+	}); err != nil {
+		status := s.statusLocked()
+		s.mu.Unlock()
+		return status, err
+	}
+	s.launching = true
+	s.mu.Unlock()
+
+	// Started is deliberately synchronous and precedes the detached process, so
+	// subscribers observe the transition before that process can replace this
+	// backend. Notifications cannot veto the launch.
+	s.lifecycle.PublishUpdateStarted(ctx, tag, string(kind), startedBy)
+	pid, err := s.host.StartUpdater(s.runs.Launch(s.installDir, tag, kind))
+
+	s.mu.Lock()
+	s.launching = false
+	if err != nil {
+		// The new run never started; clear the half-written record so
+		// Status() does not report a stale run with the next attempt's
+		// target and an empty log. Kind preservation for the next call
+		// is best-effort: only the in-memory prevRun survives Reset().
+		s.runs.RemoveProgress()
+		s.runs.RemoveRecord()
+		status := s.statusLocked()
+		s.mu.Unlock()
+		s.lifecycle.PublishUpdateFailed(ctx, tag, string(kind), startedBy)
+		return status, fmt.Errorf("start updater: %w", err)
+	}
+	record := RunRecord{
+		Target: tag, UpdateKind: kind, StartedAt: time.Now().Unix(), StartedBy: startedBy, PID: pid,
+	}
+	if err := s.runs.SaveRecord(record); err != nil {
+		status := s.statusLocked()
+		s.mu.Unlock()
+		return status, err
+	}
+	status := s.statusLocked()
+	s.mu.Unlock()
+	return status, nil
+}
+
+// reconcileLifecycle publishes the terminal event of a finished run once and
+// records that it did, so neither another pass nor a restarted backend
+// publishes it again.
+func (s *Service) reconcileLifecycle(ctx context.Context) error {
+	s.mu.Lock()
+	if s.dispatching {
+		s.mu.Unlock()
+		return nil
+	}
+
+	record, err := s.runs.Record()
+	if errors.Is(err, selfupdate.ErrNoRun) {
+		s.mu.Unlock()
+		return nil
+	}
+	if err != nil {
+		s.mu.Unlock()
+		return fmt.Errorf("read update lifecycle state: %w", err)
+	}
+	status := s.runStatus()
+	if status == nil || status.State == selfupdate.RunStateRunning || record.PublishedTerminalState == status.State {
+		s.mu.Unlock()
+		return nil
+	}
+	s.dispatching = true
+	s.mu.Unlock()
+
+	switch status.State {
+	case selfupdate.RunStateSucceeded:
+		s.lifecycle.PublishUpdateSucceeded(ctx, record.Target, string(record.UpdateKind), record.StartedBy)
+	case selfupdate.RunStateFailed:
+		s.lifecycle.PublishUpdateFailed(ctx, record.Target, string(record.UpdateKind), record.StartedBy)
+	default:
+		s.mu.Lock()
+		s.dispatching = false
+		s.mu.Unlock()
+		return nil
+	}
+
+	// Persist delivery after dispatch. If the process dies between those two
+	// operations, the replacement may deliver the event again; subscribers are
+	// therefore required to be idempotent. Losing the terminal event would be
+	// worse than an occasional duplicate.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.dispatching = false
+	current, err := s.runs.Record()
+	if err != nil {
+		return fmt.Errorf("reread update lifecycle state: %w", err)
+	}
+	// A new Apply may have replaced the completed run while subscribers were
+	// executing. Never stamp the previous event onto that new run.
+	if current.Target != record.Target || current.StartedAt != record.StartedAt || current.PID != record.PID {
+		return nil
+	}
+	current.PublishedTerminalState = status.State
+	if err := s.runs.SaveRecord(current); err != nil {
+		return fmt.Errorf("record published update lifecycle state: %w", err)
+	}
+	return nil
+}
+
+// statusLocked builds the status; the caller holds s.mu.
+func (s *Service) statusLocked() Status {
+	return Status{
+		CurrentVersion: s.currentVersion,
+		LastCheck:      s.lastCheck,
+		Run:            s.runStatus(),
+	}
+}
+
+// runStatus reconstructs the most recent run from the store, or returns nil
+// when none is recorded or its record cannot be read.
+func (s *Service) runStatus() *RunStatus {
+	record, err := s.runs.Record()
+	if err != nil {
+		return nil
+	}
+	log := s.runs.Log()
+	var progress *Progress
+	if reported, err := s.runs.Progress(); err == nil && reported.Phase != "" {
+		progress = &reported
+	}
+	var done *DoneRecord
+	if marker, err := s.runs.Done(); err == nil {
+		done = &marker
+	}
+	return record.status(log, progress, done, s.host.ProcessAlive)
+}
+
+// resolveCurrentRelease returns the release baseline represented by the
+// running binary. Normal git-describe values resolve locally. Bare commit
+// hashes and immutable QA candidates require one origin lookup, whose
+// successful result is cached for a later Apply as long as the resolved tag
+// still exists remotely.
+func (s *Service) resolveCurrentRelease(ctx context.Context, tags []string) (string, []int, error) {
+	if release, _, ok := parseQACandidateVersion(s.currentVersion); ok && release != "" {
+		segments, _ := parseReleaseTag(release)
+		return release, segments, nil
+	}
+
+	currentVersion := describeBase(s.currentVersion)
+	current, ok := parseReleaseTag(currentVersion)
+	if ok && (!isCommitHash(currentVersion) || containsTag(tags, currentVersion)) {
+		return currentVersion, current, nil
+	}
+
+	currentCommit, hasCommit := commitFromVersion(s.currentVersion)
+	if !hasCommit && isCommitHash(currentVersion) {
+		currentCommit, hasCommit = currentVersion, true
+	}
+	if !hasCommit {
+		return "", nil, fmt.Errorf("cannot determine release version for running build %q", s.currentVersion)
+	}
+
+	s.mu.Lock()
+	resolved := s.resolvedCurrent
+	if resolved != "" && !containsTag(tags, resolved) {
+		s.resolvedCurrent = ""
+		resolved = ""
+	}
+	s.mu.Unlock()
+	if resolved != "" {
+		segments, _ := parseReleaseTag(resolved)
+		return resolved, segments, nil
+	}
+
+	matchingTags, err := s.host.ListRemoteTagsForCommit(ctx, s.installDir, currentCommit)
+	if err != nil {
+		return "", nil, fmt.Errorf("resolve running commit %s: %w", currentCommit, err)
+	}
+	resolved, segments := latestReleaseTag(matchingTags)
+	if resolved == "" {
+		return "", nil, fmt.Errorf("cannot determine release version for running build %q", s.currentVersion)
+	}
+
+	s.mu.Lock()
+	s.resolvedCurrent = resolved
+	s.mu.Unlock()
+	return resolved, segments, nil
+}

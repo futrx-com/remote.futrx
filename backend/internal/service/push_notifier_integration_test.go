@@ -6,11 +6,13 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/push"
+	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	servicepresence "github.com/futrx-com/remote.futrx.com/internal/service/presence"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
 )
@@ -229,7 +231,7 @@ func newNotifyingChat(t *testing.T, meta servicechat.Meta) (
 		Auth:      "AAAAAAAAAAAAAAAAAAAAAA",
 		CreatedAt: 1,
 	}
-	if err := pushService.Subscribe(context.Background(), "owner@example.com", subscription); err != nil {
+	if err := pushService.Subscribe(context.Background(), coreaccess.Caller{Email: "owner@example.com"}, subscription); err != nil {
 		t.Fatalf("subscribe: %v", err)
 	}
 
@@ -245,7 +247,7 @@ func newNotifyingChat(t *testing.T, meta servicechat.Meta) (
 			push:     pushService,
 			chats:    chats,
 			audience: chatNotificationAudience{users: users},
-			presence: servicepresence.New(),
+			presence: servicepush.NewPresence(time.Now),
 		},
 	}, sender
 }
@@ -373,7 +375,7 @@ func TestAppendingAQuestionRaisesAnUrgentNotification(t *testing.T) {
 	if len(sent) != 1 {
 		t.Fatalf("captured %d notifications, want 1", len(sent))
 	}
-	if sent[0].Kind != servicepush.KindQuestion {
+	if sent[0].Kind != push.KindQuestion {
 		t.Fatalf("kind = %q", sent[0].Kind)
 	}
 }
@@ -415,7 +417,7 @@ func TestScheduledRunsAreLabelledSeparately(t *testing.T) {
 	repo.push.push.Wait()
 
 	sent := sender.captured()
-	if len(sent) != 1 || sent[0].Kind != servicepush.KindScheduled {
+	if len(sent) != 1 || sent[0].Kind != push.KindScheduled {
 		t.Fatalf("notifications = %+v", sent)
 	}
 	if sent[0].Title != "Remote - Agent finished" || sent[0].Body != "A scheduled task finished." {
@@ -438,21 +440,21 @@ func TestApplicationTurnsNotifyWithoutResettingUnreadSuppression(t *testing.T) {
 	appendEvent(servicechat.Event{T: 10, Type: "complete", ApplicationID: "build-monitor"})
 	appendEvent(servicechat.Event{T: 20, Type: "user", ApplicationID: "build-monitor"})
 	appendEvent(servicechat.Event{T: 30, Type: "complete", ApplicationID: "build-monitor"})
-	if sent := sender.captured(); len(sent) != 1 || sent[0].Kind != servicepush.KindApplication || sent[0].Body != "An application-started turn finished." {
+	if sent := sender.captured(); len(sent) != 1 || sent[0].Kind != push.KindApplication || sent[0].Body != "An application-started turn finished." {
 		t.Fatalf("notifications = %+v, want one neutral application result", sent)
 	}
 
 	// Reading the chat admits another application result.
 	_, _ = chats.Update(ctx, "beefcafe", func(m *servicechat.Meta) { m.LastReadAt = 40 })
 	appendEvent(servicechat.Event{T: 50, Type: "error", ApplicationID: "build-monitor", Message: "build failed"})
-	if sent := sender.captured(); len(sent) != 2 || sent[1].Kind != servicepush.KindApplication || sent[1].Body != "build failed" {
+	if sent := sender.captured(); len(sent) != 2 || sent[1].Kind != push.KindApplication || sent[1].Body != "build failed" {
 		t.Fatalf("notifications = %+v, want the application failure after reading", sent)
 	}
 
 	// A prompt typed by the user still reopens the notification slot.
 	appendEvent(servicechat.Event{T: 60, Type: "user"})
 	appendEvent(servicechat.Event{T: 70, Type: "complete"})
-	if sent := sender.captured(); len(sent) != 3 || sent[2].Kind != servicepush.KindComplete {
+	if sent := sender.captured(); len(sent) != 3 || sent[2].Kind != push.KindComplete {
 		t.Fatalf("notifications = %+v, want the interactive completion", sent)
 	}
 }
@@ -471,7 +473,7 @@ func TestAQuestionSuppressesTheTurnFinishedThatFollowsIt(t *testing.T) {
 	if len(sent) != 1 {
 		t.Fatalf("captured %+v, want only the question", sent)
 	}
-	if sent[0].Kind != servicepush.KindQuestion {
+	if sent[0].Kind != push.KindQuestion {
 		t.Fatalf("kind = %q", sent[0].Kind)
 	}
 
@@ -481,7 +483,7 @@ func TestAQuestionSuppressesTheTurnFinishedThatFollowsIt(t *testing.T) {
 	repo.push.push.Wait()
 
 	sent = sender.captured()
-	if len(sent) != 2 || sent[1].Kind != servicepush.KindComplete {
+	if len(sent) != 2 || sent[1].Kind != push.KindComplete {
 		t.Fatalf("captured %+v, want the follow-up completion", sent)
 	}
 }
@@ -501,7 +503,7 @@ func TestASecondRunAfterAnAbandonedQuestionStillNotifies(t *testing.T) {
 	repo.push.push.Wait()
 
 	sent := sender.captured()
-	if len(sent) != 2 || sent[1].Kind != servicepush.KindError {
+	if len(sent) != 2 || sent[1].Kind != push.KindError {
 		t.Fatalf("captured %+v", sent)
 	}
 }
@@ -511,7 +513,7 @@ func TestASecondRunAfterAnAbandonedQuestionStillNotifies(t *testing.T) {
 // about a question they are reading right now.
 func TestWatchingAChatSilencesEveryDeviceTheUserOwns(t *testing.T) {
 	repo, sender := newNotifyingChat(t, servicechat.Meta{ID: "beefcafe", Title: "Plan"})
-	repo.push.presence.Record("owner@example.com", servicepresence.Report{
+	_ = repo.push.presence.Record(coreaccess.Caller{Email: "owner@example.com"}, servicepush.PresenceReport{
 		ClientID: "laptop",
 		ChatID:   "beefcafe",
 		Revision: 1,
@@ -534,7 +536,7 @@ func TestWatchingAChatSilencesEveryDeviceTheUserOwns(t *testing.T) {
 func TestWatchingADifferentChatStillNotifies(t *testing.T) {
 	repo, sender := newNotifyingChat(t, servicechat.Meta{ID: "beefcafe", Title: "Plan"})
 	// Reading one chat is no reason to miss another agent needing an answer.
-	repo.push.presence.Record("owner@example.com", servicepresence.Report{
+	_ = repo.push.presence.Record(coreaccess.Caller{Email: "owner@example.com"}, servicepush.PresenceReport{
 		ClientID: "laptop",
 		ChatID:   "otherchat",
 		Revision: 1,
@@ -555,7 +557,7 @@ func TestLeavingAChatRestoresNotifications(t *testing.T) {
 	repo, sender := newNotifyingChat(t, servicechat.Meta{ID: "beefcafe", Title: "Plan"})
 	ctx := context.Background()
 
-	repo.push.presence.Record("owner@example.com", servicepresence.Report{
+	_ = repo.push.presence.Record(coreaccess.Caller{Email: "owner@example.com"}, servicepush.PresenceReport{
 		ClientID: "laptop",
 		ChatID:   "beefcafe",
 		Revision: 1,
@@ -564,7 +566,7 @@ func TestLeavingAChatRestoresNotifications(t *testing.T) {
 	repo.push.push.Wait()
 
 	// Backgrounding the tab withdraws the claim, and the next turn lands.
-	repo.push.presence.Record("owner@example.com", servicepresence.Report{
+	_ = repo.push.presence.Record(coreaccess.Caller{Email: "owner@example.com"}, servicepush.PresenceReport{
 		ClientID: "laptop",
 		Revision: 2,
 	})
@@ -601,7 +603,7 @@ func TestAnUnreadChatDoesNotNotifyAgainUntilItIsRead(t *testing.T) {
 
 	// A question still gets through: the run is blocked on the user.
 	appendAt(servicechat.Event{T: 50, Type: "tool_use_start", Name: "AskUserQuestion"})
-	if sent := sender.captured(); len(sent) != 2 || sent[1].Kind != servicepush.KindQuestion {
+	if sent := sender.captured(); len(sent) != 2 || sent[1].Kind != push.KindQuestion {
 		t.Fatalf("captured %+v, want the question as well", sent)
 	}
 
@@ -633,14 +635,14 @@ func TestAScheduledFinishAfterAQuestionStaysQuietUntilRead(t *testing.T) {
 	appendEvent(servicechat.Event{T: 20, Type: "complete"})
 	appendEvent(servicechat.Event{T: 30, Type: "user", Text: "nightly", ScheduledTaskID: "task1"})
 	appendEvent(servicechat.Event{T: 40, Type: "complete", ScheduledTaskID: "task1"})
-	if sent := sender.captured(); len(sent) != 1 || sent[0].Kind != servicepush.KindQuestion {
+	if sent := sender.captured(); len(sent) != 1 || sent[0].Kind != push.KindQuestion {
 		t.Fatalf("captured %+v, want only the question", sent)
 	}
 
 	_, _ = chats.Update(ctx, "beefcafe", func(m *servicechat.Meta) { m.LastReadAt = 45 })
 	appendEvent(servicechat.Event{T: 50, Type: "user", Text: "nightly", ScheduledTaskID: "task1"})
 	appendEvent(servicechat.Event{T: 60, Type: "complete", ScheduledTaskID: "task1"})
-	if sent := sender.captured(); len(sent) != 2 || sent[1].Kind != servicepush.KindScheduled {
+	if sent := sender.captured(); len(sent) != 2 || sent[1].Kind != push.KindScheduled {
 		t.Fatalf("captured %+v, want the scheduled finish after the read", sent)
 	}
 }
@@ -661,7 +663,7 @@ func TestAFailedDeliveryDoesNotSilenceTheChat(t *testing.T) {
 	sender.failWith(nil)
 	_, _ = repo.AppendEvent(ctx, "beefcafe", servicechat.Event{T: 20, Type: "error", Message: "boom"})
 	repo.push.push.Wait()
-	if sent := sender.captured(); len(sent) != 1 || sent[0].Kind != servicepush.KindError {
+	if sent := sender.captured(); len(sent) != 1 || sent[0].Kind != push.KindError {
 		t.Fatalf("captured %+v, want the next event to notify", sent)
 	}
 }

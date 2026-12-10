@@ -7,6 +7,9 @@ import (
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
+	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
+	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/service"
+	selfupdatestorage "github.com/futrx-com/remote.futrx.com/internal/features/selfupdate/storage"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
@@ -18,7 +21,6 @@ import (
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
@@ -31,7 +33,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectsecrets"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectshares"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepush"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusers"
@@ -50,14 +51,6 @@ type ChatStore interface {
 	servicechat.TranscriptReader
 }
 
-// PushStore exposes the subscription, account-cleanup, and VAPID capabilities
-// required at the application composition boundary.
-type PushStore interface {
-	servicepush.Repository
-	DeleteAll(ctx context.Context, email string) error
-	VAPIDKeys(generate func() (private string, public string, err error)) (string, string, error)
-}
-
 type Stores struct {
 	Audit            serviceaudit.Store
 	Chats            ChatStore
@@ -72,8 +65,9 @@ type Stores struct {
 	SessionRegistry  serviceauth.SessionRegistryStore
 	Applications     serviceapplications.Store
 	ApplicationTurns serviceapplications.AgentTurnRepository
-	Push             PushStore
+	Push             *pushstorage.Store
 	Usage            serviceusage.Repository
+	SelfUpdate       serviceselfupdate.RunStore
 	HarnessAPIKeys   harnessauth.APIKeyStore
 	Email            serviceemail.ConfigurationStore
 	HarnessQuota     harnessquota.Repository
@@ -170,7 +164,7 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init agent quota store: %w", err)
 	}
 
-	push, err := filepush.New(dataDir)
+	push, err := pushstorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init push subscriptions store: %w", err)
 	}
@@ -194,6 +188,7 @@ func New(dataDir string) (Stores, error) {
 		ApplicationTurns: fileapplicationturns.New(dataDir),
 		Push:             push,
 		Usage:            usage,
+		SelfUpdate:       selfupdatestorage.New(dataDir),
 		HarnessAPIKeys:   authStore,
 		Email:            email,
 		HarnessQuota:     harnessQuota,
