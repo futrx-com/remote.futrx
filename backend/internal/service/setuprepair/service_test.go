@@ -13,6 +13,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"github.com/futrx-com/remote.futrx.com/internal/rbac"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
@@ -21,7 +22,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
 	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
-	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )

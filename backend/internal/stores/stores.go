@@ -4,6 +4,10 @@ import (
 	"context"
 	"fmt"
 
+	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
+	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
+	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
@@ -14,9 +18,7 @@ import (
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
-	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
-	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/service/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileapplications"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileapplicationturns"
@@ -31,9 +33,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepush"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusage"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusers"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 
 	emailoutbound "github.com/futrx-com/remote.futrx.com/internal/port/email/outbound"
@@ -132,7 +132,7 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init users store: %w", err)
 	}
 
-	userSettings, err := fileusersettings.New(dataDir)
+	userSettings, err := usersettingsstorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init user settings store: %w", err)
 	}
@@ -152,7 +152,7 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init session registry store: %w", err)
 	}
 
-	usage, err := fileusage.New(dataDir)
+	usage, err := usagestorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init usage store: %w", err)
 	}

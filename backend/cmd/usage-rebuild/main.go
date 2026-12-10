@@ -21,10 +21,10 @@ import (
 	"sort"
 	"strings"
 
+	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusage"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
@@ -55,18 +55,20 @@ func run(ctx context.Context, dataDir, workspaceRoot string, dryRun bool) error 
 	if err != nil {
 		return fmt.Errorf("open project store: %w", err)
 	}
-	ledger, err := fileusage.New(dataDir)
+	ledger, err := usagestorage.New(dataDir)
 	if err != nil {
 		return fmt.Errorf("open usage store: %w", err)
 	}
 
-	var repository serviceusage.Repository = ledger
+	var repository usageservice.Repository = ledger
 	if dryRun {
 		repository = readOnlyRepository{Repository: ledger}
 	}
-	service := serviceusage.New(repository, projectDirectory{store: projects}, chats)
+	service := usageservice.New(repository, projectDirectory{store: projects}, chats)
 
-	result, err := service.Rebuild(ctx)
+	// Whoever runs this command on the host, with the backend stopped, is an
+	// administrator of it.
+	result, err := service.Rebuild(ctx, usageservice.Caller{IsAdmin: true})
 	if err != nil {
 		return err
 	}
@@ -117,17 +119,17 @@ func (d projectDirectory) ListVisible(
 // readOnlyRepository makes -dry-run genuinely read-only: the rebuild still
 // computes every record, but the write back to disk is dropped.
 type readOnlyRepository struct {
-	serviceusage.Repository
+	usageservice.Repository
 }
 
 func (r readOnlyRepository) ReplaceAll(
 	_ context.Context,
-	records []serviceusage.Record,
+	records []usageservice.Record,
 ) ([]string, error) {
 	seen := map[string]struct{}{}
 	months := make([]string, 0, 2)
 	for _, record := range records {
-		month := serviceusage.MonthKey(record.At)
+		month := usageservice.MonthKey(record.At)
 		if _, ok := seen[month]; ok {
 			continue
 		}

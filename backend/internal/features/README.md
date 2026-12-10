@@ -1,0 +1,32 @@
+# Backend features
+
+Each folder here owns one feature end to end: its business logic, storage, routes, and tests. A backend feature usually pairs with a frontend module in `frontend/src/modules/`, as `usersettings` does with `settings`.
+
+The layout and import rules are in [Backend guardrails](../../GUARDRAILS.md). Run `go run ./cmd/check-architecture` from `backend/` before handing off.
+
+```
+features/<name>/
+  README.md
+  constants.go         every constant of the feature (package <name>)
+  errors.go            every sentinel error of the feature (package <name>)
+  service/             business logic
+    service.go         Service, the interfaces it needs, and its operations
+    <noun>.go          one per noun: its struct, defaults, and rules as methods
+  storage/             files, databases, and in-memory stores
+  transport/           handlers and their RegisterRoutes
+  integration/<x>/     one package per outside system
+  tests/               every test for the feature (package tests)
+```
+
+## Moving a feature here
+
+Features are moving here from `service/`, `stores/`, and `transport/http/handlers/` one at a time.
+
+1. Move the files with `git mv` so they keep their history: the service into `service/`, its store into `storage/`, its handler into `transport/`, and its tests into `tests/`.
+2. Move every constant into `constants.go` and every sentinel error into `errors.go` at the top of the feature folder. Rename generic files such as `model.go` or `ports.go` after their topic, and leave other declarations next to the code that uses them. Group by noun, not one file per type: `usersettings/service` is `service.go`, `settings.go`, and `chat.go`. Keep each method in its type's file, declare every type at the top of its file, and give every function and type a doc comment.
+3. Use core instead of local copies: the handler reads the caller with `coretransport.CallerFrom` instead of looking up the session, and decodes and answers JSON with `coretransport`; the store replaces files with `corestorage.ReplaceFile`. See [Core](../../GUARDRAILS.md#core).
+4. Update the wiring imports in `service/services.go`, `stores/stores.go`, and `transport/transport.go`.
+5. Write the README. Import the feature root as `<name>` and `service/` as `service` inside the feature, `<name>service` outside it.
+6. Run `go run ./cmd/check-architecture --prune` to drop the moved files from the legacy baseline, then `go test ./...`.
+
+[usersettings](usersettings/) was the first feature moved and is the reference example.

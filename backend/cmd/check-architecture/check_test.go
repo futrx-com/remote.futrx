@@ -1,0 +1,500 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// TestArchitecture runs the check on this repository, so `go test ./...`
+// fails on any new violation or on a baseline entry that is already fixed.
+func TestArchitecture(t *testing.T) {
+	var out bytes.Buffer
+	if code := run([]string{"--root", "../.."}, &out, &out); code != 0 {
+		t.Fatalf("architecture check failed (exit %d):\n%s", code, out.String())
+	}
+}
+
+const fixtureModule = "example.com/m"
+
+const goodReadme = "# Thing\n\nOwns things.\n"
+
+// goodFeature is a feature that follows every rule.
+func goodFeature(name string) map[string]string {
+	dir := "internal/features/" + name + "/"
+	root := "\"" + fixtureModule + "/internal/features/" + name + "\""
+	service := "\"" + fixtureModule + "/internal/features/" + name + "/service\""
+	return map[string]string{
+		dir + "README.md":    goodReadme,
+		dir + "constants.go": "// Package " + name + " holds the feature's constants and errors.\npackage " + name + "\n\nconst Route = \"/x\"\n\nconst Limit = 3\n",
+		dir + "errors.go":    "package " + name + "\n\nimport \"errors\"\n\nvar ErrMissing = errors.New(\"missing\")\n",
+		dir + "service/service.go": "// Package service owns things.\npackage service\n\nimport " + root + "\n\n" +
+			"// Service owns things.\ntype Service struct{ items []string }\n\n" +
+			"// New returns an empty Service.\nfunc New() *Service { return &Service{items: make([]string, 0, " + name + ".Limit)} }\n",
+		dir + "storage/store.go": "package storage\n\nimport (\n\t\"os\"\n\n\t" + root + "\n\t" + service +
+			"\n)\n\nvar _ *service.Service\n\n// Store keeps things.\ntype Store struct{}\n\n// Save writes things.\nfunc (s *Store) Save(path string) error {\n\t_ = " + name + ".ErrMissing\n\treturn os.WriteFile(path, nil, 0o600)\n}\n",
+		dir + "transport/handler.go": "package transport\n\nimport (\n\t\"net/http\"\n\n\t" + root + "\n\t" + service +
+			"\n)\n\n// Handler serves things.\ntype Handler struct{ svc *service.Service }\n\n" +
+			"// RegisterRoutes mounts the routes.\nfunc (h *Handler) RegisterRoutes(mux *http.ServeMux) { mux.HandleFunc(" + name + ".Route, h.serve) }\n\n" +
+			"// serve answers a request.\nfunc (h *Handler) serve(http.ResponseWriter, *http.Request) {}\n",
+		dir + "tests/service_test.go": "package tests\n\nimport (\n\t\"testing\"\n\n\t" + service +
+			"\n)\n\nconst want = 3\n\nfunc TestNew(t *testing.T) { _ = service.New(); _ = want }\n",
+		"internal/app/" + name + ".go": "package app\n\nimport (\n\t_ \"" + fixtureModule + "/internal/features/" + name +
+			"/storage\"\n\t_ \"" + fixtureModule + "/internal/features/" + name + "/transport\"\n)\n",
+	}
+}
+
+func writeModule(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	files["go.mod"] = "module " + fixtureModule + "\n\ngo 1.25\n"
+	for name, content := range files {
+		full := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+func merge(maps ...map[string]string) map[string]string {
+	out := map[string]string{}
+	for _, m := range maps {
+		for k, v := range m {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func checkModule(t *testing.T, files map[string]string) []Violation {
+	t.Helper()
+	violations, err := check(writeModule(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return violations
+}
+
+// expect fails unless every want (rule, path, detail) is reported.
+func expect(t *testing.T, got []Violation, want ...Violation) {
+	t.Helper()
+	have := map[string]bool{}
+	for _, v := range got {
+		have[v.key()] = true
+	}
+	for _, w := range want {
+		if !have[w.key()] {
+			t.Errorf("missing violation %s %s %q", w.Rule, w.Path, w.Detail)
+		}
+	}
+	if t.Failed() {
+		t.Logf("got:\n%s", formatViolations(got))
+	}
+}
+
+func formatViolations(vs []Violation) string {
+	var b strings.Builder
+	for _, v := range vs {
+		b.WriteString("  " + v.Rule + " " + v.Path + " " + v.Detail + "\n")
+	}
+	return b.String()
+}
+
+func TestCompliantFeatureHasNoViolations(t *testing.T) {
+	got := checkModule(t, goodFeature("thing"))
+	if len(got) != 0 {
+		t.Fatalf("expected no violations, got:\n%s", formatViolations(got))
+	}
+}
+
+func TestImportRules(t *testing.T) {
+	const f = "internal/features/thing/"
+	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
+		"internal/service/auth/auth.go":      "package auth\n",
+		"internal/stores/filething/store.go": "package filething\n",
+		f + "service/io.go":                  "package service\n\nimport (\n\t_ \"net/http\"\n\t_ \"" + fixtureModule + "/internal/features/thing/storage\"\n)\n",
+		f + "transport/peers.go": "package transport\n\nimport (\n\t_ \"" + fixtureModule + "/internal/features/other/service\"\n\t_ \"" +
+			fixtureModule + "/internal/features/other\"\n\t_ \"" + fixtureModule + "/internal/service/auth\"\n)\n",
+		f + "errors.go": "package thing\n\nimport (\n\t\"errors\"\n\t_ \"net/http\"\n\t_ \"" + fixtureModule +
+			"/internal/features/thing/service\"\n)\n\nvar ErrMissing = errors.New(\"missing\")\n",
+		f + "storage/leak.go": "package storage\n\nimport (\n\t_ \"" + fixtureModule + "/internal/features/thing/transport\"\n\t_ \"" +
+			fixtureModule + "/internal/stores/filething\"\n)\n",
+		f + "tests/peer_test.go": "package tests\n\nimport _ \"" + fixtureModule + "/internal/features/other/storage\"\n",
+	})
+	expect(t, checkModule(t, files),
+		Violation{Rule: ruleImports, Path: f + "service/io.go", Detail: "net/http"},
+		Violation{Rule: ruleImports, Path: f + "service/io.go", Detail: "internal/features/thing/storage"},
+		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/features/other/service"},
+		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/features/other"},
+		Violation{Rule: ruleImports, Path: f + "errors.go", Detail: "net/http"},
+		Violation{Rule: ruleImports, Path: f + "errors.go", Detail: "internal/features/thing/service"},
+		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/service/auth"},
+		Violation{Rule: ruleImports, Path: f + "storage/leak.go", Detail: "internal/features/thing/transport"},
+		Violation{Rule: ruleImports, Path: f + "storage/leak.go", Detail: "internal/stores/filething"},
+		Violation{Rule: ruleImports, Path: f + "tests/peer_test.go", Detail: "internal/features/other/storage"},
+	)
+}
+
+func TestWiringRules(t *testing.T) {
+	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
+		"internal/service/billing/billing.go": "package billing\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
+		"internal/stores/stores.go":           "package stores\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
+		"internal/app/other_extra.go":         "package app\n\nimport _ \"" + fixtureModule + "/internal/features/thing/transport\"\n",
+		"internal/core/storage/files.go":      "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing/service\"\n",
+		"internal/core/storage/names.go":      "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing\"\n",
+		"internal/core/helpers/x.go":          "package helpers\n",
+	})
+	got := checkModule(t, files)
+	expect(t, got,
+		Violation{Rule: ruleLegacyFreeze, Path: "internal/service/billing/billing.go"},
+		Violation{Rule: ruleWiring, Path: "internal/service/billing/billing.go", Detail: "internal/features/thing/storage"},
+		Violation{Rule: ruleAppWiring, Path: "internal/app/other_extra.go", Detail: "internal/features/thing/transport"},
+		Violation{Rule: ruleImports, Path: "internal/core/storage/files.go", Detail: "internal/features/thing/service"},
+		Violation{Rule: ruleImports, Path: "internal/core/storage/names.go", Detail: "internal/features/thing"},
+		Violation{Rule: ruleCoreLayout, Path: "internal/core/helpers", Detail: "helpers"},
+	)
+	for _, v := range got {
+		if v.Rule == ruleWiring && v.Path == "internal/stores/stores.go" {
+			t.Errorf("legacy wiring package internal/stores should be allowed to import feature storage")
+		}
+	}
+}
+
+func TestFeatureStructureRules(t *testing.T) {
+	const f = "internal/features/thing/"
+	files := goodFeature("thing")
+	delete(files, f+"README.md")
+	delete(files, f+"tests/service_test.go")
+	files[f+"service/service_test.go"] = "package service\n"
+	files[f+"tests/fixture.go"] = "package tests\n"
+	files[f+"sub/feature.go"] = "package sub\n"
+	files[f+"loose.go"] = "package thing\n"
+	files[f+"service/Bad_Name.go"] = "package service\n"
+	files[f+"service/utils.go"] = "package service\n"
+	files[f+"service/ports.go"] = "package service\n"
+	files[f+"storage/wrong.go"] = "package store\n"
+
+	expect(t, checkModule(t, files),
+		Violation{Rule: ruleFeatureReadme, Path: f + "README.md", Detail: "missing"},
+		Violation{Rule: ruleFeatureTests, Path: "internal/features/thing"},
+		Violation{Rule: ruleTestPlacement, Path: f + "service/service_test.go"},
+		Violation{Rule: ruleTestPlacement, Path: f + "tests/fixture.go", Detail: "non-test file"},
+		Violation{Rule: ruleFeatureLayout, Path: f + "sub"},
+		Violation{Rule: ruleFeatureLayout, Path: f + "loose.go", Detail: "loose.go"},
+		Violation{Rule: ruleFileName, Path: f + "service/Bad_Name.go"},
+		Violation{Rule: ruleBannedName, Path: f + "service/utils.go", Detail: "utils.go"},
+		Violation{Rule: ruleBannedName, Path: f + "service/ports.go", Detail: "ports.go"},
+		Violation{Rule: rulePackageName, Path: f + "storage/wrong.go", Detail: "store"},
+	)
+}
+
+func TestCodeRules(t *testing.T) {
+	const f = "internal/features/thing/"
+	files := merge(goodFeature("thing"), map[string]string{
+		f + "service/state.go": `package service
+
+import (
+	"errors"
+	"log"
+	"os"
+	"regexp"
+)
+
+const Max = 1
+
+var ErrLate = errors.New("late")
+
+var cache = map[string]string{}
+
+var pattern = regexp.MustCompile("x")
+
+// Config is the feature's settings.
+type Config struct{}
+
+// CreatedEvent is published when a thing is created.
+type CreatedEvent struct{}
+
+func init() {}
+
+func load() {
+	_ = os.Getenv("HOME")
+	_, _ = os.ReadFile("x")
+	log.Fatal("stop")
+	_ = pattern
+}
+`,
+		f + "transport/handler.go": "package transport\n\nimport \"net/http\"\n\nconst other = \"/y\"\n\n// Finder finds things.\ntype Finder interface{ Find() }\n\n" +
+			"func extra(mux *http.ServeMux, h http.HandlerFunc) { mux.HandleFunc(other, h) }\n",
+		f + "storage/store.go": "package storage\n\nimport \"os\"\n\ntype Store struct{}\n\nfunc (s *Store) Save(path string) error { return os.WriteFile(path, nil, 0o600) }\n",
+		f + "constants.go": "package thing\n\nimport \"errors\"\n\nconst Limit = 3\n\nvar ErrInConstants = errors.New(\"x\")\n\n" +
+			"type Kind string\n\nfunc Extra() {}\n",
+		f + "errors.go": "package thing\n\nimport \"errors\"\n\nvar ErrMissing = errors.New(\"missing\")\n\nconst Code = 1\n\n" +
+			"type Wrapped struct{}\n",
+	})
+	got := checkModule(t, files)
+	expect(t, got,
+		Violation{Rule: ruleConstPlacement, Path: f + "service/state.go", Detail: "Max"},
+		Violation{Rule: ruleErrorPlacement, Path: f + "service/state.go", Detail: "ErrLate"},
+		Violation{Rule: ruleConstPlacement, Path: f + "transport/handler.go", Detail: "other"},
+		Violation{Rule: ruleErrorPlacement, Path: f + "constants.go", Detail: "ErrInConstants"},
+		Violation{Rule: ruleConstPlacement, Path: f + "constants.go", Detail: "Kind"},
+		Violation{Rule: ruleConstPlacement, Path: f + "constants.go", Detail: "Extra"},
+		Violation{Rule: ruleConstPlacement, Path: f + "errors.go", Detail: "Code"},
+		Violation{Rule: ruleErrorPlacement, Path: f + "errors.go", Detail: "Wrapped"},
+		Violation{Rule: rulePackageState, Path: f + "service/state.go", Detail: "cache"},
+		Violation{Rule: ruleInitFunc, Path: f + "service/state.go", Detail: "init"},
+		Violation{Rule: ruleEnvAccess, Path: f + "service/state.go", Detail: "os.Getenv"},
+		Violation{Rule: ruleServiceIO, Path: f + "service/state.go", Detail: "os.ReadFile"},
+		Violation{Rule: ruleProcessExit, Path: f + "service/state.go", Detail: "log.Fatal"},
+	)
+	// Config, events, interfaces, and route registration live next to the
+	// code that uses them, in any file.
+	allowedAnywhere := set("pattern", "Config", "CreatedEvent", "Finder", "HandleFunc")
+	for _, v := range got {
+		switch {
+		case allowedAnywhere[v.Detail]:
+			t.Errorf("%s should be allowed in any file: %+v", v.Detail, v)
+		case v.Rule == ruleServiceIO && strings.Contains(v.Path, "/storage/"):
+			t.Errorf("storage/ may access the disk: %+v", v)
+		case v.Rule == ruleConstPlacement && v.Detail == "ErrInConstants", v.Rule == ruleErrorPlacement && v.Detail == "Code":
+			t.Errorf("a misplaced declaration is reported once, under its own rule: %+v", v)
+		}
+	}
+}
+
+func TestTypeFileRules(t *testing.T) {
+	const f = "internal/features/thing/"
+	files := merge(goodFeature("thing"), map[string]string{
+		// Service is declared in service/service.go; its methods must be there too.
+		f + "service/extra.go": "package service\n\nfunc (s *Service) Extra() {}\n",
+		// A topic file may hold several types with methods.
+		f + "service/settings.go": "package service\n\ntype Settings struct{}\n\ntype Theme string\n\ntype Mode string\n\n" +
+			"func (t Theme) clean() Theme { return t }\n\nfunc (m Mode) clean() Mode { return m }\n",
+		f + "storage/cache.go": "package storage\n\ntype Memory struct{}\n\ntype Set[T any] struct{}\n\n" +
+			"func (m *Memory) Get() {}\n\nfunc (s *Set[T]) Add(T) {}\n",
+		// A method declared away from its generic type.
+		f + "storage/set_add.go": "package storage\n\nfunc (s *Set[T]) Remove(T) {}\n",
+		// Test fakes may share a file.
+		f + "tests/fakes_test.go": "package tests\n\ntype repo struct{}\n\nfunc (repo) Get() {}\n\ntype clock struct{}\n\nfunc (clock) Now() {}\n",
+	})
+	got := checkModule(t, files)
+	expect(t, got,
+		Violation{Rule: ruleTypeFile, Path: f + "service/extra.go", Detail: "Service.Extra"},
+		Violation{Rule: ruleTypeFile, Path: f + "storage/set_add.go", Detail: "Set.Remove"},
+	)
+	for _, v := range got {
+		if v.Rule == ruleTypeFile && v.Detail != "Service.Extra" && v.Detail != "Set.Remove" {
+			t.Errorf("unexpected type-file violation: %+v", v)
+		}
+	}
+}
+
+func TestTypesFirstRules(t *testing.T) {
+	const f = "internal/features/thing/"
+	files := merge(goodFeature("thing"), map[string]string{
+		// Types at the top, then a constructor and methods.
+		f + "service/settings.go": "package service\n\ntype Settings struct{}\n\ntype (\n\tTheme string\n\tMode string\n)\n\n" +
+			"func DefaultSettings() Settings { return Settings{} }\n\nfunc (t Theme) valid() bool { return t != \"\" }\n",
+		// A type declared after a function.
+		f + "service/chat.go": "package service\n\ntype Chat struct{}\n\nfunc defaultChat() Chat { return Chat{} }\n\n" +
+			"type ChatMode string\n\nfunc (m ChatMode) valid() bool { return m != \"\" }\n",
+		// Test files are exempt.
+		f + "tests/fakes_test.go": "package tests\n\nfunc helper() {}\n\ntype repo struct{}\n",
+	})
+	got := checkModule(t, files)
+	expect(t, got, Violation{Rule: ruleTypesFirst, Path: f + "service/chat.go", Detail: "ChatMode"})
+	for _, v := range got {
+		if v.Rule == ruleTypesFirst && v.Detail != "ChatMode" {
+			t.Errorf("unexpected types-first violation: %+v", v)
+		}
+	}
+}
+
+func TestDocCommentRules(t *testing.T) {
+	const f = "internal/features/thing/"
+	files := merge(goodFeature("thing"), map[string]string{
+		f + "service/item.go": `package service
+
+// Item is one thing.
+type Item struct{}
+
+type Bare struct{}
+
+// Kinds of item.
+type (
+	// Small is a small item.
+	Small int
+	Large int
+)
+
+//go:generate echo
+type OnlyDirective int
+
+// NewItem returns an Item.
+func NewItem() Item { return Item{} }
+
+func helper() {}
+
+//
+func (i Item) empty() {}
+
+// size reports the item's size.
+func (i Item) size() int { return 0 }
+
+func (b *Bare) reset() {}
+`,
+		// Test files are exempt.
+		f + "tests/fakes_test.go": "package tests\n\ntype repo struct{}\n\nfunc (repo) Get() {}\n",
+	})
+	got := checkModule(t, files)
+	want := []string{"Bare", "Large", "OnlyDirective", "helper", "Item.empty", "Bare.reset"}
+	for _, detail := range want {
+		expect(t, got, Violation{Rule: ruleDocComment, Path: f + "service/item.go", Detail: detail})
+	}
+	for _, v := range got {
+		if v.Rule == ruleDocComment && !slices.Contains(want, v.Detail) {
+			t.Errorf("unexpected doc-comment violation: %+v", v)
+		}
+	}
+}
+
+func TestServiceEntryRules(t *testing.T) {
+	missingFile := goodFeature("thing")
+	delete(missingFile, "internal/features/thing/service/service.go")
+	missingFile["internal/features/thing/service/thing.go"] = "package service\n\ntype Service struct{}\n"
+
+	noNew := merge(goodFeature("thing"), map[string]string{
+		"internal/features/thing/service/service.go": "package service\n\ntype Service struct{}\n\nfunc New() int { return 0 }\n",
+	})
+	noType := merge(goodFeature("thing"), map[string]string{
+		"internal/features/thing/service/service.go": "package service\n\ntype Engine struct{}\n\nfunc New() *Engine { return &Engine{} }\n",
+	})
+
+	const path = "internal/features/thing/service/service.go"
+	for name, tc := range map[string]struct {
+		files  map[string]string
+		detail []string
+	}{
+		"missing file": {missingFile, []string{"missing file"}},
+		"no New":       {noNew, []string{"func New"}},
+		"no Service":   {noType, []string{"type Service", "func New"}},
+		"good":         {goodFeature("thing"), nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := checkModule(t, tc.files)
+			var details []string
+			for _, v := range got {
+				if v.Rule == ruleServiceEntry {
+					if v.Path != path {
+						t.Errorf("violation on %s, want %s", v.Path, path)
+					}
+					details = append(details, v.Detail)
+				}
+			}
+			slices.Sort(details)
+			want := slices.Clone(tc.detail)
+			slices.Sort(want)
+			if !slices.Equal(details, want) {
+				t.Errorf("service-entry details = %q, want %q", details, want)
+			}
+		})
+	}
+}
+
+func TestBaselineOnlyShrinks(t *testing.T) {
+	files := merge(goodFeature("thing"), map[string]string{
+		"internal/service/a/a.go": "package a\n",
+		"internal/service/b/b.go": "package b\n",
+	})
+	root := writeModule(t, files)
+	var out bytes.Buffer
+
+	current, err := check(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveBaseline(filepath.Join(root, baselineFile), current); err != nil {
+		t.Fatal(err)
+	}
+	if code := run([]string{"--root", root}, &out, &out); code != 0 {
+		t.Fatalf("check with a matching baseline failed: %s", out.String())
+	}
+
+	// A new legacy file is a new violation the baseline does not cover.
+	newFile := filepath.Join(root, "internal/service/c/c.go")
+	if err := os.MkdirAll(filepath.Dir(newFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(newFile, []byte("package c\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := run([]string{"--root", root}, &out, &out); code != 1 || !strings.Contains(out.String(), "internal/service/c/c.go") {
+		t.Fatalf("new legacy file should fail the check, got:\n%s", out.String())
+	}
+	out.Reset()
+	if code := run([]string{"--root", root, "--prune"}, &out, &out); code != 1 {
+		t.Fatalf("--prune must not accept new violations, got:\n%s", out.String())
+	}
+	if err := os.Remove(newFile); err != nil {
+		t.Fatal(err)
+	}
+
+	// Moving a legacy file out leaves a stale entry until --prune removes it.
+	if err := os.Remove(filepath.Join(root, "internal/service/a/a.go")); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := run([]string{"--root", root}, &out, &out); code != 1 || !strings.Contains(out.String(), "--prune") {
+		t.Fatalf("a fixed entry should ask for --prune, got:\n%s", out.String())
+	}
+	out.Reset()
+	if code := run([]string{"--root", root, "--prune"}, &out, &out); code != 0 {
+		t.Fatalf("--prune failed: %s", out.String())
+	}
+	entries, _, err := loadBaseline(filepath.Join(root, baselineFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Path != "internal/service/b/b.go" {
+		t.Fatalf("baseline after prune = %+v, want only internal/service/b/b.go", entries)
+	}
+}
+
+func TestServiceLayerRules(t *testing.T) {
+	const f = "internal/features/thing/"
+	thing := fixtureModule + "/internal/features/thing"
+	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
+		"internal/features/bare/README.md":          goodReadme,
+		"internal/features/bare/tests/bare_test.go": "package tests\n",
+		f + "transport/renamed.go":                  "package transport\n\nimport svc \"" + thing + "/service\"\n\nvar _ = svc.New\n",
+		f + "transport/root.go":                     "package transport\n\nimport th \"" + thing + "\"\n\nvar _ = th.Limit\n",
+		"internal/features/other/service/peer.go": "package service\n\nimport (\n\t\"" + thing + "\"\n\t\"" + thing +
+			"/service\"\n)\n\nvar _ = thing.ErrMissing\n\nvar _ = service.New\n",
+		"internal/service/legacy/legacy.go": "package legacy\n\nimport serviceThing \"" + thing + "/service\"\n\nvar _ = serviceThing.New\n",
+	})
+	got := checkModule(t, files)
+	expect(t, got,
+		Violation{Rule: ruleFeatureLayout, Path: "internal/features/bare", Detail: "missing service/"},
+		Violation{Rule: ruleImportName, Path: f + "transport/renamed.go", Detail: "internal/features/thing/service"},
+		Violation{Rule: ruleImportName, Path: f + "transport/root.go", Detail: "internal/features/thing"},
+		Violation{Rule: ruleImportName, Path: "internal/features/other/service/peer.go", Detail: "internal/features/thing/service"},
+	)
+	for _, v := range got {
+		switch {
+		case v.Rule == ruleImportName && strings.HasPrefix(v.Path, "internal/service/"):
+			t.Errorf("legacy folders keep their own import names: %+v", v)
+		case v.Rule == ruleImportName && v.Detail == "internal/features/thing" && strings.HasSuffix(v.Path, "peer.go"):
+			t.Errorf("a feature's root imported under its own name is fine: %+v", v)
+		case v.Rule == ruleImports && strings.HasSuffix(v.Path, "peer.go"):
+			t.Errorf("a service may use another feature's constants, errors, and service: %+v", v)
+		}
+	}
+}
