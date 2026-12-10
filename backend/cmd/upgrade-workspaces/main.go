@@ -15,8 +15,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/app"
 	"github.com/futrx-com/remote.futrx.com/internal/config"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	containerapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 	serviceapps "github.com/futrx-com/remote.futrx.com/internal/service/applications"
@@ -41,7 +43,7 @@ func main() {
 		log.Fatalf("init stores: %v", err)
 	}
 	lxcClient := lxc.New()
-	harnessModules, err := config.NewHarnessModules()
+	harnessModules, err := app.NewHarnessModules(coreconfig.LoadHost())
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}

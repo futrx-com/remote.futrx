@@ -59,12 +59,13 @@ if [ -n "$previous" ] && [ "${previous%.*}" = "$current_train" ]; then
         infra/launcher \
 		infra/versions.env \
 		backend/internal/features/harness/service/provisioning \
-		':(glob)backend/internal/integration/harnesses/*/assets/**' \
-		':(glob)backend/internal/integration/harnesses/*/factory*.go' \
-		':(glob)backend/internal/integration/harnesses/*/profile*.go' \
-		':(glob)backend/internal/integration/harnesses/*/install*.go' \
-		':(glob)backend/internal/integration/harnesses/*/provisioning*.go' \
-        backend/internal/config/harnesses.go \
+		':(glob)backend/internal/features/harness/integration/*/assets/**' \
+		':(glob)backend/internal/features/harness/integration/*/factory*.go' \
+		':(glob)backend/internal/features/harness/integration/*/profile*.go' \
+		':(glob)backend/internal/features/harness/integration/*/install*.go' \
+		':(glob)backend/internal/features/harness/integration/*/provisioning*.go' \
+		':(glob)backend/internal/features/harness/integration/*/constants.go' \
+        backend/internal/app/harness.go \
         backend/internal/features/harness/service/module \
         backend/cmd/install-host-agents \
         backend/internal/integration/hostcli \

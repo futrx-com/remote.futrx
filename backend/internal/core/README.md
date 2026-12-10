@@ -9,8 +9,8 @@ standard library, third-party modules, and other core packages.
 | [access](access/) | `Caller`: who is calling, as services see it; and the permission mechanism moved from `internal/rbac`: `Actor`, the permission `Registry`, the `Evaluator`, and the `Service` that manages roles, assignments, and bindings, with the vocabulary and persisted records in [policy](access/policy/) and the pure decision in [evaluator](access/evaluator/). See [Permissions](../../../docs/dev/permissions.md) |
 | [events](events/) | The in-process event streams services publish to and subscribe through: the generic `Dispatcher` and `Bus`, the application and self-update events, and the `ApplicationBus` of public application events. See [Lifecycle publishers and subscribers](../../../docs/dev/lifecycle-events.md) |
 | [transport](transport/) | `RequireCaller` (the caller the auth middleware recorded, or 401), `DecodeJSON`, `SendJSON`, and `SendErr` |
+| [config](config/) | `Host` and `LoadHost`: the server's environment and the folders the agent CLIs keep their state in, read once at startup. Only `core/config` reads the environment; the rest of `internal/config` moves here as features need it |
 | [storage](storage/) | `ReplaceFile` and `ReplaceFileWith`: write a temporary file, flush it to disk, then rename it over the old one; `SyncDir`, which flushes a folder so a rename survives a crash; the private `DirMode` and `FileMode` |
 
-`config` is created when a feature first needs it.
 Move something into core once two features need it, not before. The rules are
 in [Backend guardrails](../../GUARDRAILS.md#core).

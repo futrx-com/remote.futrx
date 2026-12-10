@@ -10,15 +10,11 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/futrx-com/remote.futrx.com/internal/app"
+	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/antigravity"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/claude"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codex"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codexharness"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/kimi"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
@@ -61,7 +57,7 @@ func (p *switchingProvider) Capabilities(context.Context, harness.CapabilityRequ
 func (p *switchingProvider) HistoryInput(h conversation.History, input string) (string, string, error) {
 	p.histories = append(p.histories, h)
 	if p.id == harness.ProviderCodex || p.id == harness.ProviderMiniMax {
-		return codexharness.HistoryInput(h, input)
+		return codexHistoryInput(h, input)
 	}
 	return harness.PromptWithHistory(h, input)
 }
@@ -624,11 +620,7 @@ func TestRewoundCodexStagesOversizedHistoryAfterCheckpoint(t *testing.T) {
 	for _, reject := range []bool{false, true} {
 		t.Run(fmt.Sprintf("receiver_rejects_staged_history=%t", reject), func(t *testing.T) {
 			f := newHandoffFixture(t)
-			factory, err := codex.NewFactory()
-			if err != nil {
-				t.Fatal(err)
-			}
-			f.service.harnessPolicy = testHarnessPolicy{"codex": factory.Descriptor()}
+			f.service.harnessPolicy = testHarnessPolicy{"codex": harnessDescriptor(t, harness.ProviderCodex)}
 			f.codex.nativeCheckpoints = true
 			if err := f.run(t, f.codex.id, "owner", "already checkpointed"); err != nil {
 				t.Fatal(err)
@@ -681,14 +673,7 @@ func TestRewoundCodexStagesOversizedHistoryAfterCheckpoint(t *testing.T) {
 }
 
 func TestRewoundHistoryFitsEachReceiver(t *testing.T) {
-	for _, newFactory := range []func() (harnessmodule.Factory, error){
-		codex.NewFactory, claude.NewFactory, minimax.NewFactory, kimi.NewFactory, antigravity.NewFactory,
-	} {
-		factory, err := newFactory()
-		if err != nil {
-			t.Fatal(err)
-		}
-		descriptor := factory.Descriptor()
+	for _, descriptor := range harnessDescriptors(t) {
 		t.Run(string(descriptor.ID), func(t *testing.T) {
 			ctx := context.Background()
 			f := newHandoffFixture(t)
@@ -892,10 +877,6 @@ func TestAllReceiversRetryConfirmedOverflowWithoutATokenizer(t *testing.T) {
 
 func TestReturningReceiverResumesLargestCompactedForkOnce(t *testing.T) {
 	f := newHandoffFixture(t)
-	factory, err := codex.NewFactory()
-	if err != nil {
-		t.Fatal(err)
-	}
 	f.codex.nativeCheckpoints = true
 	if err := f.run(t, f.codex.id, "", "original receiver message"); err != nil {
 		t.Fatal(err)
@@ -903,7 +884,7 @@ func TestReturningReceiverResumesLargestCompactedForkOnce(t *testing.T) {
 	if err := f.run(t, f.claude.id, "", "switch to giver"); err != nil {
 		t.Fatal(err)
 	}
-	f.service.harnessPolicy = testHarnessPolicy{"codex": factory.Descriptor()}
+	f.service.harnessPolicy = testHarnessPolicy{"codex": harnessDescriptor(t, harness.ProviderCodex)}
 	f.claude.rejectDirect, f.claude.summaryErr = true, harness.ErrCompactionQuota
 	var rows []map[string]string
 	for i := 0; i < 15; i++ {
@@ -1080,10 +1061,6 @@ func TestReturnAfterRewindUsesOnlyVerifiedPrefixAndTail(t *testing.T) {
 	for _, missing := range []bool{false, true} {
 		t.Run(fmt.Sprintf("missingExport=%t", missing), func(t *testing.T) {
 			f := newHandoffFixture(t)
-			factory, err := codex.NewFactory()
-			if err != nil {
-				t.Fatal(err)
-			}
 			f.codex.nativeCheckpoints, f.claude.nativeCheckpoints = true, true
 			if err := f.run(t, f.codex.id, "receiver", "already in receiver"); err != nil {
 				t.Fatal(err)
@@ -1095,7 +1072,7 @@ func TestReturnAfterRewindUsesOnlyVerifiedPrefixAndTail(t *testing.T) {
 			if missing {
 				f.claude.summaryErr = harness.ErrSessionNotFound
 			}
-			f.service.harnessPolicy = testHarnessPolicy{"codex": factory.Descriptor()}
+			f.service.harnessPolicy = testHarnessPolicy{"codex": harnessDescriptor(t, harness.ProviderCodex)}
 			if err := f.run(t, f.codex.id, "receiver", "resume branch"); err != nil {
 				t.Fatal(err)
 			}
@@ -1141,4 +1118,39 @@ func TestInterruptedHandoffBetweenAccountsOfOneHarness(t *testing.T) {
 	if got.AccountID != "account-b" || got.ResumeID != "codex-native-1" || src.AccountID != "account-a" || src.NativeCheckpoint != "codex-turn-2" || strings.Count(got.Prompt, "accepted account-a change") != 1 || strings.Contains(got.Prompt, "old receiver turn") {
 		t.Fatal("incorrect account or retained range")
 	}
+}
+
+// codexHistoryInput formats history as the Codex and MiniMax receivers do:
+// the shared format, refused when it exceeds the 1 MiB of text the pinned
+// Codex app-server accepts in one turn.
+func codexHistoryInput(h conversation.History, input string) (string, string, error) {
+	const maxTurnInputChars = 1 << 20
+	prompt, method, err := harness.PromptWithHistory(h, input)
+	if err == nil && len(prompt) > maxTurnInputChars && utf8.RuneCountInString(prompt) > maxTurnInputChars {
+		return "", "", harness.ErrPromptTransportLimit
+	}
+	return prompt, method, err
+}
+
+// harnessDescriptors returns the descriptor of every harness CLI compiled into
+// Remote, in registration order, from the catalog the server builds.
+func harnessDescriptors(t *testing.T) []harnessmodule.Descriptor {
+	t.Helper()
+	catalog, err := app.NewHarnessModules(coreconfig.Host{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return catalog.Descriptors()
+}
+
+// harnessDescriptor returns one compiled-in harness CLI's descriptor.
+func harnessDescriptor(t *testing.T, id harness.ProviderID) harnessmodule.Descriptor {
+	t.Helper()
+	for _, descriptor := range harnessDescriptors(t) {
+		if descriptor.ID == id {
+			return descriptor
+		}
+	}
+	t.Fatalf("no harness %q is compiled in", id)
+	return harnessmodule.Descriptor{}
 }

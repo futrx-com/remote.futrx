@@ -557,3 +557,23 @@ func TestSplitServiceRules(t *testing.T) {
 		}
 	}
 }
+
+// An integration package may build on another integration package of its own
+// feature, such as a shared CLI runtime, but never on another feature's.
+func TestIntegrationSharesWithinItsFeature(t *testing.T) {
+	const f = "internal/features/thing/"
+	thing := fixtureModule + "/internal/features/thing"
+	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
+		f + "integration/runtime/process.go": "package runtime\n\n// Process runs a command.\ntype Process struct{}\n",
+		f + "integration/cli/cli.go": "package cli\n\nimport \"" + thing + "/integration/runtime\"\n\n" +
+			"// CLI wraps a process.\ntype CLI struct{ process runtime.Process }\n",
+		"internal/features/other/integration/peer/peer.go": "package peer\n\nimport _ \"" + thing + "/integration/runtime\"\n",
+	})
+	got := checkModule(t, files)
+	expect(t, got, Violation{Rule: ruleImports, Path: "internal/features/other/integration/peer/peer.go", Detail: "internal/features/thing/integration/runtime"})
+	for _, v := range got {
+		if v.Rule == ruleImports && v.Path == f+"integration/cli/cli.go" {
+			t.Errorf("an integration may import its own feature's integration packages: %+v", v)
+		}
+	}
+}

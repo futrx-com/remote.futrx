@@ -147,7 +147,7 @@ sequenceDiagram
     participant Runtime as module.Runtime
     participant Provider as harness.Provider
     participant Prep as execution.Preparer
-    participant Cmd as integration/harnesses/runtime
+    participant Cmd as features/harness/integration/runtime
     participant Projects as harness.ProjectResolver
     participant LXD as LXD container
     participant CLI as Agent CLI
@@ -179,11 +179,11 @@ sequenceDiagram
 The run hub ([`service/runhub/hub.go`](backend/internal/service/runhub/hub.go))
 enforces **one run per chat**, persists every event through the chat repository,
 and replays history to reconnecting subscribers by sequence number. Provider
-adapters ([`integration/harnesses/claude`](backend/internal/integration/harnesses/claude),
-[`integration/harnesses/codex`](backend/internal/integration/harnesses/codex),
-[`integration/harnesses/minimax`](backend/internal/integration/harnesses/minimax),
-[`integration/harnesses/kimi`](backend/internal/integration/harnesses/kimi), and
-[`integration/harnesses/antigravity`](backend/internal/integration/harnesses/antigravity)) normalize each
+adapters ([`features/harness/integration/claude`](backend/internal/features/harness/integration/claude),
+[`features/harness/integration/codex`](backend/internal/features/harness/integration/codex),
+[`features/harness/integration/minimax`](backend/internal/features/harness/integration/minimax),
+[`features/harness/integration/kimi`](backend/internal/features/harness/integration/kimi), and
+[`features/harness/integration/antigravity`](backend/internal/features/harness/integration/antigravity)) normalize each
 provider's available output into a shared event stream. Antigravity print mode
 provides plain streamed text rather than structured tool/usage events.
 
@@ -207,18 +207,18 @@ execution.
 
 Provider-specific commands, protocols, parsers, credentials, capability
 probes, and profiles live in the concrete
-[`integration/harnesses`](backend/internal/integration/harnesses) adapters. Neutral
+[`features/harness/integration`](backend/internal/features/harness/integration) adapters. Neutral
 provider contracts belong to the services layer in
 [`features/harness/service`](backend/internal/features/harness/service), and shared project
 start/provision/secret orchestration lives in
 [`harness/service/execution`](backend/internal/features/harness/service/execution), while
-[`integration/harnesses/runtime`](backend/internal/integration/harnesses/runtime)
+[`features/harness/integration/runtime`](backend/internal/features/harness/integration/runtime)
 assembles the common process and `lxc exec` command shapes used by those
 adapters. Each provider factory declares its small preparation policy and
 retains native CLI argument and transport ownership.
 
 The explicit composition root in
-[`config/harnesses.go`](backend/internal/config/harnesses.go) only lists provider
+[`app/harness.go`](backend/internal/app/harness.go) only lists provider
 `NewFactory` functions in deterministic order. There is no backend discovery or
 package `init` registration. `service.New` passes application-facing
 `module.BuildDependencies`—the narrow
@@ -311,7 +311,7 @@ Core provides a generic installation-scoped `Runtime.AgentTurns` capability for
 starting and reading ordinary agent turns, durable execution receipts, scoped
 application tool calls and opt-in background backend recovery. The applications
 service owns policy; the SDK and application process host provide the contract
-and RPC transport; provider integration stays in `internal/integration/harnesses`.
+and RPC transport; provider integration stays in `internal/features/harness/integration`.
 Other applications use these same capabilities without scheduler dependencies.
 
 See [Application agent runtime](docs/dev/installable-applications/25-application-agent-runtime.md)

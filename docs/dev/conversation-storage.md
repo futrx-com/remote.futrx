@@ -11,7 +11,7 @@ files, or the harness's compaction state.
 
 `internal/stores/sqlitechat` implements the chat repository and run persistence
 ports. `internal/features/harness/service` owns common runtime contracts;
-`internal/integration/harnesses/<provider>` owns native protocol translation.
+`internal/features/harness/integration/<provider>` owns native protocol translation.
 The prompt service coordinates history delivery, without putting SQL inside
 harness adapters.
 

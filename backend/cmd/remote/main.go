@@ -18,8 +18,10 @@ import (
 	"path/filepath"
 
 	remote "github.com/futrx-com/remote.futrx.com"
+	"github.com/futrx-com/remote.futrx.com/internal/app"
 	"github.com/futrx-com/remote.futrx.com/internal/config"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
@@ -77,7 +79,8 @@ func main() {
 	////////////////////////////////////////
 	// Container and workspace capabilities
 	////////////////////////////////////////
-	harnessModules, err := config.NewHarnessModules()
+	host := coreconfig.LoadHost()
+	harnessModules, err := app.NewHarnessModules(host)
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}
@@ -206,7 +209,7 @@ func main() {
 			CapabilityCacheTTL:         cfg.Harness.CapabilityCacheTTL,
 			DegradedCapabilityCacheTTL: cfg.Harness.DegradedCapabilityCacheTTL,
 			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
-			Environ:                    cfg.Harness.Environ,
+			Environ:                    host.Environ,
 		},
 		TmuxClient:           tmuxClient,
 		ValidTmuxName:        tmuxcli.ValidName,

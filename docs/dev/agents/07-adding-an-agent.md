@@ -32,11 +32,11 @@ constant—registers it.
 ## Create the provider package
 
 Use the existing packages under
-[`backend/internal/integration/harnesses`](../../../backend/internal/integration/harnesses) as examples. A
+[`backend/internal/features/harness/integration`](../../../backend/internal/features/harness/integration) as examples. A
 typical integration looks like:
 
 ```text
-backend/internal/integration/harnesses/acme/
+backend/internal/features/harness/integration/acme/
 ├── factory.go              complete module declaration and construction
 ├── provider.go             Provider implementation and dependencies
 ├── command.go              provider-native launch arguments and environment
@@ -227,7 +227,7 @@ the module supports `host`, because defaults must be usable for loose chats.
 ## Register it
 
 Add only the factory constructor to the ordered builder list in
-[`config/harnesses.go`](../../../backend/internal/config/harnesses.go):
+[`app/harness.go`](../../../backend/internal/app/harness.go):
 
 ```go
 builders := []module.FactoryBuilder{
@@ -268,7 +268,7 @@ Add focused tests for every provider-owned boundary:
 
 Extend `internal/features/harness/service/execution` tests for changes to common project
 lifecycle, ordering, error, or best-effort semantics. Extend
-`internal/integration/harnesses/runtime` tests for changes to common
+`internal/features/harness/integration/runtime` tests for changes to common
 container-command and environment precedence. Keep native arguments and
 protocol assertions in the provider package.
 
@@ -326,7 +326,7 @@ full path in QA before publishing the release. See
 
 - The provider owns its factory, runtime translation, parsers, auth adapter,
   capability discovery, and provisioning policy.
-- `config.NewHarnessModules` is the only registration edit.
+- `app.NewHarnessModules` is the only registration edit.
 - Factory and catalog validation pass without weakening an invariant.
 - Host/project scopes and all feature declarations match demonstrated behavior.
 - Generic APIs and frontend surfaces show the provider without a special-case

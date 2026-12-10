@@ -48,7 +48,7 @@ handling, wire protocols, and output parsing stay inside the concrete adapter.
 
 ## Explicit registration
 
-[`config.NewHarnessModules`](../../../backend/internal/config/harnesses.go) is the
+[`app.NewHarnessModules`](../../../backend/internal/app/harness.go) is the
 composition root for compiled-in integrations:
 
 ```go
@@ -69,7 +69,7 @@ file and prevents import order from changing application behavior.
 ```mermaid
 sequenceDiagram
     participant Main as cmd/remote
-    participant Config as config.NewHarnessModules
+    participant Config as app.NewHarnessModules
     participant Provider as provider.NewFactory
     participant Catalog as module.Catalog
     participant Factory as module.Factory
@@ -172,9 +172,9 @@ for every descriptor field's downstream effect.
 - [`backend/internal/features/harness/service/provider.go`](../../../backend/internal/features/harness/service/provider.go)
 - [`backend/internal/features/harness/service/identity.go`](../../../backend/internal/features/harness/service/identity.go)
 - [`backend/internal/features/harness/service/registry.go`](../../../backend/internal/features/harness/service/registry.go)
-- [`backend/internal/integration/harnesses/`](../../../backend/internal/integration/harnesses)
+- [`backend/internal/features/harness/integration/`](../../../backend/internal/features/harness/integration)
 - [`backend/internal/features/harness/service/module/factory.go`](../../../backend/internal/features/harness/service/module/factory.go)
 - [`backend/internal/features/harness/service/module/catalog.go`](../../../backend/internal/features/harness/service/module/catalog.go)
 - [`backend/internal/features/harness/service/execution/preparer.go`](../../../backend/internal/features/harness/service/execution/preparer.go)
-- [`backend/internal/config/harnesses.go`](../../../backend/internal/config/harnesses.go)
+- [`backend/internal/app/harness.go`](../../../backend/internal/app/harness.go)
 - [`backend/internal/service/services.go`](../../../backend/internal/service/services.go)

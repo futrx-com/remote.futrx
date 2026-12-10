@@ -8,12 +8,6 @@ import (
 
 	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/antigravity"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/claude"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/codex"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/kimi"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
@@ -152,11 +146,7 @@ func TestImportedHandoffOwnership(t *testing.T) {
 				r.summaryText = "codex native history"
 			}
 			if tc.scenario == "noFork" || tc.scenario == "noForkOriginal" {
-				fac, err := codex.NewFactory()
-				if err != nil {
-					t.Fatal(err)
-				}
-				desc := fac.Descriptor()
+				desc := harnessDescriptor(t, harness.ProviderCodex)
 				desc.Features.Sessions.Fork = false
 				f.service.harnessPolicy = testHarnessPolicy{"codex": desc}
 			}
@@ -213,12 +203,7 @@ func TestImportedHandoffOwnership(t *testing.T) {
 }
 
 func TestImportedHandoffAcrossHarnesses(t *testing.T) {
-	for _, factory := range []func() (harnessmodule.Factory, error){codex.NewFactory, claude.NewFactory, minimax.NewFactory, kimi.NewFactory, antigravity.NewFactory} {
-		fac, err := factory()
-		if err != nil {
-			t.Fatal(err)
-		}
-		desc := fac.Descriptor()
+	for _, desc := range harnessDescriptors(t) {
 		t.Run(string(desc.ID), func(t *testing.T) {
 			ctx := context.Background()
 			f := importedChat(t, desc.ID, "")

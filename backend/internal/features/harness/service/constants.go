@@ -1,5 +1,7 @@
 package service
 
+import "time"
+
 const (
 	CapabilitySourceLive     CapabilitySource = "live"
 	CapabilitySourceFallback CapabilitySource = "fallback"
@@ -105,3 +107,7 @@ const (
 	// DefaultSandboxPolicy permits writes within the active workspace.
 	DefaultSandboxPolicy = "workspaceWrite"
 )
+
+// PlanUsageAccountReadTimeout bounds one provider account's network and CLI
+// exchange within the aggregate plan-usage read.
+const PlanUsageAccountReadTimeout = 15 * time.Second

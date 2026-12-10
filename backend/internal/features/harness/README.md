@@ -10,8 +10,8 @@ prepared for a run, how provider accounts and API keys sign in and who may use
 them, the last subscription-quota reading per account, and the handoff of a
 conversation's history from one harness to another.
 
-The provider-specific code, one package per CLI, still lives in
-`internal/integration/harnesses/` and moves into `integration/` next.
+Each CLI has its own package in `integration/`. The CLIs compiled into Remote,
+and their order, are listed in `internal/app/harness.go`.
 
 ## Packages
 
@@ -32,9 +32,14 @@ there.
 | `service/quota/` | `Service` | Remembers the last subscription-quota reading per provider account |
 | `service/hostcli/` | `Installer` | Converges the CLIs installed on the host |
 | `integration/process/` | `Launcher` | Starts the CLIs' login commands on this host, on a pseudo-terminal when needed |
+| `integration/claude/`, `codex/`, `minimax/`, `kimi/`, `antigravity/` | `NewFactory`, `Provider` | One CLI each: its module definition, runs, event parsing, capabilities, sign-in, saved accounts, and plan usage |
+| `integration/codexharness/` | `Run`, `AppServerArgs`, `NewCLISpec` | The Codex app-server protocol, shared by `codex/` and `minimax/` |
+| `integration/runtime/` | `Target`, `NewCapabilityCommand` | Process and container command mechanics every CLI package uses |
+| `tests/` | | Cross-CLI tests, such as every receiver keeping native context in a handoff |
 
 Each package keeps its own constants in `constants.go` and its sentinel
-errors in `errors.go`.
+errors in `errors.go`. Integration packages may import each other; nothing
+outside the feature's wiring imports them.
 
 ## Storage
 
@@ -59,13 +64,16 @@ Still served by legacy handlers:
 
 ## Configuration
 
-`Environ`, the server's environment read once at startup by
-`internal/config`, is what login commands start from. The feature reads no
-environment variables itself.
+The feature reads no environment variables. `core/config` reads `HOME`,
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_CODE_HOME`, and the whole environment
+once at startup; `internal/app` passes them to every `NewFactory` as a
+`service.HostEnvironment`, and the login launcher starts commands from the same
+environment.
 
 ## Depends on
 
 - `core/access`: who is calling and the permission policy for accounts.
+- `core/storage`: writing CLI credential files through a temporary copy.
 - `service/project`, `service/auth`, `service/audit`, and `service/chat`
   (legacy services): projects, the signed-in user, the audit log, and
   conversation history.
@@ -78,6 +86,3 @@ environment variables itself.
   `tests/`: they exercise unexported parsers and protocol handling the feature
   does not export. `colocatedTests` in the architecture check allows this for
   this feature only.
-- The CLI packages in `internal/integration/harnesses/` are still legacy, so
-  their tests carry a small test launcher of their own; they may not import
-  `integration/process`.

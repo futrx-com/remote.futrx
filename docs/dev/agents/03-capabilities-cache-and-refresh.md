@@ -11,7 +11,7 @@ The main contracts are:
   normalized models in
   [`capability_model.go`](../../../backend/internal/features/harness/service/capability_model.go);
 - the host/container command boundary in
-  [`integration/harnesses/runtime/capability_command.go`](../../../backend/internal/integration/harnesses/runtime/capability_command.go);
+  [`features/harness/integration/runtime/capability_command.go`](../../../backend/internal/features/harness/integration/runtime/capability_command.go);
 - aggregation, authorization, deadlines, and descriptor decoration in
   [`harness/service/capability/service.go`](../../../backend/internal/features/harness/service/capability/service.go);
 - completed-result caching in
@@ -65,7 +65,7 @@ Capability discovery deliberately bypasses `harness.ProjectPreparer` and
 `runtime.BuildContainerCommand`: it does not reconcile lifecycle, provision
 CLIs or credentials, publish workspace assets, or load project secrets.
 Provider probes use
-[`runtime.NewCapabilityCommand`](../../../backend/internal/integration/harnesses/runtime/capability_command.go)
+[`runtime.NewCapabilityCommand`](../../../backend/internal/features/harness/integration/runtime/capability_command.go)
 to run directly on the host or in the already-running selected container.
 
 The cache key is `host` or
@@ -197,7 +197,7 @@ the probe sees the container's new state.
 When changing discovery or cache behavior, keep tests close to the owning
 layer:
 
-- provider probe/parser tests under `backend/internal/integration/harnesses/<provider>/`;
+- provider probe/parser tests under `backend/internal/features/harness/integration/<provider>/`;
 - aggregation, timeout, fallback, cache, authorization, and flight tests under
   `backend/internal/features/harness/service/capability/`;
 - HTTP query/error mapping in

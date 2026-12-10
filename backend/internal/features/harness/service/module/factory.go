@@ -134,7 +134,7 @@ type BuildFunc func(Dependencies, *provisioning.Profile) (Components, error)
 
 // FactoryBuilder is the compile-time constructor contract implemented by each
 // provider package and consumed by the explicit config composition root.
-type FactoryBuilder func() (Factory, error)
+type FactoryBuilder func(host service.HostEnvironment) (Factory, error)
 
 // Factory is immutable after construction. Descriptor and provisioning profile
 // data are cloned at the boundary so callers cannot mutate registered policy.

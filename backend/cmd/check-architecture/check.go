@@ -340,7 +340,7 @@ var allowedImports = map[string]map[string]bool{
 	layerService:     set("self-root", "self-service", "self-internal", classOtherRoot, classOtherService, classLegacyService, "core:access", "core:events", classShared),
 	layerStorage:     set("self-root", "self-service", "self-internal", "core:storage", classShared),
 	layerTransport:   set("self-root", "self-service", "self-internal", "core:transport", classShared),
-	layerIntegration: set("self-root", "self-service", "self-internal", "core:*", classLegacyIntegration, classShared),
+	layerIntegration: set("self-root", "self-service", "self-integration", "self-internal", "core:*", classLegacyIntegration, classShared),
 	layerInternal:    set("self-root", "self-service", "core:*", classShared),
 }
 
@@ -349,7 +349,7 @@ var importRules = map[string]string{
 	layerService:     "service/ may import its feature's constants, errors, and other service/ packages, other features' constants, errors, and service/, core/access, core/events, and shared packages",
 	layerStorage:     "storage/ may import only its own feature's constants, errors, and service/, core/storage, and shared packages",
 	layerTransport:   "transport/ may import only its own feature's constants, errors, and service/, core/transport, and shared packages",
-	layerIntegration: "integration/<system>/ may import only its own feature's constants, errors, and service/, core, and shared packages",
+	layerIntegration: "integration/<system>/ may import only its own feature's constants, errors, service/, and other integration/ packages, core, and shared packages",
 	layerInternal:    "internal/ may import only its own feature's constants, errors, and service/, core, and shared packages",
 	layerTests:       "tests/ may not import another feature's storage, transport, or integration",
 }

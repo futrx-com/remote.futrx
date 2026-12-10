@@ -53,7 +53,7 @@ provisioning without provider-specific branches.
 The services layer owns the provider-neutral contracts in
 `internal/features/harness/service`. Its subpackages own provisioning policy, module
 construction, authentication lifecycle, capability aggregation, and project
-preparation. `internal/integration/harnesses` contains concrete CLI, protocol,
+preparation. `internal/features/harness/integration` contains concrete CLI, protocol,
 parser, auth, and profile adapters plus their shared process/LXC execution
 mechanics. `internal/config` owns application composition and application-wide
 harness settings. Concrete adapters depend inward on service-owned contracts.
