@@ -1,4 +1,4 @@
-package service
+package tests
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/email"
+	"github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
@@ -34,9 +35,9 @@ func (r *directoryTestRepo) SetRole(context.Context, string, serviceuser.Role) e
 }
 func (r *directoryTestRepo) Count(context.Context) (int, error) { return 0, nil }
 
-func TestEmailDirectoryUnknownUser(t *testing.T) {
+func TestUserDirectoryUnknownUser(t *testing.T) {
 	repo := &directoryTestRepo{users: map[string]serviceuser.User{}}
-	dir := emailDirectory{users: serviceuser.New(repo)}
+	dir := service.NewUserDirectory(serviceuser.New(repo))
 
 	_, err := dir.Address(context.Background(), "nobody@example.com")
 	if !errors.Is(err, email.ErrUnknownRecipient) {
@@ -44,11 +45,11 @@ func TestEmailDirectoryUnknownUser(t *testing.T) {
 	}
 }
 
-func TestEmailDirectoryResolvesARegisteredUser(t *testing.T) {
+func TestUserDirectoryResolvesARegisteredUser(t *testing.T) {
 	repo := &directoryTestRepo{users: map[string]serviceuser.User{
 		"owner@example.com": {Email: "owner@example.com"},
 	}}
-	dir := emailDirectory{users: serviceuser.New(repo)}
+	dir := service.NewUserDirectory(serviceuser.New(repo))
 
 	addr, err := dir.Address(context.Background(), "owner@example.com")
 	if err != nil {
@@ -64,10 +65,10 @@ func TestEmailDirectoryResolvesARegisteredUser(t *testing.T) {
 // be reported as ErrUnknownRecipient, which a caller could mistake for "this
 // user does not exist" and, for Required mail such as 2FA, wrongly treat as
 // a permanent, non-retryable failure.
-func TestEmailDirectoryDoesNotMaskInfrastructureErrors(t *testing.T) {
+func TestUserDirectoryDoesNotMaskInfrastructureErrors(t *testing.T) {
 	infraErr := errors.New("user store unavailable")
 	repo := &directoryTestRepo{failErr: infraErr}
-	dir := emailDirectory{users: serviceuser.New(repo)}
+	dir := service.NewUserDirectory(serviceuser.New(repo))
 
 	_, err := dir.Address(context.Background(), "owner@example.com")
 	if !errors.Is(err, infraErr) {
@@ -78,10 +79,32 @@ func TestEmailDirectoryDoesNotMaskInfrastructureErrors(t *testing.T) {
 	}
 }
 
-func TestEmailDirectoryNilUsers(t *testing.T) {
-	dir := emailDirectory{}
+func TestUserDirectoryNilUsers(t *testing.T) {
+	dir := service.UserDirectory{}
 	_, err := dir.Address(context.Background(), "owner@example.com")
 	if !errors.Is(err, email.ErrUnknownRecipient) {
 		t.Fatalf("err = %v, want ErrUnknownRecipient when there is no user directory", err)
+	}
+}
+
+func TestUserDirectoryRejectsAMalformedKey(t *testing.T) {
+	repo := &directoryTestRepo{users: map[string]serviceuser.User{}}
+	dir := service.NewUserDirectory(serviceuser.New(repo))
+
+	_, err := dir.Address(context.Background(), "not-an-email")
+	if !errors.Is(err, email.ErrUnknownRecipient) {
+		t.Fatalf("err = %v, want ErrUnknownRecipient for a key that is not an email", err)
+	}
+}
+
+func TestUserDirectoryRejectsAUserWithoutAnAddress(t *testing.T) {
+	repo := &directoryTestRepo{users: map[string]serviceuser.User{
+		"owner@example.com": {},
+	}}
+	dir := service.NewUserDirectory(serviceuser.New(repo))
+
+	_, err := dir.Address(context.Background(), "owner@example.com")
+	if !errors.Is(err, email.ErrUnknownRecipient) {
+		t.Fatalf("err = %v, want ErrUnknownRecipient for a user with no address", err)
 	}
 }

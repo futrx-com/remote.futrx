@@ -32,10 +32,11 @@ func (f *fakeDirectory) Address(_ context.Context, userKey string) (string, erro
 }
 
 // TestMailerToUserSurfacesDirectoryInfrastructureErrors covers the
-// distinction email_directory.go draws between "this user does not exist"
-// (ErrUnknownRecipient) and "the directory could not be consulted" - a
-// Directory implementation that returns some other error must have that
-// error reach the caller unchanged, not be reported as an unknown recipient.
+// distinction UserDirectory (service/user_directory.go) draws between "this
+// user does not exist" (ErrUnknownRecipient) and "the directory could not be
+// consulted" - a Directory implementation that returns some other error must
+// have that error reach the caller unchanged, not be reported as an unknown
+// recipient.
 func TestMailerToUserSurfacesDirectoryInfrastructureErrors(t *testing.T) {
 	infraErr := errors.New("user store unavailable")
 	dir := &fakeDirectory{failWith: infraErr}
