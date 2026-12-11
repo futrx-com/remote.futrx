@@ -194,6 +194,44 @@ func (s eventStore) AppendStreamEvents(ctx context.Context, id service.ID, event
 	return s.append(ctx, id, events, false)
 }
 
+// ReadTranscriptEventWindow returns the events of the last limit turns (20 by
+// default, at most 100) that start before sequence before, or before the end
+// when before is zero.
+func (s eventStore) ReadTranscriptEventWindow(ctx context.Context, id service.ID, before int64, limit int) (service.TranscriptEventWindow, error) {
+	branch, last, err := activeBranch(ctx, s.db, id)
+	if err != nil {
+		return service.TranscriptEventWindow{}, err
+	}
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	cutoff := last
+	if before > 0 && before-1 < cutoff {
+		cutoff = before - 1
+	}
+	rows, err := s.db.QueryContext(ctx, chat.LineageSQL+`SELECT e.seq FROM lineage l JOIN events e ON e.branch_id=l.id WHERE e.seq=e.turn_start_seq AND e.seq<=l.max_seq ORDER BY e.seq DESC LIMIT ?`, branch, cutoff, limit+1)
+	if err != nil {
+		return service.TranscriptEventWindow{}, err
+	}
+	var start int64
+	for rows.Next() {
+		if err = rows.Scan(&start); err != nil {
+			rows.Close()
+			return service.TranscriptEventWindow{}, err
+		}
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return service.TranscriptEventWindow{}, err
+	}
+	events, err := readEventsRange(ctx, s.db, branch, start-1, cutoff)
+	return service.TranscriptEventWindow{Events: events, LastSeq: last}, err
+}
+
 // append writes events to the chat's active branch in one transaction under
 // the writer lock, timing each event that has no time. With touch, a user,
 // complete, or error event moves the chat's last-message time.
@@ -289,42 +327,4 @@ func (s eventStore) appendEventTx(ctx context.Context, tx *sql.Tx, branch string
 	}
 	_, err = tx.ExecContext(ctx, "UPDATE branches SET last_seq=?,last_turn_ordinal=?,last_turn_id=?,last_turn_start_seq=?,last_turn_has_user=? WHERE id=?", ev.Seq, ordinal, turnID, start, hasUser, branch)
 	return ev, err
-}
-
-// ReadTranscriptEventWindow returns the events of the last limit turns (20 by
-// default, at most 100) that start before sequence before, or before the end
-// when before is zero.
-func (s eventStore) ReadTranscriptEventWindow(ctx context.Context, id service.ID, before int64, limit int) (service.TranscriptEventWindow, error) {
-	branch, last, err := activeBranch(ctx, s.db, id)
-	if err != nil {
-		return service.TranscriptEventWindow{}, err
-	}
-	if limit <= 0 {
-		limit = 20
-	}
-	if limit > 100 {
-		limit = 100
-	}
-	cutoff := last
-	if before > 0 && before-1 < cutoff {
-		cutoff = before - 1
-	}
-	rows, err := s.db.QueryContext(ctx, chat.LineageSQL+`SELECT e.seq FROM lineage l JOIN events e ON e.branch_id=l.id WHERE e.seq=e.turn_start_seq AND e.seq<=l.max_seq ORDER BY e.seq DESC LIMIT ?`, branch, cutoff, limit+1)
-	if err != nil {
-		return service.TranscriptEventWindow{}, err
-	}
-	var start int64
-	for rows.Next() {
-		if err = rows.Scan(&start); err != nil {
-			rows.Close()
-			return service.TranscriptEventWindow{}, err
-		}
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return service.TranscriptEventWindow{}, err
-	}
-	events, err := readEventsRange(ctx, s.db, branch, start-1, cutoff)
-	return service.TranscriptEventWindow{Events: events, LastSeq: last}, err
 }

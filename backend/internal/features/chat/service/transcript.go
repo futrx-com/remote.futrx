@@ -77,30 +77,6 @@ type transcriptTurnBuffer struct {
 	events   []Event
 }
 
-// WithTranscriptEventSource supplies the ordered event stream used to build
-// transcript pages.
-func WithTranscriptEventSource(source TranscriptEventSource) Option {
-	return func(service *Service) {
-		service.transcriptEvents = source
-	}
-}
-
-// WithTranscriptEventWindowSource supplies the optimized event-window reader
-// explicitly, independently of the canonical event scanner.
-func WithTranscriptEventWindowSource(source TranscriptEventWindowSource) Option {
-	return func(service *Service) {
-		service.transcriptWindow = source
-	}
-}
-
-// WithTranscriptReader supplies the indexed page and content reader. When no
-// reader is configured, pages are assembled from the event window or scanner.
-func WithTranscriptReader(source TranscriptReader) Option {
-	return func(service *Service) {
-		service.transcriptReader = source
-	}
-}
-
 // newTranscriptPageAssembler returns an assembler for query: at most
 // MaxChatTranscriptTurnLimit turns, DefaultChatTranscriptTurnLimit when unset.
 func newTranscriptPageAssembler(query TranscriptPageQuery) *transcriptPageAssembler {

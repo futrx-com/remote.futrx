@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
@@ -41,9 +41,9 @@ func seedPostImportCheckpoint(t *testing.T, f *handoffFixture, account string, p
 	}
 }
 
-type conflictingImportAudit struct{ audit.Nop }
+type conflictingImportAudit struct{ coreaudit.Nop }
 
-func (conflictingImportAudit) VisitQuery(ctx context.Context, q audit.Query, visit func(audit.Entry) error) error {
+func (conflictingImportAudit) VisitQuery(ctx context.Context, q coreaudit.Query, visit func(coreaudit.Entry) error) error {
 	for _, owner := range []string{"owner", "receiver"} {
 		if err := (recoveryAudit{account: owner}).VisitQuery(ctx, q, visit); err != nil {
 			return err
@@ -52,9 +52,9 @@ func (conflictingImportAudit) VisitQuery(ctx context.Context, q audit.Query, vis
 	return nil
 }
 
-type unavailableImportAudit struct{ audit.Nop }
+type unavailableImportAudit struct{ coreaudit.Nop }
 
-func (unavailableImportAudit) VisitQuery(context.Context, audit.Query, func(audit.Entry) error) error {
+func (unavailableImportAudit) VisitQuery(context.Context, coreaudit.Query, func(coreaudit.Entry) error) error {
 	return errors.New("audit read failed")
 }
 
@@ -119,7 +119,7 @@ func TestImportedHandoffOwnership(t *testing.T) {
 			case "auditError":
 				f.audit = unavailableImportAudit{}
 			case "unknown":
-				f.audit = audit.Nop{}
+				f.audit = coreaudit.Nop{}
 			default:
 				f.audit = recoveryAudit{account: tc.owner}
 			}

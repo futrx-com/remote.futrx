@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
@@ -56,14 +56,14 @@ func TestCreateUsesConfiguredProviderCatalog(t *testing.T) {
 		nil,
 		service.WithProviderPolicy(forkProviderPolicy{"future-agent": true}),
 	)
-	created, err := svc.Create(permission.ContextWithSystemActor(context.Background()), service.CreateInput{Provider: "future-agent"})
+	created, err := svc.Create(coreaccess.ContextWithSystemActor(context.Background()), service.CreateInput{Provider: "future-agent"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if created.Provider != "future-agent" {
 		t.Fatalf("created provider = %q", created.Provider)
 	}
-	if _, err := svc.Create(permission.ContextWithSystemActor(context.Background()), service.CreateInput{Provider: chat.ProviderCodex}); err != chat.ErrInvalidProvider {
+	if _, err := svc.Create(coreaccess.ContextWithSystemActor(context.Background()), service.CreateInput{Provider: chat.ProviderCodex}); err != chat.ErrInvalidProvider {
 		t.Fatalf("unconfigured provider error = %v, want ErrInvalidProvider", err)
 	}
 }
@@ -77,14 +77,14 @@ func TestCreateUsesCatalogDefaultAndRejectsUnsafeExplicitProvider(t *testing.T) 
 		provider: "future-agent",
 	}
 	svc := service.New(repo, nil, nil, service.WithProviderPolicy(policy))
-	created, err := svc.Create(permission.ContextWithSystemActor(context.Background()), service.CreateInput{})
+	created, err := svc.Create(coreaccess.ContextWithSystemActor(context.Background()), service.CreateInput{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if created.Provider != "future-agent" {
 		t.Fatalf("default provider = %q, want future-agent", created.Provider)
 	}
-	if _, err := svc.Create(permission.ContextWithSystemActor(context.Background()), service.CreateInput{Provider: "bad provider"}); err != chat.ErrInvalidProvider {
+	if _, err := svc.Create(coreaccess.ContextWithSystemActor(context.Background()), service.CreateInput{Provider: "bad provider"}); err != chat.ErrInvalidProvider {
 		t.Fatalf("unsafe provider error = %v, want ErrInvalidProvider", err)
 	}
 }
@@ -95,17 +95,17 @@ func TestCreateAndUpdateEnforceProviderExecutionScope(t *testing.T) {
 		"project-agent": {harnessmodule.ScopeProject: true},
 	}
 	svc := service.New(&forkRepository{}, nil, nil, service.WithProviderPolicy(policy))
-	if _, err := svc.Create(permission.ContextWithSystemActor(context.Background()), service.CreateInput{Provider: "host-agent", ProjectID: "abcd"}); err != chat.ErrInvalidProvider {
+	if _, err := svc.Create(coreaccess.ContextWithSystemActor(context.Background()), service.CreateInput{Provider: "host-agent", ProjectID: "abcd"}); err != chat.ErrInvalidProvider {
 		t.Fatalf("project chat with host agent error = %v", err)
 	}
-	if _, err := svc.Create(permission.ContextWithSystemActor(context.Background()), service.CreateInput{Provider: "project-agent"}); err != chat.ErrInvalidProvider {
+	if _, err := svc.Create(coreaccess.ContextWithSystemActor(context.Background()), service.CreateInput{Provider: "project-agent"}); err != chat.ErrInvalidProvider {
 		t.Fatalf("host chat with project agent error = %v", err)
 	}
 
 	repo := &forkRepository{source: service.Meta{ID: "deadbeef", Provider: "project-agent", ProjectID: "abcd"}}
 	svc = service.New(repo, nil, nil, service.WithProviderPolicy(policy))
 	hostAgent := service.Provider("host-agent")
-	if _, err := svc.Update(permission.ContextWithSystemActor(context.Background()), "deadbeef", service.UpdateInput{Provider: &hostAgent}); err != chat.ErrInvalidProvider {
+	if _, err := svc.Update(coreaccess.ContextWithSystemActor(context.Background()), "deadbeef", service.UpdateInput{Provider: &hostAgent}); err != chat.ErrInvalidProvider {
 		t.Fatalf("project update to host agent error = %v", err)
 	}
 }
@@ -149,7 +149,7 @@ func TestForkClearsSessionForProviderWithoutNativeFork(t *testing.T) {
 	}}
 	svc := service.New(repo, nil, nil, service.WithSessionPolicy(forkSessionPolicy{}))
 
-	forked, err := svc.Fork(permission.ContextWithSystemActor(context.Background()), "deadbeef")
+	forked, err := svc.Fork(coreaccess.ContextWithSystemActor(context.Background()), "deadbeef")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestForkRetainsSessionOnlyForNativeForkProvider(t *testing.T) {
 	}}
 	svc := service.New(repo, nil, nil, service.WithSessionPolicy(forkSessionPolicy{string(chat.ProviderCodex): true}))
 
-	forked, err := svc.Fork(permission.ContextWithSystemActor(context.Background()), "deadbeef")
+	forked, err := svc.Fork(coreaccess.ContextWithSystemActor(context.Background()), "deadbeef")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestUpdateAccountStartsAFreshProviderSession(t *testing.T) {
 	svc := service.New(repo, nil, nil)
 	work := "work"
 
-	updated, err := svc.Update(permission.ContextWithSystemActor(context.Background()), "deadbeef", service.UpdateInput{AccountID: &work})
+	updated, err := svc.Update(coreaccess.ContextWithSystemActor(context.Background()), "deadbeef", service.UpdateInput{AccountID: &work})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestForkAppendsEveryHistoryEventThroughTheCopiedEventPort(t *testing.T) {
 	}}
 	svc := service.New(repo, nil, nil, service.WithCopiedEventAppender(repo))
 
-	if _, err := svc.Fork(permission.ContextWithSystemActor(context.Background()), "deadbeef"); err != nil {
+	if _, err := svc.Fork(coreaccess.ContextWithSystemActor(context.Background()), "deadbeef"); err != nil {
 		t.Fatal(err)
 	}
 	if len(repo.copied) != len(repo.events) {

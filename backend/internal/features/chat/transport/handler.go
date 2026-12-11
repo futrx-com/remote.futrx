@@ -172,6 +172,108 @@ func (h *Handler) HandleResource(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// intQuery returns the query parameter key as an int, or fallback.
+func intQuery(r *http.Request, key string, fallback int) int {
+	value := strings.TrimSpace(r.URL.Query().Get(key))
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil {
+		return fallback
+	}
+	return parsed
+}
+
+// int64Query returns the query parameter key as an int64, or fallback.
+func int64Query(r *http.Request, key string, fallback int64) int64 {
+	value := strings.TrimSpace(r.URL.Query().Get(key))
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		return fallback
+	}
+	return parsed
+}
+
+// sendChatError answers a chat service error with its status.
+func sendChatError(w http.ResponseWriter, err error) {
+	switch {
+	case service.IsPermissionDenied(err):
+		coretransport.SendErr(w, http.StatusForbidden, "permission denied")
+	case errors.Is(err, chat.ErrInvalidID),
+		errors.Is(err, chat.ErrInvalidSearch),
+		errors.Is(err, chat.ErrInvalidProvider),
+		errors.Is(err, chat.ErrInvalidRewindTimestamp):
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, chat.ErrNotFound):
+		coretransport.SendErr(w, http.StatusNotFound, "chat not found")
+	case errors.Is(err, chat.ErrTranscriptContentNotFound):
+		coretransport.SendErr(w, http.StatusNotFound, "transcript content not found")
+	case errors.Is(err, chat.ErrChatRunning):
+		coretransport.SendErr(w, http.StatusConflict, err.Error())
+	case errors.Is(err, chat.ErrProjectMembershipRequired),
+		errors.Is(err, chat.ErrProjectAccessDenied):
+		coretransport.SendErr(w, http.StatusForbidden, err.Error())
+	default:
+		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())
+	}
+}
+
+// HandleSearchAll searches the transcripts of visible chats. POST callers can
+// additionally limit the chat set by date and facets.
+func (h *Handler) HandleSearchAll(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	email, isAdmin, ok := h.caller(w, r)
+	if !ok {
+		return
+	}
+	var query workspaceMessageSearchQuery
+	if r.Method == http.MethodPost {
+		if !decodeChatSearch(w, r, &query) {
+			return
+		}
+		if err := query.Validate(); err != nil {
+			coretransport.SendErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	} else {
+		query.Query = r.URL.Query().Get("q")
+		query.Before = r.URL.Query().Get("before")
+		query.Limit = intQuery(r, "limit", 50)
+	}
+	cursor, err := service.ParseChatSearchCursor(query.Before)
+	if err != nil {
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	metas, err := h.access.List(r.Context(), email, isAdmin)
+	if err != nil {
+		sendChatError(w, err)
+		return
+	}
+	var projects []service.Project
+	if len(query.Facets["project"]) > 0 {
+		projects, err = h.listSearchProjects(r.Context(), email, isAdmin)
+		if err != nil {
+			h.config.SendProjectError(w, err)
+			return
+		}
+	}
+	ids := service.WorkspaceMessageChatIDs(metas, projects, query.WorkspaceSearchSelection)
+	hits, err := h.chats.SearchChats(r.Context(), ids, query.Query, query.Limit, cursor)
+	if err != nil {
+		sendChatError(w, err)
+		return
+	}
+	coretransport.SendJSON(w, http.StatusOK, hits)
+}
+
 // handleSearch serves GET search?q=: the chat's messages that match.
 func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request, id service.ID) {
 	if r.Method != http.MethodGet {
@@ -335,56 +437,6 @@ func (h *Handler) caller(w http.ResponseWriter, r *http.Request) (string, bool, 
 	return caller.Email, caller.IsAdmin, ok
 }
 
-// intQuery returns the query parameter key as an int, or fallback.
-func intQuery(r *http.Request, key string, fallback int) int {
-	value := strings.TrimSpace(r.URL.Query().Get(key))
-	if value == "" {
-		return fallback
-	}
-	parsed, err := strconv.Atoi(value)
-	if err != nil {
-		return fallback
-	}
-	return parsed
-}
-
-// int64Query returns the query parameter key as an int64, or fallback.
-func int64Query(r *http.Request, key string, fallback int64) int64 {
-	value := strings.TrimSpace(r.URL.Query().Get(key))
-	if value == "" {
-		return fallback
-	}
-	parsed, err := strconv.ParseInt(value, 10, 64)
-	if err != nil {
-		return fallback
-	}
-	return parsed
-}
-
-// sendChatError answers a chat service error with its status.
-func sendChatError(w http.ResponseWriter, err error) {
-	switch {
-	case service.IsPermissionDenied(err):
-		coretransport.SendErr(w, http.StatusForbidden, "permission denied")
-	case errors.Is(err, chat.ErrInvalidID),
-		errors.Is(err, chat.ErrInvalidSearch),
-		errors.Is(err, chat.ErrInvalidProvider),
-		errors.Is(err, chat.ErrInvalidRewindTimestamp):
-		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, chat.ErrNotFound):
-		coretransport.SendErr(w, http.StatusNotFound, "chat not found")
-	case errors.Is(err, chat.ErrTranscriptContentNotFound):
-		coretransport.SendErr(w, http.StatusNotFound, "transcript content not found")
-	case errors.Is(err, chat.ErrChatRunning):
-		coretransport.SendErr(w, http.StatusConflict, err.Error())
-	case errors.Is(err, chat.ErrProjectMembershipRequired),
-		errors.Is(err, chat.ErrProjectAccessDenied):
-		coretransport.SendErr(w, http.StatusForbidden, err.Error())
-	default:
-		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())
-	}
-}
-
 // handleSearchMetadata serves POST search-metadata: the visible chats whose
 // titles, projects, paths, skills, or models match, with facet counts.
 func (h *Handler) handleSearchMetadata(w http.ResponseWriter, r *http.Request) {
@@ -416,58 +468,6 @@ func (h *Handler) handleSearchMetadata(w http.ResponseWriter, r *http.Request) {
 	}
 	result := service.SearchWorkspace(metas, projects, query, time.Now())
 	coretransport.SendJSON(w, http.StatusOK, result)
-}
-
-// HandleSearchAll searches the transcripts of visible chats. POST callers can
-// additionally limit the chat set by date and facets.
-func (h *Handler) HandleSearchAll(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodPost {
-		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	email, isAdmin, ok := h.caller(w, r)
-	if !ok {
-		return
-	}
-	var query workspaceMessageSearchQuery
-	if r.Method == http.MethodPost {
-		if !decodeChatSearch(w, r, &query) {
-			return
-		}
-		if err := query.Validate(); err != nil {
-			coretransport.SendErr(w, http.StatusBadRequest, err.Error())
-			return
-		}
-	} else {
-		query.Query = r.URL.Query().Get("q")
-		query.Before = r.URL.Query().Get("before")
-		query.Limit = intQuery(r, "limit", 50)
-	}
-	cursor, err := service.ParseChatSearchCursor(query.Before)
-	if err != nil {
-		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	metas, err := h.access.List(r.Context(), email, isAdmin)
-	if err != nil {
-		sendChatError(w, err)
-		return
-	}
-	var projects []service.Project
-	if len(query.Facets["project"]) > 0 {
-		projects, err = h.listSearchProjects(r.Context(), email, isAdmin)
-		if err != nil {
-			h.config.SendProjectError(w, err)
-			return
-		}
-	}
-	ids := service.WorkspaceMessageChatIDs(metas, projects, query.WorkspaceSearchSelection)
-	hits, err := h.chats.SearchChats(r.Context(), ids, query.Query, query.Limit, cursor)
-	if err != nil {
-		sendChatError(w, err)
-		return
-	}
-	coretransport.SendJSON(w, http.StatusOK, hits)
 }
 
 // decodeChatSearch reads a search body of at most 64 KiB into destination,

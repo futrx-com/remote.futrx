@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config"
-	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -171,7 +171,7 @@ type handoffFixture struct {
 	harnesses     *harness.Registry
 	compaction    *runservice.Compaction
 	policy        runservice.HarnessPolicy
-	audit         audit.Recorder
+	audit         coreaudit.Recorder
 	accountAccess runservice.AccountAccess
 	projects      runservice.ProjectResolver
 	options       []runservice.Option

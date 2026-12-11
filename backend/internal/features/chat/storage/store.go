@@ -125,63 +125,6 @@ func New(root string) (*Store, error) {
 	return s, nil
 }
 
-// initialize checks an existing database's schema and tables and adds the
-// current indexes, or creates the schema in an empty database.
-func (s *Store) initialize() error {
-	var version int
-	if err := s.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
-		return err
-	}
-	if version != 0 && version != chat.CurrentSchemaVersion {
-		return fmt.Errorf("unsupported conversation schema %d (expected %d); stop the backend and run remote migrate-chats", version, chat.CurrentSchemaVersion)
-	}
-	if version == chat.CurrentSchemaVersion {
-		// Missing authoritative tables must fail startup; never recreate a broken
-		// database and pretend that existing history was successfully loaded.
-		for _, table := range []string{"chats", "branches", "events", "conversation_migration", "conversation_imports"} {
-			var count int
-			if err := s.db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name=?", table).Scan(&count); err != nil {
-				return err
-			}
-			if count != 1 {
-				return fmt.Errorf("missing conversation table %s", table)
-			}
-		}
-		var hasSenderFields bool
-		if err := s.db.QueryRow(chat.SenderFieldsPresentSQL).Scan(&hasSenderFields); err != nil {
-			return err
-		}
-		if !hasSenderFields {
-			return errors.New("conversation sender metadata requires migration; stop the backend and run remote migrate-chats")
-		}
-		// Additive indexes preserve schema-v2 compatibility. Deployment opens
-		// this store in the offline migration step before restarting the server.
-		if _, err := s.db.Exec(chat.NativeCheckpointIndexSchemaSQL + chat.BranchDeletionIndexesSQL); err != nil {
-			return err
-		}
-		return nil
-	}
-	var tables int
-	if err := s.db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").Scan(&tables); err != nil {
-		return err
-	}
-	if tables != 0 {
-		return errors.New("unversioned nonempty conversation database; refusing to overwrite")
-	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err = tx.Exec(chat.SchemaSQL + chat.ImportSchemaSQL + chat.BranchDeletionIndexesSQL); err != nil {
-		return err
-	}
-	if _, err = tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", chat.CurrentSchemaVersion)); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
 // DB is for migration and maintenance commands. Runtime callers use the typed
 // repository ports rather than issuing SQL outside this package.
 func (s *Store) DB() *sql.DB { return s.db }
@@ -230,25 +173,6 @@ func normalizeMeta(meta service.Meta) service.Meta {
 	meta.SelectedSkills = service.NormalizeSelectedSkills(meta.SelectedSkills, meta.Provider)
 	meta.Running = false
 	return meta
-}
-
-// createChatTx inserts the chat and its first branch in tx, storing rawMeta
-// when given, and returns the branch.
-func (s *Store) createChatTx(ctx context.Context, tx *sql.Tx, meta service.Meta, rawMeta []byte) (string, error) {
-	branch := newID()
-	encoded := rawMeta
-	var err error
-	if len(encoded) == 0 {
-		encoded, err = json.Marshal(meta)
-		if err != nil {
-			return "", err
-		}
-	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO chats(id,project_id,active_branch_id,title,last_message_at,meta_json) VALUES(?,?,?,?,?,?)", meta.ID, meta.ProjectID, branch, meta.Title, meta.LastMessageAt, encoded); err != nil {
-		return "", err
-	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO branches(id,chat_id) VALUES(?,?)", branch, meta.ID)
-	return branch, err
 }
 
 // mergeMeta encodes meta over the stored raw metadata, keeping only the
@@ -436,5 +360,81 @@ func activeBranch(ctx context.Context, q rowQuerier, id service.ID) (string, int
 // compare it before reusing a sequence cursor from an earlier connection.
 func (s *Store) HistoryVersion(ctx context.Context, id service.ID) (string, error) {
 	branch, _, err := activeBranch(ctx, s.db, id)
+	return branch, err
+}
+
+// initialize checks an existing database's schema and tables and adds the
+// current indexes, or creates the schema in an empty database.
+func (s *Store) initialize() error {
+	var version int
+	if err := s.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version != 0 && version != chat.CurrentSchemaVersion {
+		return fmt.Errorf("unsupported conversation schema %d (expected %d); stop the backend and run remote migrate-chats", version, chat.CurrentSchemaVersion)
+	}
+	if version == chat.CurrentSchemaVersion {
+		// Missing authoritative tables must fail startup; never recreate a broken
+		// database and pretend that existing history was successfully loaded.
+		for _, table := range []string{"chats", "branches", "events", "conversation_migration", "conversation_imports"} {
+			var count int
+			if err := s.db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name=?", table).Scan(&count); err != nil {
+				return err
+			}
+			if count != 1 {
+				return fmt.Errorf("missing conversation table %s", table)
+			}
+		}
+		var hasSenderFields bool
+		if err := s.db.QueryRow(chat.SenderFieldsPresentSQL).Scan(&hasSenderFields); err != nil {
+			return err
+		}
+		if !hasSenderFields {
+			return errors.New("conversation sender metadata requires migration; stop the backend and run remote migrate-chats")
+		}
+		// Additive indexes preserve schema-v2 compatibility. Deployment opens
+		// this store in the offline migration step before restarting the server.
+		if _, err := s.db.Exec(chat.NativeCheckpointIndexSchemaSQL + chat.BranchDeletionIndexesSQL); err != nil {
+			return err
+		}
+		return nil
+	}
+	var tables int
+	if err := s.db.QueryRow("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").Scan(&tables); err != nil {
+		return err
+	}
+	if tables != 0 {
+		return errors.New("unversioned nonempty conversation database; refusing to overwrite")
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(chat.SchemaSQL + chat.ImportSchemaSQL + chat.BranchDeletionIndexesSQL); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", chat.CurrentSchemaVersion)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// createChatTx inserts the chat and its first branch in tx, storing rawMeta
+// when given, and returns the branch.
+func (s *Store) createChatTx(ctx context.Context, tx *sql.Tx, meta service.Meta, rawMeta []byte) (string, error) {
+	branch := newID()
+	encoded := rawMeta
+	var err error
+	if len(encoded) == 0 {
+		encoded, err = json.Marshal(meta)
+		if err != nil {
+			return "", err
+		}
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO chats(id,project_id,active_branch_id,title,last_message_at,meta_json) VALUES(?,?,?,?,?,?)", meta.ID, meta.ProjectID, branch, meta.Title, meta.LastMessageAt, encoded); err != nil {
+		return "", err
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO branches(id,chat_id) VALUES(?,?)", branch, meta.ID)
 	return branch, err
 }

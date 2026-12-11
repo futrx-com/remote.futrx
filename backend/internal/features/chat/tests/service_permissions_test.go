@@ -6,15 +6,15 @@ import (
 
 	"context"
 	"errors"
-	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"testing"
 )
 
-type denyCreation struct{ checks []permission.Check }
+type denyCreation struct{ checks []coreaccess.Check }
 
-func (a *denyCreation) Require(_ context.Context, check permission.Check) error {
+func (a *denyCreation) Require(_ context.Context, check coreaccess.Check) error {
 	a.checks = append(a.checks, check)
-	return permission.ErrDenied
+	return coreaccess.ErrDenied
 }
 
 func TestCreateAndForkAuthorizeBeforeSideEffects(t *testing.T) {
@@ -31,12 +31,12 @@ func TestCreateAndForkAuthorizeBeforeSideEffects(t *testing.T) {
 			} else {
 				_, err = s.Create(context.Background(), service.CreateInput{ProjectID: projectID})
 			}
-			if !errors.Is(err, permission.ErrDenied) {
+			if !errors.Is(err, coreaccess.ErrDenied) {
 				t.Fatalf("project=%q fork=%v: %v", projectID, fork, err)
 			}
-			expected := permission.Check{Permission: chat.PermissionHostCreate, Scope: permission.PlatformScope()}
+			expected := coreaccess.Check{Permission: chat.PermissionHostCreate, Scope: coreaccess.PlatformScope()}
 			if projectID != "" {
-				expected = permission.Check{Permission: chat.PermissionProjectCreate, Scope: permission.ProjectScope(string(projectID))}
+				expected = coreaccess.Check{Permission: chat.PermissionProjectCreate, Scope: coreaccess.ProjectScope(string(projectID))}
 			}
 			if len(a.checks) != 1 || a.checks[0] != expected {
 				t.Fatalf("checks=%v want=%v", a.checks, expected)
@@ -49,11 +49,11 @@ func TestCreateAndForkAuthorizeBeforeSideEffects(t *testing.T) {
 }
 func TestCreateWithoutAuthorizerFailsClosed(t *testing.T) {
 	s := service.New(nil, nil, nil)
-	if _, err := s.Create(context.Background(), service.CreateInput{}); !errors.Is(err, permission.ErrActorRequired) {
+	if _, err := s.Create(context.Background(), service.CreateInput{}); !errors.Is(err, coreaccess.ErrActorRequired) {
 		t.Fatalf("missing actor: %v", err)
 	}
-	ctx := permission.ContextWithActor(context.Background(), permission.UserActor("user@example.com"))
-	if _, err := s.Create(ctx, service.CreateInput{}); !errors.Is(err, permission.ErrDenied) {
+	ctx := coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("user@example.com"))
+	if _, err := s.Create(ctx, service.CreateInput{}); !errors.Is(err, coreaccess.ErrDenied) {
 		t.Fatalf("missing authorizer: %v", err)
 	}
 }

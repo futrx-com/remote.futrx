@@ -426,3 +426,34 @@ type failingProjects struct {
 func (p failingProjects) ListVisible(context.Context, string, bool) ([]projectservice.Meta, error) {
 	return nil, p.err
 }
+
+// runningChats reports every chat as running.
+type runningChats struct{}
+
+// IsRunning reports true.
+func (runningChats) IsRunning(service.ID) bool { return true }
+
+// Cancel does nothing.
+func (runningChats) Cancel(context.Context, service.ID) error { return nil }
+
+// brokenMembership fails every membership check.
+type brokenMembership struct{ chatRoutesProjects }
+
+// HasAccess fails.
+func (brokenMembership) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
+	return false, errors.New("membership unavailable")
+}
+
+// TestChatRoutesRefuseToRewindARunningChat pins the 409 for rewinding a chat
+// while its run is active.
+func TestChatRoutesRefuseToRewindARunningChat(t *testing.T) {
+	f := newChatRoutesFixture(t)
+	if _, err := f.store.Create(context.Background(), service.Meta{ID: "c0ffee01", Title: "Busy"}); err != nil {
+		t.Fatal(err)
+	}
+	f.serve(service.New(f.store, f.projects, runningChats{}, service.WithBranchRewinder(f.store)), transport.Config{})
+	response := f.do(t, chatRoutesOutsider, "POST", "/api/chats/c0ffee01/rewind", `{"beforeT":10}`)
+	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), chat.ErrChatRunning.Error()) {
+		t.Fatalf("rewind of a running chat = %d %s", response.Code, response.Body)
+	}
+}
