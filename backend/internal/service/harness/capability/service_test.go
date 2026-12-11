@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 type catalogTestProvider struct {
@@ -93,7 +94,7 @@ func (r catalogTestRegistry) CapabilityProviders() []harness.CapabilityProvider 
 }
 
 type catalogTestProjects struct {
-	project serviceproject.Meta
+	project projectservice.Meta
 }
 
 type catalogTestScopes map[harness.ProviderID]map[harnessmodule.ExecutionScope]bool
@@ -122,11 +123,11 @@ func (m catalogTestModules) SupportsScope(provider string, scope harnessmodule.E
 	return false
 }
 
-func (p catalogTestProjects) Get(context.Context, serviceproject.ID) (serviceproject.Meta, error) {
+func (p catalogTestProjects) Get(context.Context, projectservice.ID) (projectservice.Meta, error) {
 	return p.project, nil
 }
 
-func (catalogTestProjects) HasAccess(context.Context, serviceproject.ID, string) (bool, error) {
+func (catalogTestProjects) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
 	return true, nil
 }
 
@@ -134,8 +135,8 @@ func TestListUsesRegistryOrderProjectContainerAndSharedCache(t *testing.T) {
 	claude := &catalogTestProvider{id: harness.ProviderClaude, label: "Claude"}
 	codex := &catalogTestProvider{id: harness.ProviderCodex, label: "Codex"}
 	registry := catalogTestRegistry{providers: []harness.CapabilityProvider{claude, codex}}
-	catalog := New(registry, catalogTestProjects{project: serviceproject.Meta{
-		ID: "abcd", ContainerName: "remote-abcd", Status: serviceproject.StatusRunning,
+	catalog := New(registry, catalogTestProjects{project: projectservice.Meta{
+		ID: "abcd", ContainerName: "remote-abcd", Status: project.StatusRunning,
 	}}, nil, testSettings())
 
 	for call := 0; call < 2; call++ {
@@ -167,7 +168,7 @@ func TestListOnlyDiscoversProvidersDeclaredForRequestedScope(t *testing.T) {
 	project := &catalogTestProvider{id: "project-agent", label: "Project"}
 	catalog := New(
 		catalogTestRegistry{providers: []harness.CapabilityProvider{host, project}},
-		catalogTestProjects{project: serviceproject.Meta{ID: "abcd", ContainerName: "remote-abcd"}},
+		catalogTestProjects{project: projectservice.Meta{ID: "abcd", ContainerName: "remote-abcd"}},
 		nil,
 		testSettings(),
 		WithScopePolicy(catalogTestScopes{

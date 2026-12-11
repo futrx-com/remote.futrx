@@ -157,14 +157,14 @@ func TestEnforcingServicesDoNotDependOnAuthTransportOrStores(t *testing.T) {
 	enforcing := map[string]bool{}
 	sources := productionSources(t)
 	for _, source := range sources {
-		if strings.HasPrefix(source.dir, "internal/core/access") || !strings.HasPrefix(source.dir, "internal/service/") {
+		if !strings.HasPrefix(source.dir, "internal/service/") && source.dir != "internal/features/project/service" {
 			continue
 		}
 		if slices.Contains(source.imports, "core/access") {
 			enforcing[source.dir] = true
 		}
 	}
-	if !enforcing["internal/service/project"] {
+	if !enforcing["internal/features/project/service"] {
 		t.Fatal("expected the project service to be an enforcing service; the scan is not seeing the imports")
 	}
 	for _, source := range sources {

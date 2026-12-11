@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 func TestCheckCapacityComparesFreeSpaceWithTheImagePlusHeadroom(t *testing.T) {
@@ -41,7 +41,7 @@ func TestCheckCapacityComparesFreeSpaceWithTheImagePlusHeadroom(t *testing.T) {
 				}
 				return
 			}
-			if !errors.Is(err, serviceproject.ErrInsufficientStorage) {
+			if !errors.Is(err, project.ErrInsufficientStorage) {
 				t.Fatalf("CheckCapacity() error = %v, want ErrInsufficientStorage", err)
 			}
 			if !strings.Contains(err.Error(), test.wantMsg) {

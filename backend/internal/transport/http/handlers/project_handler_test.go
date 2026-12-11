@@ -6,13 +6,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 func TestProjectDuplicateNameErrorIsConflict(t *testing.T) {
 	response := httptest.NewRecorder()
 
-	sendProjectError(response, serviceproject.ErrNameAlreadyExists)
+	sendProjectError(response, project.ErrNameAlreadyExists)
 
 	if response.Code != http.StatusConflict {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusConflict)
@@ -26,7 +26,7 @@ func TestProjectDuplicateNameErrorIsConflict(t *testing.T) {
 func TestProjectInsufficientStorageErrorIs507WithTheReason(t *testing.T) {
 	response := httptest.NewRecorder()
 
-	sendProjectError(response, fmt.Errorf("%w: 1.0 GiB free", serviceproject.ErrInsufficientStorage))
+	sendProjectError(response, fmt.Errorf("%w: 1.0 GiB free", project.ErrInsufficientStorage))
 
 	if response.Code != http.StatusInsufficientStorage {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusInsufficientStorage)

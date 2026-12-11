@@ -969,62 +969,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/project/access.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/access_list.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/audit.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/env_writer.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/errors.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/keyed_mutex.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/permissions.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/ports.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/secret_store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/secrets.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/setup_repair.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/project/slug.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/project_chat_cleanup.go"
   },
   {
@@ -1122,18 +1066,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/stores/filepermissions/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/fileproject/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/fileprojectaccess/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/fileprojectsecrets/store.go"
   },
   {
     "rule": "legacy-freeze",

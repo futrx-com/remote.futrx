@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
@@ -26,11 +26,11 @@ type WorkspaceSearchQuery struct {
 }
 
 type WorkspaceSearchHit struct {
-	Chat         Meta          `json:"chat"`
-	Project      *project.Meta `json:"project"`
-	Score        float64       `json:"score"`
-	TitleSpans   []TextSpan    `json:"titleSpans"`
-	MatchedField string        `json:"matchedField"`
+	Chat         Meta                 `json:"chat"`
+	Project      *projectservice.Meta `json:"project"`
+	Score        float64              `json:"score"`
+	TitleSpans   []TextSpan           `json:"titleSpans"`
+	MatchedField string               `json:"matchedField"`
 }
 
 type WorkspaceSearchResult struct {
@@ -54,7 +54,7 @@ func (q WorkspaceSearchQuery) Validate() error {
 }
 
 // SearchWorkspace matches and sorts the caller's visible chats.
-func SearchWorkspace(metas []Meta, projects []project.Meta, q WorkspaceSearchQuery, now time.Time) WorkspaceSearchResult {
+func SearchWorkspace(metas []Meta, projects []projectservice.Meta, q WorkspaceSearchQuery, now time.Time) WorkspaceSearchResult {
 	result := WorkspaceSearchResult{
 		Hits: []WorkspaceSearchHit{}, Counts: newWorkspaceFacetCounts(),
 		Counted: q.WithCounts, Total: len(metas),

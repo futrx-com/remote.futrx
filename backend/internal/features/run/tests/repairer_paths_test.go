@@ -9,17 +9,18 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // repairProjects is a project list whose one project's setup failed.
 type repairProjects struct {
 	mu        sync.Mutex
-	projects  []serviceproject.Meta
+	projects  []projectservice.Meta
 	listErr   error
 	lists     int
 	claim     bool
@@ -28,26 +29,26 @@ type repairProjects struct {
 	getErr    error
 	access    bool
 	accessErr error
-	current   *serviceproject.SetupRepair
-	sets      []*serviceproject.SetupRepair
+	current   *projectservice.SetupRepair
+	sets      []*projectservice.SetupRepair
 }
 
-func (p *repairProjects) List(context.Context) ([]serviceproject.Meta, error) {
+func (p *repairProjects) List(context.Context) ([]projectservice.Meta, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.lists++
 	return p.projects, p.listErr
 }
-func (p *repairProjects) Get(context.Context, serviceproject.ID) (serviceproject.Meta, error) {
-	return serviceproject.Meta{SetupRepair: p.current}, p.getErr
+func (p *repairProjects) Get(context.Context, projectservice.ID) (projectservice.Meta, error) {
+	return projectservice.Meta{SetupRepair: p.current}, p.getErr
 }
-func (p *repairProjects) HasAccess(context.Context, serviceproject.ID, string) (bool, error) {
+func (p *repairProjects) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
 	return p.access, p.accessErr
 }
-func (p *repairProjects) ClaimSetupRepair(context.Context, serviceproject.ID, string) (bool, error) {
+func (p *repairProjects) ClaimSetupRepair(context.Context, projectservice.ID, string) (bool, error) {
 	return p.claim, p.claimErr
 }
-func (p *repairProjects) SetSetupRepair(_ context.Context, _ serviceproject.ID, repair *serviceproject.SetupRepair) error {
+func (p *repairProjects) SetSetupRepair(_ context.Context, _ projectservice.ID, repair *projectservice.SetupRepair) error {
 	p.sets = append(p.sets, repair)
 	if repair != nil && p.setErr == nil {
 		p.current = repair
@@ -73,7 +74,7 @@ func (r *repairRuns) Start(input service.StartInput, _ func(servicechat.Event)) 
 	close(done)
 	return service.RunHandle{Done: done}, nil
 }
-func (r *repairRuns) ProjectBusy(serviceproject.ID) bool { return r.busy }
+func (r *repairRuns) ProjectBusy(projectservice.ID) bool { return r.busy }
 
 // failingIdentities cannot say who a user is.
 type failingIdentities struct{ registeredErr, adminErr error }
@@ -86,7 +87,7 @@ func (i failingIdentities) IsAdmin(context.Context, string) (bool, error) { retu
 // newRepairRig returns a failed project with one chat a member prompted in.
 func newRepairRig(t *testing.T) (*repairProjects, *memoryChats, servicechat.Meta) {
 	t.Helper()
-	project := serviceproject.Meta{ID: "a1b2c3d4", Status: serviceproject.StatusError, SetupFailed: true, ErrorMsg: "setup failed: exit 1"}
+	project := projectservice.Meta{ID: "a1b2c3d4", Status: project.StatusError, SetupFailed: true, ErrorMsg: "setup failed: exit 1"}
 	chats := newMemoryChats()
 	source, err := chats.Create(context.Background(), servicechat.Meta{ProjectID: servicechat.ProjectID(project.ID), Provider: harness.ProviderCodex, Model: "m"})
 	if err != nil {
@@ -95,7 +96,7 @@ func newRepairRig(t *testing.T) (*repairProjects, *memoryChats, servicechat.Meta
 	if _, err := chats.AppendEvent(context.Background(), source.ID, servicechat.Event{Type: "user", UserEmail: "member@example.test"}); err != nil {
 		t.Fatal(err)
 	}
-	return &repairProjects{projects: []serviceproject.Meta{project}, claim: true, access: true}, chats, source
+	return &repairProjects{projects: []projectservice.Meta{project}, claim: true, access: true}, chats, source
 }
 
 func chatCount(t *testing.T, chats *memoryChats) int {
@@ -108,7 +109,7 @@ func chatCount(t *testing.T, chats *memoryChats) int {
 }
 
 func TestRepairerReleasesTheClaimWhenTheRunCannotStart(t *testing.T) {
-	for _, refused := range []error{run.ErrMaintenance, run.ErrSetupRepairRunning, serviceproject.ErrProjectBusy} {
+	for _, refused := range []error{run.ErrMaintenance, run.ErrSetupRepairRunning, project.ErrProjectBusy} {
 		projects, chats, _ := newRepairRig(t)
 		runs := &repairRuns{err: refused}
 		if err := service.NewRepairer(projects, chats, &repairIdentities{registered: true, admin: true}, runs, nil).Reconcile(context.Background()); err != nil {
@@ -186,8 +187,8 @@ func TestRepairerRecordsOnlyItsOwnResult(t *testing.T) {
 // supersedingProjects reports a newer repair whenever it is read.
 type supersedingProjects struct{ *repairProjects }
 
-func (p supersedingProjects) Get(context.Context, serviceproject.ID) (serviceproject.Meta, error) {
-	return serviceproject.Meta{SetupRepair: &serviceproject.SetupRepair{ChatID: "newer", State: "running"}}, nil
+func (p supersedingProjects) Get(context.Context, projectservice.ID) (projectservice.Meta, error) {
+	return projectservice.Meta{SetupRepair: &projectservice.SetupRepair{ChatID: "newer", State: "running"}}, nil
 }
 
 func TestRepairerNeedsAnEligibleMember(t *testing.T) {
@@ -245,12 +246,12 @@ func TestRepairerReconcileSkipsWhatItMustNotRepair(t *testing.T) {
 	if err := service.NewRepairer(projects, chats, &repairIdentities{registered: true, admin: true}, runs, nil).Reconcile(ctx); err != nil || len(runs.inputs) != 0 {
 		t.Fatalf("busy project: %v %d", err, len(runs.inputs))
 	}
-	projects.projects[0].SetupRepair = &serviceproject.SetupRepair{State: "failed"}
+	projects.projects[0].SetupRepair = &projectservice.SetupRepair{State: "failed"}
 	runs.busy = false
 	if err := service.NewRepairer(projects, chats, &repairIdentities{registered: true, admin: true}, runs, nil).Reconcile(ctx); err != nil || len(runs.inputs) != 0 {
 		t.Fatalf("failed repair retried: %v %d", err, len(runs.inputs))
 	}
-	projects.projects[0].SetupRepair = &serviceproject.SetupRepair{State: "running", ChatID: "c"}
+	projects.projects[0].SetupRepair = &projectservice.SetupRepair{State: "running", ChatID: "c"}
 	projects.setErr = errors.New("unwritable")
 	if err := service.NewRepairer(projects, chats, &repairIdentities{registered: true, admin: true}, runs, nil).Reconcile(ctx); !errors.Is(err, projects.setErr) {
 		t.Fatalf("interrupted repair: %v", err)

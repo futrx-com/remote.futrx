@@ -3,11 +3,11 @@ package auth
 import (
 	"context"
 	"errors"
+
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 var (
@@ -18,8 +18,8 @@ var (
 )
 
 type ProjectAccess interface {
-	GetBySlug(ctx context.Context, slug string) (serviceproject.Meta, error)
-	HasAccess(ctx context.Context, id serviceproject.ID, email string) (bool, error)
+	GetBySlug(ctx context.Context, slug string) (projectservice.Meta, error)
+	HasAccess(ctx context.Context, id projectservice.ID, email string) (bool, error)
 }
 
 type AccessVerifier struct {

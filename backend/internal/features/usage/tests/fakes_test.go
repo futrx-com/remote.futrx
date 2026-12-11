@@ -6,9 +6,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // fakeRepository is an in-memory ledger. Aggregation math is independent of
@@ -72,29 +73,29 @@ func (r *fakeRepository) SetPrices(_ context.Context, table service.PriceTable) 
 }
 
 type fakeProjects struct {
-	metas   []serviceproject.Meta
+	metas   []projectservice.Meta
 	visible map[string][]string
 }
 
-func (p fakeProjects) Get(_ context.Context, id serviceproject.ID) (serviceproject.Meta, error) {
+func (p fakeProjects) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
 	for _, meta := range p.metas {
 		if meta.ID == id {
 			return meta, nil
 		}
 	}
-	return serviceproject.Meta{}, serviceproject.ErrNotFound
+	return projectservice.Meta{}, project.ErrNotFound
 }
 
 func (p fakeProjects) ListVisible(
 	_ context.Context,
 	email string,
 	isAdmin bool,
-) ([]serviceproject.Meta, error) {
+) ([]projectservice.Meta, error) {
 	if isAdmin {
 		return p.metas, nil
 	}
 	allowed := p.visible[email]
-	out := make([]serviceproject.Meta, 0, len(allowed))
+	out := make([]projectservice.Meta, 0, len(allowed))
 	for _, meta := range p.metas {
 		for _, id := range allowed {
 			if string(meta.ID) == id {
@@ -127,7 +128,7 @@ func cost(value float64) *float64 { return &value }
 
 func testProjects() fakeProjects {
 	return fakeProjects{
-		metas: []serviceproject.Meta{
+		metas: []projectservice.Meta{
 			{ID: "aaaa1111", Name: "Alpha", Slug: "alpha"},
 			{ID: "bbbb2222", Name: "Beta", Slug: "beta"},
 		},

@@ -1,6 +1,7 @@
 package config
 
 import (
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
 	containerbaseimage "github.com/futrx-com/remote.futrx.com/internal/integration/containers/baseimage"
@@ -25,7 +26,6 @@ import (
 	servicelifecycle "github.com/futrx-com/remote.futrx.com/internal/service/container/lifecycle"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 const hostMappedUID = 1000000
@@ -64,8 +64,8 @@ type ContainerStackOptions struct {
 // ProjectDependencies exposes only the capabilities consumed by project
 // policy. Each capability can be replaced independently in tests or by a
 // different runtime adapter.
-func (s ContainerStack) ProjectDependencies() serviceproject.ContainerDependencies {
-	return serviceproject.ContainerDependencies{
+func (s ContainerStack) ProjectDependencies() projectservice.ContainerDependencies {
+	return projectservice.ContainerDependencies{
 		Lifecycle:   s.Lifecycle,
 		Environment: s.Environment,
 		Inspector:   s.Inspection,

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 // containerHeadroomBytes is what a new container needs beyond its base image:
@@ -40,7 +40,7 @@ func (s *Service) CheckCapacity(ctx context.Context) error {
 	}
 	return fmt.Errorf(
 		"%w: %s free in LXD storage pool %q, a new project needs about %s; free up space on the server and try again",
-		serviceproject.ErrInsufficientStorage, formatGiB(free), pool, formatGiB(need),
+		project.ErrInsufficientStorage, formatGiB(free), pool, formatGiB(need),
 	)
 }
 

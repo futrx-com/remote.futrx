@@ -3,13 +3,14 @@ package httphandlers
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"testing"
+
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"net/http"
-	"testing"
 )
 
 func TestWorkspacePreviewEnforcesCurrentPolicyAndRevocation(t *testing.T) {
@@ -19,7 +20,7 @@ func TestWorkspacePreviewEnforcesCurrentPolicyAndRevocation(t *testing.T) {
 	}{{8842, workspaceaccess.IDEPermission}, {8843, "workspace.terminal.use"}, {8844, "workspace.files.use"}, {9222, "workspace.browser.use"}} {
 		t.Run(fmt.Sprint(tc.port), func(t *testing.T) {
 			f := newMembershipRoutesFixture(t)
-			project, err := f.projects.Get(context.Background(), serviceproject.ID(f.projectID))
+			project, err := f.projects.Get(context.Background(), projectservice.ID(f.projectID))
 			if err != nil {
 				t.Fatal(err)
 			}

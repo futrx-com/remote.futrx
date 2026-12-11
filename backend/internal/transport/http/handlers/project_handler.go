@@ -14,15 +14,16 @@ import (
 	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 type ProjectHandler struct {
-	projects           *serviceproject.Service
+	projects           *projectservice.Service
 	users              *serviceuser.Service
 	auth               *serviceauth.Service
 	usage              ProjectUsage
@@ -35,7 +36,7 @@ type ProjectHandler struct {
 
 // ProjectShares serves share routes after project membership has been checked.
 type ProjectShares interface {
-	HandleProject(w http.ResponseWriter, r *http.Request, id serviceproject.ID, email string, resource []string) error
+	HandleProject(w http.ResponseWriter, r *http.Request, id projectservice.ID, email string, resource []string) error
 }
 
 // ProjectApplications serves a project's application routes once the
@@ -54,7 +55,7 @@ type ProjectUsage interface {
 // NewProjectHandler builds the handler. apps may be nil, which leaves the
 // per-project application routes reporting the feature unavailable.
 func NewProjectHandler(
-	projects *serviceproject.Service,
+	projects *projectservice.Service,
 	users *serviceuser.Service,
 	auth *serviceauth.Service,
 	publicHostname string,
@@ -120,12 +121,12 @@ func (h *ProjectHandler) HandleCollection(w http.ResponseWriter, r *http.Request
 			return
 		}
 		if metas == nil {
-			metas = []serviceproject.Meta{}
+			metas = []projectservice.Meta{}
 		}
 		httptransport.SendJSON(w, http.StatusOK, metas)
 
 	case http.MethodPost:
-		var body serviceproject.CreateInput
+		var body projectservice.CreateInput
 		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil {
 			httptransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return
@@ -159,10 +160,10 @@ func (h *ProjectHandler) HandleReorder(w http.ResponseWriter, r *http.Request) {
 		httptransport.SendErr(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	ids := make([]serviceproject.ID, 0, len(body.IDs))
+	ids := make([]projectservice.ID, 0, len(body.IDs))
 	for _, rawID := range body.IDs {
-		id := serviceproject.ID(strings.TrimSpace(rawID))
-		if !serviceproject.ValidID(id) {
+		id := projectservice.ID(strings.TrimSpace(rawID))
+		if !projectservice.ValidID(id) {
 			httptransport.SendErr(w, http.StatusBadRequest, "invalid project id")
 			return
 		}
@@ -183,7 +184,7 @@ func (h *ProjectHandler) HandleReorder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if metas == nil {
-		metas = []serviceproject.Meta{}
+		metas = []projectservice.Meta{}
 	}
 	httptransport.SendJSON(w, http.StatusOK, metas)
 }
@@ -191,7 +192,7 @@ func (h *ProjectHandler) HandleReorder(w http.ResponseWriter, r *http.Request) {
 func (h *ProjectHandler) HandleResource(w http.ResponseWriter, r *http.Request) {
 	rest := strings.TrimPrefix(r.URL.Path, "/api/projects/")
 	parts := strings.SplitN(rest, "/", 3)
-	id := serviceproject.ID(parts[0])
+	id := projectservice.ID(parts[0])
 	if id == "" {
 		httptransport.SendErr(w, http.StatusBadRequest, "missing id")
 		return
@@ -319,7 +320,7 @@ func (h *ProjectHandler) HandleResource(w http.ResponseWriter, r *http.Request) 
 				httptransport.SendErr(w, http.StatusForbidden, "admin only")
 				return
 			}
-			var body serviceproject.ContainerLimits
+			var body projectservice.ContainerLimits
 			if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil {
 				httptransport.SendErr(w, http.StatusBadRequest, "invalid json")
 				return
@@ -341,7 +342,7 @@ func (h *ProjectHandler) HandleResource(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 			if apps == nil {
-				apps = []serviceproject.ContainerApp{}
+				apps = []projectservice.ContainerApp{}
 			}
 			httptransport.SendJSON(w, http.StatusOK, apps)
 		default:
@@ -360,7 +361,7 @@ func (h *ProjectHandler) HandleResource(w http.ResponseWriter, r *http.Request) 
 		httptransport.SendJSON(w, http.StatusOK, m)
 
 	case http.MethodPatch:
-		var body serviceproject.UpdateInput
+		var body projectservice.UpdateInput
 		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil {
 			httptransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return
@@ -445,7 +446,7 @@ func (h *ProjectHandler) HandleTLSAsk(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-func (h *ProjectHandler) handleSecrets(w http.ResponseWriter, r *http.Request, id serviceproject.ID, parts []string) {
+func (h *ProjectHandler) handleSecrets(w http.ResponseWriter, r *http.Request, id projectservice.ID, parts []string) {
 	// /api/projects/{id}/secrets[/{key}]
 	if len(parts) == 2 {
 		if r.Method != http.MethodGet {
@@ -458,7 +459,7 @@ func (h *ProjectHandler) handleSecrets(w http.ResponseWriter, r *http.Request, i
 			return
 		}
 		if secrets == nil {
-			secrets = []serviceproject.Secret{}
+			secrets = []projectservice.Secret{}
 		}
 		httptransport.SendJSON(w, http.StatusOK, secrets)
 		return
@@ -507,7 +508,7 @@ func (h *ProjectHandler) handleSecrets(w http.ResponseWriter, r *http.Request, i
 func (h *ProjectHandler) handleAccess(
 	w http.ResponseWriter,
 	r *http.Request,
-	id serviceproject.ID,
+	id projectservice.ID,
 	parts []string,
 	isAdmin bool,
 ) {
@@ -610,7 +611,7 @@ func (h *ProjectHandler) caller(r *http.Request) (string, bool, error) {
 // allowed returns true if the caller can act on this project at all. Admins
 // are always allowed. Members are allowed when their email is in the
 // project's access list.
-func (h *ProjectHandler) allowed(ctx context.Context, id serviceproject.ID, email string, isAdmin bool) (bool, error) {
+func (h *ProjectHandler) allowed(ctx context.Context, id projectservice.ID, email string, isAdmin bool) (bool, error) {
 	if isAdmin {
 		return true, nil
 	}
@@ -628,19 +629,19 @@ func sendProjectError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, permission.ErrDenied), errors.Is(err, permission.ErrActorRequired):
 		httptransport.SendErr(w, http.StatusForbidden, "permission denied")
-	case errors.Is(err, serviceproject.ErrNameRequired),
-		errors.Is(err, serviceproject.ErrReservedNameSeparator),
-		errors.Is(err, serviceproject.ErrInvalidID),
-		errors.Is(err, serviceproject.ErrInvalidSecretKey),
-		errors.Is(err, serviceproject.ErrInvalidLimits):
+	case errors.Is(err, project.ErrNameRequired),
+		errors.Is(err, project.ErrReservedNameSeparator),
+		errors.Is(err, project.ErrInvalidID),
+		errors.Is(err, project.ErrInvalidSecretKey),
+		errors.Is(err, project.ErrInvalidLimits):
 		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, serviceproject.ErrSecretsUnavailable):
+	case errors.Is(err, project.ErrSecretsUnavailable):
 		httptransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
-	case errors.Is(err, serviceproject.ErrNameAlreadyExists):
+	case errors.Is(err, project.ErrNameAlreadyExists):
 		httptransport.SendErr(w, http.StatusConflict, err.Error())
-	case errors.Is(err, serviceproject.ErrNotFound):
+	case errors.Is(err, project.ErrNotFound):
 		httptransport.SendErr(w, http.StatusNotFound, "project not found")
-	case errors.Is(err, serviceproject.ErrInsufficientStorage):
+	case errors.Is(err, project.ErrInsufficientStorage):
 		httptransport.SendErr(w, http.StatusInsufficientStorage, err.Error())
 	default:
 		httptransport.SendErr(w, http.StatusInternalServerError, err.Error())

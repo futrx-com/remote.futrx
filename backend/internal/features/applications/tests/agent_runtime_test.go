@@ -12,9 +12,9 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	project "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -35,7 +35,7 @@ func (a *svcRuntimeAccess) IsAdmin(context.Context, string) (bool, error) {
 	defer a.mu.Unlock()
 	return a.admin, nil
 }
-func (a *svcRuntimeAccess) HasAccess(context.Context, project.ID, string) (bool, error) {
+func (a *svcRuntimeAccess) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.member, nil

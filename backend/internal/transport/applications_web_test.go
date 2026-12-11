@@ -17,11 +17,11 @@ import (
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
@@ -66,11 +66,11 @@ func (webTestUsers) FirstAdmin(context.Context) (*serviceauth.UserDirectoryEntry
 }
 
 // webTestProjects shows its one project to members and administrators.
-type webTestProjects struct{ project serviceproject.Meta }
+type webTestProjects struct{ project projectservice.Meta }
 
-func (p webTestProjects) ListVisible(_ context.Context, email string, isAdmin bool) ([]serviceproject.Meta, error) {
+func (p webTestProjects) ListVisible(_ context.Context, email string, isAdmin bool) ([]projectservice.Meta, error) {
 	if isAdmin || email == "member@example.test" {
-		return []serviceproject.Meta{p.project}, nil
+		return []projectservice.Meta{p.project}, nil
 	}
 	return nil, nil
 }
@@ -121,7 +121,7 @@ func newWebFixture(t *testing.T, baseURL string) *webFixture {
 		t.Fatal(err)
 	}
 	return &webFixture{auth: auth, store: store, registry: registry, instance: instance,
-		projects: webTestProjects{project: serviceproject.Meta{ID: "aaaa1111", Slug: "project"}}, base: base}
+		projects: webTestProjects{project: projectservice.Meta{ID: "aaaa1111", Slug: "project"}}, base: base}
 }
 
 // service builds the applications service the way services.go does for the
@@ -160,16 +160,16 @@ func (f *webFixture) handler() http.Handler {
 
 // newTLSAskProjectHandler is a project handler with one project, answering
 // certificate requests for the applications of service.
-func newTLSAskProjectHandler(t *testing.T, publicHostname string, service *applicationsservice.Service) (*httphandlers.ProjectHandler, serviceproject.Meta) {
+func newTLSAskProjectHandler(t *testing.T, publicHostname string, service *applicationsservice.Service) (*httphandlers.ProjectHandler, projectservice.Meta) {
 	t.Helper()
-	repo, err := fileproject.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
+	repo, err := projectstorage.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	projects := serviceproject.New(repo, serviceproject.ContainerDependencies{}, nil, nil)
+	projects := projectservice.New(repo, projectservice.ContainerDependencies{}, nil, nil)
 	project, err := projects.Create(
 		rbac.ContextWithSystemActor(context.Background()),
-		serviceproject.CreateInput{Name: "TLS Ask Project"},
+		projectservice.CreateInput{Name: "TLS Ask Project"},
 		"user@example.com",
 	)
 	if err != nil {

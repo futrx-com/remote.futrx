@@ -2,12 +2,6 @@
 // project containers.
 package listeners
 
-// ListListeners surfaces every externally-reachable TCP listener inside a
-// container so the UI's Browser drawer can offer them as a pick list. We
-// rely on `ss -tlnHp` (iproute2, always present on the base image) and
-// filter out loopback bindings — those are invisible to Caddy because the
-// reverse_proxy targets <slug>.lxd:<port>, not 127.0.0.1.
-
 import (
 	"context"
 	"fmt"
@@ -16,9 +10,15 @@ import (
 	"strings"
 	"time"
 
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
+
+// ListListeners surfaces every externally-reachable TCP listener inside a
+// container so the UI's Browser drawer can offer them as a pick list. We
+// rely on `ss -tlnHp` (iproute2, always present on the base image) and
+// filter out loopback bindings — those are invisible to Caddy because the
+// reverse_proxy targets <slug>.lxd:<port>, not 127.0.0.1.
 
 const listenersTimeout = 5 * time.Second
 
@@ -32,7 +32,7 @@ func NewScanner(runner command.Runner) *Scanner {
 	return &Scanner{runner: runner}
 }
 
-func (s *Scanner) List(ctx context.Context, containerName string) ([]serviceproject.ContainerApp, error) {
+func (s *Scanner) List(ctx context.Context, containerName string) ([]projectservice.ContainerApp, error) {
 	if !s.runner.Available() {
 		return nil, command.ErrUnavailable
 	}
@@ -50,9 +50,9 @@ func (s *Scanner) List(ctx context.Context, containerName string) ([]serviceproj
 // externally-reachable port. Duplicate ports (IPv4 + IPv6 of the same
 // process) collapse into one entry — we prefer the IPv4 row but if only
 // IPv6 exists we keep it.
-func parseSS(raw string) []serviceproject.ContainerApp {
+func parseSS(raw string) []projectservice.ContainerApp {
 	type slot struct {
-		app    serviceproject.ContainerApp
+		app    projectservice.ContainerApp
 		isIPv4 bool
 	}
 	byPort := map[int]slot{}
@@ -72,7 +72,7 @@ func parseSS(raw string) []serviceproject.ContainerApp {
 		}
 
 		isV4 := !strings.Contains(host, ":")
-		app := serviceproject.ContainerApp{
+		app := projectservice.ContainerApp{
 			Port:    port,
 			Address: host,
 		}
@@ -90,7 +90,7 @@ func parseSS(raw string) []serviceproject.ContainerApp {
 		byPort[port] = slot{app: app, isIPv4: isV4}
 	}
 
-	out := make([]serviceproject.ContainerApp, 0, len(byPort))
+	out := make([]projectservice.ContainerApp, 0, len(byPort))
 	for _, s := range byPort {
 		out = append(out, s.app)
 	}

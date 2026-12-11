@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	"github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 type rulesProject struct {
@@ -20,8 +20,8 @@ type rulesProject struct {
 	workspace string
 }
 
-func (p rulesProject) Get(context.Context, project.ID) (project.Meta, error) {
-	return project.Meta{Cwd: p.workspace, Slug: "my-project"}, nil
+func (p rulesProject) Get(context.Context, projectservice.ID) (projectservice.Meta, error) {
+	return projectservice.Meta{Cwd: p.workspace, Slug: "my-project"}, nil
 }
 
 func TestKimiProjectRulesRefreshOldConversationsAndResumeUnchangedOnes(t *testing.T) {

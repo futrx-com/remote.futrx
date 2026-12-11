@@ -4,9 +4,9 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // projectAdmissions counts the active runs in each project. A setup repair
@@ -47,7 +47,7 @@ func (a *projectAdmissions) admit(meta servicechat.Meta) (func(), error) {
 		return nil, run.ErrSetupRepairRunning
 	}
 	if meta.SetupRepair && active.count > 0 {
-		return nil, serviceproject.ErrProjectBusy
+		return nil, project.ErrProjectBusy
 	}
 	if a.active == nil {
 		a.active = make(map[servicechat.ProjectID]projectAdmission)

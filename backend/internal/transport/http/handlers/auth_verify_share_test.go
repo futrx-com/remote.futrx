@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
@@ -263,14 +264,14 @@ func (s *shareAuthorizerStub) Allows(context.Context, string, int, projectshares
 
 type verifyProjectDirectory struct{}
 
-func (verifyProjectDirectory) GetBySlug(_ context.Context, slug string) (serviceproject.Meta, error) {
+func (verifyProjectDirectory) GetBySlug(_ context.Context, slug string) (projectservice.Meta, error) {
 	if slug != verifyProjectSlug {
-		return serviceproject.Meta{}, serviceproject.ErrNotFound
+		return projectservice.Meta{}, project.ErrNotFound
 	}
-	return serviceproject.Meta{ID: "aaaa1111", Slug: slug}, nil
+	return projectservice.Meta{ID: "aaaa1111", Slug: slug}, nil
 }
 
-func (verifyProjectDirectory) HasAccess(context.Context, serviceproject.ID, string) (bool, error) {
+func (verifyProjectDirectory) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
 	return false, nil
 }
 

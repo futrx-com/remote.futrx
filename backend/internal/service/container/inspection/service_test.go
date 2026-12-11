@@ -6,25 +6,26 @@ import (
 	"reflect"
 	"testing"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
-var _ serviceproject.ContainerInspector = (*Service)(nil)
+var _ projectservice.ContainerInspector = (*Service)(nil)
 
 func TestInspectScopesProbesByContainerState(t *testing.T) {
 	tests := []struct {
 		name       string
-		state      serviceproject.ContainerState
+		state      projectservice.ContainerState
 		wantEvents []string
 	}{
 		{
 			name:       "missing",
-			state:      serviceproject.ContainerStateMissing,
+			state:      project.ContainerStateMissing,
 			wantEvents: []string{"state:c1"},
 		},
 		{
 			name:  "stopped",
-			state: serviceproject.ContainerStateStopped,
+			state: project.ContainerStateStopped,
 			wantEvents: []string{
 				"state:c1",
 				"configuration:c1",
@@ -33,7 +34,7 @@ func TestInspectScopesProbesByContainerState(t *testing.T) {
 		},
 		{
 			name:  "frozen",
-			state: serviceproject.ContainerStateFrozen,
+			state: project.ContainerStateFrozen,
 			wantEvents: []string{
 				"state:c1",
 				"configuration:c1",
@@ -42,7 +43,7 @@ func TestInspectScopesProbesByContainerState(t *testing.T) {
 		},
 		{
 			name:  "running",
-			state: serviceproject.ContainerStateRunning,
+			state: project.ContainerStateRunning,
 			wantEvents: []string{
 				"state:c1",
 				"configuration:c1",
@@ -102,18 +103,18 @@ func TestInspectReturnsStateErrorBeforeProbing(t *testing.T) {
 	if want := []string{"state:c1"}; !reflect.DeepEqual(events, want) {
 		t.Fatalf("events = %v, want %v", events, want)
 	}
-	if want := (serviceproject.ContainerInspect{Name: "c1"}); !reflect.DeepEqual(got, want) {
+	if want := (projectservice.ContainerInspect{Name: "c1"}); !reflect.DeepEqual(got, want) {
 		t.Fatalf("snapshot = %#v, want name-only snapshot", got)
 	}
 }
 
 func assertStateScopedOutput(
 	t *testing.T,
-	got serviceproject.ContainerInspect,
-	state serviceproject.ContainerState,
+	got projectservice.ContainerInspect,
+	state projectservice.ContainerState,
 ) {
 	t.Helper()
-	if state == serviceproject.ContainerStateMissing {
+	if state == project.ContainerStateMissing {
 		if got.Image != "" || got.PID != 0 || got.OS != nil || got.AuthBundles != nil {
 			t.Fatalf("missing-container snapshot contains probed fields: %#v", got)
 		}
@@ -122,7 +123,7 @@ func assertStateScopedOutput(
 	if got.Image != "ubuntu" || len(got.AuthBundles) != 1 {
 		t.Fatalf("existing-container fields = %#v", got)
 	}
-	if state != serviceproject.ContainerStateRunning {
+	if state != project.ContainerStateRunning {
 		if got.PID != 0 || got.OS != nil || got.Disks != nil || got.Claude.Installed {
 			t.Fatalf("non-running snapshot contains live fields: %#v", got)
 		}
@@ -135,11 +136,11 @@ func assertStateScopedOutput(
 
 type recordingStateReader struct {
 	events *[]string
-	state  serviceproject.ContainerState
+	state  projectservice.ContainerState
 	err    error
 }
 
-func (r recordingStateReader) State(_ context.Context, containerName string) (serviceproject.ContainerState, error) {
+func (r recordingStateReader) State(_ context.Context, containerName string) (projectservice.ContainerState, error) {
 	*r.events = append(*r.events, "state:"+containerName)
 	return r.state, r.err
 }
@@ -151,7 +152,7 @@ type recordingProbes struct {
 func (p *recordingProbes) InspectConfiguration(
 	_ context.Context,
 	containerName string,
-	out *serviceproject.ContainerInspect,
+	out *projectservice.ContainerInspect,
 ) {
 	*p.events = append(*p.events, "configuration:"+containerName)
 	out.Image = "ubuntu"
@@ -160,7 +161,7 @@ func (p *recordingProbes) InspectConfiguration(
 func (p *recordingProbes) InspectRuntime(
 	_ context.Context,
 	containerName string,
-	out *serviceproject.ContainerInspect,
+	out *projectservice.ContainerInspect,
 ) {
 	*p.events = append(*p.events, "runtime:"+containerName)
 	out.PID = 42
@@ -169,24 +170,24 @@ func (p *recordingProbes) InspectRuntime(
 func (p *recordingProbes) InspectGuest(
 	_ context.Context,
 	containerName string,
-) (*serviceproject.OSInfo, []serviceproject.DiskUsage) {
+) (*projectservice.OSInfo, []projectservice.DiskUsage) {
 	*p.events = append(*p.events, "guest:"+containerName)
-	return &serviceproject.OSInfo{Hostname: "guest"}, []serviceproject.DiskUsage{{MountPath: "/"}}
+	return &projectservice.OSInfo{Hostname: "guest"}, []projectservice.DiskUsage{{MountPath: "/"}}
 }
 
 func (p *recordingProbes) InspectAgents(
 	_ context.Context,
 	containerName string,
-) []serviceproject.AgentContainerStatus {
+) []projectservice.AgentContainerStatus {
 	*p.events = append(*p.events, "agents:"+containerName)
-	return []serviceproject.AgentContainerStatus{{ID: "claude", Installed: true}}
+	return []projectservice.AgentContainerStatus{{ID: "claude", Installed: true}}
 }
 
 func (p *recordingProbes) InspectCredentials(
 	_ context.Context,
 	containerName string,
-	state serviceproject.ContainerState,
-) []serviceproject.AuthBundleStatus {
+	state projectservice.ContainerState,
+) []projectservice.AuthBundleStatus {
 	*p.events = append(*p.events, "credentials:"+containerName+":"+string(state))
-	return []serviceproject.AuthBundleStatus{{Name: "claude"}}
+	return []projectservice.AuthBundleStatus{{Name: "claude"}}
 }

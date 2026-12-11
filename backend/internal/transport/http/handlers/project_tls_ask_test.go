@@ -2,14 +2,14 @@ package httphandlers
 
 import (
 	"context"
-	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"testing"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
+	"github.com/futrx-com/remote.futrx.com/internal/app"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 func TestProjectHandlerTLSAskUsesConfiguredPublicHostname(t *testing.T) {
@@ -79,16 +79,17 @@ func TestProjectHandlerTLSAskUsesConfiguredPublicHostname(t *testing.T) {
 	}
 }
 
-func newTLSAskProjectHandler(t *testing.T, publicHostname string) (*ProjectHandler, serviceproject.Meta) {
+func newTLSAskProjectHandler(t *testing.T, publicHostname string) (*ProjectHandler, projectservice.Meta) {
 	t.Helper()
-	repo, err := fileproject.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
+	projectStores, err := app.NewProjectRepositories(t.TempDir(), t.TempDir())
+	repo := projectStores.Projects
 	if err != nil {
 		t.Fatal(err)
 	}
-	projects := serviceproject.New(repo, serviceproject.ContainerDependencies{}, nil, nil)
+	projects := projectservice.New(repo, projectservice.ContainerDependencies{}, nil, nil)
 	project, err := projects.Create(
 		permission.ContextWithSystemActor(context.Background()),
-		serviceproject.CreateInput{Name: "TLS Ask Project"},
+		projectservice.CreateInput{Name: "TLS Ask Project"},
 		"user@example.com",
 	)
 	if err != nil {
