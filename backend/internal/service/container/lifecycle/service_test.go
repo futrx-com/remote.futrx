@@ -170,9 +170,9 @@ func (testProfileSource) Snapshot() []provisioning.Profile {
 	}
 }
 
-func testProject(t *testing.T) projectservice.Meta {
+func testProject(t *testing.T) project.Meta {
 	t.Helper()
-	return projectservice.Meta{
+	return project.Meta{
 		Name:          "My Project",
 		Cwd:           filepath.Join(t.TempDir(), "project", "workspace"),
 		ContainerName: "project-1",
@@ -190,7 +190,7 @@ func newTestService(runtime *recordingRuntime, events *[]string) *Service {
 	)
 }
 
-func expectedDisks(project projectservice.Meta) map[string]testDisk {
+func expectedDisks(project project.Meta) map[string]testDisk {
 	mounts, _, _ := persistentMounts(project, testProfileSource{}.Snapshot())
 	out := make(map[string]testDisk, len(mounts))
 	for _, mount := range mounts {

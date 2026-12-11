@@ -8,12 +8,11 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
-	"github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
 )
 
 // leftoverRun is the run a previous backend started toward 0.5.0.
-var leftoverRun = service.RunRecord{
+var leftoverRun = server.RunRecord{
 	Target: "0.5.0", UpdateKind: server.UpdateKindInfrastructure,
 	StartedAt: 10, StartedBy: "admin@example.com", PID: 4242,
 }

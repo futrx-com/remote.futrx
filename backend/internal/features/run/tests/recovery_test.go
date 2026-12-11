@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
@@ -45,14 +45,14 @@ func (p *recoveryProvider) Run(_ context.Context, req harness.RunRequest, emit f
 func TestRunPromptRecoversMissingCodexSessionFromVisibleTranscript(t *testing.T) {
 	ctx := context.Background()
 	store := newMemoryChats()
-	meta, err := store.Create(ctx, servicechat.Meta{
-		ID: "abcdef123456", Title: "existing", Provider: servicechat.ProviderCodex,
+	meta, err := store.Create(ctx, chat.Meta{
+		ID: "abcdef123456", Title: "existing", Provider: chat.ProviderCodex,
 		CodexSessionID: "missing-thread", Cwd: t.TempDir(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, event := range []servicechat.Event{
+	for _, event := range []chat.Event{
 		{T: 1, Type: "user", Text: "earlier question"},
 		{T: 2, Type: "assistant_text", Text: "earlier answer"},
 		{T: 3, Type: "complete"},
@@ -115,14 +115,14 @@ func TestRunPromptRecoversMissingCodexSessionFromVisibleTranscript(t *testing.T)
 func TestRunPromptDoesNotResumeWhenModuleDisablesSessions(t *testing.T) {
 	ctx := context.Background()
 	store := newMemoryChats()
-	meta, err := store.Create(ctx, servicechat.Meta{
-		ID: "abcdef123456", Provider: servicechat.ProviderCodex,
+	meta, err := store.Create(ctx, chat.Meta{
+		ID: "abcdef123456", Provider: chat.ProviderCodex,
 		CodexSessionID: "old-thread", Cwd: t.TempDir(), ForkPending: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AppendEvent(ctx, meta.ID, servicechat.Event{
+	if _, err := store.AppendEvent(ctx, meta.ID, chat.Event{
 		T: 1, Type: "assistant_text", Text: "visible history",
 	}); err != nil {
 		t.Fatal(err)
@@ -169,9 +169,9 @@ func (f browserViewerResolverFunc) BrowserViewer(ctx context.Context, projectID,
 func TestProjectRunUsesContainerWorkspaceAndSendersBrowserViewer(t *testing.T) {
 	ctx := context.Background()
 	store := newMemoryChats()
-	meta, err := store.Create(ctx, servicechat.Meta{
+	meta, err := store.Create(ctx, chat.Meta{
 		ID:        "abcdef123456",
-		Provider:  servicechat.ProviderCodex,
+		Provider:  chat.ProviderCodex,
 		ProjectID: "project-1",
 		Cwd:       "/var/lib/remote/projects/example/workspace",
 	})
@@ -222,9 +222,9 @@ func TestProjectRunUsesContainerWorkspaceAndSendersBrowserViewer(t *testing.T) {
 func TestClearSessionIDForProvider(t *testing.T) {
 	ctx := context.Background()
 	store := newMemoryChats()
-	meta, err := store.Create(ctx, servicechat.Meta{
-		ID: "abcdef123456", Provider: servicechat.ProviderCodex, Cwd: t.TempDir(),
-		Sessions:        servicechat.SessionIDs{"future-agent": "future", servicechat.ProviderCodex: "o"},
+	meta, err := store.Create(ctx, chat.Meta{
+		ID: "abcdef123456", Provider: chat.ProviderCodex, Cwd: t.TempDir(),
+		Sessions:        chat.SessionIDs{"future-agent": "future", chat.ProviderCodex: "o"},
 		ClaudeSessionID: "c", CodexSessionID: "o", KimiSessionID: "k",
 	})
 	if err != nil {
@@ -257,8 +257,8 @@ func TestClearSessionIDForProvider(t *testing.T) {
 func TestRunPromptRejectsProviderOutsideChatScope(t *testing.T) {
 	ctx := context.Background()
 	store := newMemoryChats()
-	meta, err := store.Create(ctx, servicechat.Meta{
-		ID: "abcdef123456", Provider: servicechat.ProviderCodex, ProjectID: "abcd", Cwd: t.TempDir(),
+	meta, err := store.Create(ctx, chat.Meta{
+		ID: "abcdef123456", Provider: chat.ProviderCodex, ProjectID: "abcd", Cwd: t.TempDir(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -272,8 +272,8 @@ func TestRunPromptRejectsProviderOutsideChatScope(t *testing.T) {
 		ID: harness.ProviderCodex, Label: "Codex", ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeHost},
 	}}
 	svc := service.New(store, nil, service.NewHub(store), registry, service.WithHarnessPolicy(policy))
-	var transient servicechat.Event
-	handle, err := svc.Start(service.StartInput{ChatID: meta.ID, Prompt: "do work"}, func(event servicechat.Event) { transient = event })
+	var transient chat.Event
+	handle, err := svc.Start(service.StartInput{ChatID: meta.ID, Prompt: "do work"}, func(event chat.Event) { transient = event })
 	if err != nil {
 		t.Fatal(err)
 	}

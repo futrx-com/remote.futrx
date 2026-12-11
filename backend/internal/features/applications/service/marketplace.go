@@ -117,7 +117,7 @@ func (m *marketplace) apply(ctx context.Context, id, version, actor string) (Pac
 			if err != nil {
 				return PackageView{}, err
 			}
-			result := PackageView{Package: Package{ID: id, Name: local.Name, Version: version}}
+			result := PackageView{Package: applications.Package{ID: id, Name: local.Name, Version: version}}
 			for _, instance := range instances {
 				if needsMarketplaceRetry(instance, local) {
 					if outcome, attempted := m.upgrades.instance(ctx, id, instance.ID); attempted {
@@ -136,7 +136,7 @@ func (m *marketplace) apply(ctx context.Context, id, version, actor string) (Pac
 		return PackageView{}, err
 	}
 	defer archive.Body.Close()
-	return m.packages.store(ctx, PackageUpload{
+	return m.packages.store(ctx, applications.PackageUpload{
 		Archive: archive.Body, ContentLength: archive.ContentLength, ExpectedSHA256: latest.SHA256, Filename: id + "-" + version + ".zip", Actor: actor,
 		ReleaseID: id, ReleaseVersion: version, Predecessors: entry.Predecessors(),
 	})
@@ -164,6 +164,6 @@ func (e MarketplaceEntry) Updates(local string) bool {
 // current catalog version again. A stopped copy converges on start. A failed
 // or interrupted upgrade to the current catalog version can be retried without
 // downloading the archive again.
-func needsMarketplaceRetry(instance Instance, app Application) bool {
+func needsMarketplaceRetry(instance applications.Instance, app Application) bool {
 	return instance.ApplicationID == app.ID && (instance.Status == applications.StatusRunning || instance.Status == applications.StatusError) && needsUpgrade(instance, app)
 }

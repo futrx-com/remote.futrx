@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
-	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
@@ -12,19 +11,19 @@ import (
 // memoryRepo keeps one user's settings in memory, so tests exercise the real
 // service without touching disk.
 type memoryRepo struct {
-	settings service.Settings
+	settings usersettings.Settings
 	exists   bool
 	saved    bool
 }
 
-func (r *memoryRepo) Get(context.Context, service.Key) (service.Settings, error) {
+func (r *memoryRepo) Get(context.Context, usersettings.Key) (usersettings.Settings, error) {
 	if !r.exists {
-		return service.Settings{}, usersettings.ErrNotFound
+		return usersettings.Settings{}, usersettings.ErrNotFound
 	}
 	return r.settings, nil
 }
 
-func (r *memoryRepo) Save(_ context.Context, _ service.Key, settings service.Settings) (service.Settings, error) {
+func (r *memoryRepo) Save(_ context.Context, _ usersettings.Key, settings usersettings.Settings) (usersettings.Settings, error) {
 	r.settings = settings
 	r.exists = true
 	r.saved = true

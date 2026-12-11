@@ -3,6 +3,7 @@ package audit
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"strings"
@@ -49,8 +50,7 @@ type Page struct {
 	NextCursor string  `json:"nextCursor,omitempty"`
 }
 
-// Store is the persistence port. The file-backed implementation lives in
-// internal/stores/fileaudit.
+// Store is the persistence port. FileStore is the file-backed implementation.
 type Store interface {
 	// Append adds one entry to the current month's file.
 	Append(entry Entry) error
@@ -90,6 +90,16 @@ func WithClock(now func() time.Time) Option {
 			s.now = now
 		}
 	}
+}
+
+// Open opens the audit files in dataDir and returns a Service over them,
+// configured by options. The wiring calls it; tests may use New.
+func Open(dataDir string, options ...Option) (*Service, error) {
+	store, err := NewFileStore(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("init audit store: %w", err)
+	}
+	return New(store, options...), nil
 }
 
 // New returns a Service backed by store that keeps DefaultRetentionMonths

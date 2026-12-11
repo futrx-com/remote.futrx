@@ -19,11 +19,11 @@ func (f setupFunc) Ensure(ctx context.Context, name string, env map[string]strin
 
 type setupSecrets struct {
 	service.SecretsRepository
-	values []service.Secret
+	values []project.Secret
 	err    error
 }
 
-func (s setupSecrets) List(context.Context, service.ID) ([]service.Secret, error) {
+func (s setupSecrets) List(context.Context, project.ID) ([]project.Secret, error) {
 	return s.values, s.err
 }
 
@@ -39,14 +39,14 @@ type setupLifecycle struct {
 	calls *[]string
 }
 
-func (l setupLifecycle) Ensure(ctx context.Context, meta service.Meta) error {
+func (l setupLifecycle) Ensure(ctx context.Context, meta project.Meta) error {
 	*l.calls = append(*l.calls, "container")
 	return l.startTestLifecycle.Ensure(ctx, meta)
 }
 
 type setupRepository struct{ *startTestRepository }
 
-func (r setupRepository) Create(ctx context.Context, meta service.Meta) (service.Meta, error) {
+func (r setupRepository) Create(ctx context.Context, meta project.Meta) (project.Meta, error) {
 	meta.ID, meta.ContainerName = "abcd", "project"
 	return r.startTestRepository.Create(ctx, meta)
 }
@@ -55,7 +55,7 @@ func TestProjectSetupReceivesSecretsAfterContainerPreparation(t *testing.T) {
 	for _, operation := range []string{"create", "start", "upgrade"} {
 		t.Run(operation, func(t *testing.T) {
 			var calls []string
-			repo := setupRepository{&startTestRepository{meta: service.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusMissing}}}
+			repo := setupRepository{&startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusMissing}}}
 			lifecycle := setupLifecycle{&startTestLifecycle{state: project.ContainerStateMissing}, &calls}
 			setup := setupFunc(func(_ context.Context, name string, env map[string]string) error {
 				calls = append(calls, "setup")
@@ -64,9 +64,9 @@ func TestProjectSetupReceivesSecretsAfterContainerPreparation(t *testing.T) {
 				}
 				return nil
 			})
-			secrets := setupSecrets{values: []service.Secret{{Key: "NPM_TOKEN", Value: "test-private-token"}, {Key: "MULTILINE_KEY", Value: "line1\nline2"}}}
+			secrets := setupSecrets{values: []project.Secret{{Key: "NPM_TOKEN", Value: "test-private-token"}, {Key: "MULTILINE_KEY", Value: "line1\nline2"}}}
 			svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle, Environment: setupEnvironment{&calls}, Setup: setup}, secrets, nil)
-			var result service.Meta
+			var result project.Meta
 			var err error
 			switch operation {
 			case "create":
@@ -89,7 +89,7 @@ func TestProjectSetupReceivesSecretsAfterContainerPreparation(t *testing.T) {
 func TestSetupFailurePersistsAndStartOrRestartRetries(t *testing.T) {
 	for _, retry := range []string{"start", "restart"} {
 		t.Run(retry, func(t *testing.T) {
-			repo := &startTestRepository{meta: service.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusMissing}}
+			repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusMissing}}
 			lifecycle := &startTestLifecycle{state: project.ContainerStateMissing}
 			want := errors.New("setup.sh failed: dependency unavailable")
 			attempts := 0
@@ -121,7 +121,7 @@ func TestSetupFailurePersistsAndStartOrRestartRetries(t *testing.T) {
 }
 
 func TestSetupDoesNotRunWhenSecretLoadingFails(t *testing.T) {
-	repo := &startTestRepository{meta: service.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusRunning}}
+	repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusRunning}}
 	want := errors.New("secret store unavailable")
 	setup := setupFunc(func(context.Context, string, map[string]string) error {
 		t.Fatal("setup ran without its environment")
@@ -135,7 +135,7 @@ func TestSetupDoesNotRunWhenSecretLoadingFails(t *testing.T) {
 }
 
 func TestStartRepairsFailedUpgradeWithoutReplacingContainer(t *testing.T) {
-	repo := &startTestRepository{meta: service.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusRunning}}
+	repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusRunning}}
 	transitions := make(chan string, 4)
 	lifecycle := &startTestLifecycle{state: project.ContainerStateRunning, transitionCalls: transitions}
 	attempts := 0
@@ -186,7 +186,7 @@ func TestStartRepairsFailedUpgradeWithoutReplacingContainer(t *testing.T) {
 }
 
 func TestStartReportsApplicationRecoveryFailure(t *testing.T) {
-	repo := &startTestRepository{meta: service.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError}}
+	repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError}}
 	lifecycle := &startTestLifecycle{state: project.ContainerStateRunning}
 	svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
 	want := errors.New("restore failed")
@@ -197,4 +197,4 @@ func TestStartReportsApplicationRecoveryFailure(t *testing.T) {
 	}
 }
 
-func (setupSecrets) WriteWorkspaceEnv(string, []service.Secret) error { return nil }
+func (setupSecrets) WriteWorkspaceEnv(string, []project.Secret) error { return nil }

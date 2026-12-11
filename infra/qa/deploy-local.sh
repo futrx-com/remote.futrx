@@ -177,7 +177,7 @@ echo "==> Building backend"
 (
     cd "$stage_dir/backend"
     go build -trimpath \
-        -ldflags="-s -w -X github.com/futrx-com/remote.futrx.com/internal/version.Version=${app_version}" \
+        -ldflags="-s -w -X main.buildVersion=${app_version}" \
         -o "$stage_dir/remote" ./cmd/remote
 )
 

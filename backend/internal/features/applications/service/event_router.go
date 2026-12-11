@@ -195,7 +195,7 @@ func validEventOrigin(source applicationapi.EventSource) bool {
 
 // eventVisibleToInstance reports whether instance may see an event: a
 // project event only reaches copies in that project.
-func eventVisibleToInstance(source applicationapi.EventSource, instance Instance) bool {
+func eventVisibleToInstance(source applicationapi.EventSource, instance applications.Instance) bool {
 	if source.Scope != string(applications.ScopeProject) {
 		return true
 	}

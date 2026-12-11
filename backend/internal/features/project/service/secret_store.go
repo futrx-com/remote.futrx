@@ -27,7 +27,7 @@ func newSecretStore(repo SecretsRepository, env ContainerEnvironment) *secretSto
 }
 
 // list reads the current entries for one project.
-func (s *secretStore) list(ctx context.Context, id ID) ([]Secret, error) {
+func (s *secretStore) list(ctx context.Context, id project.ID) ([]project.Secret, error) {
 	if s.repo == nil {
 		return nil, nil
 	}
@@ -35,13 +35,13 @@ func (s *secretStore) list(ctx context.Context, id ID) ([]Secret, error) {
 }
 
 // set persists the secret and refreshes the workspace and container copies.
-func (s *secretStore) set(ctx context.Context, m Meta, key, value string) (Secret, error) {
+func (s *secretStore) set(ctx context.Context, m project.Meta, key, value string) (project.Secret, error) {
 	if s.repo == nil {
-		return Secret{}, project.ErrSecretsUnavailable
+		return project.Secret{}, project.ErrSecretsUnavailable
 	}
 	saved, err := s.repo.Set(ctx, m.ID, key, value)
 	if err != nil {
-		return Secret{}, err
+		return project.Secret{}, err
 	}
 	if syncErr := s.syncEnvFile(ctx, m.ID, m.Cwd); syncErr != nil {
 		log.Printf("projects: sync .env for %s after set %s: %v", m.ID, key, syncErr)
@@ -58,7 +58,7 @@ func (s *secretStore) set(ctx context.Context, m Meta, key, value string) (Secre
 }
 
 // delete removes the stored entry and propagates the removal where applicable.
-func (s *secretStore) delete(ctx context.Context, m Meta, key string) error {
+func (s *secretStore) delete(ctx context.Context, m project.Meta, key string) error {
 	if s.repo == nil {
 		return project.ErrSecretsUnavailable
 	}
@@ -79,7 +79,7 @@ func (s *secretStore) delete(ctx context.Context, m Meta, key string) error {
 }
 
 // deleteAll removes every stored entry for the project.
-func (s *secretStore) deleteAll(ctx context.Context, id ID) error {
+func (s *secretStore) deleteAll(ctx context.Context, id project.ID) error {
 	if s.repo == nil {
 		return nil
 	}
@@ -88,7 +88,7 @@ func (s *secretStore) deleteAll(ctx context.Context, id ID) error {
 
 // syncContainer pushes every stored secret for the project into the
 // container's LXD environment.* config.
-func (s *secretStore) syncContainer(ctx context.Context, id ID, containerName string) error {
+func (s *secretStore) syncContainer(ctx context.Context, id project.ID, containerName string) error {
 	if s.env == nil || containerName == "" {
 		return nil
 	}
@@ -110,7 +110,7 @@ func (s *secretStore) syncContainer(ctx context.Context, id ID, containerName st
 }
 
 // syncEnvFile mirrors the project's stored secrets into its workspace.
-func (s *secretStore) syncEnvFile(ctx context.Context, id ID, cwd string) error {
+func (s *secretStore) syncEnvFile(ctx context.Context, id project.ID, cwd string) error {
 	if cwd == "" || s.repo == nil {
 		return nil
 	}

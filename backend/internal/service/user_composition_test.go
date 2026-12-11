@@ -8,15 +8,13 @@ import (
 	"testing"
 	"time"
 
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
+
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 )
 
 // userCompositionAudit records the actions the user directory audits.
@@ -48,43 +46,35 @@ func (c *userCompositionCleanup) CleanupRemovedUser(_ context.Context, email str
 // could be demoted or removed, so this pins each collaborator newUsers wires.
 func TestNewUsersWiresAuthAuditAndRemovalCleanup(t *testing.T) {
 	ctx := context.Background()
-	authStore := fileauth.New(t.TempDir())
-	if err := authStore.CreateLocalAdmin(ctx, serviceauth.LocalAdminCredential{
+	authDir := t.TempDir()
+	if err := authstorage.New(authDir).CreateLocalAdmin(ctx, authfeature.LocalAdminCredential{
 		Email: "local@example.com", PasswordHash: "unused",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	twoFactor, err := filetwofactor.New(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	sessions, err := filesessions.New(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	auth, err := NewAuth(ctx, authStore, nil, "https://remote.example.com", twoFactor, sessions, AuthOptions{
+	auth, err := NewAuth(ctx, authDir, nil, "https://remote.example.com", AuthOptions{
 		PendingLoginTTL: time.Minute, EnrollmentTTL: time.Minute, RecoveryCodeCount: 10,
 		SessionHistoryLimit: 20, SetupTokenTTL: time.Minute,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := userstorage.New(t.TempDir())
+	directory, err := userservice.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, seeded := range []userservice.User{
+	for _, seeded := range []user.User{
 		{Email: "local@example.com", Role: user.RoleAdmin},
 		{Email: "owner@example.com", Role: user.RoleAdmin},
 		{Email: "member@example.com"},
 	} {
-		if err := store.Add(ctx, seeded); err != nil {
+		if _, err := directory.Add(ctx, seeded.Email, seeded.Role, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
 	audit := &userCompositionAudit{}
 	cleanup := &userCompositionCleanup{}
-	users := newUsers(store, auth, audit, cleanup)
+	users := newUsers(directory, auth, audit, cleanup)
 	admin := coreaccess.Caller{Email: "owner@example.com", IsAdmin: true}
 
 	if _, err := users.SetRole(ctx, admin, "local@example.com", ""); !errors.Is(err, user.ErrCannotDemoteLocalAdmin) {
@@ -96,7 +86,7 @@ func TestNewUsersWiresAuthAuditAndRemovalCleanup(t *testing.T) {
 	if err := users.AuthorizeInvite(admin); !errors.Is(err, user.ErrGoogleSignInRequired) {
 		t.Fatalf("invite before Google sign-in = %v", err)
 	}
-	if err := auth.ConfigureGoogleOAuth(ctx, serviceauth.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}); err != nil {
+	if err := auth.ConfigureGoogleOAuth(ctx, authfeature.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := users.Invite(ctx, admin, "new@example.com", ""); err != nil {

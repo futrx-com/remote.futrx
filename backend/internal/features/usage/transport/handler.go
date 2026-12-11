@@ -162,7 +162,7 @@ func (h *Handler) HandlePrices(w http.ResponseWriter, r *http.Request) {
 		coretransport.SendJSON(w, http.StatusOK, table)
 
 	case http.MethodPut:
-		var table service.PriceTable
+		var table usage.PriceTable
 		if err := coretransport.DecodeJSON(r, usage.MaxRequestBytes, &table); err != nil {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return

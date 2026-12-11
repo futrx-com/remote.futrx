@@ -9,12 +9,11 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 
 func newProviderPolicy(t *testing.T) *rbac.Service {
 	t.Helper()
-	repo, err := filepermissions.New(t.TempDir())
+	repo, err := rbac.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

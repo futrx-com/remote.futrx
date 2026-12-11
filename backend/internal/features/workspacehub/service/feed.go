@@ -3,9 +3,9 @@ package service
 import (
 	"context"
 
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // Feed is one caller's view of the workspace: the snapshot they may see when
@@ -18,16 +18,16 @@ type Feed struct {
 	projects ProjectReader
 	email    string
 	filtered bool
-	allowed  map[projectservice.ID]struct{}
+	allowed  map[project.ID]struct{}
 	snapshot Snapshot
 }
 
 // Snapshot is the first message on a socket: every chat and project the
 // caller may see.
 type Snapshot struct {
-	Type     string                `json:"type"`
-	Chats    []servicechat.Meta    `json:"chats"`
-	Projects []projectservice.Meta `json:"projects"`
+	Type     string         `json:"type"`
+	Chats    []chat.Meta    `json:"chats"`
+	Projects []project.Meta `json:"projects"`
 }
 
 // Snapshot returns the chats and projects the caller could see when the feed
@@ -64,7 +64,7 @@ func (f *Feed) Visible(ev Event) (Event, bool) {
 	case workspacehub.EventProjectUpsert:
 		return f.visibleProjectUpsert(ev)
 	case workspacehub.EventProjectDelete:
-		delete(f.allowed, projectservice.ID(ev.ID))
+		delete(f.allowed, project.ID(ev.ID))
 		return ev, true
 	case workspacehub.EventChatUpsert:
 		if ev.Chat == nil {
@@ -83,10 +83,10 @@ func (f *Feed) Close() {
 // admit returns the snapshot of chats and projects the caller may see, and
 // for anyone but an administrator remembers the projects in it as the set
 // they can reach. Membership is checked with ctx, the connecting request's.
-func (f *Feed) admit(ctx context.Context, chats []servicechat.Meta, projects []projectservice.Meta) Snapshot {
+func (f *Feed) admit(ctx context.Context, chats []chat.Meta, projects []project.Meta) Snapshot {
 	if f.filtered {
 		projects = f.memberProjects(ctx, projects)
-		f.allowed = make(map[projectservice.ID]struct{}, len(projects))
+		f.allowed = make(map[project.ID]struct{}, len(projects))
 		for _, project := range projects {
 			f.allowed[project.ID] = struct{}{}
 		}
@@ -97,8 +97,8 @@ func (f *Feed) admit(ctx context.Context, chats []servicechat.Meta, projects []p
 
 // memberProjects returns the projects the caller is a member of. A project
 // whose check fails is left out.
-func (f *Feed) memberProjects(ctx context.Context, in []projectservice.Meta) []projectservice.Meta {
-	out := make([]projectservice.Meta, 0, len(in))
+func (f *Feed) memberProjects(ctx context.Context, in []project.Meta) []project.Meta {
+	out := make([]project.Meta, 0, len(in))
 	for _, project := range in {
 		ok, err := f.projects.HasAccess(ctx, project.ID, f.email)
 		if err == nil && ok {
@@ -109,23 +109,23 @@ func (f *Feed) memberProjects(ctx context.Context, in []projectservice.Meta) []p
 }
 
 // visibleChats returns the chats the caller may see.
-func (f *Feed) visibleChats(in []servicechat.Meta) []servicechat.Meta {
-	out := make([]servicechat.Meta, 0, len(in))
-	for _, chat := range in {
-		if f.canSeeChat(chat) {
-			out = append(out, chat)
+func (f *Feed) visibleChats(in []chat.Meta) []chat.Meta {
+	out := make([]chat.Meta, 0, len(in))
+	for _, meta := range in {
+		if f.canSeeChat(meta) {
+			out = append(out, meta)
 		}
 	}
 	return out
 }
 
-// canSeeChat reports whether chat is outside any project, which everyone may
+// canSeeChat reports whether the chat is outside any project, which everyone may
 // see, or in a project the caller can reach.
-func (f *Feed) canSeeChat(chat servicechat.Meta) bool {
-	if chat.ProjectID == "" {
+func (f *Feed) canSeeChat(meta chat.Meta) bool {
+	if meta.ProjectID == "" {
 		return true
 	}
-	_, ok := f.allowed[projectservice.ID(chat.ProjectID)]
+	_, ok := f.allowed[project.ID(meta.ProjectID)]
 	return ok
 }
 

@@ -148,14 +148,14 @@ It implements the service's `TelemetryReporter`.
 - `core/storage`: replacing the run-state files through a temporary copy,
   and their modes.
 - `core/audit`: recording every apply attempt.
-- `internal/version`: ordering release versions.
-- The wiring builds it like any other feature: `internal/stores/stores.go`
-  creates the run store and the telemetry store, and
-  `internal/service/services.go` builds the service and its integrations
+- `core/version`: ordering release versions.
+- The wiring builds it like any other feature: `service.Open` creates the
+  run store and the telemetry store, and
+  `internal/service/services.go` calls it with the service's integrations
   from the running version, the install directory, the data directory, the
   workspace root, and the lifecycle publisher (`coreevents.UpdatePublisher`)
   that `cmd/remote/main.go` passes in. `services.go` builds it before the
   run service and hands it to the run feature's `Service` and `Repairer` as
-  their `runservice.StartGate`. `internal/transport/transport.go` mounts its
+  their `runservice.StartGate`. `internal/app` mounts its
   handler. `cmd/remote/main.go` starts the reconciler and the version
   telemetry before the server accepts requests.

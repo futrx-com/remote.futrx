@@ -14,7 +14,7 @@ import (
 	"time"
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 // accessFile is the stored JSON representation of project membership.
@@ -28,10 +28,8 @@ type AccessStore struct {
 	root string
 
 	mu    sync.Mutex
-	locks map[service.ID]*sync.Mutex
+	locks map[project.ID]*sync.Mutex
 }
-
-var _ service.AccessRepository = (*AccessStore)(nil)
 
 // NewAccessStore opens the directory of project membership files.
 func NewAccessStore(dataDir string) (*AccessStore, error) {
@@ -40,16 +38,16 @@ func NewAccessStore(dataDir string) (*AccessStore, error) {
 		return nil, fmt.Errorf("create projectaccess dir: %w", err)
 	}
 	_ = os.Chmod(dir, corestorage.DirMode)
-	return &AccessStore{root: dir, locks: map[service.ID]*sync.Mutex{}}, nil
+	return &AccessStore{root: dir, locks: map[project.ID]*sync.Mutex{}}, nil
 }
 
 // path returns the data file for the given project.
-func (s *AccessStore) path(id service.ID) string {
+func (s *AccessStore) path(id project.ID) string {
 	return filepath.Join(s.root, string(id)+".json")
 }
 
 // lock returns the mutex for one project's records.
-func (s *AccessStore) lock(id service.ID) *sync.Mutex {
+func (s *AccessStore) lock(id project.ID) *sync.Mutex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if m, ok := s.locks[id]; ok {
@@ -66,7 +64,7 @@ func normalize(email string) string {
 }
 
 // loadLocked reads a project's records while its lock is held.
-func (s *AccessStore) loadLocked(id service.ID) (map[string]struct{}, error) {
+func (s *AccessStore) loadLocked(id project.ID) (map[string]struct{}, error) {
 	raw, err := os.ReadFile(s.path(id))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -93,7 +91,7 @@ func (s *AccessStore) loadLocked(id service.ID) (map[string]struct{}, error) {
 }
 
 // saveLocked persists the project's entries while its lock is held.
-func (s *AccessStore) saveLocked(id service.ID, members map[string]struct{}) error {
+func (s *AccessStore) saveLocked(id project.ID, members map[string]struct{}) error {
 	if len(members) == 0 {
 		if err := os.Remove(s.path(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
@@ -117,7 +115,7 @@ func (s *AccessStore) saveLocked(id service.ID, members map[string]struct{}) err
 }
 
 // List returns the project's members in sorted order.
-func (s *AccessStore) List(_ context.Context, projectID service.ID) ([]string, error) {
+func (s *AccessStore) List(_ context.Context, projectID project.ID) ([]string, error) {
 	mu := s.lock(projectID)
 	mu.Lock()
 	defer mu.Unlock()
@@ -134,7 +132,7 @@ func (s *AccessStore) List(_ context.Context, projectID service.ID) ([]string, e
 }
 
 // Add stores a normalized member unless already present.
-func (s *AccessStore) Add(_ context.Context, projectID service.ID, email string) error {
+func (s *AccessStore) Add(_ context.Context, projectID project.ID, email string) error {
 	em := normalize(email)
 	if em == "" {
 		return errors.New("empty email")
@@ -154,7 +152,7 @@ func (s *AccessStore) Add(_ context.Context, projectID service.ID, email string)
 }
 
 // Remove removes the specified member and deletes an empty membership file.
-func (s *AccessStore) Remove(_ context.Context, projectID service.ID, email string) error {
+func (s *AccessStore) Remove(_ context.Context, projectID project.ID, email string) error {
 	em := normalize(email)
 	if em == "" {
 		return nil
@@ -174,7 +172,7 @@ func (s *AccessStore) Remove(_ context.Context, projectID service.ID, email stri
 }
 
 // Set replaces the membership list with normalized, unique emails.
-func (s *AccessStore) Set(_ context.Context, projectID service.ID, emails []string) error {
+func (s *AccessStore) Set(_ context.Context, projectID project.ID, emails []string) error {
 	m := make(map[string]struct{}, len(emails))
 	for _, e := range emails {
 		em := normalize(e)
@@ -189,7 +187,7 @@ func (s *AccessStore) Set(_ context.Context, projectID service.ID, emails []stri
 }
 
 // Has checks for a normalized email in the project's stored membership.
-func (s *AccessStore) Has(_ context.Context, projectID service.ID, email string) (bool, error) {
+func (s *AccessStore) Has(_ context.Context, projectID project.ID, email string) (bool, error) {
 	em := normalize(email)
 	if em == "" {
 		return false, nil
@@ -206,7 +204,7 @@ func (s *AccessStore) Has(_ context.Context, projectID service.ID, email string)
 }
 
 // DeleteAll removes the project's persisted entries.
-func (s *AccessStore) DeleteAll(_ context.Context, projectID service.ID) error {
+func (s *AccessStore) DeleteAll(_ context.Context, projectID project.ID) error {
 	mu := s.lock(projectID)
 	mu.Lock()
 	defer mu.Unlock()

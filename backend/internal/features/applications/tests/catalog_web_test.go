@@ -10,7 +10,7 @@ import (
 
 func TestSocketRequiresAProjectServiceAndAnUnprivilegedPort(t *testing.T) {
 	valid := service.Application{
-		ID: "viewer", Name: "Viewer", Version: "1", Scopes: []service.Scope{applications.ScopeProject},
+		ID: "viewer", Name: "Viewer", Version: "1", Scopes: []applications.Scope{applications.ScopeProject},
 		Socket:  &service.ApplicationSocket{Port: 8856},
 		Service: &service.ApplicationService{Name: "viewer", Command: []string{"/usr/bin/viewer"}},
 	}
@@ -34,12 +34,12 @@ func TestSocketRequiresAProjectServiceAndAnUnprivilegedPort(t *testing.T) {
 		t.Error("accepted a socket without a service")
 	}
 	global := valid
-	global.Scopes = []service.Scope{applications.ScopeGlobal}
+	global.Scopes = []applications.Scope{applications.ScopeGlobal}
 	if err := catalogValidate(t, global); err == nil || !strings.Contains(err.Error(), "socket.port requires") {
 		t.Error("accepted a socket on a global-only application")
 	}
 	dedicated := valid
-	dedicated.Scopes = []service.Scope{applications.ScopeProject, applications.ScopeGlobal}
+	dedicated.Scopes = []applications.Scope{applications.ScopeProject, applications.ScopeGlobal}
 	dedicated.GloballyInstalledInsideContainers = false
 	if err := catalogValidate(t, dedicated); err == nil || !strings.Contains(err.Error(), "socket.port requires") {
 		t.Error("accepted a socket for a dedicated global container")
@@ -48,7 +48,7 @@ func TestSocketRequiresAProjectServiceAndAnUnprivilegedPort(t *testing.T) {
 
 func TestCloningAnApplicationCopiesItsSocket(t *testing.T) {
 	valid := service.Application{
-		ID: "viewer", Name: "Viewer", Version: "1", Scopes: []service.Scope{applications.ScopeProject},
+		ID: "viewer", Name: "Viewer", Version: "1", Scopes: []applications.Scope{applications.ScopeProject},
 		Socket:  &service.ApplicationSocket{Port: 8856},
 		Service: &service.ApplicationService{Name: "viewer", Command: []string{"/usr/bin/viewer"}},
 	}
@@ -65,7 +65,7 @@ func TestCloningAnApplicationCopiesItsSocket(t *testing.T) {
 
 func TestWebRouteRequiresProjectService(t *testing.T) {
 	valid := service.Application{
-		ID: "editor", Name: "Editor", Version: "1", Scopes: []service.Scope{applications.ScopeProject},
+		ID: "editor", Name: "Editor", Version: "1", Scopes: []applications.Scope{applications.ScopeProject},
 		Web:     &service.ApplicationWeb{Port: 8400, Subdomain: "editor"},
 		Service: &service.ApplicationService{Name: "editor", Command: []string{"/usr/bin/editor"}},
 	}
@@ -85,12 +85,12 @@ func TestWebRouteRequiresProjectService(t *testing.T) {
 		t.Fatal("accepted web route without a service")
 	}
 	global := valid
-	global.Scopes = []service.Scope{applications.ScopeGlobal}
+	global.Scopes = []applications.Scope{applications.ScopeGlobal}
 	if err := catalogValidate(t, global); err == nil || !strings.Contains(err.Error(), "web.port requires") {
 		t.Fatal("accepted global web route")
 	}
 	everyProject := valid
-	everyProject.Scopes = []service.Scope{applications.ScopeProject, applications.ScopeGlobal}
+	everyProject.Scopes = []applications.Scope{applications.ScopeProject, applications.ScopeGlobal}
 	everyProject.GloballyInstalledInsideContainers = true
 	if err := catalogValidate(t, everyProject); err != nil {
 		t.Fatalf("global install into project containers: %v", err)
@@ -109,7 +109,7 @@ func TestWebSubdomainValidation(t *testing.T) {
 		}
 	}
 	for _, label := range []string{"", "code--editor", "Code", "a.b", "-code", "code-", "a_b", "code/evil", "*", strings.Repeat("a", 64)} {
-		app := service.Application{ID: "editor", Name: "Editor", Version: "1", Scopes: []service.Scope{applications.ScopeProject}, Web: &service.ApplicationWeb{Port: 8400, Subdomain: label}, Service: &service.ApplicationService{Name: "editor", Command: []string{"/usr/bin/editor"}}}
+		app := service.Application{ID: "editor", Name: "Editor", Version: "1", Scopes: []applications.Scope{applications.ScopeProject}, Web: &service.ApplicationWeb{Port: 8400, Subdomain: label}, Service: &service.ApplicationService{Name: "editor", Command: []string{"/usr/bin/editor"}}}
 		if err := catalogValidate(t, app); err == nil || !strings.Contains(err.Error(), "web.subdomain must be") {
 			t.Errorf("accepted invalid label %q", label)
 		}
@@ -126,7 +126,7 @@ func TestRegistryRejectsIncompleteApplicationDeclarations(t *testing.T) {
 	}{
 		{
 			name: "a host tool without a checksum",
-			application: service.Application{Name: "Test", Install: "infra/install.sh", Scopes: []service.Scope{applications.ScopeProject}, HostTools: []service.HostTool{{
+			application: service.Application{Name: "Test", Install: "infra/install.sh", Scopes: []applications.Scope{applications.ScopeProject}, HostTools: []service.HostTool{{
 				Name:      "tool",
 				Version:   "1",
 				Downloads: map[string]service.HostToolDownload{"amd64": {URL: "https://example.invalid/tool"}},
@@ -135,7 +135,7 @@ func TestRegistryRejectsIncompleteApplicationDeclarations(t *testing.T) {
 		},
 		{
 			name: "a host tool on an application that provisions nothing",
-			application: service.Application{Name: "Test", Scopes: []service.Scope{applications.ScopeProject}, UI: &service.ApplicationUI{}, HostTools: []service.HostTool{{
+			application: service.Application{Name: "Test", Scopes: []applications.Scope{applications.ScopeProject}, UI: &service.ApplicationUI{}, HostTools: []service.HostTool{{
 				Name:      "tool",
 				Version:   "1",
 				Downloads: map[string]service.HostToolDownload{"amd64": {URL: "https://example.invalid/tool", SHA256: "00"}},

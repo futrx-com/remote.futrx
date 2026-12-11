@@ -8,8 +8,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
-	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
 
 func TestCatalogSelectsAndOrdersCrossedReleases(t *testing.T) {
@@ -21,7 +21,7 @@ func TestCatalogSelectsAndOrdersCrossedReleases(t *testing.T) {
 		files[dir+"meta.json"] = &fstest.MapFile{Data: []byte(`{"id":"` + id + `"}`)}
 		files[dir+"migrate.sh"] = &fstest.MapFile{Data: []byte(id)}
 	}
-	target, _ := version.ParseRelease("v1.10.1")
+	target, _ := coreversion.ParseRelease("v1.10.1")
 	got, err := catalog(files, target)
 	if err != nil {
 		t.Fatal(err)

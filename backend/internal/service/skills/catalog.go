@@ -1,14 +1,14 @@
 package skills
 
-import "github.com/futrx-com/remote.futrx.com/internal/features/project"
-
 import (
 	"context"
 	"errors"
 	"strings"
 
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
@@ -20,18 +20,18 @@ var (
 )
 
 type ProjectCatalog interface {
-	Get(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
-	HasAccess(ctx context.Context, id projectservice.ID, email string) (bool, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 type Authorizer interface {
-	CurrentSession(ctx context.Context, cookieValue string) (*serviceauth.Session, error)
+	CurrentSession(ctx context.Context, cookieValue string) (*authservice.Session, error)
 	IsAdmin(ctx context.Context, email string) (bool, error)
 }
 
 type ListQuery struct {
 	Provider      Provider
-	ProjectID     projectservice.ID
+	ProjectID     project.ID
 	SessionCookie string
 }
 

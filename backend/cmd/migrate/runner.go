@@ -10,9 +10,9 @@ import (
 	"strings"
 	"syscall"
 
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
-	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
 
 type Runner struct {
@@ -24,7 +24,7 @@ type Runner struct {
 // New selects the migrations shipped through the requested release. The receipt
 // root lives in application data, outside all project-controlled bind mounts.
 func newRunner(container command.Runner, targetVersion, dataDir string) (*Runner, error) {
-	target, ok := version.ParseRelease(targetVersion)
+	target, ok := coreversion.ParseRelease(targetVersion)
 	if !ok {
 		return nil, fmt.Errorf("invalid migration target release %q", targetVersion)
 	}
@@ -43,12 +43,12 @@ func newRunner(container command.Runner, targetVersion, dataDir string) (*Runner
 // starts with that release's layout. Older records have no creation release and
 // rely on the scripts' handling of already-clean installations.
 func (r *Runner) Apply(ctx context.Context, projectID, containerName, createdVersion string) error {
-	if !projectservice.ValidID(projectservice.ID(projectID)) {
+	if !project.ValidID(project.ID(projectID)) {
 		return fmt.Errorf("invalid migration project ID %q", projectID)
 	}
 	pending := r.migrations
 	if createdVersion != "" {
-		created, ok := version.ParseRelease(createdVersion)
+		created, ok := coreversion.ParseRelease(createdVersion)
 		if !ok {
 			return fmt.Errorf("invalid project creation release %q", createdVersion)
 		}

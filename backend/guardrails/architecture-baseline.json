@@ -5,19 +5,7 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/config/constants/application_container.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/constants/chat.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/config/constants/codex_harness.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/constants/email.go"
   },
   {
     "rule": "legacy-freeze",
@@ -30,10 +18,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/config/constants/plan_usage.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/constants/project_preview.go"
   },
   {
     "rule": "legacy-freeze",
@@ -138,10 +122,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/integration/containers/workspace/skills.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/googleoauth/client.go"
   },
   {
     "rule": "legacy-freeze",
@@ -521,10 +501,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/integration/hostfs/workspace_files.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/integration/hostfs/workspace_instructions.go"
   },
   {
@@ -537,131 +513,7 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/auth/access.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/google_authenticator.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/keyed_mutex.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/local_admin_authenticator.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/password.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/ports.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/recovery_codes.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/security.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/session_codec.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/session_registry.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/setup_token.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/share_codec.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/signed_payload.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/totp.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/twofactor.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/auth_composition.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/access.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/account_access.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/branches.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/errors.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/handoffs.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/permissions.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/ports.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/search.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/transcript.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/workspace_search.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/workspace_search_facets.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/workspace_search_match.go"
   },
   {
     "rule": "legacy-freeze",
@@ -905,179 +757,11 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/workspacefiles/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/workspacefiles/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/shared/output/truncate.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/shared/workspacepath/path.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/accountrecords/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/chatmigration/cleanup.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/chatmigration/import.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/chatmigration/migrate.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/chatmigration/sources.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/chatmigration/status.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/stores/fileagentquota/store.go"
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/stores/fileaudit/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/stores/fileauth/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filepermissions/records.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filepermissions/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filesessions/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filetwofactor/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/branches.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/content_extract.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/events.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/handoffs.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/import.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/imported_resume.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/lock.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/native_checkpoints.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema_backup.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema_migration.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema_reclaim.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema_v1.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema_verification.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/search_match.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/search_snippet.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/search_text.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/sender_migration.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/text_search.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/transcript_content.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/transcript_items.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/transcript_page_buffer.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/transcript_reader.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/stores.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/application_host.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/audit.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1097,55 +781,7 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/audit_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/auth_cookie.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_google_config_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_google_login_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_local_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_redirect.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_session_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_twofactor_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_verify_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_verify_share.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/chat_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/chat_search.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1153,78 +789,10 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/security_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/skill_handler.go"
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/workspace_download_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/middleware/auth.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/middleware/browser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/middleware/workspace.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/principal.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/response.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/server.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/static.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/upload.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/upload_tus.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/websocket.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/transport.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/ws/agent_auth_socket.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/ws/audit.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/ws/chat_socket.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/version/release.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/version/version.go"
   }
 ]

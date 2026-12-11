@@ -6,45 +6,43 @@ import (
 	"testing"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 
-const systemCallerProjectID = projectservice.ID("beefcafe")
+const systemCallerProjectID = project.ID("beefcafe")
 
 // systemCallerRepository is a one-project repository that records status
 // transitions, so a test can see whether Start ran.
 type systemCallerRepository struct {
 	projectservice.Repository
-	status projectservice.Status
+	status project.Status
 }
 
-func (r *systemCallerRepository) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
+func (r *systemCallerRepository) Get(_ context.Context, id project.ID) (project.Meta, error) {
 	if id != systemCallerProjectID {
-		return projectservice.Meta{}, project.ErrNotFound
+		return project.Meta{}, project.ErrNotFound
 	}
-	return projectservice.Meta{ID: id, Slug: "alpha", Status: r.status}, nil
+	return project.Meta{ID: id, Slug: "alpha", Status: r.status}, nil
 }
 
 func (r *systemCallerRepository) SetStatus(
-	_ context.Context, id projectservice.ID, status projectservice.Status, _ string,
-) (projectservice.Meta, error) {
+	_ context.Context, id project.ID, status project.Status, _ string,
+) (project.Meta, error) {
 	r.status = status
-	return projectservice.Meta{ID: id, Slug: "alpha", Status: status}, nil
+	return project.Meta{ID: id, Slug: "alpha", Status: status}, nil
 }
 
 func (r *systemCallerRepository) Update(
-	ctx context.Context, id projectservice.ID, mutate func(*projectservice.Meta),
-) (projectservice.Meta, error) {
+	ctx context.Context, id project.ID, mutate func(*project.Meta),
+) (project.Meta, error) {
 	m, err := r.Get(ctx, id)
 	if err != nil {
-		return projectservice.Meta{}, err
+		return project.Meta{}, err
 	}
 	mutate(&m)
 	r.status = m.Status
@@ -56,11 +54,11 @@ func (r *systemCallerRepository) Update(
 // lifecycle and access management with explicit assignments.
 func realAuthorizerProjects(t *testing.T) (*projectservice.Service, *systemCallerRepository) {
 	t.Helper()
-	store, err := filepermissions.New(t.TempDir())
+	store, err := servicepermission.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	access := &cleanupProjectAccess{members: map[projectservice.ID][]string{
+	access := &cleanupProjectAccess{members: map[project.ID][]string{
 		systemCallerProjectID: {"member@example.com"},
 	}}
 	permissions, err := newPermissions(context.Background(), store, newTestPermissionIdentity(), access)
@@ -128,29 +126,29 @@ func TestNotificationAudienceReadsMembersWithoutAnActor(t *testing.T) {
 	projects, _ := realAuthorizerProjects(t)
 	pushService, sender := newPushWithDevice(t, "member@example.com")
 	pushService.SetChatSources(servicepush.ChatSources{
-		Chats:   &chatRepoStub{meta: servicechat.Meta{ID: "abcdef12", ProjectID: servicechat.ProjectID(systemCallerProjectID)}},
+		Chats:   &chatRepoStub{meta: chat.Meta{ID: "abcdef12", ProjectID: chat.ProjectID(systemCallerProjectID)}},
 		Members: projects,
 		Users:   registeredUsers{{Email: "member@example.com", Role: ""}},
 	})
 
-	pushService.ChatEvent("abcdef12", servicechat.Event{Type: "complete"})
+	pushService.ChatEvent("abcdef12", chat.Event{Type: "complete"})
 	pushService.Wait()
 	if sent := sender.captured(); len(sent) != 1 || sent[0].ChatID != "abcdef12" {
 		t.Fatalf("notifications = %+v, want one to the member even though they are denied access management", sent)
 	}
 }
 
-type registeredUsers []userservice.User
+type registeredUsers []user.User
 
-func (u registeredUsers) List(context.Context) ([]userservice.User, error) { return u, nil }
+func (u registeredUsers) List(context.Context) ([]user.User, error) { return u, nil }
 
 // Removing a user must revoke their project access even when the removing
 // context carries no actor or an actor without access-management rights.
 func TestUserRemovalRevokesProjectAccessRegardlessOfTheCallersPermissions(t *testing.T) {
-	access := &cleanupProjectAccess{members: map[projectservice.ID][]string{
+	access := &cleanupProjectAccess{members: map[project.ID][]string{
 		systemCallerProjectID: {"member@example.com", "other@example.com"},
 	}}
-	repo := cleanupProjectRepository{projects: []projectservice.Meta{{ID: systemCallerProjectID}}}
+	repo := cleanupProjectRepository{projects: []project.Meta{{ID: systemCallerProjectID}}}
 	projects := projectservice.New(
 		repo, projectservice.ContainerDependencies{}, nil, access,
 		projectservice.WithAuthorizer(denyEverythingAuthorizer{}),

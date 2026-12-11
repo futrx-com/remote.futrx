@@ -3,7 +3,7 @@ package service
 import (
 	"time"
 
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -39,7 +39,7 @@ func chatEventFromAgentEvent(ev harness.Event) (ChatEvent, bool) {
 		out.Name = string(harness.EventInputAccepted)
 	case harness.EventSessionUpdated:
 		out.Type = "session"
-		out.SetSession(servicechat.Provider(ev.Provider), ev.SessionID)
+		out.SetSession(chat.Provider(ev.Provider), ev.SessionID)
 	case harness.EventSystem:
 		out.Type = "system"
 		out.Subtype = ev.Subtype
@@ -74,7 +74,7 @@ func chatEventFromAgentEvent(ev harness.Event) (ChatEvent, bool) {
 		out.Data = ev.Data
 	case harness.EventTurnStatus, harness.EventRunInterrupted:
 		out.Type = "turn_status"
-		out.Provider = servicechat.Provider(ev.Provider)
+		out.Provider = chat.Provider(ev.Provider)
 		out.Data = ev.Data
 		if ev.Type == harness.EventRunInterrupted && out.Status == "" {
 			out.Status = "interrupted"
@@ -98,7 +98,7 @@ func chatEventFromAgentEvent(ev harness.Event) (ChatEvent, bool) {
 		out.NotificationSummary = ev.NotificationSummary
 		// Persist the provider per turn. A chat can switch agents, so its current
 		// metadata is not sufficient for an offline usage-ledger rebuild.
-		out.Provider = servicechat.Provider(ev.Provider)
+		out.Provider = chat.Provider(ev.Provider)
 		out.Usage = ev.Usage
 	case harness.EventRunFailed, harness.EventError:
 		out.Type = "error"

@@ -11,9 +11,6 @@ import (
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 )
 
 type stubCLIProvisioner struct{}
@@ -35,21 +32,11 @@ func (p serviceTestProvider) Run(context.Context, harness.RunRequest, func(harne
 }
 
 func TestNewAuthAllowsLocalAdminWithoutGoogleOAuth(t *testing.T) {
-	twoFactorStore, err := filetwofactor.New(t.TempDir())
-	if err != nil {
-		t.Fatalf("init two-factor store: %v", err)
-	}
-	sessionRegistryStore, err := filesessions.New(t.TempDir())
-	if err != nil {
-		t.Fatalf("init session registry store: %v", err)
-	}
 	auth, err := NewAuth(
 		context.Background(),
-		fileauth.New(t.TempDir()),
+		t.TempDir(),
 		nil,
 		"https://remote.example.com",
-		twoFactorStore,
-		sessionRegistryStore,
 		AuthOptions{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,
@@ -71,6 +58,7 @@ func TestNewAuthAllowsLocalAdminWithoutGoogleOAuth(t *testing.T) {
 
 func TestNewRejectsPartialAgentContainerDependencies(t *testing.T) {
 	_, err := New(context.Background(), Dependencies{
+		DataDir:           t.TempDir(),
 		HarnessContainers: provisioning.ContainerDependencies{CLI: stubCLIProvisioner{}},
 	})
 	if err == nil {
@@ -105,17 +93,8 @@ func TestNewRejectsAuthenticatedDeploymentWithoutAgentAccessGate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	twoFactorStore, err := filetwofactor.New(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	sessionRegistryStore, err := filesessions.New(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
 	auth, err := NewAuth(
-		context.Background(), fileauth.New(t.TempDir()), nil, "https://remote.example.com",
-		twoFactorStore, sessionRegistryStore, AuthOptions{
+		context.Background(), t.TempDir(), nil, "https://remote.example.com", AuthOptions{
 			PendingLoginTTL: time.Minute, EnrollmentTTL: time.Minute, RecoveryCodeCount: 10,
 			SessionHistoryLimit: 20, SetupTokenTTL: time.Minute,
 		},
@@ -124,6 +103,7 @@ func TestNewRejectsAuthenticatedDeploymentWithoutAgentAccessGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = New(context.Background(), Dependencies{
+		DataDir:        t.TempDir(),
 		Auth:           auth,
 		HarnessModules: catalog,
 	})

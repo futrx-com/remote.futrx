@@ -15,7 +15,7 @@ import (
 // Applications reach a server only as marketplace releases. The package routes
 // list and remove what is stored; there is no way left to upload one.
 func TestPackageRoutesListAndRemoveButRefuseUploads(t *testing.T) {
-	registry := httpNewRegistry(service.Application{ID: "editor", Scopes: []service.Scope{applications.ScopeProject}})
+	registry := httpNewRegistry(service.Application{ID: "editor", Scopes: []applications.Scope{applications.ScopeProject}})
 	mux := httpMux(transport.New(service.New(registry, httpNewStore(), nil, nil, nil)))
 
 	for _, tc := range []struct {
@@ -40,9 +40,9 @@ func TestPackageRoutesListAndRemoveButRefuseUploads(t *testing.T) {
 // With a package store the routes list packages with their copies and remove
 // them, uninstalling the copies only when asked to.
 func TestHTTPPackageRoutesWithAPackageStore(t *testing.T) {
-	registry := httpNewRegistry(service.Application{ID: "notes", Name: "Notes", Scopes: []service.Scope{applications.ScopeGlobal}})
-	store := httpNewStore(service.Instance{ID: "n1", ApplicationID: "notes", Name: "Notes", Scope: applications.ScopeGlobal, Status: applications.StatusRunning})
-	packages := &httpPackages{packages: []service.PackageView{{Package: service.Package{ID: "notes", Name: "Notes", Version: "1"}}}}
+	registry := httpNewRegistry(service.Application{ID: "notes", Name: "Notes", Scopes: []applications.Scope{applications.ScopeGlobal}})
+	store := httpNewStore(applications.Instance{ID: "n1", ApplicationID: "notes", Name: "Notes", Scope: applications.ScopeGlobal, Status: applications.StatusRunning})
+	packages := &httpPackages{packages: []service.PackageView{{Package: applications.Package{ID: "notes", Name: "Notes", Version: "1"}}}}
 	mux := httpMux(transport.New(service.New(registry, store, nil, nil, nil, service.WithPackageCatalog(packages))))
 
 	listed := httpServe(mux, httpRequest(http.MethodGet, "/api/applications/packages", "", httpAdmin))
@@ -92,7 +92,7 @@ func TestHTTPPackageRoutesWithAPackageStore(t *testing.T) {
 
 // The marketplace is administration too: listing it and applying a release.
 func TestHTTPMarketplaceRoutes(t *testing.T) {
-	registry := httpNewRegistry(service.Application{ID: "notes", Name: "Notes", Version: "2", Scopes: []service.Scope{applications.ScopeGlobal}})
+	registry := httpNewRegistry(service.Application{ID: "notes", Name: "Notes", Version: "2", Scopes: []applications.Scope{applications.ScopeGlobal}})
 	client := &httpMarketplace{entries: map[string]service.MarketplaceEntry{
 		"notes": {Name: "Notes", Versions: []service.MarketplaceRelease{{Version: "1"}, {Version: "2"}}},
 		"wiki":  {Name: "Wiki", Versions: []service.MarketplaceRelease{{Version: "1"}}},

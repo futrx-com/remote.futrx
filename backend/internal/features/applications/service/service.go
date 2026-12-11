@@ -16,12 +16,14 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
@@ -122,13 +124,13 @@ type EventSource interface {
 // Store persists installed instances. Global instances are keyed only by ID;
 // project instances are additionally partitioned by project.
 type Store interface {
-	ListGlobal(ctx context.Context) ([]Instance, error)
-	ListProject(ctx context.Context, projectID string) ([]Instance, error)
+	ListGlobal(ctx context.Context) ([]applications.Instance, error)
+	ListProject(ctx context.Context, projectID string) ([]applications.Instance, error)
 	// ListAll returns every instance across all scopes, used for host-port
 	// conflict checks.
-	ListAll(ctx context.Context) ([]Instance, error)
-	Get(ctx context.Context, id string) (Instance, bool, error)
-	Put(ctx context.Context, inst Instance) error
+	ListAll(ctx context.Context) ([]applications.Instance, error)
+	Get(ctx context.Context, id string) (applications.Instance, bool, error)
+	Put(ctx context.Context, inst applications.Instance) error
 	Delete(ctx context.Context, id string) error
 }
 
@@ -183,7 +185,7 @@ type PackageCatalog interface {
 	// touches are judged against is the service's to work out. It returns
 	// ErrPackageInvalid for a malformed archive and ErrPackageReserved for one
 	// whose id belongs to a built-in application.
-	AddPackage(upload PackageUpload) (PackageMutation, error)
+	AddPackage(upload applications.PackageUpload) (applications.PackageMutation, error)
 	// RemovePackage deletes a stored package and its catalog entry.
 	RemovePackage(id string) error
 }
@@ -208,7 +210,7 @@ type Accounts interface {
 // ProjectDirectory lists the projects a user can see. *projectservice.Service
 // implements it.
 type ProjectDirectory interface {
-	ListVisible(ctx context.Context, email string, isAdmin bool) ([]projectservice.Meta, error)
+	ListVisible(ctx context.Context, email string, isAdmin bool) ([]project.Meta, error)
 }
 
 // Clock returns the current unix time; injectable for tests.
@@ -342,6 +344,36 @@ func WithProjectVisibility(accounts Accounts, projects ProjectDirectory) Option 
 	}
 }
 
+var (
+	_ Store               = (*storage.Store)(nil)
+	_ AgentTurnRepository = (*storage.TurnStore)(nil)
+	_ PackageFiles        = (*storage.PackageStore)(nil)
+)
+
+// Open opens the installed-copy and agent-turn files in dataDir and returns a
+// Service over them. Agent turns that WithAgentRuntime enables without a turn
+// repository are kept in dataDir too. The wiring calls it; tests may use New.
+func Open(
+	dataDir string,
+	registry Registry,
+	installer Installer,
+	projects ProjectContainers,
+	ports PortAllocator,
+	options ...Option,
+) (*Service, error) {
+	store, err := storage.New(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("init applications store: %w", err)
+	}
+	turns := storage.NewTurnStore(dataDir)
+	options = append(options[:len(options):len(options)], func(s *settings) {
+		if s.agentDependencies != nil && s.agentDependencies.Turns == nil {
+			s.agentDependencies.Turns = turns
+		}
+	})
+	return New(registry, store, installer, projects, ports, options...), nil
+}
+
 // New builds the applications service. installer/projects may be nil-backed on
 // hosts without a container runtime; List/catalog still work.
 func New(
@@ -468,7 +500,7 @@ func (s *Service) StartInstall(ctx context.Context, req InstallRequest) (Install
 
 // Installations returns live attempts. After a restart, existing instance
 // records make interrupted work retryable; the old live log is discarded.
-func (s *Service) Installations(ctx context.Context, scope Scope, project string) ([]InstallRun, error) {
+func (s *Service) Installations(ctx context.Context, scope applications.Scope, project string) ([]InstallRun, error) {
 	return s.installRuns.list(ctx, scope, project)
 }
 

@@ -14,7 +14,7 @@ import (
 // install input that has a default.
 func svcSettingsApplication() service.Application {
 	return service.Application{
-		ID: "settings", Name: "Settings", Scopes: []service.Scope{applications.ScopeGlobal},
+		ID: "settings", Name: "Settings", Scopes: []applications.Scope{applications.ScopeGlobal},
 		UI: &service.ApplicationUI{},
 		Env: []service.EnvVar{{
 			Key: "SETTINGS_JSON", Format: "json", Required: true,
@@ -87,7 +87,7 @@ func TestValidateEnvValueChecksOnlyStructuredInputs(t *testing.T) {
 // and a required input with neither is refused before anything is recorded.
 func TestInstallResolvesDefaultsGeneratedSecretsAndRequiredInputs(t *testing.T) {
 	application := service.Application{
-		ID: "db", Name: "Database", Scopes: []service.Scope{applications.ScopeGlobal}, UI: &service.ApplicationUI{},
+		ID: "db", Name: "Database", Scopes: []applications.Scope{applications.ScopeGlobal}, UI: &service.ApplicationUI{},
 		Env: []service.EnvVar{
 			{Key: "USER", Default: "postgres"},
 			{Key: "PASSWORD", Secret: true, Generate: "password"},

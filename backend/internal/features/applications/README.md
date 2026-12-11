@@ -70,6 +70,12 @@ the end-to-end design is in the
 
 ## Storage
 
+`service.Open` opens the installed-instance and agent-turn files, and
+`service.OpenCatalog` the package store; nothing outside the service opens
+them. The package store validates an upload through `service.CatalogPackageReader`,
+the catalog's own loader, so storage needs nothing else from the service. The
+instance, package, and turn record types live in the feature root.
+
 - `DATA_DIR/applications/global.json` and
   `DATA_DIR/applications/projects/<project-id>.json` (mode 0600, folders 0700):
   the installed instances, including generated secrets, replaced through a
@@ -163,16 +169,16 @@ longer registered.
 - The legacy container integrations `internal/integration/containers/command`,
   `assets`, and `listeners`, used by `integration/containerinstall` and
   `integration/hostports`.
-- The wiring: `internal/stores/stores.go` opens both stores (and
-  `NewApplicationStore` for `cmd/upgrade-workspaces`);
-  `internal/service/services.go` builds the service with the marketplace
-  client, the project visibility, and the agent runtime;
-  `NewApplicationCatalog` opens the package store and loads the catalog,
+- The wiring: `internal/service/services.go` opens the service
+  (`service.Open`) with the marketplace client, the project visibility, and
+  the agent runtime, and `NewWorkspaceApplications` does the same for
+  `cmd/upgrade-workspaces`; `cmd/remote/main.go` calls `service.OpenCatalog`,
+  which opens the package store and loads the catalog;
   `NewApplicationContainers` builds the installer and the port allocator, and
   `NewApplicationBackends` builds the backend host for `cmd/remote/main.go`
   and `pkg/applicationtest`; `NewWorkspaceApplications` builds the service
   `cmd/upgrade-workspaces` restores project applications with; and
-  `internal/transport/transport.go` builds the handlers, gives the web routes
+  `internal/app` builds the handlers, gives the web routes
   the auth middleware's `Identify`, and hands the project handler this handler
   and the service.
 
@@ -196,7 +202,7 @@ installer runs the artifacts it installs, so its fixtures are shell scripts.
 One group of tests needs what `tests/` may not import, so it lives next to the
 wiring:
 
-- `internal/transport/applications_web_test.go` and
+- `internal/app/applications_web_test.go` and
   `applications_web_browser_test.go` run the web routes as the wiring builds
   them, with real sessions, the auth middleware's `Identify`, the browser
   protection, and the project handler's certificate check. The browser test

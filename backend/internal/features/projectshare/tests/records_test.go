@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 )
 
 // TestSharesFileJSONContract reads a file from the legacy store and verifies the format after an update.
@@ -20,12 +20,12 @@ func TestSharesFileJSONContract(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"shares":`+records+`,"updatedAt":40}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	want := []service.Record{
+	want := []projectshare.Record{
 		{ID: "1f2e3d4c", TokenHash: "digest", Port: 3000, Label: "client demo",
 			CreatedBy: "owner@example.com", CreatedAt: 10, ExpiresAt: 20, RevokedAt: 30},
 		{ID: "1234abcd", Port: 3000},
 	}
-	_, err := store.Update(context.Background(), projectID, func(found []service.Record) ([]service.Record, error) {
+	_, err := store.Update(context.Background(), projectID, func(found []projectshare.Record) ([]projectshare.Record, error) {
 		if !reflect.DeepEqual(found, want) {
 			t.Fatalf("loaded records = %#v, want %#v", found, want)
 		}

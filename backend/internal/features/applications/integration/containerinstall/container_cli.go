@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
 )
 
@@ -97,7 +96,7 @@ func (c containerCLI) waitNetwork(ctx context.Context, name string) error {
 
 // ensureProxy (re)creates the host proxy device for an instance. It removes any
 // existing device of the same name first so a changed port takes effect.
-func (c containerCLI) ensureProxy(ctx context.Context, inst service.Instance) error {
+func (c containerCLI) ensureProxy(ctx context.Context, inst applications.Instance) error {
 	// Portless infrastructure has no device name and therefore no proxy to create.
 	if inst.DeviceName == "" {
 		return nil

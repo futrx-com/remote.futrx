@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
@@ -20,7 +20,7 @@ type instructions struct {
 
 // forProject returns the rules for a run in the project. Without projects
 // or a workspace reader, only the platform rules apply.
-func (i instructions) forProject(ctx context.Context, projects ProjectResolver, id projectservice.ID) (harness.ProjectInstructions, error) {
+func (i instructions) forProject(ctx context.Context, projects ProjectResolver, id project.ID) (harness.ProjectInstructions, error) {
 	rules := harness.ProjectInstructions{Platform: i.platform}
 	if projects == nil || i.readWorkspace == nil {
 		return rules, nil
@@ -29,7 +29,7 @@ func (i instructions) forProject(ctx context.Context, projects ProjectResolver, 
 	if err != nil {
 		return rules, fmt.Errorf("resolve project instructions: %w", err)
 	}
-	if rules.Platform != "" && projectservice.ValidSlug(meta.Slug) {
+	if rules.Platform != "" && project.ValidSlug(meta.Slug) {
 		rules.Platform += "\nProject slug: " + meta.Slug
 	}
 	rules.Workspace, err = i.readWorkspace(meta.Cwd)

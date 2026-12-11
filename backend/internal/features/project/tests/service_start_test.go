@@ -14,8 +14,8 @@ import (
 
 func TestStartPersistsAndReturnsLaunchError(t *testing.T) {
 	wantErr := errors.New("prepare workspace: dangling browser lock")
-	repo := &startTestRepository{meta: service.Meta{
-		ID:            service.ID("abcd"),
+	repo := &startTestRepository{meta: project.Meta{
+		ID:            project.ID("abcd"),
 		Name:          "project",
 		ContainerName: "project",
 		Status:        project.StatusMissing,
@@ -36,8 +36,8 @@ func TestStartPersistsAndReturnsLaunchError(t *testing.T) {
 }
 
 func TestConcurrentStartSerializesContainerEnsure(t *testing.T) {
-	repo := &startTestRepository{meta: service.Meta{
-		ID:            service.ID("abcd"),
+	repo := &startTestRepository{meta: project.Meta{
+		ID:            project.ID("abcd"),
 		Name:          "project",
 		ContainerName: "project",
 		Status:        project.StatusRunning,
@@ -69,8 +69,8 @@ func TestConcurrentStartSerializesContainerEnsure(t *testing.T) {
 }
 
 func TestStartRestoresApplicationsAfterMissingContainerRecovery(t *testing.T) {
-	repo := &startTestRepository{meta: service.Meta{
-		ID: service.ID("abcd"), Name: "project", ContainerName: "project", Status: project.StatusMissing,
+	repo := &startTestRepository{meta: project.Meta{
+		ID: project.ID("abcd"), Name: "project", ContainerName: "project", Status: project.StatusMissing,
 	}}
 	lifecycle := &startTestLifecycle{state: project.ContainerStateMissing}
 	svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle}, nil, nil, service.WithAuthorizer(allowAllAuthorizer{}))
@@ -94,8 +94,8 @@ func TestStartRestoresApplicationsAfterMissingContainerRecovery(t *testing.T) {
 }
 
 func TestStartDelegatesFrozenRecoveryToContainerEnsure(t *testing.T) {
-	repo := &startTestRepository{meta: service.Meta{
-		ID:            service.ID("abcd"),
+	repo := &startTestRepository{meta: project.Meta{
+		ID:            project.ID("abcd"),
 		Name:          "project",
 		ContainerName: "project",
 		Status:        project.StatusRunning,
@@ -125,8 +125,8 @@ func TestStartDelegatesFrozenRecoveryToContainerEnsure(t *testing.T) {
 }
 
 func TestUpgradeSkipsBusyProjectUnlessExplicitlyIncluded(t *testing.T) {
-	repo := &startTestRepository{meta: service.Meta{
-		ID: service.ID("abcd"), Name: "project", ContainerName: "project", Status: project.StatusRunning,
+	repo := &startTestRepository{meta: project.Meta{
+		ID: project.ID("abcd"), Name: "project", ContainerName: "project", Status: project.StatusRunning,
 	}}
 	lifecycle := &startTestLifecycle{state: project.ContainerStateRunning, busy: true}
 	svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle}, nil, nil, service.WithAuthorizer(allowAllAuthorizer{}))
@@ -153,12 +153,12 @@ func TestRunStateTransitionsWaitForConcurrentStart(t *testing.T) {
 	tests := []struct {
 		name      string
 		wantCall  string
-		operation func(context.Context, *service.Service, service.ID) error
+		operation func(context.Context, *service.Service, project.ID) error
 	}{
 		{
 			name:     "stop",
 			wantCall: "stop",
-			operation: func(ctx context.Context, svc *service.Service, id service.ID) error {
+			operation: func(ctx context.Context, svc *service.Service, id project.ID) error {
 				_, err := svc.Stop(ctx, id)
 				return err
 			},
@@ -166,7 +166,7 @@ func TestRunStateTransitionsWaitForConcurrentStart(t *testing.T) {
 		{
 			name:     "restart",
 			wantCall: "restart",
-			operation: func(ctx context.Context, svc *service.Service, id service.ID) error {
+			operation: func(ctx context.Context, svc *service.Service, id project.ID) error {
 				_, err := svc.Restart(ctx, id)
 				return err
 			},
@@ -174,7 +174,7 @@ func TestRunStateTransitionsWaitForConcurrentStart(t *testing.T) {
 		{
 			name:     "delete",
 			wantCall: "delete",
-			operation: func(ctx context.Context, svc *service.Service, id service.ID) error {
+			operation: func(ctx context.Context, svc *service.Service, id project.ID) error {
 				return svc.Delete(ctx, id)
 			},
 		},
@@ -182,8 +182,8 @@ func TestRunStateTransitionsWaitForConcurrentStart(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			repo := &startTestRepository{meta: service.Meta{
-				ID:            service.ID("abcd"),
+			repo := &startTestRepository{meta: project.Meta{
+				ID:            project.ID("abcd"),
 				Name:          "project",
 				ContainerName: "project",
 				Status:        project.StatusRunning,
@@ -238,40 +238,40 @@ func TestRunStateTransitionsWaitForConcurrentStart(t *testing.T) {
 
 type startTestRepository struct {
 	mu   sync.Mutex
-	meta service.Meta
+	meta project.Meta
 }
 
-func (r *startTestRepository) List(context.Context) ([]service.Meta, error) {
+func (r *startTestRepository) List(context.Context) ([]project.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return []service.Meta{r.meta}, nil
+	return []project.Meta{r.meta}, nil
 }
 
-func (r *startTestRepository) Create(_ context.Context, meta service.Meta) (service.Meta, error) {
+func (r *startTestRepository) Create(_ context.Context, meta project.Meta) (project.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.meta = meta
 	return meta, nil
 }
 
-func (r *startTestRepository) Get(context.Context, service.ID) (service.Meta, error) {
+func (r *startTestRepository) Get(context.Context, project.ID) (project.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.meta, nil
 }
 
-func (r *startTestRepository) GetBySlug(context.Context, string) (service.Meta, error) {
+func (r *startTestRepository) GetBySlug(context.Context, string) (project.Meta, error) {
 	return r.Get(context.Background(), r.meta.ID)
 }
 
-func (r *startTestRepository) Update(_ context.Context, _ service.ID, fn func(*service.Meta)) (service.Meta, error) {
+func (r *startTestRepository) Update(_ context.Context, _ project.ID, fn func(*project.Meta)) (project.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	fn(&r.meta)
 	return r.meta, nil
 }
 
-func (r *startTestRepository) SetStatus(_ context.Context, _ service.ID, status service.Status, errMsg string) (service.Meta, error) {
+func (r *startTestRepository) SetStatus(_ context.Context, _ project.ID, status project.Status, errMsg string) (project.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.meta.Status = status
@@ -279,7 +279,7 @@ func (r *startTestRepository) SetStatus(_ context.Context, _ service.ID, status 
 	return r.meta, nil
 }
 
-func (r *startTestRepository) Delete(context.Context, service.ID) error { return nil }
+func (r *startTestRepository) Delete(context.Context, project.ID) error { return nil }
 
 type startTestLifecycle struct {
 	mu              sync.Mutex
@@ -305,7 +305,7 @@ func (l *startTestLifecycle) State(context.Context, string) (service.ContainerSt
 
 func (l *startTestLifecycle) CheckCapacity(context.Context) error { return l.capacityErr }
 
-func (l *startTestLifecycle) Ensure(context.Context, service.Meta) error {
+func (l *startTestLifecycle) Ensure(context.Context, project.Meta) error {
 	l.mu.Lock()
 	l.launchCalls++
 	launchErr := l.launchErr
@@ -375,7 +375,7 @@ func (l *startTestLifecycle) recordTransition(name string, state service.Contain
 
 func (l *startTestLifecycle) EnsureResources(context.Context, string) error { return nil }
 
-func (l *startTestLifecycle) SetResourceLimits(context.Context, string, service.ContainerLimits) error {
+func (l *startTestLifecycle) SetResourceLimits(context.Context, string, project.ContainerLimits) error {
 	return nil
 }
 
@@ -392,7 +392,7 @@ func TestStartUpgradesApplicationsOnlyAfterAStoppedContainerStarts(t *testing.T)
 		{project.ContainerStateMissing, false},
 	} {
 		t.Run(string(tc.state), func(t *testing.T) {
-			repo := &startTestRepository{meta: service.Meta{ID: service.ID("abcd"), Name: "project", ContainerName: "project", Status: project.StatusStopped}}
+			repo := &startTestRepository{meta: project.Meta{ID: project.ID("abcd"), Name: "project", ContainerName: "project", Status: project.StatusStopped}}
 			svc := service.New(repo, service.ContainerDependencies{Lifecycle: &startTestLifecycle{state: tc.state}}, nil, nil, service.WithAuthorizer(allowAllAuthorizer{}))
 			svc.SetContainerRestorer(func(context.Context, string) error { return nil })
 			upgraded := make(chan string, 2)

@@ -42,10 +42,10 @@ func (a *recordingAuthorizer) recorded() []coreaccess.Check {
 // accessTestRepository is an in-memory AccessRepository.
 type accessTestRepository struct {
 	mu      sync.Mutex
-	members map[service.ID]map[string]bool
+	members map[project.ID]map[string]bool
 }
 
-func (r *accessTestRepository) List(_ context.Context, id service.ID) ([]string, error) {
+func (r *accessTestRepository) List(_ context.Context, id project.ID) ([]string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var out []string
@@ -56,11 +56,11 @@ func (r *accessTestRepository) List(_ context.Context, id service.ID) ([]string,
 	return out, nil
 }
 
-func (r *accessTestRepository) Add(_ context.Context, id service.ID, email string) error {
+func (r *accessTestRepository) Add(_ context.Context, id project.ID, email string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.members == nil {
-		r.members = map[service.ID]map[string]bool{}
+		r.members = map[project.ID]map[string]bool{}
 	}
 	if r.members[id] == nil {
 		r.members[id] = map[string]bool{}
@@ -69,28 +69,28 @@ func (r *accessTestRepository) Add(_ context.Context, id service.ID, email strin
 	return nil
 }
 
-func (r *accessTestRepository) Remove(_ context.Context, id service.ID, email string) error {
+func (r *accessTestRepository) Remove(_ context.Context, id project.ID, email string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.members[id], email)
 	return nil
 }
 
-func (r *accessTestRepository) Set(context.Context, service.ID, []string) error { return nil }
+func (r *accessTestRepository) Set(context.Context, project.ID, []string) error { return nil }
 
-func (r *accessTestRepository) Has(_ context.Context, id service.ID, email string) (bool, error) {
+func (r *accessTestRepository) Has(_ context.Context, id project.ID, email string) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.members[id][email], nil
 }
 
-func (r *accessTestRepository) DeleteAll(context.Context, service.ID) error { return nil }
+func (r *accessTestRepository) DeleteAll(context.Context, project.ID) error { return nil }
 
 // missingProjectRepository reports every project as absent.
 type missingProjectRepository struct{ *startTestRepository }
 
-func (missingProjectRepository) Get(context.Context, service.ID) (service.Meta, error) {
-	return service.Meta{}, project.ErrNotFound
+func (missingProjectRepository) Get(context.Context, project.ID) (project.Meta, error) {
+	return project.Meta{}, project.ErrNotFound
 }
 
 func lifecycleCalls(l *startTestLifecycle) int {
@@ -102,43 +102,43 @@ func lifecycleCalls(l *startTestLifecycle) int {
 type protectedCall struct {
 	name string
 	key  coreaccess.Key
-	call func(context.Context, *service.Service, service.ID) error
+	call func(context.Context, *service.Service, project.ID) error
 }
 
 func protectedCalls() []protectedCall {
 	return []protectedCall{
-		{"Start", project.PermissionLifecycleManage, func(ctx context.Context, s *service.Service, id service.ID) error {
+		{"Start", project.PermissionLifecycleManage, func(ctx context.Context, s *service.Service, id project.ID) error {
 			_, err := s.Start(ctx, id)
 			return err
 		}},
-		{"Stop", project.PermissionLifecycleManage, func(ctx context.Context, s *service.Service, id service.ID) error {
+		{"Stop", project.PermissionLifecycleManage, func(ctx context.Context, s *service.Service, id project.ID) error {
 			_, err := s.Stop(ctx, id)
 			return err
 		}},
-		{"Restart", project.PermissionLifecycleManage, func(ctx context.Context, s *service.Service, id service.ID) error {
+		{"Restart", project.PermissionLifecycleManage, func(ctx context.Context, s *service.Service, id project.ID) error {
 			_, err := s.Restart(ctx, id)
 			return err
 		}},
-		{"RepairNetwork", project.PermissionLifecycleManage, func(ctx context.Context, s *service.Service, id service.ID) error {
+		{"RepairNetwork", project.PermissionLifecycleManage, func(ctx context.Context, s *service.Service, id project.ID) error {
 			_, err := s.RepairNetwork(ctx, id)
 			return err
 		}},
-		{"ListAccess", project.PermissionAccessManage, func(ctx context.Context, s *service.Service, id service.ID) error {
+		{"ListAccess", project.PermissionAccessManage, func(ctx context.Context, s *service.Service, id project.ID) error {
 			_, err := s.ListAccess(ctx, id)
 			return err
 		}},
-		{"AddAccess", project.PermissionAccessManage, func(ctx context.Context, s *service.Service, id service.ID) error {
+		{"AddAccess", project.PermissionAccessManage, func(ctx context.Context, s *service.Service, id project.ID) error {
 			return s.AddAccess(ctx, id, "member@example.com")
 		}},
-		{"RemoveAccess", project.PermissionAccessManage, func(ctx context.Context, s *service.Service, id service.ID) error {
+		{"RemoveAccess", project.PermissionAccessManage, func(ctx context.Context, s *service.Service, id project.ID) error {
 			return s.RemoveAccess(ctx, id, "member@example.com")
 		}},
 	}
 }
 
 func authorizationTestService(authorizer service.Authorizer) (*service.Service, *startTestRepository, *startTestLifecycle) {
-	repo := &startTestRepository{meta: service.Meta{
-		ID: service.ID("abcd"), Name: "project", ContainerName: "project", Status: project.StatusRunning,
+	repo := &startTestRepository{meta: project.Meta{
+		ID: project.ID("abcd"), Name: "project", ContainerName: "project", Status: project.StatusRunning,
 	}}
 	lifecycle := &startTestLifecycle{state: project.ContainerStateRunning}
 	var options []service.Option
@@ -171,7 +171,7 @@ func TestDeniedCallsStopBeforeAnySideEffect(t *testing.T) {
 	for _, test := range protectedCalls() {
 		t.Run(test.name, func(t *testing.T) {
 			membersRepo := &accessTestRepository{}
-			repo := &startTestRepository{meta: service.Meta{ID: "abcd", Status: project.StatusRunning, ContainerName: "project"}}
+			repo := &startTestRepository{meta: project.Meta{ID: "abcd", Status: project.StatusRunning, ContainerName: "project"}}
 			lifecycle := &startTestLifecycle{state: project.ContainerStateRunning}
 			svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle}, nil, membersRepo, service.WithAuthorizer(&recordingAuthorizer{err: coreaccess.ErrDenied}))
 
@@ -284,11 +284,11 @@ func TestBoundPermissionRejectsMalformedIDWithoutConsultingAuthorizer(t *testing
 	svc, _, _ := authorizationTestService(authorizer)
 	ctx := coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("u@example.com"))
 
-	for name, bound := range map[string]func(context.Context, service.ID) error{
-		"lifecycle": func(ctx context.Context, id service.ID) error { _, err := svc.Stop(ctx, id); return err },
-		"access":    func(ctx context.Context, id service.ID) error { _, err := svc.ListAccess(ctx, id); return err },
+	for name, bound := range map[string]func(context.Context, project.ID) error{
+		"lifecycle": func(ctx context.Context, id project.ID) error { _, err := svc.Stop(ctx, id); return err },
+		"access":    func(ctx context.Context, id project.ID) error { _, err := svc.ListAccess(ctx, id); return err },
 	} {
-		for _, id := range []service.ID{"", "../x", "a/b"} {
+		for _, id := range []project.ID{"", "../x", "a/b"} {
 			if err := bound(ctx, id); !errors.Is(err, project.ErrInvalidID) {
 				t.Fatalf("%s(%q): error = %v, want ErrInvalidID", name, id, err)
 			}
@@ -302,9 +302,9 @@ func TestBoundPermissionRejectsMalformedIDWithoutConsultingAuthorizer(t *testing
 func TestBoundPermissionWithoutInjectedAuthorizerDenies(t *testing.T) {
 	svc := service.New(nil, service.ContainerDependencies{}, nil, &accessTestRepository{})
 
-	for name, bound := range map[string]func(context.Context, service.ID) error{
-		"lifecycle": func(ctx context.Context, id service.ID) error { _, err := svc.Stop(ctx, id); return err },
-		"access":    func(ctx context.Context, id service.ID) error { _, err := svc.ListAccess(ctx, id); return err },
+	for name, bound := range map[string]func(context.Context, project.ID) error{
+		"lifecycle": func(ctx context.Context, id project.ID) error { _, err := svc.Stop(ctx, id); return err },
+		"access":    func(ctx context.Context, id project.ID) error { _, err := svc.ListAccess(ctx, id); return err },
 	} {
 		if err := bound(coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("u@example.com")), "abcd"); !errors.Is(err, coreaccess.ErrDenied) {
 			t.Fatalf("%s: user error = %v, want ErrDenied", name, err)

@@ -60,7 +60,7 @@ func (h *Handler) handleCollection(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if list == nil {
-			list = []service.User{}
+			list = []user.User{}
 		}
 		coretransport.SendJSON(w, http.StatusOK, list)
 
@@ -74,7 +74,7 @@ func (h *Handler) handleCollection(w http.ResponseWriter, r *http.Request) {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return
 		}
-		role := service.NormalizeRole(body.Role)
+		role := user.NormalizeRole(body.Role)
 		if !role.Valid() {
 			coretransport.SendErr(w, http.StatusBadRequest, "role must be 'admin' or empty")
 			return
@@ -127,7 +127,7 @@ func (h *Handler) handleResource(w http.ResponseWriter, r *http.Request) {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return
 		}
-		role := service.NormalizeRole(body.Role)
+		role := user.NormalizeRole(body.Role)
 		if !role.Valid() {
 			coretransport.SendErr(w, http.StatusBadRequest, "role must be 'admin' or empty")
 			return
