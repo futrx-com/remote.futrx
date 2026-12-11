@@ -230,7 +230,7 @@ func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
 		t.Fatalf("outcomes = %+v", rig.chats.outcomes)
 	}
 	var cancels []any
-	for _, entry := range recorder.entries {
+	for _, entry := range recorder.snapshot() {
 		if entry.Action == audit.ActionAgentRunCancel {
 			cancels = append(cancels, entry.Meta["canceled"])
 		}
@@ -617,9 +617,10 @@ func TestStartRefusesWhatItCannotAdmit(t *testing.T) {
 		t.Fatal("a finished run kept its project busy")
 	}
 	var refused *audit.Entry
-	for i, entry := range recorder.entries {
+	entries := recorder.snapshot()
+	for i, entry := range entries {
 		if entry.Action == audit.ActionAgentRunStart && !entry.OK {
-			refused = &recorder.entries[i]
+			refused = &entries[i]
 		}
 	}
 	if refused == nil || refused.Actor.Email != "owner@example.com" || refused.Meta["projectId"] != "p1" || refused.Meta["provider"] != "codex" ||
