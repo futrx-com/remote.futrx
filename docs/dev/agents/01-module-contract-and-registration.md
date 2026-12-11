@@ -48,28 +48,28 @@ handling, wire protocols, and output parsing stay inside the concrete adapter.
 
 ## Explicit registration
 
-[`app.NewHarnessModules`](../../../backend/internal/app/harness.go) is the
-composition root for compiled-in integrations:
+[`builtin.CLIs`](../../../backend/internal/features/harness/integration/builtin/builtin.go)
+lists the compiled-in integrations, in order:
 
 ```go
-builders := []module.FactoryBuilder{
-    claude.NewFactory,
-    codex.NewFactory,
-    minimax.NewFactory,
-    kimi.NewFactory,
-    antigravity.NewFactory,
+return []CLI{
+    {Package: "claude", NewFactory: claude.NewFactory},
+    {Package: "codex", NewFactory: codex.NewFactory},
+    {Package: "minimax", NewFactory: minimax.NewFactory},
+    {Package: "kimi", NewFactory: kimi.NewFactory},
+    {Package: "antigravity", NewFactory: antigravity.NewFactory},
 }
 ```
 
-It calls every builder in order and passes the resulting factories to
-`module.NewCatalog`. There is deliberately no automatic package discovery.
+`builtin.NewCatalog`, which `cmd/remote` calls, builds every factory in order
+and passes them to `module.NewCatalog`. There is deliberately no automatic package discovery.
 This makes the enabled set and its presentation order reviewable in one small
 file and prevents import order from changing application behavior.
 
 ```mermaid
 sequenceDiagram
     participant Main as cmd/remote
-    participant Config as app.NewHarnessModules
+    participant Config as builtin.NewCatalog
     participant Provider as provider.NewFactory
     participant Catalog as module.Catalog
     participant Factory as module.Factory
@@ -176,5 +176,5 @@ for every descriptor field's downstream effect.
 - [`backend/internal/features/harness/service/module/factory.go`](../../../backend/internal/features/harness/service/module/factory.go)
 - [`backend/internal/features/harness/service/module/catalog.go`](../../../backend/internal/features/harness/service/module/catalog.go)
 - [`backend/internal/features/harness/service/execution/preparer.go`](../../../backend/internal/features/harness/service/execution/preparer.go)
-- [`backend/internal/app/harness.go`](../../../backend/internal/app/harness.go)
+- [`backend/internal/features/harness/integration/builtin/builtin.go`](../../../backend/internal/features/harness/integration/builtin/builtin.go)
 - [`backend/internal/service/services.go`](../../../backend/internal/service/services.go)

@@ -65,7 +65,7 @@ if [ -n "$previous" ] && [ "${previous%.*}" = "$current_train" ]; then
 		':(glob)backend/internal/features/harness/integration/*/install*.go' \
 		':(glob)backend/internal/features/harness/integration/*/provisioning*.go' \
 		':(glob)backend/internal/features/harness/integration/*/constants.go' \
-        backend/internal/app/harness.go \
+        backend/internal/features/harness/integration/builtin \
         backend/internal/features/harness/service/module \
         backend/cmd/install-host-agents \
         backend/internal/integration/hostcli \

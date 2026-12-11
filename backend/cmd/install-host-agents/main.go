@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	"github.com/futrx-com/remote.futrx.com/internal/config"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	harnesshostcli "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/hostcli"
 	hostcliruntime "github.com/futrx-com/remote.futrx.com/internal/integration/hostcli"
 )
@@ -32,7 +32,7 @@ func main() {
 // run prints the catalog-derived host CLI plan (plan=true) or converges every
 // host-scoped module to it, reporting one outcome line per module.
 func run(ctx context.Context, cfg config.Config, plan bool, managedPrefix string) error {
-	catalog, err := app.NewHarnessModules(coreconfig.LoadHost())
+	catalog, err := harnessbuiltin.NewCatalog(coreconfig.LoadHost())
 	if err != nil {
 		return fmt.Errorf("configure agent modules: %w", err)
 	}

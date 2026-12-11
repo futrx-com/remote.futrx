@@ -1,38 +1,38 @@
-package app
+package builtin
 
 import (
 	"slices"
 	"testing"
 
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
-	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 func TestCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
-	catalog, err := NewHarnessModules(coreconfig.Host{})
+	catalog, err := NewCatalog(coreconfig.Host{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	descriptors := catalog.Descriptors()
 	profiles := catalog.Profiles()
-	ids := make([]harnessservice.ProviderID, len(descriptors))
+	ids := make([]service.ProviderID, len(descriptors))
 	for index, descriptor := range descriptors {
 		ids[index] = descriptor.ID
-		if descriptor.Features.StreamingPresentation != harnessmodule.StreamingBlocks {
+		if descriptor.Features.StreamingPresentation != module.StreamingBlocks {
 			t.Fatalf("provider %q should reveal formatted blocks", descriptor.ID)
 		}
 		if index >= len(profiles) || profiles[index].ID != string(descriptor.ID) {
 			t.Fatalf("descriptor %q has no aligned profile", descriptor.ID)
 		}
 	}
-	want := []harnessservice.ProviderID{
-		harnessservice.ProviderClaude,
-		harnessservice.ProviderCodex,
-		harnessservice.ProviderMiniMax,
-		harnessservice.ProviderKimi,
-		harnessservice.ProviderAntigravity,
+	want := []service.ProviderID{
+		service.ProviderClaude,
+		service.ProviderCodex,
+		service.ProviderMiniMax,
+		service.ProviderKimi,
+		service.ProviderAntigravity,
 	}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("agent order = %v, want %v", ids, want)
@@ -40,17 +40,17 @@ func TestCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 	if !catalog.HasProvider("claude") || catalog.HasProvider("future-agent") {
 		t.Fatal("catalog provider membership is incorrect")
 	}
-	if got := catalog.DefaultProvider(harnessmodule.ScopeHost); got != harnessservice.ProviderCodex {
+	if got := catalog.DefaultProvider(module.ScopeHost); got != service.ProviderCodex {
 		t.Fatalf("host default = %q, want codex", got)
 	}
 	if roots := catalog.LegacySkillRoots("codex"); !slices.Equal(roots, []string{"/root/.codex/skills"}) {
 		t.Fatalf("Codex legacy skill roots = %v", roots)
 	}
-	if !catalog.SupportsNativeFork(string(harnessservice.ProviderClaude)) ||
-		!catalog.SupportsNativeFork(string(harnessservice.ProviderCodex)) ||
-		!catalog.SupportsNativeFork(string(harnessservice.ProviderMiniMax)) ||
-		catalog.SupportsNativeFork(string(harnessservice.ProviderKimi)) ||
-		catalog.SupportsNativeFork(string(harnessservice.ProviderAntigravity)) {
+	if !catalog.SupportsNativeFork(string(service.ProviderClaude)) ||
+		!catalog.SupportsNativeFork(string(service.ProviderCodex)) ||
+		!catalog.SupportsNativeFork(string(service.ProviderMiniMax)) ||
+		catalog.SupportsNativeFork(string(service.ProviderKimi)) ||
+		catalog.SupportsNativeFork(string(service.ProviderAntigravity)) {
 		t.Fatal("catalog native-fork policies do not match provider behavior")
 	}
 	hostProfiles := catalog.HostProfiles()
@@ -62,11 +62,11 @@ func TestCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 		t.Fatalf("host profile order = %v", hostIDs)
 	}
 	antigravityCLI := hostProfiles[len(hostProfiles)-1].CLI
-	if antigravityCLI.Binary != "agy" || antigravityCLI.InstallMode != harnessprovisioning.InstallWithScript || antigravityCLI.InstallScript == "" {
+	if antigravityCLI.Binary != "agy" || antigravityCLI.InstallMode != provisioning.InstallWithScript || antigravityCLI.InstallScript == "" {
 		t.Fatalf("Antigravity host CLI policy = %#v", antigravityCLI)
 	}
 
-	runtime, err := catalog.Build(harnessmodule.BuildDependencies{})
+	runtime, err := catalog.Build(module.BuildDependencies{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 }
 
 func TestCatalogProfilesAreDefensiveCopies(t *testing.T) {
-	catalog, err := NewHarnessModules(coreconfig.Host{})
+	catalog, err := NewCatalog(coreconfig.Host{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -150,11 +150,18 @@ func TestWiringRules(t *testing.T) {
 		"internal/core/storage/files.go":      "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing/service\"\n",
 		"internal/core/storage/names.go":      "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing\"\n",
 		"internal/core/helpers/x.go":          "package helpers\n",
+		// Commands are composition roots, and a legacy test may assemble
+		// real implementations; legacy code outside the wiring may not.
+		"cmd/serve/main.go":                       "package main\n\nimport _ \"" + fixtureModule + "/internal/features/thing/integration/acme\"\n",
+		"internal/stores/filething/store_test.go": "package filething\n\nimport _ \"" + fixtureModule + "/internal/features/thing/integration/acme\"\n",
+		"internal/stores/filething/store.go":      "package filething\n\nimport _ \"" + fixtureModule + "/internal/features/thing/integration/acme\"\n",
 	})
 	got := checkModule(t, files)
 	expect(t, got,
 		Violation{Rule: ruleLegacyFreeze, Path: "internal/service/billing/billing.go"},
 		Violation{Rule: ruleWiring, Path: "internal/service/billing/billing.go", Detail: "internal/features/thing/storage"},
+		Violation{Rule: ruleLegacyFreeze, Path: "internal/stores/filething/store.go"},
+		Violation{Rule: ruleWiring, Path: "internal/stores/filething/store.go", Detail: "internal/features/thing/integration/acme"},
 		Violation{Rule: ruleAppWiring, Path: "internal/app/other_extra.go", Detail: "internal/features/thing/transport"},
 		Violation{Rule: ruleImports, Path: "internal/core/storage/files.go", Detail: "internal/features/thing/service"},
 		Violation{Rule: ruleImports, Path: "internal/core/storage/names.go", Detail: "internal/features/thing"},

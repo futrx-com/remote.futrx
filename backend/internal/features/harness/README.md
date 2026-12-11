@@ -12,7 +12,8 @@ in handing a conversation's history to another harness (the run feature runs
 the handoff itself).
 
 Each CLI has its own package in `integration/`. The CLIs compiled into Remote,
-and their order, are listed in `internal/app/harness.go`. How a CLI
+and their order, are listed in `integration/builtin`, which the commands that
+start Remote call. How a CLI
 integration works, and how to add one, is in
 [`integration/README.md`](integration/README.md).
 
@@ -36,13 +37,15 @@ there.
 | `service/hostcli/` | `Installer` | Converges the CLIs installed on the host |
 | `integration/process/` | `Launcher` | Starts the CLIs' login commands on this host, on a pseudo-terminal when needed |
 | `integration/claude/`, `codex/`, `minimax/`, `kimi/`, `antigravity/` | `NewFactory`, `Provider` | One CLI each: its module definition, runs, event parsing, capabilities, sign-in, saved accounts, and plan usage |
+| `integration/builtin/` | `NewCatalog`, `CLIs` | The CLIs compiled into Remote, in registration order, and the catalog built from them. Only the commands under `cmd/` and tests import it |
 | `integration/codexharness/` | `Run`, `AppServerArgs`, `NewCLISpec` | The Codex app-server protocol, shared by `codex/` and `minimax/` |
 | `integration/runtime/` | `RunTurn`, `TurnSpec`, `Target` | The shared turn runner every CLI's `Run` goes through, its three access strategies and credential copy-back, and the process and container command mechanics |
 | `tests/` | | The conformance suite every CLI passes (`conformance_test.go`, with the checks a CLI does not meet yet in `knownDivergences`), and other cross-CLI tests, such as every receiver keeping native context in a handoff |
 
 Each package keeps its own constants in `constants.go` and its sentinel
-errors in `errors.go`. Integration packages may import each other; nothing
-outside the feature's wiring imports them.
+errors in `errors.go`. Integration packages may import each other. Outside
+the feature, only the commands under `cmd/` import `integration/builtin`, and
+nothing else imports an integration package except tests.
 
 ## Storage
 
@@ -69,7 +72,7 @@ Still served by legacy handlers:
 
 The feature reads no environment variables. `core/config` reads `HOME`,
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_CODE_HOME`, and the whole environment
-once at startup; `internal/app` passes them to every `NewFactory` as a
+once at startup; `integration/builtin` passes them to every `NewFactory` as a
 `service.HostEnvironment`, and the login launcher starts commands from the same
 environment.
 

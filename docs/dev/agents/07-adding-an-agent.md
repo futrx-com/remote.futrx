@@ -243,23 +243,21 @@ the module supports `host`, because defaults must be usable for loose chats.
 
 ## Register it
 
-Add only the factory constructor to the ordered builder list in
-[`app/harness.go`](../../../backend/internal/app/harness.go):
+Add the package folder and its factory constructor to the ordered list in
+[`builtin.CLIs`](../../../backend/internal/features/harness/integration/builtin/builtin.go):
 
 ```go
-builders := []module.FactoryBuilder{
-    claude.NewFactory,
-    codex.NewFactory,
-    minimax.NewFactory,
-    kimi.NewFactory,
-    antigravity.NewFactory,
-    acme.NewFactory,
+return []CLI{
+    {Package: "claude", NewFactory: claude.NewFactory},
+    // ...
+    {Package: "antigravity", NewFactory: antigravity.NewFactory},
+    {Package: "acme", NewFactory: acme.NewFactory},
 }
 ```
 
-Add the same constructor, with its package folder, to `builtins` in the
-[conformance suite](../../../backend/internal/features/harness/tests/conformance_test.go).
-The suite fails while a CLI package with a `factory.go` is missing from it.
+The [conformance suite](../../../backend/internal/features/harness/tests/conformance_test.go)
+runs every CLI in that list, and fails while a CLI package with a `factory.go`
+is missing from it.
 
 The selected position controls presentation and fallback-default order. Do not
 add a package `init`, a global mutable registry, a hard-coded auth card, a
@@ -358,9 +356,8 @@ full path in QA before publishing the release. See
 
 - The provider owns its factory, runtime translation, parsers, auth adapter,
   capability discovery, and provisioning policy.
-- `app.NewHarnessModules` and the conformance suite's `builtins` are the only
-  registration edits, and the suite passes without a new `knownDivergences`
-  entry.
+- `builtin.CLIs` is the only registration edit, and the conformance suite
+  passes without a new `knownDivergences` entry.
 - Factory and catalog validation pass without weakening an invariant.
 - Host/project scopes and all feature declarations match demonstrated behavior.
 - Generic APIs and frontend surfaces show the provider without a special-case

@@ -13,6 +13,7 @@ and errors) stays in its folder here.
 | [`minimax/`](minimax/) | MiniMax: the Codex app-server with a MiniMax endpoint and API keys |
 | [`kimi/`](kimi/) | Kimi Code: print-mode runs, context export over ACP |
 | [`antigravity/`](antigravity/) | Antigravity (`agy`): print-mode runs, external sign-in |
+| [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
 | [`codexharness/`](codexharness/) | The Codex app-server protocol, shared by `codex/` and `minimax/` |
 | [`runtime/`](runtime/) | The shared turn runner, access strategies, credential copy-back, and process and container commands |
 | [`process/`](process/) | Starts the CLIs' login commands on the host, on a pseudo-terminal when needed |
@@ -21,9 +22,9 @@ and errors) stays in its folder here.
 
 ### 1. It is registered and built
 
-[`internal/app/harness.go`](../../../app/harness.go) lists every CLI's
-`NewFactory`, in order. At startup the app reads the host environment once
-(`core/config`) and calls each `NewFactory(host)`. A factory returns a
+[`builtin/`](builtin/builtin.go) lists every CLI's `NewFactory`, in order.
+At startup `cmd/remote` reads the host environment once (`core/config`) and
+calls `builtin.NewCatalog`, which calls each `NewFactory(host)`. A factory returns a
 `module.Factory` made of three things:
 
 - a **descriptor** (`module.Descriptor`): the stable ID, label, execution
@@ -153,10 +154,9 @@ Start from [`antigravity/`](antigravity/), the smallest complete integration.
 
    Read files and folders from the `HostEnvironment` passed to `NewFactory`,
    never from the process environment.
-4. **Register it** in [`internal/app/harness.go`](../../../app/harness.go), and
-   add it to `builtins` in the
-   [conformance suite](../tests/conformance_test.go). The suite fails while a
-   folder with a `factory.go` is missing from it.
+4. **Register it** in `CLIs()` in [`builtin/builtin.go`](builtin/builtin.go).
+   The [conformance suite](../tests/conformance_test.go) runs every CLI in
+   that list, and fails while a folder with a `factory.go` is missing from it.
 5. **Test it.** The conformance suite runs every CLI through the same contract:
    descriptor and profile rules, host paths from the host environment, history,
    compaction, the fallback catalog, refusing runs without access before

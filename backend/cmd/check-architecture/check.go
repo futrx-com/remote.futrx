@@ -403,7 +403,7 @@ func (c *checker) checkImports(f *sourceFile) {
 				}
 			}
 		default:
-			if class == classOtherSub && !legacyWiring[f.loc.dir] {
+			if class == classOtherSub && !composes(f) {
 				c.add(ruleWiring, f.path, target,
 					fmt.Sprintf("imports %s; call the feature's service/ instead", target))
 			}
@@ -444,6 +444,17 @@ func (c *checker) checkImportName(f *sourceFile, spec *ast.ImportSpec, target st
 	if name != want && name != "_" {
 		c.add(ruleImportName, f.path, target, fmt.Sprintf("import %s as %s, not %s", target, want, name))
 	}
+}
+
+// composes reports whether f may import a feature's storage/, transport/, or
+// integration/: the commands under cmd/ are composition roots, the legacy
+// wiring packages compose until internal/app replaces them, and a legacy test
+// may assemble real implementations as the wiring does.
+func composes(f *sourceFile) bool {
+	if strings.HasPrefix(f.loc.dir, "cmd/") || legacyWiring[f.loc.dir] {
+		return true
+	}
+	return f.test && f.loc.zone == zoneLegacy
 }
 
 func featureImportProblem(layer, class, target string) string {

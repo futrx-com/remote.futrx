@@ -22,7 +22,7 @@ internal/
   features/   one folder per feature
 ```
 
-Every other folder under `internal/` predates this layout. Those folders are frozen: no new Go files go there, and each migration moves files out (`legacy-freeze` in the baseline counts what is left). `internal/app` holds only `harness.go`, which lists the harness CLIs, so far. Until it does the rest, `internal/service/services.go`, `internal/stores/stores.go`, and `internal/transport/transport.go` do the wiring (as does `cmd/usage-rebuild`, the offline ledger rebuild, which builds its own usage service).
+Every other folder under `internal/` predates this layout. Those folders are frozen: no new Go files go there, and each migration moves files out (`legacy-freeze` in the baseline counts what is left). `internal/app` is empty so far. Until it does the wiring, `internal/service/services.go`, `internal/stores/stores.go`, and `internal/transport/transport.go` do it. The commands under `cmd/` are composition roots of their own: `cmd/remote` builds the harness CLIs with the harness feature's `integration/builtin`, and `cmd/usage-rebuild`, the offline ledger rebuild, builds its own usage service. Tests outside the features may also assemble a feature's real implementations.
 
 ## Core
 

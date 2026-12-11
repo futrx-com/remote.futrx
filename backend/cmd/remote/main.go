@@ -21,11 +21,11 @@ import (
 	"time"
 
 	remote "github.com/futrx-com/remote.futrx.com"
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	"github.com/futrx-com/remote.futrx.com/internal/config"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
@@ -73,7 +73,7 @@ func main() {
 	// Container and workspace capabilities
 	////////////////////////////////////////
 	host := coreconfig.LoadHost()
-	harnessModules, err := app.NewHarnessModules(host)
+	harnessModules, err := harnessbuiltin.NewCatalog(host)
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}

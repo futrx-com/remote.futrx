@@ -351,7 +351,7 @@ protected infrastructure paths, including:
 - `backend/internal/features/harness/service/provisioning`;
 - provider `assets/`, `factory*.go`, `profile*.go`, `install*.go`, and
   `provisioning*.go` under `backend/internal/features/harness/integration`;
-- `backend/internal/app/harness.go` and
+- `backend/internal/features/harness/integration/builtin` and
   `backend/internal/features/harness/service/module`;
 - host-agent installer/runtime and container-image services;
 - the relevant `infra/` installer/updater paths.

@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"slices"
 	"strings"
@@ -1203,7 +1203,7 @@ func codexHistoryInput(h conversation.History, input string) (string, string, er
 // Remote, in the order internal/app lists them.
 func harnessDescriptors(t *testing.T) []harnessmodule.Descriptor {
 	t.Helper()
-	catalog, err := app.NewHarnessModules(coreconfig.Host{})
+	catalog, err := harnessbuiltin.NewCatalog(coreconfig.Host{})
 	if err != nil {
 		t.Fatal(err)
 	}

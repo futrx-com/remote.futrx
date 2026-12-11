@@ -217,9 +217,10 @@ assembles the common process and `lxc exec` command shapes used by those
 adapters. Each provider factory declares its small preparation policy and
 retains native CLI argument and transport ownership.
 
-The explicit composition root in
-[`app/harness.go`](backend/internal/app/harness.go) only lists provider
-`NewFactory` functions in deterministic order. There is no backend discovery or
+The harness feature's
+[`integration/builtin`](backend/internal/features/harness/integration/builtin/builtin.go)
+only lists provider `NewFactory` functions in deterministic order, and
+`cmd/remote` builds the catalog from it. There is no backend discovery or
 package `init` registration. `service.New` passes application-facing
 `module.BuildDependencies`—the narrow
 [`ProjectResolver`](backend/internal/features/harness/service/project.go), full container ports,

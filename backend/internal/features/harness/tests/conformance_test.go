@@ -8,6 +8,7 @@ package tests
 import (
 	"context"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,11 +19,6 @@ import (
 	"time"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/antigravity"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
@@ -30,21 +26,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
-
-// builtin is one CLI integration compiled into Remote.
-type builtin struct {
-	pkg   string // the folder under integration/
-	build module.FactoryBuilder
-}
-
-// builtins lists every CLI integration, in internal/app's registration order.
-var builtins = []builtin{
-	{"claude", claude.NewFactory},
-	{"codex", codex.NewFactory},
-	{"minimax", minimax.NewFactory},
-	{"kimi", kimi.NewFactory},
-	{"antigravity", antigravity.NewFactory},
-}
 
 // knownDivergences are checks a CLI does not meet yet, keyed by check and then
 // provider ID, with the reason. Unifying the integrations empties this map.
@@ -89,22 +70,15 @@ func profilesByID(catalog *module.Catalog) map[service.ProviderID]provisioning.P
 // buildCatalog builds the catalog of every built-in CLI for host.
 func buildCatalog(t *testing.T, host service.HostEnvironment) *module.Catalog {
 	t.Helper()
-	factories := make([]module.Factory, 0, len(builtins))
-	for _, b := range builtins {
-		factory, err := b.build(host)
-		if err != nil {
-			t.Fatalf("%s: NewFactory: %v", b.pkg, err)
-		}
-		factories = append(factories, factory)
-	}
-	catalog, err := module.NewCatalog(factories...)
+	catalog, err := builtin.NewCatalogFor(host)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return catalog
 }
 
-// Every CLI package with a factory is in this suite, so a new CLI cannot skip it.
+// Every CLI package with a factory is compiled in, and so in this suite: a
+// new CLI cannot skip registration or the suite.
 func TestEveryCLIPackageIsInTheConformanceSuite(t *testing.T) {
 	entries, err := os.ReadDir("../integration")
 	if err != nil {
@@ -117,8 +91,8 @@ func TestEveryCLIPackageIsInTheConformanceSuite(t *testing.T) {
 		}
 	}
 	var listed []string
-	for _, b := range builtins {
-		listed = append(listed, b.pkg)
+	for _, cli := range builtin.CLIs() {
+		listed = append(listed, cli.Package)
 	}
 	slices.Sort(withFactory)
 	slices.Sort(listed)

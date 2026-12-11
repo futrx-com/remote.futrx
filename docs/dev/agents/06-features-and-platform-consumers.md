@@ -123,7 +123,7 @@ The same compiled catalog is also used outside the server:
   eligible containers.
 
 A provider added only to its local package but not to
-[`app.NewHarnessModules`](../../../backend/internal/app/harness.go) is
+[`builtin.CLIs`](../../../backend/internal/features/harness/integration/builtin/builtin.go) is
 inert: it will not be installed, discovered, authenticated, selected, or run.
 
 ## Identity, order, defaults, and scope

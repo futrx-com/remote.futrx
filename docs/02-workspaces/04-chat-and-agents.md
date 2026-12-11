@@ -109,7 +109,7 @@ auth binding; mutable runtime and auth state is fresh for every catalog build.
 validation rejects inconsistent IDs, auth bindings, multiple defaults, project
 modules without profiles, invalid preparation policy, fork without resume,
 external-auth gate providers, and duplicate or overlapping persistent mounts.
-Registration order is explicit in `internal/app/harness.go` and is preserved
+Registration order is explicit in `builtin.CLIs` (`features/harness/integration/builtin`) and is preserved
 in provisioning, runtime, authentication, and capability views.
 `Catalog.Build` exposes those live views through one `module.Runtime`; adding
 an integration does not depend on package `init` hooks. Every registered
@@ -398,7 +398,7 @@ See [conversation storage](../dev/conversation-storage.md).
 - Harness runtime contracts: [`backend/internal/features/harness/service/provider.go`](../../backend/internal/features/harness/service/provider.go)
 - Harness module contract and runtime: [`backend/internal/features/harness/service/module/`](../../backend/internal/features/harness/service/module/)
 - Harness authentication: [`backend/internal/features/harness/service/auth/`](../../backend/internal/features/harness/service/auth/)
-- Harness composition root: [`backend/internal/app/harness.go`](../../backend/internal/app/harness.go)
+- Harness registration: [`backend/internal/features/harness/integration/builtin/builtin.go`](../../backend/internal/features/harness/integration/builtin/builtin.go)
 - Provider-owned adapters and factories: [`backend/internal/features/harness/integration/`](../../backend/internal/features/harness/integration/)
 - Project-run preparation: [`backend/internal/features/harness/service/execution/`](../../backend/internal/features/harness/service/execution/)
 - Capability catalog: [`backend/internal/features/harness/service/capability/`](../../backend/internal/features/harness/service/capability/)
