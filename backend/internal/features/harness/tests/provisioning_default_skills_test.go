@@ -1,13 +1,15 @@
-package provisioning
+package tests
 
 import (
 	"bytes"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-func TestDefaultSkillsIncludesRemoteApplicationPackage(t *testing.T) {
-	skills := DefaultSkills()
-	var skill *DefaultSkill
+func TestProvisioningDefaultSkillsIncludesRemoteApplicationPackage(t *testing.T) {
+	skills := provisioning.DefaultSkills()
+	var skill *provisioning.DefaultSkill
 	for index := range skills {
 		if skills[index].Command == "remote-application" {
 			skill = &skills[index]
@@ -36,8 +38,8 @@ func TestDefaultSkillsIncludesRemoteApplicationPackage(t *testing.T) {
 	}
 }
 
-func TestDefaultSkillsReturnsIsolatedContent(t *testing.T) {
-	first := DefaultSkills()
+func TestProvisioningDefaultSkillsReturnsIsolatedContent(t *testing.T) {
+	first := provisioning.DefaultSkills()
 	if len(first) == 0 || len(first[0].Assets) == 0 || len(first[0].Assets[0].Content) == 0 {
 		t.Fatal("default skill fixture is empty")
 	}
@@ -46,7 +48,7 @@ func TestDefaultSkillsReturnsIsolatedContent(t *testing.T) {
 	first[0].Command = "changed"
 	first[0].Assets[0].Content[0] = 'x'
 
-	second := DefaultSkills()
+	second := provisioning.DefaultSkills()
 	if second[0].Command != wantCommand {
 		t.Fatalf("mutated command escaped copy: %q", second[0].Command)
 	}

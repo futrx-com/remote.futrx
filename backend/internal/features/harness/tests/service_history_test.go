@@ -1,12 +1,14 @@
-package service
+package tests
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"strings"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
-func TestPromptWithHistoryPreservesLargeHistoryAndProvenance(t *testing.T) {
+func TestServicePromptWithHistoryPreservesLargeHistoryAndProvenance(t *testing.T) {
 	text := "first-record" + strings.Repeat("unicode-λ", 10000) + "last-record"
 	history := conversation.History{BranchID: "branch", AfterSeq: 12, ThroughSeq: 20, Records: []conversation.Record{
 		{Seq: 13, Kind: "assistant", Provider: "codex", Text: text},
@@ -14,11 +16,11 @@ func TestPromptWithHistoryPreservesLargeHistoryAndProvenance(t *testing.T) {
 		{Seq: 15, Kind: "tool_result", Provider: "codex", ToolCallID: "call-1", Output: "tests passed"},
 		{Seq: 16, Kind: "attachment", ContentRef: "sha256:example"},
 	}}
-	input, method, err := PromptWithHistory(history, "review changes")
+	input, method, err := service.PromptWithHistory(history, "review changes")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if method != PromptContextDelivery {
+	if method != service.PromptContextDelivery {
 		t.Fatal(method)
 	}
 	for _, want := range []string{text, `"provider":"codex"`, `"toolCallId":"call-1"`, "tests passed", "sha256:example", "Current user request:\nreview changes"} {
@@ -28,8 +30,8 @@ func TestPromptWithHistoryPreservesLargeHistoryAndProvenance(t *testing.T) {
 	}
 }
 
-func TestPromptWithHistoryDoesNotDuplicateCurrentMessage(t *testing.T) {
-	input, _, err := PromptWithHistory(conversation.History{Records: []conversation.Record{{Kind: "user", Text: "previous"}}}, "current")
+func TestServicePromptWithHistoryDoesNotDuplicateCurrentMessage(t *testing.T) {
+	input, _, err := service.PromptWithHistory(conversation.History{Records: []conversation.Record{{Kind: "user", Text: "previous"}}}, "current")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package hostcli
+package tests
 
 import (
 	"context"
@@ -9,17 +9,21 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/hostcli"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-const testManagedPrefix = "/managed/host-clis"
+// hostcliTestManagedPrefix is the managed prefix every test installer uses.
+const hostcliTestManagedPrefix = "/managed/host-clis"
 
-type fakeRuntime struct {
+// hostcliFakeRuntime is a hostcli.Runtime over in-memory executables that
+// records every version probe and installation.
+type hostcliFakeRuntime struct {
 	exists           map[string]bool
 	executablePaths  map[string]string
 	versions         map[string]string
-	npmInstalls      []npmInstall
-	scriptInstalls   []scriptInstall
+	npmInstalls      []hostcliNPMInstall
+	scriptInstalls   []hostcliScriptInstall
 	installErr       error
 	installedOutput  string
 	waitForCancel    bool
@@ -30,28 +34,30 @@ type fakeRuntime struct {
 	blockVersionCall int
 }
 
-type npmInstall struct {
+// hostcliNPMInstall records one InstallNPM call.
+type hostcliNPMInstall struct {
 	prefix     string
 	npmPackage string
 }
 
-type scriptInstall struct {
+// hostcliScriptInstall records one InstallScript call.
+type hostcliScriptInstall struct {
 	script     string
 	executable string
 }
 
-func (r *fakeRuntime) CommandExists(executablePath string) bool {
+func (r *hostcliFakeRuntime) CommandExists(executablePath string) bool {
 	return r.exists[executablePath]
 }
 
-func (r *fakeRuntime) ExecutablePath(binary string) string {
+func (r *hostcliFakeRuntime) ExecutablePath(binary string) string {
 	return r.executablePaths[binary]
 }
 
-func (r *fakeRuntime) Version(ctx context.Context, binary string, arguments ...string) (string, error) {
+func (r *hostcliFakeRuntime) Version(ctx context.Context, binary string, arguments ...string) (string, error) {
 	r.versionBinaries = append(r.versionBinaries, binary)
 	r.versionCalls = append(r.versionCalls, append([]string(nil), arguments...))
-	r.versionTimeout = append(r.versionTimeout, remainingContextTimeout(ctx))
+	r.versionTimeout = append(r.versionTimeout, hostcliRemainingContextTimeout(ctx))
 	if r.blockVersionCall == len(r.versionCalls) {
 		<-ctx.Done()
 		return "", ctx.Err()
@@ -63,8 +69,8 @@ func (r *fakeRuntime) Version(ctx context.Context, binary string, arguments ...s
 	return version, nil
 }
 
-func (r *fakeRuntime) InstallNPM(ctx context.Context, prefix, npmPackage string) (string, error) {
-	r.npmInstalls = append(r.npmInstalls, npmInstall{prefix: prefix, npmPackage: npmPackage})
+func (r *hostcliFakeRuntime) InstallNPM(ctx context.Context, prefix, npmPackage string) (string, error) {
+	r.npmInstalls = append(r.npmInstalls, hostcliNPMInstall{prefix: prefix, npmPackage: npmPackage})
 	if r.waitForCancel {
 		<-ctx.Done()
 		return "", ctx.Err()
@@ -81,7 +87,9 @@ func (r *fakeRuntime) InstallNPM(ctx context.Context, prefix, npmPackage string)
 	return "npm output", r.installErr
 }
 
-func remainingContextTimeout(ctx context.Context) time.Duration {
+// hostcliRemainingContextTimeout returns the time left before ctx's deadline,
+// or 0 without one.
+func hostcliRemainingContextTimeout(ctx context.Context) time.Duration {
 	deadline, ok := ctx.Deadline()
 	if !ok {
 		return 0
@@ -89,8 +97,8 @@ func remainingContextTimeout(ctx context.Context) time.Duration {
 	return time.Until(deadline)
 }
 
-func (r *fakeRuntime) InstallScript(_ context.Context, script, executable string) (string, error) {
-	r.scriptInstalls = append(r.scriptInstalls, scriptInstall{script: script, executable: executable})
+func (r *hostcliFakeRuntime) InstallScript(_ context.Context, script, executable string) (string, error) {
+	r.scriptInstalls = append(r.scriptInstalls, hostcliScriptInstall{script: script, executable: executable})
 	if r.installErr == nil {
 		r.versions[executable] = r.installedOutput
 		r.exists[executable] = true
@@ -99,9 +107,9 @@ func (r *fakeRuntime) InstallScript(_ context.Context, script, executable string
 	return "script output", r.installErr
 }
 
-func TestEnsureAllSkipsMatchingPinnedVersion(t *testing.T) {
-	runtime := newFakeRuntime("future 1.2.3")
-	results, err := newTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{testProfile(provisioning.InstallWithNPM)})
+func TestHostcliEnsureAllSkipsMatchingPinnedVersion(t *testing.T) {
+	runtime := hostcliNewFakeRuntime("future 1.2.3")
+	results, err := hostcliNewTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{hostcliTestProfile(provisioning.InstallWithNPM)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,24 +122,24 @@ func TestEnsureAllSkipsMatchingPinnedVersion(t *testing.T) {
 	if len(runtime.versionCalls) != 1 || !slices.Equal(runtime.versionCalls[0], []string{"version"}) {
 		t.Fatalf("version calls = %#v", runtime.versionCalls)
 	}
-	if len(runtime.versionBinaries) != 1 || runtime.versionBinaries[0] != testManagedExecutable("future") {
+	if len(runtime.versionBinaries) != 1 || runtime.versionBinaries[0] != hostcliTestManagedExecutable("future") {
 		t.Fatalf("version binaries = %#v", runtime.versionBinaries)
 	}
 }
 
-func TestEnsureAllInstallsNPMModesAtExactPin(t *testing.T) {
+func TestHostcliEnsureAllInstallsNPMModesAtExactPin(t *testing.T) {
 	for _, mode := range []provisioning.InstallMode{
 		provisioning.InstallWithNPM,
 		provisioning.InstallWithImageRepair,
 	} {
 		t.Run(string(mode), func(t *testing.T) {
-			runtime := newFakeRuntime("future 1.2.2")
+			runtime := hostcliNewFakeRuntime("future 1.2.2")
 			runtime.installedOutput = "future version 1.2.3"
-			results, err := newTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{testProfile(mode)})
+			results, err := hostcliNewTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{hostcliTestProfile(mode)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantInstall := npmInstall{prefix: testManagedPrefix, npmPackage: "future-cli@1.2.3"}
+			wantInstall := hostcliNPMInstall{prefix: hostcliTestManagedPrefix, npmPackage: "future-cli@1.2.3"}
 			if len(runtime.npmInstalls) != 1 || runtime.npmInstalls[0] != wantInstall {
 				t.Fatalf("npm installs = %#v", runtime.npmInstalls)
 			}
@@ -142,16 +150,16 @@ func TestEnsureAllInstallsNPMModesAtExactPin(t *testing.T) {
 	}
 }
 
-func TestEnsureAllRunsPinnedScriptPolicy(t *testing.T) {
-	profile := testProfile(provisioning.InstallWithScript)
+func TestHostcliEnsureAllRunsPinnedScriptPolicy(t *testing.T) {
+	profile := hostcliTestProfile(provisioning.InstallWithScript)
 	profile.CLI.PackageName = ""
 	profile.CLI.InstallScript = "install future 1.2.3"
-	runtime := newFakeRuntime("")
+	runtime := hostcliNewFakeRuntime("")
 	runtime.installedOutput = "1.2.3"
-	if _, err := newTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{profile}); err != nil {
+	if _, err := hostcliNewTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{profile}); err != nil {
 		t.Fatal(err)
 	}
-	wantInstall := scriptInstall{script: profile.CLI.InstallScript, executable: testManagedExecutable("future")}
+	wantInstall := hostcliScriptInstall{script: profile.CLI.InstallScript, executable: hostcliTestManagedExecutable("future")}
 	if len(runtime.scriptInstalls) != 1 || runtime.scriptInstalls[0] != wantInstall {
 		t.Fatalf("script installs = %#v", runtime.scriptInstalls)
 	}
@@ -160,23 +168,23 @@ func TestEnsureAllRunsPinnedScriptPolicy(t *testing.T) {
 	}
 }
 
-func TestEnsureAllRejectsSuccessfulInstallWithWrongVersion(t *testing.T) {
-	runtime := newFakeRuntime("future 1.2.2")
+func TestHostcliEnsureAllRejectsSuccessfulInstallWithWrongVersion(t *testing.T) {
+	runtime := hostcliNewFakeRuntime("future 1.2.2")
 	runtime.installedOutput = "future 1.2.4"
-	_, err := newTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{testProfile(provisioning.InstallWithNPM)})
+	_, err := hostcliNewTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{hostcliTestProfile(provisioning.InstallWithNPM)})
 	if err == nil || !strings.Contains(err.Error(), "managed executable") ||
 		!strings.Contains(err.Error(), `detected "1.2.4", want "1.2.3"`) {
 		t.Fatalf("error = %v", err)
 	}
 }
 
-func TestEnsureAllRejectsPATHThatDoesNotSelectManagedExecutable(t *testing.T) {
-	runtime := newFakeRuntime("future 1.2.3")
+func TestHostcliEnsureAllRejectsPATHThatDoesNotSelectManagedExecutable(t *testing.T) {
+	runtime := hostcliNewFakeRuntime("future 1.2.3")
 	runtime.executablePaths["future"] = "/legacy/bin/future"
 
-	_, err := newTestInstaller(runtime, time.Second).EnsureAll(
+	_, err := hostcliNewTestInstaller(runtime, time.Second).EnsureAll(
 		context.Background(),
-		[]provisioning.Profile{testProfile(provisioning.InstallWithNPM)},
+		[]provisioning.Profile{hostcliTestProfile(provisioning.InstallWithNPM)},
 	)
 	if err == nil || !strings.Contains(err.Error(), `managed executable "/managed/host-clis/bin/future"`) ||
 		!strings.Contains(err.Error(), `PATH resolves "future" to "/legacy/bin/future"`) {
@@ -187,42 +195,42 @@ func TestEnsureAllRejectsPATHThatDoesNotSelectManagedExecutable(t *testing.T) {
 	}
 }
 
-func TestEnsureAllMigratesLegacyPATHExecutableIntoManagedPrefix(t *testing.T) {
-	runtime := newFakeRuntime("")
+func TestHostcliEnsureAllMigratesLegacyPATHExecutableIntoManagedPrefix(t *testing.T) {
+	runtime := hostcliNewFakeRuntime("")
 	runtime.executablePaths["future"] = "/usr/bin/future"
 	runtime.versions["/usr/bin/future"] = "future 1.2.2"
 	runtime.exists["/usr/bin/future"] = true
 	runtime.installedOutput = "future 1.2.3"
 
-	results, err := newTestInstaller(runtime, time.Second).EnsureAll(
+	results, err := hostcliNewTestInstaller(runtime, time.Second).EnsureAll(
 		context.Background(),
-		[]provisioning.Profile{testProfile(provisioning.InstallWithNPM)},
+		[]provisioning.Profile{hostcliTestProfile(provisioning.InstallWithNPM)},
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(results) != 1 || !results[0].Changed || runtime.executablePaths["future"] != testManagedExecutable("future") {
+	if len(results) != 1 || !results[0].Changed || runtime.executablePaths["future"] != hostcliTestManagedExecutable("future") {
 		t.Fatalf("results = %#v, executable = %q", results, runtime.executablePaths["future"])
 	}
 }
 
-func TestEnsureAllReturnsProviderScopedInstallFailure(t *testing.T) {
-	runtime := newFakeRuntime("")
+func TestHostcliEnsureAllReturnsProviderScopedInstallFailure(t *testing.T) {
+	runtime := hostcliNewFakeRuntime("")
 	runtime.installErr = errors.New("registry unavailable")
-	_, err := newTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{testProfile(provisioning.InstallWithNPM)})
+	_, err := hostcliNewTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{hostcliTestProfile(provisioning.InstallWithNPM)})
 	if err == nil || !strings.Contains(err.Error(), `converge host agent "future-agent"`) ||
 		!strings.Contains(err.Error(), "registry unavailable") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
-func TestEnsureAllSupportsExistenceOnlyPolicies(t *testing.T) {
-	profile := testProfile(provisioning.InstallWithNPM)
+func TestHostcliEnsureAllSupportsExistenceOnlyPolicies(t *testing.T) {
+	profile := hostcliTestProfile(provisioning.InstallWithNPM)
 	profile.CLI.CheckVersion = false
-	runtime := newFakeRuntime("")
-	runtime.exists[testManagedExecutable("future")] = true
-	runtime.executablePaths["future"] = testManagedExecutable("future")
-	results, err := newTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{profile})
+	runtime := hostcliNewFakeRuntime("")
+	runtime.exists[hostcliTestManagedExecutable("future")] = true
+	runtime.executablePaths["future"] = hostcliTestManagedExecutable("future")
+	results, err := hostcliNewTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{profile})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,13 +242,13 @@ func TestEnsureAllSupportsExistenceOnlyPolicies(t *testing.T) {
 	}
 }
 
-func TestEnsureAllBoundsEachInstallation(t *testing.T) {
-	profile := testProfile(provisioning.InstallWithNPM)
+func TestHostcliEnsureAllBoundsEachInstallation(t *testing.T) {
+	profile := hostcliTestProfile(provisioning.InstallWithNPM)
 	profile.CLI.InstallTimeout = 20 * time.Millisecond
-	runtime := newFakeRuntime("")
+	runtime := hostcliNewFakeRuntime("")
 	runtime.waitForCancel = true
 	started := time.Now()
-	_, err := newTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{profile})
+	_, err := hostcliNewTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{profile})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("error = %v, want deadline exceeded", err)
 	}
@@ -249,7 +257,7 @@ func TestEnsureAllBoundsEachInstallation(t *testing.T) {
 	}
 }
 
-func TestEnsureAllBoundsVersionChecks(t *testing.T) {
+func TestHostcliEnsureAllBoundsVersionChecks(t *testing.T) {
 	for name, testCase := range map[string]struct {
 		blockedCall int
 		wantError   bool
@@ -258,12 +266,12 @@ func TestEnsureAllBoundsVersionChecks(t *testing.T) {
 		"post-install verification": {blockedCall: 2, wantError: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			runtime := newFakeRuntime("future 1.2.2")
+			runtime := hostcliNewFakeRuntime("future 1.2.2")
 			runtime.installedOutput = "future 1.2.3"
 			runtime.blockVersionCall = testCase.blockedCall
-			installer := newTestInstaller(runtime, 20*time.Millisecond)
+			installer := hostcliNewTestInstaller(runtime, 20*time.Millisecond)
 			started := time.Now()
-			_, err := installer.EnsureAll(context.Background(), []provisioning.Profile{testProfile(provisioning.InstallWithNPM)})
+			_, err := installer.EnsureAll(context.Background(), []provisioning.Profile{hostcliTestProfile(provisioning.InstallWithNPM)})
 			if (err != nil) != testCase.wantError {
 				t.Fatalf("error = %v, want error %t", err, testCase.wantError)
 			}
@@ -274,21 +282,21 @@ func TestEnsureAllBoundsVersionChecks(t *testing.T) {
 	}
 }
 
-func TestEnsureAllRejectsNonPositiveVersionTimeout(t *testing.T) {
-	_, err := New(newFakeRuntime("future 1.2.3"), 0, testManagedPrefix).EnsureAll(
+func TestHostcliEnsureAllRejectsNonPositiveVersionTimeout(t *testing.T) {
+	_, err := hostcli.New(hostcliNewFakeRuntime("future 1.2.3"), 0, hostcliTestManagedPrefix).EnsureAll(
 		context.Background(),
-		[]provisioning.Profile{testProfile(provisioning.InstallWithNPM)},
+		[]provisioning.Profile{hostcliTestProfile(provisioning.InstallWithNPM)},
 	)
 	if err == nil || !strings.Contains(err.Error(), "version timeout must be positive") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
-func TestEnsureAllRejectsUnsafeManagedPrefix(t *testing.T) {
+func TestHostcliEnsureAllRejectsUnsafeManagedPrefix(t *testing.T) {
 	for _, prefix := range []string{"", ".", "/"} {
-		_, err := New(newFakeRuntime(""), time.Second, prefix).EnsureAll(
+		_, err := hostcli.New(hostcliNewFakeRuntime(""), time.Second, prefix).EnsureAll(
 			context.Background(),
-			[]provisioning.Profile{testProfile(provisioning.InstallWithNPM)},
+			[]provisioning.Profile{hostcliTestProfile(provisioning.InstallWithNPM)},
 		)
 		if err == nil || !strings.Contains(err.Error(), "managed prefix must be an absolute path below root") {
 			t.Fatalf("prefix %q error = %v", prefix, err)
@@ -296,11 +304,11 @@ func TestEnsureAllRejectsUnsafeManagedPrefix(t *testing.T) {
 	}
 }
 
-func TestEnsureAllRejectsBinaryOutsideManagedBinDirectory(t *testing.T) {
+func TestHostcliEnsureAllRejectsBinaryOutsideManagedBinDirectory(t *testing.T) {
 	for _, binary := range []string{"", ".", "..", "../future", "/usr/bin/future"} {
-		profile := testProfile(provisioning.InstallWithNPM)
+		profile := hostcliTestProfile(provisioning.InstallWithNPM)
 		profile.CLI.Binary = binary
-		_, err := newTestInstaller(newFakeRuntime(""), time.Second).EnsureAll(
+		_, err := hostcliNewTestInstaller(hostcliNewFakeRuntime(""), time.Second).EnsureAll(
 			context.Background(),
 			[]provisioning.Profile{profile},
 		)
@@ -310,15 +318,15 @@ func TestEnsureAllRejectsBinaryOutsideManagedBinDirectory(t *testing.T) {
 	}
 }
 
-func TestEnsureAllGivesPostInstallVerificationAnIndependentDeadline(t *testing.T) {
-	runtime := newFakeRuntime("future 1.2.2")
+func TestHostcliEnsureAllGivesPostInstallVerificationAnIndependentDeadline(t *testing.T) {
+	runtime := hostcliNewFakeRuntime("future 1.2.2")
 	runtime.installedOutput = "future 1.2.3"
 	runtime.installHook = func() {
 		time.Sleep(150 * time.Millisecond)
 	}
-	profile := testProfile(provisioning.InstallWithNPM)
+	profile := hostcliTestProfile(provisioning.InstallWithNPM)
 	profile.CLI.InstallTimeout = 200 * time.Millisecond
-	installer := newTestInstaller(runtime, time.Second)
+	installer := hostcliNewTestInstaller(runtime, time.Second)
 
 	if _, err := installer.EnsureAll(context.Background(), []provisioning.Profile{profile}); err != nil {
 		t.Fatal(err)
@@ -328,7 +336,12 @@ func TestEnsureAllGivesPostInstallVerificationAnIndependentDeadline(t *testing.T
 	}
 }
 
-func TestMatchSemanticVersionRecognizesCLIOutputForms(t *testing.T) {
+// TestHostcliMatchSemanticVersionRecognizesCLIOutputForms checks how
+// EnsureAll reads a version probe's output. Output holding the pinned version
+// needs no install. Otherwise the CLI is installed; the installed CLI prints
+// the same output and verification is off, so the result still reports the
+// last version the output names, or none.
+func TestHostcliMatchSemanticVersionRecognizesCLIOutputForms(t *testing.T) {
 	for name, testCase := range map[string]struct {
 		input        string
 		want         string
@@ -343,23 +356,40 @@ func TestMatchSemanticVersionRecognizesCLIOutputForms(t *testing.T) {
 		"no version":      {input: "no version", want: "1.2.3"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			matched, detected := matchSemanticVersion(testCase.input, testCase.want)
+			runtime := hostcliNewFakeRuntime(testCase.input)
+			runtime.installedOutput = testCase.input
+			profile := hostcliTestProfile(provisioning.InstallWithNPM)
+			profile.CLI.Version = testCase.want
+			profile.CLI.VerifyAfterInstall = false
+			results, err := hostcliNewTestInstaller(runtime, time.Second).EnsureAll(context.Background(), []provisioning.Profile{profile})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(results) != 1 {
+				t.Fatalf("results = %#v", results)
+			}
+			matched, detected := !results[0].Changed, results[0].DetectedVersion
 			if matched != testCase.wantMatch || detected != testCase.wantDetected {
-				t.Fatalf("matchSemanticVersion(%q, %q) = (%t, %q), want (%t, %q)",
+				t.Fatalf("version output %q against %q = (match %t, %q), want (match %t, %q)",
 					testCase.input, testCase.want, matched, detected, testCase.wantMatch, testCase.wantDetected)
+			}
+			if installed := len(runtime.npmInstalls) != 0; installed == testCase.wantMatch {
+				t.Fatalf("installs = %#v, want an install only without a match", runtime.npmInstalls)
 			}
 		})
 	}
 }
 
-func newFakeRuntime(version string) *fakeRuntime {
-	runtime := &fakeRuntime{
+// hostcliNewFakeRuntime returns a runtime whose managed "future" executable
+// prints version, or that has none when version is empty.
+func hostcliNewFakeRuntime(version string) *hostcliFakeRuntime {
+	runtime := &hostcliFakeRuntime{
 		exists:          make(map[string]bool),
 		executablePaths: make(map[string]string),
 		versions:        make(map[string]string),
 	}
 	if version != "" {
-		executable := testManagedExecutable("future")
+		executable := hostcliTestManagedExecutable("future")
 		runtime.exists[executable] = true
 		runtime.executablePaths["future"] = executable
 		runtime.versions[executable] = version
@@ -367,15 +397,20 @@ func newFakeRuntime(version string) *fakeRuntime {
 	return runtime
 }
 
-func newTestInstaller(runtime Runtime, versionTimeout time.Duration) *Installer {
-	return New(runtime, versionTimeout, testManagedPrefix)
+// hostcliNewTestInstaller returns an installer over runtime under the test
+// managed prefix.
+func hostcliNewTestInstaller(runtime hostcli.Runtime, versionTimeout time.Duration) *hostcli.Installer {
+	return hostcli.New(runtime, versionTimeout, hostcliTestManagedPrefix)
 }
 
-func testManagedExecutable(binary string) string {
-	return filepath.Join(testManagedPrefix, "bin", binary)
+// hostcliTestManagedExecutable returns binary's path in the managed bin folder.
+func hostcliTestManagedExecutable(binary string) string {
+	return filepath.Join(hostcliTestManagedPrefix, "bin", binary)
 }
 
-func testProfile(mode provisioning.InstallMode) provisioning.Profile {
+// hostcliTestProfile returns a "future-agent" profile pinned to 1.2.3 that
+// installs with mode.
+func hostcliTestProfile(mode provisioning.InstallMode) provisioning.Profile {
 	return provisioning.Profile{
 		ID: "future-agent",
 		CLI: provisioning.CLISpec{

@@ -1,4 +1,4 @@
-package extensions
+package tests
 
 import (
 	"context"
@@ -8,63 +8,64 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/extensions"
 )
 
-// errDenied is the fake authorizer's refusal.
-var errDenied = errors.New("not allowed")
+// extensionsErrDenied is the fake authorizer's refusal.
+var extensionsErrDenied = errors.New("not allowed")
 
-// pluginHarness manages plugins and records the calls it gets.
-type pluginHarness struct {
+// extensionsPluginHarness manages plugins and records the calls it gets.
+type extensionsPluginHarness struct {
 	calls     *[]string
 	installed []adapter.Extension
 }
 
-// noExtensions manages no extensions.
-type noExtensions struct{ pluginHarness }
+// extensionsNoExtensions manages no extensions.
+type extensionsNoExtensions struct{ extensionsPluginHarness }
 
-// authorizer allows or refuses every change.
-type authorizer struct{ allow bool }
+// extensionsAuthorizer allows or refuses every change.
+type extensionsAuthorizer struct{ allow bool }
 
 // Manifest declares plugins.
-func (h pluginHarness) Manifest() adapter.Manifest {
+func (h extensionsPluginHarness) Manifest() adapter.Manifest {
 	return adapter.Manifest{ID: "acme", Extensions: adapter.ExtensionSupport{Kinds: []adapter.ExtensionKind{adapter.ExtensionPlugin}}}
 }
 
 // Launch is not used.
-func (pluginHarness) Launch(adapter.Run, adapter.LaunchContext) (adapter.LaunchSpec, error) {
+func (extensionsPluginHarness) Launch(adapter.Run, adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	return adapter.LaunchSpec{}, nil
 }
 
 // NewProtocol is not used.
-func (pluginHarness) NewProtocol(adapter.Run) adapter.Protocol { return nil }
+func (extensionsPluginHarness) NewProtocol(adapter.Run) adapter.Protocol { return nil }
 
 // ClassifyFailure is not used.
-func (pluginHarness) ClassifyFailure(adapter.Failure) error { return nil }
+func (extensionsPluginHarness) ClassifyFailure(adapter.Failure) error { return nil }
 
 // Capabilities is not used.
-func (pluginHarness) Capabilities(context.Context, adapter.Login) (service.Capabilities, error) {
+func (extensionsPluginHarness) Capabilities(context.Context, adapter.Login) (service.Capabilities, error) {
 	return service.Capabilities{}, nil
 }
 
 // ListExtensions returns the installed extensions.
-func (h pluginHarness) ListExtensions(context.Context, adapter.Login) ([]adapter.Extension, error) {
+func (h extensionsPluginHarness) ListExtensions(context.Context, adapter.Login) ([]adapter.Extension, error) {
 	return h.installed, nil
 }
 
 // InstallExtension records the install.
-func (h pluginHarness) InstallExtension(_ context.Context, _ adapter.Login, kind adapter.ExtensionKind, source string) (adapter.Extension, error) {
+func (h extensionsPluginHarness) InstallExtension(_ context.Context, _ adapter.Login, kind adapter.ExtensionKind, source string) (adapter.Extension, error) {
 	*h.calls = append(*h.calls, "install "+source)
 	return adapter.Extension{Kind: kind, ID: source}, nil
 }
 
 // RemoveExtension records the removal.
-func (h pluginHarness) RemoveExtension(_ context.Context, _ adapter.Login, _ adapter.ExtensionKind, id string) error {
+func (h extensionsPluginHarness) RemoveExtension(_ context.Context, _ adapter.Login, _ adapter.ExtensionKind, id string) error {
 	*h.calls = append(*h.calls, "remove "+id)
 	return nil
 }
 
 // SetExtensionEnabled records the change.
-func (h pluginHarness) SetExtensionEnabled(_ context.Context, _ adapter.Login, _ adapter.ExtensionKind, id string, enabled bool) error {
+func (h extensionsPluginHarness) SetExtensionEnabled(_ context.Context, _ adapter.Login, _ adapter.ExtensionKind, id string, enabled bool) error {
 	state := "disable "
 	if enabled {
 		state = "enable "
@@ -74,28 +75,28 @@ func (h pluginHarness) SetExtensionEnabled(_ context.Context, _ adapter.Login, _
 }
 
 // Manifest declares no extensions.
-func (noExtensions) Manifest() adapter.Manifest {
+func (extensionsNoExtensions) Manifest() adapter.Manifest {
 	return adapter.Manifest{ID: "plain"}
 }
 
 // AuthorizeExtensionChange allows or refuses.
-func (a authorizer) AuthorizeExtensionChange(context.Context, adapter.Manifest, adapter.Login) error {
+func (a extensionsAuthorizer) AuthorizeExtensionChange(context.Context, adapter.Manifest, adapter.Login) error {
 	if !a.allow {
-		return errDenied
+		return extensionsErrDenied
 	}
 	return nil
 }
 
-// TestServiceChangesOnlyWhatIsAllowed checks listing, the kind and
+// TestExtensionsServiceChangesOnlyWhatIsAllowed checks listing, the kind and
 // reference checks, and that the authorizer is asked before each change.
-func TestServiceChangesOnlyWhatIsAllowed(t *testing.T) {
+func TestExtensionsServiceChangesOnlyWhatIsAllowed(t *testing.T) {
 	var calls []string
-	harness := pluginHarness{calls: &calls, installed: []adapter.Extension{
+	harness := extensionsPluginHarness{calls: &calls, installed: []adapter.Extension{
 		{Kind: adapter.ExtensionPlugin, ID: "review"},
 		{Kind: adapter.ExtensionMCPServer, ID: "github"},
 	}}
 	ctx, login := context.Background(), adapter.Login{Method: "subscription"}
-	allowed := New(authorizer{allow: true})
+	allowed := extensions.New(extensionsAuthorizer{allow: true})
 
 	listed, err := allowed.List(ctx, harness, login)
 	if err != nil || len(listed) != 1 || listed[0].ID != "review" {
@@ -115,16 +116,16 @@ func TestServiceChangesOnlyWhatIsAllowed(t *testing.T) {
 	}
 
 	calls = nil
-	if _, err := allowed.Install(ctx, harness, login, adapter.ExtensionMCPServer, "github"); !errors.Is(err, ErrUnsupported) {
+	if _, err := allowed.Install(ctx, harness, login, adapter.ExtensionMCPServer, "github"); !errors.Is(err, extensions.ErrUnsupported) {
 		t.Errorf("Install(mcp-server) = %v, want ErrUnsupported", err)
 	}
-	if err := allowed.Remove(ctx, harness, login, adapter.ExtensionPlugin, "a\nb"); !errors.Is(err, ErrInvalidReference) {
+	if err := allowed.Remove(ctx, harness, login, adapter.ExtensionPlugin, "a\nb"); !errors.Is(err, extensions.ErrInvalidReference) {
 		t.Errorf("Remove(two lines) = %v, want ErrInvalidReference", err)
 	}
-	if err := New(authorizer{}).Remove(ctx, harness, login, adapter.ExtensionPlugin, "review"); !errors.Is(err, errDenied) {
+	if err := extensions.New(extensionsAuthorizer{}).Remove(ctx, harness, login, adapter.ExtensionPlugin, "review"); !errors.Is(err, extensionsErrDenied) {
 		t.Errorf("Remove() unauthorized = %v, want the authorizer's refusal", err)
 	}
-	if _, err := allowed.List(ctx, noExtensions{harness}, login); !errors.Is(err, ErrUnsupported) {
+	if _, err := allowed.List(ctx, extensionsNoExtensions{harness}, login); !errors.Is(err, extensions.ErrUnsupported) {
 		t.Errorf("List() on a harness without extensions = %v, want ErrUnsupported", err)
 	}
 	if len(calls) != 0 {

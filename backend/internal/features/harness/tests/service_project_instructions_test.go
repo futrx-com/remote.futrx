@@ -1,9 +1,13 @@
-package service
+package tests
 
-import "testing"
+import (
+	"testing"
 
-func TestProjectInstructions(t *testing.T) {
-	for rules, want := range map[ProjectInstructions]string{
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+)
+
+func TestServiceProjectInstructions(t *testing.T) {
+	for rules, want := range map[service.ProjectInstructions]string{
 		{}:                       "",
 		{Platform: "platform"}:   "platform",
 		{Workspace: "workspace"}: "workspace",

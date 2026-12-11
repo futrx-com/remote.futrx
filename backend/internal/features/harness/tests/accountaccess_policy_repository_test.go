@@ -1,4 +1,4 @@
-package accountaccess
+package tests
 
 import (
 	"context"
@@ -7,16 +7,16 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
 
-// memoryPolicyRepository keeps the permission policy in memory the way the
+// accountaccessMemoryPolicyRepository keeps the permission policy in memory the way the
 // file store keeps it on disk: a mutation without audit events changes
 // nothing, and a policy service opened again on the same repository sees every
 // saved change.
-type memoryPolicyRepository struct {
+type accountaccessMemoryPolicyRepository struct {
 	mu    sync.Mutex
 	state rbac.State
 }
 
-func (r *memoryPolicyRepository) Load(ctx context.Context) (rbac.State, error) {
+func (r *accountaccessMemoryPolicyRepository) Load(ctx context.Context) (rbac.State, error) {
 	if err := ctx.Err(); err != nil {
 		return rbac.State{}, err
 	}
@@ -25,7 +25,7 @@ func (r *memoryPolicyRepository) Load(ctx context.Context) (rbac.State, error) {
 	return r.state.Clone(), nil
 }
 
-func (r *memoryPolicyRepository) Mutate(ctx context.Context, change func(rbac.State) (rbac.State, []rbac.AuditEvent, error)) error {
+func (r *accountaccessMemoryPolicyRepository) Mutate(ctx context.Context, change func(rbac.State) (rbac.State, []rbac.AuditEvent, error)) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}

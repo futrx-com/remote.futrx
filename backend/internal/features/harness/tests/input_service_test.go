@@ -1,4 +1,4 @@
-package input
+package tests
 
 import (
 	"errors"
@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/input"
 )
 
-// onDisk takes images and PDFs read from disk, skills, mentions, and the
+// inputOnDisk takes images and PDFs read from disk, skills, mentions, and the
 // compact command.
-func onDisk() adapter.InputSupport {
+func inputOnDisk() adapter.InputSupport {
 	return adapter.InputSupport{
 		Parts:       []adapter.PartKind{adapter.PartImage, adapter.PartFile, adapter.PartSkill, adapter.PartMention, adapter.PartCommand},
 		MediaTypes:  []string{"image/*", "application/pdf"},
@@ -19,21 +20,21 @@ func onDisk() adapter.InputSupport {
 	}
 }
 
-// TestMessageOrdersPartsAndNamesFiles checks the order of parts, the kind
+// TestInputMessageOrdersPartsAndNamesFiles checks the order of parts, the kind
 // each upload gets, and safe, unique file names for a CLI reading from disk.
-func TestMessageOrdersPartsAndNamesFiles(t *testing.T) {
-	service := New(Config{MaxAttachmentBytes: 1 << 10})
-	message, files, err := service.Message(Draft{
+func TestInputMessageOrdersPartsAndNamesFiles(t *testing.T) {
+	service := input.New(input.Config{MaxAttachmentBytes: 1 << 10})
+	message, files, err := service.Message(input.Draft{
 		Text:     "Compare these.",
 		Skills:   []string{"review"},
 		Mentions: []string{"src/app.go"},
-		Uploads: []Upload{
+		Uploads: []input.Upload{
 			{Name: "../../etc/shot.png", MediaType: "image/png", Data: []byte("a")},
 			{Name: "shot.png", MediaType: "image/png", Data: []byte("b")},
 			{Name: "Report Q4.pdf", MediaType: "application/pdf", Data: []byte("c")},
 			{Name: "...", MediaType: "image/jpeg", Data: []byte("d")},
 		},
-	}, onDisk(), "/tmp/run-1")
+	}, inputOnDisk(), "/tmp/run-1")
 	if err != nil {
 		t.Fatalf("Message() = %v", err)
 	}
@@ -64,26 +65,26 @@ func TestMessageOrdersPartsAndNamesFiles(t *testing.T) {
 	}
 }
 
-// TestMessageRefusesWhatTheCLICannotTake checks the platform cap, a part
+// TestInputMessageRefusesWhatTheCLICannotTake checks the platform cap, a part
 // kind the CLI does not take, and a command message.
-func TestMessageRefusesWhatTheCLICannotTake(t *testing.T) {
-	service := New(Config{MaxAttachmentBytes: 2})
-	big := Draft{Uploads: []Upload{{Name: "a.png", MediaType: "image/png", Data: []byte("abc")}}}
-	if _, _, err := service.Message(big, onDisk(), "/tmp/run"); !errors.Is(err, ErrTooLarge) {
+func TestInputMessageRefusesWhatTheCLICannotTake(t *testing.T) {
+	service := input.New(input.Config{MaxAttachmentBytes: 2})
+	big := input.Draft{Uploads: []input.Upload{{Name: "a.png", MediaType: "image/png", Data: []byte("abc")}}}
+	if _, _, err := service.Message(big, inputOnDisk(), "/tmp/run"); !errors.Is(err, input.ErrTooLarge) {
 		t.Errorf("Message(over the cap) = %v, want ErrTooLarge", err)
 	}
-	audio := Draft{Text: "listen", Uploads: []Upload{{Name: "a.wav", MediaType: "audio/wav", Data: []byte("a")}}}
-	if _, _, err := service.Message(audio, onDisk(), "/tmp/run"); !errors.Is(err, adapter.ErrInvalidInput) {
+	audio := input.Draft{Text: "listen", Uploads: []input.Upload{{Name: "a.wav", MediaType: "audio/wav", Data: []byte("a")}}}
+	if _, _, err := service.Message(audio, inputOnDisk(), "/tmp/run"); !errors.Is(err, adapter.ErrInvalidInput) {
 		t.Errorf("Message(audio) = %v, want ErrInvalidInput", err)
 	}
-	if _, _, err := service.Message(Draft{}, onDisk(), "/tmp/run"); !errors.Is(err, adapter.ErrInvalidInput) {
+	if _, _, err := service.Message(input.Draft{}, inputOnDisk(), "/tmp/run"); !errors.Is(err, adapter.ErrInvalidInput) {
 		t.Errorf("Message(empty) = %v, want ErrInvalidInput", err)
 	}
-	message, files, err := service.Message(Draft{Command: "compact", Text: "keep the plan"}, onDisk(), "/tmp/run")
+	message, files, err := service.Message(input.Draft{Command: "compact", Text: "keep the plan"}, inputOnDisk(), "/tmp/run")
 	if err != nil || len(files) != 0 || len(message.Parts) != 1 || message.Parts[0].Kind != adapter.PartCommand || message.Parts[0].Text != "keep the plan" {
 		t.Fatalf("Message(command) = %+v, %v, %v", message, files, err)
 	}
-	if _, _, err := service.Message(Draft{Command: "goal"}, onDisk(), "/tmp/run"); !errors.Is(err, adapter.ErrInvalidInput) {
+	if _, _, err := service.Message(input.Draft{Command: "goal"}, inputOnDisk(), "/tmp/run"); !errors.Is(err, adapter.ErrInvalidInput) {
 		t.Errorf("Message(unknown command) = %v, want ErrInvalidInput", err)
 	}
 }

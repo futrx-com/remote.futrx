@@ -1,4 +1,4 @@
-package quota
+package tests
 
 import (
 	"context"
@@ -6,34 +6,37 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 )
 
-type memoryStore struct {
-	readings []AccountQuota
+// quotaMemoryStore is an in-memory quota.Repository that counts its saves.
+type quotaMemoryStore struct {
+	readings []quota.AccountQuota
 	saves    int
 }
 
-func (m *memoryStore) Load(context.Context) ([]AccountQuota, error) {
+func (m *quotaMemoryStore) Load(context.Context) ([]quota.AccountQuota, error) {
 	return m.readings, nil
 }
 
-func (m *memoryStore) Save(_ context.Context, readings []AccountQuota) error {
+func (m *quotaMemoryStore) Save(_ context.Context, readings []quota.AccountQuota) error {
 	m.saves++
 	m.readings = readings
 	return nil
 }
 
-func percent(value float64) *float64 { return &value }
+// quotaPercent returns a pointer to value, for a window's UsedPercent.
+func quotaPercent(value float64) *float64 { return &value }
 
-func TestRecordKeepsBothWindowsPerAccount(t *testing.T) {
-	svc := New(context.Background(), nil)
+func TestQuotaRecordKeepsBothWindowsPerAccount(t *testing.T) {
+	svc := quota.New(context.Background(), nil)
 	svc.Record(context.Background(), service.ProviderClaude, "work", service.Quota{
 		Window:      service.QuotaWindowSession,
-		UsedPercent: percent(20),
+		UsedPercent: quotaPercent(20),
 	})
 	svc.Record(context.Background(), service.ProviderClaude, "work", service.Quota{
 		Window:      service.QuotaWindowWeekly,
-		UsedPercent: percent(70),
+		UsedPercent: quotaPercent(70),
 	})
 
 	view := svc.View()
@@ -50,15 +53,15 @@ func TestRecordKeepsBothWindowsPerAccount(t *testing.T) {
 
 // Two saved accounts of one provider are two plans. A reading from one must
 // never replace the other's, and the host login is a third plan.
-func TestRecordKeepsEachAccountsPlanApart(t *testing.T) {
-	svc := New(context.Background(), nil)
+func TestQuotaRecordKeepsEachAccountsPlanApart(t *testing.T) {
+	svc := quota.New(context.Background(), nil)
 	for _, reading := range []struct {
 		account string
 		used    float64
 	}{{"work", 90}, {"personal", 5}, {"", 40}} {
 		svc.Record(context.Background(), service.ProviderCodex, reading.account, service.Quota{
 			Window:      service.QuotaWindowSession,
-			UsedPercent: percent(reading.used),
+			UsedPercent: quotaPercent(reading.used),
 		})
 	}
 
@@ -74,12 +77,12 @@ func TestRecordKeepsEachAccountsPlanApart(t *testing.T) {
 
 // A later reading of the same window replaces the earlier one; a plan card
 // showing yesterday's percentage next to today's would be worse than useless.
-func TestRecordReplacesTheSameWindow(t *testing.T) {
-	svc := New(context.Background(), nil)
+func TestQuotaRecordReplacesTheSameWindow(t *testing.T) {
+	svc := quota.New(context.Background(), nil)
 	for _, used := range []float64{10, 45} {
 		svc.Record(context.Background(), service.ProviderCodex, " work ", service.Quota{
 			Window:      service.QuotaWindowSession,
-			UsedPercent: percent(used),
+			UsedPercent: quotaPercent(used),
 		})
 	}
 	view := svc.View()
@@ -90,8 +93,8 @@ func TestRecordReplacesTheSameWindow(t *testing.T) {
 
 // A window this platform does not understand is dropped rather than filed
 // somewhere: guessing would make the card confidently wrong.
-func TestRecordIgnoresAnUnknownWindow(t *testing.T) {
-	svc := New(context.Background(), nil)
+func TestQuotaRecordIgnoresAnUnknownWindow(t *testing.T) {
+	svc := quota.New(context.Background(), nil)
 	svc.Record(context.Background(), service.ProviderClaude, "", service.Quota{Window: "monthly"})
 	svc.Record(context.Background(), service.ProviderClaude, "", service.Quota{})
 	if view := svc.View(); len(view) != 0 {
@@ -99,26 +102,26 @@ func TestRecordIgnoresAnUnknownWindow(t *testing.T) {
 	}
 }
 
-func TestRecordIgnoresAnEmptyProvider(t *testing.T) {
-	svc := New(context.Background(), nil)
+func TestQuotaRecordIgnoresAnEmptyProvider(t *testing.T) {
+	svc := quota.New(context.Background(), nil)
 	svc.Record(context.Background(), "  ", "work", service.Quota{Window: service.QuotaWindowSession})
 	if view := svc.View(); len(view) != 0 {
 		t.Fatalf("expected nothing recorded, got %#v", view)
 	}
 }
 
-func TestReadingsSurviveARestart(t *testing.T) {
-	store := &memoryStore{}
-	svc := New(context.Background(), store)
+func TestQuotaReadingsSurviveARestart(t *testing.T) {
+	store := &quotaMemoryStore{}
+	svc := quota.New(context.Background(), store)
 	svc.Record(context.Background(), service.ProviderClaude, "work", service.Quota{
 		Window:      service.QuotaWindowWeekly,
-		UsedPercent: percent(80),
+		UsedPercent: quotaPercent(80),
 	})
 	if store.saves == 0 {
 		t.Fatal("the reading was never persisted")
 	}
 
-	restarted := New(context.Background(), store)
+	restarted := quota.New(context.Background(), store)
 	view := restarted.View()
 	if len(view) != 1 || view[0].AccountID != "work" || view[0].Weekly == nil || *view[0].Weekly.UsedPercent != 80 {
 		t.Fatalf("reading did not survive the restart: %#v", view)
@@ -126,12 +129,12 @@ func TestReadingsSurviveARestart(t *testing.T) {
 }
 
 // A persisted reading without a provider cannot be attributed to any plan.
-func TestNewDropsLoadedReadingsWithoutAProvider(t *testing.T) {
-	store := &memoryStore{readings: []AccountQuota{
+func TestQuotaNewDropsLoadedReadingsWithoutAProvider(t *testing.T) {
+	store := &quotaMemoryStore{readings: []quota.AccountQuota{
 		{Provider: " ", AccountID: "work", Session: &service.Quota{Window: service.QuotaWindowSession}},
 		{Provider: " codex ", AccountID: " work ", Session: &service.Quota{Window: service.QuotaWindowSession}},
 	}}
-	view := New(context.Background(), store).View()
+	view := quota.New(context.Background(), store).View()
 	if len(view) != 1 || view[0].Provider != "codex" || view[0].AccountID != "work" {
 		t.Fatalf("loaded readings = %#v", view)
 	}
@@ -139,8 +142,8 @@ func TestNewDropsLoadedReadingsWithoutAProvider(t *testing.T) {
 
 // The card polls, so a reshuffling list would make accounts jump around
 // between refreshes for no reason.
-func TestViewIsStablyOrdered(t *testing.T) {
-	svc := New(context.Background(), nil)
+func TestQuotaViewIsStablyOrdered(t *testing.T) {
+	svc := quota.New(context.Background(), nil)
 	for _, reading := range []struct {
 		provider service.ProviderID
 		account  string
@@ -160,8 +163,8 @@ func TestViewIsStablyOrdered(t *testing.T) {
 
 // An account nobody has run has no reading, and that is a real answer rather
 // than an error or a zero.
-func TestViewOfAFreshPlatformIsEmpty(t *testing.T) {
-	if view := New(context.Background(), nil).View(); len(view) != 0 {
+func TestQuotaViewOfAFreshPlatformIsEmpty(t *testing.T) {
+	if view := quota.New(context.Background(), nil).View(); len(view) != 0 {
 		t.Fatalf("expected no readings, got %#v", view)
 	}
 }

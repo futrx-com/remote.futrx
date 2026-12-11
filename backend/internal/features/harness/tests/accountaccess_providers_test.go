@@ -1,4 +1,4 @@
-package accountaccess
+package tests
 
 import (
 	"context"
@@ -8,32 +8,33 @@ import (
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
-func newProviderPolicy(t *testing.T) *rbac.Service {
+func accountaccessNewProviderPolicy(t *testing.T) *rbac.Service {
 	t.Helper()
-	policy, err := rbac.NewService(context.Background(), rbac.MustRegistry(rbac.ManagementDefinitions(), auth.PermissionDefinitions()), &memoryPolicyRepository{}, identities{}, nil)
+	policy, err := rbac.NewService(context.Background(), rbac.MustRegistry(rbac.ManagementDefinitions(), auth.PermissionDefinitions()), &accountaccessMemoryPolicyRepository{}, accountaccessIdentities{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return policy
 }
 
-func TestEveryRegisteredProviderRequiresItsOwnDefaultGrant(t *testing.T) {
+func TestAccountaccessEveryRegisteredProviderRequiresItsOwnDefaultGrant(t *testing.T) {
 	// Include a catalog extension so a new provider cannot silently bypass RBAC.
 	for _, provider := range []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderMiniMax, service.ProviderKimi, service.ProviderAntigravity, "future-agent"} {
 		t.Run(string(provider), func(t *testing.T) {
-			policy := newProviderPolicy(t)
+			policy := accountaccessNewProviderPolicy(t)
 			binding := auth.NewExternalBinding(provider)
-			access := New(policy, []auth.Binding{binding})
-			member, admin := actor("member@example.com"), actor("admin@example.com")
+			access := accountaccess.New(policy, []auth.Binding{binding})
+			member, admin := accountaccessActor("member@example.com"), accountaccessActor("admin@example.com")
 			for _, id := range []string{"", "invented"} {
 				if _, err := access.Resolve(member, provider, id); !errors.Is(err, rbac.ErrDenied) {
 					t.Fatalf("ungranted account %q: %v", id, err)
 				}
 			}
-			if _, err := New(nil, []auth.Binding{binding}).Resolve(member, provider, ""); !errors.Is(err, rbac.ErrDenied) {
+			if _, err := accountaccess.New(nil, []auth.Binding{binding}).Resolve(member, provider, ""); !errors.Is(err, rbac.ErrDenied) {
 				t.Fatalf("missing policy: %v", err)
 			}
 			if _, err := access.Resolve(admin, "unregistered", ""); !errors.Is(err, rbac.ErrDenied) {
@@ -75,7 +76,7 @@ func TestEveryRegisteredProviderRequiresItsOwnDefaultGrant(t *testing.T) {
 	}
 }
 
-func TestTargetsFollowRegisteredProvidersAndIncludeSavedAccounts(t *testing.T) {
+func TestAccountaccessTargetsFollowRegisteredProvidersAndIncludeSavedAccounts(t *testing.T) {
 	providers := []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderMiniMax, service.ProviderKimi, service.ProviderAntigravity, "future-agent"}
 	bindings := make([]auth.Binding, 0, len(providers))
 	want := make([]string, 0, len(providers)+1)
@@ -83,16 +84,16 @@ func TestTargetsFollowRegisteredProvidersAndIncludeSavedAccounts(t *testing.T) {
 		binding := auth.NewExternalBinding(provider)
 		want = append(want, string(provider)+":default")
 		if provider == service.ProviderMiniMax {
-			binding = binding.WithAccounts(&accountSource{snapshot: auth.AccountsSnapshot{Items: []auth.Account{{ID: "team", Label: "Team"}}}})
+			binding = binding.WithAccounts(&accountaccessAccountSource{snapshot: auth.AccountsSnapshot{Items: []auth.Account{{ID: "team", Label: "Team"}}}})
 			want = append(want, "minimax:team")
 		}
 		bindings = append(bindings, binding)
 	}
-	access := New(newProviderPolicy(t), bindings)
-	if _, err := access.Targets(actor("member@example.com")); !errors.Is(err, rbac.ErrDenied) {
+	access := accountaccess.New(accountaccessNewProviderPolicy(t), bindings)
+	if _, err := access.Targets(accountaccessActor("member@example.com")); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("member targets: %v", err)
 	}
-	targets, err := access.Targets(actor("admin@example.com"))
+	targets, err := access.Targets(accountaccessActor("admin@example.com"))
 	if err != nil {
 		t.Fatal(err)
 	}

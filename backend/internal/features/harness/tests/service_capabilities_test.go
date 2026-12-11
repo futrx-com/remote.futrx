@@ -1,10 +1,12 @@
-package service
+package tests
 
 import (
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func TestNormalizeCapabilityValue(t *testing.T) {
+func TestServiceNormalizeCapabilityValue(t *testing.T) {
 	for input, want := range map[string]string{
 		" xhigh ":   "xhigh",
 		"priority":  "priority",
@@ -12,13 +14,13 @@ func TestNormalizeCapabilityValue(t *testing.T) {
 		"bad value": "",
 		"bad;value": "",
 	} {
-		if got := NormalizeCapabilityValue(input); got != want {
+		if got := service.NormalizeCapabilityValue(input); got != want {
 			t.Fatalf("NormalizeCapabilityValue(%q) = %q, want %q", input, got, want)
 		}
 	}
 }
 
-func TestPreferenceValueGrammarPreservesStoredSelections(t *testing.T) {
+func TestServicePreferenceValueGrammarPreservesStoredSelections(t *testing.T) {
 	for input, want := range map[string]string{
 		" Future.V2 ": "Future.V2",
 		"Burst_2":     "Burst_2",
@@ -26,40 +28,40 @@ func TestPreferenceValueGrammarPreservesStoredSelections(t *testing.T) {
 		"bad value":   "",
 		"future-速":    "",
 	} {
-		if got := NormalizePreferenceValue(input); got != want {
+		if got := service.NormalizePreferenceValue(input); got != want {
 			t.Fatalf("NormalizePreferenceValue(%q) = %q, want %q", input, got, want)
 		}
 	}
-	if !ValidPreferenceValue(" Auto.V2 ") || !ValidPreferenceValue("") {
+	if !service.ValidPreferenceValue(" Auto.V2 ") || !service.ValidPreferenceValue("") {
 		t.Fatal("expected trimmed and Auto preference values to remain valid")
 	}
-	if ValidPreferenceValue("bad value") || ValidPreferenceValue("future-速") {
+	if service.ValidPreferenceValue("bad value") || service.ValidPreferenceValue("future-速") {
 		t.Fatal("expected unsafe preference values to remain invalid")
 	}
 }
 
-func TestNormalizeModelIDAllowsNamespacedModels(t *testing.T) {
+func TestServiceNormalizeModelIDAllowsNamespacedModels(t *testing.T) {
 	for input, want := range map[string]string{
 		" openai/gpt-5 ": "openai/gpt-5",
 		"provider:model": "provider:model",
 		"bad model":      "",
 	} {
-		if got := NormalizeModelID(input); got != want {
+		if got := service.NormalizeModelID(input); got != want {
 			t.Fatalf("NormalizeModelID(%q) = %q, want %q", input, got, want)
 		}
 	}
 }
 
-func TestWithAutoModelUsesProviderDefaultControls(t *testing.T) {
-	models := []ModelCapability{
-		{ID: "fast", ReasoningEfforts: []CapabilityOption{{Value: "low", Label: "Low"}}},
+func TestServiceWithAutoModelUsesProviderDefaultControls(t *testing.T) {
+	models := []service.ModelCapability{
+		{ID: "fast", ReasoningEfforts: []service.CapabilityOption{{Value: "low", Label: "Low"}}},
 		{
 			ID: "default", ProviderDefault: true,
-			ReasoningEfforts: []CapabilityOption{{Value: "high", Label: "High"}},
-			ServiceTiers:     []CapabilityOption{{Value: "priority", Label: "Fast"}},
+			ReasoningEfforts: []service.CapabilityOption{{Value: "high", Label: "High"}},
+			ServiceTiers:     []service.CapabilityOption{{Value: "priority", Label: "Fast"}},
 		},
 	}
-	got := WithAutoModel(models, "provider default")
+	got := service.WithAutoModel(models, "provider default")
 	if len(got) != 3 || got[0].ID != "" || got[0].ReasoningEfforts[0].Value != "high" || got[0].ServiceTiers[0].Value != "priority" {
 		t.Fatalf("unexpected auto model: %+v", got[0])
 	}

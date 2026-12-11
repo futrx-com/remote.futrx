@@ -1,4 +1,4 @@
-package execution
+package tests
 
 import (
 	"context"
@@ -7,16 +7,17 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/execution"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-func TestPreparerAppliesSharedWorkflowInOrder(t *testing.T) {
-	recorder := &preparationRecorder{}
-	profile := preparationTestProfile()
-	preparer := New(
-		preparationProjects{recorder: recorder},
-		preparationDependencies(recorder),
-		Options{
+func TestExecutionPreparerAppliesSharedWorkflowInOrder(t *testing.T) {
+	recorder := &executionPreparationRecorder{}
+	profile := executionPreparationTestProfile()
+	preparer := execution.New(
+		executionPreparationProjects{recorder: recorder},
+		executionPreparationDependencies(recorder),
+		execution.Options{
 			Provider: "future-agent",
 			Profile:  profile,
 			BeforeCredentials: func(provisioning.Profile) error {
@@ -62,14 +63,14 @@ func TestPreparerAppliesSharedWorkflowInOrder(t *testing.T) {
 	}
 }
 
-func TestPreparerPreservesStrictSkillLinkPolicy(t *testing.T) {
-	recorder := &preparationRecorder{skillLinkError: errors.New("link failed")}
-	preparer := New(
-		preparationProjects{recorder: recorder},
-		preparationDependencies(recorder),
-		Options{
+func TestExecutionPreparerPreservesStrictSkillLinkPolicy(t *testing.T) {
+	recorder := &executionPreparationRecorder{skillLinkError: errors.New("link failed")}
+	preparer := execution.New(
+		executionPreparationProjects{recorder: recorder},
+		executionPreparationDependencies(recorder),
+		execution.Options{
 			Provider:           "future-agent",
-			Profile:            preparationTestProfile(),
+			Profile:            executionPreparationTestProfile(),
 			SkillLinksRequired: true,
 		},
 	)
@@ -83,12 +84,12 @@ func TestPreparerPreservesStrictSkillLinkPolicy(t *testing.T) {
 	}
 }
 
-func TestPreparerUsesRunCredentialOverride(t *testing.T) {
-	recorder := &preparationRecorder{}
-	preparer := New(
-		preparationProjects{recorder: recorder},
-		preparationDependencies(recorder),
-		Options{Provider: "future-agent", Profile: preparationTestProfile()},
+func TestExecutionPreparerUsesRunCredentialOverride(t *testing.T) {
+	recorder := &executionPreparationRecorder{}
+	preparer := execution.New(
+		executionPreparationProjects{recorder: recorder},
+		executionPreparationDependencies(recorder),
+		execution.Options{Provider: "future-agent", Profile: executionPreparationTestProfile()},
 	)
 	override := provisioning.CredentialSpec{
 		Name: "isolated-account", HostDir: "/host/run", ContainerDir: "/root/.future/run",
@@ -105,12 +106,12 @@ func TestPreparerUsesRunCredentialOverride(t *testing.T) {
 	}
 }
 
-func TestPreparerRuntimeAssetFailurePreservesErrorAndShortCircuits(t *testing.T) {
-	recorder := &preparationRecorder{runtimeAssetError: errors.New("publish failed")}
-	preparer := New(
-		preparationProjects{recorder: recorder},
-		preparationDependencies(recorder),
-		Options{Provider: "future-agent", Profile: preparationTestProfile()},
+func TestExecutionPreparerRuntimeAssetFailurePreservesErrorAndShortCircuits(t *testing.T) {
+	recorder := &executionPreparationRecorder{runtimeAssetError: errors.New("publish failed")}
+	preparer := execution.New(
+		executionPreparationProjects{recorder: recorder},
+		executionPreparationDependencies(recorder),
+		execution.Options{Provider: "future-agent", Profile: executionPreparationTestProfile()},
 	)
 
 	_, err := preparer.Prepare(
@@ -129,7 +130,7 @@ func TestPreparerRuntimeAssetFailurePreservesErrorAndShortCircuits(t *testing.T)
 	}
 }
 
-type preparationRecorder struct {
+type executionPreparationRecorder struct {
 	calls                 []string
 	skillLinkError        error
 	runtimeAssetError     error
@@ -138,52 +139,52 @@ type preparationRecorder struct {
 	credentials           provisioning.CredentialSpec
 }
 
-type preparationProjects struct{ recorder *preparationRecorder }
+type executionPreparationProjects struct{ recorder *executionPreparationRecorder }
 
-func (p preparationProjects) Get(context.Context, service.ProjectID) (service.Project, error) {
+func (p executionPreparationProjects) Get(context.Context, service.ProjectID) (service.Project, error) {
 	p.recorder.calls = append(p.recorder.calls, "get")
 	return service.Project{ID: "project-id", ContainerName: "project-container", Status: "stopped"}, nil
 }
 
-func (p preparationProjects) Start(context.Context, service.ProjectID) (service.Project, error) {
+func (p executionPreparationProjects) Start(context.Context, service.ProjectID) (service.Project, error) {
 	p.recorder.calls = append(p.recorder.calls, "start")
 	return service.Project{}, nil
 }
 
-func (p preparationProjects) ListSecrets(context.Context, service.ProjectID) ([]service.ProjectSecret, error) {
+func (p executionPreparationProjects) ListSecrets(context.Context, service.ProjectID) ([]service.ProjectSecret, error) {
 	p.recorder.calls = append(p.recorder.calls, "secrets")
 	return []service.ProjectSecret{{Key: "PROJECT_SECRET", Value: "value"}}, nil
 }
 
-type preparationCLI struct{ recorder *preparationRecorder }
+type executionPreparationCLI struct{ recorder *executionPreparationRecorder }
 
-func (p preparationCLI) Ensure(_ context.Context, _ string, spec provisioning.CLISpec) error {
+func (p executionPreparationCLI) Ensure(_ context.Context, _ string, spec provisioning.CLISpec) error {
 	p.recorder.calls = append(p.recorder.calls, "cli:"+spec.Binary)
 	return nil
 }
 
-type preparationCredentials struct{ recorder *preparationRecorder }
+type executionPreparationCredentials struct{ recorder *executionPreparationRecorder }
 
-func (p preparationCredentials) Ensure(_ context.Context, _ string, spec provisioning.CredentialSpec) error {
+func (p executionPreparationCredentials) Ensure(_ context.Context, _ string, spec provisioning.CredentialSpec) error {
 	p.recorder.calls = append(p.recorder.calls, "credentials")
 	p.recorder.credentials = spec
 	return nil
 }
 
-func (p preparationCredentials) SyncFromContainer(context.Context, string, provisioning.CredentialSpec) error {
+func (p executionPreparationCredentials) SyncFromContainer(context.Context, string, provisioning.CredentialSpec) error {
 	return nil
 }
 
-type preparationWorkspace struct{ recorder *preparationRecorder }
+type executionPreparationWorkspace struct{ recorder *executionPreparationRecorder }
 
-func (p preparationWorkspace) EnsureSkillLinks(context.Context, string) error {
+func (p executionPreparationWorkspace) EnsureSkillLinks(context.Context, string) error {
 	p.recorder.calls = append(p.recorder.calls, "skill-links")
 	return p.recorder.skillLinkError
 }
 
-type preparationRuntimeAssets struct{ recorder *preparationRecorder }
+type executionPreparationRuntimeAssets struct{ recorder *executionPreparationRecorder }
 
-func (p preparationRuntimeAssets) Ensure(
+func (p executionPreparationRuntimeAssets) Ensure(
 	_ context.Context,
 	containerName string,
 	assets []provisioning.RuntimeAsset,
@@ -194,24 +195,24 @@ func (p preparationRuntimeAssets) Ensure(
 	return p.recorder.runtimeAssetError
 }
 
-type preparationLifecycle struct{ recorder *preparationRecorder }
+type executionPreparationLifecycle struct{ recorder *executionPreparationRecorder }
 
-func (p preparationLifecycle) EnsureBootAutostart(context.Context, string) error {
+func (p executionPreparationLifecycle) EnsureBootAutostart(context.Context, string) error {
 	p.recorder.calls = append(p.recorder.calls, "lifecycle")
 	return nil
 }
 
-func preparationDependencies(recorder *preparationRecorder) provisioning.ContainerDependencies {
+func executionPreparationDependencies(recorder *executionPreparationRecorder) provisioning.ContainerDependencies {
 	return provisioning.ContainerDependencies{
-		CLI:           preparationCLI{recorder},
-		Credentials:   preparationCredentials{recorder},
-		Workspace:     preparationWorkspace{recorder},
-		RuntimeAssets: preparationRuntimeAssets{recorder},
-		Lifecycle:     preparationLifecycle{recorder},
+		CLI:           executionPreparationCLI{recorder},
+		Credentials:   executionPreparationCredentials{recorder},
+		Workspace:     executionPreparationWorkspace{recorder},
+		RuntimeAssets: executionPreparationRuntimeAssets{recorder},
+		Lifecycle:     executionPreparationLifecycle{recorder},
 	}
 }
 
-func preparationTestProfile() provisioning.Profile {
+func executionPreparationTestProfile() provisioning.Profile {
 	return provisioning.Profile{
 		ID:  "future-agent",
 		CLI: provisioning.CLISpec{Binary: "future"},

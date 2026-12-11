@@ -1,4 +1,4 @@
-package accountaccess
+package tests
 
 import (
 	"context"
@@ -9,43 +9,44 @@ import (
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
-type identities struct{}
+type accountaccessIdentities struct{}
 
-func (identities) IsAdmin(_ context.Context, email string) (bool, error) {
+func (accountaccessIdentities) IsAdmin(_ context.Context, email string) (bool, error) {
 	return email == "admin@example.com", nil
 }
-func (identities) IsRegistered(_ context.Context, email string) (bool, error) {
+func (accountaccessIdentities) IsRegistered(_ context.Context, email string) (bool, error) {
 	return email == "admin@example.com" || email == "member@example.com", nil
 }
 
-type accountSource struct {
+type accountaccessAccountSource struct {
 	auth.AccountController
 	snapshot auth.AccountsSnapshot
 }
 
-func (s *accountSource) AccountsSnapshot() auth.AccountsSnapshot { return s.snapshot }
-func actor(email string) context.Context {
+func (s *accountaccessAccountSource) AccountsSnapshot() auth.AccountsSnapshot { return s.snapshot }
+func accountaccessActor(email string) context.Context {
 	return rbac.ContextWithActor(context.Background(), rbac.UserActor(email))
 }
-func TestAccountPolicyUsesExistingRolesScopesAndPersistence(t *testing.T) {
+func TestAccountaccessAccountPolicyUsesExistingRolesScopesAndPersistence(t *testing.T) {
 	for _, provider := range []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderMiniMax} {
-		t.Run(string(provider), func(t *testing.T) { testSavedAccountPolicy(t, provider) })
+		t.Run(string(provider), func(t *testing.T) { accountaccessTestSavedAccountPolicy(t, provider) })
 	}
 }
-func testSavedAccountPolicy(t *testing.T, provider service.ProviderID) {
-	repo := &memoryPolicyRepository{}
+func accountaccessTestSavedAccountPolicy(t *testing.T, provider service.ProviderID) {
+	repo := &accountaccessMemoryPolicyRepository{}
 	registry := rbac.MustRegistry(rbac.ManagementDefinitions(), auth.PermissionDefinitions())
-	policy, err := rbac.NewService(context.Background(), registry, repo, identities{}, nil)
+	policy, err := rbac.NewService(context.Background(), registry, repo, accountaccessIdentities{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	source := &accountSource{snapshot: auth.AccountsSnapshot{ActiveAccountID: "private", Items: []auth.Account{{ID: "private", Label: "Private label", Email: "private@example.com", Active: true}, {ID: "team", Label: "Team"}}}}
+	source := &accountaccessAccountSource{snapshot: auth.AccountsSnapshot{ActiveAccountID: "private", Items: []auth.Account{{ID: "private", Label: "Private label", Email: "private@example.com", Active: true}, {ID: "team", Label: "Team"}}}}
 	binding := auth.NewExternalBinding(provider).WithAccounts(source)
-	access := New(policy, []auth.Binding{binding})
-	member, admin := actor("member@example.com"), actor("admin@example.com")
+	access := accountaccess.New(policy, []auth.Binding{binding})
+	member, admin := accountaccessActor("member@example.com"), accountaccessActor("admin@example.com")
 	if _, err := access.Resolve(member, provider, ""); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("default without grant: %v", err)
 	}
@@ -84,7 +85,7 @@ func testSavedAccountPolicy(t *testing.T, provider service.ProviderID) {
 	if err := auth.RequireAccountUse(member, policy, other, "team"); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("provider scope isolation: %v", err)
 	}
-	reloaded, err := rbac.NewService(context.Background(), registry, repo, identities{}, nil)
+	reloaded, err := rbac.NewService(context.Background(), registry, repo, accountaccessIdentities{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,9 +117,9 @@ func testSavedAccountPolicy(t *testing.T, provider service.ProviderID) {
 		t.Fatalf("default host grant: %q %v", id, err)
 	}
 }
-func TestAccountAccessFailsClosedWithoutPolicy(t *testing.T) {
-	access := New(nil, []auth.Binding{auth.NewExternalBinding(service.ProviderClaude)})
-	if _, err := access.Resolve(actor("member@example.com"), service.ProviderClaude, ""); !errors.Is(err, rbac.ErrDenied) {
+func TestAccountaccessAccountAccessFailsClosedWithoutPolicy(t *testing.T) {
+	access := accountaccess.New(nil, []auth.Binding{auth.NewExternalBinding(service.ProviderClaude)})
+	if _, err := access.Resolve(accountaccessActor("member@example.com"), service.ProviderClaude, ""); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("missing policy: %v", err)
 	}
 	for _, id := range []string{"claude:", "claude:../bad", "claude:a:b", "CLAUDE:one"} {

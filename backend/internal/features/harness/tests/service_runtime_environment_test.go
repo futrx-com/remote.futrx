@@ -1,12 +1,14 @@
-package service
+package tests
 
 import (
 	"slices"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func TestRuntimeEnvironmentIsSortedAndRejectsInvalidNames(t *testing.T) {
-	got := RuntimeEnvironment(map[string]string{
+func TestServiceRuntimeEnvironmentIsSortedAndRejectsInvalidNames(t *testing.T) {
+	got := service.RuntimeEnvironment(map[string]string{
 		"Z_TOKEN": "z",
 		"A_URL":   "a",
 		"bad-key": "ignored",
@@ -18,8 +20,8 @@ func TestRuntimeEnvironmentIsSortedAndRejectsInvalidNames(t *testing.T) {
 	}
 }
 
-func TestWithRuntimeEnvironmentReplacesExistingValues(t *testing.T) {
-	got := WithRuntimeEnvironment(
+func TestServiceWithRuntimeEnvironmentReplacesExistingValues(t *testing.T) {
+	got := service.WithRuntimeEnvironment(
 		[]string{"PATH=/bin", "REMOTE_APPLICATION_GRANT=stale", "KEEP=yes"},
 		map[string]string{"REMOTE_APPLICATION_GRANT": "fresh"},
 	)

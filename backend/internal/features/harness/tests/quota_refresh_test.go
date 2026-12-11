@@ -1,4 +1,4 @@
-package quota
+package tests
 
 import (
 	"context"
@@ -11,11 +11,12 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 )
 
-// fakeReader answers every read with the answer the test set, optionally
+// quotaFakeReader answers every read with the answer the test set, optionally
 // holding each read until the test releases it.
-type fakeReader struct {
+type quotaFakeReader struct {
 	provider service.ProviderID
 	mu       sync.Mutex
 	answer   []service.AccountPlanUsage
@@ -24,9 +25,9 @@ type fakeReader struct {
 	release  chan struct{}
 }
 
-func (r *fakeReader) ID() service.ProviderID { return r.provider }
+func (r *quotaFakeReader) ID() service.ProviderID { return r.provider }
 
-func (r *fakeReader) ReadPlanUsage(ctx context.Context) []service.AccountPlanUsage {
+func (r *quotaFakeReader) ReadPlanUsage(ctx context.Context) []service.AccountPlanUsage {
 	r.reads.Add(1)
 	if r.started != nil {
 		r.started <- struct{}{}
@@ -39,18 +40,19 @@ func (r *fakeReader) ReadPlanUsage(ctx context.Context) []service.AccountPlanUsa
 	return r.answer
 }
 
-func (r *fakeReader) set(answer ...service.AccountPlanUsage) {
+func (r *quotaFakeReader) set(answer ...service.AccountPlanUsage) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.answer = answer
 }
 
-func usedWindow(window service.QuotaWindow, used float64) service.Quota {
-	return service.Quota{Window: window, UsedPercent: percent(used), MeasuredAt: 1}
+// quotaUsedWindow returns a measured window used to the given percentage.
+func quotaUsedWindow(window service.QuotaWindow, used float64) service.Quota {
+	return service.Quota{Window: window, UsedPercent: quotaPercent(used), MeasuredAt: 1}
 }
 
-// windowsOf summarizes the view as provider/account → window=percent.
-func windowsOf(view []AccountView) map[string][]string {
+// quotaWindowsOf summarizes the view as provider/account → window=percent.
+func quotaWindowsOf(view []quota.AccountView) map[string][]string {
 	out := map[string][]string{}
 	for _, account := range view {
 		key := account.Provider + "/" + account.AccountID
@@ -67,25 +69,24 @@ func windowsOf(view []AccountView) map[string][]string {
 	return out
 }
 
-func TestRefreshReadsEveryAccountAndReplacesItsWindows(t *testing.T) {
-	store := &memoryStore{}
-	codex := &fakeReader{provider: service.ProviderCodex}
+func TestQuotaRefreshReadsEveryAccountAndReplacesItsWindows(t *testing.T) {
+	store := &quotaMemoryStore{}
+	codex := &quotaFakeReader{provider: service.ProviderCodex}
 	codex.set(
 		service.AccountPlanUsage{AccountID: "work", Windows: []service.Quota{
-			usedWindow(service.QuotaWindowSession, 40), usedWindow(service.QuotaWindowWeekly, 12),
+			quotaUsedWindow(service.QuotaWindowSession, 40), quotaUsedWindow(service.QuotaWindowWeekly, 12),
 		}},
-		service.AccountPlanUsage{AccountID: "personal", Windows: []service.Quota{usedWindow(service.QuotaWindowWeekly, 70)}},
+		service.AccountPlanUsage{AccountID: "personal", Windows: []service.Quota{quotaUsedWindow(service.QuotaWindowWeekly, 70)}},
 	)
-	svc := New(context.Background(), store, codex)
 	now := time.Unix(1_000, 0)
-	svc.refresher.now = func() time.Time { return now }
+	svc := quota.NewWithClock(context.Background(), store, func() time.Time { return now }, codex)
 
 	svc.Refresh(context.Background())
 	want := map[string][]string{
 		"codex/personal": {"weekly=70"},
 		"codex/work":     {"session=40", "weekly=12"},
 	}
-	if got := windowsOf(svc.View()); !reflect.DeepEqual(got, want) {
+	if got := quotaWindowsOf(svc.View()); !reflect.DeepEqual(got, want) {
 		t.Fatalf("view = %v; want %v", got, want)
 	}
 	if len(store.readings) != 2 {
@@ -95,25 +96,24 @@ func TestRefreshReadsEveryAccountAndReplacesItsWindows(t *testing.T) {
 	// A live answer is the whole plan: a window it no longer reports is no
 	// longer in effect, and an account without windows has nothing to show.
 	codex.set(
-		service.AccountPlanUsage{AccountID: "work", Windows: []service.Quota{usedWindow(service.QuotaWindowSession, 55)}},
+		service.AccountPlanUsage{AccountID: "work", Windows: []service.Quota{quotaUsedWindow(service.QuotaWindowSession, 55)}},
 		service.AccountPlanUsage{AccountID: "personal"},
 	)
-	now = now.Add(svc.refresher.refreshInterval)
+	now = now.Add(quota.RefreshInterval)
 	svc.Refresh(context.Background())
 	want = map[string][]string{"codex/work": {"session=55"}}
-	if got := windowsOf(svc.View()); !reflect.DeepEqual(got, want) {
+	if got := quotaWindowsOf(svc.View()); !reflect.DeepEqual(got, want) {
 		t.Fatalf("view after second read = %v; want %v", got, want)
 	}
 }
 
-func TestRefreshSharesOneAnswerWithinTheInterval(t *testing.T) {
-	codex := &fakeReader{provider: service.ProviderCodex}
-	svc := New(context.Background(), nil, codex)
+func TestQuotaRefreshSharesOneAnswerWithinTheInterval(t *testing.T) {
+	codex := &quotaFakeReader{provider: service.ProviderCodex}
 	now := time.Unix(1_000, 0)
-	svc.refresher.now = func() time.Time { return now }
+	svc := quota.NewWithClock(context.Background(), nil, func() time.Time { return now }, codex)
 
 	svc.Refresh(context.Background())
-	now = now.Add(svc.refresher.refreshInterval - time.Second)
+	now = now.Add(quota.RefreshInterval - time.Second)
 	svc.Refresh(context.Background())
 	if reads := codex.reads.Load(); reads != 1 {
 		t.Fatalf("reads within the interval = %d; want 1", reads)
@@ -125,12 +125,12 @@ func TestRefreshSharesOneAnswerWithinTheInterval(t *testing.T) {
 	}
 }
 
-func TestRefreshSharesAReadInProgress(t *testing.T) {
-	codex := &fakeReader{
+func TestQuotaRefreshSharesAReadInProgress(t *testing.T) {
+	codex := &quotaFakeReader{
 		provider: service.ProviderCodex, started: make(chan struct{}, 2), release: make(chan struct{}),
 	}
-	codex.set(service.AccountPlanUsage{AccountID: "work", Windows: []service.Quota{usedWindow(service.QuotaWindowSession, 40)}})
-	svc := New(context.Background(), nil, codex)
+	codex.set(service.AccountPlanUsage{AccountID: "work", Windows: []service.Quota{quotaUsedWindow(service.QuotaWindowSession, 40)}})
+	svc := quota.New(context.Background(), nil, codex)
 
 	var callers sync.WaitGroup
 	for range 3 {
@@ -146,19 +146,19 @@ func TestRefreshSharesAReadInProgress(t *testing.T) {
 	if reads := codex.reads.Load(); reads != 1 {
 		t.Fatalf("reads = %d; want one read shared by every caller", reads)
 	}
-	if got := windowsOf(svc.View()); !reflect.DeepEqual(got, map[string][]string{"codex/work": {"session=40"}}) {
+	if got := quotaWindowsOf(svc.View()); !reflect.DeepEqual(got, map[string][]string{"codex/work": {"session=40"}}) {
 		t.Fatalf("view = %v", got)
 	}
 }
 
 // A caller that stops waiting must not cancel the read everyone else shares:
 // the answer still lands for the next request.
-func TestRefreshOutlivesACallerThatStopsWaiting(t *testing.T) {
-	codex := &fakeReader{
+func TestQuotaRefreshOutlivesACallerThatStopsWaiting(t *testing.T) {
+	codex := &quotaFakeReader{
 		provider: service.ProviderCodex, started: make(chan struct{}, 1), release: make(chan struct{}),
 	}
-	codex.set(service.AccountPlanUsage{AccountID: "work", Windows: []service.Quota{usedWindow(service.QuotaWindowWeekly, 30)}})
-	svc := New(context.Background(), nil, codex)
+	codex.set(service.AccountPlanUsage{AccountID: "work", Windows: []service.Quota{quotaUsedWindow(service.QuotaWindowWeekly, 30)}})
+	svc := quota.New(context.Background(), nil, codex)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	returned := make(chan struct{})
@@ -187,20 +187,19 @@ func TestRefreshOutlivesACallerThatStopsWaiting(t *testing.T) {
 
 // A failed read explains itself without throwing away the last good windows,
 // and the next good read clears the explanation.
-func TestRefreshKeepsWindowsThroughAFailedRead(t *testing.T) {
-	claude := &fakeReader{provider: service.ProviderClaude}
-	svc := New(context.Background(), nil, claude)
+func TestQuotaRefreshKeepsWindowsThroughAFailedRead(t *testing.T) {
+	claude := &quotaFakeReader{provider: service.ProviderClaude}
 	now := time.Unix(1_000, 0)
-	svc.refresher.now = func() time.Time { return now }
+	svc := quota.NewWithClock(context.Background(), nil, func() time.Time { return now }, claude)
 	read := func(answer ...service.AccountPlanUsage) map[string][]string {
 		t.Helper()
 		claude.set(answer...)
-		now = now.Add(svc.refresher.refreshInterval)
+		now = now.Add(quota.RefreshInterval)
 		svc.Refresh(context.Background())
-		return windowsOf(svc.View())
+		return quotaWindowsOf(svc.View())
 	}
 
-	good := service.AccountPlanUsage{AccountID: "work", Windows: []service.Quota{usedWindow(service.QuotaWindowSession, 20)}}
+	good := service.AccountPlanUsage{AccountID: "work", Windows: []service.Quota{quotaUsedWindow(service.QuotaWindowSession, 20)}}
 	read(good)
 	failed := service.AccountPlanUsage{AccountID: "work", Err: errors.New("sign-in\n  expired")}
 	if got, want := read(failed), map[string][]string{"claude/work": {"session=20", "error=sign-in expired"}}; !reflect.DeepEqual(got, want) {
@@ -215,8 +214,8 @@ func TestRefreshKeepsWindowsThroughAFailedRead(t *testing.T) {
 	}
 }
 
-func TestRefreshWithoutReadersReturnsAtOnce(t *testing.T) {
-	svc := New(context.Background(), nil)
+func TestQuotaRefreshWithoutReadersReturnsAtOnce(t *testing.T) {
+	svc := quota.New(context.Background(), nil)
 	svc.Refresh(context.Background())
 	if view := svc.View(); len(view) != 0 {
 		t.Fatalf("view = %+v", view)

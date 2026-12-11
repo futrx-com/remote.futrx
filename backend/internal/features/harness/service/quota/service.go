@@ -45,15 +45,23 @@ type Service struct {
 // New loads saved readings from store and asks readers for live plan limits
 // whenever Refresh finds the last answer out of date.
 func New(ctx context.Context, store Repository, readers ...service.PlanUsageReader) *Service {
+	return NewWithClock(ctx, store, time.Now, readers...)
+}
+
+// NewWithClock is New with now as the clock Refresh uses to decide whether
+// the last answer is older than RefreshInterval. It exists so tests can move
+// time forward without waiting; production code calls New, which uses the
+// wall clock.
+func NewWithClock(ctx context.Context, store Repository, now func() time.Time, readers ...service.PlanUsageReader) *Service {
 	readings := newAccountReadings(ctx, store)
 	return &Service{
 		readings: readings,
 		refresher: newPlanUsageRefresher(
 			readings,
 			readers,
-			refreshInterval,
+			RefreshInterval,
 			readTimeout,
-			time.Now,
+			now,
 		),
 	}
 }

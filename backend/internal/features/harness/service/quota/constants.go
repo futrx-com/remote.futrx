@@ -6,10 +6,11 @@ import "time"
 const readErrorLimit = 300
 
 const (
-	// refreshInterval is how long plan limits read from the providers stay
+	// RefreshInterval is how long plan limits read from the providers stay
 	// current. Usage requests within it share the last answer instead of
-	// asking every provider account again.
-	refreshInterval = time.Minute
+	// asking every provider account again. It is exported so tests can step
+	// a NewWithClock clock across it.
+	RefreshInterval = time.Minute
 	// readTimeout bounds one read of every provider account.
 	readTimeout = 30 * time.Second
 )
