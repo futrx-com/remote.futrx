@@ -4,9 +4,10 @@ import (
 	"net/http"
 	"strings"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
@@ -83,7 +84,7 @@ func (m *Auth) Wrap(next http.Handler) http.Handler {
 		r = httptransport.WithAuditCaller(r, caller)
 		// Feature handlers read who is calling from the context instead of
 		// looking the session up again.
-		r = r.WithContext(coretransport.WithCaller(r.Context(), coretransport.Caller{
+		r = r.WithContext(coretransport.WithCaller(r.Context(), coreaccess.Caller{
 			Email:   strings.ToLower(strings.TrimSpace(session.Email)),
 			Sub:     session.Sub,
 			IsAdmin: isAdmin,
@@ -101,6 +102,28 @@ func (m *Auth) Wrap(next http.Handler) http.Handler {
 		// from the session, never from anything the client sent.
 		actor := permission.UserActor(session.Email)
 		next.ServeHTTP(w, r.WithContext(permission.ContextWithActor(r.Context(), actor)))
+	})
+}
+
+// Identify records who is calling on routes Wrap does not guard: the
+// application launch route and the application origins, which are served
+// before platform routing. A request with a valid session gets the same
+// caller and actor Wrap attaches, whether or not the account is still
+// registered; every request passes through, and the handler decides what an
+// anonymous or unregistered caller gets.
+func (m *Auth) Identify(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		session, err := m.principal.Session(r)
+		if err == nil && session != nil && strings.TrimSpace(session.Email) != "" {
+			isAdmin, _ := m.auth.IsAdmin(r.Context(), session.Email)
+			ctx := coretransport.WithCaller(r.Context(), coreaccess.Caller{
+				Email:   strings.ToLower(strings.TrimSpace(session.Email)),
+				Sub:     session.Sub,
+				IsAdmin: isAdmin,
+			})
+			r = r.WithContext(permission.ContextWithActor(ctx, permission.UserActor(session.Email)))
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 

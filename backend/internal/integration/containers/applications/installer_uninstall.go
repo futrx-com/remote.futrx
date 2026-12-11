@@ -3,8 +3,9 @@ package applications
 import (
 	"context"
 	"fmt"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	"strings"
 )
 
@@ -13,7 +14,7 @@ import (
 // runs optional application-owned cleanup before removing Remote's unit files.
 func (in *Installer) Uninstall(ctx context.Context, spec svc.InstallSpec) error {
 	inst := spec.Instance
-	if inst.Scope == svc.ScopeGlobal {
+	if inst.Scope == apps.ScopeGlobal {
 		// A failed legacy install may have been persisted before container target
 		// resolution completed. There is no container footprint to remove in that
 		// case, and passing an empty name to LXD turns Retry into a permanent error.

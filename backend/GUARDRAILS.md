@@ -18,7 +18,7 @@
 ```
 internal/
   app/        wiring: builds each feature and connects them
-  core/       shared mechanisms: access, config, events, storage, transport
+  core/       shared mechanisms: access, audit, config, events, storage, transport
   features/   one folder per feature
 ```
 
@@ -26,17 +26,18 @@ Every other folder under `internal/` predates this layout. Those folders are fro
 
 ## Core
 
-`internal/core/` holds the mechanisms features share, never a feature's rules. It grows from repetition: something moves into core once two features need it, not before. Each area is one package:
+`internal/core/` holds the mechanisms features share and the event streams they publish to each other, never a feature's rules. It grows from repetition: something moves into core once two features need it, not before. Each area is one package:
 
 | Core area        | What it holds today                                                                                       | Still in the legacy stand-in |
 | ---------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `core/transport` | The signed-in `Caller` (attached by the auth middleware), `DecodeJSON` with a size limit, `SendJSON`, and `SendErr` | Everything else in `internal/transport/http` |
-| `core/storage`   | `ReplaceFile` and `ReplaceFileWith`, which replace a file through a temporary copy                       | (none)                       |
-| `core/access`    | Not created yet                                                                                           | `internal/rbac`              |
-| `core/events`    | Not created yet                                                                                           | `internal/lifecycle`         |
+| `core/transport` | `RequireCaller` (the signed-in caller the auth middleware recorded, or 401), `DecodeJSON` with a size limit, `SendJSON`, and `SendErr` | Everything else in `internal/transport/http` |
+| `core/storage`   | `ReplaceFile` and `ReplaceFileWith`, which replace a file through a temporary copy flushed to disk, `SyncDir`, and the private `DirMode` and `FileMode` | (none)                       |
+| `core/access`    | `Caller`: who is calling (email, session subject, administrator flag). The permission mechanism moved from `internal/rbac`: the `Actor` a check is made for, the permission `Registry`, the `Evaluator`, and the `Service` that manages roles, assignments, and bindings under the delegation rules and audits every change, with the vocabulary and persisted records in `policy/` and the pure decision in `evaluator/`. See [Permissions](../docs/dev/permissions.md) | (none; `internal/rbac` is gone) |
+| `core/audit`     | The audit log of who did what: the `Entry` services record through a `Recorder` (or `Nop`), the request `Caller` and project ID carried on the context, the action and target-type names, and the `Service` that records entries and queries, exports, and prunes the log, whose file store is `internal/stores/fileaudit` | (none; `internal/service/audit` is gone) |
+| `core/events`    | The in-process event streams services publish to and subscribe through: the generic `Dispatcher` (synchronous) and `Bus` (asynchronous, bounded, ordered, panic-safe), and the streams built on them (application catalog and installed-copy events, self-update events, and the `ApplicationBus` of public application events with its bridge). See [Lifecycle publishers and subscribers](../docs/dev/lifecycle-events.md) | (none; `internal/lifecycle` is gone) |
 | `core/config`    | Not created yet                                                                                           | `internal/config`            |
 
-A feature's handler finds out who is calling with `coretransport.CallerFrom(r.Context())`; it never looks the session up itself. Its store writes files with `corestorage.ReplaceFile`. Inside a feature, import core packages as `coretransport` and `corestorage`, because the feature's own layers share their names. When a legacy helper moves into core, keep the legacy function as a one-line call to core, as `httptransport.SendJSON` does, until nothing uses it.
+A feature's handler gets who is calling with `coretransport.RequireCaller(w, r)`, which answers 401 when nobody is signed in; it never looks the session up itself. It passes the caller to its service unchanged, and the service decides what that caller may do. The caller's type lives in `core/access`, so a service can name it (`coreaccess.Caller`) while the handler, which may not import `core/access`, only passes it along. A store writes files with `corestorage.ReplaceFile` and `corestorage.FileMode`, creates folders with `corestorage.DirMode`, and calls `corestorage.SyncDir` on the folder when a new file must survive a power cut. A feature that publishes events declares the event type and its subscriber interface in `service/`, holds a `coreevents.Dispatcher[E]` or `coreevents.Bus[E]`, and wraps it in typed `Publish...` and `Subscribe` methods; the wiring connects publishers to subscribers. Inside a feature, import core packages as `coreaccess`, `coreaudit`, `coreevents`, `coretransport`, and `corestorage`, because the feature's own layers share their names. When a legacy helper moves into core, keep the legacy function as a one-line call to core, as `httptransport.SendJSON` does, until nothing uses it.
 
 ## Features
 
@@ -105,7 +106,7 @@ Imports point inward, toward `service/` and the feature root. Every layer of a f
 | From            | May import                                                                                     | Never                                                                                    |
 | --------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | feature root    | Shared packages                                                                                | Its own layers, other features, `net/http`, `database/sql`, `os/exec`                    |
-| `service/`      | Other features' root and `service/`, legacy services, `core/access`, `core/events`, shared packages | Its own `storage/`, `transport/`, `integration/`; `net/http`, `database/sql`, `os/exec`  |
+| `service/`      | Other features' root and `service/`, legacy services, `core/access`, `core/audit`, `core/events`, shared packages | Its own `storage/`, `transport/`, `integration/`; `net/http`, `database/sql`, `os/exec`  |
 | `storage/`      | Its own `service/`, `core/storage`, shared packages                                            | Other features, legacy services or stores, `net/http`, `os/exec`                         |
 | `transport/`    | Its own `service/`, `core/transport`, shared packages                                          | Other features, legacy services, `core/access`, `database/sql`, `os/exec`               |
 | `integration/x` | Its own `service/`, core, legacy integrations, shared packages                                 | Other features, its own `storage/` or `transport/`                                       |

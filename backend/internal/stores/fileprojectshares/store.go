@@ -13,11 +13,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 )
@@ -33,10 +35,10 @@ type Store struct {
 
 func New(dataDir string) (*Store, error) {
 	dir := filepath.Join(dataDir, "projectshares")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create projectshares dir: %w", err)
 	}
-	_ = os.Chmod(dir, 0o700)
+	_ = os.Chmod(dir, corestorage.DirMode)
 	return &Store{root: dir, locks: map[serviceproject.ID]*sync.Mutex{}}, nil
 }
 
@@ -115,24 +117,9 @@ func (s *Store) saveLocked(id serviceproject.ID, shares []serviceshare.Record) e
 	}
 	out := sharesFile{Shares: shareRecordsFromService(shares), UpdatedAt: time.Now().UnixMilli()}
 
-	tmp, err := os.CreateTemp(s.root, "."+string(id)+"-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return err
-	}
-	enc := json.NewEncoder(tmp)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(out); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, s.path(id))
+	return corestorage.ReplaceFileWith(s.path(id), corestorage.FileMode, func(w io.Writer) error {
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		return enc.Encode(out)
+	})
 }

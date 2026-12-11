@@ -78,7 +78,6 @@ class WorkspaceDataProjector {
         left.codexSessionId !== right.codexSessionId ||
         left.kimiSessionId !== right.kimiSessionId ||
         left.antigravitySessionId !== right.antigravitySessionId ||
-        left.tmuxSession !== right.tmuxSession ||
         left.cwd !== right.cwd ||
         left.createdAt !== right.createdAt ||
         left.lastMessageAt !== right.lastMessageAt ||

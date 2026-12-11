@@ -3,7 +3,7 @@ package chat
 import (
 	"context"
 	"errors"
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"testing"
 )
 
@@ -21,7 +21,7 @@ func TestCreateAndForkAuthorizeBeforeSideEffects(t *testing.T) {
 			// Unimplemented repository methods panic, so a denial must stop before
 			// creation, event reads, native session forks or copied-event writes.
 			repo := &forkRepository{source: Meta{ID: "abcd", ProjectID: projectID, Provider: ProviderCodex}}
-			s := New(repo, nil, nil, nil, WithAuthorizer(a))
+			s := New(repo, nil, nil, WithAuthorizer(a))
 			var err error
 			if fork {
 				_, err = s.Fork(context.Background(), "abcd")
@@ -45,7 +45,7 @@ func TestCreateAndForkAuthorizeBeforeSideEffects(t *testing.T) {
 	}
 }
 func TestCreateWithoutAuthorizerFailsClosed(t *testing.T) {
-	s := New(nil, nil, nil, nil)
+	s := New(nil, nil, nil)
 	if _, err := s.Create(context.Background(), CreateInput{}); !errors.Is(err, permission.ErrActorRequired) {
 		t.Fatalf("missing actor: %v", err)
 	}

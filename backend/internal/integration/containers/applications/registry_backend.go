@@ -8,7 +8,7 @@ import (
 	"path"
 	"strings"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // backendDir is the fixed directory an application ships its Go backend in. Like

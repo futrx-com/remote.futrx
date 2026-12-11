@@ -6,7 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 func TestRegistryDiscoversApplicationUI(t *testing.T) {

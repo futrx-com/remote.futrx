@@ -21,7 +21,7 @@ flowchart LR
     Go --> Host["Host integrations"]
     Host --> LXD["LXD"]
     Host --> Git["Git CLI"]
-    Host --> Tmux["tmux and PTY"]
+    Host --> PTY["PTY"]
     Host --> Info["Host resource collector"]
 
     LXD --> P1["Project container A"]
@@ -42,7 +42,7 @@ flowchart LR
 | Frontend | Authentication gates, workspace navigation, chat rendering, drawers, settings, and API clients |
 | HTTP and WebSocket transport | Routes, JSON responses, upgrades, session checks, and project membership checks |
 | Services | Agent module catalog/runtime, auth, capability and execution orchestration, chat, prompt, schedule, project, user, settings, skills, Git, files, browser, and container policy |
-| Integrations | LXD, Git, tmux, host filesystem, Google OAuth, host metrics, and container commands |
+| Integrations | LXD, Git, host filesystem, Google OAuth, host metrics, and container commands |
 | Stores | File-backed auth, users, settings, chats, scheduled tasks, projects, access lists, and secrets |
 | Infrastructure | Installation, systemd, Caddy, LXD image creation, updates, and recovery timers |
 

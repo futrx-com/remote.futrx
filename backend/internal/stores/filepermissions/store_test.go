@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
 
 func assignment(id, email string) permission.Assignment {

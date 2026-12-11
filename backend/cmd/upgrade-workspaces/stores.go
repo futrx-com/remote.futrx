@@ -3,9 +3,9 @@ package main
 import (
 	"fmt"
 
-	serviceapps "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileapplications"
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectsecrets"
@@ -15,7 +15,7 @@ type workspaceStores struct {
 	Projects       serviceproject.Repository
 	ProjectSecrets serviceproject.SecretsRepository
 	ProjectAccess  serviceproject.AccessRepository
-	Applications   serviceapps.Store
+	Applications   applicationsservice.Store
 }
 
 // Workspace recycling runs while the backend owns conversation storage. Open
@@ -33,7 +33,7 @@ func newWorkspaceStores(dataDir, workspaceRoot string) (workspaceStores, error) 
 	if err != nil {
 		return workspaceStores{}, fmt.Errorf("init project access store: %w", err)
 	}
-	applications, err := fileapplications.New(dataDir)
+	applications, err := stores.NewApplicationStore(dataDir)
 	if err != nil {
 		return workspaceStores{}, fmt.Errorf("init applications store: %w", err)
 	}

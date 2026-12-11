@@ -13,29 +13,29 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 )
 
 // Store owns the common file lifecycle for account-scoped records. The
 // directory and record names keep capability-specific paths and error text
 // intact while centralizing the persistence mechanics.
 type Store[T any] struct {
-	root        string
-	directory   string
-	recordName  string
-	tempPattern string
-	mu          sync.Mutex
+	root       string
+	directory  string
+	recordName string
+	mu         sync.Mutex
 }
 
 func New[T any](dataDir, directory, recordName string) (*Store[T], error) {
 	root := filepath.Join(dataDir, directory)
-	if err := os.MkdirAll(root, 0o700); err != nil {
+	if err := os.MkdirAll(root, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create %s dir: %w", directory, err)
 	}
 	return &Store[T]{
-		root:        root,
-		directory:   directory,
-		recordName:  recordName,
-		tempPattern: directory + "-*.tmp",
+		root:       root,
+		directory:  directory,
+		recordName: recordName,
 	}, nil
 }
 
@@ -83,29 +83,11 @@ func (s *Store[T]) Save(ctx context.Context, email string, record T) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if err := os.MkdirAll(s.root, 0o700); err != nil {
+	if err := os.MkdirAll(s.root, corestorage.DirMode); err != nil {
 		return fmt.Errorf("create %s dir: %w", s.directory, err)
 	}
-	tmp, err := os.CreateTemp(s.root, s.tempPattern)
-	if err != nil {
-		return fmt.Errorf("create temp %s: %w", s.recordName, err)
-	}
-	tmpPath := tmp.Name()
-	defer os.Remove(tmpPath)
-
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return fmt.Errorf("chmod temp %s: %w", s.recordName, err)
-	}
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return fmt.Errorf("write temp %s: %w", s.recordName, err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("close temp %s: %w", s.recordName, err)
-	}
-	if err := os.Rename(tmpPath, path); err != nil {
-		return fmt.Errorf("replace %s: %w", s.recordName, err)
+	if err := corestorage.ReplaceFile(path, data, corestorage.FileMode); err != nil {
+		return fmt.Errorf("save %s: %w", s.recordName, err)
 	}
 	return nil
 }

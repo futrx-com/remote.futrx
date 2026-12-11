@@ -48,12 +48,12 @@ cd backend && go test ./internal/integration/containers/applications/
 ```bash
 cd backend
 go test ./internal/integration/containers/applications/   # catalog + installer
-go test ./internal/service/applications/                  # scoping + policy
-go test ./internal/integration/applications/                # compiling and running backends
-go test -race ./internal/lifecycle/                         # typed publishers + dynamic event bus/bridge
+go test ./internal/features/applications/tests/ -run 'Install|Scope|Upgrade|Package' # scoping + policy
+go test ./internal/features/applications/tests/ -run 'Host|Builder|Backend' # compiling and running backends
+go test -race ./internal/core/events/                         # typed publishers + dynamic event bus/bridge
 go test ./pkg/applications/...                               # the backend SDK
-go test -race ./internal/service/applications ./pkg/applications/rpc # agent/runtime concurrency
-go test ./internal/transport/http/handlers -run TestAgentApplications # agent tool transport
+go test -race ./internal/features/applications/tests ./pkg/applications/rpc # agent/runtime concurrency
+go test ./internal/features/applications/tests/ -run TestAgentApplications # agent tool transport
 go build ./... && go vet ./...
 ```
 
@@ -63,28 +63,28 @@ go build ./... && go vet ./...
 | `registry_backend_test.go` | `backend/` discovery, module-control-file rejection, host sibling inclusion, container-source exclusion, and every layout the registry refuses |
 | `registry_events_test.go` | publisher/subscription names, versions, canonical namespaces, and backend requirements |
 | `installer_test.go` | which `lxc` commands each scope issues — and, crucially, which it must **not** |
-| `service/applications/ui_extensions_test.go` | which extensions a caller may load, and their install scope |
-| `service/applications/backend_test.go` | who may call a backend, when, and what lifecycle does to its process |
-| `service/applications/agent_runtime_test.go` | owner/project authority, idempotent requests, durable results, transcript pagination, scoped grants, trusted context, and background recovery |
-| `service/applications/agent_tools_test.go` | expired grant removal before dispatch |
-| `service/applications/agent_runtime_process_test.go` | an independent app and a background reminder fixture exercising the shared runtime through generated child processes and child-restart recovery |
-| `service/applications/instance_locks_test.go` | nonblocking callback admission during lifecycle transitions |
-| `applications/host_test.go` | compiling, launching, one process per instance, restart, timeout, panic isolation, data retention |
-| `applications/events_test.go` | publication authorization, host-stamped identity, payload limits, runtime binding, and delivery |
-| `applications/builder_test.go` | fingerprinting and the generated module files |
-| `applications/catalog_test.go` | an API importing a sibling lifecycle package, with container source excluded, compiled and called end to end |
+| `features/applications/tests/ui_extensions_test.go` | which extensions a caller may load, and their install scope |
+| `features/applications/tests/backend_service_test.go` | who may call a backend, when, and what lifecycle does to its process |
+| `features/applications/tests/agent_runtime_test.go` | owner/project authority, idempotent requests, durable results, transcript pagination, scoped grants, trusted context, and background recovery |
+| `features/applications/tests/agent_tools_test.go` | expired grant removal before dispatch |
+| `features/applications/tests/agent_runtime_process_test.go` | an independent app and a background reminder fixture exercising the shared runtime through generated child processes and child-restart recovery |
+| `features/applications/tests/instance_locks_test.go` | nonblocking callback admission during lifecycle transitions |
+| `features/applications/tests/backendhost_host_test.go` | compiling, launching, one process per instance, restart, timeout, panic isolation, data retention |
+| `features/applications/tests/backendhost_events_test.go` | publication authorization, host-stamped identity, payload limits, runtime binding, and delivery |
+| `features/applications/tests/backendhost_builder_test.go` | fingerprinting and the generated module files |
+| `integration/containers/applications/backend_catalog_test.go` | an API importing a sibling lifecycle package, with container source excluded, compiled and called end to end |
 | `pkg/applications/mux_test.go` | route matching, method fallbacks, request helpers |
 | `pkg/applications/rpc/events_test.go` | core-owned emitter binding and subscriber delivery across the backend RPC boundary |
 | `pkg/applications/rpc/agent_turns_test.go` | start/read/forget calls, typed error identity, and panic recovery across RPC |
-| `lifecycle/event_bus_test.go`, `application_event_bridge_test.go` | defensive payload copies and canonical version-1 core event envelopes |
-| `handlers/applications_backend_handler_test.go` | which headers cross the boundary in each direction |
-| `handlers/agent_applications_handler_test.go` | bearer-only access, forwarded method/path/query/body, and transport error status |
+| `core/events/application_bus_test.go`, `application_bridge_test.go` | defensive payload copies and canonical version-1 core event envelopes |
+| `features/applications/tests/transport_backend_test.go` | which headers cross the boundary in each direction |
+| `features/applications/tests/transport_agent_test.go` | bearer-only access, forwarded method/path/query/body, and transport error status |
 
-`internal/integration/applications` tests compile real backends with the Go toolchain, so they take
+The `backendhost_*` tests in `internal/features/applications/tests` compile real backends with the Go toolchain, so they take
 tens of seconds on a cold cache. `-short` skips exactly those:
 
 ```bash
-go test -short ./internal/integration/applications/
+go test -short ./internal/features/applications/tests/
 ```
 
 They also skip themselves on a host with no Go toolchain rather than failing.

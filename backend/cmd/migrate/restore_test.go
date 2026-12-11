@@ -19,8 +19,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	containerapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 )
 
 // marketplace is a signed release index served from disk, in the layout of
@@ -195,7 +195,7 @@ func TestRestoreMarketplaceApplicationsKeepsInstalledVersions(t *testing.T) {
 	}
 	for _, id := range []string{"hello-remote", "terminal"} {
 		app, ok := registry.Get(id)
-		if !ok || app.Version != shipped[id] || app.Source != svc.SourceUploaded {
+		if !ok || app.Version != shipped[id] || app.Source != applications.SourceUploaded {
 			t.Errorf("%s did not load from the package store at %s: %+v", id, shipped[id], app)
 		}
 	}

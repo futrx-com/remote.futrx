@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
@@ -77,7 +77,7 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 				if operation == "provider" {
 					repo.source.Provider = harness.ProviderCodex
 				}
-				service := New(repo, nil, nil, nil, WithAuthorizer(policy), WithAccountAccess(access))
+				service := New(repo, nil, nil, WithAuthorizer(policy), WithAccountAccess(access))
 				member := rbac.ContextWithActor(context.Background(), rbac.UserActor("member@example.com"))
 				selectAccount := func() (Meta, error) {
 					switch operation {
@@ -137,7 +137,7 @@ func TestChatAccountSelectionDeniesCreateForkAndChangesBeforeWrites(t *testing.T
 	for _, operation := range []string{"create", "fork", "account", "provider"} {
 		repo := &forkRepository{source: Meta{ID: "deadbeef", Provider: ProviderCodex, AccountID: "old"}}
 		policy := &deniedAccountSelection{}
-		service := New(repo, nil, nil, nil, WithAccountAccess(policy))
+		service := New(repo, nil, nil, WithAccountAccess(policy))
 		ctx := rbac.ContextWithSystemActor(context.Background())
 		var err error
 		switch operation {

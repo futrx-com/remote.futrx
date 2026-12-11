@@ -23,7 +23,8 @@ import (
 	"sync"
 	"time"
 
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 )
 
 var _ serviceaudit.Store = (*Store)(nil)
@@ -32,8 +33,6 @@ const (
 	filePrefix   = "audit-"
 	fileSuffix   = ".jsonl"
 	monthLayout  = "2006-01"
-	dirMode      = 0o700
-	fileMode     = 0o600
 	maxLineBytes = 1 << 20
 	scanBufBytes = 64 << 10
 )
@@ -49,7 +48,7 @@ type Store struct {
 
 func New(dataDir string) (*Store, error) {
 	root := filepath.Join(dataDir, "audit")
-	if err := os.MkdirAll(root, dirMode); err != nil {
+	if err := os.MkdirAll(root, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create audit dir: %w", err)
 	}
 	return &Store{root: root}, nil
@@ -64,10 +63,10 @@ func (s *Store) Append(entry serviceaudit.Entry) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := os.MkdirAll(s.root, dirMode); err != nil {
+	if err := os.MkdirAll(s.root, corestorage.DirMode); err != nil {
 		return fmt.Errorf("create audit dir: %w", err)
 	}
-	file, err := os.OpenFile(s.pathFor(entry.At), os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
+	file, err := os.OpenFile(s.pathFor(entry.At), os.O_APPEND|os.O_CREATE|os.O_WRONLY, corestorage.FileMode)
 	if err != nil {
 		return fmt.Errorf("open audit log: %w", err)
 	}

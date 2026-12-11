@@ -8,7 +8,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 const validBackendMain = `package main
@@ -57,28 +58,28 @@ func TestLoadApplicationBackendDefaultsAreApplied(t *testing.T) {
 	if backend == nil {
 		t.Fatal("backend = nil, want a descriptor")
 	}
-	if backend.Audience() != svc.BackendAccessRegistered {
+	if backend.Audience() != apps.BackendAccessRegistered {
 		t.Errorf("access = %q, want registered by default", backend.Audience())
 	}
-	if backend.Timeout() != svc.DefaultBackendTimeoutMS {
+	if backend.Timeout() != apps.DefaultBackendTimeoutMS {
 		t.Errorf("timeout = %d, want the default", backend.Timeout())
 	}
 }
 
 func TestLoadApplicationBackendKeepsDeclaredOverrides(t *testing.T) {
-	declared := &svc.ApplicationBackend{Access: svc.BackendAccessAdmin, TimeoutMS: 500}
+	declared := &svc.ApplicationBackend{Access: apps.BackendAccessAdmin, TimeoutMS: 500}
 	backend, err := loadApplicationBackend(
 		backendTree(map[string]string{"backend/main.go": validBackendMain}), "backend", declared)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if backend.Audience() != svc.BackendAccessAdmin || backend.Timeout() != 500 {
+	if backend.Audience() != apps.BackendAccessAdmin || backend.Timeout() != 500 {
 		t.Errorf("backend = %+v, want the declared values", backend)
 	}
 }
 
 func TestLoadApplicationBackendAcceptsLegacyTimeoutAboveRuntimeMaximum(t *testing.T) {
-	declaredTimeout := svc.MaxBackendTimeoutMS + 1
+	declaredTimeout := apps.MaxBackendTimeoutMS + 1
 	declared := &svc.ApplicationBackend{TimeoutMS: declaredTimeout}
 	backend, err := loadApplicationBackend(
 		backendTree(map[string]string{"backend/main.go": validBackendMain}), "backend", declared)
@@ -88,8 +89,8 @@ func TestLoadApplicationBackendAcceptsLegacyTimeoutAboveRuntimeMaximum(t *testin
 	if backend.TimeoutMS != declaredTimeout {
 		t.Errorf("declared timeout = %d, want %d", backend.TimeoutMS, declaredTimeout)
 	}
-	if backend.Timeout() != svc.MaxBackendTimeoutMS {
-		t.Errorf("effective timeout = %d, want runtime cap %d", backend.Timeout(), svc.MaxBackendTimeoutMS)
+	if backend.Timeout() != apps.MaxBackendTimeoutMS {
+		t.Errorf("effective timeout = %d, want runtime cap %d", backend.Timeout(), apps.MaxBackendTimeoutMS)
 	}
 }
 

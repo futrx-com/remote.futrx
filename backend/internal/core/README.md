@@ -1,14 +1,17 @@
 # Core
 
 Shared mechanisms every feature uses, such as who is calling and how a file is
-replaced safely. Core never holds a feature's rules, and it imports only the
+replaced safely, and the event streams features publish to each other. Core never holds a feature's rules, and it imports only the
 standard library, third-party modules, and other core packages.
 
 | Area | Holds |
 | --- | --- |
-| [transport](transport/) | The signed-in `Caller` the auth middleware attaches, `DecodeJSON`, `SendJSON`, and `SendErr` |
-| [storage](storage/) | `ReplaceFile` and `ReplaceFileWith`: write a temporary file, then rename it over the old one |
+| [access](access/) | `Caller`: who is calling, as services see it; and the permission mechanism moved from `internal/rbac`: `Actor`, the permission `Registry`, the `Evaluator`, and the `Service` that manages roles, assignments, and bindings, with the vocabulary and persisted records in [policy](access/policy/) and the pure decision in [evaluator](access/evaluator/). See [Permissions](../../../docs/dev/permissions.md) |
+| [audit](audit/) | The audit log of who did what: the `Entry` services record through a `Recorder`, the request `Caller` and project ID carried on the context, the action and target-type names, and the `Service` that records entries and queries, exports, and prunes the log. Its file store is `internal/stores/fileaudit` |
+| [events](events/) | The in-process event streams services publish to and subscribe through: the generic `Dispatcher` and `Bus`, the application and self-update events, and the `ApplicationBus` of public application events. See [Lifecycle publishers and subscribers](../../../docs/dev/lifecycle-events.md) |
+| [transport](transport/) | `RequireCaller` (the caller the auth middleware recorded, or 401), `DecodeJSON`, `SendJSON`, and `SendErr` |
+| [storage](storage/) | `ReplaceFile` and `ReplaceFileWith`: write a temporary file, flush it to disk, then rename it over the old one; `SyncDir`, which flushes a folder so a rename survives a crash; the private `DirMode` and `FileMode` |
 
-`access`, `events`, and `config` are created when a feature first needs them.
+`config` is created when a feature first needs it.
 Move something into core once two features need it, not before. The rules are
 in [Backend guardrails](../../GUARDRAILS.md#core).

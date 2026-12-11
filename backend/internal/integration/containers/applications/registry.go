@@ -16,7 +16,8 @@ import (
 
 	"futrx.local/catalog"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // Registry is an in-memory, validated view of an application catalog.
@@ -103,7 +104,7 @@ func NewRegistry(catalog fs.FS, packages *PackageStore) (*Registry, error) {
 // the empty listing it also produces is all the caller sees.
 func (r *Registry) Reload() error {
 	view := newCatalogView()
-	if _, err := loadCatalogInto(&view, r.base, svc.SourceBuiltin, nil); err != nil {
+	if _, err := loadCatalogInto(&view, r.base, apps.SourceBuiltin, nil); err != nil {
 		return err
 	}
 	failures := map[string]string{}
@@ -121,7 +122,7 @@ func (r *Registry) Reload() error {
 		// loadCatalogInto only returns an error here if the packages directory
 		// itself is unreadable, which is a store problem rather than a package
 		// problem; skipped is nil then and the loop below does nothing.
-		skipped, _ := loadCatalogInto(&view, r.packages.FS(), svc.SourceUploaded, reserve)
+		skipped, _ := loadCatalogInto(&view, r.packages.FS(), apps.SourceUploaded, reserve)
 		for id, reason := range skipped {
 			failures[id] = reason
 		}
@@ -168,7 +169,7 @@ func loadCatalogInto(view *catalogView, catalog fs.FS, source svc.ApplicationSou
 			}
 		}
 		load := loadApplication
-		if source == svc.SourceUploaded {
+		if source == apps.SourceUploaded {
 			// Stored uploads predate the strict manifest decoder and deliberately
 			// survive Remote upgrades. Keep the old encoding/json compatibility
 			// rules for those already-committed files; PackageStore.add validates

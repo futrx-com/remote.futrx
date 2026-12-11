@@ -3,7 +3,7 @@ package project
 import (
 	"context"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
 
 // Permissions owned by the project service. Keys are stable persisted

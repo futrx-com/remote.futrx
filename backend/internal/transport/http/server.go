@@ -30,8 +30,7 @@ type Handlers struct {
 	Security            RouteRegistrar
 	Push                RouteRegistrar
 	EmailSettings       RouteRegistrar
-	ServerInfo          RouteRegistrar
-	SelfUpdate          RouteRegistrar
+	Server              RouteRegistrar
 	Skills              RouteRegistrar
 	AgentApplications   RouteRegistrar
 	Uploads             RouteRegistrar
@@ -67,8 +66,7 @@ func NewHandler(handlers Handlers) http.Handler {
 	register(handlers.Security)
 	register(handlers.Push)
 	register(handlers.EmailSettings)
-	register(handlers.ServerInfo)
-	register(handlers.SelfUpdate)
+	register(handlers.Server)
 	register(handlers.Skills)
 	register(handlers.AgentApplications)
 	register(handlers.Usage)

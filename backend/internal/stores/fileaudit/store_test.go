@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 func at(month time.Month, day, hour int) time.Time {

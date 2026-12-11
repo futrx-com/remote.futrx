@@ -3,7 +3,7 @@ package project
 import (
 	"context"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 // Option configures optional Service collaborators without widening New's

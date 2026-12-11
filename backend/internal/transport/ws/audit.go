@@ -3,7 +3,7 @@ package wstransport
 import (
 	"net/http"
 
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 

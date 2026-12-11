@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 func resolveEnvironmentDefaults(catalog fs.FS, root string, variables []svc.EnvVar) error {

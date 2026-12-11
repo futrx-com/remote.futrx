@@ -16,7 +16,8 @@ import (
 	"strings"
 	"syscall"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // packageIDPattern is what an application id may look like. It is deliberately
@@ -37,7 +38,7 @@ func availablePackageBytes(dir string) (uint64, error) {
 // staging directory for the random access required by archive/zip.
 func stagePackageArchive(upload svc.PackageUpload, staged, contents string) (int64, string, error) {
 	if upload.Archive == nil {
-		return 0, "", fmt.Errorf("%w: the archive is empty", svc.ErrPackageInvalid)
+		return 0, "", fmt.Errorf("%w: the archive is empty", apps.ErrPackageInvalid)
 	}
 	archive, err := os.OpenFile(filepath.Join(staged, "release.zip"), os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err != nil {
@@ -60,7 +61,7 @@ func stagePackageArchive(upload svc.PackageUpload, staged, contents string) (int
 	}
 	checksum := hex.EncodeToString(digest.Sum(nil))
 	if upload.ReleaseID != "" && checksum != upload.ExpectedSHA256 {
-		return 0, "", fmt.Errorf("%w: marketplace archive checksum verification failed", svc.ErrPackageInvalid)
+		return 0, "", fmt.Errorf("%w: marketplace archive checksum verification failed", apps.ErrPackageInvalid)
 	}
 
 	if err := extractPackageArchive(archive, size, contents); err != nil {
@@ -73,7 +74,7 @@ func stagePackageArchive(upload svc.PackageUpload, staged, contents string) (int
 func extractPackageArchive(data io.ReaderAt, size int64, dir string) error {
 	reader, err := zip.NewReader(data, size)
 	if err != nil {
-		return fmt.Errorf("%w: not a readable ZIP archive (%s)", svc.ErrPackageInvalid, err)
+		return fmt.Errorf("%w: not a readable ZIP archive (%s)", apps.ErrPackageInvalid, err)
 	}
 	remaining, err := availablePackageBytes(filepath.Dir(dir))
 	if err != nil {
@@ -106,7 +107,7 @@ func extractPackageArchive(data io.ReaderAt, size int64, dir string) error {
 	for i, entry := range members {
 		name := strings.TrimPrefix(names[i], prefix)
 		if seen[name] {
-			return fmt.Errorf("%w: %q appears twice in the archive", svc.ErrPackageInvalid, name)
+			return fmt.Errorf("%w: %q appears twice in the archive", apps.ErrPackageInvalid, name)
 		}
 		seen[name] = true
 		if err := extractPackageEntry(entry, filepath.Join(dir, filepath.FromSlash(name))); err != nil {
@@ -127,7 +128,7 @@ func packageEntryName(entry *zip.File) (name string, keep bool, err error) {
 	}
 	clean := path.Clean(raw)
 	if !fs.ValidPath(clean) || clean == "." || strings.HasPrefix(clean, "../") {
-		return "", false, fmt.Errorf("%w: unsafe path %q in the archive", svc.ErrPackageInvalid, entry.Name)
+		return "", false, fmt.Errorf("%w: unsafe path %q in the archive", apps.ErrPackageInvalid, entry.Name)
 	}
 	if isArchiveNoise(clean) {
 		return "", false, nil
@@ -139,7 +140,7 @@ func packageEntryName(entry *zip.File) (name string, keep bool, err error) {
 	if !mode.IsRegular() {
 		return "", false, fmt.Errorf(
 			"%w: %q is a symlink or special file; a package may contain only regular files",
-			svc.ErrPackageInvalid, entry.Name)
+			apps.ErrPackageInvalid, entry.Name)
 	}
 	return clean, true, nil
 }
@@ -192,13 +193,13 @@ func packageRootPrefix(names []string) (string, error) {
 func missingManifest() error {
 	return fmt.Errorf(
 		"%w: no application.json found — the archive must hold the application's files at its root, "+
-			"or inside a single folder", svc.ErrPackageInvalid)
+			"or inside a single folder", apps.ErrPackageInvalid)
 }
 
 func extractPackageEntry(entry *zip.File, target string) error {
 	source, err := entry.Open()
 	if err != nil {
-		return fmt.Errorf("%w: cannot read %q (%s)", svc.ErrPackageInvalid, entry.Name, err)
+		return fmt.Errorf("%w: cannot read %q (%s)", apps.ErrPackageInvalid, entry.Name, err)
 	}
 	defer source.Close()
 	if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
@@ -215,7 +216,7 @@ func extractPackageEntry(entry *zip.File, target string) error {
 		if errors.As(err, &writeErr) {
 			return err
 		}
-		return fmt.Errorf("%w: cannot extract %q (%s)", svc.ErrPackageInvalid, entry.Name, err)
+		return fmt.Errorf("%w: cannot extract %q (%s)", apps.ErrPackageInvalid, entry.Name, err)
 	}
 	return closeErr
 }
@@ -228,21 +229,21 @@ func packageID(raw []byte) (string, error) {
 		ID string `json:"id"`
 	}
 	if err := json.Unmarshal(raw, &manifest); err != nil {
-		return "", fmt.Errorf("%w: application.json is not valid JSON (%s)", svc.ErrPackageInvalid, err)
+		return "", fmt.Errorf("%w: application.json is not valid JSON (%s)", apps.ErrPackageInvalid, err)
 	}
 	id := strings.TrimSpace(manifest.ID)
 	if id == "" {
 		return "", fmt.Errorf(
 			`%w: application.json must set "id" — it is the application's permanent identity`,
-			svc.ErrPackageInvalid)
+			apps.ErrPackageInvalid)
 	}
 	if !packageIDPattern.MatchString(id) {
 		return "", fmt.Errorf(
 			"%w: id %q must be lowercase letters, digits and dashes, starting with a letter or digit",
-			svc.ErrPackageInvalid, id)
+			apps.ErrPackageInvalid, id)
 	}
 	if isCatalogMetadataDirectory(id) {
-		return "", fmt.Errorf("%w: id %q is reserved", svc.ErrPackageInvalid, id)
+		return "", fmt.Errorf("%w: id %q is reserved", apps.ErrPackageInvalid, id)
 	}
 	return id, nil
 }

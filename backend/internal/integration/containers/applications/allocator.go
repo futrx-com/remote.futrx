@@ -6,8 +6,8 @@ import (
 	"os/exec"
 	"strings"
 
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/listeners"
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 )
 
 // portScanRange bounds how far past the preferred port the allocator probes

@@ -27,13 +27,6 @@ const (
 	MonthFileSuffix = ".jsonl"
 )
 
-// Records carry token counts, model ids and cost, so the files are
-// operator-only.
-const (
-	DirMode  = 0o700
-	FileMode = 0o600
-)
-
 // ScanBufferMax bounds one JSONL line; records are small, but a corrupt file
 // must not be able to exhaust memory.
 const ScanBufferMax = 1 << 20

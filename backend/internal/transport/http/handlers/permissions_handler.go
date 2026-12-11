@@ -11,7 +11,7 @@ import (
 	"net/url"
 	"strings"
 
-	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 

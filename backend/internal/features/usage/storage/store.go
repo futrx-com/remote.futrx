@@ -49,7 +49,7 @@ type Store struct {
 // folder if it is missing.
 func New(dataDir string) (*Store, error) {
 	dir := filepath.Join(dataDir, usage.StorageDir)
-	if err := os.MkdirAll(dir, usage.DirMode); err != nil {
+	if err := os.MkdirAll(dir, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create usage directory: %w", err)
 	}
 	return &Store{dir: dir, pricesPath: filepath.Join(dir, usage.PricesFile)}, nil
@@ -68,7 +68,7 @@ func (s *Store) Append(ctx context.Context, record service.Record) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	file, err := os.OpenFile(s.monthPath(service.MonthKey(record.At)), os.O_APPEND|os.O_CREATE|os.O_WRONLY, usage.FileMode)
+	file, err := os.OpenFile(s.monthPath(service.MonthKey(record.At)), os.O_APPEND|os.O_CREATE|os.O_WRONLY, corestorage.FileMode)
 	if err != nil {
 		return err
 	}
@@ -204,7 +204,7 @@ func (s *Store) ReplaceAll(
 
 // writeMonth replaces one month file with records, one JSON line each.
 func (s *Store) writeMonth(month string, records []service.Record) error {
-	return corestorage.ReplaceFileWith(s.monthPath(month), usage.FileMode, func(w io.Writer) error {
+	return corestorage.ReplaceFileWith(s.monthPath(month), corestorage.FileMode, func(w io.Writer) error {
 		encoder := json.NewEncoder(w)
 		for _, record := range records {
 			if err := encoder.Encode(record); err != nil {
@@ -297,7 +297,7 @@ func (s *Store) writePrices(table service.PriceTable) error {
 		return err
 	}
 	data = append(data, '\n')
-	return corestorage.ReplaceFile(s.pricesPath, data, usage.FileMode)
+	return corestorage.ReplaceFile(s.pricesPath, data, corestorage.FileMode)
 }
 
 // monthKeys lists the YYYY-MM keys present on disk, oldest first.

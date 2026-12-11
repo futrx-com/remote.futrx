@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strings"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
@@ -68,7 +69,7 @@ func run(ctx context.Context, dataDir, workspaceRoot string, dryRun bool) error 
 
 	// Whoever runs this command on the host, with the backend stopped, is an
 	// administrator of it.
-	result, err := service.Rebuild(ctx, usageservice.Caller{IsAdmin: true})
+	result, err := service.Rebuild(ctx, coreaccess.Caller{IsAdmin: true})
 	if err != nil {
 		return err
 	}

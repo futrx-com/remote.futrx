@@ -11,7 +11,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // fakeRunner records the lxc invocations an installer makes, so a test can
@@ -117,7 +118,7 @@ func TestInstallDeadlineReportsCancellation(t *testing.T) {
 	installer := NewInstaller(runner, testRegistry(t), t.TempDir())
 	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
 	defer cancel()
-	err := installer.runInstallScript(ctx, serviceSpec(svc.ScopeProject, "project"))
+	err := installer.runInstallScript(ctx, serviceSpec(apps.ScopeProject, "project"))
 	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "partial build output") {
 		t.Fatalf("cancellation lost its deadline or build output: %v", err)
 	}
@@ -145,13 +146,13 @@ func serviceSpec(scope svc.Scope, container string) svc.InstallSpec {
 			InternalPort:  3306,
 			ExternalPort:  3307,
 			BindAddress:   "127.0.0.1",
-			Protocol:      svc.ProtocolTCP,
+			Protocol:      apps.ProtocolTCP,
 		},
 	}
 }
 
 func TestManifestServiceRendersStandardUnitAndEncodedEnvironment(t *testing.T) {
-	spec := serviceSpec(svc.ScopeProject, "my-project")
+	spec := serviceSpec(apps.ScopeProject, "my-project")
 	spec.Application.Service = &svc.ApplicationService{
 		Name:        "fixture",
 		Description: "Fixture Service",
@@ -203,7 +204,7 @@ func TestInstallMaterializesAndStartsTheManifestService(t *testing.T) {
 	runner := newFakeRunner("my-project")
 	installer := testInstaller(t, runner)
 
-	if err := installer.Install(context.Background(), serviceSpec(svc.ScopeProject, "my-project")); err != nil {
+	if err := installer.Install(context.Background(), serviceSpec(apps.ScopeProject, "my-project")); err != nil {
 		t.Fatalf("install: %v", err)
 	}
 
@@ -224,7 +225,7 @@ func TestStartReinstallsStoppedServiceAfterProjectContainerReplacement(t *testin
 	runner := newFakeRunner("my-project")
 	runner.missingUnit = true
 	installer := testInstaller(t, runner)
-	spec := serviceSpec(svc.ScopeProject, "my-project")
+	spec := serviceSpec(apps.ScopeProject, "my-project")
 	if err := installer.Start(context.Background(), spec); err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +237,7 @@ func TestStartReinstallsStoppedServiceAfterProjectContainerReplacement(t *testin
 func TestInstallSupportsAServiceWithNoCustomInstaller(t *testing.T) {
 	runner := newFakeRunner("my-project")
 	installer := testInstaller(t, runner)
-	spec := serviceSpec(svc.ScopeProject, "my-project")
+	spec := serviceSpec(apps.ScopeProject, "my-project")
 	spec.Application.Install = ""
 	spec.Application.Container = nil
 
@@ -252,7 +253,7 @@ func TestInstallSupportsAServiceWithNoCustomInstaller(t *testing.T) {
 }
 
 func TestInstallScriptEnvironmentCarriesManifestMetadata(t *testing.T) {
-	spec := serviceSpec(svc.ScopeProject, "my-project")
+	spec := serviceSpec(apps.ScopeProject, "my-project")
 	spec.Application.Version = "4.5.6"
 	spec.Instance.Env = map[string]string{
 		"CUSTOM":             "value",
@@ -280,7 +281,7 @@ func TestInstallProjectScopeUsesTheProjectContainer(t *testing.T) {
 	runner := newFakeRunner("my-project")
 	installer := testInstaller(t, runner)
 
-	if err := installer.Install(context.Background(), serviceSpec(svc.ScopeProject, "my-project")); err != nil {
+	if err := installer.Install(context.Background(), serviceSpec(apps.ScopeProject, "my-project")); err != nil {
 		t.Fatalf("install: %v", err)
 	}
 
@@ -318,7 +319,7 @@ func portlessInfrastructureSpec(container string) svc.InstallSpec {
 		Instance: svc.Instance{
 			ID:            "abc123",
 			ApplicationID: fixturePortless,
-			Scope:         svc.ScopeProject,
+			Scope:         apps.ScopeProject,
 			ContainerName: container,
 		},
 	}
@@ -372,7 +373,7 @@ func TestStopPortlessInfrastructureStopsOnlyTheUnit(t *testing.T) {
 func TestInstallGlobalScopeLaunchesADedicatedContainer(t *testing.T) {
 	runner := newFakeRunner() // nothing running: the container does not exist yet
 	installer := testInstaller(t, runner)
-	spec := serviceSpec(svc.ScopeGlobal, "futrx-app-abc123")
+	spec := serviceSpec(apps.ScopeGlobal, "futrx-app-abc123")
 
 	if err := installer.Install(context.Background(), spec); err != nil {
 		t.Fatalf("install: %v", err)
@@ -393,7 +394,7 @@ func TestInstallGlobalScopeLaunchesADedicatedContainer(t *testing.T) {
 func TestInstallGlobalScopeHonoursTheApplicationBase(t *testing.T) {
 	runner := newFakeRunner()
 	installer := testInstaller(t, runner)
-	spec := serviceSpec(svc.ScopeGlobal, "futrx-app-abc123")
+	spec := serviceSpec(apps.ScopeGlobal, "futrx-app-abc123")
 	spec.Application.Base = "applications:debian/12"
 
 	if err := installer.Install(context.Background(), spec); err != nil {
@@ -410,7 +411,7 @@ func TestInstallGlobalScopeReusesARunningContainer(t *testing.T) {
 	runner := newFakeRunner("futrx-app-abc123")
 	installer := testInstaller(t, runner)
 
-	if err := installer.Install(context.Background(), serviceSpec(svc.ScopeGlobal, "futrx-app-abc123")); err != nil {
+	if err := installer.Install(context.Background(), serviceSpec(apps.ScopeGlobal, "futrx-app-abc123")); err != nil {
 		t.Fatalf("install: %v", err)
 	}
 	if runner.hasPrefix("launch ") {
@@ -424,7 +425,7 @@ func TestStopProjectScopeStopsOnlyTheService(t *testing.T) {
 	runner := newFakeRunner("my-project")
 	installer := testInstaller(t, runner)
 
-	if err := installer.Stop(context.Background(), serviceSpec(svc.ScopeProject, "my-project")); err != nil {
+	if err := installer.Stop(context.Background(), serviceSpec(apps.ScopeProject, "my-project")); err != nil {
 		t.Fatalf("stop: %v", err)
 	}
 	if runner.hasPrefix("stop ") {
@@ -440,7 +441,7 @@ func TestStopGlobalScopeStopsTheDedicatedContainer(t *testing.T) {
 	runner := newFakeRunner("futrx-app-abc123")
 	installer := testInstaller(t, runner)
 
-	if err := installer.Stop(context.Background(), serviceSpec(svc.ScopeGlobal, "futrx-app-abc123")); err != nil {
+	if err := installer.Stop(context.Background(), serviceSpec(apps.ScopeGlobal, "futrx-app-abc123")); err != nil {
 		t.Fatalf("stop: %v", err)
 	}
 	if !runner.hasPrefix("stop --force futrx-app-abc123") {
@@ -454,7 +455,7 @@ func TestUninstallProjectScopeKeepsTheProjectContainer(t *testing.T) {
 	runner := newFakeRunner("my-project")
 	installer := testInstaller(t, runner)
 
-	if err := installer.Uninstall(context.Background(), serviceSpec(svc.ScopeProject, "my-project")); err != nil {
+	if err := installer.Uninstall(context.Background(), serviceSpec(apps.ScopeProject, "my-project")); err != nil {
 		t.Fatalf("uninstall: %v", err)
 	}
 	if runner.hasPrefix("delete ") {
@@ -485,7 +486,7 @@ func TestUninstallProjectRunsDeclaredCleanupBeforeRemovingServiceFiles(t *testin
 	}
 	runner := newFakeRunner("my-project")
 	installer := NewInstaller(runner, registry, t.TempDir())
-	spec := serviceSpec(svc.ScopeProject, "my-project")
+	spec := serviceSpec(apps.ScopeProject, "my-project")
 	if err := installer.Uninstall(context.Background(), spec); err != nil {
 		t.Fatalf("uninstall: %v", err)
 	}
@@ -517,7 +518,7 @@ func TestUninstallGlobalScopeDeletesTheDedicatedContainer(t *testing.T) {
 	runner := newFakeRunner("futrx-app-abc123")
 	installer := testInstaller(t, runner)
 
-	if err := installer.Uninstall(context.Background(), serviceSpec(svc.ScopeGlobal, "futrx-app-abc123")); err != nil {
+	if err := installer.Uninstall(context.Background(), serviceSpec(apps.ScopeGlobal, "futrx-app-abc123")); err != nil {
 		t.Fatalf("uninstall: %v", err)
 	}
 	if !runner.hasPrefix("delete --force futrx-app-abc123") {
@@ -530,7 +531,7 @@ func TestUninstallFailedGlobalInstallWithoutContainerIsANoop(t *testing.T) {
 	runner := newFakeRunner()
 	installer := testInstaller(t, runner)
 
-	if err := installer.Uninstall(context.Background(), serviceSpec(svc.ScopeGlobal, "")); err != nil {
+	if err := installer.Uninstall(context.Background(), serviceSpec(apps.ScopeGlobal, "")); err != nil {
 		t.Fatalf("uninstall: %v", err)
 	}
 	if len(runner.calls) != 0 {
@@ -546,7 +547,7 @@ func TestStartStartsTheServiceWithoutReRunningTheInstallScript(t *testing.T) {
 	runner := newFakeRunner("my-project")
 	installer := testInstaller(t, runner)
 
-	if err := installer.Start(context.Background(), serviceSpec(svc.ScopeProject, "my-project")); err != nil {
+	if err := installer.Start(context.Background(), serviceSpec(apps.ScopeProject, "my-project")); err != nil {
 		t.Fatalf("start: %v", err)
 	}
 
@@ -570,7 +571,7 @@ func TestStartStartsTheServiceWithoutReRunningTheInstallScript(t *testing.T) {
 func TestInstallRunsTheDeclaredHealthcheck(t *testing.T) {
 	runner := newFakeRunner("my-project")
 	installer := testInstaller(t, runner)
-	spec := serviceSpec(svc.ScopeProject, "my-project")
+	spec := serviceSpec(apps.ScopeProject, "my-project")
 	spec.Application.Healthcheck.Command = "fixture-ping -P {{internalPort}}"
 
 	if err := installer.Install(context.Background(), spec); err != nil {
@@ -590,7 +591,7 @@ func TestInstallSkipsTheHealthcheckWhenNoneIsDeclared(t *testing.T) {
 	runner := newFakeRunner("my-project")
 	installer := testInstaller(t, runner)
 
-	if err := installer.Install(context.Background(), serviceSpec(svc.ScopeProject, "my-project")); err != nil {
+	if err := installer.Install(context.Background(), serviceSpec(apps.ScopeProject, "my-project")); err != nil {
 		t.Fatalf("install: %v", err)
 	}
 

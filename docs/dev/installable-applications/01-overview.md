@@ -157,13 +157,13 @@ flowchart TB
     end
 
     subgraph HTTP["transport/http/handlers — routes, authorization, JSON"]
-        H_Main["applications_handler.go"]
-        H_UI["applications_ui_handler.go"]
-        H_Backend["applications_backend_handler.go"]
-        H_Packages["applications_packages_handler.go"]
+        H_Main["transport/handler.go"]
+        H_UI["transport/ui.go"]
+        H_Backend["transport/backend.go"]
+        H_Packages["transport/handler.go (packages)"]
     end
 
-    subgraph Service["service/applications — policy"]
+    subgraph Service["features/applications/service — policy"]
         S_Service["service.go / install.go<br/>lifecycle.go / upgrade.go"]
         S_UIExt["ui_extensions.go"]
         S_Backend["backend.go"]
@@ -180,8 +180,8 @@ flowchart TB
     end
 
     subgraph Support["Supporting packages"]
-        P_ApplicationHost["integration/applications<br/>builds the backend root with child packages, runs it over go-plugin"]
-        P_FileApps["stores/fileapplications<br/>global.json, projects/{id}.json"]
+        P_ApplicationHost["integration/backendhost<br/>builds the backend root with child packages, runs it over go-plugin"]
+        P_FileApps["features/applications/storage<br/>global.json, projects/{id}.json"]
         P_HostTools["integration/containers/applications/hosttools<br/>checksum-pinned host binaries"]
     end
 
@@ -224,7 +224,7 @@ flowchart TB
 ```
 
 Every arrow out of the service layer crosses an interface it declares itself:
-`service/applications/ports.go` names `Registry`, `Installer`, `BackendHost`,
+`features/applications/service/service.go` names `Registry`, `Installer`, `BackendHost`,
 `Store` and `PortAllocator`, and the packages on the right implement them. That
 is what keeps the domain testable without LXD, a Go toolchain, or a disk.
 
@@ -236,10 +236,10 @@ is what keeps the domain testable without LXD, a Go toolchain, or a disk.
 | integration | `containers/applications/installer.go` | everything `lxc`-facing: containers, install scripts, proxy devices |
 | integration | `applications/` | everything toolchain- and process-facing: generating a module for the backend root and its child host packages, compiling `.`, running it, and forwarding calls |
 | contract | `pkg/applications` | the types and interface a backend is written against |
-| service | `service/applications/service.go` | policy: install, lifecycle, which extensions a caller may load |
-| service | `service/applications/backend.go` | policy: who may call a backend, and when |
-| transport | `transport/http/handlers/applications_handler.go` | routes, authorization, JSON |
-| transport | `transport/http/handlers/applications_backend_handler.go` | forwarding a request to a backend and its answer back |
+| service | `features/applications/service/service.go` | policy: install, lifecycle, which extensions a caller may load |
+| service | `features/applications/service/backend.go` | policy: who may call a backend, and when |
+| transport | `features/applications/transport/handler.go` | routes, authorization, JSON |
+| transport | `features/applications/transport/backend.go` | forwarding a request to a backend and its answer back |
 
 The layering is strict: transport → service → integration. A handler never
 runs `lxc` and never launches a process; the registry never decides who may see
@@ -272,10 +272,10 @@ with no container runtime at all.
 sequenceDiagram
     actor User
     participant UI as ApplicationCatalog.tsx
-    participant API as applications_handler.go
-    participant Svc as service/applications
+    participant API as transport/handler.go
+    participant Svc as features/applications/service
     participant Reg as applications.Registry
-    participant Store as stores/fileapplications
+    participant Store as features/applications/storage
     participant Host as applications
     participant Proj as project service
     participant Inst as applications.Installer

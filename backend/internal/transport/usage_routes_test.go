@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
@@ -46,7 +47,7 @@ func TestUsageRoutesRegisterAlongsideProjectRoutes(t *testing.T) {
 		{http.MethodPost, "/api/admin/usage/rebuild"},
 	} {
 		request := httptest.NewRequest(route.method, route.path, nil)
-		request = request.WithContext(coretransport.WithCaller(request.Context(), coretransport.Caller{
+		request = request.WithContext(coretransport.WithCaller(request.Context(), coreaccess.Caller{
 			Email: "admin@example.com", IsAdmin: true,
 		}))
 		handler, pattern := mux.Handler(request)

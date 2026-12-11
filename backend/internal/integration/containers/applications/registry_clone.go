@@ -1,7 +1,7 @@
 package applications
 
 import (
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationapi "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 

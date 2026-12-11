@@ -13,6 +13,12 @@ import (
 	"testing"
 	"time"
 
+	emailservice "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
+	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
+	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
+	pushservice "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
+	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
+	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
@@ -55,6 +61,22 @@ func (callerOAuth) AuthCodeURL(string) string { return "https://accounts.example
 func (callerOAuth) ExchangeUser(context.Context, string) (serviceauth.User, error) {
 	return serviceauth.User{}, nil
 }
+
+// noSMTP is an SMTP sender that never reaches a server.
+type noSMTP struct{}
+
+func (noSMTP) Verify(context.Context, emailservice.SMTPConfiguration) error { return nil }
+
+func (noSMTP) Send(context.Context, emailservice.SMTPConfiguration, emailservice.Message) error {
+	return nil
+}
+
+// noWebPush is a Web Push sender that never reaches a push service.
+type noWebPush struct{}
+
+func (noWebPush) PublicKey() string { return "test-public-key" }
+
+func (noWebPush) Send(context.Context, pushservice.Subscription, []byte, bool) error { return nil }
 
 // anyProvider is a provider catalog where every provider is installed.
 type anyProvider struct{}
@@ -103,6 +125,12 @@ func TestFeaturesReadTheCallerTheAuthMiddlewareRecords(t *testing.T) {
 	mux := http.NewServeMux()
 	usersettingstransport.New(usersettingsservice.New(settingsStore, anyProvider{})).RegisterRoutes(mux)
 	usagetransport.New(usageservice.New(ledger, nil, nil)).RegisterRoutes(mux)
+	emailtransport.New(emailservice.New(emailstorage.New(dataDir), noSMTP{})).RegisterRoutes(mux)
+	pushStore, err := pushstorage.New(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pushtransport.New(pushservice.New(pushStore, noWebPush{}), pushservice.NewPresence(time.Now)).RegisterRoutes(mux)
 	server := httpmiddleware.NewAuth(auth).Wrap(mux)
 
 	signIn := func(email, sub string) string {
@@ -170,15 +198,50 @@ func TestFeaturesReadTheCallerTheAuthMiddlewareRecords(t *testing.T) {
 		t.Fatalf("member summary = %d %s", got.Code, got.Body)
 	}
 
+	// The email service sees the administrator flag too.
+	if got := send(member, http.MethodGet, "/api/admin/email", ""); got.Code != http.StatusForbidden ||
+		!strings.Contains(got.Body.String(), "admin only") {
+		t.Fatalf("member email settings = %d %s, want 403 admin only", got.Code, got.Body)
+	}
+	if got := send(admin, http.MethodGet, "/api/admin/email", ""); got.Code != http.StatusOK ||
+		!strings.Contains(got.Body.String(), `"configured":false`) {
+		t.Fatalf("admin email settings = %d %s, want 200 unconfigured", got.Code, got.Body)
+	}
+	if got := send(admin, http.MethodPut, "/api/admin/email",
+		`{"host":"smtp.example.com","port":587,"tlsMode":"starttls","authentication":"plain","username":"u@example.com","password":"secret-value","fromAddress":"u@example.com"}`); got.Code != http.StatusOK ||
+		strings.Contains(got.Body.String(), "secret-value") {
+		t.Fatalf("admin PUT email settings = %d %s", got.Code, got.Body)
+	}
+	if info, err := os.Stat(filepath.Join(dataDir, "smtp.json")); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("smtp.json = %v, %v; want it saved with mode 0600", info, err)
+	}
+
+	// Push devices are registered to the account the middleware recorded.
+	subscription := `{"endpoint":"https://push.example.com/member-device","keys":{"p256dh":"BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU","auth":"AAAAAAAAAAAAAAAAAAAAAA"}}`
+	if got := send(member, http.MethodPost, "/api/push/subscriptions", subscription); got.Code != http.StatusNoContent {
+		t.Fatalf("member subscribe = %d %s", got.Code, got.Body)
+	}
+	if got := send(member, http.MethodGet, "/api/push/config", ""); got.Code != http.StatusOK ||
+		!strings.Contains(got.Body.String(), `"subscribed":true`) {
+		t.Fatalf("member push config = %d %s, want subscribed", got.Code, got.Body)
+	}
+	if got := send(admin, http.MethodGet, "/api/push/config", ""); got.Code != http.StatusOK ||
+		!strings.Contains(got.Body.String(), `"subscribed":false`) {
+		t.Fatalf("admin push config = %d %s, want not subscribed", got.Code, got.Body)
+	}
+	if stored, err := pushStore.List(ctx, "member@example.com"); err != nil || len(stored) != 1 {
+		t.Fatalf("member devices = %+v, %v; want the one registered", stored, err)
+	}
+
 	// Without a session the middleware refuses before any feature runs.
-	for _, path := range []string{"/api/me/settings", "/api/usage/summary", "/api/admin/usage/prices"} {
+	for _, path := range []string{"/api/me/settings", "/api/usage/summary", "/api/admin/usage/prices", "/api/admin/email", "/api/push/config"} {
 		if got := send("", http.MethodGet, path, ""); got.Code != http.StatusUnauthorized {
 			t.Fatalf("%s without a session = %d, want 401", path, got.Code)
 		}
 	}
 
 	// Files were replaced through core/storage without leaving temporaries.
-	for _, dir := range []string{"user-settings", "usage"} {
+	for _, dir := range []string{"", "user-settings", "usage", "push-subscriptions"} {
 		entries, err := os.ReadDir(filepath.Join(dataDir, dir))
 		if err != nil {
 			t.Fatal(err)

@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
@@ -361,7 +363,7 @@ func (s *Store) SessionKey(ctx context.Context) ([]byte, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := os.MkdirAll(s.dataDir, 0o700); err != nil {
+	if err := os.MkdirAll(s.dataDir, corestorage.DirMode); err != nil {
 		return nil, err
 	}
 	keyPath := filepath.Join(s.dataDir, "session.key")
@@ -377,34 +379,19 @@ func (s *Store) SessionKey(ctx context.Context) ([]byte, error) {
 	if _, err := crand.Read(sessionKey); err != nil {
 		return nil, fmt.Errorf("gen session key: %w", err)
 	}
-	if err := os.WriteFile(keyPath, sessionKey, 0o600); err != nil {
+	if err := os.WriteFile(keyPath, sessionKey, corestorage.FileMode); err != nil {
 		return nil, fmt.Errorf("write session.key: %w", err)
 	}
 	return sessionKey, nil
 }
 
 func (s *Store) writeJSONLocked(name string, value any) error {
-	if err := os.MkdirAll(s.dataDir, 0o700); err != nil {
+	if err := os.MkdirAll(s.dataDir, corestorage.DirMode); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(s.dataDir, ".auth-*.json.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return err
-	}
-	encoder := json.NewEncoder(tmp)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(value); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, filepath.Join(s.dataDir, name))
+	return corestorage.ReplaceFileWith(filepath.Join(s.dataDir, name), corestorage.FileMode, func(w io.Writer) error {
+		encoder := json.NewEncoder(w)
+		encoder.SetIndent("", "  ")
+		return encoder.Encode(value)
+	})
 }

@@ -5,8 +5,9 @@ import (
 	"regexp"
 	"strings"
 
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications/hosttools"
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	applicationapi "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -118,9 +119,9 @@ func webScopesReachProjects(application svc.Application) bool {
 	project := false
 	for _, scope := range application.Scopes {
 		switch scope {
-		case svc.ScopeProject:
+		case apps.ScopeProject:
 			project = true
-		case svc.ScopeGlobal:
+		case apps.ScopeGlobal:
 			if !application.GloballyInstalledInsideContainers {
 				return false
 			}
