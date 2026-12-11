@@ -87,7 +87,7 @@ func (d *notificationDispatcher) wait() {
 func (d *notificationDispatcher) deliver(
 	ctx context.Context,
 	email string,
-	subscription Subscription,
+	subscription push.Subscription,
 	payload []byte,
 	urgent bool,
 ) bool {
@@ -117,7 +117,7 @@ func dedupeEmails(emails []string) []string {
 	seen := make(map[string]struct{}, len(emails))
 	out := make([]string, 0, len(emails))
 	for _, email := range emails {
-		email = NormalizeEmail(email)
+		email = push.NormalizeEmail(email)
 		if email == "" {
 			continue
 		}

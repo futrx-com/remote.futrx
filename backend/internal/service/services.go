@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -33,7 +32,6 @@ import (
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
-	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/hostinfo"
@@ -79,14 +77,11 @@ type Dependencies struct {
 	Permissions       *servicepermission.Service
 	Auth              *authservice.Service
 	Users             *userservice.Service
-	UserSettings      serviceusersettings.Repository
 	Audit             serviceaudit.Store
 	AuditRetention    int
 	TwoFactor         authservice.TwoFactorStore
 	SessionRegistry   authservice.SessionRegistryStore
-	Push              *pushstorage.Store
 	Usage             serviceusage.Repository
-	Email             serviceemail.ConfigurationStore
 	HarnessQuota      harnessquota.Repository
 	AuthBaseURL       string
 	ProjectContainers projectservice.ContainerDependencies
@@ -215,7 +210,10 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// repository that hands it every stored event. Its chat alerts are
 	// switched on below, once the project and user services exist.
 	presenceService := servicepush.NewPresence(time.Now)
-	pushService := newPush(deps.Push, deps.AuthBaseURL)
+	pushService, err := newPush(deps.DataDir, deps.AuthBaseURL)
+	if err != nil {
+		return Services{}, fmt.Errorf("init push: %w", err)
+	}
 	chats := notifyingChatRepository{
 		Repository: deps.Chats,
 		workspace:  workspace,
@@ -365,7 +363,10 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		harnessRuntime,
 		promptOptions...,
 	)
-	userSettingsService := serviceusersettings.New(deps.UserSettings, harnessRuntime)
+	userSettingsService, err := serviceusersettings.Open(deps.DataDir, harnessRuntime)
+	if err != nil {
+		return Services{}, fmt.Errorf("init user settings: %w", err)
+	}
 	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
 	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
 
@@ -442,7 +443,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// configuration); every feature that merely wants to send mail takes the
 	// Mailer facade. smtp.Client satisfies emailoutbound.Sender directly, so
 	// composition needs no adapter between the two.
-	emailService := serviceemail.New(deps.Email, emailsmtp.New(constants.SMTPDialTimeout))
+	emailService := serviceemail.Open(deps.DataDir, emailsmtp.New(constants.SMTPDialTimeout))
 	mailer := serviceemail.NewMailer(emailService, serviceemail.NewUserDirectory(userService))
 
 	return Services{
@@ -598,34 +599,27 @@ func newUsers(
 	return users.With(options...)
 }
 
-// newPush builds the Web Push service. A deployment without a usable VAPID key
-// simply has notifications switched off; it is not a reason to refuse to boot.
-func newPush(store *pushstorage.Store, baseURL string) *servicepush.Service {
-	if store == nil {
-		return servicepush.New(nil, nil)
-	}
-	private, public, err := store.VAPIDKeys(func() (string, string, error) {
-		key, err := pushwebpush.GenerateVAPIDKey()
-		if err != nil {
-			return "", "", err
-		}
-		return key.PrivateKeyBase64(), key.PublicKeyBase64(), nil
-	})
-	if err != nil {
-		log.Printf("push: notifications disabled: %v", err)
-		return servicepush.New(store, nil)
-	}
-	key, err := pushwebpush.ParseVAPIDKey(private, public)
-	if err != nil {
-		log.Printf("push: notifications disabled: %v", err)
-		return servicepush.New(store, nil)
-	}
-	client, err := pushwebpush.NewClient(key, baseURL, pushwebpush.NewSafeHTTPClient())
-	if err != nil {
-		log.Printf("push: notifications disabled: %v", err)
-		return servicepush.New(store, nil)
-	}
-	return servicepush.New(store, client)
+// newPush builds the Web Push service over its store in dataDir. A deployment
+// without a usable VAPID key simply has notifications switched off; it is not
+// a reason to refuse to boot.
+func newPush(dataDir, baseURL string) (*servicepush.Service, error) {
+	return servicepush.Open(
+		dataDir,
+		func() (string, string, error) {
+			key, err := pushwebpush.GenerateVAPIDKey()
+			if err != nil {
+				return "", "", err
+			}
+			return key.PrivateKeyBase64(), key.PublicKeyBase64(), nil
+		},
+		func(private, public string) (servicepush.Sender, error) {
+			key, err := pushwebpush.ParseVAPIDKey(private, public)
+			if err != nil {
+				return nil, err
+			}
+			return pushwebpush.NewClient(key, baseURL, pushwebpush.NewSafeHTTPClient())
+		},
+	)
 }
 
 func (s Services) AuthEnabled() bool {

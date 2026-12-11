@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
@@ -27,8 +28,8 @@ type Service struct {
 
 // Repository stores each user's settings. storage.Store implements it.
 type Repository interface {
-	Get(ctx context.Context, key Key) (Settings, error)
-	Save(ctx context.Context, key Key, settings Settings) (Settings, error)
+	Get(ctx context.Context, key usersettings.Key) (usersettings.Settings, error)
+	Save(ctx context.Context, key usersettings.Key, settings usersettings.Settings) (usersettings.Settings, error)
 }
 
 // ProviderCatalog reports which chat providers are installed, where they run,
@@ -39,6 +40,18 @@ type ProviderCatalog interface {
 	DefaultProvider(scope harnessmodule.ExecutionScope) harness.ProviderID
 }
 
+var _ Repository = (*storage.Store)(nil)
+
+// Open returns a Service over the settings files in dataDir that checks chat
+// providers against providers. The wiring calls it; tests use New.
+func Open(dataDir string, providers ProviderCatalog) (*Service, error) {
+	store, err := storage.New(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	return New(store, providers), nil
+}
+
 // New returns a Service that keeps settings in repo and checks chat providers
 // against providers.
 func New(repo Repository, providers ProviderCatalog) *Service {
@@ -47,9 +60,9 @@ func New(repo Repository, providers ProviderCatalog) *Service {
 
 // Get returns the user's settings. Settings never saved come back as the
 // defaults, and stored values that are no longer allowed fall back to theirs.
-func (s *Service) Get(ctx context.Context, key Key) (Settings, error) {
+func (s *Service) Get(ctx context.Context, key usersettings.Key) (usersettings.Settings, error) {
 	if strings.TrimSpace(string(key)) == "" {
-		return Settings{}, usersettings.ErrInvalidIdentity
+		return usersettings.Settings{}, usersettings.ErrInvalidIdentity
 	}
 
 	stored, err := s.repo.Get(ctx, key)
@@ -57,21 +70,21 @@ func (s *Service) Get(ctx context.Context, key Key) (Settings, error) {
 		return s.defaults(), nil
 	}
 	if err != nil {
-		return Settings{}, err
+		return usersettings.Settings{}, err
 	}
 	return s.repair(stored), nil
 }
 
 // Update changes only the fields present in input and saves the result. A
 // value that is not allowed is rejected with its field's error.
-func (s *Service) Update(ctx context.Context, key Key, input UpdateInput) (Settings, error) {
+func (s *Service) Update(ctx context.Context, key usersettings.Key, input UpdateInput) (usersettings.Settings, error) {
 	settings, err := s.Get(ctx, key)
 	if err != nil {
-		return Settings{}, err
+		return usersettings.Settings{}, err
 	}
 	settings, err = s.apply(settings, input)
 	if err != nil {
-		return Settings{}, err
+		return usersettings.Settings{}, err
 	}
 
 	settings.UpdatedAt = time.Now().UnixMilli()
@@ -81,7 +94,7 @@ func (s *Service) Update(ctx context.Context, key Key, input UpdateInput) (Setti
 // repair returns stored settings with every value that is no longer allowed,
 // such as a provider that has since been uninstalled, replaced by its
 // default, so old settings never fail a request.
-func (s *Service) repair(settings Settings) Settings {
+func (s *Service) repair(settings usersettings.Settings) usersettings.Settings {
 	defaults := s.defaults()
 
 	// Settings written before projectChat existed used chat for both scopes.
@@ -91,7 +104,7 @@ func (s *Service) repair(settings Settings) Settings {
 		settings.ProjectChat = settings.Chat
 	}
 
-	settings.Appearance = settings.Appearance.repaired(defaults.Appearance)
+	settings.Appearance = settings.Appearance.Repaired(defaults.Appearance)
 	settings.Chat = s.repairChat(settings.Chat, defaults.Chat, harnessmodule.ScopeHost)
 	settings.ProjectChat = s.repairChat(settings.ProjectChat, defaults.ProjectChat, harnessmodule.ScopeProject)
 	return settings
@@ -99,32 +112,32 @@ func (s *Service) repair(settings Settings) Settings {
 
 // repairChat is Chat.repaired plus the provider: one that is no longer
 // installed or cannot run in scope falls back to the default, with no account.
-func (s *Service) repairChat(chat, defaults Chat, scope harnessmodule.ExecutionScope) Chat {
+func (s *Service) repairChat(chat, defaults usersettings.Chat, scope harnessmodule.ExecutionScope) usersettings.Chat {
 	chat.Provider = harness.NormalizeProviderID(string(chat.Provider))
 	if !s.providerAllowed(chat.Provider, scope) {
 		chat.Provider = defaults.Provider
 		chat.AccountID = defaults.AccountID
 	}
-	return chat.repaired(defaults)
+	return chat.Repaired(defaults)
 }
 
 // apply returns settings with the fields present in input changed, or the
 // error of the first value that is not allowed.
-func (s *Service) apply(settings Settings, input UpdateInput) (Settings, error) {
+func (s *Service) apply(settings usersettings.Settings, input UpdateInput) (usersettings.Settings, error) {
 	var err error
 	if input.Appearance != nil {
-		if settings.Appearance, err = settings.Appearance.applied(*input.Appearance); err != nil {
-			return Settings{}, err
+		if settings.Appearance, err = settings.Appearance.Applied(*input.Appearance); err != nil {
+			return usersettings.Settings{}, err
 		}
 	}
 	if input.Chat != nil {
 		if settings.Chat, err = s.applyChat(settings.Chat, *input.Chat, harnessmodule.ScopeHost); err != nil {
-			return Settings{}, err
+			return usersettings.Settings{}, err
 		}
 	}
 	if input.ProjectChat != nil {
 		if settings.ProjectChat, err = s.applyChat(settings.ProjectChat, *input.ProjectChat, harnessmodule.ScopeProject); err != nil {
-			return Settings{}, err
+			return usersettings.Settings{}, err
 		}
 	}
 	return settings, nil
@@ -132,7 +145,7 @@ func (s *Service) apply(settings Settings, input UpdateInput) (Settings, error) 
 
 // applyChat is Chat.applied plus the provider, which must be installed and
 // able to run in scope.
-func (s *Service) applyChat(chat Chat, update ChatUpdate, scope harnessmodule.ExecutionScope) (Chat, error) {
+func (s *Service) applyChat(chat usersettings.Chat, update usersettings.ChatUpdate, scope harnessmodule.ExecutionScope) (usersettings.Chat, error) {
 	if update.Provider != nil {
 		provider := harness.NormalizeProviderID(string(*update.Provider))
 		if !s.providerAllowed(provider, scope) {
@@ -145,12 +158,12 @@ func (s *Service) applyChat(chat Chat, update ChatUpdate, scope harnessmodule.Ex
 		}
 		chat.Provider = provider
 	}
-	return chat.applied(update)
+	return chat.Applied(update)
 }
 
 // defaults are DefaultSettings with each scope's default provider from the
 // catalog.
-func (s *Service) defaults() Settings {
+func (s *Service) defaults() usersettings.Settings {
 	settings := DefaultSettings()
 	if provider := s.providers.DefaultProvider(harnessmodule.ScopeHost); provider != "" {
 		settings.Chat.Provider = provider
@@ -163,7 +176,7 @@ func (s *Service) defaults() Settings {
 
 // providerAllowed reports whether a provider is installed and can run chats
 // in scope.
-func (s *Service) providerAllowed(provider ChatProvider, scope harnessmodule.ExecutionScope) bool {
+func (s *Service) providerAllowed(provider usersettings.ChatProvider, scope harnessmodule.ExecutionScope) bool {
 	return harness.ValidProviderID(provider) &&
 		s.providers.HasProvider(string(provider)) &&
 		s.providers.SupportsScope(string(provider), scope)

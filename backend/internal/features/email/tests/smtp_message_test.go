@@ -190,7 +190,7 @@ func TestBuildEmbedsLogoInline(t *testing.T) {
 func sendThroughFakeServer(t *testing.T, msg smtp.Message) (string, error) {
 	t.Helper()
 	addr, results := startFakeServer(t, behaviorNoSTARTTLS)
-	cfg := service.SMTPConfiguration{
+	cfg := email.SMTPConfiguration{
 		Host: "127.0.0.1", Port: fakeServerPort(addr), TLSMode: email.TLSModeNone,
 		Authentication: email.AuthenticationNone, FromAddress: msg.From,
 	}

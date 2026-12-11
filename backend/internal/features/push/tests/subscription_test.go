@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 )
 
 func TestSubscriptionValidateAcceptsBrowserSubscription(t *testing.T) {
@@ -51,15 +50,15 @@ func TestSubscriptionValidateRejectsUnsafeEndpoints(t *testing.T) {
 }
 
 func TestSubscriptionValidateRejectsMalformedKeys(t *testing.T) {
-	tests := []func(*service.Subscription){
-		func(subscription *service.Subscription) { subscription.P256dh = "not-base64" },
-		func(subscription *service.Subscription) {
+	tests := []func(*push.Subscription){
+		func(subscription *push.Subscription) { subscription.P256dh = "not-base64" },
+		func(subscription *push.Subscription) {
 			subscription.P256dh = base64.RawURLEncoding.EncodeToString(make([]byte, 65))
 		},
-		func(subscription *service.Subscription) {
+		func(subscription *push.Subscription) {
 			subscription.Auth = base64.RawURLEncoding.EncodeToString(make([]byte, 15))
 		},
-		func(subscription *service.Subscription) { subscription.Auth = "not-base64" },
+		func(subscription *push.Subscription) { subscription.Auth = "not-base64" },
 	}
 	for index, mutate := range tests {
 		t.Run(string(rune('a'+index)), func(t *testing.T) {
@@ -72,13 +71,13 @@ func TestSubscriptionValidateRejectsMalformedKeys(t *testing.T) {
 	}
 }
 
-func validBrowserSubscription(t *testing.T) service.Subscription {
+func validBrowserSubscription(t *testing.T) push.Subscription {
 	t.Helper()
 	privateKey, err := ecdh.P256().GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatalf("generate subscription key: %v", err)
 	}
-	return service.Subscription{
+	return push.Subscription{
 		Endpoint: "https://push.example.com/device",
 		P256dh:   base64.RawURLEncoding.EncodeToString(privateKey.PublicKey().Bytes()),
 		Auth:     base64.RawURLEncoding.EncodeToString(make([]byte, 16)),

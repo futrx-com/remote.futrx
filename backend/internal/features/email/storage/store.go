@@ -15,10 +15,7 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/email"
-	"github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 )
-
-var _ service.ConfigurationStore = (*Store)(nil)
 
 // Store keeps the SMTP configuration in one JSON file and serializes every
 // read and write of it.
@@ -49,7 +46,7 @@ func New(dataDir string) *Store {
 
 // Configuration reads the stored configuration, or returns (nil, nil) when
 // none has been saved.
-func (s *Store) Configuration(ctx context.Context) (*service.SMTPConfiguration, error) {
+func (s *Store) Configuration(ctx context.Context) (*email.SMTPConfiguration, error) {
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -73,11 +70,11 @@ func (s *Store) Configuration(ctx context.Context) (*service.SMTPConfiguration, 
 	if record.Version != email.ConfigurationRecordVersion {
 		return nil, fmt.Errorf("fileemail: unsupported configuration record version %d", record.Version)
 	}
-	return &service.SMTPConfiguration{
+	return &email.SMTPConfiguration{
 		Host:           record.Host,
 		Port:           record.Port,
-		TLSMode:        service.TLSMode(record.TLSMode),
-		Authentication: service.AuthenticationMode(record.Authentication),
+		TLSMode:        email.TLSMode(record.TLSMode),
+		Authentication: email.AuthenticationMode(record.Authentication),
 		Username:       record.Username,
 		Password:       record.Password,
 		FromAddress:    record.FromAddress,
@@ -85,7 +82,7 @@ func (s *Store) Configuration(ctx context.Context) (*service.SMTPConfiguration, 
 }
 
 // Save replaces the stored configuration with cfg.
-func (s *Store) Save(ctx context.Context, cfg service.SMTPConfiguration) error {
+func (s *Store) Save(ctx context.Context, cfg email.SMTPConfiguration) error {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()

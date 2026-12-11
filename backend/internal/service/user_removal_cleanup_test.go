@@ -8,6 +8,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 )
 
@@ -61,7 +62,7 @@ func TestUserRemovalCleanupRevokesProjectAccessAndPushDevices(t *testing.T) {
 		nil,
 		access,
 	)
-	pushRepo := &pushRepoStub{rows: map[string][]servicepush.Subscription{
+	pushRepo := &pushRepoStub{rows: map[string][]push.Subscription{
 		"member@example.com": {{Endpoint: "https://push.example.com/device"}},
 	}}
 	cleanup := userRemovalCleanup{

@@ -9,6 +9,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 )
@@ -18,7 +19,7 @@ import (
 // those operations alone.
 type memoryRepo struct {
 	mu        sync.Mutex
-	rows      map[string][]service.Subscription
+	rows      map[string][]push.Subscription
 	err       error
 	listErr   map[string]error
 	saveErr   error
@@ -26,10 +27,10 @@ type memoryRepo struct {
 }
 
 func newMemoryRepo() *memoryRepo {
-	return &memoryRepo{rows: map[string][]service.Subscription{}}
+	return &memoryRepo{rows: map[string][]push.Subscription{}}
 }
 
-func (r *memoryRepo) List(_ context.Context, email string) ([]service.Subscription, error) {
+func (r *memoryRepo) List(_ context.Context, email string) ([]push.Subscription, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.err != nil {
@@ -38,10 +39,10 @@ func (r *memoryRepo) List(_ context.Context, email string) ([]service.Subscripti
 	if err := r.listErr[email]; err != nil {
 		return nil, err
 	}
-	return append([]service.Subscription(nil), r.rows[email]...), nil
+	return append([]push.Subscription(nil), r.rows[email]...), nil
 }
 
-func (r *memoryRepo) Save(_ context.Context, email string, subscription service.Subscription) error {
+func (r *memoryRepo) Save(_ context.Context, email string, subscription push.Subscription) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.err != nil {
@@ -90,7 +91,7 @@ func (r *memoryRepo) DeleteAll(_ context.Context, email string) error {
 // the endpoints listed in fail.
 type recordingSender struct {
 	mu       sync.Mutex
-	sent     []service.Subscription
+	sent     []push.Subscription
 	payloads [][]byte
 	urgent   []bool
 	fail     map[string]error
@@ -102,7 +103,7 @@ func newRecordingSender() *recordingSender {
 
 func (s *recordingSender) PublicKey() string { return "test-public-key" }
 
-func (s *recordingSender) Send(_ context.Context, sub service.Subscription, payload []byte, urgent bool) error {
+func (s *recordingSender) Send(_ context.Context, sub push.Subscription, payload []byte, urgent bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err, ok := s.fail[sub.Endpoint]; ok {
@@ -149,8 +150,8 @@ func (s *recordingSender) failEndpoint(endpoint string, err error) {
 }
 
 // validSubscription is a registration that passes Validate.
-func validSubscription(endpoint string) service.Subscription {
-	return service.Subscription{
+func validSubscription(endpoint string) push.Subscription {
+	return push.Subscription{
 		Endpoint: endpoint,
 		// The encoded P-256 generator is a valid browser public key. The auth
 		// value is a 16-byte test secret.

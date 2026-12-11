@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/email"
-	"github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
 )
 
@@ -25,7 +24,7 @@ func TestStoreRoundTrip(t *testing.T) {
 		t.Fatalf("Configuration before any write = %+v, want nil", cfg)
 	}
 
-	want := service.SMTPConfiguration{
+	want := email.SMTPConfiguration{
 		Host:           "smtp.example.com",
 		Port:           587,
 		TLSMode:        email.TLSModeSTARTTLS,
@@ -82,7 +81,7 @@ func TestStoreUnauthenticatedRoundTrip(t *testing.T) {
 	store := storage.New(dir)
 	ctx := context.Background()
 
-	want := service.SMTPConfiguration{
+	want := email.SMTPConfiguration{
 		Host:           "relay.internal",
 		Port:           25,
 		TLSMode:        email.TLSModeNone,
@@ -123,7 +122,7 @@ func TestStoreCancelledContextPerformsNoWrite(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if err := store.Save(ctx, service.SMTPConfiguration{Host: "smtp.example.com", Port: 587}); err == nil {
+	if err := store.Save(ctx, email.SMTPConfiguration{Host: "smtp.example.com", Port: 587}); err == nil {
 		t.Fatal("expected an error from a cancelled context")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "smtp.json")); !os.IsNotExist(err) {

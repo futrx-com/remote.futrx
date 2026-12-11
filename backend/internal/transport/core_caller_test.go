@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +12,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/email"
+	"github.com/futrx-com/remote.futrx.com/internal/features/push"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
 
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
@@ -64,9 +68,9 @@ func (callerOAuth) ExchangeUser(context.Context, string) (authservice.User, erro
 // noSMTP is an SMTP sender that never reaches a server.
 type noSMTP struct{}
 
-func (noSMTP) Verify(context.Context, emailservice.SMTPConfiguration) error { return nil }
+func (noSMTP) Verify(context.Context, email.SMTPConfiguration) error { return nil }
 
-func (noSMTP) Send(context.Context, emailservice.SMTPConfiguration, emailservice.Message) error {
+func (noSMTP) Send(context.Context, email.SMTPConfiguration, emailservice.Message) error {
 	return nil
 }
 
@@ -75,7 +79,7 @@ type noWebPush struct{}
 
 func (noWebPush) PublicKey() string { return "test-public-key" }
 
-func (noWebPush) Send(context.Context, pushservice.Subscription, []byte, bool) error { return nil }
+func (noWebPush) Send(context.Context, push.Subscription, []byte, bool) error { return nil }
 
 // anyProvider is a provider catalog where every provider is installed.
 type anyProvider struct{}
@@ -155,7 +159,7 @@ func TestFeaturesReadTheCallerTheAuthMiddlewareRecords(t *testing.T) {
 	}
 	theme := func(recorder *httptest.ResponseRecorder) string {
 		t.Helper()
-		var settings usersettingsservice.Settings
+		var settings usersettings.Settings
 		if err := json.Unmarshal(recorder.Body.Bytes(), &settings); err != nil {
 			t.Fatalf("decode %s: %v", recorder.Body, err)
 		}

@@ -12,12 +12,11 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
 )
 
-func storedSubscription(endpoint string, createdAt int64) service.Subscription {
-	return service.Subscription{
+func storedSubscription(endpoint string, createdAt int64) push.Subscription {
+	return push.Subscription{
 		Endpoint:  endpoint,
 		P256dh:    "p256dh-" + endpoint,
 		Auth:      "auth-" + endpoint,
@@ -257,8 +256,8 @@ func TestStoreKeepsEachUserAtTheDocumentedPath(t *testing.T) {
 		t.Fatalf("subscriptions file is not at the hashed, normalized path: %v", err)
 	}
 	var record struct {
-		Email         string                 `json:"email"`
-		Subscriptions []service.Subscription `json:"subscriptions"`
+		Email         string              `json:"email"`
+		Subscriptions []push.Subscription `json:"subscriptions"`
 	}
 	if err := json.Unmarshal(data, &record); err != nil {
 		t.Fatal(err)

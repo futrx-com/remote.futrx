@@ -109,7 +109,7 @@ func (s *capturingSender) PublicKey() string { return "BTestKey" }
 
 func (s *capturingSender) Send(
 	_ context.Context,
-	_ servicepush.Subscription,
+	_ push.Subscription,
 	payload []byte,
 	_ bool,
 ) error {
@@ -131,16 +131,16 @@ func (s *capturingSender) captured() []servicepush.Notification {
 
 type pushRepoStub struct {
 	mu   sync.Mutex
-	rows map[string][]servicepush.Subscription
+	rows map[string][]push.Subscription
 }
 
-func (r *pushRepoStub) List(_ context.Context, email string) ([]servicepush.Subscription, error) {
+func (r *pushRepoStub) List(_ context.Context, email string) ([]push.Subscription, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]servicepush.Subscription(nil), r.rows[email]...), nil
+	return append([]push.Subscription(nil), r.rows[email]...), nil
 }
 
-func (r *pushRepoStub) Save(_ context.Context, email string, sub servicepush.Subscription) error {
+func (r *pushRepoStub) Save(_ context.Context, email string, sub push.Subscription) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for index, existing := range r.rows[email] {
@@ -179,8 +179,8 @@ func newPushWithDevice(t *testing.T, email string) (*servicepush.Service, *captu
 	t.Helper()
 
 	sender := &capturingSender{}
-	pushService := servicepush.New(&pushRepoStub{rows: map[string][]servicepush.Subscription{}}, sender)
-	subscription := servicepush.Subscription{
+	pushService := servicepush.New(&pushRepoStub{rows: map[string][]push.Subscription{}}, sender)
+	subscription := push.Subscription{
 		Endpoint:  "https://push.example.com/device-1",
 		P256dh:    "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU",
 		Auth:      "AAAAAAAAAAAAAAAAAAAAAA",

@@ -12,20 +12,15 @@ import (
 	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
-	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
-	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	projectsharestorage "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
-	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
 	serverservice "github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	serverstorage "github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
-	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
-	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 
@@ -53,17 +48,14 @@ type Stores struct {
 	ProjectSecrets   projectservice.SecretsRepository
 	ProjectAccess    projectservice.AccessRepository
 	Auth             AuthStore
-	UserSettings     serviceusersettings.Repository
 	TwoFactor        authservice.TwoFactorStore
 	SessionRegistry  authservice.SessionRegistryStore
 	Applications     applicationsservice.Store
 	ApplicationTurns applicationsservice.AgentTurnRepository
-	Push             *pushstorage.Store
 	Usage            serviceusage.Repository
 	SelfUpdate       serverservice.RunStore
 	VersionTelemetry serverservice.TelemetryStore
 	HarnessAPIKeys   harnessauth.APIKeyStore
-	Email            serviceemail.ConfigurationStore
 	HarnessQuota     harnessquota.Repository
 	HarnessAccounts  harnessauth.AccountStore
 	ProjectShares    projectshareservice.Repository
@@ -103,11 +95,6 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init project shares store: %w", err)
 	}
 
-	userSettings, err := usersettingsstorage.New(dataDir)
-	if err != nil {
-		return Stores{}, fmt.Errorf("init user settings store: %w", err)
-	}
-
 	auditLog, err := serviceaudit.NewFileStore(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init audit store: %w", err)
@@ -137,13 +124,7 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init agent quota store: %w", err)
 	}
 
-	push, err := pushstorage.New(dataDir)
-	if err != nil {
-		return Stores{}, fmt.Errorf("init push subscriptions store: %w", err)
-	}
-
 	harnessCredentials := fileauth.New(dataDir)
-	email := emailstorage.New(dataDir)
 	ready = true
 	return Stores{
 		Audit:            auditLog,
@@ -153,17 +134,14 @@ func New(dataDir string) (Stores, error) {
 		ProjectSecrets:   projectStores.Secrets,
 		ProjectAccess:    projectStores.Access,
 		Auth:             authStore,
-		UserSettings:     userSettings,
 		TwoFactor:        twoFactor,
 		SessionRegistry:  sessionRegistry,
 		Applications:     applications,
 		ApplicationTurns: applicationsstorage.NewTurnStore(dataDir),
-		Push:             push,
 		Usage:            usage,
 		SelfUpdate:       serverstorage.New(dataDir),
 		VersionTelemetry: serverstorage.NewTelemetryStore(dataDir),
 		HarnessAPIKeys:   harnessCredentials,
-		Email:            email,
 		HarnessQuota:     harnessQuota,
 		HarnessAccounts:  harnessCredentials,
 		ProjectShares:    projectShares,

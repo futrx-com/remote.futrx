@@ -12,6 +12,7 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/email"
+	"github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
 )
 
 // Service owns the policy for the server's single SMTP configuration:
@@ -27,8 +28,8 @@ type Service struct {
 // absence is the correct "not configured" state, not an error. storage.Store
 // implements it.
 type ConfigurationStore interface {
-	Configuration(ctx context.Context) (*SMTPConfiguration, error)
-	Save(ctx context.Context, cfg SMTPConfiguration) error
+	Configuration(ctx context.Context) (*email.SMTPConfiguration, error)
+	Save(ctx context.Context, cfg email.SMTPConfiguration) error
 	Delete(ctx context.Context) error
 }
 
@@ -36,8 +37,16 @@ type ConfigurationStore interface {
 // The composition layer supplies the real SMTP client from integration/smtp;
 // tests supply a recorder.
 type Sender interface {
-	Verify(ctx context.Context, cfg SMTPConfiguration) error
-	Send(ctx context.Context, cfg SMTPConfiguration, msg Message) error
+	Verify(ctx context.Context, cfg email.SMTPConfiguration) error
+	Send(ctx context.Context, cfg email.SMTPConfiguration, msg Message) error
+}
+
+var _ ConfigurationStore = (*storage.Store)(nil)
+
+// Open returns a Service over the SMTP configuration in dataDir that sends
+// through sender. The wiring calls it; tests use New.
+func Open(dataDir string, sender Sender) *Service {
+	return New(storage.New(dataDir), sender)
 }
 
 // New builds a Service. It is total: a nil store or sender simply makes the
@@ -68,10 +77,10 @@ func (s *Service) Configure(ctx context.Context, caller coreaccess.Caller, req C
 	if err := requireAdmin(caller); err != nil {
 		return SMTPSettings{}, err
 	}
-	if !req.TLSMode.valid() {
+	if !req.TLSMode.Valid() {
 		return SMTPSettings{}, email.ErrUnrecognizedTLSMode
 	}
-	if !req.Authentication.valid() {
+	if !req.Authentication.Valid() {
 		return SMTPSettings{}, email.ErrUnrecognizedAuthentication
 	}
 	if !s.configured() {

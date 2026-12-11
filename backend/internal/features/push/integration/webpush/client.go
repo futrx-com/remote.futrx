@@ -59,7 +59,7 @@ func (c *Client) PublicKey() string { return c.key.PublicKeyBase64() }
 // the push service response into the errors understood by the push service:
 // push.ErrGone for an endpoint the push service has retired. An urgent
 // notification is delivered with high urgency and a short time to live.
-func (c *Client) Send(ctx context.Context, subscription service.Subscription, payload []byte, urgent bool) error {
+func (c *Client) Send(ctx context.Context, subscription push.Subscription, payload []byte, urgent bool) error {
 	endpoint := strings.TrimSpace(subscription.Endpoint)
 	if err := validateEndpointURL(endpoint); err != nil {
 		return err

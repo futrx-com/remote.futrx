@@ -14,12 +14,14 @@ package service
 
 import (
 	"context"
+	"log"
 	"sync/atomic"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
+	"github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 )
 
@@ -40,8 +42,8 @@ type Service struct {
 // Repository stores each user's registered devices, keyed by lowercased email.
 // storage.Store implements it.
 type Repository interface {
-	List(ctx context.Context, email string) ([]Subscription, error)
-	Save(ctx context.Context, email string, subscription Subscription) error
+	List(ctx context.Context, email string) ([]push.Subscription, error)
+	Save(ctx context.Context, email string, subscription push.Subscription) error
 	Delete(ctx context.Context, email, endpoint string) error
 	// DeleteAll removes every device of one account. Removing an account
 	// with no devices is not an error.
@@ -55,7 +57,7 @@ type Sender interface {
 	PublicKey() string
 	// Send returns push.ErrGone when the push service has retired the
 	// subscription.
-	Send(ctx context.Context, subscription Subscription, payload []byte, urgent bool) error
+	Send(ctx context.Context, subscription push.Subscription, payload []byte, urgent bool) error
 }
 
 // ChatSources is what chat alerts read: the chat an event belongs to, its
@@ -104,6 +106,35 @@ type Status struct {
 	Subscribed bool
 }
 
+var _ Repository = (*storage.Store)(nil)
+
+// Open returns a Service over the device subscriptions and the VAPID key
+// pair in dataDir. The pair is created with generate the first time and
+// handed to connect, which builds the Web Push sender. Open fails only when
+// the store cannot be opened: a key or sender failure leaves notifications
+// switched off, and is logged, rather than refusing to boot.
+func Open(
+	dataDir string,
+	generate func() (private string, public string, err error),
+	connect func(private, public string) (Sender, error),
+) (*Service, error) {
+	store, err := storage.New(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	private, public, err := store.VAPIDKeys(generate)
+	if err != nil {
+		log.Printf("push: notifications disabled: %v", err)
+		return New(store, nil), nil
+	}
+	sender, err := connect(private, public)
+	if err != nil {
+		log.Printf("push: notifications disabled: %v", err)
+		return New(store, nil), nil
+	}
+	return New(store, sender), nil
+}
+
 // New builds a Service. A nil repo or sender leaves push disabled: every
 // entry point degrades to a no-op or ErrDisabled instead of panicking.
 func New(repo Repository, sender Sender) *Service {
@@ -137,7 +168,7 @@ func (s *Service) Status(ctx context.Context, caller coreaccess.Caller) (Status,
 }
 
 // Subscribe registers (or refreshes) one of the caller's devices.
-func (s *Service) Subscribe(ctx context.Context, caller coreaccess.Caller, subscription Subscription) error {
+func (s *Service) Subscribe(ctx context.Context, caller coreaccess.Caller, subscription push.Subscription) error {
 	if !s.Enabled() {
 		return push.ErrDisabled
 	}

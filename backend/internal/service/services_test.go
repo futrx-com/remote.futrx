@@ -69,6 +69,7 @@ func TestNewAuthAllowsLocalAdminWithoutGoogleOAuth(t *testing.T) {
 
 func TestNewRejectsPartialAgentContainerDependencies(t *testing.T) {
 	_, err := New(context.Background(), Dependencies{
+		DataDir:           t.TempDir(),
 		HarnessContainers: provisioning.ContainerDependencies{CLI: stubCLIProvisioner{}},
 	})
 	if err == nil {
@@ -122,6 +123,7 @@ func TestNewRejectsAuthenticatedDeploymentWithoutAgentAccessGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = New(context.Background(), Dependencies{
+		DataDir:        t.TempDir(),
 		Auth:           auth,
 		HarnessModules: catalog,
 	})
