@@ -1,9 +1,8 @@
-package httphandlers
+package audit
 
 import (
 	"context"
 	"encoding/json"
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,92 +10,70 @@ import (
 	"testing"
 	"time"
 
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileaudit"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 )
 
-type auditTestDirectory struct {
-	admins map[string]bool
+// auditTestAdmins are the callers the tests sign in as, mapped to whether
+// each is an administrator.
+var auditTestAdmins = map[string]bool{
+	"admin@example.com":  true,
+	"member@example.com": false,
 }
 
-func (d auditTestDirectory) IsAdmin(_ context.Context, email string) (bool, error) {
-	return d.admins[email], nil
-}
-
-func (d auditTestDirectory) IsRegistered(_ context.Context, email string) (bool, error) {
-	_, ok := d.admins[email]
-	return ok, nil
-}
-
-func (auditTestDirectory) AddBootstrapAdmin(context.Context, string) error { return nil }
-
-func (auditTestDirectory) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry, error) {
-	return &authservice.UserDirectoryEntry{Email: "admin@example.com"}, nil
-}
-
-type auditTestOAuth struct{}
-
-func (auditTestOAuth) AuthCodeURL(string) string { return "https://accounts.example.com" }
-func (auditTestOAuth) ExchangeUser(context.Context, string) (authservice.User, error) {
-	return authservice.User{}, nil
-}
-
-func newAuditTestHandler(t *testing.T) (*http.ServeMux, *authservice.Service, *serviceaudit.Service) {
+// newAuditTestHandler serves the audit routes over a log in a temporary
+// folder.
+func newAuditTestHandler(t *testing.T) (*http.ServeMux, *Service) {
 	t.Helper()
-	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	auth, err := authservice.New(
-		context.Background(),
-		authStore,
-		auditTestDirectory{admins: map[string]bool{
-			"admin@example.com":  true,
-			"member@example.com": false,
-		}},
-		func(string, string, string) authservice.OAuthProvider { return auditTestOAuth{} },
-		"https://remote.example.com",
-		[]byte("test-session-key"),
-		twoFactorStore,
-		sessionRegistryStore,
-		authservice.Options{
-			PendingLoginTTL:     5 * time.Minute,
-			EnrollmentTTL:       10 * time.Minute,
-			RecoveryCodeCount:   10,
-			SessionHistoryLimit: 20,
-			SetupTokenTTL:       30 * time.Minute,
-		},
-	)
-	if err != nil {
-		t.Fatalf("New auth service: %v", err)
-	}
-	store, err := fileaudit.New(t.TempDir())
+	store, err := NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatalf("New audit store: %v", err)
 	}
-	auditLog := serviceaudit.New(store)
+	auditLog := New(store)
 	mux := http.NewServeMux()
-	NewAuditHandler(auditLog, auth).RegisterRoutes(mux)
-	return mux, auth, auditLog
+	NewHandler(auditLog, HandlerConfig{}).RegisterRoutes(mux)
+	return mux, auditLog
 }
 
-func auditRequest(t *testing.T, mux *http.ServeMux, auth *authservice.Service, method, path, email string) *httptest.ResponseRecorder {
+// auditRequest sends one request as email, or as nobody when email is "".
+// The caller is attached as the auth middleware attaches it for a signed-in
+// account.
+func auditRequest(t *testing.T, mux *http.ServeMux, method, path, email string) *httptest.ResponseRecorder {
+	t.Helper()
 	req := httptest.NewRequest(method, path, nil)
 	if email != "" {
-		req.AddCookie(&http.Cookie{
-			Name:  authfeature.SessionCookieName,
-			Value: auditSession(t, auth, email, "sub-"+email),
-		})
+		req = req.WithContext(coretransport.WithCaller(req.Context(), coreaccess.Caller{
+			Email: email, Sub: "sub-" + email, IsAdmin: auditTestAdmins[email],
+		}))
 	}
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	return rec
 }
 
+// With authentication disabled, every caller reads the log; without a log,
+// both routes answer 503 before looking at the caller.
+func TestAuditRoutesWithoutAuthenticationOrLog(t *testing.T) {
+	store, err := NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := http.NewServeMux()
+	NewHandler(New(store), HandlerConfig{AuthenticationDisabled: true}).RegisterRoutes(open)
+	missing := http.NewServeMux()
+	NewHandler(nil, HandlerConfig{}).RegisterRoutes(missing)
+	for _, path := range []string{"/api/admin/audit", "/api/admin/audit/export"} {
+		if rec := auditRequest(t, open, http.MethodGet, path, ""); rec.Code != http.StatusOK {
+			t.Fatalf("open %s = %d (%s), want 200", path, rec.Code, rec.Body)
+		}
+		if rec := auditRequest(t, missing, http.MethodGet, path, ""); rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("missing log %s = %d (%s), want 503", path, rec.Code, rec.Body)
+		}
+	}
+}
+
 func TestAuditRoutesAreAdminOnly(t *testing.T) {
-	mux, auth, _ := newAuditTestHandler(t)
+	mux, _ := newAuditTestHandler(t)
 
 	tests := []struct {
 		name  string
@@ -113,7 +90,7 @@ func TestAuditRoutesAreAdminOnly(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := auditRequest(t, mux, auth, http.MethodGet, tc.path, tc.email)
+			rec := auditRequest(t, mux, http.MethodGet, tc.path, tc.email)
 			if rec.Code != tc.want {
 				t.Fatalf("status = %d, want %d (%s)", rec.Code, tc.want, rec.Body.String())
 			}
@@ -122,11 +99,11 @@ func TestAuditRoutesAreAdminOnly(t *testing.T) {
 }
 
 func TestAuditRoutesRejectNonGetMethods(t *testing.T) {
-	mux, auth, _ := newAuditTestHandler(t)
+	mux, _ := newAuditTestHandler(t)
 
 	for _, path := range []string{"/api/admin/audit", "/api/admin/audit/export"} {
 		for _, method := range []string{http.MethodPost, http.MethodDelete, http.MethodPut} {
-			rec := auditRequest(t, mux, auth, method, path, "admin@example.com")
+			rec := auditRequest(t, mux, method, path, "admin@example.com")
 			if rec.Code != http.StatusMethodNotAllowed {
 				t.Fatalf("%s %s = %d, want %d", method, path, rec.Code, http.StatusMethodNotAllowed)
 			}
@@ -135,21 +112,21 @@ func TestAuditRoutesRejectNonGetMethods(t *testing.T) {
 }
 
 func TestAuditQueryAppliesFiltersAndPaginates(t *testing.T) {
-	mux, auth, auditLog := newAuditTestHandler(t)
+	mux, auditLog := newAuditTestHandler(t)
 
 	base := time.Now().UTC().Add(-time.Hour)
 	for i, action := range []string{"project.create", "project.secret.read", "auth.login.success"} {
-		entry := serviceaudit.Success(action, serviceaudit.Target{Type: "project", ID: "p1"}, nil)
+		entry := Success(action, Target{Type: "project", ID: "p1"}, nil)
 		entry.At = base.Add(time.Duration(i) * time.Minute)
-		entry.Actor = serviceaudit.Actor{Email: "admin@example.com"}
+		entry.Actor = Actor{Email: "admin@example.com"}
 		auditLog.Record(context.Background(), entry)
 	}
 
-	rec := auditRequest(t, mux, auth, http.MethodGet, "/api/admin/audit?action=project.&limit=1", "admin@example.com")
+	rec := auditRequest(t, mux, http.MethodGet, "/api/admin/audit?action=project.&limit=1", "admin@example.com")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d (%s)", rec.Code, rec.Body.String())
 	}
-	var page serviceaudit.Page
+	var page Page
 	if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -162,7 +139,7 @@ func TestAuditQueryAppliesFiltersAndPaginates(t *testing.T) {
 
 	rec = auditRequest(
 		t,
-		mux, auth, http.MethodGet,
+		mux, http.MethodGet,
 		"/api/admin/audit?action=project.&limit=1&cursor="+page.NextCursor,
 		"admin@example.com",
 	)
@@ -175,10 +152,10 @@ func TestAuditQueryAppliesFiltersAndPaginates(t *testing.T) {
 }
 
 func TestAuditQueryRejectsUnparseableTimeBounds(t *testing.T) {
-	mux, auth, _ := newAuditTestHandler(t)
+	mux, _ := newAuditTestHandler(t)
 
 	for _, query := range []string{"?from=yesterday", "?to=soon"} {
-		rec := auditRequest(t, mux, auth, http.MethodGet, "/api/admin/audit"+query, "admin@example.com")
+		rec := auditRequest(t, mux, http.MethodGet, "/api/admin/audit"+query, "admin@example.com")
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("status for %s = %d, want %d", query, rec.Code, http.StatusBadRequest)
 		}
@@ -186,13 +163,13 @@ func TestAuditQueryRejectsUnparseableTimeBounds(t *testing.T) {
 }
 
 func TestAuditExportStreamsJSONLAttachment(t *testing.T) {
-	mux, auth, auditLog := newAuditTestHandler(t)
+	mux, auditLog := newAuditTestHandler(t)
 
-	entry := serviceaudit.Success("project.create", serviceaudit.Target{Type: "project", ID: "p1"}, nil)
-	entry.Actor = serviceaudit.Actor{Email: "admin@example.com"}
+	entry := Success("project.create", Target{Type: "project", ID: "p1"}, nil)
+	entry.Actor = Actor{Email: "admin@example.com"}
 	auditLog.Record(context.Background(), entry)
 
-	rec := auditRequest(t, mux, auth, http.MethodGet, "/api/admin/audit/export", "admin@example.com")
+	rec := auditRequest(t, mux, http.MethodGet, "/api/admin/audit/export", "admin@example.com")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d (%s)", rec.Code, rec.Body.String())
 	}
@@ -212,25 +189,25 @@ func TestAuditExportStreamsJSONLAttachment(t *testing.T) {
 }
 
 func TestAuditExportPreservesFiltersAndOrderAcrossPages(t *testing.T) {
-	mux, auth, auditLog := newAuditTestHandler(t)
+	mux, auditLog := newAuditTestHandler(t)
 	start := time.Date(2026, time.June, 1, 0, 0, 0, 0, time.UTC)
 	const count = 501
 	for i := 0; i < count; i++ {
-		entry := serviceaudit.Success("agent.run.start", serviceaudit.Target{Type: "chat", ID: "chat-a"}, serviceaudit.Meta{
+		entry := Success("agent.run.start", Target{Type: "chat", ID: "chat-a"}, Meta{
 			"projectId": "project-a",
 			"accountId": "<&>",
 		})
 		entry.At = start.Add(time.Duration(i) * time.Second)
-		entry.Actor = serviceaudit.Actor{Email: "admin@example.com"}
+		entry.Actor = Actor{Email: "admin@example.com"}
 		auditLog.Record(context.Background(), entry)
 	}
-	for _, excluded := range []serviceaudit.Entry{
-		{ProjectID: "project-b", Actor: serviceaudit.Actor{Email: "admin@example.com"}, Action: "agent.run.start", Target: serviceaudit.Target{ID: "chat-a"}},
-		{ProjectID: "project-a", Actor: serviceaudit.Actor{Email: "member@example.com"}, Action: "agent.run.start", Target: serviceaudit.Target{ID: "chat-a"}},
-		{ProjectID: "project-a", Actor: serviceaudit.Actor{Email: "admin@example.com"}, Action: "project.secret.set", Target: serviceaudit.Target{ID: "chat-a"}},
-		{ProjectID: "project-a", Actor: serviceaudit.Actor{Email: "admin@example.com"}, Action: "agent.run.start", Target: serviceaudit.Target{ID: "chat-b"}},
-		{ProjectID: "project-a", At: start.Add(-time.Second), Actor: serviceaudit.Actor{Email: "admin@example.com"}, Action: "agent.run.start", Target: serviceaudit.Target{ID: "chat-a"}},
-		{ProjectID: "project-a", At: start.Add(count * time.Second), Actor: serviceaudit.Actor{Email: "admin@example.com"}, Action: "agent.run.start", Target: serviceaudit.Target{ID: "chat-a"}},
+	for _, excluded := range []Entry{
+		{ProjectID: "project-b", Actor: Actor{Email: "admin@example.com"}, Action: "agent.run.start", Target: Target{ID: "chat-a"}},
+		{ProjectID: "project-a", Actor: Actor{Email: "member@example.com"}, Action: "agent.run.start", Target: Target{ID: "chat-a"}},
+		{ProjectID: "project-a", Actor: Actor{Email: "admin@example.com"}, Action: "project.secret.set", Target: Target{ID: "chat-a"}},
+		{ProjectID: "project-a", Actor: Actor{Email: "admin@example.com"}, Action: "agent.run.start", Target: Target{ID: "chat-b"}},
+		{ProjectID: "project-a", At: start.Add(-time.Second), Actor: Actor{Email: "admin@example.com"}, Action: "agent.run.start", Target: Target{ID: "chat-a"}},
+		{ProjectID: "project-a", At: start.Add(count * time.Second), Actor: Actor{Email: "admin@example.com"}, Action: "agent.run.start", Target: Target{ID: "chat-a"}},
 	} {
 		if excluded.At.IsZero() {
 			excluded.At = start
@@ -248,7 +225,7 @@ func TestAuditExportPreservesFiltersAndOrderAcrossPages(t *testing.T) {
 		"limit":  {"1"},
 		"cursor": {"invalid"},
 	}
-	rec := auditRequest(t, mux, auth, http.MethodGet, "/api/admin/audit/export?"+query.Encode(), "admin@example.com")
+	rec := auditRequest(t, mux, http.MethodGet, "/api/admin/audit/export?"+query.Encode(), "admin@example.com")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d (%s)", rec.Code, rec.Body.String())
 	}
@@ -257,7 +234,7 @@ func TestAuditExportPreservesFiltersAndOrderAcrossPages(t *testing.T) {
 		t.Fatalf("exported %d entries, want %d", len(lines), count)
 	}
 	for i, line := range lines {
-		var entry serviceaudit.Entry
+		var entry Entry
 		if err := json.Unmarshal([]byte(line), &entry); err != nil {
 			t.Fatal(err)
 		}
@@ -299,13 +276,4 @@ func TestParseAuditTimeAcceptsRFC3339AndMillis(t *testing.T) {
 			}
 		})
 	}
-}
-
-func auditSession(t *testing.T, auth *authservice.Service, email, sub string) string {
-	t.Helper()
-	cookie, err := auth.IssueSession(context.Background(), authservice.User{Email: email, Sub: sub}, authfeature.SignInMethodPassword, "", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return cookie
 }

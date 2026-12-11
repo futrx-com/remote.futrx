@@ -7,11 +7,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/app"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -221,4 +224,81 @@ func (a *memoryProjectAccess) Has(_ context.Context, id projectservice.ID, email
 func (a *memoryProjectAccess) DeleteAll(_ context.Context, id projectservice.ID) error {
 	delete(a.members, id)
 	return nil
+}
+
+// The audit test fixture: an auth service over the legacy auth stores and
+// the audit admin routes over a log in a temporary folder.
+
+type auditTestDirectory struct {
+	admins map[string]bool
+}
+
+func (d auditTestDirectory) IsAdmin(_ context.Context, email string) (bool, error) {
+	return d.admins[email], nil
+}
+
+func (d auditTestDirectory) IsRegistered(_ context.Context, email string) (bool, error) {
+	_, ok := d.admins[email]
+	return ok, nil
+}
+
+func (auditTestDirectory) AddBootstrapAdmin(context.Context, string) error { return nil }
+
+func (auditTestDirectory) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry, error) {
+	return &authservice.UserDirectoryEntry{Email: "admin@example.com"}, nil
+}
+
+type auditTestOAuth struct{}
+
+func (auditTestOAuth) AuthCodeURL(string) string { return "https://accounts.example.com" }
+func (auditTestOAuth) ExchangeUser(context.Context, string) (authservice.User, error) {
+	return authservice.User{}, nil
+}
+
+func newAuditTestHandler(t *testing.T) (*http.ServeMux, *authservice.Service, *serviceaudit.Service) {
+	t.Helper()
+	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth, err := authservice.New(
+		context.Background(),
+		authStore,
+		auditTestDirectory{admins: map[string]bool{
+			"admin@example.com":  true,
+			"member@example.com": false,
+		}},
+		func(string, string, string) authservice.OAuthProvider { return auditTestOAuth{} },
+		"https://remote.example.com",
+		[]byte("test-session-key"),
+		twoFactorStore,
+		sessionRegistryStore,
+		authservice.Options{
+			PendingLoginTTL:     5 * time.Minute,
+			EnrollmentTTL:       10 * time.Minute,
+			RecoveryCodeCount:   10,
+			SessionHistoryLimit: 20,
+			SetupTokenTTL:       30 * time.Minute,
+		},
+	)
+	if err != nil {
+		t.Fatalf("New auth service: %v", err)
+	}
+	store, err := serviceaudit.NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("New audit store: %v", err)
+	}
+	auditLog := serviceaudit.New(store)
+	mux := http.NewServeMux()
+	serviceaudit.NewHandler(auditLog, serviceaudit.HandlerConfig{}).RegisterRoutes(mux)
+	return mux, auth, auditLog
+}
+
+func auditSession(t *testing.T, auth *authservice.Service, email, sub string) string {
+	t.Helper()
+	cookie, err := auth.IssueSession(context.Background(), authservice.User{Email: email, Sub: sub}, authfeature.SignInMethodPassword, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cookie
 }

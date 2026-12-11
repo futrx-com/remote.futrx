@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/futrx-com/remote.futrx.com/internal/app"
+	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
@@ -125,7 +126,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		).WithAccountAccess(deps.Services.AccountAccess).WithAudit(auditLog),
 		HarnessCapabilities: httphandlers.NewAgentCapabilitiesHandler(deps.Services.HarnessCapabilities),
 		UserSettings:        usersettingstransport.New(deps.Services.UserSettings),
-		Audit:               httphandlers.NewAuditHandler(deps.Services.Audit, deps.Services.Auth),
+		Audit:               serviceaudit.NewHandler(deps.Services.Audit, serviceaudit.HandlerConfig{AuthenticationDisabled: deps.Services.Auth == nil}),
 		Push: pushtransport.New(
 			deps.Services.Push,
 			deps.Services.Presence,
@@ -134,16 +135,19 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		Server:            servertransport.New(deps.Services.Server),
 		Skills:            httphandlers.NewSkillHandler(deps.Services.Skills),
 		AgentApplications: agentApplicationsHandler,
-		Permissions:       httphandlers.NewPermissionsHandler(deps.Services.Permissions).WithAccounts(deps.Services.AccountAccess),
-		Usage:             usageHandler,
-		HarnessQuota:      agentQuotaHandler,
-		WorkspaceFiles:    workspaceFiles,
-		ChatWS:            chatSocket,
-		WorkspaceWS:       workspacehubtransport.New(deps.Services.Workspace),
-		AgentAuthWS:       wstransport.NewAgentAuthSocket(agentAuthBindings).WithAccountAccess(deps.Services.AccountAccess),
-		Auth:              auth,
-		Middleware:        middleware,
-		Static:            httptransport.NewStaticHandler(deps.Static),
+		Permissions: routeRegistrars{
+			accesshandler.New(deps.Services.Permissions),
+			httphandlers.NewPermissionAccountsHandler(deps.Services.AccountAccess),
+		},
+		Usage:          usageHandler,
+		HarnessQuota:   agentQuotaHandler,
+		WorkspaceFiles: workspaceFiles,
+		ChatWS:         chatSocket,
+		WorkspaceWS:    workspacehubtransport.New(deps.Services.Workspace),
+		AgentAuthWS:    wstransport.NewAgentAuthSocket(agentAuthBindings).WithAccountAccess(deps.Services.AccountAccess),
+		Auth:           auth,
+		Middleware:     middleware,
+		Static:         httptransport.NewStaticHandler(deps.Static),
 	})
 	baseURL := "https://" + deps.PublicHostname
 	if deps.Services.Auth != nil {

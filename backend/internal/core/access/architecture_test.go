@@ -128,24 +128,25 @@ func TestEvaluatorImportsOnlyPolicy(t *testing.T) {
 	}
 }
 
-// The file store implements the rbac contracts and nothing else from the
-// application. It may use core/storage, the file plumbing every store shares,
-// which holds no application rules.
-func TestFilePermissionsDependOnRBACContractsOnly(t *testing.T) {
+// The permission package, file store included, implements the rbac contracts
+// and nothing else from the application. It may use its own subpackages and
+// core/storage, the file plumbing every store shares, which holds no
+// application rules.
+func TestPermissionPackageImportsOnlyItsSubpackagesAndStorage(t *testing.T) {
 	seen := false
 	for _, source := range productionSources(t) {
-		if source.dir != "internal/stores/filepermissions" {
+		if source.dir != "internal/core/access" {
 			continue
 		}
 		seen = true
 		for _, imported := range source.imports {
-			if imported != "core/access" && imported != "core/access/policy" && imported != "core/storage" {
-				t.Errorf("%s imports %s; the store may import only rbac contracts and core/storage", source.path, imported)
+			if imported != "core/access/policy" && imported != "core/access/evaluator" && imported != "core/storage" {
+				t.Errorf("%s imports %s; core/access may import only its subpackages and core/storage", source.path, imported)
 			}
 		}
 	}
 	if !seen {
-		t.Fatal("filepermissions package not found; the scan is not seeing the sources")
+		t.Fatal("core/access package not found; the scan is not seeing the sources")
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	"net/http"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
@@ -170,7 +171,7 @@ func (h *AgentAuthHandler) handleCatalog(w http.ResponseWriter, r *http.Request)
 				var err error
 				status, err = h.accountAccess.Visible(r.Context(), binding.ID(), status)
 				if err != nil {
-					sendPermissionsError(w, err)
+					accesshandler.SendError(w, err)
 					return
 				}
 			}
@@ -205,7 +206,7 @@ func (h *AgentAuthHandler) handleCatalog(w http.ResponseWriter, r *http.Request)
 func (h *AgentAuthHandler) handleStatus(binding harnessauth.Binding, w http.ResponseWriter, r *http.Request) {
 	if h.accountAccess != nil {
 		if err := h.accountAccess.RequireManage(r.Context()); err != nil {
-			sendPermissionsError(w, err)
+			accesshandler.SendError(w, err)
 			return
 		}
 	}

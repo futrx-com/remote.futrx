@@ -39,7 +39,7 @@ func testAccountMetadataRoutes(t *testing.T, provider harness.ProviderID) {
 	mux := http.NewServeMux()
 	NewAgentAuthHandler([]harnessauth.Binding{binding}, f.auth, agentAuthTestModules{{ID: provider, Label: string(provider), Auth: harnessmodule.AuthExternal}}).WithAccountAccess(access).RegisterRoutes(mux)
 	NewAgentQuotaHandler(permissionQuota{provider: provider}, f.auth).WithAccountAccess(access).RegisterRoutes(mux)
-	NewPermissionsHandler(f.permissions).WithAccounts(access).RegisterRoutes(mux)
+	NewPermissionAccountsHandler(access).RegisterRoutes(mux)
 	f.handler = httpmiddleware.NewAuth(f.auth).Wrap(mux)
 	if _, err := f.permissions.SetAssignment(adminContext(), rbac.AssignmentInput{UserEmail: "member@example.com", Permission: harnessauth.PermissionAccountUse, Effect: rbac.Allow, Scope: rbac.ProviderAccountScope(string(provider), "team")}); err != nil {
 		t.Fatal(err)

@@ -1,12 +1,10 @@
-package httptransport
+package audit
 
 import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 func TestClientIPPrefersTheForwardedChain(t *testing.T) {
@@ -28,8 +26,8 @@ func TestClientIPPrefersTheForwardedChain(t *testing.T) {
 			if tc.forwarded != "" {
 				req.Header.Set("X-Forwarded-For", tc.forwarded)
 			}
-			if got := ClientIP(req); got != tc.want {
-				t.Fatalf("ClientIP = %q, want %q", got, tc.want)
+			if got := clientIP(req); got != tc.want {
+				t.Fatalf("clientIP = %q, want %q", got, tc.want)
 			}
 		})
 	}
@@ -39,7 +37,7 @@ func TestAuditCallerFromRequestTruncatesLongUserAgents(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
 	req.Header.Set("User-Agent", strings.Repeat("x", maxUserAgentBytes+50))
 
-	caller := AuditCallerFromRequest(req)
+	caller := RequestCaller(req)
 	if len(caller.UserAgent) != maxUserAgentBytes {
 		t.Fatalf("user agent length = %d, want %d", len(caller.UserAgent), maxUserAgentBytes)
 	}
@@ -47,16 +45,16 @@ func TestAuditCallerFromRequestTruncatesLongUserAgents(t *testing.T) {
 
 func TestWithAuditCallerKeepsAnExistingCaller(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
-	req = req.WithContext(serviceaudit.WithCaller(
+	req = req.WithContext(WithCaller(
 		req.Context(),
-		serviceaudit.Caller{Actor: serviceaudit.Actor{Email: "first@example.com"}},
+		Caller{Actor: Actor{Email: "first@example.com"}},
 	))
 
-	updated := WithAuditCaller(req, serviceaudit.Caller{Actor: serviceaudit.Actor{Email: "second@example.com"}})
+	updated := WithRequestCaller(req, Caller{Actor: Actor{Email: "second@example.com"}})
 	if updated != req {
 		t.Fatal("the request was rewrapped even though a caller was already resolved")
 	}
-	caller, _ := serviceaudit.CallerFrom(updated.Context())
+	caller, _ := CallerFrom(updated.Context())
 	if caller.Actor.Email != "first@example.com" {
 		t.Fatalf("actor = %q, want the original", caller.Actor.Email)
 	}

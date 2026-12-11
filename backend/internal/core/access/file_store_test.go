@@ -1,4 +1,4 @@
-package filepermissions
+package access
 
 import (
 	"bufio"
@@ -11,38 +11,36 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
 
-func assignment(id, email string) permission.Assignment {
-	return permission.Assignment{
+func assignment(id, email string) Assignment {
+	return Assignment{
 		ID:         id,
 		UserEmail:  email,
 		Permission: "projects.lifecycle.manage",
-		Effect:     permission.Deny,
-		Scope:      permission.ProjectScope("abcd"),
+		Effect:     Deny,
+		Scope:      ProjectScope("abcd"),
 		CreatedBy:  "admin@example.com",
 		CreatedAt:  1,
 	}
 }
 
-func addAssignment(a permission.Assignment) func(permission.State) (permission.State, []permission.AuditEvent, error) {
-	return func(state permission.State) (permission.State, []permission.AuditEvent, error) {
+func addAssignment(a Assignment) func(State) (State, []AuditEvent, error) {
+	return func(state State) (State, []AuditEvent, error) {
 		state.Assignments = append(state.Assignments, a)
-		return state, []permission.AuditEvent{{
-			At: 1, Actor: a.CreatedBy, Operation: permission.AuditAssignmentSet,
+		return state, []AuditEvent{{
+			At: 1, Actor: a.CreatedBy, Operation: AuditAssignmentSet,
 			TargetUser: a.UserEmail, Permission: a.Permission, Scope: a.Scope, NewEffect: a.Effect,
 		}}, nil
 	}
 }
 
-func newStore(t *testing.T) (*Store, string) {
+func newStore(t *testing.T) (*FileStore, string) {
 	t.Helper()
 	dir := t.TempDir()
-	store, err := New(dir)
+	store, err := NewFileStore(dir)
 	if err != nil {
-		t.Fatalf("New() error = %v", err)
+		t.Fatalf("NewFileStore() error = %v", err)
 	}
 	return store, dir
 }
@@ -80,32 +78,32 @@ func TestAbsentFileIsAnEmptyPolicy(t *testing.T) {
 		t.Fatalf("state = %#v, want empty", state)
 	}
 	if _, err := os.Stat(filepath.Join(dir, stateFileName)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("New() created %s without a mutation", stateFileName)
+		t.Fatalf("NewFileStore() created %s without a mutation", stateFileName)
 	}
 }
 
 func TestMutationPersistsAcrossRestart(t *testing.T) {
 	store, dir := newStore(t)
-	role := permission.Role{
+	role := Role{
 		ID: "role1", Name: "Operators", Description: "Runs projects",
-		Rules:     []permission.RoleRule{{Permission: "projects.lifecycle.manage", Effect: permission.Allow}},
+		Rules:     []RoleRule{{Permission: "projects.lifecycle.manage", Effect: Allow}},
 		CreatedBy: "admin@example.com", CreatedAt: 1, UpdatedAt: 2,
 	}
-	binding := permission.RoleBinding{
+	binding := RoleBinding{
 		ID: "bind1", RoleID: "role1", UserEmail: "member@example.com",
-		Scope: permission.ProjectScope("abcd"), CreatedBy: "admin@example.com", CreatedAt: 3,
+		Scope: ProjectScope("abcd"), CreatedBy: "admin@example.com", CreatedAt: 3,
 	}
-	err := store.Mutate(context.Background(), func(state permission.State) (permission.State, []permission.AuditEvent, error) {
+	err := store.Mutate(context.Background(), func(state State) (State, []AuditEvent, error) {
 		state.Assignments = append(state.Assignments, assignment("a1", "member@example.com"))
 		state.Roles = append(state.Roles, role)
 		state.Bindings = append(state.Bindings, binding)
-		return state, []permission.AuditEvent{{At: 1, Actor: "admin@example.com", Operation: permission.AuditRoleCreated}}, nil
+		return state, []AuditEvent{{At: 1, Actor: "admin@example.com", Operation: AuditRoleCreated}}, nil
 	})
 	if err != nil {
 		t.Fatalf("Mutate() error = %v", err)
 	}
 
-	reopened, err := New(dir)
+	reopened, err := NewFileStore(dir)
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
@@ -123,7 +121,7 @@ func TestMutationPersistsAcrossRestart(t *testing.T) {
 
 func TestFilesAreOwnerOnly(t *testing.T) {
 	dataDir := filepath.Join(t.TempDir(), "data")
-	store, err := New(dataDir)
+	store, err := NewFileStore(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +162,7 @@ func TestAuditEventIsAppendedForEveryMutation(t *testing.T) {
 		t.Fatalf("audit lines = %d, want 3", len(records))
 	}
 	first := records[0]
-	if first.Operation != string(permission.AuditAssignmentSet) || first.Actor != "admin@example.com" ||
+	if first.Operation != string(AuditAssignmentSet) || first.Actor != "admin@example.com" ||
 		first.TargetUser != "user0@example.com" || first.Permission != "projects.lifecycle.manage" ||
 		first.Scope.Kind != "project" || first.Scope.ID != "abcd" || first.NewEffect != "deny" {
 		t.Fatalf("first audit record = %#v", first)
@@ -183,7 +181,7 @@ func TestFailedAuditPreventsPolicyMutation(t *testing.T) {
 
 	store.appendAudit = func([]byte) error { return errors.New("disk full") }
 	err = store.Mutate(context.Background(), addAssignment(assignment("a2", "new@example.com")))
-	if !errors.Is(err, permission.ErrAuditFailed) {
+	if !errors.Is(err, ErrAuditFailed) {
 		t.Fatalf("Mutate() error = %v, want ErrAuditFailed", err)
 	}
 
@@ -199,7 +197,7 @@ func TestFailedAuditPreventsPolicyMutation(t *testing.T) {
 	if len(leftovers) != 0 {
 		t.Fatalf("temporary files left behind: %v", leftovers)
 	}
-	reopened, err := New(dir)
+	reopened, err := NewFileStore(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +209,7 @@ func TestFailedAuditPreventsPolicyMutation(t *testing.T) {
 func TestNoChangeMutationWritesNothing(t *testing.T) {
 	store, dir := newStore(t)
 
-	err := store.Mutate(context.Background(), func(state permission.State) (permission.State, []permission.AuditEvent, error) {
+	err := store.Mutate(context.Background(), func(state State) (State, []AuditEvent, error) {
 		state.Assignments = append(state.Assignments, assignment("ignored", "x@example.com"))
 		return state, nil, nil
 	})
@@ -232,7 +230,7 @@ func TestChangeErrorAbortsMutation(t *testing.T) {
 	store, dir := newStore(t)
 	sentinel := errors.New("rejected")
 
-	err := store.Mutate(context.Background(), func(state permission.State) (permission.State, []permission.AuditEvent, error) {
+	err := store.Mutate(context.Background(), func(state State) (State, []AuditEvent, error) {
 		return state, nil, sentinel
 	})
 	if !errors.Is(err, sentinel) {
@@ -250,11 +248,11 @@ func TestLoadReturnsAPrivateCopy(t *testing.T) {
 	}
 
 	state, _ := store.Load(context.Background())
-	state.Assignments[0].Effect = permission.Allow
+	state.Assignments[0].Effect = Allow
 	state.Assignments = nil
 
 	again, _ := store.Load(context.Background())
-	if len(again.Assignments) != 1 || again.Assignments[0].Effect != permission.Deny {
+	if len(again.Assignments) != 1 || again.Assignments[0].Effect != Deny {
 		t.Fatalf("store state mutated through Load: %#v", again)
 	}
 }
@@ -288,7 +286,7 @@ func TestConcurrentMutationsLoseNoUpdates(t *testing.T) {
 	if lines := readAuditLines(t, dir); len(lines) != writers {
 		t.Fatalf("audit lines = %d, want %d", len(lines), writers)
 	}
-	reopened, err := New(dir)
+	reopened, err := NewFileStore(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +301,7 @@ func TestStoredEmailsAreNormalizedOnLoad(t *testing.T) {
 		"permission":"projects.lifecycle.manage","effect":"deny","scope":{"kind":"project","id":"abcd"}}],
 		"roles":[],"bindings":[]}`)
 
-	store, err := New(dir)
+	store, err := NewFileStore(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,11 +351,11 @@ func TestCorruptOrInvalidFilesFailStartup(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			dir := t.TempDir()
 			writeState(t, dir, test.content)
-			_, err := New(dir)
+			_, err := NewFileStore(dir)
 			if err == nil {
-				t.Fatal("New() error = nil, want a startup error")
+				t.Fatal("NewFileStore() error = nil, want a startup error")
 			}
-			if !strings.Contains(err.Error(), stateFileName) && !errors.Is(err, permission.ErrInvalidState) {
+			if !strings.Contains(err.Error(), stateFileName) && !errors.Is(err, ErrInvalidState) {
 				t.Fatalf("error %q does not point at the file or ErrInvalidState", err)
 			}
 		})
@@ -366,17 +364,17 @@ func TestCorruptOrInvalidFilesFailStartup(t *testing.T) {
 
 func TestBuiltinRoleSeededMarkersSurviveRestart(t *testing.T) {
 	store, dir := newStore(t)
-	err := store.Mutate(context.Background(), func(state permission.State) (permission.State, []permission.AuditEvent, error) {
+	err := store.Mutate(context.Background(), func(state State) (State, []AuditEvent, error) {
 		state.AdminRoleSeeded = true
 		state.MemberRoleSeeded = true
-		return state, []permission.AuditEvent{{At: 1, Actor: "system", Operation: permission.AuditRoleCreated, RoleID: "admin"}}, nil
+		return state, []AuditEvent{{At: 1, Actor: "system", Operation: AuditRoleCreated, RoleID: "admin"}}, nil
 	})
 	if err != nil {
 		t.Fatalf("Mutate() error = %v", err)
 	}
-	reopened, err := New(dir)
+	reopened, err := NewFileStore(dir)
 	if err != nil {
-		t.Fatalf("New() error = %v", err)
+		t.Fatalf("NewFileStore() error = %v", err)
 	}
 	state, _ := reopened.Load(context.Background())
 	if !state.AdminRoleSeeded || !state.MemberRoleSeeded {
