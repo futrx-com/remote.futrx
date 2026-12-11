@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 const downloadIdleTimeout = 30 * time.Second

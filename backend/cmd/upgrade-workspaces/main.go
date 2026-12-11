@@ -17,9 +17,9 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/config"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	containerapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	serviceapps "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 )
@@ -64,7 +64,7 @@ func main() {
 		storeSet.ProjectSecrets,
 		storeSet.ProjectAccess,
 	)
-	apps := serviceapps.New(registry, storeSet.Applications, containerStack.AppInstaller, nil, containerStack.AppPorts)
+	apps := applicationsservice.New(registry, storeSet.Applications, containerStack.AppInstaller, nil, containerStack.AppPorts)
 
 	progress := newProgressWriter(*progressFile)
 	upgraded, skipped, setupFailed, failed, err := upgradeAll(

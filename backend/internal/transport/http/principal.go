@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
@@ -52,4 +53,20 @@ func SessionCookieValue(request *http.Request) string {
 		return ""
 	}
 	return cookie.Value
+}
+
+// IsSafeReturnTo permits the configured origin and its subdomains only.
+func IsSafeReturnTo(rawURL, base string) bool {
+	if rawURL == "" || len(rawURL) > 2048 {
+		return false
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return false
+	}
+	bu, err := url.Parse(base)
+	if err != nil || bu.Host == "" {
+		return false
+	}
+	return u.Host == bu.Host || strings.HasSuffix(u.Host, "."+bu.Host)
 }

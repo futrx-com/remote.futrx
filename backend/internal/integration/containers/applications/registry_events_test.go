@@ -5,7 +5,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationapi "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -257,7 +258,7 @@ func validEventApplication() svc.Application {
 		ID:      "event-source",
 		Name:    "Event Source",
 		Version: "1",
-		Scopes:  []svc.Scope{svc.ScopeProject},
+		Scopes:  []svc.Scope{apps.ScopeProject},
 		Backend: &svc.ApplicationBackend{},
 		Publishers: []applicationapi.PublisherDeclaration{{
 			Name: "greetings",

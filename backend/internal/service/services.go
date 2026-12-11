@@ -11,6 +11,10 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/backendhost"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/marketplace"
+	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
@@ -26,7 +30,6 @@ import (
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
-	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
@@ -381,12 +384,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	}
 	var applicationsService *serviceapplications.Service
 	if deps.AppStore != nil && deps.AppRegistry != nil {
-		applicationsService = serviceapplications.New(
-			deps.AppRegistry,
-			deps.AppStore,
-			deps.AppInstaller,
-			projectContainersAdapter{projects: projectService},
-			deps.AppPorts,
+		applicationOptions := []serviceapplications.Option{
 			serviceapplications.WithBackendHost(deps.AppBackends),
 			serviceapplications.WithInstallRuns(ctx),
 			serviceapplications.WithPackageCatalog(deps.AppPackages),
@@ -396,6 +394,18 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			serviceapplications.WithAgentToolURL(deps.AuthBaseURL),
 			serviceapplications.WithWorkspaceAccess(workspaceAccess),
 			serviceapplications.WithAudit(auditLog),
+			serviceapplications.WithMarketplace(marketplace.New(applications.MarketplaceReleasesURL)),
+		}
+		if authService != nil {
+			applicationOptions = append(applicationOptions, serviceapplications.WithProjectVisibility(authService, projectService))
+		}
+		applicationsService = serviceapplications.New(
+			deps.AppRegistry,
+			deps.AppStore,
+			deps.AppInstaller,
+			projectContainersAdapter{projects: projectService},
+			deps.AppPorts,
+			applicationOptions...,
 		)
 		projectService.SetContainerRestorer(applicationsService.RestoreProject)
 		projectService.SetContainerUpgrader(func(ctx context.Context, projectID string) {
@@ -452,6 +462,17 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Server:              serverService,
 		WorkspaceAccess:     workspaceAccess,
 	}, nil
+}
+
+// NewApplicationBackends builds the process host that compiles application
+// backends from catalog and runs them as child processes, keeping binaries and
+// per-instance data under root. goTool overrides where the Go toolchain is
+// found; events receives the events backends publish, and nil refuses
+// backends that declare publishers. The toolchain inherits this process's
+// environment. The server's composition root and the application test
+// helpers build their host through it.
+func NewApplicationBackends(root string, catalog backendhost.Catalog, goTool string, events backendhost.EventSink) *backendhost.Host {
+	return backendhost.New(root, catalog, backendhost.Options{GoTool: goTool, Environ: os.Environ, Events: events})
 }
 
 // projectContainersAdapter lets the applications service resolve and ready a

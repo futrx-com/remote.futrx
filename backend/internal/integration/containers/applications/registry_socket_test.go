@@ -3,12 +3,13 @@ package applications
 import (
 	"testing"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 func TestSocketRequiresAProjectServiceAndAnUnprivilegedPort(t *testing.T) {
 	valid := svc.Application{
-		ID: "viewer", Name: "Viewer", Version: "1", Scopes: []svc.Scope{svc.ScopeProject},
+		ID: "viewer", Name: "Viewer", Version: "1", Scopes: []svc.Scope{apps.ScopeProject},
 		Socket:  &svc.ApplicationSocket{Port: 8856},
 		Service: &svc.ApplicationService{Name: "viewer", Command: []string{"/usr/bin/viewer"}},
 	}
@@ -32,12 +33,12 @@ func TestSocketRequiresAProjectServiceAndAnUnprivilegedPort(t *testing.T) {
 		t.Error("accepted a socket without a service")
 	}
 	global := valid
-	global.Scopes = []svc.Scope{svc.ScopeGlobal}
+	global.Scopes = []svc.Scope{apps.ScopeGlobal}
 	if err := validateApplication(global); err == nil {
 		t.Error("accepted a socket on a global-only application")
 	}
 	dedicated := valid
-	dedicated.Scopes = []svc.Scope{svc.ScopeProject, svc.ScopeGlobal}
+	dedicated.Scopes = []svc.Scope{apps.ScopeProject, apps.ScopeGlobal}
 	dedicated.GloballyInstalledInsideContainers = false
 	if err := validateApplication(dedicated); err == nil {
 		t.Error("accepted a socket for a dedicated global container")

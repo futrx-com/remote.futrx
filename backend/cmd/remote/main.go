@@ -21,8 +21,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/config"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	applicationbackends "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
 	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
@@ -95,13 +95,11 @@ func main() {
 	// Application backends are compiled from the catalog's embedded Go source and
 	// run as child processes. Their binaries and per-instance data live beside
 	// the rest of the server's state so an uninstall leaves nothing behind.
-	appBackends := applicationbackends.New(
-		filepath.Join(cfg.DataDir, "applications"),
+	appBackends := service.NewApplicationBackends(
+		filepath.Join(cfg.DataDir, applications.StoreDir),
 		appRegistry,
-		applicationbackends.Options{
-			GoTool: cfg.Applications.GoTool,
-			Events: applicationEvents,
-		},
+		cfg.Applications.GoTool,
+		applicationEvents,
 	)
 	// Service-owned workers are closed after construction below. These defers
 	// then cancel the shared lifecycle, wait for dynamic dispatch, and finally

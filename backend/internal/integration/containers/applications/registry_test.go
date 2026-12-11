@@ -5,7 +5,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // The shipped catalog and the fixture catalog are held to the same rules, so an
@@ -152,7 +153,7 @@ func TestValidateRejectsBadApplications(t *testing.T) {
 	base := func() svc.Application {
 		return svc.Application{
 			Name: "Test", Version: "1.0.0", Install: "infra/install.sh",
-			Scopes: []svc.Scope{svc.ScopeGlobal}, Port: svc.Port{Internal: 1234},
+			Scopes: []svc.Scope{apps.ScopeGlobal}, Port: svc.Port{Internal: 1234},
 		}
 	}
 	for _, tc := range []struct {
@@ -209,10 +210,10 @@ func TestInfrastructureApplicationCanInstallWithoutExposingAPort(t *testing.T) {
 	if _, ok := r.Script(application.ID); !ok {
 		t.Error("portless infrastructure must ship an install script")
 	}
-	if application.SupportsScope(svc.ScopeGlobal) {
+	if application.SupportsScope(apps.ScopeGlobal) {
 		t.Error("the fixture must not offer undeclared global scope")
 	}
-	if !application.SupportsScope(svc.ScopeProject) {
+	if !application.SupportsScope(apps.ScopeProject) {
 		t.Error("the fixture must offer its declared project scope")
 	}
 	// Stop and uninstall act on the unit, so infrastructure that provisions a
@@ -227,7 +228,7 @@ func TestValidateAcceptsInfrastructureWithoutAPort(t *testing.T) {
 		Name:    "Worker",
 		Version: "1.0.0",
 		Install: "infra/install.sh",
-		Scopes:  []svc.Scope{svc.ScopeProject},
+		Scopes:  []svc.Scope{apps.ScopeProject},
 		Service: &svc.ApplicationService{Name: "unit", Command: []string{"/usr/local/bin/worker"}},
 	}
 	if err := validateApplication(application); err != nil {
@@ -239,7 +240,7 @@ func TestValidateAcceptsADeclarativeServiceWithoutAnInstallScript(t *testing.T) 
 	application := svc.Application{
 		Name:    "Worker",
 		Version: "1.0.0",
-		Scopes:  []svc.Scope{svc.ScopeProject},
+		Scopes:  []svc.Scope{apps.ScopeProject},
 		Service: &svc.ApplicationService{
 			Name: "worker", Command: []string{"/usr/local/bin/worker"},
 		},
@@ -258,7 +259,7 @@ func TestRegistryGetKnownApplication(t *testing.T) {
 	if !ok {
 		t.Fatal("expected the fixture service application")
 	}
-	if !application.SupportsScope(svc.ScopeGlobal) || !application.SupportsScope(svc.ScopeProject) {
+	if !application.SupportsScope(apps.ScopeGlobal) || !application.SupportsScope(apps.ScopeProject) {
 		t.Errorf("application should support both scopes, got %v", application.Scopes)
 	}
 	if application.Port.Internal != 5432 {

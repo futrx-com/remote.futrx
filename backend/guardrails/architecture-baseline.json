@@ -53,42 +53,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/integration/applications/builder.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/applications/events.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/applications/host.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/applications/locks.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/applications/module_files.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/applications/process.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/applications/protocol.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/applications/source_tree.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/applications/toolchain.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/integration/containers/applications/allocator.go"
   },
   {
@@ -661,119 +625,7 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/integration/marketplace/catalog.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/model/conversation/history.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/agent_tools.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/agent_turns.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/backend.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/backend_model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/background.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/browser_viewer.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/environment.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/event_routing.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/install.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/install_log.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/install_progress.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/install_runs.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/instance_locks.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/lifecycle.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/lifecycle_events.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/marketplace.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/packages.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/permissions.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/ports.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/restore.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/socket.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/ui_extensions.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/upgrade.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/web.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/applications/web_validation.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1285,14 +1137,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/stores/fileapplications/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/fileapplicationturns/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/stores/fileaudit/store.go"
   },
   {
@@ -1449,10 +1293,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/agent_applications_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/agent_auth_handler.go"
   },
   {
@@ -1462,38 +1302,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/agent_quota_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/applications_backend_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/applications_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/applications_installations.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/applications_packages_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/applications_socket_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/applications_ui_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/applications_web_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/applications_web_proxy.go"
   },
   {
     "rule": "legacy-freeze",

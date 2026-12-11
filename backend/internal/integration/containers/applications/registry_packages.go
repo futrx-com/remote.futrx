@@ -6,7 +6,8 @@ import (
 	"io/fs"
 	"path"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // The registry is what joins an uploaded package to the running catalog: the
@@ -21,7 +22,7 @@ var _ svc.PackageCatalog = (*Registry)(nil)
 // and the one made while reloading the catalog answer with this, so an
 // operator sees the same refusal wherever it is raised.
 func errPackageReserved(id string) error {
-	return fmt.Errorf("%w: %q", svc.ErrPackageReserved, id)
+	return fmt.Errorf("%w: %q", apps.ErrPackageReserved, id)
 }
 
 // errPackageSuperseded is what a stored package is told when the id it was
@@ -29,7 +30,7 @@ func errPackageReserved(id string) error {
 // the built-in application is being served and these files are not — so the reason
 // shown beside it in the package list says that, and says they can go.
 func errPackageSuperseded(id string) error {
-	return fmt.Errorf("%w: %q", svc.ErrPackageSuperseded, id)
+	return fmt.Errorf("%w: %q", apps.ErrPackageSuperseded, id)
 }
 
 // Packages lists the stored packages, annotating each with the reason it is
@@ -69,7 +70,7 @@ func (r *Registry) Packages() []svc.PackageView {
 // AddPackage stores an uploaded archive and reloads the catalog.
 func (r *Registry) AddPackage(upload svc.PackageUpload) (svc.PackageMutation, error) {
 	if r.packages == nil {
-		return svc.PackageMutation{}, svc.ErrPackagesUnavailable
+		return svc.PackageMutation{}, apps.ErrPackagesUnavailable
 	}
 	reserve := r.reservePackageID
 	existing := false
@@ -88,7 +89,7 @@ func (r *Registry) AddPackage(upload svc.PackageUpload) (svc.PackageMutation, er
 	// catalog — the reload is the only place that knows. Reporting that here
 	// keeps the upload from looking successful when nothing was added.
 	if reason, failed := r.packageError(mutation.ID); failed {
-		return svc.PackageMutation{}, fmt.Errorf("%w: %s", svc.ErrPackageInvalid, reason)
+		return svc.PackageMutation{}, fmt.Errorf("%w: %s", apps.ErrPackageInvalid, reason)
 	}
 	mutation.Replaced = mutation.Replaced || existing
 	return mutation, nil
@@ -114,10 +115,10 @@ func (r *Registry) reservePackageID(id string) error {
 // that can never be removed.
 func (r *Registry) RemovePackage(id string) error {
 	if r.packages == nil {
-		return svc.ErrPackagesUnavailable
+		return apps.ErrPackagesUnavailable
 	}
 	if err := r.packages.remove(id); err != nil {
-		if errors.Is(err, svc.ErrPackageNotFound) && r.applicationIsBuiltin(id) {
+		if errors.Is(err, apps.ErrPackageNotFound) && r.applicationIsBuiltin(id) {
 			return errPackageReserved(id)
 		}
 		return err

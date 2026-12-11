@@ -6,7 +6,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationapi "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -119,7 +120,7 @@ func TestPersistedUploadKeepsLegacyManifestJSONCompatibility(t *testing.T) {
 	skipped, err := loadCatalogInto(
 		&view,
 		catalog,
-		svc.SourceUploaded,
+		apps.SourceUploaded,
 		func(string) error { return nil },
 	)
 	if err != nil {
@@ -132,7 +133,7 @@ func TestPersistedUploadKeepsLegacyManifestJSONCompatibility(t *testing.T) {
 	if !ok {
 		t.Fatal("persisted package is missing from the live catalog")
 	}
-	if application.Source != svc.SourceUploaded {
+	if application.Source != apps.SourceUploaded {
 		t.Fatalf("source = %q, want host-derived uploaded", application.Source)
 	}
 	if application.Container != nil || len(application.Skills) != 0 {
@@ -178,7 +179,7 @@ func TestValidateRejectsOversizeApplicationEventSchema(t *testing.T) {
 		return svc.Application{
 			Name:    "Events",
 			Version: "1",
-			Scopes:  []svc.Scope{svc.ScopeProject},
+			Scopes:  []svc.Scope{apps.ScopeProject},
 			Backend: &svc.ApplicationBackend{},
 			Publishers: []applicationapi.PublisherDeclaration{{
 				Name: "greetings",
@@ -284,7 +285,7 @@ func TestRegistryListAndGetDeepCloneApplications(t *testing.T) {
 				"amd64": {URL: "https://example.invalid/tool"},
 			},
 		}},
-		Scopes: []svc.Scope{svc.ScopeProject},
+		Scopes: []svc.Scope{apps.ScopeProject},
 		Env:    []svc.EnvVar{{Key: "GREETING"}},
 		Service: &svc.ApplicationService{
 			Name:        "cloned",
@@ -335,7 +336,7 @@ func mutateEveryApplicationReference(application *svc.Application) {
 	application.HostTools[0].Name = "changed"
 	application.HostTools[0].VersionArgs[0] = "changed"
 	application.HostTools[0].Downloads["amd64"] = svc.HostToolDownload{URL: "changed"}
-	application.Scopes[0] = svc.ScopeGlobal
+	application.Scopes[0] = apps.ScopeGlobal
 	application.Env[0].Key = "CHANGED"
 	application.Service.Name = "changed"
 	application.Service.Command[0] = "changed"
@@ -357,7 +358,7 @@ func TestLegacyBackendDoesNotActivateNewRuntimeFlags(t *testing.T) {
 	if err := decodePersistedApplicationManifest(raw, &application); err != nil {
 		t.Fatal(err)
 	}
-	if application.Backend == nil || application.Backend.Access != svc.BackendAccessAdmin || application.Backend.TimeoutMS != 10000 {
+	if application.Backend == nil || application.Backend.Access != apps.BackendAccessAdmin || application.Backend.TimeoutMS != 10000 {
 		t.Fatal("legacy backend settings lost")
 	}
 	if application.Backend.Background || application.Backend.AgentTurns || application.Backend.AgentTools {

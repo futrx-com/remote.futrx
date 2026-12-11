@@ -33,7 +33,7 @@ session.
 | Only validated catalog applications exist | embedded catalog or an admin-only marketplace release through `Registry` | No loose runtime source directory, unvalidated package path, or upload route |
 | A malformed application cannot enter the catalog | `registry.go:validate`, `registry_ui.go:loadApplicationUI` | Fails the marketplace check, compiled-in startup/tests, or storing the release |
 | Assets stay inside one application's `ui/` | `registry.go:cleanUIPath` | The only path out of the package |
-| Only signed-in users fetch assets | `applications_handler.go` | Same gate as the catalog |
+| Only signed-in users fetch assets | `features/applications/transport/handler.go` | Same gate as the catalog |
 | Responses are not sniffable | `Content-Type` from extension + `nosniff` | Types are pinned, never guessed |
 | Uninstalled extensions do not load | `Service.UIExtensions` | Installation is the gate |
 | Project extensions stay in their project | `ExtensionRegistry.isInScope` | Frontend, per contribution, per render |
@@ -42,8 +42,8 @@ session.
 | A project member cannot touch another project's app | `ensureProject` | Ownership re-checked per request |
 | Secrets are not echoed to the UI | `View` / `envPublic` | Secret env values are redacted outside the credentials route |
 | Only validated catalog source becomes a backend | `registry_backend.go` for compiled-in applications and stored packages | the `backend/` root must be `package main`; child host packages share Remote's generated module; host `go.mod`, `go.sum`, `go.work`, and `go.work.sum` files are refused; `backend/container/` is excluded |
-| A backend cannot act as its caller | `applications_backend_handler.go:forwardableHeaders` | `Cookie` and `Authorization` are withheld; the caller is supplied separately |
-| A backend's caller cannot be forged | `service/applications/backend.go:CallBackend` | `Request.Caller` is overwritten with the session's identity |
+| A backend cannot act as its caller | `features/applications/transport/backend.go:forwardableHeaders` | `Cookie` and `Authorization` are withheld; the caller is supplied separately |
+| A backend's caller cannot be forged | `features/applications/service/service.go:CallBackend` | `Request.Caller` is overwritten with the session's identity |
 | A stopped app's backend is unreachable | `Service.backendSpec` | `409` rather than a silent start |
 | An admin-only backend stays admin-only | `ApplicationBackend.Audience` + the service | Enforced before the process is reached |
 | A backend cannot write the session | `writeBackendResponse` | `Set-Cookie` is dropped; every response is `nosniff` |

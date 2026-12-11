@@ -221,7 +221,7 @@ The behaviour is pinned by:
   project, no project, a project extension disappearing entirely while the user
   works elsewhere, the explicitly-global surface, the union case, re-scoping,
   and two extensions ordering in one slot.
-- `service/applications/ui_extensions_test.go` — the backend's aggregation:
+- `features/applications/tests/ui_extensions_test.go` — the backend's aggregation:
   install scope reporting, the union of several installs, the membership
   boundary, and skipping stopped or UI-less applications.
 

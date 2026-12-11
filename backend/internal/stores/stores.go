@@ -6,6 +6,8 @@ import (
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
 	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
@@ -15,7 +17,6 @@ import (
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
-	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
@@ -24,8 +25,6 @@ import (
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileapplications"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileapplicationturns"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileaudit"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
@@ -63,8 +62,8 @@ type Stores struct {
 	UserSettings     serviceusersettings.Repository
 	TwoFactor        serviceauth.TwoFactorStore
 	SessionRegistry  serviceauth.SessionRegistryStore
-	Applications     serviceapplications.Store
-	ApplicationTurns serviceapplications.AgentTurnRepository
+	Applications     applicationsservice.Store
+	ApplicationTurns applicationsservice.AgentTurnRepository
 	Push             *pushstorage.Store
 	Usage            serviceusage.Repository
 	SelfUpdate       serverservice.RunStore
@@ -150,7 +149,7 @@ func New(dataDir string) (Stores, error) {
 	if err != nil {
 		return Stores{}, fmt.Errorf("init usage store: %w", err)
 	}
-	applications, err := fileapplications.New(dataDir)
+	applications, err := applicationsstorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init applications store: %w", err)
 	}
@@ -186,7 +185,7 @@ func New(dataDir string) (Stores, error) {
 		TwoFactor:        twoFactor,
 		SessionRegistry:  sessionRegistry,
 		Applications:     applications,
-		ApplicationTurns: fileapplicationturns.New(dataDir),
+		ApplicationTurns: applicationsstorage.NewTurnStore(dataDir),
 		Push:             push,
 		Usage:            usage,
 		SelfUpdate:       serverstorage.New(dataDir),
@@ -198,4 +197,15 @@ func New(dataDir string) (Stores, error) {
 		ProjectShares:    projectShares,
 		Permissions:      permissions,
 	}, nil
+}
+
+// NewApplicationStore opens only the installed-applications store, for
+// commands that rebuild project containers without the rest of the server's
+// state.
+func NewApplicationStore(dataDir string) (applicationsservice.Store, error) {
+	store, err := applicationsstorage.New(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	return store, nil
 }

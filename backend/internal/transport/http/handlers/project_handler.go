@@ -13,6 +13,7 @@ import (
 
 	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
@@ -25,10 +26,18 @@ type ProjectHandler struct {
 	users              *serviceuser.Service
 	auth               *serviceauth.Service
 	usage              ProjectUsage
-	apps               *ApplicationsHandler
+	apps               ProjectApplications
+	applications       *applicationsservice.Service
 	shares             *serviceshare.Service
 	publicHostname     string
 	projectHostPattern *regexp.Regexp
+}
+
+// ProjectApplications serves a project's application routes once the
+// project route has authorized the caller. The applications feature's
+// transport.Handler implements it.
+type ProjectApplications interface {
+	HandleProject(w http.ResponseWriter, r *http.Request, projectID string, parts []string)
 }
 
 // ProjectUsage serves a project's usage summary once the project route has
@@ -44,7 +53,7 @@ func NewProjectHandler(
 	users *serviceuser.Service,
 	auth *serviceauth.Service,
 	publicHostname string,
-	apps *ApplicationsHandler,
+	apps ProjectApplications,
 ) *ProjectHandler {
 	publicHostname = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(publicHostname)), ".")
 	escapedHostname := regexp.QuoteMeta(publicHostname)
@@ -65,6 +74,13 @@ func NewProjectHandler(
 // and authorizes the caller.
 func (h *ProjectHandler) WithUsage(usage ProjectUsage) *ProjectHandler {
 	h.usage = usage
+	return h
+}
+
+// WithApplications lets certificate requests for application web origins be
+// admitted for running installations. Without it they are refused.
+func (h *ProjectHandler) WithApplications(applications *applicationsservice.Service) *ProjectHandler {
+	h.applications = applications
 	return h
 }
 
@@ -374,7 +390,7 @@ func (h *ProjectHandler) HandleTLSAsk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if httptransport.IsApplicationHost(domain, h.publicHostname) {
-		if h.apps == nil || h.apps.apps == nil {
+		if h.applications == nil {
 			http.NotFound(w, r)
 			return
 		}
@@ -386,7 +402,7 @@ func (h *ProjectHandler) HandleTLSAsk(w http.ResponseWriter, r *http.Request) {
 				http.NotFound(w, r)
 				return
 			}
-			target, available, err := h.apps.apps.ProjectWebTargetBySubdomain(r.Context(), string(project.ID), label)
+			target, available, err := h.applications.ProjectWebTargetBySubdomain(r.Context(), string(project.ID), label)
 			if err != nil || !available ||
 				!httptransport.MatchesApplicationHost(domain, project.Slug, target.Subdomain, h.publicHostname) {
 				http.NotFound(w, r)

@@ -6,7 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 type fakeHostTools struct {
@@ -31,7 +32,7 @@ func hostToolSpec(t *testing.T, in *Installer, env map[string]string) svc.Instal
 	}
 	return svc.InstallSpec{
 		Application: application,
-		Instance:    svc.Instance{ApplicationID: application.ID, Scope: svc.ScopeProject, ContainerName: "project", Env: env},
+		Instance:    svc.Instance{ApplicationID: application.ID, Scope: apps.ScopeProject, ContainerName: "project", Env: env},
 	}
 }
 
@@ -77,7 +78,7 @@ func TestInstallSkipsHostToolsWhenNoneAreDeclared(t *testing.T) {
 	tools := &fakeHostTools{err: errors.New("must not be called")}
 	in.hostTools = tools
 
-	if err := in.Install(context.Background(), serviceSpec(svc.ScopeProject, "my-project")); err != nil {
+	if err := in.Install(context.Background(), serviceSpec(apps.ScopeProject, "my-project")); err != nil {
 		t.Fatal(err)
 	}
 	if tools.calls != 0 {
@@ -98,7 +99,7 @@ func TestRegistryRejectsIncompleteApplicationDeclarations(t *testing.T) {
 	}{
 		{
 			name: "a host tool without a checksum",
-			application: svc.Application{Name: "Test", Install: "infra/install.sh", Scopes: []svc.Scope{svc.ScopeProject}, HostTools: []svc.HostTool{{
+			application: svc.Application{Name: "Test", Install: "infra/install.sh", Scopes: []svc.Scope{apps.ScopeProject}, HostTools: []svc.HostTool{{
 				Name:      "tool",
 				Version:   "1",
 				Downloads: map[string]svc.HostToolDownload{"amd64": {URL: "https://example.invalid/tool"}},
@@ -106,7 +107,7 @@ func TestRegistryRejectsIncompleteApplicationDeclarations(t *testing.T) {
 		},
 		{
 			name: "a host tool on an application that provisions nothing",
-			application: svc.Application{Name: "Test", Scopes: []svc.Scope{svc.ScopeProject}, UI: &svc.ApplicationUI{}, HostTools: []svc.HostTool{{
+			application: svc.Application{Name: "Test", Scopes: []svc.Scope{apps.ScopeProject}, UI: &svc.ApplicationUI{}, HostTools: []svc.HostTool{{
 				Name:      "tool",
 				Version:   "1",
 				Downloads: map[string]svc.HostToolDownload{"amd64": {URL: "https://example.invalid/tool", SHA256: "00"}},

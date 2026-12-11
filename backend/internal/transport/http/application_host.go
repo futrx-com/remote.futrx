@@ -4,7 +4,7 @@ import (
 	"net"
 	"strings"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // ApplicationHost uses the manifest label and project slug.
@@ -18,7 +18,7 @@ func ApplicationHost(identity, subdomain, publicHost string) string {
 // validProjectApplicationLabel owns the combined app/project DNS-label rules.
 func validProjectApplicationLabel(label, slug string) bool {
 	return label != "" && slug != "" && len(label)+2+len(slug) <= 63 &&
-		svc.ValidWebSubdomain(label) && svc.ValidWebSubdomain(slug)
+		applicationsservice.ValidWebSubdomain(label) && applicationsservice.ValidWebSubdomain(slug)
 }
 
 func requestHostname(host string) string {
