@@ -15,8 +15,8 @@ import (
 	"strings"
 	"sync"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
@@ -30,7 +30,7 @@ type Service struct {
 	accountAccess    AccountAccess
 	selectionMu      sync.Mutex
 	authorizer       Authorizer
-	audit            audit.Recorder
+	audit            coreaudit.Recorder
 	repo             Repository
 	transcriptEvents TranscriptEventSource
 	transcriptWindow TranscriptEventWindowSource
@@ -77,6 +77,104 @@ type RunController interface {
 	Cancel(ctx context.Context, id ID) error
 }
 
+// TranscriptSearchSource searches one chat's transcript.
+type TranscriptSearchSource interface {
+	// SearchTranscriptPage returns matches newest first; a positive before
+	// continues after a previous page's oldest StartSeq.
+	SearchTranscriptPage(ctx context.Context, id ID, query string, limit int, before int64) ([]SearchHit, error)
+	// SearchTranscriptUntil returns matches newest first recorded at or
+	// before maxT, in Unix milliseconds, when maxT is positive.
+	SearchTranscriptUntil(ctx context.Context, id ID, query string, limit int, maxT int64) ([]SearchHit, error)
+}
+
+// BranchForker creates an independent branch referencing a retained prefix.
+// A cutoff of -1 captures the current tip atomically; zero creates an empty branch.
+type BranchForker interface {
+	ForkChat(context.Context, ID, Meta, int64) (Meta, error)
+}
+
+// BranchRewinder moves the active branch without loading its retained events.
+type BranchRewinder interface {
+	RewindBranch(context.Context, ID, int64) error
+}
+
+// IdleChatMutator serializes branch changes against starting a run.
+type IdleChatMutator interface {
+	MutateIdle(ID, func() error) error
+}
+
+// Authorizer decides a permission check for the actor on the context.
+type Authorizer interface {
+	Require(context.Context, coreaccess.Check) error
+}
+
+// AccountAccess is implemented by the existing-policy adapter. No account ACL
+// or credential material is stored in the chat service.
+type AccountAccess interface {
+	Resolve(context.Context, harness.ProviderID, string) (string, error)
+}
+
+// Repository stores chats and their events: the chat store implements it.
+type Repository interface {
+	StreamEventAppender
+	List(ctx context.Context) ([]Meta, error)
+	Create(ctx context.Context, meta Meta) (Meta, error)
+	Get(ctx context.Context, id ID) (Meta, error)
+	Update(ctx context.Context, id ID, fn func(*Meta)) (Meta, error)
+	Delete(ctx context.Context, id ID) error
+
+	ReadEvents(ctx context.Context, id ID) ([]Event, error)
+	ReadEventsPage(ctx context.Context, id ID, query EventPageQuery) (EventPage, error)
+	ReadEventsAfter(ctx context.Context, id ID, afterSeq int64) ([]Event, error)
+	AppendEvent(ctx context.Context, id ID, ev Event) (Event, error)
+	TruncateEventsBefore(ctx context.Context, id ID, beforeT int64) ([]Event, error)
+}
+
+// StreamEventAppender appends streamed deltas. AppendStreamEvents commits a
+// batch of text or reasoning deltas atomically and fills their sequence
+// numbers in place. Callers publish only on success.
+type StreamEventAppender interface {
+	AppendStreamEvents(context.Context, ID, []Event) error
+}
+
+// TranscriptEventSource exposes storage-order events without making the
+// repository responsible for transcript projection policy.
+type TranscriptEventSource interface {
+	ScanEvents(ctx context.Context, id ID, visit func(Event)) error
+}
+
+// TranscriptEventWindowSource can select the small, contiguous event window
+// needed to project one transcript page. Implementations may use a derived
+// index; the append-only event stream remains authoritative.
+type TranscriptEventWindowSource interface {
+	ReadTranscriptEventWindow(
+		ctx context.Context,
+		id ID,
+		beforeSeq int64,
+		turnLimit int,
+	) (TranscriptEventWindow, error)
+}
+
+// TranscriptReader reads bounded display pages and large content fields from
+// saved events. Implementations may use indexed event grouping to select items.
+type TranscriptReader interface {
+	ReadTranscriptPage(ctx context.Context, id ID, query TranscriptPageQuery) (TranscriptPage, error)
+	ReadTranscriptContent(
+		ctx context.Context,
+		id ID,
+		contentID string,
+		afterBytes int64,
+		limitBytes int,
+	) (TranscriptContentPage, error)
+}
+
+// CopiedEventAppender persists historical events without treating them as new
+// user-visible activity. Fork uses this port while ordinary producers append
+// through Repository.
+type CopiedEventAppender interface {
+	AppendCopiedEvent(ctx context.Context, id ID, event Event) (Event, error)
+}
+
 // Option configures an optional chat-service collaborator.
 type Option func(*Service)
 
@@ -105,14 +203,72 @@ func WithProviderPolicy(policy ProviderPolicy) Option {
 
 // WithAudit records chat creation and deletion. Deleting a chat destroys its
 // event log, so it belongs in the trail even though chats hold no secrets.
-func WithAudit(recorder audit.Recorder) Option {
-	return func(s *Service) { s.audit = audit.RecorderOrNop(recorder) }
+func WithAudit(recorder coreaudit.Recorder) Option {
+	return func(s *Service) { s.audit = coreaudit.RecorderOrNop(recorder) }
 }
 
 // WithHomeDir sets the host's home folder, where a chat with no working
 // directory gets its uploads.
 func WithHomeDir(home string) Option {
 	return func(s *Service) { s.homeDir = home }
+}
+
+// WithTranscriptEventSource supplies the ordered event stream used to build
+// transcript pages.
+func WithTranscriptEventSource(source TranscriptEventSource) Option {
+	return func(service *Service) {
+		service.transcriptEvents = source
+	}
+}
+
+// WithTranscriptEventWindowSource supplies the optimized event-window reader
+// explicitly, independently of the canonical event scanner.
+func WithTranscriptEventWindowSource(source TranscriptEventWindowSource) Option {
+	return func(service *Service) {
+		service.transcriptWindow = source
+	}
+}
+
+// WithTranscriptReader supplies the indexed page and content reader. When no
+// reader is configured, pages are assembled from the event window or scanner.
+func WithTranscriptReader(source TranscriptReader) Option {
+	return func(service *Service) {
+		service.transcriptReader = source
+	}
+}
+
+// WithTranscriptSearchSource supplies the transcript search; without one,
+// searches report ErrTranscriptUnavailable.
+func WithTranscriptSearchSource(source TranscriptSearchSource) Option {
+	return func(s *Service) { s.transcriptSearch = source }
+}
+
+// WithBranchForker forks a chat as a new branch sharing the retained
+// history, instead of copying its events.
+func WithBranchForker(forker BranchForker) Option {
+	return func(s *Service) { s.branchForker = forker }
+}
+
+// WithBranchRewinder rewinds a chat by moving its active branch rather than
+// truncating its events.
+func WithBranchRewinder(rewinder BranchRewinder) Option {
+	return func(s *Service) { s.branchRewinder = rewinder }
+}
+
+// WithAuthorizer decides who may create and fork chats. Without one, only
+// the system may.
+func WithAuthorizer(authorizer Authorizer) Option {
+	return func(s *Service) {
+		if authorizer != nil {
+			s.authorizer = authorizer
+		}
+	}
+}
+
+// WithAccountAccess checks that the caller may use the provider account a
+// chat selects.
+func WithAccountAccess(access AccountAccess) Option {
+	return func(s *Service) { s.accountAccess = access }
 }
 
 // New returns a Service over repo that finds project workspaces through
@@ -126,10 +282,10 @@ func New(
 ) *Service {
 	service := &Service{
 		repo:       repo,
-		authorizer: permission.SystemOnlyAuthorizer{},
+		authorizer: coreaccess.SystemOnlyAuthorizer{},
 		projects:   projects,
 		runs:       runs,
-		audit:      audit.Nop{},
+		audit:      coreaudit.Nop{},
 	}
 	for _, option := range options {
 		if option != nil {
@@ -137,19 +293,6 @@ func New(
 		}
 	}
 	return service
-}
-
-// recordChat audits a chat action on the chat, naming its project.
-func (s *Service) recordChat(ctx context.Context, action string, meta Meta, id ID, err error) {
-	if s == nil || s.audit == nil {
-		return
-	}
-	target := audit.Target{Type: audit.TargetChat, ID: string(id), Name: meta.Title}
-	entryMeta := audit.Meta{}
-	if meta.ProjectID != "" {
-		entryMeta["projectId"] = string(meta.ProjectID)
-	}
-	s.audit.Record(ctx, audit.Result(action, target, entryMeta, err))
 }
 
 // List returns every chat, marking the running ones.
@@ -183,58 +326,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Meta, error) {
 		return Meta{}, err
 	}
 	meta, err := s.create(ctx, in)
-	s.recordChat(ctx, audit.ActionChatCreate, meta, meta.ID, err)
+	s.recordChat(ctx, coreaudit.ActionChatCreate, meta, meta.ID, err)
 	return meta, err
-}
-
-// create stores a new chat with normalized settings, its agent chosen for
-// its scope, and a project chat's working directory in the project's
-// workspace.
-func (s *Service) create(ctx context.Context, in CreateInput) (Meta, error) {
-	title := strings.TrimSpace(in.Title)
-	if title == "" {
-		title = "New chat"
-	}
-
-	mode := in.Mode
-	if mode == "" {
-		mode = "default"
-	}
-	provider, ok := s.providerForScope(in.Provider, in.ProjectID)
-	if !ok {
-		return Meta{}, chat.ErrInvalidProvider
-	}
-
-	if err := s.requireAccount(ctx, provider, in.AccountID); err != nil {
-		return Meta{}, err
-	}
-	cwd := strings.TrimSpace(in.Cwd)
-	if cwd == "" && in.ProjectID != "" && s.projects != nil {
-		projectCwd, err := s.projects.WorkspaceForProject(ctx, in.ProjectID)
-		if err != nil {
-			return Meta{}, err
-		}
-		cwd = projectCwd
-	}
-
-	meta, err := s.repo.Create(ctx, Meta{
-		Title:           title,
-		Provider:        provider,
-		AccountID:       strings.TrimSpace(in.AccountID),
-		Cwd:             cwd,
-		Model:           in.Model,
-		Mode:            mode,
-		ReasoningEffort: NormalizeReasoningEffort(in.ReasoningEffort),
-		ServiceTier:     NormalizeServiceTier(in.ServiceTier),
-		ApprovalPolicy:  NormalizeApprovalPolicy(in.ApprovalPolicy),
-		SandboxPolicy:   NormalizeSandboxPolicy(in.SandboxPolicy),
-		ProjectID:       in.ProjectID,
-		SelectedSkills:  NormalizeSelectedSkills(in.SelectedSkills, provider),
-	})
-	if err != nil {
-		return Meta{}, err
-	}
-	return s.withRunning(meta), nil
 }
 
 // Fork preserves the current metadata and visible history. Branch-capable
@@ -314,15 +407,6 @@ func (s *Service) Fork(ctx context.Context, id ID) (Meta, error) {
 	}
 
 	return s.withRunning(forked), nil
-}
-
-// appendCopiedEvent stores a copied history event without raising the side
-// effects of a new one when the store can.
-func (s *Service) appendCopiedEvent(ctx context.Context, id ID, event Event) (Event, error) {
-	if s.copiedEvents != nil {
-		return s.copiedEvents.AppendCopiedEvent(ctx, id, event)
-	}
-	return s.repo.AppendEvent(ctx, id, event)
 }
 
 // Update changes the chat's settings. Changing agent drops the selected
@@ -421,42 +505,6 @@ func (s *Service) Update(ctx context.Context, id ID, in UpdateInput) (Meta, erro
 	return s.withRunning(meta), nil
 }
 
-// validProviderScope reports whether provider is installed and runs in the
-// chat's scope; without a policy every provider does.
-func (s *Service) validProviderScope(provider Provider, projectID ProjectID) bool {
-	if s.providers == nil {
-		return true
-	}
-	if !s.providers.HasProvider(string(provider)) {
-		return false
-	}
-	scope := harnessmodule.ScopeHost
-	if projectID != "" {
-		scope = harnessmodule.ScopeProject
-	}
-	return s.providers.SupportsScope(string(provider), scope)
-}
-
-// providerForScope normalizes input, choosing the scope's default agent when
-// it is empty, and reports whether it may run there.
-func (s *Service) providerForScope(input Provider, projectID ProjectID) (Provider, bool) {
-	scope := harnessmodule.ScopeHost
-	if projectID != "" {
-		scope = harnessmodule.ScopeProject
-	}
-	normalized := harness.NormalizeProviderID(string(input))
-	if normalized == "" {
-		normalized = chat.ProviderCodex
-		if defaults, ok := s.providers.(defaultProviderPolicy); ok {
-			normalized = defaults.DefaultProvider(scope)
-		}
-	}
-	if !harness.ValidProviderID(normalized) || !s.validProviderScope(normalized, projectID) {
-		return "", false
-	}
-	return normalized, true
-}
-
 // MarkRead marks the chat read up to its last message.
 func (s *Service) MarkRead(ctx context.Context, id ID) (Meta, error) {
 	if !ValidID(id) {
@@ -489,36 +537,13 @@ func (s *Service) MarkUnread(ctx context.Context, id ID) (Meta, error) {
 	return s.withRunning(meta), nil
 }
 
-// withRunning marks meta running when the chat has an active run.
-func (s *Service) withRunning(meta Meta) Meta {
-	if s.runs != nil {
-		meta.Running = s.runs.IsRunning(meta.ID)
-	}
-	return meta
-}
-
 // Delete deletes the chat and its history, cancelling an active run first,
 // and audits it.
 func (s *Service) Delete(ctx context.Context, id ID) error {
 	existing, _ := s.repo.Get(ctx, id)
 	err := s.delete(ctx, id)
-	s.recordChat(ctx, audit.ActionChatDelete, existing, id, err)
+	s.recordChat(ctx, coreaudit.ActionChatDelete, existing, id, err)
 	return err
-}
-
-// delete cancels the chat's active run and deletes the chat.
-func (s *Service) delete(ctx context.Context, id ID) error {
-	if !ValidID(id) {
-		return chat.ErrInvalidID
-	}
-
-	if s.runs != nil && s.runs.IsRunning(id) {
-		if err := s.runs.Cancel(ctx, id); err != nil {
-			return err
-		}
-	}
-
-	return s.repo.Delete(ctx, id)
 }
 
 // Events returns every event of the chat's active branch.
@@ -607,25 +632,6 @@ func (s *Service) UploadTarget(ctx context.Context, id ID) (string, error) {
 		}
 	}
 	return filepath.Join(root, ".uploads"), nil
-}
-
-// requireAccount checks that the caller may use the provider account id.
-func (s *Service) requireAccount(ctx context.Context, provider Provider, id string) error {
-	if s.accountAccess == nil {
-		return nil
-	}
-	_, err := s.accountAccess.Resolve(ctx, harness.ProviderID(provider), id)
-	return err
-}
-
-// requireCreate checks that the caller may create a chat in the project, or
-// outside any project when projectID is empty.
-func (s *Service) requireCreate(ctx context.Context, projectID ProjectID) error {
-	check := permission.Check{Permission: chat.PermissionHostCreate, Scope: permission.PlatformScope()}
-	if projectID != "" {
-		check = permission.Check{Permission: chat.PermissionProjectCreate, Scope: permission.ProjectScope(string(projectID))}
-	}
-	return s.authorizer.Require(ctx, check)
 }
 
 // SearchTranscript searches the chat's transcript, newest first; a positive
@@ -750,4 +756,154 @@ func (s *Service) TranscriptContent(
 	return s.transcriptReader.ReadTranscriptContent(
 		ctx, id, contentID, afterBytes, limitBytes,
 	)
+}
+
+// recordChat audits a chat action on the chat, naming its project.
+func (s *Service) recordChat(ctx context.Context, action string, meta Meta, id ID, err error) {
+	if s == nil || s.audit == nil {
+		return
+	}
+	target := coreaudit.Target{Type: coreaudit.TargetChat, ID: string(id), Name: meta.Title}
+	entryMeta := coreaudit.Meta{}
+	if meta.ProjectID != "" {
+		entryMeta["projectId"] = string(meta.ProjectID)
+	}
+	s.audit.Record(ctx, coreaudit.Result(action, target, entryMeta, err))
+}
+
+// create stores a new chat with normalized settings, its agent chosen for
+// its scope, and a project chat's working directory in the project's
+// workspace.
+func (s *Service) create(ctx context.Context, in CreateInput) (Meta, error) {
+	title := strings.TrimSpace(in.Title)
+	if title == "" {
+		title = "New chat"
+	}
+
+	mode := in.Mode
+	if mode == "" {
+		mode = "default"
+	}
+	provider, ok := s.providerForScope(in.Provider, in.ProjectID)
+	if !ok {
+		return Meta{}, chat.ErrInvalidProvider
+	}
+
+	if err := s.requireAccount(ctx, provider, in.AccountID); err != nil {
+		return Meta{}, err
+	}
+	cwd := strings.TrimSpace(in.Cwd)
+	if cwd == "" && in.ProjectID != "" && s.projects != nil {
+		projectCwd, err := s.projects.WorkspaceForProject(ctx, in.ProjectID)
+		if err != nil {
+			return Meta{}, err
+		}
+		cwd = projectCwd
+	}
+
+	meta, err := s.repo.Create(ctx, Meta{
+		Title:           title,
+		Provider:        provider,
+		AccountID:       strings.TrimSpace(in.AccountID),
+		Cwd:             cwd,
+		Model:           in.Model,
+		Mode:            mode,
+		ReasoningEffort: NormalizeReasoningEffort(in.ReasoningEffort),
+		ServiceTier:     NormalizeServiceTier(in.ServiceTier),
+		ApprovalPolicy:  NormalizeApprovalPolicy(in.ApprovalPolicy),
+		SandboxPolicy:   NormalizeSandboxPolicy(in.SandboxPolicy),
+		ProjectID:       in.ProjectID,
+		SelectedSkills:  NormalizeSelectedSkills(in.SelectedSkills, provider),
+	})
+	if err != nil {
+		return Meta{}, err
+	}
+	return s.withRunning(meta), nil
+}
+
+// appendCopiedEvent stores a copied history event without raising the side
+// effects of a new one when the store can.
+func (s *Service) appendCopiedEvent(ctx context.Context, id ID, event Event) (Event, error) {
+	if s.copiedEvents != nil {
+		return s.copiedEvents.AppendCopiedEvent(ctx, id, event)
+	}
+	return s.repo.AppendEvent(ctx, id, event)
+}
+
+// validProviderScope reports whether provider is installed and runs in the
+// chat's scope; without a policy every provider does.
+func (s *Service) validProviderScope(provider Provider, projectID ProjectID) bool {
+	if s.providers == nil {
+		return true
+	}
+	if !s.providers.HasProvider(string(provider)) {
+		return false
+	}
+	scope := harnessmodule.ScopeHost
+	if projectID != "" {
+		scope = harnessmodule.ScopeProject
+	}
+	return s.providers.SupportsScope(string(provider), scope)
+}
+
+// providerForScope normalizes input, choosing the scope's default agent when
+// it is empty, and reports whether it may run there.
+func (s *Service) providerForScope(input Provider, projectID ProjectID) (Provider, bool) {
+	scope := harnessmodule.ScopeHost
+	if projectID != "" {
+		scope = harnessmodule.ScopeProject
+	}
+	normalized := harness.NormalizeProviderID(string(input))
+	if normalized == "" {
+		normalized = chat.ProviderCodex
+		if defaults, ok := s.providers.(defaultProviderPolicy); ok {
+			normalized = defaults.DefaultProvider(scope)
+		}
+	}
+	if !harness.ValidProviderID(normalized) || !s.validProviderScope(normalized, projectID) {
+		return "", false
+	}
+	return normalized, true
+}
+
+// withRunning marks meta running when the chat has an active run.
+func (s *Service) withRunning(meta Meta) Meta {
+	if s.runs != nil {
+		meta.Running = s.runs.IsRunning(meta.ID)
+	}
+	return meta
+}
+
+// delete cancels the chat's active run and deletes the chat.
+func (s *Service) delete(ctx context.Context, id ID) error {
+	if !ValidID(id) {
+		return chat.ErrInvalidID
+	}
+
+	if s.runs != nil && s.runs.IsRunning(id) {
+		if err := s.runs.Cancel(ctx, id); err != nil {
+			return err
+		}
+	}
+
+	return s.repo.Delete(ctx, id)
+}
+
+// requireAccount checks that the caller may use the provider account id.
+func (s *Service) requireAccount(ctx context.Context, provider Provider, id string) error {
+	if s.accountAccess == nil {
+		return nil
+	}
+	_, err := s.accountAccess.Resolve(ctx, harness.ProviderID(provider), id)
+	return err
+}
+
+// requireCreate checks that the caller may create a chat in the project, or
+// outside any project when projectID is empty.
+func (s *Service) requireCreate(ctx context.Context, projectID ProjectID) error {
+	check := coreaccess.Check{Permission: chat.PermissionHostCreate, Scope: coreaccess.PlatformScope()}
+	if projectID != "" {
+		check = coreaccess.Check{Permission: chat.PermissionProjectCreate, Scope: coreaccess.ProjectScope(string(projectID))}
+	}
+	return s.authorizer.Require(ctx, check)
 }

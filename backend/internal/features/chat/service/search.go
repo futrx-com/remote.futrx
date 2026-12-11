@@ -2,7 +2,6 @@ package service
 
 import (
 	"cmp"
-	"context"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -48,22 +47,6 @@ type ChatSearchCursor struct {
 	StartSeq int64
 }
 
-// TranscriptSearchSource searches one chat's transcript.
-type TranscriptSearchSource interface {
-	// SearchTranscriptPage returns matches newest first; a positive before
-	// continues after a previous page's oldest StartSeq.
-	SearchTranscriptPage(ctx context.Context, id ID, query string, limit int, before int64) ([]SearchHit, error)
-	// SearchTranscriptUntil returns matches newest first recorded at or
-	// before maxT, in Unix milliseconds, when maxT is positive.
-	SearchTranscriptUntil(ctx context.Context, id ID, query string, limit int, maxT int64) ([]SearchHit, error)
-}
-
-// BranchForker creates an independent branch referencing a retained prefix.
-// A cutoff of -1 captures the current tip atomically; zero creates an empty branch.
-type BranchForker interface {
-	ForkChat(context.Context, ID, Meta, int64) (Meta, error)
-}
-
 // ParseChatSearchCursor reads "<t>:<chatId>:<startSeq>"; empty is the start.
 func ParseChatSearchCursor(raw string) (ChatSearchCursor, error) {
 	if raw == "" {
@@ -97,12 +80,6 @@ func (h ChatSearchHit) position() ChatSearchCursor {
 	return ChatSearchCursor{T: h.T, ChatID: h.ChatID, StartSeq: h.StartSeq}
 }
 
-// WithTranscriptSearchSource supplies the transcript search; without one,
-// searches report ErrTranscriptUnavailable.
-func WithTranscriptSearchSource(source TranscriptSearchSource) Option {
-	return func(s *Service) { s.transcriptSearch = source }
-}
-
 // normalizeSearchRequest trims query, refuses one over 512 characters, and
 // bounds limit to 1..100, 50 when unset.
 func normalizeSearchRequest(query string, limit int) (string, int, error) {
@@ -114,10 +91,4 @@ func normalizeSearchRequest(query string, limit int) (string, int, error) {
 		limit = 50
 	}
 	return query, min(limit, 100), nil
-}
-
-// WithBranchForker forks a chat as a new branch sharing the retained
-// history, instead of copying its events.
-func WithBranchForker(forker BranchForker) Option {
-	return func(s *Service) { s.branchForker = forker }
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -323,4 +324,67 @@ func TestChatSocketReplaysEverythingForAnInvalidSince(t *testing.T) {
 			t.Fatalf("since=%s replay = %+v", since, event)
 		}
 	}
+}
+
+// TestChatSocketAnswersLookupFailures pins the plain-text 500s: a chat that
+// cannot be read, and a membership check that fails.
+func TestChatSocketAnswersLookupFailures(t *testing.T) {
+	f := newChatRoutesFixture(t)
+	if _, err := f.store.Create(context.Background(), service.Meta{ID: "c0ffee02", Title: "Members", ProjectID: chatRoutesProject}); err != nil {
+		t.Fatal(err)
+	}
+	chats := service.New(f.store, f.projects, nil)
+	socket := transport.NewSocket(chats, service.NewAccessService(chats, brokenMembership{f.projects}), service.NewLive(newRecordingRuns(f.store)), transport.SocketConfig{
+		RunContext: func(*http.Request, string, bool) context.Context { return context.Background() },
+	})
+	mux := http.NewServeMux()
+	socket.RegisterRoutes(mux, websocket.Upgrader{})
+	get := func() (int, string) {
+		request := httptest.NewRequest(http.MethodGet, "/ws/chat/c0ffee02", nil).WithContext(callerContext(chatRoutesMember))
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		return response.Code, response.Body.String()
+	}
+	if status, body := get(); status != http.StatusInternalServerError || body != "access check failed\n" {
+		t.Fatalf("failed membership check = %d %q", status, body)
+	}
+	if err := f.store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := get(); status != http.StatusInternalServerError {
+		t.Fatalf("unreadable chat = %d", status)
+	}
+}
+
+// TestChatSocketClosesWhenTheStreamCannotOpen closes the connection after
+// the upgrade when the chat's events cannot be followed.
+func TestChatSocketClosesWhenTheStreamCannotOpen(t *testing.T) {
+	f := newChatRoutesFixture(t)
+	if _, err := f.store.Create(context.Background(), service.Meta{ID: "c0ffee01", Title: "Streamed"}); err != nil {
+		t.Fatal(err)
+	}
+	chats := service.New(f.store, f.projects, nil)
+	socket := transport.NewSocket(chats, service.NewAccessService(chats, f.projects), service.NewLive(unfollowableRuns{newRecordingRuns(f.store)}), transport.SocketConfig{
+		AuthenticationDisabled: true,
+		RunContext:             func(*http.Request, string, bool) context.Context { return context.Background() },
+	})
+	mux := http.NewServeMux()
+	socket.RegisterRoutes(mux, websocket.Upgrader{})
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	conn := dialChatSocket(t, server, "", "/ws/chat/c0ffee01")
+	_ = conn.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, _, err := conn.conn.ReadMessage()
+	var timeout net.Error
+	if err == nil || (errors.As(err, &timeout) && timeout.Timeout()) {
+		t.Fatalf("socket stayed open without a stream: %v", err)
+	}
+}
+
+// unfollowableRuns cannot follow any chat.
+type unfollowableRuns struct{ *recordingRuns }
+
+// Follow fails.
+func (unfollowableRuns) Follow(context.Context, service.ID, int64) (service.Feed, error) {
+	return nil, errors.New("hub unavailable")
 }

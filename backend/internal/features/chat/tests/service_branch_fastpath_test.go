@@ -8,7 +8,7 @@ import (
 	"errors"
 	"testing"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
 
 // Any accidental use of the legacy copying path fails immediately, without
@@ -85,7 +85,7 @@ func TestForkUsesBranchPortWithoutReadingOrCopyingHistory(t *testing.T) {
 				repo.branchErr = errors.New("branch failed")
 			}
 			svc := service.New(repo, nil, nil, service.WithBranchForker(repo), service.WithSessionPolicy(forkSessionPolicy{string(chat.ProviderCodex): true}))
-			fork, err := svc.Fork(permission.ContextWithSystemActor(context.Background()), "deadbeef")
+			fork, err := svc.Fork(coreaccess.ContextWithSystemActor(context.Background()), "deadbeef")
 			if !errors.Is(err, repo.branchErr) {
 				t.Fatalf("error %v", err)
 			}
@@ -142,7 +142,7 @@ func TestRewindUsesBranchPortInsideIdleGateWithoutLoadingHistory(t *testing.T) {
 func TestBranchForkStillAuthorizesBeforeStorage(t *testing.T) {
 	repo := &branchOnlyRepository{forkRepository: &forkRepository{source: service.Meta{ID: "deadbeef", ProjectID: "project", Provider: chat.ProviderCodex}}}
 	svc := service.New(repo, nil, nil, service.WithBranchForker(repo), service.WithAuthorizer(&denyCreation{}))
-	if _, err := svc.Fork(context.Background(), "deadbeef"); !errors.Is(err, permission.ErrDenied) {
+	if _, err := svc.Fork(context.Background(), "deadbeef"); !errors.Is(err, coreaccess.ErrDenied) {
 		t.Fatalf("error=%v", err)
 	}
 	if repo.forkCalls != 0 {

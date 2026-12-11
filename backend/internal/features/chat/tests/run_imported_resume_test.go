@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 )
@@ -54,17 +54,17 @@ func importedChat(t *testing.T, provider harness.ProviderID, owner string) *hand
 }
 
 type recoveryAudit struct {
-	audit.Nop
+	coreaudit.Nop
 	account  string
 	provider string
 }
 
-func (r recoveryAudit) VisitQuery(_ context.Context, q audit.Query, visit func(audit.Entry) error) error {
+func (r recoveryAudit) VisitQuery(_ context.Context, q coreaudit.Query, visit func(coreaudit.Entry) error) error {
 	provider := r.provider
 	if provider == "" {
 		provider = "codex"
 	}
-	return visit(audit.Success(audit.ActionAgentRunComplete, audit.Target{Type: audit.TargetChat, ID: q.Target}, audit.Meta{"runId": "original-run", "provider": provider, "accountId": r.account}))
+	return visit(coreaudit.Success(coreaudit.ActionAgentRunComplete, coreaudit.Target{Type: coreaudit.TargetChat, ID: q.Target}, coreaudit.Meta{"runId": "original-run", "provider": provider, "accountId": r.account}))
 }
 
 func TestImportedChatVerifiesOnlySelectedAccount(t *testing.T) {

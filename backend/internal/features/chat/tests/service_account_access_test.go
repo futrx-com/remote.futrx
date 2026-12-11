@@ -8,7 +8,7 @@ import (
 	"errors"
 	"testing"
 
-	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
@@ -59,11 +59,11 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 	} {
 		for _, operation := range []string{"create", "fork", "account", "provider"} {
 			t.Run(string(tc.provider)+"/"+operation, func(t *testing.T) {
-				store, err := rbac.NewFileStore(t.TempDir())
+				store, err := coreaccess.NewFileStore(t.TempDir())
 				if err != nil {
 					t.Fatal(err)
 				}
-				policy, err := rbac.NewService(context.Background(), rbac.MustRegistry(rbac.ManagementDefinitions(), harnessauth.PermissionDefinitions(), service.PermissionDefinitions()), store, chatPolicyIdentities{}, nil)
+				policy, err := coreaccess.NewService(context.Background(), coreaccess.MustRegistry(coreaccess.ManagementDefinitions(), harnessauth.PermissionDefinitions(), service.PermissionDefinitions()), store, chatPolicyIdentities{}, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -80,7 +80,7 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 					repo.source.Provider = harness.ProviderCodex
 				}
 				svc := service.New(repo, nil, nil, service.WithAuthorizer(policy), service.WithAccountAccess(access))
-				member := rbac.ContextWithActor(context.Background(), rbac.UserActor("member@example.com"))
+				member := coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("member@example.com"))
 				selectAccount := func() (service.Meta, error) {
 					switch operation {
 					case "create":
@@ -93,14 +93,14 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 						return svc.Update(member, "deadbeef", service.UpdateInput{Provider: &tc.provider})
 					}
 				}
-				if _, err := selectAccount(); !errors.Is(err, rbac.ErrDenied) {
+				if _, err := selectAccount(); !errors.Is(err, coreaccess.ErrDenied) {
 					t.Fatalf("ungranted selection: %v", err)
 				}
 				if repo.writes != 0 {
 					t.Fatal("denied selection wrote chat state")
 				}
-				admin := rbac.ContextWithActor(context.Background(), rbac.UserActor("admin@example.com"))
-				assignment := rbac.AssignmentInput{UserEmail: "member@example.com", Permission: harnessauth.PermissionAccountUse, Scope: rbac.ProviderAccountScope(string(tc.provider), tc.accountID), Effect: rbac.Allow}
+				admin := coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("admin@example.com"))
+				assignment := coreaccess.AssignmentInput{UserEmail: "member@example.com", Permission: harnessauth.PermissionAccountUse, Scope: coreaccess.ProviderAccountScope(string(tc.provider), tc.accountID), Effect: coreaccess.Allow}
 				if _, err := policy.SetAssignment(admin, assignment); err != nil {
 					t.Fatal(err)
 				}
@@ -115,11 +115,11 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 				if repo.writes != 1 || selected.Provider != tc.provider || selected.AccountID != wantID {
 					t.Fatalf("authorized selection: %+v writes=%d", selected, repo.writes)
 				}
-				assignment.Effect = rbac.Deny
+				assignment.Effect = coreaccess.Deny
 				if _, err := policy.SetAssignment(admin, assignment); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := selectAccount(); !errors.Is(err, rbac.ErrDenied) {
+				if _, err := selectAccount(); !errors.Is(err, coreaccess.ErrDenied) {
 					t.Fatalf("revoked selection: %v", err)
 				}
 				if repo.writes != 1 {
@@ -133,14 +133,14 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 func (d *deniedAccountSelection) Resolve(_ context.Context, p harness.ProviderID, id string) (string, error) {
 	d.provider = p
 	d.id = id
-	return "", rbac.ErrDenied
+	return "", coreaccess.ErrDenied
 }
 func TestChatAccountSelectionDeniesCreateForkAndChangesBeforeWrites(t *testing.T) {
 	for _, operation := range []string{"create", "fork", "account", "provider"} {
 		repo := &forkRepository{source: service.Meta{ID: "deadbeef", Provider: chat.ProviderCodex, AccountID: "old"}}
 		policy := &deniedAccountSelection{}
 		svc := service.New(repo, nil, nil, service.WithAccountAccess(policy))
-		ctx := rbac.ContextWithSystemActor(context.Background())
+		ctx := coreaccess.ContextWithSystemActor(context.Background())
 		var err error
 		switch operation {
 		case "create":
@@ -154,7 +154,7 @@ func TestChatAccountSelectionDeniesCreateForkAndChangesBeforeWrites(t *testing.T
 			provider := service.Provider(chat.ProviderClaude)
 			_, err = svc.Update(ctx, "deadbeef", service.UpdateInput{Provider: &provider})
 		}
-		if !errors.Is(err, rbac.ErrDenied) {
+		if !errors.Is(err, coreaccess.ErrDenied) {
 			t.Fatalf("%s: %v", operation, err)
 		}
 		if repo.created.ID != "" || repo.source.AccountID != "old" {

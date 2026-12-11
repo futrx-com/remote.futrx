@@ -121,6 +121,96 @@ func (s runStore) PrepareRun(ctx context.Context, input service.RunPreparation) 
 	return prepared, nil
 }
 
+// RecordRunInput records how the pending run's input was delivered. It fails
+// unless the run is current and pending.
+func (s runStore) RecordRunInput(ctx context.Context, run service.RunReference, method string) error {
+	if method == "" {
+		return errors.New("run input delivery method is required")
+	}
+	current, err := s.updateRunSession(ctx, run, func(_ *sql.Tx, session *sessionState, _ int64) error {
+		if session.State != "pending" {
+			return errors.New("run is not pending input delivery")
+		}
+		session.DeliveryMethod = method
+		return nil
+	})
+	if err == nil && !current {
+		return errors.New("run is not pending input delivery")
+	}
+	return err
+}
+
+// AcceptRunInput records the provider's evidence that the run's recorded
+// input was accepted, and the native session it names. Callbacks from a
+// replaced run are ignored.
+func (s runStore) AcceptRunInput(ctx context.Context, run service.RunReference, evidence service.InputAcceptance) error {
+	if evidence.Evidence == "" {
+		return errors.New("input acceptance requires provider evidence")
+	}
+	_, err := s.updateRunSession(ctx, run, func(_ *sql.Tx, session *sessionState, _ int64) error {
+		if session.State == "accepted" {
+			return nil
+		}
+		if session.State != "pending" || session.DeliveryMethod == "" {
+			return errors.New("run input was not recorded before acceptance")
+		}
+		if session.ForkFromSessionID != "" && (evidence.NativeSessionID == "" || evidence.NativeSessionID == session.ForkFromSessionID) {
+			return errors.New("native fork did not identify a new session")
+		}
+		session.State = "accepted"
+		if evidence.NativeSessionID != "" {
+			session.NativeSessionID = evidence.NativeSessionID
+		}
+		// The safe bookmark moves only when this accepted run completes.
+		return nil
+	})
+	return err
+}
+
+// FinishRun records how the run ended. A completed, accepted run makes its
+// native session resumable through the branch's end and may save a native
+// checkpoint; any other outcome leaves the session uncertain, and a failed
+// handoff export restores the state from before it.
+func (s runStore) FinishRun(ctx context.Context, run service.RunReference, outcome service.RunOutcome) error {
+	_, err := s.updateRunSession(ctx, run, func(tx *sql.Tx, session *sessionState, tail int64) error {
+		// A failed export never contacted the receiver. Preserve its safe bookmark,
+		// or let a new branch inherit its checkpoint again on retry.
+		if session.State == "pending" && session.BeforeHandoff != "" && (session.DeliveryMethod == "" || session.DeliveryMethod == service.StagedContextDelivery()) {
+			if session.ForkFromSessionID != "" {
+				*session = sessionState{}
+			} else {
+				session.State = session.BeforeHandoff
+				session.BeforeHandoff, session.RunID, session.DeliveryMethod = "", "", ""
+			}
+			return nil
+		}
+		session.BeforeHandoff = ""
+		if outcome.NativeSessionID != "" {
+			session.NativeSessionID = outcome.NativeSessionID
+		}
+		if outcome.Status == "completed" && session.State == "accepted" && session.NativeSessionID != "" && session.NativeSessionID != session.ForkFromSessionID {
+			session.ContextTokens = outcome.ContextTokens
+			if outcome.NativeCheckpoint != "" {
+				var err error
+				tail, err = s.saveNativeCheckpoint(ctx, tx, run, *session, tail, outcome.NativeCheckpoint)
+				if err != nil {
+					return err
+				}
+			}
+			session.State, session.HistoryThroughSeq = "ready", tail
+		} else {
+			session.State = "uncertain"
+			if session.Recovering && session.ForkFromSessionID == "" && outcome.Status == "unverified" {
+				session.State = "unverified"
+			}
+		}
+		session.RunID, session.DeliveryMethod = "", ""
+		session.ForkFromSessionID = ""
+		return nil
+	})
+	return err
+}
+
 // prepareRunLocked chooses the run's starting session and history boundary
 // and marks the session pending. The caller holds the writer lock.
 func (s runStore) prepareRunLocked(ctx context.Context, input service.RunPreparation) (service.PreparedRun, error) {
@@ -270,96 +360,6 @@ func (s runStore) updateRunSession(ctx context.Context, run service.RunReference
 		return false, err
 	}
 	return true, tx.Commit()
-}
-
-// RecordRunInput records how the pending run's input was delivered. It fails
-// unless the run is current and pending.
-func (s runStore) RecordRunInput(ctx context.Context, run service.RunReference, method string) error {
-	if method == "" {
-		return errors.New("run input delivery method is required")
-	}
-	current, err := s.updateRunSession(ctx, run, func(_ *sql.Tx, session *sessionState, _ int64) error {
-		if session.State != "pending" {
-			return errors.New("run is not pending input delivery")
-		}
-		session.DeliveryMethod = method
-		return nil
-	})
-	if err == nil && !current {
-		return errors.New("run is not pending input delivery")
-	}
-	return err
-}
-
-// AcceptRunInput records the provider's evidence that the run's recorded
-// input was accepted, and the native session it names. Callbacks from a
-// replaced run are ignored.
-func (s runStore) AcceptRunInput(ctx context.Context, run service.RunReference, evidence service.InputAcceptance) error {
-	if evidence.Evidence == "" {
-		return errors.New("input acceptance requires provider evidence")
-	}
-	_, err := s.updateRunSession(ctx, run, func(_ *sql.Tx, session *sessionState, _ int64) error {
-		if session.State == "accepted" {
-			return nil
-		}
-		if session.State != "pending" || session.DeliveryMethod == "" {
-			return errors.New("run input was not recorded before acceptance")
-		}
-		if session.ForkFromSessionID != "" && (evidence.NativeSessionID == "" || evidence.NativeSessionID == session.ForkFromSessionID) {
-			return errors.New("native fork did not identify a new session")
-		}
-		session.State = "accepted"
-		if evidence.NativeSessionID != "" {
-			session.NativeSessionID = evidence.NativeSessionID
-		}
-		// The safe bookmark moves only when this accepted run completes.
-		return nil
-	})
-	return err
-}
-
-// FinishRun records how the run ended. A completed, accepted run makes its
-// native session resumable through the branch's end and may save a native
-// checkpoint; any other outcome leaves the session uncertain, and a failed
-// handoff export restores the state from before it.
-func (s runStore) FinishRun(ctx context.Context, run service.RunReference, outcome service.RunOutcome) error {
-	_, err := s.updateRunSession(ctx, run, func(tx *sql.Tx, session *sessionState, tail int64) error {
-		// A failed export never contacted the receiver. Preserve its safe bookmark,
-		// or let a new branch inherit its checkpoint again on retry.
-		if session.State == "pending" && session.BeforeHandoff != "" && (session.DeliveryMethod == "" || session.DeliveryMethod == service.StagedContextDelivery()) {
-			if session.ForkFromSessionID != "" {
-				*session = sessionState{}
-			} else {
-				session.State = session.BeforeHandoff
-				session.BeforeHandoff, session.RunID, session.DeliveryMethod = "", "", ""
-			}
-			return nil
-		}
-		session.BeforeHandoff = ""
-		if outcome.NativeSessionID != "" {
-			session.NativeSessionID = outcome.NativeSessionID
-		}
-		if outcome.Status == "completed" && session.State == "accepted" && session.NativeSessionID != "" && session.NativeSessionID != session.ForkFromSessionID {
-			session.ContextTokens = outcome.ContextTokens
-			if outcome.NativeCheckpoint != "" {
-				var err error
-				tail, err = s.saveNativeCheckpoint(ctx, tx, run, *session, tail, outcome.NativeCheckpoint)
-				if err != nil {
-					return err
-				}
-			}
-			session.State, session.HistoryThroughSeq = "ready", tail
-		} else {
-			session.State = "uncertain"
-			if session.Recovering && session.ForkFromSessionID == "" && outcome.Status == "unverified" {
-				session.State = "unverified"
-			}
-		}
-		session.RunID, session.DeliveryMethod = "", ""
-		session.ForkFromSessionID = ""
-		return nil
-	})
-	return err
 }
 
 // readPortableHistory returns the events another agent can be given as
