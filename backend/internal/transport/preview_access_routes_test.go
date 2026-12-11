@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,7 +20,6 @@ import (
 	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
 	previewaccesstransport "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/transport"
 
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
@@ -111,7 +111,7 @@ func TestPreviewAccessRoutesMatchTheGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	repos, err := app.NewProjectRepositories(dataDir, t.TempDir())
+	repos, err := projectstorage.OpenRepositories(dataDir, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
@@ -102,13 +101,19 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	}
 	applicationsHandler := applicationstransport.New(deps.Services.Applications).WithWeb(applicationsWeb)
 
-	projectRoutes := app.ProjectHTTP{
+	projectRoutes := projecttransport.Config{
 		PublicHostname:         deps.PublicHostname,
 		AuthenticationDisabled: deps.Services.Auth == nil,
 		Applications:           applicationsHandler,
-		ApplicationTargets:     deps.Services.Applications,
 		Usage:                  usageHandler,
 		Shares:                 shareHandler,
+	}
+	if deps.Services.Applications != nil {
+		applications := deps.Services.Applications
+		projectRoutes.ApplicationSubdomain = func(ctx context.Context, id, label string) (string, bool, error) {
+			target, available, err := applications.ProjectWebTargetBySubdomain(ctx, id, label)
+			return target.Subdomain, available, err
+		}
 	}
 
 	if deps.Services.Users != nil {
@@ -116,7 +121,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	}
 	handler := httptransport.NewHandler(httptransport.Handlers{
 		Chats:        chatHandler,
-		Projects:     app.NewProjectHandler(deps.Services.Projects, projectRoutes),
+		Projects:     projecttransport.New(deps.Services.Projects, projectRoutes),
 		Applications: applicationsHandler,
 		Users:        usertransport.New(deps.Services.Users),
 		AgentAuth: httphandlers.NewAgentAuthHandler(

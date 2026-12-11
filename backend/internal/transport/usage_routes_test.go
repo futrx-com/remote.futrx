@@ -2,11 +2,11 @@ package transport
 
 import (
 	"context"
+	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
@@ -35,7 +35,7 @@ func TestUsageRoutesRegisterAlongsideProjectRoutes(t *testing.T) {
 	mux := http.NewServeMux()
 	usage := usagetransport.New(usageservice.New(store, nil, noChats{}))
 	usage.RegisterRoutes(mux)
-	app.NewProjectHandler(nil, app.ProjectHTTP{PublicHostname: "example.com", AuthenticationDisabled: true, Usage: usage}).RegisterRoutes(mux)
+	projecttransport.New(nil, projecttransport.Config{PublicHostname: "example.com", AuthenticationDisabled: true, Usage: usage}).RegisterRoutes(mux)
 
 	for _, route := range []struct {
 		method string
