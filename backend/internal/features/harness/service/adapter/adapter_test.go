@@ -400,6 +400,11 @@ func (m *fakeMachine) Output(_ context.Context, args ...string) ([]byte, error) 
 	return m.outputs(args)
 }
 
+// CombinedOutput is Output, for these tests.
+func (m *fakeMachine) CombinedOutput(ctx context.Context, args ...string) ([]byte, error) {
+	return m.Output(ctx, args...)
+}
+
 // Converse drives protocol against the scripted CLI until the protocol
 // closes the input, and fails when the CLI has nothing more to say first.
 func (m *fakeMachine) Converse(_ context.Context, protocol Protocol, args ...string) error {

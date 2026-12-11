@@ -1,49 +1,33 @@
-// Package antigravity adapts Google's Antigravity CLI (agy). Tracked runs use
-// the pinned CLI's stdin/stream-json interface; legacy direct calls retain the
-// plain-text print interface for compatibility.
 package antigravity
 
 import (
 	"fmt"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-// Profile returns Antigravity's provisioning policy as a defensive copy.
-func Profile() provisioning.Profile {
-	return provisioning.Profile{
-		ID: string(service.ProviderAntigravity),
-		CLI: provisioning.CLISpec{
-			Name:               "antigravity",
-			ImageLabel:         "antigravity",
-			Binary:             "agy",
-			VersionArgs:        []string{"--version"},
-			Version:            provisioning.MustCLIVersion("ANTIGRAVITY_CLI_VERSION"),
-			ReportVersion:      true,
-			CheckVersion:       true,
-			VerifyAfterInstall: true,
-			InstallMode:        provisioning.InstallWithScript,
-			InstallScript: installScript(
-				provisioning.MustCLIVersion("ANTIGRAVITY_CLI_VERSION"),
-				provisioning.MustPin("ANTIGRAVITY_LINUX_X64_SHA512"),
-				provisioning.MustPin("ANTIGRAVITY_LINUX_ARM64_SHA512"),
-			),
-			InstallTimeout: 8 * time.Minute,
-			WaitTimeout:    5 * time.Minute,
-		},
-		// No credential sync: agy stores auth in the OS keyring on desktops and in
-		// per-home fallback files on headless systems, with no stable documented
-		// token subpath to move between host and container. Sign-in is per
-		// workspace: run `agy` once in the Terminal application and complete the URL +
-		// code flow. Runs without credentials fail with agy's own sign-in message.
-		Credentials: provisioning.CredentialSpec{Name: "antigravity"},
-		PersistentState: []provisioning.PersistentDirectory{{
-			Device:        "antigravity-home",
-			HostDirectory: "antigravity",
-			ContainerPath: "/root/" + stateDirUnderHome,
-		}},
+// cliSpec returns how agy is installed: the pinned release, fetched by
+// installScript, with its version checked and reported.
+func cliSpec() provisioning.CLISpec {
+	version := provisioning.MustCLIVersion("ANTIGRAVITY_CLI_VERSION")
+	return provisioning.CLISpec{
+		Name:               "antigravity",
+		ImageLabel:         "antigravity",
+		Binary:             "agy",
+		VersionArgs:        []string{"--version"},
+		Version:            version,
+		ReportVersion:      true,
+		CheckVersion:       true,
+		VerifyAfterInstall: true,
+		InstallMode:        provisioning.InstallWithScript,
+		InstallScript: installScript(
+			version,
+			provisioning.MustPin("ANTIGRAVITY_LINUX_X64_SHA512"),
+			provisioning.MustPin("ANTIGRAVITY_LINUX_ARM64_SHA512"),
+		),
+		InstallTimeout: 8 * time.Minute,
+		WaitTimeout:    5 * time.Minute,
 	}
 }
 

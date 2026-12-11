@@ -8,8 +8,9 @@ credentials, containers, and timeouts are written once for every CLI.
 Nothing here performs I/O. When an adapter needs its CLI or the CLI's files
 outside a run, the platform hands it a `Machine`.
 
-Status: no harness uses it yet. `builtin_manifest_test.go` writes each of the
-five shipped harnesses as a manifest to prove they fit. The process runner and
+Status: Antigravity runs on it (`integration/antigravity/`). The other four
+harnesses still have hand-written providers; `builtin_manifest_test.go` writes
+each shipped harness as a manifest to prove they fit. The process runner and
 the `Machine` implementation are in `integration/runner/`, because they start
 processes; the platform packages for options, MCP servers, extensions, and
 input are `service/options/`, `service/mcp/`, `service/extensions/`, and
@@ -54,6 +55,7 @@ nothing outside it or a `PrivateDir` can be read (`ErrOutsideHome`).
 | Method | For |
 | --- | --- |
 | `Output(args...)` | One-shot commands, such as listing models |
+| `CombinedOutput(args...)` | One-shot commands whose answer goes to stderr, such as some CLIs' `--help` |
 | `Converse(protocol, args...)` | Two-way commands driven by a `Protocol`, such as a JSON-RPC model list, a usage request, or an export through ACP |
 | `ReadFile(path, offset)`, `Glob(pattern)`, `Remove(path)` | The CLI's own files, such as session transcripts |
 | `PrivateDir()` | A folder for a receipt or a hook's output, removed afterwards |

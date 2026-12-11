@@ -1,24 +1,32 @@
 package antigravity
 
-import "time"
-
-// printTimeout bounds one agy print-mode run. The CLI default (5m) is far too
-// small for real agent work; runs are cancelled by the app's own run lifecycle
-// well before this backstop.
+// printTimeout bounds one agy run. Runs are stopped by the app's own run
+// lifecycle well before this backstop.
 const printTimeout = "240m"
 
-const tailBufferLimit = 4096
+// homeDir is where agy keeps its config, rules, plugins, and state, relative
+// to the user's home.
+const homeDir = ".gemini"
 
-// containerAgentHome is HOME inside a project container: agy keeps its state
-// (auth fallback tokens, conversation brain) under $HOME/.gemini.
-const containerAgentHome = "/root"
-
-// stateDirUnderHome is where agy stores conversations and headless auth state.
+// stateDirUnderHome is where agy stores conversations and headless auth
+// state, relative to the user's home.
 const stateDirUnderHome = ".gemini/antigravity-cli"
 
 // releaseBaseURL contains version-addressed Antigravity CLI assets.
 const releaseBaseURL = "https://github.com/google-antigravity/antigravity-cli/releases/download"
 
-const signInHint = "antigravity is not signed in — open this chat's Terminal application, run `agy`, and complete the sign-in URL + code flow, then retry"
+// signInMethod names the Google-account sign-in, the only one Remote offers.
+const signInMethod = "google"
 
-const sessionProbeTimeout = 10 * time.Second
+// signInInstructions tell the user how to sign agy in.
+const signInInstructions = "Open the project's Terminal application, run `agy`, and complete its sign-in flow."
+
+// Option IDs of Antigravity's own controls.
+const (
+	optionSandbox = "antigravity.sandbox"
+	optionAgent   = "antigravity.agent"
+	optionAddDirs = "antigravity.add_dirs"
+)
+
+// inputAcceptedStatus marks the delivery evidence of agy's user_input step.
+const inputAcceptedStatus = "antigravity_user_input_done"

@@ -20,6 +20,8 @@ type translator struct {
 	provider     service.ProviderID
 	conversation string
 	signIn       string
+	// failure is the message of the last EventFailed, the CLI's own words.
+	failure string
 }
 
 // newTranslator returns a translator emitting to emit for provider and
@@ -49,13 +51,16 @@ func (t *translator) update(update Update) {
 		})
 	case adapter.EventInteractionResolved:
 		t.send(service.Event{Type: service.EventInteractionDone, InteractionID: event.Interaction.ID})
+	case adapter.EventFailed:
+		t.failure = event.Message
 	}
 }
 
 // finish emits how the run ended and returns its error: a completion with
 // the last turn's usage and checkpoint, an interruption, or a failure whose
-// error joins service.ErrRunFailed with the adapter's reason. A failure for
-// want of a login tells the user how to sign in.
+// error joins service.ErrRunFailed with the adapter's reason. A failure shows
+// the CLI's own message when it reported one; one for want of a login tells
+// the user how to sign in.
 func (t *translator) finish(outcome adapter.Outcome, err error) error {
 	switch outcome.Result {
 	case adapter.ResultCompleted:
@@ -70,7 +75,10 @@ func (t *translator) finish(outcome adapter.Outcome, err error) error {
 		return nil
 	default:
 		message := "run failed"
-		if err != nil {
+		switch {
+		case t.failure != "":
+			message = t.failure
+		case err != nil:
 			message = err.Error()
 		}
 		if errors.Is(err, adapter.ErrNotSignedIn) && t.signIn != "" {

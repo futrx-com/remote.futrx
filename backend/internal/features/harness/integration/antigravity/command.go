@@ -1,8 +1,6 @@
 package antigravity
 
 import (
-	"encoding/json"
-	"os/exec"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -24,37 +22,25 @@ func projectRule(platform string) *provisioning.RuntimeAsset {
 	}
 }
 
-// effortFlag preserves the legacy mappings for Remote's older shared effort
-// ladder, then forwards any other syntactically safe value.
+// effortFlag returns the --effort value for effort. agy takes none, low,
+// medium, high, xhigh, and max; the older shared value "minimal" becomes
+// low, and any other syntactically safe value passes through.
 func effortFlag(effort service.ReasoningEffort) string {
-	switch strings.ToLower(strings.TrimSpace(string(effort))) {
-	case "none", "minimal", "low":
+	if strings.EqualFold(strings.TrimSpace(string(effort)), "minimal") {
 		return "low"
-	case "medium":
-		return "medium"
-	case "high", "xhigh":
-		return "high"
-	default:
-		return service.NormalizeCapabilityValue(string(effort))
 	}
+	return service.NormalizeCapabilityValue(string(effort))
 }
 
-// setStreamInput sets cmd's stdin, for tracked runs only, to the prompt as one
-// stream-json user event followed by EOF, so agy runs a single turn. Untracked
-// runs pass the prompt in argv and keep stdin unchanged.
-func setStreamInput(cmd *exec.Cmd, req service.RunRequest) {
-	if !req.TrackInputAcceptance {
-		return
+// isSignInError reports whether agy output says it is not signed in: it
+// mentions signing in, being signed out, not being authenticated, or
+// authentication being required or failing, in any case.
+func isSignInError(output string) bool {
+	lowered := strings.ToLower(output)
+	for _, phrase := range []string{"sign in", "signed out", "not authenticated", "authentication required", "authentication failed"} {
+		if strings.Contains(lowered, phrase) {
+			return true
+		}
 	}
-	// Documented agy stdin protocol: one user event followed by EOF runs one
-	// turn and exits. Prompt bytes never pass through a shell or argv.
-	encoded, _ := json.Marshal(struct {
-		Event   string `json:"event"`
-		Message struct {
-			Content string `json:"content"`
-		} `json:"message"`
-	}{Event: "user", Message: struct {
-		Content string `json:"content"`
-	}{Content: req.Prompt}})
-	cmd.Stdin = strings.NewReader(string(encoded) + "\n")
+	return false
 }

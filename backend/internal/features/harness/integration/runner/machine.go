@@ -62,6 +62,12 @@ func (m *Machine) Output(ctx context.Context, args ...string) ([]byte, error) {
 	return output, err
 }
 
+// CombinedOutput runs the CLI with args and closed input, and returns its
+// standard output and error together.
+func (m *Machine) CombinedOutput(ctx context.Context, args ...string) ([]byte, error) {
+	return m.target.Command(ctx, m.binary, args...).CombinedOutput()
+}
+
 // Converse runs the CLI with args and drives protocol until the CLI's output
 // ends: Start, then Decode for every line, writing what each returns and
 // closing the input when one asks. After the output ends the CLI gets a

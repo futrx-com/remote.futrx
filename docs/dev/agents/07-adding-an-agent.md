@@ -81,7 +81,11 @@ supply only what is native to the CLI:
 | `Execute` | The native run: build the command with `turn.Target.Command`, run it with your parser or protocol, and map native failures to shared errors such as `ErrSessionNotFound` or `ErrContextLimit` |
 | `WriteBack` | A `runtime.CredentialWriteBack` when runs refresh a login that must be copied back; nil otherwise |
 
-See the Antigravity integration for the smallest complete example.
+See the Kimi integration for a complete example. A CLI that signs in
+externally or not at all can instead implement the harness adapter
+([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md))
+and register it through `runner.NewFactory`, as Antigravity does; the bridge
+then supplies `Run` and the rest of the provider.
 
 Use the injected `harness.ProjectPreparer` rather than importing project-service
 models or copying the start/provision/secret sequence. The generic module

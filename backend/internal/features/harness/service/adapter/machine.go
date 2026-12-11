@@ -20,6 +20,10 @@ type Machine interface {
 	// Output runs the CLI with args and closed input, and returns its
 	// standard output. A failure carries the tail of its standard error.
 	Output(ctx context.Context, args ...string) ([]byte, error)
+	// CombinedOutput runs the CLI with args and closed input, and returns
+	// its standard output and error together, for CLIs that print help or
+	// listings on stderr.
+	CombinedOutput(ctx context.Context, args ...string) ([]byte, error)
 	// Converse runs the CLI with args and drives protocol the way a run
 	// does: Start, then Decode for every stdout line, writing their Writes.
 	// It returns when the process exits or ctx ends. To finish, the protocol

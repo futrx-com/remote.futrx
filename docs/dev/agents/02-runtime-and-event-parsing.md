@@ -356,21 +356,28 @@ when `Fork` is true.
 
 ### Antigravity
 
-Tracked SQLite runs use the pinned CLI's `--input-format stream-json` and
-`--output-format stream-json` flags. The adapter sends the composed user event
-on stdin and closes it to execute one turn. The native `init` event supplies
-conversation identity, and a completed `user_input` step provides acceptance
-evidence. Step updates normalize exposed tool calls/results and assistant
-text, while retaining their native payloads. The terminal result supplies
-completion/error status; quota fields are not mislabeled as turn usage.
+Antigravity is the first harness on the adapter contract
+([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md)).
+Its [`Adapter`](../../../backend/internal/features/harness/integration/antigravity/adapter.go)
+describes `agy` and translates; the bridge in
+[`integration/runner`](../../../backend/internal/features/harness/integration/runner/bridge.go)
+runs it: access, project preparation, the process, and the run's lifecycle.
 
-Legacy direct requests without tracked-input delivery retain the old plain
-print-stream path and native-directory discovery. See
-[`antigravity/session.go`](../../../backend/internal/features/harness/integration/antigravity/session.go).
-The tracked parser is
-[`stream_parser.go`](../../../backend/internal/features/harness/integration/antigravity/stream_parser.go).
-Antigravity and Kimi both clear resume state for requested forks because their
-descriptors do not declare native fork support.
+Every run uses `--input-format stream-json --output-format stream-json`
+(never `-p`, which asks for an interactive login when signed out). The
+[`protocol`](../../../backend/internal/features/harness/integration/antigravity/protocol.go)
+writes the user event on stdin and closes it to run one turn. The native
+`init` event and each step supply the conversation ID, a completed
+`user_input` step is acceptance evidence when the request tracks it, and step
+updates become tool calls/results and assistant text with their native
+payloads kept. The terminal result supplies completion, cancellation, or the
+error; a sign-in error (`authentication failed or timed out`) becomes
+`ErrNotSignedIn` and a full context window `ErrContextLimit`, and the CLI's own
+words become the run's failure message. Quota fields are not reported as turn
+usage.
+
+Antigravity and Kimi both clear resume state for requested forks because they
+do not declare native fork support.
 
 ## Sessions, forks, and recovery
 
