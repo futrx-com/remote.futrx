@@ -34,14 +34,20 @@ constant—registers it.
 A new harness should implement the harness adapter
 ([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md))
 and register `runner.NewFactory(Adapter{}, host)` as its `NewFactory`, as
-Antigravity and Kimi do. The bridge in
+Antigravity, Claude, and Kimi do. The bridge in
 [`integration/runner`](../../../backend/internal/features/harness/integration/runner/bridge.go)
 then derives the descriptor and profile from the manifest and supplies the
 provider, its `Run`, and the sign-in binding. It runs external, pasted-code,
 and device-code sign-in, or none, with the login in files or a folder,
 copied into projects before each run and, when runs refresh it, back after
-each one. API keys and saved accounts still need a hand-written provider,
-described in the rest of this page.
+each one. A pasted-code login kept in files may keep saved accounts: the
+adapter implements `AccountKeeper`, and the bridge runs each account in its
+own isolated home, checks permissions before and after preparation, leases
+the login, and offers a refreshed login back to its account. With
+`Platform.Quota`, the adapter's `QuotaReader` reads each login's plan
+limits. API keys, and saved accounts of a device-code login or a login
+kept in a folder, still need a hand-written provider, described in the rest
+of this page.
 
 [`kimi/`](../../../backend/internal/features/harness/integration/kimi/) shows
 the adapter's harder parts: a device-code login kept in a folder that runs
@@ -49,6 +55,12 @@ refresh, a prompt too large for one argument (`LaunchSpec.Program`), failures
 classified from stderr, and a context export that holds a JSON-RPC
 conversation with its CLI (`adapter.Pusher`) and reads a local server the CLI
 starts (`Machine.Fetch`).
+[`claude/`](../../../backend/internal/features/harness/integration/claude/)
+shows saved accounts (`AccountKeeper`), a login file kept beside the CLI
+home (`Home.Beside`), plan limits read over a two-way exchange, forks at a
+completed turn (`ForkAtCheckpoint`, with `Failure.Run` telling the
+checkpoint the run named from another), and a compaction run through the
+`Machine` with instructions in a private file (`Machine.WriteFile`).
 
 ## Create the provider package
 
@@ -102,7 +114,7 @@ supply only what is native to the CLI:
 | `Execute` | The native run: build the command with `turn.Target.Command`, run it with your parser or protocol, and map native failures to shared errors such as `ErrSessionNotFound` or `ErrContextLimit` |
 | `WriteBack` | A `runtime.CredentialWriteBack` when runs refresh a login that must be copied back; nil otherwise |
 
-See the Claude integration for a complete example. A CLI the adapter bridge
+See the Codex integration for a complete example. A CLI the adapter bridge
 can run implements the harness adapter instead (see
 [Prefer the adapter contract](#prefer-the-adapter-contract)); the bridge then
 supplies `Run` and the rest of the provider.

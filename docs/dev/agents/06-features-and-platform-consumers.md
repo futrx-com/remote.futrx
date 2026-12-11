@@ -52,7 +52,9 @@ does not change the catalog.
 | Antigravity | No | host, project | managed code | resume | instructions | No | Yes | No |
 
 All five current modules run local CLIs and attach provisioning profiles. MiniMax
-reuses Codex's app-server harness with a separate home and provider config. The
+reuses Codex's app-server harness with a separate home and provider config.
+Antigravity, Claude, and Kimi declare these in their adapter manifests, from
+which the `runner` bridge derives the descriptor and profile. The
 contract also permits a host-only remote integration with no profile and a
 no-auth module with no binding.
 

@@ -246,13 +246,13 @@ already exists.
 
 | Provider | Current credential policy |
 | --- | --- |
-| Claude | Seeds `/root/.claude.json` (required) and optional `/root/.claude/.credentials.json` from the resolved host paths (`CLAUDE_CONFIG_DIR` when set); both relevant credential forms can be pulled back, and a pulled login reaches the [saved-account vault](04-authentication-and-access.md#saved-accounts) only after validation. Launch seeding is enabled. |
+| Claude | Seeds `/root/.claude/.credentials.json` and `/root/.claude.json` from the resolved host paths (`CLAUDE_CONFIG_DIR/.credentials.json` and `CLAUDE_CONFIG_DIR/.claude.json` when the server sets it, `~/.claude/.credentials.json` and `~/.claude.json` otherwise) when the host's copy is newer, each optional: a project with no Remote login keeps any login made inside it. Both are pulled back when present, and a pulled login reaches the [saved-account vault](04-authentication-and-access.md#saved-accounts) only after validation. Launch seeding is enabled, after the `claude-auth` device an earlier Remote shared the login with is removed. A run on a saved account seeds and pulls its isolated home instead. The adapter bridge builds this policy from the manifest's `Credentials` (`Files`, `Refreshed`, `SeedOnLaunch`, `LegacyDevices`) and `Home.Beside`. |
 | Codex | Seeds and pulls `auth.json` from the resolved host Codex home (`CODEX_HOME`, the Snap data directory, or `~/.codex`); explicitly detected API-key mode in the host record is rejected, and subscription auth is the intended flow. The file is host-authoritative, so the selected [saved account](04-authentication-and-access.md#saved-accounts) replaces the project copy before every run. Launch seeding is enabled. |
 | Kimi | Synchronizes regular files under `.kimi-code/credentials` (`$KIMI_CODE_HOME/credentials` on a server that sets it), newer copy winning; container-only login is allowed, launch seeding is disabled, and host-empty state remains project-local. The adapter bridge builds this policy from the manifest's `Credentials.Directory` and `Refreshed`. |
 | Antigravity | Pushes the host's `~/.gemini/antigravity-cli/antigravity-oauth-token` (optional, host-authoritative) into `/root/.gemini/antigravity-cli/` before every run, so Remote's login replaces a project-terminal login; with no host login the project's own login/state survives through the persistent directory. Nothing is pulled back: Google refresh tokens do not rotate, and a pull would let a project replace the host login. |
 
 Claude, Codex, and Kimi attempt a bounded pull after a **successful** project
-run; for Kimi the adapter bridge does it, one run at a time. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
+run; for Claude and Kimi the adapter bridge does it, one run at a time. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
 to 30 seconds. `service.New` passes it through application-facing
 `module.BuildDependencies`; each module factory then projects the collector and
 timeout through provider-facing `module.Dependencies`. Providers that support

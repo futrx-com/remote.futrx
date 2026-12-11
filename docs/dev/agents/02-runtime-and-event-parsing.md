@@ -152,15 +152,17 @@ protocol.
 
 After a successful run, Claude, Codex, and Kimi make a best-effort credential
 sync from the container. Its application-wide timeout currently defaults to
-30 seconds through `config.HarnessOptions`. For Kimi, the adapter bridge does
-it because Kimi's login is `Refreshed`, one run at a time; Antigravity's login
-is not refreshed, so nothing is copied back.
+30 seconds through `config.HarnessOptions`. For Claude and Kimi, the adapter
+bridge does it because their logins are `Refreshed`, one run at a time; a
+Claude run on a saved account copies its isolated home's login back and
+offers it to that account. Antigravity's login is not refreshed, so nothing
+is copied back.
 
 Factories express only real policy differences:
 
 | Provider | Credentials | Skill-link failure | Browser assets | Browser MCP/core |
 | --- | --- | --- | --- | --- |
-| Claude | Seed from its profile | Best effort | Best effort | Required when Browser is enabled |
+| Claude | Seed `.credentials.json` and `.claude.json` from the host, also when the container starts, newer copy winning, after removing the old `claude-auth` device; a saved account's isolated home instead (built by the adapter bridge from `Credentials.Files`, `SeedOnLaunch`, and `LegacyDevices`) | Best effort | Not used | Not used |
 | Codex | Reject host API-key auth, then seed | Fatal | Best effort | Required when Browser is enabled |
 | MiniMax | Require the host-managed Token Plan subscription key before preparation | Fatal | Best effort | Required when Browser is enabled |
 | Kimi | Seed/synchronize its login folder, newer copy winning (built by the adapter bridge from `Credentials.Directory`) | Best effort | Best effort | Not used |
@@ -177,7 +179,7 @@ for the current readiness-check limitation.
 
 The provider-specific implementations are in:
 
-- [`claude/command.go`](../../../backend/internal/features/harness/integration/claude/command.go)
+- [`claude/adapter.go`](../../../backend/internal/features/harness/integration/claude/adapter.go) (`Launch`) and [`claude/command.go`](../../../backend/internal/features/harness/integration/claude/command.go)
 - [`codex/command.go`](../../../backend/internal/features/harness/integration/codex/command.go)
 - [`minimax/command.go`](../../../backend/internal/features/harness/integration/minimax/command.go)
 - [`kimi/adapter.go`](../../../backend/internal/features/harness/integration/kimi/adapter.go) (`Launch`)
@@ -253,29 +255,57 @@ in `harness.Event.Native`.
 
 ### Claude
 
-[`claude.Provider.Run`](../../../backend/internal/features/harness/integration/claude/provider.go)
+Claude runs on the adapter contract. Its
+[`Adapter`](../../../backend/internal/features/harness/integration/claude/adapter.go)
 launches `claude -p --output-format stream-json --include-partial-messages
---verbose` and uses [`claude.Parser`](../../../backend/internal/features/harness/integration/claude/parser.go)
-through `runtime.RunProcess`.
+--verbose` with `IS_SANDBOX=1`, writes the prompt on stdin, and closes it;
+the bridge in
+[`integration/runner`](../../../backend/internal/features/harness/integration/runner/bridge.go)
+runs it. Project instructions are appended to the system prompt, in a
+temporary file with `--append-system-prompt-file` when they are too large
+for one argument or hold a NUL byte, and project runs turn off the system
+prompt snapshot because project rules can change between turns.
 
-The parser maps:
+Its [`protocol`](../../../backend/internal/features/harness/integration/claude/protocol.go)
+maps:
 
-- a changed `session_id` to `session.updated`;
+- a changed `session_id` to the session, with the model the CLI names, so
+  a chat that chose none learns its model;
+- `rate_limit_event` lines to plan-limit readings, filed under the saved
+  account the run used;
 - `stream_event` text deltas to `assistant.delta`;
 - assistant `thinking` and `tool_use` blocks to reasoning/tool-start events;
 - user `tool_result` blocks to tool completion;
 - `system` records to normalized system events;
-- `result` to `run.completed`, or to `run.failed` when `is_error` is true.
+- `result` to the turn's completion, with usage and Claude's own price, or
+  to its failure when `is_error` is true, typed by the assistant message
+  before it (`authentication_failed` is `ErrNotSignedIn`, `rate_limit`
+  `ErrRateLimited`, `prompt_too_long` `ErrContextLimit`).
 
 Successful completion also carries the last terminal main-thread assistant
-UUID as `NativeCheckpoint`. Subagent, tool-only, error and stream-envelope
-UUIDs are not usable checkpoints. Native branch requests combine `--resume`,
+UUID as `NativeCheckpoint`, and the last main-thread inference's size as its
+context tokens. Subagent, tool-only, error and stream-envelope UUIDs are not
+usable checkpoints. Native branch requests combine `--resume`,
 `--fork-session` and `--resume-session-at=<UUID>` to preserve the source while
-loading only the retained native prefix.
+loading only the retained native prefix; such a request tracks input
+acceptance, so a failure can tell whether the CLI took the input. Before
+that, Claude's own "No message found with message.uuid of: <checkpoint>",
+or an older CLI's unknown `--resume-session-at`, is
+`ErrNativeCheckpointUnavailable`, and "No conversation found with session
+ID: <id>" for the resumed session `ErrSessionNotFound`; a missing login
+tells the user how to sign in.
 
-Malformed top-level JSON is returned to `RunProcess`, logged, and skipped.
-Malformed nested messages are ignored after any session event already derived
-from that line.
+A context export reads the source transcript through the `Machine`, up to
+the checkpoint when set, without starting the CLI; a compaction runs
+`/compact` in a fork of the session with a `PostCompact` hook writing a
+receipt to a private folder, checks the fork's compact boundary and the
+summary against the receipt, reports the compaction's usage and plan
+limits, and deletes the fork. Claude Code 2.1.331 reports a compaction it
+could not do in a status line (`compact_result: "failed"`), whose reason
+the export returns.
+
+Malformed top-level JSON is logged and skipped. Malformed nested messages
+are ignored after any session event already derived from that line.
 
 ### Codex and MiniMax: production app-server path
 
@@ -398,6 +428,7 @@ usage.
 
 Antigravity and Kimi both clear resume state for requested forks because they
 do not declare native fork support; the adapter bridge does it for them.
+Claude declares forks, also at a checkpoint, and runs them natively.
 
 ## Sessions, forks, and recovery
 

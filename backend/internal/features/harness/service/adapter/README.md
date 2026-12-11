@@ -8,9 +8,9 @@ credentials, containers, and timeouts are written once for every CLI.
 Nothing here performs I/O. When an adapter needs its CLI or the CLI's files
 outside a run, the platform hands it a `Machine`.
 
-Status: Antigravity and Kimi run on it (`integration/antigravity/`,
-`integration/kimi/`). The other three harnesses still have hand-written
-providers;
+Status: Antigravity, Claude, and Kimi run on it (`integration/antigravity/`,
+`integration/claude/`, `integration/kimi/`). Codex and MiniMax still have
+hand-written providers;
 [`tests/adapter_builtin_manifest_test.go`](../../tests/adapter_builtin_manifest_test.go)
 writes each shipped harness as a manifest to prove they fit. The process
 runner and the `Machine` implementation are in `integration/runner/`, because
@@ -19,10 +19,12 @@ extensions, and input are `service/options/`, `service/mcp/`,
 `service/extensions/`, and `service/input/`. `runner.NewFactory` is the bridge that turns an adapter
 into the `module.Factory` the platform registers; it runs harnesses that sign
 in externally, with a pasted code, with a device code, or not at all, with
-the login in files or in a folder, refreshed by runs or not. It refuses
-API-key methods, saved accounts, and a login kept in both files and a
-folder (`ErrUnsupportedSignIn`) until the harnesses that use them move
-over.
+the login in files or in a folder, refreshed by runs or not, and saved
+accounts of a pasted-code login kept in files, each run in its own
+isolated home, with every login's plan limits read for a harness that has
+them. It refuses API-key methods, saved accounts of a device-code login or
+of a login kept in a folder, and a login kept in both files and a folder
+(`ErrUnsupportedSignIn`) until the harnesses that use them move over.
 
 ## Required
 
@@ -31,7 +33,7 @@ over.
 | `Manifest()` | `Manifest` | Plain data, see below |
 | `Launch(run, at)` | `LaunchSpec` | Arguments, extra environment, files kept across runs (`Assets`), files for this run only (`TempFiles`, in `at.TempDir`), and a helper `Program` that starts in place of the binary when needed, such as `sh` handing a CLI a prompt too large for one argument. `run` is the request plus its resolved `Options` and its `MCPServers` |
 | `NewProtocol(run)` | `Protocol` | Per-process state that turns stdout lines into `Event`s and Remote's input into stdin bytes |
-| `ClassifyFailure(f)` | `error` | Native errors mapped to typed ones: `service.ErrSessionNotFound`, `service.ErrContextLimit`, `ErrNotSignedIn`, `ErrRateLimited`. `f.Started` says whether a turn began |
+| `ClassifyFailure(f)` | `error` | Native errors mapped to typed ones: `service.ErrSessionNotFound`, `service.ErrNativeCheckpointUnavailable`, `service.ErrContextLimit`, `ErrNotSignedIn`, `ErrRateLimited`. `f.Started` says whether a turn began, and `f.Run` is the run, so the session or checkpoint it named can be told from another |
 | `Capabilities(ctx, login)` | `service.Capabilities` | Models, efforts, and modes, through `login.Machine` or the vendor with `login.Keys`; the fallback catalog with an error when that fails |
 
 ## Optional
@@ -39,9 +41,10 @@ over.
 | Interface | Implement when | Used for |
 | --- | --- | --- |
 | `Preparer` | Work is needed before launch, such as resolving the model with the run's key | Returns the run `Launch` receives, and extra assets |
-| `ContextExporter` | `Handoff.NativeCompaction` is set (required) | Reading or compacting the CLI's own session for a handoff |
+| `ContextExporter` | `Handoff.NativeCompaction` is set (required) | Reading or compacting the CLI's own session for a handoff: the native items, and the compaction's usage and plan-limit readings, which the platform records like a run's |
 | `QuotaReader` | `Platform.Quota` is set (required) | One login's plan limits; the platform picks which logins and when |
 | `CredentialChecker` | A file-based login needs more than "the files exist" | Sign-in status, the end of a login, and before and after copying a login into a container |
+| `AccountKeeper` | A file-based sign-in method keeps `SavedAccounts` (required) | Which part of the credential files is one account's login (`ReadLogin`, `WriteLogin`), whose it is (`AccountIdentity`), whether the CLI accepts it (`DescribeAccount`, through the `Machine` of a private home), and where a session's files are (`SessionFiles`), for a resume that must stay in its account's home |
 | `KeyValidator` | A sign-in method is an API key (required) | The keys' format offline, and the keys with the vendor before saving them |
 | `ExtensionManager` | `Extensions.Kinds` lists kinds (required) | Listing, installing, removing, and turning on or off what is installed in a login's CLI home |
 | `HistoryImporter` | Another harness's history needs a custom format | Otherwise `service.PromptWithHistory` |
@@ -61,10 +64,10 @@ nothing outside it or a `PrivateDir` can be read (`ErrOutsideHome`).
 | --- | --- |
 | `Output(args...)` | One-shot commands, such as listing models |
 | `CombinedOutput(args...)` | One-shot commands whose answer goes to stderr, such as some CLIs' `--help` |
-| `Converse(protocol, args...)` | Two-way commands driven by a `Protocol`, such as a JSON-RPC model list, a usage request, or an export through ACP. A `Pusher` protocol also writes between lines, so its caller can send the next request after work of its own; a `ProtocolEnvironment` adds variables the platform does not own, such as a token a local server checks. Ending the context asks the CLI to stop with SIGTERM before it is killed |
+| `Converse(protocol, args...)` | Two-way commands driven by a `Protocol`, such as a JSON-RPC model list, a usage request, or an export through ACP. A `Pusher` protocol also writes between lines, so its caller can send the next request after work of its own; a `ProtocolEnvironment` adds variables the platform does not own, such as a token a local server checks. Ending the context asks the CLI to stop with SIGTERM before it is killed. A CLI that stops reading its input gets no more writes, but what it prints still reaches the protocol; one that exits with a failure before the protocol closed its input is an error carrying its stderr |
 | `Fetch(url, headers)` | A GET from inside the machine, on its loopback, for a CLI that serves what an adapter needs from a local server it started with `Converse`; headers, such as a token, never reach a command line |
 | `ReadFile(path, offset)`, `Glob(pattern)`, `Remove(path)` | The CLI's own files, such as session transcripts; `ReadFile` reads only what follows `offset`, so a journal can be followed |
-| `PrivateDir()` | A folder for a receipt or a hook's output, removed afterwards |
+| `PrivateDir()`, `WriteFile(path, data)` | A folder for a receipt or a hook's output, removed afterwards, and a private file in it, such as instructions too large for an argument |
 | `Home()`, `WorkDir()` | Paths as the CLI sees them; a context export's `WorkDir` has its links resolved, as a CLI records the folder it ran in |
 
 A `Login` names the sign-in a call is for: its sign-in `Method`, `AccountID`,
@@ -112,13 +115,34 @@ keeps the login in a file rather than the system keyring), and whether users
 can keep several logins (`SavedAccounts`). The bridge runs a pasted-code or
 device-code login on the server and copies its files (`Credentials.Files`)
 or folder (`Credentials.Directory`) into each project container before
-every run. A login no run refreshes replaces the container's own. One that
-runs refresh (`Credentials.Refreshed`) is copied in only when the server's
-copy is newer, and copied back to the server after each successful project
-run, one run at a time. A project with no login on the server or in the
-container fails before the CLI starts. On the server, the CLI home follows
-the server's own value of `Home.EnvVar` when it sets one. A run uses one
-method, named in `LaunchContext.Method` and `Login.Method`.
+every run, and also when the container starts with
+`Credentials.SeedOnLaunch`, after removing the disk devices an earlier
+Remote shared the login with (`Credentials.LegacyDevices`). A login no run
+refreshes replaces the container's own. One that runs refresh
+(`Credentials.Refreshed`) is copied in only when the server's copy is
+newer, and copied back to the server after each successful project run, one
+run at a time. A project with no login folder on the server or in the
+container fails before the CLI starts; one without login files runs, and the
+CLI reports that it is not signed in. On the server, the CLI home follows the
+server's own value of `Home.EnvVar` when it sets one. A CLI that keeps a
+login file next to its default home rather than in it, such as Claude's
+`.claude.json`, names it in `Home.Beside`: the default home then runs with
+`Home.EnvVar` as the server has it, and the file is copied from beside the
+server's home to beside the container's. A run uses one method, named in
+`LaunchContext.Method` and `Login.Method`.
+
+With `SavedAccounts` on a pasted-code login kept in files, the platform
+keeps each account's login in its account store and runs it in an isolated
+copy of the CLI home, one per account, project, and native conversation,
+with the default home's `Home.Shared` entries linked in. The caller must be
+allowed to use the account before and again after the run is prepared; a
+run on the default login, while no account is active, holds it so accounts
+cannot change under it. Logins, imports, activations, and validations go
+through `service/auth`'s account service, with the adapter's
+`AccountKeeper` saying what one account's login is; a refreshed login is
+copied back to the account it came from, which keeps it only once it
+validates as the same account. Plan limits are read for each account in a
+private home, never while a run uses it.
 
 ## Input
 
@@ -213,11 +237,11 @@ reasoning, tools, usage, accepted input) travels as `EventContent` wrapping a
 
 | Kind | Meaning |
 | --- | --- |
-| `EventSessionIdentified` | The native session ID, for resume and fork |
-| `EventTurnStarted` / `EventTurnCompleted` | A turn's bounds, with usage, checkpoint, and whether it was interrupted. Reporting the start is optional: accepted input, text, reasoning, or tool content opens a turn |
+| `EventSessionIdentified` | The native session ID, for resume and fork, and the model it runs when the CLI names it |
+| `EventTurnStarted` / `EventTurnCompleted` | A turn's bounds, with usage, checkpoint, context size, and whether it was interrupted. Reporting the start is optional: accepted input, text, reasoning, or tool content opens a turn |
 | `EventJobStarted` / `EventJobFinished` | Background work that outlives its turn (needs `Turns.BackgroundJobs`) |
 | `EventInteractionRequested` / `EventInteractionResolved` | An approval or question waiting for an answer (needs `Turns.Interactions`) |
-| `EventFailed` | A failure, typed when recognized |
+| `EventFailed` | A failure, typed when recognized, with what the failed turn spent when the CLI says |
 
 ## Lifecycle
 
@@ -323,7 +347,7 @@ exit       outcome := lc.Exited(waitErr); remove TempDir;
 
 | File | Holds |
 | --- | --- |
-| `adapter.go` | `RemoteHarnessAdapter`, every optional interface, `Failure`, `Validate` |
+| `adapter.go` | `RemoteHarnessAdapter`, every optional interface, `ContextExport`, `AccountProfile`, `Failure`, `Validate` |
 | `manifest.go` | `Manifest`, `Home`, `Skills` |
 | `features.go` | `Features` and its four groups |
 | `options.go` | `OptionSet`, `Option`, `OptionValues`, `Options` |
