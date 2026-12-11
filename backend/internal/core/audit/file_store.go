@@ -1,12 +1,4 @@
-// Package fileaudit stores the audit trail as append-only JSONL, one file per
-// calendar month under <dataDir>/audit/audit-YYYY-MM.jsonl.
-//
-// Monthly files give retention a unit it can delete whole (no rewriting of a
-// live append-only file) and give reads a cheap way to touch only the months a
-// query actually covers. Appends use O_APPEND with one write per line, which is
-// why the on-disk format is exactly the API format: the export endpoint streams
-// these bytes straight to the client.
-package fileaudit
+package audit
 
 import (
 	"bufio"
@@ -23,11 +15,10 @@ import (
 	"sync"
 	"time"
 
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 )
 
-var _ serviceaudit.Store = (*Store)(nil)
+var _ Store = (*FileStore)(nil)
 
 const (
 	filePrefix   = "audit-"
@@ -40,21 +31,45 @@ const (
 // ErrInvalidCursor is returned for a cursor that did not come from this store.
 var ErrInvalidCursor = errors.New("invalid audit cursor")
 
-type Store struct {
+// FileStore keeps the audit trail as append-only JSONL, one file per
+// calendar month under <dataDir>/audit/audit-YYYY-MM.jsonl.
+//
+// Monthly files give retention a unit it can delete whole (no rewriting of a
+// live append-only file) and give reads a cheap way to touch only the months a
+// query actually covers. Appends use O_APPEND with one write per line, which is
+// why the on-disk format is exactly the API format: the export endpoint streams
+// these bytes straight to the client.
+type FileStore struct {
 	root string
 
 	mu sync.Mutex
 }
 
-func New(dataDir string) (*Store, error) {
+// positionedEntry keeps each decoded entry with its stable line position.
+type positionedEntry struct {
+	entry Entry
+	line  int
+}
+
+// entryRing keeps the most recent size pushes so scanning a huge monthly file
+// costs a fixed amount of memory.
+type entryRing struct {
+	entries []positionedEntry
+	next    int
+	filled  bool
+}
+
+// NewFileStore opens the audit trail under dataDir, creating its folder.
+func NewFileStore(dataDir string) (*FileStore, error) {
 	root := filepath.Join(dataDir, "audit")
 	if err := os.MkdirAll(root, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create audit dir: %w", err)
 	}
-	return &Store{root: root}, nil
+	return &FileStore{root: root}, nil
 }
 
-func (s *Store) Append(entry serviceaudit.Entry) error {
+// Append writes entry as one line at the end of its month's file.
+func (s *FileStore) Append(entry Entry) error {
 	line, err := json.Marshal(entry)
 	if err != nil {
 		return fmt.Errorf("marshal audit entry: %w", err)
@@ -79,24 +94,24 @@ func (s *Store) Append(entry serviceaudit.Entry) error {
 
 // Query walks the relevant monthly files newest-first, keeping only the last
 // `limit` matches of each file so memory stays bounded regardless of file size.
-func (s *Store) Query(query serviceaudit.Query) (serviceaudit.Page, error) {
+func (s *FileStore) Query(query Query) (Page, error) {
 	limit := query.Limit
 	if limit <= 0 {
-		return serviceaudit.Page{Entries: []serviceaudit.Entry{}}, nil
+		return Page{Entries: []Entry{}}, nil
 	}
 
 	cursorMonth, cursorLine, err := parseCursor(query.Cursor)
 	if err != nil {
-		return serviceaudit.Page{}, err
+		return Page{}, err
 	}
 
 	months, err := s.months()
 	if err != nil {
-		return serviceaudit.Page{}, err
+		return Page{}, err
 	}
 	sort.Sort(sort.Reverse(sort.StringSlice(months)))
 
-	entries := make([]serviceaudit.Entry, 0, limit)
+	entries := make([]Entry, 0, limit)
 	lastCursor := ""
 	for _, month := range months {
 		if len(entries) >= limit {
@@ -114,7 +129,7 @@ func (s *Store) Query(query serviceaudit.Query) (serviceaudit.Page, error) {
 		}
 		found, err := s.tailMatches(month, query, limit-len(entries), stopBefore)
 		if err != nil {
-			return serviceaudit.Page{}, err
+			return Page{}, err
 		}
 		for i := len(found) - 1; i >= 0; i-- {
 			entries = append(entries, found[i].entry)
@@ -122,7 +137,7 @@ func (s *Store) Query(query serviceaudit.Query) (serviceaudit.Page, error) {
 		}
 	}
 
-	page := serviceaudit.Page{Entries: entries}
+	page := Page{Entries: entries}
 	if len(entries) == limit {
 		page.NextCursor = lastCursor
 	}
@@ -132,7 +147,7 @@ func (s *Store) Query(query serviceaudit.Query) (serviceaudit.Page, error) {
 // Export writes the raw stored lines for the range oldest-first. Lines are
 // copied verbatim rather than re-encoded, so an export is a byte-faithful
 // extract of the log.
-func (s *Store) Export(ctx context.Context, from, to time.Time, dst io.Writer) error {
+func (s *FileStore) Export(ctx context.Context, from, to time.Time, dst io.Writer) error {
 	months, err := s.months()
 	if err != nil {
 		return err
@@ -154,7 +169,7 @@ func (s *Store) Export(ctx context.Context, from, to time.Time, dst io.Writer) e
 }
 
 // Prune removes whole monthly files older than the month containing oldest.
-func (s *Store) Prune(oldest time.Time) (int, error) {
+func (s *FileStore) Prune(oldest time.Time) (int, error) {
 	cutoff := oldest.UTC().Format(monthLayout)
 	months, err := s.months()
 	if err != nil {
@@ -175,16 +190,18 @@ func (s *Store) Prune(oldest time.Time) (int, error) {
 	return removed, nil
 }
 
-func (s *Store) pathFor(at time.Time) string {
+// pathFor returns the file for the month at falls in.
+func (s *FileStore) pathFor(at time.Time) string {
 	return s.pathForMonth(at.UTC().Format(monthLayout))
 }
 
-func (s *Store) pathForMonth(month string) string {
+// pathForMonth returns the file for month, written YYYY-MM.
+func (s *FileStore) pathForMonth(month string) string {
 	return filepath.Join(s.root, filePrefix+month+fileSuffix)
 }
 
 // months lists the month keys present on disk, ascending.
-func (s *Store) months() ([]string, error) {
+func (s *FileStore) months() ([]string, error) {
 	dirEntries, err := os.ReadDir(s.root)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -215,9 +232,9 @@ func (s *Store) months() ([]string, error) {
 // oldest-first, with their 1-based line numbers. When stopBefore is non-zero
 // only lines strictly before it are considered, which is how a cursor resumes
 // mid-file.
-func (s *Store) tailMatches(
+func (s *FileStore) tailMatches(
 	month string,
-	query serviceaudit.Query,
+	query Query,
 	limit int,
 	stopBefore int,
 ) ([]positionedEntry, error) {
@@ -242,7 +259,7 @@ func (s *Store) tailMatches(
 		if len(raw) == 0 {
 			continue
 		}
-		var entry serviceaudit.Entry
+		var entry Entry
 		if err := json.Unmarshal(raw, &entry); err != nil {
 			continue
 		}
@@ -257,7 +274,8 @@ func (s *Store) tailMatches(
 	return ring.drain(), nil
 }
 
-func (s *Store) exportMonth(
+// exportMonth copies the lines of month's file inside from and to to dst.
+func (s *FileStore) exportMonth(
 	ctx context.Context,
 	month string,
 	from, to time.Time,
@@ -303,16 +321,18 @@ func (s *Store) exportMonth(
 	return nil
 }
 
+// newLineScanner reads file line by line, allowing lines up to maxLineBytes.
 func newLineScanner(file *os.File) *bufio.Scanner {
 	scanner := bufio.NewScanner(file)
 	scanner.Buffer(make([]byte, scanBufBytes), maxLineBytes)
 	return scanner
 }
 
-func matches(entry serviceaudit.Entry, query serviceaudit.Query) bool {
+// matches reports whether entry passes every filter in query.
+func matches(entry Entry, query Query) bool {
 	if query.Project != "" {
 		project := entry.ProjectID
-		if project == "" && entry.Target.Type == serviceaudit.TargetProject {
+		if project == "" && entry.Target.Type == TargetProject {
 			project = entry.Target.ID
 		}
 		if project == "" {
@@ -334,6 +354,8 @@ func matches(entry serviceaudit.Entry, query serviceaudit.Query) bool {
 	return withinRange(entry.At, query.From, query.To)
 }
 
+// withinRange reports whether at is at or after from and before to; a zero
+// bound is open.
 func withinRange(at, from, to time.Time) bool {
 	if !from.IsZero() && at.Before(from) {
 		return false
@@ -368,6 +390,8 @@ func formatCursor(month string, line int) string {
 	return month + ":" + strconv.Itoa(line)
 }
 
+// parseCursor splits a cursor into its month and line, or returns
+// ErrInvalidCursor. An empty cursor is the start of the log.
 func parseCursor(cursor string) (string, int, error) {
 	if cursor == "" {
 		return "", 0, nil
@@ -386,20 +410,7 @@ func parseCursor(cursor string) (string, int, error) {
 	return month, line, nil
 }
 
-// positionedEntry keeps each decoded entry with its stable line position.
-type positionedEntry struct {
-	entry serviceaudit.Entry
-	line  int
-}
-
-// entryRing keeps the most recent size pushes so scanning a huge monthly file
-// costs a fixed amount of memory.
-type entryRing struct {
-	entries []positionedEntry
-	next    int
-	filled  bool
-}
-
+// newEntryRing returns a ring that keeps the last size entries, at least one.
 func newEntryRing(size int) *entryRing {
 	if size < 1 {
 		size = 1
@@ -407,7 +418,8 @@ func newEntryRing(size int) *entryRing {
 	return &entryRing{entries: make([]positionedEntry, size)}
 }
 
-func (r *entryRing) push(entry serviceaudit.Entry, line int) {
+// push adds entry at line, overwriting the oldest once the ring is full.
+func (r *entryRing) push(entry Entry, line int) {
 	r.entries[r.next] = positionedEntry{entry: entry, line: line}
 	r.next = (r.next + 1) % len(r.entries)
 	if r.next == 0 {

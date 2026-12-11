@@ -49,8 +49,7 @@ type Page struct {
 	NextCursor string  `json:"nextCursor,omitempty"`
 }
 
-// Store is the persistence port. The file-backed implementation lives in
-// internal/stores/fileaudit.
+// Store is the persistence port. FileStore is the file-backed implementation.
 type Store interface {
 	// Append adds one entry to the current month's file.
 	Append(entry Entry) error

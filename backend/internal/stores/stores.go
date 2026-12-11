@@ -31,7 +31,6 @@ import (
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileaudit"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
@@ -118,7 +117,7 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init user settings store: %w", err)
 	}
 
-	auditLog, err := fileaudit.New(dataDir)
+	auditLog, err := serviceaudit.NewFileStore(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init audit store: %w", err)
 	}

@@ -1,4 +1,4 @@
-package fileaudit
+package audit
 
 import (
 	"bytes"
@@ -8,34 +8,32 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 func at(month time.Month, day, hour int) time.Time {
 	return time.Date(2026, month, day, hour, 0, 0, 0, time.UTC)
 }
 
-func entry(when time.Time, actor, action, target string) serviceaudit.Entry {
-	return serviceaudit.Entry{
+func entry(when time.Time, actor, action, target string) Entry {
+	return Entry{
 		At:     when,
-		Actor:  serviceaudit.Actor{Email: actor},
+		Actor:  Actor{Email: actor},
 		Action: action,
-		Target: serviceaudit.Target{Type: "project", ID: target},
+		Target: Target{Type: "project", ID: target},
 		OK:     true,
 	}
 }
 
-func newStore(t *testing.T) *Store {
+func newStore(t *testing.T) *FileStore {
 	t.Helper()
-	store, err := New(t.TempDir())
+	store, err := NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	return store
 }
 
-func seed(t *testing.T, store *Store, entries ...serviceaudit.Entry) {
+func seed(t *testing.T, store *FileStore, entries ...Entry) {
 	t.Helper()
 	for _, e := range entries {
 		if err := store.Append(e); err != nil {
@@ -44,7 +42,7 @@ func seed(t *testing.T, store *Store, entries ...serviceaudit.Entry) {
 	}
 }
 
-func actions(page serviceaudit.Page) []string {
+func actions(page Page) []string {
 	out := make([]string, 0, len(page.Entries))
 	for _, e := range page.Entries {
 		out = append(out, e.Action)
@@ -66,7 +64,7 @@ func TestAppendRotatesByMonthAndReadsNewestFirst(t *testing.T) {
 		}
 	}
 
-	page, err := store.Query(serviceaudit.Query{Limit: 10})
+	page, err := store.Query(Query{Limit: 10})
 	if err != nil {
 		t.Fatalf("Query: %v", err)
 	}
@@ -90,37 +88,37 @@ func TestQueryFilters(t *testing.T) {
 
 	cases := []struct {
 		name  string
-		query serviceaudit.Query
+		query Query
 		want  []string
 	}{
 		{
 			name:  "actor",
-			query: serviceaudit.Query{Actor: "b@example.com", Limit: 10},
+			query: Query{Actor: "b@example.com", Limit: 10},
 			want:  []string{"project.secret.read"},
 		},
 		{
 			name:  "action prefix selects a whole family",
-			query: serviceaudit.Query{Action: "project.secret.", Limit: 10},
+			query: Query{Action: "project.secret.", Limit: 10},
 			want:  []string{"project.secret.set", "project.secret.read"},
 		},
 		{
 			name:  "target id",
-			query: serviceaudit.Query{Target: "p2", Limit: 10},
+			query: Query{Target: "p2", Limit: 10},
 			want:  []string{"auth.login.failure", "project.secret.set"},
 		},
 		{
 			name:  "time range excludes the upper bound",
-			query: serviceaudit.Query{From: at(time.June, 2, 0), To: at(time.July, 2, 9), Limit: 10},
+			query: Query{From: at(time.June, 2, 0), To: at(time.July, 2, 9), Limit: 10},
 			want:  []string{"project.secret.set", "project.secret.read"},
 		},
 		{
 			name:  "combined actor and prefix",
-			query: serviceaudit.Query{Actor: "a@example.com", Action: "project.", Limit: 10},
+			query: Query{Actor: "a@example.com", Action: "project.", Limit: 10},
 			want:  []string{"project.secret.set", "project.create"},
 		},
 		{
 			name:  "no match",
-			query: serviceaudit.Query{Actor: "nobody@example.com", Limit: 10},
+			query: Query{Actor: "nobody@example.com", Limit: 10},
 			want:  []string{},
 		},
 	}
@@ -151,7 +149,7 @@ func TestQueryPaginatesNewestFirstAcrossMonths(t *testing.T) {
 	var seen []string
 	cursor := ""
 	for page := 0; page < 5; page++ {
-		result, err := store.Query(serviceaudit.Query{Limit: 2, Cursor: cursor})
+		result, err := store.Query(Query{Limit: 2, Cursor: cursor})
 		if err != nil {
 			t.Fatalf("Query page %d: %v", page, err)
 		}
@@ -176,14 +174,14 @@ func TestQueryPaginationKeepsFilterAcrossPages(t *testing.T) {
 		entry(at(time.June, 1, 12), "a@example.com", "project.rename", "p1"),
 	)
 
-	first, err := store.Query(serviceaudit.Query{Actor: "a@example.com", Limit: 2})
+	first, err := store.Query(Query{Actor: "a@example.com", Limit: 2})
 	if err != nil {
 		t.Fatalf("Query: %v", err)
 	}
 	if got := actions(first); !equalStrings(got, []string{"project.rename", "project.delete"}) {
 		t.Fatalf("first page = %v", got)
 	}
-	second, err := store.Query(serviceaudit.Query{Actor: "a@example.com", Limit: 2, Cursor: first.NextCursor})
+	second, err := store.Query(Query{Actor: "a@example.com", Limit: 2, Cursor: first.NextCursor})
 	if err != nil {
 		t.Fatalf("Query second: %v", err)
 	}
@@ -197,7 +195,7 @@ func TestQueryRejectsForeignCursor(t *testing.T) {
 	seed(t, store, entry(at(time.June, 1, 9), "a@example.com", "project.create", "p1"))
 
 	for _, cursor := range []string{"nonsense", "2026-06", "2026-13:1", "2026-06:0", "2026-06:x"} {
-		if _, err := store.Query(serviceaudit.Query{Limit: 5, Cursor: cursor}); err == nil {
+		if _, err := store.Query(Query{Limit: 5, Cursor: cursor}); err == nil {
 			t.Fatalf("cursor %q was accepted", cursor)
 		}
 	}
@@ -211,7 +209,7 @@ func TestQuerySkipsCorruptLines(t *testing.T) {
 		t.Fatalf("rewrite: %v", err)
 	}
 
-	page, err := store.Query(serviceaudit.Query{Limit: 5})
+	page, err := store.Query(Query{Limit: 5})
 	if err != nil {
 		t.Fatalf("Query: %v", err)
 	}
@@ -260,7 +258,7 @@ func TestPruneDropsWholeMonthsOutsideRetention(t *testing.T) {
 		t.Fatalf("May file still present: %v", err)
 	}
 
-	page, err := store.Query(serviceaudit.Query{Limit: 10})
+	page, err := store.Query(Query{Limit: 10})
 	if err != nil {
 		t.Fatalf("Query: %v", err)
 	}
@@ -276,7 +274,7 @@ func TestPruneDropsWholeMonthsOutsideRetention(t *testing.T) {
 
 func TestQueryOnEmptyStore(t *testing.T) {
 	store := newStore(t)
-	page, err := store.Query(serviceaudit.Query{Limit: 10})
+	page, err := store.Query(Query{Limit: 10})
 	if err != nil {
 		t.Fatalf("Query: %v", err)
 	}
@@ -287,7 +285,7 @@ func TestQueryOnEmptyStore(t *testing.T) {
 
 // mustLine returns the single stored line of a monthly file, so a test can
 // rewrite the file around it.
-func mustLine(t *testing.T, _ *Store, path string) string {
+func mustLine(t *testing.T, _ *FileStore, path string) string {
 	t.Helper()
 	raw, err := os.ReadFile(path)
 	if err != nil {

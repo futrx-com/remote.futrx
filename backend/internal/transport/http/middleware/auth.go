@@ -48,7 +48,7 @@ func (m *Auth) Wrap(next http.Handler) http.Handler {
 			// handlers supply the identity, because a login request is exactly
 			// the one with no session to resolve it from.
 			if strings.HasPrefix(path, "/auth/") {
-				r = httptransport.WithAuditCaller(r, httptransport.AuditCallerFromRequest(r))
+				r = serviceaudit.WithRequestCaller(r, serviceaudit.RequestCaller(r))
 			}
 			next.ServeHTTP(w, r)
 			return
@@ -75,13 +75,13 @@ func (m *Auth) Wrap(next http.Handler) http.Handler {
 			http.Error(w, "account not authorized", http.StatusUnauthorized)
 			return
 		}
-		caller := httptransport.AuditCallerFromRequest(r)
+		caller := serviceaudit.RequestCaller(r)
 		caller.Actor = serviceaudit.Actor{
 			Email:   session.Email,
 			Sub:     session.Sub,
 			IsAdmin: isAdmin,
 		}
-		r = httptransport.WithAuditCaller(r, caller)
+		r = serviceaudit.WithRequestCaller(r, caller)
 		// Feature handlers read who is calling from the context instead of
 		// looking the session up again.
 		r = r.WithContext(coretransport.WithCaller(r.Context(), coreaccess.Caller{

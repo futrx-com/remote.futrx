@@ -873,10 +873,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/stores/fileaudit/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/stores/fileauth/store.go"
   },
   {
@@ -993,10 +989,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/audit.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/agent_auth_handler.go"
   },
   {
@@ -1010,10 +1002,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/audit.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/audit_handler.go"
   },
   {
     "rule": "legacy-freeze",

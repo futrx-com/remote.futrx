@@ -26,7 +26,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileaudit"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
@@ -100,7 +99,7 @@ func TestAdminRoutesMatchTheGolden(t *testing.T) {
 	}
 
 	// The audit log, over its file store, holds entries across two months.
-	auditStore, err := fileaudit.New(t.TempDir())
+	auditStore, err := coreaudit.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,17 +154,17 @@ func TestAdminRoutesMatchTheGolden(t *testing.T) {
 	// The routes as the wiring mounts them behind the auth middleware, and
 	// as a server without authentication mounts them.
 	mux := http.NewServeMux()
-	httphandlers.NewAuditHandler(auditLog, auth).RegisterRoutes(mux)
+	coreaudit.NewHandler(auditLog, coreaudit.HandlerConfig{}).RegisterRoutes(mux)
 	httphandlers.NewPermissionsHandler(permissions).RegisterRoutes(mux)
 	server := httpmiddleware.NewAuth(auth).Wrap(mux)
 	open := http.NewServeMux()
-	httphandlers.NewAuditHandler(auditLog, nil).RegisterRoutes(open)
+	coreaudit.NewHandler(auditLog, coreaudit.HandlerConfig{AuthenticationDisabled: true}).RegisterRoutes(open)
 	httphandlers.NewPermissionsHandler(permissions).RegisterRoutes(open)
 	unavailableMux := http.NewServeMux()
-	httphandlers.NewAuditHandler(nil, auth).RegisterRoutes(unavailableMux)
+	coreaudit.NewHandler(nil, coreaudit.HandlerConfig{}).RegisterRoutes(unavailableMux)
 	unavailable := httpmiddleware.NewAuth(auth).Wrap(unavailableMux)
 	storelessMux := http.NewServeMux()
-	httphandlers.NewAuditHandler(coreaudit.New(nil), auth).RegisterRoutes(storelessMux)
+	coreaudit.NewHandler(coreaudit.New(nil), coreaudit.HandlerConfig{}).RegisterRoutes(storelessMux)
 	storeless := httpmiddleware.NewAuth(auth).Wrap(storelessMux)
 
 	signIn := func(email string) string {

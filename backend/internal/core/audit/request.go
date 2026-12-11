@@ -1,42 +1,40 @@
-package httptransport
+package audit
 
 import (
 	"net"
 	"net/http"
 	"strings"
-
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 const maxUserAgentBytes = 512
 
-// AuditCallerFromRequest reads the network half of an audit caller — client IP
+// RequestCaller reads the network half of an audit caller — client IP
 // and user agent — off an inbound request. The actor half is filled in by
 // whatever resolved the session.
-func AuditCallerFromRequest(r *http.Request) serviceaudit.Caller {
+func RequestCaller(r *http.Request) Caller {
 	if r == nil {
-		return serviceaudit.Caller{}
+		return Caller{}
 	}
-	return serviceaudit.Caller{
-		IP:        ClientIP(r),
+	return Caller{
+		IP:        clientIP(r),
 		UserAgent: truncateUserAgent(r.Header.Get("User-Agent")),
 	}
 }
 
-// WithAuditCaller returns r carrying caller in its context, unless an outer
+// WithRequestCaller returns r carrying caller in its context, unless an outer
 // layer already resolved one. Handlers and sockets use it so an action taken
 // deep in the service layer still names the person who asked for it.
-func WithAuditCaller(r *http.Request, caller serviceaudit.Caller) *http.Request {
-	ctx := serviceaudit.EnsureCaller(r.Context(), caller)
+func WithRequestCaller(r *http.Request, caller Caller) *http.Request {
+	ctx := EnsureCaller(r.Context(), caller)
 	if ctx == r.Context() {
 		return r
 	}
 	return r.WithContext(ctx)
 }
 
-// ClientIP prefers the left-most X-Forwarded-For entry: only Caddy on loopback
+// clientIP prefers the left-most X-Forwarded-For entry: only Caddy on loopback
 // can reach this backend, so that header is trustworthy here.
-func ClientIP(r *http.Request) string {
+func clientIP(r *http.Request) string {
 	if r == nil {
 		return ""
 	}
@@ -51,6 +49,7 @@ func ClientIP(r *http.Request) string {
 	return strings.TrimSpace(r.RemoteAddr)
 }
 
+// truncateUserAgent trims value and cuts it to maxUserAgentBytes.
 func truncateUserAgent(value string) string {
 	value = strings.TrimSpace(value)
 	if len(value) <= maxUserAgentBytes {

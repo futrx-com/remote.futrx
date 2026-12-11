@@ -132,7 +132,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		).WithAccountAccess(deps.Services.AccountAccess).WithAudit(auditLog),
 		HarnessCapabilities: httphandlers.NewAgentCapabilitiesHandler(deps.Services.HarnessCapabilities),
 		UserSettings:        usersettingstransport.New(deps.Services.UserSettings),
-		Audit:               httphandlers.NewAuditHandler(deps.Services.Audit, deps.Services.Auth),
+		Audit:               serviceaudit.NewHandler(deps.Services.Audit, serviceaudit.HandlerConfig{AuthenticationDisabled: deps.Services.Auth == nil}),
 		Push: pushtransport.New(
 			deps.Services.Push,
 			deps.Services.Presence,
