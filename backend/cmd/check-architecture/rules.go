@@ -65,7 +65,7 @@ var rules = map[string]rule{
 	},
 	ruleFeatureLayout: {
 		"unexpected folder or Go file in a feature",
-		"A feature holds only README.md, constants.go, errors.go, and the folders service/, storage/, transport/, integration/<system>/, internal/, tests/, and testdata/. Every feature has service/. Make a sub-feature a sibling feature.",
+		"A feature holds README.md, constants.go, errors.go, files declaring its data types, and the folders service/, storage/, transport/, integration/<system>/, internal/, tests/, and testdata/. Every feature has service/. Make a sub-feature a sibling feature.",
 	},
 	ruleFeatureName: {
 		"feature folder name is not lowercase letters",

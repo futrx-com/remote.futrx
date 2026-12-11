@@ -40,7 +40,7 @@ const (
 )
 
 const (
-	layerRoot        = "root" // the feature folder itself: constants.go and errors.go
+	layerRoot        = "root" // the feature folder itself: constants.go, errors.go, and its data types
 	layerService     = "service"
 	layerStorage     = "storage"
 	layerTransport   = "transport"
@@ -239,9 +239,6 @@ func (c *checker) checkFile(f *sourceFile) {
 		c.checkNames(f)
 		if f.loc.zone == zoneFeature {
 			c.checkTestPlacement(f)
-			if f.loc.layer == layerRoot && !f.test && rootFiles[f.name].rule == "" {
-				c.add(ruleFeatureLayout, f.path, f.name, "the feature folder holds only constants.go and errors.go; move other Go code into a layer folder")
-			}
 		}
 		if !f.test {
 			c.checkCalls(f)
@@ -323,8 +320,8 @@ func legacyClass(dir string) string {
 // standard library and third-party modules (see forbiddenPackages).
 // "core:*" allows every core area.
 var allowedImports = map[string]map[string]bool{
-	layerRoot:        set(classShared),
-	layerService:     set("self-root", "self-internal", classOtherRoot, classOtherService, classLegacyService, "core:access", "core:audit", "core:events", "core:version", classShared),
+	layerRoot:        set(classOtherRoot, classLegacyService, classShared),
+	layerService:     set("self-root", "self-storage", "self-internal", classOtherRoot, classOtherService, classLegacyService, "core:access", "core:audit", "core:events", "core:version", classShared),
 	layerStorage:     set("self-root", "self-service", "self-internal", "core:storage", classShared),
 	layerTransport:   set("self-root", "self-service", "self-internal", "core:transport", classShared),
 	layerIntegration: set("self-root", "self-service", "self-internal", "core:*", classLegacyIntegration, classShared),
@@ -332,8 +329,8 @@ var allowedImports = map[string]map[string]bool{
 }
 
 var importRules = map[string]string{
-	layerRoot:        "constants.go and errors.go may import only shared packages",
-	layerService:     "service/ may import its feature's constants and errors, other features' constants, errors, and service/, core/access, core/audit, core/events, core/version, and shared packages",
+	layerRoot:        "the feature folder (constants, errors, and data types) may import only other features' roots, legacy services, and shared packages",
+	layerService:     "service/ may import its feature's root and storage/, other features' roots and service/, core/access, core/audit, core/events, core/version, and shared packages",
 	layerStorage:     "storage/ may import only its own feature's constants, errors, and service/, core/storage, and shared packages",
 	layerTransport:   "transport/ may import only its own feature's constants, errors, and service/, core/transport, and shared packages",
 	layerIntegration: "integration/<system>/ may import only its own feature's constants, errors, and service/, core, and shared packages",
@@ -793,7 +790,7 @@ func (c *checker) checkTypesFirst(f *sourceFile) {
 // count. A feature's constants.go and errors.go are skipped: a function or
 // type there is already reported under their own rule.
 func (c *checker) checkDocComments(f *sourceFile) {
-	if f.loc.zone == zoneFeature && f.loc.layer == layerRoot {
+	if f.loc.zone == zoneFeature && f.loc.layer == layerRoot && rootFiles[f.name].rule != "" {
 		return
 	}
 	for _, decl := range f.ast.Decls {

@@ -130,7 +130,6 @@ func TestImportRules(t *testing.T) {
 	})
 	expect(t, checkModule(t, files),
 		Violation{Rule: ruleImports, Path: f + "service/io.go", Detail: "net/http"},
-		Violation{Rule: ruleImports, Path: f + "service/io.go", Detail: "internal/features/thing/storage"},
 		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/features/other/service"},
 		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/features/other"},
 		Violation{Rule: ruleImports, Path: f + "errors.go", Detail: "net/http"},
@@ -187,7 +186,6 @@ func TestFeatureStructureRules(t *testing.T) {
 		Violation{Rule: ruleTestPlacement, Path: f + "service/service_test.go"},
 		Violation{Rule: ruleTestPlacement, Path: f + "tests/fixture.go", Detail: "non-test file"},
 		Violation{Rule: ruleFeatureLayout, Path: f + "sub"},
-		Violation{Rule: ruleFeatureLayout, Path: f + "loose.go", Detail: "loose.go"},
 		Violation{Rule: ruleFileName, Path: f + "service/Bad_Name.go"},
 		Violation{Rule: ruleBannedName, Path: f + "service/utils.go", Detail: "utils.go"},
 		Violation{Rule: ruleBannedName, Path: f + "service/ports.go", Detail: "ports.go"},
