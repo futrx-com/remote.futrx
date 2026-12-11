@@ -85,7 +85,9 @@ func (m *Machine) CombinedOutput(ctx context.Context, args ...string) ([]byte, e
 // asked to stop with SIGTERM, which lxc forwards into a container, and its
 // process group is killed after a short grace; Converse then returns ctx's
 // error. After the output ends the CLI gets a short grace to exit before
-// its process group is stopped.
+// its process group is stopped. A CLI that exits with a failure before the
+// protocol closed its input returns ErrConversationEnded with the tail of
+// its standard error.
 func (m *Machine) Converse(ctx context.Context, protocol adapter.Protocol, args ...string) error {
 	target := m.target
 	if environmental, ok := protocol.(adapter.ProtocolEnvironment); ok {
@@ -110,12 +112,18 @@ func (m *Machine) Converse(ctx context.Context, protocol adapter.Protocol, args 
 		}
 	})
 	defer stopWatching()
+	inputClosed := false
 	stderr, err := harnessruntime.Converse(running, cmd, converseGrace, func(stdin io.Writer, stdout io.Reader) error {
 		started <- cmd.Process.Pid
-		return converse(protocol, stdin, stdout)
+		var talkErr error
+		inputClosed, talkErr = converse(protocol, stdin, stdout)
+		return talkErr
 	})
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if state := cmd.ProcessState; err == nil && !inputClosed && state != nil && state.Exited() && !state.Success() {
+		err = fmt.Errorf("%w: %s", ErrConversationEnded, state)
 	}
 	if err != nil && stderr != "" {
 		return fmt.Errorf("%w: %s", err, tail([]byte(stderr)))
@@ -422,9 +430,9 @@ func loopbackHTTP(rawURL string) bool {
 // converse drives protocol over one CLI's stdin and stdout until the output
 // ends: Start, then Decode for every line and, for an adapter.Pusher, every
 // pushed Output, writing what each returns and closing the input when one
-// asks. Lines the protocol cannot decode are skipped.
-func converse(protocol adapter.Protocol, stdin io.Writer, stdout io.Reader) error {
-	closed := false
+// asks. Lines the protocol cannot decode are skipped. It reports whether
+// the protocol closed the input.
+func converse(protocol adapter.Protocol, stdin io.Writer, stdout io.Reader) (closed bool, err error) {
 	write := func(output adapter.Output) error {
 		if closed {
 			return nil
@@ -444,10 +452,10 @@ func converse(protocol adapter.Protocol, stdin io.Writer, stdout io.Reader) erro
 	}
 	output, err := protocol.Start()
 	if err != nil {
-		return err
+		return closed, err
 	}
 	if err := write(output); err != nil {
-		return err
+		return closed, err
 	}
 	var pushes <-chan adapter.Output
 	if pusher, ok := protocol.(adapter.Pusher); ok {
@@ -480,11 +488,11 @@ func converse(protocol adapter.Protocol, stdin io.Writer, stdout io.Reader) erro
 		select {
 		case line, ok := <-lines:
 			if !ok {
-				return readErr
+				return closed, readErr
 			}
 			if output, err := protocol.Decode(line); err == nil {
 				if err := write(output); err != nil {
-					return err
+					return closed, err
 				}
 			}
 		case output, ok := <-pushes:
@@ -493,7 +501,7 @@ func converse(protocol adapter.Protocol, stdin io.Writer, stdout io.Reader) erro
 				continue
 			}
 			if err := write(output); err != nil {
-				return err
+				return closed, err
 			}
 		}
 	}

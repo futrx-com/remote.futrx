@@ -346,3 +346,19 @@ func TestRunnerMachineWritesOnlyInsidePrivateDirs(t *testing.T) {
 		t.Fatal("WriteFile() wrote into a removed private folder")
 	}
 }
+
+// TestRunnerMachineConverseReportsACLIThatQuits checks that a CLI exiting
+// with a failure before its protocol finished is an error carrying its
+// stderr, while one exiting badly after the protocol closed its input is
+// not.
+func TestRunnerMachineConverseReportsACLIThatQuits(t *testing.T) {
+	machine, _, _ := runnerNewHostMachine(t)
+	ctx := context.Background()
+	err := machine.Converse(ctx, &runnerPingProtocol{}, "-c", "echo 'not signed in' >&2; exit 3")
+	if !errors.Is(err, runner.ErrConversationEnded) || !strings.Contains(err.Error(), "not signed in") {
+		t.Fatalf("Converse(quitting CLI) = %v, want ErrConversationEnded with its stderr", err)
+	}
+	if err := machine.Converse(ctx, &runnerPingProtocol{}, "-c", "read line; echo answer; cat >/dev/null; exit 3"); err != nil {
+		t.Fatalf("Converse(CLI failing after the protocol finished) = %v", err)
+	}
+}

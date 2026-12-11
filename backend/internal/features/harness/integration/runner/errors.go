@@ -42,3 +42,7 @@ var ErrInvalidHeader = errors.New("invalid fetch header")
 // ErrNoPlanLimits means a saved account's plan-limit read answered without
 // any limits.
 var ErrNoPlanLimits = errors.New("the CLI reported no plan limits for this account")
+
+// ErrConversationEnded means a CLI driven by Machine.Converse exited with a
+// failure before its protocol finished.
+var ErrConversationEnded = errors.New("the CLI exited before the conversation finished")
