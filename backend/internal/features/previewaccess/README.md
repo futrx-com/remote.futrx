@@ -48,7 +48,9 @@ Served by the handler in `transport/`:
 ## Depends on
 
 - `auth`: the session in the request, the user directory, and signing and
-  verifying share passes.
+  verifying share passes. The handler gets the session token through its
+  `Config.SessionToken`, which the wiring fills with the auth transport's
+  `SessionToken`, since a transport may not import another feature.
 - `project`: resolving a slug and checking membership.
 - `projectshare`: validating share tokens and re-reading links. Optional;
   without it preview hosts need a session.

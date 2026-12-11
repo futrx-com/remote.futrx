@@ -115,7 +115,7 @@ Plan mode is a collaboration preset, not an authorization boundary, so it must
 not silently stand in for a user approval policy.
 
 Frontend models mention permission messages, but the chat WebSocket in
-[`chat_socket.go`](../../../../backend/internal/transport/ws/chat_socket.go)
+[`chat_socket.go`](../../../../backend/internal/features/chat/transport/socket.go)
 accepts only prompt and cancel operations, and
 [`chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/chatStream.ts) has no
 approval-response operation.
@@ -488,7 +488,7 @@ the only persisted representation when doing so destroys Codex semantics.
 - [`backend/internal/service/harness/model.go`](../../../../backend/internal/service/harness/model.go)
 - [`backend/internal/features/run/`](../../../../backend/internal/features/run)
 - [`backend/internal/features/run/service/hub.go`](../../../../backend/internal/features/run/service/hub.go)
-- [`backend/internal/transport/ws/chat_socket.go`](../../../../backend/internal/transport/ws/chat_socket.go)
+- [`backend/internal/features/chat/transport/socket.go`](../../../../backend/internal/features/chat/transport/socket.go)
 - [`frontend/src/modules/chat/models/chat.ts`](../../../../frontend/src/modules/chat/models/chat.ts)
 - [`frontend/src/modules/chat/models/chatMessage.ts`](../../../../frontend/src/modules/chat/models/chatMessage.ts)
 - [`frontend/src/modules/chat/transport/socket/chatStream.ts`](../../../../frontend/src/modules/chat/transport/socket/chatStream.ts)

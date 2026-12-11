@@ -1,14 +1,16 @@
 package httphandlers
 
 import (
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+
 	"context"
+	"net/http"
+
 	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
-	"net/http"
 )
 
 // HarnessQuotaService reports each provider account's plan windows, asking the
@@ -54,7 +56,7 @@ func (h *AgentQuotaHandler) RegisterRoutes(mux *http.ServeMux) {
 func (h *AgentQuotaHandler) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodGet {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	if h == nil || h.quota == nil {
@@ -62,9 +64,9 @@ func (h *AgentQuotaHandler) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.auth != nil {
-		email, err := httptransport.NewPrincipalResolver(h.auth).Email(r)
+		email, err := callerEmailFromRequest(r, h.auth)
 		if err != nil || email == "" {
-			httptransport.SendErr(w, http.StatusUnauthorized, "authentication required")
+			coretransport.SendErr(w, http.StatusUnauthorized, "authentication required")
 			return
 		}
 	}
@@ -91,5 +93,5 @@ func sendAgentQuota(w http.ResponseWriter, accounts []harnessquota.AccountView) 
 	if accounts == nil {
 		accounts = []harnessquota.AccountView{}
 	}
-	httptransport.SendJSON(w, http.StatusOK, agentQuotaResponse{Accounts: accounts})
+	coretransport.SendJSON(w, http.StatusOK, agentQuotaResponse{Accounts: accounts})
 }

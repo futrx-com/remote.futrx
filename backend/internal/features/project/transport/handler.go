@@ -12,7 +12,6 @@ import (
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 // Handler serves project management and delegates authorized project subroutes.
@@ -353,14 +352,14 @@ func (h *Handler) HandleTLSAsk(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing domain", http.StatusBadRequest)
 		return
 	}
-	if httptransport.IsApplicationHost(domain, h.publicHostname) {
+	if coretransport.IsApplicationHost(domain, h.publicHostname) {
 		if h.config.ApplicationSubdomain == nil {
 			http.NotFound(w, r)
 			return
 		}
 		// Named hosts get on-demand certificates like previews: admit only the
 		// canonical host of a running installation.
-		if label, slug, named := httptransport.ApplicationProject(domain, h.publicHostname); named {
+		if label, slug, named := coretransport.ApplicationProject(domain, h.publicHostname); named {
 			project, err := h.projects.GetBySlug(r.Context(), slug)
 			if err != nil {
 				http.NotFound(w, r)
@@ -368,7 +367,7 @@ func (h *Handler) HandleTLSAsk(w http.ResponseWriter, r *http.Request) {
 			}
 			target, available, err := h.config.ApplicationSubdomain(r.Context(), string(project.ID), label)
 			if err != nil || !available ||
-				!httptransport.MatchesApplicationHost(domain, project.Slug, target, h.publicHostname) {
+				!coretransport.MatchesApplicationHost(domain, project.Slug, target, h.publicHostname) {
 				http.NotFound(w, r)
 				return
 			}

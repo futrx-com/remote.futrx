@@ -6,9 +6,11 @@ Who is signed in, and how they got there.
 
 - **Sessions.** A session is a signed cookie (`remote_session`) carrying the
   email, the session subject, and its lifetime (`SessionDuration`, 30 days),
-  signed with `DATA_DIR/session.key`. `CurrentSession` verifies it; the auth
-  middleware turns it into the caller every other feature reads from
-  `core/transport`.
+  signed with `DATA_DIR/session.key`. `CurrentSession` verifies it. The
+  transport's `Sessions` reads it off a request for the auth middleware in
+  `core/transport/middleware`, which turns it into the caller every other
+  feature reads from `core/transport`; `SessionToken` hands the raw cookie to
+  the features that read the session themselves, such as preview access.
 - **The local administrator.** One password account, claimed on first boot
   with the setup token the server prints to its terminal (`remote
   setup-token` reissues it). Once an administrator exists, a claim must be
