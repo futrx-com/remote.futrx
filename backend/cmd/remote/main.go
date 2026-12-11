@@ -37,7 +37,6 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"github.com/futrx-com/remote.futrx.com/internal/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
 
 func main() {
@@ -201,7 +200,7 @@ func main() {
 		AppPackages:          appRegistry,
 		ApplicationLifecycle: applicationLifecycle,
 		ApplicationEvents:    applicationEvents,
-		CurrentVersion:       version.Version,
+		CurrentVersion:       buildVersion,
 		InstallDir:           cfg.InstallDir,
 		DataDir:              cfg.DataDir,
 		WorkspaceRoot:        project.WorkspaceRoot,

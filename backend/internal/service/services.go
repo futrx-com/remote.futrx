@@ -237,6 +237,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		deps.ProjectAccess,
 		projectservice.WithAuthorizer(permissionService),
 		projectservice.WithAudit(auditLog),
+		projectservice.WithBuildVersion(deps.CurrentVersion),
 		projectservice.WithChatCleanup(projectChatCleanup{
 			chats: chats,
 			cancel: func(ctx context.Context, id servicechat.ID) error {

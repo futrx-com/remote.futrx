@@ -1,8 +1,8 @@
 // Package version parses and orders release tags: the numeric
 // MAJOR.MINOR.PATCH tags (an optional v prefix, and legacy fourth components)
 // that infra publishes and the server, its features, and the data migrations
-// compare. The running binary's own build-stamped version stays in
-// internal/version, where the release builds stamp it with -ldflags.
+// compare. The running binary's own version is stamped into cmd/remote
+// (main.buildVersion) and handed to the features through the wiring.
 package version
 
 import (
