@@ -2,19 +2,18 @@ package httphandlers
 
 import (
 	"context"
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 )
 
 const (
@@ -47,7 +46,7 @@ func TestVerifyAcceptsShareTokenAndIssuesScopedCookie(t *testing.T) {
 		t.Fatalf("Location = %q, want %q", location, want)
 	}
 
-	cookie := responseCookie(rec, serviceauth.ShareCookieName)
+	cookie := responseCookie(rec, authfeature.ShareCookieName)
 	if cookie == nil {
 		t.Fatal("no share cookie was set")
 	}
@@ -71,7 +70,7 @@ func TestVerifyAcceptsShareTokenAndIssuesScopedCookie(t *testing.T) {
 func TestVerifyAcceptsShareCookieOnLaterRequests(t *testing.T) {
 	handler, shares := newVerifyHandler(t)
 	shares.allows = true
-	pass := handler.auth.SignSharePass(serviceauth.SharePass{
+	pass := handler.auth.SignSharePass(authservice.SharePass{
 		Slug:    verifyProjectSlug,
 		Port:    3000,
 		ShareID: "1f2e3d4c",
@@ -79,12 +78,12 @@ func TestVerifyAcceptsShareCookieOnLaterRequests(t *testing.T) {
 	})
 
 	rec := verifyRequest(t, handler, verifyPreviewHost, "/assets/app.js", &http.Cookie{
-		Name: serviceauth.ShareCookieName, Value: pass,
+		Name: authfeature.ShareCookieName, Value: pass,
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if responseCookie(rec, serviceauth.ShareCookieName) != nil {
+	if responseCookie(rec, authfeature.ShareCookieName) != nil {
 		t.Fatal("the steady-state path re-issued the share cookie")
 	}
 }
@@ -93,8 +92,8 @@ func TestVerifyRejectsShareAttempts(t *testing.T) {
 	validPass := func(slug string, port int) *http.Cookie {
 		handler, _ := newVerifyHandler(t)
 		return &http.Cookie{
-			Name: serviceauth.ShareCookieName,
-			Value: handler.auth.SignSharePass(serviceauth.SharePass{
+			Name: authfeature.ShareCookieName,
+			Value: handler.auth.SignSharePass(authservice.SharePass{
 				Slug: slug, Port: port, ShareID: "1f2e3d4c",
 				Exp: time.Now().Add(time.Hour).Unix(),
 			}),
@@ -154,7 +153,7 @@ func TestVerifyRejectsShareAttempts(t *testing.T) {
 		{
 			name: "forged cookie",
 			host: verifyPreviewHost, uri: "/",
-			cookie: &http.Cookie{Name: serviceauth.ShareCookieName, Value: "bogus.signature"},
+			cookie: &http.Cookie{Name: authfeature.ShareCookieName, Value: "bogus.signature"},
 			allows: true,
 		},
 	}
@@ -174,7 +173,7 @@ func TestVerifyRejectsShareAttempts(t *testing.T) {
 			if rec.Code == http.StatusOK {
 				t.Fatal("status = 200, want the request refused")
 			}
-			if responseCookie(rec, serviceauth.ShareCookieName) != nil {
+			if responseCookie(rec, authfeature.ShareCookieName) != nil {
 				t.Fatal("a share cookie was issued for a refused request")
 			}
 			if rec.Code == http.StatusFound {
@@ -217,11 +216,11 @@ func responseCookie(rec *httptest.ResponseRecorder, name string) *http.Cookie {
 
 func newVerifyHandler(t *testing.T) (*authVerifyHandler, *shareAuthorizerStub) {
 	t.Helper()
-	auth, err := serviceauth.New(
+	auth, err := authservice.New(
 		context.Background(),
-		fileauth.New(t.TempDir()),
+		stores.NewAuthStore(t.TempDir()),
 		verifyUserDirectory{},
-		func(string, string, string) serviceauth.OAuthProvider { return verifyOAuthProvider{} },
+		func(string, string, string) authservice.OAuthProvider { return verifyOAuthProvider{} },
 		"https://"+verifyBaseHost,
 		[]byte("verify-handler-test-key"),
 		twoFactorStoreForTest(t),
@@ -234,7 +233,7 @@ func newVerifyHandler(t *testing.T) (*authVerifyHandler, *shareAuthorizerStub) {
 	shares := &shareAuthorizerStub{}
 	return &authVerifyHandler{
 		auth:   auth,
-		access: serviceauth.NewAccessVerifier(auth, verifyProjectDirectory{}),
+		access: authservice.NewAccessVerifier(auth, verifyProjectDirectory{}),
 		shares: shares,
 	}, shares
 }
@@ -280,31 +279,31 @@ type verifyUserDirectory struct{}
 func (verifyUserDirectory) IsAdmin(context.Context, string) (bool, error)      { return false, nil }
 func (verifyUserDirectory) IsRegistered(context.Context, string) (bool, error) { return false, nil }
 func (verifyUserDirectory) AddBootstrapAdmin(context.Context, string) error    { return nil }
-func (verifyUserDirectory) FirstAdmin(context.Context) (*serviceauth.UserDirectoryEntry, error) {
+func (verifyUserDirectory) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry, error) {
 	return nil, nil
 }
 
 type verifyOAuthProvider struct{}
 
 func (verifyOAuthProvider) AuthCodeURL(string) string { return "https://accounts.example.test" }
-func (verifyOAuthProvider) ExchangeUser(context.Context, string) (serviceauth.User, error) {
-	return serviceauth.User{}, nil
+func (verifyOAuthProvider) ExchangeUser(context.Context, string) (authservice.User, error) {
+	return authservice.User{}, nil
 }
 
 // twoFactorStoreForTest and sessionRegistryStoreForTest give the auth service
 // the two collaborators it now requires. Neither is exercised by these tests.
-func twoFactorStoreForTest(t *testing.T) serviceauth.TwoFactorStore {
+func twoFactorStoreForTest(t *testing.T) authservice.TwoFactorStore {
 	t.Helper()
-	store, err := filetwofactor.New(t.TempDir())
+	store, err := memoryTwoFactorStore()
 	if err != nil {
 		t.Fatalf("two-factor store: %v", err)
 	}
 	return store
 }
 
-func sessionRegistryStoreForTest(t *testing.T) serviceauth.SessionRegistryStore {
+func sessionRegistryStoreForTest(t *testing.T) authservice.SessionRegistryStore {
 	t.Helper()
-	store, err := filesessions.New(t.TempDir())
+	store, err := memorySessionStore()
 	if err != nil {
 		t.Fatalf("session registry store: %v", err)
 	}
@@ -313,8 +312,8 @@ func sessionRegistryStoreForTest(t *testing.T) serviceauth.SessionRegistryStore 
 
 // testAuthOptions are the auth service's tunings, spelled out because New
 // rejects a zero TTL or count and a test only needs them to be valid.
-func testAuthOptions() serviceauth.Options {
-	return serviceauth.Options{
+func testAuthOptions() authservice.Options {
+	return authservice.Options{
 		PendingLoginTTL:     5 * time.Minute,
 		EnrollmentTTL:       10 * time.Minute,
 		RecoveryCodeCount:   10,

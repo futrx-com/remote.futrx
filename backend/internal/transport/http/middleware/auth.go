@@ -8,12 +8,12 @@ import (
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 type Auth struct {
-	auth                  *serviceauth.Service
+	auth                  *authservice.Service
 	principal             *httptransport.PrincipalResolver
 	localAdminConfigured  func() bool
 	providerAuthenticated func() bool
@@ -25,7 +25,7 @@ func (m *Auth) RequireLocalAdminSetup(configured func() bool) *Auth {
 	return m
 }
 
-func NewAuth(auth *serviceauth.Service) *Auth {
+func NewAuth(auth *authservice.Service) *Auth {
 	return &Auth{auth: auth, principal: httptransport.NewPrincipalResolver(auth)}
 }
 

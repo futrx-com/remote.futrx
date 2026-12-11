@@ -6,9 +6,10 @@ import (
 	"net/url"
 	"time"
 
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 )
 
 // shareAuthorizer is the slice of the share service this edge gate needs.
@@ -89,8 +90,8 @@ func (h *authVerifyHandler) startShareSession(
 ) {
 	expires := time.UnixMilli(granted.ExpiresAt)
 	http.SetCookie(w, &http.Cookie{
-		Name: serviceauth.ShareCookieName,
-		Value: h.auth.SignSharePass(serviceauth.SharePass{
+		Name: authfeature.ShareCookieName,
+		Value: h.auth.SignSharePass(authservice.SharePass{
 			Slug:    slug,
 			Port:    port,
 			ShareID: string(granted.ID),
@@ -146,7 +147,7 @@ func forwardedURI(r *http.Request) *url.URL {
 }
 
 func shareCookieValue(r *http.Request) string {
-	cookie, err := r.Cookie(serviceauth.ShareCookieName)
+	cookie, err := r.Cookie(authfeature.ShareCookieName)
 	if err != nil {
 		return ""
 	}

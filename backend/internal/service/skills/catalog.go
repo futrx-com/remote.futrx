@@ -7,8 +7,8 @@ import (
 	"errors"
 	"strings"
 
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
@@ -25,7 +25,7 @@ type ProjectCatalog interface {
 }
 
 type Authorizer interface {
-	CurrentSession(ctx context.Context, cookieValue string) (*serviceauth.Session, error)
+	CurrentSession(ctx context.Context, cookieValue string) (*authservice.Session, error)
 	IsAdmin(ctx context.Context, email string) (bool, error)
 }
 

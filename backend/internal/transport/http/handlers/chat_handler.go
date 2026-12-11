@@ -11,8 +11,8 @@ import (
 
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
@@ -23,7 +23,7 @@ type ChatHandler struct {
 	searchProjectError func(http.ResponseWriter, error)
 	chats              *servicechat.Service
 	access             *servicechat.AccessService
-	auth               *serviceauth.Service
+	auth               *authservice.Service
 	files              *serviceworkspacefiles.Service
 	audit              serviceaudit.Recorder
 }
@@ -31,7 +31,7 @@ type ChatHandler struct {
 func NewChatHandler(
 	chats *servicechat.Service,
 	access *servicechat.AccessService,
-	auth *serviceauth.Service,
+	auth *authservice.Service,
 	files *serviceworkspacefiles.Service,
 ) *ChatHandler {
 	return &ChatHandler{

@@ -3,22 +3,39 @@ package httphandlers
 import (
 	"errors"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
+	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
-
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 var projectVerifyHostPattern = regexp.MustCompile(`^([a-z0-9][a-z0-9-]*)--(\d{4,5})\.dev\.(.+)$`)
 
 type authVerifyHandler struct {
-	auth   *serviceauth.Service
-	access *serviceauth.AccessVerifier
+	auth   *authservice.Service
+	access *authservice.AccessVerifier
 	shares shareAuthorizer
+}
+
+// NewAuthVerifyHandler returns the edge proxy's forward-auth check at
+// /auth/verify. It verifies sessions and project access through auth, and
+// public preview links once WithShares provides the share service.
+func NewAuthVerifyHandler(auth *authservice.Service, access *authservice.AccessVerifier) *authVerifyHandler {
+	return &authVerifyHandler{auth: auth, access: access}
+}
+
+// WithShares lets public preview links authorize <slug>--<port>.dev.<host>
+// requests at /auth/verify. Without it the edge stays session-only.
+func (h *authVerifyHandler) WithShares(shares *projectshareservice.Service) *authVerifyHandler {
+	if shares != nil {
+		h.shares = shares
+	}
+	return h
 }
 
 func (h *authVerifyHandler) RegisterRoutes(mux *http.ServeMux) {
@@ -54,12 +71,12 @@ func (h *authVerifyHandler) verifySession(w http.ResponseWriter, r *http.Request
 	}
 
 	switch {
-	case errors.Is(err, serviceauth.ErrAuthenticationRequired):
+	case errors.Is(err, authfeature.ErrAuthenticationRequired):
 		h.redirectToLogin(w, r)
-	case errors.Is(err, serviceauth.ErrProjectNotFound):
+	case errors.Is(err, authfeature.ErrProjectNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
-	case errors.Is(err, rbac.ErrDenied), errors.Is(err, rbac.ErrActorRequired), errors.Is(err, serviceauth.ErrProjectAccessDenied),
-		errors.Is(err, serviceauth.ErrAccountNotAuthorized):
+	case errors.Is(err, rbac.ErrDenied), errors.Is(err, rbac.ErrActorRequired), errors.Is(err, authfeature.ErrProjectAccessDenied),
+		errors.Is(err, authfeature.ErrAccountNotAuthorized):
 		http.Error(w, err.Error(), http.StatusForbidden)
 	default:
 		http.Error(w, err.Error(), http.StatusInternalServerError)

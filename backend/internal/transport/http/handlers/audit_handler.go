@@ -10,7 +10,7 @@ import (
 	"time"
 
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
@@ -19,10 +19,10 @@ import (
 // names every user on the box.
 type AuditHandler struct {
 	audit *serviceaudit.Service
-	auth  *serviceauth.Service
+	auth  *authservice.Service
 }
 
-func NewAuditHandler(auditLog *serviceaudit.Service, auth *serviceauth.Service) *AuditHandler {
+func NewAuditHandler(auditLog *serviceaudit.Service, auth *authservice.Service) *AuditHandler {
 	return &AuditHandler{audit: auditLog, auth: auth}
 }
 

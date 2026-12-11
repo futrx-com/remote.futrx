@@ -5,6 +5,7 @@ import (
 	"encoding/base32"
 	"encoding/json"
 	"fmt"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,13 +18,12 @@ import (
 	"time"
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	authtransport "github.com/futrx-com/remote.futrx.com/internal/features/auth/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
@@ -55,14 +55,14 @@ func (d authRoutesDirectory) AddBootstrapAdmin(ctx context.Context, email string
 }
 
 // FirstAdmin returns the oldest administrator.
-func (d authRoutesDirectory) FirstAdmin(ctx context.Context) (*serviceauth.UserDirectoryEntry, error) {
+func (d authRoutesDirectory) FirstAdmin(ctx context.Context) (*authservice.UserDirectoryEntry, error) {
 	list, err := d.users.List(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, u := range list {
 		if u.Role == user.RoleAdmin {
-			return &serviceauth.UserDirectoryEntry{Email: u.Email}, nil
+			return &authservice.UserDirectoryEntry{Email: u.Email}, nil
 		}
 	}
 	return nil, nil
@@ -71,7 +71,7 @@ func (d authRoutesDirectory) FirstAdmin(ctx context.Context) (*serviceauth.UserD
 // authRoutesOAuth is a Google provider whose next sign-in returns next.
 type authRoutesOAuth struct {
 	mu   *sync.Mutex
-	next *serviceauth.User
+	next *authservice.User
 }
 
 // AuthCodeURL returns a fixed consent URL carrying state.
@@ -80,11 +80,11 @@ func (o authRoutesOAuth) AuthCodeURL(state string) string {
 }
 
 // ExchangeUser returns the user the test queued.
-func (o authRoutesOAuth) ExchangeUser(_ context.Context, code string) (serviceauth.User, error) {
+func (o authRoutesOAuth) ExchangeUser(_ context.Context, code string) (authservice.User, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if code == "bad" || o.next == nil {
-		return serviceauth.User{}, fmt.Errorf("exchange refused")
+		return authservice.User{}, fmt.Errorf("exchange refused")
 	}
 	return *o.next, nil
 }
@@ -222,25 +222,25 @@ func TestAuthRoutesMatchTheGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	userService := userservice.New(users)
-	twoFactor, err := filetwofactor.New(t.TempDir())
+	twoFactor, err := authstorage.NewTwoFactorStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessions, err := filesessions.New(t.TempDir())
+	sessions, err := authstorage.NewSessionStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	oauth := authRoutesOAuth{mu: &sync.Mutex{}, next: new(serviceauth.User)}
+	oauth := authRoutesOAuth{mu: &sync.Mutex{}, next: new(authservice.User)}
 	auditLog := &authRoutesAudit{}
-	auth, err := serviceauth.New(
-		ctx, fileauth.New(t.TempDir()), authRoutesDirectory{users: userService},
-		func(string, string, string) serviceauth.OAuthProvider { return oauth },
+	auth, err := authservice.New(
+		ctx, authstorage.New(t.TempDir()), authRoutesDirectory{users: userService},
+		func(string, string, string) authservice.OAuthProvider { return oauth },
 		base, []byte("auth-routes-session-key"), twoFactor, sessions,
-		serviceauth.Options{
+		authservice.Options{
 			PendingLoginTTL: 5 * time.Minute, EnrollmentTTL: 10 * time.Minute, RecoveryCodeCount: 4,
 			SessionHistoryLimit: 5, SetupTokenTTL: 30 * time.Minute,
 		},
-		serviceauth.WithAudit(auditLog),
+		authservice.WithAudit(auditLog),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -251,8 +251,8 @@ func TestAuthRoutesMatchTheGolden(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	httphandlers.NewAuthHandler(auth, serviceauth.NewAccessVerifier(auth, nil)).RegisterRoutes(mux)
-	httphandlers.NewSecurityHandler(auth).RegisterRoutes(mux)
+	authtransport.New(auth).RegisterRoutes(mux)
+	httphandlers.NewAuthVerifyHandler(auth, authservice.NewAccessVerifier(auth, nil)).RegisterRoutes(mux)
 	server := httpmiddleware.NewAuth(auth).RequireLocalAdminSetup(auth.LocalAdminConfigured).Wrap(mux)
 
 	norm := &authNormalizer{aliases: map[string]string{}}
@@ -341,7 +341,7 @@ func TestAuthRoutesMatchTheGolden(t *testing.T) {
 		return body
 	}
 	totp := func(secret []byte, skew int) string {
-		return serviceauth.TOTPCode(secret, time.Now().Add(time.Duration(skew)*30*time.Second))
+		return authservice.TOTPCode(secret, time.Now().Add(time.Duration(skew)*30*time.Second))
 	}
 
 	// Before anyone claims the server.
@@ -405,22 +405,22 @@ func TestAuthRoutesMatchTheGolden(t *testing.T) {
 	post("logout before google", "/auth/logout", "")
 	send("google config signed out", http.MethodGet, "/api/admin/auth/google", "", nil)
 	send("google login", http.MethodGet, "/auth/google/login?return_to="+base+"/projects/demo", "", nil)
-	state := jar[serviceauth.StateCookieName]
+	state := jar[authfeature.StateCookieName]
 	send("google callback with a wrong state", http.MethodGet, "/auth/google/callback?state=wrong&code=ok", "", nil)
 	send("google login again", http.MethodGet, "/auth/google/login", "", nil)
-	state = jar[serviceauth.StateCookieName]
+	state = jar[authfeature.StateCookieName]
 	send("google callback refused exchange", http.MethodGet, "/auth/google/callback?state="+state+"&code=bad", "", nil)
 	send("google login for a stranger", http.MethodGet, "/auth/google/login", "", nil)
-	state = jar[serviceauth.StateCookieName]
-	*oauth.next = serviceauth.User{Email: "stranger@example.com", Sub: "stranger-sub"}
+	state = jar[authfeature.StateCookieName]
+	*oauth.next = authservice.User{Email: "stranger@example.com", Sub: "stranger-sub"}
 	send("google callback for a stranger", http.MethodGet, "/auth/google/callback?state="+state+"&code=ok", "", nil)
 	send("google login for the local administrator", http.MethodGet, "/auth/google/login", "", nil)
-	state = jar[serviceauth.StateCookieName]
-	*oauth.next = serviceauth.User{Email: "owner@example.com", Sub: "owner-sub"}
+	state = jar[authfeature.StateCookieName]
+	*oauth.next = authservice.User{Email: "owner@example.com", Sub: "owner-sub"}
 	send("google callback for the local administrator", http.MethodGet, "/auth/google/callback?state="+state+"&code=ok", "", nil)
 	send("google login for a member", http.MethodGet, "/auth/google/login?return_to="+base+"/projects/demo", "", nil)
-	state = jar[serviceauth.StateCookieName]
-	*oauth.next = serviceauth.User{Email: "member@example.com", Sub: "member-sub", Name: "Member"}
+	state = jar[authfeature.StateCookieName]
+	*oauth.next = authservice.User{Email: "member@example.com", Sub: "member-sub", Name: "Member"}
 	send("google callback for a member", http.MethodGet, "/auth/google/callback?state="+state+"&code=ok", "", nil)
 	send("status as a member", http.MethodGet, "/auth/me", "", nil)
 	send("google config as a member", http.MethodGet, "/api/admin/auth/google", "", nil)

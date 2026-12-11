@@ -7,10 +7,11 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 )
 
 func TestWorkspacePreviewEnforcesCurrentPolicyAndRevocation(t *testing.T) {
@@ -24,13 +25,13 @@ func TestWorkspacePreviewEnforcesCurrentPolicyAndRevocation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			h := &authVerifyHandler{auth: f.auth, access: serviceauth.NewAccessVerifier(f.auth, f.projects).WithWorkspaceAccess(workspaceaccessservice.New(f.permissions)), shares: &shareAuthorizerStub{validToken: "shared", allows: true}}
+			h := &authVerifyHandler{auth: f.auth, access: authservice.NewAccessVerifier(f.auth, f.projects).WithWorkspaceAccess(workspaceaccessservice.New(f.permissions)), shares: &shareAuthorizerStub{validToken: "shared", allows: true}}
 			cookie := func(email string) *http.Cookie {
-				value, err := f.auth.IssueSession(context.Background(), serviceauth.User{Email: email}, serviceauth.SignInMethodPassword, "", "")
+				value, err := f.auth.IssueSession(context.Background(), authservice.User{Email: email}, authfeature.SignInMethodPassword, "", "")
 				if err != nil {
 					t.Fatal(err)
 				}
-				return &http.Cookie{Name: serviceauth.SessionCookieName, Value: value}
+				return &http.Cookie{Name: authfeature.SessionCookieName, Value: value}
 			}
 			member, admin, outsider := cookie("member@example.com"), cookie("admin@example.com"), cookie("outsider@example.com")
 			routes := []struct{ host, uri string }{
@@ -62,7 +63,7 @@ func TestWorkspacePreviewEnforcesCurrentPolicyAndRevocation(t *testing.T) {
 			if r := verifyRequest(t, h, "missing-project--8842.dev."+verifyBaseHost, "/", member); r.Code != 404 {
 				t.Fatalf("missing: %d", r.Code)
 			}
-			h.access = serviceauth.NewAccessVerifier(f.auth, f.projects)
+			h.access = authservice.NewAccessVerifier(f.auth, f.projects)
 			if r := verifyRequest(t, h, routes[0].host, routes[0].uri, member); r.Code != 403 {
 				t.Fatalf("missing authorizer: %d", r.Code)
 			}

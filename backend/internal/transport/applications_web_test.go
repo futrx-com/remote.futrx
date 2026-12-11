@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -18,14 +19,12 @@ import (
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 	"github.com/gorilla/websocket"
@@ -62,8 +61,8 @@ func (webTestUsers) IsRegistered(_ context.Context, email string) (bool, error) 
 	return email != "removed@example.test", nil
 }
 func (webTestUsers) AddBootstrapAdmin(context.Context, string) error { return nil }
-func (webTestUsers) FirstAdmin(context.Context) (*serviceauth.UserDirectoryEntry, error) {
-	return &serviceauth.UserDirectoryEntry{Email: "admin@example.test"}, nil
+func (webTestUsers) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry, error) {
+	return &authservice.UserDirectoryEntry{Email: "admin@example.test"}, nil
 }
 
 // webTestProjects shows its one project to members and administrators.
@@ -79,7 +78,7 @@ func (p webTestProjects) ListVisible(_ context.Context, email string, isAdmin bo
 // webFixture is a running editor installation in project "project" and the
 // collaborators the wired handler is built from.
 type webFixture struct {
-	auth      *serviceauth.Service
+	auth      *authservice.Service
 	store     *applicationsstorage.Store
 	registry  *webTestRegistry
 	instance  applicationsservice.Instance
@@ -91,17 +90,17 @@ type webFixture struct {
 
 func newWebFixture(t *testing.T, baseURL string) *webFixture {
 	t.Helper()
-	twoFactor, err := filetwofactor.New(t.TempDir())
+	twoFactor, err := authstorage.NewTwoFactorStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessions, err := filesessions.New(t.TempDir())
+	sessions, err := authstorage.NewSessionStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	auth, err := serviceauth.New(context.Background(), fileauth.New(t.TempDir()), webTestUsers{},
-		func(string, string, string) serviceauth.OAuthProvider { return callerOAuth{} },
-		baseURL, []byte("web-fixture-signing-key"), twoFactor, sessions, serviceauth.Options{
+	auth, err := authservice.New(context.Background(), authstorage.New(t.TempDir()), webTestUsers{},
+		func(string, string, string) authservice.OAuthProvider { return callerOAuth{} },
+		baseURL, []byte("web-fixture-signing-key"), twoFactor, sessions, authservice.Options{
 			PendingLoginTTL: 5 * time.Minute, EnrollmentTTL: 10 * time.Minute, RecoveryCodeCount: 10,
 			SessionHistoryLimit: 20, SetupTokenTTL: 30 * time.Minute,
 		})
@@ -144,11 +143,11 @@ func (f *webFixture) apps() *applicationstransport.Handler {
 
 func (f *webFixture) cookie(t *testing.T, email string) *http.Cookie {
 	t.Helper()
-	value, err := f.auth.IssueSession(context.Background(), serviceauth.User{Email: email, Sub: email}, serviceauth.SignInMethodGoogle, "", "")
+	value, err := f.auth.IssueSession(context.Background(), authservice.User{Email: email, Sub: email}, authfeature.SignInMethodGoogle, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &http.Cookie{Name: serviceauth.SessionCookieName, Value: value}
+	return &http.Cookie{Name: authfeature.SessionCookieName, Value: value}
 }
 
 func (f *webFixture) handler() http.Handler {

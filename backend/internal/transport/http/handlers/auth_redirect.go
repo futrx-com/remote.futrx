@@ -7,10 +7,6 @@ import (
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
-// returnToCookieName is the short-lived cookie carrying the post-login redirect
-// target through the OAuth round-trip.
-const returnToCookieName = "return_to"
-
 func baseHost(base string) string {
 	u, err := url.Parse(base)
 	if err != nil {

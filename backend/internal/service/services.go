@@ -22,6 +22,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/marketplace"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
@@ -41,7 +42,6 @@ import (
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
@@ -53,7 +53,7 @@ import (
 )
 
 type AuthStore interface {
-	serviceauth.Store
+	authservice.Store
 }
 
 // ChatStore is the complete persistence capability required at composition;
@@ -75,13 +75,13 @@ type Dependencies struct {
 	ProjectAccess     projectservice.AccessRepository
 	ProjectShares     projectshareservice.Repository
 	Permissions       *servicepermission.Service
-	Auth              *serviceauth.Service
+	Auth              *authservice.Service
 	Users             userservice.Repository
 	UserSettings      serviceusersettings.Repository
 	Audit             serviceaudit.Store
 	AuditRetention    int
-	TwoFactor         serviceauth.TwoFactorStore
-	SessionRegistry   serviceauth.SessionRegistryStore
+	TwoFactor         authservice.TwoFactorStore
+	SessionRegistry   authservice.SessionRegistryStore
 	Push              *pushstorage.Store
 	Usage             serviceusage.Repository
 	Email             serviceemail.ConfigurationStore
@@ -161,12 +161,12 @@ type Services struct {
 	HarnessCapabilities *harnesscapability.Service
 	Runs                *runservice.Hub
 	Workspace           *workspacehubservice.Service
-	Auth                *serviceauth.Service
+	Auth                *authservice.Service
 	Users               *userservice.Service
 	Permissions         *servicepermission.Service
 	UserSettings        *serviceusersettings.Service
 	Skills              *serviceskills.Catalog
-	Access              *serviceauth.AccessVerifier
+	Access              *authservice.AccessVerifier
 	Applications        *serviceapplications.Service
 	Push                *servicepush.Service
 	Presence            *servicepush.Presence
@@ -225,7 +225,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// Authentication and authorization are built by the composition root and
 	// injected, so this layer knows neither their stores nor their adapters.
 	authService := deps.Auth
-	serviceauth.WithAudit(auditLog)(authService)
+	authservice.WithAudit(auditLog)(authService)
 	permissionService := deps.Permissions
 	workspaceAccess := workspaceaccessservice.New(permissionService)
 	projects := notifyingProjectRepository{Repository: deps.Projects, workspace: workspace}
@@ -365,9 +365,9 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
 	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
 
-	var accessVerifier *serviceauth.AccessVerifier
+	var accessVerifier *authservice.AccessVerifier
 	if authService != nil {
-		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAccess(workspaceAccess)
+		accessVerifier = authservice.NewAccessVerifier(authService, projectService).WithWorkspaceAccess(workspaceAccess)
 	}
 	var shareService *projectshareservice.Service
 	if deps.ProjectShares != nil {
@@ -575,7 +575,7 @@ func (a projectContainersAdapter) ListProjectIDs(ctx context.Context) ([]string,
 // cleanup first.
 func newUsers(
 	store userservice.Repository,
-	auth *serviceauth.Service,
+	auth *authservice.Service,
 	auditLog serviceaudit.Recorder,
 	cleanup userservice.RemovalCleanup,
 ) *userservice.Service {

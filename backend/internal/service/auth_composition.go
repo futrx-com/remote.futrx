@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth/integration/googleoauth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/googleoauth"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 )
 
 // userDirectoryAdapter wraps *userservice.Service to satisfy auth.UserDirectory.
@@ -31,7 +31,7 @@ func (a userDirectoryAdapter) AddBootstrapAdmin(ctx context.Context, email strin
 	return err
 }
 
-func (a userDirectoryAdapter) FirstAdmin(ctx context.Context) (*serviceauth.UserDirectoryEntry, error) {
+func (a userDirectoryAdapter) FirstAdmin(ctx context.Context) (*authservice.UserDirectoryEntry, error) {
 	list, err := a.users.List(ctx)
 	if err != nil {
 		return nil, err
@@ -49,21 +49,21 @@ func (a userDirectoryAdapter) FirstAdmin(ctx context.Context) (*serviceauth.User
 	if oldest == nil {
 		return nil, nil
 	}
-	return &serviceauth.UserDirectoryEntry{Email: oldest.Email}, nil
+	return &authservice.UserDirectoryEntry{Email: oldest.Email}, nil
 }
 
 // NewSetupTokenIssuer composes the operator-only setup-token use case from
 // its narrow persistence and user-directory dependencies.
 func NewSetupTokenIssuer(
 	ctx context.Context,
-	store serviceauth.SetupTokenIssuerStore,
+	store authservice.SetupTokenIssuerStore,
 	users *userservice.Service,
 	ttl time.Duration,
-) (*serviceauth.SetupTokenIssuer, error) {
+) (*authservice.SetupTokenIssuer, error) {
 	if users == nil {
 		return nil, errors.New("user directory is required")
 	}
-	return serviceauth.NewSetupTokenIssuer(ctx, store, userDirectoryAdapter{users: users}, ttl)
+	return authservice.NewSetupTokenIssuer(ctx, store, userDirectoryAdapter{users: users}, ttl)
 }
 
 // NewAuth composes the complete runtime auth service. Operator commands use
@@ -74,15 +74,15 @@ func NewAuth(
 	store AuthStore,
 	users *userservice.Service,
 	baseURL string,
-	twoFactor serviceauth.TwoFactorStore,
-	sessionRegistry serviceauth.SessionRegistryStore,
+	twoFactor authservice.TwoFactorStore,
+	sessionRegistry authservice.SessionRegistryStore,
 	options AuthOptions,
-	auditOptions ...serviceauth.Option,
-) (*serviceauth.Service, error) {
+	auditOptions ...authservice.Option,
+) (*authservice.Service, error) {
 	if store == nil {
 		return nil, errors.New("authentication store is required")
 	}
-	baseURL, err := serviceauth.NormalizeBaseURL(baseURL)
+	baseURL, err := authservice.NormalizeBaseURL(baseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -91,22 +91,22 @@ func NewAuth(
 		return nil, err
 	}
 
-	var directory serviceauth.UserDirectory
+	var directory authservice.UserDirectory
 	if users != nil {
 		directory = userDirectoryAdapter{users: users}
 	}
-	return serviceauth.New(
+	return authservice.New(
 		ctx,
 		store,
 		directory,
-		func(clientID, clientSecret, redirectURL string) serviceauth.OAuthProvider {
+		func(clientID, clientSecret, redirectURL string) authservice.OAuthProvider {
 			return googleoauth.New(clientID, clientSecret, redirectURL)
 		},
 		baseURL,
 		sessionKey,
 		twoFactor,
 		sessionRegistry,
-		serviceauth.Options{
+		authservice.Options{
 			PendingLoginTTL:     options.PendingLoginTTL,
 			EnrollmentTTL:       options.EnrollmentTTL,
 			RecoveryCodeCount:   options.RecoveryCodeCount,

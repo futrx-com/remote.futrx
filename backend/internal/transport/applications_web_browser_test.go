@@ -5,6 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	authtransport "github.com/futrx-com/remote.futrx.com/internal/features/auth/transport"
+	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
+	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
+	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -14,11 +19,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
-	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
-	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
 // This opt-in check uses real Chromium cookie, Fetch Metadata, CORS, navigation,
@@ -69,7 +69,8 @@ func TestApplicationWebBrowserIsolation(t *testing.T) {
 	apps := f.apps()
 	platform := http.NewServeMux()
 	apps.RegisterRoutes(platform)
-	httphandlers.NewAuthHandler(f.auth, serviceauth.NewAccessVerifier(f.auth, nil)).RegisterRoutes(platform)
+	authtransport.New(f.auth).RegisterRoutes(platform)
+	httphandlers.NewAuthVerifyHandler(f.auth, authservice.NewAccessVerifier(f.auth, nil)).RegisterRoutes(platform)
 	platform.HandleFunc("/api/private", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
 			reads.Add(1)

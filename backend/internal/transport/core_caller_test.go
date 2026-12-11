@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	emailservice "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
@@ -25,12 +28,8 @@ import (
 	usersettingsservice "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -49,8 +48,8 @@ func (callerDirectory) IsRegistered(_ context.Context, email string) (bool, erro
 
 func (callerDirectory) AddBootstrapAdmin(context.Context, string) error { return nil }
 
-func (callerDirectory) FirstAdmin(context.Context) (*serviceauth.UserDirectoryEntry, error) {
-	return &serviceauth.UserDirectoryEntry{Email: "admin@example.com"}, nil
+func (callerDirectory) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry, error) {
+	return &authservice.UserDirectoryEntry{Email: "admin@example.com"}, nil
 }
 
 // callerOAuth is an OAuth provider that is never used to sign in.
@@ -58,8 +57,8 @@ type callerOAuth struct{}
 
 func (callerOAuth) AuthCodeURL(string) string { return "https://accounts.example.com" }
 
-func (callerOAuth) ExchangeUser(context.Context, string) (serviceauth.User, error) {
-	return serviceauth.User{}, nil
+func (callerOAuth) ExchangeUser(context.Context, string) (authservice.User, error) {
+	return authservice.User{}, nil
 }
 
 // noSMTP is an SMTP sender that never reaches a server.
@@ -93,19 +92,19 @@ func (anyProvider) DefaultProvider(harnessmodule.ExecutionScope) harness.Provide
 func TestFeaturesReadTheCallerTheAuthMiddlewareRecords(t *testing.T) {
 	ctx := context.Background()
 	dataDir := t.TempDir()
-	twoFactor, err := filetwofactor.New(t.TempDir())
+	twoFactor, err := authstorage.NewTwoFactorStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessions, err := filesessions.New(t.TempDir())
+	sessions, err := authstorage.NewSessionStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	auth, err := serviceauth.New(
-		ctx, fileauth.New(t.TempDir()), callerDirectory{},
-		func(string, string, string) serviceauth.OAuthProvider { return callerOAuth{} },
+	auth, err := authservice.New(
+		ctx, authstorage.New(t.TempDir()), callerDirectory{},
+		func(string, string, string) authservice.OAuthProvider { return callerOAuth{} },
 		"https://remote.example.com", []byte("test-session-key"), twoFactor, sessions,
-		serviceauth.Options{
+		authservice.Options{
 			PendingLoginTTL: 5 * time.Minute, EnrollmentTTL: 10 * time.Minute, RecoveryCodeCount: 10,
 			SessionHistoryLimit: 20, SetupTokenTTL: 30 * time.Minute,
 		},
@@ -135,7 +134,7 @@ func TestFeaturesReadTheCallerTheAuthMiddlewareRecords(t *testing.T) {
 
 	signIn := func(email, sub string) string {
 		t.Helper()
-		cookie, err := auth.IssueSession(ctx, serviceauth.User{Email: email, Sub: sub}, serviceauth.SignInMethodGoogle, "", "")
+		cookie, err := auth.IssueSession(ctx, authservice.User{Email: email, Sub: sub}, authfeature.SignInMethodGoogle, "", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,7 +147,7 @@ func TestFeaturesReadTheCallerTheAuthMiddlewareRecords(t *testing.T) {
 		t.Helper()
 		request := httptest.NewRequest(method, path, strings.NewReader(body))
 		if cookie != "" {
-			request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: cookie})
+			request.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: cookie})
 		}
 		recorder := httptest.NewRecorder()
 		server.ServeHTTP(recorder, request)

@@ -10,6 +10,8 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	authtransport "github.com/futrx-com/remote.futrx.com/internal/features/auth/transport"
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
@@ -23,7 +25,6 @@ import (
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
@@ -46,8 +47,11 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	var auth httptransport.RouteRegistrar
 	var middleware httptransport.Middleware
 	if deps.Services.Auth != nil {
-		auth = httphandlers.NewAuthHandler(deps.Services.Auth, deps.Services.Access).
-			WithShares(deps.Services.Shares)
+		auth = routeRegistrars{
+			authtransport.New(deps.Services.Auth),
+			httphandlers.NewAuthVerifyHandler(deps.Services.Auth, deps.Services.Access).
+				WithShares(deps.Services.Shares),
+		}
 		providerAuthPrefixes := make([]string, 0, len(agentAuthBindings)*2)
 		for _, binding := range agentAuthBindings {
 			provider := string(binding.ID())
@@ -129,7 +133,6 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		HarnessCapabilities: httphandlers.NewAgentCapabilitiesHandler(deps.Services.HarnessCapabilities),
 		UserSettings:        usersettingstransport.New(deps.Services.UserSettings),
 		Audit:               httphandlers.NewAuditHandler(deps.Services.Audit, deps.Services.Auth),
-		Security:            httphandlers.NewSecurityHandler(deps.Services.Auth),
 		Push: pushtransport.New(
 			deps.Services.Push,
 			deps.Services.Presence,
@@ -167,7 +170,7 @@ func NewHTTPServer(addr string, handler http.Handler) *http.Server {
 // to wire up the auth + project + chat services itself.
 type accessGate struct {
 	workspaceAccess *workspaceaccessservice.Service
-	auth            *serviceauth.Service
+	auth            *authservice.Service
 	principal       *httptransport.PrincipalResolver
 	projects        *projectservice.Service
 	chats           chatProjectFinder
@@ -177,7 +180,7 @@ type chatProjectFinder interface {
 	Get(ctx context.Context, id servicechat.ID) (servicechat.Meta, error)
 }
 
-func newAccessGate(auth *serviceauth.Service, projects *projectservice.Service, chats chatProjectFinder) *accessGate {
+func newAccessGate(auth *authservice.Service, projects *projectservice.Service, chats chatProjectFinder) *accessGate {
 	if auth == nil {
 		return nil
 	}
@@ -232,4 +235,14 @@ func (g *accessGate) CanUploadToChat(ctx context.Context, r *http.Request, chatI
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// routeRegistrars mounts several registrars' routes as one.
+type routeRegistrars []httptransport.RouteRegistrar
+
+// RegisterRoutes mounts every registrar's routes on mux.
+func (r routeRegistrars) RegisterRoutes(mux *http.ServeMux) {
+	for _, registrar := range r {
+		registrar.RegisterRoutes(mux)
+	}
 }

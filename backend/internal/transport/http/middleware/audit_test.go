@@ -2,16 +2,15 @@ package httpmiddleware
 
 import (
 	"context"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 type auditRoleDirectory struct {
@@ -29,8 +28,8 @@ func (d auditRoleDirectory) IsRegistered(_ context.Context, email string) (bool,
 
 func (auditRoleDirectory) AddBootstrapAdmin(context.Context, string) error { return nil }
 
-func (auditRoleDirectory) FirstAdmin(context.Context) (*serviceauth.UserDirectoryEntry, error) {
-	return &serviceauth.UserDirectoryEntry{Email: "admin@example.com"}, nil
+func (auditRoleDirectory) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry, error) {
+	return &authservice.UserDirectoryEntry{Email: "admin@example.com"}, nil
 }
 
 // auditCallerProbe captures whatever caller the middleware left on the request
@@ -42,26 +41,26 @@ func auditCallerProbe(seen *serviceaudit.Caller, found *bool) http.Handler {
 	})
 }
 
-func newAuditMiddleware(t *testing.T, admins map[string]bool) (*serviceauth.Service, *Auth) {
+func newAuditMiddleware(t *testing.T, admins map[string]bool) (*authservice.Service, *Auth) {
 	t.Helper()
-	twoFactorStore, err := filetwofactor.New(t.TempDir())
+	twoFactorStore, err := memoryTwoFactorStore()
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessionRegistryStore, err := filesessions.New(t.TempDir())
+	sessionRegistryStore, err := memorySessionStore()
 	if err != nil {
 		t.Fatal(err)
 	}
-	auth, err := serviceauth.New(
+	auth, err := authservice.New(
 		context.Background(),
-		fileauth.New(t.TempDir()),
+		stores.NewAuthStore(t.TempDir()),
 		auditRoleDirectory{admins: admins},
-		func(string, string, string) serviceauth.OAuthProvider { return authTestOAuth{} },
+		func(string, string, string) authservice.OAuthProvider { return authTestOAuth{} },
 		"https://remote.example.com",
 		[]byte("test-session-key"),
 		twoFactorStore,
 		sessionRegistryStore,
-		serviceauth.Options{
+		authservice.Options{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,
 			RecoveryCodeCount:   10,
@@ -97,12 +96,12 @@ func TestMiddlewarePropagatesTheAuditActor(t *testing.T) {
 			handler := middleware.Wrap(auditCallerProbe(&seen, &found))
 
 			req := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
-			cookie, err := auth.IssueSession(context.Background(), serviceauth.User{Email: tc.email, Sub: "sub-1"}, serviceauth.SignInMethodPassword, "", "")
+			cookie, err := auth.IssueSession(context.Background(), authservice.User{Email: tc.email, Sub: "sub-1"}, authfeature.SignInMethodPassword, "", "")
 			if err != nil {
 				t.Fatal(err)
 			}
 			req.AddCookie(&http.Cookie{
-				Name:  serviceauth.SessionCookieName,
+				Name:  authfeature.SessionCookieName,
 				Value: cookie,
 			})
 			req.Header.Set("X-Forwarded-For", "203.0.113.5, 10.0.0.1")

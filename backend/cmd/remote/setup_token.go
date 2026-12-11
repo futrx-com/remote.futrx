@@ -7,11 +7,10 @@ import (
 	"io"
 	"time"
 
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 )
 
 // runSetupToken reissues the first-boot setup token and prints it. It is
@@ -26,10 +25,10 @@ import (
 // deciding for itself, so this command and the running server cannot disagree
 // about when a token is worth printing.
 func runSetupToken(ctx context.Context, dataDir, baseURL string, setupTokenTTL time.Duration, out io.Writer) error {
-	if _, err := serviceauth.NormalizeBaseURL(baseURL); err != nil {
+	if _, err := authservice.NormalizeBaseURL(baseURL); err != nil {
 		return err
 	}
-	authStore := fileauth.New(dataDir)
+	authStore := stores.NewAuthStore(dataDir)
 	usersStore, err := stores.NewUserStore(dataDir)
 	if err != nil {
 		return fmt.Errorf("open user directory: %w", err)
