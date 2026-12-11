@@ -877,14 +877,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/stores/filepermissions/records.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filepermissions/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/stores/sqlitechat/branches.go"
   },
   {

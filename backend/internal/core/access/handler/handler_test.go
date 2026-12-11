@@ -1,4 +1,4 @@
-package httphandlers
+package handler
 
 import (
 	"context"
@@ -9,57 +9,98 @@ import (
 	"strings"
 	"testing"
 
-	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
+	"github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
+
+const (
+	testAdmin       = "admin@example.com"
+	testMember      = "member@example.com"
+	testProject     = "aaaa1111"
+	permLifecycle   = access.Key("projects.lifecycle.manage")
+	permAccessAdmin = access.Key("projects.access.manage")
+)
+
+// directory registers each email, mapped to whether it is an administrator.
+type directory map[string]bool
+
+// membership lists each project's members.
+type membership map[string][]string
 
 type permissionsRoutesFixture struct {
 	handler     http.Handler
-	auth        *authservice.Service
-	permissions *servicepermission.Service
+	permissions *access.Service
 	roleID      string
 	projectID   string
 }
 
-// newPermissionsRoutesFixture serves the real permission service behind the
-// real auth middleware, with one role already defined.
+// IsAdmin reports whether email is a registered administrator.
+func (d directory) IsAdmin(_ context.Context, email string) (bool, error) {
+	return d[access.NormalizeEmail(email)], nil
+}
+
+// IsRegistered reports whether email is registered.
+func (d directory) IsRegistered(_ context.Context, email string) (bool, error) {
+	_, ok := d[access.NormalizeEmail(email)]
+	return ok, nil
+}
+
+// HasAccess reports whether email is a member of projectID.
+func (m membership) HasAccess(_ context.Context, projectID, email string) (bool, error) {
+	for _, member := range m[projectID] {
+		if member == access.NormalizeEmail(email) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// adminContext is a context acting as the administrator.
+func adminContext() context.Context {
+	return access.ContextWithActor(context.Background(), access.UserActor(testAdmin))
+}
+
+// newPermissionsRoutesFixture serves the real permission service over its
+// file store, with the two project permissions members hold by default, an
+// administrator, a member of one project, and one role already defined.
 func newPermissionsRoutesFixture(t *testing.T) permissionsRoutesFixture {
 	t.Helper()
-	base := newMembershipRoutesFixture(t)
+	registry, err := access.NewRegistry([]access.Definition{
+		{Key: permLifecycle, Description: "Start and stop projects.", Scopes: []access.ScopeKind{access.ScopeProject},
+			Baseline: access.BaselineProjectMember, Delegable: true},
+		{Key: permAccessAdmin, Description: "Manage project members.", Scopes: []access.ScopeKind{access.ScopeProject},
+			Baseline: access.BaselineProjectMember, Delegable: true},
+	}, access.ManagementDefinitions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := access.NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	permissions, err := access.NewService(context.Background(), registry, store,
+		directory{testAdmin: true, testMember: false}, membership{testProject: {testMember}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	mux := http.NewServeMux()
-	NewPermissionsHandler(base.permissions).RegisterRoutes(mux)
-	role, err := base.permissions.CreateRole(adminContext(), servicepermission.RoleInput{
-		Name: "Access managers",
-		Rules: []servicepermission.RoleRule{
-			{Permission: project.PermissionAccessManage, Effect: servicepermission.Allow},
-		},
+	New(permissions).RegisterRoutes(mux)
+	role, err := permissions.CreateRole(adminContext(), access.RoleInput{
+		Name:  "Access managers",
+		Rules: []access.RoleRule{{Permission: permAccessAdmin, Effect: access.Allow}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return permissionsRoutesFixture{
-		handler:     httpmiddleware.NewAuth(base.auth).Wrap(mux),
-		auth:        base.auth,
-		permissions: base.permissions,
-		roleID:      role.ID,
-		projectID:   base.projectID,
-	}
+	return permissionsRoutesFixture{handler: mux, permissions: permissions, roleID: role.ID, projectID: testProject}
 }
 
+// do sends one request as email, or as nobody when email is "". The actor is
+// attached as the auth middleware attaches it for a signed-in account.
 func (f permissionsRoutesFixture) do(t *testing.T, email, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	if email != "" {
-		session, err := f.auth.IssueSession(
-			context.Background(), authservice.User{Email: email}, authfeature.SignInMethodPassword, "", "",
-		)
-		if err != nil {
-			t.Fatalf("issue session: %v", err)
-		}
-		request.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
+		request = request.WithContext(access.ContextWithActor(request.Context(), access.UserActor(email)))
 	}
 	response := httptest.NewRecorder()
 	f.handler.ServeHTTP(response, request)
@@ -277,7 +318,7 @@ func TestEffectivePermissionsHTTPUsesEncodedDecisionsAndScope(t *testing.T) {
 
 func TestPermissionsUnexpectedErrorsDoNotExposeInternals(t *testing.T) {
 	response := httptest.NewRecorder()
-	sendPermissionsError(response, errors.New("rename /opt/remote.futrx/data/permissions.json.tmp: no space left on device"))
+	SendError(response, errors.New("rename /opt/remote.futrx/data/permissions.json.tmp: no space left on device"))
 	if response.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", response.Code)
 	}

@@ -1,8 +1,4 @@
-// Package filepermissions persists the permission policy in
-// DATA_DIR/permissions.json and appends every successful policy mutation to
-// DATA_DIR/permission-audit.jsonl. Both files are mode 0600 in a 0700
-// directory.
-package filepermissions
+package access
 
 import (
 	"bytes"
@@ -14,39 +10,40 @@ import (
 	"path/filepath"
 	"sync"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 )
 
-var _ permission.Repository = (*Store)(nil)
+var _ Repository = (*FileStore)(nil)
 
 const (
 	stateFileName = "permissions.json"
 	auditFileName = "permission-audit.jsonl"
 )
 
-// Store is the file-backed permission.Repository. One in-process mutex
-// serializes all mutations; the policy is small and held in memory after it
-// has been fully validated at startup.
-type Store struct {
+// FileStore is the file-backed Repository. It keeps the policy in
+// DATA_DIR/permissions.json and appends every successful policy mutation to
+// DATA_DIR/permission-audit.jsonl. Both files are mode 0600 in a 0700
+// directory. One in-process mutex serializes all mutations; the policy is
+// small and held in memory after it has been fully validated at startup.
+type FileStore struct {
 	dir string
 
 	mu    sync.Mutex
-	state permission.State
+	state State
 
 	// appendAudit is a seam so tests can prove a failed audit write prevents
 	// the policy mutation.
 	appendAudit func(data []byte) error
 }
 
-// New loads and validates DATA_DIR/permissions.json. An absent file is an
+// NewFileStore loads and validates DATA_DIR/permissions.json. An absent file is an
 // empty policy. A corrupt file fails startup instead of being ignored, since
 // ignoring it would silently drop deny rules.
-func New(dataDir string) (*Store, error) {
+func NewFileStore(dataDir string) (*FileStore, error) {
 	if err := os.MkdirAll(dataDir, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create permissions dir: %w", err)
 	}
-	store := &Store{dir: dataDir}
+	store := &FileStore{dir: dataDir}
 	store.appendAudit = store.appendAuditFile
 	state, err := store.readState()
 	if err != nil {
@@ -56,36 +53,41 @@ func New(dataDir string) (*Store, error) {
 	return store, nil
 }
 
-func (s *Store) statePath() string { return filepath.Join(s.dir, stateFileName) }
-func (s *Store) auditPath() string { return filepath.Join(s.dir, auditFileName) }
+// statePath returns the path of permissions.json.
+func (s *FileStore) statePath() string { return filepath.Join(s.dir, stateFileName) }
 
-func (s *Store) readState() (permission.State, error) {
+// auditPath returns the path of permission-audit.jsonl.
+func (s *FileStore) auditPath() string { return filepath.Join(s.dir, auditFileName) }
+
+// readState reads permissions.json, or returns an empty policy when the file
+// is absent.
+func (s *FileStore) readState() (State, error) {
 	raw, err := os.ReadFile(s.statePath())
 	if errors.Is(err, os.ErrNotExist) {
-		return permission.State{}, nil
+		return State{}, nil
 	}
 	if err != nil {
-		return permission.State{}, fmt.Errorf("read %s: %w", stateFileName, err)
+		return State{}, fmt.Errorf("read %s: %w", stateFileName, err)
 	}
 	var record fileRecord
 	if err := json.Unmarshal(raw, &record); err != nil {
-		return permission.State{}, fmt.Errorf("%w: parse %s: %v", permission.ErrInvalidState, stateFileName, err)
+		return State{}, fmt.Errorf("%w: parse %s: %v", ErrInvalidState, stateFileName, err)
 	}
 	if record.Version != schemaVersion {
-		return permission.State{}, fmt.Errorf("%w: %s has unsupported schema version %d (want %d)",
-			permission.ErrInvalidState, stateFileName, record.Version, schemaVersion)
+		return State{}, fmt.Errorf("%w: %s has unsupported schema version %d (want %d)",
+			ErrInvalidState, stateFileName, record.Version, schemaVersion)
 	}
 	state := stateFromRecord(record)
 	if err := state.ValidateStructure(); err != nil {
-		return permission.State{}, fmt.Errorf("%s: %w", stateFileName, err)
+		return State{}, fmt.Errorf("%s: %w", stateFileName, err)
 	}
 	return state, nil
 }
 
 // Load returns a private copy of the current policy.
-func (s *Store) Load(ctx context.Context) (permission.State, error) {
+func (s *FileStore) Load(ctx context.Context) (State, error) {
 	if err := ctx.Err(); err != nil {
-		return permission.State{}, err
+		return State{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -96,9 +98,9 @@ func (s *Store) Load(ctx context.Context) (permission.State, error) {
 // a temporary file first, the audit events are appended next, and only then is
 // the temporary file renamed into place, so a failed audit leaves the policy
 // exactly as it was.
-func (s *Store) Mutate(
+func (s *FileStore) Mutate(
 	ctx context.Context,
-	change func(permission.State) (permission.State, []permission.AuditEvent, error),
+	change func(State) (State, []AuditEvent, error),
 ) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -133,7 +135,7 @@ func (s *Store) Mutate(
 		return err
 	}
 	if err := s.appendAudit(auditLines); err != nil {
-		return fmt.Errorf("%w: %v", permission.ErrAuditFailed, err)
+		return fmt.Errorf("%w: %v", ErrAuditFailed, err)
 	}
 	if err := os.Rename(tmpName, s.statePath()); err != nil {
 		return fmt.Errorf("publish %s: %w", stateFileName, err)
@@ -145,7 +147,9 @@ func (s *Store) Mutate(
 	return nil
 }
 
-func (s *Store) writeTemp(state permission.State) (string, error) {
+// writeTemp writes state to a new temporary file beside permissions.json and
+// returns its path, for the caller to rename into place.
+func (s *FileStore) writeTemp(state State) (string, error) {
 	data, err := json.MarshalIndent(recordFromState(state), "", "  ")
 	if err != nil {
 		return "", err
@@ -176,7 +180,8 @@ func (s *Store) writeTemp(state permission.State) (string, error) {
 	return name, nil
 }
 
-func encodeAudit(events []permission.AuditEvent) ([]byte, error) {
+// encodeAudit renders events as permission-audit.jsonl lines.
+func encodeAudit(events []AuditEvent) ([]byte, error) {
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
 	for _, event := range events {
@@ -187,7 +192,9 @@ func encodeAudit(events []permission.AuditEvent) ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
-func (s *Store) appendAuditFile(data []byte) error {
+// appendAuditFile appends data to permission-audit.jsonl and flushes it to
+// disk.
+func (s *FileStore) appendAuditFile(data []byte) error {
 	file, err := os.OpenFile(s.auditPath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, corestorage.FileMode)
 	if err != nil {
 		return err

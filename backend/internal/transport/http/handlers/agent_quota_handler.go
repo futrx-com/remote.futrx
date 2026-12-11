@@ -2,6 +2,7 @@ package httphandlers
 
 import (
 	"context"
+	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
@@ -74,7 +75,7 @@ func (h *AgentQuotaHandler) handle(w http.ResponseWriter, r *http.Request) {
 		for _, a := range accounts {
 			allowed, err := h.accountAccess.CanViewAccount(r.Context(), harness.ProviderID(a.Provider), a.AccountID)
 			if err != nil {
-				sendPermissionsError(w, err)
+				accesshandler.SendError(w, err)
 				return
 			}
 			if allowed {

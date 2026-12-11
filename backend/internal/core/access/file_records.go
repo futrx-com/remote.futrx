@@ -1,18 +1,16 @@
-package filepermissions
-
-import (
-	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
-)
+package access
 
 // schemaVersion is stored from the first release so a later layout change can
 // migrate deliberately instead of guessing.
 const schemaVersion = 1
 
+// scopeRecord is a scope as stored.
 type scopeRecord struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id,omitempty"`
 }
 
+// assignmentRecord is a direct assignment as stored.
 type assignmentRecord struct {
 	ID         string      `json:"id"`
 	UserEmail  string      `json:"userEmail"`
@@ -23,11 +21,13 @@ type assignmentRecord struct {
 	CreatedAt  int64       `json:"createdAt"`
 }
 
+// ruleRecord is one rule of a role as stored.
 type ruleRecord struct {
 	Permission string `json:"permission"`
 	Effect     string `json:"effect"`
 }
 
+// roleRecord is a role as stored.
 type roleRecord struct {
 	ID          string       `json:"id"`
 	Name        string       `json:"name"`
@@ -38,6 +38,7 @@ type roleRecord struct {
 	UpdatedAt   int64        `json:"updatedAt"`
 }
 
+// bindingRecord is a role binding as stored.
 type bindingRecord struct {
 	ID        string      `json:"id"`
 	RoleID    string      `json:"roleId"`
@@ -72,15 +73,18 @@ type auditRecord struct {
 	Detail     string      `json:"detail,omitempty"`
 }
 
-func scopeToRecord(scope permission.Scope) scopeRecord {
+// scopeToRecord converts scope to its stored form.
+func scopeToRecord(scope Scope) scopeRecord {
 	return scopeRecord{Kind: string(scope.Kind), ID: scope.ID}
 }
 
-func scopeFromRecord(record scopeRecord) permission.Scope {
-	return permission.Scope{Kind: permission.ScopeKind(record.Kind), ID: record.ID}
+// scopeFromRecord converts a stored scope back.
+func scopeFromRecord(record scopeRecord) Scope {
+	return Scope{Kind: ScopeKind(record.Kind), ID: record.ID}
 }
 
-func recordFromState(state permission.State) fileRecord {
+// recordFromState converts state to the on-disk shape of permissions.json.
+func recordFromState(state State) fileRecord {
 	out := fileRecord{
 		Version:     schemaVersion,
 		Assignments: make([]assignmentRecord, 0, len(state.Assignments)),
@@ -117,37 +121,38 @@ func recordFromState(state permission.State) fileRecord {
 
 // stateFromRecord converts a parsed file to domain state, normalizing stored
 // emails so a hand-edited file cannot disagree with lookups on case.
-func stateFromRecord(record fileRecord) permission.State {
-	state := permission.State{AdminRoleSeeded: record.AdminRoleSeeded, MemberRoleSeeded: record.MemberRoleSeeded}
+func stateFromRecord(record fileRecord) State {
+	state := State{AdminRoleSeeded: record.AdminRoleSeeded, MemberRoleSeeded: record.MemberRoleSeeded}
 	for _, a := range record.Assignments {
-		state.Assignments = append(state.Assignments, permission.Assignment{
-			ID: a.ID, UserEmail: permission.NormalizeEmail(a.UserEmail),
-			Permission: permission.Key(a.Permission), Effect: permission.Effect(a.Effect),
+		state.Assignments = append(state.Assignments, Assignment{
+			ID: a.ID, UserEmail: NormalizeEmail(a.UserEmail),
+			Permission: Key(a.Permission), Effect: Effect(a.Effect),
 			Scope: scopeFromRecord(a.Scope), CreatedBy: a.CreatedBy, CreatedAt: a.CreatedAt,
 		})
 	}
 	for _, role := range record.Roles {
-		converted := permission.Role{
+		converted := Role{
 			ID: role.ID, Name: role.Name, Description: role.Description,
 			CreatedBy: role.CreatedBy, CreatedAt: role.CreatedAt, UpdatedAt: role.UpdatedAt,
 		}
 		for _, rule := range role.Rules {
-			converted.Rules = append(converted.Rules, permission.RoleRule{
-				Permission: permission.Key(rule.Permission), Effect: permission.Effect(rule.Effect),
+			converted.Rules = append(converted.Rules, RoleRule{
+				Permission: Key(rule.Permission), Effect: Effect(rule.Effect),
 			})
 		}
 		state.Roles = append(state.Roles, converted)
 	}
 	for _, b := range record.Bindings {
-		state.Bindings = append(state.Bindings, permission.RoleBinding{
-			ID: b.ID, RoleID: b.RoleID, UserEmail: permission.NormalizeEmail(b.UserEmail),
+		state.Bindings = append(state.Bindings, RoleBinding{
+			ID: b.ID, RoleID: b.RoleID, UserEmail: NormalizeEmail(b.UserEmail),
 			Scope: scopeFromRecord(b.Scope), CreatedBy: b.CreatedBy, CreatedAt: b.CreatedAt,
 		})
 	}
 	return state
 }
 
-func auditRecordFromEvent(event permission.AuditEvent) auditRecord {
+// auditRecordFromEvent converts event to one line of permission-audit.jsonl.
+func auditRecordFromEvent(event AuditEvent) auditRecord {
 	return auditRecord{
 		At: event.At, Actor: event.Actor, Operation: string(event.Operation),
 		TargetUser: event.TargetUser, Permission: string(event.Permission), RoleID: event.RoleID,

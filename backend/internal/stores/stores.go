@@ -32,7 +32,6 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
@@ -136,7 +135,7 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init applications store: %w", err)
 	}
 
-	permissions, err := filepermissions.New(dataDir)
+	permissions, err := servicepermission.NewFileStore(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init permissions store: %w", err)
 	}

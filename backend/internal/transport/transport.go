@@ -8,6 +8,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/app"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
@@ -141,17 +142,20 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		Server:            servertransport.New(deps.Services.Server),
 		Skills:            httphandlers.NewSkillHandler(deps.Services.Skills),
 		AgentApplications: agentApplicationsHandler,
-		Permissions:       httphandlers.NewPermissionsHandler(deps.Services.Permissions).WithAccounts(deps.Services.AccountAccess),
-		Usage:             usageHandler,
-		HarnessQuota:      agentQuotaHandler,
-		Uploads:           uploads,
-		ChatWS:            chatSocket,
-		WorkspaceWS:       workspacehubtransport.New(deps.Services.Workspace),
-		AgentAuthWS:       wstransport.NewAgentAuthSocket(agentAuthBindings).WithAccountAccess(deps.Services.AccountAccess),
-		Auth:              auth,
-		Workspace:         httpmiddleware.Workspace{Access: deps.Services.WorkspaceAccess, Chats: deps.Services.Chats},
-		Middleware:        middleware,
-		Static:            httptransport.NewStaticHandler(deps.Static),
+		Permissions: routeRegistrars{
+			accesshandler.New(deps.Services.Permissions),
+			httphandlers.NewPermissionAccountsHandler(deps.Services.AccountAccess),
+		},
+		Usage:        usageHandler,
+		HarnessQuota: agentQuotaHandler,
+		Uploads:      uploads,
+		ChatWS:       chatSocket,
+		WorkspaceWS:  workspacehubtransport.New(deps.Services.Workspace),
+		AgentAuthWS:  wstransport.NewAgentAuthSocket(agentAuthBindings).WithAccountAccess(deps.Services.AccountAccess),
+		Auth:         auth,
+		Workspace:    httpmiddleware.Workspace{Access: deps.Services.WorkspaceAccess, Chats: deps.Services.Chats},
+		Middleware:   middleware,
+		Static:       httptransport.NewStaticHandler(deps.Static),
 	})
 	baseURL := "https://" + deps.PublicHostname
 	if deps.Services.Auth != nil {

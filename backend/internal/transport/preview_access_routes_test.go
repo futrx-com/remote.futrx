@@ -33,7 +33,6 @@ import (
 	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -116,7 +115,7 @@ func TestPreviewAccessRoutesMatchTheGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	permissionStore, err := filepermissions.New(t.TempDir())
+	permissionStore, err := coreaccess.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

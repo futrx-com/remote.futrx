@@ -13,6 +13,7 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
@@ -26,7 +27,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
@@ -129,7 +129,7 @@ func TestAdminRoutesMatchTheGolden(t *testing.T) {
 	if err := access.Add(ctx, "aaaa1111", "member@example.com"); err != nil {
 		t.Fatal(err)
 	}
-	policy, err := filepermissions.New(t.TempDir())
+	policy, err := coreaccess.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,11 +155,13 @@ func TestAdminRoutesMatchTheGolden(t *testing.T) {
 	// as a server without authentication mounts them.
 	mux := http.NewServeMux()
 	coreaudit.NewHandler(auditLog, coreaudit.HandlerConfig{}).RegisterRoutes(mux)
-	httphandlers.NewPermissionsHandler(permissions).RegisterRoutes(mux)
+	accesshandler.New(permissions).RegisterRoutes(mux)
+	httphandlers.NewPermissionAccountsHandler(nil).RegisterRoutes(mux)
 	server := httpmiddleware.NewAuth(auth).Wrap(mux)
 	open := http.NewServeMux()
 	coreaudit.NewHandler(auditLog, coreaudit.HandlerConfig{AuthenticationDisabled: true}).RegisterRoutes(open)
-	httphandlers.NewPermissionsHandler(permissions).RegisterRoutes(open)
+	accesshandler.New(permissions).RegisterRoutes(open)
+	httphandlers.NewPermissionAccountsHandler(nil).RegisterRoutes(open)
 	unavailableMux := http.NewServeMux()
 	coreaudit.NewHandler(nil, coreaudit.HandlerConfig{}).RegisterRoutes(unavailableMux)
 	unavailable := httpmiddleware.NewAuth(auth).Wrap(unavailableMux)

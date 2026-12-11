@@ -23,7 +23,6 @@ import (
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -122,7 +121,7 @@ func newMembershipPermissions(
 	access projectservice.AccessRepository,
 ) *servicepermission.Service {
 	t.Helper()
-	store, err := filepermissions.New(dataDir)
+	store, err := servicepermission.NewFileStore(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
