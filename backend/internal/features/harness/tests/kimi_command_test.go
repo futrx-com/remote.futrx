@@ -3,6 +3,8 @@ package tests
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +12,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runner"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 // Kimi refuses --plan with --prompt, so a Plan mode run is refused before
@@ -105,5 +108,73 @@ func TestKimiProjectAgentIsSelectedOnlyWhenCreatingANativeSession(t *testing.T) 
 	args, _ = cli.args(t, "lxc")
 	if slices.Contains(args, "--agent-file") || !slices.Contains(args, "--session") {
 		t.Fatalf("resume args: %q", args)
+	}
+}
+
+// kimiConfigAsset runs one project turn on a server whose home is home and
+// returns the config.toml the run published into the container, and
+// whether it published one.
+func kimiConfigAsset(t *testing.T, home string) (provisioning.RuntimeAsset, *kimiFakeContainers, bool) {
+	t.Helper()
+	t.Setenv("HOME", home)
+	t.Setenv("KIMI_CODE_HOME", "")
+	kimiInstallRecordingCLI(t)
+	containers := &kimiFakeContainers{}
+	p := kimiNewProvider(t, module.BuildDependencies{
+		Projects:          kimiFakeProjects{project: service.Project{ID: "project", ContainerName: "kimi-project", Status: service.ProjectStatusRunning}},
+		Containers:        containers.dependencies(),
+		AccountAuthorizer: &kimiRunAccountAuthorizer{allowChecks: 4},
+	})
+	if err := p.Run(context.Background(), service.RunRequest{ProjectID: "project", Prompt: "hi"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, asset := range containers.assets.pushed {
+		if strings.HasSuffix(asset.Path, "/config.toml") {
+			return asset, containers, true
+		}
+	}
+	return provisioning.RuntimeAsset{}, containers, false
+}
+
+// Kimi needs the config.toml `kimi login` writes, where it records the
+// provider and models it signed in to: without it a project run stops with
+// "No model configured". While the host holds the login, a project run
+// publishes the host's config.toml into the container's Kimi home, and never
+// copies it back, so a project cannot change it for the host or other
+// projects. Without a host login nothing is published, so a login made in
+// the project's terminal keeps its own.
+func TestKimiProjectRunPublishesTheHostConfig(t *testing.T) {
+	signedOut := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(signedOut, ".kimi-code"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(signedOut, ".kimi-code", "config.toml"), []byte("# empty\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, published := kimiConfigAsset(t, signedOut); published {
+		t.Fatal("published config.toml without a host login")
+	}
+
+	home := t.TempDir()
+	config := "default_model = \"kimi-code/kimi-for-coding\"\n[providers.\"managed:kimi-code\"]\nbase_url = \"https://api.kimi.ai/coding/v1\"\n"
+	for name, content := range map[string]string{"credentials/kimi-code.json": `{"refresh_token":"r"}`, "config.toml": config} {
+		file := filepath.Join(home, ".kimi-code", name)
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asset, containers, published := kimiConfigAsset(t, home)
+	if !published || string(asset.Content) != config || asset.Path != "/root/.kimi-code/config.toml" || asset.Mode != "600" || asset.Validate() != nil {
+		t.Fatalf("published config = %+v (%v)", asset, published)
+	}
+	for _, spec := range append(containers.synced.seeded, containers.synced.specs...) {
+		for _, file := range spec.Files {
+			if strings.HasSuffix(file.ContainerPath, "config.toml") {
+				t.Fatalf("config.toml is copied as a login file, and so back: %+v", spec)
+			}
+		}
 	}
 }

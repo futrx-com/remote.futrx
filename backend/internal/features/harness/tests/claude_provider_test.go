@@ -402,6 +402,14 @@ func TestClaudeBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing
 	if slices.Contains(containerArgs, "REMOTE_APPLICATION_API=https://attacker.invalid") {
 		t.Fatal("project secret overrode the backend-issued schedule API")
 	}
+	// The variables that would override Claude's login are left unset, not
+	// set empty: an empty CLAUDE_SECURESTORAGE_CONFIG_DIR hides the login
+	// from Claude Code ("OAuth session expired and could not be refreshed").
+	for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_SECURESTORAGE_CONFIG_DIR"} {
+		if slices.ContainsFunc(containerArgs, func(arg string) bool { return strings.HasPrefix(arg, name+"=") }) {
+			t.Errorf("container command sets %s: %q", name, containerArgs)
+		}
+	}
 }
 
 func TestClaudeBuildCmdRejectsPartialContainerDependencies(t *testing.T) {

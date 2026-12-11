@@ -20,6 +20,12 @@ const containerHome = "/root/.kimi-code"
 // its OAuth login as an unknown set of files.
 const credentialsDir = "credentials"
 
+// configFile is Kimi Code's configuration, relative to the home, where
+// `kimi login` records the provider it signed in to and its models. Without
+// it Kimi cannot use the login: a run stops with "No model configured", or
+// "Model … is not configured in config.toml" when a model is picked.
+const configFile = "config.toml"
+
 // signInMethod names the Kimi Code subscription sign-in, the only one Remote
 // offers, and signInInstructions tell the user how it works.
 const (

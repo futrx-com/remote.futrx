@@ -46,3 +46,7 @@ var ErrNoPlanLimits = errors.New("the CLI reported no plan limits for this accou
 // ErrConversationEnded means a CLI driven by Machine.Converse exited with a
 // failure before its protocol finished.
 var ErrConversationEnded = errors.New("the CLI exited before the conversation finished")
+
+// ErrUnusableSetting means a Credentials.Settings file on the host is too
+// large or not a regular file, so it is not published into containers.
+var ErrUnusableSetting = errors.New("the setting file cannot be published")

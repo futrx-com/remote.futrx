@@ -68,3 +68,16 @@ exec "$@"`
 
 // loginCheckTimeout bounds asking the adapter whether the host is signed in.
 const loginCheckTimeout = 10 * time.Second
+
+// maxSettingsBytes is the largest Credentials.Settings file published into
+// a project container.
+const maxSettingsBytes = 1 << 20
+
+// settingsFolderMode is the mode of a folder a Credentials.Settings file is
+// published in, and settingsHashPrefix and settingsHashSuffix name the file
+// beside it that records the published content's hash.
+const (
+	settingsFolderMode = "700"
+	settingsHashPrefix = ".remote-"
+	settingsHashSuffix = ".sha256"
+)

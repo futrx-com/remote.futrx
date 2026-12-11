@@ -673,7 +673,9 @@ func TestRunnerSavedAccountsKeepTheirRefreshedLogin(t *testing.T) {
 		t.Fatalf("login copied back from the container: saved %+v", login)
 	}
 	args, _ := os.ReadFile(filepath.Join(a.record, "lxc-args"))
-	if !strings.Contains(string(args), "ACME_HOME="+seeded[0].ContainerDir+"\x00") || !strings.Contains(string(args), "ACME_API_KEY=\x00") {
+	// The variable that would override the login is left unset, not set
+	// empty, which some CLIs treat as set.
+	if !strings.Contains(string(args), "ACME_HOME="+seeded[0].ContainerDir+"\x00") || strings.Contains(string(args), "ACME_API_KEY=") {
 		t.Fatalf("container command = %q", args)
 	}
 }

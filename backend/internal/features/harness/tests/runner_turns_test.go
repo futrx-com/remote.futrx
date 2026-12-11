@@ -285,7 +285,7 @@ func TestRunnerLoginFilesBesideTheHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(recorded), "ACME_HOME=") || !strings.Contains(string(recorded), "ACME_API_KEY=\x00") {
+	if strings.Contains(string(recorded), "ACME_HOME=") || strings.Contains(string(recorded), "ACME_API_KEY=") {
 		t.Fatalf("container command = %q", recorded)
 	}
 }

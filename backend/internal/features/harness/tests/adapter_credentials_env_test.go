@@ -45,3 +45,30 @@ func TestAdapterCredentialsEnvRules(t *testing.T) {
 		t.Fatal("a launch overrode a login variable")
 	}
 }
+
+// adapterSettingsHarness is Antigravity with its login's Settings replaced.
+type adapterSettingsHarness struct {
+	antigravity.Adapter
+	settings []string
+}
+
+// Manifest returns Antigravity's manifest with the replaced settings.
+func (h adapterSettingsHarness) Manifest() adapter.Manifest {
+	manifest := h.Adapter.Manifest()
+	manifest.Auth.Methods[0].Credentials.Settings = h.settings
+	return manifest
+}
+
+// TestAdapterCredentialsSettingsRules checks the files a login needs beside
+// it: relative to the CLI home, and not part of the login itself, which is
+// copied back after runs while settings never are.
+func TestAdapterCredentialsSettingsRules(t *testing.T) {
+	for _, settings := range [][]string{{"/etc/config.toml"}, {"../config.toml"}, {"antigravity-cli/antigravity-oauth-token"}} {
+		if err := adapter.Validate(adapterSettingsHarness{settings: settings}); !errors.Is(err, adapter.ErrInvalidManifest) {
+			t.Errorf("Validate(Settings %q) = %v, want ErrInvalidManifest", settings, err)
+		}
+	}
+	if err := adapter.Validate(adapterSettingsHarness{settings: []string{"config/settings.json"}}); err != nil {
+		t.Fatalf("Validate(valid settings) = %v", err)
+	}
+}

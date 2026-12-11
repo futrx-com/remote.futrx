@@ -123,7 +123,12 @@ refreshes replaces the container's own. One that runs refresh
 newer, and copied back to the server after each successful project run, one
 run at a time. A project with no login folder on the server or in the
 container fails before the CLI starts; one without login files runs, and the
-CLI reports that it is not signed in. On the server, the CLI home follows the
+CLI reports that it is not signed in. Files of the CLI's own configuration
+that the login needs (`Credentials.Settings`, such as Kimi's `config.toml`)
+are published into the container before each run while the server holds the
+login, the server's copy winning, and never copied back. In a container the
+variables `StripEnv` names are left unset, not set empty: an empty value is
+not an unset one to every CLI. On the server, the CLI home follows the
 server's own value of `Home.EnvVar` when it sets one. A CLI that keeps a
 login file next to its default home rather than in it, such as Claude's
 `.claude.json`, names it in `Home.Beside`: the default home then runs with

@@ -119,6 +119,15 @@ type Credentials struct {
 	// LegacyDevices are disk devices an earlier Remote shared the login
 	// with, removed from a container before the login is copied in.
 	LegacyDevices []string
+	// Settings are files of the CLI's own configuration, relative to the
+	// CLI home, that the login needs to be used, such as Kimi's config.toml,
+	// where `kimi login` records the provider and models it signed in to.
+	// While the host holds the login, the platform publishes them into a
+	// project container before every run there, the host's copy winning,
+	// and never copies them back, so a project cannot change them for the
+	// host or other projects. They are not part of the login: signing in
+	// does not need them to exist.
+	Settings []string
 }
 
 // signInMethodIDPattern is the shape of a sign-in method ID.
@@ -332,6 +341,12 @@ func (c Credentials) problems(name string) []string {
 	for _, device := range c.LegacyDevices {
 		if !deviceNamePattern.MatchString(device) {
 			problems = append(problems, fmt.Sprintf("%s: Credentials.LegacyDevices entry %q is not a device name", name, device))
+		}
+	}
+	for _, file := range c.Settings {
+		inLogin := slices.Contains(c.Files, file) || (c.Directory != "" && (file == c.Directory || strings.HasPrefix(file, c.Directory+"/")))
+		if !relativePath(file) || inLogin {
+			problems = append(problems, fmt.Sprintf("%s: Credentials.Settings entry %q must be a file relative to the CLI home, outside the login", name, file))
 		}
 	}
 	return problems

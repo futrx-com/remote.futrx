@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -168,6 +170,50 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 	return caps, err
 }
 
+// settingsAssets returns the sign-in method's Settings files, read from the
+// host's CLI home, as assets for the CLI home home in a project container,
+// while the host holds the login, and nil otherwise. The assets publish the
+// host's copy into the container, where a project cannot change what the
+// host or other projects use. A setting the host lacks is skipped.
+func (p *provider) settingsAssets(home string) ([]provisioning.RuntimeAsset, error) {
+	settings := p.method.Credentials.Settings
+	if len(settings) == 0 || !loginPresent(p.manifest, p.method, p.host) {
+		return nil, nil
+	}
+	hostHome := hostCLIHome(p.manifest, p.host)
+	assets := make([]provisioning.RuntimeAsset, 0, len(settings))
+	for _, file := range settings {
+		content, err := readSetting(filepath.Join(hostHome, filepath.FromSlash(file)))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		target := path.Join(home, file)
+		folder := path.Dir(target)
+		assets = append(assets, provisioning.RuntimeAsset{
+			Content: content, Path: target, Mode: credentialFileMode,
+			Directory: folder, DirectoryMode: settingsFolderMode,
+			HashPath: path.Join(folder, settingsHashPrefix+path.Base(target)+settingsHashSuffix),
+		})
+	}
+	return assets, nil
+}
+
+// readSetting returns the regular file at name, up to maxSettingsBytes. A
+// larger file, or one that is not a regular file, is an error.
+func readSetting(name string) ([]byte, error) {
+	info, err := os.Stat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxSettingsBytes {
+		return nil, fmt.Errorf("%w: %s", ErrUnusableSetting, name)
+	}
+	return os.ReadFile(name)
+}
+
 // projectsUseHostLogin reports whether a project's runs use the host's login,
 // so a project's catalog is the host's: the login Remote holds on the host is
 // copied into the container before every run, not when the container starts,
@@ -271,6 +317,13 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 		return err
 	}
 	assets = append(assets, spec.Assets...)
+	if t.target.Container != nil {
+		settings, err := p.settingsAssets(at.Home)
+		if err != nil {
+			return err
+		}
+		assets = append(assets, settings...)
+	}
 	if len(assets) > 0 {
 		if t.target.Container == nil || p.assets == nil {
 			return ErrAssetsNeedProject
@@ -495,17 +548,19 @@ func (p *provider) machine(target harnessruntime.Target, binary, home, workDir s
 
 // containerPrefix returns the variables every container command in the CLI
 // home home starts with: HOME; the home variable, unless the CLI keeps
-// files beside its home and home is the default one; the variables that
-// would override the login, emptied in case the container sets them; and
-// the sign-in method's credential variables.
+// files beside its home and home is the default one; and the sign-in
+// method's credential variables.
 func (p *provider) containerPrefix(home string, isolated bool) []string {
 	prefix := []string{"HOME=" + containerUserHome}
 	if p.manifest.Home.EnvVar != "" && (isolated || len(p.manifest.Home.Beside) == 0) {
 		prefix = append(prefix, p.manifest.Home.EnvVar+"="+home)
 	}
-	for _, name := range p.method.Credentials.StripEnv {
-		prefix = append(prefix, name+"=")
-	}
+	// Stripped variables are not set here, not even empty: a container
+	// command gets only the variables Remote passes, and the project's
+	// secrets and runtime values with those names are already left out
+	// (reservedVariables). An empty value is not an unset one: Claude Code
+	// with an empty CLAUDE_SECURESTORAGE_CONFIG_DIR cannot read its login and
+	// fails with "OAuth session expired and could not be refreshed".
 	return append(prefix, p.method.Credentials.Env...)
 }
 
