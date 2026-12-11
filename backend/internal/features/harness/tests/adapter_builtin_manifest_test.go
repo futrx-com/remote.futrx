@@ -4,14 +4,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 // adapterBuiltinManifests writes each harness Remote ships today as a Manifest,
-// with the values in its integration/<name>/factory.go and profile.go. It
-// proves the contract can express all of them; none of them uses it yet.
+// with the values in its integration/<name>/factory.go and profile.go, or,
+// for Kimi, which runs on the adapter, takes its own. It proves the contract
+// can express all of them.
 func adapterBuiltinManifests() map[string]adapter.Manifest {
 	return map[string]adapter.Manifest{
 		"claude": {
@@ -193,41 +195,8 @@ func adapterBuiltinManifests() map[string]adapter.Manifest {
 				{Device: "minimax-home", HostDirectory: "minimax", ContainerPath: "/root/.minimax"},
 			},
 		},
-		"kimi": {
-			ID: service.ProviderKimi, Label: "Kimi",
-			Scopes:            []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
-			UnlocksOnboarding: true,
-			Install: provisioning.CLISpec{
-				Binary: "kimi", PackageName: "@moonshot-ai/kimi-code",
-				Version: provisioning.MustCLIVersion("KIMI_CODE_VERSION"), InstallMode: provisioning.InstallWithImageRepair,
-				VersionArgs: []string{"--version"}, CheckVersion: true, ReportVersion: true,
-				InstallTimeout: 8 * time.Minute, WaitTimeout: 5 * time.Minute,
-			},
-			Features: adapter.Features{
-				Sessions: adapter.SessionFeatures{Resume: true, BindsInstructions: true},
-				Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
-				Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks},
-			},
-			Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
-				ID: "subscription", Label: "Kimi Code subscription", Kind: adapter.AuthDeviceCode,
-				Instructions: "Starts `kimi login` on the host. Sign in with your Kimi Code subscription using the displayed device code.",
-				Login: adapter.LoginCommand{
-					Args:         []string{"login"},
-					URLPattern:   `https://www\.kimi\.com/code/authorize_device\S*`,
-					CodePattern:  `[A-Z0-9]{4}-[A-Z0-9]{4,6}`,
-					ReadyTimeout: 8 * time.Second, Timeout: 30 * time.Minute, CodeTTL: 29 * time.Minute,
-				},
-				Credentials: adapter.Credentials{Directory: "credentials", Refreshed: true},
-			}}},
-			// Print mode takes text only; `kimi acp` advertises image
-			// prompts, so images would need an ACP protocol.
-			Input:  adapter.InputSupport{},
-			Home:   adapter.Home{Dir: ".kimi-code", EnvVar: "KIMI_CODE_HOME"},
-			Skills: adapter.Skills{Invocation: adapter.SkillsInstructions},
-			PersistentState: []provisioning.PersistentDirectory{
-				{Device: "kimi-home", HostDirectory: "kimi", ContainerPath: "/root/.kimi-code"},
-			},
-		},
+		// Kimi runs on the adapter; this is its own manifest.
+		"kimi": kimi.Adapter{}.Manifest(),
 		"antigravity": {
 			ID: service.ProviderAntigravity, Label: "Antigravity",
 			Scopes: []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
