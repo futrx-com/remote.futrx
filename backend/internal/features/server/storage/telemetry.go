@@ -14,10 +14,7 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
-	"github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 )
-
-var _ service.TelemetryStore = (*TelemetryStore)(nil)
 
 // TelemetryStore persists the pseudonymous installation ID and the last
 // version-report attempt in DATA_DIR/telemetry/.
@@ -76,29 +73,29 @@ func (s *TelemetryStore) InstallationID() (string, error) {
 
 // LastAttempt returns the last report attempt. A missing or malformed record
 // is reported as no attempt.
-func (s *TelemetryStore) LastAttempt() (service.ReportAttempt, bool, error) {
+func (s *TelemetryStore) LastAttempt() (server.ReportAttempt, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	raw, err := os.ReadFile(s.attemptPath())
 	if errors.Is(err, os.ErrNotExist) {
-		return service.ReportAttempt{}, false, nil
+		return server.ReportAttempt{}, false, nil
 	}
 	if err != nil {
-		return service.ReportAttempt{}, false, err
+		return server.ReportAttempt{}, false, err
 	}
 	var persisted persistedAttempt
 	if err := json.Unmarshal(raw, &persisted); err != nil || persisted.Version == "" || persisted.LastAttemptUnix <= 0 {
-		return service.ReportAttempt{}, false, nil
+		return server.ReportAttempt{}, false, nil
 	}
-	return service.ReportAttempt{
+	return server.ReportAttempt{
 		Version: persisted.Version,
 		At:      time.Unix(persisted.LastAttemptUnix, 0),
 	}, true, nil
 }
 
 // SaveAttempt replaces the last report attempt.
-func (s *TelemetryStore) SaveAttempt(attempt service.ReportAttempt) error {
+func (s *TelemetryStore) SaveAttempt(attempt server.ReportAttempt) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := os.MkdirAll(s.dir, corestorage.DirMode); err != nil {

@@ -81,7 +81,6 @@ type Dependencies struct {
 	AuditRetention    int
 	TwoFactor         authservice.TwoFactorStore
 	SessionRegistry   authservice.SessionRegistryStore
-	Usage             serviceusage.Repository
 	HarnessQuota      harnessquota.Repository
 	AuthBaseURL       string
 	ProjectContainers projectservice.ContainerDependencies
@@ -114,17 +113,16 @@ type Dependencies struct {
 	ApplicationEvents serviceapplications.EventSource
 
 	// The server feature needs the running version and the checkout it
-	// updates; its terminal update events go to UpdateLifecycle. Its
-	// maintenance window, read through SelfUpdate, gates new prompts and setup
-	// repairs. Server info reports DataDir and WorkspaceRoot, and the weekly
-	// version report keeps its state in VersionTelemetry.
-	CurrentVersion   string
-	InstallDir       string
-	DataDir          string
-	WorkspaceRoot    string
-	SelfUpdate       serverservice.RunStore
-	VersionTelemetry serverservice.TelemetryStore
-	UpdateLifecycle  serverservice.UpdateLifecyclePublisher
+	// updates; its terminal update events go to UpdateLifecycle. It keeps its
+	// update runs and weekly version-report state under DataDir, and its
+	// maintenance window gates new prompts and setup repairs. Server info
+	// reports DataDir and WorkspaceRoot. The other features that keep files
+	// open their stores under DataDir too.
+	CurrentVersion  string
+	InstallDir      string
+	DataDir         string
+	WorkspaceRoot   string
+	UpdateLifecycle serverservice.UpdateLifecyclePublisher
 }
 
 // HarnessOptions mirrors application-wide harness policy without coupling the
@@ -309,22 +307,19 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	})
 	// The server feature is built before the prompt service because its
 	// maintenance window is the prompt start gate.
-	serverService := serverservice.New(
+	serverService := serverservice.Open(
 		serverservice.Config{
 			Version:       deps.CurrentVersion,
 			InstallDir:    deps.InstallDir,
 			DataDir:       deps.DataDir,
 			WorkspaceRoot: deps.WorkspaceRoot,
 		},
-		deps.SelfUpdate,
 		updatecli.New(),
 		deps.UpdateLifecycle,
 		hostinfo.New(os.DirFS("/")),
-		deps.VersionTelemetry,
 		versiontelemetry.New(server.TelemetryEndpoint, server.TelemetryTimeout),
 		serverservice.WithAudit(auditLog),
 	)
-	var usageService *serviceusage.Service
 	promptOptions := []runservice.Option{
 		runservice.WithAudit(auditLog),
 		runservice.WithHarnessPolicy(harnessRuntime),
@@ -335,10 +330,11 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		promptOptions = append(promptOptions, runservice.WithConversationRuntime(runtime))
 	}
 	promptOptions = append(promptOptions, runservice.WithStartGate(serverService))
-	if deps.Usage != nil {
-		usageService = serviceusage.New(deps.Usage, projectService, chats)
-		promptOptions = append(promptOptions, runservice.WithUsageRecorder(usageService))
+	usageService, err := serviceusage.Open(deps.DataDir, projectService, chats)
+	if err != nil {
+		return Services{}, fmt.Errorf("init usage: %w", err)
 	}
+	promptOptions = append(promptOptions, runservice.WithUsageRecorder(usageService))
 	// The quota service is built even without a store: readings still show for
 	// the life of the process, they just do not survive a restart.
 	harnessQuotaService := harnessquota.New(ctx, deps.HarnessQuota, harnessRuntime.PlanUsageReaders()...)

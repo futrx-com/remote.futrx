@@ -57,9 +57,9 @@ func decodeBody(t *testing.T, recorder *httptest.ResponseRecorder, value any) {
 
 func TestUsageSummaryParsesQuery(t *testing.T) {
 	repo := newFakeRepository(
-		service.Record{At: 1500, ProjectID: "abcd1234", ChatID: "in", Provider: "claude"},
-		service.Record{At: 1500, ProjectID: "other", ChatID: "other-project", Provider: "claude"},
-		service.Record{At: 2500, ProjectID: "abcd1234", ChatID: "late", Provider: "claude"},
+		usage.Record{At: 1500, ProjectID: "abcd1234", ChatID: "in", Provider: "claude"},
+		usage.Record{At: 1500, ProjectID: "other", ChatID: "other-project", Provider: "claude"},
+		usage.Record{At: 2500, ProjectID: "abcd1234", ChatID: "late", Provider: "claude"},
 	)
 	recorder := serveUsage(newTestHandler(repo), http.MethodGet,
 		"/api/usage/summary?from=1000&to=2000&groupBy=provider&projectId=abcd1234", "")
@@ -131,10 +131,10 @@ func TestUsageRecordsAlwaysReturnsAnArray(t *testing.T) {
 
 func TestUsageRecordsParsesQuery(t *testing.T) {
 	repo := newFakeRepository(
-		service.Record{At: ms(1, 9), ChatID: "abcd"},
-		service.Record{At: ms(1, 10), ChatID: "abcd"},
-		service.Record{At: ms(1, 11), ChatID: "abcd"},
-		service.Record{At: ms(1, 12), ChatID: "other"},
+		usage.Record{At: ms(1, 9), ChatID: "abcd"},
+		usage.Record{At: ms(1, 10), ChatID: "abcd"},
+		usage.Record{At: ms(1, 11), ChatID: "abcd"},
+		usage.Record{At: ms(1, 12), ChatID: "other"},
 	)
 	recorder := serveUsage(newTestHandler(repo), http.MethodGet, "/api/usage/records?from=1&chatId=abcd&limit=2", "")
 	if recorder.Code != http.StatusOK {
@@ -175,7 +175,7 @@ func TestUsagePricesAndRebuild(t *testing.T) {
 	}
 
 	recorder = serveUsage(handler, http.MethodGet, "/api/admin/usage/prices", "")
-	var table service.PriceTable
+	var table usage.PriceTable
 	decodeBody(t, recorder, &table)
 	if recorder.Code != http.StatusOK || len(table.Models) != 1 {
 		t.Fatalf("status = %d, table = %+v", recorder.Code, table)

@@ -26,8 +26,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 )
 
 func main() {
@@ -57,16 +57,16 @@ func run(ctx context.Context, dataDir, workspaceRoot string, dryRun bool) error 
 	if err != nil {
 		return fmt.Errorf("open project store: %w", err)
 	}
-	ledger, err := usagestorage.New(dataDir)
+	var wrappers []usageservice.StoreWrapper
+	if dryRun {
+		wrappers = append(wrappers, func(ledger usageservice.Repository) usageservice.Repository {
+			return readOnlyRepository{Repository: ledger}
+		})
+	}
+	service, err := usageservice.Open(dataDir, projectDirectory{store: projects}, chats, wrappers...)
 	if err != nil {
 		return fmt.Errorf("open usage store: %w", err)
 	}
-
-	var repository usageservice.Repository = ledger
-	if dryRun {
-		repository = readOnlyRepository{Repository: ledger}
-	}
-	service := usageservice.New(repository, projectDirectory{store: projects}, chats)
 
 	// Whoever runs this command on the host, with the backend stopped, is an
 	// administrator of it.
@@ -126,12 +126,12 @@ type readOnlyRepository struct {
 
 func (r readOnlyRepository) ReplaceAll(
 	_ context.Context,
-	records []usageservice.Record,
+	records []usage.Record,
 ) ([]string, error) {
 	seen := map[string]struct{}{}
 	months := make([]string, 0, 2)
 	for _, record := range records {
-		month := usageservice.MonthKey(record.At)
+		month := usage.MonthKey(record.At)
 		if _, ok := seen[month]; ok {
 			continue
 		}

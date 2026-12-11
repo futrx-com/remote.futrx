@@ -21,6 +21,7 @@ import (
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -37,19 +38,19 @@ type Service struct {
 // storage.Store implements it.
 type Repository interface {
 	// Append adds one record to the file for its month.
-	Append(ctx context.Context, record Record) error
+	Append(ctx context.Context, record usage.Record) error
 	// Scan visits every stored record whose timestamp falls in [from, to],
 	// oldest month first. A non-positive bound is unbounded on that side, so
 	// Scan(ctx, 0, 0, ...) walks the whole ledger. A false return from visit
 	// stops the scan.
-	Scan(ctx context.Context, from, to int64, visit func(Record) bool) error
+	Scan(ctx context.Context, from, to int64, visit func(usage.Record) bool) error
 	// ReplaceAll rewrites the ledger from scratch and reports the month keys
 	// it wrote. Months with no records are removed.
-	ReplaceAll(ctx context.Context, records []Record) ([]string, error)
+	ReplaceAll(ctx context.Context, records []usage.Record) ([]string, error)
 	// Prices reads the editable price table, seeding it on first use.
-	Prices(ctx context.Context) (PriceTable, error)
+	Prices(ctx context.Context) (usage.PriceTable, error)
 	// SetPrices replaces the editable price table.
-	SetPrices(ctx context.Context, table PriceTable) (PriceTable, error)
+	SetPrices(ctx context.Context, table usage.PriceTable) (usage.PriceTable, error)
 }
 
 // ProjectDirectory resolves project names and per-caller visibility.
@@ -63,6 +64,27 @@ type ProjectDirectory interface {
 type ChatDirectory interface {
 	List(ctx context.Context) ([]chatservice.Meta, error)
 	ReadEvents(ctx context.Context, id chatservice.ID) ([]chatservice.Event, error)
+}
+
+var _ Repository = (*storage.Store)(nil)
+
+// StoreWrapper decorates the ledger a Service opens, for a caller that must
+// restrict or observe its writes without reaching the store itself.
+type StoreWrapper func(Repository) Repository
+
+// Open returns a Service over the usage ledger in dataDir, naming projects
+// through projects and reading chats through chats. wrappers, applied in
+// order, decorate the ledger. The wiring calls it; tests use New.
+func Open(dataDir string, projects ProjectDirectory, chats ChatDirectory, wrappers ...StoreWrapper) (*Service, error) {
+	store, err := storage.New(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	var ledger Repository = store
+	for _, wrap := range wrappers {
+		ledger = wrap(ledger)
+	}
+	return New(ledger, projects, chats), nil
 }
 
 // New returns a Service that keeps the ledger in repo, names projects through
@@ -88,28 +110,28 @@ func (s *Service) RecordRun(ctx context.Context, event RunEvent) {
 }
 
 // Prices returns the editable price table to an administrator.
-func (s *Service) Prices(ctx context.Context, caller coreaccess.Caller) (PriceTable, error) {
+func (s *Service) Prices(ctx context.Context, caller coreaccess.Caller) (usage.PriceTable, error) {
 	if err := requireAdmin(caller); err != nil {
-		return PriceTable{}, err
+		return usage.PriceTable{}, err
 	}
 	if s == nil || s.repo == nil {
-		return PriceTable{}, usage.ErrUnavailable
+		return usage.PriceTable{}, usage.ErrUnavailable
 	}
 	return s.repo.Prices(ctx)
 }
 
 // SetPrices replaces the editable price table after normalizing it. Only an
 // administrator may change it.
-func (s *Service) SetPrices(ctx context.Context, caller coreaccess.Caller, table PriceTable) (PriceTable, error) {
+func (s *Service) SetPrices(ctx context.Context, caller coreaccess.Caller, table usage.PriceTable) (usage.PriceTable, error) {
 	if err := requireAdmin(caller); err != nil {
-		return PriceTable{}, err
+		return usage.PriceTable{}, err
 	}
 	if s == nil || s.repo == nil {
-		return PriceTable{}, usage.ErrUnavailable
+		return usage.PriceTable{}, usage.ErrUnavailable
 	}
 	normalized, err := table.Normalize()
 	if err != nil {
-		return PriceTable{}, err
+		return usage.PriceTable{}, err
 	}
 	normalized.UpdatedAt = time.Now().UnixMilli()
 	return s.repo.SetPrices(ctx, normalized)
@@ -139,7 +161,7 @@ func (s *Service) Summary(ctx context.Context, caller coreaccess.Caller, query Q
 	days := map[string]*DayPoint{}
 	projects := map[string]struct{}{}
 
-	err = s.repo.Scan(ctx, from, to, func(record Record) bool {
+	err = s.repo.Scan(ctx, from, to, func(record usage.Record) bool {
 		if !scope.allows(record) || !matchesFilter(record, query.ProjectID, query.ChatID) {
 			return true
 		}
@@ -225,8 +247,8 @@ func (s *Service) Records(ctx context.Context, caller coreaccess.Caller, query R
 		offset = parsed
 	}
 
-	matched := make([]Record, 0, limit)
-	err = s.repo.Scan(ctx, from, to, func(record Record) bool {
+	matched := make([]usage.Record, 0, limit)
+	err = s.repo.Scan(ctx, from, to, func(record usage.Record) bool {
 		if !scope.allows(record) || !matchesFilter(record, query.ProjectID, query.ChatID) {
 			return true
 		}
@@ -239,7 +261,7 @@ func (s *Service) Records(ctx context.Context, caller coreaccess.Caller, query R
 	sort.SliceStable(matched, func(i, j int) bool { return matched[i].At > matched[j].At })
 
 	if offset >= len(matched) {
-		return RecordPage{Records: []Record{}}, nil
+		return RecordPage{Records: []usage.Record{}}, nil
 	}
 	end := offset + limit
 	if end > len(matched) {
@@ -287,7 +309,7 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 
 	slugs := s.projectSlugs(ctx)
 	result := RebuildResult{}
-	records := make([]Record, 0, len(chats))
+	records := make([]usage.Record, 0, len(chats))
 	for _, chat := range chats {
 		if err := ctx.Err(); err != nil {
 			return RebuildResult{}, err
@@ -360,9 +382,9 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 
 // recordFromRun maps a completed run onto a ledger record, or reports false
 // when the run names no chat.
-func (s *Service) recordFromRun(ctx context.Context, event RunEvent) (Record, bool) {
+func (s *Service) recordFromRun(ctx context.Context, event RunEvent) (usage.Record, bool) {
 	if strings.TrimSpace(event.ChatID) == "" {
-		return Record{}, false
+		return usage.Record{}, false
 	}
 	at := event.At
 	if at <= 0 {
@@ -374,7 +396,7 @@ func (s *Service) recordFromRun(ctx context.Context, event RunEvent) (Record, bo
 	if model == "" {
 		model = strings.TrimSpace(event.Model)
 	}
-	record := Record{
+	record := usage.Record{
 		At:                   at,
 		ProjectID:            strings.TrimSpace(event.ProjectID),
 		ChatID:               strings.TrimSpace(event.ChatID),
@@ -399,7 +421,7 @@ func (s *Service) recordFromRun(ctx context.Context, event RunEvent) (Record, bo
 
 // applyCost prefers the provider's own price and only estimates when there
 // is none. An unknown cost stays nil rather than collapsing to zero.
-func (s *Service) applyCost(ctx context.Context, record *Record, providerCost *float64) {
+func (s *Service) applyCost(ctx context.Context, record *usage.Record, providerCost *float64) {
 	if providerCost != nil {
 		cost := *providerCost
 		record.CostUSD = &cost
@@ -461,9 +483,9 @@ func (s *Service) scopeFor(ctx context.Context, caller coreaccess.Caller) (scope
 
 // existingByKey indexes the current ledger so a rebuild can preserve the
 // attribution only live recording knows about.
-func (s *Service) existingByKey(ctx context.Context) (map[string]Record, error) {
-	index := map[string]Record{}
-	err := s.repo.Scan(ctx, 0, 0, func(record Record) bool {
+func (s *Service) existingByKey(ctx context.Context) (map[string]usage.Record, error) {
+	index := map[string]usage.Record{}
+	err := s.repo.Scan(ctx, 0, 0, func(record usage.Record) bool {
 		index[recordKey(record.ChatID, record.At)] = record
 		return true
 	})

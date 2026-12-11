@@ -10,7 +10,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
-	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 )
 
@@ -47,8 +47,8 @@ func TestRebuildReadsSQLiteAndNeverRecreatesLegacyIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var records []usageservice.Record
-	if err := ledger.Scan(ctx, 0, 0, func(record usageservice.Record) bool { records = append(records, record); return true }); err != nil {
+	var records []usage.Record
+	if err := ledger.Scan(ctx, 0, 0, func(record usage.Record) bool { records = append(records, record); return true }); err != nil {
 		t.Fatal(err)
 	}
 	if len(records) != 1 || records[0].ChatID != "abcd" || records[0].RunID != "new-sqlite-run" {

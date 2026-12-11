@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -23,29 +24,29 @@ func recordFromChatEvent(
 	chat chatservice.Meta,
 	event chatservice.Event,
 	slugs map[string]string,
-	prices PriceTable,
-) (Record, bool) {
+	prices usage.PriceTable,
+) (usage.Record, bool) {
 	if event.Type != "complete" || event.T <= 0 {
-		return Record{}, false
+		return usage.Record{}, false
 	}
 	provider := strings.TrimSpace(string(event.Provider))
 	if provider == "" {
 		provider = strings.TrimSpace(string(chatservice.NormalizeProvider(chat.Provider)))
 	}
-	usage, hasUsage := harness.ParseUsage(event.Usage)
+	parsed, hasUsage := harness.ParseUsage(event.Usage)
 	// Before the normalized usage schema was versioned, Remote persisted
 	// Codex's inclusive input_tokens beside cache_read_input_tokens. Convert
 	// that legacy shape once during rebuild. This provider-specific branch is
 	// migration code only; live adapters emit the provider-neutral contract.
-	if provider == string(harness.ProviderCodex) && usage.SchemaVersion < harness.UsageSchemaVersion {
-		usage = harness.NormalizeInclusiveInput(usage)
+	if provider == string(harness.ProviderCodex) && parsed.SchemaVersion < harness.UsageSchemaVersion {
+		parsed = harness.NormalizeInclusiveInput(parsed)
 	}
-	model := strings.TrimSpace(usage.Model)
+	model := strings.TrimSpace(parsed.Model)
 	if model == "" {
 		model = strings.TrimSpace(chat.Model)
 	}
 
-	record := Record{
+	record := usage.Record{
 		At:                   event.T,
 		ProjectID:            string(chat.ProjectID),
 		ProjectSlug:          slugs[string(chat.ProjectID)],
@@ -57,21 +58,21 @@ func recordFromChatEvent(
 		Scheduled:            event.ApplicationID == "" && strings.TrimSpace(event.ScheduledTaskID) != "",
 		Provider:             provider,
 		Model:                model,
-		InputTokens:          usage.InputTokens,
-		OutputTokens:         usage.OutputTokens,
-		CacheReadTokens:      usage.CacheReadTokens,
-		CacheWriteTokens:     usage.CacheWriteTokens,
-		DurationMs:           usage.DurationMs,
-		Turns:                usage.Turns,
+		InputTokens:          parsed.InputTokens,
+		OutputTokens:         parsed.OutputTokens,
+		CacheReadTokens:      parsed.CacheReadTokens,
+		CacheWriteTokens:     parsed.CacheWriteTokens,
+		DurationMs:           parsed.DurationMs,
+		Turns:                parsed.Turns,
 	}
 	if event.TurnID != "" {
 		record.RunID = event.TurnID
 	}
 	if !hasUsage && record.Provider == "" {
-		return Record{}, false
+		return usage.Record{}, false
 	}
-	if usage.CostUSD != nil {
-		cost := *usage.CostUSD
+	if parsed.CostUSD != nil {
+		cost := *parsed.CostUSD
 		record.CostUSD = &cost
 	} else if estimate, ok := prices.Estimate(
 		record.Model,

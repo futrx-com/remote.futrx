@@ -178,7 +178,6 @@ func main() {
 		AuditRetention:    cfg.Audit.RetentionMonths,
 		TwoFactor:         storeSet.TwoFactor,
 		SessionRegistry:   storeSet.SessionRegistry,
-		Usage:             storeSet.Usage,
 		HarnessQuota:      storeSet.HarnessQuota,
 		AuthBaseURL:       cfg.BaseURL,
 		ProjectContainers: containerStack.ProjectDependencies(),
@@ -205,8 +204,6 @@ func main() {
 		InstallDir:           cfg.InstallDir,
 		DataDir:              cfg.DataDir,
 		WorkspaceRoot:        project.WorkspaceRoot,
-		SelfUpdate:           storeSet.SelfUpdate,
-		VersionTelemetry:     storeSet.VersionTelemetry,
 		UpdateLifecycle:      updateLifecycle,
 	})
 	if err != nil {

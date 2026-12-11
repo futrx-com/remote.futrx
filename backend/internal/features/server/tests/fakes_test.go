@@ -36,7 +36,7 @@ type fakeHost struct {
 	notesCalls  int
 	started     []string
 	kinds       []string
-	launches    []service.UpdaterLaunch
+	launches    []server.UpdaterLaunch
 	pid         int
 	alive       bool
 	startErr    error
@@ -59,7 +59,7 @@ func (f *fakeHost) ReadReleaseNotes(context.Context, string, string) (string, er
 	return f.notesBody, f.notesErr
 }
 
-func (f *fakeHost) StartUpdater(launch service.UpdaterLaunch) (int, error) {
+func (f *fakeHost) StartUpdater(launch server.UpdaterLaunch) (int, error) {
 	if f.beforeStart != nil {
 		f.beforeStart()
 	}
@@ -137,14 +137,14 @@ type faultyStore struct {
 	failSaveRecord   bool
 }
 
-func (s *faultyStore) SaveProgress(progress service.Progress) error {
+func (s *faultyStore) SaveProgress(progress server.Progress) error {
 	if s.failSaveProgress {
 		return errDiskFull
 	}
 	return s.Store.SaveProgress(progress)
 }
 
-func (s *faultyStore) SaveRecord(record service.RunRecord) error {
+func (s *faultyStore) SaveRecord(record server.RunRecord) error {
 	if s.failSaveRecord {
 		return errDiskFull
 	}

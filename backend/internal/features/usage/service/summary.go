@@ -84,7 +84,7 @@ func normalizeGroupBy(value string) GroupBy {
 }
 
 // add counts one record into the totals.
-func (t *Totals) add(record Record) {
+func (t *Totals) add(record usage.Record) {
 	t.InputTokens += record.InputTokens
 	t.OutputTokens += record.OutputTokens
 	t.CacheReadTokens += record.CacheReadTokens
@@ -103,7 +103,7 @@ func (t *Totals) add(record Record) {
 
 // groupKey returns the bucket key and display label of a record for one
 // grouping dimension.
-func groupKey(record Record, groupBy GroupBy) (string, string) {
+func groupKey(record usage.Record, groupBy GroupBy) (string, string) {
 	switch groupBy {
 	case usage.GroupByUser:
 		if record.UserEmail == "" {

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
-	"github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
 )
 
@@ -20,11 +19,11 @@ func TestStoreKeepsRunStateInPrivateFiles(t *testing.T) {
 	if err := store.Reset(); err != nil {
 		t.Fatal(err)
 	}
-	record := service.RunRecord{Target: "0.2", UpdateKind: server.UpdateKindApplication, StartedAt: 1, StartedBy: "admin@example.com", PID: 7}
+	record := server.RunRecord{Target: "0.2", UpdateKind: server.UpdateKindApplication, StartedAt: 1, StartedBy: "admin@example.com", PID: 7}
 	if err := store.SaveRecord(record); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveProgress(service.Progress{Phase: "preparing", UpdatedAt: 2}); err != nil {
+	if err := store.SaveProgress(server.Progress{Phase: "preparing", UpdatedAt: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := store.Record(); err != nil || got != record {
@@ -74,7 +73,7 @@ func TestStoreLogReportsOnlyTheTail(t *testing.T) {
 	if log := store.Log(); log.Text != tail || log.UpdatedAt == 0 {
 		t.Fatalf("log = %d bytes starting %q at %d, want the last %d bytes", len(log.Text), log.Text[:4], log.UpdatedAt, server.LogTailBytes)
 	}
-	if missing := storage.New(t.TempDir()).Log(); missing != (service.RunLog{}) {
+	if missing := storage.New(t.TempDir()).Log(); missing != (server.RunLog{}) {
 		t.Fatalf("missing log = %+v, want empty", missing)
 	}
 }

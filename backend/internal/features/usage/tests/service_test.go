@@ -344,7 +344,7 @@ func TestRebuildIsIdempotentAndPreservesAttribution(t *testing.T) {
 	}
 	// A live record already exists for the first completion; its user, run id
 	// and scheduled flag must survive the rebuild.
-	repo := newFakeRepository(service.Record{
+	repo := newFakeRepository(usage.Record{
 		At: ms(1, 10), ChatID: "aaaa", ProjectID: "aaaa1111", RunID: "live-run",
 		UserEmail: "member@example.com", Provider: "claude", Scheduled: true,
 	})
@@ -404,7 +404,7 @@ func TestRebuildIsIdempotentAndPreservesAttribution(t *testing.T) {
 }
 
 func TestRecordFromChatEventNormalizesOnlyLegacyCodexInput(t *testing.T) {
-	prices, err := service.PriceTable{Models: []service.ModelPrice{{
+	prices, err := usage.PriceTable{Models: []usage.ModelPrice{{
 		Match: "test-model", InputPerMTok: 3, OutputPerMTok: 15,
 		CacheReadPerMTok: 0.3, CacheWritePerMTok: 3.75,
 	}}}.Normalize()
@@ -461,7 +461,7 @@ func TestRebuildPrefersLiveProviderAndModelForLegacyCompletion(t *testing.T) {
 			}},
 		},
 	}
-	repo := newFakeRepository(service.Record{
+	repo := newFakeRepository(usage.Record{
 		At: at, ChatID: "switched", Provider: "codex", Model: "gpt-5-codex",
 	})
 	svc := service.New(repo, testProjects(), chats)
@@ -478,8 +478,8 @@ func TestRebuildPrefersLiveProviderAndModelForLegacyCompletion(t *testing.T) {
 func TestSetPricesNormalizesAndStamps(t *testing.T) {
 	repo := newFakeRepository()
 	svc := service.New(repo, testProjects(), nil)
-	saved, err := svc.SetPrices(context.Background(), admin, service.PriceTable{
-		Models: []service.ModelPrice{{Match: "MY-MODEL", InputPerMTok: 1, OutputPerMTok: 2}},
+	saved, err := svc.SetPrices(context.Background(), admin, usage.PriceTable{
+		Models: []usage.ModelPrice{{Match: "MY-MODEL", InputPerMTok: 1, OutputPerMTok: 2}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -487,13 +487,13 @@ func TestSetPricesNormalizesAndStamps(t *testing.T) {
 	if saved.Models[0].Match != "my-model" || saved.UpdatedAt == 0 {
 		t.Fatalf("unexpected saved table: %+v", saved)
 	}
-	if _, err := svc.SetPrices(context.Background(), admin, service.PriceTable{}); err != usage.ErrInvalidPrice {
+	if _, err := svc.SetPrices(context.Background(), admin, usage.PriceTable{}); err != usage.ErrInvalidPrice {
 		t.Fatalf("err = %v, want usage.ErrInvalidPrice", err)
 	}
 }
 
 func TestRebuiltRecordUsesPersistedRunAttribution(t *testing.T) {
-	record, ok := rebuildOne(t, service.PriceTable{}, chatservice.Meta{ID: "chat", Provider: chat.ProviderClaude}, chatservice.Event{
+	record, ok := rebuildOne(t, usage.PriceTable{}, chatservice.Meta{ID: "chat", Provider: chat.ProviderClaude}, chatservice.Event{
 		T: 1234, Seq: 8, Type: "complete", TurnID: "durable-run", UserEmail: "removed-user@example.com", ScheduledTaskID: "task",
 	})
 	if !ok || record.UserEmail != "removed-user@example.com" || record.RunID != "durable-run" || !record.Scheduled {
@@ -554,7 +554,7 @@ func TestRebuildRepairsApplicationScheduledFlagAndPreservesLegacy(t *testing.T) 
 			if completion.ApplicationID != "" {
 				completion.ApplicationRequestID = "request-1"
 			}
-			prior := service.Record{At: completion.T, ChatID: "chat", RunID: completion.TurnID, Scheduled: true, ApplicationID: tc.priorApplication}
+			prior := usage.Record{At: completion.T, ChatID: "chat", RunID: completion.TurnID, Scheduled: true, ApplicationID: tc.priorApplication}
 			if prior.ApplicationID != "" {
 				prior.ApplicationRequestID = "request-1"
 			}
@@ -581,7 +581,7 @@ func TestRebuildRepairsApplicationScheduledFlagAndPreservesLegacy(t *testing.T) 
 
 // rebuildOne rebuilds an empty ledger from one chat with one event, priced
 // by prices, and returns the record it produced, if any.
-func rebuildOne(t *testing.T, prices service.PriceTable, chat chatservice.Meta, event chatservice.Event) (service.Record, bool) {
+func rebuildOne(t *testing.T, prices usage.PriceTable, chat chatservice.Meta, event chatservice.Event) (usage.Record, bool) {
 	t.Helper()
 	repo := newFakeRepository()
 	repo.prices = prices
@@ -593,7 +593,7 @@ func rebuildOne(t *testing.T, prices service.PriceTable, chat chatservice.Meta, 
 		t.Fatal(err)
 	}
 	if len(repo.written) != 1 || len(repo.written[0]) == 0 {
-		return service.Record{}, false
+		return usage.Record{}, false
 	}
 	return repo.written[0][0], true
 }
@@ -610,8 +610,8 @@ func TestAdministratorOnlyOperationsRefuseMembers(t *testing.T) {
 	if _, err := svc.Prices(ctx, member); err != usage.ErrAdminRequired {
 		t.Fatalf("Prices err = %v, want ErrAdminRequired", err)
 	}
-	if _, err := svc.SetPrices(ctx, member, service.PriceTable{
-		Models: []service.ModelPrice{{Match: "x", InputPerMTok: 1}},
+	if _, err := svc.SetPrices(ctx, member, usage.PriceTable{
+		Models: []usage.ModelPrice{{Match: "x", InputPerMTok: 1}},
 	}); err != usage.ErrAdminRequired {
 		t.Fatalf("SetPrices err = %v, want ErrAdminRequired", err)
 	}

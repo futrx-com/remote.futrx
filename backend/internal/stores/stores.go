@@ -17,10 +17,6 @@ import (
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	projectsharestorage "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
-	serverservice "github.com/futrx-com/remote.futrx.com/internal/features/server/service"
-	serverstorage "github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
-	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 
@@ -52,9 +48,6 @@ type Stores struct {
 	SessionRegistry  authservice.SessionRegistryStore
 	Applications     applicationsservice.Store
 	ApplicationTurns applicationsservice.AgentTurnRepository
-	Usage            serviceusage.Repository
-	SelfUpdate       serverservice.RunStore
-	VersionTelemetry serverservice.TelemetryStore
 	HarnessAPIKeys   harnessauth.APIKeyStore
 	HarnessQuota     harnessquota.Repository
 	HarnessAccounts  harnessauth.AccountStore
@@ -105,10 +98,6 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, err
 	}
 
-	usage, err := usagestorage.New(dataDir)
-	if err != nil {
-		return Stores{}, fmt.Errorf("init usage store: %w", err)
-	}
 	applications, err := applicationsstorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init applications store: %w", err)
@@ -138,9 +127,6 @@ func New(dataDir string) (Stores, error) {
 		SessionRegistry:  sessionRegistry,
 		Applications:     applications,
 		ApplicationTurns: applicationsstorage.NewTurnStore(dataDir),
-		Usage:            usage,
-		SelfUpdate:       serverstorage.New(dataDir),
-		VersionTelemetry: serverstorage.NewTelemetryStore(dataDir),
 		HarnessAPIKeys:   harnessCredentials,
 		HarnessQuota:     harnessQuota,
 		HarnessAccounts:  harnessCredentials,
