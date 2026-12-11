@@ -1,13 +1,14 @@
-package claude
+package tests
 
 import (
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func TestParserMapsTextDelta(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1"})
+func TestClaudeParserMapsTextDelta(t *testing.T) {
+	parser := claude.NewParser(service.RunRequest{ConversationID: "chat-1"})
 	events, err := parser.ParseLine([]byte(`{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"hello"}}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -20,8 +21,8 @@ func TestParserMapsTextDelta(t *testing.T) {
 	}
 }
 
-func TestParserMapsSessionAndComplete(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1"})
+func TestClaudeParserMapsSessionAndComplete(t *testing.T) {
+	parser := claude.NewParser(service.RunRequest{ConversationID: "chat-1"})
 	events, err := parser.ParseLine([]byte(`{"type":"result","session_id":"session-1","model":"sonnet","usage":{"input_tokens":1}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -40,8 +41,8 @@ func TestParserMapsSessionAndComplete(t *testing.T) {
 
 // The `result` message is the only place any provider reports a price, so the
 // parser must lift cost, duration and turn count out of it alongside tokens.
-func TestParserNormalizesResultUsageWithReportedCost(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1"})
+func TestClaudeParserNormalizesResultUsageWithReportedCost(t *testing.T) {
+	parser := claude.NewParser(service.RunRequest{ConversationID: "chat-1"})
 	if _, err := parser.ParseLine([]byte(
 		`{"type":"system","subtype":"init","session_id":"s1","model":"claude-sonnet-4-5"}`,
 	)); err != nil {
@@ -78,8 +79,8 @@ func TestParserNormalizesResultUsageWithReportedCost(t *testing.T) {
 
 // A run that ends in an error still burned tokens; the failure event carries
 // them so operators can see the spend even though the ledger does not bill it.
-func TestParserKeepsUsageOnFailedResult(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1", Model: "claude-opus-4-5"})
+func TestClaudeParserKeepsUsageOnFailedResult(t *testing.T) {
+	parser := claude.NewParser(service.RunRequest{ConversationID: "chat-1", Model: "claude-opus-4-5"})
 	events, err := parser.ParseLine([]byte(
 		`{"type":"result","is_error":true,"result":"boom","usage":{"input_tokens":9,"output_tokens":2}}`,
 	))
@@ -95,8 +96,8 @@ func TestParserKeepsUsageOnFailedResult(t *testing.T) {
 	}
 }
 
-func TestParserMapsClaudeResultErrorAsRunFailed(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1"})
+func TestClaudeParserMapsClaudeResultErrorAsRunFailed(t *testing.T) {
+	parser := claude.NewParser(service.RunRequest{ConversationID: "chat-1"})
 	events, err := parser.ParseLine([]byte(`{"type":"result","is_error":true,"result":"Failed to authenticate","usage":{"input_tokens":0}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -109,8 +110,8 @@ func TestParserMapsClaudeResultErrorAsRunFailed(t *testing.T) {
 	}
 }
 
-func TestParserMapsToolLifecycle(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1"})
+func TestClaudeParserMapsToolLifecycle(t *testing.T) {
+	parser := claude.NewParser(service.RunRequest{ConversationID: "chat-1"})
 	start, err := parser.ParseLine([]byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"tool-1","name":"Bash","input":{"cmd":"go test ./..."}}]}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -128,15 +129,15 @@ func TestParserMapsToolLifecycle(t *testing.T) {
 	}
 }
 
-func TestParserReturnsJSONErrors(t *testing.T) {
-	parser := NewParser(service.RunRequest{})
+func TestClaudeParserReturnsJSONErrors(t *testing.T) {
+	parser := claude.NewParser(service.RunRequest{})
 	if _, err := parser.ParseLine([]byte(`not json`)); err == nil {
 		t.Fatal("expected JSON parse error")
 	}
 }
 
-func TestCompletionCarriesOnlyLastMainThreadContext(t *testing.T) {
-	p := NewParser(service.RunRequest{})
+func TestClaudeCompletionCarriesOnlyLastMainThreadContext(t *testing.T) {
+	p := claude.NewParser(service.RunRequest{})
 	var events []service.Event
 	for _, line := range []string{
 		`{"type":"assistant","message":{"usage":{"input_tokens":100,"output_tokens":10}}}`,

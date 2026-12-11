@@ -78,7 +78,7 @@ func (c *accountCredentials) ReadHost() (json.RawMessage, error) {
 // WriteHost makes credential the host CLI's login, replacing only the account
 // entries in its credentials and global config files.
 func (c *accountCredentials) WriteHost(credential json.RawMessage) error {
-	return writeAccountCredential(replaceCredentialFile, claudeCredentialPath(c.host), claudeGlobalConfigPath(c.host), credential)
+	return WriteAccountCredential(replaceCredentialFile, claudeCredentialPath(c.host), claudeGlobalConfigPath(c.host), credential)
 }
 
 // Validate asks the CLI whether credential is a usable subscription login and
@@ -90,12 +90,14 @@ func (c *accountCredentials) Validate(ctx context.Context, credential json.RawMe
 // Identity returns the account credential signs in as, read from its
 // oauthAccount profile: the account UUID, or the email when it has none.
 func (c *accountCredentials) Identity(credential json.RawMessage) auth.AccountIdentity {
-	return accountIdentity(credential)
+	return AccountIdentity(credential)
 }
 
-// accountIdentity reads the account a saved credential signs in as from its
-// oauthAccount profile: the stable account UUID and the email address.
-func accountIdentity(credential []byte) auth.AccountIdentity {
+// AccountIdentity reads the account a saved credential signs in as from its
+// oauthAccount profile: the stable account UUID, or the trimmed, lowercased
+// email when the profile has no UUID. It is exported for the harness tests,
+// which check Claude's account matching rules directly.
+func AccountIdentity(credential []byte) auth.AccountIdentity {
 	identity := auth.AccountIdentity{}
 	var stored accountCredential
 	if json.Unmarshal(credential, &stored) != nil || len(stored.OAuthAccount) == 0 {
@@ -232,11 +234,13 @@ func readAccountCredential(credentialPath, configPath string) (json.RawMessage, 
 	return json.Marshal(stored)
 }
 
-// writeAccountCredential merges one account into the CLI's files, keeping
-// every unrelated entry. If the second file cannot be written, the first is
-// restored so the host never mixes two accounts; a failed restore is
-// reported with the write error, because the host may then do exactly that.
-func writeAccountCredential(write credentialWriter, credentialPath, configPath string, credential []byte) error {
+// WriteAccountCredential merges one account into the CLI's files through
+// write, keeping every unrelated entry. If the second file cannot be written,
+// the first is restored so the host never mixes two accounts; a failed restore
+// is reported with the write error, because the host may then do exactly that.
+// It is exported for the harness tests, which pass a failing write to check
+// the restore.
+func WriteAccountCredential(write credentialWriter, credentialPath, configPath string, credential []byte) error {
 	var stored accountCredential
 	if err := json.Unmarshal(credential, &stored); err != nil || len(stored.Credentials["claudeAiOauth"]) == 0 {
 		return errors.New("saved Claude credential is not a Claude subscription login")

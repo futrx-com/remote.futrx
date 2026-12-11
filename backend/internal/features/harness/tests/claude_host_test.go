@@ -1,4 +1,4 @@
-package claude
+package tests
 
 import (
 	"os"
@@ -6,9 +6,9 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-// testHost reads the host environment the way internal/config does at startup,
+// claudeTestHost reads the host environment the way internal/config does at startup,
 // so t.Setenv in a test reaches the code under test.
-func testHost() service.HostEnvironment {
+func claudeTestHost() service.HostEnvironment {
 	return service.HostEnvironment{
 		Home:            os.Getenv("HOME"),
 		ClaudeConfigDir: os.Getenv("CLAUDE_CONFIG_DIR"),

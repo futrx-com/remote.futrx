@@ -40,7 +40,7 @@ func newAccountRun(req service.RunRequest, saved auth.RunCredential, host servic
 	if err := os.Chmod(hostHome, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("secure isolated Claude account home: %w", err)
 	}
-	if err := writeAccountCredential(
+	if err := WriteAccountCredential(
 		replaceCredentialFile,
 		filepath.Join(hostHome, ".credentials.json"),
 		filepath.Join(hostHome, ".claude.json"),

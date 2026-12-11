@@ -50,7 +50,7 @@ func validateAccountCredential(ctx context.Context, credential json.RawMessage, 
 	defer os.RemoveAll(root)
 	credentialPath := filepath.Join(home, ".credentials.json")
 	configPath := filepath.Join(home, ".claude.json")
-	if err := writeAccountCredential(replaceCredentialFile, credentialPath, configPath, credential); err != nil {
+	if err := WriteAccountCredential(replaceCredentialFile, credentialPath, configPath, credential); err != nil {
 		return auth.ValidatedAccount{}, err
 	}
 	status, err := readClaudeAuthStatus(ctx, home, host.Variables())

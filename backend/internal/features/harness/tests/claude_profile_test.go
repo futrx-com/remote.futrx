@@ -1,15 +1,16 @@
-package claude
+package tests
 
 import (
 	"reflect"
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-func TestProfilePreservesClaudeProvisioningPolicy(t *testing.T) {
-	profile := Profile()
+func TestClaudeProfilePreservesClaudeProvisioningPolicy(t *testing.T) {
+	profile := claude.Profile()
 
 	if profile.ID != "claude" {
 		t.Fatalf("profile ID = %q", profile.ID)

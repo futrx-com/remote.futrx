@@ -1,32 +1,27 @@
-package claude
+package tests
 
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-func TestNativeForkKeepsSourceAccountHomeAcrossTargetResumes(t *testing.T) {
-	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	saved := auth.RunCredential{AccountID: "account", Credential: testClaudeCredential("saved", "uuid-account", "account@example.test")}
-	source, err := newAccountRun(service.RunRequest{ProjectID: "project", ConversationID: "source"}, saved, testHost())
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestClaudeNativeForkKeepsSourceAccountHomeAcrossTargetResumes(t *testing.T) {
+	provider, credentials := claudeNewAccountProjectProvider(t, "account", "uuid-account", "account@example.test")
+	source := claudeAccountHome(t, provider, credentials, service.RunRequest{ProjectID: "project", ConversationID: "source"})
 	for _, request := range []service.RunRequest{
 		{ProjectID: "project", ConversationID: "target", NativeConversationID: "source", ResumeID: "source-session", Fork: true, NativeCheckpoint: "assistant-uuid"},
 		{ProjectID: "project", ConversationID: "target", NativeConversationID: "source", ResumeID: "fork-session"},
 	} {
-		run, err := newAccountRun(request, saved, testHost())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if run.hostHome != source.hostHome || run.containerHome != source.containerHome {
+		run := claudeAccountHome(t, provider, credentials, request)
+		if run.HostDir != source.HostDir || run.ContainerDir != source.ContainerDir {
 			t.Fatalf("native session home changed: source=%#v target=%#v", source, run)
 		}
 		if request.ConversationID != "target" {
@@ -35,27 +30,34 @@ func TestNativeForkKeepsSourceAccountHomeAcrossTargetResumes(t *testing.T) {
 	}
 }
 
-func TestNativeCheckpointUsesExactForkBoundary(t *testing.T) {
-	provider := newTestProvider(nil, provisioning.ContainerDependencies{})
-	args := provider.args(service.RunRequest{ResumeID: "source-session", Fork: true, NativeCheckpoint: "assistant-uuid"})
+func TestClaudeNativeCheckpointUsesExactForkBoundary(t *testing.T) {
+	provider := claudeNewTestProvider(nil, provisioning.ContainerDependencies{})
+	args := claudeRecordedRun(t, provider, service.RunRequest{Cwd: t.TempDir(), ResumeID: "source-session", Fork: true, NativeCheckpoint: "assistant-uuid"}).args
 	for _, argument := range []string{"--resume", "source-session", "--fork-session", "--resume-session-at=assistant-uuid"} {
 		if !slices.Contains(args, argument) {
 			t.Fatalf("missing %q in %q", argument, args)
 		}
 	}
+	record := os.Getenv("FAKE_CLAUDE_RECORD")
 	for _, request := range []service.RunRequest{
 		{NativeCheckpoint: "assistant-uuid"},
 		{ResumeID: "source-session", NativeCheckpoint: "assistant-uuid"},
 		{Fork: true, NativeCheckpoint: "assistant-uuid"},
 	} {
+		if err := os.Remove(filepath.Join(record, "args")); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
 		if err := provider.Run(context.Background(), request, nil); err == nil {
 			t.Fatalf("invalid boundary request must fail before launching: %#v", request)
+		}
+		if _, err := os.Stat(filepath.Join(record, "args")); err == nil {
+			t.Fatalf("invalid boundary request launched the CLI: %#v", request)
 		}
 	}
 }
 
-func TestParserCompletesWithLastMainAssistantCheckpoint(t *testing.T) {
-	parser := NewParser(service.RunRequest{TrackInputAcceptance: true})
+func TestClaudeParserCompletesWithLastMainAssistantCheckpoint(t *testing.T) {
+	parser := claude.NewParser(service.RunRequest{TrackInputAcceptance: true})
 	for _, line := range []string{
 		`{"type":"system","subtype":"init","session_id":"fork-session"}`,
 		`{"type":"assistant","uuid":"tool-call-message","message":{"content":[{"type":"tool_use","id":"tool-1","name":"Read","input":{}}]}}`,
@@ -78,7 +80,7 @@ func TestParserCompletesWithLastMainAssistantCheckpoint(t *testing.T) {
 	}
 }
 
-func TestParserDoesNotOfferAnUnfinishedNativeCheckpoint(t *testing.T) {
+func TestClaudeParserDoesNotOfferAnUnfinishedNativeCheckpoint(t *testing.T) {
 	for _, test := range []struct {
 		name   string
 		lines  []string
@@ -93,7 +95,7 @@ func TestParserDoesNotOfferAnUnfinishedNativeCheckpoint(t *testing.T) {
 		{"assistant error", []string{`{"type":"assistant","uuid":"error-answer","error":"rate_limit","message":{"content":[{"type":"text","text":"limited"}]}}`}, `{"type":"result","subtype":"success"}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			parser := NewParser(service.RunRequest{})
+			parser := claude.NewParser(service.RunRequest{})
 			for _, line := range append(test.lines, test.result) {
 				events, err := parser.ParseLine([]byte(line))
 				if err != nil {
@@ -109,7 +111,7 @@ func TestParserDoesNotOfferAnUnfinishedNativeCheckpoint(t *testing.T) {
 	}
 }
 
-func TestNativeCheckpointFailureCanRecoverOnlyBeforeInputStarts(t *testing.T) {
+func TestClaudeNativeCheckpointFailureCanRecoverOnlyBeforeInputStarts(t *testing.T) {
 	for _, test := range []struct {
 		name    string
 		body    string
@@ -123,8 +125,8 @@ func TestNativeCheckpointFailureCanRecoverOnlyBeforeInputStarts(t *testing.T) {
 		{"missing session after execution", `printf '%s\n' '{"type":"assistant","uuid":"accepted-message","session_id":"fork-session","message":{"content":[{"type":"text","text":"started"}]}}'; printf '%s\n' 'No conversation found with session ID: source-session' >&2; exit 1`, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			installFakeClaude(t, test.body)
-			provider := newTestProvider(nil, provisioning.ContainerDependencies{})
+			claudeInstallFakeClaude(t, test.body)
+			provider := claudeNewTestProvider(nil, provisioning.ContainerDependencies{})
 			err := provider.Run(context.Background(), service.RunRequest{Cwd: t.TempDir(), ResumeID: "source-session", Fork: true, NativeCheckpoint: "missing-message"}, nil)
 			if err == nil || errors.Is(err, service.ErrNativeCheckpointUnavailable) != test.recover {
 				t.Fatalf("error = %v, recoverable = %v", err, test.recover)

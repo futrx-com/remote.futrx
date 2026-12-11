@@ -1,12 +1,17 @@
-package claude
+package tests
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"context"
+	"errors"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-func TestInputAcceptanceRequiresNativeAssistantMessage(t *testing.T) {
-	parser := NewParser(service.RunRequest{TrackInputAcceptance: true})
+func TestClaudeInputAcceptanceRequiresNativeAssistantMessage(t *testing.T) {
+	parser := claude.NewParser(service.RunRequest{TrackInputAcceptance: true})
 	events, err := parser.ParseLine([]byte(`{"type":"system","subtype":"init","session_id":"native-session"}`))
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +45,10 @@ func TestInputAcceptanceRequiresNativeAssistantMessage(t *testing.T) {
 	}
 }
 
-func TestMissingSessionRecoveryDoesNotMatchOtherErrors(t *testing.T) {
+// Only the CLI's own "no such session" error makes a resume report
+// service.ErrSessionNotFound, which lets the caller start a new native
+// session; any other failure must not.
+func TestClaudeMissingSessionRecoveryDoesNotMatchOtherErrors(t *testing.T) {
 	for _, test := range []struct {
 		message string
 		want    bool
@@ -50,14 +58,21 @@ func TestMissingSessionRecoveryDoesNotMatchOtherErrors(t *testing.T) {
 		{"No conversation found with session ID: other-session", false},
 		{"Authentication failed", false},
 	} {
-		if got := isMissingSessionMessage(test.message, "native-session"); got != test.want {
+		claudeInstallFakeClaude(t, `printf '%s\n' "$FAKE_CLAUDE_ERROR" >&2; exit 1`)
+		t.Setenv("FAKE_CLAUDE_ERROR", test.message)
+		provider := claudeNewTestProvider(nil, provisioning.ContainerDependencies{})
+		err := provider.Run(context.Background(), service.RunRequest{Cwd: t.TempDir(), ResumeID: "native-session", Prompt: "hello"}, nil)
+		if err == nil {
+			t.Fatalf("%q: run succeeded", test.message)
+		}
+		if got := errors.Is(err, service.ErrSessionNotFound); got != test.want {
 			t.Errorf("%q: %v", test.message, got)
 		}
 	}
 }
 
-func TestStreamDeltaIdentityUsesMessageNotPerEventUUID(t *testing.T) {
-	parser := NewParser(service.RunRequest{TrackInputAcceptance: true, ResumeID: "session"})
+func TestClaudeStreamDeltaIdentityUsesMessageNotPerEventUUID(t *testing.T) {
+	parser := claude.NewParser(service.RunRequest{TrackInputAcceptance: true, ResumeID: "session"})
 	if _, err := parser.ParseLine([]byte(`{"type":"stream_event","uuid":"start-event","event":{"type":"message_start","message":{"id":"stable-message"}}}`)); err != nil {
 		t.Fatal(err)
 	}

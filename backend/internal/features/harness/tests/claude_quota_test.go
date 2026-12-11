@@ -1,21 +1,22 @@
-package claude
+package tests
 
 import (
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-// TestTheFiveHourWindowIsRead uses the exact line the CLI emitted on this
+// TestClaudeTheFiveHourWindowIsRead uses the exact line the CLI emitted on this
 // platform, so the test fails if the shape ever moves.
-func TestTheFiveHourWindowIsRead(t *testing.T) {
+func TestClaudeTheFiveHourWindowIsRead(t *testing.T) {
 	line := `{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1787563200,"rateLimitType":"five_hour","overageStatus":"rejected","overageDisabledReason":"org_level_disabled","isUsingOverage":false},"uuid":"4d7f37b1","session_id":"92387bf9"}`
 
-	events, err := NewParser(service.RunRequest{}).ParseLine([]byte(line))
+	events, err := claude.NewParser(service.RunRequest{}).ParseLine([]byte(line))
 	if err != nil {
 		t.Fatalf("Parse() = %v", err)
 	}
-	quota := onlyQuota(t, events)
+	quota := claudeOnlyQuota(t, events)
 
 	if quota.Window != service.QuotaWindowSession {
 		t.Errorf("window = %q, want the session window", quota.Window)
@@ -36,14 +37,14 @@ func TestTheFiveHourWindowIsRead(t *testing.T) {
 	}
 }
 
-func TestTheWeeklyWindowIsRead(t *testing.T) {
+func TestClaudeTheWeeklyWindowIsRead(t *testing.T) {
 	line := `{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1788000000,"rateLimitType":"seven_day","utilization":0.82}}`
 
-	events, err := NewParser(service.RunRequest{}).ParseLine([]byte(line))
+	events, err := claude.NewParser(service.RunRequest{}).ParseLine([]byte(line))
 	if err != nil {
 		t.Fatalf("Parse() = %v", err)
 	}
-	quota := onlyQuota(t, events)
+	quota := claudeOnlyQuota(t, events)
 
 	if quota.Window != service.QuotaWindowWeekly {
 		t.Errorf("window = %q, want the weekly window", quota.Window)
@@ -56,13 +57,13 @@ func TestTheWeeklyWindowIsRead(t *testing.T) {
 	}
 }
 
-// TestAnUnknownWindowIsDropped is the important one. A vendor adding a third
+// TestClaudeAnUnknownWindowIsDropped is the important one. A vendor adding a third
 // window must not have it filed under one of the two the card draws — a
 // confidently wrong gauge is worse than a missing one.
-func TestAnUnknownWindowIsDropped(t *testing.T) {
+func TestClaudeAnUnknownWindowIsDropped(t *testing.T) {
 	line := `{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"thirty_day"}}`
 
-	events, err := NewParser(service.RunRequest{}).ParseLine([]byte(line))
+	events, err := claude.NewParser(service.RunRequest{}).ParseLine([]byte(line))
 	if err != nil {
 		t.Fatalf("Parse() = %v", err)
 	}
@@ -73,15 +74,15 @@ func TestAnUnknownWindowIsDropped(t *testing.T) {
 	}
 }
 
-// TestAMalformedPayloadIsIgnored: a quota line is a courtesy, and a turn must
+// TestClaudeAMalformedPayloadIsIgnored: a quota line is a courtesy, and a turn must
 // not fail because one of them could not be parsed.
-func TestAMalformedPayloadIsIgnored(t *testing.T) {
+func TestClaudeAMalformedPayloadIsIgnored(t *testing.T) {
 	for _, line := range []string{
 		`{"type":"rate_limit_event"}`,
 		`{"type":"rate_limit_event","rate_limit_info":"not an object"}`,
 		`{"type":"rate_limit_event","rate_limit_info":{}}`,
 	} {
-		events, err := NewParser(service.RunRequest{}).ParseLine([]byte(line))
+		events, err := claude.NewParser(service.RunRequest{}).ParseLine([]byte(line))
 		if err != nil {
 			t.Fatalf("Parse(%s) = %v, want the line ignored", line, err)
 		}
@@ -93,7 +94,7 @@ func TestAMalformedPayloadIsIgnored(t *testing.T) {
 	}
 }
 
-func onlyQuota(t *testing.T, events []service.Event) service.Quota {
+func claudeOnlyQuota(t *testing.T, events []service.Event) service.Quota {
 	t.Helper()
 	var found *service.Quota
 	for _, ev := range events {

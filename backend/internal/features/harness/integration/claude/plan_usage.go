@@ -235,7 +235,7 @@ func (r planUsageReader) readSavedAccountUsage(ctx context.Context, accountID st
 	defer os.RemoveAll(root)
 	credentialPath := filepath.Join(home, ".credentials.json")
 	configPath := filepath.Join(home, ".claude.json")
-	if err := writeAccountCredential(replaceCredentialFile, credentialPath, configPath, saved.Credential); err != nil {
+	if err := WriteAccountCredential(replaceCredentialFile, credentialPath, configPath, saved.Credential); err != nil {
 		usage.Err = err
 		return usage
 	}

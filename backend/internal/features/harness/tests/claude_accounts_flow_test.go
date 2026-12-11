@@ -1,11 +1,11 @@
-package claude
+package tests
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,14 +13,20 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
-// fakeClaudeLogin behaves like `claude auth login --claudeai`: it prints the
+// claudeFakeClaudeLogin behaves like `claude auth login --claudeai`: it prints the
 // authorization URL, reads the pasted code, and stores the login where the
 // real CLI does, preferring CLAUDE_SECURESTORAGE_CONFIG_DIR for tokens. The
 // pasted code doubles as the account name unless FAKE_CLAUDE_ACCOUNT names
 // the account. Like Claude Code 2.1.330, it prints the short claude.ai link
 // unless CLAUDE_CODE_FULL_SIGN_IN_LINK=1 asks for the full OSC 8 hyperlink.
-const fakeClaudeLogin = `
+// It records its environment in $FAKE_CLAUDE_LOGIN_ENV when that is set.
+// `claude auth status` and runs behave as in claudeFakeAuthStatus, so a login
+// whose code is "rejected" fails validation.
+const claudeFakeClaudeLogin = `
 if [ "$1 $2" = "auth login" ]; then
+  if [ -n "$FAKE_CLAUDE_LOGIN_ENV" ]; then
+    env > "$FAKE_CLAUDE_LOGIN_ENV"
+  fi
   printf 'Opening browser to sign in...\n'
   if [ "$CLAUDE_CODE_FULL_SIGN_IN_LINK" = "1" ]; then
     url='https://claude.ai/oauth/authorize?z-test-token'
@@ -47,22 +53,24 @@ if [ "$1 $2" = "auth login" ]; then
   fi
   exit "${FAKE_CLAUDE_EXIT:-0}"
 fi
+` + claudeFakeAuthStatus + `
 exit 2
 `
 
+// claudeLoginHarness drives Claude account logins against claudeFakeClaudeLogin.
 type claudeLoginHarness struct {
-	auth  *Auth
-	store *memoryAccountStore
-	host  string
+	accounts claudeAccounts
+	store    *claudeMemoryAccountStore
+	host     string
 	// tmp is TMPDIR, where account logins create their isolated
 	// directories.
 	tmp string
 }
 
-func newClaudeLoginHarness(t *testing.T) *claudeLoginHarness {
+func claudeNewClaudeLoginHarness(t *testing.T) *claudeLoginHarness {
 	t.Helper()
-	installFakeClaude(t, fakeClaudeLogin)
-	for _, name := range []string{"FAKE_CLAUDE_WRITE", "FAKE_CLAUDE_MESSAGE", "FAKE_CLAUDE_EXIT", "FAKE_CLAUDE_BROWSER_LOGIN", "FAKE_CLAUDE_ACCOUNT", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "CLAUDE_CODE_FULL_SIGN_IN_LINK"} {
+	claudeInstallFakeClaude(t, claudeFakeClaudeLogin)
+	for _, name := range []string{"FAKE_CLAUDE_WRITE", "FAKE_CLAUDE_MESSAGE", "FAKE_CLAUDE_EXIT", "FAKE_CLAUDE_BROWSER_LOGIN", "FAKE_CLAUDE_ACCOUNT", "FAKE_CLAUDE_LOGIN_ENV", "FAKE_CLAUDE_PLAN", "FAKE_CLAUDE_RUN_STARTED", "FAKE_CLAUDE_RUN_RELEASE", "CLAUDE_SECURESTORAGE_CONFIG_DIR", "CLAUDE_CODE_FULL_SIGN_IN_LINK"} {
 		t.Setenv(name, "")
 		os.Unsetenv(name)
 	}
@@ -70,26 +78,19 @@ func newClaudeLoginHarness(t *testing.T) *claudeLoginHarness {
 	t.Setenv("TMPDIR", tmp)
 	host := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", host)
-	writeHostFiles(t, host,
+	claudeWriteHostFiles(t, host,
 		`{"mcpOAuth":{"server":"kept"}}`,
 		`{"projects":{"/workspace":{}}}`,
 	)
-	store := &memoryAccountStore{}
-	cliAuth := newTestAuth(t, store)
-	cliAuth.credentials.validate = func(ctx context.Context, credential json.RawMessage) (auth.ValidatedAccount, error) {
-		if strings.Contains(string(credential), `"rejected"`) {
-			return auth.ValidatedAccount{}, errors.New("Claude did not recognize a Claude subscription login")
-		}
-		return acceptCredential(ctx, credential)
-	}
-	return &claudeLoginHarness{auth: cliAuth, store: store, host: host, tmp: tmp}
+	store := &claudeMemoryAccountStore{}
+	return &claudeLoginHarness{accounts: claudeNewTestAuth(t, store), store: store, host: host, tmp: tmp}
 }
 
 // login starts an account login, pastes code, and returns the submit error
 // and the isolated directory the login used.
 func (h *claudeLoginHarness) login(t *testing.T, code, label, accountID string) (error, string) {
 	t.Helper()
-	snapshot, err := h.auth.accounts.StartAccountLogin(context.Background(), label, accountID)
+	snapshot, err := h.accounts.binding.StartAccountLogin(context.Background(), label, accountID)
 	if err != nil {
 		t.Fatalf("start account login: %v", err)
 	}
@@ -99,7 +100,7 @@ func (h *claudeLoginHarness) login(t *testing.T, code, label, accountID string) 
 		t.Fatalf("login snapshot = %#v", snapshot)
 	}
 	root := h.pendingLoginRoot(t)
-	return h.auth.SubmitCode(context.Background(), code), root
+	return h.accounts.binding.SubmitCode(context.Background(), code), root
 }
 
 // loginRoots lists the isolated account-login directories still on disk.
@@ -144,7 +145,7 @@ func (h *claudeLoginHarness) account(t *testing.T, label string) auth.AccountRec
 }
 
 func TestClaudeAccountLoginWorkflowAddsAndSwitchesAccounts(t *testing.T) {
-	h := newClaudeLoginHarness(t)
+	h := claudeNewClaudeLoginHarness(t)
 
 	err, personalRoot := h.login(t, "personal", "Personal", "")
 	if err != nil {
@@ -154,7 +155,7 @@ func TestClaudeAccountLoginWorkflowAddsAndSwitchesAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("company login: %v", err)
 	}
-	if state := h.auth.Status().Login; !state.Completed || state.Error != "" {
+	if state := h.accounts.binding.Snapshot().Login; !state.Completed || state.Error != "" {
 		t.Fatalf("login state = %#v", state)
 	}
 
@@ -165,8 +166,8 @@ func TestClaudeAccountLoginWorkflowAddsAndSwitchesAccounts(t *testing.T) {
 	if personal.Email != "personal@example.test" || company.Email != "company@example.test" {
 		t.Fatalf("account emails = %q / %q", personal.Email, company.Email)
 	}
-	credentials := readFile(t, filepath.Join(h.host, ".credentials.json"))
-	config := readFile(t, filepath.Join(h.host, ".claude.json"))
+	credentials := claudeReadFile(t, filepath.Join(h.host, ".credentials.json"))
+	config := claudeReadFile(t, filepath.Join(h.host, ".claude.json"))
 	if !strings.Contains(credentials, `"company"`) || !strings.Contains(credentials, "kept") {
 		t.Fatalf("host credentials = %s", credentials)
 	}
@@ -178,11 +179,11 @@ func TestClaudeAccountLoginWorkflowAddsAndSwitchesAccounts(t *testing.T) {
 	}
 	h.requireLoginRootsRemoved(t)
 
-	if err := h.auth.accounts.ActivateAccount(context.Background(), personal.ID); err != nil {
+	if err := h.accounts.binding.ActivateAccount(context.Background(), personal.ID); err != nil {
 		t.Fatal(err)
 	}
-	credentials = readFile(t, filepath.Join(h.host, ".credentials.json"))
-	config = readFile(t, filepath.Join(h.host, ".claude.json"))
+	credentials = claudeReadFile(t, filepath.Join(h.host, ".credentials.json"))
+	config = claudeReadFile(t, filepath.Join(h.host, ".claude.json"))
 	if !strings.Contains(credentials, `"personal"`) || !strings.Contains(credentials, "kept") ||
 		!strings.Contains(config, "uuid-personal") || h.store.accounts.ActiveAccountID != personal.ID {
 		t.Fatalf("after switch: credentials = %s, config = %s, active = %q", credentials, config, h.store.accounts.ActiveAccountID)
@@ -190,8 +191,8 @@ func TestClaudeAccountLoginWorkflowAddsAndSwitchesAccounts(t *testing.T) {
 }
 
 func TestClaudeAccountLoginWithoutCredentialExplainsWhy(t *testing.T) {
-	h := newClaudeLoginHarness(t)
-	hostBefore := readFile(t, filepath.Join(h.host, ".credentials.json"))
+	h := claudeNewClaudeLoginHarness(t)
+	hostBefore := claudeReadFile(t, filepath.Join(h.host, ".credentials.json"))
 	t.Setenv("FAKE_CLAUDE_WRITE", "none")
 	t.Setenv("FAKE_CLAUDE_MESSAGE", "Login successful.")
 
@@ -211,13 +212,13 @@ func TestClaudeAccountLoginWithoutCredentialExplainsWhy(t *testing.T) {
 	if strings.Contains(err.Error(), "\x1b") {
 		t.Errorf("error kept terminal escape sequences: %q", err)
 	}
-	if state := h.auth.Status().Login; state.Error != err.Error() || state.Completed {
+	if state := h.accounts.binding.Snapshot().Login; state.Error != err.Error() || state.Completed {
 		t.Fatalf("login state = %#v", state)
 	}
 	if len(h.store.accounts.Accounts) != 0 {
 		t.Fatalf("failed login saved an account: %#v", h.store.accounts)
 	}
-	if after := readFile(t, filepath.Join(h.host, ".credentials.json")); after != hostBefore {
+	if after := claudeReadFile(t, filepath.Join(h.host, ".credentials.json")); after != hostBefore {
 		t.Fatalf("failed login changed host credentials: %s", after)
 	}
 	h.requireLoginRootsRemoved(t)
@@ -229,7 +230,7 @@ func TestClaudeAccountLoginWithoutCredentialExplainsWhy(t *testing.T) {
 }
 
 func TestClaudeAccountLoginCommandFailureReportsCLIOutput(t *testing.T) {
-	h := newClaudeLoginHarness(t)
+	h := claudeNewClaudeLoginHarness(t)
 	t.Setenv("FAKE_CLAUDE_WRITE", "none")
 	t.Setenv("FAKE_CLAUDE_EXIT", "1")
 	t.Setenv("FAKE_CLAUDE_MESSAGE", "Login failed: Request failed with status code 400")
@@ -245,8 +246,8 @@ func TestClaudeAccountLoginCommandFailureReportsCLIOutput(t *testing.T) {
 }
 
 func TestClaudeAccountLoginRejectedByValidationSavesNothing(t *testing.T) {
-	h := newClaudeLoginHarness(t)
-	hostBefore := readFile(t, filepath.Join(h.host, ".credentials.json"))
+	h := claudeNewClaudeLoginHarness(t)
+	hostBefore := claudeReadFile(t, filepath.Join(h.host, ".credentials.json"))
 
 	err, _ := h.login(t, "rejected", "Company", "")
 	if err == nil || err.Error() != "Claude did not recognize a Claude subscription login" {
@@ -255,7 +256,7 @@ func TestClaudeAccountLoginRejectedByValidationSavesNothing(t *testing.T) {
 	if len(h.store.accounts.Accounts) != 0 {
 		t.Fatalf("rejected login saved an account: %#v", h.store.accounts)
 	}
-	if after := readFile(t, filepath.Join(h.host, ".credentials.json")); after != hostBefore {
+	if after := claudeReadFile(t, filepath.Join(h.host, ".credentials.json")); after != hostBefore {
 		t.Fatalf("rejected login changed host credentials: %s", after)
 	}
 	h.requireLoginRootsRemoved(t)
@@ -264,7 +265,7 @@ func TestClaudeAccountLoginRejectedByValidationSavesNothing(t *testing.T) {
 // The CLI stores tokens under CLAUDE_SECURESTORAGE_CONFIG_DIR when set. An
 // inherited value must not pull the new login out of the private directory.
 func TestClaudeAccountLoginIgnoresInheritedSecureStorageDir(t *testing.T) {
-	h := newClaudeLoginHarness(t)
+	h := claudeNewClaudeLoginHarness(t)
 	secureStorage := t.TempDir()
 	t.Setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", secureStorage)
 
@@ -280,7 +281,7 @@ func TestClaudeAccountLoginIgnoresInheritedSecureStorageDir(t *testing.T) {
 }
 
 func TestClaudeAccountLoginReconnectKeepsLabel(t *testing.T) {
-	h := newClaudeLoginHarness(t)
+	h := claudeNewClaudeLoginHarness(t)
 	if err, _ := h.login(t, "first", "Personal", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +302,7 @@ func TestClaudeAccountLoginReconnectKeepsLabel(t *testing.T) {
 // Reconnecting a saved account must not quietly point its label at another
 // Claude account.
 func TestClaudeAccountLoginReconnectRejectsAnotherAccount(t *testing.T) {
-	h := newClaudeLoginHarness(t)
+	h := claudeNewClaudeLoginHarness(t)
 	if err, _ := h.login(t, "first", "Personal", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -311,30 +312,26 @@ func TestClaudeAccountLoginReconnectRejectsAnotherAccount(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "add it as a new account instead") {
 		t.Fatalf("reconnect as another account: %v", err)
 	}
-	if state := h.auth.Status().Login; state.Completed || !strings.Contains(state.Error, "not saved Claude account") {
+	if state := h.accounts.binding.Snapshot().Login; state.Completed || !strings.Contains(state.Error, "not saved Claude account") {
 		t.Fatalf("login state = %#v", state)
 	}
 	if updated := h.account(t, "Personal"); len(h.store.accounts.Accounts) != 1 || string(updated.Credential) != string(original.Credential) {
 		t.Fatalf("saved accounts = %#v", h.store.accounts)
 	}
-	if credentials := readFile(t, filepath.Join(h.host, ".credentials.json")); !strings.Contains(credentials, `"first"`) {
+	if credentials := claudeReadFile(t, filepath.Join(h.host, ".credentials.json")); !strings.Contains(credentials, `"first"`) {
 		t.Fatalf("host credentials = %s", credentials)
 	}
 }
 
+// A run holds the host login only while no saved account is active (a saved
+// account runs in its own home), so the runs here start before any account
+// is saved.
 func TestClaudeAccountLoginDuringRunSavesWithoutActivating(t *testing.T) {
-	h := newClaudeLoginHarness(t)
-	if err, _ := h.login(t, "personal", "Personal", ""); err != nil {
-		t.Fatal(err)
-	}
-	personal := h.account(t, "Personal")
-	done, err := h.auth.accounts.BeginRun()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer done()
+	h := claudeNewClaudeLoginHarness(t)
+	hostBefore := claudeReadFile(t, filepath.Join(h.host, ".credentials.json"))
+	done := h.accounts.holdHostRun(t)
 
-	if _, err := h.auth.accounts.StartAccountLogin(context.Background(), "Company", ""); !errors.Is(err, auth.ErrAccountInUse) {
+	if _, err := h.accounts.binding.StartAccountLogin(context.Background(), "Company", ""); !errors.Is(err, auth.ErrAccountInUse) {
 		t.Fatalf("login during a run: %v", err)
 	}
 	h.requireLoginRootsRemoved(t)
@@ -342,29 +339,26 @@ func TestClaudeAccountLoginDuringRunSavesWithoutActivating(t *testing.T) {
 
 	// A run that starts after the login began must not have its account
 	// switched underneath it when the login completes.
-	if _, err := h.auth.accounts.StartAccountLogin(context.Background(), "Company", ""); err != nil {
+	if _, err := h.accounts.binding.StartAccountLogin(context.Background(), "Company", ""); err != nil {
 		t.Fatal(err)
 	}
-	release, err := h.auth.accounts.BeginRun()
-	if err != nil {
-		t.Fatal(err)
-	}
+	release := h.accounts.holdHostRun(t)
 	defer release()
-	if err := h.auth.SubmitCode(context.Background(), "company"); err != nil {
+	if err := h.accounts.binding.SubmitCode(context.Background(), "company"); err != nil {
 		t.Fatal(err)
 	}
 	h.account(t, "Company")
-	if h.store.accounts.ActiveAccountID != personal.ID {
+	if h.store.accounts.ActiveAccountID != "" {
 		t.Fatalf("active account switched during a run: %q", h.store.accounts.ActiveAccountID)
 	}
-	if credentials := readFile(t, filepath.Join(h.host, ".credentials.json")); !strings.Contains(credentials, `"personal"`) {
+	if credentials := claudeReadFile(t, filepath.Join(h.host, ".credentials.json")); credentials != hostBefore {
 		t.Fatalf("host credentials switched during a run: %s", credentials)
 	}
 }
 
 func TestClaudeStartAccountLoginReplacesAbandonedLogin(t *testing.T) {
-	h := newClaudeLoginHarness(t)
-	if _, err := h.auth.accounts.StartAccountLogin(context.Background(), "Abandoned", ""); err != nil {
+	h := claudeNewClaudeLoginHarness(t)
+	if _, err := h.accounts.binding.StartAccountLogin(context.Background(), "Abandoned", ""); err != nil {
 		t.Fatal(err)
 	}
 	abandonedRoot := h.pendingLoginRoot(t)
@@ -384,15 +378,23 @@ func TestClaudeStartAccountLoginReplacesAbandonedLogin(t *testing.T) {
 	}
 }
 
-func TestIsolatedClaudeAuthEnvRemovesSecureStorageOverride(t *testing.T) {
-	env := isolatedClaudeAuthEnvFor([]string{
-		"PATH=/usr/bin",
-		"CLAUDE_SECURESTORAGE_CONFIG_DIR=/root/.claude",
-		"CLAUDE_CONFIG_DIR=/root/.claude",
-	}, "/tmp/private")
+// An account login runs the CLI against its private directory, without an
+// inherited secure-storage override that would send the tokens elsewhere.
+func TestClaudeIsolatedClaudeAuthEnvRemovesSecureStorageOverride(t *testing.T) {
+	h := claudeNewClaudeLoginHarness(t)
+	t.Setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", "/root/.claude")
+	envPath := filepath.Join(t.TempDir(), "env")
+	t.Setenv("FAKE_CLAUDE_LOGIN_ENV", envPath)
+
+	err, root := h.login(t, "company", "Company", "")
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	env := strings.Split(strings.TrimSpace(claudeReadFile(t, envPath)), "\n")
 	joined := strings.Join(env, "\n")
-	if strings.Contains(joined, "CLAUDE_SECURESTORAGE_CONFIG_DIR") || !strings.Contains(joined, "CLAUDE_CONFIG_DIR=/tmp/private") ||
-		!strings.Contains(joined, "PATH=/usr/bin") {
+	if strings.Contains(joined, "CLAUDE_SECURESTORAGE_CONFIG_DIR") ||
+		!slices.Equal(claudeEnvValues(env, "CLAUDE_CONFIG_DIR"), []string{filepath.Join(root, ".claude")}) ||
+		!slices.Contains(env, "PATH="+os.Getenv("PATH")) {
 		t.Fatalf("env = %v", env)
 	}
 }
@@ -401,33 +403,33 @@ func TestIsolatedClaudeAuthEnvRemovesSecureStorageOverride(t *testing.T) {
 // pasted code. The account must still be saved, and a code pasted afterwards
 // must not fail on the closed terminal.
 func TestClaudeAccountLoginCompletedInBrowserIsSavedWithoutCode(t *testing.T) {
-	h := newClaudeLoginHarness(t)
+	h := claudeNewClaudeLoginHarness(t)
 	t.Setenv("FAKE_CLAUDE_BROWSER_LOGIN", "company")
 	t.Setenv("FAKE_CLAUDE_MESSAGE", "Login successful.")
 
-	if _, err := h.auth.accounts.StartAccountLogin(context.Background(), "Company", ""); err != nil {
+	if _, err := h.accounts.binding.StartAccountLogin(context.Background(), "Company", ""); err != nil {
 		t.Fatal(err)
 	}
 	h.pendingLoginRoot(t)
 	deadline := time.Now().Add(5 * time.Second)
-	for h.auth.Status().Login.Active {
+	for h.accounts.binding.Snapshot().Login.Active {
 		if time.Now().After(deadline) {
 			t.Fatal("browser login did not finish")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if state := h.auth.Status().Login; !state.Completed || state.Error != "" {
+	if state := h.accounts.binding.Snapshot().Login; !state.Completed || state.Error != "" {
 		t.Fatalf("login state = %#v", state)
 	}
 	company := h.account(t, "Company")
 	if h.store.accounts.ActiveAccountID != company.ID || company.Email != "company@example.test" {
 		t.Fatalf("saved accounts = %#v", h.store.accounts)
 	}
-	if credentials := readFile(t, filepath.Join(h.host, ".credentials.json")); !strings.Contains(credentials, `"company"`) {
+	if credentials := claudeReadFile(t, filepath.Join(h.host, ".credentials.json")); !strings.Contains(credentials, `"company"`) {
 		t.Fatalf("host credentials = %s", credentials)
 	}
 	h.requireLoginRootsRemoved(t)
-	if err := h.auth.SubmitCode(context.Background(), "pasted-too-late"); err != nil {
+	if err := h.accounts.binding.SubmitCode(context.Background(), "pasted-too-late"); err != nil {
 		t.Fatalf("code pasted after the browser login: %v", err)
 	}
 	if len(h.store.accounts.Accounts) != 1 {
