@@ -1,7 +1,7 @@
 package filepermissions
 
 import (
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
 
 // schemaVersion is stored from the first release so a later layout change can

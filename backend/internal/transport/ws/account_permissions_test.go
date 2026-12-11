@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	accountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"

@@ -291,3 +291,24 @@ func TestUpdateRejectsProviderMissingFromConfiguredCatalog(t *testing.T) {
 func ptr[T any](v T) *T {
 	return &v
 }
+
+func TestKeyFromSessionPrefersTheSubjectThenTheEmail(t *testing.T) {
+	for _, tc := range []struct {
+		email, sub string
+		want       service.Key
+	}{
+		{" Jane@Example.com ", " sub-1 ", "sub:sub-1"},
+		{" Jane@Example.com ", "", "email:jane@example.com"},
+		{"", "sub-2", "sub:sub-2"},
+	} {
+		got, err := service.KeyFromSession(tc.email, tc.sub)
+		if err != nil || got != tc.want {
+			t.Errorf("KeyFromSession(%q, %q) = %q, %v; want %q", tc.email, tc.sub, got, err, tc.want)
+		}
+	}
+	for _, blank := range [][2]string{{"", ""}, {"  ", "  "}} {
+		if _, err := service.KeyFromSession(blank[0], blank[1]); !errors.Is(err, usersettings.ErrInvalidIdentity) {
+			t.Errorf("KeyFromSession(%q, %q) err = %v, want ErrInvalidIdentity", blank[0], blank[1], err)
+		}
+	}
+}

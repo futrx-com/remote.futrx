@@ -64,9 +64,9 @@ External users reach only Caddy, which terminates TLS and forwards to the loopba
 `/api/sessions` + `/api/sessions/{name}/send` created sessions and injected
 keystrokes. Both ran on the **host** as the backend's service user (root) and
 were gated only by sign-in, so any invited member had a root host shell. No
-client used either route, so both were removed rather than gated. Chats still
-resolve a working directory from a stored `tmuxSession`, which reads tmux state
-but cannot create sessions or send input.
+client used either route, so both were removed rather than gated. The rest of
+the tmux code, which resolved a chat's working directory from a stored
+`tmuxSession`, has since been removed as well: the backend no longer runs tmux.
 
 ### 4. Any invited user reaches another project's application web service — resolved at edge
 
@@ -113,7 +113,7 @@ project processes, and it does not fix the other host/network findings below.
 
 ### 15. `/ws/workspace` leaks non-member project/chat metadata — **Medium** ✓ code-verified
 
-**Information disclosure.** [`workspace_socket.go`](../backend/internal/transport/ws/workspace_socket.go) filters the initial snapshot by membership for non-admins, but the live relay loop forwards **every** `project.upsert/delete` and `chat.upsert/delete` hub event to every subscriber with no per-event check. A non-admin passively harvests slugs, names, and lifecycle changes of projects they cannot access — and those slugs are exactly what finding 4 needs to target a victim.
+**Information disclosure.** [`workspacehub`](../backend/internal/features/workspacehub/README.md) filters the initial snapshot by membership for non-admins, but the live relay loop forwards **every** `project.upsert/delete` and `chat.upsert/delete` hub event to every subscriber with no per-event check. A non-admin passively harvests slugs, names, and lifecycle changes of projects they cannot access — and those slugs are exactly what finding 4 needs to target a victim.
 
 - **Residual gap:** apply the membership predicate per event, not only to the snapshot.
 

@@ -148,7 +148,7 @@ process, over the real route.
 | a wrong method is refused | `405` rather than a silent `GET` |
 | a panic costs one request, not the process | the pid is unchanged afterwards |
 
-**Run it after changing anything in `pkg/applications`, `internal/integration/applications`,
+**Run it after changing anything in `pkg/applications`, `internal/features/applications/integration/backendhost`,
 or the backend routes.** It is the browser-side counterpart to
 `TestBackendPlaygroundRunsFromTheEmbeddedCatalog`, which asserts the same
 things without a browser.
@@ -205,7 +205,7 @@ regression test rather than only a demo:
 
 ```bash
 cd backend
-go test ./internal/integration/applications/ -run TestBackendPlayground -v
+go test ./internal/features/applications/tests/ -run TestBackendPlayground -v
 ```
 
 That compiled the fixture from the catalog, ran it, and asserted the same

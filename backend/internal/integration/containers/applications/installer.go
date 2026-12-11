@@ -11,10 +11,11 @@ import (
 	"strings"
 	"time"
 
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications/hosttools"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 )
 
 const (
@@ -202,7 +203,7 @@ func (in *Installer) Stop(ctx context.Context, spec svc.InstallSpec) error {
 	if err := in.removeDevice(ctx, inst.ContainerName, inst.DeviceName); err != nil {
 		return err
 	}
-	if inst.Scope == svc.ScopeGlobal {
+	if inst.Scope == apps.ScopeGlobal {
 		_, _ = command.RunWithTimeout(ctx, in.runner, controlTimeout, "stop", "--force", inst.ContainerName)
 		return nil
 	}
@@ -215,7 +216,7 @@ func (in *Installer) Stop(ctx context.Context, spec svc.InstallSpec) error {
 // publishSkills puts an application's skills where the project's agent reads them.
 // A global app has no project workspace, so it publishes nothing.
 func (in *Installer) publishSkills(ctx context.Context, spec svc.InstallSpec) error {
-	if spec.Instance.Scope == svc.ScopeGlobal {
+	if spec.Instance.Scope == apps.ScopeGlobal {
 		return nil
 	}
 	for _, name := range spec.Application.Skills {
@@ -237,7 +238,7 @@ func (in *Installer) publishSkills(ctx context.Context, spec svc.InstallSpec) er
 // removeSkills takes back what publishSkills wrote. An uninstall that leaves
 // the skill behind would keep telling the agent about a feature that is gone.
 func (in *Installer) removeSkills(ctx context.Context, spec svc.InstallSpec) {
-	if spec.Instance.Scope == svc.ScopeGlobal {
+	if spec.Instance.Scope == apps.ScopeGlobal {
 		return
 	}
 	for _, name := range spec.Application.Skills {
@@ -255,7 +256,7 @@ func (in *Installer) Expose(ctx context.Context, spec svc.InstallSpec) error {
 // Project containers are readied by the project service before Install is
 // called, so this only launches dedicated global-app containers.
 func (in *Installer) ensureContainer(ctx context.Context, spec svc.InstallSpec) error {
-	if spec.Instance.Scope != svc.ScopeGlobal {
+	if spec.Instance.Scope != apps.ScopeGlobal {
 		return nil
 	}
 	name := spec.Instance.ContainerName

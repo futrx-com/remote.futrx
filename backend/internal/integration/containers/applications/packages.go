@@ -11,7 +11,8 @@ import (
 	"sync"
 	"time"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // An uploaded application package is a ZIP of exactly what an applications/<id>/
@@ -98,14 +99,14 @@ func (s *PackageStore) add(
 	}
 	raw, err := readApplicationManifest(os.DirFS(contents), "application.json")
 	if err != nil {
-		return svc.PackageMutation{}, fmt.Errorf("%w: %w", svc.ErrPackageInvalid, err)
+		return svc.PackageMutation{}, fmt.Errorf("%w: %w", apps.ErrPackageInvalid, err)
 	}
 	id, err := packageID(raw)
 	if err != nil {
 		return svc.PackageMutation{}, err
 	}
 	if upload.ReleaseID != "" && upload.ReleaseID != id {
-		return svc.PackageMutation{}, fmt.Errorf("%w: release id mismatch", svc.ErrPackageInvalid)
+		return svc.PackageMutation{}, fmt.Errorf("%w: release id mismatch", apps.ErrPackageInvalid)
 	}
 	if err := reserve(id); err != nil {
 		return svc.PackageMutation{}, err
@@ -123,12 +124,12 @@ func (s *PackageStore) add(
 	// could drift from what the server will actually accept at install time.
 	application, _, err := loadApplication(os.DirFS(staged), id)
 	if err != nil {
-		return svc.PackageMutation{}, fmt.Errorf("%w: %s", svc.ErrPackageInvalid, err)
+		return svc.PackageMutation{}, fmt.Errorf("%w: %s", apps.ErrPackageInvalid, err)
 	}
 
 	if upload.ReleaseID != "" {
 		if application.Version != upload.ReleaseVersion {
-			return svc.PackageMutation{}, fmt.Errorf("%w: release version mismatch", svc.ErrPackageInvalid)
+			return svc.PackageMutation{}, fmt.Errorf("%w: release version mismatch", apps.ErrPackageInvalid)
 		}
 		// Archive extraction always discards ._ files. Only verified releases can
 		// carry this marker, and it is swapped atomically with the application.
@@ -206,14 +207,14 @@ func (s *PackageStore) publish(id, stagedDir, stagedMeta string) (bool, error) {
 // remove deletes a stored package and its metadata.
 func (s *PackageStore) remove(id string) error {
 	if !packageIDPattern.MatchString(id) {
-		return svc.ErrPackageNotFound
+		return apps.ErrPackageNotFound
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	live := filepath.Join(s.root, packageApplicationsDir, id)
 	if _, err := os.Stat(live); errors.Is(err, fs.ErrNotExist) {
-		return svc.ErrPackageNotFound
+		return apps.ErrPackageNotFound
 	}
 	if err := os.RemoveAll(live); err != nil {
 		return fmt.Errorf("remove package: %w", err)

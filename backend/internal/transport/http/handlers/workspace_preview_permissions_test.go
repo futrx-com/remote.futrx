@@ -3,10 +3,11 @@ package httphandlers
 import (
 	"context"
 	"fmt"
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceide"
 	"net/http"
 	"testing"
 )
@@ -15,14 +16,14 @@ func TestWorkspacePreviewEnforcesCurrentPolicyAndRevocation(t *testing.T) {
 	for _, tc := range []struct {
 		port int
 		key  rbac.Key
-	}{{8842, workspaceide.PermissionProjectOpen}, {8843, "workspace.terminal.use"}, {8844, "workspace.files.use"}, {9222, "workspace.browser.use"}} {
+	}{{8842, workspaceaccess.IDEPermission}, {8843, "workspace.terminal.use"}, {8844, "workspace.files.use"}, {9222, "workspace.browser.use"}} {
 		t.Run(fmt.Sprint(tc.port), func(t *testing.T) {
 			f := newMembershipRoutesFixture(t)
 			project, err := f.projects.Get(context.Background(), serviceproject.ID(f.projectID))
 			if err != nil {
 				t.Fatal(err)
 			}
-			h := &authVerifyHandler{auth: f.auth, access: serviceauth.NewAccessVerifier(f.auth, f.projects).WithWorkspaceAuthorizer(f.permissions), shares: &shareAuthorizerStub{validToken: "shared", allows: true}}
+			h := &authVerifyHandler{auth: f.auth, access: serviceauth.NewAccessVerifier(f.auth, f.projects).WithWorkspaceAccess(workspaceaccessservice.New(f.permissions)), shares: &shareAuthorizerStub{validToken: "shared", allows: true}}
 			cookie := func(email string) *http.Cookie {
 				value, err := f.auth.IssueSession(context.Background(), serviceauth.User{Email: email}, serviceauth.SignInMethodPassword, "", "")
 				if err != nil {

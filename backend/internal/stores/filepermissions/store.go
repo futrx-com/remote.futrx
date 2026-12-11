@@ -14,7 +14,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 )
 
 var _ permission.Repository = (*Store)(nil)
@@ -42,7 +43,7 @@ type Store struct {
 // empty policy. A corrupt file fails startup instead of being ignored, since
 // ignoring it would silently drop deny rules.
 func New(dataDir string) (*Store, error) {
-	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+	if err := os.MkdirAll(dataDir, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create permissions dir: %w", err)
 	}
 	store := &Store{dir: dataDir}
@@ -138,7 +139,8 @@ func (s *Store) Mutate(
 		return fmt.Errorf("publish %s: %w", stateFileName, err)
 	}
 	published = true
-	s.syncDir()
+	// Best effort: the state file itself has already been flushed to disk.
+	_ = corestorage.SyncDir(s.dir)
 	s.state = next.Clone()
 	return nil
 }
@@ -158,7 +160,7 @@ func (s *Store) writeTemp(state permission.State) (string, error) {
 		_ = os.Remove(name)
 		return "", fmt.Errorf("write temp %s: %w", stateFileName, err)
 	}
-	if err := tmp.Chmod(0o600); err != nil {
+	if err := tmp.Chmod(corestorage.FileMode); err != nil {
 		return fail(err)
 	}
 	if _, err := tmp.Write(append(data, '\n')); err != nil {
@@ -186,11 +188,11 @@ func encodeAudit(events []permission.AuditEvent) ([]byte, error) {
 }
 
 func (s *Store) appendAuditFile(data []byte) error {
-	file, err := os.OpenFile(s.auditPath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	file, err := os.OpenFile(s.auditPath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, corestorage.FileMode)
 	if err != nil {
 		return err
 	}
-	if err := file.Chmod(0o600); err != nil {
+	if err := file.Chmod(corestorage.FileMode); err != nil {
 		_ = file.Close()
 		return err
 	}
@@ -203,15 +205,4 @@ func (s *Store) appendAuditFile(data []byte) error {
 		return err
 	}
 	return file.Close()
-}
-
-// syncDir makes the rename durable. It is best effort: the state file itself
-// has already been fsynced.
-func (s *Store) syncDir() {
-	dir, err := os.Open(s.dir)
-	if err != nil {
-		return
-	}
-	_ = dir.Sync()
-	_ = dir.Close()
 }

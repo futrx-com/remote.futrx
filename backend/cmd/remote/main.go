@@ -19,33 +19,23 @@ import (
 
 	remote "github.com/futrx-com/remote.futrx.com"
 	"github.com/futrx-com/remote.futrx.com/internal/config"
-	applicationbackends "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/hostinfo"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/tmuxcli"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/updatecli"
-	integrationversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/integration/versiontelemetry"
-	"github.com/futrx-com/remote.futrx.com/internal/lifecycle"
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	servicemaintenance "github.com/futrx-com/remote.futrx.com/internal/service/maintenance"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
-	serviceserverinfo "github.com/futrx-com/remote.futrx.com/internal/service/serverinfo"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
-	serviceversiontelemetry "github.com/futrx-com/remote.futrx.com/internal/service/versiontelemetry"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceide"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileversiontelemetry"
 	"github.com/futrx-com/remote.futrx.com/internal/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
@@ -101,17 +91,15 @@ func main() {
 	}
 	// This dynamic bus is the one process-wide boundary shared by core lifecycle
 	// publishers and manifest-declared application publishers/subscribers.
-	applicationEvents := lifecycle.NewEventBus(ctx)
+	applicationEvents := coreevents.NewApplicationBus(ctx)
 	// Application backends are compiled from the catalog's embedded Go source and
 	// run as child processes. Their binaries and per-instance data live beside
 	// the rest of the server's state so an uninstall leaves nothing behind.
-	appBackends := applicationbackends.New(
-		filepath.Join(cfg.DataDir, "applications"),
+	appBackends := service.NewApplicationBackends(
+		filepath.Join(cfg.DataDir, applications.StoreDir),
 		appRegistry,
-		applicationbackends.Options{
-			GoTool: cfg.Applications.GoTool,
-			Events: applicationEvents,
-		},
+		cfg.Applications.GoTool,
+		applicationEvents,
 	)
 	// Service-owned workers are closed after construction below. These defers
 	// then cancel the shared lifecycle, wait for dynamic dispatch, and finally
@@ -141,19 +129,15 @@ func main() {
 	////////////////////////////////////////
 	// Application services
 	////////////////////////////////////////
-	maintenanceGuard := servicemaintenance.New(cfg.DataDir)
-
 	// Lifecycle publishers are process-wide. Producers receive only the
 	// publishing capability declared by their own service contract.
-	updateLifecycle := lifecycle.NewUpdatePublisher()
-	applicationLifecycle := lifecycle.NewApplicationPublisher()
-	applicationEventBridge := lifecycle.NewApplicationEventBridge(applicationEvents)
+	updateLifecycle := coreevents.NewUpdatePublisher()
+	applicationLifecycle := coreevents.NewApplicationPublisher()
+	applicationEventBridge := coreevents.NewApplicationEventBridge(applicationEvents)
 	unsubscribeApplicationCatalog := applicationLifecycle.SubscribeCatalog(applicationEventBridge)
 	defer unsubscribeApplicationCatalog()
 	unsubscribeApplicationInstances := applicationLifecycle.SubscribeInstances(applicationEventBridge)
 	defer unsubscribeApplicationInstances()
-
-	tmuxClient := tmuxcli.New()
 
 	// Identity and policy are composed here, the one place that knows every
 	// concrete type. Auth reads users through a view without removal cleanup:
@@ -207,8 +191,6 @@ func main() {
 			DegradedCapabilityCacheTTL: cfg.Harness.DegradedCapabilityCacheTTL,
 			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
 		},
-		TmuxClient:           tmuxClient,
-		ValidTmuxName:        tmuxcli.ValidName,
 		AppStore:             storeSet.Applications,
 		AppTurns:             storeSet.ApplicationTurns,
 		AppRegistry:          appRegistry,
@@ -218,7 +200,13 @@ func main() {
 		AppPackages:          appRegistry,
 		ApplicationLifecycle: applicationLifecycle,
 		ApplicationEvents:    applicationEvents,
-		PromptStartGate:      maintenanceGuard,
+		CurrentVersion:       version.Version,
+		InstallDir:           cfg.InstallDir,
+		DataDir:              cfg.DataDir,
+		WorkspaceRoot:        fileproject.WorkspaceRoot,
+		SelfUpdate:           storeSet.SelfUpdate,
+		VersionTelemetry:     storeSet.VersionTelemetry,
+		UpdateLifecycle:      updateLifecycle,
 	})
 	if err != nil {
 		log.Fatalf("init services: %v", err)
@@ -230,22 +218,10 @@ func main() {
 	}
 	// Terminal self-update events are reconciled from disk so a backend
 	// replacement can deliver the completion started by its predecessor.
-	selfUpdateService := serviceselfupdate.New(
-		version.Version,
-		cfg.InstallDir,
-		cfg.DataDir,
-		updatecli.New(),
-		updateLifecycle,
-		serviceselfupdate.WithAudit(serviceSet.Audit),
-	)
-	if err := selfUpdateService.StartLifecycleReconciler(ctx); err != nil {
+	if err := serviceSet.Server.StartLifecycleReconciler(ctx); err != nil {
 		log.Printf("self-update: lifecycle reconcile warning: %v", err)
 	}
-	serviceversiontelemetry.New(
-		version.Version,
-		fileversiontelemetry.New(cfg.DataDir),
-		integrationversiontelemetry.New(),
-	).Start(ctx)
+	serviceSet.Server.StartTelemetry(ctx)
 	log.Printf(
 		"auth: local admin enabled; Google OAuth configured=%t; BASE_URL=%s",
 		serviceSet.Auth.GoogleOAuthEnabled(),
@@ -274,14 +250,7 @@ func main() {
 		Static:         static,
 		DataDir:        cfg.DataDir,
 		PublicHostname: publicHostname,
-		ServerInfo: serviceserverinfo.New(
-			hostinfo.New(),
-			version.Version,
-			cfg.DataDir,
-			fileproject.WorkspaceRoot,
-		),
-		SelfUpdate: selfUpdateService,
-		Files:      serviceworkspacefiles.New(hostfs.NewWorkspaceFileStore()),
+		Files:          serviceworkspacefiles.New(hostfs.NewWorkspaceFileStore()),
 	})
 	if err != nil {
 		log.Fatalf("init http handler: %v", err)
@@ -327,8 +296,7 @@ func permissionDefinitions() [][]rbac.Definition {
 	return [][]rbac.Definition{
 		rbac.ManagementDefinitions(),
 		serviceproject.PermissionDefinitions(),
-		workspaceide.PermissionDefinitions(),
-		workspaceaccess.PermissionDefinitions(),
+		workspaceaccessservice.PermissionDefinitions(),
 		servicechat.PermissionDefinitions(),
 		harnessauth.PermissionDefinitions(),
 	}

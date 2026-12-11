@@ -4,6 +4,7 @@ package storage
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -19,10 +20,11 @@ func ReplaceFile(path string, data []byte, perm os.FileMode) error {
 }
 
 // ReplaceFileWith replaces path with what write produces, such as a stream
-// of JSON lines. It writes a temporary file in the same folder and renames
-// it over path, so readers and crashes only ever see the old file or the
-// complete new one. The temporary file is removed if anything fails. The
-// folder must exist.
+// of JSON lines. It writes a temporary file in the same folder, flushes it to
+// disk, and renames it over path, so readers and crashes only ever see the old
+// file or the complete new one. The temporary file is removed if anything
+// fails. The folder must exist. A crash can still undo the rename itself;
+// call SyncDir on the folder afterwards when the new file must survive one.
 func ReplaceFileWith(path string, perm os.FileMode, write func(io.Writer) error) (err error) {
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
@@ -45,11 +47,27 @@ func ReplaceFileWith(path string, perm os.FileMode, write func(io.Writer) error)
 	if err = buffered.Flush(); err != nil {
 		return fmt.Errorf("write temporary file: %w", err)
 	}
+	if err = tmp.Sync(); err != nil {
+		return fmt.Errorf("flush temporary file: %w", err)
+	}
 	if err = tmp.Close(); err != nil {
 		return fmt.Errorf("close temporary file: %w", err)
 	}
 	if err = os.Rename(tmp.Name(), path); err != nil {
 		return fmt.Errorf("replace %s: %w", filepath.Base(path), err)
+	}
+	return nil
+}
+
+// SyncDir flushes the folder at path to disk, so files just created, renamed,
+// or removed in it stay that way after a crash.
+func SyncDir(path string) error {
+	dir, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("open folder to sync: %w", err)
+	}
+	if err := errors.Join(dir.Sync(), dir.Close()); err != nil {
+		return fmt.Errorf("sync %s: %w", filepath.Base(path), err)
 	}
 	return nil
 }

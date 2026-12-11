@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/runtime"
-	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
@@ -127,5 +127,5 @@ func kimiContextOverflow(stderr string) bool {
 	line, _, _ := strings.Cut(strings.TrimSpace(stderr), "\n")
 	diagnostic, ok := strings.CutPrefix(line, "error: failed to run prompt: ")
 	diagnostic = strings.TrimPrefix(diagnostic, "compaction.failed: ")
-	return (ok && strings.HasPrefix(diagnostic, "APIContextOverflowError:")) || compaction.LimitDiagnostic(line)
+	return (ok && strings.HasPrefix(diagnostic, "APIContextOverflowError:")) || runservice.LimitDiagnostic(line)
 }

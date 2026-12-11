@@ -31,7 +31,7 @@ import (
 	"sync"
 	"time"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // maxDownload bounds an artifact before it is hashed, so a wrong or hostile URL

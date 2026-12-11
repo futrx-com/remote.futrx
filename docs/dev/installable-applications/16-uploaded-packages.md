@@ -52,7 +52,7 @@ package can pass that a compiled-in application would not.
 
 The marketplace's release workflow signs an index of every published version,
 and Remote verifies that index with the Ed25519 key compiled into the binary
-([`marketplace/catalog.go`](../../../backend/internal/integration/marketplace/catalog.go)).
+([`integration/marketplace/client.go`](../../../backend/internal/features/applications/integration/marketplace/client.go)).
 
 **Settings → Applications → Marketplace** lists the latest release of
 each application, admin-only. **Add to server** and **Update** download that

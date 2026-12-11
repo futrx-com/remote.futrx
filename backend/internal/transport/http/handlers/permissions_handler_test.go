@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	servicepermission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"

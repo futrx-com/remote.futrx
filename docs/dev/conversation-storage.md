@@ -210,7 +210,7 @@ covers that turn. A completed session on the active branch can also supply
 its current head. A failed destination attempt cannot become the giver
 merely by appending a user message.
 
-The compaction service in `backend/internal/service/compaction` owns handoff policy.
+The `Compaction` service in `backend/internal/features/run/service` owns handoff policy.
 It creates a child compactor bound to the giver's account, session and checkpoint.
 Each harness declares its `NewCompactor` factory, optional model `Tokenizer` and
 `IsContextLimit` error recognizer in its integration's `compaction.go`.

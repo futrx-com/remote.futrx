@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 // StartForHarness keeps a failed project script from blocking the agent needed

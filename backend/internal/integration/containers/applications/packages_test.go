@@ -16,7 +16,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	apps "github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	svc "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // zipOf builds an archive from a name -> content map.
@@ -102,8 +103,8 @@ func TestAddPackageJoinsTheCatalog(t *testing.T) {
 	if !ok {
 		t.Fatal("uploaded application is not in the catalog")
 	}
-	if application.Source != svc.SourceUploaded {
-		t.Fatalf("source = %q, want %q", application.Source, svc.SourceUploaded)
+	if application.Source != apps.SourceUploaded {
+		t.Fatalf("source = %q, want %q", application.Source, apps.SourceUploaded)
 	}
 	if application.UI == nil || application.UI.Entry != "scripts/main.js" {
 		t.Fatalf("ui not discovered: %+v", application.UI)
@@ -210,8 +211,8 @@ func TestUploadedBackendRejectsLifecycleModuleFile(t *testing.T) {
 		"backend/lifecycle/events.go": "package lifecycle\n",
 		"backend/lifecycle/go.mod":    "module example.com/lifecycle\n",
 	})})
-	if !errors.Is(err, svc.ErrPackageInvalid) {
-		t.Fatalf("err = %v, want %v", err, svc.ErrPackageInvalid)
+	if !errors.Is(err, apps.ErrPackageInvalid) {
+		t.Fatalf("err = %v, want %v", err, apps.ErrPackageInvalid)
 	}
 	if err == nil || !strings.Contains(err.Error(), "backend/lifecycle/go.mod") {
 		t.Fatalf("err = %v, want lifecycle module path", err)
@@ -270,22 +271,22 @@ func TestPackageIsRejectedWhenItCannotBecomeAnApplication(t *testing.T) {
 		{
 			name:  "no manifest",
 			files: map[string]string{"ui/scripts/main.js": "x"},
-			want:  svc.ErrPackageInvalid,
+			want:  apps.ErrPackageInvalid,
 		},
 		{
 			name:  "manifest is not json",
 			files: map[string]string{"application.json": "{"},
-			want:  svc.ErrPackageInvalid,
+			want:  apps.ErrPackageInvalid,
 		},
 		{
 			name:  "manifest declares no id",
 			files: map[string]string{"application.json": `{"name": "X", "scopes": ["global"]}`},
-			want:  svc.ErrPackageInvalid,
+			want:  apps.ErrPackageInvalid,
 		},
 		{
 			name:  "id is not a safe directory name",
 			files: map[string]string{"application.json": `{"id": "../escape", "name": "X", "scopes": ["global"]}`},
-			want:  svc.ErrPackageInvalid,
+			want:  apps.ErrPackageInvalid,
 		},
 		{
 			name: "escaping member path",
@@ -293,21 +294,21 @@ func TestPackageIsRejectedWhenItCannotBecomeAnApplication(t *testing.T) {
 				"application.json": uploadedManifest,
 				"../outside.txt":   "x",
 			},
-			want: svc.ErrPackageInvalid,
+			want: apps.ErrPackageInvalid,
 		},
 		{
 			name: "application.json fails catalog validation",
 			files: map[string]string{
 				"application.json": `{"id": "broken", "name": "Broken", "scopes": ["nowhere"]}`,
 			},
-			want: svc.ErrPackageInvalid,
+			want: apps.ErrPackageInvalid,
 		},
 		{
 			name: "package has no capability directory",
 			files: map[string]string{
 				"application.json": `{"id": "hollow", "name": "Hollow", "scopes": ["global"]}`,
 			},
-			want: svc.ErrPackageInvalid,
+			want: apps.ErrPackageInvalid,
 		},
 	}
 	for _, testCase := range cases {
@@ -336,10 +337,10 @@ func TestPackageCannotShadowABuiltInApplication(t *testing.T) {
 		}`,
 		"ui/scripts/main.js": "export default () => {}\n",
 	})})
-	if !errors.Is(err, svc.ErrPackageReserved) {
-		t.Fatalf("err = %v, want %v", err, svc.ErrPackageReserved)
+	if !errors.Is(err, apps.ErrPackageReserved) {
+		t.Fatalf("err = %v, want %v", err, apps.ErrPackageReserved)
 	}
-	if application, _ := registry.Get(fixtureUI); application.Source != svc.SourceBuiltin {
+	if application, _ := registry.Get(fixtureUI); application.Source != apps.SourceBuiltin {
 		t.Fatalf("built-in application was replaced: %+v", application)
 	}
 }
@@ -383,8 +384,8 @@ func TestFailedReplacementLeavesThePreviousPackageInstalled(t *testing.T) {
 	_, err := registry.AddPackage(svc.PackageUpload{Archive: zipOf(t, map[string]string{
 		"application.json": `{"id": "uploaded-app", "name": "Broken", "scopes": ["global"]}`,
 	})})
-	if !errors.Is(err, svc.ErrPackageInvalid) {
-		t.Fatalf("err = %v, want %v", err, svc.ErrPackageInvalid)
+	if !errors.Is(err, apps.ErrPackageInvalid) {
+		t.Fatalf("err = %v, want %v", err, apps.ErrPackageInvalid)
 	}
 	application, ok := registry.Get("uploaded-app")
 	if !ok || application.Version != "1.0.0" || application.UI == nil {
@@ -408,11 +409,11 @@ func TestRemovePackageDropsItFromTheCatalog(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, packageApplicationsDir, "uploaded-app")); !os.IsNotExist(err) {
 		t.Fatalf("package files survived removal: %v", err)
 	}
-	if err := registry.RemovePackage("uploaded-app"); !errors.Is(err, svc.ErrPackageNotFound) {
-		t.Fatalf("second remove err = %v, want %v", err, svc.ErrPackageNotFound)
+	if err := registry.RemovePackage("uploaded-app"); !errors.Is(err, apps.ErrPackageNotFound) {
+		t.Fatalf("second remove err = %v, want %v", err, apps.ErrPackageNotFound)
 	}
-	if err := registry.RemovePackage(fixtureUI); !errors.Is(err, svc.ErrPackageReserved) {
-		t.Fatalf("removing a built-in err = %v, want %v", err, svc.ErrPackageReserved)
+	if err := registry.RemovePackage(fixtureUI); !errors.Is(err, apps.ErrPackageReserved) {
+		t.Fatalf("removing a built-in err = %v, want %v", err, apps.ErrPackageReserved)
 	}
 }
 
@@ -432,7 +433,7 @@ func TestUploadedPackagesSurviveARestart(t *testing.T) {
 		t.Fatalf("restart registry: %v", err)
 	}
 	application, ok := restarted.Get("uploaded-app")
-	if !ok || application.Source != svc.SourceUploaded {
+	if !ok || application.Source != apps.SourceUploaded {
 		t.Fatalf("uploaded application did not survive a restart: %+v", application)
 	}
 	packages := restarted.Packages()
@@ -488,15 +489,15 @@ func TestRegistryWithoutAPackageStoreRefusesUploads(t *testing.T) {
 		t.Fatalf("new registry: %v", err)
 	}
 	if _, err := registry.AddPackage(svc.PackageUpload{Archive: strings.NewReader("x")}); !errors.Is(
-		err, svc.ErrPackagesUnavailable,
+		err, apps.ErrPackagesUnavailable,
 	) {
-		t.Fatalf("err = %v, want %v", err, svc.ErrPackagesUnavailable)
+		t.Fatalf("err = %v, want %v", err, apps.ErrPackagesUnavailable)
 	}
 	if registry.Packages() != nil {
 		t.Fatal("a registry with no store must list no packages")
 	}
 	for _, application := range registry.List() {
-		if application.Source != svc.SourceBuiltin {
+		if application.Source != apps.SourceBuiltin {
 			t.Fatalf("%s: source = %q, want builtin", application.ID, application.Source)
 		}
 	}
@@ -557,11 +558,11 @@ func TestPackageSupersededByABuiltInApplicationCanStillBeRemoved(t *testing.T) {
 	}
 
 	application, ok := after.Get("uploaded-app")
-	if !ok || application.Source != svc.SourceBuiltin || application.Version != "2.0.0" {
+	if !ok || application.Source != apps.SourceBuiltin || application.Version != "2.0.0" {
 		t.Fatalf("the built-in application is not what the catalog serves: %+v", application)
 	}
 	stored := after.Packages()
-	if len(stored) != 1 || !strings.Contains(stored[0].Error, svc.ErrPackageSuperseded.Error()) {
+	if len(stored) != 1 || !strings.Contains(stored[0].Error, apps.ErrPackageSuperseded.Error()) {
 		t.Fatalf("the stored package is not reported as superseded: %+v", stored)
 	}
 
@@ -571,14 +572,14 @@ func TestPackageSupersededByABuiltInApplicationCanStillBeRemoved(t *testing.T) {
 	if remaining := after.Packages(); len(remaining) != 0 {
 		t.Fatalf("the files survived the removal: %+v", remaining)
 	}
-	if application, ok := after.Get("uploaded-app"); !ok || application.Source != svc.SourceBuiltin {
+	if application, ok := after.Get("uploaded-app"); !ok || application.Source != apps.SourceBuiltin {
 		t.Fatalf("removing the shadowed package took the built-in application with it: %+v", application)
 	}
 
 	// An id that is only built in, with nothing stored under it, is still
 	// refused rather than reported missing.
-	if err := after.RemovePackage(fixtureUI); !errors.Is(err, svc.ErrPackageReserved) {
-		t.Fatalf("RemovePackage(%q) err = %v, want %v", fixtureUI, err, svc.ErrPackageReserved)
+	if err := after.RemovePackage(fixtureUI); !errors.Is(err, apps.ErrPackageReserved) {
+		t.Fatalf("RemovePackage(%q) err = %v, want %v", fixtureUI, err, apps.ErrPackageReserved)
 	}
 }
 
@@ -592,7 +593,7 @@ func TestMarketplaceOverrideSurvivesRestartAndReservesBuiltinID(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := svc.PackageUpload{Filename: "update.zip", Archive: bytes.NewReader(archive)}
-	if _, err := registry.AddPackage(plain); !errors.Is(err, svc.ErrPackageReserved) {
+	if _, err := registry.AddPackage(plain); !errors.Is(err, apps.ErrPackageReserved) {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256(archive)
@@ -615,7 +616,7 @@ func TestMarketplaceOverrideSurvivesRestartAndReservesBuiltinID(t *testing.T) {
 		t.Fatalf("catalog after restart: %+v", restarted.List())
 	}
 	plain.Archive = bytes.NewReader(archive)
-	if _, err := restarted.AddPackage(plain); !errors.Is(err, svc.ErrPackageReserved) {
+	if _, err := restarted.AddPackage(plain); !errors.Is(err, apps.ErrPackageReserved) {
 		t.Fatal(err)
 	}
 }
@@ -623,7 +624,7 @@ func TestMarketplaceOverrideSurvivesRestartAndReservesBuiltinID(t *testing.T) {
 func TestRejectedReleaseLeavesNoStagingFiles(t *testing.T) {
 	registry, _, root := newTestRegistry(t)
 	_, err := registry.AddPackage(svc.PackageUpload{Archive: strings.NewReader("changed"), ReleaseID: "fixture-service", ExpectedSHA256: strings.Repeat("0", 64)})
-	if !errors.Is(err, svc.ErrPackageInvalid) || !strings.Contains(err.Error(), "checksum") {
+	if !errors.Is(err, apps.ErrPackageInvalid) || !strings.Contains(err.Error(), "checksum") {
 		t.Fatalf("expected checksum rejection before extracting, got %v", err)
 	}
 	entries, err := os.ReadDir(filepath.Join(root, packageStagingDir))

@@ -235,7 +235,7 @@ func TestTranscriptPageNormalizesTurnLimits(t *testing.T) {
 func TestTranscriptPagePreservesValidationAndScanErrors(t *testing.T) {
 	scanErr := errors.New("scan failed")
 	repository := &transcriptRepository{scanErr: scanErr}
-	service := New(repository, nil, nil, nil, WithTranscriptEventSource(repository))
+	service := New(repository, nil, nil, WithTranscriptEventSource(repository))
 
 	if _, err := service.TranscriptPage(
 		context.Background(),
@@ -274,7 +274,6 @@ func TestTranscriptPageUsesConfiguredEventWindow(t *testing.T) {
 		repository,
 		nil,
 		nil,
-		nil,
 		WithTranscriptEventSource(repository),
 		WithTranscriptEventWindowSource(repository),
 	)
@@ -304,7 +303,6 @@ func TestTranscriptPagePropagatesConfiguredEventWindowError(t *testing.T) {
 	repository := &transcriptWindowRepository{windowErr: windowErr}
 	service := New(
 		repository,
-		nil,
 		nil,
 		nil,
 		WithTranscriptEventSource(repository),
@@ -362,7 +360,7 @@ func TestTranscriptEventsCoalesceOnlyWhenIdentityMatches(t *testing.T) {
 
 func newTranscriptService(events []Event) *Service {
 	repository := &transcriptRepository{events: events}
-	return New(repository, nil, nil, nil, WithTranscriptEventSource(repository))
+	return New(repository, nil, nil, WithTranscriptEventSource(repository))
 }
 
 func assignEventSequences(events []Event) {

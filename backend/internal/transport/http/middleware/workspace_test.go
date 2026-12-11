@@ -6,7 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/rbac"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
@@ -34,7 +35,7 @@ func TestWorkspaceDenialsPrecedeFilesystemOperationsOperations(t *testing.T) {
 		t.Run(tc.path, func(t *testing.T) {
 			policy := &workspacePolicy{err: rbac.ErrDenied}
 			called := false
-			handler := (Workspace{Authorizer: policy, Chats: workspaceChats{project: "beef"}}).Wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
+			handler := (Workspace{Access: workspaceaccessservice.New(policy), Chats: workspaceChats{project: "beef"}}).Wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, httptest.NewRequest("GET", tc.path, nil))
 			if rec.Code != 403 || called || len(policy.checks) != 1 || policy.checks[0].Scope != rbac.ProjectScope("beef") || policy.checks[0].Permission != rbac.Key("workspace."+tc.capability+".use") {

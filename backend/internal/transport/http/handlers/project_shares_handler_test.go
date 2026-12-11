@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
+	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"

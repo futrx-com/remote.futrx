@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 func TestClientIPPrefersTheForwardedChain(t *testing.T) {
