@@ -25,6 +25,7 @@ import (
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/storage"
 )
 
 // Service opens workspace files for a chat, decides the files gate and who
@@ -106,6 +107,16 @@ type Dependencies struct {
 
 // Option configures an optional collaborator.
 type Option func(*Service)
+
+// Open returns a Service over the host's workspace files that keeps
+// unfinished uploads under dataDir. The wiring calls it; tests use New.
+func Open(dataDir string, config Config, deps Dependencies, options ...Option) (*Service, error) {
+	uploads, err := storage.NewUploads(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	return New(config, storage.New(), uploads, deps, options...), nil
+}
 
 // New returns a Service that reads workspace files through files and keeps
 // unfinished uploads in uploads.

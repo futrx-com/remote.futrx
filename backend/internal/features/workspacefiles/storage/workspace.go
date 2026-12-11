@@ -6,7 +6,6 @@ import (
 	"syscall"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
-	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
 )
 
 // Workspace is a workspace root opened for one file operation. It owns the
@@ -48,14 +47,14 @@ func (w Workspace) Close() {
 func (w Workspace) Resolve(relative string) (string, error) {
 	rel := filepath.Join(string(filepath.Separator), filepath.FromSlash(relative))
 	target := filepath.Join(w.realRoot, rel)
-	if !service.Contains(target, w.realRoot) {
+	if !workspacefiles.Contains(target, w.realRoot) {
 		return "", workspacefiles.ErrPathEscapesWorkspace
 	}
 	resolved, err := filepath.EvalSymlinks(target)
 	if err != nil {
 		return "", err
 	}
-	if !service.Contains(resolved, w.realRoot) {
+	if !workspacefiles.Contains(resolved, w.realRoot) {
 		return "", workspacefiles.ErrPathEscapesWorkspace
 	}
 	resolvedRelative, err := filepath.Rel(w.realRoot, resolved)

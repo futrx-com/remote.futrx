@@ -41,16 +41,6 @@ func WorkspaceRoot(cwd string) string {
 	return cwd
 }
 
-// Contains reports whether p is root or inside it, comparing the paths
-// lexically.
-func Contains(p, root string) bool {
-	relative, err := filepath.Rel(root, p)
-	if err != nil {
-		return false
-	}
-	return relative == "." || (relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)))
-}
-
 // ResolveFile maps rawPath, as a chat working in cwd names it, to a file in
 // the chat's workspace. rawPath is a container path under /workspace, which
 // maps onto the workspace root, or an absolute host path inside the
@@ -71,7 +61,7 @@ func ResolveFile(rawPath, cwd string) (Target, error) {
 	if isContainerPath(cleaned) {
 		relative := strings.TrimPrefix(cleaned, workspacefiles.ContainerWorkspace)
 		filePath := filepath.Join(workspaceRoot, strings.TrimPrefix(relative, "/"))
-		if !Contains(filePath, workspaceRoot) {
+		if !workspacefiles.Contains(filePath, workspaceRoot) {
 			return Target{}, workspacefiles.ErrPathEscapesWorkspace
 		}
 		return Target{FilePath: filePath, WorkspaceRoot: workspaceRoot, Line: line, Column: column}, nil
@@ -80,7 +70,7 @@ func ResolveFile(rawPath, cwd string) (Target, error) {
 	if !filepath.IsAbs(cleaned) {
 		return Target{}, workspacefiles.ErrPathNotAbsolute
 	}
-	if !Contains(cleaned, workspaceRoot) {
+	if !workspacefiles.Contains(cleaned, workspaceRoot) {
 		return Target{}, workspacefiles.ErrPathOutsideWorkspace
 	}
 	return Target{FilePath: cleaned, WorkspaceRoot: workspaceRoot, Line: line, Column: column}, nil

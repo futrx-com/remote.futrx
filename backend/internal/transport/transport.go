@@ -24,7 +24,6 @@ import (
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
 	workspacefilesservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
-	workspacefilesstorage "github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/storage"
 	workspacefilestransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/transport"
 	workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
@@ -153,15 +152,11 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	return httpmiddleware.NewBrowserProtection(baseURL).Wrap(applicationsHandler.WebHandler(handler)), nil
 }
 
-// newWorkspaceFiles builds the workspace files feature: its host file store,
-// its upload folder under the data directory, and its routes. The upload cap
+// newWorkspaceFiles builds the workspace files feature, which opens its host
+// file store and its upload folder under the data directory, and its routes. The upload cap
 // comes from UPLOAD_MAX_BYTES. Without the auth service the routes treat
 // every caller as an administrator and uploads skip the upload gate.
 func newWorkspaceFiles(deps Dependencies, recorder serviceaudit.Recorder) (*workspacefilestransport.Handler, error) {
-	uploads, err := workspacefilesstorage.NewUploads(deps.DataDir)
-	if err != nil {
-		return nil, err
-	}
 	services := workspacefilesservice.Dependencies{
 		Chats:           deps.Services.Chats,
 		ChatAccess:      deps.Services.ChatAccess,
@@ -170,15 +165,17 @@ func newWorkspaceFiles(deps Dependencies, recorder serviceaudit.Recorder) (*work
 	if deps.Services.Projects != nil {
 		services.Projects = deps.Services.Projects
 	}
-	files := workspacefilesservice.New(
+	files, err := workspacefilesservice.Open(
+		deps.DataDir,
 		workspacefilesservice.Config{
 			UploadMaxBytes: workspacefilesservice.ParseUploadMaxBytes(os.Getenv(workspacefiles.UploadMaxBytesEnv)),
 		},
-		workspacefilesstorage.New(),
-		uploads,
 		services,
 		workspacefilesservice.WithAudit(recorder),
 	)
+	if err != nil {
+		return nil, err
+	}
 	return workspacefilestransport.New(files, workspacefilestransport.Config{
 		AuthenticationDisabled: deps.Services.Auth == nil,
 	})
