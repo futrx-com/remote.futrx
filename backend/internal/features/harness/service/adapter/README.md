@@ -9,12 +9,13 @@ Nothing here performs I/O. When an adapter needs its CLI or the CLI's files
 outside a run, the platform hands it a `Machine`.
 
 Status: Antigravity runs on it (`integration/antigravity/`). The other four
-harnesses still have hand-written providers; `builtin_manifest_test.go` writes
-each shipped harness as a manifest to prove they fit. The process runner and
-the `Machine` implementation are in `integration/runner/`, because they start
-processes; the platform packages for options, MCP servers, extensions, and
-input are `service/options/`, `service/mcp/`, `service/extensions/`, and
-`service/input/`. `runner.NewFactory` is the bridge that turns an adapter
+harnesses still have hand-written providers;
+[`tests/adapter_builtin_manifest_test.go`](../../tests/adapter_builtin_manifest_test.go)
+writes each shipped harness as a manifest to prove they fit. The process
+runner and the `Machine` implementation are in `integration/runner/`, because
+they start processes; the platform packages for options, MCP servers,
+extensions, and input are `service/options/`, `service/mcp/`,
+`service/extensions/`, and `service/input/`. `runner.NewFactory` is the bridge that turns an adapter
 into the `module.Factory` the platform registers; it runs harnesses that sign
 in externally, with a pasted code, or not at all, and refuses the other
 sign-in kinds, saved accounts, and logins that runs refresh until the
@@ -225,9 +226,9 @@ started, and the jobs it abandoned.
 
 ## Writing a harness
 
-Here is a one-way print-mode CLI. `adapter_test.go` has a complete two-way
-example with approvals, a background job, a two-way capability probe, a
-context export, and a login check.
+Here is a one-way print-mode CLI. [`tests/adapter_test.go`](../../tests/adapter_test.go)
+has a complete two-way example with approvals, a background job, a two-way
+capability probe, a context export, and a login check.
 
 ```go
 type Adapter struct{}

@@ -1,4 +1,4 @@
-package adapter
+package tests
 
 import (
 	"context"
@@ -12,31 +12,32 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
 
-// errAPIKeyLogin is the example CLI's refusal of an API-key login.
-var errAPIKeyLogin = errors.New("acme is signed in with an API key")
+// adapterErrAPIKeyLogin is the example CLI's refusal of an API-key login.
+var adapterErrAPIKeyLogin = errors.New("acme is signed in with an API key")
 
-// exampleAdapter is a complete adapter for an imaginary CLI that speaks a
+// adapterExampleAdapter is a complete adapter for an imaginary CLI that speaks a
 // two-way JSON-lines protocol. It shows what an integration writes: a
 // manifest, launch arguments, a protocol, failure mapping, discovery through
 // a two-way probe, a context export that reads session files, and a login
 // check.
-type exampleAdapter struct{}
+type adapterExampleAdapter struct{}
 
-// exampleProtocol is the per-process state of exampleAdapter's protocol.
-type exampleProtocol struct {
+// adapterExampleProtocol is the per-process state of adapterExampleAdapter's protocol.
+type adapterExampleProtocol struct {
 	req service.RunRequest
 }
 
-// modelProbe is the protocol of a capability probe: a handshake, then one
+// adapterModelProbe is the protocol of a capability probe: a handshake, then one
 // models request, then the input closes.
-type modelProbe struct {
+type adapterModelProbe struct {
 	models []string
 }
 
-// exampleLine is one message the imaginary CLI prints.
-type exampleLine struct {
+// adapterExampleLine is one message the imaginary CLI prints.
+type adapterExampleLine struct {
 	Type    string   `json:"type"`
 	Session string   `json:"session"`
 	Turn    string   `json:"turn"`
@@ -48,9 +49,9 @@ type exampleLine struct {
 	Models  []string `json:"models"`
 }
 
-// fakeMachine is a Machine with files in memory and a scripted CLI that
+// adapterFakeMachine is a Machine with files in memory and a scripted CLI that
 // answers each line written to it, and each one-shot command.
-type fakeMachine struct {
+type adapterFakeMachine struct {
 	files    map[string]string
 	answer   func(write string) []string
 	args     []string
@@ -58,43 +59,43 @@ type fakeMachine struct {
 	commands [][]string
 }
 
-// examplePlugin is one plugin as the imaginary CLI prints it.
-type examplePlugin struct {
+// adapterExamplePlugin is one plugin as the imaginary CLI prints it.
+type adapterExamplePlugin struct {
 	ID      string `json:"id"`
 	Version string `json:"version"`
 	Source  string `json:"source"`
 	Enabled bool   `json:"enabled"`
 }
 
-// bareAdapter has only the required methods, around any manifest.
-type bareAdapter struct {
-	manifest Manifest
+// adapterBareAdapter has only the required methods, around any manifest.
+type adapterBareAdapter struct {
+	manifest adapter.Manifest
 }
 
 // Manifest returns the imaginary CLI's manifest; it cannot steer a turn. It
 // loads MCP servers of both transports and manages its plugins. Its options
 // are two standard controls, two of its own, and a secret.
-func (exampleAdapter) Manifest() Manifest {
-	manifest := deviceCodeManifest()
+func (adapterExampleAdapter) Manifest() adapter.Manifest {
+	manifest := adapterDeviceCodeManifest()
 	manifest.Features.Turns.Steering = false
-	manifest.MCP = MCPSupport{Transports: []MCPTransport{MCPStdio, MCPHTTP}}
-	manifest.Input = InputSupport{
-		Parts:       []PartKind{PartImage, PartFile, PartSkill, PartCommand},
+	manifest.MCP = adapter.MCPSupport{Transports: []adapter.MCPTransport{adapter.MCPStdio, adapter.MCPHTTP}}
+	manifest.Input = adapter.InputSupport{
+		Parts:       []adapter.PartKind{adapter.PartImage, adapter.PartFile, adapter.PartSkill, adapter.PartCommand},
 		MediaTypes:  []string{"image/png", "image/jpeg", "application/pdf"},
 		MaxBytes:    5 << 20,
 		FilesOnDisk: true,
 		Commands:    []string{"compact"},
 	}
-	manifest.Extensions = ExtensionSupport{Kinds: []ExtensionKind{ExtensionPlugin}}
+	manifest.Extensions = adapter.ExtensionSupport{Kinds: []adapter.ExtensionKind{adapter.ExtensionPlugin}}
 	one := 1.0
-	manifest.Options = OptionSet{
-		{ID: "acme.github_token", Label: "GitHub token", Type: OptionSecret, EnvVar: "GITHUB_TOKEN"},
-		{ID: StandardSystemPrompt, Label: "System prompt", Type: OptionText, SessionBound: true},
-		{ID: StandardMaxTurns, Label: "Max turns", Type: OptionNumber, Min: &one},
-		{ID: "acme.verbose", Label: "Verbose logs", Type: OptionBool},
+	manifest.Options = adapter.OptionSet{
+		{ID: "acme.github_token", Label: "GitHub token", Type: adapter.OptionSecret, EnvVar: "GITHUB_TOKEN"},
+		{ID: adapter.StandardSystemPrompt, Label: "System prompt", Type: adapter.OptionText, SessionBound: true},
+		{ID: adapter.StandardMaxTurns, Label: "Max turns", Type: adapter.OptionNumber, Min: &one},
+		{ID: "acme.verbose", Label: "Verbose logs", Type: adapter.OptionBool},
 		{
-			ID: "acme.sandbox", Label: "Sandbox", Type: OptionChoice,
-			Choices: []Choice{{Value: "read-only", Label: "Read only"}, {Value: "workspace-write", Label: "Workspace"}},
+			ID: "acme.sandbox", Label: "Sandbox", Type: adapter.OptionChoice,
+			Choices: []adapter.Choice{{Value: "read-only", Label: "Read only"}, {Value: "workspace-write", Label: "Workspace"}},
 			Default: json.RawMessage(`"workspace-write"`),
 		},
 	}
@@ -103,15 +104,15 @@ func (exampleAdapter) Manifest() Manifest {
 
 // Launch returns the session-mode arguments, resuming the request's session,
 // with a flag for each option that has a value.
-func (exampleAdapter) Launch(run Run, at LaunchContext) (LaunchSpec, error) {
+func (adapterExampleAdapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	args := []string{"serve", "--stdio", "--cwd", at.WorkDir}
 	if run.Request.ResumeID != "" {
 		args = append(args, "--resume", run.Request.ResumeID)
 	}
-	if prompt, ok := run.Options.String(StandardSystemPrompt); ok {
+	if prompt, ok := run.Options.String(adapter.StandardSystemPrompt); ok {
 		args = append(args, "--system-prompt", prompt)
 	}
-	if turns, ok := run.Options.Number(StandardMaxTurns); ok {
+	if turns, ok := run.Options.Number(adapter.StandardMaxTurns); ok {
 		args = append(args, "--max-turns", strconv.Itoa(int(turns)))
 	}
 	if verbose, _ := run.Options.Bool("acme.verbose"); verbose {
@@ -123,29 +124,29 @@ func (exampleAdapter) Launch(run Run, at LaunchContext) (LaunchSpec, error) {
 	if variable, ok := run.Options.Secret("acme.github_token"); ok {
 		args = append(args, "--github-token-env", variable)
 	}
-	spec := LaunchSpec{Args: args}
+	spec := adapter.LaunchSpec{Args: args}
 	if len(run.MCPServers) > 0 {
-		config, err := exampleMCPConfig(run.MCPServers)
+		config, err := adapterExampleMCPConfig(run.MCPServers)
 		if err != nil {
-			return LaunchSpec{}, err
+			return adapter.LaunchSpec{}, err
 		}
-		spec.TempFiles = []TempFile{{Name: "mcp.json", Content: config}}
+		spec.TempFiles = []adapter.TempFile{{Name: "mcp.json", Content: config}}
 		spec.Args = append(spec.Args, "--mcp-config", path.Join(at.TempDir, "mcp.json"))
 	}
 	return spec, nil
 }
 
 // ListExtensions returns the plugins `acme plugin list --json` prints.
-func (exampleAdapter) ListExtensions(ctx context.Context, login Login) ([]Extension, error) {
+func (adapterExampleAdapter) ListExtensions(ctx context.Context, login adapter.Login) ([]adapter.Extension, error) {
 	output, err := login.Machine.Output(ctx, "plugin", "list", "--json")
 	if err != nil {
 		return nil, err
 	}
-	var plugins []examplePlugin
+	var plugins []adapterExamplePlugin
 	if err := json.Unmarshal(output, &plugins); err != nil {
 		return nil, err
 	}
-	extensions := make([]Extension, 0, len(plugins))
+	extensions := make([]adapter.Extension, 0, len(plugins))
 	for _, plugin := range plugins {
 		extensions = append(extensions, plugin.extension())
 	}
@@ -153,29 +154,29 @@ func (exampleAdapter) ListExtensions(ctx context.Context, login Login) ([]Extens
 }
 
 // InstallExtension installs a plugin from source with `acme plugin install`.
-func (exampleAdapter) InstallExtension(ctx context.Context, login Login, kind ExtensionKind, source string) (Extension, error) {
-	if kind != ExtensionPlugin {
-		return Extension{}, errors.New("acme manages only plugins")
+func (adapterExampleAdapter) InstallExtension(ctx context.Context, login adapter.Login, kind adapter.ExtensionKind, source string) (adapter.Extension, error) {
+	if kind != adapter.ExtensionPlugin {
+		return adapter.Extension{}, errors.New("acme manages only plugins")
 	}
 	output, err := login.Machine.Output(ctx, "plugin", "install", source, "--json")
 	if err != nil {
-		return Extension{}, err
+		return adapter.Extension{}, err
 	}
-	var plugin examplePlugin
+	var plugin adapterExamplePlugin
 	if err := json.Unmarshal(output, &plugin); err != nil {
-		return Extension{}, err
+		return adapter.Extension{}, err
 	}
 	return plugin.extension(), nil
 }
 
 // RemoveExtension uninstalls a plugin.
-func (exampleAdapter) RemoveExtension(ctx context.Context, login Login, _ ExtensionKind, id string) error {
+func (adapterExampleAdapter) RemoveExtension(ctx context.Context, login adapter.Login, _ adapter.ExtensionKind, id string) error {
 	_, err := login.Machine.Output(ctx, "plugin", "uninstall", id)
 	return err
 }
 
 // SetExtensionEnabled enables or disables a plugin.
-func (exampleAdapter) SetExtensionEnabled(ctx context.Context, login Login, _ ExtensionKind, id string, enabled bool) error {
+func (adapterExampleAdapter) SetExtensionEnabled(ctx context.Context, login adapter.Login, _ adapter.ExtensionKind, id string, enabled bool) error {
 	command := "disable"
 	if enabled {
 		command = "enable"
@@ -184,11 +185,11 @@ func (exampleAdapter) SetExtensionEnabled(ctx context.Context, login Login, _ Ex
 	return err
 }
 
-// exampleMCPConfig writes servers in the imaginary CLI's config format. A
+// adapterExampleMCPConfig writes servers in the imaginary CLI's config format. A
 // secret becomes a ${VARIABLE} reference, which the CLI expands from its
 // environment; its value never reaches the file.
-func exampleMCPConfig(servers MCPServers) ([]byte, error) {
-	settings := func(list []MCPSetting) map[string]string {
+func adapterExampleMCPConfig(servers adapter.MCPServers) ([]byte, error) {
+	settings := func(list []adapter.MCPSetting) map[string]string {
 		out := map[string]string{}
 		for _, setting := range list {
 			out[setting.Name] = setting.Value
@@ -201,9 +202,9 @@ func exampleMCPConfig(servers MCPServers) ([]byte, error) {
 	entries := map[string]any{}
 	for _, server := range servers {
 		switch server.Transport {
-		case MCPStdio:
+		case adapter.MCPStdio:
 			entries[server.Name] = map[string]any{"type": "stdio", "command": server.Command, "args": server.Args, "env": settings(server.Env)}
-		case MCPHTTP:
+		case adapter.MCPHTTP:
 			entries[server.Name] = map[string]any{"type": "http", "url": server.URL, "headers": settings(server.Headers)}
 		}
 	}
@@ -211,21 +212,21 @@ func exampleMCPConfig(servers MCPServers) ([]byte, error) {
 }
 
 // extension returns p as an Extension.
-func (p examplePlugin) extension() Extension {
-	return Extension{Kind: ExtensionPlugin, ID: p.ID, Label: p.ID, Version: p.Version, Source: p.Source, Enabled: p.Enabled}
+func (p adapterExamplePlugin) extension() adapter.Extension {
+	return adapter.Extension{Kind: adapter.ExtensionPlugin, ID: p.ID, Label: p.ID, Version: p.Version, Source: p.Source, Enabled: p.Enabled}
 }
 
 // NewProtocol returns the protocol state of one process.
-func (exampleAdapter) NewProtocol(run Run) Protocol {
-	return &exampleProtocol{req: run.Request}
+func (adapterExampleAdapter) NewProtocol(run adapter.Run) adapter.Protocol {
+	return &adapterExampleProtocol{req: run.Request}
 }
 
 // ClassifyFailure recognizes a sign-in error on stderr, and a missing
 // session only when the CLI refused the input before a turn began.
-func (exampleAdapter) ClassifyFailure(failure Failure) error {
+func (adapterExampleAdapter) ClassifyFailure(failure adapter.Failure) error {
 	switch {
 	case strings.Contains(failure.Stderr, "please log in"):
-		return ErrNotSignedIn
+		return adapter.ErrNotSignedIn
 	case !failure.Started && failure.Event != nil && strings.HasPrefix(failure.Event.Message, "no session"):
 		return service.ErrSessionNotFound
 	default:
@@ -234,12 +235,12 @@ func (exampleAdapter) ClassifyFailure(failure Failure) error {
 }
 
 // Capabilities asks the CLI for its models over the two-way protocol.
-func (exampleAdapter) Capabilities(ctx context.Context, login Login) (service.Capabilities, error) {
+func (adapterExampleAdapter) Capabilities(ctx context.Context, login adapter.Login) (service.Capabilities, error) {
 	fallback := service.Capabilities{Provider: "acme", Source: service.CapabilitySourceFallback, Warning: "models unavailable"}
 	if login.Machine == nil {
 		return fallback, errors.New("acme: nowhere to run")
 	}
-	probe := &modelProbe{}
+	probe := &adapterModelProbe{}
 	if err := login.Machine.Converse(ctx, probe, "serve", "--stdio"); err != nil {
 		return fallback, err
 	}
@@ -251,7 +252,7 @@ func (exampleAdapter) Capabilities(ctx context.Context, login Login) (service.Ca
 }
 
 // ExportContext returns the saved session's transcript lines as a JSON array.
-func (exampleAdapter) ExportContext(ctx context.Context, req service.RunRequest, login Login) (json.RawMessage, error) {
+func (adapterExampleAdapter) ExportContext(ctx context.Context, req service.RunRequest, login adapter.Login) (json.RawMessage, error) {
 	matches, err := login.Machine.Glob(ctx, "sessions/*/"+req.ResumeID+".jsonl")
 	if err != nil {
 		return nil, err
@@ -271,71 +272,71 @@ func (exampleAdapter) ExportContext(ctx context.Context, req service.RunRequest,
 }
 
 // CheckLogin refuses a missing login and an API-key login.
-func (exampleAdapter) CheckLogin(ctx context.Context, login Login) error {
+func (adapterExampleAdapter) CheckLogin(ctx context.Context, login adapter.Login) error {
 	content, err := login.Machine.ReadFile(ctx, "auth.json", 0)
 	if err != nil {
-		return ErrNotSignedIn
+		return adapter.ErrNotSignedIn
 	}
 	if strings.Contains(string(content), `"mode":"apikey"`) {
-		return errAPIKeyLogin
+		return adapterErrAPIKeyLogin
 	}
 	return nil
 }
 
 // Start writes the handshake.
-func (p *exampleProtocol) Start() (Output, error) {
-	return Output{Writes: [][]byte{[]byte(`{"op":"hello"}` + "\n")}}, nil
+func (p *adapterExampleProtocol) Start() (adapter.Output, error) {
+	return adapter.Output{Writes: [][]byte{[]byte(`{"op":"hello"}` + "\n")}}, nil
 }
 
 // Decode turns one CLI line into events.
-func (p *exampleProtocol) Decode(line []byte) (Output, error) {
-	var message exampleLine
+func (p *adapterExampleProtocol) Decode(line []byte) (adapter.Output, error) {
+	var message adapterExampleLine
 	if err := json.Unmarshal(line, &message); err != nil {
-		return Output{}, err
+		return adapter.Output{}, err
 	}
-	var event Event
+	var event adapter.Event
 	switch message.Type {
 	case "ready":
-		event = Event{Kind: EventSessionIdentified, SessionID: message.Session}
+		event = adapter.Event{Kind: adapter.EventSessionIdentified, SessionID: message.Session}
 	case "start":
-		event = Event{Kind: EventTurnStarted, TurnID: message.Turn}
+		event = adapter.Event{Kind: adapter.EventTurnStarted, TurnID: message.Turn}
 	case "text":
-		event = Event{Kind: EventContent, Content: &service.Event{Type: service.EventAssistantTextDelta, Text: message.Text}}
+		event = adapter.Event{Kind: adapter.EventContent, Content: &service.Event{Type: service.EventAssistantTextDelta, Text: message.Text}}
 	case "job":
-		event = Event{Kind: EventJobStarted, JobID: message.ID}
+		event = adapter.Event{Kind: adapter.EventJobStarted, JobID: message.ID}
 		if message.State == "finished" {
-			event.Kind = EventJobFinished
+			event.Kind = adapter.EventJobFinished
 		}
 	case "ask":
-		event = Event{Kind: EventInteractionRequested, Interaction: &Interaction{ID: message.ID, Method: "approval"}}
+		event = adapter.Event{Kind: adapter.EventInteractionRequested, Interaction: &adapter.Interaction{ID: message.ID, Method: "approval"}}
 	case "done":
-		event = Event{Kind: EventTurnCompleted, TurnID: message.Turn, Interrupted: message.State == "interrupted"}
+		event = adapter.Event{Kind: adapter.EventTurnCompleted, TurnID: message.Turn, Interrupted: message.State == "interrupted"}
 	case "error":
-		event = Event{Kind: EventFailed, Message: message.Message}
+		event = adapter.Event{Kind: adapter.EventFailed, Message: message.Message}
 		if message.Code == "context" {
 			event.Err = service.ErrContextLimit
 		}
 	default:
-		return Output{}, nil
+		return adapter.Output{}, nil
 	}
-	return Output{Events: []Event{event}}, nil
+	return adapter.Output{Events: []adapter.Event{event}}, nil
 }
 
 // Send turns platform input into requests: a command becomes its own
 // request, and a turn carries its text and the paths of its images.
 // Steering is not supported.
-func (p *exampleProtocol) Send(input Input) (Output, error) {
+func (p *adapterExampleProtocol) Send(input adapter.Input) (adapter.Output, error) {
 	var request any
 	switch input.Kind {
-	case InputTurn:
-		if parts := input.Message.Parts; len(parts) == 1 && parts[0].Kind == PartCommand {
+	case adapter.InputTurn:
+		if parts := input.Message.Parts; len(parts) == 1 && parts[0].Kind == adapter.PartCommand {
 			request = map[string]string{"op": parts[0].Name}
 			break
 		}
 		turn := map[string]any{"op": "turn", "prompt": input.Message.Text(), "model": p.req.Model}
 		var images []string
 		for _, part := range input.Message.Parts {
-			if part.Kind == PartImage {
+			if part.Kind == adapter.PartImage {
 				images = append(images, part.Path)
 			}
 		}
@@ -343,71 +344,71 @@ func (p *exampleProtocol) Send(input Input) (Output, error) {
 			turn["images"] = images
 		}
 		request = turn
-	case InputAnswer:
+	case adapter.InputAnswer:
 		request = map[string]any{"op": "answer", "id": input.Answer.ID, "result": input.Answer.Result}
-	case InputInterrupt:
+	case adapter.InputInterrupt:
 		request = map[string]string{"op": "interrupt"}
 	default:
-		return Output{}, ErrInputUnsupported
+		return adapter.Output{}, adapter.ErrInputUnsupported
 	}
 	encoded, err := json.Marshal(request)
 	if err != nil {
-		return Output{}, err
+		return adapter.Output{}, err
 	}
-	return Output{Writes: [][]byte{append(encoded, '\n')}}, nil
+	return adapter.Output{Writes: [][]byte{append(encoded, '\n')}}, nil
 }
 
 // Start writes the handshake.
-func (p *modelProbe) Start() (Output, error) {
-	return Output{Writes: [][]byte{[]byte(`{"op":"hello"}` + "\n")}}, nil
+func (p *adapterModelProbe) Start() (adapter.Output, error) {
+	return adapter.Output{Writes: [][]byte{[]byte(`{"op":"hello"}` + "\n")}}, nil
 }
 
 // Decode asks for the models once the CLI is ready, then keeps them and
 // closes the input.
-func (p *modelProbe) Decode(line []byte) (Output, error) {
-	var message exampleLine
+func (p *adapterModelProbe) Decode(line []byte) (adapter.Output, error) {
+	var message adapterExampleLine
 	if err := json.Unmarshal(line, &message); err != nil {
-		return Output{}, err
+		return adapter.Output{}, err
 	}
 	switch message.Type {
 	case "ready":
-		return Output{Writes: [][]byte{[]byte(`{"op":"models"}` + "\n")}}, nil
+		return adapter.Output{Writes: [][]byte{[]byte(`{"op":"models"}` + "\n")}}, nil
 	case "models":
 		p.models = message.Models
-		return Output{CloseInput: true}, nil
+		return adapter.Output{CloseInput: true}, nil
 	default:
-		return Output{}, nil
+		return adapter.Output{}, nil
 	}
 }
 
 // Send refuses input; a probe takes none.
-func (p *modelProbe) Send(Input) (Output, error) {
-	return Output{}, ErrInputUnsupported
+func (p *adapterModelProbe) Send(adapter.Input) (adapter.Output, error) {
+	return adapter.Output{}, adapter.ErrInputUnsupported
 }
 
 // Home returns the CLI home.
-func (m *fakeMachine) Home() string { return "/root/.acme" }
+func (m *adapterFakeMachine) Home() string { return "/root/.acme" }
 
 // WorkDir returns the folder commands start in.
-func (m *fakeMachine) WorkDir() string { return "/workspace" }
+func (m *adapterFakeMachine) WorkDir() string { return "/workspace" }
 
 // Output records the command and returns what outputs scripts for it.
-func (m *fakeMachine) Output(_ context.Context, args ...string) ([]byte, error) {
+func (m *adapterFakeMachine) Output(_ context.Context, args ...string) ([]byte, error) {
 	m.commands = append(m.commands, args)
 	if m.outputs == nil {
-		return nil, errors.New("fakeMachine.Output is not scripted")
+		return nil, errors.New("adapterFakeMachine.Output is not scripted")
 	}
 	return m.outputs(args)
 }
 
 // CombinedOutput is Output, for these tests.
-func (m *fakeMachine) CombinedOutput(ctx context.Context, args ...string) ([]byte, error) {
+func (m *adapterFakeMachine) CombinedOutput(ctx context.Context, args ...string) ([]byte, error) {
 	return m.Output(ctx, args...)
 }
 
 // Converse drives protocol against the scripted CLI until the protocol
 // closes the input, and fails when the CLI has nothing more to say first.
-func (m *fakeMachine) Converse(_ context.Context, protocol Protocol, args ...string) error {
+func (m *adapterFakeMachine) Converse(_ context.Context, protocol adapter.Protocol, args ...string) error {
 	m.args = args
 	output, err := protocol.Start()
 	if err != nil {
@@ -432,7 +433,7 @@ func (m *fakeMachine) Converse(_ context.Context, protocol Protocol, args ...str
 }
 
 // ReadFile returns a file's contents from offset on.
-func (m *fakeMachine) ReadFile(_ context.Context, name string, offset int64) ([]byte, error) {
+func (m *adapterFakeMachine) ReadFile(_ context.Context, name string, offset int64) ([]byte, error) {
 	content, ok := m.files[name]
 	if !ok {
 		return nil, fs.ErrNotExist
@@ -441,7 +442,7 @@ func (m *fakeMachine) ReadFile(_ context.Context, name string, offset int64) ([]
 }
 
 // Glob returns the sorted file names matching pattern.
-func (m *fakeMachine) Glob(_ context.Context, pattern string) ([]string, error) {
+func (m *adapterFakeMachine) Glob(_ context.Context, pattern string) ([]string, error) {
 	var matches []string
 	for name := range m.files {
 		if ok, _ := path.Match(pattern, name); ok {
@@ -453,92 +454,98 @@ func (m *fakeMachine) Glob(_ context.Context, pattern string) ([]string, error) 
 }
 
 // Remove deletes a file.
-func (m *fakeMachine) Remove(_ context.Context, name string) error {
+func (m *adapterFakeMachine) Remove(_ context.Context, name string) error {
 	delete(m.files, name)
 	return nil
 }
 
 // PrivateDir returns a fixed folder.
-func (m *fakeMachine) PrivateDir(context.Context) (string, func(), error) {
+func (m *adapterFakeMachine) PrivateDir(context.Context) (string, func(), error) {
 	return "/tmp/acme-private", func() {}, nil
 }
 
 // Manifest returns the manifest.
-func (a bareAdapter) Manifest() Manifest { return a.manifest }
+func (a adapterBareAdapter) Manifest() adapter.Manifest { return a.manifest }
 
 // Launch returns no arguments.
-func (bareAdapter) Launch(Run, LaunchContext) (LaunchSpec, error) {
-	return LaunchSpec{}, nil
+func (adapterBareAdapter) Launch(adapter.Run, adapter.LaunchContext) (adapter.LaunchSpec, error) {
+	return adapter.LaunchSpec{}, nil
 }
 
 // NewProtocol returns the example protocol.
-func (bareAdapter) NewProtocol(run Run) Protocol { return &exampleProtocol{req: run.Request} }
+func (adapterBareAdapter) NewProtocol(run adapter.Run) adapter.Protocol {
+	return &adapterExampleProtocol{req: run.Request}
+}
 
 // ClassifyFailure recognizes nothing.
-func (bareAdapter) ClassifyFailure(Failure) error { return nil }
+func (adapterBareAdapter) ClassifyFailure(adapter.Failure) error { return nil }
 
 // Capabilities returns an empty catalog.
-func (bareAdapter) Capabilities(context.Context, Login) (service.Capabilities, error) {
+func (adapterBareAdapter) Capabilities(context.Context, adapter.Login) (service.Capabilities, error) {
 	return service.Capabilities{}, nil
 }
 
-// quotaAdapter implements QuotaReader around any manifest.
-type quotaAdapter struct{ bareAdapter }
+// adapterQuotaAdapter implements QuotaReader around any manifest.
+type adapterQuotaAdapter struct{ adapterBareAdapter }
 
 // ReadQuota returns no windows.
-func (quotaAdapter) ReadQuota(context.Context, Login) ([]service.Quota, error) { return nil, nil }
+func (adapterQuotaAdapter) ReadQuota(context.Context, adapter.Login) ([]service.Quota, error) {
+	return nil, nil
+}
 
-// extensionAdapter implements ExtensionManager around any manifest.
-type extensionAdapter struct{ bareAdapter }
+// adapterExtensionAdapter implements ExtensionManager around any manifest.
+type adapterExtensionAdapter struct{ adapterBareAdapter }
 
 // ListExtensions returns none.
-func (extensionAdapter) ListExtensions(context.Context, Login) ([]Extension, error) { return nil, nil }
+func (adapterExtensionAdapter) ListExtensions(context.Context, adapter.Login) ([]adapter.Extension, error) {
+	return nil, nil
+}
 
 // InstallExtension installs nothing.
-func (extensionAdapter) InstallExtension(context.Context, Login, ExtensionKind, string) (Extension, error) {
-	return Extension{}, nil
+func (adapterExtensionAdapter) InstallExtension(context.Context, adapter.Login, adapter.ExtensionKind, string) (adapter.Extension, error) {
+	return adapter.Extension{}, nil
 }
 
 // RemoveExtension removes nothing.
-func (extensionAdapter) RemoveExtension(context.Context, Login, ExtensionKind, string) error {
+func (adapterExtensionAdapter) RemoveExtension(context.Context, adapter.Login, adapter.ExtensionKind, string) error {
 	return nil
 }
 
 // SetExtensionEnabled changes nothing.
-func (extensionAdapter) SetExtensionEnabled(context.Context, Login, ExtensionKind, string, bool) error {
+func (adapterExtensionAdapter) SetExtensionEnabled(context.Context, adapter.Login, adapter.ExtensionKind, string, bool) error {
 	return nil
 }
 
-// keyAdapter implements KeyValidator around any manifest.
-type keyAdapter struct{ bareAdapter }
+// adapterKeyAdapter implements KeyValidator around any manifest.
+type adapterKeyAdapter struct{ adapterBareAdapter }
 
 // ValidateKeyFormat accepts any keys.
-func (keyAdapter) ValidateKeyFormat(string, map[string]string) error { return nil }
+func (adapterKeyAdapter) ValidateKeyFormat(string, map[string]string) error { return nil }
 
 // ValidateKey accepts any keys.
-func (keyAdapter) ValidateKey(context.Context, string, map[string]string) error { return nil }
+func (adapterKeyAdapter) ValidateKey(context.Context, string, map[string]string) error { return nil }
 
-// checkedKeyAdapter is a key adapter that also checks logins.
-type checkedKeyAdapter struct{ keyAdapter }
+// adapterCheckedKeyAdapter is a key adapter that also checks logins.
+type adapterCheckedKeyAdapter struct{ adapterKeyAdapter }
 
 // CheckLogin accepts any login.
-func (checkedKeyAdapter) CheckLogin(context.Context, Login) error { return nil }
+func (adapterCheckedKeyAdapter) CheckLogin(context.Context, adapter.Login) error { return nil }
 
-// platformRun is the part of the platform's process loop this test needs:
+// adapterPlatformRun is the part of the platform's process loop this test needs:
 // it hands input and stdout lines to the protocol and the lifecycle, and
 // collects what would be written to stdin.
-type platformRun struct {
+type adapterPlatformRun struct {
 	t         *testing.T
-	protocol  Protocol
-	lifecycle *Lifecycle
+	protocol  adapter.Protocol
+	lifecycle *adapter.Lifecycle
 	stdin     []string
 }
 
-// newPlatformRun starts a run of a for req, as the platform would after
+// adapterNewPlatformRun starts a run of a for req, as the platform would after
 // spawning the process.
-func newPlatformRun(t *testing.T, a RemoteHarnessAdapter, req service.RunRequest) *platformRun {
+func adapterNewPlatformRun(t *testing.T, a adapter.RemoteHarnessAdapter, req service.RunRequest) *adapterPlatformRun {
 	t.Helper()
-	run := &platformRun{t: t, protocol: a.NewProtocol(Run{Request: req}), lifecycle: NewLifecycle(a.Manifest().Features.Turns)}
+	run := &adapterPlatformRun{t: t, protocol: a.NewProtocol(adapter.Run{Request: req}), lifecycle: adapter.NewLifecycle(a.Manifest().Features.Turns)}
 	output, err := run.protocol.Start()
 	if err != nil {
 		t.Fatalf("Start() = %v", err)
@@ -548,7 +555,7 @@ func newPlatformRun(t *testing.T, a RemoteHarnessAdapter, req service.RunRequest
 }
 
 // send passes input through Allow, the protocol, and Sent.
-func (r *platformRun) send(input Input) error {
+func (r *adapterPlatformRun) send(input adapter.Input) error {
 	if err := r.lifecycle.Allow(input); err != nil {
 		return err
 	}
@@ -561,7 +568,7 @@ func (r *platformRun) send(input Input) error {
 }
 
 // read feeds stdout lines to the protocol.
-func (r *platformRun) read(lines ...string) {
+func (r *adapterPlatformRun) read(lines ...string) {
 	r.t.Helper()
 	for _, line := range lines {
 		output, err := r.protocol.Decode([]byte(line))
@@ -573,7 +580,7 @@ func (r *platformRun) read(lines ...string) {
 }
 
 // apply records writes and feeds events to the lifecycle.
-func (r *platformRun) apply(output Output) {
+func (r *adapterPlatformRun) apply(output adapter.Output) {
 	r.t.Helper()
 	for _, write := range output.Writes {
 		r.stdin = append(r.stdin, string(write))
@@ -585,82 +592,82 @@ func (r *platformRun) apply(output Output) {
 	}
 }
 
-// TestValidateChecksFeaturesAgainstInterfaces checks that a manifest's
+// TestAdapterValidateChecksFeaturesAgainstInterfaces checks that a manifest's
 // claims and an adapter's optional interfaces must agree in both directions.
-func TestValidateChecksFeaturesAgainstInterfaces(t *testing.T) {
-	withQuota := deviceCodeManifest()
+func TestAdapterValidateChecksFeaturesAgainstInterfaces(t *testing.T) {
+	withQuota := adapterDeviceCodeManifest()
 	withQuota.Features.Platform.Quota = true
-	noExport := deviceCodeManifest()
-	noExport.Features.Handoff = HandoffFeatures{}
+	noExport := adapterDeviceCodeManifest()
+	noExport.Features.Handoff = adapter.HandoffFeatures{}
 	withPlugins := noExport
-	withPlugins.Extensions = ExtensionSupport{Kinds: []ExtensionKind{ExtensionPlugin}}
+	withPlugins.Extensions = adapter.ExtensionSupport{Kinds: []adapter.ExtensionKind{adapter.ExtensionPlugin}}
 
 	cases := map[string]struct {
-		adapter RemoteHarnessAdapter
+		harness adapter.RemoteHarnessAdapter
 		want    error
 	}{
-		"complete example":          {exampleAdapter{}, nil},
-		"nil adapter":               {nil, ErrInvalidManifest},
-		"invalid manifest":          {bareAdapter{Manifest{}}, ErrInvalidManifest},
-		"compaction without export": {bareAdapter{deviceCodeManifest()}, ErrFeatureMismatch},
-		"quota without reader":      {bareAdapter{withQuota}, ErrFeatureMismatch},
-		"reader without quota":      {quotaAdapter{bareAdapter{noExport}}, ErrFeatureMismatch},
-		"quota with reader": {quotaAdapter{bareAdapter{func() Manifest {
+		"complete example":          {adapterExampleAdapter{}, nil},
+		"nil adapter":               {nil, adapter.ErrInvalidManifest},
+		"invalid manifest":          {adapterBareAdapter{adapter.Manifest{}}, adapter.ErrInvalidManifest},
+		"compaction without export": {adapterBareAdapter{adapterDeviceCodeManifest()}, adapter.ErrFeatureMismatch},
+		"quota without reader":      {adapterBareAdapter{withQuota}, adapter.ErrFeatureMismatch},
+		"reader without quota":      {adapterQuotaAdapter{adapterBareAdapter{noExport}}, adapter.ErrFeatureMismatch},
+		"quota with reader": {adapterQuotaAdapter{adapterBareAdapter{func() adapter.Manifest {
 			m := noExport
 			m.Features.Platform.Quota = true
 			return m
 		}()}}, nil},
-		"extensions without manager": {bareAdapter{withPlugins}, ErrFeatureMismatch},
-		"manager without extensions": {extensionAdapter{bareAdapter{noExport}}, ErrFeatureMismatch},
-		"manager with extensions":    {extensionAdapter{bareAdapter{withPlugins}}, nil},
-		"key without validator":      {bareAdapter{keyManifestWithout(HandoffFeatures{})}, ErrFeatureMismatch},
-		"key with validator":         {keyAdapter{bareAdapter{keyManifestWithout(HandoffFeatures{})}}, nil},
-		"validator without key":      {keyAdapter{bareAdapter{noExport}}, ErrFeatureMismatch},
-		"login check on api key":     {checkedKeyAdapter{keyAdapter{bareAdapter{keyManifestWithout(HandoffFeatures{})}}}, ErrFeatureMismatch},
+		"extensions without manager": {adapterBareAdapter{withPlugins}, adapter.ErrFeatureMismatch},
+		"manager without extensions": {adapterExtensionAdapter{adapterBareAdapter{noExport}}, adapter.ErrFeatureMismatch},
+		"manager with extensions":    {adapterExtensionAdapter{adapterBareAdapter{withPlugins}}, nil},
+		"key without validator":      {adapterBareAdapter{adapterKeyManifestWithout(adapter.HandoffFeatures{})}, adapter.ErrFeatureMismatch},
+		"key with validator":         {adapterKeyAdapter{adapterBareAdapter{adapterKeyManifestWithout(adapter.HandoffFeatures{})}}, nil},
+		"validator without key":      {adapterKeyAdapter{adapterBareAdapter{noExport}}, adapter.ErrFeatureMismatch},
+		"login check on api key":     {adapterCheckedKeyAdapter{adapterKeyAdapter{adapterBareAdapter{adapterKeyManifestWithout(adapter.HandoffFeatures{})}}}, adapter.ErrFeatureMismatch},
 	}
 	for name, tc := range cases {
-		err := Validate(tc.adapter)
+		err := adapter.Validate(tc.harness)
 		if (tc.want == nil && err != nil) || (tc.want != nil && !errors.Is(err, tc.want)) {
 			t.Errorf("%s: Validate() = %v, want %v", name, err, tc.want)
 		}
 	}
 }
 
-// keyManifestWithout returns keyManifest with handoff in place of its
+// adapterKeyManifestWithout returns adapterKeyManifest with handoff in place of its
 // handoff features.
-func keyManifestWithout(handoff HandoffFeatures) Manifest {
-	manifest := keyManifest()
+func adapterKeyManifestWithout(handoff adapter.HandoffFeatures) adapter.Manifest {
+	manifest := adapterKeyManifest()
 	manifest.Features.Handoff = handoff
 	return manifest
 }
 
-// TestExampleAdapterRunsSessionWithBackgroundJob drives the example through
+// TestAdapterExampleAdapterRunsSessionWithBackgroundJob drives the example through
 // a user turn that needs an approval and leaves a job running, then the
 // agent turn the job starts, as the platform would.
-func TestExampleAdapterRunsSessionWithBackgroundJob(t *testing.T) {
-	a := exampleAdapter{}
+func TestAdapterExampleAdapterRunsSessionWithBackgroundJob(t *testing.T) {
+	a := adapterExampleAdapter{}
 	req := service.RunRequest{Prompt: "deploy", Model: "acme-1", ResumeID: "s0"}
-	spec, err := a.Launch(Run{Request: req}, LaunchContext{Scope: ScopeProject, WorkDir: "/workspace", Home: "/root/.acme"})
-	if err != nil || spec.Validate(a.Manifest(), Run{Request: req}) != nil {
+	spec, err := a.Launch(adapter.Run{Request: req}, adapter.LaunchContext{Scope: adapter.ScopeProject, WorkDir: "/workspace", Home: "/root/.acme"})
+	if err != nil || spec.Validate(a.Manifest(), adapter.Run{Request: req}) != nil {
 		t.Fatalf("Launch() = %+v, %v", spec, err)
 	}
 	if !slices.Contains(spec.Args, "--resume") {
 		t.Fatalf("Args = %v, want --resume", spec.Args)
 	}
 
-	run := newPlatformRun(t, a, req)
+	run := adapterNewPlatformRun(t, a, req)
 	run.read(`{"type":"ready","session":"s1"}`)
-	if err := run.send(Input{Kind: InputTurn, Message: TextMessage(req.Prompt)}); err != nil {
+	if err := run.send(adapter.Input{Kind: adapter.InputTurn, Message: adapter.TextMessage(req.Prompt)}); err != nil {
 		t.Fatalf("send(turn) = %v", err)
 	}
-	if err := run.send(Input{Kind: InputSteer, Message: TextMessage("faster")}); !errors.Is(err, ErrInputUnsupported) {
+	if err := run.send(adapter.Input{Kind: adapter.InputSteer, Message: adapter.TextMessage("faster")}); !errors.Is(err, adapter.ErrInputUnsupported) {
 		t.Fatalf("send(steer) = %v, want ErrInputUnsupported", err)
 	}
 	run.read(
 		`{"type":"start","turn":"t1"}`,
 		`{"type":"ask","id":"a1"}`,
 	)
-	if err := run.send(Input{Kind: InputAnswer, Answer: service.InteractionResponse{ID: "a1", Result: json.RawMessage(`true`)}}); err != nil {
+	if err := run.send(adapter.Input{Kind: adapter.InputAnswer, Answer: service.InteractionResponse{ID: "a1", Result: json.RawMessage(`true`)}}); err != nil {
 		t.Fatalf("send(answer) = %v", err)
 	}
 	run.read(
@@ -668,7 +675,7 @@ func TestExampleAdapterRunsSessionWithBackgroundJob(t *testing.T) {
 		`{"type":"text","text":"Deploy started."}`,
 		`{"type":"done","turn":"t1"}`,
 	)
-	if run.lifecycle.State() != StateBackground || run.lifecycle.Settled() {
+	if run.lifecycle.State() != adapter.StateBackground || run.lifecycle.Settled() {
 		t.Fatalf("after the user turn: state %s, settled %v", run.lifecycle.State(), run.lifecycle.Settled())
 	}
 	run.read(
@@ -681,8 +688,8 @@ func TestExampleAdapterRunsSessionWithBackgroundJob(t *testing.T) {
 		t.Fatalf("Settled() = false in state %s", run.lifecycle.State())
 	}
 	outcome := run.lifecycle.Exited(nil)
-	if outcome.Result != ResultCompleted || outcome.Turns != 2 || outcome.SessionID != "s1" ||
-		outcome.Last.ID != "t2" || outcome.Last.Origin != OriginAgent {
+	if outcome.Result != adapter.ResultCompleted || outcome.Turns != 2 || outcome.SessionID != "s1" ||
+		outcome.Last.ID != "t2" || outcome.Last.Origin != adapter.OriginAgent {
 		t.Fatalf("outcome = %+v", outcome)
 	}
 	wantStdin := []string{
@@ -695,37 +702,37 @@ func TestExampleAdapterRunsSessionWithBackgroundJob(t *testing.T) {
 	}
 }
 
-// TestExampleAdapterReportsTypedFailures checks a context-limit event, a
+// TestAdapterExampleAdapterReportsTypedFailures checks a context-limit event, a
 // sign-in error on stderr, and a missing session that counts only before the
 // turn starts.
-func TestExampleAdapterReportsTypedFailures(t *testing.T) {
-	a := exampleAdapter{}
-	run := newPlatformRun(t, a, service.RunRequest{})
-	if err := run.send(Input{Kind: InputTurn}); err != nil {
+func TestAdapterExampleAdapterReportsTypedFailures(t *testing.T) {
+	a := adapterExampleAdapter{}
+	run := adapterNewPlatformRun(t, a, service.RunRequest{})
+	if err := run.send(adapter.Input{Kind: adapter.InputTurn}); err != nil {
 		t.Fatalf("send(turn) = %v", err)
 	}
 	run.read(`{"type":"error","code":"context","message":"too long"}`)
 	if outcome := run.lifecycle.Exited(errors.New("exit status 1")); !errors.Is(outcome.Err, service.ErrContextLimit) {
 		t.Fatalf("outcome = %+v, want ErrContextLimit", outcome)
 	}
-	if err := a.ClassifyFailure(Failure{ExitCode: 1, Stderr: "error: please log in"}); !errors.Is(err, ErrNotSignedIn) {
+	if err := a.ClassifyFailure(adapter.Failure{ExitCode: 1, Stderr: "error: please log in"}); !errors.Is(err, adapter.ErrNotSignedIn) {
 		t.Fatalf("ClassifyFailure(stderr) = %v, want ErrNotSignedIn", err)
 	}
-	missing := &Event{Kind: EventFailed, Message: "no session s0"}
-	if err := a.ClassifyFailure(Failure{ExitCode: 1, Event: missing}); !errors.Is(err, service.ErrSessionNotFound) {
+	missing := &adapter.Event{Kind: adapter.EventFailed, Message: "no session s0"}
+	if err := a.ClassifyFailure(adapter.Failure{ExitCode: 1, Event: missing}); !errors.Is(err, service.ErrSessionNotFound) {
 		t.Fatalf("ClassifyFailure(before start) = %v, want ErrSessionNotFound", err)
 	}
-	if err := a.ClassifyFailure(Failure{ExitCode: 1, Event: missing, Started: true}); err != nil {
+	if err := a.ClassifyFailure(adapter.Failure{ExitCode: 1, Event: missing, Started: true}); err != nil {
 		t.Fatalf("ClassifyFailure(after start) = %v, want nil", err)
 	}
 }
 
-// TestExampleAdapterUsesTheMachine checks the parts that reach the CLI or its
+// TestAdapterExampleAdapterUsesTheMachine checks the parts that reach the CLI or its
 // files outside a run: a two-way capability probe, a context export, and a
 // login check.
-func TestExampleAdapterUsesTheMachine(t *testing.T) {
-	a := exampleAdapter{}
-	machine := &fakeMachine{
+func TestAdapterExampleAdapterUsesTheMachine(t *testing.T) {
+	a := adapterExampleAdapter{}
+	machine := &adapterFakeMachine{
 		files: map[string]string{
 			"auth.json":               "{\"mode\":\"chatgpt\"}",
 			"sessions/2026/s0.jsonl":  "{\"role\":\"user\"}\n{\"role\":\"assistant\"}\n",
@@ -743,7 +750,7 @@ func TestExampleAdapterUsesTheMachine(t *testing.T) {
 			}
 		},
 	}
-	login := Login{Machine: machine}
+	login := adapter.Login{Machine: machine}
 
 	caps, err := a.Capabilities(context.Background(), login)
 	if err != nil || caps.Source != service.CapabilitySourceLive || len(caps.Models) != 2 || caps.Models[1].ID != "acme-2" {
@@ -752,7 +759,7 @@ func TestExampleAdapterUsesTheMachine(t *testing.T) {
 	if !slices.Equal(machine.args, []string{"serve", "--stdio"}) {
 		t.Fatalf("probe args = %v", machine.args)
 	}
-	if caps, err := a.Capabilities(context.Background(), Login{}); err == nil || caps.Source != service.CapabilitySourceFallback {
+	if caps, err := a.Capabilities(context.Background(), adapter.Login{}); err == nil || caps.Source != service.CapabilitySourceFallback {
 		t.Fatalf("Capabilities() without a machine = %+v, %v; want fallback and an error", caps, err)
 	}
 
@@ -768,31 +775,31 @@ func TestExampleAdapterUsesTheMachine(t *testing.T) {
 		t.Fatalf("CheckLogin() = %v, want nil", err)
 	}
 	machine.files["auth.json"] = `{"mode":"apikey"}`
-	if err := a.CheckLogin(context.Background(), login); !errors.Is(err, errAPIKeyLogin) {
-		t.Fatalf("CheckLogin(api key) = %v, want errAPIKeyLogin", err)
+	if err := a.CheckLogin(context.Background(), login); !errors.Is(err, adapterErrAPIKeyLogin) {
+		t.Fatalf("CheckLogin(api key) = %v, want adapterErrAPIKeyLogin", err)
 	}
 	if err := machine.Remove(context.Background(), "auth.json"); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.CheckLogin(context.Background(), login); !errors.Is(err, ErrNotSignedIn) {
+	if err := a.CheckLogin(context.Background(), login); !errors.Is(err, adapter.ErrNotSignedIn) {
 		t.Fatalf("CheckLogin(missing) = %v, want ErrNotSignedIn", err)
 	}
 }
 
-// TestExampleAdapterTurnsOptionsIntoFlags checks the path of an option from
+// TestAdapterExampleAdapterTurnsOptionsIntoFlags checks the path of an option from
 // the values a user chose to the CLI's flags: Resolve checks them and fills
 // defaults, and Launch passes only the options that have a value.
-func TestExampleAdapterTurnsOptionsIntoFlags(t *testing.T) {
-	a := exampleAdapter{}
-	options, err := a.Manifest().Options.Resolve(OptionValues{
-		StandardSystemPrompt: json.RawMessage(`"You review pull requests."`),
-		StandardMaxTurns:     json.RawMessage(`12`),
-		"acme.verbose":       json.RawMessage(`true`),
+func TestAdapterExampleAdapterTurnsOptionsIntoFlags(t *testing.T) {
+	a := adapterExampleAdapter{}
+	options, err := a.Manifest().Options.Resolve(adapter.OptionValues{
+		adapter.StandardSystemPrompt: json.RawMessage(`"You review pull requests."`),
+		adapter.StandardMaxTurns:     json.RawMessage(`12`),
+		"acme.verbose":               json.RawMessage(`true`),
 	})
 	if err != nil {
 		t.Fatalf("Resolve() = %v", err)
 	}
-	spec, err := a.Launch(Run{Options: options}, LaunchContext{WorkDir: "/workspace"})
+	spec, err := a.Launch(adapter.Run{Options: options}, adapter.LaunchContext{WorkDir: "/workspace"})
 	if err != nil {
 		t.Fatalf("Launch() = %v", err)
 	}
@@ -808,31 +815,31 @@ func TestExampleAdapterTurnsOptionsIntoFlags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve(nil) = %v", err)
 	}
-	spec, _ = a.Launch(Run{Options: defaults}, LaunchContext{WorkDir: "/workspace"})
+	spec, _ = a.Launch(adapter.Run{Options: defaults}, adapter.LaunchContext{WorkDir: "/workspace"})
 	if want := []string{"serve", "--stdio", "--cwd", "/workspace", "--sandbox", "workspace-write"}; !slices.Equal(spec.Args, want) {
 		t.Fatalf("Args with defaults = %q, want %q", spec.Args, want)
 	}
 
-	if _, err := a.Manifest().Options.Resolve(OptionValues{StandardMaxTurns: json.RawMessage(`0`)}); !errors.Is(err, ErrInvalidOption) {
+	if _, err := a.Manifest().Options.Resolve(adapter.OptionValues{adapter.StandardMaxTurns: json.RawMessage(`0`)}); !errors.Is(err, adapter.ErrInvalidOption) {
 		t.Fatalf("Resolve(max turns 0) = %v, want ErrInvalidOption", err)
 	}
 }
 
-// TestExampleAdapterWritesMCPServersWithoutSecrets checks that the MCP
+// TestAdapterExampleAdapterWritesMCPServersWithoutSecrets checks that the MCP
 // servers of a run reach the CLI as a temporary config file that references
 // each secret by variable, and that a secret option is passed the same way.
-func TestExampleAdapterWritesMCPServersWithoutSecrets(t *testing.T) {
-	a := exampleAdapter{}
-	servers := sampleMCPServers()
+func TestAdapterExampleAdapterWritesMCPServersWithoutSecrets(t *testing.T) {
+	a := adapterExampleAdapter{}
+	servers := adapterSampleMCPServers()
 	if err := servers.Validate(a.Manifest().MCP.Transports); err != nil {
 		t.Fatalf("MCPServers.Validate() = %v", err)
 	}
-	options, err := a.Manifest().Options.Resolve(OptionValues{"acme.github_token": json.RawMessage(`true`)})
+	options, err := a.Manifest().Options.Resolve(adapter.OptionValues{"acme.github_token": json.RawMessage(`true`)})
 	if err != nil {
 		t.Fatalf("Resolve() = %v", err)
 	}
-	run := Run{Options: options, MCPServers: servers}
-	spec, err := a.Launch(run, LaunchContext{WorkDir: "/workspace", TempDir: "/tmp/run-1"})
+	run := adapter.Run{Options: options, MCPServers: servers}
+	spec, err := a.Launch(run, adapter.LaunchContext{WorkDir: "/workspace", TempDir: "/tmp/run-1"})
 	if err != nil {
 		t.Fatalf("Launch() = %v", err)
 	}
@@ -856,11 +863,11 @@ func TestExampleAdapterWritesMCPServersWithoutSecrets(t *testing.T) {
 	}
 }
 
-// TestExampleAdapterManagesExtensions checks listing, installing, disabling,
+// TestAdapterExampleAdapterManagesExtensions checks listing, installing, disabling,
 // and removing plugins through the Machine.
-func TestExampleAdapterManagesExtensions(t *testing.T) {
-	a := exampleAdapter{}
-	machine := &fakeMachine{outputs: func(args []string) ([]byte, error) {
+func TestAdapterExampleAdapterManagesExtensions(t *testing.T) {
+	a := adapterExampleAdapter{}
+	machine := &adapterFakeMachine{outputs: func(args []string) ([]byte, error) {
 		switch strings.Join(args, " ") {
 		case "plugin list --json":
 			return []byte(`[{"id":"review@acme-plugins","version":"1.0.0","source":"acme-plugins","enabled":true}]`), nil
@@ -870,24 +877,24 @@ func TestExampleAdapterManagesExtensions(t *testing.T) {
 			return nil, nil
 		}
 	}}
-	login := Login{AccountID: "work", Machine: machine}
+	login := adapter.Login{AccountID: "work", Machine: machine}
 	ctx := context.Background()
 
 	listed, err := a.ListExtensions(ctx, login)
-	if err != nil || len(listed) != 1 || listed[0] != (Extension{Kind: ExtensionPlugin, ID: "review@acme-plugins", Label: "review@acme-plugins", Version: "1.0.0", Source: "acme-plugins", Enabled: true}) {
+	if err != nil || len(listed) != 1 || listed[0] != (adapter.Extension{Kind: adapter.ExtensionPlugin, ID: "review@acme-plugins", Label: "review@acme-plugins", Version: "1.0.0", Source: "acme-plugins", Enabled: true}) {
 		t.Fatalf("ListExtensions() = %+v, %v", listed, err)
 	}
-	installed, err := a.InstallExtension(ctx, login, ExtensionPlugin, "lint@acme-plugins")
+	installed, err := a.InstallExtension(ctx, login, adapter.ExtensionPlugin, "lint@acme-plugins")
 	if err != nil || installed.ID != "lint@acme-plugins" || installed.Version != "2.1.0" {
 		t.Fatalf("InstallExtension() = %+v, %v", installed, err)
 	}
-	if _, err := a.InstallExtension(ctx, login, ExtensionMCPServer, "github"); err == nil {
+	if _, err := a.InstallExtension(ctx, login, adapter.ExtensionMCPServer, "github"); err == nil {
 		t.Fatal("InstallExtension(mcp-server) succeeded for a CLI that manages only plugins")
 	}
-	if err := a.SetExtensionEnabled(ctx, login, ExtensionPlugin, "review@acme-plugins", false); err != nil {
+	if err := a.SetExtensionEnabled(ctx, login, adapter.ExtensionPlugin, "review@acme-plugins", false); err != nil {
 		t.Fatalf("SetExtensionEnabled() = %v", err)
 	}
-	if err := a.RemoveExtension(ctx, login, ExtensionPlugin, "review@acme-plugins"); err != nil {
+	if err := a.RemoveExtension(ctx, login, adapter.ExtensionPlugin, "review@acme-plugins"); err != nil {
 		t.Fatalf("RemoveExtension() = %v", err)
 	}
 	want := [][]string{
@@ -901,29 +908,29 @@ func TestExampleAdapterManagesExtensions(t *testing.T) {
 	}
 }
 
-// TestExampleAdapterSendsAttachmentsAndCommands checks a message with an
+// TestAdapterExampleAdapterSendsAttachmentsAndCommands checks a message with an
 // image and a command message, each checked against the manifest's Input
 // section and turned into the CLI's requests.
-func TestExampleAdapterSendsAttachmentsAndCommands(t *testing.T) {
-	a := exampleAdapter{}
+func TestAdapterExampleAdapterSendsAttachmentsAndCommands(t *testing.T) {
+	a := adapterExampleAdapter{}
 	support := a.Manifest().Input
-	withImage := Message{Parts: []Part{
-		{Kind: PartText, Text: "What is wrong on this page?"},
-		{Kind: PartImage, Name: "shot.png", MediaType: "image/png", Data: []byte("png bytes"), Path: "/tmp/run-1/shot.png"},
+	withImage := adapter.Message{Parts: []adapter.Part{
+		{Kind: adapter.PartText, Text: "What is wrong on this page?"},
+		{Kind: adapter.PartImage, Name: "shot.png", MediaType: "image/png", Data: []byte("png bytes"), Path: "/tmp/run-1/shot.png"},
 	}}
-	compact := Message{Parts: []Part{{Kind: PartCommand, Name: "compact"}}}
-	for name, message := range map[string]Message{"image": withImage, "command": compact} {
+	compact := adapter.Message{Parts: []adapter.Part{{Kind: adapter.PartCommand, Name: "compact"}}}
+	for name, message := range map[string]adapter.Message{"image": withImage, "command": compact} {
 		if err := message.Validate(support); err != nil {
 			t.Fatalf("%s: Validate() = %v", name, err)
 		}
 	}
 
-	run := newPlatformRun(t, a, service.RunRequest{Model: "acme-1"})
-	if err := run.send(Input{Kind: InputTurn, Message: withImage}); err != nil {
+	run := adapterNewPlatformRun(t, a, service.RunRequest{Model: "acme-1"})
+	if err := run.send(adapter.Input{Kind: adapter.InputTurn, Message: withImage}); err != nil {
 		t.Fatalf("send(image) = %v", err)
 	}
 	run.read(`{"type":"done","turn":"t1"}`)
-	if err := run.send(Input{Kind: InputTurn, Message: compact}); err != nil {
+	if err := run.send(adapter.Input{Kind: adapter.InputTurn, Message: compact}); err != nil {
 		t.Fatalf("send(compact) = %v", err)
 	}
 	want := []string{
