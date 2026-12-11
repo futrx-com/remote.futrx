@@ -93,6 +93,14 @@ func main() {
 		cfg.Applications.GoTool,
 		applicationEvents,
 	)
+	// Backends a previous server left running (it crashed or was killed before
+	// it could stop them) are unreachable now; stop them before any launches.
+	if stopped := appBackends.StopLeftovers(); stopped > 0 {
+		log.Printf("applications: stopped %d backend processes a previous server left running", stopped)
+	}
+	// systemd stops only this process (KillMode=process), so the backends are
+	// stopped here when the server is told to stop.
+	stopBackendsOnSignal(appBackends, applications.BackendShutdownTimeout)
 	// Service-owned workers are closed after construction below. These defers
 	// then cancel the shared lifecycle, wait for dynamic dispatch, and finally
 	// stop child backends. Defers run in last-in, first-out order.

@@ -49,6 +49,9 @@ var (
 	// ErrBackendInvalidated means a backend launch was overtaken by a package
 	// replacement; the host retries against the current catalog.
 	ErrBackendInvalidated = errors.New("application backend invalidated during launch")
+	// ErrBackendHostClosed means the server is shutting down: its backend
+	// host has stopped every backend and launches no new ones.
+	ErrBackendHostClosed = errors.New("applications: server is shutting down")
 	// ErrInvalidAgentGrant is returned for an agent tool call whose
 	// capability is unknown or expired.
 	ErrInvalidAgentGrant = errors.New("invalid or expired application capability")
