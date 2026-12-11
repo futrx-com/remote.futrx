@@ -322,7 +322,7 @@ func legacyClass(dir string) string {
 var allowedImports = map[string]map[string]bool{
 	layerRoot:        set(classOtherRoot, classLegacyService, classShared),
 	layerService:     set("self-root", "self-storage", "self-internal", classOtherRoot, classOtherService, classLegacyService, "core:access", "core:audit", "core:events", "core:version", classShared),
-	layerStorage:     set("self-root", "self-service", "self-internal", "core:storage", classShared),
+	layerStorage:     set("self-root", "self-internal", "core:storage", classShared),
 	layerTransport:   set("self-root", "self-service", "self-internal", "core:transport", classShared),
 	layerIntegration: set("self-root", "self-service", "self-internal", "core:*", classLegacyIntegration, classShared),
 	layerInternal:    set("self-root", "self-service", "core:*", classShared),
@@ -331,7 +331,7 @@ var allowedImports = map[string]map[string]bool{
 var importRules = map[string]string{
 	layerRoot:        "the feature folder (constants, errors, and data types) may import only other features' roots, legacy services, and shared packages",
 	layerService:     "service/ may import its feature's root and storage/, other features' roots and service/, core/access, core/audit, core/events, core/version, and shared packages",
-	layerStorage:     "storage/ may import only its own feature's constants, errors, and service/, core/storage, and shared packages",
+	layerStorage:     "storage/ may import only its own feature's root (constants, errors, and data types), core/storage, and shared packages",
 	layerTransport:   "transport/ may import only its own feature's constants, errors, and service/, core/transport, and shared packages",
 	layerIntegration: "integration/<system>/ may import only its own feature's constants, errors, and service/, core, and shared packages",
 	layerInternal:    "internal/ may import only its own feature's constants, errors, and service/, core, and shared packages",
@@ -375,13 +375,25 @@ func (c *checker) checkImports(f *sourceFile) {
 		case zoneApp:
 			if class == classOtherSub {
 				owner := locate(target).feature
-				if f.name != owner+".go" && f.name != owner+"_test.go" {
+				switch {
+				case locate(target).layer == layerStorage && !f.test:
+					c.add(ruleWiring, f.path, target,
+						fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, owner))
+				case f.name != owner+".go" && f.name != owner+"_test.go":
 					c.add(ruleAppWiring, f.path, target,
 						fmt.Sprintf("only internal/app/%s.go may import %s", owner, target))
 				}
 			}
 		default:
-			if class == classOtherSub && !legacyWiring[f.loc.dir] {
+			if class != classOtherSub {
+				break
+			}
+			t := locate(target)
+			switch {
+			case t.layer == layerStorage && !f.test:
+				c.add(ruleWiring, f.path, target,
+					fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, t.feature))
+			case t.layer != layerStorage && !legacyWiring[f.loc.dir]:
 				c.add(ruleWiring, f.path, target,
 					fmt.Sprintf("imports %s; call the feature's service/ instead", target))
 			}

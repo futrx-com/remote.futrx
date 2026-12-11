@@ -52,8 +52,8 @@ var rules = map[string]rule{
 		"See the import table in backend/GUARDRAILS.md. Reach another feature through its service/ package, and storage only through your own service/.",
 	},
 	ruleWiring: {
-		"a feature's subfolder is imported outside the wiring",
-		"Only internal/app (and, until it exists, internal/service, internal/stores, and internal/transport) and the offline cmd/usage-rebuild command may import storage/, transport/, or integration/. Call the feature's service/ instead.",
+		"a feature's subfolder is imported outside its service or the wiring",
+		"Only the feature's own service/ (and tests) imports its storage/: the service opens its stores, so the wiring calls the service's Open. Only internal/app (and, until it exists, internal/service and internal/transport) may import transport/ or integration/. Call the feature's service/ instead.",
 	},
 	ruleImportName: {
 		"a feature package imported under another name",
@@ -158,12 +158,9 @@ var bannedNames = map[string]bool{
 }
 
 // legacyWiring are the composition packages that predate internal/app. They
-// may import feature subfolders until internal/app replaces them.
+// may import a feature's transport/ and integration/ until internal/app
+// replaces them; no wiring imports storage/.
 var legacyWiring = map[string]bool{
 	"internal/service":   true,
-	"internal/stores":    true,
 	"internal/transport": true,
-	// usage-rebuild is a separate offline command that builds the usage
-	// service on its own store, so it is its own composition root.
-	"cmd/usage-rebuild": true,
 }

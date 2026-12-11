@@ -27,15 +27,17 @@ func goodFeature(name string) map[string]string {
 	dir := "internal/features/" + name + "/"
 	root := "\"" + fixtureModule + "/internal/features/" + name + "\""
 	service := "\"" + fixtureModule + "/internal/features/" + name + "/service\""
+	storage := "\"" + fixtureModule + "/internal/features/" + name + "/storage\""
 	return map[string]string{
 		dir + "README.md":    goodReadme,
 		dir + "constants.go": "// Package " + name + " holds the feature's constants and errors.\npackage " + name + "\n\nconst Route = \"/x\"\n\nconst Limit = 3\n",
 		dir + "errors.go":    "package " + name + "\n\nimport \"errors\"\n\nvar ErrMissing = errors.New(\"missing\")\n",
-		dir + "service/service.go": "// Package service owns things.\npackage service\n\nimport " + root + "\n\n" +
-			"// Service owns things.\ntype Service struct{ items []string }\n\n" +
-			"// New returns an empty Service.\nfunc New() *Service { return &Service{items: make([]string, 0, " + name + ".Limit)} }\n",
-		dir + "storage/store.go": "package storage\n\nimport (\n\t\"os\"\n\n\t" + root + "\n\t" + service +
-			"\n)\n\nvar _ *service.Service\n\n// Store keeps things.\ntype Store struct{}\n\n// Save writes things.\nfunc (s *Store) Save(path string) error {\n\t_ = " + name + ".ErrMissing\n\treturn os.WriteFile(path, nil, 0o600)\n}\n",
+		dir + "service/service.go": "// Package service owns things.\npackage service\n\nimport (\n\t" + root + "\n\t" + storage + "\n)\n\n" +
+			"// Service owns things.\ntype Service struct {\n\titems []string\n\tstore *storage.Store\n}\n\n" +
+			"// New returns an empty Service.\nfunc New() *Service { return &Service{items: make([]string, 0, " + name + ".Limit)} }\n\n" +
+			"// Open returns a Service over its store.\nfunc Open() *Service { return &Service{store: &storage.Store{}} }\n",
+		dir + "storage/store.go": "package storage\n\nimport (\n\t\"os\"\n\n\t" + root +
+			"\n)\n\n// Store keeps things.\ntype Store struct{}\n\n// Save writes things.\nfunc (s *Store) Save(path string) error {\n\t_ = " + name + ".ErrMissing\n\treturn os.WriteFile(path, nil, 0o600)\n}\n",
 		dir + "transport/handler.go": "package transport\n\nimport (\n\t\"net/http\"\n\n\t" + root + "\n\t" + service +
 			"\n)\n\n// Handler serves things.\ntype Handler struct{ svc *service.Service }\n\n" +
 			"// RegisterRoutes mounts the routes.\nfunc (h *Handler) RegisterRoutes(mux *http.ServeMux) { mux.HandleFunc(" + name + ".Route, h.serve) }\n\n" +
@@ -43,7 +45,7 @@ func goodFeature(name string) map[string]string {
 		dir + "tests/service_test.go": "package tests\n\nimport (\n\t\"testing\"\n\n\t" + service +
 			"\n)\n\nconst want = 3\n\nfunc TestNew(t *testing.T) { _ = service.New(); _ = want }\n",
 		"internal/app/" + name + ".go": "package app\n\nimport (\n\t_ \"" + fixtureModule + "/internal/features/" + name +
-			"/storage\"\n\t_ \"" + fixtureModule + "/internal/features/" + name + "/transport\"\n)\n",
+			"/service\"\n\t_ \"" + fixtureModule + "/internal/features/" + name + "/transport\"\n)\n",
 	}
 }
 
@@ -127,8 +129,10 @@ func TestImportRules(t *testing.T) {
 		f + "storage/leak.go": "package storage\n\nimport (\n\t_ \"" + fixtureModule + "/internal/features/thing/transport\"\n\t_ \"" +
 			fixtureModule + "/internal/stores/filething\"\n)\n",
 		f + "tests/peer_test.go": "package tests\n\nimport _ \"" + fixtureModule + "/internal/features/other/storage\"\n",
+		f + "storage/back.go":    "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing/service\"\n",
 	})
 	expect(t, checkModule(t, files),
+		Violation{Rule: ruleImports, Path: f + "storage/back.go", Detail: "internal/features/thing/service"},
 		Violation{Rule: ruleImports, Path: f + "service/io.go", Detail: "net/http"},
 		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/features/other/service"},
 		Violation{Rule: ruleImports, Path: f + "transport/peers.go", Detail: "internal/features/other"},
@@ -144,7 +148,10 @@ func TestImportRules(t *testing.T) {
 func TestWiringRules(t *testing.T) {
 	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
 		"internal/service/billing/billing.go": "package billing\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
-		"internal/stores/stores.go":           "package stores\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
+		"internal/transport/routes.go":        "package transport\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
+		"internal/transport/routes_test.go":   "package transport\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
+		"internal/app/thing.go":               "package app\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
+		"cmd/rebuild/main.go":                 "package main\n\nimport _ \"" + fixtureModule + "/internal/features/thing/storage\"\n",
 		"internal/app/other_extra.go":         "package app\n\nimport _ \"" + fixtureModule + "/internal/features/thing/transport\"\n",
 		"internal/core/storage/files.go":      "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing/service\"\n",
 		"internal/core/storage/names.go":      "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing\"\n",
@@ -154,14 +161,17 @@ func TestWiringRules(t *testing.T) {
 	expect(t, got,
 		Violation{Rule: ruleLegacyFreeze, Path: "internal/service/billing/billing.go"},
 		Violation{Rule: ruleWiring, Path: "internal/service/billing/billing.go", Detail: "internal/features/thing/storage"},
+		Violation{Rule: ruleWiring, Path: "internal/transport/routes.go", Detail: "internal/features/thing/storage"},
+		Violation{Rule: ruleWiring, Path: "internal/app/thing.go", Detail: "internal/features/thing/storage"},
+		Violation{Rule: ruleWiring, Path: "cmd/rebuild/main.go", Detail: "internal/features/thing/storage"},
 		Violation{Rule: ruleAppWiring, Path: "internal/app/other_extra.go", Detail: "internal/features/thing/transport"},
 		Violation{Rule: ruleImports, Path: "internal/core/storage/files.go", Detail: "internal/features/thing/service"},
 		Violation{Rule: ruleImports, Path: "internal/core/storage/names.go", Detail: "internal/features/thing"},
 		Violation{Rule: ruleCoreLayout, Path: "internal/core/helpers", Detail: "helpers"},
 	)
 	for _, v := range got {
-		if v.Rule == ruleWiring && v.Path == "internal/stores/stores.go" {
-			t.Errorf("legacy wiring package internal/stores should be allowed to import feature storage")
+		if v.Rule == ruleWiring && v.Path == "internal/transport/routes_test.go" {
+			t.Errorf("a wiring test may build a feature's store: %+v", v)
 		}
 	}
 }
