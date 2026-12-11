@@ -1,140 +1,174 @@
 package kimi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
+	"path"
 	"regexp"
 	"strings"
 	"time"
 
-	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
 
-var kimiSessionID = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+// sessionIDPattern is the shape of a Kimi session ID, checked before one
+// goes into a path or a URL.
+var sessionIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
-// exportKimiContext returns the native model context of session req.ResumeID
-// for a context operation. Over `kimi acp` it forks the session; unless req
-// only reads context, it sends /compact to the fork and follows the fork's
-// main-agent journal until compaction completes. It then reads the fork's
-// model context; the fork is deleted on every path once created. It blocks
-// until done, and errors wrap service.ErrCompactionUnavailable when Kimi
-// cannot fork or compact natively.
-func exportKimiContext(ctx context.Context, t harnessruntime.Target, binary string, req service.RunRequest) (items []byte, err error) {
-	if !req.Fork || req.ResumeID == "" || req.Prompt != "" {
-		return nil, errors.New("Kimi native context requires a current, completed source session")
-	}
-	if req.NativeCheckpoint != "" {
-		return nil, fmt.Errorf("%w: Kimi cannot fork at a historical checkpoint", service.ErrCompactionUnavailable)
-	}
-	// Leave the connection usable for a bounded session/delete on cancellation.
-	serverCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
-	server, err := startACP(serverCtx, t.Command(serverCtx, binary, "acp"))
-	if err != nil {
+// exportContext returns the native model context of session req.ResumeID
+// on machine. Over `kimi acp` it forks the session; unless req only reads
+// context, it sends /compact to the fork and waits for the fork's
+// main-agent journal to record the compaction. It then reads the fork's
+// model context; the fork is deleted on every path once created. Errors
+// wrap service.ErrCompactionUnavailable when Kimi cannot fork or compact
+// natively.
+func exportContext(ctx context.Context, machine adapter.Machine, req service.RunRequest) (items json.RawMessage, err error) {
+	client := newACPClient()
+	// The conversation outlives a cancelled request long enough to delete
+	// the fork.
+	conversation, stop := context.WithCancel(context.WithoutCancel(ctx))
+	go client.run(conversation, machine)
+	defer func() {
+		client.close(acpExitTimeout)
 		stop()
-		return nil, err
-	}
-	defer func() { server.input.Close(); stop(); <-server.done }()
+		<-client.done
+	}()
 	var init struct {
 		AgentCapabilities struct{ SessionCapabilities map[string]json.RawMessage }
 	}
-	if _, err = server.request(ctx, 1, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}, &init); err != nil {
+	if _, err := client.request(ctx, acpInitializeID, acpInitialize, map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}, &init); err != nil {
 		return nil, err
 	}
 	if init.AgentCapabilities.SessionCapabilities["fork"] == nil {
 		return nil, fmt.Errorf("%w: Kimi does not advertise native session forks", service.ErrCompactionUnavailable)
 	}
-	cwd, err := t.Command(ctx, "pwd", "-P").Output()
-	if err != nil {
-		return nil, err
-	}
 	var child struct{ SessionID string }
-	if _, err = server.request(ctx, 2, "session/fork", map[string]any{"sessionId": req.ResumeID, "cwd": strings.TrimSuffix(string(cwd), "\n"), "mcpServers": []any{}}, &child); err != nil {
+	forkParams := map[string]any{"sessionId": req.ResumeID, "cwd": machine.WorkDir(), "mcpServers": []any{}}
+	if _, err := client.request(ctx, acpForkID, acpFork, forkParams, &child); err != nil {
+		if missingSource(err, req.ResumeID) {
+			return nil, fmt.Errorf("%w: Kimi source session is missing", service.ErrCompactionUnavailable)
+		}
 		return nil, err
 	}
 	fork := child.SessionID
-	if fork == req.ResumeID || !kimiSessionID.MatchString(fork) {
+	if fork == req.ResumeID || !sessionIDPattern.MatchString(fork) {
 		return nil, errors.New("Kimi did not create an isolated session")
 	}
 	defer func() {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), acpCleanupTimeout)
 		defer cancel()
-		_, e := server.request(cleanup, 4, "session/delete", map[string]string{"sessionId": fork}, nil)
-		err = errors.Join(err, e)
+		_, deleteErr := client.request(cleanup, acpDeleteID, acpDelete, map[string]string{"sessionId": fork}, nil)
+		err = errors.Join(err, deleteErr)
 	}()
-	home, err := t.Command(ctx, "printenv", "KIMI_CODE_HOME").Output()
+	journals, err := machine.Glob(ctx, path.Join("sessions", "*", fork, "agents", "main", "wire.jsonl"))
 	if err != nil {
 		return nil, err
 	}
-	sessions := filepath.Join(strings.TrimSuffix(string(home), "\n"), "sessions")
-	paths, err := t.Matches(ctx, sessions, "*/"+fork+"/agents/main/wire.jsonl")
-	if err != nil {
-		return nil, err
-	}
-	if len(paths) == 0 {
+	if len(journals) == 0 {
 		return nil, fmt.Errorf("%w: missing Kimi fork journal", service.ErrCompactionUnavailable)
 	}
-	if len(paths) != 1 {
+	if len(journals) != 1 {
 		return nil, errors.New("cannot locate the fork's main-agent journal")
 	}
-	journal, err := t.SessionFile(ctx, sessions, paths[0])
-	if err != nil {
-		return nil, err
-	}
-	directory := filepath.Dir(filepath.Dir(filepath.Dir(journal)))
-	if filepath.Base(directory) != fork {
+	journal := journals[0]
+	directory := path.Dir(path.Dir(path.Dir(journal)))
+	if path.Base(directory) != fork {
 		return nil, errors.New("unexpected Kimi fork journal path")
 	}
 	var applied json.RawMessage
 	if req.ContextOperation != service.ReadContext {
-		offset, err := t.Size(ctx, journal)
-		if err != nil {
-			return nil, err
-		}
-		var prompt struct{ StopReason string }
-		receipt, err := server.request(ctx, 3, "session/prompt", map[string]any{"sessionId": fork, "prompt": []any{map[string]string{"type": "text", "text": "/compact"}}}, &prompt)
-		if err != nil {
-			return nil, err
-		}
-		if prompt.StopReason != "end_turn" || !strings.HasPrefix(receipt, "Context compaction started") {
-			return nil, fmt.Errorf("%w: Kimi did not start manual compaction", service.ErrCompactionUnavailable)
-		}
-		follow, cancel := context.WithCancel(ctx)
-		defer cancel()
-		go func() {
-			select {
-			case <-server.done:
-				cancel()
-			case <-follow.Done():
-			}
-		}()
-		err = t.Follow(follow, journal, offset, func(line []byte) (bool, error) {
-			var event struct {
-				Type string
-				Time json.RawMessage
-			}
-			if err := json.Unmarshal(line, &event); err != nil {
-				return false, err
-			}
-			switch event.Type {
-			case "full_compaction.cancel":
-				return false, fmt.Errorf("%w: Kimi cancelled native compaction", service.ErrCompactionUnavailable)
-			case "context.apply_compaction":
-				applied = event.Time
-			case "full_compaction.complete":
-				if len(applied) == 0 || string(applied) == "null" {
-					return false, errors.New("Kimi completed without applying a new checkpoint")
-				}
-				return true, nil
-			}
-			return false, nil
-		})
-		if err != nil {
+		if applied, err = compact(ctx, machine, client, fork, journal); err != nil {
 			return nil, err
 		}
 	}
-	return kimiModelContext(ctx, t, binary, directory, fork, applied)
+	return modelContext(ctx, machine, directory, fork, applied)
+}
+
+// compact sends /compact to the fork and returns the time of the
+// checkpoint it applied, once the fork's journal records the compaction's
+// end.
+func compact(ctx context.Context, machine adapter.Machine, client *acpClient, fork, journal string) (json.RawMessage, error) {
+	before, err := machine.ReadFile(ctx, journal, 0)
+	if err != nil {
+		return nil, err
+	}
+	var prompt struct{ StopReason string }
+	promptParams := map[string]any{"sessionId": fork, "prompt": []any{map[string]string{"type": "text", "text": compactCommand}}}
+	receipt, err := client.request(ctx, acpPromptID, acpPrompt, promptParams, &prompt)
+	if err != nil {
+		return nil, err
+	}
+	if prompt.StopReason != acpEndTurn || !strings.HasPrefix(receipt, compactionStartedReceipt) {
+		return nil, fmt.Errorf("%w: Kimi did not start manual compaction", service.ErrCompactionUnavailable)
+	}
+	return awaitCompaction(ctx, machine, client, journal, int64(len(before)))
+}
+
+// awaitCompaction reads the journal from offset on until it records the
+// compaction's end, and returns the time of the checkpoint it applied. It
+// reads again whenever Kimi says the compaction ended, and every
+// compactionPollInterval otherwise. A cancelled compaction wraps
+// service.ErrCompactionUnavailable; one completed without a checkpoint, or
+// a conversation that ended first, is an error.
+func awaitCompaction(ctx context.Context, machine adapter.Machine, client *acpClient, journal string, offset int64) (json.RawMessage, error) {
+	var applied json.RawMessage
+	var unread []byte
+	wait, closed := compactionPollInterval, false
+	for {
+		chunk, err := machine.ReadFile(ctx, journal, offset)
+		if err != nil {
+			return nil, err
+		}
+		offset += int64(len(chunk))
+		unread = append(unread, chunk...)
+		for {
+			end := bytes.IndexByte(unread, '\n')
+			if end < 0 {
+				break
+			}
+			line := unread[:end]
+			unread = unread[end+1:]
+			if len(bytes.TrimSpace(line)) == 0 {
+				continue
+			}
+			var record struct {
+				Type string
+				Time json.RawMessage
+			}
+			if err := json.Unmarshal(line, &record); err != nil {
+				return nil, err
+			}
+			switch record.Type {
+			case journalCancel:
+				return nil, fmt.Errorf("%w: Kimi cancelled native compaction", service.ErrCompactionUnavailable)
+			case journalApply:
+				applied = append(json.RawMessage(nil), record.Time...)
+			case journalComplete:
+				if len(applied) == 0 || string(applied) == "null" {
+					return nil, errors.New("Kimi completed without applying a new checkpoint")
+				}
+				return applied, nil
+			}
+		}
+		if closed {
+			return nil, fmt.Errorf("Kimi ACP closed during compaction: %v", client.err)
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-client.done:
+			// Read once more: the compaction may have ended as kimi exited.
+			closed = true
+		case <-client.compaction:
+			wait = compactionSettleInterval
+		case <-timer.C:
+		}
+		timer.Stop()
+	}
 }

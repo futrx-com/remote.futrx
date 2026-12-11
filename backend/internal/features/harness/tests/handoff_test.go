@@ -8,7 +8,6 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
@@ -17,13 +16,18 @@ import (
 func TestAllReceiversPreserveNativeContext(t *testing.T) {
 	items := json.RawMessage(`[{"type":"additional_tools","tools":[{"name":"inspect"}]},{"role":"developer","content":"project rules"},{"role":"user","content":[{"type":"image","data":"abc"}]},{"role":"user","content":"native summary"}]`)
 	history := conversation.History{ThroughSeq: 12, Records: []conversation.Record{{Kind: "handoff_context", Provider: "codex", Seq: 12, Data: items}}}
-	// Antigravity runs through the adapter bridge, so its receiver is the
-	// provider the catalog builds.
-	antigravity, ok := buildRuntime(t, true).Lookup(service.ProviderAntigravity).(service.HistoryInputAdapter)
+	// Antigravity and Kimi run through the adapter bridge, so their
+	// receivers are the providers the catalog builds.
+	runtime := buildRuntime(t, true)
+	antigravity, ok := runtime.Lookup(service.ProviderAntigravity).(service.HistoryInputAdapter)
 	if !ok {
 		t.Fatal("antigravity takes no history")
 	}
-	receivers := map[string]service.HistoryInputAdapter{"codex": &codex.Provider{}, "claude": &claude.Provider{}, "kimi": &kimi.Provider{}, "minimax": &minimax.Provider{}, "antigravity": antigravity}
+	kimi, ok := runtime.Lookup(service.ProviderKimi).(service.HistoryInputAdapter)
+	if !ok {
+		t.Fatal("kimi takes no history")
+	}
+	receivers := map[string]service.HistoryInputAdapter{"codex": &codex.Provider{}, "claude": &claude.Provider{}, "kimi": kimi, "minimax": &minimax.Provider{}, "antigravity": antigravity}
 	for name, receiver := range receivers {
 		t.Run(name, func(t *testing.T) {
 			input, _, err := receiver.HistoryInput(history, "new question")

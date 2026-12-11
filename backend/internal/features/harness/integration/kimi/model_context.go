@@ -1,7 +1,6 @@
 package kimi
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -9,96 +8,130 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
-	"path/filepath"
+	"path"
 	"regexp"
 	"strings"
 
-	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
 
-var blobDigest = regexp.MustCompile(`^[0-9a-f]{64}$`)
+// visBanner is the first line `kimi vis` prints, naming its local address.
 var visBanner = regexp.MustCompile(`^kimi vis is running at (http://127\.0\.0\.1:[0-9]+)/$`)
 
-// kimiModelContext returns, as a JSON array, the messages the model sees for
-// the main agent of session fork, whose files are in directory. It links the
-// session into a private KIMI_CODE_HOME on t, starts Kimi's native `kimi vis`
-// view on a local port with a one-time token, fetches the model history, and
-// inlines media attachments as data URLs. When applied is set, the history must
-// contain the compaction summary with that timestamp. The view and private
-// folder are removed before it returns.
-func kimiModelContext(ctx context.Context, t harnessruntime.Target, binary, directory, fork string, applied json.RawMessage) (items []byte, err error) {
-	private, err := t.PrivateDir(ctx)
-	if err != nil {
-		return nil, err
+// blobDigest is the shape of a session blob's name.
+var blobDigest = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// visProtocol watches `kimi vis` start: it reports the address the first
+// line names on origin, an empty one when that line is not the banner, and
+// gives the process the one-time token the view checks.
+type visProtocol struct {
+	token  string
+	origin chan string
+	seen   bool
+}
+
+// modelView is Kimi's model view of one agent of a session: the messages
+// the model sees, each with where it came from and when.
+type modelView struct {
+	SessionID, AgentID string
+	Messages           []struct {
+		Source  string
+		Time    json.RawMessage
+		Message map[string]any
 	}
-	defer func() { err = errors.Join(err, t.RemovePrivateDir(ctx, private)) }()
-	bucket := filepath.Join(private, "sessions", "fork")
-	if err = t.Command(ctx, "mkdir", "-p", bucket).Run(); err != nil {
-		return nil, err
+}
+
+// newVisProtocol returns the protocol of a `kimi vis` that checks token.
+func newVisProtocol(token string) *visProtocol {
+	return &visProtocol{token: token, origin: make(chan string, 1)}
+}
+
+// Start writes nothing; `kimi vis` reads no input.
+func (p *visProtocol) Start() (adapter.Output, error) {
+	return adapter.Output{}, nil
+}
+
+// Decode reports the address on the first line, and ignores the rest.
+func (p *visProtocol) Decode(line []byte) (adapter.Output, error) {
+	if !p.seen {
+		p.seen = true
+		origin := ""
+		if match := visBanner.FindStringSubmatch(strings.TrimSpace(string(line))); match != nil {
+			origin = match[1]
+		}
+		p.origin <- origin
 	}
-	if err = t.Command(ctx, "ln", "-s", directory, filepath.Join(bucket, fork)).Run(); err != nil {
-		return nil, err
+	return adapter.Output{}, nil
+}
+
+// Send refuses input.
+func (p *visProtocol) Send(adapter.Input) (adapter.Output, error) {
+	return adapter.Output{}, adapter.ErrInputUnsupported
+}
+
+// Environment gives `kimi vis` its token.
+func (p *visProtocol) Environment() []string {
+	return []string{visAuthVariable + "=" + p.token}
+}
+
+// modelContext returns, as a JSON array, the messages the model sees for
+// the main agent of session fork, whose files are in directory, relative
+// to the CLI home. It starts Kimi's own `kimi vis` view on a local port
+// with a one-time token, fetches the session's model history from inside
+// the machine, and inlines media attachments as data URLs. When applied is
+// set, the history must hold the compaction summary with that time. The
+// view is stopped before it returns.
+func modelContext(ctx context.Context, machine adapter.Machine, directory, fork string, applied json.RawMessage) (json.RawMessage, error) {
+	view := newVisProtocol(rand.Text())
+	serving, stop := context.WithCancel(ctx)
+	exited := make(chan struct{})
+	var serveErr error
+	go func() {
+		serveErr = machine.Converse(serving, view, "vis", "--no-open", "--host", "127.0.0.1", "--port", "0")
+		close(exited)
+	}()
+	defer func() {
+		stop()
+		<-exited
+	}()
+	var origin string
+	select {
+	case origin = <-view.origin:
+	case <-exited:
+		return nil, fmt.Errorf("Kimi model view startup: %v", serveErr)
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
-	token := rand.Text()
-	viewCtx, stop := context.WithCancel(ctx)
-	defer stop()
-	cmd := t.Command(viewCtx, "env", "KIMI_CODE_HOME="+private, "VIS_AUTH_TOKEN="+token, binary, "vis", "--no-open", "--host", "127.0.0.1", "--port", "0")
-	harnessruntime.TerminateOnCancel(cmd)
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, err
-	}
-	if err = cmd.Start(); err != nil {
-		return nil, err
-	}
-	defer func() { stop(); out.Close(); _ = cmd.Wait() }()
-	reader := bufio.NewReader(out)
-	banner, err := reader.ReadString('\n')
-	if err != nil {
-		return nil, fmt.Errorf("Kimi model view startup: %w", err)
-	}
-	match := visBanner.FindStringSubmatch(strings.TrimSpace(banner))
-	if match == nil {
+	if origin == "" {
 		return nil, errors.New("Kimi did not open its native model-context view")
 	}
-	go io.Copy(io.Discard, reader)
-	// The model view is bound inside the workspace network namespace.
-	// Pass its short-lived token on stdin instead of exposing it in curl's argv.
-	origin := match[1]
-	get := t.Command(ctx, "curl", "--disable", "--noproxy", "*", "--proto", "=http", "--fail", "--silent", "--show-error", "--header", "@-", origin+"/api/sessions/"+fork+"/context?agent=main&history=model")
-	get.Stdin = strings.NewReader("Authorization: Bearer " + token + "\n")
-	raw, err := get.Output()
+	// The view listens inside the machine's network; the token goes in a
+	// header, never in a command line.
+	raw, err := machine.Fetch(ctx, origin+"/api/sessions/"+fork+visModelContextPath, map[string]string{"Authorization": "Bearer " + view.token})
 	if err != nil {
 		return nil, fmt.Errorf("Kimi native model view: %w", err)
 	}
-	var view struct {
-		SessionID, AgentID string
-		Messages           []struct {
-			Source  string
-			Time    json.RawMessage
-			Message map[string]any
-		}
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	if err = dec.Decode(&view); err != nil {
+	var model modelView
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&model); err != nil {
 		return nil, err
 	}
-	if view.SessionID != fork || view.AgentID != "main" || len(view.Messages) == 0 {
+	if model.SessionID != fork || model.AgentID != "main" || len(model.Messages) == 0 {
 		return nil, errors.New("unexpected Kimi native model view")
 	}
 	matched := applied == nil
-	messages := make([]map[string]any, 0, len(view.Messages))
-	for _, row := range view.Messages {
-		if row.Source == "compaction_summary" && bytes.Equal(applied, row.Time) {
+	blobs := path.Join(directory, "agents", "main", "blobs")
+	messages := make([]map[string]any, 0, len(model.Messages))
+	for _, row := range model.Messages {
+		if row.Source == compactionSummarySource && bytes.Equal(applied, row.Time) {
 			matched = true
 		}
 		if row.Message == nil {
 			return nil, errors.New("invalid Kimi model message")
 		}
-		if err = portableMedia(ctx, t, row.Message, origin, fork, filepath.Join(directory, "agents", "main", "blobs")); err != nil {
+		if err := portableMedia(ctx, machine, row.Message, origin, fork, blobs); err != nil {
 			return nil, err
 		}
 		messages = append(messages, row.Message)
@@ -109,12 +142,13 @@ func kimiModelContext(ctx context.Context, t harnessruntime.Target, binary, dire
 	return json.Marshal(messages)
 }
 
-// portableMedia rewrites, in place, each image, audio, or video part of message
-// that points at a Kimi session blob (a `kimi vis` blob URL under origin or a
-// blobref: reference) into a base64 data URL, reading the blob from the blobs
-// folder on t. Other URLs are left as they are. A malformed reference or an
-// unreadable blob is an error.
-func portableMedia(ctx context.Context, t harnessruntime.Target, message map[string]any, origin, fork, blobs string) error {
+// portableMedia rewrites, in place, each image, audio, or video part of
+// message that points at a session blob (a `kimi vis` blob URL under origin
+// or a blobref: reference) into a base64 data URL, reading the blob from
+// the blobs folder, relative to the CLI home, on machine. Other URLs are
+// left as they are. A malformed reference or an unreadable blob is an
+// error.
+func portableMedia(ctx context.Context, machine adapter.Machine, message map[string]any, origin, fork, blobs string) error {
 	content, _ := message["content"].([]any)
 	for _, value := range content {
 		part, _ := value.(map[string]any)
@@ -137,12 +171,12 @@ func portableMedia(ctx context.Context, t harnessruntime.Target, message map[str
 		var mime, digest string
 		switch {
 		case strings.HasPrefix(ref, origin+"/api/sessions/"+fork+"/blobs/"):
-			u, err := url.Parse(ref)
+			parsed, err := url.Parse(ref)
 			if err != nil {
 				return err
 			}
-			mime = u.Query().Get("mime")
-			digest = filepath.Base(u.Path)
+			mime = parsed.Query().Get("mime")
+			digest = path.Base(parsed.Path)
 		case strings.HasPrefix(ref, "blobref:"):
 			mime, digest, _ = strings.Cut(strings.TrimPrefix(ref, "blobref:"), ";")
 		default:
@@ -151,15 +185,11 @@ func portableMedia(ctx context.Context, t harnessruntime.Target, message map[str
 		if mime == "" || !blobDigest.MatchString(digest) {
 			return errors.New("invalid Kimi attachment reference")
 		}
-		path, err := t.SessionFile(ctx, blobs, filepath.Join(blobs, digest))
+		blob, err := machine.ReadFile(ctx, path.Join(blobs, digest), 0)
 		if err != nil {
 			return err
 		}
-		b, err := t.Read(ctx, path)
-		if err != nil {
-			return err
-		}
-		media["url"] = "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(b)
+		media["url"] = "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(blob)
 	}
 	return nil
 }

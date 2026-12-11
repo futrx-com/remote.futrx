@@ -11,7 +11,7 @@ func fallbackCapabilities() service.Capabilities {
 		Provider:    service.ProviderKimi,
 		Label:       "Kimi",
 		Source:      service.CapabilitySourceFallback,
-		Models:      service.WithAutoModel(nil, "Kimi default"),
+		Models:      service.WithAutoModel(nil, autoModelLabel),
 		Modes:       service.ProviderModes(false),
 		DefaultMode: service.RunModeDefault,
 	}

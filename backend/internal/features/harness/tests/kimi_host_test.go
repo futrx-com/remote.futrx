@@ -31,7 +31,13 @@ func kimiTestHost() service.HostEnvironment {
 
 // kimiNewProvider builds Kimi's provider from its factory for kimiTestHost,
 // the way the application does.
-func kimiNewProvider(t *testing.T, deps module.BuildDependencies) *kimi.Provider {
+func kimiNewProvider(t *testing.T, deps module.BuildDependencies) service.Provider {
+	t.Helper()
+	return kimiNewRuntime(t, deps).Lookup(service.ProviderKimi)
+}
+
+// kimiNewRuntime builds the runtime of Kimi's factory for kimiTestHost.
+func kimiNewRuntime(t *testing.T, deps module.BuildDependencies) *module.Runtime {
 	t.Helper()
 	factory, err := kimi.NewFactory(kimiTestHost())
 	if err != nil {
@@ -45,11 +51,7 @@ func kimiNewProvider(t *testing.T, deps module.BuildDependencies) *kimi.Provider
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider, ok := runtime.Lookup(service.ProviderKimi).(*kimi.Provider)
-	if !ok {
-		t.Fatalf("Kimi provider = %T", runtime.Lookup(service.ProviderKimi))
-	}
-	return provider
+	return runtime
 }
 
 // kimiFakeBin returns a new folder that comes first on PATH, for fake
@@ -163,11 +165,13 @@ type kimiFakeCLIInstaller struct{}
 
 func (kimiFakeCLIInstaller) Ensure(context.Context, string, provisioning.CLISpec) error { return nil }
 
-// kimiFakeCredentials seeds nothing and records each credential spec copied
-// back from a container.
-type kimiFakeCredentials struct{ specs []provisioning.CredentialSpec }
+// kimiFakeCredentials records each credential spec copied into a container,
+// in seeded, and back from one, in specs.
+type kimiFakeCredentials struct{ seeded, specs []provisioning.CredentialSpec }
 
-func (c *kimiFakeCredentials) Ensure(context.Context, string, provisioning.CredentialSpec) error {
+// Ensure records the spec copied in.
+func (c *kimiFakeCredentials) Ensure(_ context.Context, _ string, spec provisioning.CredentialSpec) error {
+	c.seeded = append(c.seeded, spec)
 	return nil
 }
 

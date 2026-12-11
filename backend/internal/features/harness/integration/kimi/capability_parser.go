@@ -27,7 +27,7 @@ func parseProviderCatalog(raw []byte, defaults string) (service.Capabilities, er
 		Provider:    service.ProviderKimi,
 		Label:       "Kimi",
 		Source:      service.CapabilitySourceLive,
-		Models:      service.WithAutoModel(models, "Kimi default"),
+		Models:      service.WithAutoModel(models, autoModelLabel),
 		Modes:       service.ProviderModes(false), // Kimi rejects --plan in print mode.
 		DefaultMode: service.RunModeDefault,
 	}, nil
@@ -243,7 +243,7 @@ func rawStringList(object rawObject, keys ...string) ([]string, bool) {
 // result is safe to use as a model ID and a --model argument.
 func normalizeKimiModel(value string) string {
 	value = strings.TrimSpace(value)
-	if value == "" || len(value) > 256 {
+	if value == "" || len(value) > maxModelBytes {
 		return ""
 	}
 	for _, r := range value {

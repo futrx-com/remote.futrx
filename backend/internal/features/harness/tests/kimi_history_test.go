@@ -47,7 +47,7 @@ func TestKimiLargeNativeContextReachesKimiPrintWithoutOSArgument(t *testing.T) {
 	}
 	dir := t.TempDir()
 	// The fake CLI records the arguments it sees and the operating system's
-	// argv of its process.
+	// argv of its process, then ends the turn as kimi does.
 	seen := filepath.Join(dir, "seen.json")
 	entry := filepath.Join(dir, "entry.mjs")
 	if err := os.WriteFile(entry, []byte(`import { readFileSync, writeFileSync } from "node:fs";
@@ -55,6 +55,7 @@ writeFileSync(`+strconv.Quote(seen)+`, JSON.stringify({
   args: process.argv.slice(2),
   argv: readFileSync("/proc/self/cmdline", "utf8"),
 }));
+console.log(JSON.stringify({ role: "meta", type: "session.resume_hint", session_id: "receiver" }));
 `), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +70,11 @@ writeFileSync(`+strconv.Quote(seen)+`, JSON.stringify({
 	// Far beyond Linux's 128 KiB single-argument limit: starting any process
 	// with it as one argument fails.
 	marker := strings.Repeat("native context 🙂 ", 20000)
-	input, _, err := p.HistoryInput(conversation.History{Records: []conversation.Record{{Kind: "handoff_context", Text: marker}}}, "next request")
+	history, ok := p.(service.HistoryInputAdapter)
+	if !ok {
+		t.Fatal("Kimi takes no history")
+	}
+	input, _, err := history.HistoryInput(conversation.History{Records: []conversation.Record{{Kind: "handoff_context", Text: marker}}}, "next request")
 	if err != nil {
 		t.Fatal(err)
 	}

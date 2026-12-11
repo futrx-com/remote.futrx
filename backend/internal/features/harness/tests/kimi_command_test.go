@@ -7,17 +7,19 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runner"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
+// Kimi refuses --plan with --prompt, so a Plan mode run is refused before
+// anything starts.
 func TestKimiRunRejectsHeadlessPlanMode(t *testing.T) {
 	cli := kimiInstallRecordingCLI(t)
 	authorizer := &kimiRunAccountAuthorizer{allowChecks: 1}
 	provider := kimiNewProvider(t, module.BuildDependencies{AccountAuthorizer: authorizer})
 	err := provider.Run(context.Background(), service.RunRequest{Prompt: "inspect", Mode: service.RunModePlan, Cwd: t.TempDir()}, nil)
-	if !errors.Is(err, kimi.ErrHeadlessPlanMode) {
+	if !errors.Is(err, runner.ErrPlanModeUnsupported) {
 		t.Fatalf("plan request returned %v", err)
 	}
 	if _, ran := cli.args(t, "kimi"); ran {

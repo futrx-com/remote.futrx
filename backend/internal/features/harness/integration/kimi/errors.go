@@ -2,9 +2,15 @@ package kimi
 
 import "errors"
 
-// ErrHeadlessPlanMode is returned by Provider.Run for a Plan mode request:
-// Kimi offers Plan mode only in its interactive terminal, not in the print
-// mode Remote runs. It is exported so callers and tests can recognize it.
-var ErrHeadlessPlanMode = errors.New("Kimi Plan mode requires an interactive terminal. Select Default for Remote chat or use Kimi in the workspace terminal")
+// ErrReported means Kimi failed with a diagnostic of its own that names no
+// failure the platform handles, such as a provider error. The run shows
+// Kimi's message.
+var ErrReported = errors.New("Kimi reported an error")
 
-var ErrKimiNotFound = errors.New("kimi CLI not found on PATH - install it first")
+// ErrNoSourceSession means a context export named no current, completed
+// Kimi session to read.
+var ErrNoSourceSession = errors.New("Kimi native context requires a current, completed source session")
+
+// ErrNoMachine means a call needed the Kimi CLI but the platform gave the
+// adapter nowhere to run it.
+var ErrNoMachine = errors.New("nowhere to run kimi")

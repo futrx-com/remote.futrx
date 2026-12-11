@@ -1,0 +1,61 @@
+package kimi
+
+import (
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+)
+
+// manifest describes Kimi Code to the platform: it runs on the host and in
+// project containers; resumes sessions, fixing the project instructions
+// when one is created; exports or compacts its own session for a handoff;
+// signs in with a Kimi Code subscription through Remote, which runs
+// `kimi login` and shows its device code, and whose login, a folder of
+// files Kimi refreshes, is copied into projects and back after each run;
+// and reads skills through its instructions.
+//
+// Not claimed, and why:
+//   - Fork: Kimi forks only a session's current end, so a chat forked at an
+//     earlier turn starts a fresh session.
+//   - Plan mode: Kimi refuses --plan with --prompt; its plan mode needs the
+//     interactive terminal.
+//   - Input beyond text, MCP servers, and options: print mode takes one
+//     text prompt and no MCP configuration, and Remote offers no Kimi
+//     controls yet.
+//   - Quota: Kimi reports no plan limits headlessly.
+func manifest() adapter.Manifest {
+	return adapter.Manifest{
+		ID:                service.ProviderKimi,
+		Label:             "Kimi",
+		Scopes:            []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
+		UnlocksOnboarding: true,
+		Install:           cliSpec(),
+		Features: adapter.Features{
+			Sessions: adapter.SessionFeatures{Resume: true, BindsInstructions: true},
+			Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
+			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks},
+		},
+		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
+			ID:           signInMethod,
+			Label:        "Kimi Code subscription",
+			Kind:         adapter.AuthDeviceCode,
+			Instructions: signInInstructions,
+			Login: adapter.LoginCommand{
+				Args:         []string{"login"},
+				URLPattern:   loginURLPattern,
+				CodePattern:  loginCodePattern,
+				ReadyTimeout: loginReadyTimeout,
+				Timeout:      loginTimeout,
+				CodeTTL:      loginCodeTTL,
+			},
+			Credentials: adapter.Credentials{Directory: credentialsDir, Refreshed: true},
+		}}},
+		Home:   adapter.Home{Dir: homeDir, EnvVar: homeVariable},
+		Skills: adapter.Skills{Invocation: adapter.SkillsInstructions},
+		PersistentState: []provisioning.PersistentDirectory{{
+			Device:        "kimi-home",
+			HostDirectory: "kimi",
+			ContainerPath: containerHome,
+		}},
+	}
+}
