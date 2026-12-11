@@ -39,9 +39,11 @@ type Pusher interface {
 // ProtocolEnvironment is a Protocol, used with Machine.Converse, whose
 // process needs variables of its own, such as a token a local server the
 // CLI starts checks. Converse adds Environment's NAME=value pairs to the
-// platform's; a variable the platform owns is refused with
-// ErrInvalidManifest. A run takes its variables from LaunchSpec.Env
-// instead.
+// platform's, replacing any of the same name; a variable the platform owns
+// is refused with ErrInvalidManifest. The one exception is the manifest's
+// home variable (Home.EnvVar) set to a folder from Machine.PrivateDir, which
+// runs the CLI in that private home, such as one holding only what Link
+// placed there. A run takes its variables from LaunchSpec.Env instead.
 type ProtocolEnvironment interface {
 	Protocol
 	Environment() []string

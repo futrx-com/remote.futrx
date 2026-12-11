@@ -37,6 +37,9 @@ type Machine struct {
 	// reserved are the variables only the platform sets, which a
 	// conversation may not add; HOME always is.
 	reserved []string
+	// homeVariable is the manifest's home variable, which a conversation
+	// may set only to one of its private folders.
+	homeVariable string
 
 	mu      sync.Mutex
 	private []string
@@ -228,6 +231,59 @@ func (m *Machine) PrivateDir(ctx context.Context) (string, func(), error) {
 	return dir, remove, nil
 }
 
+// Link creates a symbolic link at link, inside a private folder still open,
+// to target, an existing path inside the home, and creates link's missing
+// parent folders. The folders are created only below an existing one that
+// lies inside the private folder, so nothing is made elsewhere. A link
+// elsewhere, or a target that resolves outside the home, returns
+// adapter.ErrOutsideHome; an existing link is an error.
+func (m *Machine) Link(ctx context.Context, target, link string) error {
+	resolvedTarget, err := m.locate(ctx, target, false)
+	if err != nil {
+		return err
+	}
+	if !m.inHome(ctx, resolvedTarget) || !filepath.IsAbs(link) {
+		return adapter.ErrOutsideHome
+	}
+	full := filepath.Clean(link)
+	parent := filepath.Dir(full)
+	existing := parent
+	for {
+		resolved, err := m.target.Resolve(ctx, existing)
+		if err == nil {
+			if !m.inPrivateDir(ctx, filepath.Join(existing, "entry"), resolved) {
+				return adapter.ErrOutsideHome
+			}
+			break
+		}
+		if up := filepath.Dir(existing); up != existing {
+			existing = up
+			continue
+		}
+		return adapter.ErrOutsideHome
+	}
+	if m.target.Container == nil {
+		err = os.MkdirAll(parent, 0o700)
+	} else {
+		err = m.target.Command(ctx, "sh", "-c", `umask 077 && mkdir -p -- "$1"`, "make-private-folder", parent).Run()
+	}
+	if err != nil {
+		return err
+	}
+	resolvedParent, err := m.target.Resolve(ctx, parent)
+	if err != nil {
+		return err
+	}
+	if !m.inPrivateDir(ctx, full, resolvedParent) {
+		return adapter.ErrOutsideHome
+	}
+	at := filepath.Join(resolvedParent, filepath.Base(full))
+	if m.target.Container == nil {
+		return os.Symlink(resolvedTarget, at)
+	}
+	return m.target.Command(ctx, "sh", "-c", `[ ! -e "$2" ] && [ ! -L "$2" ] && ln -s -- "$1" "$2"`, "link-into-private-folder", resolvedTarget, at).Run()
+}
+
 // WriteFile writes data, readable by its owner only, to the file at name
 // inside a folder from PrivateDir. A name anywhere else, or one that is a
 // link, returns adapter.ErrOutsideHome.
@@ -288,15 +344,47 @@ func (m *Machine) Fetch(ctx context.Context, rawURL string, headers map[string]s
 }
 
 // checkEnvironment returns adapter.ErrInvalidManifest when entries hold one
-// that is not NAME=value or sets a variable the platform owns.
+// that is not NAME=value or sets a variable the platform owns, except the
+// home variable set to a private folder still open.
 func (m *Machine) checkEnvironment(entries []string) error {
 	for _, entry := range entries {
-		name, _, ok := strings.Cut(entry, "=")
+		name, value, ok := strings.Cut(entry, "=")
+		if ok && name != "" && name == m.homeVariable && m.isPrivateDir(value) {
+			continue
+		}
 		if !ok || name == "" || strings.ContainsAny(name, " \t\x00") || name == "HOME" || slices.Contains(m.reserved, name) {
 			return fmt.Errorf("%w: a conversation may not set %q", adapter.ErrInvalidManifest, name)
 		}
 	}
 	return nil
+}
+
+// reserve records the variables only the platform sets for method's
+// commands, and the manifest's home variable.
+func (m *Machine) reserve(manifest adapter.Manifest, method adapter.SignInMethod) {
+	m.reserved = reservedVariables(manifest, method)
+	m.homeVariable = manifest.Home.EnvVar
+}
+
+// isPrivateDir reports whether dir is exactly a private folder still open.
+func (m *Machine) isPrivateDir(dir string) bool {
+	if !filepath.IsAbs(dir) {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Contains(m.private, filepath.Clean(dir))
+}
+
+// inHome reports whether the resolved path lies inside the resolved home,
+// not the home itself.
+func (m *Machine) inHome(ctx context.Context, resolved string) bool {
+	home, err := m.target.Resolve(ctx, m.home)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(home, resolved)
+	return err == nil && rel != "." && filepath.IsLocal(rel)
 }
 
 // locate resolves name, which must exist, and returns it when it lies inside
@@ -388,15 +476,21 @@ func (m *Machine) roots() []string {
 }
 
 // withEnvironment returns target with extra added to the environment of
-// every command it builds.
+// every command it builds, in place of any earlier value of the same names.
 func withEnvironment(target harnessruntime.Target, extra []string) harnessruntime.Target {
+	var names []string
+	for _, entry := range extra {
+		name, _, _ := strings.Cut(entry, "=")
+		names = append(names, name)
+	}
 	if target.Container != nil {
 		spec := *target.Container
-		spec.SuffixEnvironment = append(slices.Clone(spec.SuffixEnvironment), extra...)
+		spec.PrefixEnvironment = withoutVariables(spec.PrefixEnvironment, names)
+		spec.SuffixEnvironment = append(withoutVariables(spec.SuffixEnvironment, names), extra...)
 		target.Container = &spec
 		return target
 	}
-	target.Env = append(slices.Clone(target.Env), extra...)
+	target.Env = append(withoutVariables(target.Env, names), extra...)
 	return target
 }
 

@@ -523,6 +523,11 @@ func (m *adapterFakeMachine) WriteFile(_ context.Context, name string, data []by
 	return nil
 }
 
+// Link is not used.
+func (m *adapterFakeMachine) Link(context.Context, string, string) error {
+	return errors.New("adapterFakeMachine.Link is not scripted")
+}
+
 // Fetch is not used.
 func (m *adapterFakeMachine) Fetch(context.Context, string, map[string]string) ([]byte, error) {
 	return nil, errors.New("adapterFakeMachine.Fetch is not scripted")

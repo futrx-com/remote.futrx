@@ -80,10 +80,15 @@ const kimiBlobDigest = "0123456789abcdef0123456789abcdef0123456789abcdef01234567
 // forks the session into fork-1, writing its journal, answers /compact,
 // appends the compaction to the journal and says it completed, and deletes
 // the fork; `kimi vis` names the address of a test server standing in for
-// its view and keeps the token it was given. It logs every ACP request.
+// its view, keeps the token it was given, and records the home it was given
+// and what it could see there. It logs every ACP request.
 type kimiExportFake struct {
 	home, log, token string
 	origin           string
+	// visHome holds the KIMI_CODE_HOME `kimi vis` got, and visSeen the
+	// sessions it could list there, one bucket/session per line, then
+	// whether the fork's journal was readable.
+	visHome, visSeen string
 }
 
 // kimiInstallExportFake puts kimiExportFake's kimi first on PATH, with the
@@ -95,6 +100,7 @@ func kimiInstallExportFake(t *testing.T, cancelCompaction bool, summaryTime stri
 	fake := &kimiExportFake{home: t.TempDir()}
 	bin := kimiFakeBin(t)
 	fake.log, fake.token = filepath.Join(bin, "acp.log"), filepath.Join(bin, "token")
+	fake.visHome, fake.visSeen = filepath.Join(bin, "vis-home"), filepath.Join(bin, "vis-seen")
 	t.Setenv("HOME", fake.home)
 	t.Setenv("KIMI_CODE_HOME", "")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -148,6 +154,8 @@ acp)
   done ;;
 vis)
   printf '%s' "$VIS_AUTH_TOKEN" > `+kimiShellQuote(t, fake.token)+`
+  printf '%s' "$KIMI_CODE_HOME" > `+kimiShellQuote(t, fake.visHome)+`
+  { (cd "$KIMI_CODE_HOME/sessions" && ls -d */*); [ -r "$KIMI_CODE_HOME/sessions/fork/fork-1/agents/main/wire.jsonl" ] && echo journal; } > `+kimiShellQuote(t, fake.visSeen)+`
   echo "kimi vis is running at `+server.URL+`/"
   echo "Press Ctrl-C to stop."
   trap 'exit 0' TERM
@@ -205,9 +213,15 @@ func kimiExport(t *testing.T, operation service.ContextOperation, cwd string) (j
 // A compacting export forks the session from the folder it ran in, as Kimi
 // records it, compacts the fork, waits for its journal to record the new
 // checkpoint, reads the model view with a one-time token, inlines the
-// session's own blobs, and deletes the fork.
+// session's own blobs, and deletes the fork. `kimi vis` runs in a private
+// home holding only a link to the fork, so its token reaches no other
+// session, and that home is gone afterwards while the sessions stay.
 func TestKimiExportCompactsAForkAndReadsItsModelView(t *testing.T) {
 	fake := kimiInstallExportFake(t, false, "1700000000123")
+	other := filepath.Join(fake.home, ".kimi-code", "sessions", "bucket", "other-1")
+	if err := os.MkdirAll(other, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	real := t.TempDir()
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(real, link); err != nil {
@@ -241,6 +255,21 @@ func TestKimiExportCompactsAForkAndReadsItsModelView(t *testing.T) {
 	}
 	if resolved, _ := filepath.EvalSymlinks(real); cwd != resolved {
 		t.Errorf("fork cwd = %q, want %q", cwd, resolved)
+	}
+	visHome, err := os.ReadFile(fake.visHome)
+	if err != nil || len(visHome) == 0 || strings.HasPrefix(string(visHome), fake.home) {
+		t.Fatalf("kimi vis ran with KIMI_CODE_HOME %q (%v), want a private home outside %q", visHome, err, fake.home)
+	}
+	if seen, _ := os.ReadFile(fake.visSeen); string(seen) != "fork/fork-1\njournal\n" {
+		t.Errorf("kimi vis could see %q, want only the fork, readable", seen)
+	}
+	if _, err := os.Lstat(string(visHome)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the private home is still there: %v", err)
+	}
+	for _, kept := range []string{other, filepath.Join(fake.home, ".kimi-code", "sessions", "bucket", "fork-1", "agents", "main", "wire.jsonl")} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Errorf("removing the private home touched %s: %v", kept, err)
+		}
 	}
 }
 

@@ -302,7 +302,7 @@ func hostMachine(manifest adapter.Manifest, method adapter.SignInMethod, host se
 	}
 	target := harnessruntime.Target{Dir: workDir, Env: cliEnvironment(host.Variables(), manifest, method, host)}
 	machine := NewMachine(target, manifest.Install.Binary, hostCLIHome(manifest, host), workDir)
-	machine.reserved = reservedVariables(manifest, method)
+	machine.reserve(manifest, method)
 	return machine
 }
 

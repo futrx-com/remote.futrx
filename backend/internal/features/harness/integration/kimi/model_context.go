@@ -24,9 +24,11 @@ var blobDigest = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // visProtocol watches `kimi vis` start: it reports the address the first
 // line names on origin, an empty one when that line is not the banner, and
-// gives the process the one-time token the view checks.
+// gives the process the one-time token the view checks and the private home
+// it serves.
 type visProtocol struct {
 	token  string
+	home   string
 	origin chan string
 	seen   bool
 }
@@ -42,9 +44,10 @@ type modelView struct {
 	}
 }
 
-// newVisProtocol returns the protocol of a `kimi vis` that checks token.
-func newVisProtocol(token string) *visProtocol {
-	return &visProtocol{token: token, origin: make(chan string, 1)}
+// newVisProtocol returns the protocol of a `kimi vis` that serves the
+// private home home and checks token.
+func newVisProtocol(token, home string) *visProtocol {
+	return &visProtocol{token: token, home: home, origin: make(chan string, 1)}
 }
 
 // Start writes nothing; `kimi vis` reads no input.
@@ -70,9 +73,10 @@ func (p *visProtocol) Send(adapter.Input) (adapter.Output, error) {
 	return adapter.Output{}, adapter.ErrInputUnsupported
 }
 
-// Environment gives `kimi vis` its token.
+// Environment gives `kimi vis` its token, and its private home in place of
+// the real one.
 func (p *visProtocol) Environment() []string {
-	return []string{visAuthVariable + "=" + p.token}
+	return []string{visAuthVariable + "=" + p.token, homeVariable + "=" + p.home}
 }
 
 // modelContext returns, as a JSON array, the messages the model sees for
@@ -80,10 +84,22 @@ func (p *visProtocol) Environment() []string {
 // to the CLI home. It starts Kimi's own `kimi vis` view on a local port
 // with a one-time token, fetches the session's model history from inside
 // the machine, and inlines media attachments as data URLs. When applied is
-// set, the history must hold the compaction summary with that time. The
-// view is stopped before it returns.
+// set, the history must hold the compaction summary with that time.
+//
+// `kimi vis` serves every session of the home it is given, so it gets a
+// private home holding only a link to the fork: while it runs, its token
+// reaches that one session and nothing else. The view is stopped, and the
+// private home removed (the link, never the session), before it returns.
 func modelContext(ctx context.Context, machine adapter.Machine, directory, fork string, applied json.RawMessage) (json.RawMessage, error) {
-	view := newVisProtocol(rand.Text())
+	private, remove, err := machine.PrivateDir(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer remove()
+	if err := machine.Link(ctx, directory, path.Join(private, "sessions", visSessionBucket, fork)); err != nil {
+		return nil, fmt.Errorf("Kimi model view home: %w", err)
+	}
+	view := newVisProtocol(rand.Text(), private)
 	serving, stop := context.WithCancel(ctx)
 	exited := make(chan struct{})
 	var serveErr error

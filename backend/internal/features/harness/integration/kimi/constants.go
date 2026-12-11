@@ -174,10 +174,13 @@ const (
 	compactionSettleInterval = 100 * time.Millisecond
 )
 
-// visAuthVariable carries the one-time token `kimi vis` checks, and
-// visModelContextPath the model view of a session's main agent.
+// visAuthVariable carries the one-time token `kimi vis` checks,
+// visSessionBucket is the sessions folder that holds the link to the fork in
+// the view's private home, and visModelContextPath is the model view of a
+// session's main agent.
 const (
 	visAuthVariable     = "VIS_AUTH_TOKEN"
+	visSessionBucket    = "fork"
 	visModelContextPath = "/context?agent=main&history=model"
 )
 

@@ -163,7 +163,7 @@ func (s *accountStore) privateHome(purpose string) (string, string, error) {
 func (s *accountStore) machine(home, workDir string) *Machine {
 	environment := homeEnvironment(s.host.Variables(), s.manifest, s.method, home)
 	machine := NewMachine(harnessruntime.Target{Dir: workDir, Env: environment}, s.manifest.Install.Binary, home, workDir)
-	machine.reserved = reservedVariables(s.manifest, s.method)
+	machine.reserve(s.manifest, s.method)
 	return machine
 }
 

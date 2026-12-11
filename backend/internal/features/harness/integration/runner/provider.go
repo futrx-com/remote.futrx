@@ -474,7 +474,7 @@ func (p *provider) withTimeout(do func(context.Context)) {
 // home, starting in workDir, which refuses the variables the platform owns.
 func (p *provider) machine(target harnessruntime.Target, binary, home, workDir string) *Machine {
 	machine := NewMachine(target, binary, home, workDir)
-	machine.reserved = reservedVariables(p.manifest, p.method)
+	machine.reserve(p.manifest, p.method)
 	return machine
 }
 

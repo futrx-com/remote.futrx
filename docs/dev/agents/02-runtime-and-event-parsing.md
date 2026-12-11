@@ -402,6 +402,10 @@ lines (`adapter.Pusher`), waits for the fork's journal to record the
 compaction (woken by Kimi's "Compaction completed." notice), reads the
 fork's model view from `kimi vis` with a one-time token through
 `Machine.Fetch`, inlines the session's media blobs, and deletes the fork.
+`kimi vis` serves every session of the home it is given, so it runs with
+`KIMI_CODE_HOME` set to a private folder holding only a link to the fork
+(`Machine.PrivateDir` and `Machine.Link`): its token reaches no other
+session, and removing the folder removes the link, never the session.
 Because Kimi forks only a session's current end, forked chats start fresh.
 
 ### Antigravity

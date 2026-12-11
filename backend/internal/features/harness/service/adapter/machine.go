@@ -45,6 +45,13 @@ type Machine interface {
 	// path inside a folder from PrivateDir, such as an input too large for
 	// an argument. Anywhere else it fails with ErrOutsideHome.
 	WriteFile(ctx context.Context, path string, data []byte) error
+	// Link creates a symbolic link at link, inside a folder from
+	// PrivateDir, to target, an existing path inside the CLI home, and
+	// creates link's missing parent folders. It lets a conversation show a
+	// CLI one part of its home, such as one session, in a private home (see
+	// ProtocolEnvironment). A link anywhere else, or a target outside the
+	// home, fails with ErrOutsideHome; an existing link is an error.
+	Link(ctx context.Context, target, link string) error
 	// Fetch GETs url from inside the machine and returns the body, for a
 	// CLI that serves what an adapter needs from a local server it started
 	// with Converse. The URL must be http on the machine's loopback

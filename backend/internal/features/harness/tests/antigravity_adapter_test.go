@@ -97,6 +97,11 @@ func (m *antigravityScriptedMachine) WriteFile(context.Context, string, []byte) 
 	return errors.New("not scripted")
 }
 
+// Link is not used.
+func (m *antigravityScriptedMachine) Link(context.Context, string, string) error {
+	return errors.New("not scripted")
+}
+
 // Fetch is not used.
 func (m *antigravityScriptedMachine) Fetch(context.Context, string, map[string]string) ([]byte, error) {
 	return nil, errors.New("not scripted")
