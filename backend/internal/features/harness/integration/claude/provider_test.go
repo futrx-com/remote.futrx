@@ -117,11 +117,13 @@ esac
 	if saved := string(store.accounts.Accounts[0].Credential); !strings.Contains(saved, `"refreshed"`) || strings.Contains(saved, "intruder") {
 		t.Fatalf("another account's login changed the vault: %s", saved)
 	}
+	// The host holds the active account's login, so it follows that login's
+	// refresh; another account's login never reaches it.
 	credentials := readFile(t, filepath.Join(host, ".credentials.json"))
 	config := readFile(t, filepath.Join(host, ".claude.json"))
-	if !strings.Contains(credentials, `"saved"`) || strings.Contains(credentials, "refreshed") ||
-		strings.Contains(credentials, "intruder") || !strings.Contains(config, "uuid-one") {
-		t.Fatalf("canonical host login changed: credentials = %s, config = %s", credentials, config)
+	if !strings.Contains(credentials, `"refreshed"`) || strings.Contains(credentials, "intruder") ||
+		!strings.Contains(config, "uuid-one") {
+		t.Fatalf("host login = credentials %s, config %s; want the active account's refreshed login", credentials, config)
 	}
 }
 

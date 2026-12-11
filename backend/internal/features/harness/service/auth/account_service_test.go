@@ -1292,6 +1292,65 @@ func TestAccountServiceCapturesAnIsolatedRunIntoItsOwnAccount(t *testing.T) {
 	h.requireHost(t, testCredential("w", "t1"))
 }
 
+// The host holds the active account's login. A run that refreshes that login
+// in its own home rotates the token the host copy holds, so the host gets the
+// refreshed login too; a stale host copy would be signed out by the CLI's
+// next refresh.
+func TestAccountServiceCaptureOfTheActiveAccountRefreshesTheHost(t *testing.T) {
+	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+	run, ok, err := h.service.CredentialForRun(context.Background(), "work")
+	if err != nil || !ok {
+		t.Fatalf("CredentialForRun(work) = (%#v, %t, %v)", run, ok, err)
+	}
+	if err := h.service.CaptureRunCredential(context.Background(), run, testCredential("w", "t2")); err != nil {
+		t.Fatal(err)
+	}
+	h.requireSavedCredential(t, "work", testCredential("w", "t2"))
+	h.requireActive(t, "work")
+	h.requireHost(t, testCredential("w", "t2"))
+}
+
+// While a run uses the host login, the refreshed login is saved but the host
+// is left alone and marked stale; it gets the login before the next run.
+func TestAccountServiceCaptureOfTheActiveAccountWaitsForTheHostRun(t *testing.T) {
+	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+	run, ok, err := h.service.CredentialForRun(context.Background(), "work")
+	if err != nil || !ok {
+		t.Fatalf("CredentialForRun(work) = (%#v, %t, %v)", run, ok, err)
+	}
+	release := h.beginRun(t)
+	if err := h.service.CaptureRunCredential(context.Background(), run, testCredential("w", "t2")); err != nil {
+		t.Fatal(err)
+	}
+	h.requireSavedCredential(t, "work", testCredential("w", "t2"))
+	h.requireHost(t, testCredential("w", "t1"))
+	release()
+
+	h.beginRun(t)()
+	h.requireHost(t, testCredential("w", "t2"))
+}
+
+// A failed host write keeps the refreshed login saved and is retried before
+// the next run.
+func TestAccountServiceCaptureOfTheActiveAccountRetriesAFailedHostWrite(t *testing.T) {
+	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+	run, ok, err := h.service.CredentialForRun(context.Background(), "work")
+	if err != nil || !ok {
+		t.Fatalf("CredentialForRun(work) = (%#v, %t, %v)", run, ok, err)
+	}
+	h.credentials.failWrites(errors.New("read-only file system"))
+	err = h.service.CaptureRunCredential(context.Background(), run, testCredential("w", "t2"))
+	if !errors.Is(err, ErrAccountNotApplied) {
+		t.Fatalf("CaptureRunCredential with a read-only host = %v, want ErrAccountNotApplied", err)
+	}
+	h.requireSavedCredential(t, "work", testCredential("w", "t2"))
+	h.requireHost(t, testCredential("w", "t1"))
+
+	h.credentials.failWrites(nil)
+	h.beginRun(t)()
+	h.requireHost(t, testCredential("w", "t2"))
+}
+
 func TestAccountServiceDeleteInactiveAccountDuringRun(t *testing.T) {
 	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
 	release := h.beginRun(t)

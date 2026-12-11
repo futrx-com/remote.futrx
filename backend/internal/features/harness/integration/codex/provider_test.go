@@ -359,7 +359,8 @@ func TestContainerRunKeepsOnlyTheActiveAccountsLogin(t *testing.T) {
 		t.Fatalf("validated logins = %q, want the rotated login", validated)
 	}
 	requireSaved(want)
-	requireCodexHostCredential(t, hostPath, saved)
+	// The host holds the active account's login, so it follows the refresh.
+	requireCodexHostCredential(t, hostPath, want)
 }
 
 // A plan belongs to the account that ran, so the windows a saved-account run

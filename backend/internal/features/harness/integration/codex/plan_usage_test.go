@@ -95,12 +95,13 @@ func TestReadPlanUsageReadsEverySavedAccountInItsOwnHome(t *testing.T) {
 	}
 
 	// The app server refreshed the personal login while reading; the vault
-	// keeps it, and the host login and the other account are untouched.
+	// keeps it, the host follows it because personal is the active account,
+	// and the other account is untouched.
 	accounts := store.saved()
 	if saved := string(accounts.Accounts[0].Credential); !strings.Contains(saved, `"refreshed"`) {
 		t.Fatalf("refreshed login was not saved: %s", saved)
 	}
-	requireCodexHostCredential(t, filepath.Join(codexHome, "auth.json"), personal)
+	requireCodexHostCredential(t, filepath.Join(codexHome, "auth.json"), accounts.Accounts[0].Credential)
 	if saved := string(accounts.Accounts[1].Credential); saved != string(codexTestCredential("work", "saved")) {
 		t.Fatalf("work account changed: %s", saved)
 	}

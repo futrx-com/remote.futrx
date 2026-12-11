@@ -95,15 +95,16 @@ func TestReadPlanUsageReadsEverySavedAccountInItsOwnHome(t *testing.T) {
 	}
 
 	// The CLI refreshed account one's sign-in while reading; the vault keeps
-	// it, and nothing else changed.
+	// it, the host follows it because one is the active account, and nothing
+	// else changed.
 	if saved := string(store.accounts.Accounts[0].Credential); !strings.Contains(saved, "refreshed-one") {
 		t.Fatalf("refreshed login was not saved: %s", saved)
 	}
 	if saved := string(store.accounts.Accounts[1].Credential); !strings.Contains(saved, "saved-two") {
 		t.Fatalf("account two changed: %s", saved)
 	}
-	if credentials := readFile(t, filepath.Join(host, ".credentials.json")); !strings.Contains(credentials, "saved-one") {
-		t.Fatalf("the host login changed: %s", credentials)
+	if credentials := readFile(t, filepath.Join(host, ".credentials.json")); !strings.Contains(credentials, "refreshed-one") {
+		t.Fatalf("the host login did not follow the active account's refresh: %s", credentials)
 	}
 }
 

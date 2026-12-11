@@ -136,7 +136,13 @@ Claude, Codex, Kimi, and MiniMax host identities are not per Remote user.
 Claude, Codex, and MiniMax can keep several saved accounts and a chat can pin
 one account ID. Claude and Codex materialize that selection in a private home
 scoped to the account, project, and chat, so concurrent chats can run different
-accounts without changing the canonical host login. MiniMax resolves the
+accounts without changing the canonical host login. The one exception is the
+active account: the canonical host login is that account's login, so when a
+run or a plan-usage read refreshes it in a private home, the validated refresh
+is also written to the host (or, while a legacy run or a host-writing login is
+in progress, the host is marked stale and receives it before the next run).
+Refresh tokens rotate, so a host copy left behind would be signed out by the
+host CLI's next refresh. MiniMax resolves the
 selected key directly and likewise supports concurrent account use. Inactive
 credentials stay in `agent-accounts.json` and are never
 returned by the API. Kimi still has one managed host login. Antigravity's supported login is

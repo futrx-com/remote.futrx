@@ -212,9 +212,10 @@ func (s *AccountService) RequireRunAccess(ctx context.Context, accountID string)
 }
 
 // CaptureRunCredential validates a credential refreshed in an isolated run
-// and saves it back to the account that started the run. If that account was
-// reconnected while the run was active, its newer saved credential wins and
-// the stale run result is ignored.
+// and saves it back to the account that started the run, and to the host when
+// that account is the active one. If that account was reconnected while the
+// run was active, its newer saved credential wins and the stale run result is
+// ignored.
 func (s *AccountService) CaptureRunCredential(ctx context.Context, run RunCredential, credential json.RawMessage) error {
 	credential = append(json.RawMessage(nil), credential...)
 	if run.AccountID == "" || len(credential) == 0 || bytes.Equal(run.Credential, credential) {
@@ -255,12 +256,27 @@ func (s *AccountService) captureRunCredentialLocked(ctx context.Context, run Run
 		return false, fmt.Errorf("%w: the validated %s login no longer belongs to saved account %q", ErrAccountIdentityMismatch, s.config.Label, current.Label)
 	}
 
+	// The active account's login is also on the host. Refreshing it in a
+	// private home rotated the refresh token the host copy holds, so the host
+	// gets the refreshed login too; otherwise the host CLI's next refresh
+	// fails and the CLI signs the host out. While a run on the host login or
+	// a login that may write the host is in progress, the host is marked stale
+	// instead and receives the login before the next run.
 	s.mu.Lock()
 	next := s.accounts.Clone()
+	active := next.ActiveAccountID == run.AccountID
+	writeHost := active && s.hostWritableLocked() == nil
 	s.mu.Unlock()
 	next.replace(newAccountRecord(run.AccountID, current.Label, validated))
-	if err := s.commit(ctx, next, false); err != nil {
-		return false, err
+	if err := s.commit(ctx, next, writeHost); err != nil {
+		// A failed host write leaves the saved login committed and the host
+		// marked stale.
+		return errors.Is(err, ErrAccountNotApplied), err
+	}
+	if active && !writeHost {
+		s.mu.Lock()
+		s.hostStale = true
+		s.mu.Unlock()
 	}
 	return true, nil
 }
