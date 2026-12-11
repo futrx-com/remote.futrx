@@ -149,9 +149,9 @@ It implements the service's `TelemetryReporter`.
   and their modes.
 - `core/audit`: recording every apply attempt.
 - `core/version`: ordering release versions.
-- The wiring builds it like any other feature: `internal/stores/stores.go`
-  creates the run store and the telemetry store, and
-  `internal/service/services.go` builds the service and its integrations
+- The wiring builds it like any other feature: `service.Open` creates the
+  run store and the telemetry store, and
+  `internal/service/services.go` calls it with the service's integrations
   from the running version, the install directory, the data directory, the
   workspace root, and the lifecycle publisher (`coreevents.UpdatePublisher`)
   that `cmd/remote/main.go` passes in. `services.go` builds it before the

@@ -169,11 +169,11 @@ longer registered.
 - The legacy container integrations `internal/integration/containers/command`,
   `assets`, and `listeners`, used by `integration/containerinstall` and
   `integration/hostports`.
-- The wiring: `internal/stores/stores.go` opens both stores (and
-  `NewApplicationStore` for `cmd/upgrade-workspaces`);
-  `internal/service/services.go` builds the service with the marketplace
-  client, the project visibility, and the agent runtime;
-  `NewApplicationCatalog` opens the package store and loads the catalog,
+- The wiring: `internal/service/services.go` opens the service
+  (`service.Open`) with the marketplace client, the project visibility, and
+  the agent runtime, and `NewWorkspaceApplications` does the same for
+  `cmd/upgrade-workspaces`; `cmd/remote/main.go` calls `service.OpenCatalog`,
+  which opens the package store and loads the catalog;
   `NewApplicationContainers` builds the installer and the port allocator, and
   `NewApplicationBackends` builds the backend host for `cmd/remote/main.go`
   and `pkg/applicationtest`; `NewWorkspaceApplications` builds the service
