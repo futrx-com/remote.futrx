@@ -98,8 +98,10 @@ project`.
   sessions the policy may fork.
 - The run feature drives runs through the service's ports; the wiring
   (`internal/transport/transport.go`) adapts its hub and service to the
-  socket's `LiveRuns`. `internal/service/services.go` builds the service,
-  and `internal/stores/stores.go` opens the store and runs the migration.
+  socket's `LiveRuns`. `internal/service/services.go` builds the service.
+  `service.OpenDatabase` opens the database and checks its migration; the
+  server and the offline usage rebuild call it. Run, usage, and push still
+  read and write chats through the database handle it returns.
 - `modernc.org/sqlite`.
 
 ## Known exceptions
