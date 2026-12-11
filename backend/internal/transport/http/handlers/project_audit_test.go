@@ -10,8 +10,8 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/app"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -44,7 +44,7 @@ func TestProjectCreateIsAudited(t *testing.T) {
 
 	session := auditSession(t, auth, "admin@example.com", "local-admin")
 	createReq := httptest.NewRequest(http.MethodPost, "/api/projects", strings.NewReader(`{"name":"Audited Project"}`))
-	createReq.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	createReq.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	createReq.Header.Set("X-Forwarded-For", "203.0.113.11")
 	createReq.Header.Set("User-Agent", "integration-test/1.0")
 	createRec := httptest.NewRecorder()
@@ -58,7 +58,7 @@ func TestProjectCreateIsAudited(t *testing.T) {
 	}
 
 	queryReq := httptest.NewRequest(http.MethodGet, "/api/admin/audit?action=project.create", nil)
-	queryReq.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	queryReq.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	queryRec := httptest.NewRecorder()
 	handler.ServeHTTP(queryRec, queryReq)
 	if queryRec.Code != http.StatusOK {
@@ -131,7 +131,7 @@ func TestProjectMemberRemovalIsAudited(t *testing.T) {
 	session := auditSession(t, auth, "admin@example.com", "local-admin")
 
 	createReq := httptest.NewRequest(http.MethodPost, "/api/projects", strings.NewReader(`{"name":"Shared"}`))
-	createReq.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	createReq.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	createRec := httptest.NewRecorder()
 	handler.ServeHTTP(createRec, createReq)
 	if createRec.Code != http.StatusCreated {
@@ -147,7 +147,7 @@ func TestProjectMemberRemovalIsAudited(t *testing.T) {
 		"/api/projects/"+string(created.ID)+"/access/admin%40example.com",
 		nil,
 	)
-	removeReq.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	removeReq.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	removeRec := httptest.NewRecorder()
 	handler.ServeHTTP(removeRec, removeReq)
 	if removeRec.Code != http.StatusOK {
@@ -159,7 +159,7 @@ func TestProjectMemberRemovalIsAudited(t *testing.T) {
 		"/api/admin/audit?action=project.member.remove&target="+string(created.ID),
 		nil,
 	)
-	queryReq.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	queryReq.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	queryRec := httptest.NewRecorder()
 	handler.ServeHTTP(queryRec, queryReq)
 

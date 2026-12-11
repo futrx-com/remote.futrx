@@ -3,24 +3,24 @@ package httptransport
 import (
 	"context"
 	"errors"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"net/http"
 	"net/url"
 	"strings"
-
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 )
 
 // PrincipalResolver centralizes the translation from an HTTP request to the
 // authenticated application principal used by handlers and access gates.
 type PrincipalResolver struct {
-	auth *serviceauth.Service
+	auth *authservice.Service
 }
 
-func NewPrincipalResolver(auth *serviceauth.Service) *PrincipalResolver {
+func NewPrincipalResolver(auth *authservice.Service) *PrincipalResolver {
 	return &PrincipalResolver{auth: auth}
 }
 
-func (r *PrincipalResolver) Session(request *http.Request) (*serviceauth.Session, error) {
+func (r *PrincipalResolver) Session(request *http.Request) (*authservice.Session, error) {
 	if r == nil || r.auth == nil {
 		return nil, errors.New("no auth service")
 	}
@@ -48,7 +48,7 @@ func (r *PrincipalResolver) EmailAndAdmin(ctx context.Context, request *http.Req
 }
 
 func SessionCookieValue(request *http.Request) string {
-	cookie, err := request.Cookie(serviceauth.SessionCookieName)
+	cookie, err := request.Cookie(authfeature.SessionCookieName)
 	if err != nil {
 		return ""
 	}

@@ -116,4 +116,4 @@ Preview apps may set and receive their own cookies. Caddy removes only the platf
 - Caddy routes: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)
 - Share links service: [`backend/internal/features/projectshare/service/service.go`](../../backend/internal/features/projectshare/service/service.go)
 - Share links store: [`backend/internal/features/projectshare/storage/store.go`](../../backend/internal/features/projectshare/storage/store.go)
-- Edge share check: [`backend/internal/transport/http/handlers/auth_verify_share.go`](../../backend/internal/transport/http/handlers/auth_verify_share.go)
+- Edge share check: [`backend/internal/features/previewaccess/transport/handler.go`](../../backend/internal/features/previewaccess/transport/handler.go)

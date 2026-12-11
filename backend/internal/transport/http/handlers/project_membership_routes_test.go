@@ -7,16 +7,19 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 
 	"github.com/futrx-com/remote.futrx.com/internal/app"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
@@ -36,13 +39,13 @@ func (d membershipUserDirectory) IsRegistered(_ context.Context, email string) (
 
 func (membershipUserDirectory) AddBootstrapAdmin(context.Context, string) error { return nil }
 
-func (membershipUserDirectory) FirstAdmin(context.Context) (*serviceauth.UserDirectoryEntry, error) {
+func (membershipUserDirectory) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry, error) {
 	return nil, nil
 }
 
 type membershipRoutesFixture struct {
 	handler     http.Handler
-	auth        *serviceauth.Service
+	auth        *authservice.Service
 	projects    *projectservice.Service
 	permissions *servicepermission.Service
 	dataDir     string
@@ -70,16 +73,16 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 		t.Fatal(err)
 	}
 	access := projectStores.Access
-	auth, err := serviceauth.New(
+	auth, err := authservice.New(
 		context.Background(),
-		fileauth.New(t.TempDir()),
+		stores.NewAuthStore(t.TempDir()),
 		membershipUserDirectory{
 			"admin@example.com":    true,
 			"member@example.com":   false,
 			"outsider@example.com": false,
 		},
-		func(string, string, string) serviceauth.OAuthProvider { return verifyOAuthProvider{} },
-		"https://"+verifyBaseHost,
+		func(string, string, string) authservice.OAuthProvider { return membershipOAuthProvider{} },
+		"https://"+membershipBaseHost,
 		[]byte("membership-routes-test-key"),
 		twoFactorStoreForTest(t),
 		sessionRegistryStoreForTest(t),
@@ -101,7 +104,7 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: verifyBaseHost}).RegisterRoutes(mux)
+	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: membershipBaseHost}).RegisterRoutes(mux)
 	return membershipRoutesFixture{
 		handler:     httpmiddleware.NewAuth(auth).Wrap(mux),
 		auth:        auth,
@@ -115,7 +118,7 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 func newMembershipPermissions(
 	t *testing.T,
 	dataDir string,
-	auth *serviceauth.Service,
+	auth *authservice.Service,
 	access projectservice.AccessRepository,
 ) *servicepermission.Service {
 	t.Helper()
@@ -143,12 +146,12 @@ func (f membershipRoutesFixture) do(t *testing.T, email, method, path, body stri
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	if email != "" {
 		session, err := f.auth.IssueSession(
-			context.Background(), serviceauth.User{Email: email}, serviceauth.SignInMethodPassword, "", "",
+			context.Background(), authservice.User{Email: email}, authfeature.SignInMethodPassword, "", "",
 		)
 		if err != nil {
 			t.Fatalf("issue session: %v", err)
 		}
-		request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+		request.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	}
 	response := httptest.NewRecorder()
 	f.handler.ServeHTTP(response, request)
@@ -362,5 +365,51 @@ func TestProjectShareManagementRequiresMembership(t *testing.T) {
 		if response.Code != tc.status {
 			t.Errorf("%q: got %d, want %d", tc.email, response.Code, tc.status)
 		}
+	}
+}
+
+// membershipBaseHost is the platform host the membership fixture serves.
+const membershipBaseHost = "remote.example.test"
+
+// membershipOAuthProvider is a Google provider no test signs in through.
+type membershipOAuthProvider struct{}
+
+// AuthCodeURL returns a fixed consent URL.
+func (membershipOAuthProvider) AuthCodeURL(string) string { return "https://accounts.example.test" }
+
+// ExchangeUser returns no user.
+func (membershipOAuthProvider) ExchangeUser(context.Context, string) (authservice.User, error) {
+	return authservice.User{}, nil
+}
+
+// twoFactorStoreForTest and sessionRegistryStoreForTest give the auth service
+// the two collaborators it requires. Neither is exercised by these tests.
+func twoFactorStoreForTest(t *testing.T) authservice.TwoFactorStore {
+	t.Helper()
+	_, store, _, err := stores.NewAuthStores(t.TempDir())
+	if err != nil {
+		t.Fatalf("two-factor store: %v", err)
+	}
+	return store
+}
+
+func sessionRegistryStoreForTest(t *testing.T) authservice.SessionRegistryStore {
+	t.Helper()
+	_, _, store, err := stores.NewAuthStores(t.TempDir())
+	if err != nil {
+		t.Fatalf("session registry store: %v", err)
+	}
+	return store
+}
+
+// testAuthOptions are the auth service's tunings, spelled out because New
+// rejects a zero TTL or count and a test only needs them to be valid.
+func testAuthOptions() authservice.Options {
+	return authservice.Options{
+		PendingLoginTTL:     5 * time.Minute,
+		EnrollmentTTL:       10 * time.Minute,
+		RecoveryCodeCount:   10,
+		SessionHistoryLimit: 20,
+		SetupTokenTTL:       30 * time.Minute,
 	}
 }

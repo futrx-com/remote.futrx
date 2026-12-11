@@ -141,10 +141,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/integration/googleoauth/client.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/integration/harnesses/antigravity/capabilities.go"
   },
   {
@@ -537,74 +533,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/auth/access.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/google_authenticator.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/keyed_mutex.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/local_admin_authenticator.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/password.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/ports.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/recovery_codes.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/security.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/session_codec.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/session_registry.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/setup_token.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/share_codec.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/signed_payload.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/totp.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/twofactor.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/auth_composition.go"
   },
   {
@@ -921,10 +849,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/stores/accountrecords/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/stores/chatmigration/cleanup.go"
   },
   {
@@ -962,14 +886,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/stores/filepermissions/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filesessions/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filetwofactor/store.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1105,42 +1021,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_google_config_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_google_login_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_local_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_redirect.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_session_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_twofactor_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_verify_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_verify_share.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/chat_handler.go"
   },
   {
@@ -1150,10 +1030,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/permissions_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/security_handler.go"
   },
   {
     "rule": "legacy-freeze",

@@ -27,7 +27,6 @@ type Handlers struct {
 	AgentAuth           RouteRegistrar
 	HarnessCapabilities RouteRegistrar
 	UserSettings        RouteRegistrar
-	Security            RouteRegistrar
 	Push                RouteRegistrar
 	EmailSettings       RouteRegistrar
 	Server              RouteRegistrar
@@ -63,7 +62,6 @@ func NewHandler(handlers Handlers) http.Handler {
 	register(handlers.AgentAuth)
 	register(handlers.HarnessCapabilities)
 	register(handlers.UserSettings)
-	register(handlers.Security)
 	register(handlers.Push)
 	register(handlers.EmailSettings)
 	register(handlers.Server)

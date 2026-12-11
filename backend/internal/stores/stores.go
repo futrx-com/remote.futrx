@@ -9,6 +9,8 @@ import (
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
@@ -24,7 +26,6 @@ import (
 	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
@@ -33,13 +34,11 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileaudit"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 type AuthStore interface {
-	serviceauth.Store
+	authservice.Store
 }
 
 // ChatStore exposes conversation persistence at the composition boundary.
@@ -60,8 +59,8 @@ type Stores struct {
 	Auth             AuthStore
 	Users            userservice.Repository
 	UserSettings     serviceusersettings.Repository
-	TwoFactor        serviceauth.TwoFactorStore
-	SessionRegistry  serviceauth.SessionRegistryStore
+	TwoFactor        authservice.TwoFactorStore
+	SessionRegistry  authservice.SessionRegistryStore
 	Applications     applicationsservice.Store
 	ApplicationTurns applicationsservice.AgentTurnRepository
 	Push             *pushstorage.Store
@@ -124,14 +123,9 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init audit store: %w", err)
 	}
 
-	twoFactor, err := filetwofactor.New(dataDir)
+	authStore, twoFactor, sessionRegistry, err := NewAuthStores(dataDir)
 	if err != nil {
-		return Stores{}, fmt.Errorf("init two-factor store: %w", err)
-	}
-
-	sessionRegistry, err := filesessions.New(dataDir)
-	if err != nil {
-		return Stores{}, fmt.Errorf("init session registry store: %w", err)
+		return Stores{}, err
 	}
 
 	usage, err := usagestorage.New(dataDir)
@@ -158,7 +152,7 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init push subscriptions store: %w", err)
 	}
 
-	authStore := fileauth.New(dataDir)
+	harnessCredentials := fileauth.New(dataDir)
 	email := emailstorage.New(dataDir)
 	ready = true
 	return Stores{
@@ -179,10 +173,10 @@ func New(dataDir string) (Stores, error) {
 		Usage:            usage,
 		SelfUpdate:       serverstorage.New(dataDir),
 		VersionTelemetry: serverstorage.NewTelemetryStore(dataDir),
-		HarnessAPIKeys:   authStore,
+		HarnessAPIKeys:   harnessCredentials,
 		Email:            email,
 		HarnessQuota:     harnessQuota,
-		HarnessAccounts:  authStore,
+		HarnessAccounts:  harnessCredentials,
 		ProjectShares:    projectShares,
 		Permissions:      permissions,
 	}, nil
@@ -207,4 +201,24 @@ func NewUserStore(dataDir string) (userservice.Repository, error) {
 		return nil, err
 	}
 	return store, nil
+}
+
+// NewAuthStore opens only the auth files, for commands that manage the
+// first-boot setup token without the rest of the server's state.
+func NewAuthStore(dataDir string) AuthStore {
+	return authstorage.New(dataDir)
+}
+
+// NewAuthStores opens the auth files in dataDir: the auth store, the
+// per-account two-factor enrollments, and the per-account session registry.
+func NewAuthStores(dataDir string) (AuthStore, authservice.TwoFactorStore, authservice.SessionRegistryStore, error) {
+	twoFactor, err := authstorage.NewTwoFactorStore(dataDir)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("init two-factor store: %w", err)
+	}
+	sessionRegistry, err := authstorage.NewSessionStore(dataDir)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("init session registry store: %w", err)
+	}
+	return authstorage.New(dataDir), twoFactor, sessionRegistry, nil
 }

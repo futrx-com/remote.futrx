@@ -2,13 +2,13 @@ package httphandlers
 
 import (
 	"context"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 )
 
 type stubAgentQuota struct {
@@ -30,10 +30,10 @@ func (s *stubAgentQuota) View() []harnessquota.AccountView {
 }
 
 func TestAgentQuotaResponseAndGuards(t *testing.T) {
-	_, auth, _ := newClaimTestServer(t)
-	token, err := auth.IssueSession(context.Background(), serviceauth.User{
+	_, auth, _ := newAuditTestHandler(t)
+	token, err := auth.IssueSession(context.Background(), authservice.User{
 		Email: "member@example.com", Sub: "google-member",
-	}, serviceauth.SignInMethodGoogle, "", "")
+	}, authfeature.SignInMethodGoogle, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestAgentQuotaResponseAndGuards(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			request := httptest.NewRequest(test.method, "/api/agent-quota", nil)
 			if test.cookie != "" {
-				request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: test.cookie})
+				request.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: test.cookie})
 			}
 			response := httptest.NewRecorder()
 			test.handler.handle(response, request)

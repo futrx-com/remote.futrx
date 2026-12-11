@@ -2,15 +2,13 @@ package httpmiddleware
 
 import (
 	"context"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
-
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 )
 
 type authTestDirectory struct{}
@@ -18,36 +16,32 @@ type authTestDirectory struct{}
 func (authTestDirectory) IsAdmin(context.Context, string) (bool, error)      { return true, nil }
 func (authTestDirectory) IsRegistered(context.Context, string) (bool, error) { return true, nil }
 func (authTestDirectory) AddBootstrapAdmin(context.Context, string) error    { return nil }
-func (authTestDirectory) FirstAdmin(context.Context) (*serviceauth.UserDirectoryEntry, error) {
-	return &serviceauth.UserDirectoryEntry{Email: "admin@example.com"}, nil
+func (authTestDirectory) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry, error) {
+	return &authservice.UserDirectoryEntry{Email: "admin@example.com"}, nil
 }
 
 type authTestOAuth struct{}
 
 func (authTestOAuth) AuthCodeURL(string) string { return "https://accounts.example.com" }
-func (authTestOAuth) ExchangeUser(context.Context, string) (serviceauth.User, error) {
-	return serviceauth.User{}, nil
+func (authTestOAuth) ExchangeUser(context.Context, string) (authservice.User, error) {
+	return authservice.User{}, nil
 }
 
 func TestProviderLoginGate(t *testing.T) {
-	twoFactorStore, err := filetwofactor.New(t.TempDir())
+	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
 	if err != nil {
 		t.Fatalf("init two-factor store: %v", err)
 	}
-	sessionRegistryStore, err := filesessions.New(t.TempDir())
-	if err != nil {
-		t.Fatalf("init session registry store: %v", err)
-	}
-	auth, err := serviceauth.New(
+	auth, err := authservice.New(
 		context.Background(),
-		fileauth.New(t.TempDir()),
+		authStore,
 		authTestDirectory{},
-		func(string, string, string) serviceauth.OAuthProvider { return authTestOAuth{} },
+		func(string, string, string) authservice.OAuthProvider { return authTestOAuth{} },
 		"https://remote.example.com",
 		[]byte("test-session-key"),
 		twoFactorStore,
 		sessionRegistryStore,
-		serviceauth.Options{
+		authservice.Options{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,
 			RecoveryCodeCount:   10,
@@ -73,14 +67,14 @@ func TestProviderLoginGate(t *testing.T) {
 		Wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusNoContent)
 		}))
-	session, err := auth.IssueSession(context.Background(), serviceauth.User{Email: "admin@example.com", Sub: "admin"}, serviceauth.SignInMethodGoogle, "", "")
+	session, err := auth.IssueSession(context.Background(), authservice.User{Email: "admin@example.com", Sub: "admin"}, authfeature.SignInMethodGoogle, "", "")
 	if err != nil {
 		t.Fatalf("IssueSession: %v", err)
 	}
 
 	request := func(path string) int {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
-		req.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+		req.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, req)
 		return res.Code

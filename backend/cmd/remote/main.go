@@ -23,6 +23,7 @@ import (
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
@@ -30,7 +31,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
@@ -273,7 +273,7 @@ func main() {
 // newAuthService composes the runtime auth service from the stores and the
 // deployment's account-security policy. It reads users through a view with no
 // removal cleanup; see the note where main calls it.
-func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stores) (*serviceauth.Service, error) {
+func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stores) (*authservice.Service, error) {
 	return service.NewAuth(
 		ctx,
 		storeSet.Auth,

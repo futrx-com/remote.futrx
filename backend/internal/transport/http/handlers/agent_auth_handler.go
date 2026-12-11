@@ -8,7 +8,7 @@ import (
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
@@ -22,7 +22,7 @@ type AgentAuthHandler struct {
 	accountAccess *harnessaccountaccess.Service
 	bindings      []harnessauth.Binding
 	modules       agentModuleDescriptors
-	auth          *serviceauth.Service
+	auth          *authservice.Service
 	audit         serviceaudit.Recorder
 }
 
@@ -32,7 +32,7 @@ type agentModuleDescriptors interface {
 
 func NewAgentAuthHandler(
 	bindings []harnessauth.Binding,
-	auth *serviceauth.Service,
+	auth *authservice.Service,
 	modules ...agentModuleDescriptors,
 ) *AgentAuthHandler {
 	handler := &AgentAuthHandler{

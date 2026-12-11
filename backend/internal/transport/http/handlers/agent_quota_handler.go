@@ -2,13 +2,12 @@ package httphandlers
 
 import (
 	"context"
-	"net/http"
-
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
+	"net/http"
 )
 
 // HarnessQuotaService reports each provider account's plan windows, asking the
@@ -22,7 +21,7 @@ type AgentQuotaService interface {
 type AgentQuotaHandler struct {
 	accountAccess *harnessaccountaccess.Service
 	quota         AgentQuotaService
-	auth          *serviceauth.Service
+	auth          *authservice.Service
 }
 
 // harnessQuotaResponse lists readings by provider account. Account IDs are the
@@ -31,7 +30,7 @@ type agentQuotaResponse struct {
 	Accounts []harnessquota.AccountView `json:"accounts"`
 }
 
-func NewAgentQuotaHandler(quota AgentQuotaService, auth *serviceauth.Service) *AgentQuotaHandler {
+func NewAgentQuotaHandler(quota AgentQuotaService, auth *authservice.Service) *AgentQuotaHandler {
 	return &AgentQuotaHandler{quota: quota, auth: auth}
 }
 

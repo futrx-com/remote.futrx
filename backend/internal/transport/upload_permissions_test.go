@@ -2,21 +2,20 @@ package transport
 
 import (
 	"context"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 )
 
-type uploadIdentities struct{ serviceauth.UserDirectory }
+type uploadIdentities struct{ authservice.UserDirectory }
 
 func (uploadIdentities) IsAdmin(context.Context, string) (bool, error)      { return true, nil }
 func (uploadIdentities) IsRegistered(context.Context, string) (bool, error) { return true, nil }
@@ -45,19 +44,19 @@ func (p *uploadPolicy) Require(ctx context.Context, c rbac.Check) error {
 
 func TestUploadRequiresFileCapabilityEvenForAuthenticatedAdministrator(t *testing.T) {
 	dir := t.TempDir()
-	factors, err := filetwofactor.New(dir)
+	factors, err := authstorage.NewTwoFactorStore(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessions, err := filesessions.New(dir)
+	sessions, err := authstorage.NewSessionStore(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	auth, err := serviceauth.New(context.Background(), fileauth.New(dir), uploadIdentities{}, func(string, string, string) serviceauth.OAuthProvider { return nil }, "https://remote.test", []byte("upload-permission-test-key"), factors, sessions, serviceauth.Options{PendingLoginTTL: time.Minute, EnrollmentTTL: time.Minute, RecoveryCodeCount: 5, SessionHistoryLimit: 10, SetupTokenTTL: time.Hour})
+	auth, err := authservice.New(context.Background(), authstorage.New(dir), uploadIdentities{}, func(string, string, string) authservice.OAuthProvider { return nil }, "https://remote.test", []byte("upload-permission-test-key"), factors, sessions, authservice.Options{PendingLoginTTL: time.Minute, EnrollmentTTL: time.Minute, RecoveryCodeCount: 5, SessionHistoryLimit: 10, SetupTokenTTL: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
-	token, err := auth.IssueSession(context.Background(), serviceauth.User{Email: "admin@example.com"}, serviceauth.SignInMethodPassword, "", "")
+	token, err := auth.IssueSession(context.Background(), authservice.User{Email: "admin@example.com"}, authfeature.SignInMethodPassword, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +65,7 @@ func TestUploadRequiresFileCapabilityEvenForAuthenticatedAdministrator(t *testin
 	gate.workspaceAccess = workspaceaccessservice.New(policy)
 	ctx := rbac.ContextWithActor(context.Background(), rbac.UserActor("admin@example.com"))
 	req := httptest.NewRequest("POST", "https://remote.test/api/uploads", nil).WithContext(ctx)
-	req.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: token})
+	req.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: token})
 	allowed, err := gate.CanUploadToChat(ctx, req, "abcd")
 	if err != nil || allowed {
 		t.Fatalf("denied upload: %v %v", allowed, err)

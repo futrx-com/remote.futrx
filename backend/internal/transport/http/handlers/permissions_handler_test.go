@@ -10,14 +10,15 @@ import (
 	"testing"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
 type permissionsRoutesFixture struct {
 	handler     http.Handler
-	auth        *serviceauth.Service
+	auth        *authservice.Service
 	permissions *servicepermission.Service
 	roleID      string
 	projectID   string
@@ -53,12 +54,12 @@ func (f permissionsRoutesFixture) do(t *testing.T, email, method, path, body str
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	if email != "" {
 		session, err := f.auth.IssueSession(
-			context.Background(), serviceauth.User{Email: email}, serviceauth.SignInMethodPassword, "", "",
+			context.Background(), authservice.User{Email: email}, authfeature.SignInMethodPassword, "", "",
 		)
 		if err != nil {
 			t.Fatalf("issue session: %v", err)
 		}
-		request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+		request.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	}
 	response := httptest.NewRecorder()
 	f.handler.ServeHTTP(response, request)

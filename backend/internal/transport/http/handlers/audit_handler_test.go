@@ -3,8 +3,7 @@ package httphandlers
 import (
 	"context"
 	"encoding/json"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,9 +12,9 @@ import (
 	"time"
 
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileaudit"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 )
 
 type auditTestDirectory struct {
@@ -33,40 +32,36 @@ func (d auditTestDirectory) IsRegistered(_ context.Context, email string) (bool,
 
 func (auditTestDirectory) AddBootstrapAdmin(context.Context, string) error { return nil }
 
-func (auditTestDirectory) FirstAdmin(context.Context) (*serviceauth.UserDirectoryEntry, error) {
-	return &serviceauth.UserDirectoryEntry{Email: "admin@example.com"}, nil
+func (auditTestDirectory) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry, error) {
+	return &authservice.UserDirectoryEntry{Email: "admin@example.com"}, nil
 }
 
 type auditTestOAuth struct{}
 
 func (auditTestOAuth) AuthCodeURL(string) string { return "https://accounts.example.com" }
-func (auditTestOAuth) ExchangeUser(context.Context, string) (serviceauth.User, error) {
-	return serviceauth.User{}, nil
+func (auditTestOAuth) ExchangeUser(context.Context, string) (authservice.User, error) {
+	return authservice.User{}, nil
 }
 
-func newAuditTestHandler(t *testing.T) (*http.ServeMux, *serviceauth.Service, *serviceaudit.Service) {
+func newAuditTestHandler(t *testing.T) (*http.ServeMux, *authservice.Service, *serviceaudit.Service) {
 	t.Helper()
-	twoFactorStore, err := filetwofactor.New(t.TempDir())
+	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessionRegistryStore, err := filesessions.New(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	auth, err := serviceauth.New(
+	auth, err := authservice.New(
 		context.Background(),
-		fileauth.New(t.TempDir()),
+		authStore,
 		auditTestDirectory{admins: map[string]bool{
 			"admin@example.com":  true,
 			"member@example.com": false,
 		}},
-		func(string, string, string) serviceauth.OAuthProvider { return auditTestOAuth{} },
+		func(string, string, string) authservice.OAuthProvider { return auditTestOAuth{} },
 		"https://remote.example.com",
 		[]byte("test-session-key"),
 		twoFactorStore,
 		sessionRegistryStore,
-		serviceauth.Options{
+		authservice.Options{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,
 			RecoveryCodeCount:   10,
@@ -87,11 +82,11 @@ func newAuditTestHandler(t *testing.T) (*http.ServeMux, *serviceauth.Service, *s
 	return mux, auth, auditLog
 }
 
-func auditRequest(t *testing.T, mux *http.ServeMux, auth *serviceauth.Service, method, path, email string) *httptest.ResponseRecorder {
+func auditRequest(t *testing.T, mux *http.ServeMux, auth *authservice.Service, method, path, email string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, nil)
 	if email != "" {
 		req.AddCookie(&http.Cookie{
-			Name:  serviceauth.SessionCookieName,
+			Name:  authfeature.SessionCookieName,
 			Value: auditSession(t, auth, email, "sub-"+email),
 		})
 	}
@@ -306,9 +301,9 @@ func TestParseAuditTimeAcceptsRFC3339AndMillis(t *testing.T) {
 	}
 }
 
-func auditSession(t *testing.T, auth *serviceauth.Service, email, sub string) string {
+func auditSession(t *testing.T, auth *authservice.Service, email, sub string) string {
 	t.Helper()
-	cookie, err := auth.IssueSession(context.Background(), serviceauth.User{Email: email, Sub: sub}, serviceauth.SignInMethodPassword, "", "")
+	cookie, err := auth.IssueSession(context.Background(), authservice.User{Email: email, Sub: sub}, authfeature.SignInMethodPassword, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
