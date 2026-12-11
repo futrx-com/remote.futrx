@@ -31,7 +31,7 @@ type provider struct {
 	access   harnessruntime.Access
 	// binary is the CLI command inside a project container.
 	binary string
-	// writeBack copies a login runs refresh back from a project container,
+	// writeBack copies back from a project container a login that runs refresh,
 	// or is nil when runs refresh none.
 	writeBack *harnessruntime.CredentialWriteBack
 	// collector and credentials are what writeBack copies with, and writing
@@ -89,7 +89,7 @@ func (p *provider) ID() service.ProviderID {
 
 // Run runs one turn of req and reports its events to emit. A context
 // operation calls the adapter's ContextExporter instead of a turn. After a
-// successful project run, a login runs refresh is copied back to the host;
+// successful project run, a login that runs refresh is copied back to the host;
 // a failure there is only logged.
 func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
 	state := &turnState{}
