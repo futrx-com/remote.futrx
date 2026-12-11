@@ -225,7 +225,7 @@ Both `item/plan/delta` and agent-message deltas become
 Completed plan items follow the same path, while structured
 `turn/plan/updated` notifications and step statuses are ignored. The current
 App Server run test in
-[`app_server_run_test.go`](../../../../backend/internal/features/harness/integration/codexharness/app_server_run_test.go)
+[`codexharness_app_server_run_test.go`](../../../../backend/internal/features/harness/tests/codexharness_app_server_run_test.go)
 explicitly asserts the flattened assistant-text behavior.
 
 The user can read plan prose, but cannot see stable steps, pending/in-progress/
