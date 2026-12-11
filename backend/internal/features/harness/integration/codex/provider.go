@@ -156,11 +156,13 @@ func (p *Provider) Capabilities(ctx context.Context, req service.CapabilityReque
 	if err == nil {
 		// model/list provides selections; debug models also advertises the
 		// effective account catalog window on CLI versions omitting it here.
+		var windowsErr error
 		for _, item := range models.Data {
 			if item.ContextWindow > 0 && item.EffectiveWindowPct > 0 {
 				continue
 			}
-			details, _ := queryDebugModels(ctx, req, p.paths.host)
+			details, detailsErr := queryDebugModels(ctx, req, p.paths.host)
+			windowsErr = detailsErr
 			windows := make(map[string]modelListItem, len(details.Data))
 			for _, d := range details.Data {
 				windows[d.Model] = d
@@ -176,7 +178,13 @@ func (p *Provider) Capabilities(ctx context.Context, req service.CapabilityReque
 			}
 			break
 		}
-		return buildCapabilities(models, modes), nil
+		caps := buildCapabilities(models, modes)
+		if windowsErr != nil {
+			// Without windows a handoff cannot measure what fits this model,
+			// so the catalog counts as degraded and is read again sooner.
+			caps.Warning = "Codex context windows could not be read from the CLI"
+		}
+		return caps, nil
 	}
 
 	// If app-server discovery fails, including on older builds without

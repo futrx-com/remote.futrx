@@ -381,6 +381,22 @@ func (s *Service) runPromptAs(
 		event.UserEmail = input.Actor.Email
 		emitUnattributed(event)
 	}
+	// A stop the user asked for is not an error. Stopped before the prompt
+	// reached the chat, the run gives the prompt back instead, so the client
+	// can restore it to the composer.
+	promptStored := false
+	reportTransient := emitTransient
+	emitTransient = func(event ChatEvent) {
+		if event.Type == "error" && ctx.Err() != nil {
+			return
+		}
+		reportTransient(event)
+	}
+	defer func() {
+		if resultErr != nil && ctx.Err() != nil && !promptStored {
+			reportTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "system", Subtype: run.PromptCanceledSubtype, Text: input.Prompt})
+		}
+	}()
 	id := input.ChatID
 	prompt := input.Prompt
 	meta, err := s.store.Get(ctx, id)
@@ -534,6 +550,7 @@ func (s *Service) runPromptAs(
 	// The handoff range was captured before this append, so the current user
 	// request is delivered exactly once and never inserted into history twice.
 	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, Model: meta.Model, AccountID: meta.AccountID})
+	promptStored = true
 
 	ledger := ledgerRun{
 		runID:                ledgerRunID,
@@ -632,7 +649,8 @@ func (s *Service) runPromptAs(
 		}
 		err = attempt.execute(ctx, prepared, emit)
 	}
-	if err != nil && !errors.Is(err, harnessservice.ErrRunFailed) {
+	stopped := ctx.Err() != nil && errors.Is(err, context.Canceled)
+	if err != nil && !errors.Is(err, harnessservice.ErrRunFailed) && !stopped {
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: string(providerID) + " exit: " + err.Error()})
 	}
 	return err

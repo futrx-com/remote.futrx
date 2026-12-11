@@ -101,6 +101,10 @@ func chatEventFromAgentEvent(ev harnessservice.Event) (ChatEvent, bool) {
 		out.Provider = servicechat.Provider(ev.Provider)
 		out.Usage = ev.Usage
 	case harnessservice.EventRunFailed, harnessservice.EventError:
+		// A failure the provider already reported arrives without a message.
+		if ev.Type == harnessservice.EventRunFailed && ev.Message == "" {
+			return ChatEvent{}, false
+		}
 		out.Type = "error"
 		out.Message = ev.Message
 	default:

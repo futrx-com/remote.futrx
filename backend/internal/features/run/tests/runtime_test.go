@@ -6,6 +6,7 @@ import (
 	"errors"
 	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
@@ -229,6 +230,12 @@ func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
 	if len(rig.chats.outcomes) != 1 || rig.chats.outcomes[0].Status != "interrupted" {
 		t.Fatalf("outcomes = %+v", rig.chats.outcomes)
 	}
+	// A stop the user asked for is not stored as an error.
+	for _, event := range rig.events() {
+		if event.Type == "error" {
+			t.Fatalf("stored error after a stop: %q", event.Message)
+		}
+	}
 	var cancels []any
 	for _, entry := range recorder.entries {
 		if entry.Action == audit.ActionAgentRunCancel {
@@ -237,6 +244,44 @@ func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
 	}
 	if len(cancels) != 2 || cancels[0] != true || cancels[1] != false {
 		t.Fatalf("cancel audit = %v", cancels)
+	}
+}
+
+// A stop before the prompt reached the chat stores nothing and reports no
+// error; the run gives the prompt back so the composer can restore it.
+func TestRuntimeStopBeforeThePromptIsStoredGivesThePromptBack(t *testing.T) {
+	rig := newRuntimeRig(t, servicechat.Meta{})
+	preparing := make(chan struct{})
+	rig.chats.prepareHook = func(ctx context.Context) error {
+		close(preparing)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	var mu sync.Mutex
+	var transient []servicechat.Event
+	svc := service.New(rig.chats, nil, nil, rig.registry)
+	handle, err := svc.Start(service.StartInput{ChatID: rig.meta.ID, Prompt: "long task"}, func(event servicechat.Event) {
+		mu.Lock()
+		defer mu.Unlock()
+		transient = append(transient, event)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-preparing
+	if !svc.CancelPrompt(context.Background(), rig.meta.ID) {
+		t.Fatal("active run was not cancelled")
+	}
+	if result := awaitIdle(t, handle); !errors.Is(result.Err, context.Canceled) {
+		t.Fatalf("result = %v", result.Err)
+	}
+	if events := rig.events(); len(events) != 0 {
+		t.Fatalf("stored events = %+v, want none", events)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(transient) != 1 || transient[0].Type != "system" || transient[0].Subtype != run.PromptCanceledSubtype || transient[0].Text != "long task" {
+		t.Fatalf("transient events = %+v, want only the canceled prompt", transient)
 	}
 }
 

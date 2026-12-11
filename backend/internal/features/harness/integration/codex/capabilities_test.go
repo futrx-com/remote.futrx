@@ -2,8 +2,13 @@ package codex
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	"io"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -101,5 +106,42 @@ func TestBuildCapabilitiesPreservesPerModelControls(t *testing.T) {
 	}
 	if caps.Modes[1].Model != "gpt-next" || caps.Modes[1].ReasoningEffort != "medium" || !json.Valid(caps.Modes[1].Raw) {
 		t.Fatalf("plan mode metadata = %+v", caps.Modes[1])
+	}
+}
+
+// When model/list omits context windows and `codex debug models` fails, the
+// catalog is still live but warns, so it counts as degraded and is read again
+// sooner instead of hiding the missing windows for a day.
+func TestCapabilitiesWarnWhenContextWindowsAreMissing(t *testing.T) {
+	bin := t.TempDir()
+	script := `#!/bin/sh
+case "$1" in
+app-server)
+  while IFS= read -r line; do
+    id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+    [ -n "$id" ] || continue
+    case "$line" in
+      *'"method":"model/list"'*) printf '{"id":%s,"result":{"data":[{"id":"gpt-test","model":"gpt-test","displayName":"GPT Test"}]}}\n' "$id" ;;
+      *'"method":"initialize"'*) printf '{"id":%s,"result":{}}\n' "$id" ;;
+      *) printf '{"id":%s,"result":{"data":[]}}\n' "$id" ;;
+    esac
+  done ;;
+debug) echo "debug models failed" >&2; exit 1 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(bin, "codex"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	provider := newTestProvider(nil, provisioning.ContainerDependencies{})
+
+	caps, err := provider.Capabilities(context.Background(), service.CapabilityRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if caps.Source != service.CapabilitySourceLive || len(caps.Models) == 0 ||
+		!strings.Contains(caps.Warning, "context windows could not be read") {
+		t.Fatalf("capabilities = source %q, %d models, warning %q; want the live catalog with a context-window warning",
+			caps.Source, len(caps.Models), caps.Warning)
 	}
 }

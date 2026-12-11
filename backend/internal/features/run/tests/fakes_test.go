@@ -180,16 +180,27 @@ type runtimeChats struct {
 	acceptances  []servicechat.InputAcceptance
 	outcomes     []servicechat.RunOutcome
 	prepareErr   error
-	recordErr    error
-	acceptErr    error
-	finishErr    error
+	// prepareHook, when set, runs before each preparation and stops it with
+	// its error.
+	prepareHook func(context.Context) error
+	recordErr   error
+	acceptErr   error
+	finishErr   error
 }
 
 func newRuntimeChats(queue ...servicechat.PreparedRun) *runtimeChats {
 	return &runtimeChats{memoryChats: newMemoryChats(), queue: queue}
 }
 
-func (s *runtimeChats) PrepareRun(_ context.Context, prep servicechat.RunPreparation) (servicechat.PreparedRun, error) {
+func (s *runtimeChats) PrepareRun(ctx context.Context, prep servicechat.RunPreparation) (servicechat.PreparedRun, error) {
+	s.mu.Lock()
+	hook := s.prepareHook
+	s.mu.Unlock()
+	if hook != nil {
+		if err := hook(ctx); err != nil {
+			return servicechat.PreparedRun{}, err
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.preparations = append(s.preparations, prep)

@@ -112,3 +112,27 @@ func TestAppServerUsesSelectedProviderInFallbackMessages(t *testing.T) {
 		t.Fatalf("events = %#v", events)
 	}
 }
+
+// A final error arrives twice: as an error notification that will not be
+// retried, then on the failed turn. The failed turn still ends the run, with
+// the limit subtype, but without repeating the message.
+func TestAppServerFailedTurnDoesNotRepeatTheReportedError(t *testing.T) {
+	parser := newAppServerEventParser(service.RunRequest{Provider: service.ProviderCodex}, "Codex")
+	limit := `{"message":"You've hit your usage limit.","codexErrorInfo":"usageLimitExceeded"}`
+	reported := parser.ParseNotification("error", json.RawMessage(`{"error":`+limit+`,"willRetry":false}`))
+	if len(reported) != 1 || reported[0].Type != service.EventError || reported[0].Message != "You've hit your usage limit." {
+		t.Fatalf("error notification events = %#v", reported)
+	}
+	failed := parser.ParseNotification("turn/completed", json.RawMessage(`{"turn":{"id":"turn-1","status":"failed","error":`+limit+`}}`))
+	if len(failed) != 1 || failed[0].Type != service.EventRunFailed || failed[0].Message != "" || failed[0].Subtype != "quota_limit" {
+		t.Fatalf("failed turn events = %#v, want a failure without the repeated message", failed)
+	}
+
+	// A different failure, or one after a retried error, keeps its message.
+	parser = newAppServerEventParser(service.RunRequest{Provider: service.ProviderCodex}, "Codex")
+	parser.ParseNotification("error", json.RawMessage(`{"error":{"message":"stream disconnected"},"willRetry":true}`))
+	failed = parser.ParseNotification("turn/completed", json.RawMessage(`{"turn":{"status":"failed","error":{"message":"stream disconnected"}}}`))
+	if len(failed) != 1 || failed[0].Message != "stream disconnected" {
+		t.Fatalf("failed turn after a retried error = %#v", failed)
+	}
+}

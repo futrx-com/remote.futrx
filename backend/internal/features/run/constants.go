@@ -40,3 +40,8 @@ const (
 	SetupRepairInterval = 15 * time.Second
 	SetupRepairTimeout  = 30 * time.Minute
 )
+
+// PromptCanceledSubtype marks the transient system event a run sends when it
+// is stopped before its prompt reached the chat. The event's text is the
+// prompt, so the client can put it back in the composer.
+const PromptCanceledSubtype = "prompt_canceled"

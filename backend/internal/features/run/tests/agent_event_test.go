@@ -116,6 +116,25 @@ func TestChatEventFromAgentEventPersistsCompletionProvider(t *testing.T) {
 	}
 }
 
+// A provider that already reported its final error ends the turn with a
+// failure without a message, which adds no second error to the chat.
+func TestChatEventFromAgentEventSkipsAFailureWithoutMessage(t *testing.T) {
+	provider := &scriptedProvider{id: harnessservice.ProviderCodex, events: []harnessservice.Event{
+		{T: 123, Type: harnessservice.EventError, Message: "usage limit", IsError: true},
+		{T: 124, Type: harnessservice.EventRunFailed, IsError: true},
+	}}
+	events, _, _ := runScripted(t, provider)
+	var errorsSeen []string
+	for _, ev := range events {
+		if ev.Type == "error" {
+			errorsSeen = append(errorsSeen, ev.Message)
+		}
+	}
+	if len(errorsSeen) != 1 || errorsSeen[0] != "usage limit" {
+		t.Fatalf("stored errors = %q, want only the reported one", errorsSeen)
+	}
+}
+
 func TestChatEventFromAgentEventPersistsTurnStatusProvider(t *testing.T) {
 	provider := &scriptedProvider{id: harnessservice.ProviderMiniMax, events: []harnessservice.Event{
 		{T: 123, Type: harnessservice.EventTurnStatus, Status: "inProgress"},

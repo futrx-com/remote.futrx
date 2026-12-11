@@ -19,6 +19,9 @@ type appServerEventParser struct {
 	providerLabel string
 	itemText      map[string]string
 	lastUsage     json.RawMessage
+	// lastTerminalError is the last error notification that will not be
+	// retried. The failed turn/completed that follows repeats it.
+	lastTerminalError string
 }
 
 // appServerNativeIDs holds the thread, turn, item, and request IDs found in a
@@ -133,6 +136,7 @@ func (parser *appServerEventParser) ParseNotification(method string, raw json.Ra
 					event.Status = "retrying"
 				} else {
 					event.Status = "terminal"
+					parser.lastTerminalError = event.Message
 				}
 			})}
 		}
@@ -167,7 +171,8 @@ func appServerLimitSubtype(info json.RawMessage, message string) string {
 // turnCompleted converts turn/completed into the run's terminal event:
 // completed (with the last usage, the context size, and the turn ID as native
 // checkpoint), interrupted, or failed. A failed turn carries its error message
-// and limit subtype, and an unknown status is reported as a failure.
+// and limit subtype, without the message when the terminal error notification
+// already reported it, and an unknown status is reported as a failure.
 func (parser *appServerEventParser) turnCompleted(now int64, method string, raw json.RawMessage) []service.Event {
 	var params appServerTurnCompletedParams
 	if json.Unmarshal(raw, &params) != nil {
@@ -194,9 +199,13 @@ func (parser *appServerEventParser) turnCompleted(now int64, method string, raw 
 		if params.Turn.Error != nil && strings.TrimSpace(params.Turn.Error.Message) != "" {
 			message = strings.TrimSpace(params.Turn.Error.Message)
 		}
+		reported := message == parser.lastTerminalError
 		return []service.Event{parser.event(now, method, service.EventRunFailed, raw, func(event *service.Event) {
 			event.Status = status
 			event.Message = message
+			if reported {
+				event.Message = ""
+			}
 			if params.Turn.Error != nil {
 				event.Subtype = appServerLimitSubtype(params.Turn.Error.CodexErrorInfo, message)
 			}
