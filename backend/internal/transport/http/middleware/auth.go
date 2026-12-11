@@ -6,8 +6,8 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )

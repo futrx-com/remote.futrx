@@ -55,6 +55,7 @@ server on 127.0.0.1.
 - `core/access` and `core/transport`: the signed-in caller, JSON decoding,
   and responses.
 - `core/storage`: replacing `smtp.json` through a temporary file.
-- The wiring supplies the user directory the `Mailer` resolves user keys
-  through (`internal/service/email_directory.go`, over the user service), and
-  the SMTP dial timeout from `config/constants`.
+- `internal/service/user`: `UserDirectory` (`service/user_directory.go`)
+  resolves user keys to addresses through the user service, which the wiring
+  passes in. It is the `Directory` the `Mailer` uses.
+- The wiring supplies the SMTP dial timeout from `config/constants`.

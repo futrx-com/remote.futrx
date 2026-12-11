@@ -9,9 +9,9 @@ import (
 	"sync"
 
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
 )
 
 type Service struct {
@@ -28,7 +28,6 @@ type Service struct {
 	branchRewinder   BranchRewinder
 	copiedEvents     CopiedEventAppender
 	projects         ProjectResolver
-	tmux             TmuxResolver
 	runs             RunController
 	sessions         SessionPolicy
 	providers        ProviderPolicy
@@ -81,7 +80,6 @@ func WithAudit(recorder audit.Recorder) Option {
 func New(
 	repo Repository,
 	projects ProjectResolver,
-	tmux TmuxResolver,
 	runs RunController,
 	options ...Option,
 ) *Service {
@@ -89,7 +87,6 @@ func New(
 		repo:       repo,
 		authorizer: permission.SystemOnlyAuthorizer{},
 		projects:   projects,
-		tmux:       tmux,
 		runs:       runs,
 		audit:      audit.Nop{},
 	}
@@ -171,20 +168,10 @@ func (s *Service) create(ctx context.Context, in CreateInput) (Meta, error) {
 		cwd = projectCwd
 	}
 
-	if cwd == "" && in.TmuxSession != "" && s.tmux != nil {
-		if !s.tmux.ValidName(in.TmuxSession) {
-			return Meta{}, ErrInvalidTmuxSession
-		}
-		if tmuxCwd, err := s.tmux.Cwd(ctx, in.TmuxSession); err == nil {
-			cwd = tmuxCwd
-		}
-	}
-
 	meta, err := s.repo.Create(ctx, Meta{
 		Title:           title,
 		Provider:        provider,
 		AccountID:       strings.TrimSpace(in.AccountID),
-		TmuxSession:     in.TmuxSession,
 		Cwd:             cwd,
 		Model:           in.Model,
 		Mode:            mode,
@@ -227,8 +214,7 @@ func (s *Service) Fork(ctx context.Context, id ID) (Meta, error) {
 	}
 
 	// Only pend a fork if there is a session to fork from; otherwise the copy
-	// just starts fresh on first prompt. TmuxSession is intentionally not
-	// copied — a fork must not hijack the parent's terminal.
+	// just starts fresh on first prompt.
 	sessions := src.SessionSnapshot()
 	nativeFork := s.sessions != nil && s.sessions.SupportsNativeFork(string(src.Provider))
 	forkPending := nativeFork && src.SessionID(src.Provider) != ""
@@ -523,7 +509,7 @@ func (s *Service) UploadTarget(ctx context.Context, id ID) (string, error) {
 	}
 
 	// Anchor uploads at the project's stable workspace root, not the chat's
-	// (possibly tmux-driven) live cwd: a fixed root keeps the stored path
+	// live cwd: a fixed root keeps the stored path
 	// constant so the frontend can predict it exactly, and the .uploads/
 	// subdir isolates attachments from the source tree.
 	root := meta.Cwd

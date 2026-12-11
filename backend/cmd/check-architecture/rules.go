@@ -141,7 +141,7 @@ var rules = map[string]rule{
 	},
 	ruleCoreLayout: {
 		"unknown core area",
-		"core/ contains only access/, config/, events/, storage/, and transport/.",
+		"core/ contains only access/, audit/, config/, events/, storage/, and transport/.",
 	},
 	ruleLegacyFreeze: {
 		"Go file in a legacy folder",
@@ -155,7 +155,7 @@ var rules = map[string]rule{
 // this under "Known exceptions".
 var colocatedTests = map[string]bool{"harness": true}
 
-var coreAreas = map[string]bool{"access": true, "config": true, "events": true, "storage": true, "transport": true}
+var coreAreas = map[string]bool{"access": true, "audit": true, "config": true, "events": true, "storage": true, "transport": true}
 
 var bannedNames = map[string]bool{
 	"util": true, "utils": true, "helper": true, "helpers": true, "common": true,

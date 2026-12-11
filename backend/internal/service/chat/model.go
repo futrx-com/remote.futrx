@@ -31,7 +31,6 @@ type Meta struct {
 	CodexSessionID       string     `json:"codexSessionId,omitempty"`
 	KimiSessionID        string     `json:"kimiSessionId,omitempty"`
 	AntigravitySessionID string     `json:"antigravitySessionId,omitempty"`
-	TmuxSession          string     `json:"tmuxSession,omitempty"`
 	Cwd                  string     `json:"cwd,omitempty"`
 	CreatedAt            int64      `json:"createdAt"`
 	LastMessageAt        int64      `json:"lastMessageAt"`
@@ -287,7 +286,6 @@ type EventPage struct {
 
 type CreateInput struct {
 	Title           string     `json:"title,omitempty"`
-	TmuxSession     string     `json:"tmuxSession,omitempty"`
 	Cwd             string     `json:"cwd,omitempty"`
 	Provider        Provider   `json:"provider,omitempty"`
 	AccountID       string     `json:"accountId,omitempty"`

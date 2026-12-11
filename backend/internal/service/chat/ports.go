@@ -68,11 +68,6 @@ type ProjectResolver interface {
 	WorkspaceForProject(ctx context.Context, id ProjectID) (string, error)
 }
 
-type TmuxResolver interface {
-	ValidName(name string) bool
-	Cwd(ctx context.Context, session string) (string, error)
-}
-
 type RunController interface {
 	IsRunning(id ID) bool
 	Cancel(ctx context.Context, id ID) error

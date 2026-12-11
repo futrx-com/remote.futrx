@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
@@ -388,7 +388,6 @@ func sendChatError(w http.ResponseWriter, err error) {
 	case errors.Is(err, servicechat.ErrInvalidID),
 		errors.Is(err, servicechat.ErrInvalidSearch),
 		errors.Is(err, servicechat.ErrInvalidProvider),
-		errors.Is(err, servicechat.ErrInvalidTmuxSession),
 		errors.Is(err, servicechat.ErrInvalidRewindTimestamp):
 		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, servicechat.ErrNotFound):

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
 )
 
 type cleanupProjectRepository struct {
@@ -64,8 +64,10 @@ func TestUserRemovalCleanupRevokesProjectAccessAndPushDevices(t *testing.T) {
 		"member@example.com": {{Endpoint: "https://push.example.com/device"}},
 	}}
 	cleanup := userRemovalCleanup{
-		projects:      projectService,
-		subscriptions: pushRepo,
+		projects: projectService,
+		// Push is switched off here (no sender): removal still goes through
+		// the push service and reaches the stored devices.
+		subscriptions: servicepush.New(pushRepo, nil),
 	}
 
 	if err := cleanup.CleanupRemovedUser(context.Background(), "member@example.com"); err != nil {

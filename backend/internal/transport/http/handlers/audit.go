@@ -3,7 +3,7 @@ package httphandlers
 import (
 	"net/http"
 
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 // recordAudit is the handler-layer shorthand for the actions that have no

@@ -5,8 +5,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
 )
 
 type WorkspaceChatGetter interface {
@@ -16,8 +17,8 @@ type WorkspaceChatGetter interface {
 // Workspace guards transport-owned filesystem and PTY entry points after the
 // authenticated middleware has attached the actor, before any I/O or upgrade.
 type Workspace struct {
-	Authorizer workspaceaccess.Authorizer
-	Chats      WorkspaceChatGetter
+	Access *workspaceaccessservice.Service
+	Chats  WorkspaceChatGetter
 }
 
 func (m Workspace) Wrap(next http.Handler) http.Handler {
@@ -40,7 +41,7 @@ func (m Workspace) Wrap(next http.Handler) http.Handler {
 			}
 			projectID = string(meta.ProjectID)
 		}
-		if err := workspaceaccess.Require(r.Context(), m.Authorizer, capability, projectID); err != nil {
+		if err := m.Access.RequireTool(r.Context(), capability, projectID); err != nil {
 			http.Error(w, "workspace access denied", http.StatusForbidden)
 			return
 		}
@@ -54,7 +55,7 @@ func workspaceTarget(r *http.Request) (string, string) {
 		parts := strings.SplitN(strings.TrimPrefix(p, "/api/chats/"), "/", 2)
 		if len(parts) == 2 {
 			if parts[1] == "media-open" || parts[1] == "files" || strings.HasPrefix(parts[1], "files/") {
-				return "files", parts[0]
+				return workspaceaccess.Files, parts[0]
 			}
 		}
 	}

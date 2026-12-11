@@ -393,8 +393,8 @@ See [conversation storage](../dev/conversation-storage.md).
 ## Code map
 
 - Chat service: [`backend/internal/service/chat/service.go`](../../backend/internal/service/chat/service.go)
-- Prompt service: [`backend/internal/service/prompt/service.go`](../../backend/internal/service/prompt/service.go)
-- Run hub: [`backend/internal/service/runhub/hub.go`](../../backend/internal/service/runhub/hub.go)
+- Run service: [`backend/internal/features/run/service/service.go`](../../backend/internal/features/run/service/service.go)
+- Run hub: [`backend/internal/features/run/service/hub.go`](../../backend/internal/features/run/service/hub.go)
 - Harness runtime contracts: [`backend/internal/features/harness/service/provider.go`](../../backend/internal/features/harness/service/provider.go)
 - Harness module contract and runtime: [`backend/internal/features/harness/service/module/`](../../backend/internal/features/harness/service/module/)
 - Harness authentication: [`backend/internal/features/harness/service/auth/`](../../backend/internal/features/harness/service/auth/)

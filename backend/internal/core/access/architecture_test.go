@@ -183,10 +183,10 @@ func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 	allowed := map[string][]string{
 		"ContextWithSystemActor": {
 			"cmd/upgrade-workspaces/main.go",                             // root-run fleet maintenance has no user actor
+			"internal/features/push/service/audience.go",                 // notification fan-out reads members
 			"internal/features/harness/integration/claude/plan_usage.go", // internal quota sampling, outward reads are filtered
 			"internal/features/harness/integration/codex/plan_usage.go",  // internal quota sampling, outward reads are filtered
 			"internal/service/harness_project_resolver.go",               // agent runs start containers from background contexts
-			"internal/service/chat_notification_audience.go",             // notification fan-out reads members
 			"internal/service/services.go",                               // application container readiness
 			"internal/service/user_removal_cleanup.go",                   // removing a user revokes their access
 			"internal/core/access/service.go",                            // RemoveUserPolicy cleanup
@@ -195,7 +195,7 @@ func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 			"internal/core/access/actor.go",
 		},
 		"ContextWithActor": {
-			"internal/service/prompt/account_access.go",                    // authenticated transport or persisted application owner
+			"internal/features/run/service/run.go",                         // authenticated transport or persisted application owner
 			"internal/service/auth/access.go",                              // validates the forward-auth session
 			"internal/transport/http/handlers/applications_web_handler.go", // validates application-origin sessions
 			"internal/transport/http/middleware/auth.go",                   // attaches the authenticated session's actor

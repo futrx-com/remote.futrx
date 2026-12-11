@@ -23,8 +23,8 @@ import (
 	"sync"
 	"time"
 
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 )
 
 var _ serviceaudit.Store = (*Store)(nil)

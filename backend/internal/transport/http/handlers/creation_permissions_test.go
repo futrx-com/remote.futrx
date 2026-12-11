@@ -50,7 +50,7 @@ func TestHTTPHostAndProjectChatCreationAndForkHonorPolicy(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = store.Close() })
-		chats := servicechat.New(store, creationProjectPath{f.projects}, nil, nil, servicechat.WithAuthorizer(f.permissions))
+		chats := servicechat.New(store, creationProjectPath{f.projects}, nil, servicechat.WithAuthorizer(f.permissions))
 		mux := http.NewServeMux()
 		NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth, nil).RegisterRoutes(mux)
 		f.handler = httpmiddleware.NewAuth(f.auth).Wrap(mux)
@@ -91,6 +91,36 @@ func TestHTTPHostAndProjectChatCreationAndForkHonorPolicy(t *testing.T) {
 		after, err := chats.List(context.Background())
 		if err != nil || len(after) != len(before) {
 			t.Fatalf("denied chat side effects: %v %v", after, err)
+		}
+	}
+}
+
+func TestHTTPChatCreationIgnoresTmuxSession(t *testing.T) {
+	f := newMembershipRoutesFixture(t)
+	store, err := sqlitechat.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	chats := servicechat.New(store, creationProjectPath{f.projects}, nil, servicechat.WithAuthorizer(f.permissions))
+	mux := http.NewServeMux()
+	NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth, nil).RegisterRoutes(mux)
+	f.handler = httpmiddleware.NewAuth(f.auth).Wrap(mux)
+
+	// Older clients may still send tmuxSession. The key is ignored, whatever
+	// its value, rather than rejected.
+	for _, session := range []string{"main", "not a session name!"} {
+		body, _ := json.Marshal(map[string]string{"title": "Old client", "provider": "claude", "tmuxSession": session})
+		response := f.do(t, "member@example.com", "POST", "/api/chats", string(body))
+		if response.Code != 201 {
+			t.Fatalf("create with tmuxSession %q: %d %s", session, response.Code, response.Body)
+		}
+		var created map[string]json.RawMessage
+		if err = json.Unmarshal(response.Body.Bytes(), &created); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := created["tmuxSession"]; ok {
+			t.Fatalf("created chat echoes tmuxSession: %s", response.Body)
 		}
 	}
 }

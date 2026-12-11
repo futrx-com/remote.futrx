@@ -1,4 +1,7 @@
-// Package compaction coordinates native handoffs across harnesses.
+// Package compaction is the contract a harness CLI implements to take part in
+// native handoffs: how it recognizes a full context window, how it reads or
+// compacts a source session, and how it counts tokens. The run feature runs the
+// handoffs themselves.
 package compaction
 
 import (
@@ -17,14 +20,14 @@ type Config struct {
 	NativeHistoryImport bool
 	// ProbeIncoming compacts staged history on an isolated receiver and archives
 	// the trial. A successful native export identifies the resumable thread.
-	ProbeIncoming runSession
+	ProbeIncoming RunSession
 }
 
 // TokenCounter counts the tokens a model's tokenizer produces for a string.
 type TokenCounter interface{ Count(string) (int, error) }
 
 // Integration is implemented by harness providers that take part in native
-// handoffs. configFor reads their Config through it.
+// handoffs. ConfigFor reads their Config through it.
 type Integration interface{ CompactionConfig() Config }
 
 // Compactor is bound to one source session, account and checkpoint.
@@ -33,20 +36,20 @@ type Compactor interface {
 	Compact(context.Context, func(service.Event)) error
 }
 
-// runSession runs one harness request, streaming its events to the callback,
+// RunSession runs one harness request, streaming its events to the callback,
 // and returns when the run ends.
-type runSession func(context.Context, service.RunRequest, func(service.Event)) error
+type RunSession func(context.Context, service.RunRequest, func(service.Event)) error
 
 // session is the Compactor built by NativeSession. It reruns the source
 // request through run with a native read or compact context operation.
 type session struct {
 	source service.RunRequest
-	run    runSession
+	run    RunSession
 }
 
-// configFor returns provider's compaction Config, or the zero Config (no
+// ConfigFor returns provider's compaction Config, or the zero Config (no
 // native compaction support) when provider does not implement Integration.
-func configFor(provider any) Config {
+func ConfigFor(provider any) Config {
 	if p, ok := provider.(Integration); ok {
 		return p.CompactionConfig()
 	}
@@ -55,7 +58,7 @@ func configFor(provider any) Config {
 
 // NativeSession adapts harnesses with native read and compact run modes.
 // Integrations with a different transport can supply their own child factory.
-func NativeSession(run runSession) func(service.RunRequest) Compactor {
+func NativeSession(run RunSession) func(service.RunRequest) Compactor {
 	return func(source service.RunRequest) Compactor { return &session{source: source, run: run} }
 }
 

@@ -9,10 +9,10 @@ import (
 	"time"
 
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
+	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	hostapps "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
 	catalogapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	svc "github.com/futrx-com/remote.futrx.com/internal/service/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -55,7 +55,7 @@ func TestIndependentApplicationStartsAndReadsThroughGeneratedSDK(t *testing.T) {
 	if err != nil || response.Status != 200 {
 		t.Fatalf("start: %+v %v", response, err)
 	}
-	f.prompts.finish(0, prompt.RunResult{Output: "build checked"})
+	f.prompts.finish(0, runservice.RunResult{Output: "build checked"})
 	eventually(t, func() bool {
 		response, err := host.Call(ctx, instance, api.Request{Method: "GET", Path: "read"})
 		var turn api.AgentTurn
@@ -124,7 +124,7 @@ func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	defer s.Close()
 	host.SetAgentTurns(s)
 	s.RestoreBackground(ctx)
-	access, err := s.IssueApplicationTools(ctx, prompt.ApplicationToolRequest{Actor: prompt.Actor{Email: "owner@example.com"}, ChatID: "chat", ProjectID: "project"})
+	access, err := s.IssueApplicationTools(ctx, runservice.ApplicationToolRequest{Actor: runservice.Actor{Email: "owner@example.com"}, ChatID: "chat", ProjectID: "project"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.RestoreBackground(ctx)
-	f.prompts.finish(0, prompt.RunResult{Output: "reminder delivered"})
+	f.prompts.finish(0, runservice.RunResult{Output: "reminder delivered"})
 	eventually(t, func() bool {
 		response, err := s.CallBackend(ctx, "scheduler", api.Request{Method: "GET", Path: "tasks/" + task.ID}, api.Caller{Email: "owner@example.com"})
 		var task struct {

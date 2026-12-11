@@ -100,8 +100,10 @@ their isolated homes are optional; claude and codex have them.
 ### 5. It takes part in handoffs and quota
 
 Every provider also implements `HistoryInput` (another CLI's history as input
-to a new turn) and `CompactionConfig` (how it compacts native context for a
-handoff). A provider with subscription limits implements `ReadPlanUsage`
+to a new turn) and `CompactionConfig`, the `service/compaction` contract (how
+it recognizes a full context window and reads or compacts its native context
+for a handoff). The run feature runs the handoff itself and only reads this
+contract. A provider with subscription limits implements `ReadPlanUsage`
 (claude, codex, minimax).
 
 ### How the five compare

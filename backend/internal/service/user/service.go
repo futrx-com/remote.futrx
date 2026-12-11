@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 )
 
 // emailPattern is intentionally permissive: anything with a non-empty local

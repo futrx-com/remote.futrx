@@ -4,20 +4,22 @@ import (
 	"context"
 	"errors"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspaceaccess"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	"io/fs"
 	"net/http"
 
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
+	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
+	servertransport "github.com/futrx-com/remote.futrx.com/internal/features/server/transport"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
-	serviceserverinfo "github.com/futrx-com/remote.futrx.com/internal/service/serverinfo"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
@@ -30,8 +32,6 @@ type Dependencies struct {
 	Static         fs.FS
 	DataDir        string
 	PublicHostname string
-	ServerInfo     *serviceserverinfo.Service
-	SelfUpdate     *serviceselfupdate.Service
 	Files          *serviceworkspacefiles.Service
 }
 
@@ -63,7 +63,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 
 	gate := newAccessGate(deps.Services.Auth, deps.Services.Projects, deps.Services.Chats)
 	if gate != nil {
-		gate.authorizer = deps.Services.Permissions
+		gate.workspaceAccess = deps.Services.WorkspaceAccess
 	}
 
 	uploads, err := httptransport.NewUploadHandlerWithGate(deps.Services.Chats, deps.DataDir, gate)
@@ -72,14 +72,8 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	}
 	uploads = uploads.WithAudit(auditLog)
 	chatSocket := wstransport.NewChatSocket(deps.Services.Chats, deps.Services.Runs, deps.Services.Prompt)
-	workspaceSocket := wstransport.NewWorkspaceSocket(
-		deps.Services.Chats,
-		deps.Services.Projects,
-		deps.Services.Workspace,
-	)
 	if deps.Services.Auth != nil {
 		chatSocket = chatSocket.WithAccessChecker(gate)
-		workspaceSocket = workspaceSocket.WithVisibility(gate)
 	}
 	var agentApplications httphandlers.AgentApplications
 	if deps.Services.Applications != nil {
@@ -121,14 +115,12 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		UserSettings:        usersettingstransport.New(deps.Services.UserSettings),
 		Audit:               httphandlers.NewAuditHandler(deps.Services.Audit, deps.Services.Auth),
 		Security:            httphandlers.NewSecurityHandler(deps.Services.Auth),
-		Push: httphandlers.NewPushHandler(
+		Push: pushtransport.New(
 			deps.Services.Push,
-			deps.Services.Auth,
 			deps.Services.Presence,
 		),
 		EmailSettings:     emailtransport.New(deps.Services.Email),
-		ServerInfo:        httphandlers.NewServerInfoHandler(deps.ServerInfo),
-		SelfUpdate:        httphandlers.NewSelfUpdateHandler(deps.SelfUpdate, deps.Services.Auth),
+		Server:            servertransport.New(deps.Services.Server),
 		Skills:            httphandlers.NewSkillHandler(deps.Services.Skills),
 		AgentApplications: agentApplicationsHandler,
 		Permissions:       httphandlers.NewPermissionsHandler(deps.Services.Permissions).WithAccounts(deps.Services.AccountAccess),
@@ -136,10 +128,10 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		HarnessQuota:      agentQuotaHandler,
 		Uploads:           uploads,
 		ChatWS:            chatSocket,
-		WorkspaceWS:       workspaceSocket,
+		WorkspaceWS:       workspacehubtransport.New(deps.Services.Workspace),
 		AgentAuthWS:       wstransport.NewAgentAuthSocket(agentAuthBindings).WithAccountAccess(deps.Services.AccountAccess),
 		Auth:              auth,
-		Workspace:         httpmiddleware.Workspace{Authorizer: deps.Services.Permissions, Chats: deps.Services.Chats},
+		Workspace:         httpmiddleware.Workspace{Access: deps.Services.WorkspaceAccess, Chats: deps.Services.Chats},
 		Middleware:        middleware,
 		Static:            httptransport.NewStaticHandler(deps.Static),
 	})
@@ -159,11 +151,11 @@ func NewHTTPServer(addr string, handler http.Handler) *http.Server {
 // reach this project?" lookups so each socket / upload site doesn't have
 // to wire up the auth + project + chat services itself.
 type accessGate struct {
-	authorizer workspaceaccess.Authorizer
-	auth       *serviceauth.Service
-	principal  *httptransport.PrincipalResolver
-	projects   *serviceproject.Service
-	chats      chatProjectFinder
+	workspaceAccess *workspaceaccessservice.Service
+	auth            *serviceauth.Service
+	principal       *httptransport.PrincipalResolver
+	projects        *serviceproject.Service
+	chats           chatProjectFinder
 }
 
 type chatProjectFinder interface {
@@ -220,7 +212,7 @@ func (g *accessGate) CanUploadToChat(ctx context.Context, r *http.Request, chatI
 			return false, err
 		}
 	}
-	err = workspaceaccess.Require(ctx, g.authorizer, "files", string(meta.ProjectID))
+	err = g.workspaceAccess.RequireTool(ctx, workspaceaccess.Files, string(meta.ProjectID))
 	if errors.Is(err, rbac.ErrDenied) || errors.Is(err, rbac.ErrActorRequired) {
 		return false, nil
 	}

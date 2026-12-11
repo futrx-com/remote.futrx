@@ -7,8 +7,9 @@ and Antigravity) behind one provider-neutral contract: what a run request
 and its events look like, which providers are configured and in what order,
 what each provider can do (models, efforts, features), how a project is
 prepared for a run, how provider accounts and API keys sign in and who may use
-them, the last subscription-quota reading per account, and the handoff of a
-conversation's history from one harness to another.
+them, the last subscription-quota reading per account, and how each CLI takes part
+in handing a conversation's history to another harness (the run feature runs
+the handoff itself).
 
 Each CLI has its own package in `integration/`. The CLIs compiled into Remote,
 and their order, are listed in `internal/app/harness.go`. How a CLI
@@ -28,7 +29,7 @@ there.
 | `service/auth/` | `Registry`, `AccountVault`, `CodeService`, `DeviceService`, `APIKeyService` | Provider sign-in (authorization code, device code, API key), saved accounts, and their permissions. Login commands run through a `Launcher` |
 | `service/accountaccess/` | `Service` | Applies the permission policy to provider accounts |
 | `service/capability/` | `Service` | Aggregates and caches each provider's capability catalog |
-| `service/compaction/` | `Service` | Hands a conversation's native history from one harness to another |
+| `service/compaction/` | `Integration`, `Config` | The contract a CLI implements to take part in native handoffs: recognizing a full context window (`NativeLimit`), reading or compacting a source session (`NativeSession`), and counting tokens. The run feature runs the handoffs |
 | `service/execution/` | `Preparer` | Prepares a project's container for a run |
 | `service/provisioning/` | `Profile` | What each CLI needs installed and mounted: specs, credentials, runtime assets, and the default skills |
 | `service/quota/` | `Service` | Remembers the last subscription-quota reading per provider account |
@@ -75,10 +76,10 @@ environment.
 ## Depends on
 
 - `core/access`: who is calling and the permission policy for accounts.
+- `core/audit`: recording each use of a provider account.
 - `core/storage`: writing CLI credential files through a temporary copy.
-- `service/project`, `service/auth`, `service/audit`, and `service/chat`
-  (legacy services): projects, the signed-in user, the audit log, and
-  conversation history.
+- `service/project` and `service/auth` (legacy services): projects and the
+  signed-in user.
 - `model/conversation`: the history records handed between harnesses.
 - `shared/output`: trimming CLI output kept in install errors.
 

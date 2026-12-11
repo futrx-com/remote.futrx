@@ -237,7 +237,7 @@ adapter can use them.
 
 See [`chat.Meta`](../../../backend/internal/service/chat/model.go),
 [`chat.Service.Fork`](../../../backend/internal/service/chat/service.go), and
-[`prompt.emitAgentEvent`](../../../backend/internal/service/prompt/agent_events.go).
+[`emitAgentEvent`](../../../backend/internal/features/run/service/relay.go).
 
 ## Skill consumers
 

@@ -9,10 +9,9 @@ import (
 	"time"
 
 	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceprompt "github.com/futrx-com/remote.futrx.com/internal/service/prompt"
-	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 	"github.com/gorilla/websocket"
 )
@@ -26,11 +25,11 @@ func (attributionAccess) HasAccess(context.Context, serviceproject.ID, string) (
 	return true, nil
 }
 
-type attributionRunner struct{ inputs chan serviceprompt.StartInput }
+type attributionRunner struct{ inputs chan runservice.StartInput }
 
-func (r attributionRunner) Start(input serviceprompt.StartInput, _ func(servicechat.Event)) (serviceprompt.RunHandle, error) {
+func (r attributionRunner) Start(input runservice.StartInput, _ func(servicechat.Event)) (runservice.RunHandle, error) {
 	r.inputs <- input
-	return serviceprompt.RunHandle{}, nil
+	return runservice.RunHandle{}, nil
 }
 func (attributionRunner) CancelPrompt(context.Context, servicechat.ID) bool { return false }
 func (attributionRunner) RespondInteraction(servicechat.ID, harness.InteractionResponse) error {
@@ -47,8 +46,8 @@ func TestChatPromptCannotSpoofItsRemoteAuthor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner := attributionRunner{inputs: make(chan serviceprompt.StartInput, 1)}
-	socket := NewChatSocket(store, runhub.New(store), runner).WithAccessChecker(attributionAccess{})
+	runner := attributionRunner{inputs: make(chan runservice.StartInput, 1)}
+	socket := NewChatSocket(store, runservice.NewHub(store), runner).WithAccessChecker(attributionAccess{})
 	server := httptest.NewServer(socket.Handle(websocket.Upgrader{}))
 	defer server.Close()
 	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/ws/chat/"+string(meta.ID), nil)

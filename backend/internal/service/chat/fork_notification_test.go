@@ -51,7 +51,6 @@ func TestCreateUsesConfiguredProviderCatalog(t *testing.T) {
 		repo,
 		nil,
 		nil,
-		nil,
 		WithProviderPolicy(forkProviderPolicy{"future-agent": true}),
 	)
 	created, err := service.Create(permission.ContextWithSystemActor(context.Background()), CreateInput{Provider: "future-agent"})
@@ -74,7 +73,7 @@ func TestCreateUsesCatalogDefaultAndRejectsUnsafeExplicitProvider(t *testing.T) 
 		},
 		provider: "future-agent",
 	}
-	service := New(repo, nil, nil, nil, WithProviderPolicy(policy))
+	service := New(repo, nil, nil, WithProviderPolicy(policy))
 	created, err := service.Create(permission.ContextWithSystemActor(context.Background()), CreateInput{})
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +91,7 @@ func TestCreateAndUpdateEnforceProviderExecutionScope(t *testing.T) {
 		"host-agent":    {harnessmodule.ScopeHost: true},
 		"project-agent": {harnessmodule.ScopeProject: true},
 	}
-	service := New(&forkRepository{}, nil, nil, nil, WithProviderPolicy(policy))
+	service := New(&forkRepository{}, nil, nil, WithProviderPolicy(policy))
 	if _, err := service.Create(permission.ContextWithSystemActor(context.Background()), CreateInput{Provider: "host-agent", ProjectID: "abcd"}); err != ErrInvalidProvider {
 		t.Fatalf("project chat with host agent error = %v", err)
 	}
@@ -101,7 +100,7 @@ func TestCreateAndUpdateEnforceProviderExecutionScope(t *testing.T) {
 	}
 
 	repo := &forkRepository{source: Meta{ID: "deadbeef", Provider: "project-agent", ProjectID: "abcd"}}
-	service = New(repo, nil, nil, nil, WithProviderPolicy(policy))
+	service = New(repo, nil, nil, WithProviderPolicy(policy))
 	hostAgent := Provider("host-agent")
 	if _, err := service.Update(permission.ContextWithSystemActor(context.Background()), "deadbeef", UpdateInput{Provider: &hostAgent}); err != ErrInvalidProvider {
 		t.Fatalf("project update to host agent error = %v", err)
@@ -145,7 +144,7 @@ func TestForkClearsSessionForProviderWithoutNativeFork(t *testing.T) {
 			"future-agent":      "future-session",
 		},
 	}}
-	service := New(repo, nil, nil, nil, WithSessionPolicy(forkSessionPolicy{}))
+	service := New(repo, nil, nil, WithSessionPolicy(forkSessionPolicy{}))
 
 	forked, err := service.Fork(permission.ContextWithSystemActor(context.Background()), "deadbeef")
 	if err != nil {
@@ -167,7 +166,7 @@ func TestForkRetainsSessionOnlyForNativeForkProvider(t *testing.T) {
 		Provider: ProviderCodex,
 		Sessions: SessionIDs{ProviderCodex: "codex-session"},
 	}}
-	service := New(repo, nil, nil, nil, WithSessionPolicy(forkSessionPolicy{string(ProviderCodex): true}))
+	service := New(repo, nil, nil, WithSessionPolicy(forkSessionPolicy{string(ProviderCodex): true}))
 
 	forked, err := service.Fork(permission.ContextWithSystemActor(context.Background()), "deadbeef")
 	if err != nil {
@@ -186,7 +185,7 @@ func TestUpdateAccountStartsAFreshProviderSession(t *testing.T) {
 		Sessions:    SessionIDs{ProviderCodex: "codex-session", ProviderClaude: "claude-session"},
 		ForkPending: true,
 	}}
-	service := New(repo, nil, nil, nil)
+	service := New(repo, nil, nil)
 	work := "work"
 
 	updated, err := service.Update(permission.ContextWithSystemActor(context.Background()), "deadbeef", UpdateInput{AccountID: &work})
@@ -216,7 +215,7 @@ func TestForkAppendsEveryHistoryEventThroughTheCopiedEventPort(t *testing.T) {
 		{Seq: 2, Type: "complete"},
 		{Seq: 3, Type: "error", Message: "old failure"},
 	}}
-	service := New(repo, nil, nil, nil, WithCopiedEventAppender(repo))
+	service := New(repo, nil, nil, WithCopiedEventAppender(repo))
 
 	if _, err := service.Fork(permission.ContextWithSystemActor(context.Background()), "deadbeef"); err != nil {
 		t.Fatal(err)

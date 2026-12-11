@@ -5,46 +5,45 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
+	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
+	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
+	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
+	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/server"
+	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/hostinfo"
+	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/updatecli"
+	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/versiontelemetry"
+	serverservice "github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/webpush"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
-	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	servicepresence "github.com/futrx-com/remote.futrx.com/internal/service/presence"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/service/prompt"
-	servicepush "github.com/futrx-com/remote.futrx.com/internal/service/push"
-	"github.com/futrx-com/remote.futrx.com/internal/service/runhub"
-	"github.com/futrx-com/remote.futrx.com/internal/service/setuprepair"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
-	servicetmux "github.com/futrx-com/remote.futrx.com/internal/service/tmux"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
-	"github.com/futrx-com/remote.futrx.com/internal/service/workspacehub"
 )
 
 type AuthStore interface {
 	serviceauth.Store
-}
-
-type TmuxClient interface {
-	servicetmux.SessionClient
 }
 
 // ChatStore is the complete persistence capability required at composition;
@@ -54,15 +53,6 @@ type ChatStore interface {
 	servicechat.TranscriptEventSource
 	servicechat.TranscriptEventWindowSource
 	servicechat.TranscriptReader
-}
-
-// PushStore persists Web Push registrations and the server's long-lived VAPID
-// key pair. VAPIDKeys mints the pair on first use and returns the stored one
-// thereafter; rotating it would invalidate every browser subscription.
-type PushStore interface {
-	servicepush.Repository
-	removedUserSubscriptions
-	VAPIDKeys(generate func() (private string, public string, err error)) (string, string, error)
 }
 
 type Dependencies struct {
@@ -82,7 +72,7 @@ type Dependencies struct {
 	AuditRetention    int
 	TwoFactor         serviceauth.TwoFactorStore
 	SessionRegistry   serviceauth.SessionRegistryStore
-	Push              PushStore
+	Push              *pushstorage.Store
 	Usage             serviceusage.Repository
 	Email             serviceemail.ConfigurationStore
 	HarnessQuota      harnessquota.Repository
@@ -93,9 +83,6 @@ type Dependencies struct {
 	HarnessAPIKeys    harnessauth.APIKeyStore
 	HarnessAccounts   harnessauth.AccountStore
 	HarnessOptions    HarnessOptions
-	TmuxClient        TmuxClient
-	ValidTmuxName     func(string) bool
-	PromptStartGate   prompt.StartGate
 
 	// Installable-application capabilities. When AppStore and
 	// AppRegistry are set the Applications service is enabled.
@@ -118,6 +105,19 @@ type Dependencies struct {
 	// ApplicationEvents is the process-wide validated event stream routed to
 	// subscribed application backends.
 	ApplicationEvents serviceapplications.EventSource
+
+	// The server feature needs the running version and the checkout it
+	// updates; its terminal update events go to UpdateLifecycle. Its
+	// maintenance window, read through SelfUpdate, gates new prompts and setup
+	// repairs. Server info reports DataDir and WorkspaceRoot, and the weekly
+	// version report keeps its state in VersionTelemetry.
+	CurrentVersion   string
+	InstallDir       string
+	DataDir          string
+	WorkspaceRoot    string
+	SelfUpdate       serverservice.RunStore
+	VersionTelemetry serverservice.TelemetryStore
+	UpdateLifecycle  serverservice.UpdateLifecyclePublisher
 }
 
 // HarnessOptions mirrors application-wide harness policy without coupling the
@@ -143,16 +143,16 @@ type AuthOptions struct {
 
 type Services struct {
 	AccountAccess       *harnessaccountaccess.Service
-	SetupRepair         *setuprepair.Service
+	SetupRepair         *runservice.Repairer
 	Chats               *servicechat.Service
 	ChatAccess          *servicechat.AccessService
 	Projects            *serviceproject.Service
 	Shares              *serviceshare.Service
-	Prompt              *prompt.Service
+	Prompt              *runservice.Service
 	Harnesses           *harnessmodule.Runtime
 	HarnessCapabilities *harnesscapability.Service
-	Runs                *runhub.Hub
-	Workspace           *workspacehub.Hub
+	Runs                *runservice.Hub
+	Workspace           *workspacehubservice.Service
 	Auth                *serviceauth.Service
 	Users               *serviceuser.Service
 	Permissions         *servicepermission.Service
@@ -161,7 +161,7 @@ type Services struct {
 	Access              *serviceauth.AccessVerifier
 	Applications        *serviceapplications.Service
 	Push                *servicepush.Service
-	Presence            *servicepresence.Service
+	Presence            *servicepush.Presence
 	Usage               *serviceusage.Service
 	Email               *serviceemail.Service
 	// Mailer is the entry point every other service uses to send email. It
@@ -170,6 +170,10 @@ type Services struct {
 	Mailer       *serviceemail.Mailer
 	HarnessQuota *harnessquota.Service
 	Audit        *serviceaudit.Service
+	Server       *serverservice.Service
+	// WorkspaceAccess guards the workspace tools and the IDE for transport
+	// entry points: file routes, uploads, and preview ports.
+	WorkspaceAccess *workspaceaccessservice.Service
 }
 
 func New(ctx context.Context, deps Dependencies) (Services, error) {
@@ -195,26 +199,27 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	auditLog := serviceaudit.New(deps.Audit, serviceaudit.WithRetentionMonths(deps.AuditRetention))
 	auditLog.StartJanitor(ctx, 24*time.Hour)
 
-	workspace := workspacehub.New()
-	var runs *runhub.Hub
-	// The notifier needs services that are built further down, so it is
-	// created empty here and populated once they exist — the same late
-	// binding the run hub uses above.
-	presenceService := servicepresence.New()
-	pushNotifier := &chatPushNotifier{chats: deps.Chats, projects: deps.Projects, presence: presenceService}
+	workspace := workspacehubservice.NewHub()
+	var runs *runservice.Hub
+	// Push depends on nothing else, so it is built before the chat
+	// repository that hands it every stored event. Its chat alerts are
+	// switched on below, once the project and user services exist.
+	presenceService := servicepush.NewPresence(time.Now)
+	pushService := newPush(deps.Push, deps.AuthBaseURL)
 	chats := notifyingChatRepository{
 		Repository: deps.Chats,
 		workspace:  workspace,
 		running: func(id servicechat.ID) bool {
 			return runs != nil && runs.IsRunning(id)
 		},
-		push: pushNotifier,
+		push: pushService,
 	}
 	// Authentication and authorization are built by the composition root and
 	// injected, so this layer knows neither their stores nor their adapters.
 	authService := deps.Auth
 	serviceauth.WithAudit(auditLog)(authService)
 	permissionService := deps.Permissions
+	workspaceAccess := workspaceaccessservice.New(permissionService)
 	projects := notifyingProjectRepository{Repository: deps.Projects, workspace: workspace}
 	projectService := serviceproject.New(
 		projects,
@@ -248,20 +253,14 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		return Services{}, fmt.Errorf("build agent modules: %w", err)
 	}
 	accountAccess := harnessaccountaccess.New(permissionService, harnessRuntime.Bindings())
-	runs = runhub.New(chats)
+	runs = runservice.NewHub(chats)
 	runs.SetRunningSubscriber(func(id servicechat.ID, _ bool) {
 		chats.publishChat(context.Background(), id)
 	})
 
-	var tmuxResolver servicechat.TmuxResolver
-	if deps.TmuxClient != nil {
-		tmuxResolver = chatTmuxResolver{client: deps.TmuxClient, validName: deps.ValidTmuxName}
-	}
-
 	chatService := servicechat.New(
 		chats,
 		chatProjectResolver{projects: projectService},
-		tmuxResolver,
 		runs,
 		servicechat.WithAudit(auditLog),
 		servicechat.WithTranscriptEventSource(deps.Chats),
@@ -283,39 +282,65 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		servicechat.WithBranchRewinder(notifyingBranchRewinder{source: source, chats: chats, runs: runs})(chatService)
 	}
 	chatAccessService := servicechat.NewAccessService(chatService, projectService)
-	pushService := newPush(deps.Push, deps.AuthBaseURL)
 	userService := serviceuser.New(
 		deps.Users,
 		serviceuser.WithAudit(auditLog),
 		serviceuser.WithRemovalCleanup(userRemovalCleanup{
 			projects:        projectService,
 			permissions:     permissionService,
-			subscriptions:   deps.Push,
+			subscriptions:   pushService,
 			twoFactor:       deps.TwoFactor,
 			sessionRegistry: deps.SessionRegistry,
 		}),
 	)
+	// Chat alerts reach project members and registered users. The project
+	// service is built on `chats`, which feeds push, and the user service on
+	// the project service, so they are handed to push here rather than to
+	// newPush.
+	pushService.SetChatSources(servicepush.ChatSources{
+		Chats:    deps.Chats,
+		Projects: deps.Projects,
+		Members:  projectService,
+		Users:    userService,
+		Presence: presenceService,
+	})
+	// The server feature is built before the prompt service because its
+	// maintenance window is the prompt start gate.
+	serverService := serverservice.New(
+		serverservice.Config{
+			Version:       deps.CurrentVersion,
+			InstallDir:    deps.InstallDir,
+			DataDir:       deps.DataDir,
+			WorkspaceRoot: deps.WorkspaceRoot,
+		},
+		deps.SelfUpdate,
+		updatecli.New(),
+		deps.UpdateLifecycle,
+		hostinfo.New(os.DirFS("/")),
+		deps.VersionTelemetry,
+		versiontelemetry.New(server.TelemetryEndpoint, server.TelemetryTimeout),
+		serverservice.WithAudit(auditLog),
+	)
 	var usageService *serviceusage.Service
-	promptOptions := []prompt.Option{
-		prompt.WithAudit(auditLog),
-		prompt.WithHarnessPolicy(harnessRuntime),
-		prompt.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
+	promptOptions := []runservice.Option{
+		runservice.WithAudit(auditLog),
+		runservice.WithHarnessPolicy(harnessRuntime),
+		runservice.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
+		runservice.WithHomeDir(os.Getenv("HOME")),
 	}
 	if runtime, ok := deps.Chats.(servicechat.ConversationRuntime); ok {
-		promptOptions = append(promptOptions, prompt.WithConversationRuntime(runtime))
+		promptOptions = append(promptOptions, runservice.WithConversationRuntime(runtime))
 	}
-	if deps.PromptStartGate != nil {
-		promptOptions = append(promptOptions, prompt.WithStartGate(deps.PromptStartGate))
-	}
+	promptOptions = append(promptOptions, runservice.WithStartGate(serverService))
 	if deps.Usage != nil {
 		usageService = serviceusage.New(deps.Usage, projectService, chats)
-		promptOptions = append(promptOptions, prompt.WithUsageRecorder(usageService))
+		promptOptions = append(promptOptions, runservice.WithUsageRecorder(usageService))
 	}
 	// The quota service is built even without a store: readings still show for
 	// the life of the process, they just do not survive a restart.
 	harnessQuotaService := harnessquota.New(ctx, deps.HarnessQuota, harnessRuntime.PlanUsageReaders()...)
-	promptOptions = append(promptOptions, prompt.WithQuotaRecorder(harnessQuotaService))
-	promptOptions = append(promptOptions, prompt.WithAccountAccess(accountAccess))
+	promptOptions = append(promptOptions, runservice.WithQuotaRecorder(harnessQuotaService))
+	promptOptions = append(promptOptions, runservice.WithAccountAccess(accountAccess))
 	harnessCapabilities := harnesscapability.New(
 		harnessRuntime,
 		projectService,
@@ -327,10 +352,9 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
 	)
-	promptOptions = append(promptOptions, prompt.WithCompactionService(compaction.New(compaction.Dependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
-	promptService := prompt.New(
+	promptOptions = append(promptOptions, runservice.WithCompaction(runservice.NewCompaction(runservice.CompactionDependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
+	promptService := runservice.New(
 		chats,
-		deps.TmuxClient,
 		projectService,
 		runs,
 		harnessRuntime,
@@ -342,7 +366,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 
 	var accessVerifier *serviceauth.AccessVerifier
 	if authService != nil {
-		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAuthorizer(permissionService)
+		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAccess(workspaceAccess)
 	}
 	var shareService *serviceshare.Service
 	if deps.ProjectShares != nil {
@@ -376,7 +400,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			serviceapplications.WithEventSource(ctx, deps.ApplicationEvents),
 			serviceapplications.WithAgentRuntime(ctx, serviceapplications.AgentDependencies{Chats: chatService, Projects: projectService, Identities: authService, Prompts: promptService, Turns: deps.AppTurns}),
 			serviceapplications.WithAgentToolURL(deps.AuthBaseURL),
-			serviceapplications.WithWorkspaceAuthorizer(permissionService),
+			serviceapplications.WithWorkspaceAccess(workspaceAccess),
 			serviceapplications.WithAudit(auditLog),
 		)
 		projectService.SetContainerRestorer(applicationsService.RestoreProject)
@@ -398,20 +422,16 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		go applicationsService.UpgradeOutdated(ctx)
 	}
 
-	pushNotifier.push = pushService
-	pushNotifier.audience.projects = projectService
-	pushNotifier.audience.users = userService
-
 	// The admin settings handler takes the Service (it manages the
 	// configuration); every feature that merely wants to send mail takes the
 	// Mailer facade. smtp.Client satisfies emailoutbound.Sender directly, so
 	// composition needs no adapter between the two.
 	emailService := serviceemail.New(deps.Email, emailsmtp.New(constants.SMTPDialTimeout))
-	mailer := serviceemail.NewMailer(emailService, emailDirectory{users: userService})
+	mailer := serviceemail.NewMailer(emailService, serviceemail.NewUserDirectory(userService))
 
 	return Services{
 		AccountAccess:       accountAccess,
-		SetupRepair:         setuprepair.New(projectService, chats, authService, promptService, deps.PromptStartGate),
+		SetupRepair:         runservice.NewRepairer(projectService, chats, authService, promptService, serverService),
 		Chats:               chatService,
 		ChatAccess:          chatAccessService,
 		Projects:            projectService,
@@ -420,7 +440,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Harnesses:           harnessRuntime,
 		HarnessCapabilities: harnessCapabilities,
 		Runs:                runs,
-		Workspace:           workspace,
+		Workspace:           workspacehubservice.New(workspace, chatService, projectService),
 		Auth:                authService,
 		Users:               userService,
 		Permissions:         permissionService,
@@ -435,6 +455,8 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Mailer:              mailer,
 		HarnessQuota:        harnessQuotaService,
 		Audit:               auditLog,
+		Server:              serverService,
+		WorkspaceAccess:     workspaceAccess,
 	}, nil
 }
 
@@ -484,12 +506,12 @@ func (a projectContainersAdapter) ListProjectIDs(ctx context.Context) ([]string,
 
 // newPush builds the Web Push service. A deployment without a usable VAPID key
 // simply has notifications switched off; it is not a reason to refuse to boot.
-func newPush(store PushStore, baseURL string) *servicepush.Service {
+func newPush(store *pushstorage.Store, baseURL string) *servicepush.Service {
 	if store == nil {
 		return servicepush.New(nil, nil)
 	}
 	private, public, err := store.VAPIDKeys(func() (string, string, error) {
-		key, err := webpush.GenerateVAPIDKey()
+		key, err := pushwebpush.GenerateVAPIDKey()
 		if err != nil {
 			return "", "", err
 		}
@@ -499,17 +521,17 @@ func newPush(store PushStore, baseURL string) *servicepush.Service {
 		log.Printf("push: notifications disabled: %v", err)
 		return servicepush.New(store, nil)
 	}
-	key, err := webpush.ParseVAPIDKey(private, public)
+	key, err := pushwebpush.ParseVAPIDKey(private, public)
 	if err != nil {
 		log.Printf("push: notifications disabled: %v", err)
 		return servicepush.New(store, nil)
 	}
-	client, err := webpush.NewClient(key, baseURL)
+	client, err := pushwebpush.NewClient(key, baseURL, pushwebpush.NewSafeHTTPClient())
 	if err != nil {
 		log.Printf("push: notifications disabled: %v", err)
 		return servicepush.New(store, nil)
 	}
-	return servicepush.New(store, webPushSender{client: client})
+	return servicepush.New(store, client)
 }
 
 func (s Services) AuthEnabled() bool {
@@ -536,17 +558,4 @@ func (r chatProjectResolver) WorkspaceForProject(ctx context.Context, id service
 		return "", servicechat.ErrProjectNotFound
 	}
 	return cwd, err
-}
-
-type chatTmuxResolver struct {
-	client    TmuxClient
-	validName func(string) bool
-}
-
-func (r chatTmuxResolver) ValidName(name string) bool {
-	return r.validName != nil && r.validName(name)
-}
-
-func (r chatTmuxResolver) Cwd(ctx context.Context, session string) (string, error) {
-	return r.client.Cwd(session)
 }

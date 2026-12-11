@@ -18,8 +18,10 @@ type removedUserPermissions interface {
 	RemoveUserPolicy(ctx context.Context, email string) error
 }
 
+// removedUserSubscriptions forgets every push device of an account. The push
+// service implements it.
 type removedUserSubscriptions interface {
-	DeleteAll(ctx context.Context, email string) error
+	UnsubscribeAll(ctx context.Context, email string) error
 }
 
 // removedUserSecurityState is per-account security state keyed by email, held
@@ -66,7 +68,7 @@ func (c userRemovalCleanup) CleanupRemovedUser(ctx context.Context, email string
 		}
 	}
 	if c.subscriptions != nil {
-		if err := c.subscriptions.DeleteAll(ctx, email); err != nil {
+		if err := c.subscriptions.UnsubscribeAll(ctx, email); err != nil {
 			cleanupErrors = append(cleanupErrors, fmt.Errorf("remove push subscriptions: %w", err))
 		}
 	}

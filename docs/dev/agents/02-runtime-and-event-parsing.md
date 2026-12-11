@@ -11,8 +11,8 @@ wire-protocol parsing. The service layer sees only the contracts in
 sequenceDiagram
     actor Browser
     participant Socket as ChatSocket
-    participant Hub as runhub.Hub
-    participant Prompt as prompt.Service
+    participant Hub as runservice.Hub
+    participant Prompt as runservice.Service
     participant Runtime as module.Runtime
     participant Provider as harness.Provider
     participant Prep as execution.Preparer
@@ -47,18 +47,18 @@ The concrete entry points are:
 1. [`ChatSocket.handle`](../../../backend/internal/transport/ws/chat_socket.go)
    validates the chat and caller, subscribes to replay plus live events, and
    accepts `prompt` and `cancel` messages.
-2. [`prompt.Service.Start`](../../../backend/internal/service/prompt/service.go)
+2. [`runservice.Service.Start`](../../../backend/internal/features/run/service/service.go)
    acquires the process-local, one-run-per-chat lock in
-   [`runhub.Hub`](../../../backend/internal/service/runhub/hub.go). A racing
+   [`runservice.Hub`](../../../backend/internal/features/run/service/hub.go). A racing
    start returns `ErrPromptAlreadyRunning`; `clientId` acknowledgements are
    connection-local and are not persisted.
-3. [`prompt.Service.runPromptAs`](../../../backend/internal/service/prompt/service.go)
+3. [`runservice.Service.runPromptAs`](../../../backend/internal/features/run/service/service.go)
    resolves chat state, prepares a provider-neutral request, looks up the
    registered runtime, and calls `Provider.Run`.
 4. The provider launches and parses its own CLI. It emits
    [`harness.Event`](../../../backend/internal/features/harness/service/provider.go) values without
    importing chat, transport, store, or frontend types.
-5. [`emitAgentEvent`](../../../backend/internal/service/prompt/agent_events.go)
+5. [`emitAgentEvent`](../../../backend/internal/features/run/service/relay.go)
    persists session identity, projects recognized agent events into chat
    events, and sends them through the run hub. The hub appends them to the
    store before broadcasting them.
@@ -77,7 +77,7 @@ input a provider receives.
 | `Provider` | Normalized chat provider ID. Chat creation/update and the prompt boundary both enforce module membership and host/project scope. |
 | `ConversationID` | Remote chat ID, used to correlate events and logs. It is not the provider-native session ID. |
 | `Prompt` | Current prompt including provider-specific skill triggers; the adapter composes any shared history handoff. |
-| `Cwd` | Live tmux working directory when available, otherwise stored chat cwd, then host home as a fallback. |
+| `Cwd` | `/workspace` for project chats; otherwise the stored chat cwd, then host home as a fallback. |
 | `Model` | Saved model ID. The adapter must validate or safely pass it as one process/protocol argument. |
 | `Mode` | Provider-neutral `default` or `plan`; the adapter translates it to native flags or protocol settings. |
 | `ResumeID` | Session ID stored for the selected provider, but only when the descriptor declares resume support. |
@@ -100,7 +100,7 @@ whether the session bookmark can advance. See
 [conversation storage](../conversation-storage.md).
 
 Selected skills are translated from the module's declared strategy by
-[`promptWithSelectedSkills`](../../../backend/internal/service/prompt/service.go):
+[`promptWithSelectedSkills`](../../../backend/internal/features/run/service/prompt.go):
 
 - `slash-command` prefixes slash-style `/skill-name` triggers;
 - `dollar-mention` adds `$skill-name` instructions;
@@ -242,7 +242,7 @@ The prompt projection currently recognizes the following types:
 | `run.failed` or `error` | `error` | Put safe user-facing text in `Message`. |
 
 `run.started` exists in the agent enum but is not projected by
-[`chatEventFromAgentEvent`](../../../backend/internal/service/prompt/agent_events.go),
+[`chatEventFromAgentEvent`](../../../backend/internal/features/run/service/agent_event.go),
 so current adapters must not rely on it for user-visible state.
 `harness.Event.Raw` remains diagnostic-only. A provider that needs native data to
 survive persistence must put a bounded, safe payload and its correlation IDs
@@ -441,8 +441,8 @@ validation belong under `internal/features/harness/service/module`.
 Run focused tests first, then from `backend/` run:
 
 ```bash
-go test ./internal/features/harness/integration/<id> ./internal/features/harness/integration/runtime ./internal/features/harness/service/execution ./internal/features/harness/service/module ./internal/service/prompt
-go test -race ./internal/features/harness/integration/<id> ./internal/features/harness/integration/runtime ./internal/features/harness/service/execution ./internal/service/prompt
+go test ./internal/features/harness/integration/<id> ./internal/features/harness/integration/runtime ./internal/features/harness/service/execution ./internal/features/harness/service/module ./internal/features/harness/tests ./internal/features/run/...
+go test -race ./internal/features/harness/integration/<id> ./internal/features/harness/integration/runtime ./internal/features/harness/service/execution ./internal/features/run/...
 go test ./...
 go vet ./...
 ```

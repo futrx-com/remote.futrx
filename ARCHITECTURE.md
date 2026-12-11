@@ -76,14 +76,14 @@ transport/  ── HTTP handlers, WebSocket sockets, auth middleware
     │
 service/    ── business logic: chat, prompt, project, user, auth, container/*, workspacefiles, ...
     │
-integration/ & stores/  ── the outside world: lxc CLI, git CLI, tmux, host fs, Google OAuth; file-backed stores
+integration/ & stores/  ── the outside world: lxc CLI, git CLI, host fs, Google OAuth; file-backed stores
 ```
 
 | Layer | Responsibility | Entry points |
 | --- | --- | --- |
 | **transport** | Route parsing, session/membership gates, JSON encoding, WS upgrades | [`transport/transport.go`](backend/internal/transport/transport.go), [`http/middleware/auth.go`](backend/internal/transport/http/middleware/auth.go) |
 | **service** | All policy: what a request is allowed to do and what it means | [`service/services.go`](backend/internal/service/services.go) |
-| **integration** | Typed wrappers over host tools (`lxc`, `git`, `tmux`, `/proc`, Google) | [`integration/`](backend/internal/integration/) |
+| **integration** | Typed wrappers over host tools (`lxc`, `git`, `/proc`, Google) | [`integration/`](backend/internal/integration/) |
 | **stores** | File-backed persistence with in-process mutexes | [`stores/`](backend/internal/stores/) |
 
 Composition roots: [`backend/cmd/remote/main.go`](backend/cmd/remote/main.go) (server), [`backend/internal/service/services.go`](backend/internal/service/services.go) (services), [`backend/internal/config/containers.go`](backend/internal/config/containers.go) (the container-capability stack).
@@ -143,7 +143,7 @@ sequenceDiagram
     actor User
     participant SPA as Preact SPA
     participant WS as /ws/chat/{id}
-    participant Prompt as prompt.Service
+    participant Prompt as runservice.Service
     participant Runtime as module.Runtime
     participant Provider as harness.Provider
     participant Prep as execution.Preparer
@@ -176,7 +176,7 @@ sequenceDiagram
     end
 ```
 
-The run hub ([`service/runhub/hub.go`](backend/internal/service/runhub/hub.go))
+The run hub ([`features/run/service/hub.go`](backend/internal/features/run/service/hub.go))
 enforces **one run per chat**, persists every event through the chat repository,
 and replays history to reconnecting subscribers by sequence number. Provider
 adapters ([`features/harness/integration/claude`](backend/internal/features/harness/integration/claude),

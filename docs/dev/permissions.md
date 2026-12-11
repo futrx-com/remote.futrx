@@ -166,7 +166,8 @@ for action hints; services always enforce authorization again.
 
 The registry now also owns project and host-chat creation, project-chat creation
 and forks, project controls/secrets, workspace files/Git/browser/Terminal, IDE
-access, provider account management and provider account use. The current
+access (both in the [workspace access feature](../../backend/internal/features/workspaceaccess/README.md)),
+provider account management and provider account use. The current
 Code Server and Terminal application gateway gates launch redirects, direct
 requests and WebSocket admission. Preview access to their ports (8842 and 8843),
 and browser ports (6080 and 9222), uses the same permissions and cannot use public
