@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
+	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
@@ -13,8 +16,12 @@ import (
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/backendhost"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/containerinstall"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/hostports"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/hosttools"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/marketplace"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
@@ -473,6 +480,52 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 // helpers build their host through it.
 func NewApplicationBackends(root string, catalog backendhost.Catalog, goTool string, events backendhost.EventSink) *backendhost.Host {
 	return backendhost.New(root, catalog, backendhost.Options{GoTool: goTool, Environ: os.Environ, Events: events})
+}
+
+// NewApplicationCatalog loads the installable-application catalog: base, the
+// catalog compiled into the binary, plus the packages administrators added,
+// which live in the server's state directory rather than in the binary so an
+// update, which replaces the program and its built-in catalog, never touches
+// them or the copies installed from them.
+func NewApplicationCatalog(base fs.FS, dataDir string) (*serviceapplications.Catalog, error) {
+	packages, err := applicationsstorage.NewPackageStore(filepath.Join(dataDir, applications.PackageStoreDir))
+	if err != nil {
+		return nil, fmt.Errorf("open application packages: %w", err)
+	}
+	return serviceapplications.NewCatalog(base, packages)
+}
+
+// ApplicationContainers is the container side of the applications feature:
+// the installer that realizes installed copies in LXD containers and the host
+// port allocator for their proxy devices.
+type ApplicationContainers struct {
+	Installer *containerinstall.Installer
+	Ports     *hostports.Allocator
+}
+
+// NewApplicationContainers builds the installer over runner, reading scripts
+// and skills from catalog, with the host tools an application declares
+// installed beneath dataDir rather than into the host's own package set, and
+// the host port allocator.
+func NewApplicationContainers(runner containerinstall.Runner, catalog *serviceapplications.Catalog, dataDir string) ApplicationContainers {
+	hostTools := hosttools.New(dataDir, hosttools.NewDownloader(http.DefaultClient, applications.HostToolDownloadIdleTimeout))
+	return ApplicationContainers{
+		Installer: containerinstall.New(runner, catalog, hostTools),
+		Ports:     hostports.New(),
+	}
+}
+
+// NewWorkspaceApplications builds the applications service that
+// cmd/upgrade-workspaces restores project applications with after it replaced
+// their containers: the server's catalog, including its stored packages, the
+// installed copies in store, and the container side over runner.
+func NewWorkspaceApplications(dataDir string, runner containerinstall.Runner, store serviceapplications.Store) (*serviceapplications.Service, error) {
+	catalog, err := NewApplicationCatalog(serviceapplications.EmbeddedCatalog(), dataDir)
+	if err != nil {
+		return nil, err
+	}
+	containers := NewApplicationContainers(runner, catalog, dataDir)
+	return serviceapplications.New(catalog, store, containers.Installer, nil, containers.Ports), nil
 }
 
 // projectContainersAdapter lets the applications service resolve and ready a

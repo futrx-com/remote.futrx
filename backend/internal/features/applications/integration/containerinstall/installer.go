@@ -1,0 +1,342 @@
+// Package containerinstall realizes installed applications inside LXD
+// containers through the lxc CLI: it launches the dedicated container of a
+// global copy, runs the install script, writes and controls the systemd
+// service, publishes skills, and adds the host proxy device.
+package containerinstall
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/assets"
+	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
+)
+
+// Installer realizes service.Installer against the LXD CLI. It owns everything
+// lxc-facing for an app: launching the dedicated container (global scope),
+// running the install script, systemd control, and the host proxy device.
+type Installer struct {
+	cli       containerCLI
+	catalog   Catalog
+	hostTools HostTools
+	units     serviceUnits
+	skills    skillPublisher
+}
+
+// Runner runs lxc commands. It is the method set of the container command
+// runner the wiring passes in.
+type Runner interface {
+	Available() bool
+	Run(ctx context.Context, args ...string) (string, error)
+	RunStdin(ctx context.Context, stdin io.Reader, args ...string) (string, error)
+}
+
+// Catalog is what the installer reads from the application catalog: the
+// scripts it runs and the skills it publishes. *service.Catalog implements it.
+type Catalog interface {
+	Script(id string) ([]byte, bool)
+	UninstallScript(id string) ([]byte, bool)
+	Skill(id, name string) ([]byte, bool)
+}
+
+// HostTools installs the executables an application needs on the Remote host
+// itself. The feature's hosttools.Installer implements it.
+type HostTools interface {
+	Ensure(context.Context, []service.HostTool) error
+}
+
+var _ service.Installer = (*Installer)(nil)
+
+// New returns an Installer that runs lxc through runner, reads scripts and
+// skills from catalog, and installs host tools through hostTools.
+func New(runner Runner, catalog Catalog, hostTools HostTools) *Installer {
+	cli := containerCLI{runner: runner}
+	publisher := assets.NewPublisher(runner)
+	return &Installer{
+		cli:       cli,
+		catalog:   catalog,
+		hostTools: hostTools,
+		units:     serviceUnits{cli: cli, publisher: publisher},
+		skills:    skillPublisher{cli: cli, catalog: catalog, publisher: publisher},
+	}
+}
+
+// Install converges the application's container programs, optional custom
+// installer, manifest service, health check, and host proxy in that order.
+func (in *Installer) Install(ctx context.Context, spec service.InstallSpec) error {
+	service.ReportInstallProgress(ctx, "host-tools", "Preparing host dependencies")
+	if err := in.ensureHostTools(ctx, spec); err != nil {
+		return err
+	}
+	service.ReportInstallProgress(ctx, "container", "Preparing the application container")
+	if err := in.ensureContainer(ctx, spec); err != nil {
+		return err
+	}
+	service.ReportInstallProgress(ctx, "installing", "Downloading dependencies and building application programs")
+	if err := in.runInstallScript(ctx, spec); err != nil {
+		return err
+	}
+	service.ReportInstallProgress(ctx, "service", "Configuring and starting the application service")
+	if err := in.units.install(ctx, spec); err != nil {
+		return err
+	}
+	service.ReportInstallProgress(ctx, "health", "Checking that the application is ready")
+	if err := in.awaitHealthy(ctx, spec); err != nil {
+		return err
+	}
+	service.ReportInstallProgress(ctx, "skills", "Publishing application skills")
+	if err := in.skills.publish(ctx, spec); err != nil {
+		return err
+	}
+	service.ReportInstallProgress(ctx, "connection", "Configuring the application connection")
+	return in.cli.ensureProxy(ctx, spec.Instance)
+}
+
+// Start brings a previously-installed app back up. It repairs everything an
+// install put outside the container's own filesystem — the host tools it
+// depends on, the skills it publishes into the workspace, the proxy device that
+// exposes it — and starts its service.
+//
+// It deliberately does not re-run the install script. That script provisions
+// the app: on an Ubuntu container it is an apt-get, and paying for one every
+// time an app is switched on turns a start into a minutes-long operation that
+// can also fail for reasons that have nothing to do with starting. Bringing an
+// out-of-date instance up to its application's version is a separate decision the
+// service already makes, and it routes that case to Install.
+func (in *Installer) Start(ctx context.Context, spec service.InstallSpec) error {
+	if err := in.ensureHostTools(ctx, spec); err != nil {
+		return err
+	}
+	if err := in.ensureContainer(ctx, spec); err != nil {
+		return err
+	}
+	// A stopped project application keeps its database record when the project
+	// container is replaced. Reinstall it on first start if its unit disappeared
+	// with the old root filesystem.
+	if name := spec.Application.ServiceName(); name != "" {
+		if _, err := in.cli.exec(ctx, spec.Instance.ContainerName, nil, applications.ContainerControlTimeout,
+			"test", "-f", serviceUnitPath(name)); err != nil {
+			return in.Install(ctx, spec)
+		}
+	}
+	if err := in.skills.publish(ctx, spec); err != nil {
+		return err
+	}
+	if err := in.units.start(ctx, spec); err != nil {
+		return err
+	}
+	if err := in.awaitHealthy(ctx, spec); err != nil {
+		return err
+	}
+	return in.cli.ensureProxy(ctx, spec.Instance)
+}
+
+// Stop stops the app and releases its host port. Global apps stop their whole
+// dedicated container; project apps stop just the systemd service.
+func (in *Installer) Stop(ctx context.Context, spec service.InstallSpec) error {
+	inst := spec.Instance
+	// Remove the proxy first so the host port is freed even if the container
+	// is already gone.
+	if err := in.cli.removeDevice(ctx, inst.ContainerName, inst.DeviceName); err != nil {
+		return err
+	}
+	if inst.Scope == applications.ScopeGlobal {
+		_, _ = in.cli.run(ctx, applications.ContainerControlTimeout, "stop", "--force", inst.ContainerName)
+		return nil
+	}
+	if svcName := spec.Application.ServiceName(); svcName != "" {
+		_, _ = in.cli.exec(ctx, inst.ContainerName, nil, applications.ContainerControlTimeout, "systemctl", "stop", svcName)
+	}
+	return nil
+}
+
+// Expose (re)creates only the proxy device, leaving the running service
+// untouched. Used to change the external port cheaply.
+func (in *Installer) Expose(ctx context.Context, spec service.InstallSpec) error {
+	return in.cli.ensureProxy(ctx, spec.Instance)
+}
+
+// Uninstall removes the proxy device and, for global scope, deletes the
+// dedicated container outright. For project scope it stops the service and
+// runs optional application-owned cleanup before removing Remote's unit files.
+func (in *Installer) Uninstall(ctx context.Context, spec service.InstallSpec) error {
+	inst := spec.Instance
+	if inst.Scope == applications.ScopeGlobal {
+		// A failed legacy install may have been persisted before container target
+		// resolution completed. There is no container footprint to remove in that
+		// case, and passing an empty name to LXD turns Retry into a permanent error.
+		if inst.ContainerName == "" {
+			return nil
+		}
+		// Deleting the container also drops its proxy device.
+		if _, err := in.cli.run(ctx, applications.ContainerLaunchTimeout, "delete", "--force", inst.ContainerName); err != nil {
+			if !isMissing(err, "") {
+				return fmt.Errorf("delete app container %s: %w", inst.ContainerName, err)
+			}
+		}
+		return nil
+	}
+	if err := in.cli.removeDevice(ctx, inst.ContainerName, inst.DeviceName); err != nil {
+		return err
+	}
+	if svcName := spec.Application.ServiceName(); svcName != "" {
+		_, _ = in.cli.exec(ctx, inst.ContainerName, nil, applications.ContainerControlTimeout, "systemctl", "disable", "--now", svcName)
+	}
+	if err := in.runProjectUninstallScript(ctx, spec); err != nil {
+		return err
+	}
+	if spec.Application.ServiceName() != "" {
+		in.units.removeFiles(ctx, spec)
+	}
+	in.skills.remove(ctx, spec)
+	return nil
+}
+
+// ensureHostTools installs what the application needs on the Remote host itself. It
+// runs before anything touches the container: a guest install script that calls
+// a host tool must not run until that tool is there.
+func (in *Installer) ensureHostTools(ctx context.Context, spec service.InstallSpec) error {
+	if len(spec.Application.HostTools) == 0 {
+		return nil
+	}
+	if in.hostTools == nil {
+		return fmt.Errorf("host tool installer unavailable")
+	}
+	if err := in.hostTools.Ensure(ctx, spec.Application.HostTools); err != nil {
+		return fmt.Errorf("install host dependencies: %w", err)
+	}
+	return nil
+}
+
+// ensureContainer makes sure the target container exists and is running.
+// Project containers are readied by the project service before Install is
+// called, so this only launches dedicated global-app containers.
+func (in *Installer) ensureContainer(ctx context.Context, spec service.InstallSpec) error {
+	if spec.Instance.Scope != applications.ScopeGlobal {
+		return nil
+	}
+	name := spec.Instance.ContainerName
+	state, err := in.cli.state(ctx, name)
+	if err != nil {
+		return err
+	}
+	switch state {
+	case "running":
+		return nil
+	case "missing":
+		base := spec.Application.Base
+		if base == "" {
+			base = applications.DefaultContainerBase
+		}
+		if out, err := in.cli.run(ctx, applications.ContainerLaunchTimeout, "launch", base, name); err != nil {
+			return fmt.Errorf("launch app container %s from %s: %w; output: %s", name, base, err, out)
+		}
+		return in.cli.waitNetwork(ctx, name)
+	default: // stopped / frozen
+		if out, err := in.cli.run(ctx, applications.ContainerLaunchTimeout, "start", name); err != nil {
+			return fmt.Errorf("start app container %s: %w; output: %s", name, err, out)
+		}
+		return in.cli.waitNetwork(ctx, name)
+	}
+}
+
+// runInstallScript pipes the generated container build and optional custom
+// installer into `bash -s` inside the container with the resolved env applied.
+func (in *Installer) runInstallScript(ctx context.Context, spec service.InstallSpec) error {
+	if spec.Application.Install == "" && spec.Application.Container == nil {
+		return nil
+	}
+	script, ok := in.catalog.Script(spec.Application.ID)
+	if !ok {
+		return fmt.Errorf("no install script for application %q", spec.Application.ID)
+	}
+	out, err := in.cli.execStdin(command.WithOutput(ctx, service.InstallOutput(ctx)), spec.Instance.ContainerName, scriptEnv(spec), applications.InstallExecTimeout,
+		strings.NewReader(string(script)), "bash", "-s")
+	if err != nil {
+		return fmt.Errorf("install %s: %w; output: %s", spec.Application.ID, err, tail(service.RedactInstallText(ctx, out)))
+	}
+	return nil
+}
+
+// runProjectUninstallScript removes application-owned files after its service
+// is stopped. A missing container has no files to remove, while a stopped one
+// must be started explicitly before cleanup can run inside it.
+func (in *Installer) runProjectUninstallScript(ctx context.Context, spec service.InstallSpec) error {
+	script, ok := in.catalog.UninstallScript(spec.Application.ID)
+	if !ok || spec.Instance.ContainerName == "" {
+		return nil
+	}
+	container := spec.Instance.ContainerName
+	state, err := in.cli.state(ctx, container)
+	if err != nil {
+		return err
+	}
+	switch state {
+	case "running":
+		service.ReportInstallProgress(ctx, "cleanup", "Cleaning up the previous application attempt")
+		out, err := in.cli.execStdin(command.WithOutput(ctx, service.InstallOutput(ctx)), container, scriptEnv(spec), applications.InstallExecTimeout,
+			strings.NewReader(string(script)), "bash", "-s")
+		if err != nil {
+			return fmt.Errorf("uninstall %s: %w; output: %s", spec.Application.ID, err, tail(service.RedactInstallText(ctx, out)))
+		}
+	case "missing":
+		// A replaced project container has no package or settings to remove.
+	default:
+		return fmt.Errorf("start project container %s before uninstalling %s", container, spec.Application.ID)
+	}
+	return nil
+}
+
+// awaitHealthy runs the application's readiness probe inside the container until it
+// passes. An application that declares none is ready as soon as provisioning
+// and service startup return; reporting one with a probe as running before its
+// own check agrees would hand the user a port that answers nothing.
+func (in *Installer) awaitHealthy(ctx context.Context, spec service.InstallSpec) error {
+	command := strings.TrimSpace(spec.Application.Healthcheck.Command)
+	if command == "" {
+		return nil
+	}
+	command = strings.ReplaceAll(command, applications.InternalPortPlaceholder, strconv.Itoa(spec.Instance.InternalPort))
+	deadline := time.Now().Add(applications.HealthcheckWait)
+	for {
+		out, err := in.cli.exec(ctx, spec.Instance.ContainerName, scriptEnv(spec), applications.HealthcheckTimeout, "sh", "-c", command)
+		if err == nil {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("%s did not become ready within %s: %w; output: %s",
+				spec.Application.ID, applications.HealthcheckWait, err, tail(out))
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
+
+// scriptEnv is the environment an application's own commands run in: its resolved
+// install-time variables, plus the internal port the instance was given. The
+// healthcheck gets the same one as the install script, since a probe that has
+// to authenticate needs the password that script generated.
+func scriptEnv(spec service.InstallSpec) map[string]string {
+	env := make(map[string]string, len(spec.Instance.Env)+5)
+	for k, v := range spec.Instance.Env {
+		env[k] = v
+	}
+	// Manifest-owned values are supplied by Remote so an application-specific
+	// provisioner never has to repeat them. Assign them after user inputs so an
+	// env[] declaration cannot impersonate platform metadata.
+	env["APP_APPLICATION_ID"] = spec.Application.ID
+	env["APP_APPLICATION_NAME"] = spec.Application.Name
+	env["APP_APPLICATION_VERSION"] = spec.Application.Version
+	env["APP_SERVICE"] = spec.Application.ServiceName()
+	env["APP_INTERNAL_PORT"] = strconv.Itoa(spec.Instance.InternalPort)
+	return env
+}

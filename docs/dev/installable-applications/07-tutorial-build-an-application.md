@@ -166,7 +166,7 @@ function open(remote, context) {
 The catalog is embedded in the binary, so a rebuild is required:
 
 ```bash
-cd backend && go build ./... && go test ./internal/integration/containers/applications/
+cd backend && go build ./... && go test ./internal/features/applications/...
 ```
 
 If `application.json` is malformed or the `ui` block names a missing file, this is

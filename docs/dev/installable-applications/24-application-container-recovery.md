@@ -43,8 +43,8 @@ idempotent. See [17 — Versions and upgrades](17-versions-and-upgrades.md).
 ## Source and verification
 
 - [backend/cmd/upgrade-workspaces/main.go](../../../backend/cmd/upgrade-workspaces/main.go)
-- [backend/internal/integration/containers/applications/installer.go](../../../backend/internal/integration/containers/applications/installer.go)
-- [backend/internal/integration/containers/applications/installer_test.go](../../../backend/internal/integration/containers/applications/installer_test.go)
+- [backend/internal/features/applications/integration/containerinstall/installer.go](../../../backend/internal/features/applications/integration/containerinstall/installer.go)
+- [backend/internal/features/applications/tests/containerinstall_test.go](../../../backend/internal/features/applications/tests/containerinstall_test.go)
 - [backend/internal/features/applications/service/instance_lock.go](../../../backend/internal/features/applications/service/instance_lock.go)
 - [backend/internal/features/applications/service/upgrade.go](../../../backend/internal/features/applications/service/upgrade.go)
 - [backend/internal/features/applications/tests/upgrade_test.go](../../../backend/internal/features/applications/tests/upgrade_test.go)

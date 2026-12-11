@@ -64,7 +64,7 @@ Common causes:
 Reproduce without running the server:
 
 ```bash
-cd backend && go test ./internal/integration/containers/applications/
+cd backend && go test ./internal/features/applications/...
 ```
 
 ## My application does not appear in the catalog

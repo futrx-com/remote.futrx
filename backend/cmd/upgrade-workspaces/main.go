@@ -11,15 +11,13 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	containerapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
+	"github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 )
@@ -47,24 +45,17 @@ func main() {
 	}
 	// Recycling replaces the container. Restore every running project app from
 	// the same catalog as the server, including its stored application packages.
-	packages, err := containerapps.NewPackageStore(filepath.Join(cfg.DataDir, "app-packages"))
-	if err != nil {
-		log.Fatalf("open application packages: %v", err)
-	}
-	registry, err := containerapps.NewRegistry(containerapps.EmbeddedCatalog(), packages)
+	apps, err := service.NewWorkspaceApplications(cfg.DataDir, lxcClient, storeSet.Applications)
 	if err != nil {
 		log.Fatalf("load application catalog: %v", err)
 	}
-	containerStack := config.NewContainerStack(lxcClient, harnessModules.Profiles(), config.ContainerStackOptions{
-		AppRegistry: registry, DataDir: cfg.DataDir,
-	})
+	containerStack := config.NewContainerStack(lxcClient, harnessModules.Profiles(), config.ContainerStackOptions{})
 	projects := serviceproject.New(
 		storeSet.Projects,
 		containerStack.ProjectDependencies(),
 		storeSet.ProjectSecrets,
 		storeSet.ProjectAccess,
 	)
-	apps := applicationsservice.New(registry, storeSet.Applications, containerStack.AppInstaller, nil, containerStack.AppPorts)
 
 	progress := newProgressWriter(*progressFile)
 	upgraded, skipped, setupFailed, failed, err := upgradeAll(
