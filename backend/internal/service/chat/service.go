@@ -235,6 +235,7 @@ func (s *Service) Fork(ctx context.Context, id ID) (Meta, error) {
 		SandboxPolicy:   NormalizeSandboxPolicy(src.SandboxPolicy),
 		ProjectID:       src.ProjectID,
 		SelectedSkills:  src.SelectedSkills,
+		LoadedSkills:    src.LoadedSkills,
 		ForkPending:     forkPending,
 	}
 	forkMeta.NormalizeSessions()

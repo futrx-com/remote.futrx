@@ -40,6 +40,12 @@ export interface ChatMeta {
   sandboxPolicy?: SandboxPolicy;
   projectId?: string;
   selectedSkills?: SelectedSkill[];
+  /**
+   * Skills a message of this chat has loaded, for each provider. The agent
+   * keeps them for the rest of its session, so they cannot be picked again;
+   * the backend loads them again in a new session.
+   */
+  loadedSkills?: SelectedSkill[];
 }
 
 export interface SelectedSkill {

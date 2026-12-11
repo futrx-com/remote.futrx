@@ -161,6 +161,14 @@ Remote uses, so that combination fails before a run begins.
 4. Repeat to combine skills.
 5. Remove a selected-skill chip before sending if it is not needed.
 
+Selected skills go with the next message only: sending loads them into the
+agent and clears the chips. A loaded skill stays with the agent for the rest
+of the conversation, so the list shows it as **Loaded** and it cannot be
+selected again; pick other skills to add more. When the agent starts a new
+session, such as after a rewind or a switch from another agent, Remote loads
+the conversation's skills into it again. If a message fails, its chips come
+back.
+
 The catalog lists the skills the chat's agent can read. A host chat offers
 the agent's own skill folders on the server. A project chat offers the
 project's skills, the skills Remote ships, and agent skills that follow the

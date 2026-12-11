@@ -144,7 +144,7 @@ flowchart LR
     Matches --> Client
 ```
 
-Chat metadata includes title, provider, provider session IDs, working directory, project ID, read markers, model/mode controls, selected skills, and fork state. The `running` flag and cancellation handle are computed from the in-memory run hub and are not persisted. Provider child processes may survive a backend restart, so the restarted control plane cannot automatically rediscover or cancel them.
+Chat metadata includes title, provider, provider session IDs, working directory, project ID, read markers, model/mode controls, skills selected for the next message, skills already loaded in the conversation, and fork state. The `running` flag and cancellation handle are computed from the in-memory run hub and are not persisted. Provider child processes may survive a backend restart, so the restarted control plane cannot automatically rediscover or cancel them.
 
 Ordered SQLite events supply live reconnects. Indexed fields on each event
 locate its turn and display item, using `turnId` or legacy `user` boundaries.

@@ -24,6 +24,7 @@ export function ComposerAgentControls({
   modelsRefreshing,
   modelError,
   selectedSkills,
+  loadedSkills,
   providerLabel,
   skillsEnabled,
   onSelectSkill,
@@ -42,6 +43,7 @@ export function ComposerAgentControls({
   modelsRefreshing: boolean;
   modelError: string;
   selectedSkills: SelectedSkill[];
+  loadedSkills: SelectedSkill[];
   providerLabel: string;
   skillsEnabled: boolean;
   onSelectSkill: (skill: RegisteredSkill) => void;
@@ -76,6 +78,8 @@ export function ComposerAgentControls({
           providerLabel={providerLabel}
           projectId={projectId}
           selectedCount={selectedCount}
+          selectedSkills={selectedSkills}
+          loadedSkills={loadedSkills}
           onSelect={(skill) => onSelectSkill(skill)}
         />
       )}

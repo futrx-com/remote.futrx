@@ -63,9 +63,11 @@ func workspaceFacetValues(meta Meta, p *projectservice.Meta, skills []string) wo
 }
 
 func workspaceSkillNames(meta Meta) []string {
-	names := make([]string, 0, len(meta.SelectedSkills))
-	for _, skill := range meta.SelectedSkills {
-		names = append(names, skill.Name)
+	names := make([]string, 0, len(meta.SelectedSkills)+len(meta.LoadedSkills))
+	for _, skill := range append(slices.Clone(meta.LoadedSkills), meta.SelectedSkills...) {
+		if !slices.Contains(names, skill.Name) {
+			names = append(names, skill.Name)
+		}
 	}
 	return names
 }

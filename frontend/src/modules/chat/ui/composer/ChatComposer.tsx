@@ -42,6 +42,7 @@ export interface ChatComposerProps {
   preferenceActions: ComposerPreferenceActions;
   queuedPrompts: QueuedPrompt[];
   selectedSkills: SelectedSkill[];
+  loadedSkills: SelectedSkill[];
   attachments: Attachment[];
   uploading: boolean;
   dragging: boolean;
@@ -67,6 +68,7 @@ export function ChatComposer({
   preferenceActions,
   queuedPrompts,
   selectedSkills,
+  loadedSkills,
   attachments,
   uploading,
   dragging,
@@ -245,6 +247,7 @@ export function ChatComposer({
                 modelsRefreshing={refreshing}
                 modelError={capabilityNotice}
                 selectedSkills={selectedSkills}
+                loadedSkills={loadedSkills}
                 providerLabel={providerLabel}
                 skillsEnabled={skillsEnabled}
                 onSelectSkill={onSelectSkill}
@@ -321,6 +324,7 @@ export function ChatComposer({
               modelsRefreshing={refreshing}
               modelError={capabilityNotice}
               selectedSkills={selectedSkills}
+              loadedSkills={loadedSkills}
               providerLabel={providerLabel}
               skillsEnabled={skillsEnabled}
               onSelectSkill={onSelectSkill}

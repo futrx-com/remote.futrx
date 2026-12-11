@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -499,9 +500,14 @@ func (s *Service) runPromptAs(
 		forkSession = false
 	}
 	effectivePrompt := prompt
-	// The harness invokes the selected skills its CLI's way, ahead of any
-	// history a handoff puts in the prompt.
-	skills := selectedSkills(descriptor.Features.Skills, providerID, meta.SelectedSkills)
+	// The skills picked for this message become the chat's loaded skills,
+	// cleared from the composer; a run that fails gives them back.
+	picked, loaded := s.takeSelectedSkills(ctx, id, &meta, providerID, descriptor.Features.Skills)
+	defer func() {
+		if resultErr != nil && (ctx.Err() == nil || !promptStored) {
+			s.restoreSelectedSkills(context.WithoutCancel(ctx), id, picked, loaded)
+		}
+	}()
 
 	provider := s.harnesses.Lookup(providerID)
 	if provider == nil {
@@ -541,6 +547,11 @@ func (s *Service) runPromptAs(
 			effectivePrompt = promptWithVisibleHistory(priorEvents, effectivePrompt)
 		}
 	}
+
+	// The harness invokes the skills its CLI's way, ahead of any history a
+	// handoff puts in the prompt: those picked now, and on a new native
+	// session also those loaded before, which the CLI no longer holds.
+	skills := skillsToInvoke(descriptor.Features.Skills, providerID, picked, loaded, resumeID != "" && !forkSession)
 
 	// The handoff range was captured before this append, so the current user
 	// request is delivered exactly once and never inserted into history twice.
@@ -629,6 +640,7 @@ func (s *Service) runPromptAs(
 			freshPrompt = promptWithVisibleHistory(priorEvents, freshPrompt)
 		}
 		attempt.request.Prompt, attempt.request.ResumeID = freshPrompt, prepared.ResumeID
+		attempt.request.Skills = skillsToInvoke(descriptor.Features.Skills, providerID, picked, loaded, prepared.ResumeID != "" && prepared.NativeCheckpoint == "")
 		attempt.request.Fork = prepared.NativeCheckpoint != ""
 		attempt.request.NativeCheckpoint = prepared.NativeCheckpoint
 		attempt.request.NativeConversationID = ""
@@ -644,4 +656,48 @@ func (s *Service) runPromptAs(
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: string(providerID) + " exit: " + err.Error()})
 	}
 	return err
+}
+
+// takeSelectedSkills moves the chat's skills selected for provider into its
+// loaded skills, as this message invokes them, and clears the selection. It
+// returns the skills picked and those the chat had loaded for provider
+// before. A module without skills takes none.
+func (s *Service) takeSelectedSkills(ctx context.Context, id servicechat.ID, meta *ChatMeta, provider harnessservice.ProviderID, strategy harnessmodule.SkillStrategy) (picked, loaded []servicechat.SkillRef) {
+	if strategy == harnessmodule.SkillsNone {
+		return nil, nil
+	}
+	picked, loaded = skillsOf(provider, meta.SelectedSkills), skillsOf(provider, meta.LoadedSkills)
+	if len(picked) == 0 {
+		return picked, loaded
+	}
+	updated, err := s.store.Update(ctx, id, func(m *ChatMeta) {
+		m.SelectedSkills = nil
+		m.LoadedSkills = servicechat.NormalizeSelectedSkills(append(slices.Clone(m.LoadedSkills), picked...), servicechat.Provider(provider))
+	})
+	if err == nil {
+		*meta = updated
+	}
+	return picked, loaded
+}
+
+// restoreSelectedSkills gives a failed message's picked skills back to the
+// composer and forgets them as loaded, unless the chat had loaded them
+// before.
+func (s *Service) restoreSelectedSkills(ctx context.Context, id servicechat.ID, picked, loaded []servicechat.SkillRef) {
+	if len(picked) == 0 {
+		return
+	}
+	before := map[string]bool{}
+	for _, skill := range loaded {
+		before[skillKey(skill)] = true
+	}
+	_, _ = s.store.Update(ctx, id, func(m *ChatMeta) {
+		if len(m.SelectedSkills) == 0 {
+			m.SelectedSkills = picked
+		}
+		m.LoadedSkills = slices.DeleteFunc(m.LoadedSkills, func(skill servicechat.SkillRef) bool {
+			key := skillKey(skill)
+			return !before[key] && slices.ContainsFunc(picked, func(p servicechat.SkillRef) bool { return skillKey(p) == key })
+		})
+	})
 }

@@ -69,7 +69,8 @@ export function ChatContainer({
     loadedMeta: meta,
     refreshMeta,
   });
-  const { displayMeta, displayMode, selectedSkills } = preferences;
+  const { displayMeta, displayMode, selectedSkills, loadedSkills } =
+    preferences;
   const agentCapabilities = useAgentCapabilities(displayMeta.projectId);
   const streamingPresentation = streamingPresentationFor(
     agentCapabilities.catalog,
@@ -239,6 +240,7 @@ export function ChatContainer({
     },
     queuedPrompts: composer.queue.queuedPrompts,
     selectedSkills,
+    loadedSkills,
     attachments: composer.upload.attachments,
     uploading: composer.upload.uploading,
     dragging: composer.drag.dragging,

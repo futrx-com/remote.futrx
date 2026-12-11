@@ -22,18 +22,42 @@ func promptWithVisibleHistory(events []ChatEvent, prompt string) string {
 		prompt
 }
 
-// selectedSkills returns the names of the chat's selected skills for
-// provider, each once, by the name its CLI invokes them by, or none when
-// its module has no skills (strategy SkillsNone).
-func selectedSkills(strategy harnessmodule.SkillStrategy, provider harnessservice.ProviderID, skills []servicechat.SkillRef) []string {
+// skillsToInvoke returns the names of the skills a run invokes, each once:
+// those picked for this message and, unless the run continues the native
+// session that loaded them (sameSession), those loaded before, which a new
+// or forked session does not hold. A module without skills invokes none.
+func skillsToInvoke(strategy harnessmodule.SkillStrategy, provider harnessservice.ProviderID, picked, loaded []servicechat.SkillRef, sameSession bool) []string {
 	if strategy == harnessmodule.SkillsNone {
 		return nil
 	}
-	var names []string
-	for _, skill := range skills {
-		if providerIDFromChatProvider(skill.Provider) != provider {
-			continue
+	names := skillNames(provider, picked)
+	held := skillNames(provider, loaded)
+	if sameSession {
+		return slices.DeleteFunc(names, func(name string) bool { return slices.Contains(held, name) })
+	}
+	for _, name := range held {
+		if !slices.Contains(names, name) {
+			names = append(names, name)
 		}
+	}
+	return names
+}
+
+// skillsOf returns the skills of provider among skills.
+func skillsOf(provider harnessservice.ProviderID, skills []servicechat.SkillRef) []servicechat.SkillRef {
+	var out []servicechat.SkillRef
+	for _, skill := range skills {
+		if providerIDFromChatProvider(skill.Provider) == provider {
+			out = append(out, skill)
+		}
+	}
+	return out
+}
+
+// skillNames returns the names provider's CLI invokes skills by, each once.
+func skillNames(provider harnessservice.ProviderID, skills []servicechat.SkillRef) []string {
+	var names []string
+	for _, skill := range skillsOf(provider, skills) {
 		name := skillTriggerName(skill.Command)
 		if name == "" {
 			name = skillTriggerName(skill.Name)
@@ -43,6 +67,15 @@ func selectedSkills(strategy harnessmodule.SkillStrategy, provider harnessservic
 		}
 	}
 	return names
+}
+
+// skillKey identifies a skill by its provider and command.
+func skillKey(skill servicechat.SkillRef) string {
+	command := skill.Command
+	if command == "" {
+		command = skill.Name
+	}
+	return strings.ToLower(string(skill.Provider)) + "\x00" + strings.ToLower(strings.TrimSpace(command))
 }
 
 // skillTriggerName turns a skill's command or name into one trigger word.

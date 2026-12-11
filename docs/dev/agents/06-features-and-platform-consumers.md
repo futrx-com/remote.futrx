@@ -290,9 +290,15 @@ location, not by metadata embedded in `SKILL.md`.
 The frontend loads this catalog through
 [`skillApi`](../../../frontend/src/modules/chat/transport/http/skillApi.ts), and the picker
 performs only a text filter over catalog metadata. Selecting an entry stores a
-normalized `SkillRef` on the chat. The prompt WebSocket still carries prompt
-text only; the prompt service reads the durable selection from chat metadata.
-Changing providers clears the selection. Remote does not automatically select
+normalized `SkillRef` on the chat (`SelectedSkills`). The prompt WebSocket
+still carries prompt text only; the prompt service reads the selection from
+chat metadata when the message starts, moves it to the chat's `LoadedSkills`
+and clears it, and gives it back if the run fails. A CLI keeps a skill it
+loaded for the rest of its session, so a run continuing that native session
+invokes only the skills picked now, while a new or forked session invokes the
+chat's loaded skills for the provider again. The picker shows loaded and
+selected skills as such and does not offer them. Changing providers clears
+the selection. Remote does not automatically select
 a skill because its name or description resembles the current prompt. Any
 additional automatic matching performed after launch is provider-native and
 outside this catalog.
@@ -475,9 +481,8 @@ the command as ordinary prompt input, no extra interface is earned.
 Decide namespace precedence before implementation. A Remote command, a native
 provider command, and a skill may share the same visible name; silently choosing
 one is unsafe. The normalized descriptor should retain source/kind identity,
-and the UI should label ambiguous entries. Likewise, do not store a one-shot
-command in `chat.SelectedSkills`: selected skills currently persist across
-future prompts and have a different lifecycle.
+and the UI should label ambiguous entries. A command also has a different
+lifecycle from a skill: it does not become one of the chat's `LoadedSkills`.
 
 The existing provider event parser remains downstream. It changes only if a
 native command produces a previously unsupported output event. Command

@@ -45,7 +45,11 @@ type Meta struct {
 	ProjectID            ProjectID  `json:"projectId,omitempty"`
 	ForkPending          bool       `json:"forkPending,omitempty"`
 	SelectedSkills       []SkillRef `json:"selectedSkills,omitempty"`
-	SetupRepair          bool       `json:"setupRepair,omitempty"`
+	// LoadedSkills are the skills a message of this chat has invoked, for
+	// each provider: its CLI keeps them for the rest of the session, so they
+	// are not selected again, and a new native session invokes them again.
+	LoadedSkills []SkillRef `json:"loadedSkills,omitempty"`
+	SetupRepair  bool       `json:"setupRepair,omitempty"`
 }
 
 type SkillRef struct {
