@@ -15,6 +15,7 @@ import (
 	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
 	servertransport "github.com/futrx-com/remote.futrx.com/internal/features/server/transport"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
+	usertransport "github.com/futrx-com/remote.futrx.com/internal/features/user/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
@@ -111,7 +112,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 			applicationsHandler,
 		).WithUsage(usageHandler).WithShares(shareHandler).WithApplications(deps.Services.Applications),
 		Applications: applicationsHandler,
-		Users:        httphandlers.NewUsersHandler(deps.Services.Users, deps.Services.Auth),
+		Users:        usertransport.New(deps.Services.Users),
 		AgentAuth: httphandlers.NewAgentAuthHandler(
 			agentAuthBindings,
 			deps.Services.Auth,

@@ -7,10 +7,10 @@ import (
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 
@@ -138,9 +138,9 @@ func TestNotificationAudienceReadsMembersWithoutAnActor(t *testing.T) {
 	}
 }
 
-type registeredUsers []serviceuser.User
+type registeredUsers []userservice.User
 
-func (u registeredUsers) List(context.Context) ([]serviceuser.User, error) { return u, nil }
+func (u registeredUsers) List(context.Context) ([]userservice.User, error) { return u, nil }
 
 // Removing a user must revoke their project access even when the removing
 // context carries no actor or an actor without access-management rights.

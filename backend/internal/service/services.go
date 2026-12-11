@@ -28,6 +28,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/versiontelemetry"
 	serverservice "github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
@@ -41,7 +42,6 @@ import (
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
 type AuthStore interface {
@@ -68,7 +68,7 @@ type Dependencies struct {
 	ProjectShares     projectshareservice.Repository
 	Permissions       *servicepermission.Service
 	Auth              *serviceauth.Service
-	Users             serviceuser.Repository
+	Users             userservice.Repository
 	UserSettings      serviceusersettings.Repository
 	Audit             serviceaudit.Store
 	AuditRetention    int
@@ -154,7 +154,7 @@ type Services struct {
 	Runs                *runservice.Hub
 	Workspace           *workspacehubservice.Service
 	Auth                *serviceauth.Service
-	Users               *serviceuser.Service
+	Users               *userservice.Service
 	Permissions         *servicepermission.Service
 	UserSettings        *serviceusersettings.Service
 	Skills              *serviceskills.Catalog
@@ -279,17 +279,13 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		servicechat.WithBranchRewinder(notifyingBranchRewinder{source: source, chats: chats, runs: runs})(chatService)
 	}
 	chatAccessService := servicechat.NewAccessService(chatService, projectService)
-	userService := serviceuser.New(
-		deps.Users,
-		serviceuser.WithAudit(auditLog),
-		serviceuser.WithRemovalCleanup(userRemovalCleanup{
-			projects:        projectService,
-			permissions:     permissionService,
-			subscriptions:   pushService,
-			twoFactor:       deps.TwoFactor,
-			sessionRegistry: deps.SessionRegistry,
-		}),
-	)
+	userService := newUsers(deps.Users, deps.Auth, auditLog, userRemovalCleanup{
+		projects:        projectService,
+		permissions:     permissionService,
+		subscriptions:   pushService,
+		twoFactor:       deps.TwoFactor,
+		sessionRegistry: deps.SessionRegistry,
+	})
 	// Chat alerts reach project members and registered users. The project
 	// service is built on `chats`, which feeds push, and the user service on
 	// the project service, so they are handed to push here rather than to
@@ -517,6 +513,24 @@ func (a projectContainersAdapter) ListProjectIDs(ctx context.Context) ([]string,
 		ids = append(ids, string(project.ID))
 	}
 	return ids, nil
+}
+
+// newUsers builds the user directory over its store. It audits every change,
+// asks auth who the local administrator is and whether Google sign-in is
+// configured, and revokes a removed user's identity-keyed resources through
+// cleanup first.
+func newUsers(
+	store userservice.Repository,
+	auth *serviceauth.Service,
+	auditLog serviceaudit.Recorder,
+	cleanup userservice.RemovalCleanup,
+) *userservice.Service {
+	return userservice.New(
+		store,
+		userservice.WithAudit(auditLog),
+		userservice.WithSignIn(auth),
+		userservice.WithRemovalCleanup(cleanup),
+	)
 }
 
 // newPush builds the Web Push service. A deployment without a usable VAPID key
