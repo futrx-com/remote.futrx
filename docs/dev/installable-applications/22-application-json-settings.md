@@ -29,9 +29,9 @@ install script and, if needed, its application backend.
 
 ## Source and verification
 
-- [backend/internal/integration/containers/applications/registry.go](../../../backend/internal/integration/containers/applications/registry.go)
-- [backend/internal/integration/containers/applications/registry_infra_test.go](../../../backend/internal/integration/containers/applications/registry_infra_test.go)
-- [backend/internal/integration/containers/applications/registry_validation.go](../../../backend/internal/integration/containers/applications/registry_validation.go)
+- [backend/internal/features/applications/service/catalog.go](../../../backend/internal/features/applications/service/catalog.go)
+- [backend/internal/features/applications/tests/catalog_infra_test.go](../../../backend/internal/features/applications/tests/catalog_infra_test.go)
+- [backend/internal/features/applications/service/application_validation.go](../../../backend/internal/features/applications/service/application_validation.go)
 - [backend/internal/features/applications/tests/environment_test.go](../../../backend/internal/features/applications/tests/environment_test.go)
 - [backend/internal/features/applications/service/install.go](../../../backend/internal/features/applications/service/install.go)
 - [backend/internal/features/applications/service/application.go](../../../backend/internal/features/applications/service/application.go)
@@ -55,6 +55,6 @@ Verify valid and invalid direct API requests and the multiline editor.
 
 ### Responsibility boundaries
 
-- [registry_environment.go](../../../backend/internal/integration/containers/applications/registry_environment.go) — Loads and validates default files before catalog validation.
+- [application_load.go](../../../backend/internal/features/applications/service/application_load.go) — Loads and validates default files before catalog validation.
 - [environment.go](../../../backend/internal/features/applications/service/environment.go) — Validates structured environment values without performing installation.
 - [useApplicationInstallForm.ts](../../../frontend/src/modules/applications/hooks/useApplicationInstallForm.ts) — Owns form state and submission; the dialog renders fields and the request service validates the payload.
