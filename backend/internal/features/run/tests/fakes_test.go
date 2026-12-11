@@ -12,10 +12,11 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // memoryChats is an in-memory chat store. Like the SQLite store, it numbers
@@ -26,90 +27,90 @@ type memoryChats struct {
 	mu      sync.Mutex
 	nextID  int
 	nextSeq int64
-	metas   map[servicechat.ID]servicechat.Meta
-	events  map[servicechat.ID][]servicechat.Event
-	order   []servicechat.ID
+	metas   map[chatservice.ID]chatservice.Meta
+	events  map[chatservice.ID][]chatservice.Event
+	order   []chatservice.ID
 	// appendErr, when set, fails every write.
 	appendErr error
 }
 
 func newMemoryChats() *memoryChats {
-	return &memoryChats{metas: map[servicechat.ID]servicechat.Meta{}, events: map[servicechat.ID][]servicechat.Event{}}
+	return &memoryChats{metas: map[chatservice.ID]chatservice.Meta{}, events: map[chatservice.ID][]chatservice.Event{}}
 }
 
-func (s *memoryChats) List(context.Context) ([]servicechat.Meta, error) {
+func (s *memoryChats) List(context.Context) ([]chatservice.Meta, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]servicechat.Meta, 0, len(s.order))
+	out := make([]chatservice.Meta, 0, len(s.order))
 	for _, id := range s.order {
 		out = append(out, s.metas[id])
 	}
 	return out, nil
 }
 
-func (s *memoryChats) Create(_ context.Context, meta servicechat.Meta) (servicechat.Meta, error) {
+func (s *memoryChats) Create(_ context.Context, meta chatservice.Meta) (chatservice.Meta, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if meta.ID == "" {
 		s.nextID++
-		meta.ID = servicechat.ID(fmt.Sprintf("c0ffee%06x", s.nextID))
+		meta.ID = chatservice.ID(fmt.Sprintf("c0ffee%06x", s.nextID))
 	}
 	if _, ok := s.metas[meta.ID]; ok {
-		return servicechat.Meta{}, fmt.Errorf("chat %s exists", meta.ID)
+		return chatservice.Meta{}, fmt.Errorf("chat %s exists", meta.ID)
 	}
 	s.metas[meta.ID] = meta
 	s.order = append(s.order, meta.ID)
 	return meta, nil
 }
 
-func (s *memoryChats) Get(_ context.Context, id servicechat.ID) (servicechat.Meta, error) {
+func (s *memoryChats) Get(_ context.Context, id chatservice.ID) (chatservice.Meta, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	meta, ok := s.metas[id]
 	if !ok {
-		return servicechat.Meta{}, servicechat.ErrNotFound
+		return chatservice.Meta{}, chat.ErrNotFound
 	}
 	return meta, nil
 }
 
-func (s *memoryChats) Update(_ context.Context, id servicechat.ID, fn func(*servicechat.Meta)) (servicechat.Meta, error) {
+func (s *memoryChats) Update(_ context.Context, id chatservice.ID, fn func(*chatservice.Meta)) (chatservice.Meta, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	meta, ok := s.metas[id]
 	if !ok {
-		return servicechat.Meta{}, servicechat.ErrNotFound
+		return chatservice.Meta{}, chat.ErrNotFound
 	}
 	fn(&meta)
 	s.metas[id] = meta
 	return meta, nil
 }
 
-func (s *memoryChats) Delete(_ context.Context, id servicechat.ID) error {
+func (s *memoryChats) Delete(_ context.Context, id chatservice.ID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.metas[id]; !ok {
-		return servicechat.ErrNotFound
+		return chat.ErrNotFound
 	}
 	delete(s.metas, id)
 	delete(s.events, id)
-	s.order = slices.DeleteFunc(s.order, func(other servicechat.ID) bool { return other == id })
+	s.order = slices.DeleteFunc(s.order, func(other chatservice.ID) bool { return other == id })
 	return nil
 }
 
-func (s *memoryChats) ReadEvents(_ context.Context, id servicechat.ID) ([]servicechat.Event, error) {
+func (s *memoryChats) ReadEvents(_ context.Context, id chatservice.ID) ([]chatservice.Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.events[id]), nil
 }
 
-func (s *memoryChats) ReadEventsPage(context.Context, servicechat.ID, servicechat.EventPageQuery) (servicechat.EventPage, error) {
-	return servicechat.EventPage{}, errors.New("not used by the run feature")
+func (s *memoryChats) ReadEventsPage(context.Context, chatservice.ID, chatservice.EventPageQuery) (chatservice.EventPage, error) {
+	return chatservice.EventPage{}, errors.New("not used by the run feature")
 }
 
-func (s *memoryChats) ReadEventsAfter(_ context.Context, id servicechat.ID, afterSeq int64) ([]servicechat.Event, error) {
+func (s *memoryChats) ReadEventsAfter(_ context.Context, id chatservice.ID, afterSeq int64) ([]chatservice.Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []servicechat.Event
+	var out []chatservice.Event
 	for _, ev := range s.events[id] {
 		if ev.Seq > afterSeq {
 			out = append(out, ev)
@@ -118,26 +119,26 @@ func (s *memoryChats) ReadEventsAfter(_ context.Context, id servicechat.ID, afte
 	return out, nil
 }
 
-func (s *memoryChats) AppendEvent(_ context.Context, id servicechat.ID, ev servicechat.Event) (servicechat.Event, error) {
-	events := []servicechat.Event{ev}
+func (s *memoryChats) AppendEvent(_ context.Context, id chatservice.ID, ev chatservice.Event) (chatservice.Event, error) {
+	events := []chatservice.Event{ev}
 	err := s.append(id, events)
 	return events[0], err
 }
 
-func (s *memoryChats) AppendStreamEvents(_ context.Context, id servicechat.ID, events []servicechat.Event) error {
+func (s *memoryChats) AppendStreamEvents(_ context.Context, id chatservice.ID, events []chatservice.Event) error {
 	return s.append(id, events)
 }
 
-func (s *memoryChats) TruncateEventsBefore(_ context.Context, id servicechat.ID, beforeT int64) ([]servicechat.Event, error) {
+func (s *memoryChats) TruncateEventsBefore(_ context.Context, id chatservice.ID, beforeT int64) ([]chatservice.Event, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	kept := slices.DeleteFunc(slices.Clone(s.events[id]), func(ev servicechat.Event) bool { return ev.T >= beforeT })
+	kept := slices.DeleteFunc(slices.Clone(s.events[id]), func(ev chatservice.Event) bool { return ev.T >= beforeT })
 	s.events[id] = kept
 	return slices.Clone(kept), nil
 }
 
 // append numbers and stores the events, all or none of them.
-func (s *memoryChats) append(id servicechat.ID, events []servicechat.Event) error {
+func (s *memoryChats) append(id chatservice.ID, events []chatservice.Event) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.appendErr != nil {
@@ -145,9 +146,9 @@ func (s *memoryChats) append(id servicechat.ID, events []servicechat.Event) erro
 	}
 	meta, ok := s.metas[id]
 	if !ok {
-		return servicechat.ErrNotFound
+		return chat.ErrNotFound
 	}
-	stored := make([]servicechat.Event, len(events))
+	stored := make([]chatservice.Event, len(events))
 	for i, ev := range events {
 		ev.Seq = s.nextSeq + int64(i) + 1
 		raw, err := json.Marshal(ev)
@@ -175,51 +176,51 @@ func (s *memoryChats) append(id servicechat.ID, events []servicechat.Event) erro
 type runtimeChats struct {
 	*memoryChats
 	mu           sync.Mutex
-	queue        []servicechat.PreparedRun
-	preparations []servicechat.RunPreparation
+	queue        []chatservice.PreparedRun
+	preparations []chatservice.RunPreparation
 	methods      []string
-	acceptances  []servicechat.InputAcceptance
-	outcomes     []servicechat.RunOutcome
+	acceptances  []chatservice.InputAcceptance
+	outcomes     []chatservice.RunOutcome
 	prepareErr   error
 	recordErr    error
 	acceptErr    error
 	finishErr    error
 }
 
-func newRuntimeChats(queue ...servicechat.PreparedRun) *runtimeChats {
+func newRuntimeChats(queue ...chatservice.PreparedRun) *runtimeChats {
 	return &runtimeChats{memoryChats: newMemoryChats(), queue: queue}
 }
 
-func (s *runtimeChats) PrepareRun(_ context.Context, prep servicechat.RunPreparation) (servicechat.PreparedRun, error) {
+func (s *runtimeChats) PrepareRun(_ context.Context, prep chatservice.RunPreparation) (chatservice.PreparedRun, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.preparations = append(s.preparations, prep)
 	if s.prepareErr != nil {
-		return servicechat.PreparedRun{}, s.prepareErr
+		return chatservice.PreparedRun{}, s.prepareErr
 	}
-	var prepared servicechat.PreparedRun
+	var prepared chatservice.PreparedRun
 	if len(s.queue) > 0 {
 		prepared, s.queue = s.queue[0], s.queue[1:]
 	}
-	prepared.RunReference = servicechat.RunReference{ChatID: prep.ChatID, BranchID: "branch", RunID: prep.RunID, Provider: prep.Provider, AccountID: prep.AccountID}
+	prepared.RunReference = chatservice.RunReference{ChatID: prep.ChatID, BranchID: "branch", RunID: prep.RunID, Provider: prep.Provider, AccountID: prep.AccountID}
 	return prepared, nil
 }
 
-func (s *runtimeChats) RecordRunInput(_ context.Context, _ servicechat.RunReference, method string) error {
+func (s *runtimeChats) RecordRunInput(_ context.Context, _ chatservice.RunReference, method string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.methods = append(s.methods, method)
 	return s.recordErr
 }
 
-func (s *runtimeChats) AcceptRunInput(_ context.Context, _ servicechat.RunReference, acceptance servicechat.InputAcceptance) error {
+func (s *runtimeChats) AcceptRunInput(_ context.Context, _ chatservice.RunReference, acceptance chatservice.InputAcceptance) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.acceptances = append(s.acceptances, acceptance)
 	return s.acceptErr
 }
 
-func (s *runtimeChats) FinishRun(_ context.Context, _ servicechat.RunReference, outcome servicechat.RunOutcome) error {
+func (s *runtimeChats) FinishRun(_ context.Context, _ chatservice.RunReference, outcome chatservice.RunOutcome) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.outcomes = append(s.outcomes, outcome)
@@ -336,14 +337,14 @@ func awaitIdle(t *testing.T, handle service.RunHandle) service.RunResult {
 }
 
 // receiveEvent waits for the next event of a subscription.
-func receiveEvent(t *testing.T, sub *service.Subscription) servicechat.Event {
+func receiveEvent(t *testing.T, sub *service.Subscription) chatservice.Event {
 	t.Helper()
 	select {
 	case ev := <-sub.Events():
 		return ev
 	case <-time.After(time.Second):
 		t.Fatal("timed out waiting for event")
-		return servicechat.Event{}
+		return chatservice.Event{}
 	}
 }
 

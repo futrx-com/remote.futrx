@@ -19,11 +19,12 @@ import (
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -126,9 +127,9 @@ func (s *filesAuditStore) snapshot() []serviceaudit.Entry {
 type filesProjects struct{ workspace string }
 
 // WorkspaceForProject returns the project's workspace.
-func (p filesProjects) WorkspaceForProject(_ context.Context, id servicechat.ProjectID) (string, error) {
+func (p filesProjects) WorkspaceForProject(_ context.Context, id chatservice.ProjectID) (string, error) {
 	if id != filesProject {
-		return "", servicechat.ErrProjectNotFound
+		return "", chat.ErrProjectNotFound
 	}
 	return p.workspace, nil
 }
@@ -177,12 +178,12 @@ func newFilesFixture(t *testing.T) *filesFixture {
 		t.Fatal(err)
 	}
 
-	store, err := sqlitechat.New(t.TempDir())
+	store, err := chatstorage.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	for _, meta := range []servicechat.Meta{
+	for _, meta := range []chatservice.Meta{
 		{ID: filesHostChat, Title: "Host chat", Cwd: f.hostWS},
 		{ID: filesProjectChat, Title: "Project chat", Cwd: filepath.Join(f.projectWS, "src"), ProjectID: filesProject},
 	} {
@@ -190,11 +191,11 @@ func newFilesFixture(t *testing.T) *filesFixture {
 			t.Fatal(err)
 		}
 	}
-	chats := servicechat.New(store, filesProjects{workspace: f.projectWS}, nil)
+	chats := chatservice.New(store, filesProjects{workspace: f.projectWS}, nil)
 	handler, err := NewHTTPHandler(Dependencies{
 		Services: service.Services{
 			Chats:           chats,
-			ChatAccess:      servicechat.NewAccessService(chats, nil),
+			ChatAccess:      chatservice.NewAccessService(chats, nil),
 			WorkspaceAccess: workspaceaccessservice.New(f.policy),
 			Audit:           serviceaudit.New(f.audit),
 		},
@@ -637,12 +638,12 @@ func TestWorkspaceFilesRoutesWithAuthentication(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	store, err := sqlitechat.New(t.TempDir())
+	store, err := chatstorage.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	for _, meta := range []servicechat.Meta{
+	for _, meta := range []chatservice.Meta{
 		{ID: filesHostChat, Cwd: f.hostWS},
 		{ID: filesProjectChat, Cwd: f.projectWS, ProjectID: filesProject},
 	} {
@@ -667,12 +668,12 @@ func TestWorkspaceFilesRoutesWithAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chats := servicechat.New(store, filesProjects{workspace: f.projectWS}, nil)
+	chats := chatservice.New(store, filesProjects{workspace: f.projectWS}, nil)
 	files, err := newWorkspaceFiles(Dependencies{
 		Services: service.Services{
 			Auth:            auth,
 			Chats:           chats,
-			ChatAccess:      servicechat.NewAccessService(chats, filesMembers{}),
+			ChatAccess:      chatservice.NewAccessService(chats, filesMembers{}),
 			WorkspaceAccess: workspaceaccessservice.New(f.policy),
 		},
 		DataDir: t.TempDir(),

@@ -7,11 +7,12 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // TestUploadRequiresFileCapabilityEvenForAuthenticatedAdministrator moved
@@ -19,7 +20,7 @@ import (
 // membership check but still needs the files tool in the chat's project.
 func TestUploadRequiresFileCapabilityEvenForAuthenticatedAdministrator(t *testing.T) {
 	f := newFixture(t)
-	f.chats.metas["abcd"] = servicechat.Meta{ID: "abcd", ProjectID: "beef"}
+	f.chats.metas["abcd"] = chatservice.Meta{ID: "abcd", ProjectID: "beef"}
 	f.policy.deny[admin.Email] = true
 	files := f.service()
 	ctx := signedIn(context.Background(), admin)
@@ -63,7 +64,7 @@ func TestCanUpload(t *testing.T) {
 		{name: "not a member", caller: outsider, chat: projectChat},
 		{name: "denied the files tool", caller: denied, chat: hostChat},
 		{name: "nobody signed in", caller: coreaccess.Caller{}, chat: hostChat},
-		{name: "unknown chat", caller: member, chat: "deadbeef", wantErr: servicechat.ErrNotFound},
+		{name: "unknown chat", caller: member, chat: "deadbeef", wantErr: chat.ErrNotFound},
 		{name: "chat lookup fails", caller: member, chat: hostChat, setup: func(f *fixture) { f.chats.getErr = lookupFailed }, wantErr: lookupFailed},
 		{name: "membership lookup fails", caller: member, chat: projectChat, setup: func(f *fixture) { f.projects.err = membershipFailed }, wantErr: membershipFailed},
 		{name: "permission check fails", caller: member, chat: hostChat, setup: func(f *fixture) { f.policy.err = policyFailed }, wantErr: policyFailed},
@@ -135,8 +136,8 @@ func TestAuthorizeFiles(t *testing.T) {
 	if err := files.AuthorizeFiles(memberCtx, "deadbeef"); !errors.Is(err, workspacefiles.ErrChatNotFound) || err.Error() != "chat not found" {
 		t.Fatalf("unknown chat: %v", err)
 	}
-	f.chats.getErr = servicechat.ErrInvalidID
-	if err := files.AuthorizeFiles(memberCtx, "zz"); !errors.Is(err, workspacefiles.ErrChatNotFound) || !errors.Is(err, servicechat.ErrInvalidID) || err.Error() != "invalid chat id" {
+	f.chats.getErr = chat.ErrInvalidID
+	if err := files.AuthorizeFiles(memberCtx, "zz"); !errors.Is(err, workspacefiles.ErrChatNotFound) || !errors.Is(err, chat.ErrInvalidID) || err.Error() != "invalid chat id" {
 		t.Fatalf("invalid chat: %v", err)
 	}
 
@@ -155,12 +156,12 @@ func TestChatLookup(t *testing.T) {
 	f := newFixture(t)
 	files := f.service()
 
-	chat, err := files.Chat(context.Background(), member, projectChat)
-	if err != nil || chat != (service.Chat{ID: projectChat, Cwd: f.chats.metas[projectChat].Cwd}) {
-		t.Fatalf("member chat = %+v, %v", chat, err)
+	found, err := files.Chat(context.Background(), member, projectChat)
+	if err != nil || found != (service.Chat{ID: projectChat, Cwd: f.chats.metas[projectChat].Cwd}) {
+		t.Fatalf("member chat = %+v, %v", found, err)
 	}
-	if chat, err := files.Chat(context.Background(), admin, projectChat); err != nil || chat.ID != projectChat {
-		t.Fatalf("admin chat = %+v, %v", chat, err)
+	if found, err := files.Chat(context.Background(), admin, projectChat); err != nil || found.ID != projectChat {
+		t.Fatalf("admin chat = %+v, %v", found, err)
 	}
 	if got := f.access.calledWith(); len(got) != 2 || got[0] != member.Email || got[1] != admin.Email {
 		t.Fatalf("lookups = %v", got)
@@ -174,13 +175,13 @@ func TestChatLookup(t *testing.T) {
 	}{
 		{coreaccess.ErrDenied, workspacefiles.ErrPermissionDenied, "permission denied"},
 		{coreaccess.ErrActorRequired, workspacefiles.ErrPermissionDenied, coreaccess.ErrActorRequired.Error()},
-		{servicechat.ErrInvalidID, workspacefiles.ErrInvalidChat, "invalid chat id"},
-		{servicechat.ErrInvalidSearch, workspacefiles.ErrInvalidChat, servicechat.ErrInvalidSearch.Error()},
-		{servicechat.ErrInvalidProvider, workspacefiles.ErrInvalidChat, "invalid chat provider"},
-		{servicechat.ErrInvalidRewindTimestamp, workspacefiles.ErrInvalidChat, "invalid rewind timestamp"},
-		{servicechat.ErrNotFound, workspacefiles.ErrChatNotFound, "chat not found"},
-		{servicechat.ErrProjectAccessDenied, workspacefiles.ErrChatForbidden, "not a member of this chat's project"},
-		{servicechat.ErrProjectMembershipRequired, workspacefiles.ErrChatForbidden, "not a member of this project"},
+		{chat.ErrInvalidID, workspacefiles.ErrInvalidChat, "invalid chat id"},
+		{chat.ErrInvalidSearch, workspacefiles.ErrInvalidChat, chat.ErrInvalidSearch.Error()},
+		{chat.ErrInvalidProvider, workspacefiles.ErrInvalidChat, "invalid chat provider"},
+		{chat.ErrInvalidRewindTimestamp, workspacefiles.ErrInvalidChat, "invalid rewind timestamp"},
+		{chat.ErrNotFound, workspacefiles.ErrChatNotFound, "chat not found"},
+		{chat.ErrProjectAccessDenied, workspacefiles.ErrChatForbidden, "not a member of this chat's project"},
+		{chat.ErrProjectMembershipRequired, workspacefiles.ErrChatForbidden, "not a member of this project"},
 		{storeFailed, storeFailed, "chat store offline"},
 	} {
 		f.access.err = tc.err

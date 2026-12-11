@@ -7,16 +7,17 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // streamAnswer runs a provider that streams chunks and, unless open is set,
 // completes. It returns the assistant text the chat stored and the
 // notification summary its live completion carried.
-func streamAnswer(t *testing.T, chunks []string, open bool) (string, string, []servicechat.Event) {
+func streamAnswer(t *testing.T, chunks []string, open bool) (string, string, []chatservice.Event) {
 	t.Helper()
 	events := make([]harness.Event, 0, len(chunks)+1)
 	for _, chunk := range chunks {
@@ -27,7 +28,7 @@ func streamAnswer(t *testing.T, chunks []string, open bool) (string, string, []s
 	}
 	provider := &scriptedProvider{id: harness.ProviderCodex, events: events}
 	store := newMemoryChats()
-	meta, err := store.Create(context.Background(), servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex})
+	meta, err := store.Create(context.Background(), chatservice.Meta{ID: "abcdef12", Provider: chat.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
 	}

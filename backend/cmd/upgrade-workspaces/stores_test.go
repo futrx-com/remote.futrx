@@ -6,20 +6,19 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	backendstores "github.com/futrx-com/remote.futrx.com/internal/stores"
 )
 
 func TestWorkspaceStoresWorkWhileBackendOwnsConversationStorage(t *testing.T) {
 	root := t.TempDir()
-	backendChats, err := sqlitechat.New(root)
+	// The backend's own stores hold the conversation database and its lock.
+	backend, err := backendstores.New(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = backendChats.Close() })
-	if err := backendChats.EnsureRuntimeReady(context.Background(), root); err != nil {
-		t.Fatal(err)
-	}
-	if other, err := sqlitechat.New(root); err == nil {
+	t.Cleanup(func() { _ = backend.Close() })
+	if other, err := backendstores.New(root); err == nil {
 		_ = other.Close()
 		t.Fatal("fixture did not hold the backend's conversation lock")
 	}
@@ -41,7 +40,7 @@ func TestWorkspaceStoresWorkWhileBackendOwnsConversationStorage(t *testing.T) {
 	if _, err := stores.Applications.ListProject(ctx, "abcdef"); err != nil {
 		t.Fatal(err)
 	}
-	if err := backendChats.DB().PingContext(ctx); err != nil {
+	if _, err := backend.Chats.List(ctx); err != nil {
 		t.Fatalf("workspace maintenance disturbed backend database: %v", err)
 	}
 }
@@ -51,7 +50,7 @@ func TestWorkspaceStoresDoNotCreateConversationStorage(t *testing.T) {
 	if _, err := newWorkspaceStores(root, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{sqlitechat.Filename, ".conversations.lock", "transcript-index.sqlite", "chats"} {
+	for _, name := range []string{chat.DatabaseFile, ".conversations.lock", "transcript-index.sqlite", "chats"} {
 		if _, err := os.Stat(filepath.Join(root, name)); !os.IsNotExist(err) {
 			t.Errorf("workspace maintenance touched %s: %v", name, err)
 		}

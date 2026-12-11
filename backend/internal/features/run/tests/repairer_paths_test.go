@@ -9,11 +9,11 @@ import (
 	"testing/synctest"
 	"time"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -64,7 +64,7 @@ type repairRuns struct {
 	inputs []service.StartInput
 }
 
-func (r *repairRuns) Start(input service.StartInput, _ func(servicechat.Event)) (service.RunHandle, error) {
+func (r *repairRuns) Start(input service.StartInput, _ func(chatservice.Event)) (service.RunHandle, error) {
 	r.inputs = append(r.inputs, input)
 	if r.err != nil {
 		return service.RunHandle{}, r.err
@@ -85,15 +85,15 @@ func (i failingIdentities) IsRegistered(context.Context, string) (bool, error) {
 func (i failingIdentities) IsAdmin(context.Context, string) (bool, error) { return false, i.adminErr }
 
 // newRepairRig returns a failed project with one chat a member prompted in.
-func newRepairRig(t *testing.T) (*repairProjects, *memoryChats, servicechat.Meta) {
+func newRepairRig(t *testing.T) (*repairProjects, *memoryChats, chatservice.Meta) {
 	t.Helper()
 	project := projectservice.Meta{ID: "a1b2c3d4", Status: project.StatusError, SetupFailed: true, ErrorMsg: "setup failed: exit 1"}
 	chats := newMemoryChats()
-	source, err := chats.Create(context.Background(), servicechat.Meta{ProjectID: servicechat.ProjectID(project.ID), Provider: harness.ProviderCodex, Model: "m"})
+	source, err := chats.Create(context.Background(), chatservice.Meta{ProjectID: chatservice.ProjectID(project.ID), Provider: harness.ProviderCodex, Model: "m"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := chats.AppendEvent(context.Background(), source.ID, servicechat.Event{Type: "user", UserEmail: "member@example.test"}); err != nil {
+	if _, err := chats.AppendEvent(context.Background(), source.ID, chatservice.Event{Type: "user", UserEmail: "member@example.test"}); err != nil {
 		t.Fatal(err)
 	}
 	return &repairProjects{projects: []projectservice.Meta{project}, claim: true, access: true}, chats, source
@@ -195,12 +195,12 @@ func TestRepairerNeedsAnEligibleMember(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		identities service.RepairIdentities
-		setup      func(*repairProjects, *memoryChats, servicechat.Meta)
+		setup      func(*repairProjects, *memoryChats, chatservice.Meta)
 	}{
 		{name: "identity unknown", identities: failingIdentities{registeredErr: errors.New("directory down")}},
 		{name: "admin flag unknown", identities: failingIdentities{adminErr: errors.New("directory down")}},
-		{name: "membership unknown", identities: &repairIdentities{registered: true}, setup: func(p *repairProjects, _ *memoryChats, _ servicechat.Meta) { p.accessErr = errors.New("acl down") }},
-		{name: "application prompt", identities: &repairIdentities{registered: true, admin: true}, setup: func(_ *repairProjects, c *memoryChats, source servicechat.Meta) {
+		{name: "membership unknown", identities: &repairIdentities{registered: true}, setup: func(p *repairProjects, _ *memoryChats, _ chatservice.Meta) { p.accessErr = errors.New("acl down") }},
+		{name: "application prompt", identities: &repairIdentities{registered: true, admin: true}, setup: func(_ *repairProjects, c *memoryChats, source chatservice.Meta) {
 			c.mu.Lock()
 			c.events[source.ID][0].ApplicationID = "scheduled-tasks"
 			c.mu.Unlock()

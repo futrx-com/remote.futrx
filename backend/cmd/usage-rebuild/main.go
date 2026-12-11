@@ -22,12 +22,12 @@ import (
 	"strings"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 func main() {
@@ -45,7 +45,7 @@ func main() {
 }
 
 func run(ctx context.Context, dataDir, workspaceRoot string, dryRun bool) error {
-	chats, err := sqlitechat.New(dataDir)
+	chats, err := chatstorage.New(dataDir)
 	if err != nil {
 		return fmt.Errorf("open chat store (stop the backend before offline rebuild): %w", err)
 	}

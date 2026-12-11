@@ -9,10 +9,11 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // Callers the auth middleware would attach to a request.
@@ -158,8 +159,8 @@ func TestUsageRecordsParsesQuery(t *testing.T) {
 func TestUsagePricesAndRebuild(t *testing.T) {
 	repo := newFakeRepository()
 	handler := transport.New(service.New(repo, testProjects(), fakeChats{
-		metas: []servicechat.Meta{{ID: "c1", Provider: servicechat.ProviderClaude}},
-		events: map[servicechat.ID][]servicechat.Event{"c1": {
+		metas: []chatservice.Meta{{ID: "c1", Provider: chat.ProviderClaude}},
+		events: map[chatservice.ID][]chatservice.Event{"c1": {
 			{Seq: 1, T: ms(1, 9), Type: "complete", Usage: json.RawMessage(`{"input_tokens":1,"total_cost_usd":0.1}`)},
 		}},
 	}))

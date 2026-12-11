@@ -4,15 +4,15 @@ import (
 	"context"
 	"errors"
 
-	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // runDelivery separates protocol acceptance from UI completion. A completed
 // text stream without acceptance evidence cannot make a native session resumable.
 type runDelivery struct {
-	store            chat.ConversationRuntime
-	run              chat.RunReference
+	store            chatservice.ConversationRuntime
+	run              chatservice.RunReference
 	nativeID         string
 	nativeCheckpoint string
 	contextTokens    int64
@@ -35,7 +35,7 @@ func (d *runDelivery) observe(ctx context.Context, event harness.Event) {
 		if d.accepted || d.acceptanceErr != nil {
 			return
 		}
-		evidence := chat.InputAcceptance{NativeSessionID: d.nativeID, Evidence: event.Status}
+		evidence := chatservice.InputAcceptance{NativeSessionID: d.nativeID, Evidence: event.Status}
 		d.acceptanceErr = d.store.AcceptRunInput(ctx, d.run, evidence)
 		d.accepted = d.acceptanceErr == nil
 	case harness.EventRunCompleted:
@@ -69,6 +69,6 @@ func (d *runDelivery) finish(ctx context.Context, cancellation, errorFromRun err
 	case d.completed:
 		status = "completed"
 	}
-	outcome := chat.RunOutcome{Status: status, ContextTokens: d.contextTokens, NativeSessionID: d.nativeID, NativeCheckpoint: d.nativeCheckpoint}
+	outcome := chatservice.RunOutcome{Status: status, ContextTokens: d.contextTokens, NativeSessionID: d.nativeID, NativeCheckpoint: d.nativeCheckpoint}
 	return errors.Join(err, d.store.FinishRun(ctx, d.run, outcome))
 }

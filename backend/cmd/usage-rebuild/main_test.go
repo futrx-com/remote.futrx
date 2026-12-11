@@ -7,27 +7,28 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
-	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
 func TestRebuildReadsSQLiteAndNeverRecreatesLegacyIndex(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	workspaceRoot := t.TempDir()
-	store, err := sqlitechat.New(root)
+	store, err := chatstorage.New(root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := store.EnsureRuntimeReady(ctx, root); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Create(ctx, chat.Meta{ID: "abcd", Provider: chat.ProviderCodex}); err != nil {
+	if _, err := store.Create(ctx, chatservice.Meta{ID: "abcd", Provider: chat.ProviderCodex}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AppendEvent(ctx, "abcd", chat.Event{Type: "complete", T: 1795114492991, TurnID: "new-sqlite-run"}); err != nil {
+	if _, err := store.AppendEvent(ctx, "abcd", chatservice.Event{Type: "complete", T: 1795114492991, TurnID: "new-sqlite-run"}); err != nil {
 		t.Fatal(err)
 	}
 	store.Close()
@@ -66,7 +67,7 @@ func TestRebuildRequiresStoppedBackendAndCompletedMigration(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	workspaceRoot := t.TempDir()
-	store, err := sqlitechat.New(root)
+	store, err := chatstorage.New(root)
 	if err != nil {
 		t.Fatal(err)
 	}

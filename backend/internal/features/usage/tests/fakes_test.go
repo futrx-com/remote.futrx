@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"time"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // fakeRepository is an in-memory ledger. Aggregation math is independent of
@@ -107,16 +107,16 @@ func (p fakeProjects) ListVisible(
 }
 
 type fakeChats struct {
-	metas  []servicechat.Meta
-	events map[servicechat.ID][]servicechat.Event
+	metas  []chatservice.Meta
+	events map[chatservice.ID][]chatservice.Event
 }
 
-func (c fakeChats) List(context.Context) ([]servicechat.Meta, error) { return c.metas, nil }
+func (c fakeChats) List(context.Context) ([]chatservice.Meta, error) { return c.metas, nil }
 
 func (c fakeChats) ReadEvents(
 	_ context.Context,
-	id servicechat.ID,
-) ([]servicechat.Event, error) {
+	id chatservice.ID,
+) ([]chatservice.Event, error) {
 	return c.events[id], nil
 }
 

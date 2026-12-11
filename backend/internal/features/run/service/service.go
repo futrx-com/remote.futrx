@@ -18,10 +18,10 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
@@ -34,9 +34,9 @@ type Service struct {
 	homeDir      string
 
 	compactions         *Compaction
-	conversationRuntime servicechat.ConversationRuntime
+	conversationRuntime chatservice.ConversationRuntime
 	accountAccess       AccountAccess
-	store               servicechat.Repository
+	store               chatservice.Repository
 	projects            ProjectResolver
 	hub                 *Hub
 	harnesses           HarnessRegistry
@@ -51,10 +51,10 @@ type Service struct {
 }
 
 // ChatEvent is a chat event a run stores and streams.
-type ChatEvent = servicechat.Event
+type ChatEvent = chatservice.Event
 
 // ChatMeta is the chat a run belongs to.
-type ChatMeta = servicechat.Meta
+type ChatMeta = chatservice.Meta
 
 // ProjectResolver decouples runner from project service internals. Lets tests
 // stub project lookup/start without pulling in HTTP or persistence.
@@ -113,7 +113,7 @@ type ApplicationToolIssuer interface {
 // ApplicationToolRequest is the run an issuer grants application tools to.
 type ApplicationToolRequest struct {
 	Actor                 Actor
-	ChatID                servicechat.ID
+	ChatID                chatservice.ID
 	ProjectID             projectservice.ID
 	ApplicationInstanceID string
 	ApplicationRequestID  string
@@ -139,7 +139,7 @@ type Option func(*Service)
 // New returns a Service that runs the chats in store on the providers in
 // harnesses, streaming through hub. A nil hub gets a new one over store.
 func New(
-	store servicechat.Repository,
+	store chatservice.Repository,
 	projects ProjectResolver,
 	hub *Hub,
 	harnesses HarnessRegistry,
@@ -156,7 +156,7 @@ func New(
 		interactions: newInteractionResponseRouter(),
 		audit:        runAudit{recorder: audit.Nop{}, chats: store},
 	}
-	service.conversationRuntime, _ = store.(servicechat.ConversationRuntime)
+	service.conversationRuntime, _ = store.(chatservice.ConversationRuntime)
 	for _, option := range options {
 		if option != nil {
 			option(service)
@@ -213,7 +213,7 @@ func WithCompaction(c *Compaction) Option {
 
 // WithConversationRuntime tracks native sessions through runtime. A store
 // that implements it is used without this option.
-func WithConversationRuntime(runtime servicechat.ConversationRuntime) Option {
+func WithConversationRuntime(runtime chatservice.ConversationRuntime) Option {
 	return func(service *Service) { service.conversationRuntime = runtime }
 }
 
@@ -335,7 +335,7 @@ func (s *Service) Start(input StartInput, emitTransient func(ChatEvent)) (RunHan
 
 // CancelPrompt requests cancellation of the chat's active run, records the
 // request, and reports whether a run was active.
-func (s *Service) CancelPrompt(ctx context.Context, id servicechat.ID) bool {
+func (s *Service) CancelPrompt(ctx context.Context, id chatservice.ID) bool {
 	canceled := s.hub.CancelRun(id)
 	s.audit.recordRunCancellation(ctx, id, canceled)
 	return canceled
@@ -343,13 +343,13 @@ func (s *Service) CancelPrompt(ctx context.Context, id servicechat.ID) bool {
 
 // RespondInteraction hands the browser's answer to the agent's question to
 // the chat's active run.
-func (s *Service) RespondInteraction(id servicechat.ID, response harness.InteractionResponse) error {
+func (s *Service) RespondInteraction(id chatservice.ID, response harness.InteractionResponse) error {
 	return s.interactions.respond(id, response)
 }
 
 // ProjectBusy reports whether a run is active in the project.
 func (s *Service) ProjectBusy(id projectservice.ID) bool {
-	return s.projectRuns.busy(servicechat.ProjectID(id))
+	return s.projectRuns.busy(chatservice.ProjectID(id))
 }
 
 // admitProject reserves the chat's project for the run and returns the
@@ -409,7 +409,7 @@ func (s *Service) runPromptAs(
 	// Auto-title from first user prompt if still default.
 	if meta.Title == "" || meta.Title == "New chat" {
 		_, _ = s.store.Update(ctx, id, func(m *ChatMeta) {
-			m.Title = servicechat.TitleFromPrompt(prompt)
+			m.Title = chatservice.TitleFromPrompt(prompt)
 		})
 	}
 
@@ -500,10 +500,10 @@ func (s *Service) runPromptAs(
 	}
 
 	var priorEvents []ChatEvent
-	var prepared servicechat.PreparedRun
+	var prepared chatservice.PreparedRun
 	instructionsKey := boundInstructionsKey(descriptor, rules)
 	if s.conversationRuntime != nil {
-		prepared, err = s.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
+		prepared, err = s.conversationRuntime.PrepareRun(ctx, chatservice.RunPreparation{
 			ChatID: id, RunID: ledgerRunID, Provider: providerID, BoundInstructionsKey: instructionsKey,
 			AccountID: meta.AccountID, ForceFresh: s.harnessPolicy != nil && !descriptor.Features.Sessions.Resume,
 			AllowNativeFork: s.harnessPolicy == nil || descriptor.Features.Sessions.Fork,
@@ -569,8 +569,8 @@ func (s *Service) runPromptAs(
 			Preferences: harness.RunPreferences{
 				ReasoningEffort: harness.ReasoningEffort(meta.ReasoningEffort),
 				ServiceTier:     harness.ServiceTier(meta.ServiceTier),
-				ApprovalPolicy:  servicechat.NormalizeApprovalPolicy(meta.ApprovalPolicy),
-				SandboxPolicy:   servicechat.NormalizeSandboxPolicy(meta.SandboxPolicy),
+				ApprovalPolicy:  chatservice.NormalizeApprovalPolicy(meta.ApprovalPolicy),
+				SandboxPolicy:   chatservice.NormalizeSandboxPolicy(meta.SandboxPolicy),
 			},
 			RuntimeEnv:           runtimeEnv,
 			InteractionResponses: interactionResponses,
@@ -605,7 +605,7 @@ func (s *Service) runPromptAs(
 			useFreshReceiver = useFreshReceiver || handoffFromOwner
 			restoreCheckpoint := overflow && !useFreshReceiver
 			through := prepared.History.ThroughSeq
-			prepared, err = s.conversationRuntime.PrepareRun(ctx, servicechat.RunPreparation{
+			prepared, err = s.conversationRuntime.PrepareRun(ctx, chatservice.RunPreparation{
 				ChatID: id, RunID: newLedgerRunID(), Provider: providerID, BoundInstructionsKey: instructionsKey,
 				AccountID: meta.AccountID, ForceFresh: !restoreCheckpoint, RestoreCheckpoint: restoreCheckpoint, AllowNativeFork: restoreCheckpoint && descriptor.Features.Sessions.Fork, ThroughSeq: &through,
 			})

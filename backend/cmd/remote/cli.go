@@ -7,8 +7,7 @@ import (
 	"os"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/chatmigration"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 )
 
 // runCLICommand handles remote's non-server subcommands so main can stay a
@@ -32,14 +31,14 @@ func runCLICommand(ctx context.Context, cfg config.Config, args []string) bool {
 		_, _ = os.Stdout.WriteString("conversations-sqlite-v2\n")
 		return true
 	case "storage-schema":
-		version, err := sqlitechat.SchemaVersion(ctx, cfg.DataDir)
+		version, err := stores.ChatSchemaVersion(ctx, cfg.DataDir)
 		if err != nil {
 			log.Fatalf("storage-schema: %v", err)
 		}
 		_, _ = fmt.Fprintln(os.Stdout, version)
 		return true
 	case "storage-status":
-		status, err := chatmigration.Status(ctx, cfg.DataDir)
+		status, err := stores.ChatMigrationStatus(ctx, cfg.DataDir)
 		if err != nil {
 			log.Fatalf("storage-status: %v", err)
 		}

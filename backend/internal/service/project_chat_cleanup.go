@@ -5,15 +5,15 @@ import (
 	"errors"
 	"fmt"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // projectChatCleanup adapts the chat service's persistence and run controls to
 // the narrow cleanup contract owned by the project service.
 type projectChatCleanup struct {
-	chats  servicechat.Repository
-	cancel func(context.Context, servicechat.ID) error
+	chats  chatservice.Repository
+	cancel func(context.Context, chatservice.ID) error
 }
 
 func (cleanup projectChatCleanup) DeleteProjectChats(
@@ -27,7 +27,7 @@ func (cleanup projectChatCleanup) DeleteProjectChats(
 
 	var failures []error
 	for _, chat := range chats {
-		if chat.ProjectID != servicechat.ProjectID(projectID) {
+		if chat.ProjectID != chatservice.ProjectID(projectID) {
 			continue
 		}
 		if cleanup.cancel == nil {

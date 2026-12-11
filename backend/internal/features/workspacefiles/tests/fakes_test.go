@@ -15,12 +15,13 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/transport"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 const (
@@ -39,30 +40,30 @@ var (
 // fakeChats is an in-memory chat service.
 type fakeChats struct {
 	mu        sync.Mutex
-	metas     map[servicechat.ID]servicechat.Meta
+	metas     map[chatservice.ID]chatservice.Meta
 	getErr    error
-	targets   map[servicechat.ID]string
+	targets   map[chatservice.ID]string
 	targetErr error
 	gets      int
 }
 
 // Get returns the chat, servicechat.ErrNotFound, or getErr.
-func (c *fakeChats) Get(_ context.Context, id servicechat.ID) (servicechat.Meta, error) {
+func (c *fakeChats) Get(_ context.Context, id chatservice.ID) (chatservice.Meta, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.gets++
 	if c.getErr != nil {
-		return servicechat.Meta{}, c.getErr
+		return chatservice.Meta{}, c.getErr
 	}
 	meta, ok := c.metas[id]
 	if !ok {
-		return servicechat.Meta{}, servicechat.ErrNotFound
+		return chatservice.Meta{}, chat.ErrNotFound
 	}
 	return meta, nil
 }
 
 // UploadTarget returns the chat's uploads folder or targetErr.
-func (c *fakeChats) UploadTarget(_ context.Context, id servicechat.ID) (string, error) {
+func (c *fakeChats) UploadTarget(_ context.Context, id chatservice.ID) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.targetErr != nil {
@@ -81,20 +82,20 @@ type fakeChatAccess struct {
 
 // Get returns the chat for an administrator or a project member, and
 // servicechat.ErrProjectAccessDenied otherwise; err overrides both.
-func (a *fakeChatAccess) Get(ctx context.Context, id servicechat.ID, email string, isAdmin bool) (servicechat.Meta, error) {
+func (a *fakeChatAccess) Get(ctx context.Context, id chatservice.ID, email string, isAdmin bool) (chatservice.Meta, error) {
 	a.mu.Lock()
 	a.calls = append(a.calls, email)
 	err := a.err
 	a.mu.Unlock()
 	if err != nil {
-		return servicechat.Meta{}, err
+		return chatservice.Meta{}, err
 	}
 	meta, err := a.chats.Get(ctx, id)
 	if err != nil {
-		return servicechat.Meta{}, err
+		return chatservice.Meta{}, err
 	}
 	if meta.ProjectID != "" && !isAdmin && email != member.Email {
-		return servicechat.Meta{}, servicechat.ErrProjectAccessDenied
+		return chatservice.Meta{}, chat.ErrProjectAccessDenied
 	}
 	return meta, nil
 }
@@ -236,11 +237,11 @@ func newFixture(t *testing.T) *fixture {
 		filepath.Join(base, "projects", "secret.png"): "top secret",
 	})
 	f.chats = &fakeChats{
-		metas: map[servicechat.ID]servicechat.Meta{
+		metas: map[chatservice.ID]chatservice.Meta{
 			hostChat:    {ID: hostChat, Cwd: f.hostWS},
 			projectChat: {ID: projectChat, Cwd: filepath.Join(f.projectWS, "src"), ProjectID: project},
 		},
-		targets: map[servicechat.ID]string{
+		targets: map[chatservice.ID]string{
 			hostChat:    filepath.Join(f.hostWS, ".uploads"),
 			projectChat: filepath.Join(f.projectWS, ".uploads"),
 		},

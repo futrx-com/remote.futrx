@@ -11,11 +11,11 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/gorilla/websocket"
 )
 
@@ -85,7 +85,7 @@ func wire(t *testing.T, value any) string {
 	return mustJSON(t, value) + "\n"
 }
 
-func snapshotWire(t *testing.T, chats []servicechat.Meta, projects []projectservice.Meta) string {
+func snapshotWire(t *testing.T, chats []chatservice.Meta, projects []projectservice.Meta) string {
 	return wire(t, service.Snapshot{Type: workspacehub.MessageSnapshot, Chats: chats, Projects: projects})
 }
 
@@ -157,7 +157,7 @@ func TestSocketShowsMemberOnlyWhatTheyMayReach(t *testing.T) {
 	conn := dial(t, serveSocket(t, w, &member))
 
 	want := snapshotWire(t,
-		[]servicechat.Meta{chat("chat1", "proj1"), chat("loose_chat", "")},
+		[]chatservice.Meta{chat("chat1", "proj1"), chat("loose_chat", "")},
 		[]projectservice.Meta{project("proj1")},
 	)
 	if got := readMessage(t, conn); got != want {

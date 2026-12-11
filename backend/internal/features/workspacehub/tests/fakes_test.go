@@ -8,9 +8,9 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // Callers the auth middleware would have recorded.
@@ -24,20 +24,20 @@ var errListFailed = errors.New("disk unavailable")
 
 // fakeChats is an in-memory chat service.
 type fakeChats struct {
-	chats []servicechat.Meta
+	chats []chatservice.Meta
 	err   error
 	calls int
 	mu    sync.Mutex
 }
 
-func (f *fakeChats) List(context.Context) ([]servicechat.Meta, error) {
+func (f *fakeChats) List(context.Context) ([]chatservice.Meta, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
 	if f.err != nil {
 		return nil, f.err
 	}
-	return append([]servicechat.Meta(nil), f.chats...), nil
+	return append([]chatservice.Meta(nil), f.chats...), nil
 }
 
 func (f *fakeChats) listed() int {
@@ -151,8 +151,8 @@ func project(id string) projectservice.Meta {
 	return projectservice.Meta{ID: projectservice.ID(id), Name: "Project " + id}
 }
 
-func chat(id, projectID string) servicechat.Meta {
-	return servicechat.Meta{ID: servicechat.ID(id), Title: "Chat " + id, ProjectID: servicechat.ProjectID(projectID)}
+func chat(id, projectID string) chatservice.Meta {
+	return chatservice.Meta{ID: chatservice.ID(id), Title: "Chat " + id, ProjectID: chatservice.ProjectID(projectID)}
 }
 
 // workspace is a Service over fakes, with the hub its writers publish to.
@@ -163,7 +163,7 @@ type workspace struct {
 	service  *service.Service
 }
 
-func newWorkspace(chats []servicechat.Meta, projects ...projectservice.Meta) *workspace {
+func newWorkspace(chats []chatservice.Meta, projects ...projectservice.Meta) *workspace {
 	w := &workspace{
 		hub:      service.NewHub(),
 		chats:    &fakeChats{chats: chats},

@@ -14,13 +14,13 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -122,7 +122,7 @@ type repairFixture struct {
 	chats      *memoryChats
 	prompts    *service.Service
 	project    projectservice.Meta
-	source     servicechat.Meta
+	source     chatservice.Meta
 	provider   *repairAgent
 	setup      *shellSetup
 	identities *repairIdentities
@@ -151,11 +151,11 @@ func newRepairFixture(t *testing.T) *repairFixture {
 		t.Fatal(err)
 	}
 	chats := newMemoryChats()
-	source, err := chats.Create(ctx, servicechat.Meta{Title: "existing project chat", ProjectID: servicechat.ProjectID(meta.ID), Provider: harness.ProviderCodex, AccountID: "saved-account", Model: "chosen-model", Mode: "plan", ApprovalPolicy: "on-request", SandboxPolicy: "workspace-write", Cwd: meta.Cwd})
+	source, err := chats.Create(ctx, chatservice.Meta{Title: "existing project chat", ProjectID: chatservice.ProjectID(meta.ID), Provider: harness.ProviderCodex, AccountID: "saved-account", Model: "chosen-model", Mode: "plan", ApprovalPolicy: "on-request", SandboxPolicy: "workspace-write", Cwd: meta.Cwd})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := chats.AppendEvent(ctx, source.ID, servicechat.Event{Type: "user", UserEmail: "member@example.test", Text: "work on my project"}); err != nil {
+	if _, err := chats.AppendEvent(ctx, source.ID, chatservice.Event{Type: "user", UserEmail: "member@example.test", Text: "work on my project"}); err != nil {
 		t.Fatal(err)
 	}
 	provider := &repairAgent{projects: projects, workspace: meta.Cwd}
@@ -196,7 +196,7 @@ func TestAutomaticRepairRunsAgentAndVerifiesRealScript(t *testing.T) {
 		t.Fatalf("agent attempts=%d", len(f.provider.requests))
 	}
 	r := f.provider.requests[0]
-	if r.AccountID != "saved-account" || r.Model != "chosen-model" || r.Mode != "default" || r.Preferences.ApprovalPolicy != "on-request" || r.Preferences.SandboxPolicy != servicechat.NormalizeSandboxPolicy(f.source.SandboxPolicy) || r.ResumeID != "" {
+	if r.AccountID != "saved-account" || r.Model != "chosen-model" || r.Mode != "default" || r.Preferences.ApprovalPolicy != "on-request" || r.Preferences.SandboxPolicy != chatservice.NormalizeSandboxPolicy(f.source.SandboxPolicy) || r.ResumeID != "" {
 		t.Fatalf("agent configuration not preserved: %+v", r)
 	}
 	if !strings.Contains(r.Prompt, "missing-installer.sh") || !strings.Contains(r.Prompt, "Do not hide failures") {
@@ -205,7 +205,7 @@ func TestAutomaticRepairRunsAgentAndVerifiesRealScript(t *testing.T) {
 	if data, err := os.ReadFile(filepath.Join(f.project.Cwd, "restored-tool")); err != nil || string(data) != "restored" {
 		t.Fatalf("tool was not restored: %q %v", data, err)
 	}
-	chat, err := f.chats.Get(context.Background(), servicechat.ID(m.SetupRepair.ChatID))
+	chat, err := f.chats.Get(context.Background(), chatservice.ID(m.SetupRepair.ChatID))
 	if err != nil || !chat.SetupRepair || chat.Title != "Automatic setup repair" {
 		t.Fatalf("missing visible repair chat: %+v %v", chat, err)
 	}
@@ -236,7 +236,7 @@ func TestFailedOrUnverifiedRepairsDoNotLoopAfterRestart(t *testing.T) {
 			if !m.NeedsSetupRepair() || m.SetupRepair.State != "failed" {
 				t.Fatalf("failed repair hidden: %+v", m)
 			}
-			events, _ := f.chats.ReadEvents(context.Background(), servicechat.ID(m.SetupRepair.ChatID))
+			events, _ := f.chats.ReadEvents(context.Background(), chatservice.ID(m.SetupRepair.ChatID))
 			for _, e := range events {
 				if e.Type == "complete" && e.Status != "failed" {
 					t.Fatal("reported success before setup verification")
@@ -333,7 +333,7 @@ func TestRepairReservesProjectUntilVerificationCompletes(t *testing.T) {
 type hangingPrompts struct{}
 
 func (hangingPrompts) ProjectBusy(projectservice.ID) bool { return false }
-func (hangingPrompts) Start(service.StartInput, func(servicechat.Event)) (service.RunHandle, error) {
+func (hangingPrompts) Start(service.StartInput, func(chatservice.Event)) (service.RunHandle, error) {
 	return service.RunHandle{Done: make(chan service.RunResult)}, nil
 }
 
@@ -376,11 +376,11 @@ func TestOneUnavailableContainerDoesNotBlockFleetRecovery(t *testing.T) {
 	f := newRepairFixture(t)
 	unavailable := f.project
 	unavailable.ID = "deadbeef"
-	source, err := f.chats.Create(context.Background(), servicechat.Meta{ProjectID: servicechat.ProjectID(unavailable.ID), Provider: harness.ProviderCodex})
+	source, err := f.chats.Create(context.Background(), chatservice.Meta{ProjectID: chatservice.ProjectID(unavailable.ID), Provider: harness.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.chats.AppendEvent(context.Background(), source.ID, servicechat.Event{Type: "user", UserEmail: "member@example.test"}); err != nil {
+	if _, err := f.chats.AppendEvent(context.Background(), source.ID, chatservice.Event{Type: "user", UserEmail: "member@example.test"}); err != nil {
 		t.Fatal(err)
 	}
 	inspectionErr := errors.New("container inspection failed")

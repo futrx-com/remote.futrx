@@ -7,10 +7,10 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -34,8 +34,8 @@ func (d svcAgentDirectory) HasAccess(context.Context, projectservice.ID, string)
 // svcUnreadableChats cannot read any chat.
 type svcUnreadableChats struct{ svcRuntimeChats }
 
-func (svcUnreadableChats) Get(context.Context, chat.ID) (chat.Meta, error) {
-	return chat.Meta{}, errors.New("chat store down")
+func (svcUnreadableChats) Get(context.Context, chatservice.ID) (chatservice.Meta, error) {
+	return chatservice.Meta{}, errors.New("chat store down")
 }
 
 // svcReceiptFaults fails the receipt operations a test names.

@@ -533,62 +533,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/chat/access.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/account_access.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/branches.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/errors.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/handoffs.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/permissions.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/ports.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/search.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/transcript.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/workspace_search.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/workspace_search_facets.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/chat/workspace_search_match.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/container/cli/provisioner.go"
   },
   {
@@ -833,127 +777,11 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/stores/chatmigration/cleanup.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/chatmigration/import.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/chatmigration/migrate.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/chatmigration/sources.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/chatmigration/status.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/stores/fileagentquota/store.go"
   },
   {
     "rule": "legacy-freeze",
     "path": "internal/stores/fileauth/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/branches.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/content_extract.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/events.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/handoffs.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/import.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/imported_resume.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/lock.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/native_checkpoints.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema_backup.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema_migration.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema_reclaim.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema_v1.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/schema_verification.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/search_match.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/search_snippet.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/search_text.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/sender_migration.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/text_search.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/transcript_content.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/transcript_items.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/transcript_page_buffer.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/sqlitechat/transcript_reader.go"
   },
   {
     "rule": "legacy-freeze",
@@ -982,14 +810,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/auth_cookie.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/chat_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/chat_search.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1034,13 +854,5 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/ws/agent_auth_socket.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/ws/audit.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/ws/chat_socket.go"
   }
 ]

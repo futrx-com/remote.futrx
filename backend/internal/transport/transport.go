@@ -9,14 +9,15 @@ import (
 	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	authtransport "github.com/futrx-com/remote.futrx.com/internal/features/auth/transport"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	chattransport "github.com/futrx-com/remote.futrx.com/internal/features/chat/transport"
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
 	previewaccesstransport "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/transport"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 	projectsharetransport "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/transport"
 	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
+	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	servertransport "github.com/futrx-com/remote.futrx.com/internal/features/server/transport"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	usertransport "github.com/futrx-com/remote.futrx.com/internal/features/user/transport"
@@ -27,6 +28,7 @@ import (
 	workspacefilestransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/transport"
 	workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
@@ -68,16 +70,11 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 			)
 	}
 
-	gate := newAccessGate(deps.Services.Auth, deps.Services.Projects)
-
 	workspaceFiles, err := newWorkspaceFiles(deps, auditLog)
 	if err != nil {
 		return nil, err
 	}
-	chatSocket := wstransport.NewChatSocket(deps.Services.Chats, deps.Services.Runs, deps.Services.Prompt)
-	if deps.Services.Auth != nil {
-		chatSocket = chatSocket.WithAccessChecker(gate)
-	}
+	chatHandler, chatSocket := newChats(deps, auditLog)
 	var agentApplications applicationstransport.AgentApplications
 	if deps.Services.Applications != nil {
 		agentApplications = deps.Services.Applications
@@ -86,11 +83,6 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	shareHandler := projectsharetransport.New(deps.Services.Shares, deps.PublicHostname)
 	usageHandler := usagetransport.New(deps.Services.Usage)
 	agentQuotaHandler := httphandlers.NewAgentQuotaHandler(deps.Services.HarnessQuota, deps.Services.Auth).WithAccountAccess(deps.Services.AccountAccess)
-	chatHandler := httphandlers.NewChatHandler(
-		deps.Services.Chats,
-		deps.Services.ChatAccess,
-		deps.Services.Auth,
-	).WithAudit(auditLog).WithSearchProjects(deps.Services.Projects, projecttransport.SendError)
 
 	// The launch route and application origins are served before the auth
 	// middleware, so the handler gets the caller from Identify instead.
@@ -192,47 +184,79 @@ func newWorkspaceFiles(deps Dependencies, recorder serviceaudit.Recorder) (*work
 	})
 }
 
+// newChats builds the chat routes and the chat socket. Without the auth
+// service every caller is treated as an administrator.
+func newChats(deps Dependencies, recorder serviceaudit.Recorder) (*chattransport.Handler, *chattransport.Socket) {
+	authenticationDisabled := deps.Services.Auth == nil
+	chatHandler := chattransport.New(deps.Services.Chats, deps.Services.ChatAccess, chattransport.Config{
+		AuthenticationDisabled: authenticationDisabled,
+		SendProjectError:       projecttransport.SendError,
+	})
+	live := chatservice.NewLive(chatRuns{hub: deps.Services.Runs, runs: deps.Services.Prompt})
+	chatSocket := chattransport.NewSocket(deps.Services.Chats, deps.Services.ChatAccess, live, chattransport.SocketConfig{
+		AuthenticationDisabled: authenticationDisabled,
+		RunContext:             chatRunContext,
+	})
+	return chatHandler, chatSocket
+}
+
+// chatRunContext returns the context a run started from the chat socket
+// begins with: rooted in Background, since the run outlives the request that
+// opened the socket, and carrying that request's audit caller with email and
+// isAdmin as the actor and the session subject the auth middleware recorded.
+// Without email it keeps the recorded actor.
+func chatRunContext(r *http.Request, email string, isAdmin bool) context.Context {
+	caller := serviceaudit.RequestCaller(r)
+	caller.Actor = serviceaudit.Actor{Email: email, IsAdmin: isAdmin}
+	if resolved, ok := serviceaudit.CallerFrom(r.Context()); ok {
+		caller.Actor.Sub = resolved.Actor.Sub
+		if caller.Actor.Email == "" {
+			caller.Actor = resolved.Actor
+		}
+	}
+	return serviceaudit.WithCaller(context.Background(), caller)
+}
+
+// chatRuns adapts the run feature's hub and service to the chat socket's
+// live runs.
+type chatRuns struct {
+	hub  *runservice.Hub
+	runs *runservice.Service
+}
+
+// Follow subscribes to the chat's events after afterSeq.
+func (c chatRuns) Follow(ctx context.Context, id chatservice.ID, afterSeq int64) (chatservice.Feed, error) {
+	subscription, err := c.hub.SubscribeAfter(ctx, id, afterSeq)
+	if err != nil {
+		return nil, err
+	}
+	return subscription, nil
+}
+
+// Start starts a run of the prompt as the input's caller.
+func (c chatRuns) Start(input chatservice.PromptInput, transient func(chatservice.Event)) error {
+	_, err := c.runs.Start(runservice.StartInput{
+		ChatID:        input.ChatID,
+		Prompt:        input.Prompt,
+		Actor:         runservice.Actor{Email: input.Email, IsAdmin: input.IsAdmin},
+		ParentContext: input.ParentContext,
+		BrowserDevice: input.BrowserDevice,
+	}, transient)
+	return err
+}
+
+// CancelPrompt asks the chat's run to stop.
+func (c chatRuns) CancelPrompt(ctx context.Context, id chatservice.ID) bool {
+	return c.runs.CancelPrompt(ctx, id)
+}
+
+// RespondInteraction hands an answer to the chat's run.
+func (c chatRuns) RespondInteraction(id chatservice.ID, response harness.InteractionResponse) error {
+	return c.runs.RespondInteraction(id, response)
+}
+
 func NewHTTPServer(addr string, handler http.Handler) *http.Server {
 	return httptransport.NewServer(addr, handler)
-}
-
-// accessGate is the small adapter that satisfies the chat socket's gating
-// interface. It centralizes "who is the caller?" and "can they reach this
-// project?" lookups so the socket doesn't have to wire up the auth and
-// project services itself.
-type accessGate struct {
-	auth      *authservice.Service
-	principal *httptransport.PrincipalResolver
-	projects  *projectservice.Service
-}
-
-func newAccessGate(auth *authservice.Service, projects *projectservice.Service) *accessGate {
-	if auth == nil {
-		return nil
-	}
-	return &accessGate{
-		auth: auth, principal: httptransport.NewPrincipalResolver(auth),
-		projects: projects,
-	}
-}
-
-func (g *accessGate) CallerAndAdmin(ctx context.Context, r *http.Request) (string, bool, error) {
-	if g == nil || g.auth == nil {
-		return "", true, nil
-	}
-	session, err := g.principal.Session(r)
-	if err != nil || session == nil {
-		return "", false, err
-	}
-	isAdmin, _ := g.auth.IsAdmin(ctx, session.Email)
-	return session.Email, isAdmin, nil
-}
-
-func (g *accessGate) HasAccess(ctx context.Context, projectID projectservice.ID, email string) (bool, error) {
-	if g == nil || g.projects == nil {
-		return false, nil
-	}
-	return g.projects.HasAccess(ctx, projectID, email)
 }
 
 // routeRegistrars mounts several registrars' routes as one.
