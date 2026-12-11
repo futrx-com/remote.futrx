@@ -111,11 +111,8 @@ func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.C
 	caps := parseCLIOutputCatalog(string(models), string(help))
 	if modelsErr != nil {
 		caps.Source = service.CapabilitySourceFallback
-		caps.Warning = "Sign in to Antigravity in this project to load its model catalog"
-		caps.UnavailableReason = "Antigravity is not signed in on the host."
-		if login.Machine.WorkDir() == service.ProjectWorkspacePath {
-			caps.UnavailableReason = "Sign in to Antigravity in this project's Terminal application, then refresh models."
-		}
+		caps.Warning = "Sign in to Antigravity to load its model catalog"
+		caps.UnavailableReason = "Sign in to Antigravity in Remote's harness settings, then refresh models."
 		return caps, modelsErr
 	}
 	return caps, nil

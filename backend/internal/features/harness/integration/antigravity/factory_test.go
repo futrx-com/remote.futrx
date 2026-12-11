@@ -194,7 +194,7 @@ func TestProjectRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run() = %v", err)
 	}
-	if calls.start != 1 || calls.cli != 1 || calls.skillLinks != 1 || calls.lifecycle != 1 || calls.credentials != 0 {
+	if calls.start != 1 || calls.cli != 1 || calls.skillLinks != 1 || calls.lifecycle != 1 || calls.credentials != 1 {
 		t.Fatalf("preparation calls = %#v", calls)
 	}
 	if len(calls.assets) != 1 || calls.assets[0].Path != "/root/.gemini/config/rules/remote-project.md" ||

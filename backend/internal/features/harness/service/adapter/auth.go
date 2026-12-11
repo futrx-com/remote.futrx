@@ -108,6 +108,10 @@ type Credentials struct {
 	// such as "ANTHROPIC_API_KEY" for a subscription login. The platform
 	// removes them from every run, login, and probe that uses the method.
 	StripEnv []string
+	// Env adds NAME=value pairs to every run, login, and probe that uses
+	// the method, such as one that makes the CLI keep its login in Files
+	// rather than the system keyring.
+	Env []string
 }
 
 // signInMethodIDPattern is the shape of a sign-in method ID.
@@ -146,6 +150,10 @@ func (a Auth) environment() []string {
 			names = append(names, name)
 		}
 		names = append(names, method.Credentials.StripEnv...)
+		for _, entry := range method.Credentials.Env {
+			name, _, _ := strings.Cut(entry, "=")
+			names = append(names, name)
+		}
 	}
 	return names
 }
@@ -276,7 +284,8 @@ func (c Credentials) storedInHome() bool {
 }
 
 // problems returns the paths of c that leave the CLI home, the variable
-// names that are not names, and a Refreshed login with nothing to copy back.
+// names that are not names, Env entries that are not NAME=value or set a
+// stripped variable, and a Refreshed login with nothing to copy back.
 func (c Credentials) problems(name string) []string {
 	var problems []string
 	for _, file := range c.Files {
@@ -290,6 +299,12 @@ func (c Credentials) problems(name string) []string {
 	for _, variable := range c.StripEnv {
 		if !environmentNamePattern.MatchString(variable) {
 			problems = append(problems, fmt.Sprintf("%s: Credentials.StripEnv entry %q is not a variable name", name, variable))
+		}
+	}
+	for _, entry := range c.Env {
+		variable, _, _ := strings.Cut(entry, "=")
+		if !assignment(entry) || slices.Contains(c.StripEnv, variable) {
+			problems = append(problems, fmt.Sprintf("%s: Credentials.Env entry %q is not NAME=value of a variable it keeps", name, entry))
 		}
 	}
 	if c.Refreshed && !c.storedInHome() {

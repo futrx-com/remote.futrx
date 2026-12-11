@@ -265,53 +265,38 @@ func (p *provider) method() adapter.SignInMethod {
 
 // hostHome returns the CLI home on the host.
 func (p *provider) hostHome() string {
-	home := p.host.Home
-	if home == "" {
-		home = containerUserHome
-	}
-	return filepath.Join(home, p.manifest.Home.Dir)
+	return hostCLIHome(p.manifest, p.host)
 }
 
 // hostEnvironment returns the server's environment for a host run: the
-// sign-in method's stripped variables removed, the home variable set when
-// the manifest has one, and runtime values added.
+// sign-in method's stripped variables removed, the home variable and the
+// method's credential variables set, and runtime values added.
 func (p *provider) hostEnvironment(runtime map[string]string) []string {
-	stripped := map[string]bool{}
-	for _, name := range p.method().Credentials.StripEnv {
-		stripped[name] = true
-	}
-	if p.manifest.Home.EnvVar != "" {
-		stripped[p.manifest.Home.EnvVar] = true
-	}
-	var environment []string
-	for _, entry := range p.host.Variables() {
-		name, _, _ := strings.Cut(entry, "=")
-		if !stripped[name] {
-			environment = append(environment, entry)
-		}
-	}
-	if p.manifest.Home.EnvVar != "" {
-		environment = append(environment, p.manifest.Home.EnvVar+"="+p.hostHome())
-	}
-	return service.WithRuntimeEnvironment(environment, runtime)
+	return service.WithRuntimeEnvironment(cliEnvironment(p.host.Variables(), p.manifest, p.method(), p.host), runtime)
 }
 
 // containerPrefix returns the variables every container command starts with:
-// HOME, and the home variable when the manifest has one.
+// HOME, the home variable when the manifest has one, and the sign-in
+// method's credential variables.
 func (p *provider) containerPrefix() []string {
 	prefix := []string{"HOME=" + containerUserHome}
 	if p.manifest.Home.EnvVar != "" {
 		prefix = append(prefix, p.manifest.Home.EnvVar+"="+containerHome(p.manifest))
 	}
-	return prefix
+	return append(prefix, p.method().Credentials.Env...)
 }
 
 // reservedVariables returns the project secrets a container run must not
-// receive: HOME, the home variable, and the stripped variables.
+// receive: HOME, the home variable, and the sign-in method's stripped and
+// credential variables.
 func (p *provider) reservedVariables() []string {
 	reserved := append([]string{"HOME"}, p.method().Credentials.StripEnv...)
 	if p.manifest.Home.EnvVar != "" {
 		reserved = append(reserved, p.manifest.Home.EnvVar)
+	}
+	for _, entry := range p.method().Credentials.Env {
+		name, _, _ := strings.Cut(entry, "=")
+		reserved = append(reserved, name)
 	}
 	return reserved
 }

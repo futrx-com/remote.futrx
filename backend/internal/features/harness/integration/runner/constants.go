@@ -18,3 +18,17 @@ const containerUserHome = "/root"
 
 // runTempPrefix starts the name of a run's private folder under /tmp.
 const runTempPrefix = "/tmp/remote-run-"
+
+// defaultLoginTimeout bounds a whole sign-in when the method sets no limit.
+const defaultLoginTimeout = 10 * time.Minute
+
+// defaultLoginReadyTimeout bounds the wait for a sign-in link when the
+// method sets no limit.
+const defaultLoginReadyTimeout = 30 * time.Second
+
+// loginExitTimeout is how long a login command may take to save its login
+// after the user's code.
+const loginExitTimeout = time.Minute
+
+// credentialFileMode is the mode of a login file copied into a container.
+const credentialFileMode = "600"

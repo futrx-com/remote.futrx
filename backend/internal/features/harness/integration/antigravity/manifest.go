@@ -8,7 +8,8 @@ import (
 
 // manifest describes agy to the platform: it runs on the host and in
 // project containers; resumes conversations (it has no headless fork); has a
-// plan mode; signs in with a Google account inside the CLI; reads skills
+// plan mode; signs in with a Google account through Remote, which runs
+// `agy login --no-browser` and copies the login into projects; reads skills
 // through its instructions; manages plugins; and offers its sandbox, a
 // named agent, and extra workspace folders as options.
 //
@@ -33,8 +34,12 @@ func manifest() adapter.Manifest {
 		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
 			ID:           signInMethod,
 			Label:        "Google account",
-			Kind:         adapter.AuthExternal,
+			Kind:         adapter.AuthPastedCode,
 			Instructions: signInInstructions,
+			// agy prints a Google link and reads the code the user pastes,
+			// or the whole return address.
+			Login:       adapter.LoginCommand{Args: []string{"login", "--no-browser"}, URLPattern: loginURLPattern},
+			Credentials: adapter.Credentials{Files: []string{loginFile}, Env: []string{fileLoginStorage}},
 		}}},
 		Home:       adapter.Home{Dir: homeDir},
 		Skills:     adapter.Skills{Invocation: adapter.SkillsInstructions},

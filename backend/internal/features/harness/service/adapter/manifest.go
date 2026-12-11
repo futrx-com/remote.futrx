@@ -149,7 +149,7 @@ func (m Manifest) reservedEnvironment() map[string]bool {
 
 // platformEnvironment returns the variables the platform sets or removes for
 // the login: HOME, the home variable, and every sign-in method's key,
-// fixed, and stripped variables.
+// fixed, stripped, and login variables.
 func (m Manifest) platformEnvironment() map[string]bool {
 	reserved := map[string]bool{homeEnvironment: true}
 	for _, name := range append([]string{m.Home.EnvVar}, m.Auth.environment()...) {

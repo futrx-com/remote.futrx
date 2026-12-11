@@ -192,7 +192,7 @@ func TestCapabilities(t *testing.T) {
 		workDir:  service.ProjectWorkspacePath,
 	}
 	caps, err = a.Capabilities(context.Background(), adapter.Login{Machine: signedOut})
-	if err == nil || caps.Source != service.CapabilitySourceFallback || !strings.Contains(caps.UnavailableReason, "Terminal") {
+	if err == nil || caps.Source != service.CapabilitySourceFallback || !strings.Contains(caps.UnavailableReason, "harness settings") {
 		t.Fatalf("Capabilities(signed out) = %+v, %v", caps, err)
 	}
 
