@@ -220,7 +220,11 @@ Remote first reads the giver’s retained native context without invoking compac
 When a returning receiver’s bookmark covers the handoff embedded in the giver’s
 first unseen user turn, Remote transfers that turn and the native records that
 follow it. It verifies the branch, sequence, original provider and user prompt.
-A fresh receiver receives the full readable snapshot. Each harness declares its
+When the giver's context instead repeats history the returning receiver
+already holds, in a handoff the giver received from a third harness
+(Claude → Antigravity → Kimi → Claude), Remote hands over its own retained
+records of the turns after the receiver's bookmark. A fresh receiver
+receives the full readable snapshot. Each harness declares its
 compaction rules in its adapter manifest (`Compaction`, defined once as
 `compaction.Rules` in `backend/internal/features/harness/service/compaction`),
 and Remote applies the receiver's rules to every handoff:

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -87,6 +88,71 @@ func TestReturningReceiverRecognizesStagedHistory(t *testing.T) {
 		withWork, _ := json.Marshal([]any{stage, map[string]string{"type": "function_call", "name": "intervening"}, user})
 		if !bytes.Equal(unseenNativeContext(t, withWork, after, harnessservice.ProviderClaude, "original", "actual turn"), withWork) {
 			t.Fatal("stripped intervening work")
+		}
+	}
+}
+
+// chainHandoff hands Kimi's native context to a Claude session that returns
+// with bookmark: Kimi got the chat from Antigravity in a handoff that starts
+// at envelopeAfter on envelopeBranch, and answered once. Remote retained
+// Antigravity's turn and Kimi's after Claude's bookmark. It returns the
+// context Claude is offered.
+func chainHandoff(t *testing.T, bookmark int64, envelopeBranch string, envelopeAfter int64) string {
+	t.Helper()
+	prior := conversation.History{BranchID: envelopeBranch, AfterSeq: envelopeAfter, ThroughSeq: 168, Records: []conversation.Record{
+		{Kind: "handoff_context", Provider: "antigravity", Data: json.RawMessage(`[{"role":"user","content":"ALREADY-SEEN part 2"}]`)},
+	}}
+	envelope, _, err := harnessservice.PromptWithHistory(prior, "S1 question")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, _ := json.Marshal([]any{
+		map[string]any{"role": "user", "content": []map[string]string{{"type": "text", "text": envelope}}},
+		map[string]string{"role": "assistant", "content": "S1 native reply"},
+	})
+	giver := &giverAgent{id: harnessservice.ProviderKimi, rows: items}
+	prepared := fromGiver(giver)
+	prepared.Source.NativeThroughSeq, prepared.Source.EvidenceSeq = 174, 174
+	prepared.History = conversation.History{BranchID: "branch", AfterSeq: bookmark, ThroughSeq: 174}
+	prepared.ReadRetained = func(_ context.Context, after int64) ([]conversation.Record, error) {
+		var unseen []conversation.Record
+		for _, r := range []conversation.Record{
+			{Seq: 154, Kind: "user", Provider: "antigravity", Text: "check 10"},
+			{Seq: 159, Kind: "assistant", Provider: "antigravity", Text: "pong-agy"},
+			{Seq: 169, Kind: "user", Provider: "kimi", Text: "S1 question"},
+			{Seq: 171, Kind: "assistant", Provider: "kimi", Text: "S1 retained reply"},
+		} {
+			if r.Seq > max(after, bookmark) {
+				unseen = append(unseen, r)
+			}
+		}
+		return unseen, nil
+	}
+	receiver := &receiverAgent{}
+	dst := harnessservice.RunRequest{Provider: harnessservice.ProviderClaude, Prompt: "S5"}
+	if _, _, err := newGiverCompaction(t, giver, service.CompactionDependencies{}).NewHandoff(nil).Prepare(context.Background(), prepared, &dst, receiver); err != nil {
+		t.Fatal(err)
+	}
+	return string(handoffData(receiver.offered[1]))
+}
+
+// A receiver returning after the chat passed through two other harnesses
+// (Claude -> Antigravity -> Kimi -> Claude) gets only the turns it has not
+// seen, from Remote's records, not the giver's native context, which repeats
+// history the receiver holds. Without such proof of repetition, the native
+// context is handed over whole.
+func TestReturningReceiverAfterAChainGetsOnlyUnseenTurns(t *testing.T) {
+	got := chainHandoff(t, 153, "branch", 0)
+	if strings.Contains(got, "ALREADY-SEEN") || !strings.Contains(got, "check 10") || !strings.Contains(got, "S1 retained reply") {
+		t.Fatalf("returning receiver got %s", got)
+	}
+	for name, got := range map[string]string{
+		"fresh receiver":                   chainHandoff(t, 0, "branch", 0),
+		"handoff on another branch":        chainHandoff(t, 153, "other", 0),
+		"handoff starting at the bookmark": chainHandoff(t, 153, "branch", 153),
+	} {
+		if !strings.Contains(got, "ALREADY-SEEN") || !strings.Contains(got, "S1 native reply") {
+			t.Errorf("%s: native context not handed over whole: %s", name, got)
 		}
 	}
 }

@@ -30,6 +30,10 @@ type Handoff struct {
 	triedGiver        bool
 	tailAfterSeq      int64
 	tail              []conversation.Record
+	// unseen are the retained records after a returning receiver's
+	// bookmark, unseenAfterSeq.
+	unseenAfterSeq int64
+	unseen         []conversation.Record
 }
 
 // Prepare reads before compacting. The only reasons to compact are a measured
@@ -246,7 +250,7 @@ func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, d
 	if h.source != src {
 		h.source = src
 		h.child = h.compaction.newCompactor(dst, src)
-		h.direct, h.compacted, h.incoming, h.tail = nil, nil, nil, nil
+		h.direct, h.compacted, h.incoming, h.tail, h.unseen = nil, nil, nil, nil, nil
 		h.retryCompacted, h.triedGiver = false, false
 	}
 	if h.child != nil && h.direct == nil {
@@ -262,38 +266,77 @@ func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, d
 
 	prefix := h.compacted
 	after := max(src.NativeThroughSeq, prepared.History.AfterSeq)
+	// A receiver returning to the chat already holds the history through its
+	// bookmark. When the giver's native context repeats some of it, in a
+	// handoff from a third harness, and its unseen turns cannot be cut from
+	// that context, the receiver gets Remote's records of those turns
+	// instead of everything again.
+	returning := false
 	if h.direct == nil {
 		if dst.RequireAccountHome {
 			return nil, harnessservice.ErrUnverifiedSession
 		}
 		after = prepared.History.AfterSeq
 	} else if prefix == nil {
-		prefix = unseenNativeContext(h.direct, prepared.History, dst.Provider, dst.AccountID, prepared.FirstUnseenPrompt)
+		var cut bool
+		prefix, cut = unseenNativeContext(h.direct, prepared.History, dst.Provider, dst.AccountID, prepared.FirstUnseenPrompt)
+		returning = !cut && repeatsSeenHistory(h.direct, prepared.History)
 	}
+	native := prefix
 	if after >= src.EvidenceSeq {
 		h.tail = nil
 		if prefix == nil {
 			return nil, errors.New("no verified conversation history is available for this handoff")
 		}
-		return prefix, nil
-	}
-	if dst.RequireAccountHome {
-		return nil, harnessservice.ErrUnverifiedSession
-	}
-	if h.tail == nil || h.tailAfterSeq != after {
-		if prepared.ReadRetained == nil {
-			return nil, errors.New("retained conversation history is unavailable")
+	} else {
+		if dst.RequireAccountHome {
+			return nil, harnessservice.ErrUnverifiedSession
 		}
-		tail, err := prepared.ReadRetained(ctx, after)
+		if h.tail == nil || h.tailAfterSeq != after {
+			if prepared.ReadRetained == nil {
+				return nil, errors.New("retained conversation history is unavailable")
+			}
+			tail, err := prepared.ReadRetained(ctx, after)
+			if err != nil {
+				return nil, err
+			}
+			if len(tail) == 0 {
+				return nil, errors.New("cannot reconstruct the retained giver turn after its last native checkpoint")
+			}
+			h.tail, h.tailAfterSeq = tail, after
+		}
+		var err error
+		if native, err = appendRetained(prefix, h.tail); err != nil {
+			return nil, err
+		}
+	}
+	if !returning || dst.RequireAccountHome {
+		return native, nil
+	}
+	unseen, err := h.unseenRetained(ctx, prepared)
+	if err != nil || unseen == nil {
+		return native, err
+	}
+	return unseen, nil
+}
+
+// unseenRetained returns Remote's retained records of the turns after a
+// returning receiver's bookmark, or nil when it has none.
+func (h *Handoff) unseenRetained(ctx context.Context, prepared chat.PreparedRun) (json.RawMessage, error) {
+	if prepared.ReadRetained == nil {
+		return nil, nil
+	}
+	if bookmark := prepared.History.AfterSeq; h.unseen == nil || h.unseenAfterSeq != bookmark {
+		records, err := prepared.ReadRetained(ctx, bookmark)
 		if err != nil {
 			return nil, err
 		}
-		if len(tail) == 0 {
-			return nil, errors.New("cannot reconstruct the retained giver turn after its last native checkpoint")
-		}
-		h.tail, h.tailAfterSeq = tail, after
+		h.unseen, h.unseenAfterSeq = records, bookmark
 	}
-	return appendRetained(prefix, h.tail)
+	if len(h.unseen) == 0 {
+		return nil, nil
+	}
+	return appendRetained(nil, h.unseen)
 }
 
 // export runs a native export, accounting for its inference when the
