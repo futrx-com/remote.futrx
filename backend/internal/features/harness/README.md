@@ -11,7 +11,9 @@ them, the last subscription-quota reading per account, and the handoff of a
 conversation's history from one harness to another.
 
 Each CLI has its own package in `integration/`. The CLIs compiled into Remote,
-and their order, are listed in `internal/app/harness.go`.
+and their order, are listed in `internal/app/harness.go`. How a CLI
+integration works, and how to add one, is in
+[`integration/README.md`](integration/README.md).
 
 ## Packages
 
