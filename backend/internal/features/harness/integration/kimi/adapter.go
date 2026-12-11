@@ -104,9 +104,9 @@ func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.C
 // ExportContext returns the model context of the session req resumes, for
 // a handoff: over `kimi acp` it forks the session, compacts the fork unless
 // req only reads context, and reads what the model sees through Kimi's own
-// `kimi vis` view, deleting the fork afterwards. Errors wrap
-// service.ErrCompactionUnavailable when Kimi cannot fork or compact
-// natively.
+// `kimi vis` view, deleting the fork afterwards. Errors say the export did
+// not complete, and wrap service.ErrCompactionUnavailable when Kimi cannot
+// fork or compact natively.
 func (Adapter) ExportContext(ctx context.Context, req service.RunRequest, login adapter.Login) (json.RawMessage, error) {
 	if !req.Fork || req.ResumeID == "" || req.Prompt != "" {
 		return nil, ErrNoSourceSession
@@ -117,5 +117,9 @@ func (Adapter) ExportContext(ctx context.Context, req service.RunRequest, login 
 	if login.Machine == nil {
 		return nil, ErrNoMachine
 	}
-	return exportContext(ctx, login.Machine, req)
+	items, err := exportContext(ctx, login.Machine, req)
+	if err != nil {
+		return nil, fmt.Errorf("Kimi did not complete its native compaction export: %w", err)
+	}
+	return items, nil
 }
