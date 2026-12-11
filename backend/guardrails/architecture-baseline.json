@@ -989,22 +989,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/user/errors.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/user/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/user/ports.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/user/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/user_removal_cleanup.go"
   },
   {
@@ -1074,10 +1058,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/stores/filetwofactor/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/fileusers/store.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1270,10 +1250,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/skill_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/users_handler.go"
   },
   {
     "rule": "legacy-freeze",

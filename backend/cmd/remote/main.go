@@ -24,6 +24,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
@@ -33,7 +34,7 @@ import (
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
+
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"github.com/futrx-com/remote.futrx.com/internal/transport"
@@ -275,7 +276,7 @@ func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stor
 	return service.NewAuth(
 		ctx,
 		storeSet.Auth,
-		serviceuser.New(storeSet.Users),
+		userservice.New(storeSet.Users),
 		cfg.BaseURL,
 		storeSet.TwoFactor,
 		storeSet.SessionRegistry,

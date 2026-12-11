@@ -8,8 +8,8 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
 // memoryRepo is an in-memory service.Repository. err fails every
@@ -246,13 +246,13 @@ func (d *projectDirectory) ListAccess(ctx context.Context, id projectservice.ID)
 // userDirectory is a service.UserLister over fixed registered users. err
 // fails listing them.
 type userDirectory struct {
-	users []serviceuser.User
+	users []userservice.User
 	err   error
 }
 
-func (d *userDirectory) List(context.Context) ([]serviceuser.User, error) {
+func (d *userDirectory) List(context.Context) ([]userservice.User, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
-	return append([]serviceuser.User(nil), d.users...), nil
+	return append([]userservice.User(nil), d.users...), nil
 }

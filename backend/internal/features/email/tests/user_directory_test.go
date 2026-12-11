@@ -7,37 +7,38 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/email"
 	"github.com/futrx-com/remote.futrx.com/internal/features/email/service"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 )
 
 type directoryTestRepo struct {
-	users   map[string]serviceuser.User
+	users   map[string]userservice.User
 	failErr error // returned by Get for any email, instead of the normal lookup
 }
 
-func (r *directoryTestRepo) List(context.Context) ([]serviceuser.User, error) { return nil, nil }
+func (r *directoryTestRepo) List(context.Context) ([]userservice.User, error) { return nil, nil }
 
-func (r *directoryTestRepo) Get(_ context.Context, email string) (*serviceuser.User, error) {
+func (r *directoryTestRepo) Get(_ context.Context, email string) (*userservice.User, error) {
 	if r.failErr != nil {
 		return nil, r.failErr
 	}
 	u, ok := r.users[email]
 	if !ok {
-		return nil, serviceuser.ErrUserNotFound
+		return nil, user.ErrNotFound
 	}
 	return &u, nil
 }
 
-func (r *directoryTestRepo) Add(context.Context, serviceuser.User) error { return nil }
+func (r *directoryTestRepo) Add(context.Context, userservice.User) error { return nil }
 func (r *directoryTestRepo) Remove(context.Context, string) error        { return nil }
-func (r *directoryTestRepo) SetRole(context.Context, string, serviceuser.Role) error {
+func (r *directoryTestRepo) SetRole(context.Context, string, userservice.Role) error {
 	return nil
 }
 func (r *directoryTestRepo) Count(context.Context) (int, error) { return 0, nil }
 
 func TestUserDirectoryUnknownUser(t *testing.T) {
-	repo := &directoryTestRepo{users: map[string]serviceuser.User{}}
-	dir := service.NewUserDirectory(serviceuser.New(repo))
+	repo := &directoryTestRepo{users: map[string]userservice.User{}}
+	dir := service.NewUserDirectory(userservice.New(repo))
 
 	_, err := dir.Address(context.Background(), "nobody@example.com")
 	if !errors.Is(err, email.ErrUnknownRecipient) {
@@ -46,10 +47,10 @@ func TestUserDirectoryUnknownUser(t *testing.T) {
 }
 
 func TestUserDirectoryResolvesARegisteredUser(t *testing.T) {
-	repo := &directoryTestRepo{users: map[string]serviceuser.User{
+	repo := &directoryTestRepo{users: map[string]userservice.User{
 		"owner@example.com": {Email: "owner@example.com"},
 	}}
-	dir := service.NewUserDirectory(serviceuser.New(repo))
+	dir := service.NewUserDirectory(userservice.New(repo))
 
 	addr, err := dir.Address(context.Background(), "owner@example.com")
 	if err != nil {
@@ -68,7 +69,7 @@ func TestUserDirectoryResolvesARegisteredUser(t *testing.T) {
 func TestUserDirectoryDoesNotMaskInfrastructureErrors(t *testing.T) {
 	infraErr := errors.New("user store unavailable")
 	repo := &directoryTestRepo{failErr: infraErr}
-	dir := service.NewUserDirectory(serviceuser.New(repo))
+	dir := service.NewUserDirectory(userservice.New(repo))
 
 	_, err := dir.Address(context.Background(), "owner@example.com")
 	if !errors.Is(err, infraErr) {
@@ -88,8 +89,8 @@ func TestUserDirectoryNilUsers(t *testing.T) {
 }
 
 func TestUserDirectoryRejectsAMalformedKey(t *testing.T) {
-	repo := &directoryTestRepo{users: map[string]serviceuser.User{}}
-	dir := service.NewUserDirectory(serviceuser.New(repo))
+	repo := &directoryTestRepo{users: map[string]userservice.User{}}
+	dir := service.NewUserDirectory(userservice.New(repo))
 
 	_, err := dir.Address(context.Background(), "not-an-email")
 	if !errors.Is(err, email.ErrUnknownRecipient) {
@@ -98,10 +99,10 @@ func TestUserDirectoryRejectsAMalformedKey(t *testing.T) {
 }
 
 func TestUserDirectoryRejectsAUserWithoutAnAddress(t *testing.T) {
-	repo := &directoryTestRepo{users: map[string]serviceuser.User{
+	repo := &directoryTestRepo{users: map[string]userservice.User{
 		"owner@example.com": {},
 	}}
-	dir := service.NewUserDirectory(serviceuser.New(repo))
+	dir := service.NewUserDirectory(userservice.New(repo))
 
 	_, err := dir.Address(context.Background(), "owner@example.com")
 	if !errors.Is(err, email.ErrUnknownRecipient) {

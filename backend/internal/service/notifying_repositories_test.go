@@ -10,9 +10,9 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
 // The chat alert policy itself is tested in features/push/tests. These tests
@@ -204,7 +204,7 @@ func newNotifyingChat(t *testing.T, meta servicechat.Meta) (
 	chats := &chatRepoStub{meta: meta}
 	pushService.SetChatSources(servicepush.ChatSources{
 		Chats:    chats,
-		Users:    registeredUsers{{Email: "owner@example.com", Role: serviceuser.RoleAdmin}},
+		Users:    registeredUsers{{Email: "owner@example.com", Role: user.RoleAdmin}},
 		Presence: servicepush.NewPresence(time.Now),
 	})
 

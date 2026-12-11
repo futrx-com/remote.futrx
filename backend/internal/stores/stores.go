@@ -20,20 +20,21 @@ import (
 	serverstorage "github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
+	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
+
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileaudit"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusers"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
@@ -57,7 +58,7 @@ type Stores struct {
 	ProjectSecrets   projectservice.SecretsRepository
 	ProjectAccess    projectservice.AccessRepository
 	Auth             AuthStore
-	Users            serviceuser.Repository
+	Users            userservice.Repository
 	UserSettings     serviceusersettings.Repository
 	TwoFactor        serviceauth.TwoFactorStore
 	SessionRegistry  serviceauth.SessionRegistryStore
@@ -108,7 +109,7 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init project shares store: %w", err)
 	}
 
-	users, err := fileusers.New(dataDir)
+	users, err := userstorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init users store: %w", err)
 	}
@@ -192,6 +193,16 @@ func New(dataDir string) (Stores, error) {
 // state.
 func NewApplicationStore(dataDir string) (applicationsservice.Store, error) {
 	store, err := applicationsstorage.New(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	return store, nil
+}
+
+// NewUserStore opens only the user directory, for commands that read who is
+// registered without the rest of the server's state.
+func NewUserStore(dataDir string) (userservice.Repository, error) {
+	store, err := userstorage.New(dataDir)
 	if err != nil {
 		return nil, err
 	}
