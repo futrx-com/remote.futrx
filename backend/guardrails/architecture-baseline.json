@@ -773,10 +773,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/shared/output/truncate.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/stores/fileagentquota/store.go"
   },
   {
