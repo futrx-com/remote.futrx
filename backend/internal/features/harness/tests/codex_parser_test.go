@@ -1,13 +1,14 @@
-package codex
+package tests
 
 import (
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func TestParserMapsThreadStarted(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1"})
+func TestCodexParserMapsThreadStarted(t *testing.T) {
+	parser := codex.NewParser(service.RunRequest{ConversationID: "chat-1"})
 	events, err := parser.ParseLine([]byte(`{"type":"thread.started","thread_id":"thread-1"}`))
 	if err != nil {
 		t.Fatal(err)
@@ -20,8 +21,8 @@ func TestParserMapsThreadStarted(t *testing.T) {
 	}
 }
 
-func TestParserMapsAgentMessageItemAsDelta(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1"})
+func TestCodexParserMapsAgentMessageItemAsDelta(t *testing.T) {
+	parser := codex.NewParser(service.RunRequest{ConversationID: "chat-1"})
 	events, err := parser.ParseLine([]byte(`{"type":"item.completed","item":{"id":"msg-1","type":"agent_message","text":"hello"}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -34,8 +35,8 @@ func TestParserMapsAgentMessageItemAsDelta(t *testing.T) {
 	}
 }
 
-func TestParserEmitsOnlyNewTextForUpdatedAgentMessage(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1"})
+func TestCodexParserEmitsOnlyNewTextForUpdatedAgentMessage(t *testing.T) {
+	parser := codex.NewParser(service.RunRequest{ConversationID: "chat-1"})
 	first, err := parser.ParseLine([]byte(`{"type":"item.updated","item":{"id":"msg-1","type":"agent_message","text":"hello"}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -52,8 +53,8 @@ func TestParserEmitsOnlyNewTextForUpdatedAgentMessage(t *testing.T) {
 	}
 }
 
-func TestParserMapsCommandToolLifecycle(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1"})
+func TestCodexParserMapsCommandToolLifecycle(t *testing.T) {
+	parser := codex.NewParser(service.RunRequest{ConversationID: "chat-1"})
 	start, err := parser.ParseLine([]byte(`{"type":"item.started","item":{"id":"cmd-1","type":"command_execution","command":"go test ./...","status":"in_progress"}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -70,8 +71,8 @@ func TestParserMapsCommandToolLifecycle(t *testing.T) {
 	}
 }
 
-func TestParserMapsTurnCompletedUsage(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1"})
+func TestCodexParserMapsTurnCompletedUsage(t *testing.T) {
+	parser := codex.NewParser(service.RunRequest{ConversationID: "chat-1"})
 	events, err := parser.ParseLine([]byte(`{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":3,"cache_write_input_tokens":2,"output_tokens":4,"reasoning_output_tokens":2}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -86,8 +87,8 @@ func TestParserMapsTurnCompletedUsage(t *testing.T) {
 
 // Codex never prices a turn, so the normalized payload must carry tokens and
 // the model but leave cost unset for the ledger to estimate.
-func TestParserTurnCompletedCarriesModelWithoutCost(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1", Model: "gpt-5-codex"})
+func TestCodexParserTurnCompletedCarriesModelWithoutCost(t *testing.T) {
+	parser := codex.NewParser(service.RunRequest{ConversationID: "chat-1", Model: "gpt-5-codex"})
 	events, err := parser.ParseLine([]byte(
 		`{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":3,"output_tokens":4}}`,
 	))
@@ -112,8 +113,8 @@ func TestParserTurnCompletedCarriesModelWithoutCost(t *testing.T) {
 	}
 }
 
-func TestParserMapsTurnFailed(t *testing.T) {
-	parser := NewParser(service.RunRequest{ConversationID: "chat-1"})
+func TestCodexParserMapsTurnFailed(t *testing.T) {
+	parser := codex.NewParser(service.RunRequest{ConversationID: "chat-1"})
 	events, err := parser.ParseLine([]byte(`{"type":"turn.failed","error":{"message":"bad auth"}}`))
 	if err != nil {
 		t.Fatal(err)

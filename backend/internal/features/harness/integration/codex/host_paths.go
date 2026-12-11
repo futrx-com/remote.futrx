@@ -14,14 +14,22 @@ import (
 // environment the wiring read at startup.
 type hostPaths struct {
 	host service.HostEnvironment
-	// snapBin is where snapd exposes application commands. Tests point it at
-	// a fake Snap install.
+	// snapBin is where snapd exposes application commands.
 	snapBin string
 }
 
 // newHostPaths returns the paths for host, with snapd's usual command folder.
 func newHostPaths(host service.HostEnvironment) *hostPaths {
 	return &hostPaths{host: host, snapBin: "/snap/bin"}
+}
+
+// SnapCredentialPath returns the auth.json a Snap-packaged Codex reached
+// through binary uses for the user whose home directory is home, and false
+// when binary does not lead into snapd's command folder. The host's own Codex
+// is checked the same way; it is exported so tests can check Snap detection,
+// including symlink chains, without a Snap install.
+func SnapCredentialPath(binary, home string) (string, bool) {
+	return newHostPaths(service.HostEnvironment{}).snapCredentialPathFor(binary, home)
 }
 
 // authenticated reports whether the host holds a Codex login, the login's

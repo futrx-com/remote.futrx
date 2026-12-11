@@ -23,7 +23,6 @@ type accountCredentials struct {
 	// paths locates the host's Codex files.
 	paths *hostPaths
 	// validate asks Codex whether a credential is a usable ChatGPT login.
-	// Tests replace it because the real check reaches OpenAI.
 	validate func(context.Context, json.RawMessage) (auth.ValidatedAccount, error)
 }
 
@@ -77,17 +76,19 @@ func (c *accountCredentials) Validate(ctx context.Context, credential json.RawMe
 }
 
 // Identity returns the ChatGPT account and user credential signs in as; see
-// codexAccountIdentity.
+// AccountIdentity.
 func (c *accountCredentials) Identity(credential json.RawMessage) auth.AccountIdentity {
-	return codexAccountIdentity(credential)
+	return AccountIdentity(credential)
 }
 
-// codexAccountIdentity reads which ChatGPT account and user a Codex auth.json
+// AccountIdentity reads which ChatGPT account and user a Codex auth.json
 // signs in as. The id_token signature is not verified: identity only checks
 // that a login still belongs to its saved account, and a login is saved only
 // after Validate has refreshed it through the Codex app server. An API-key or
-// unreadable login names no account.
-func codexAccountIdentity(credential json.RawMessage) auth.AccountIdentity {
+// unreadable login names no account. Saved accounts read it through
+// accountCredentials.Identity; it is exported so tests can check every
+// credential shape the CLI writes.
+func AccountIdentity(credential json.RawMessage) auth.AccountIdentity {
 	var file struct {
 		AuthMode string `json:"auth_mode"`
 		Tokens   *struct {

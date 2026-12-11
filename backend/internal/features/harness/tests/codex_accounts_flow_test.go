@@ -1,4 +1,4 @@
-package codex
+package tests
 
 import (
 	"context"
@@ -7,19 +7,22 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
-// fakeCodexLogin prints the device prompt the way the real CLI does and then
-// writes a login for ChatGPT account acct-$FAKE_CODEX_ACCOUNT (default
+// codexFakeCodexLogin prints the device prompt the way the real CLI does and
+// then writes a login for ChatGPT account acct-$FAKE_CODEX_ACCOUNT (default
 // $FAKE_CODEX_TOKEN) to FAKE_CODEX_TARGET, or to the isolated CODEX_HOME when
-// no target is given. FAKE_CODEX_TARGET=none writes nothing. The CODEX_HOME
-// it was given is recorded in FAKE_CODEX_HOME_RECORD.
-const fakeCodexLogin = `
+// no target is given. FAKE_CODEX_TARGET=none writes nothing.
+// FAKE_CODEX_EXTRA_TARGET also gets a login for the same account with the
+// access token "external". The CODEX_HOME it was given is recorded in
+// FAKE_CODEX_HOME_RECORD.
+const codexFakeCodexLogin = `
 printf '%s' "$CODEX_HOME" > "$FAKE_CODEX_HOME_RECORD"
 printf '\033[94mhttps://auth.openai.com/codex/device\033[0m\n'
 printf '\033[94mABCD-12345\033[0m\n'
@@ -32,6 +35,11 @@ if [ "$target" != "none" ]; then
   printf '{"auth_mode":"chatgpt","tokens":{"account_id":"acct-%s","access_token":"%s"}}' \
     "${FAKE_CODEX_ACCOUNT:-$FAKE_CODEX_TOKEN}" "$FAKE_CODEX_TOKEN" > "$target"
 fi
+if [ -n "$FAKE_CODEX_EXTRA_TARGET" ]; then
+  mkdir -p "$(dirname "$FAKE_CODEX_EXTRA_TARGET")"
+  printf '{"auth_mode":"chatgpt","tokens":{"account_id":"acct-%s","access_token":"external"}}' \
+    "${FAKE_CODEX_ACCOUNT:-$FAKE_CODEX_TOKEN}" > "$FAKE_CODEX_EXTRA_TARGET"
+fi
 if [ -n "$FAKE_CODEX_MESSAGE" ]; then
   printf '%s\n' "$FAKE_CODEX_MESSAGE"
 fi
@@ -39,75 +47,58 @@ exit "${FAKE_CODEX_EXIT:-0}"
 `
 
 type codexLoginHarness struct {
-	auth           *Auth
-	store          *memoryAccountStore
-	activePath     string
-	homeRecord     string
-	validatedCalls atomic.Int32
+	provider     *codex.Provider
+	binding      auth.Binding
+	store        *codexMemoryAccountStore
+	activePath   string
+	homeRecord   string
+	validatedLog string
 }
 
-// newCodexLoginHarness installs a fake codex first on PATH, points the host
-// credential at a temporary CODEX_HOME, and validates credentials by reading
-// the account back so each account gets a distinct email. A login whose
-// access token is "rejected" fails validation.
-func newCodexLoginHarness(t *testing.T) *codexLoginHarness {
+// codexNewCodexLoginHarness installs a fake codex first on PATH, points the
+// host credential at a temporary CODEX_HOME, and builds Codex with saved
+// accounts. The fake app server validates credentials by reading the account
+// back, so each account gets a distinct email; a login whose access token is
+// "rejected" fails validation.
+func codexNewCodexLoginHarness(t *testing.T) *codexLoginHarness {
 	t.Helper()
-	binDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(binDir, "codex"), []byte("#!/bin/sh\n"+fakeCodexLogin), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	codexInstallFakeCodex(t, codexFakeCodexLogin)
 	t.Setenv("HOME", filepath.Join(t.TempDir(), "host-home"))
 	canonicalHome := filepath.Join(t.TempDir(), ".codex")
 	t.Setenv("CODEX_HOME", canonicalHome)
-	for _, name := range []string{"FAKE_CODEX_TARGET", "FAKE_CODEX_TOKEN", "FAKE_CODEX_ACCOUNT", "FAKE_CODEX_MESSAGE", "FAKE_CODEX_EXIT", "FAKE_CODEX_WAIT_FOR"} {
-		t.Setenv(name, "")
-	}
 	homeRecord := filepath.Join(t.TempDir(), "codex-home")
 	t.Setenv("FAKE_CODEX_HOME_RECORD", homeRecord)
+	validatedLog := filepath.Join(t.TempDir(), "validated")
+	t.Setenv("FAKE_CODEX_VALIDATED", validatedLog)
 
-	harness := &codexLoginHarness{
-		store:      &memoryAccountStore{},
-		activePath: filepath.Join(canonicalHome, "auth.json"),
-		homeRecord: homeRecord,
+	store := &codexMemoryAccountStore{}
+	runtime := codexBuildRuntime(t, codexRuntimeOptions{store: store})
+	return &codexLoginHarness{
+		provider:     runtime.provider,
+		binding:      runtime.binding,
+		store:        store,
+		activePath:   filepath.Join(canonicalHome, "auth.json"),
+		homeRecord:   homeRecord,
+		validatedLog: validatedLog,
 	}
-	harness.auth = newTestAuth(t, harness.store)
-	harness.auth.credentials.validate = func(_ context.Context, credential json.RawMessage) (auth.ValidatedAccount, error) {
-		harness.validatedCalls.Add(1)
-		var parsed struct {
-			Tokens struct {
-				AccountID   string `json:"account_id"`
-				AccessToken string `json:"access_token"`
-			} `json:"tokens"`
-		}
-		if err := json.Unmarshal(credential, &parsed); err != nil || parsed.Tokens.AccountID == "" ||
-			parsed.Tokens.AccessToken == "rejected" {
-			return auth.ValidatedAccount{}, errors.New("Codex did not recognize a ChatGPT account")
-		}
-		return auth.ValidatedAccount{
-			Email: strings.TrimPrefix(parsed.Tokens.AccountID, "acct-") + "@example.test", PlanType: "plus",
-			Credential: append(json.RawMessage(nil), credential...),
-		}, nil
-	}
-	return harness
 }
 
 // login runs one account login to completion and returns its final state and
 // the isolated directory it used.
-func (h *codexLoginHarness) login(t *testing.T, token, label, accountID string) (auth.DeviceState, string) {
+func (h *codexLoginHarness) login(t *testing.T, token, label, accountID string) (auth.LoginSnapshot, string) {
 	t.Helper()
 	t.Setenv("FAKE_CODEX_TOKEN", token)
 	if err := os.Remove(h.homeRecord); err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
-	snapshot, err := h.auth.accounts.StartAccountLogin(context.Background(), label, accountID)
+	snapshot, err := h.binding.StartAccountLogin(context.Background(), label, accountID)
 	if err != nil {
 		t.Fatalf("start account login: %v", err)
 	}
 	if snapshot.URL != "https://auth.openai.com/codex/device" || snapshot.UserCode != "ABCD-12345" {
 		t.Fatalf("login snapshot = %#v", snapshot)
 	}
-	state := waitForCodexLogin(t, h.auth)
+	state := codexWaitForCodexLogin(t, h.binding)
 	home, err := os.ReadFile(h.homeRecord)
 	if err != nil {
 		t.Fatal(err)
@@ -115,16 +106,18 @@ func (h *codexLoginHarness) login(t *testing.T, token, label, accountID string) 
 	return state, filepath.Dir(string(home))
 }
 
-func waitForCodexLogin(t *testing.T, cliAuth *Auth) auth.DeviceState {
+// codexWaitForCodexLogin waits for the binding's login to finish and returns
+// its final state.
+func codexWaitForCodexLogin(t *testing.T, binding auth.Binding) auth.LoginSnapshot {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
-	for cliAuth.LoginState().Active {
+	for binding.Snapshot().Login.Active {
 		if time.Now().After(deadline) {
 			t.Fatal("Codex login did not finish")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	return cliAuth.LoginState()
+	return binding.Snapshot().Login
 }
 
 func (h *codexLoginHarness) activeCredential(t *testing.T) string {
@@ -148,8 +141,15 @@ func (h *codexLoginHarness) account(t *testing.T, label string) auth.AccountReco
 	return auth.AccountRecord{}
 }
 
-func TestAccountLoginWorkflowAddsAndSwitchesAccounts(t *testing.T) {
-	h := newCodexLoginHarness(t)
+// validated returns every login the fake app server was asked to validate,
+// in order.
+func (h *codexLoginHarness) validated(t *testing.T) []string {
+	t.Helper()
+	return codexReadLines(t, h.validatedLog)
+}
+
+func TestCodexAccountLoginWorkflowAddsAndSwitchesAccounts(t *testing.T) {
+	h := codexNewCodexLoginHarness(t)
 
 	state, personalRoot := h.login(t, "personal", "Personal", "")
 	if !state.Completed || state.Error != "" {
@@ -178,11 +178,11 @@ func TestAccountLoginWorkflowAddsAndSwitchesAccounts(t *testing.T) {
 		t.Fatalf("host credential = %s, want the company credential", active)
 	}
 	for _, root := range []string{personalRoot, companyRoot} {
-		requireRemoved(t, root)
+		codexRequireRemoved(t, root)
 	}
 
-	snapshot := h.auth.accounts.AccountsSnapshot()
-	if len(snapshot.Items) != 2 || snapshot.ActiveAccountID != company.ID {
+	snapshot := h.binding.Snapshot().Accounts
+	if snapshot == nil || len(snapshot.Items) != 2 || snapshot.ActiveAccountID != company.ID {
 		t.Fatalf("accounts snapshot = %#v", snapshot)
 	}
 	encoded, err := json.Marshal(snapshot)
@@ -193,7 +193,7 @@ func TestAccountLoginWorkflowAddsAndSwitchesAccounts(t *testing.T) {
 		t.Fatalf("accounts snapshot leaked a credential: %s", encoded)
 	}
 
-	if err := h.auth.accounts.ActivateAccount(context.Background(), personal.ID); err != nil {
+	if err := h.binding.ActivateAccount(context.Background(), personal.ID); err != nil {
 		t.Fatal(err)
 	}
 	if active := h.store.saved().ActiveAccountID; active != personal.ID {
@@ -204,8 +204,8 @@ func TestAccountLoginWorkflowAddsAndSwitchesAccounts(t *testing.T) {
 	}
 }
 
-func TestAccountLoginReconnectUpdatesTheSameAccount(t *testing.T) {
-	h := newCodexLoginHarness(t)
+func TestCodexAccountLoginReconnectUpdatesTheSameAccount(t *testing.T) {
+	h := codexNewCodexLoginHarness(t)
 	if state, _ := h.login(t, "first", "Personal", ""); !state.Completed {
 		t.Fatalf("first login = %#v", state)
 	}
@@ -229,8 +229,8 @@ func TestAccountLoginReconnectUpdatesTheSameAccount(t *testing.T) {
 	}
 }
 
-func TestAccountLoginWithoutCredentialExplainsWhereItLooked(t *testing.T) {
-	h := newCodexLoginHarness(t)
+func TestCodexAccountLoginWithoutCredentialExplainsWhereItLooked(t *testing.T) {
+	h := codexNewCodexLoginHarness(t)
 	if state, _ := h.login(t, "personal", "Personal", ""); !state.Completed {
 		t.Fatalf("setup login = %#v", state)
 	}
@@ -257,7 +257,7 @@ func TestAccountLoginWithoutCredentialExplainsWhereItLooked(t *testing.T) {
 	if strings.Contains(state.Error, "\x1b") {
 		t.Errorf("error kept terminal escape sequences: %q", state.Error)
 	}
-	requireRemoved(t, root)
+	codexRequireRemoved(t, root)
 	if after := h.store.saved(); len(after.Accounts) != len(saved.Accounts) || after.ActiveAccountID != saved.ActiveAccountID {
 		t.Fatalf("failed login changed saved accounts: %#v", after)
 	}
@@ -273,8 +273,8 @@ func TestAccountLoginWithoutCredentialExplainsWhereItLooked(t *testing.T) {
 	}
 }
 
-func TestAccountLoginCommandFailureSavesNothing(t *testing.T) {
-	h := newCodexLoginHarness(t)
+func TestCodexAccountLoginCommandFailureSavesNothing(t *testing.T) {
+	h := codexNewCodexLoginHarness(t)
 	t.Setenv("FAKE_CODEX_TARGET", "none")
 	t.Setenv("FAKE_CODEX_EXIT", "1")
 	t.Setenv("FAKE_CODEX_MESSAGE", "Error logging in: access denied")
@@ -284,7 +284,7 @@ func TestAccountLoginCommandFailureSavesNothing(t *testing.T) {
 		!strings.Contains(state.Error, "access denied") {
 		t.Fatalf("login state = %#v", state)
 	}
-	if saved := h.store.saved(); len(saved.Accounts) != 0 || h.validatedCalls.Load() != 0 {
+	if saved := h.store.saved(); len(saved.Accounts) != 0 || len(h.validated(t)) != 0 {
 		t.Fatalf("failed command saved or validated an account: %#v", saved)
 	}
 	if _, err := os.Stat(h.activePath); !errors.Is(err, os.ErrNotExist) {
@@ -295,8 +295,8 @@ func TestAccountLoginCommandFailureSavesNothing(t *testing.T) {
 // A Codex build that pins CODEX_HOME (for example a Snap) writes the host
 // credential instead of the isolated one. The login must still be captured,
 // and the previously active account must stay intact in the vault.
-func TestAccountLoginCapturesCodexThatIgnoresIsolatedHome(t *testing.T) {
-	h := newCodexLoginHarness(t)
+func TestCodexAccountLoginCapturesCodexThatIgnoresIsolatedHome(t *testing.T) {
+	h := codexNewCodexLoginHarness(t)
 	if state, _ := h.login(t, "personal", "Personal", ""); !state.Completed {
 		t.Fatalf("setup login = %#v", state)
 	}
@@ -319,8 +319,8 @@ func TestAccountLoginCapturesCodexThatIgnoresIsolatedHome(t *testing.T) {
 	}
 }
 
-func TestRejectedLoginRestoresHostCredentialWrittenByCodex(t *testing.T) {
-	h := newCodexLoginHarness(t)
+func TestCodexRejectedLoginRestoresHostCredentialWrittenByCodex(t *testing.T) {
+	h := codexNewCodexLoginHarness(t)
 	if state, _ := h.login(t, "personal", "Personal", ""); !state.Completed {
 		t.Fatalf("setup login = %#v", state)
 	}
@@ -339,40 +339,42 @@ func TestRejectedLoginRestoresHostCredentialWrittenByCodex(t *testing.T) {
 	}
 }
 
-func TestAccountLoginHoldsRunsAndOtherLoginsUntilItFinishes(t *testing.T) {
-	h := newCodexLoginHarness(t)
+// While an account login may still write the host login, a chat on the host
+// login and a second login wait; once it finishes, chats run again.
+func TestCodexAccountLoginHoldsRunsAndOtherLoginsUntilItFinishes(t *testing.T) {
+	h := codexNewCodexLoginHarness(t)
 	release := filepath.Join(t.TempDir(), "release")
 	t.Setenv("FAKE_CODEX_WAIT_FOR", release)
 	t.Setenv("FAKE_CODEX_TOKEN", "company")
+	chat := service.RunRequest{ConversationID: "chat-1", Cwd: t.TempDir(), Prompt: "hello"}
 
-	if _, err := h.auth.accounts.StartAccountLogin(context.Background(), "Company", ""); err != nil {
+	if _, err := h.binding.StartAccountLogin(context.Background(), "Company", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.auth.accounts.BeginRun(); !errors.Is(err, auth.ErrAccountLoginInProgress) {
+	if err := h.provider.Run(context.Background(), chat, nil); !errors.Is(err, auth.ErrAccountLoginInProgress) {
 		t.Fatalf("run during an account login error = %v", err)
 	}
-	if _, err := h.auth.accounts.StartAccountLogin(context.Background(), "Other", ""); err == nil {
+	if _, err := h.binding.StartAccountLogin(context.Background(), "Other", ""); err == nil {
 		t.Fatal("a second account login started while one was in progress")
 	}
 
 	if err := os.WriteFile(release, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if state := waitForCodexLogin(t, h.auth); !state.Completed || state.Error != "" {
+	if state := codexWaitForCodexLogin(t, h.binding); !state.Completed || state.Error != "" {
 		t.Fatalf("login state = %#v", state)
 	}
-	done, err := h.auth.accounts.BeginRun()
-	if err != nil {
+	if err := h.provider.Run(context.Background(), chat, nil); err != nil {
 		t.Fatalf("run after login: %v", err)
 	}
-	done()
 }
 
-func TestAccountLoginRejectsInvalidRequestsBeforeStartingCodex(t *testing.T) {
-	h := newCodexLoginHarness(t)
+func TestCodexAccountLoginRejectsInvalidRequestsBeforeStartingCodex(t *testing.T) {
+	h := codexNewCodexLoginHarness(t)
 	if state, _ := h.login(t, "personal", "Personal", ""); !state.Completed {
 		t.Fatalf("setup login = %#v", state)
 	}
+	personal := h.account(t, "Personal")
 	cases := []struct {
 		name, label, accountID string
 		want                   error
@@ -383,28 +385,29 @@ func TestAccountLoginRejectsInvalidRequestsBeforeStartingCodex(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := h.auth.accounts.StartAccountLogin(context.Background(), tc.label, tc.accountID); !errors.Is(err, tc.want) {
+			if _, err := h.binding.StartAccountLogin(context.Background(), tc.label, tc.accountID); !errors.Is(err, tc.want) {
 				t.Fatalf("error = %v, want %v", err, tc.want)
 			}
-			if _, pending := h.auth.accounts.LoginEnv(nil); pending || h.auth.LoginState().Active {
+			if h.binding.Snapshot().Login.Active {
 				t.Fatal("a rejected request left a login running")
+			}
+			// A pending account login would hold every account change.
+			if err := h.binding.ActivateAccount(context.Background(), personal.ID); err != nil {
+				t.Fatalf("a rejected request left an account login pending: %v", err)
 			}
 		})
 	}
 }
 
-func TestSnapCommandNameFollowsSymlinksIntoSnapBin(t *testing.T) {
+func TestCodexSnapCommandNameFollowsSymlinksIntoSnapBin(t *testing.T) {
 	root := t.TempDir()
-	paths := newHostPaths(testHost())
-	paths.snapBin = filepath.Join(root, "snap", "bin")
-	for _, dir := range []string{paths.snapBin, filepath.Join(root, "usr", "local", "bin"), filepath.Join(root, "opt")} {
+	// Detection only follows the links to snapd's command folder, so the
+	// Snap command itself need not exist.
+	snapCommand := "/snap/bin/codex"
+	for _, dir := range []string{filepath.Join(root, "usr", "local", "bin"), filepath.Join(root, "opt")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-	}
-	snapCommand := filepath.Join(paths.snapBin, "codex")
-	if err := os.Symlink("/usr/bin/snap", snapCommand); err != nil {
-		t.Fatal(err)
 	}
 	absoluteLink := filepath.Join(root, "usr", "local", "bin", "codex")
 	if err := os.Symlink(snapCommand, absoluteLink); err != nil {
@@ -427,14 +430,14 @@ func TestSnapCommandNameFollowsSymlinksIntoSnapBin(t *testing.T) {
 	}
 
 	for _, binary := range []string{snapCommand, absoluteLink, relativeLink} {
-		path, ok := paths.snapCredentialPathFor(binary, "/home/person")
+		path, ok := codex.SnapCredentialPath(binary, "/home/person")
 		if !ok || path != "/home/person/snap/codex/current/auth.json" {
-			t.Errorf("snapCredentialPathFor(%s) = %q, %v", binary, path, ok)
+			t.Errorf("SnapCredentialPath(%s) = %q, %v", binary, path, ok)
 		}
 	}
 	for _, binary := range []string{plain, loopA, filepath.Join(root, "missing")} {
-		if path, ok := paths.snapCredentialPathFor(binary, "/home/person"); ok {
-			t.Errorf("snapCredentialPathFor(%s) = %q, want no Snap", binary, path)
+		if path, ok := codex.SnapCredentialPath(binary, "/home/person"); ok {
+			t.Errorf("SnapCredentialPath(%s) = %q, want no Snap", binary, path)
 		}
 	}
 }

@@ -1,14 +1,15 @@
-package codex
+package tests
 
 import (
 	"reflect"
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-func TestProfileMatchesCodexProvisioningPolicy(t *testing.T) {
+func TestCodexProfileMatchesCodexProvisioningPolicy(t *testing.T) {
 	want := provisioning.Profile{
 		ID: "codex",
 		CLI: provisioning.CLISpec{
@@ -52,7 +53,7 @@ func TestProfileMatchesCodexProvisioningPolicy(t *testing.T) {
 		},
 	}
 
-	if got := Profile(); !reflect.DeepEqual(got, want) {
+	if got := codex.Profile(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Profile() = %#v, want %#v", got, want)
 	}
 }
