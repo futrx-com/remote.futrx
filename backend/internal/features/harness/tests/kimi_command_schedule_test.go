@@ -73,6 +73,10 @@ func TestKimiBuildCmdPassesRuntimeEnvironmentOnHostAndIntoContainer(t *testing.T
 	for key, value := range runtimeEnv {
 		kimiRequireArgPair(t, containerArgs, "--env", key+"="+value)
 	}
+	// Kimi runs in its global region (kimi.ai) in the container too, which
+	// has no config.toml to say so.
+	kimiRequireArgPair(t, containerArgs, "--env", "KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai")
+	kimiRequireArgPair(t, containerArgs, "--env", "KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1")
 	if slices.Contains(containerArgs, "REMOTE_APPLICATION_API=https://attacker.invalid") {
 		t.Fatal("project secret overrode the backend-issued schedule API")
 	}

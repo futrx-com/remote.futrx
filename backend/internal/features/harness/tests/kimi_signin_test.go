@@ -16,9 +16,10 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
-// kimiLoginOutput is what `kimi login` 2.7.3 prints before the user enters
-// the code, as captured from a real run with the code replaced.
-const kimiLoginOutput = "\nOpening browser for Kimi device login: https://www.kimi.com/code/authorize_device?user_code=T906-Q0QV\n" +
+// kimiLoginOutput is what `kimi login` 2.10.0 prints, with Remote's
+// global-region variables set, before the user enters the code, as captured
+// from a real run with the code replaced.
+const kimiLoginOutput = "\nOpening browser for Kimi device login: https://www.kimi.ai/code/authorize_device?user_code=T906-Q0QV\n" +
 	"If the browser did not open, paste the URL above and enter code: T906-Q0QV\n" +
 	"Code expires in 1800s.\nWaiting for authorization to complete…\n"
 
@@ -68,7 +69,7 @@ func TestKimiDeviceSignIn(t *testing.T) {
 	defer cancel()
 	before := time.Now()
 	state, err := binding.StartDevice(ctx)
-	if err != nil || state.VerificationURI != "https://www.kimi.com/code/authorize_device?user_code=T906-Q0QV" || state.UserCode != "T906-Q0QV" {
+	if err != nil || state.VerificationURI != "https://www.kimi.ai/code/authorize_device?user_code=T906-Q0QV" || state.UserCode != "T906-Q0QV" {
 		t.Fatalf("StartDevice() = %+v, %v", state, err)
 	}
 	if expires := time.Unix(state.ExpiresAt, 0); expires.Before(before.Add(29*time.Minute-time.Second)) || expires.After(before.Add(29*time.Minute+2*time.Second)) {
@@ -76,7 +77,9 @@ func TestKimiDeviceSignIn(t *testing.T) {
 	}
 	command := launcher.command(t)
 	if command.Name != "kimi" || !slices.Equal(command.Args, []string{"login"}) ||
-		!slices.Contains(command.Env([]string{"PATH=/bin"}), "KIMI_CODE_HOME="+filepath.Join(home, ".kimi-code")) {
+		!slices.Contains(command.Env([]string{"PATH=/bin"}), "KIMI_CODE_HOME="+filepath.Join(home, ".kimi-code")) ||
+		!slices.Contains(command.Env([]string{"PATH=/bin"}), "KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai") ||
+		!slices.Contains(command.Env([]string{"PATH=/bin", "KIMI_CODE_BASE_URL=https://api.kimi.com/coding/v1"}), "KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1") {
 		t.Fatalf("login command = %s %q", command.Name, command.Args)
 	}
 	close(launcher.approve)

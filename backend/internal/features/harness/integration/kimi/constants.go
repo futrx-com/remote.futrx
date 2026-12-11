@@ -24,14 +24,26 @@ const credentialsDir = "credentials"
 // offers, and signInInstructions tell the user how it works.
 const (
 	signInMethod       = "subscription"
-	signInInstructions = "Starts `kimi login` on the host. Sign in with your Kimi Code subscription using the displayed device code."
+	signInInstructions = "Starts `kimi login` on the host. Sign in on kimi.ai with your Kimi Code subscription using the displayed device code."
+)
+
+// globalOAuthHost and globalBaseURL put every Kimi command in Kimi's global
+// region: sign-in on kimi.ai and the API at api.kimi.ai. Without them Kimi
+// falls back to its mainland-China region (kimi.com, which asks for a Chinese
+// phone number), because a server's time zone and locale give it no other
+// signal, and a project container has no config.toml or region marker to say
+// otherwise. These variables come first in Kimi's own region order.
+const (
+	globalOAuthHost = "KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai"
+	globalBaseURL   = "KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1"
 )
 
 // loginURLPattern and loginCodePattern match the link and the device code
 // `kimi login` prints, such as
-// https://www.kimi.com/code/authorize_device?user_code=T906-Q0QV.
+// https://www.kimi.ai/code/authorize_device?user_code=T906-Q0QV (or
+// www.kimi.com for the mainland region).
 const (
-	loginURLPattern  = `https://www\.kimi\.com/code/authorize_device\S*`
+	loginURLPattern  = `https://www\.kimi\.(?:ai|com)/code/authorize_device\S*`
 	loginCodePattern = `[A-Z0-9]{4}-[A-Z0-9]{4,6}`
 )
 

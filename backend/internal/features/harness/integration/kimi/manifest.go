@@ -48,7 +48,7 @@ func manifest() adapter.Manifest {
 				Timeout:      loginTimeout,
 				CodeTTL:      loginCodeTTL,
 			},
-			Credentials: adapter.Credentials{Directory: credentialsDir, Refreshed: true},
+			Credentials: adapter.Credentials{Directory: credentialsDir, Refreshed: true, Env: []string{globalOAuthHost, globalBaseURL}},
 		}}},
 		Home:   adapter.Home{Dir: homeDir, EnvVar: homeVariable},
 		Skills: adapter.Skills{Invocation: adapter.SkillsInstructions},
