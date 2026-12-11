@@ -69,6 +69,10 @@ exec "$@"`
 // loginCheckTimeout bounds asking the adapter whether the host is signed in.
 const loginCheckTimeout = 10 * time.Second
 
+// failureReadTimeout bounds asking an adapter.FailureReader why a run
+// failed.
+const failureReadTimeout = 20 * time.Second
+
 // maxSettingsBytes is the largest Credentials.Settings file published into
 // a project container.
 const maxSettingsBytes = 1 << 20

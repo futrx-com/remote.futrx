@@ -443,7 +443,27 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 	if ctx.Err() != nil {
 		return nil
 	}
+	if failure, failed := session.Failure(); failed {
+		runErr = p.readFailure(ctx, t, failure, outcome, runErr)
+	}
 	return events.finish(outcome, runErr)
+}
+
+// readFailure asks an adapter that implements adapter.FailureReader why t
+// failed, on the machine t ran on. What it reads, joined with the
+// Lifecycle's reason, replaces runErr; without an answer within
+// failureReadTimeout, runErr stays.
+func (p *provider) readFailure(ctx context.Context, t *turn, failure adapter.Failure, outcome adapter.Outcome, runErr error) error {
+	reader, ok := p.harness.(adapter.FailureReader)
+	if !ok || t.login.Machine == nil {
+		return runErr
+	}
+	ctx, cancel := context.WithTimeout(ctx, failureReadTimeout)
+	defer cancel()
+	if read := reader.ReadFailure(ctx, failure, t.login); read != nil {
+		return errors.Join(read, outcome.Err)
+	}
+	return runErr
 }
 
 // export runs t's context operation through the adapter's ContextExporter

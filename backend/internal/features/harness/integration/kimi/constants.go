@@ -135,6 +135,26 @@ const (
 // maxDiagnosticBytes is how much of Kimi's diagnostic a failure keeps.
 const maxDiagnosticBytes = 500
 
+// Kimi's error codes the platform handles; see codedFailure.
+const (
+	contextOverflowCode = "context.overflow"
+	rateLimitCode       = "provider.rate_limit"
+	authErrorCode       = "provider.auth_error"
+)
+
+// Reading why a turn failed from Kimi's session record. Kimi 2.10.0's print
+// mode drops the error of a failed turn and prints only the reason
+// unexplainedTurnFailure. `kimi session list --json` names the session's
+// folder, and the main agent's wire record there ends the turn with a
+// turn.ended record holding the error.
+const (
+	unexplainedTurnFailure = promptFailurePrefix + "Prompt turn ended with reason: failed"
+	sessionListLimit       = "10"
+	failedTurnReason       = "failed"
+	sessionWireRecord      = "agents/main/wire.jsonl"
+	turnEndedRecord        = "turn.ended"
+)
+
 // The JSON-RPC methods and request IDs of a context export over `kimi acp`.
 const (
 	acpInitialize = "initialize"

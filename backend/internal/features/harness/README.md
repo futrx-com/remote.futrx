@@ -67,7 +67,7 @@ it:
 | `MCP` | `service/mcp/` |
 | `Extensions` | `service/extensions/` |
 | `Input` | `service/input/` |
-| `Launch`, `Protocol`, `Lifecycle`, `Machine` | `integration/runner/` |
+| `Launch`, `Protocol`, `Lifecycle`, `Machine`, `FailureReader` | `integration/runner/` |
 | The list of harnesses | `service/module/` (`Catalog`) |
 
 Each package keeps its own constants in `constants.go` and its sentinel

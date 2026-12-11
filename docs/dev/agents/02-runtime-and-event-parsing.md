@@ -390,11 +390,25 @@ supplies a changed session ID, input acceptance when tracked, and the turn's
 completion; the CLI prints no separate completion, reasoning, or usage line
 (2.7.3 starts with a `system.version` meta line, which carries nothing). The
 run completes only when kimi also exits cleanly. Failures are classified from
-kimi's stderr: a full context window is `ErrContextLimit`, "No model
-configured" (no login) or Kimi's login and provider-authentication errors
-`ErrNotSignedIn`, `Session "<id>" not found.` before the turn started
-`ErrSessionNotFound`, so Remote starts a fresh session, and a provider rate
-limit `ErrRateLimited`; each failure shows kimi's own message.
+kimi's first `error: ` line on stderr, past the warnings Node prints before it
+(2.10.0 warns that SQLite is experimental): a full context window is
+`ErrContextLimit`, "No model configured" (no login) or Kimi's login and
+provider-authentication errors `ErrNotSignedIn`, `Session "<id>" not found.`
+before the turn started `ErrSessionNotFound`, so Remote starts a fresh
+session, and a provider rate limit `ErrRateLimited`. 2.10.0's
+`<code>: <message>` form maps by code: `context.overflow`, `provider.rate_limit`,
+and `provider.auth_error` with HTTP 401 as above, and any other code is
+`ErrReported`. Each failure shows kimi's own message.
+
+When a provider refuses a turn, 2.10.0 prints only `Prompt turn ended with
+reason: failed` and keeps the error in the session's wire record. The adapter
+is then a `FailureReader`: through the run's `Machine` it lists the sessions in
+the run's folder (`kimi session list --json`), takes the one the run resumed or
+else the most recently updated one whose last turn failed, and maps the error
+of the last `turn.ended` record in its `agents/main/wire.jsonl` by code. An
+account whose plan has no Kimi Code gets HTTP 403 `provider.auth_error`, so
+the chat shows Kimi's "Your current subscription does not have access to Kimi
+Code" message rather than asking to sign in again.
 
 A context export forks and, unless it only reads, compacts the session over
 `kimi acp`, through the `Machine`: the ACP client writes its requests between

@@ -12,13 +12,15 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
 
-// Adapter is kimi's RemoteHarnessAdapter, and its ContextExporter for
-// handoffs.
+// Adapter is kimi's RemoteHarnessAdapter, its ContextExporter for
+// handoffs, and its FailureReader for the errors Kimi keeps in its session
+// record.
 type Adapter struct{}
 
 var (
 	_ adapter.RemoteHarnessAdapter = Adapter{}
 	_ adapter.ContextExporter      = Adapter{}
+	_ adapter.FailureReader        = Adapter{}
 )
 
 // Manifest returns kimi's manifest.

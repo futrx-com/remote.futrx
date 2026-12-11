@@ -43,6 +43,7 @@ of a login kept in a folder, and a login kept in both files and a folder
 | `Preparer` | Work is needed before launch, such as resolving the model with the run's key | Returns the run `Launch` receives, and extra assets |
 | `ContextExporter` | `Handoff.NativeCompaction` is set (required) | Reading or compacting the CLI's own session for a handoff: the native items, and the compaction's usage and plan-limit readings, which the platform records like a run's |
 | `QuotaReader` | `Platform.Quota` is set (required) | One login's plan limits; the platform picks which logins and when |
+| `FailureReader` | The CLI may keep why a run failed only in its own files | After a failed run, reading the reason through the `Machine` the run ran on; a non-nil error replaces `ClassifyFailure`'s |
 | `CredentialChecker` | A file-based login needs more than "the files exist" | Sign-in status, the end of a login, and before and after copying a login into a container |
 | `AccountKeeper` | A file-based sign-in method keeps `SavedAccounts` (required) | Which part of the credential files is one account's login (`ReadLogin`, `WriteLogin`), whose it is (`AccountIdentity`), whether the CLI accepts it (`DescribeAccount`, through the `Machine` of a private home), and where a session's files are (`SessionFiles`), for a resume that must stay in its account's home |
 | `KeyValidator` | A sign-in method is an API key (required) | The keys' format offline, and the keys with the vendor before saving them |
@@ -345,7 +346,8 @@ input      in.Message.Validate(manifest.Input); lc.Allow(in) → proto.Send(in) 
            (ErrInputUnsupported for an interrupt → signal the process)
 settle     two-way session: close stdin once lc.Settled()
 exit       outcome := lc.Exited(waitErr); remove TempDir;
-           on failure, a.ClassifyFailure(Failure{..., Started: outcome.Started})
+           on failure, a.ClassifyFailure(Failure{..., Started: outcome.Started}),
+           then a.ReadFailure(ctx, failure, login) when a FailureReader
 ```
 
 ## Files

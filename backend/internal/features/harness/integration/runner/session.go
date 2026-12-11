@@ -36,6 +36,7 @@ type Session struct {
 	mu          sync.Mutex
 	inputClosed bool
 	failure     *adapter.Event
+	failed      *adapter.Failure
 	outcome     adapter.Outcome
 	err         error
 }
@@ -176,6 +177,18 @@ func (s *Session) Wait() (adapter.Outcome, error) {
 	return s.outcome, s.err
 }
 
+// Failure blocks until the process exits and returns what was known of the
+// run when it failed, as ClassifyFailure saw it, and whether it failed.
+func (s *Session) Failure() (adapter.Failure, bool) {
+	<-s.done
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failed == nil {
+		return adapter.Failure{}, false
+	}
+	return *s.failed, true
+}
+
 // read feeds every stdout line to the Protocol until the output ends, then
 // reaps the process and records the outcome.
 func (s *Session) read(stdout io.Reader) {
@@ -260,6 +273,7 @@ func (s *Session) finish(waitErr error) {
 		if classified := s.harness.ClassifyFailure(failure); classified != nil {
 			err = errors.Join(classified, outcome.Err)
 		}
+		s.failed = &failure
 	}
 	s.outcome, s.err = outcome, err
 	close(s.done)

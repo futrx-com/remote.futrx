@@ -2,7 +2,9 @@ package kimi
 
 import (
 	"fmt"
+	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -14,6 +16,9 @@ import (
 
 // colorCode matches the terminal colors kimi may add to its diagnostics.
 var colorCode = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+// errorCode matches one of Kimi's error codes, such as provider.auth_error.
+var errorCode = regexp.MustCompile(`^[a-z]+(?:\.[a-z_]+)+$`)
 
 // projectAgent returns the Kimi agent file installed in a project container
 // and passed with --agent-file on new project sessions. Its prompt is
@@ -39,8 +44,9 @@ func largePrompt(prompt string) bool {
 
 // classifyFailure maps kimi's stderr to a typed error carrying kimi's
 // diagnostic: a full context window, a missing login, a missing session
-// when no turn started, a rate limit, or another diagnostic of kimi's own.
-// It returns nil when stderr holds no diagnostic.
+// when no turn started, a rate limit, one of Kimi's error codes (see
+// codedFailure), or another diagnostic of kimi's own. It returns nil when
+// stderr holds no diagnostic.
 func classifyFailure(stderr string, started bool) error {
 	first, diagnostic := kimiDiagnostic(stderr)
 	if diagnostic == "" {
@@ -48,6 +54,7 @@ func classifyFailure(stderr string, started bool) error {
 	}
 	diagnostic = output.TruncateHead(diagnostic, maxDiagnosticBytes)
 	failure, ok := strings.CutPrefix(first, promptFailurePrefix)
+	code, _, coded := strings.Cut(failure, ": ")
 	switch {
 	case contextOverflow(first):
 		return fmt.Errorf("%w: %s", service.ErrContextLimit, diagnostic)
@@ -57,6 +64,10 @@ func classifyFailure(stderr string, started bool) error {
 		return fmt.Errorf("%w: %s", service.ErrSessionNotFound, diagnostic)
 	case first == rateLimitTitle:
 		return fmt.Errorf("%w: %s", adapter.ErrRateLimited, diagnostic)
+	case ok && coded && errorCode.MatchString(code):
+		// Kimi knows no HTTP status here, so an auth error is reported as
+		// it is rather than as a missing login.
+		return codedFailure(code, 0, diagnostic)
 	case strings.HasPrefix(first, diagnosticPrefix):
 		return fmt.Errorf("%w: %s", ErrReported, diagnostic)
 	default:
@@ -64,13 +75,38 @@ func classifyFailure(stderr string, started bool) error {
 	}
 }
 
-// kimiDiagnostic returns the first line of stderr, without colors, and the
-// diagnostic it starts: that line, followed for one of Kimi's own errors
-// ("error: <title>", a blank line, "message:", the message) by its message.
+// codedFailure maps one of Kimi's error codes, with the HTTP status of the
+// request that failed when known, to the failure the platform handles:
+// context.overflow is service.ErrContextLimit, provider.rate_limit
+// adapter.ErrRateLimited, provider.auth_error with status 401
+// adapter.ErrNotSignedIn, and any other code ErrReported, such as an auth
+// error with status 403 for an account whose plan has no Kimi Code. Each
+// carries diagnostic.
+func codedFailure(code string, status int, diagnostic string) error {
+	switch {
+	case code == contextOverflowCode:
+		return fmt.Errorf("%w: %s", service.ErrContextLimit, diagnostic)
+	case code == rateLimitCode:
+		return fmt.Errorf("%w: %s", adapter.ErrRateLimited, diagnostic)
+	case code == authErrorCode && status == http.StatusUnauthorized:
+		return fmt.Errorf("%w: %s", adapter.ErrNotSignedIn, diagnostic)
+	default:
+		return fmt.Errorf("%w: %s", ErrReported, diagnostic)
+	}
+}
+
+// kimiDiagnostic returns the first diagnostic line of stderr, the first
+// that starts with "error: " or else the first line, without colors, and
+// the diagnostic it starts: that line, followed for one of Kimi's own
+// errors ("error: <title>", a blank line, "message:", the message) by its
+// message. Lines before it, such as Node's warnings, are skipped.
 func kimiDiagnostic(stderr string) (first, diagnostic string) {
 	lines := strings.Split(strings.TrimSpace(colorCode.ReplaceAllString(stderr, "")), "\n")
 	for index := range lines {
 		lines[index] = strings.TrimSpace(lines[index])
+	}
+	if start := slices.IndexFunc(lines, func(line string) bool { return strings.HasPrefix(line, diagnosticPrefix) }); start > 0 {
+		lines = lines[start:]
 	}
 	first = lines[0]
 	if len(lines) >= 4 && lines[1] == "" && lines[2] == kimiErrorMessageHeading && lines[3] != "" {

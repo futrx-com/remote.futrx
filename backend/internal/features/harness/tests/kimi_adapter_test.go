@@ -40,6 +40,17 @@ const kimiNoModelStderr = "error: failed to run prompt: No model configured. Run
 const kimiMissingSessionStderr = "error: failed to run prompt: Session \"0123456789abcdef\" not found.\n" +
 	"See log: /root/.kimi-code/logs/kimi-code.log\n"
 
+// kimiNodeWarning is what Node prints on stderr before anything else when
+// kimi 2.10.0 opens its SQLite session index.
+const kimiNodeWarning = "(node:2350) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n" +
+	"(Use `node --trace-warnings ...` to show where the warning was created)\n"
+
+// kimiUnexplainedStderr is what kimi 2.10.0 prints on stderr, exiting 1,
+// when a provider refuses the turn: the error itself is only in the
+// session's wire record.
+const kimiUnexplainedStderr = kimiNodeWarning + "error: failed to run prompt: Prompt turn ended with reason: failed\n" +
+	"See log: /root/.kimi-code/logs/kimi-code.log\n"
+
 // kimiLaunch returns Kimi's launch spec for req in scope, checked as the
 // bridge checks it.
 func kimiLaunch(t *testing.T, req service.RunRequest, scope adapter.Scope) adapter.LaunchSpec {
@@ -124,8 +135,10 @@ func TestKimiLaunchSendsALargePromptOnStdin(t *testing.T) {
 }
 
 // Kimi's diagnostics on stderr map to the failures the platform handles,
-// with Kimi's message. The first two are what kimi 2.7.3 printed in real
-// runs; the others follow its error formats.
+// with Kimi's message, even after Node's warnings. The first two are what
+// kimi 2.7.3 printed in real runs, and the unexplained failure what 2.10.0
+// prints; the others follow its error formats, including 2.10.0's
+// "<code>: <message>".
 func TestKimiClassifyFailure(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -145,13 +158,19 @@ func TestKimiClassifyFailure(t *testing.T) {
 		{"provider auth", "error: Provider authentication error\n\nmessage:\n401\n", true, adapter.ErrNotSignedIn, "401"},
 		{"rate limit", "error: Provider rate limit\n\nmessage:\nslow down\n", true, adapter.ErrRateLimited, "slow down"},
 		{"other", "error: Provider API error\n\nmessage:\nstatus 500\n", true, kimi.ErrReported, "Provider API error: status 500"},
+		{"not signed in after Node's warning", kimiNodeWarning + kimiNoModelStderr, false, adapter.ErrNotSignedIn, "No model configured."},
+		{"missing session after Node's warning", kimiNodeWarning + kimiMissingSessionStderr, false, service.ErrSessionNotFound, "not found"},
+		{"unexplained", kimiUnexplainedStderr, true, kimi.ErrReported, "Prompt turn ended with reason: failed"},
+		{"coded rate limit", "error: failed to run prompt: provider.rate_limit: slow down\n", true, adapter.ErrRateLimited, "slow down"},
+		{"coded overflow", "error: failed to run prompt: context.overflow: too long\n", true, service.ErrContextLimit, "too long"},
+		{"coded auth error", "error: failed to run prompt: provider.auth_error: no plan\n", true, kimi.ErrReported, "provider.auth_error: no plan"},
 	} {
 		err := kimi.Adapter{}.ClassifyFailure(adapter.Failure{ExitCode: 1, Stderr: tc.stderr, Started: tc.started})
-		if !errors.Is(err, tc.want) || !strings.Contains(err.Error(), tc.message) {
+		if !errors.Is(err, tc.want) || !strings.Contains(err.Error(), tc.message) || (tc.want == kimi.ErrReported && errors.Is(err, adapter.ErrNotSignedIn)) {
 			t.Errorf("%s: ClassifyFailure() = %v, want %v with %q", tc.name, err, tc.want, tc.message)
 		}
 	}
-	for _, stderr := range []string{"", "Segmentation fault\n"} {
+	for _, stderr := range []string{"", "Segmentation fault\n", kimiNodeWarning} {
 		if err := (kimi.Adapter{}).ClassifyFailure(adapter.Failure{ExitCode: 1, Stderr: stderr}); err != nil {
 			t.Errorf("ClassifyFailure(%q) = %v, want nil", stderr, err)
 		}
@@ -162,8 +181,20 @@ func TestKimiClassifyFailure(t *testing.T) {
 // kimiVersionLine and stderr, then exits 1.
 func kimiRunFailing(t *testing.T, stderr string, req service.RunRequest) ([]service.Event, error) {
 	t.Helper()
+	return kimiRunScript(t, kimiFailingRun(stderr), req)
+}
+
+// kimiFailingRun is the part of a fake kimi's script that prints
+// kimiVersionLine and stderr, then exits 1.
+func kimiFailingRun(stderr string) string {
+	return "echo '" + kimiVersionLine + "'\nprintf '%s' '" + strings.ReplaceAll(stderr, "'", `'\''`) + "' >&2\nexit 1\n"
+}
+
+// kimiRunScript runs req on the host against a kimi running script.
+func kimiRunScript(t *testing.T, script string, req service.RunRequest) ([]service.Event, error) {
+	t.Helper()
 	bin := kimiFakeBin(t)
-	kimiWriteScript(t, bin, "kimi", "echo '"+kimiVersionLine+"'\nprintf '%s' '"+strings.ReplaceAll(stderr, "'", `'\''`)+"' >&2\nexit 1\n")
+	kimiWriteScript(t, bin, "kimi", script)
 	provider := kimiNewProvider(t, module.BuildDependencies{AccountAuthorizer: &kimiRunAccountAuthorizer{allowChecks: 2}})
 	req.Cwd, req.Prompt = t.TempDir(), "hi"
 	var events []service.Event

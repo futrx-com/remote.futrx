@@ -78,6 +78,15 @@ type QuotaReader interface {
 	ReadQuota(ctx context.Context, login Login) ([]service.Quota, error)
 }
 
+// FailureReader is implemented by an adapter whose CLI may keep why a run
+// failed only in its own files, not in its output. After a failed run, the
+// platform calls ReadFailure with the failure and the run's login, whose
+// Machine is where the run ran, in the run's folder. A non-nil error
+// replaces what ClassifyFailure returned; nil keeps it.
+type FailureReader interface {
+	ReadFailure(ctx context.Context, failure Failure, login Login) error
+}
+
 // CredentialChecker is implemented by an adapter with a file-based login
 // that can tell whether a login is usable beyond its credential files
 // existing, such as a refresh token being present or the login being a
