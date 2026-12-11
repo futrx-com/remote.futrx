@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
@@ -36,7 +36,7 @@ func (h *ChatHandler) handleSearchMetadata(w http.ResponseWriter, r *http.Reques
 	}
 	projects, err := h.listSearchProjects(r.Context(), email, isAdmin)
 	if err != nil {
-		sendProjectError(w, err)
+		h.searchProjectError(w, err)
 		return
 	}
 	result := servicechat.SearchWorkspace(metas, projects, query, time.Now())
@@ -86,11 +86,11 @@ func (h *ChatHandler) HandleSearchAll(w http.ResponseWriter, r *http.Request) {
 		sendChatError(w, err)
 		return
 	}
-	var projects []serviceproject.Meta
+	var projects []projectservice.Meta
 	if len(query.Facets["project"]) > 0 {
 		projects, err = h.listSearchProjects(r.Context(), email, isAdmin)
 		if err != nil {
-			sendProjectError(w, err)
+			h.searchProjectError(w, err)
 			return
 		}
 	}
@@ -111,7 +111,7 @@ func decodeChatSearch(w http.ResponseWriter, r *http.Request, destination any) b
 	return true
 }
 
-func (h *ChatHandler) listSearchProjects(ctx context.Context, email string, isAdmin bool) ([]serviceproject.Meta, error) {
+func (h *ChatHandler) listSearchProjects(ctx context.Context, email string, isAdmin bool) ([]projectservice.Meta, error) {
 	if h.searchProjects == nil {
 		return nil, nil
 	}

@@ -23,19 +23,20 @@ import (
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	service "github.com/futrx-com/remote.futrx.com/internal/service"
+	"github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 	"github.com/futrx-com/remote.futrx.com/internal/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
@@ -196,7 +197,7 @@ func main() {
 		CurrentVersion:       version.Version,
 		InstallDir:           cfg.InstallDir,
 		DataDir:              cfg.DataDir,
-		WorkspaceRoot:        fileproject.WorkspaceRoot,
+		WorkspaceRoot:        project.WorkspaceRoot,
 		SelfUpdate:           storeSet.SelfUpdate,
 		VersionTelemetry:     storeSet.VersionTelemetry,
 		UpdateLifecycle:      updateLifecycle,
@@ -288,7 +289,7 @@ func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stor
 func permissionDefinitions() [][]rbac.Definition {
 	return [][]rbac.Definition{
 		rbac.ManagementDefinitions(),
-		serviceproject.PermissionDefinitions(),
+		projectservice.PermissionDefinitions(),
 		workspaceaccessservice.PermissionDefinitions(),
 		servicechat.PermissionDefinitions(),
 		harnessauth.PermissionDefinitions(),
@@ -319,7 +320,7 @@ func newPermissionService(
 // layer's membership port, so the evaluator does not import the project
 // service.
 type projectMembership struct {
-	access serviceproject.AccessRepository
+	access projectservice.AccessRepository
 }
 
 func (m projectMembership) HasAccess(ctx context.Context, projectID string, email string) (bool, error) {
@@ -330,5 +331,5 @@ func (m projectMembership) HasAccess(ctx context.Context, projectID string, emai
 	if email == "" {
 		return false, nil
 	}
-	return m.access.Has(ctx, serviceproject.ID(projectID), email)
+	return m.access.Has(ctx, projectservice.ID(projectID), email)
 }

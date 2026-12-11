@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // containerAgentInspector reports provider CLI readiness. Shared instructions
@@ -15,11 +15,11 @@ type containerAgentInspector struct {
 	profiles serviceprofiles.Source
 }
 
-func (i *containerAgentInspector) inspect(ctx context.Context, containerName string) []serviceproject.AgentContainerStatus {
+func (i *containerAgentInspector) inspect(ctx context.Context, containerName string) []projectservice.AgentContainerStatus {
 	profiles := i.profiles.Snapshot()
-	statuses := make([]serviceproject.AgentContainerStatus, 0, len(profiles))
+	statuses := make([]projectservice.AgentContainerStatus, 0, len(profiles))
 	for _, profile := range profiles {
-		status := serviceproject.AgentContainerStatus{ID: profile.ID, Label: profile.CLI.Name}
+		status := projectservice.AgentContainerStatus{ID: profile.ID, Label: profile.CLI.Name}
 		if _, err := i.commands.run(ctx, "exec", containerName, "--", "which", profile.CLI.Binary); err == nil {
 			status.Installed = true
 			versionArgs := []string{"exec", containerName, "--", profile.CLI.Binary}

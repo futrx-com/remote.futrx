@@ -7,10 +7,10 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	project "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -27,7 +27,7 @@ func (d svcAgentDirectory) IsRegistered(context.Context, string) (bool, error) {
 func (d svcAgentDirectory) IsAdmin(context.Context, string) (bool, error) {
 	return d.admin, d.adminErr
 }
-func (d svcAgentDirectory) HasAccess(context.Context, project.ID, string) (bool, error) {
+func (d svcAgentDirectory) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
 	return d.member, d.memberErr
 }
 

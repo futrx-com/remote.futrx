@@ -22,10 +22,11 @@ import (
 	"strings"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
@@ -38,7 +39,7 @@ func main() {
 	dryRun := flag.Bool("dry-run", false, "report what would be written without touching the ledger")
 	flag.Parse()
 
-	if err := run(context.Background(), *dataDir, fileproject.WorkspaceRoot, *dryRun); err != nil {
+	if err := run(context.Background(), *dataDir, project.WorkspaceRoot, *dryRun); err != nil {
 		log.Fatalf("usage-rebuild: %v", err)
 	}
 }
@@ -52,7 +53,7 @@ func run(ctx context.Context, dataDir, workspaceRoot string, dryRun bool) error 
 	if err := chats.EnsureRuntimeReady(ctx, dataDir); err != nil {
 		return fmt.Errorf("conversation migration required before usage rebuild: %w", err)
 	}
-	projects, err := fileproject.NewWithWorkspaceRoot(dataDir, workspaceRoot)
+	projects, err := projectstorage.NewWithWorkspaceRoot(dataDir, workspaceRoot)
 	if err != nil {
 		return fmt.Errorf("open project store: %w", err)
 	}
@@ -99,13 +100,13 @@ func formatMonths(months []string) string {
 // projectDirectory adapts the plain project store to the ledger's directory
 // port. Offline there is no caller, so every project is visible.
 type projectDirectory struct {
-	store serviceproject.Repository
+	store projectservice.Repository
 }
 
 func (d projectDirectory) Get(
 	ctx context.Context,
-	id serviceproject.ID,
-) (serviceproject.Meta, error) {
+	id projectservice.ID,
+) (projectservice.Meta, error) {
 	return d.store.Get(ctx, id)
 }
 
@@ -113,7 +114,7 @@ func (d projectDirectory) ListVisible(
 	ctx context.Context,
 	_ string,
 	_ bool,
-) ([]serviceproject.Meta, error) {
+) ([]projectservice.Meta, error) {
 	return d.store.List(ctx)
 }
 

@@ -11,14 +11,15 @@ import (
 	"time"
 
 	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 const (
-	projectOne = serviceproject.ID("aaaa1111")
-	projectTwo = serviceproject.ID("bbbb2222")
+	projectOne = projectservice.ID("aaaa1111")
+	projectTwo = projectservice.ID("bbbb2222")
 	slugOne    = "alpha"
 	slugTwo    = "beta"
 )
@@ -27,7 +28,7 @@ func TestCreateValidatesInput(t *testing.T) {
 	tests := []struct {
 		name    string
 		input   service.CreateInput
-		project serviceproject.ID
+		project projectservice.ID
 		wantErr error
 	}{
 		{name: "defaults to 24h", input: service.CreateInput{Port: 3000}, project: projectOne},
@@ -66,14 +67,14 @@ func TestCreateValidatesInput(t *testing.T) {
 		{
 			name:    "unknown project",
 			input:   service.CreateInput{Port: 3000},
-			project: serviceproject.ID("cccc3333"),
-			wantErr: serviceproject.ErrNotFound,
+			project: projectservice.ID("cccc3333"),
+			wantErr: project.ErrNotFound,
 		},
 		{
 			name:    "malformed project id",
 			input:   service.CreateInput{Port: 3000},
-			project: serviceproject.ID("nope"),
-			wantErr: serviceproject.ErrInvalidID,
+			project: projectservice.ID("nope"),
+			wantErr: project.ErrInvalidID,
 		},
 	}
 
@@ -313,8 +314,8 @@ func TestListReturnsLiveSharesNewestFirst(t *testing.T) {
 
 func newTestService(t *testing.T, options ...service.Option) (*service.Service, *memoryRepo) {
 	t.Helper()
-	repo := &memoryRepo{shares: map[serviceproject.ID][]service.Record{}}
-	projects := &fakeProjects{metas: []serviceproject.Meta{
+	repo := &memoryRepo{shares: map[projectservice.ID][]service.Record{}}
+	projects := &fakeProjects{metas: []projectservice.Meta{
 		{ID: projectOne, Slug: slugOne},
 		{ID: projectTwo, Slug: slugTwo},
 	}}
@@ -322,36 +323,36 @@ func newTestService(t *testing.T, options ...service.Option) (*service.Service, 
 }
 
 type fakeProjects struct {
-	metas []serviceproject.Meta
+	metas []projectservice.Meta
 }
 
-func (p *fakeProjects) Get(_ context.Context, id serviceproject.ID) (serviceproject.Meta, error) {
-	if !serviceproject.ValidID(id) {
-		return serviceproject.Meta{}, serviceproject.ErrInvalidID
+func (p *fakeProjects) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
+	if !projectservice.ValidID(id) {
+		return projectservice.Meta{}, project.ErrInvalidID
 	}
 	for _, meta := range p.metas {
 		if meta.ID == id {
 			return meta, nil
 		}
 	}
-	return serviceproject.Meta{}, serviceproject.ErrNotFound
+	return projectservice.Meta{}, project.ErrNotFound
 }
 
-func (p *fakeProjects) GetBySlug(_ context.Context, slug string) (serviceproject.Meta, error) {
+func (p *fakeProjects) GetBySlug(_ context.Context, slug string) (projectservice.Meta, error) {
 	for _, meta := range p.metas {
 		if meta.Slug == slug {
 			return meta, nil
 		}
 	}
-	return serviceproject.Meta{}, serviceproject.ErrNotFound
+	return projectservice.Meta{}, project.ErrNotFound
 }
 
 type memoryRepo struct {
 	mu     sync.Mutex
-	shares map[serviceproject.ID][]service.Record
+	shares map[projectservice.ID][]service.Record
 }
 
-func (r *memoryRepo) List(_ context.Context, projectID serviceproject.ID) ([]service.Record, error) {
+func (r *memoryRepo) List(_ context.Context, projectID projectservice.ID) ([]service.Record, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]service.Record(nil), r.shares[projectID]...), nil
@@ -359,7 +360,7 @@ func (r *memoryRepo) List(_ context.Context, projectID serviceproject.ID) ([]ser
 
 func (r *memoryRepo) Update(
 	_ context.Context,
-	projectID serviceproject.ID,
+	projectID projectservice.ID,
 	fn func([]service.Record) ([]service.Record, error),
 ) ([]service.Record, error) {
 	r.mu.Lock()
@@ -372,7 +373,7 @@ func (r *memoryRepo) Update(
 	return next, nil
 }
 
-func (r *memoryRepo) snapshot(projectID serviceproject.ID) []service.Record {
+func (r *memoryRepo) snapshot(projectID projectservice.ID) []service.Record {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]service.Record(nil), r.shares[projectID]...)
@@ -380,7 +381,7 @@ func (r *memoryRepo) snapshot(projectID serviceproject.ID) []service.Record {
 
 // encoded renders everything the repository holds, so a test can assert no
 // plaintext token is anywhere inside it.
-func (r *memoryRepo) encoded(projectID serviceproject.ID) string {
+func (r *memoryRepo) encoded(projectID projectservice.ID) string {
 	var builder strings.Builder
 	for _, record := range r.snapshot(projectID) {
 		builder.WriteString(string(record.ID))

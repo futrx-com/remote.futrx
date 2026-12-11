@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 
@@ -40,11 +40,11 @@ func newPermissions(
 	ctx context.Context,
 	repo servicepermission.Repository,
 	identity servicepermission.IdentityDirectory,
-	access serviceproject.AccessRepository,
+	access projectservice.AccessRepository,
 ) (*servicepermission.Service, error) {
 	registry, err := servicepermission.NewRegistry(
 		servicepermission.ManagementDefinitions(),
-		serviceproject.PermissionDefinitions(),
+		projectservice.PermissionDefinitions(),
 	)
 	if err != nil {
 		return nil, err
@@ -53,14 +53,14 @@ func newPermissions(
 }
 
 type testMembership struct {
-	access serviceproject.AccessRepository
+	access projectservice.AccessRepository
 }
 
 func (m testMembership) HasAccess(ctx context.Context, projectID string, email string) (bool, error) {
 	if m.access == nil {
 		return false, nil
 	}
-	return m.access.Has(ctx, serviceproject.ID(projectID), servicepermission.NormalizeEmail(email))
+	return m.access.Has(ctx, projectservice.ID(projectID), servicepermission.NormalizeEmail(email))
 }
 
 func TestPermissionPolicySurvivesRestartWithIdenticalDecisions(t *testing.T) {

@@ -6,10 +6,10 @@ import (
 	"sync"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // memoryRepo is an in-memory service.Repository. err fails every
@@ -220,20 +220,20 @@ func (d *chatDirectory) markRead(id servicechat.ID, at int64) {
 // actor, so a read without the system actor fails. getErr fails reading a
 // project and listErr listing its members.
 type projectDirectory struct {
-	names   map[serviceproject.ID]string
-	members map[serviceproject.ID][]string
+	names   map[projectservice.ID]string
+	members map[projectservice.ID][]string
 	getErr  error
 	listErr error
 }
 
-func (d *projectDirectory) Get(_ context.Context, id serviceproject.ID) (serviceproject.Meta, error) {
+func (d *projectDirectory) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
 	if d.getErr != nil {
-		return serviceproject.Meta{}, d.getErr
+		return projectservice.Meta{}, d.getErr
 	}
-	return serviceproject.Meta{ID: id, Name: d.names[id]}, nil
+	return projectservice.Meta{ID: id, Name: d.names[id]}, nil
 }
 
-func (d *projectDirectory) ListAccess(ctx context.Context, id serviceproject.ID) ([]string, error) {
+func (d *projectDirectory) ListAccess(ctx context.Context, id projectservice.ID) ([]string, error) {
 	if actor, ok := coreaccess.ActorFromContext(ctx); !ok || !actor.IsSystem() {
 		return nil, errors.New("listing project members needs an actor")
 	}

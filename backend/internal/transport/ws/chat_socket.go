@@ -11,10 +11,10 @@ import (
 	"time"
 
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/gorilla/websocket"
 )
 
@@ -33,7 +33,7 @@ type PromptRunner interface {
 // Implemented by a small adapter wired up in transport.go.
 type ProjectAccessChecker interface {
 	CallerAndAdmin(ctx context.Context, r *http.Request) (string, bool, error)
-	HasAccess(ctx context.Context, projectID serviceproject.ID, email string) (bool, error)
+	HasAccess(ctx context.Context, projectID projectservice.ID, email string) (bool, error)
 }
 
 type ChatSocket struct {
@@ -86,7 +86,7 @@ func (s *ChatSocket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, 
 			return
 		}
 		if meta.ProjectID != "" && !isAdmin {
-			ok, err := s.access.HasAccess(r.Context(), serviceproject.ID(meta.ProjectID), email)
+			ok, err := s.access.HasAccess(r.Context(), projectservice.ID(meta.ProjectID), email)
 			if err != nil {
 				http.Error(w, "access check failed", http.StatusInternalServerError)
 				return
