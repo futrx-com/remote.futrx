@@ -14,16 +14,16 @@ import (
 	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 type ProjectHandler struct {
 	projects           *serviceproject.Service
-	users              *serviceuser.Service
+	users              *userservice.Service
 	auth               *serviceauth.Service
 	usage              ProjectUsage
 	apps               ProjectApplications
@@ -50,7 +50,7 @@ type ProjectUsage interface {
 // per-project application routes reporting the feature unavailable.
 func NewProjectHandler(
 	projects *serviceproject.Service,
-	users *serviceuser.Service,
+	users *userservice.Service,
 	auth *serviceauth.Service,
 	publicHostname string,
 	apps ProjectApplications,

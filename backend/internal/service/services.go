@@ -27,6 +27,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/versiontelemetry"
 	serverservice "github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
@@ -41,7 +42,6 @@ import (
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
 type AuthStore interface {
@@ -68,7 +68,7 @@ type Dependencies struct {
 	ProjectShares     serviceshare.Repository
 	Permissions       *servicepermission.Service
 	Auth              *serviceauth.Service
-	Users             serviceuser.Repository
+	Users             userservice.Repository
 	UserSettings      serviceusersettings.Repository
 	Audit             serviceaudit.Store
 	AuditRetention    int
@@ -154,7 +154,7 @@ type Services struct {
 	Runs                *runservice.Hub
 	Workspace           *workspacehubservice.Service
 	Auth                *serviceauth.Service
-	Users               *serviceuser.Service
+	Users               *userservice.Service
 	Permissions         *servicepermission.Service
 	UserSettings        *serviceusersettings.Service
 	Skills              *serviceskills.Catalog
@@ -279,10 +279,11 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		servicechat.WithBranchRewinder(notifyingBranchRewinder{source: source, chats: chats, runs: runs})(chatService)
 	}
 	chatAccessService := servicechat.NewAccessService(chatService, projectService)
-	userService := serviceuser.New(
+	userService := userservice.New(
 		deps.Users,
-		serviceuser.WithAudit(auditLog),
-		serviceuser.WithRemovalCleanup(userRemovalCleanup{
+		userservice.WithAudit(auditLog),
+		userservice.WithSignIn(deps.Auth),
+		userservice.WithRemovalCleanup(userRemovalCleanup{
 			projects:        projectService,
 			permissions:     permissionService,
 			subscriptions:   pushService,

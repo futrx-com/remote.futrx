@@ -5,16 +5,17 @@ import (
 	"errors"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/googleoauth"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
-// userDirectoryAdapter wraps *user.Service to satisfy auth.UserDirectory.
+// userDirectoryAdapter wraps *userservice.Service to satisfy auth.UserDirectory.
 // AddBootstrapAdmin is the one method the regular user service does not expose
 // directly because the bootstrap path has no adding administrator.
 type userDirectoryAdapter struct {
-	users *serviceuser.Service
+	users *userservice.Service
 }
 
 func (a userDirectoryAdapter) IsAdmin(ctx context.Context, email string) (bool, error) {
@@ -26,7 +27,7 @@ func (a userDirectoryAdapter) IsRegistered(ctx context.Context, email string) (b
 }
 
 func (a userDirectoryAdapter) AddBootstrapAdmin(ctx context.Context, email string) error {
-	_, err := a.users.Add(ctx, email, serviceuser.RoleAdmin, "")
+	_, err := a.users.Add(ctx, email, user.RoleAdmin, "")
 	return err
 }
 
@@ -35,14 +36,14 @@ func (a userDirectoryAdapter) FirstAdmin(ctx context.Context) (*serviceauth.User
 	if err != nil {
 		return nil, err
 	}
-	var oldest *serviceuser.User
+	var oldest *userservice.User
 	for i := range list {
-		user := &list[i]
-		if user.Role != serviceuser.RoleAdmin {
+		candidate := &list[i]
+		if candidate.Role != user.RoleAdmin {
 			continue
 		}
-		if oldest == nil || user.AddedAt < oldest.AddedAt {
-			oldest = user
+		if oldest == nil || candidate.AddedAt < oldest.AddedAt {
+			oldest = candidate
 		}
 	}
 	if oldest == nil {
@@ -56,7 +57,7 @@ func (a userDirectoryAdapter) FirstAdmin(ctx context.Context) (*serviceauth.User
 func NewSetupTokenIssuer(
 	ctx context.Context,
 	store serviceauth.SetupTokenIssuerStore,
-	users *serviceuser.Service,
+	users *userservice.Service,
 	ttl time.Duration,
 ) (*serviceauth.SetupTokenIssuer, error) {
 	if users == nil {
@@ -71,7 +72,7 @@ func NewSetupTokenIssuer(
 func NewAuth(
 	ctx context.Context,
 	store AuthStore,
-	users *serviceuser.Service,
+	users *userservice.Service,
 	baseURL string,
 	twoFactor serviceauth.TwoFactorStore,
 	sessionRegistry serviceauth.SessionRegistryStore,

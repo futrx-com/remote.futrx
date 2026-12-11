@@ -6,7 +6,8 @@ import (
 	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/email"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 )
 
 // UserDirectory resolves a user key to the address mail for that user goes
@@ -22,7 +23,7 @@ type UserDirectory struct {
 
 // UserLookup is the part of the user service UserDirectory reads.
 type UserLookup interface {
-	Get(ctx context.Context, email string) (*serviceuser.User, error)
+	Get(ctx context.Context, email string) (*userservice.User, error)
 }
 
 var _ Directory = UserDirectory{}
@@ -42,14 +43,14 @@ func (d UserDirectory) Address(ctx context.Context, userKey string) (string, err
 	if d.users == nil {
 		return "", fmt.Errorf("%w: %q: no user directory", email.ErrUnknownRecipient, userKey)
 	}
-	user, err := d.users.Get(ctx, userKey)
+	found, err := d.users.Get(ctx, userKey)
 	switch {
-	case errors.Is(err, serviceuser.ErrUserNotFound), errors.Is(err, serviceuser.ErrInvalidEmail):
+	case errors.Is(err, user.ErrNotFound), errors.Is(err, user.ErrInvalidEmail):
 		return "", fmt.Errorf("%w: %q", email.ErrUnknownRecipient, userKey)
 	case err != nil:
 		return "", fmt.Errorf("resolve mail recipient %q: %w", userKey, err)
-	case user == nil || user.Email == "":
+	case found == nil || found.Email == "":
 		return "", fmt.Errorf("%w: %q", email.ErrUnknownRecipient, userKey)
 	}
-	return user.Email, nil
+	return found.Email, nil
 }

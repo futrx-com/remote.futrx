@@ -14,14 +14,15 @@ import (
 	"time"
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
+	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
+	usertransport "github.com/futrx-com/remote.futrx.com/internal/features/user/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusers"
-	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -56,15 +57,15 @@ func TestAdminUsersRoutes(t *testing.T) {
 	ctx := context.Background()
 	dataDir := t.TempDir()
 
-	usersStore, err := fileusers.New(dataDir)
+	usersStore, err := userstorage.New(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, user := range []serviceuser.User{
-		{Email: "owner@example.com", Role: serviceuser.RoleAdmin, AddedAt: 1},
+	for _, seeded := range []userservice.User{
+		{Email: "owner@example.com", Role: user.RoleAdmin, AddedAt: 1},
 		{Email: "member@example.com", AddedAt: 2, AddedBy: "owner@example.com"},
 	} {
-		if err := usersStore.Add(ctx, user); err != nil {
+		if err := usersStore.Add(ctx, seeded); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -83,7 +84,7 @@ func TestAdminUsersRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	auth, err := service.NewAuth(
-		ctx, authStore, serviceuser.New(usersStore), "https://remote.example.com", twoFactor, sessions,
+		ctx, authStore, userservice.New(usersStore), "https://remote.example.com", twoFactor, sessions,
 		service.AuthOptions{
 			PendingLoginTTL: 5 * time.Minute, EnrollmentTTL: 10 * time.Minute, RecoveryCodeCount: 10,
 			SessionHistoryLimit: 20, SetupTokenTTL: 30 * time.Minute,
@@ -96,8 +97,8 @@ func TestAdminUsersRoutes(t *testing.T) {
 	auditLog := &usersAuditLog{}
 	cleanup := &usersRemovalCleanup{}
 	mux := http.NewServeMux()
-	users := serviceuser.New(usersStore, serviceuser.WithAudit(auditLog), serviceuser.WithRemovalCleanup(cleanup))
-	httphandlers.NewUsersHandler(users, auth).RegisterRoutes(mux)
+	users := userservice.New(usersStore, userservice.WithAudit(auditLog), userservice.WithSignIn(auth), userservice.WithRemovalCleanup(cleanup))
+	usertransport.New(users).RegisterRoutes(mux)
 	server := httpmiddleware.NewAuth(auth).Wrap(mux)
 
 	signIn := func(user serviceauth.User, method serviceauth.SignInMethod) string {
@@ -133,21 +134,21 @@ func TestAdminUsersRoutes(t *testing.T) {
 		t.Helper()
 		expect(cookie, method, path, body, status, `{"error":"`+message+`"}`+"\n")
 	}
-	expectUser := func(cookie, method, path, body string, status int, want serviceuser.User) {
+	expectUser := func(cookie, method, path, body string, status int, want userservice.User) {
 		t.Helper()
 		got := send(cookie, method, path, body)
-		var user serviceuser.User
-		if err := json.Unmarshal(got.Body.Bytes(), &user); err != nil || got.Code != status {
+		var decoded userservice.User
+		if err := json.Unmarshal(got.Body.Bytes(), &decoded); err != nil || got.Code != status {
 			t.Fatalf("%s %s %s = %d %s, want %d", method, path, body, got.Code, got.Body, status)
 		}
 		if want.AddedAt == -1 {
-			if user.AddedAt < time.Now().Add(-time.Minute).UnixMilli() {
-				t.Fatalf("%s %s: addedAt = %d, want now", method, path, user.AddedAt)
+			if decoded.AddedAt < time.Now().Add(-time.Minute).UnixMilli() {
+				t.Fatalf("%s %s: addedAt = %d, want now", method, path, decoded.AddedAt)
 			}
-			want.AddedAt = user.AddedAt
+			want.AddedAt = decoded.AddedAt
 		}
-		if user != want {
-			t.Fatalf("%s %s %s = %+v, want %+v", method, path, body, user, want)
+		if decoded != want {
+			t.Fatalf("%s %s %s = %+v, want %+v", method, path, body, decoded, want)
 		}
 	}
 
@@ -177,7 +178,7 @@ func TestAdminUsersRoutes(t *testing.T) {
 	expectError(owner, http.MethodPost, "/api/admin/users", `{"email":"new@example.com","role":"owner"}`, http.StatusBadRequest, "role must be 'admin' or empty")
 	expectError(owner, http.MethodPost, "/api/admin/users", `{"email":"not-an-email"}`, http.StatusBadRequest, "invalid email")
 	expectUser(owner, http.MethodPost, "/api/admin/users", `{"email":" New@Example.com ","role":"member"}`, http.StatusCreated,
-		serviceuser.User{Email: "new@example.com", AddedAt: -1, AddedBy: "owner@example.com"})
+		userservice.User{Email: "new@example.com", AddedAt: -1, AddedBy: "owner@example.com"})
 	expectError(owner, http.MethodPost, "/api/admin/users", `{"email":"new@example.com"}`, http.StatusConflict, "user already exists")
 
 	// A user's resource path must name a valid, escaped email.
@@ -193,9 +194,9 @@ func TestAdminUsersRoutes(t *testing.T) {
 	expectError(owner, http.MethodPut, "/api/admin/users/ghost%40example.com/role", `{"role":"admin"}`, http.StatusNotFound, "user not found")
 	expectError(owner, http.MethodPut, "/api/admin/users/not-an-email/role", `{"role":"admin"}`, http.StatusBadRequest, "invalid email")
 	expectUser(owner, http.MethodPut, "/api/admin/users/New%40example.com/role", `{"role":"admin"}`, http.StatusOK,
-		serviceuser.User{Email: "new@example.com", Role: serviceuser.RoleAdmin, AddedAt: -1, AddedBy: "owner@example.com"})
+		userservice.User{Email: "new@example.com", Role: user.RoleAdmin, AddedAt: -1, AddedBy: "owner@example.com"})
 	expectUser(owner, http.MethodPut, "/api/admin/users/new%40example.com/role", `{"role":"member"}`, http.StatusOK,
-		serviceuser.User{Email: "new@example.com", AddedAt: -1, AddedBy: "owner@example.com"})
+		userservice.User{Email: "new@example.com", AddedAt: -1, AddedBy: "owner@example.com"})
 
 	// The local administrator is an administrator without a directory entry,
 	// and the directory keeps its own last administrator.
