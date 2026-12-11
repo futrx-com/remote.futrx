@@ -3,8 +3,8 @@ package service
 import (
 	"context"
 
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -33,7 +33,7 @@ type ModelWindows interface {
 
 // ProjectReader reads a project, for the container its models run in.
 type ProjectReader interface {
-	Get(context.Context, projectservice.ID) (projectservice.Meta, error)
+	Get(context.Context, project.ID) (project.Meta, error)
 }
 
 // HandoffProgress publishes a native compaction while it runs. The returned
@@ -87,7 +87,7 @@ func (c *Compaction) capacity(ctx context.Context, req harness.RunRequest, cfg C
 		if c.deps.Projects == nil {
 			return capacity
 		}
-		p, err := c.deps.Projects.Get(ctx, projectservice.ID(req.ProjectID))
+		p, err := c.deps.Projects.Get(ctx, project.ID(req.ProjectID))
 		if err != nil {
 			return capacity
 		}

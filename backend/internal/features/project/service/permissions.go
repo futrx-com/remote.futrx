@@ -24,7 +24,7 @@ type Authorizer interface {
 }
 
 // projectAuthorizer checks one bound permission for a project.
-type projectAuthorizer func(ctx context.Context, id ID) error
+type projectAuthorizer func(ctx context.Context, id project.ID) error
 
 // PermissionDefinitions declares the permissions this service enforces. The
 // composition root registers them. Compatibility baselines preserve existing
@@ -65,8 +65,8 @@ func WithAuthorizer(authorizer Authorizer) Option {
 // bind fixes the authorizer and permission once, leaving the context and
 // project ID to each call. It applies the same ID validation as require.
 func bind(authorizer Authorizer, key coreaccess.Key) projectAuthorizer {
-	return func(ctx context.Context, id ID) error {
-		if !ValidID(id) {
+	return func(ctx context.Context, id project.ID) error {
+		if !project.ValidID(id) {
 			return project.ErrInvalidID
 		}
 		return authorizer.Require(ctx, coreaccess.Check{

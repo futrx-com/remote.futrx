@@ -46,7 +46,7 @@ fi
 (
     cd backend
     go build -trimpath \
-        -ldflags="-s -w -X github.com/futrx-com/remote.futrx.com/internal/version.Version=${APP_VERSION}" \
+        -ldflags="-s -w -X main.buildVersion=${APP_VERSION}" \
         -o remote ./cmd/remote
 )
 ok "$(ls -lh backend/remote | awk '{print $5}') binary"

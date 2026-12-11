@@ -4,14 +4,15 @@ import (
 	"context"
 	"errors"
 
-	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // runDelivery separates protocol acceptance from UI completion. A completed
 // text stream without acceptance evidence cannot make a native session resumable.
 type runDelivery struct {
-	store            chat.ConversationRuntime
+	store            chatservice.ConversationRuntime
 	run              chat.RunReference
 	nativeID         string
 	nativeCheckpoint string

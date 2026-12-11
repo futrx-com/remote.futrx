@@ -3,6 +3,7 @@ package tests
 import (
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
@@ -40,22 +41,22 @@ func TestSetAgentStatusesPreservesLegacyInspectFields(t *testing.T) {
 func TestNormalizeContainerLimits(t *testing.T) {
 	tests := []struct {
 		name    string
-		limits  service.ContainerLimits
-		want    service.ContainerLimits
+		limits  project.ContainerLimits
+		want    project.ContainerLimits
 		wantErr bool
 	}{
 		{name: "empty inherits defaults"},
 		{
 			name:   "valid values are trimmed",
-			limits: service.ContainerLimits{CPU: " 4 ", Memory: "8GiB", Disk: "40GiB"},
-			want:   service.ContainerLimits{CPU: "4", Memory: "8GiB", Disk: "40GiB"},
+			limits: project.ContainerLimits{CPU: " 4 ", Memory: "8GiB", Disk: "40GiB"},
+			want:   project.ContainerLimits{CPU: "4", Memory: "8GiB", Disk: "40GiB"},
 		},
-		{name: "zero cpu", limits: service.ContainerLimits{CPU: "0"}, wantErr: true},
-		{name: "fractional cpu", limits: service.ContainerLimits{CPU: "1.5"}, wantErr: true},
-		{name: "cpu too large", limits: service.ContainerLimits{CPU: "257"}, wantErr: true},
-		{name: "unit required", limits: service.ContainerLimits{Memory: "8192"}, wantErr: true},
-		{name: "binary unit required", limits: service.ContainerLimits{Disk: "40GB"}, wantErr: true},
-		{name: "zero size", limits: service.ContainerLimits{Memory: "0GiB"}, wantErr: true},
+		{name: "zero cpu", limits: project.ContainerLimits{CPU: "0"}, wantErr: true},
+		{name: "fractional cpu", limits: project.ContainerLimits{CPU: "1.5"}, wantErr: true},
+		{name: "cpu too large", limits: project.ContainerLimits{CPU: "257"}, wantErr: true},
+		{name: "unit required", limits: project.ContainerLimits{Memory: "8192"}, wantErr: true},
+		{name: "binary unit required", limits: project.ContainerLimits{Disk: "40GB"}, wantErr: true},
+		{name: "zero size", limits: project.ContainerLimits{Memory: "0GiB"}, wantErr: true},
 	}
 
 	for _, tt := range tests {

@@ -94,7 +94,7 @@ line and column. Without one, the file downloads.
 
 ## Code map
 
-- Upload handler: [`backend/internal/transport/http/upload_tus.go`](../../backend/internal/transport/http/upload_tus.go)
+- Upload handler: [`backend/internal/features/workspacefiles/transport/uploads.go`](../../backend/internal/features/workspacefiles/transport/uploads.go)
 - File Manager application: [`applications/file-manager/`](https://github.com/futrx-com/remote-applications/tree/main/applications/f/file-manager/)
 - Shared chat file retrieval: [`backend/internal/service/workspacefiles/service.go`](../../backend/internal/service/workspacefiles/service.go)
 - Terminal application: [`applications/terminal/`](https://github.com/futrx-com/remote-applications/tree/main/applications/t/terminal/)

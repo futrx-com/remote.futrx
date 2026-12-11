@@ -13,7 +13,7 @@ import (
 // configuredMailer builds a Mailer over a store that already holds a
 // configuration, so sends reach the fake sender.
 func configuredMailer(dir service.Directory) (*service.Mailer, *fakeSender) {
-	store := &fakeStore{cfg: &service.SMTPConfiguration{
+	store := &fakeStore{cfg: &email.SMTPConfiguration{
 		Host: "smtp.example.com", Port: 587, TLSMode: email.TLSModeSTARTTLS,
 		Authentication: email.AuthenticationPlain, Username: "server@example.com",
 		Password: "abcdefghijklmnop", FromAddress: "server@example.com",

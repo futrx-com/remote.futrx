@@ -11,37 +11,30 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
-// AgentTurnRecord is the generic execution receipt. Application workflow state
-// stays in its own DataDir; core stores only accepted input and execution results.
-type AgentTurnRecord struct {
-	Request api.AgentTurnRequest `json:"request"`
-	Turn    api.AgentTurn        `json:"turn"`
-}
-
 // AgentTurnRepository keeps the turn receipts of each installed copy.
 type AgentTurnRepository interface {
-	Get(context.Context, string, string) (AgentTurnRecord, bool, error)
-	Put(context.Context, string, AgentTurnRecord) error
+	Get(context.Context, string, string) (applications.AgentTurnRecord, bool, error)
+	Put(context.Context, string, applications.AgentTurnRecord) error
 	Delete(context.Context, string, string) error
 	Remove(context.Context, string) error
 }
 
 // AgentChats reads the chat an application turn runs in.
 type AgentChats interface {
-	Get(context.Context, servicechat.ID) (servicechat.Meta, error)
-	EventPage(context.Context, servicechat.ID, servicechat.EventPageQuery) (servicechat.EventPage, error)
+	Get(context.Context, chat.ID) (chat.Meta, error)
+	EventPage(context.Context, chat.ID, chat.EventPageQuery) (chat.EventPage, error)
 }
 
 // AgentProjects reports whether a user is a member of a project.
 type AgentProjects interface {
-	HasAccess(context.Context, projectservice.ID, string) (bool, error)
+	HasAccess(context.Context, project.ID, string) (bool, error)
 }
 
 // AgentIdentities answers who is registered and who administers the server.
@@ -52,7 +45,7 @@ type AgentIdentities interface {
 
 // AgentPrompts starts agent runs.
 type AgentPrompts interface {
-	Start(runservice.StartInput, func(servicechat.Event)) (runservice.RunHandle, error)
+	Start(runservice.StartInput, func(chat.Event)) (runservice.RunHandle, error)
 }
 
 // AgentDependencies are the services the agent runtime starts and reads
@@ -84,7 +77,7 @@ type agentRuntime struct {
 	ctx       context.Context
 	cancel    context.CancelFunc
 	mu        sync.Mutex
-	active    map[agentRequestKey]AgentTurnRecord
+	active    map[agentRequestKey]applications.AgentTurnRecord
 	wait      sync.WaitGroup
 	inventory *inventory
 }
@@ -106,25 +99,25 @@ type instanceAgentTurns struct {
 // newAgentRuntime returns a runtime whose turns end with ctx.
 func newAgentRuntime(ctx context.Context, deps AgentDependencies, inv *inventory) *agentRuntime {
 	ctx, cancel := context.WithCancel(ctx)
-	return &agentRuntime{AgentDependencies: deps, ctx: ctx, cancel: cancel, active: map[agentRequestKey]AgentTurnRecord{}, inventory: inv}
+	return &agentRuntime{AgentDependencies: deps, ctx: ctx, cancel: cancel, active: map[agentRequestKey]applications.AgentTurnRecord{}, inventory: inv}
 }
 
 // installation returns a running copy whose backend may start agent turns.
-func (t *agentTurns) installation(ctx context.Context, id string) (Instance, error) {
+func (t *agentTurns) installation(ctx context.Context, id string) (applications.Instance, error) {
 	i, a, err := t.inventory.load(ctx, id)
 	if err != nil || i.Status != applications.StatusRunning || a.Backend == nil || !a.Backend.AgentTurns {
-		return Instance{}, api.ErrAgentAccess
+		return applications.Instance{}, api.ErrAgentAccess
 	}
 	return i, nil
 }
 
 // authorize returns the actor a turn runs as: email, when it is a registered
 // user who may use the chat in i's project.
-func (r *agentRuntime) authorize(ctx context.Context, i Instance, chatID, email string) (runservice.Actor, error) {
+func (r *agentRuntime) authorize(ctx context.Context, i applications.Instance, chatID, email string) (runservice.Actor, error) {
 	if r.Chats == nil || r.Identities == nil || email == "" {
 		return runservice.Actor{}, api.ErrAgentAccess
 	}
-	meta, err := r.Chats.Get(ctx, servicechat.ID(chatID))
+	meta, err := r.Chats.Get(ctx, chat.ID(chatID))
 	if err != nil {
 		return runservice.Actor{}, fmt.Errorf("%w: chat unavailable", api.ErrAgentAccess)
 	}
@@ -146,7 +139,7 @@ func (r *agentRuntime) authorize(ctx context.Context, i Instance, chatID, email 
 		if r.Projects == nil {
 			return runservice.Actor{}, api.ErrAgentAccess
 		}
-		allowed, err := r.Projects.HasAccess(ctx, projectservice.ID(meta.ProjectID), email)
+		allowed, err := r.Projects.HasAccess(ctx, project.ID(meta.ProjectID), email)
 		if err != nil {
 			return runservice.Actor{}, err
 		}
@@ -200,7 +193,7 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 			return api.AgentTurn{}, err
 		}
 		if !exists {
-			record = AgentTurnRecord{Request: in}
+			record = applications.AgentTurnRecord{Request: in}
 		}
 	}
 	if !sameAgentRequest(record.Request, in) {
@@ -217,7 +210,7 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 		return api.AgentTurn{}, err
 	}
 	handle, err := r.Prompts.Start(runservice.StartInput{
-		ChatID: servicechat.ID(in.ChatID), Prompt: in.Prompt, Actor: actor, ParentContext: r.ctx,
+		ChatID: chat.ID(in.ChatID), Prompt: in.Prompt, Actor: actor, ParentContext: r.ctx,
 		ApplicationInstanceID: id, ApplicationID: i.ApplicationID, ApplicationRequestID: in.RequestID, ApplicationContext: in.Context,
 	}, nil)
 	if err != nil {
@@ -248,7 +241,7 @@ func sameAgentRequest(a, b api.AgentTurnRequest) bool {
 
 // await records how a started turn ended, retrying until the receipt is
 // written, the copy is uninstalled, or the runtime stops.
-func (r *agentRuntime) await(id string, key agentRequestKey, record AgentTurnRecord, handle runservice.RunHandle) {
+func (r *agentRuntime) await(id string, key agentRequestKey, record applications.AgentTurnRecord, handle runservice.RunHandle) {
 	defer r.wait.Done()
 	defer func() { r.mu.Lock(); delete(r.active, key); r.mu.Unlock() }()
 	select {
@@ -331,7 +324,7 @@ func (t *agentTurns) read(id string, query api.AgentTurnQuery) (api.AgentTurn, e
 	}
 	before := query.BeforeSeq
 	for {
-		page, err := r.Chats.EventPage(ctx, servicechat.ID(turn.ChatID), servicechat.EventPageQuery{Limit: 200, BeforeSeq: before})
+		page, err := r.Chats.EventPage(ctx, chat.ID(turn.ChatID), chat.EventPageQuery{Limit: 200, BeforeSeq: before})
 		if err != nil {
 			return api.AgentTurn{}, err
 		}

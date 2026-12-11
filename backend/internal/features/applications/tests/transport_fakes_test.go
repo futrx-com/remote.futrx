@@ -17,7 +17,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -92,7 +92,7 @@ var httpVanished = errors.New("instance vanished")
 // httpStore is an in-memory service.Store whose reads can be made to fail.
 type httpStore struct {
 	mu        sync.Mutex
-	instances map[string]service.Instance
+	instances map[string]applications.Instance
 	gets      int
 	// getHook, when set, is asked before every Get with its 1-based call
 	// number: a non-nil error fails that Get, httpVanished reports not found.
@@ -101,21 +101,21 @@ type httpStore struct {
 	listErr error
 }
 
-func httpNewStore(instances ...service.Instance) *httpStore {
-	store := &httpStore{instances: map[string]service.Instance{}}
+func httpNewStore(instances ...applications.Instance) *httpStore {
+	store := &httpStore{instances: map[string]applications.Instance{}}
 	for _, instance := range instances {
 		store.instances[instance.ID] = instance
 	}
 	return store
 }
 
-func (s *httpStore) list(keep func(service.Instance) bool) ([]service.Instance, error) {
+func (s *httpStore) list(keep func(applications.Instance) bool) ([]applications.Instance, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.listErr != nil {
 		return nil, s.listErr
 	}
-	var out []service.Instance
+	var out []applications.Instance
 	for _, instance := range s.instances {
 		if keep(instance) {
 			out = append(out, instance)
@@ -125,36 +125,36 @@ func (s *httpStore) list(keep func(service.Instance) bool) ([]service.Instance, 
 	return out, nil
 }
 
-func (s *httpStore) ListGlobal(context.Context) ([]service.Instance, error) {
-	return s.list(func(instance service.Instance) bool { return instance.Scope == applications.ScopeGlobal })
+func (s *httpStore) ListGlobal(context.Context) ([]applications.Instance, error) {
+	return s.list(func(instance applications.Instance) bool { return instance.Scope == applications.ScopeGlobal })
 }
 
-func (s *httpStore) ListProject(_ context.Context, projectID string) ([]service.Instance, error) {
-	return s.list(func(instance service.Instance) bool {
+func (s *httpStore) ListProject(_ context.Context, projectID string) ([]applications.Instance, error) {
+	return s.list(func(instance applications.Instance) bool {
 		return instance.Scope == applications.ScopeProject && instance.ProjectID == projectID
 	})
 }
 
-func (s *httpStore) ListAll(context.Context) ([]service.Instance, error) {
-	return s.list(func(service.Instance) bool { return true })
+func (s *httpStore) ListAll(context.Context) ([]applications.Instance, error) {
+	return s.list(func(applications.Instance) bool { return true })
 }
 
-func (s *httpStore) Get(_ context.Context, id string) (service.Instance, bool, error) {
+func (s *httpStore) Get(_ context.Context, id string) (applications.Instance, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.gets++
 	if s.getHook != nil {
 		if err := s.getHook(s.gets); errors.Is(err, httpVanished) {
-			return service.Instance{}, false, nil
+			return applications.Instance{}, false, nil
 		} else if err != nil {
-			return service.Instance{}, false, err
+			return applications.Instance{}, false, err
 		}
 	}
 	instance, ok := s.instances[id]
 	return instance, ok, nil
 }
 
-func (s *httpStore) Put(_ context.Context, instance service.Instance) error {
+func (s *httpStore) Put(_ context.Context, instance applications.Instance) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.instances[instance.ID] = instance
@@ -198,7 +198,7 @@ func (s *httpStore) failLists(err error) {
 }
 
 // instance returns the stored record of id.
-func (s *httpStore) instance(id string) (service.Instance, bool) {
+func (s *httpStore) instance(id string) (applications.Instance, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	instance, ok := s.instances[id]
@@ -286,19 +286,19 @@ func (a *httpAccounts) IsAdmin(_ context.Context, email string) (bool, error) {
 // listed, and nothing to anyone else.
 type httpProjects struct {
 	mu       sync.Mutex
-	projects []projectservice.Meta
+	projects []project.Meta
 	members  map[string]bool
 	err      error
 }
 
-func (p *httpProjects) ListVisible(_ context.Context, email string, isAdmin bool) ([]projectservice.Meta, error) {
+func (p *httpProjects) ListVisible(_ context.Context, email string, isAdmin bool) ([]project.Meta, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.err != nil {
 		return nil, p.err
 	}
 	if isAdmin || p.members[email] {
-		return append([]projectservice.Meta(nil), p.projects...), nil
+		return append([]project.Meta(nil), p.projects...), nil
 	}
 	return nil, nil
 }
@@ -341,8 +341,8 @@ func (p *httpPackages) Packages() []service.PackageView {
 	return append([]service.PackageView(nil), p.packages...)
 }
 
-func (*httpPackages) AddPackage(service.PackageUpload) (service.PackageMutation, error) {
-	return service.PackageMutation{}, applications.ErrPackageInvalid
+func (*httpPackages) AddPackage(applications.PackageUpload) (applications.PackageMutation, error) {
+	return applications.PackageMutation{}, applications.ErrPackageInvalid
 }
 
 func (p *httpPackages) RemovePackage(id string) error {

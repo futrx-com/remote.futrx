@@ -387,8 +387,8 @@ The initial snapshot is filtered to permitted projects for members. Current live
 
 ## Code map
 
-- Store composition: [`backend/internal/stores/stores.go`](../../backend/internal/stores/stores.go)
-- Chat store: [`backend/internal/stores/sqlitechat/store.go`](../../backend/internal/stores/sqlitechat/store.go)
+- Store composition: each feature's service opens its own storage (`Open`); see [`backend/GUARDRAILS.md`](../../backend/GUARDRAILS.md)
+- Chat store: [`backend/internal/features/chat/storage/store.go`](../../backend/internal/features/chat/storage/store.go)
 - Project store: [`backend/internal/features/project/storage/store.go`](../../backend/internal/features/project/storage/store.go)
 - Scheduled-task persistence and clock: [`applications/scheduled-tasks/backend/api/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/backend/api/)
 - Workspace context: [`frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx`](../../frontend/src/modules/workspace/state/memory/WorkspaceContext.tsx)

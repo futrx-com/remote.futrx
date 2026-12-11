@@ -7,11 +7,10 @@ import (
 	"testing"
 	"time"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -53,9 +52,9 @@ func TestRespondInteractionRoutesAnswerToActiveRun(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	store := newMemoryChats()
-	meta, err := store.Create(ctx, servicechat.Meta{
+	meta, err := store.Create(ctx, chat.Meta{
 		ID:       "aabbccddeeff",
-		Provider: servicechat.ProviderCodex,
+		Provider: chat.ProviderCodex,
 		Cwd:      t.TempDir(),
 	})
 	if err != nil {
@@ -111,7 +110,7 @@ func TestRespondInteractionRoutesAnswerToActiveRun(t *testing.T) {
 
 func TestRespondInteractionRefusesAnswersNoRunCanTake(t *testing.T) {
 	store := newMemoryChats()
-	meta, err := store.Create(context.Background(), servicechat.Meta{ID: "aabbccddeeff", Provider: servicechat.ProviderCodex})
+	meta, err := store.Create(context.Background(), chat.Meta{ID: "aabbccddeeff", Provider: chat.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +139,7 @@ func TestRespondInteractionRefusesAnswersNoRunCanTake(t *testing.T) {
 			t.Fatalf("invalid answer %+v: %v", invalid, err)
 		}
 	}
-	for range configconstants.PromptInteractionResponseQueueCapacity {
+	for range run.InteractionResponseQueueCapacity {
 		if err := svc.RespondInteraction(meta.ID, answer); err != nil {
 			t.Fatal(err)
 		}

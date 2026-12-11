@@ -188,7 +188,7 @@ func TestBackendOnlyApplicationStaysInstallingUntilItsBackendIsReady(t *testing.
 
 func TestInterruptedRunRecoversInstanceAndCanBeRetried(t *testing.T) {
 	app := svcDatabaseApplication("1")
-	store := &svcFakeStore{global: []service.Instance{svcInstalledAt("old", "", "1", applications.StatusInstalling)}}
+	store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("old", "", "1", applications.StatusInstalling)}}
 	s := service.New(&svcSingleRegistry{application: app}, store, &svcRecordingInstaller{}, nil, &svcCountingAllocator{}, service.WithInstallRuns(context.Background()))
 	runs, err := s.Installations(context.Background(), applications.ScopeGlobal, "")
 	if err != nil || len(runs) != 0 {
@@ -262,7 +262,7 @@ func (i *svcChunkedInstaller) Install(ctx context.Context, spec service.InstallS
 func svcChunkedInstall(t *testing.T, secret string, installer *svcChunkedInstaller) (string, string) {
 	t.Helper()
 	application := svcPortlessApplication()
-	application.Scopes = []service.Scope{applications.ScopeGlobal}
+	application.Scopes = []applications.Scope{applications.ScopeGlobal}
 	application.Env = []service.EnvVar{{Key: "KEY", Secret: true}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -357,7 +357,7 @@ func TestInstanceErrorRetainsContextBeyondLiveLogLimit(t *testing.T) {
 	message := "install failed: " + secret + strings.Repeat("x", applications.InstallLogLimit*2) + " connection reset"
 	legacy := svcFailedInstanceWithError(message)
 	legacy.Env = map[string]string{"PASSWORD": secret}
-	store := &svcFakeStore{global: []service.Instance{legacy}}
+	store := &svcFakeStore{global: []applications.Instance{legacy}}
 	installer := &svcFailingInstaller{installErr: errors.New(message)}
 	s := service.New(&svcSingleRegistry{application: application}, store, installer, nil, nil,
 		service.WithBackendHost(&svcRecordingHost{}))
@@ -387,7 +387,7 @@ func TestInstanceErrorRetainsContextBeyondLiveLogLimit(t *testing.T) {
 
 func TestGlobalInstallStopsAtFirstFailureAndRetrySkipsCompletedProjects(t *testing.T) {
 	app := svcPortlessApplication()
-	app.Scopes, app.GloballyInstalledInsideContainers = []service.Scope{applications.ScopeGlobal}, true
+	app.Scopes, app.GloballyInstalledInsideContainers = []applications.Scope{applications.ScopeGlobal}, true
 	installer := &svcProjectFailureInstaller{failProject: "p2"}
 	store := &svcFakeStore{}
 	s := service.New(&svcSingleRegistry{application: app}, store, installer,

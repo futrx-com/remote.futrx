@@ -10,7 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/futrx-com/remote.futrx.com/internal/version"
+	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
 )
 
 func releaseFolder(files fstest.MapFS, release, id string, scripts map[string]string) {
@@ -28,7 +28,7 @@ func TestCatalogSeparatesHostAndWorkspaceScripts(t *testing.T) {
 	releaseFolder(files, "1.3.0", "both", map[string]string{"migrate.sh": "w3", "host.sh": "h3"})
 	releaseFolder(files, "2.0.0", "future", map[string]string{"host.sh": "h4"})
 
-	target, _ := version.ParseRelease("1.3.2")
+	target, _ := coreversion.ParseRelease("1.3.2")
 	got, err := catalog(files, target)
 	if err != nil {
 		t.Fatal(err)
@@ -92,8 +92,8 @@ func TestHostRunnerAppliesEachScriptOnceInOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		r.migrations = []migration{
-			{release: version.Release{1, 0, 0}, id: "first", host: "first"},
-			{release: version.Release{1, 1, 0}, id: "second", host: "second"},
+			{release: coreversion.Release{1, 0, 0}, id: "first", host: "first"},
+			{release: coreversion.Release{1, 1, 0}, id: "second", host: "second"},
 		}
 		return r
 	}

@@ -9,8 +9,8 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -22,7 +22,7 @@ var svcPathsErr = errors.New("collaborator failed")
 func svcContainerApplication(mutate func(*service.Application)) service.Application {
 	application := service.Application{
 		ID: "db", Name: "DB", Version: "2",
-		Scopes:  []service.Scope{applications.ScopeGlobal, applications.ScopeProject},
+		Scopes:  []applications.Scope{applications.ScopeGlobal, applications.ScopeProject},
 		Install: "install.sh",
 		Port:    service.Port{Internal: 5432},
 	}
@@ -43,7 +43,7 @@ func svcPathsService(application service.Application, store *svcFakeStore, insta
 }
 
 // svcStatusOf returns the stored status of id.
-func svcStatusOf(t *testing.T, store *svcFakeStore, id string) (service.InstanceStatus, string) {
+func svcStatusOf(t *testing.T, store *svcFakeStore, id string) (applications.InstanceStatus, string) {
 	t.Helper()
 	instance, ok, err := store.Get(context.Background(), id)
 	if err != nil || !ok {
@@ -56,18 +56,18 @@ func svcStatusOf(t *testing.T, store *svcFakeStore, id string) (service.Instance
 // with the reason, or reports the failure without changing anything when the
 // copy was never touched.
 func TestLifecycleTransitionFailuresAreRecorded(t *testing.T) {
-	stopped := func(scope service.Scope) service.Instance {
-		instance := service.Instance{ID: "i1", ApplicationID: "db", ApplicationVersion: "2", Scope: scope, Status: applications.StatusStopped}
+	stopped := func(scope applications.Scope) applications.Instance {
+		instance := applications.Instance{ID: "i1", ApplicationID: "db", ApplicationVersion: "2", Scope: scope, Status: applications.StatusStopped}
 		if scope == applications.ScopeProject {
 			instance.ProjectID = "p1"
 		}
 		return instance
 	}
-	storeWith := func(instance service.Instance) *svcFakeStore {
+	storeWith := func(instance applications.Instance) *svcFakeStore {
 		if instance.Scope == applications.ScopeProject {
-			return &svcFakeStore{byProject: map[string][]service.Instance{instance.ProjectID: {instance}}}
+			return &svcFakeStore{byProject: map[string][]applications.Instance{instance.ProjectID: {instance}}}
 		}
-		return &svcFakeStore{global: []service.Instance{instance}}
+		return &svcFakeStore{global: []applications.Instance{instance}}
 	}
 
 	t.Run("unreadable record", func(t *testing.T) {
@@ -90,7 +90,7 @@ func TestLifecycleTransitionFailuresAreRecorded(t *testing.T) {
 	})
 	t.Run("backend-only record cannot be saved", func(t *testing.T) {
 		store := storeWith(stopped(applications.ScopeGlobal))
-		store.failPut = func(service.Instance) error { return svcPathsErr }
+		store.failPut = func(applications.Instance) error { return svcPathsErr }
 		s := svcPathsService(svcBackendApplication(func(a *service.Application) { a.ID = "db" }), store, nil, nil, &svcRecordingHost{})
 		if _, err := s.Stop(context.Background(), "i1"); !errors.Is(err, svcPathsErr) {
 			t.Fatalf("stop = %v", err)
@@ -150,7 +150,7 @@ func TestLifecycleTransitionFailuresAreRecorded(t *testing.T) {
 	})
 	t.Run("final record cannot be saved", func(t *testing.T) {
 		store := storeWith(stopped(applications.ScopeGlobal))
-		store.failPut = func(instance service.Instance) error {
+		store.failPut = func(instance applications.Instance) error {
 			if instance.Status == applications.StatusRunning {
 				return svcPathsErr
 			}
@@ -167,8 +167,8 @@ func TestLifecycleTransitionFailuresAreRecorded(t *testing.T) {
 // application, or the port does not allow it, and reported when exposing or
 // recording it fails.
 func TestSetPortFailures(t *testing.T) {
-	running := service.Instance{ID: "i1", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusRunning, ExternalPort: 5432}
-	other := service.Instance{ID: "i2", ApplicationID: "other", Scope: applications.ScopeGlobal, ExternalPort: 6000}
+	running := applications.Instance{ID: "i1", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusRunning, ExternalPort: 5432}
+	other := applications.Instance{ID: "i2", ApplicationID: "other", Scope: applications.ScopeGlobal, ExternalPort: 6000}
 	for _, tc := range []struct {
 		name        string
 		application service.Application
@@ -179,15 +179,15 @@ func TestSetPortFailures(t *testing.T) {
 	}{
 		{"unknown copy", svcContainerApplication(nil), &svcFakeStore{}, &svcFailingInstaller{}, 7000, applications.ErrNotFound},
 		{"portless application", svcContainerApplication(func(a *service.Application) { a.Port = service.Port{} }),
-			&svcFakeStore{global: []service.Instance{running}}, &svcFailingInstaller{}, 7000, applications.ErrNotSupported},
+			&svcFakeStore{global: []applications.Instance{running}}, &svcFailingInstaller{}, 7000, applications.ErrNotSupported},
 		{"ports unreadable", svcContainerApplication(nil),
-			&svcFakeStore{global: []service.Instance{running}, listAllErr: svcPathsErr}, &svcFailingInstaller{}, 7000, svcPathsErr},
+			&svcFakeStore{global: []applications.Instance{running}, listAllErr: svcPathsErr}, &svcFailingInstaller{}, 7000, svcPathsErr},
 		{"port taken", svcContainerApplication(nil),
-			&svcFakeStore{global: []service.Instance{running, other}}, &svcFailingInstaller{}, 6000, applications.ErrPortRange},
+			&svcFakeStore{global: []applications.Instance{running, other}}, &svcFailingInstaller{}, 6000, applications.ErrPortRange},
 		{"expose fails", svcContainerApplication(nil),
-			&svcFakeStore{global: []service.Instance{running}}, &svcFailingInstaller{exposeErr: svcPathsErr}, 7000, svcPathsErr},
+			&svcFakeStore{global: []applications.Instance{running}}, &svcFailingInstaller{exposeErr: svcPathsErr}, 7000, svcPathsErr},
 		{"record fails", svcContainerApplication(nil),
-			&svcFakeStore{global: []service.Instance{running}, failPut: func(service.Instance) error { return svcPathsErr }}, &svcFailingInstaller{}, 7000, svcPathsErr},
+			&svcFakeStore{global: []applications.Instance{running}, failPut: func(applications.Instance) error { return svcPathsErr }}, &svcFailingInstaller{}, 7000, svcPathsErr},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := svcPathsService(tc.application, tc.store, tc.installer, nil, nil)
@@ -196,7 +196,7 @@ func TestSetPortFailures(t *testing.T) {
 			}
 		})
 	}
-	s := svcPathsService(svcContainerApplication(nil), &svcFakeStore{global: []service.Instance{running}}, &svcFailingInstaller{}, nil, nil)
+	s := svcPathsService(svcContainerApplication(nil), &svcFakeStore{global: []applications.Instance{running}}, &svcFailingInstaller{}, nil, nil)
 	view, err := s.SetPort(context.Background(), "i1", 5432)
 	if err != nil || view.ExternalPort != 5432 {
 		t.Fatalf("keeping the current port = %+v, %v", view, err)
@@ -289,15 +289,15 @@ func TestInstallPortAllocation(t *testing.T) {
 // Retrying over a failed attempt tears the attempt down first; an attempt
 // whose application is gone, or whose teardown fails, blocks the retry.
 func TestInstallRetryOverFailedAttemptFailures(t *testing.T) {
-	failed := service.Instance{ID: "old", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusError}
+	failed := applications.Instance{ID: "old", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusError}
 
-	store := &svcFakeStore{global: []service.Instance{failed}}
+	store := &svcFakeStore{global: []applications.Instance{failed}}
 	s := svcPathsService(svcContainerApplication(nil), store, &svcFailingInstaller{uninstallErr: svcPathsErr}, nil, nil)
 	if _, err := s.Install(context.Background(), service.InstallRequest{ApplicationID: "db", Scope: applications.ScopeGlobal}); !errors.Is(err, svcPathsErr) {
 		t.Fatalf("retry with a failing teardown = %v", err)
 	}
 
-	store = &svcFakeStore{global: []service.Instance{failed}, listGlobalErr: svcPathsErr}
+	store = &svcFakeStore{global: []applications.Instance{failed}, listGlobalErr: svcPathsErr}
 	s = svcPathsService(svcContainerApplication(nil), store, &svcFailingInstaller{}, nil, nil)
 	if _, err := s.Install(context.Background(), service.InstallRequest{ApplicationID: "db", Scope: applications.ScopeGlobal}); !errors.Is(err, svcPathsErr) {
 		t.Fatalf("retry over unreadable copies = %v", err)
@@ -307,8 +307,8 @@ func TestInstallRetryOverFailedAttemptFailures(t *testing.T) {
 // An upgrade that cannot run reports why on the copy's outcome and leaves it
 // in the error state, and one that has nothing to read upgrades nothing.
 func TestUpgradeFailuresAreReported(t *testing.T) {
-	outdated := func(scope service.Scope) service.Instance {
-		instance := service.Instance{ID: "i1", Name: "db", ApplicationID: "db", ApplicationVersion: "1", Scope: scope, Status: applications.StatusRunning}
+	outdated := func(scope applications.Scope) applications.Instance {
+		instance := applications.Instance{ID: "i1", Name: "db", ApplicationID: "db", ApplicationVersion: "1", Scope: scope, Status: applications.StatusRunning}
 		if scope == applications.ScopeProject {
 			instance.ProjectID = "p1"
 		}
@@ -320,7 +320,7 @@ func TestUpgradeFailuresAreReported(t *testing.T) {
 		installer   service.Installer
 		projects    service.ProjectContainers
 		host        service.BackendHost
-		scope       service.Scope
+		scope       applications.Scope
 	}{
 		{"no container runtime", svcContainerApplication(nil), nil, nil, nil, applications.ScopeGlobal},
 		{"new required input", svcContainerApplication(func(a *service.Application) { a.Env = []service.EnvVar{{Key: "TOKEN", Required: true}} }),
@@ -333,9 +333,9 @@ func TestUpgradeFailuresAreReported(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			instance := outdated(tc.scope)
-			store := &svcFakeStore{global: []service.Instance{instance}}
+			store := &svcFakeStore{global: []applications.Instance{instance}}
 			if tc.scope == applications.ScopeProject {
-				store = &svcFakeStore{byProject: map[string][]service.Instance{"p1": {instance}}}
+				store = &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {instance}}}
 			}
 			s := svcPathsService(tc.application, store, tc.installer, tc.projects, tc.host)
 			outcomes := s.UpgradeOutdated(context.Background())
@@ -359,7 +359,7 @@ func TestUpgradeFailuresAreReported(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	store = &svcFakeStore{global: []service.Instance{outdated(applications.ScopeGlobal)}, byProject: map[string][]service.Instance{"p1": {outdated(applications.ScopeProject)}}}
+	store = &svcFakeStore{global: []applications.Instance{outdated(applications.ScopeGlobal)}, byProject: map[string][]applications.Instance{"p1": {outdated(applications.ScopeProject)}}}
 	s = svcPathsService(svcContainerApplication(nil), store, &svcFailingInstaller{}, nil, nil)
 	if outcomes := s.UpgradeOutdated(cancelled); len(outcomes) != 0 {
 		t.Fatalf("a cancelled startup upgraded %+v", outcomes)
@@ -377,7 +377,7 @@ func TestUpgradeFailuresAreReported(t *testing.T) {
 // start does not stop the others.
 func TestBackgroundBackendsAreRestoredUntilClose(t *testing.T) {
 	background := svcBackendApplication(func(a *service.Application) { a.Backend.Background = true })
-	store := &svcFakeStore{global: []service.Instance{
+	store := &svcFakeStore{global: []applications.Instance{
 		{ID: "a", ApplicationID: "demo", Scope: applications.ScopeGlobal, Status: applications.StatusRunning},
 		{ID: "b", ApplicationID: "demo", Scope: applications.ScopeGlobal, Status: applications.StatusStopped},
 	}}
@@ -471,8 +471,8 @@ func TestStartInstallRefusals(t *testing.T) {
 	})
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	installing := service.Instance{ID: "i1", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusInstalling}
-	running := service.Instance{ID: "i1", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
+	installing := applications.Instance{ID: "i1", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusInstalling}
+	running := applications.Instance{ID: "i1", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
 	valid := service.InstallRequest{ApplicationID: "db", Scope: applications.ScopeGlobal, Env: map[string]string{"TOKEN": "x"}}
 	for _, tc := range []struct {
 		name    string
@@ -490,10 +490,10 @@ func TestStartInstallRefusals(t *testing.T) {
 		{"cancelled request", cancelled, &svcFakeStore{}, valid, nil, context.Canceled},
 		{"unreadable copies", context.Background(), &svcFakeStore{listAllErr: svcPathsErr}, valid, nil, svcPathsErr},
 		{"unreadable scope", context.Background(), &svcFakeStore{listGlobalErr: svcPathsErr}, valid, nil, svcPathsErr},
-		{"installing elsewhere", context.Background(), &svcFakeStore{global: []service.Instance{installing}, missing: map[string]bool{"i1": true}}, valid, nil, applications.ErrInstallInProgress},
-		{"already installed", context.Background(), &svcFakeStore{global: []service.Instance{running}}, valid, nil, applications.ErrAlreadyInstalled},
+		{"installing elsewhere", context.Background(), &svcFakeStore{global: []applications.Instance{installing}, missing: map[string]bool{"i1": true}}, valid, nil, applications.ErrInstallInProgress},
+		{"already installed", context.Background(), &svcFakeStore{global: []applications.Instance{running}}, valid, nil, applications.ErrAlreadyInstalled},
 		{"server shutting down", context.Background(), &svcFakeStore{}, valid, cancelled, context.Canceled},
-		{"interrupted install not recorded", context.Background(), &svcFakeStore{global: []service.Instance{installing}, failPut: func(service.Instance) error { return svcPathsErr }}, valid, nil, svcPathsErr},
+		{"interrupted install not recorded", context.Background(), &svcFakeStore{global: []applications.Instance{installing}, failPut: func(applications.Instance) error { return svcPathsErr }}, valid, nil, svcPathsErr},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			options := []service.Option{}
@@ -511,7 +511,7 @@ func TestStartInstallRefusals(t *testing.T) {
 	if _, err := s.Installations(context.Background(), applications.ScopeGlobal, ""); !errors.Is(err, svcPathsErr) {
 		t.Fatalf("installations over unreadable copies = %v", err)
 	}
-	store := &svcFakeStore{global: []service.Instance{installing}, failPut: func(service.Instance) error { return svcPathsErr }}
+	store := &svcFakeStore{global: []applications.Instance{installing}, failPut: func(applications.Instance) error { return svcPathsErr }}
 	s = service.New(&svcSingleRegistry{application: application}, store, nil, nil, nil)
 	if _, err := s.Installations(context.Background(), applications.ScopeGlobal, ""); !errors.Is(err, svcPathsErr) {
 		t.Fatalf("installations that cannot record an interruption = %v", err)
@@ -522,12 +522,12 @@ func TestStartInstallRefusals(t *testing.T) {
 // cannot be reprovisioned, reports it; copies outside a container are left
 // alone.
 func TestRestoreProjectFailures(t *testing.T) {
-	running := service.Instance{ID: "i1", ApplicationID: "db", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning}
+	running := applications.Instance{ID: "i1", ApplicationID: "db", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning}
 	s := svcPathsService(svcContainerApplication(nil), &svcFakeStore{listProjectErr: svcPathsErr}, &svcFailingInstaller{}, nil, nil)
 	if err := s.RestoreProject(context.Background(), "p1"); !errors.Is(err, svcPathsErr) {
 		t.Fatalf("restore over an unreadable project = %v", err)
 	}
-	store := &svcFakeStore{byProject: map[string][]service.Instance{"p1": {running}}}
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {running}}}
 	s = svcPathsService(svcContainerApplication(nil), store, nil, nil, nil)
 	if err := s.RestoreProject(context.Background(), "p1"); !errors.Is(err, applications.ErrUnavailable) {
 		t.Fatalf("restore without a runtime = %v", err)
@@ -535,7 +535,7 @@ func TestRestoreProjectFailures(t *testing.T) {
 	if status, _ := svcStatusOf(t, store, "i1"); status != applications.StatusError {
 		t.Fatalf("status = %s", status)
 	}
-	store = &svcFakeStore{byProject: map[string][]service.Instance{"p1": {running}}}
+	store = &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {running}}}
 	s = svcPathsService(svcContainerApplication(nil), store, &svcFailingInstaller{installErr: svcPathsErr}, nil, nil)
 	if err := s.RestoreProject(context.Background(), "p1"); !errors.Is(err, svcPathsErr) || !strings.Contains(err.Error(), "restore application db") {
 		t.Fatalf("restore with a failing install = %v", err)
@@ -545,13 +545,13 @@ func TestRestoreProjectFailures(t *testing.T) {
 // An uninstall that cannot finish reports the step that failed and keeps the
 // record.
 func TestUninstallFailures(t *testing.T) {
-	instance := service.Instance{ID: "i1", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
-	store := &svcFakeStore{global: []service.Instance{instance}}
+	instance := applications.Instance{ID: "i1", ApplicationID: "db", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
+	store := &svcFakeStore{global: []applications.Instance{instance}}
 	s := svcPathsService(svcContainerApplication(nil), store, nil, nil, nil)
 	if err := s.Uninstall(context.Background(), "i1"); !errors.Is(err, applications.ErrUnavailable) {
 		t.Fatalf("uninstall without a runtime = %v", err)
 	}
-	store = &svcFakeStore{global: []service.Instance{instance}, deleteErr: svcPathsErr}
+	store = &svcFakeStore{global: []applications.Instance{instance}, deleteErr: svcPathsErr}
 	s = svcPathsService(svcContainerApplication(nil), store, &svcFailingInstaller{}, nil, nil)
 	if err := s.Uninstall(context.Background(), "i1"); !errors.Is(err, svcPathsErr) {
 		t.Fatalf("uninstall that cannot delete = %v", err)
@@ -565,14 +565,14 @@ func TestUninstallFailures(t *testing.T) {
 // their records and backends, and reports a copy that changed application,
 // a backend that cannot be removed, or a record that cannot be deleted.
 func TestRemovePackageOfUnknownApplicationFailures(t *testing.T) {
-	orphan := service.Instance{ID: "i1", ApplicationID: "gone", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
+	orphan := applications.Instance{ID: "i1", ApplicationID: "gone", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
 	for _, tc := range []struct {
 		name  string
 		store *svcFakeStore
 		host  *svcRecordingHost
 	}{
-		{"backend not removed", &svcFakeStore{global: []service.Instance{orphan}}, &svcRecordingHost{removeErr: svcPathsErr}},
-		{"record not deleted", &svcFakeStore{global: []service.Instance{orphan}, deleteErr: svcPathsErr}, &svcRecordingHost{}},
+		{"backend not removed", &svcFakeStore{global: []applications.Instance{orphan}}, &svcRecordingHost{removeErr: svcPathsErr}},
+		{"record not deleted", &svcFakeStore{global: []applications.Instance{orphan}, deleteErr: svcPathsErr}, &svcRecordingHost{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := service.New(&svcSingleRegistry{absent: true}, tc.store, nil, nil, nil,
@@ -583,7 +583,7 @@ func TestRemovePackageOfUnknownApplicationFailures(t *testing.T) {
 			}
 		})
 	}
-	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: service.Package{ID: "gone"}}}}
+	catalog := &svcRecordingCatalog{stored: []service.PackageView{{Package: applications.Package{ID: "gone"}}}}
 	s := service.New(&svcSingleRegistry{absent: true}, &svcFakeStore{listAllErr: svcPathsErr}, nil, nil, nil, service.WithPackageCatalog(catalog))
 	if _, err := s.RemovePackage(context.Background(), service.RemovePackageRequest{ID: "gone"}); !errors.Is(err, svcPathsErr) {
 		t.Fatalf("remove over unreadable copies = %v", err)
@@ -629,7 +629,7 @@ type svcListingStore struct {
 }
 
 // ListAll reports the read and fails it.
-func (s *svcListingStore) ListAll(context.Context) ([]service.Instance, error) {
+func (s *svcListingStore) ListAll(context.Context) ([]applications.Instance, error) {
 	select {
 	case s.listed <- struct{}{}:
 	default:

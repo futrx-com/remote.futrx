@@ -16,11 +16,11 @@ type memoryTelemetryStore struct {
 	mu       sync.Mutex
 	id       string
 	idErr    error
-	attempt  service.ReportAttempt
+	attempt  server.ReportAttempt
 	found    bool
 	lastErr  error
 	saveErr  error
-	attempts []service.ReportAttempt
+	attempts []server.ReportAttempt
 }
 
 func (s *memoryTelemetryStore) InstallationID() (string, error) {
@@ -29,13 +29,13 @@ func (s *memoryTelemetryStore) InstallationID() (string, error) {
 	return s.id, s.idErr
 }
 
-func (s *memoryTelemetryStore) LastAttempt() (service.ReportAttempt, bool, error) {
+func (s *memoryTelemetryStore) LastAttempt() (server.ReportAttempt, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.attempt, s.found, s.lastErr
 }
 
-func (s *memoryTelemetryStore) SaveAttempt(attempt service.ReportAttempt) error {
+func (s *memoryTelemetryStore) SaveAttempt(attempt server.ReportAttempt) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.saveErr != nil {
@@ -205,7 +205,7 @@ func TestTelemetryReportsAtOnceThenWeeklyAfterFailureAndSuccess(t *testing.T) {
 			t.Fatalf("report = %+v", report)
 		}
 	}
-	want := []service.ReportAttempt{
+	want := []server.ReportAttempt{
 		{Version: "42989fe", At: start},
 		{Version: "42989fe", At: start.Add(server.VersionReportInterval)},
 	}

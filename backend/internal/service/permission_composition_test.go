@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 
 type permissionTestIdentity struct {
@@ -60,14 +60,14 @@ func (m testMembership) HasAccess(ctx context.Context, projectID string, email s
 	if m.access == nil {
 		return false, nil
 	}
-	return m.access.Has(ctx, projectservice.ID(projectID), servicepermission.NormalizeEmail(email))
+	return m.access.Has(ctx, project.ID(projectID), servicepermission.NormalizeEmail(email))
 }
 
 func TestPermissionPolicySurvivesRestartWithIdenticalDecisions(t *testing.T) {
 	dataDir := t.TempDir()
 	identity := newTestPermissionIdentity()
 	build := func() *servicepermission.Service {
-		store, err := filepermissions.New(dataDir)
+		store, err := servicepermission.NewFileStore(dataDir)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +109,7 @@ func TestPermissionPolicySurvivesRestartWithIdenticalDecisions(t *testing.T) {
 }
 
 func TestUserRemovalCleanupRemovesPermissionAssignmentsAndBindings(t *testing.T) {
-	store, err := filepermissions.New(t.TempDir())
+	store, err := servicepermission.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

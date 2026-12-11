@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -75,10 +75,10 @@ func newUsagePromptService(
 	provider harness.Provider,
 	ledger service.UsageRecorder,
 	options ...service.Option,
-) (*service.Service, *memoryChats, servicechat.Meta) {
+) (*service.Service, *memoryChats, chat.Meta) {
 	t.Helper()
 	store := newMemoryChats()
-	meta, err := store.Create(context.Background(), servicechat.Meta{
+	meta, err := store.Create(context.Background(), chat.Meta{
 		ID:        "abcdef123456",
 		Title:     "existing",
 		Provider:  provider.ID(),

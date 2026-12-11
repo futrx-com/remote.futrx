@@ -5,7 +5,8 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -13,7 +14,7 @@ import (
 // every agent run, never the prompt text. A nil recorder records nothing.
 type runAudit struct {
 	recorder audit.Recorder
-	chats    servicechat.Repository
+	chats    chatservice.Repository
 }
 
 // auditQuery is an audit log that can be searched, which the recorder may be.
@@ -29,10 +30,10 @@ func (a runAudit) recordRun(ctx context.Context, action string, input StartInput
 		return
 	}
 	meta := audit.Meta{"chatId": string(input.ChatID)}
-	if chat, chatErr := a.chats.Get(ctx, input.ChatID); chatErr == nil {
-		meta["provider"] = string(providerIDFromChatProvider(chat.Provider))
-		if chat.ProjectID != "" {
-			meta["projectId"] = string(chat.ProjectID)
+	if chatMeta, chatErr := a.chats.Get(ctx, input.ChatID); chatErr == nil {
+		meta["provider"] = string(providerIDFromChatProvider(chatMeta.Provider))
+		if chatMeta.ProjectID != "" {
+			meta["projectId"] = string(chatMeta.ProjectID)
 		}
 	}
 	if input.ApplicationInstanceID != "" {
@@ -91,7 +92,7 @@ func (a runAudit) recordAccountUse(ctx context.Context, input StartInput, meta C
 
 // recordRunCancellation records a cancel request and whether a run was
 // cancelled.
-func (a runAudit) recordRunCancellation(ctx context.Context, id servicechat.ID, canceled bool) {
+func (a runAudit) recordRunCancellation(ctx context.Context, id chat.ID, canceled bool) {
 	if a.recorder != nil {
 		a.recorder.Record(ctx, audit.Result(
 			audit.ActionAgentRunCancel,
@@ -105,7 +106,7 @@ func (a runAudit) recordRunCancellation(ctx context.Context, id servicechat.ID, 
 // importedAccount finds the account that ran an imported turn. A completed
 // run records the resolved provider account even when chat metadata used the
 // implicit default. Older or expired audit records may be absent.
-func (a runAudit) importedAccount(ctx context.Context, prepared servicechat.PreparedRun) (string, error) {
+func (a runAudit) importedAccount(ctx context.Context, prepared chat.PreparedRun) (string, error) {
 	turn := prepared.ImportedTurn
 	if turn.AccountID != "" {
 		return turn.AccountID, nil

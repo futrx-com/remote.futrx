@@ -14,7 +14,6 @@ import (
 	"sort"
 	"strings"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 )
 
@@ -67,7 +66,7 @@ func packContainerSource(fsys fs.FS, root, applicationID string) (*containerSour
 	if _, ok := files["go.mod"]; !ok {
 		files["go.mod"] = []byte(fmt.Sprintf(
 			"module futrx.local/catalog/applications/%s/backend/container\n\ngo %s\n",
-			applicationID, configconstants.ApplicationContainerGoVersion))
+			applicationID, applications.ContainerGoVersion))
 	}
 
 	names := make([]string, 0, len(files))

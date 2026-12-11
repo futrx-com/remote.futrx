@@ -142,7 +142,7 @@ func TestClassifyUpdate(t *testing.T) {
 		name    string
 		current string
 		target  string
-		want    service.UpdateKind
+		want    server.UpdateKind
 	}{
 		{"patch release", "0.3.1", "0.3.2", server.UpdateKindApplication},
 		{"commit after patch release", "0.3.1-12-gdb01776", "0.3.2", server.UpdateKindApplication},
@@ -222,7 +222,7 @@ func TestHashStampedReleaseUsesResolvedBaselineForCheckAndApply(t *testing.T) {
 		tags           []string
 		baseline       string
 		target         string
-		wantKind       service.UpdateKind
+		wantKind       server.UpdateKind
 	}{
 		{
 			name: "bare hash in same release line", currentVersion: "42989fe", commitQuery: "42989fe",
@@ -413,7 +413,7 @@ func TestRunStatusReportsCleanLogAndStructuredProgress(t *testing.T) {
 	if err := os.WriteFile(launch.LogPath, []byte("\x1b[1;36m==> Installing healer\x1b[0m\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	wantProgress := service.Progress{
+	wantProgress := server.Progress{
 		Phase: "workspace-migration", Message: "Recycling workspace 3 of 8",
 		Completed: 2, Total: 8, CurrentItem: "astrology", UpdatedAt: 123,
 		SetupFailures: []string{"project-needing-repair"},
@@ -467,7 +467,7 @@ func TestReconcileLifecycleCheckpointsTerminalEventAcrossRestart(t *testing.T) {
 			publisher := &recordingUpdateLifecyclePublisher{}
 			store := storage.New(dataDir)
 			svc := newUpdateService("0.4.0", "/opt/x", store, host, publisher)
-			record := service.RunRecord{
+			record := server.RunRecord{
 				Target: "0.5.0", UpdateKind: server.UpdateKindInfrastructure,
 				StartedAt: 10, StartedBy: "admin@example.com", PID: 4242,
 			}
@@ -559,7 +559,7 @@ func TestApplyRetryPreservesInfrastructureKind(t *testing.T) {
 	// that the failing updater triggered before the partial install settled.
 	host.alive = false
 	writeDone(t, host.launches[0].DonePath, 1, 1)
-	if err := storage.New(dataDir).SaveRecord(service.RunRecord{
+	if err := storage.New(dataDir).SaveRecord(server.RunRecord{
 		Target: "0.12.0", UpdateKind: server.UpdateKindInfrastructure,
 		StartedAt: 1, StartedBy: "admin@example.com", PID: 4242,
 	}); err != nil {
@@ -592,7 +592,7 @@ func TestApplyRetryReclassifiesWhenTargetChanges(t *testing.T) {
 	}
 	host.alive = false
 	writeDone(t, host.launches[0].DonePath, 1, 1)
-	if err := storage.New(dataDir).SaveRecord(service.RunRecord{
+	if err := storage.New(dataDir).SaveRecord(server.RunRecord{
 		Target: "0.12.0", UpdateKind: server.UpdateKindInfrastructure,
 		StartedAt: 1, StartedBy: "admin@example.com", PID: 4242,
 	}); err != nil {

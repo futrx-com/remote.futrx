@@ -100,7 +100,7 @@ func TestMailerUnconfiguredIsASilentNoop(t *testing.T) {
 }
 
 func TestMailerReportsSendFailures(t *testing.T) {
-	store := &fakeStore{cfg: &service.SMTPConfiguration{
+	store := &fakeStore{cfg: &email.SMTPConfiguration{
 		Host: "smtp.example.com", Port: 587, TLSMode: email.TLSModeSTARTTLS,
 		Authentication: email.AuthenticationPlain, Username: "server@example.com",
 		Password: "abcdefghijklmnop", FromAddress: "server@example.com",

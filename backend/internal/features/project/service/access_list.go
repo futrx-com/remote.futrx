@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log"
 	"strings"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 // accessList owns per-project membership. Emails are normalized to lowercase
@@ -21,7 +23,7 @@ func newAccessList(repo AccessRepository) *accessList {
 }
 
 // has checks membership using the normalized email.
-func (a *accessList) has(ctx context.Context, id ID, email string) (bool, error) {
+func (a *accessList) has(ctx context.Context, id project.ID, email string) (bool, error) {
 	if a.repo == nil {
 		return false, nil
 	}
@@ -33,7 +35,7 @@ func (a *accessList) has(ctx context.Context, id ID, email string) (bool, error)
 }
 
 // list reads the current entries for one project.
-func (a *accessList) list(ctx context.Context, id ID) ([]string, error) {
+func (a *accessList) list(ctx context.Context, id project.ID) ([]string, error) {
 	if a.repo == nil {
 		return nil, nil
 	}
@@ -41,7 +43,7 @@ func (a *accessList) list(ctx context.Context, id ID) ([]string, error) {
 }
 
 // add grants membership to the normalized email.
-func (a *accessList) add(ctx context.Context, id ID, email string) error {
+func (a *accessList) add(ctx context.Context, id project.ID, email string) error {
 	if a.repo == nil {
 		return errors.New("access store unavailable")
 	}
@@ -53,7 +55,7 @@ func (a *accessList) add(ctx context.Context, id ID, email string) error {
 }
 
 // remove revokes membership for the normalized email.
-func (a *accessList) remove(ctx context.Context, id ID, email string) error {
+func (a *accessList) remove(ctx context.Context, id project.ID, email string) error {
 	if a.repo == nil {
 		return nil
 	}
@@ -65,7 +67,7 @@ func (a *accessList) remove(ctx context.Context, id ID, email string) error {
 }
 
 // count returns the number of registered project members.
-func (a *accessList) count(ctx context.Context, id ID) (int, error) {
+func (a *accessList) count(ctx context.Context, id project.ID) (int, error) {
 	if a.repo == nil {
 		return 0, nil
 	}
@@ -77,7 +79,7 @@ func (a *accessList) count(ctx context.Context, id ID) (int, error) {
 }
 
 // deleteAll removes every stored entry for the project.
-func (a *accessList) deleteAll(ctx context.Context, id ID) error {
+func (a *accessList) deleteAll(ctx context.Context, id project.ID) error {
 	if a.repo == nil {
 		return nil
 	}
@@ -86,7 +88,7 @@ func (a *accessList) deleteAll(ctx context.Context, id ID) error {
 
 // seed grants the project's creator access. Best-effort: a project that
 // outlives this failure is still reachable by admins.
-func (a *accessList) seed(ctx context.Context, id ID, email string) {
+func (a *accessList) seed(ctx context.Context, id project.ID, email string) {
 	if a.repo == nil {
 		return
 	}
@@ -102,7 +104,7 @@ func (a *accessList) seed(ctx context.Context, id ID, email string) {
 // filterVisible keeps only the projects callerEmail is a member of. An
 // unreadable membership list hides that project rather than failing the whole
 // listing. Admin bypass is the caller's policy, not this list's.
-func (a *accessList) filterVisible(ctx context.Context, all []Meta, callerEmail string) []Meta {
+func (a *accessList) filterVisible(ctx context.Context, all []project.Meta, callerEmail string) []project.Meta {
 	if a.repo == nil {
 		return all
 	}
@@ -110,7 +112,7 @@ func (a *accessList) filterVisible(ctx context.Context, all []Meta, callerEmail 
 	if em == "" {
 		return nil
 	}
-	out := make([]Meta, 0, len(all))
+	out := make([]project.Meta, 0, len(all))
 	for _, m := range all {
 		ok, err := a.repo.Has(ctx, m.ID, em)
 		if err != nil {

@@ -9,11 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 // Handler serves project management and delegates authorized project subroutes.
@@ -22,29 +20,62 @@ type Handler struct {
 	config             Config
 	publicHostname     string
 	projectHostPattern *regexp.Regexp
+	subroutes          map[string]subroute
 }
 
-// Config supplies the public domain, caller mode, and routes composed by the server.
+// Config supplies the public domain, caller mode, and the child resources
+// other features serve under a project.
 type Config struct {
 	PublicHostname         string
 	AuthenticationDisabled bool
 	Members                service.RegisteredUsers
-	Subroutes              map[string]Subroute
-	ApplicationSubdomain   func(context.Context, string, string) (string, bool, error)
+	// Usage serves /api/projects/{id}/usage. Without it the route answers 503.
+	Usage UsageRoute
+	// Applications serves /api/projects/{id}/applications/... Without it the
+	// route answers 503.
+	Applications ApplicationsRoute
+	// Shares serves /api/projects/{id}/shares/... Without it the route
+	// answers 503.
+	Shares SharesRoute
+	// ApplicationSubdomain resolves an application's web label within a
+	// project for certificate admission and application hosts. Without it no
+	// application host is admitted.
+	ApplicationSubdomain func(context.Context, string, string) (string, bool, error)
 }
 
-// Subroute serves a child resource after the parent has checked project access.
-type Subroute func(w http.ResponseWriter, r *http.Request, id service.ID, email string, parts []string) error
+// UsageRoute serves a project's usage ledger.
+type UsageRoute interface {
+	HandleProjectSummary(w http.ResponseWriter, r *http.Request, projectID string)
+}
+
+// ApplicationsRoute serves a project's application management.
+type ApplicationsRoute interface {
+	HandleProject(w http.ResponseWriter, r *http.Request, projectID string, parts []string)
+}
+
+// SharesRoute serves a project's public preview links.
+type SharesRoute interface {
+	HandleProject(w http.ResponseWriter, r *http.Request, id project.ID, email string, parts []string) error
+}
+
+// subroute serves a child resource after the parent has checked project access.
+type subroute func(w http.ResponseWriter, r *http.Request, id project.ID, email string, parts []string) error
 
 // New binds project management to its public domain and child resources.
 func New(projects *service.Service, config Config) *Handler {
 	host := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(config.PublicHostname)), ".")
-	return &Handler{
+	h := &Handler{
 		projects:           projects,
 		config:             config,
 		publicHostname:     host,
 		projectHostPattern: regexp.MustCompile(`^([a-z0-9][a-z0-9-]*)--(\d{4,5})\.dev\.` + regexp.QuoteMeta(host) + `$`),
 	}
+	h.subroutes = map[string]subroute{
+		project.UsageRouteSegment:        h.usage,
+		project.ApplicationsRouteSegment: h.applications,
+		project.SharesRouteSegment:       h.shares,
+	}
+	return h
 }
 
 // RegisterRoutes mounts the project collection, resources, and certificate admission endpoint.
@@ -70,7 +101,7 @@ func (h *Handler) HandleCollection(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if metas == nil {
-			metas = []service.Meta{}
+			metas = []project.Meta{}
 		}
 		coretransport.SendJSON(w, http.StatusOK, metas)
 
@@ -109,10 +140,10 @@ func (h *Handler) HandleReorder(w http.ResponseWriter, r *http.Request) {
 		coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	ids := make([]service.ID, 0, len(body.IDs))
+	ids := make([]project.ID, 0, len(body.IDs))
 	for _, rawID := range body.IDs {
-		id := service.ID(strings.TrimSpace(rawID))
-		if !service.ValidID(id) {
+		id := project.ID(strings.TrimSpace(rawID))
+		if !project.ValidID(id) {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid project id")
 			return
 		}
@@ -128,7 +159,7 @@ func (h *Handler) HandleReorder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if metas == nil {
-		metas = []service.Meta{}
+		metas = []project.Meta{}
 	}
 	coretransport.SendJSON(w, http.StatusOK, metas)
 }
@@ -137,7 +168,7 @@ func (h *Handler) HandleReorder(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) HandleResource(w http.ResponseWriter, r *http.Request) {
 	rest := strings.TrimPrefix(r.URL.Path, project.ResourceRoute)
 	parts := strings.SplitN(rest, "/", 3)
-	id := service.ID(parts[0])
+	id := project.ID(parts[0])
 	if id == "" {
 		coretransport.SendErr(w, http.StatusBadRequest, "missing id")
 		return
@@ -166,7 +197,7 @@ func (h *Handler) HandleResource(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(parts) >= 2 {
-		if handle := h.config.Subroutes[parts[1]]; handle != nil {
+		if handle := h.subroutes[parts[1]]; handle != nil {
 			if err := handle(w, r, id, caller.Email, parts); err != nil {
 				SendError(w, err)
 			}
@@ -240,7 +271,7 @@ func (h *Handler) HandleResource(w http.ResponseWriter, r *http.Request) {
 				SendError(w, err)
 				return
 			}
-			var body service.ContainerLimits
+			var body project.ContainerLimits
 			if err := coretransport.DecodeJSON(r, project.RequestBodyLimit, &body); err != nil {
 				coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 				return
@@ -321,14 +352,14 @@ func (h *Handler) HandleTLSAsk(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing domain", http.StatusBadRequest)
 		return
 	}
-	if httptransport.IsApplicationHost(domain, h.publicHostname) {
+	if coretransport.IsApplicationHost(domain, h.publicHostname) {
 		if h.config.ApplicationSubdomain == nil {
 			http.NotFound(w, r)
 			return
 		}
 		// Named hosts get on-demand certificates like previews: admit only the
 		// canonical host of a running installation.
-		if label, slug, named := httptransport.ApplicationProject(domain, h.publicHostname); named {
+		if label, slug, named := coretransport.ApplicationProject(domain, h.publicHostname); named {
 			project, err := h.projects.GetBySlug(r.Context(), slug)
 			if err != nil {
 				http.NotFound(w, r)
@@ -336,7 +367,7 @@ func (h *Handler) HandleTLSAsk(w http.ResponseWriter, r *http.Request) {
 			}
 			target, available, err := h.config.ApplicationSubdomain(r.Context(), string(project.ID), label)
 			if err != nil || !available ||
-				!httptransport.MatchesApplicationHost(domain, project.Slug, target, h.publicHostname) {
+				!coretransport.MatchesApplicationHost(domain, project.Slug, target, h.publicHostname) {
 				http.NotFound(w, r)
 				return
 			}
@@ -350,7 +381,7 @@ func (h *Handler) HandleTLSAsk(w http.ResponseWriter, r *http.Request) {
 	if mm := h.projectHostPattern.FindStringSubmatch(domain); mm != nil {
 		slug = mm[1]
 		port, err := strconv.Atoi(mm[2])
-		if err != nil || port < configconstants.ProjectPreviewMinPort || port > configconstants.ProjectPreviewMaxPort {
+		if err != nil || port < project.PreviewMinPort || port > project.PreviewMaxPort {
 			http.Error(w, "port out of range", http.StatusNotFound)
 			return
 		}
@@ -367,7 +398,7 @@ func (h *Handler) HandleTLSAsk(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleSecrets lists, sets, or deletes environment variables for an authorized project.
-func (h *Handler) handleSecrets(w http.ResponseWriter, r *http.Request, id service.ID, parts []string) {
+func (h *Handler) handleSecrets(w http.ResponseWriter, r *http.Request, id project.ID, parts []string) {
 	// /api/projects/{id}/secrets[/{key}]
 	if len(parts) == 2 {
 		if r.Method != http.MethodGet {
@@ -380,7 +411,7 @@ func (h *Handler) handleSecrets(w http.ResponseWriter, r *http.Request, id servi
 			return
 		}
 		if secrets == nil {
-			secrets = []service.Secret{}
+			secrets = []project.Secret{}
 		}
 		coretransport.SendJSON(w, http.StatusOK, secrets)
 		return
@@ -429,7 +460,7 @@ func (h *Handler) handleSecrets(w http.ResponseWriter, r *http.Request, id servi
 func (h *Handler) handleAccess(
 	w http.ResponseWriter,
 	r *http.Request,
-	id service.ID,
+	id project.ID,
 	parts []string,
 	caller service.Caller,
 ) {
@@ -532,4 +563,33 @@ func SendError(w http.ResponseWriter, err error) {
 	default:
 		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())
 	}
+}
+
+// usage serves the project's usage ledger.
+func (h *Handler) usage(w http.ResponseWriter, r *http.Request, id project.ID, _ string, _ []string) error {
+	if h.config.Usage == nil {
+		coretransport.SendErr(w, http.StatusServiceUnavailable, "usage ledger unavailable")
+		return nil
+	}
+	h.config.Usage.HandleProjectSummary(w, r, string(id))
+	return nil
+}
+
+// applications delegates project application management.
+func (h *Handler) applications(w http.ResponseWriter, r *http.Request, id project.ID, _ string, parts []string) error {
+	if h.config.Applications == nil {
+		coretransport.SendErr(w, http.StatusServiceUnavailable, "applications unavailable")
+		return nil
+	}
+	h.config.Applications.HandleProject(w, r, string(id), parts)
+	return nil
+}
+
+// shares delegates public preview link management.
+func (h *Handler) shares(w http.ResponseWriter, r *http.Request, id project.ID, email string, parts []string) error {
+	if h.config.Shares == nil {
+		coretransport.SendErr(w, http.StatusServiceUnavailable, project.ErrSharesUnavailable.Error())
+		return nil
+	}
+	return h.config.Shares.HandleProject(w, r, id, email, parts[2:])
 }

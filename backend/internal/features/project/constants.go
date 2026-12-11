@@ -51,3 +51,19 @@ const (
 	TLSAskRoute      = "/internal/tls-ask"
 	RequestBodyLimit = 1 << 16
 )
+
+// Child resources of a project that other features serve. The project router
+// checks access to the project, then hands /api/projects/{id}/<segment>/...
+// to the route the wiring passes in.
+const (
+	UsageRouteSegment        = "usage"
+	ApplicationsRouteSegment = "applications"
+	SharesRouteSegment       = "shares"
+)
+
+// PreviewMinPort and PreviewMaxPort bound the ports a project preview host
+// may name, the range Caddy accepts.
+const (
+	PreviewMinPort = 1024
+	PreviewMaxPort = 65535
+)

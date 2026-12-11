@@ -1,0 +1,707 @@
+[
+  {
+    "name": "audit anonymous",
+    "method": "GET",
+    "path": "/api/admin/audit",
+    "status": 401,
+    "contentType": "text/plain; charset=utf-8",
+    "noSniff": "nosniff",
+    "body": "authentication required\n"
+  },
+  {
+    "name": "audit unregistered",
+    "method": "GET",
+    "path": "/api/admin/audit",
+    "status": 401,
+    "contentType": "text/plain; charset=utf-8",
+    "noSniff": "nosniff",
+    "body": "account not authorized\n"
+  },
+  {
+    "name": "audit member",
+    "method": "GET",
+    "path": "/api/admin/audit",
+    "status": 403,
+    "contentType": "application/json",
+    "body": "{\"error\":\"admin only\"}\n"
+  },
+  {
+    "name": "audit wrong method",
+    "method": "POST",
+    "path": "/api/admin/audit",
+    "status": 405,
+    "contentType": "application/json",
+    "body": "{\"error\":\"method not allowed\"}\n"
+  },
+  {
+    "name": "audit all",
+    "method": "GET",
+    "path": "/api/admin/audit",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"at\":\"2026-12-01T09:30:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.remove\",\"target\":{\"type\":\"user\",\"id\":\"ghost@example.com\",\"name\":\"ghost@example.com\"},\"ok\":false,\"error\":\"user not found\"},{\"at\":\"2026-11-20T16:00:00Z\",\"actor\":{\"email\":\"reviewer@example.com\"},\"action\":\"user.role-change\",\"target\":{\"type\":\"user\",\"id\":\"reviewer@example.com\",\"name\":\"reviewer@example.com\"},\"meta\":{\"role\":\"admin\"},\"ok\":false,\"error\":\"admin only\"},{\"projectId\":\"aaaa1111\",\"at\":\"2026-11-03T07:45:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"project.member.remove\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"member\":\"reviewer@example.com\"},\"ok\":true},{\"projectId\":\"bbbb2222\",\"at\":\"2026-10-30T23:59:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"bbbb2222\",\"name\":\"Beta\"},\"ok\":false,\"error\":\"name taken\"},{\"projectId\":\"aaaa1111\",\"at\":\"2026-10-09T12:15:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"slug\":\"alpha\"},\"ok\":true},{\"at\":\"2026-10-02T08:00:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.invite\",\"target\":{\"type\":\"user\",\"id\":\"member@example.com\",\"name\":\"member@example.com\"},\"ip\":\"203.0.113.5\",\"userAgent\":\"browser/1\",\"meta\":{\"role\":\"\"},\"ok\":true}]}\n"
+  },
+  {
+    "name": "audit first page",
+    "method": "GET",
+    "path": "/api/admin/audit?limit=2",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"at\":\"2026-12-01T09:30:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.remove\",\"target\":{\"type\":\"user\",\"id\":\"ghost@example.com\",\"name\":\"ghost@example.com\"},\"ok\":false,\"error\":\"user not found\"},{\"at\":\"2026-11-20T16:00:00Z\",\"actor\":{\"email\":\"reviewer@example.com\"},\"action\":\"user.role-change\",\"target\":{\"type\":\"user\",\"id\":\"reviewer@example.com\",\"name\":\"reviewer@example.com\"},\"meta\":{\"role\":\"admin\"},\"ok\":false,\"error\":\"admin only\"}],\"nextCursor\":\"2026-11:2\"}\n"
+  },
+  {
+    "name": "audit second page",
+    "method": "GET",
+    "path": "/api/admin/audit?limit=2\u0026cursor=2026-11:2",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"projectId\":\"aaaa1111\",\"at\":\"2026-11-03T07:45:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"project.member.remove\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"member\":\"reviewer@example.com\"},\"ok\":true},{\"projectId\":\"bbbb2222\",\"at\":\"2026-10-30T23:59:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"bbbb2222\",\"name\":\"Beta\"},\"ok\":false,\"error\":\"name taken\"}],\"nextCursor\":\"2026-10:3\"}\n"
+  },
+  {
+    "name": "audit third page",
+    "method": "GET",
+    "path": "/api/admin/audit?limit=2\u0026cursor=2026-10:3",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"projectId\":\"aaaa1111\",\"at\":\"2026-10-09T12:15:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"slug\":\"alpha\"},\"ok\":true},{\"at\":\"2026-10-02T08:00:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.invite\",\"target\":{\"type\":\"user\",\"id\":\"member@example.com\",\"name\":\"member@example.com\"},\"ip\":\"203.0.113.5\",\"userAgent\":\"browser/1\",\"meta\":{\"role\":\"\"},\"ok\":true}],\"nextCursor\":\"2026-10:1\"}\n"
+  },
+  {
+    "name": "audit action prefix",
+    "method": "GET",
+    "path": "/api/admin/audit?action=project.",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"projectId\":\"aaaa1111\",\"at\":\"2026-11-03T07:45:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"project.member.remove\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"member\":\"reviewer@example.com\"},\"ok\":true},{\"projectId\":\"bbbb2222\",\"at\":\"2026-10-30T23:59:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"bbbb2222\",\"name\":\"Beta\"},\"ok\":false,\"error\":\"name taken\"},{\"projectId\":\"aaaa1111\",\"at\":\"2026-10-09T12:15:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"slug\":\"alpha\"},\"ok\":true}]}\n"
+  },
+  {
+    "name": "audit actor",
+    "method": "GET",
+    "path": "/api/admin/audit?actor=+MEMBER@example.com+",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"projectId\":\"bbbb2222\",\"at\":\"2026-10-30T23:59:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"bbbb2222\",\"name\":\"Beta\"},\"ok\":false,\"error\":\"name taken\"},{\"projectId\":\"aaaa1111\",\"at\":\"2026-10-09T12:15:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"slug\":\"alpha\"},\"ok\":true}]}\n"
+  },
+  {
+    "name": "audit project",
+    "method": "GET",
+    "path": "/api/admin/audit?project=aaaa1111",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"projectId\":\"aaaa1111\",\"at\":\"2026-11-03T07:45:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"project.member.remove\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"member\":\"reviewer@example.com\"},\"ok\":true},{\"projectId\":\"aaaa1111\",\"at\":\"2026-10-09T12:15:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"slug\":\"alpha\"},\"ok\":true}]}\n"
+  },
+  {
+    "name": "audit target",
+    "method": "GET",
+    "path": "/api/admin/audit?target=reviewer@example.com",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"at\":\"2026-11-20T16:00:00Z\",\"actor\":{\"email\":\"reviewer@example.com\"},\"action\":\"user.role-change\",\"target\":{\"type\":\"user\",\"id\":\"reviewer@example.com\",\"name\":\"reviewer@example.com\"},\"meta\":{\"role\":\"admin\"},\"ok\":false,\"error\":\"admin only\"}]}\n"
+  },
+  {
+    "name": "audit from rfc3339",
+    "method": "GET",
+    "path": "/api/admin/audit?from=2026-11-01T00:00:00Z",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"at\":\"2026-12-01T09:30:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.remove\",\"target\":{\"type\":\"user\",\"id\":\"ghost@example.com\",\"name\":\"ghost@example.com\"},\"ok\":false,\"error\":\"user not found\"},{\"at\":\"2026-11-20T16:00:00Z\",\"actor\":{\"email\":\"reviewer@example.com\"},\"action\":\"user.role-change\",\"target\":{\"type\":\"user\",\"id\":\"reviewer@example.com\",\"name\":\"reviewer@example.com\"},\"meta\":{\"role\":\"admin\"},\"ok\":false,\"error\":\"admin only\"},{\"projectId\":\"aaaa1111\",\"at\":\"2026-11-03T07:45:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"project.member.remove\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"member\":\"reviewer@example.com\"},\"ok\":true}]}\n"
+  },
+  {
+    "name": "audit to unix millis",
+    "method": "GET",
+    "path": "/api/admin/audit?to=1793318400000",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"projectId\":\"aaaa1111\",\"at\":\"2026-10-09T12:15:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"slug\":\"alpha\"},\"ok\":true},{\"at\":\"2026-10-02T08:00:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.invite\",\"target\":{\"type\":\"user\",\"id\":\"member@example.com\",\"name\":\"member@example.com\"},\"ip\":\"203.0.113.5\",\"userAgent\":\"browser/1\",\"meta\":{\"role\":\"\"},\"ok\":true}]}\n"
+  },
+  {
+    "name": "audit from offset",
+    "method": "GET",
+    "path": "/api/admin/audit?from=2026-11-20T18:00:00%2B02:00",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"at\":\"2026-12-01T09:30:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.remove\",\"target\":{\"type\":\"user\",\"id\":\"ghost@example.com\",\"name\":\"ghost@example.com\"},\"ok\":false,\"error\":\"user not found\"},{\"at\":\"2026-11-20T16:00:00Z\",\"actor\":{\"email\":\"reviewer@example.com\"},\"action\":\"user.role-change\",\"target\":{\"type\":\"user\",\"id\":\"reviewer@example.com\",\"name\":\"reviewer@example.com\"},\"meta\":{\"role\":\"admin\"},\"ok\":false,\"error\":\"admin only\"}]}\n"
+  },
+  {
+    "name": "audit bad from",
+    "method": "GET",
+    "path": "/api/admin/audit?from=yesterday",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid from timestamp\"}\n"
+  },
+  {
+    "name": "audit bad to",
+    "method": "GET",
+    "path": "/api/admin/audit?to=soon",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid to timestamp\"}\n"
+  },
+  {
+    "name": "audit bad cursor",
+    "method": "GET",
+    "path": "/api/admin/audit?cursor=bogus",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid audit cursor\"}\n"
+  },
+  {
+    "name": "audit bad limit",
+    "method": "GET",
+    "path": "/api/admin/audit?limit=lots",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"at\":\"2026-12-01T09:30:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.remove\",\"target\":{\"type\":\"user\",\"id\":\"ghost@example.com\",\"name\":\"ghost@example.com\"},\"ok\":false,\"error\":\"user not found\"},{\"at\":\"2026-11-20T16:00:00Z\",\"actor\":{\"email\":\"reviewer@example.com\"},\"action\":\"user.role-change\",\"target\":{\"type\":\"user\",\"id\":\"reviewer@example.com\",\"name\":\"reviewer@example.com\"},\"meta\":{\"role\":\"admin\"},\"ok\":false,\"error\":\"admin only\"},{\"projectId\":\"aaaa1111\",\"at\":\"2026-11-03T07:45:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"project.member.remove\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"member\":\"reviewer@example.com\"},\"ok\":true},{\"projectId\":\"bbbb2222\",\"at\":\"2026-10-30T23:59:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"bbbb2222\",\"name\":\"Beta\"},\"ok\":false,\"error\":\"name taken\"},{\"projectId\":\"aaaa1111\",\"at\":\"2026-10-09T12:15:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"slug\":\"alpha\"},\"ok\":true},{\"at\":\"2026-10-02T08:00:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.invite\",\"target\":{\"type\":\"user\",\"id\":\"member@example.com\",\"name\":\"member@example.com\"},\"ip\":\"203.0.113.5\",\"userAgent\":\"browser/1\",\"meta\":{\"role\":\"\"},\"ok\":true}]}\n"
+  },
+  {
+    "name": "audit huge limit",
+    "method": "GET",
+    "path": "/api/admin/audit?limit=100000",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"at\":\"2026-12-01T09:30:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.remove\",\"target\":{\"type\":\"user\",\"id\":\"ghost@example.com\",\"name\":\"ghost@example.com\"},\"ok\":false,\"error\":\"user not found\"},{\"at\":\"2026-11-20T16:00:00Z\",\"actor\":{\"email\":\"reviewer@example.com\"},\"action\":\"user.role-change\",\"target\":{\"type\":\"user\",\"id\":\"reviewer@example.com\",\"name\":\"reviewer@example.com\"},\"meta\":{\"role\":\"admin\"},\"ok\":false,\"error\":\"admin only\"},{\"projectId\":\"aaaa1111\",\"at\":\"2026-11-03T07:45:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"project.member.remove\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"member\":\"reviewer@example.com\"},\"ok\":true},{\"projectId\":\"bbbb2222\",\"at\":\"2026-10-30T23:59:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"bbbb2222\",\"name\":\"Beta\"},\"ok\":false,\"error\":\"name taken\"},{\"projectId\":\"aaaa1111\",\"at\":\"2026-10-09T12:15:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"slug\":\"alpha\"},\"ok\":true},{\"at\":\"2026-10-02T08:00:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.invite\",\"target\":{\"type\":\"user\",\"id\":\"member@example.com\",\"name\":\"member@example.com\"},\"ip\":\"203.0.113.5\",\"userAgent\":\"browser/1\",\"meta\":{\"role\":\"\"},\"ok\":true}]}\n"
+  },
+  {
+    "name": "export member",
+    "method": "GET",
+    "path": "/api/admin/audit/export",
+    "status": 403,
+    "contentType": "application/json",
+    "body": "{\"error\":\"admin only\"}\n"
+  },
+  {
+    "name": "export wrong method",
+    "method": "POST",
+    "path": "/api/admin/audit/export",
+    "status": 405,
+    "contentType": "application/json",
+    "body": "{\"error\":\"method not allowed\"}\n"
+  },
+  {
+    "name": "export all",
+    "method": "GET",
+    "path": "/api/admin/audit/export",
+    "status": 200,
+    "contentType": "application/x-ndjson",
+    "contentDisposition": "attachment; filename=\"audit-log.jsonl\"",
+    "noSniff": "nosniff",
+    "body": "{\"at\":\"2026-12-01T09:30:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.remove\",\"target\":{\"type\":\"user\",\"id\":\"ghost@example.com\",\"name\":\"ghost@example.com\"},\"ok\":false,\"error\":\"user not found\"}\n{\"at\":\"2026-11-20T16:00:00Z\",\"actor\":{\"email\":\"reviewer@example.com\"},\"action\":\"user.role-change\",\"target\":{\"type\":\"user\",\"id\":\"reviewer@example.com\",\"name\":\"reviewer@example.com\"},\"meta\":{\"role\":\"admin\"},\"ok\":false,\"error\":\"admin only\"}\n{\"projectId\":\"aaaa1111\",\"at\":\"2026-11-03T07:45:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"project.member.remove\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"member\":\"reviewer@example.com\"},\"ok\":true}\n{\"projectId\":\"bbbb2222\",\"at\":\"2026-10-30T23:59:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"bbbb2222\",\"name\":\"Beta\"},\"ok\":false,\"error\":\"name taken\"}\n{\"projectId\":\"aaaa1111\",\"at\":\"2026-10-09T12:15:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"slug\":\"alpha\"},\"ok\":true}\n{\"at\":\"2026-10-02T08:00:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.invite\",\"target\":{\"type\":\"user\",\"id\":\"member@example.com\",\"name\":\"member@example.com\"},\"ip\":\"203.0.113.5\",\"userAgent\":\"browser/1\",\"meta\":{\"role\":\"\"},\"ok\":true}\n"
+  },
+  {
+    "name": "export filtered",
+    "method": "GET",
+    "path": "/api/admin/audit/export?action=project.\u0026from=2026-10-05T00:00:00Z\u0026to=2026-11-04T00:00:00Z",
+    "status": 200,
+    "contentType": "application/x-ndjson",
+    "contentDisposition": "attachment; filename=\"audit-log.jsonl\"",
+    "noSniff": "nosniff",
+    "body": "{\"projectId\":\"aaaa1111\",\"at\":\"2026-11-03T07:45:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"project.member.remove\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"member\":\"reviewer@example.com\"},\"ok\":true}\n{\"projectId\":\"bbbb2222\",\"at\":\"2026-10-30T23:59:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"bbbb2222\",\"name\":\"Beta\"},\"ok\":false,\"error\":\"name taken\"}\n{\"projectId\":\"aaaa1111\",\"at\":\"2026-10-09T12:15:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"slug\":\"alpha\"},\"ok\":true}\n"
+  },
+  {
+    "name": "export project",
+    "method": "GET",
+    "path": "/api/admin/audit/export?project=aaaa1111",
+    "status": 200,
+    "contentType": "application/x-ndjson",
+    "contentDisposition": "attachment; filename=\"audit-log.jsonl\"",
+    "noSniff": "nosniff",
+    "body": "{\"projectId\":\"aaaa1111\",\"at\":\"2026-11-03T07:45:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"project.member.remove\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"member\":\"reviewer@example.com\"},\"ok\":true}\n{\"projectId\":\"aaaa1111\",\"at\":\"2026-10-09T12:15:00Z\",\"actor\":{\"email\":\"member@example.com\"},\"action\":\"project.create\",\"target\":{\"type\":\"project\",\"id\":\"aaaa1111\",\"name\":\"Alpha\"},\"meta\":{\"slug\":\"alpha\"},\"ok\":true}\n"
+  },
+  {
+    "name": "export bad from",
+    "method": "GET",
+    "path": "/api/admin/audit/export?from=nope",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid from timestamp\"}\n"
+  },
+  {
+    "name": "export bad to",
+    "method": "GET",
+    "path": "/api/admin/audit/export?to=nope",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid to timestamp\"}\n"
+  },
+  {
+    "name": "audit without authentication",
+    "method": "GET",
+    "path": "/api/admin/audit?limit=1",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"entries\":[{\"at\":\"2026-12-01T09:30:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.remove\",\"target\":{\"type\":\"user\",\"id\":\"ghost@example.com\",\"name\":\"ghost@example.com\"},\"ok\":false,\"error\":\"user not found\"}],\"nextCursor\":\"2026-12:1\"}\n"
+  },
+  {
+    "name": "export without authentication",
+    "method": "GET",
+    "path": "/api/admin/audit/export?target=ghost@example.com",
+    "status": 200,
+    "contentType": "application/x-ndjson",
+    "contentDisposition": "attachment; filename=\"audit-log.jsonl\"",
+    "noSniff": "nosniff",
+    "body": "{\"at\":\"2026-12-01T09:30:00Z\",\"actor\":{\"email\":\"owner@example.com\",\"isAdmin\":true},\"action\":\"user.remove\",\"target\":{\"type\":\"user\",\"id\":\"ghost@example.com\",\"name\":\"ghost@example.com\"},\"ok\":false,\"error\":\"user not found\"}\n"
+  },
+  {
+    "name": "audit unavailable",
+    "method": "GET",
+    "path": "/api/admin/audit",
+    "status": 503,
+    "contentType": "application/json",
+    "body": "{\"error\":\"audit log unavailable\"}\n"
+  },
+  {
+    "name": "export unavailable",
+    "method": "GET",
+    "path": "/api/admin/audit/export",
+    "status": 503,
+    "contentType": "application/json",
+    "body": "{\"error\":\"audit log unavailable\"}\n"
+  },
+  {
+    "name": "audit without a store",
+    "method": "GET",
+    "path": "/api/admin/audit",
+    "status": 503,
+    "contentType": "application/json",
+    "body": "{\"error\":\"audit log is unavailable\"}\n"
+  },
+  {
+    "name": "export without a store",
+    "method": "GET",
+    "path": "/api/admin/audit/export",
+    "status": 200,
+    "contentType": "application/x-ndjson",
+    "contentDisposition": "attachment; filename=\"audit-log.jsonl\"",
+    "noSniff": "nosniff",
+    "body": ""
+  },
+  {
+    "name": "audit without a store member",
+    "method": "GET",
+    "path": "/api/admin/audit",
+    "status": 403,
+    "contentType": "application/json",
+    "body": "{\"error\":\"admin only\"}\n"
+  },
+  {
+    "name": "definitions anonymous",
+    "method": "GET",
+    "path": "/api/admin/permissions/definitions",
+    "status": 401,
+    "contentType": "text/plain; charset=utf-8",
+    "noSniff": "nosniff",
+    "body": "authentication required\n"
+  },
+  {
+    "name": "definitions member",
+    "method": "GET",
+    "path": "/api/admin/permissions/definitions",
+    "status": 403,
+    "contentType": "application/json",
+    "body": "{\"error\":\"permission denied\"}\n"
+  },
+  {
+    "name": "definitions",
+    "method": "GET",
+    "path": "/api/admin/permissions/definitions",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"definitions\":[{\"key\":\"agents.account.use\",\"description\":\"Use a saved provider account or its default host login.\",\"scopes\":[\"provider-account\"],\"baseline\":\"none\",\"delegable\":true},{\"key\":\"agents.accounts.manage\",\"description\":\"Manage provider accounts and inspect raw login status.\",\"scopes\":[\"platform\"],\"baseline\":\"admin\",\"delegable\":false},{\"key\":\"chats.host.create\",\"description\":\"Create or fork a host chat.\",\"scopes\":[\"platform\"],\"baseline\":\"authenticated\",\"delegable\":true},{\"key\":\"chats.project.create\",\"description\":\"Create or fork a project chat.\",\"scopes\":[\"project\"],\"baseline\":\"project-member\",\"delegable\":true},{\"key\":\"permissions.assignments.manage\",\"description\":\"Create, change, and remove permission assignments and role bindings.\",\"scopes\":[\"platform\"],\"baseline\":\"none\",\"delegable\":false},{\"key\":\"permissions.roles.manage\",\"description\":\"Create, change, and delete custom roles.\",\"scopes\":[\"platform\"],\"baseline\":\"none\",\"delegable\":false},{\"key\":\"projects.access.manage\",\"description\":\"List, add, and remove the members of a project.\",\"scopes\":[\"project\"],\"baseline\":\"project-member\",\"delegable\":true},{\"key\":\"projects.controls.manage\",\"description\":\"Rename and upgrade a project. Deleting it and changing resource limits stay administrator-only.\",\"scopes\":[\"project\"],\"baseline\":\"project-member\",\"delegable\":true},{\"key\":\"projects.lifecycle.manage\",\"description\":\"Start, stop, restart, and repair the network of a project's container.\",\"scopes\":[\"project\"],\"baseline\":\"project-member\",\"delegable\":true},{\"key\":\"projects.project.create\",\"description\":\"Create a project.\",\"scopes\":[\"platform\"],\"baseline\":\"authenticated\",\"delegable\":true},{\"key\":\"projects.secrets.manage\",\"description\":\"Read and change project secrets.\",\"scopes\":[\"project\"],\"baseline\":\"project-member\",\"delegable\":true},{\"key\":\"workspace.browser.use\",\"description\":\"Use project browser controls.\",\"scopes\":[\"project\"],\"baseline\":\"project-member\",\"delegable\":true},{\"key\":\"workspace.files.use\",\"description\":\"Use project files controls.\",\"scopes\":[\"project\"],\"baseline\":\"project-member\",\"delegable\":true},{\"key\":\"workspace.git.use\",\"description\":\"Use project git controls.\",\"scopes\":[\"project\"],\"baseline\":\"project-member\",\"delegable\":true},{\"key\":\"workspace.hostbrowser.use\",\"description\":\"Use browser controls in chats outside a project.\",\"scopes\":[\"platform\"],\"baseline\":\"authenticated\",\"delegable\":true},{\"key\":\"workspace.hostfiles.use\",\"description\":\"Use files controls in chats outside a project.\",\"scopes\":[\"platform\"],\"baseline\":\"authenticated\",\"delegable\":true},{\"key\":\"workspace.hostgit.use\",\"description\":\"Use git controls in chats outside a project.\",\"scopes\":[\"platform\"],\"baseline\":\"authenticated\",\"delegable\":true},{\"key\":\"workspace.hostide.open\",\"description\":\"Open files from a host chat in the IDE.\",\"scopes\":[\"platform\"],\"baseline\":\"authenticated\",\"delegable\":true},{\"key\":\"workspace.hostterminal.use\",\"description\":\"Use terminal controls in chats outside a project.\",\"scopes\":[\"platform\"],\"baseline\":\"authenticated\",\"delegable\":true},{\"key\":\"workspace.ide.open\",\"description\":\"Open the project's IDE.\",\"scopes\":[\"project\"],\"baseline\":\"project-member\",\"delegable\":true},{\"key\":\"workspace.terminal.use\",\"description\":\"Use project terminal controls.\",\"scopes\":[\"project\"],\"baseline\":\"project-member\",\"delegable\":true}]}\n"
+  },
+  {
+    "name": "definitions wrong method",
+    "method": "POST",
+    "path": "/api/admin/permissions/definitions",
+    "status": 405,
+    "contentType": "application/json",
+    "body": "{\"error\":\"method not allowed\"}\n"
+  },
+  {
+    "name": "roles",
+    "method": "GET",
+    "path": "/api/admin/permissions/roles",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"roles\":[{\"id\":\"admin\",\"name\":\"admin\",\"description\":\"Built-in administrator role: manage permission assignments and roles.\",\"rules\":[{\"permission\":\"permissions.assignments.manage\",\"effect\":\"allow\"},{\"permission\":\"permissions.roles.manage\",\"effect\":\"allow\"}],\"createdBy\":\"system\",\"createdAt\":1796117400000,\"updatedAt\":1796117400000},{\"id\":\"member\",\"name\":\"member\",\"description\":\"Built-in default for every non-admin without another platform role. Applies at every scope; project permissions still require project membership. Set a permission to Deny to remove it from all members.\",\"rules\":[{\"permission\":\"agents.account.use\",\"effect\":\"allow\"},{\"permission\":\"chats.host.create\",\"effect\":\"allow\"},{\"permission\":\"chats.project.create\",\"effect\":\"allow\"},{\"permission\":\"projects.access.manage\",\"effect\":\"allow\"},{\"permission\":\"projects.controls.manage\",\"effect\":\"allow\"},{\"permission\":\"projects.lifecycle.manage\",\"effect\":\"allow\"},{\"permission\":\"projects.project.create\",\"effect\":\"allow\"},{\"permission\":\"projects.secrets.manage\",\"effect\":\"allow\"},{\"permission\":\"workspace.browser.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.files.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.git.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.hostbrowser.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.hostfiles.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.hostgit.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.hostide.open\",\"effect\":\"allow\"},{\"permission\":\"workspace.hostterminal.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.ide.open\",\"effect\":\"allow\"},{\"permission\":\"workspace.terminal.use\",\"effect\":\"allow\"}],\"createdBy\":\"system\",\"createdAt\":1796117400000,\"updatedAt\":1796117400000}]}\n"
+  },
+  {
+    "name": "roles member",
+    "method": "GET",
+    "path": "/api/admin/permissions/roles",
+    "status": 403,
+    "contentType": "application/json",
+    "body": "{\"error\":\"permission denied\"}\n"
+  },
+  {
+    "name": "roles wrong method",
+    "method": "DELETE",
+    "path": "/api/admin/permissions/roles",
+    "status": 405,
+    "contentType": "application/json",
+    "body": "{\"error\":\"method not allowed\"}\n"
+  },
+  {
+    "name": "create role bad json",
+    "method": "POST",
+    "path": "/api/admin/permissions/roles",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid json\"}\n"
+  },
+  {
+    "name": "create role unnamed",
+    "method": "POST",
+    "path": "/api/admin/permissions/roles",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid role: name must be 1-80 characters\"}\n"
+  },
+  {
+    "name": "create role unknown permission",
+    "method": "POST",
+    "path": "/api/admin/permissions/roles",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"unknown permission: \\\"nope.nothing\\\"\"}\n"
+  },
+  {
+    "name": "create role bad effect",
+    "method": "POST",
+    "path": "/api/admin/permissions/roles",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid permission effect: \\\"maybe\\\"\"}\n"
+  },
+  {
+    "name": "create role member",
+    "method": "POST",
+    "path": "/api/admin/permissions/roles",
+    "status": 403,
+    "contentType": "application/json",
+    "body": "{\"error\":\"permission denied\"}\n"
+  },
+  {
+    "name": "create role",
+    "method": "POST",
+    "path": "/api/admin/permissions/roles",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"id\":\"id-001\",\"name\":\"Reviewers\",\"description\":\"Read-only review\",\"rules\":[{\"permission\":\"projects.lifecycle.manage\",\"effect\":\"allow\"},{\"permission\":\"workspace.terminal.use\",\"effect\":\"deny\"}],\"createdBy\":\"owner@example.com\",\"createdAt\":1796117400000,\"updatedAt\":1796117400000}\n"
+  },
+  {
+    "name": "update role",
+    "method": "PUT",
+    "path": "/api/admin/permissions/roles/id-001",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"id\":\"id-001\",\"name\":\"Reviewers\",\"description\":\"Reviews\",\"rules\":[{\"permission\":\"projects.lifecycle.manage\",\"effect\":\"allow\"}],\"createdBy\":\"owner@example.com\",\"createdAt\":1796117400000,\"updatedAt\":1796117400000}\n"
+  },
+  {
+    "name": "update role bad json",
+    "method": "PUT",
+    "path": "/api/admin/permissions/roles/id-001",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid json\"}\n"
+  },
+  {
+    "name": "update missing role",
+    "method": "PUT",
+    "path": "/api/admin/permissions/roles/missing",
+    "status": 404,
+    "contentType": "application/json",
+    "body": "{\"error\":\"role not found\"}\n"
+  },
+  {
+    "name": "role without id",
+    "method": "PUT",
+    "path": "/api/admin/permissions/roles/",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"missing role id\"}\n"
+  },
+  {
+    "name": "role nested path",
+    "method": "PUT",
+    "path": "/api/admin/permissions/roles/a/b",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"missing role id\"}\n"
+  },
+  {
+    "name": "role wrong method",
+    "method": "GET",
+    "path": "/api/admin/permissions/roles/id-001",
+    "status": 405,
+    "contentType": "application/json",
+    "body": "{\"error\":\"method not allowed\"}\n"
+  },
+  {
+    "name": "bindings empty",
+    "method": "GET",
+    "path": "/api/admin/permissions/bindings",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"bindings\":[]}\n"
+  },
+  {
+    "name": "bind bad json",
+    "method": "POST",
+    "path": "/api/admin/permissions/bindings",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid json\"}\n"
+  },
+  {
+    "name": "bind unregistered",
+    "method": "POST",
+    "path": "/api/admin/permissions/bindings",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"user is not registered\"}\n"
+  },
+  {
+    "name": "bind bad scope",
+    "method": "POST",
+    "path": "/api/admin/permissions/bindings",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid permission scope: unknown scope kind \\\"galaxy\\\"\"}\n"
+  },
+  {
+    "name": "bind",
+    "method": "POST",
+    "path": "/api/admin/permissions/bindings",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"id\":\"id-002\",\"roleId\":\"id-001\",\"userEmail\":\"member@example.com\",\"scope\":{\"kind\":\"project\",\"id\":\"aaaa1111\"},\"createdBy\":\"owner@example.com\",\"createdAt\":1796117400000}\n"
+  },
+  {
+    "name": "bindings",
+    "method": "GET",
+    "path": "/api/admin/permissions/bindings",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"bindings\":[{\"id\":\"id-002\",\"roleId\":\"id-001\",\"userEmail\":\"member@example.com\",\"scope\":{\"kind\":\"project\",\"id\":\"aaaa1111\"},\"createdBy\":\"owner@example.com\",\"createdAt\":1796117400000}]}\n"
+  },
+  {
+    "name": "delete bound role",
+    "method": "DELETE",
+    "path": "/api/admin/permissions/roles/id-001",
+    "status": 409,
+    "contentType": "application/json",
+    "body": "{\"error\":\"role is bound to users\"}\n"
+  },
+  {
+    "name": "unbind missing params",
+    "method": "DELETE",
+    "path": "/api/admin/permissions/bindings?userEmail=member@example.com",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"userEmail, roleId and scopeKind are required\"}\n"
+  },
+  {
+    "name": "unbind",
+    "method": "DELETE",
+    "path": "/api/admin/permissions/bindings?userEmail=member@example.com\u0026roleId=id-001\u0026scopeKind=project\u0026scopeId=aaaa1111",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "name": "bindings wrong method",
+    "method": "PUT",
+    "path": "/api/admin/permissions/bindings",
+    "status": 405,
+    "contentType": "application/json",
+    "body": "{\"error\":\"method not allowed\"}\n"
+  },
+  {
+    "name": "bind again",
+    "method": "POST",
+    "path": "/api/admin/permissions/bindings",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"id\":\"id-003\",\"roleId\":\"id-001\",\"userEmail\":\"member@example.com\",\"scope\":{\"kind\":\"project\",\"id\":\"aaaa1111\"},\"createdBy\":\"owner@example.com\",\"createdAt\":1796117400000}\n"
+  },
+  {
+    "name": "delete bound role with unbind",
+    "method": "DELETE",
+    "path": "/api/admin/permissions/roles/id-001?unbind=true",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "name": "delete missing role",
+    "method": "DELETE",
+    "path": "/api/admin/permissions/roles/missing",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "name": "assignments empty",
+    "method": "GET",
+    "path": "/api/admin/permissions/assignments",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"assignments\":[]}\n"
+  },
+  {
+    "name": "assign bad json",
+    "method": "POST",
+    "path": "/api/admin/permissions/assignments",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid json\"}\n"
+  },
+  {
+    "name": "assign bad effect",
+    "method": "POST",
+    "path": "/api/admin/permissions/assignments",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid permission effect: \\\"perhaps\\\"\"}\n"
+  },
+  {
+    "name": "assign unknown permission",
+    "method": "POST",
+    "path": "/api/admin/permissions/assignments",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"unknown permission: \\\"nope.nothing\\\"\"}\n"
+  },
+  {
+    "name": "assign unregistered",
+    "method": "POST",
+    "path": "/api/admin/permissions/assignments",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"user is not registered\"}\n"
+  },
+  {
+    "name": "assign member",
+    "method": "POST",
+    "path": "/api/admin/permissions/assignments",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"invalid permission scope: projects.lifecycle.manage does not apply to platform scope\"}\n"
+  },
+  {
+    "name": "assign",
+    "method": "POST",
+    "path": "/api/admin/permissions/assignments",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"id\":\"id-004\",\"userEmail\":\"member@example.com\",\"permission\":\"projects.lifecycle.manage\",\"effect\":\"deny\",\"scope\":{\"kind\":\"project\",\"id\":\"aaaa1111\"},\"createdBy\":\"owner@example.com\",\"createdAt\":1796117400000}\n"
+  },
+  {
+    "name": "assignments",
+    "method": "GET",
+    "path": "/api/admin/permissions/assignments",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"assignments\":[{\"id\":\"id-004\",\"userEmail\":\"member@example.com\",\"permission\":\"projects.lifecycle.manage\",\"effect\":\"deny\",\"scope\":{\"kind\":\"project\",\"id\":\"aaaa1111\"},\"createdBy\":\"owner@example.com\",\"createdAt\":1796117400000}]}\n"
+  },
+  {
+    "name": "effective member platform",
+    "method": "GET",
+    "path": "/api/admin/permissions/effective",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"agents.accounts.manage\":false,\"chats.host.create\":true,\"permissions.assignments.manage\":false,\"permissions.roles.manage\":false,\"projects.project.create\":true,\"workspace.hostbrowser.use\":true,\"workspace.hostfiles.use\":true,\"workspace.hostgit.use\":true,\"workspace.hostide.open\":true,\"workspace.hostterminal.use\":true}\n"
+  },
+  {
+    "name": "effective member project",
+    "method": "GET",
+    "path": "/api/admin/permissions/effective?projectId=aaaa1111",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"chats.project.create\":true,\"projects.access.manage\":true,\"projects.controls.manage\":true,\"projects.lifecycle.manage\":false,\"projects.secrets.manage\":true,\"workspace.browser.use\":true,\"workspace.files.use\":true,\"workspace.git.use\":true,\"workspace.ide.open\":true,\"workspace.terminal.use\":true}\n"
+  },
+  {
+    "name": "effective owner project",
+    "method": "GET",
+    "path": "/api/admin/permissions/effective?projectId=aaaa1111",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"chats.project.create\":true,\"projects.access.manage\":true,\"projects.controls.manage\":true,\"projects.lifecycle.manage\":true,\"projects.secrets.manage\":true,\"workspace.browser.use\":true,\"workspace.files.use\":true,\"workspace.git.use\":true,\"workspace.ide.open\":true,\"workspace.terminal.use\":true}\n"
+  },
+  {
+    "name": "effective wrong method",
+    "method": "POST",
+    "path": "/api/admin/permissions/effective",
+    "status": 405,
+    "contentType": "application/json",
+    "body": "{\"error\":\"method not allowed\"}\n"
+  },
+  {
+    "name": "unassign missing params",
+    "method": "DELETE",
+    "path": "/api/admin/permissions/assignments?userEmail=member@example.com\u0026permission=projects.lifecycle.manage",
+    "status": 400,
+    "contentType": "application/json",
+    "body": "{\"error\":\"userEmail, permission and scopeKind are required\"}\n"
+  },
+  {
+    "name": "unassign",
+    "method": "DELETE",
+    "path": "/api/admin/permissions/assignments?userEmail=member@example.com\u0026permission=projects.lifecycle.manage\u0026scopeKind=project\u0026scopeId=aaaa1111",
+    "status": 204,
+    "body": ""
+  },
+  {
+    "name": "assignments after unassign",
+    "method": "GET",
+    "path": "/api/admin/permissions/assignments",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"assignments\":[]}\n"
+  },
+  {
+    "name": "assignments wrong method",
+    "method": "PATCH",
+    "path": "/api/admin/permissions/assignments",
+    "status": 405,
+    "contentType": "application/json",
+    "body": "{\"error\":\"method not allowed\"}\n"
+  },
+  {
+    "name": "roles after changes",
+    "method": "GET",
+    "path": "/api/admin/permissions/roles",
+    "status": 200,
+    "contentType": "application/json",
+    "body": "{\"roles\":[{\"id\":\"admin\",\"name\":\"admin\",\"description\":\"Built-in administrator role: manage permission assignments and roles.\",\"rules\":[{\"permission\":\"permissions.assignments.manage\",\"effect\":\"allow\"},{\"permission\":\"permissions.roles.manage\",\"effect\":\"allow\"}],\"createdBy\":\"system\",\"createdAt\":1796117400000,\"updatedAt\":1796117400000},{\"id\":\"member\",\"name\":\"member\",\"description\":\"Built-in default for every non-admin without another platform role. Applies at every scope; project permissions still require project membership. Set a permission to Deny to remove it from all members.\",\"rules\":[{\"permission\":\"agents.account.use\",\"effect\":\"allow\"},{\"permission\":\"chats.host.create\",\"effect\":\"allow\"},{\"permission\":\"chats.project.create\",\"effect\":\"allow\"},{\"permission\":\"projects.access.manage\",\"effect\":\"allow\"},{\"permission\":\"projects.controls.manage\",\"effect\":\"allow\"},{\"permission\":\"projects.lifecycle.manage\",\"effect\":\"allow\"},{\"permission\":\"projects.project.create\",\"effect\":\"allow\"},{\"permission\":\"projects.secrets.manage\",\"effect\":\"allow\"},{\"permission\":\"workspace.browser.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.files.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.git.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.hostbrowser.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.hostfiles.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.hostgit.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.hostide.open\",\"effect\":\"allow\"},{\"permission\":\"workspace.hostterminal.use\",\"effect\":\"allow\"},{\"permission\":\"workspace.ide.open\",\"effect\":\"allow\"},{\"permission\":\"workspace.terminal.use\",\"effect\":\"allow\"}],\"createdBy\":\"system\",\"createdAt\":1796117400000,\"updatedAt\":1796117400000}]}\n"
+  },
+  {
+    "name": "accounts unavailable",
+    "method": "GET",
+    "path": "/api/admin/permissions/accounts",
+    "status": 503,
+    "contentType": "application/json",
+    "body": "{\"error\":\"accounts unavailable\"}\n"
+  },
+  {
+    "name": "accounts wrong method",
+    "method": "POST",
+    "path": "/api/admin/permissions/accounts",
+    "status": 405,
+    "contentType": "application/json",
+    "body": "{\"error\":\"method not allowed\"}\n"
+  },
+  {
+    "name": "definitions without authentication",
+    "method": "GET",
+    "path": "/api/admin/permissions/definitions",
+    "status": 401,
+    "contentType": "application/json",
+    "body": "{\"error\":\"authentication required\"}\n"
+  },
+  {
+    "name": "effective without authentication",
+    "method": "GET",
+    "path": "/api/admin/permissions/effective",
+    "status": 401,
+    "contentType": "application/json",
+    "body": "{\"error\":\"authentication required\"}\n"
+  }
+]

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 type versionedStore struct {
@@ -15,7 +15,7 @@ type versionedStore struct {
 	releaseVersion chan struct{}
 }
 
-func (s *versionedStore) HistoryVersion(context.Context, servicechat.ID) (string, error) {
+func (s *versionedStore) HistoryVersion(context.Context, chat.ID) (string, error) {
 	version := s.version
 	if s.versionRead != nil {
 		close(s.versionRead)
@@ -23,13 +23,13 @@ func (s *versionedStore) HistoryVersion(context.Context, servicechat.ID) (string
 	}
 	return version, nil
 }
-func (s *versionedStore) ReadEvents(context.Context, servicechat.ID) ([]servicechat.Event, error) {
-	return []servicechat.Event{{Seq: 1, Type: "user", Text: s.version}}, nil
+func (s *versionedStore) ReadEvents(context.Context, chat.ID) ([]chat.Event, error) {
+	return []chat.Event{{Seq: 1, Type: "user", Text: s.version}}, nil
 }
-func (s *versionedStore) ReadEventsAfter(ctx context.Context, id servicechat.ID, _ int64) ([]servicechat.Event, error) {
+func (s *versionedStore) ReadEventsAfter(ctx context.Context, id chat.ID, _ int64) ([]chat.Event, error) {
 	return s.ReadEvents(ctx, id)
 }
-func (s *versionedStore) AppendEvent(_ context.Context, _ servicechat.ID, event servicechat.Event) (servicechat.Event, error) {
+func (s *versionedStore) AppendEvent(_ context.Context, _ chat.ID, event chat.Event) (chat.Event, error) {
 	return event, nil
 }
 
@@ -88,7 +88,7 @@ func TestIdleMutationBlocksNewRunUntilHistoryResetCompletes(t *testing.T) {
 	if !<-started {
 		t.Fatal("run failed after rewind")
 	}
-	if err := hub.MutateIdle("abcd", func() error { t.Fatal("mutated a running chat"); return nil }); err != servicechat.ErrChatRunning {
+	if err := hub.MutateIdle("abcd", func() error { t.Fatal("mutated a running chat"); return nil }); err != chat.ErrChatRunning {
 		t.Fatal(err)
 	}
 }

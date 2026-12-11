@@ -24,7 +24,6 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // Store persists application instances as JSON files.
@@ -42,8 +41,6 @@ type Store struct {
 	// back to the full scan that rebuilds it.
 	index map[string]string
 }
-
-var _ service.Store = (*Store)(nil)
 
 // New prepares the applications storage directory.
 func New(dataDir string) (*Store, error) {
@@ -90,7 +87,7 @@ func (s *Store) hint(id string) (string, bool) {
 
 // remember records where a set of instances lives, so the next lookup of any of
 // them reads one file.
-func (s *Store) remember(path string, m map[string]service.Instance) {
+func (s *Store) remember(path string, m map[string]applications.Instance) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for id := range m {
@@ -125,15 +122,15 @@ func (s *Store) files() ([]string, error) {
 }
 
 // loadFile reads one instances file; a missing or empty file holds none.
-func loadFile(path string) (map[string]service.Instance, error) {
+func loadFile(path string) (map[string]applications.Instance, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return map[string]service.Instance{}, nil
+			return map[string]applications.Instance{}, nil
 		}
 		return nil, err
 	}
-	out := map[string]service.Instance{}
+	out := map[string]applications.Instance{}
 	if len(raw) == 0 {
 		return out, nil
 	}
@@ -144,7 +141,7 @@ func loadFile(path string) (map[string]service.Instance, error) {
 }
 
 // saveFile replaces one instances file through a temporary copy.
-func saveFile(path string, m map[string]service.Instance) error {
+func saveFile(path string, m map[string]applications.Instance) error {
 	return corestorage.ReplaceFileWith(path, corestorage.FileMode, func(w io.Writer) error {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
@@ -153,8 +150,8 @@ func saveFile(path string, m map[string]service.Instance) error {
 }
 
 // sorted returns the instances oldest first.
-func sorted(m map[string]service.Instance) []service.Instance {
-	out := make([]service.Instance, 0, len(m))
+func sorted(m map[string]applications.Instance) []applications.Instance {
+	out := make([]applications.Instance, 0, len(m))
 	for _, v := range m {
 		out = append(out, v)
 	}
@@ -163,7 +160,7 @@ func sorted(m map[string]service.Instance) []service.Instance {
 }
 
 // ListGlobal returns all global-scope instances.
-func (s *Store) ListGlobal(_ context.Context) ([]service.Instance, error) {
+func (s *Store) ListGlobal(_ context.Context) ([]applications.Instance, error) {
 	path := s.globalPath()
 	mu := s.lock(path)
 	mu.Lock()
@@ -177,7 +174,7 @@ func (s *Store) ListGlobal(_ context.Context) ([]service.Instance, error) {
 }
 
 // ListProject returns all instances scoped to a project.
-func (s *Store) ListProject(_ context.Context, projectID string) ([]service.Instance, error) {
+func (s *Store) ListProject(_ context.Context, projectID string) ([]applications.Instance, error) {
 	path := s.projectPath(projectID)
 	mu := s.lock(path)
 	mu.Lock()
@@ -191,12 +188,12 @@ func (s *Store) ListProject(_ context.Context, projectID string) ([]service.Inst
 }
 
 // ListAll returns every instance across global and project storage.
-func (s *Store) ListAll(_ context.Context) ([]service.Instance, error) {
+func (s *Store) ListAll(_ context.Context) ([]applications.Instance, error) {
 	paths, err := s.files()
 	if err != nil {
 		return nil, err
 	}
-	var out []service.Instance
+	var out []applications.Instance
 	for _, path := range paths {
 		mu := s.lock(path)
 		mu.Lock()
@@ -212,7 +209,7 @@ func (s *Store) ListAll(_ context.Context) ([]service.Instance, error) {
 }
 
 // Get finds an instance by ID across global and project storage.
-func (s *Store) Get(_ context.Context, id string) (service.Instance, bool, error) {
+func (s *Store) Get(_ context.Context, id string) (applications.Instance, bool, error) {
 	if path, ok := s.hint(id); ok {
 		if inst, found, err := s.getFrom(path, id); err != nil || found {
 			return inst, found, err
@@ -221,7 +218,7 @@ func (s *Store) Get(_ context.Context, id string) (service.Instance, bool, error
 	// No hint, or a stale one: read every file, which also repairs the index.
 	paths, err := s.files()
 	if err != nil {
-		return service.Instance{}, false, err
+		return applications.Instance{}, false, err
 	}
 	for _, path := range paths {
 		if inst, ok, err := s.getFrom(path, id); err != nil || ok {
@@ -229,17 +226,17 @@ func (s *Store) Get(_ context.Context, id string) (service.Instance, bool, error
 		}
 	}
 	s.forget(id)
-	return service.Instance{}, false, nil
+	return applications.Instance{}, false, nil
 }
 
 // getFrom looks id up in one file.
-func (s *Store) getFrom(path, id string) (service.Instance, bool, error) {
+func (s *Store) getFrom(path, id string) (applications.Instance, bool, error) {
 	mu := s.lock(path)
 	mu.Lock()
 	m, err := loadFile(path)
 	mu.Unlock()
 	if err != nil {
-		return service.Instance{}, false, err
+		return applications.Instance{}, false, err
 	}
 	s.remember(path, m)
 	inst, ok := m[id]
@@ -247,7 +244,7 @@ func (s *Store) getFrom(path, id string) (service.Instance, bool, error) {
 }
 
 // Put writes an instance to the file selected by its scope.
-func (s *Store) Put(_ context.Context, inst service.Instance) error {
+func (s *Store) Put(_ context.Context, inst applications.Instance) error {
 	path := s.pathFor(inst)
 	mu := s.lock(path)
 	mu.Lock()
@@ -307,7 +304,7 @@ func (s *Store) deleteFrom(path, id string) (bool, error) {
 }
 
 // pathFor is the file an instance belongs in, by its scope.
-func (s *Store) pathFor(inst service.Instance) string {
+func (s *Store) pathFor(inst applications.Instance) string {
 	if inst.Scope == applications.ScopeProject && inst.ProjectID != "" {
 		return s.projectPath(inst.ProjectID)
 	}

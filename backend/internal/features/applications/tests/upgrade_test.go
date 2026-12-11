@@ -16,21 +16,21 @@ func svcDatabaseApplication(version string) service.Application {
 		Name:    "Database",
 		Version: version,
 		Install: "infra/install.sh",
-		Scopes:  []service.Scope{applications.ScopeGlobal, applications.ScopeProject},
+		Scopes:  []applications.Scope{applications.ScopeGlobal, applications.ScopeProject},
 		Port:    service.Port{Internal: 5432},
 		Service: &service.ApplicationService{Name: "db", Command: []string{"/usr/local/bin/db"}},
 	}
 }
 
 // svcInstalledAt builds an instance of "db" recorded against a given version.
-func svcInstalledAt(id, projectID, version string, status service.InstanceStatus) service.Instance {
-	scope := service.Scope(applications.ScopeGlobal)
+func svcInstalledAt(id, projectID, version string, status applications.InstanceStatus) applications.Instance {
+	scope := applications.Scope(applications.ScopeGlobal)
 	container := "futrx-app-" + id
 	if projectID != "" {
 		scope = applications.ScopeProject
 		container = "project-" + projectID
 	}
-	return service.Instance{
+	return applications.Instance{
 		ID:                 id,
 		ApplicationID:      "db",
 		ApplicationVersion: version,
@@ -92,7 +92,7 @@ func svcUpload(t *testing.T, s *service.Service, application service.Application
 }
 
 func TestRestoreProjectReinstallsOnlyRunningApplications(t *testing.T) {
-	store := &svcFakeStore{byProject: map[string][]service.Instance{
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{
 		"p1": {
 			svcInstalledAt("running", "p1", "1", applications.StatusRunning),
 			svcInstalledAt("stopped", "p1", "1", applications.StatusStopped),
@@ -115,7 +115,7 @@ func TestRestoreProjectReinstallsOnlyRunningApplications(t *testing.T) {
 // in Stop. Restoring the project then skips that copy rather than waiting for
 // it, or reprovisioning it out from under the operation.
 func TestRestoreProjectSkipsAnInstanceWhoseLifecycleIsAlreadyRunning(t *testing.T) {
-	store := &svcFakeStore{byProject: map[string][]service.Instance{
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{
 		"p1": {svcInstalledAt("running", "p1", "1", applications.StatusRunning)},
 	}}
 	stop := svcNewGate()
@@ -147,14 +147,14 @@ func TestRestoreProjectSkipsAnInstanceWhoseLifecycleIsAlreadyRunning(t *testing.
 // re-provisions what it already installed.
 func TestUploadReinstallsInstancesWhenTheVersionChanges(t *testing.T) {
 	store := &svcFakeStore{
-		global: []service.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)},
-		byProject: map[string][]service.Instance{
+		global: []applications.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)},
+		byProject: map[string][]applications.Instance{
 			"p1": {svcInstalledAt("p1i", "p1", "1.0.0", applications.StatusRunning)},
 		},
 	}
 	installer := &svcFailingInstaller{}
 	application := svcDatabaseApplication("2.0.0")
-	catalog := &svcRecordingCatalog{pkg: service.Package{ID: "db", Name: "Database", Version: "2.0.0"}}
+	catalog := &svcRecordingCatalog{pkg: applications.Package{ID: "db", Name: "Database", Version: "2.0.0"}}
 	s := svcUploadService(store, application, installer, catalog, &svcRecordingHost{})
 
 	pkg, err := svcUpload(t, s, application)
@@ -194,12 +194,12 @@ func TestUploadReinstallsInstancesWhenTheVersionChanges(t *testing.T) {
 // Re-uploading without touching the version is how an author says "nothing
 // that lives in a container changed". It must not disturb a running database.
 func TestUploadDoesNotReinstallWhenTheVersionIsUnchanged(t *testing.T) {
-	store := &svcFakeStore{global: []service.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)}}
+	store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)}}
 	installer := &svcFailingInstaller{}
 	application := svcDatabaseApplication("1.0.0")
 	catalog := &svcRecordingCatalog{
-		pkg: service.Package{ID: "db", Version: "1.0.0"},
-		stored: []service.PackageView{{Package: service.Package{
+		pkg: applications.Package{ID: "db", Version: "1.0.0"},
+		stored: []service.PackageView{{Package: applications.Package{
 			ID: "db", Version: "1.0.0",
 		}}},
 	}
@@ -227,11 +227,11 @@ func TestUploadDoesNotReinstallWhenTheVersionIsUnchanged(t *testing.T) {
 // Install scripts are idempotent by contract, so re-running is the safe answer
 // to "we do not know what is in there".
 func TestUploadReinstallsAnInstanceWithNoRecordedVersion(t *testing.T) {
-	store := &svcFakeStore{global: []service.Instance{svcInstalledAt("g1", "", "", applications.StatusRunning)}}
+	store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("g1", "", "", applications.StatusRunning)}}
 	installer := &svcFailingInstaller{}
 	application := svcDatabaseApplication("1.0.0")
 	s := svcUploadService(
-		store, application, installer, &svcRecordingCatalog{pkg: service.Package{ID: "db"}}, nil)
+		store, application, installer, &svcRecordingCatalog{pkg: applications.Package{ID: "db"}}, nil)
 
 	pkg, err := svcUpload(t, s, application)
 	if err != nil {
@@ -259,13 +259,13 @@ func TestUploadDoesNotReinstallApplicationsWithNoContainerSide(t *testing.T) {
 			} else {
 				application.Backend = &service.ApplicationBackend{}
 			}
-			store := &svcFakeStore{global: []service.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)}}
+			store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)}}
 			installer := &svcFailingInstaller{}
 			s := svcUploadService(
 				store,
 				application,
 				installer,
-				&svcRecordingCatalog{pkg: service.Package{ID: "db", Version: "2.0.0"}},
+				&svcRecordingCatalog{pkg: applications.Package{ID: "db", Version: "2.0.0"}},
 				&svcRecordingHost{},
 			)
 
@@ -292,7 +292,7 @@ func TestNeedsUpgradeWhenContainerSourceChanges(t *testing.T) {
 	application.Container = &service.ApplicationContainer{BuildVersion: "1.0.0+newdigest"}
 	instance := svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)
 	instance.ContainerBuildVersion = "1.0.0+olddigest"
-	store := &svcFakeStore{global: []service.Instance{instance}}
+	store := &svcFakeStore{global: []applications.Instance{instance}}
 	installer := &svcFailingInstaller{}
 	s := svcUpgradeService(store, application, installer)
 
@@ -310,14 +310,14 @@ func TestNeedsUpgradeWhenContainerSourceChanges(t *testing.T) {
 // Re-running an install script also brings the app up. An upload must not
 // resurrect an app someone deliberately stopped.
 func TestUploadLeavesStoppedInstancesAlone(t *testing.T) {
-	store := &svcFakeStore{global: []service.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusStopped)}}
+	store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusStopped)}}
 	installer := &svcFailingInstaller{}
 	application := svcDatabaseApplication("2.0.0")
 	s := svcUploadService(
 		store,
 		application,
 		installer,
-		&svcRecordingCatalog{pkg: service.Package{ID: "db", Version: "2.0.0"}},
+		&svcRecordingCatalog{pkg: applications.Package{ID: "db", Version: "2.0.0"}},
 		nil,
 	)
 
@@ -339,7 +339,7 @@ func TestStartingAStaleInstanceReinstallsIt(t *testing.T) {
 	stale.Env = map[string]string{"REMOVED_PASSWORD": "stale-secret"}
 	application := svcDatabaseApplication("2.0.0")
 	application.Env = []service.EnvVar{{Key: "GREETING", Default: "Hello"}}
-	store := &svcFakeStore{global: []service.Instance{stale}}
+	store := &svcFakeStore{global: []applications.Instance{stale}}
 	installer := &svcFailingInstaller{}
 	s := svcUpgradeService(store, application, installer)
 
@@ -377,14 +377,14 @@ func TestStartingAStaleInstanceReinstallsIt(t *testing.T) {
 // A failed upgrade must be visible and must not claim the new version, or the
 // next upload would skip the instance as already current.
 func TestFailedUpgradeIsReportedAndKeepsTheOldVersion(t *testing.T) {
-	store := &svcFakeStore{global: []service.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)}}
+	store := &svcFakeStore{global: []applications.Instance{svcInstalledAt("g1", "", "1.0.0", applications.StatusRunning)}}
 	installer := &svcFailingInstaller{installErr: errors.New("apt-get failed")}
 	application := svcDatabaseApplication("2.0.0")
 	s := svcUploadService(
 		store,
 		application,
 		installer,
-		&svcRecordingCatalog{pkg: service.Package{ID: "db", Version: "2.0.0"}},
+		&svcRecordingCatalog{pkg: applications.Package{ID: "db", Version: "2.0.0"}},
 		nil,
 	)
 
@@ -429,32 +429,32 @@ func TestInstallRecordsTheApplicationVersion(t *testing.T) {
 func TestInstallRefusesAScopeTheApplicationDoesNotDeclare(t *testing.T) {
 	for _, testCase := range []struct {
 		name    string
-		scopes  []service.Scope
+		scopes  []applications.Scope
 		request service.InstallRequest
 	}{
 		{
 			name:    "project-only service installed globally",
-			scopes:  []service.Scope{applications.ScopeProject},
+			scopes:  []applications.Scope{applications.ScopeProject},
 			request: service.InstallRequest{ApplicationID: "db", Scope: applications.ScopeGlobal},
 		},
 		{
 			name:    "project-only ui installed globally",
-			scopes:  []service.Scope{applications.ScopeProject},
+			scopes:  []applications.Scope{applications.ScopeProject},
 			request: service.InstallRequest{ApplicationID: "db", Scope: applications.ScopeGlobal},
 		},
 		{
 			name:    "project-only backend installed globally",
-			scopes:  []service.Scope{applications.ScopeProject},
+			scopes:  []applications.Scope{applications.ScopeProject},
 			request: service.InstallRequest{ApplicationID: "db", Scope: applications.ScopeGlobal},
 		},
 		{
 			name:    "global-only service installed into a project",
-			scopes:  []service.Scope{applications.ScopeGlobal},
+			scopes:  []applications.Scope{applications.ScopeGlobal},
 			request: service.InstallRequest{ApplicationID: "db", Scope: applications.ScopeProject, ProjectID: "p1"},
 		},
 		{
 			name:    "unknown scope",
-			scopes:  []service.Scope{applications.ScopeGlobal, applications.ScopeProject},
+			scopes:  []applications.Scope{applications.ScopeGlobal, applications.ScopeProject},
 			request: service.InstallRequest{ApplicationID: "db", Scope: "host"},
 		},
 	} {
@@ -486,7 +486,7 @@ func TestInstallRefusesAScopeTheApplicationDoesNotDeclare(t *testing.T) {
 // management list can say where it installs rather than implying "everywhere".
 func TestInstallAcceptsEveryScopeTheApplicationDeclares(t *testing.T) {
 	application := svcDatabaseApplication("1.0.0")
-	application.Scopes = []service.Scope{applications.ScopeProject}
+	application.Scopes = []applications.Scope{applications.ScopeProject}
 	s := svcUpgradeService(&svcFakeStore{}, application, &svcFailingInstaller{})
 
 	if _, err := s.Install(context.Background(), service.InstallRequest{
@@ -503,11 +503,11 @@ func TestInstallAcceptsEveryScopeTheApplicationDeclares(t *testing.T) {
 // the project container is already up: an idle project is not woken for it.
 func TestUpgradeOutdatedReinstallsRunningCopiesInRunningProjects(t *testing.T) {
 	store := &svcFakeStore{
-		global: []service.Instance{
+		global: []applications.Instance{
 			svcInstalledAt("global-stale", "", "1.0.0", applications.StatusRunning),
 			svcInstalledAt("global-stopped", "", "1.0.0", applications.StatusStopped),
 		},
-		byProject: map[string][]service.Instance{
+		byProject: map[string][]applications.Instance{
 			"up":   {svcInstalledAt("up-stale", "up", "1.0.0", applications.StatusRunning), svcInstalledAt("up-current", "up", "2.0.0", applications.StatusRunning)},
 			"idle": {svcInstalledAt("idle-stale", "idle", "1.0.0", applications.StatusRunning)},
 		},
@@ -543,7 +543,7 @@ func TestUpgradeOutdatedReinstallsRunningCopiesInRunningProjects(t *testing.T) {
 
 // When an idle project's container starts again, its outdated copies catch up.
 func TestUpgradeProjectReinstallsOutdatedCopiesInThatProject(t *testing.T) {
-	store := &svcFakeStore{byProject: map[string][]service.Instance{
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{
 		"p1": {
 			svcInstalledAt("stale", "p1", "1.0.0", applications.StatusRunning),
 			svcInstalledAt("stopped", "p1", "1.0.0", applications.StatusStopped),

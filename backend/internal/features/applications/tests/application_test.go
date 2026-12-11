@@ -53,11 +53,11 @@ func TestApplicationCapabilitiesFollowTheLayout(t *testing.T) {
 		t.Fatalf("container program capabilities wrong: %+v", program)
 	}
 
-	scoped := service.Application{Scopes: []service.Scope{applications.ScopeProject}}
+	scoped := service.Application{Scopes: []applications.Scope{applications.ScopeProject}}
 	if !scoped.SupportsScope(applications.ScopeProject) || scoped.SupportsScope(applications.ScopeGlobal) {
 		t.Fatal("SupportsScope ignored the declared scopes")
 	}
-	for scope, valid := range map[service.Scope]bool{
+	for scope, valid := range map[applications.Scope]bool{
 		applications.ScopeGlobal: true, applications.ScopeProject: true, "host": false, "": false,
 	} {
 		if scope.Valid() != valid {

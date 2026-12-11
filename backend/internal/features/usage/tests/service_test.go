@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 func TestSummaryAggregatesTotalsAndGroups(t *testing.T) {
@@ -322,11 +322,11 @@ func TestRecordRunSkipsRunsWithoutAChat(t *testing.T) {
 
 func TestRebuildIsIdempotentAndPreservesAttribution(t *testing.T) {
 	chats := fakeChats{
-		metas: []servicechat.Meta{
-			{ID: "aaaa", ProjectID: "aaaa1111", Provider: servicechat.ProviderClaude, Model: "claude-sonnet-4-5"},
-			{ID: "bbbb", Provider: servicechat.ProviderCodex, Model: "gpt-5-codex"},
+		metas: []chat.Meta{
+			{ID: "aaaa", ProjectID: "aaaa1111", Provider: chat.ProviderClaude, Model: "claude-sonnet-4-5"},
+			{ID: "bbbb", Provider: chat.ProviderCodex, Model: "gpt-5-codex"},
 		},
-		events: map[servicechat.ID][]servicechat.Event{
+		events: map[chat.ID][]chat.Event{
 			"aaaa": {
 				{Seq: 1, T: ms(1, 9), Type: "user", Text: "hi"},
 				{Seq: 2, T: ms(1, 10), Type: "complete", Usage: json.RawMessage(
@@ -343,7 +343,7 @@ func TestRebuildIsIdempotentAndPreservesAttribution(t *testing.T) {
 	}
 	// A live record already exists for the first completion; its user, run id
 	// and scheduled flag must survive the rebuild.
-	repo := newFakeRepository(service.Record{
+	repo := newFakeRepository(usage.Record{
 		At: ms(1, 10), ChatID: "aaaa", ProjectID: "aaaa1111", RunID: "live-run",
 		UserEmail: "member@example.com", Provider: "claude", Scheduled: true,
 	})
@@ -403,14 +403,14 @@ func TestRebuildIsIdempotentAndPreservesAttribution(t *testing.T) {
 }
 
 func TestRecordFromChatEventNormalizesOnlyLegacyCodexInput(t *testing.T) {
-	prices, err := service.PriceTable{Models: []service.ModelPrice{{
+	prices, err := usage.PriceTable{Models: []usage.ModelPrice{{
 		Match: "test-model", InputPerMTok: 3, OutputPerMTok: 15,
 		CacheReadPerMTok: 0.3, CacheWritePerMTok: 3.75,
 	}}}.Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat := servicechat.Meta{ID: "codex-chat", Provider: servicechat.ProviderCodex, Model: "test-model"}
+	codexChat := chat.Meta{ID: "codex-chat", Provider: chat.ProviderCodex, Model: "test-model"}
 	tests := []struct {
 		name  string
 		usage string
@@ -426,8 +426,8 @@ func TestRecordFromChatEventNormalizesOnlyLegacyCodexInput(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			record, ok := rebuildOne(t, prices, chat, servicechat.Event{
-				Seq: 1, T: ms(1, 9), Type: "complete", Provider: servicechat.ProviderCodex,
+			record, ok := rebuildOne(t, prices, codexChat, chat.Event{
+				Seq: 1, T: ms(1, 9), Type: "complete", Provider: chat.ProviderCodex,
 				Usage: json.RawMessage(test.usage),
 			})
 			if !ok {
@@ -450,17 +450,17 @@ func TestRecordFromChatEventNormalizesOnlyLegacyCodexInput(t *testing.T) {
 func TestRebuildPrefersLiveProviderAndModelForLegacyCompletion(t *testing.T) {
 	at := ms(2, 9)
 	chats := fakeChats{
-		metas: []servicechat.Meta{{
-			ID: "switched", Provider: servicechat.ProviderClaude, Model: "claude-sonnet-4-5",
+		metas: []chat.Meta{{
+			ID: "switched", Provider: chat.ProviderClaude, Model: "claude-sonnet-4-5",
 		}},
-		events: map[servicechat.ID][]servicechat.Event{
+		events: map[chat.ID][]chat.Event{
 			"switched": {{
 				Seq: 1, T: at, Type: "complete",
 				Usage: json.RawMessage(`{"input_tokens":10,"cache_read_input_tokens":3}`),
 			}},
 		},
 	}
-	repo := newFakeRepository(service.Record{
+	repo := newFakeRepository(usage.Record{
 		At: at, ChatID: "switched", Provider: "codex", Model: "gpt-5-codex",
 	})
 	svc := service.New(repo, testProjects(), chats)
@@ -477,8 +477,8 @@ func TestRebuildPrefersLiveProviderAndModelForLegacyCompletion(t *testing.T) {
 func TestSetPricesNormalizesAndStamps(t *testing.T) {
 	repo := newFakeRepository()
 	svc := service.New(repo, testProjects(), nil)
-	saved, err := svc.SetPrices(context.Background(), admin, service.PriceTable{
-		Models: []service.ModelPrice{{Match: "MY-MODEL", InputPerMTok: 1, OutputPerMTok: 2}},
+	saved, err := svc.SetPrices(context.Background(), admin, usage.PriceTable{
+		Models: []usage.ModelPrice{{Match: "MY-MODEL", InputPerMTok: 1, OutputPerMTok: 2}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -486,13 +486,13 @@ func TestSetPricesNormalizesAndStamps(t *testing.T) {
 	if saved.Models[0].Match != "my-model" || saved.UpdatedAt == 0 {
 		t.Fatalf("unexpected saved table: %+v", saved)
 	}
-	if _, err := svc.SetPrices(context.Background(), admin, service.PriceTable{}); err != usage.ErrInvalidPrice {
+	if _, err := svc.SetPrices(context.Background(), admin, usage.PriceTable{}); err != usage.ErrInvalidPrice {
 		t.Fatalf("err = %v, want usage.ErrInvalidPrice", err)
 	}
 }
 
 func TestRebuiltRecordUsesPersistedRunAttribution(t *testing.T) {
-	record, ok := rebuildOne(t, service.PriceTable{}, servicechat.Meta{ID: "chat", Provider: servicechat.ProviderClaude}, servicechat.Event{
+	record, ok := rebuildOne(t, usage.PriceTable{}, chat.Meta{ID: "chat", Provider: chat.ProviderClaude}, chat.Event{
 		T: 1234, Seq: 8, Type: "complete", TurnID: "durable-run", UserEmail: "removed-user@example.com", ScheduledTaskID: "task",
 	})
 	if !ok || record.UserEmail != "removed-user@example.com" || record.RunID != "durable-run" || !record.Scheduled {
@@ -504,14 +504,14 @@ func TestApplicationUsageMatchesLiveAndRebuiltRecords(t *testing.T) {
 	for _, applicationID := range []string{"build-monitor", "scheduled-tasks"} {
 		t.Run(applicationID, func(t *testing.T) {
 			usage := json.RawMessage(`{"input_tokens":5,"output_tokens":1,"total_cost_usd":0.09,"model":"example-model"}`)
-			meta := servicechat.Meta{ID: "chat", ProjectID: "aaaa1111", Provider: servicechat.ProviderClaude}
-			completion := servicechat.Event{
+			meta := chat.Meta{ID: "chat", ProjectID: "aaaa1111", Provider: chat.ProviderClaude}
+			completion := chat.Event{
 				T: 1234, Seq: 8, Type: "complete", TurnID: "run-1", UserEmail: "owner@example.com",
-				ApplicationID: applicationID, ApplicationRequestID: "request-1", Provider: servicechat.ProviderClaude, Usage: usage,
+				ApplicationID: applicationID, ApplicationRequestID: "request-1", Provider: chat.ProviderClaude, Usage: usage,
 			}
 			repo := newFakeRepository()
 			svc := service.New(repo, testProjects(), fakeChats{
-				metas: []servicechat.Meta{meta}, events: map[servicechat.ID][]servicechat.Event{"chat": {completion}},
+				metas: []chat.Meta{meta}, events: map[chat.ID][]chat.Event{"chat": {completion}},
 			})
 			svc.RecordRun(context.Background(), service.RunEvent{
 				At: completion.T, ChatID: string(meta.ID), ProjectID: string(meta.ProjectID), RunID: completion.TurnID,
@@ -549,18 +549,18 @@ func TestRebuildRepairsApplicationScheduledFlagAndPreservesLegacy(t *testing.T) 
 		{"legacy scheduler attribution survives", "", "", "", "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			completion := servicechat.Event{T: 1234, Seq: 8, Type: "complete", TurnID: "run-1", ApplicationID: tc.eventApplication}
+			completion := chat.Event{T: 1234, Seq: 8, Type: "complete", TurnID: "run-1", ApplicationID: tc.eventApplication}
 			if completion.ApplicationID != "" {
 				completion.ApplicationRequestID = "request-1"
 			}
-			prior := service.Record{At: completion.T, ChatID: "chat", RunID: completion.TurnID, Scheduled: true, ApplicationID: tc.priorApplication}
+			prior := usage.Record{At: completion.T, ChatID: "chat", RunID: completion.TurnID, Scheduled: true, ApplicationID: tc.priorApplication}
 			if prior.ApplicationID != "" {
 				prior.ApplicationRequestID = "request-1"
 			}
 			repo := newFakeRepository(prior)
 			svc := service.New(repo, nil, fakeChats{
-				metas:  []servicechat.Meta{{ID: "chat", Provider: servicechat.ProviderClaude}},
-				events: map[servicechat.ID][]servicechat.Event{"chat": {completion}},
+				metas:  []chat.Meta{{ID: "chat", Provider: chat.ProviderClaude}},
+				events: map[chat.ID][]chat.Event{"chat": {completion}},
 			})
 			for n := 0; n < 2; n++ {
 				if _, err := svc.Rebuild(context.Background(), admin); err != nil {
@@ -580,19 +580,19 @@ func TestRebuildRepairsApplicationScheduledFlagAndPreservesLegacy(t *testing.T) 
 
 // rebuildOne rebuilds an empty ledger from one chat with one event, priced
 // by prices, and returns the record it produced, if any.
-func rebuildOne(t *testing.T, prices service.PriceTable, chat servicechat.Meta, event servicechat.Event) (service.Record, bool) {
+func rebuildOne(t *testing.T, prices usage.PriceTable, chatMeta chat.Meta, event chat.Event) (usage.Record, bool) {
 	t.Helper()
 	repo := newFakeRepository()
 	repo.prices = prices
 	svc := service.New(repo, nil, fakeChats{
-		metas:  []servicechat.Meta{chat},
-		events: map[servicechat.ID][]servicechat.Event{chat.ID: {event}},
+		metas:  []chat.Meta{chatMeta},
+		events: map[chat.ID][]chat.Event{chatMeta.ID: {event}},
 	})
 	if _, err := svc.Rebuild(context.Background(), admin); err != nil {
 		t.Fatal(err)
 	}
 	if len(repo.written) != 1 || len(repo.written[0]) == 0 {
-		return service.Record{}, false
+		return usage.Record{}, false
 	}
 	return repo.written[0][0], true
 }
@@ -609,8 +609,8 @@ func TestAdministratorOnlyOperationsRefuseMembers(t *testing.T) {
 	if _, err := svc.Prices(ctx, member); err != usage.ErrAdminRequired {
 		t.Fatalf("Prices err = %v, want ErrAdminRequired", err)
 	}
-	if _, err := svc.SetPrices(ctx, member, service.PriceTable{
-		Models: []service.ModelPrice{{Match: "x", InputPerMTok: 1}},
+	if _, err := svc.SetPrices(ctx, member, usage.PriceTable{
+		Models: []usage.ModelPrice{{Match: "x", InputPerMTok: 1}},
 	}); err != usage.ErrAdminRequired {
 		t.Fatalf("SetPrices err = %v, want ErrAdminRequired", err)
 	}

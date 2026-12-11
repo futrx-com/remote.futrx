@@ -2,8 +2,6 @@
 // orchestration without depending on LXD or host-filesystem details.
 package lifecycle
 
-import "github.com/futrx-com/remote.futrx.com/internal/features/project"
-
 import (
 	"context"
 	"errors"
@@ -12,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
@@ -112,7 +112,7 @@ type durableMount struct {
 // Ensure converges a project to one complete, running container. Project
 // creation, ordinary starts, recovery, and workspace upgrades all use this
 // single path.
-func (s *Service) Ensure(ctx context.Context, meta projectservice.Meta) error {
+func (s *Service) Ensure(ctx context.Context, meta project.Meta) error {
 	if !s.runtime.Available() {
 		return errors.New("lxc CLI not found on PATH - install LXD on the host first")
 	}
@@ -287,7 +287,7 @@ func (s *Service) profileSnapshot() []provisioning.Profile {
 	return s.profiles.Snapshot()
 }
 
-func persistentMounts(project projectservice.Meta, profiles []provisioning.Profile) ([]durableMount, string, error) {
+func persistentMounts(project project.Meta, profiles []provisioning.Profile) ([]durableMount, string, error) {
 	workspace := filepath.Clean(project.Cwd)
 	if !filepath.IsAbs(workspace) || filepath.Base(workspace) != "workspace" {
 		return nil, "", fmt.Errorf("invalid project workspace %q", project.Cwd)
@@ -451,7 +451,7 @@ func (s *Service) EnsureResources(ctx context.Context, containerName string) err
 func (s *Service) SetResourceLimits(
 	ctx context.Context,
 	containerName string,
-	limits projectservice.ContainerLimits,
+	limits project.ContainerLimits,
 ) error {
 	if !s.runtime.Available() {
 		return errors.New("lxc not available")

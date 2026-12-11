@@ -4,13 +4,9 @@ import (
 	"strconv"
 	"strings"
 
+	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
 	"github.com/futrx-com/remote.futrx.com/internal/features/server"
-	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
-
-// UpdateKind selects the smallest safe deployment path for a release:
-// server.UpdateKindApplication or UpdateKindInfrastructure.
-type UpdateKind string
 
 // ReleaseNotes is the body of a release's tagged commit.
 type ReleaseNotes struct {
@@ -38,15 +34,15 @@ func parseReleaseTag(tag string) ([]int, bool) {
 	return segments, true
 }
 
-// compareVersions orders two parsed release tags, as version.Release does.
+// compareVersions orders two parsed release tags, as coreversion.Release does.
 func compareVersions(a, b []int) int {
-	return version.Release(a).Compare(b)
+	return coreversion.Release(a).Compare(b)
 }
 
 // classifyUpdate is conservative for legacy or malformed versions. Only
 // releases with a major, minor, and patch component in the same release line
 // can use the application-only deployment path.
-func classifyUpdate(currentVersion, targetTag string) UpdateKind {
+func classifyUpdate(currentVersion, targetTag string) server.UpdateKind {
 	current, currentOK := parseReleaseTag(describeBase(currentVersion))
 	target, targetOK := parseReleaseTag(targetTag)
 	if !currentOK || !targetOK || len(current) < 3 || len(target) < 3 {

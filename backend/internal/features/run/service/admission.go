@@ -4,9 +4,9 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // projectAdmissions counts the active runs in each project. A setup repair
@@ -14,7 +14,7 @@ import (
 // other run starts there until it ends.
 type projectAdmissions struct {
 	mu     sync.Mutex
-	active map[servicechat.ProjectID]projectAdmission
+	active map[chat.ProjectID]projectAdmission
 }
 
 // projectAdmission is one project's active runs.
@@ -24,7 +24,7 @@ type projectAdmission struct {
 }
 
 // busy reports whether the project has an active run.
-func (a *projectAdmissions) busy(id servicechat.ProjectID) bool {
+func (a *projectAdmissions) busy(id chat.ProjectID) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.active[id].count > 0
@@ -33,7 +33,7 @@ func (a *projectAdmissions) busy(id servicechat.ProjectID) bool {
 // admit reserves the chat's project for one run and returns the function
 // that releases it. A chat outside any project needs no reservation, unless
 // it is a setup repair, which always needs a project.
-func (a *projectAdmissions) admit(meta servicechat.Meta) (func(), error) {
+func (a *projectAdmissions) admit(meta chat.Meta) (func(), error) {
 	if meta.ProjectID == "" {
 		if meta.SetupRepair {
 			return nil, errors.New("setup recovery requires a project")
@@ -50,7 +50,7 @@ func (a *projectAdmissions) admit(meta servicechat.Meta) (func(), error) {
 		return nil, project.ErrProjectBusy
 	}
 	if a.active == nil {
-		a.active = make(map[servicechat.ProjectID]projectAdmission)
+		a.active = make(map[chat.ProjectID]projectAdmission)
 	}
 	active.count++
 	active.exclusive = meta.SetupRepair

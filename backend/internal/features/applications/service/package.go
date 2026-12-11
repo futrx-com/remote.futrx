@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"sync"
 
@@ -24,39 +23,6 @@ type packageManager struct {
 	writes sync.Mutex
 }
 
-// Package is one uploaded application package: a ZIP holding exactly what an
-// applications/<id>/ directory holds — application.json, an optional install.sh, an
-// optional ui/, an optional backend/. Uploading one adds a catalog entry that
-// installs, runs and renders like any entry the server was built with.
-//
-// A package is stored outside the binary, in the server's state directory, so
-// updating Remote replaces the program and leaves uploaded applications, their
-// installed instances and their settings exactly where they were.
-//
-// Every field below is part of that stored record: this struct is what the
-// metadata file on disk holds, which is why what the API reports is a separate
-// type. Changing a tag here migrates stored metadata, and adding a field to
-// PackageView cannot.
-type Package struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Version string `json:"version,omitempty"`
-	// Scopes are the scopes the packaged application declares. Uploading a package
-	// adds it to a server-wide catalog, which is not the same as making it
-	// installable everywhere: a project-only app is listed for every admin and
-	// installable only inside a project. Carrying the scopes here is what lets
-	// the management list say so instead of implying otherwise.
-	Scopes []Scope `json:"scopes,omitempty"`
-	// Filename is the name of the uploaded archive, kept for recognition only.
-	Filename string `json:"filename,omitempty"`
-	// Size and SHA256 describe the uploaded archive, so an operator can tell
-	// two uploads of the same id apart.
-	Size       int64  `json:"size"`
-	SHA256     string `json:"sha256"`
-	UploadedAt int64  `json:"uploadedAt"`
-	UploadedBy string `json:"uploadedBy,omitempty"`
-}
-
 // PackageView is a stored package as the API reports it: the record on disk,
 // plus what is only true of this server at this moment. None of the added
 // fields is written to the metadata file, and none survives a restart — they
@@ -64,7 +30,7 @@ type Package struct {
 // load. Package is embedded rather than copied field by field, so the JSON
 // stays the single flat object the UI already reads.
 type PackageView struct {
-	Package
+	applications.Package
 	// Installs are the copies of this package currently installed, in every
 	// scope. Removing a package has to deal with them, so listing them is what
 	// turns "uninstall this everywhere first" from a dead end into a decision
@@ -84,35 +50,12 @@ type PackageView struct {
 // PackageInstall is one installed copy of a package, named well enough for a
 // caller to recognise it before agreeing to remove it.
 type PackageInstall struct {
-	ApplicationVersion string         `json:"applicationVersion,omitempty"`
-	InstanceID         string         `json:"instanceId"`
-	Name               string         `json:"name"`
-	Scope              Scope          `json:"scope"`
-	ProjectID          string         `json:"projectId,omitempty"`
-	Status             InstanceStatus `json:"status"`
-}
-
-// PackageUpload is one archive submitted for installation into the catalog.
-type PackageUpload struct {
-	// Set by ApplyMarketplace from the verified release index.
-	ReleaseID, ReleaseVersion string
-	Predecessors              []string
-	// Filename is the client's name for the archive. It is recorded, never
-	// used to derive the application id: the id comes from application.json.
-	Filename       string
-	Archive        io.Reader
-	ContentLength  int64 // Optional download size for disk-space preflight.
-	ExpectedSHA256 string
-	// Actor is the email of the administrator who uploaded it.
-	Actor string
-}
-
-// PackageMutation is the atomic result of writing one uploaded package.
-// Replaced distinguishes a first addition from replacing an existing package
-// without a racy list-before-write check in the service layer.
-type PackageMutation struct {
-	Package
-	Replaced bool
+	ApplicationVersion string                      `json:"applicationVersion,omitempty"`
+	InstanceID         string                      `json:"instanceId"`
+	Name               string                      `json:"name"`
+	Scope              applications.Scope          `json:"scope"`
+	ProjectID          string                      `json:"projectId,omitempty"`
+	Status             applications.InstanceStatus `json:"status"`
 }
 
 // RemovePackageRequest asks for a package to be deleted.
@@ -178,7 +121,7 @@ func (p *packageManager) supersededByBuiltin(id string) bool {
 // package's `version` differs from the one an instance recorded. That is the
 // signal an author controls: bump the version and every installed copy is
 // re-provisioned. The per-instance results come back on the returned package.
-func (p *packageManager) store(ctx context.Context, upload PackageUpload) (PackageView, error) {
+func (p *packageManager) store(ctx context.Context, upload applications.PackageUpload) (PackageView, error) {
 	if p.catalog == nil {
 		return PackageView{}, applications.ErrPackagesUnavailable
 	}

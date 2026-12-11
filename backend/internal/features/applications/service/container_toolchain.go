@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 )
 
@@ -28,7 +27,7 @@ func ContainerGoBootstrap(goRoot string, moduleSHA256 map[string]string) string 
 	}
 	return strings.NewReplacer(
 		"__GO_ROOT__", shellQuote(goRoot),
-		"__GO_VERSION__", shellQuote(configconstants.ApplicationContainerGoVersion),
+		"__GO_VERSION__", shellQuote(applications.ContainerGoVersion),
 		"__PINS__", cases.String(),
 	).Replace(containerGoBootstrapTemplate)
 }

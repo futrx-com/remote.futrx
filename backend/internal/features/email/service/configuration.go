@@ -8,27 +8,14 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/email"
 )
 
-// SMTPConfiguration is the complete, secret-bearing SMTP account the server
-// sends through. It is write-only above the store and sender: nothing above
-// the service ever reads Password back out for display.
-type SMTPConfiguration struct {
-	Host           string
-	Port           uint16
-	TLSMode        TLSMode
-	Authentication AuthenticationMode
-	Username       string
-	Password       string
-	FromAddress    string
-}
-
 // PublicSMTPConfiguration is what the admin-facing API and its callers are
 // allowed to know about a stored configuration: everything except the
 // password, represented only by PasswordConfigured.
 type PublicSMTPConfiguration struct {
 	Host               string
 	Port               uint16
-	TLSMode            TLSMode
-	Authentication     AuthenticationMode
+	TLSMode            email.TLSMode
+	Authentication     email.AuthenticationMode
 	Username           string
 	FromAddress        string
 	PasswordConfigured bool
@@ -48,27 +35,19 @@ type SMTPSettings struct {
 type ConfigureRequest struct {
 	Host           string
 	Port           uint16
-	TLSMode        TLSMode
-	Authentication AuthenticationMode
+	TLSMode        email.TLSMode
+	Authentication email.AuthenticationMode
 	Username       string
 	Password       *string
 	FromAddress    string
 }
-
-// TLSMode selects how the SMTP integration secures the connection: starttls,
-// implicit, or none.
-type TLSMode string
-
-// AuthenticationMode selects how the SMTP integration authenticates: plain,
-// login, or none.
-type AuthenticationMode string
 
 // dnsLabelPattern matches one label of a DNS name.
 var dnsLabelPattern = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
 
 // Public projects cfg into its secret-free representation. A nil cfg (no
 // configuration stored) projects to a nil *PublicSMTPConfiguration.
-func Public(cfg *SMTPConfiguration) *PublicSMTPConfiguration {
+func Public(cfg *email.SMTPConfiguration) *PublicSMTPConfiguration {
 	if cfg == nil {
 		return nil
 	}
@@ -86,27 +65,27 @@ func Public(cfg *SMTPConfiguration) *PublicSMTPConfiguration {
 // buildCandidate validates req and produces the complete configuration to
 // verify and persist. current is the presently stored configuration (nil
 // when none), consulted only to resolve an omitted password.
-func buildCandidate(current *SMTPConfiguration, req ConfigureRequest) (SMTPConfiguration, error) {
+func buildCandidate(current *email.SMTPConfiguration, req ConfigureRequest) (email.SMTPConfiguration, error) {
 	host, err := validateHost(req.Host)
 	if err != nil {
-		return SMTPConfiguration{}, err
+		return email.SMTPConfiguration{}, err
 	}
 	if err := validatePort(req.Port); err != nil {
-		return SMTPConfiguration{}, err
+		return email.SMTPConfiguration{}, err
 	}
-	if !req.TLSMode.valid() || !req.Authentication.valid() {
-		return SMTPConfiguration{}, email.ErrInvalidConfiguration
+	if !req.TLSMode.Valid() || !req.Authentication.Valid() {
+		return email.SMTPConfiguration{}, email.ErrInvalidConfiguration
 	}
 	if req.TLSMode == email.TLSModeNone && req.Authentication != email.AuthenticationNone {
 		// Never allow credentials to be configured for a plaintext transport.
-		return SMTPConfiguration{}, email.ErrInvalidConfiguration
+		return email.SMTPConfiguration{}, email.ErrInvalidConfiguration
 	}
 	fromAddress, err := NormalizeAddress(req.FromAddress)
 	if err != nil {
-		return SMTPConfiguration{}, email.ErrInvalidConfiguration
+		return email.SMTPConfiguration{}, email.ErrInvalidConfiguration
 	}
 
-	candidate := SMTPConfiguration{
+	candidate := email.SMTPConfiguration{
 		Host:        host,
 		Port:        req.Port,
 		TLSMode:     req.TLSMode,
@@ -120,18 +99,18 @@ func buildCandidate(current *SMTPConfiguration, req ConfigureRequest) (SMTPConfi
 
 	username := strings.TrimSpace(req.Username)
 	if username == "" {
-		return SMTPConfiguration{}, email.ErrInvalidConfiguration
+		return email.SMTPConfiguration{}, email.ErrInvalidConfiguration
 	}
 
 	var password string
 	switch {
 	case req.Password == nil:
 		if current == nil || current.Password == "" {
-			return SMTPConfiguration{}, email.ErrInvalidConfiguration
+			return email.SMTPConfiguration{}, email.ErrInvalidConfiguration
 		}
 		password = current.Password
 	case *req.Password == "":
-		return SMTPConfiguration{}, email.ErrInvalidConfiguration
+		return email.SMTPConfiguration{}, email.ErrInvalidConfiguration
 	default:
 		password = *req.Password
 	}
@@ -196,24 +175,4 @@ func validDNSName(host string) bool {
 		}
 	}
 	return true
-}
-
-// valid reports whether the mode is one the SMTP integration supports.
-func (m TLSMode) valid() bool {
-	switch m {
-	case email.TLSModeSTARTTLS, email.TLSModeImplicit, email.TLSModeNone:
-		return true
-	default:
-		return false
-	}
-}
-
-// valid reports whether the mode is one the SMTP integration supports.
-func (m AuthenticationMode) valid() bool {
-	switch m {
-	case email.AuthenticationPlain, email.AuthenticationLogin, email.AuthenticationNone:
-		return true
-	default:
-		return false
-	}
 }

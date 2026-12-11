@@ -154,7 +154,7 @@ func TestValidateRejectsBadApplications(t *testing.T) {
 	base := func() service.Application {
 		return service.Application{
 			Name: "Test", Version: "1.0.0", Install: "infra/install.sh",
-			Scopes: []service.Scope{applications.ScopeGlobal}, Port: service.Port{Internal: 1234},
+			Scopes: []applications.Scope{applications.ScopeGlobal}, Port: service.Port{Internal: 1234},
 		}
 	}
 	for _, tc := range []struct {
@@ -231,7 +231,7 @@ func TestValidateAcceptsInfrastructureWithoutAPort(t *testing.T) {
 		Name:    "Worker",
 		Version: "1.0.0",
 		Install: "infra/install.sh",
-		Scopes:  []service.Scope{applications.ScopeProject},
+		Scopes:  []applications.Scope{applications.ScopeProject},
 		Service: &service.ApplicationService{Name: "unit", Command: []string{"/usr/local/bin/worker"}},
 	}
 	if err := catalogValidate(t, application); err != nil {
@@ -243,7 +243,7 @@ func TestValidateAcceptsADeclarativeServiceWithoutAnInstallScript(t *testing.T) 
 	application := service.Application{
 		Name:    "Worker",
 		Version: "1.0.0",
-		Scopes:  []service.Scope{applications.ScopeProject},
+		Scopes:  []applications.Scope{applications.ScopeProject},
 		Service: &service.ApplicationService{
 			Name: "worker", Command: []string{"/usr/local/bin/worker"},
 		},
