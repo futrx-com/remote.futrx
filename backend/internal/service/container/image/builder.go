@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
+	"github.com/futrx-com/remote.futrx.com/internal/core/output"
 )
 
 const (

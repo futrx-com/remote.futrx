@@ -149,7 +149,7 @@ var rules = map[string]rule{
 	},
 }
 
-var coreAreas = map[string]bool{"access": true, "audit": true, "config": true, "events": true, "storage": true, "transport": true, "version": true}
+var coreAreas = map[string]bool{"access": true, "audit": true, "config": true, "events": true, "output": true, "storage": true, "transport": true, "version": true}
 
 var bannedNames = map[string]bool{
 	"util": true, "utils": true, "helper": true, "helpers": true, "common": true,

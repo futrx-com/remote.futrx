@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/core/output"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 const (
