@@ -32,12 +32,11 @@ type Handlers struct {
 	Server              RouteRegistrar
 	Skills              RouteRegistrar
 	AgentApplications   RouteRegistrar
-	Uploads             RouteRegistrar
+	WorkspaceFiles      RouteRegistrar
 	ChatWS              WebSocketRegistrar
 	WorkspaceWS         WebSocketRegistrar
 	AgentAuthWS         WebSocketRegistrar
 	Auth                RouteRegistrar
-	Workspace           Middleware
 	Middleware          Middleware
 	Static              http.Handler
 	Usage               RouteRegistrar
@@ -71,7 +70,7 @@ func NewHandler(handlers Handlers) http.Handler {
 	register(handlers.HarnessQuota)
 	register(handlers.Permissions)
 	register(handlers.Audit)
-	register(handlers.Uploads)
+	register(handlers.WorkspaceFiles)
 
 	upgrader := NewUpgrader()
 	if handlers.ChatWS != nil {
@@ -91,9 +90,6 @@ func NewHandler(handlers Handlers) http.Handler {
 	}
 
 	var handler http.Handler = mux
-	if handlers.Workspace != nil {
-		handler = handlers.Workspace.Wrap(handler)
-	}
 	if handlers.Middleware != nil {
 		handler = handlers.Middleware.Wrap(handler)
 	}

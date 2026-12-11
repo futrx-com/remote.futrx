@@ -2,12 +2,11 @@ package transport
 
 import (
 	"context"
-	"errors"
 	"io/fs"
 	"net/http"
+	"os"
 
 	"github.com/futrx-com/remote.futrx.com/internal/app"
-	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
@@ -22,12 +21,12 @@ import (
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	usertransport "github.com/futrx-com/remote.futrx.com/internal/features/user/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
-	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
+	workspacefilesservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
+	workspacefilesstorage "github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/storage"
+	workspacefilestransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/transport"
 	workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
@@ -39,7 +38,6 @@ type Dependencies struct {
 	Static         fs.FS
 	DataDir        string
 	PublicHostname string
-	Files          *serviceworkspacefiles.Service
 }
 
 func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
@@ -70,16 +68,12 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 			)
 	}
 
-	gate := newAccessGate(deps.Services.Auth, deps.Services.Projects, deps.Services.Chats)
-	if gate != nil {
-		gate.workspaceAccess = deps.Services.WorkspaceAccess
-	}
+	gate := newAccessGate(deps.Services.Auth, deps.Services.Projects)
 
-	uploads, err := httptransport.NewUploadHandlerWithGate(deps.Services.Chats, deps.DataDir, gate)
+	workspaceFiles, err := newWorkspaceFiles(deps, auditLog)
 	if err != nil {
 		return nil, err
 	}
-	uploads = uploads.WithAudit(auditLog)
 	chatSocket := wstransport.NewChatSocket(deps.Services.Chats, deps.Services.Runs, deps.Services.Prompt)
 	if deps.Services.Auth != nil {
 		chatSocket = chatSocket.WithAccessChecker(gate)
@@ -96,7 +90,6 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		deps.Services.Chats,
 		deps.Services.ChatAccess,
 		deps.Services.Auth,
-		deps.Files,
 	).WithAudit(auditLog).WithSearchProjects(deps.Services.Projects, projecttransport.SendError)
 
 	// The launch route and application origins are served before the auth
@@ -144,12 +137,11 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		Permissions:       httphandlers.NewPermissionsHandler(deps.Services.Permissions).WithAccounts(deps.Services.AccountAccess),
 		Usage:             usageHandler,
 		HarnessQuota:      agentQuotaHandler,
-		Uploads:           uploads,
+		WorkspaceFiles:    workspaceFiles,
 		ChatWS:            chatSocket,
 		WorkspaceWS:       workspacehubtransport.New(deps.Services.Workspace),
 		AgentAuthWS:       wstransport.NewAgentAuthSocket(agentAuthBindings).WithAccountAccess(deps.Services.AccountAccess),
 		Auth:              auth,
-		Workspace:         httpmiddleware.Workspace{Access: deps.Services.WorkspaceAccess, Chats: deps.Services.Chats},
 		Middleware:        middleware,
 		Static:            httptransport.NewStaticHandler(deps.Static),
 	})
@@ -160,33 +152,58 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	return httpmiddleware.NewBrowserProtection(baseURL).Wrap(applicationsHandler.WebHandler(handler)), nil
 }
 
+// newWorkspaceFiles builds the workspace files feature: its host file store,
+// its upload folder under the data directory, and its routes. The upload cap
+// comes from UPLOAD_MAX_BYTES. Without the auth service the routes treat
+// every caller as an administrator and uploads skip the upload gate.
+func newWorkspaceFiles(deps Dependencies, recorder serviceaudit.Recorder) (*workspacefilestransport.Handler, error) {
+	uploads, err := workspacefilesstorage.NewUploads(deps.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	services := workspacefilesservice.Dependencies{
+		Chats:           deps.Services.Chats,
+		ChatAccess:      deps.Services.ChatAccess,
+		WorkspaceAccess: deps.Services.WorkspaceAccess,
+	}
+	if deps.Services.Projects != nil {
+		services.Projects = deps.Services.Projects
+	}
+	files := workspacefilesservice.New(
+		workspacefilesservice.Config{
+			UploadMaxBytes: workspacefilesservice.ParseUploadMaxBytes(os.Getenv(workspacefiles.UploadMaxBytesEnv)),
+		},
+		workspacefilesstorage.New(),
+		uploads,
+		services,
+		workspacefilesservice.WithAudit(recorder),
+	)
+	return workspacefilestransport.New(files, workspacefilestransport.Config{
+		AuthenticationDisabled: deps.Services.Auth == nil,
+	})
+}
+
 func NewHTTPServer(addr string, handler http.Handler) *http.Server {
 	return httptransport.NewServer(addr, handler)
 }
 
-// accessGate is the small adapter that satisfies the per-WS / per-upload
-// gating interfaces. It centralizes "who is the caller?" and "can they
-// reach this project?" lookups so each socket / upload site doesn't have
-// to wire up the auth + project + chat services itself.
+// accessGate is the small adapter that satisfies the chat socket's gating
+// interface. It centralizes "who is the caller?" and "can they reach this
+// project?" lookups so the socket doesn't have to wire up the auth and
+// project services itself.
 type accessGate struct {
-	workspaceAccess *workspaceaccessservice.Service
-	auth            *authservice.Service
-	principal       *httptransport.PrincipalResolver
-	projects        *projectservice.Service
-	chats           chatProjectFinder
+	auth      *authservice.Service
+	principal *httptransport.PrincipalResolver
+	projects  *projectservice.Service
 }
 
-type chatProjectFinder interface {
-	Get(ctx context.Context, id servicechat.ID) (servicechat.Meta, error)
-}
-
-func newAccessGate(auth *authservice.Service, projects *projectservice.Service, chats chatProjectFinder) *accessGate {
+func newAccessGate(auth *authservice.Service, projects *projectservice.Service) *accessGate {
 	if auth == nil {
 		return nil
 	}
 	return &accessGate{
 		auth: auth, principal: httptransport.NewPrincipalResolver(auth),
-		projects: projects, chats: chats,
+		projects: projects,
 	}
 }
 
@@ -207,34 +224,6 @@ func (g *accessGate) HasAccess(ctx context.Context, projectID projectservice.ID,
 		return false, nil
 	}
 	return g.projects.HasAccess(ctx, projectID, email)
-}
-
-func (g *accessGate) CanUploadToChat(ctx context.Context, r *http.Request, chatID servicechat.ID) (bool, error) {
-	if g == nil {
-		return true, nil
-	}
-	email, isAdmin, err := g.CallerAndAdmin(ctx, r)
-	if err != nil || email == "" {
-		return false, err
-	}
-	if g.chats == nil {
-		return false, nil
-	}
-	meta, err := g.chats.Get(ctx, chatID)
-	if err != nil {
-		return false, err
-	}
-	if !isAdmin && meta.ProjectID != "" {
-		allowed, err := g.HasAccess(ctx, projectservice.ID(meta.ProjectID), email)
-		if err != nil || !allowed {
-			return false, err
-		}
-	}
-	err = g.workspaceAccess.RequireTool(ctx, workspaceaccess.Files, string(meta.ProjectID))
-	if errors.Is(err, rbac.ErrDenied) || errors.Is(err, rbac.ErrActorRequired) {
-		return false, nil
-	}
-	return err == nil, err
 }
 
 // routeRegistrars mounts several registrars' routes as one.

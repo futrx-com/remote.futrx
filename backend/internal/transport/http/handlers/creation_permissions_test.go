@@ -53,7 +53,7 @@ func TestHTTPHostAndProjectChatCreationAndForkHonorPolicy(t *testing.T) {
 		t.Cleanup(func() { _ = store.Close() })
 		chats := servicechat.New(store, creationProjectPath{f.projects}, nil, servicechat.WithAuthorizer(f.permissions))
 		mux := http.NewServeMux()
-		NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth, nil).RegisterRoutes(mux)
+		NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth).RegisterRoutes(mux)
 		f.handler = httpmiddleware.NewAuth(f.auth).Wrap(mux)
 		input := servicechat.CreateInput{Title: "Allowed", Provider: servicechat.ProviderClaude}
 		scope, key := rbac.PlatformScope(), servicechat.PermissionHostCreate
@@ -105,7 +105,7 @@ func TestHTTPChatCreationIgnoresTmuxSession(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 	chats := servicechat.New(store, creationProjectPath{f.projects}, nil, servicechat.WithAuthorizer(f.permissions))
 	mux := http.NewServeMux()
-	NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth, nil).RegisterRoutes(mux)
+	NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth).RegisterRoutes(mux)
 	f.handler = httpmiddleware.NewAuth(f.auth).Wrap(mux)
 
 	// Older clients may still send tmuxSession. The key is ignored, whatever
