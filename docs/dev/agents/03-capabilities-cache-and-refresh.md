@@ -81,6 +81,15 @@ label authoritative, attaches descriptor metadata, changes missing sources to
 `fallback`, and turns nil model/mode slices into JSON arrays. Top-level errors
 are reserved for request failures such as a missing project or denied access.
 
+A project's catalog is read in its container, except for a harness on the
+adapter bridge whose runs copy the host's login in before they start (not
+when the container starts, as Claude's is): while the host holds that login,
+the project's catalog is read on the host. Before a run, the container has no
+login, so reading there would show the harness as signed out in every project,
+and an unavailable harness cannot start the run that would copy the login in.
+Nothing is copied into the container to read the catalog; runs keep the
+permission check that guards copying. Antigravity and Kimi work this way.
+
 ## Provider-specific parsing
 
 All command output is parsed inside the provider package. The shared catalog
@@ -92,7 +101,7 @@ never parses a provider protocol.
 | Codex | Starts `codex app-server`, initializes the experimental API, reads every paginated `model/list` page, and requests `collaborationMode/list`. Model records retain per-model efforts, service tiers, and defaults. | `codex debug models` is the structured model fallback when app-server discovery fails. It cannot supply collaboration modes, so the result carries a warning. Total failure returns an Auto-only fallback. Capability probes explicitly clear `OPENAI_API_KEY`. |
 | MiniMax | Returns the provider-owned `MiniMax-M3` catalog with Think-Off/Adaptive reasoning and Default/Plan modes. It is project-scoped and performs no credential-bearing discovery probe. | The backend may cache the same static catalog before setup, but the frontend presents MiniMax as locked and withholds its model UI until managed auth reports a key; launch performs the authoritative key check. |
 | Kimi | Reads `kimi provider list --json` through the adapter's `Machine`; the plain `provider list` supplies the configured default. Aliases and their overrides are normalized into model records. Only Default mode is offered: kimi refuses `--plan` with `--prompt`. | Failure of the JSON catalog returns an Auto-only fallback. Failure of only the plain command preserves models and adds a warning. |
-| Antigravity | Parses model display names from `agy models` and effort/mode choices from `agy --help`. | When the model command fails, the adapter returns fallback controls plus an `unavailableReason` pointing to sign-in in Remote's harness settings. |
+| Antigravity | Parses `agy models` (1.5.29 prints `id<TAB>label` per model on stdout, and "Fetching available models..." on stderr: the ID is what `--model` takes, the label is shown; a line without a tab is both) and effort/mode choices from `agy --help`. | When the model command fails, the adapter returns fallback controls plus an `unavailableReason` pointing to sign-in in Remote's harness settings. |
 
 Host probes execute the provider binary directly and inherit the backend
 environment plus provider overrides; an adapter's probe runs through the

@@ -26,11 +26,15 @@ func parseCLIOutputCatalog(modelsOutput, help string) service.Capabilities {
 			reasoning = append(reasoning, service.CapabilityOption{Value: effort, Label: capabilityLabel(effort)})
 		}
 	}
-	modelIDs, windows := parseCLIModels(modelsOutput)
+	modelIDs, windows, labels := parseCLIModels(modelsOutput)
 	models := make([]service.ModelCapability, 0, len(modelIDs))
 	for _, id := range modelIDs {
+		label := labels[id]
+		if label == "" {
+			label = id
+		}
 		models = append(models, service.ModelCapability{
-			ID: id, Label: id, ContextWindowTokens: windows[id], ReasoningEfforts: append([]service.CapabilityOption(nil), reasoning...),
+			ID: id, Label: label, ContextWindowTokens: windows[id], ReasoningEfforts: append([]service.CapabilityOption(nil), reasoning...),
 		})
 	}
 	modes := parseCLIChoices(cliModeChoicesPattern, help)
@@ -45,15 +49,17 @@ func parseCLIOutputCatalog(modelsOutput, help string) service.Capabilities {
 }
 
 // parseCLIModels returns the unique model IDs in `agy models` output, in
-// order, and their context windows. JSON output names each model by the first
-// usable of displayName, name, model, and id, with its contextWindow (else
-// inputTokenLimit). Plain-text output is read one model per line, skipping
-// headings, usage, and sign-in messages and stripping list markers; it gives no
-// context windows.
-func parseCLIModels(output string) ([]string, map[string]int) {
+// order, their context windows, and their labels. JSON output names each
+// model by the first usable of displayName, name, model, and id, with its
+// contextWindow (else inputTokenLimit). Plain-text output is read one model
+// per line, skipping headings, usage, and sign-in messages and stripping list
+// markers; it gives no context windows. A line holding a tab, as agy 1.5.29
+// prints them ("gemini-4-hydrogen-high<TAB>Gemini 4 Hydrogen (High)"), is the
+// ID --model takes, then its label; any other line is both.
+func parseCLIModels(output string) ([]string, map[string]int, map[string]string) {
 	trimmed := strings.TrimSpace(output)
 	if trimmed == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	var jsonObject struct {
 		Models []struct {
@@ -78,10 +84,11 @@ func parseCLIModels(output string) ([]string, map[string]int) {
 				}
 			}
 		}
-		return uniqueCLIModels(ids), windows
+		return uniqueCLIModels(ids), windows, nil
 	}
 
 	ids := make([]string, 0)
+	labels := make(map[string]string)
 	for _, line := range strings.Split(trimmed, "\n") {
 		line = strings.TrimSpace(line)
 		lower := strings.ToLower(line)
@@ -91,11 +98,15 @@ func parseCLIModels(output string) ([]string, map[string]int) {
 			continue
 		}
 		line = strings.TrimLeft(line, "*-•>✓ ")
-		if id := normalizeCLIModel(line); id != "" {
+		name, label, _ := strings.Cut(line, "\t")
+		if id := normalizeCLIModel(name); id != "" {
 			ids = append(ids, id)
+			if label = normalizeCLIModel(label); label != "" && labels[id] == "" {
+				labels[id] = label
+			}
 		}
 	}
-	return uniqueCLIModels(ids), nil
+	return uniqueCLIModels(ids), nil, labels
 }
 
 // parseCLIChoices returns the choices listed in parentheses for the flag that

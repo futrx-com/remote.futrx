@@ -148,10 +148,11 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 }
 
 // Capabilities asks the adapter for the catalog of the host or the container
-// req names, giving it a Machine there.
+// req names, giving it a Machine there. A project whose runs use the host's
+// login (projectsUseHostLogin) gets the host's catalog.
 func (p *provider) Capabilities(ctx context.Context, req service.CapabilityRequest) (service.Capabilities, error) {
 	var machine *Machine
-	if strings.TrimSpace(req.ContainerName) == "" {
+	if strings.TrimSpace(req.ContainerName) == "" || p.projectsUseHostLogin() {
 		// Probes start in the user's home: the CLI home may not exist yet.
 		machine = hostMachine(p.manifest, p.method, p.host, p.host.Home)
 	} else {
@@ -165,6 +166,20 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 		caps.Provider = p.manifest.ID
 	}
 	return caps, err
+}
+
+// projectsUseHostLogin reports whether a project's runs use the host's login,
+// so a project's catalog is the host's: the login Remote holds on the host is
+// copied into the container before every run, not when the container starts,
+// and the host has one now. A probe in the container would see no login until
+// a run copied it in, and an unavailable harness cannot start that run. The
+// probe uses the host's login without copying it into the container, so the
+// permission check that guards copying stays with runs.
+func (p *provider) projectsUseHostLogin() bool {
+	if p.credentials.Empty() || p.method.Credentials.SeedOnLaunch {
+		return false
+	}
+	return loginPresent(p.manifest, p.method, p.host)
 }
 
 // HistoryInput uses the adapter's HistoryImporter, or quotes the history in

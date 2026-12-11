@@ -308,6 +308,32 @@ func TestAntigravityParsesItsModelListAndHelp(t *testing.T) {
 	}
 }
 
+// antigravityModelsOutput is what `agy models` 1.5.29 prints on stdout when
+// signed in: one model per line, the ID --model takes, a tab, and its label.
+// "Fetching available models..." goes to stderr.
+const antigravityModelsOutput = "gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)\n" +
+	"gemini-4-hydrogen-xhigh\tGemini 4 Hydrogen (XHigh)\n" +
+	"gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\n" +
+	"gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)\n"
+
+// TestAntigravityReadsSignedInModelList checks agy 1.5.29's real model list:
+// every model, after Auto, with the ID --model takes and its label.
+func TestAntigravityReadsSignedInModelList(t *testing.T) {
+	caps := antigravityCatalog(t, antigravityModelsOutput, antigravityHelpText)
+	want := [][2]string{
+		{"gemini-4-hydrogen-high", "Gemini 4 Hydrogen (High)"}, {"gemini-4-hydrogen-xhigh", "Gemini 4 Hydrogen (XHigh)"},
+		{"gemini-4-hydrogen-medium", "Gemini 4 Hydrogen (Medium)"}, {"gemini-4-hydrogen-low", "Gemini 4 Hydrogen (Low)"},
+	}
+	if caps.Source != service.CapabilitySourceLive || caps.UnavailableReason != "" || len(caps.Models) != len(want)+1 || caps.Models[0].ID != "" {
+		t.Fatalf("Capabilities() = %+v", caps)
+	}
+	for i, model := range want {
+		if got := caps.Models[i+1]; got.ID != model[0] || got.Label != model[1] || len(got.ReasoningEfforts) == 0 {
+			t.Errorf("model %d = %+v, want %s (%s)", i+1, got, model[0], model[1])
+		}
+	}
+}
+
 // TestAntigravityModelWindowFollowsStructuredDiscovery checks that a JSON
 // model list keeps each model's context window.
 func TestAntigravityModelWindowFollowsStructuredDiscovery(t *testing.T) {
