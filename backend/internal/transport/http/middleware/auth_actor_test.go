@@ -27,17 +27,13 @@ func (actorTestDirectory) IsRegistered(_ context.Context, email string) (bool, e
 
 func newActorTestAuth(t *testing.T) *authservice.Service {
 	t.Helper()
-	twoFactorStore, err := memoryTwoFactorStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sessionRegistryStore, err := memorySessionStore()
+	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	auth, err := authservice.New(
 		context.Background(),
-		stores.NewAuthStore(t.TempDir()),
+		authStore,
 		actorTestDirectory{},
 		func(string, string, string) authservice.OAuthProvider { return authTestOAuth{} },
 		"https://remote.example.com",

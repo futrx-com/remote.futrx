@@ -123,14 +123,9 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init audit store: %w", err)
 	}
 
-	twoFactor, err := authstorage.NewTwoFactorStore(dataDir)
+	authStore, twoFactor, sessionRegistry, err := NewAuthStores(dataDir)
 	if err != nil {
-		return Stores{}, fmt.Errorf("init two-factor store: %w", err)
-	}
-
-	sessionRegistry, err := authstorage.NewSessionStore(dataDir)
-	if err != nil {
-		return Stores{}, fmt.Errorf("init session registry store: %w", err)
+		return Stores{}, err
 	}
 
 	usage, err := usagestorage.New(dataDir)
@@ -157,7 +152,6 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init push subscriptions store: %w", err)
 	}
 
-	authStore := authstorage.New(dataDir)
 	harnessCredentials := fileauth.New(dataDir)
 	email := emailstorage.New(dataDir)
 	ready = true
@@ -213,4 +207,18 @@ func NewUserStore(dataDir string) (userservice.Repository, error) {
 // first-boot setup token without the rest of the server's state.
 func NewAuthStore(dataDir string) AuthStore {
 	return authstorage.New(dataDir)
+}
+
+// NewAuthStores opens the auth files in dataDir: the auth store, the
+// per-account two-factor enrollments, and the per-account session registry.
+func NewAuthStores(dataDir string) (AuthStore, authservice.TwoFactorStore, authservice.SessionRegistryStore, error) {
+	twoFactor, err := authstorage.NewTwoFactorStore(dataDir)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("init two-factor store: %w", err)
+	}
+	sessionRegistry, err := authstorage.NewSessionStore(dataDir)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("init session registry store: %w", err)
+	}
+	return authstorage.New(dataDir), twoFactor, sessionRegistry, nil
 }

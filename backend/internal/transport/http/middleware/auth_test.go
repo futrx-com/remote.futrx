@@ -28,17 +28,13 @@ func (authTestOAuth) ExchangeUser(context.Context, string) (authservice.User, er
 }
 
 func TestProviderLoginGate(t *testing.T) {
-	twoFactorStore, err := memoryTwoFactorStore()
+	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
 	if err != nil {
 		t.Fatalf("init two-factor store: %v", err)
 	}
-	sessionRegistryStore, err := memorySessionStore()
-	if err != nil {
-		t.Fatalf("init session registry store: %v", err)
-	}
 	auth, err := authservice.New(
 		context.Background(),
-		stores.NewAuthStore(t.TempDir()),
+		authStore,
 		authTestDirectory{},
 		func(string, string, string) authservice.OAuthProvider { return authTestOAuth{} },
 		"https://remote.example.com",

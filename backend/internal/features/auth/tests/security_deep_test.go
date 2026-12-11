@@ -32,23 +32,6 @@ func enrollServiceAccount(t *testing.T, svc *service.Service, email string) (sec
 	return pending.Secret, codes
 }
 
-// newServiceTwoFactorAuthenticator builds a TwoFactorAuthenticator configured
-// as service.New configures the Service's own (same issuer, session key,
-// enrollment TTL and recovery-code count) over the Service's two-factor store,
-// so it starts from every record the Service persisted. Tests use it to call
-// authenticator methods the Service does not expose, such as VerifyChallenge
-// with its recovery-code result.
-func newServiceTwoFactorAuthenticator(store *authTestTwoFactorStore) *service.TwoFactorAuthenticator {
-	options := authTestOptions()
-	return service.NewTwoFactorAuthenticator(
-		store,
-		"remote.futrx",
-		[]byte(authTestSessionKey),
-		options.EnrollmentTTL,
-		options.RecoveryCodeCount,
-	)
-}
-
 // --- Token domain separation ------------------------------------------------
 
 // TestPendingLoginTokenIsNotAValidSession is the regression guard for the 2FA
@@ -718,19 +701,35 @@ func TestConcurrentRecoveryCodeUseConsumesItOnce(t *testing.T) {
 	svc, email, twoFactorStore := newTestServiceWithLocalAdminAndTwoFactorStore(t)
 	ctx := context.Background()
 	_, codes := enrollServiceAccount(t, svc, email)
-	twoFactor := newServiceTwoFactorAuthenticator(twoFactorStore)
 
+	// Each racer holds its own pending sign-in and answers the challenge with
+	// the same recovery code through the Service.
 	const racers = 8
+	pending := make([]string, racers)
+	for i := range pending {
+		result, err := svc.CompletePasswordLogin(ctx, email, testAdminPassword, "1.1.1.1", "ua")
+		if err != nil || result.PendingToken == "" {
+			t.Fatalf("password sign-in %d = %+v, %v; want a pending challenge", i, result, err)
+		}
+		pending[i] = result.PendingToken
+	}
+	// Hold the first save of a spent code open long enough for every racer to
+	// reach the challenge: without the per-account lock they would all still
+	// read the code as unspent, so the race is lost every time, not by chance.
+	var pause sync.Once
+	twoFactorStore.beforeSave = func(string, service.TwoFactorRecord) {
+		pause.Do(func() { time.Sleep(50 * time.Millisecond) })
+	}
 	var wg sync.WaitGroup
 	successes := make(chan bool, racers)
 	start := make(chan struct{})
-	for range racers {
+	for i := range racers {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			<-start
-			used, err := twoFactor.VerifyChallenge(ctx, email, codes[0])
-			successes <- err == nil && used
+			_, err := svc.CompleteTwoFactorChallenge(ctx, pending[i], codes[0], "1.1.1.1", "ua")
+			successes <- err == nil
 		}()
 	}
 	close(start)
@@ -746,8 +745,12 @@ func TestConcurrentRecoveryCodeUseConsumesItOnce(t *testing.T) {
 	if accepted != 1 {
 		t.Fatalf("a single recovery code was redeemed %d times concurrently, want exactly 1", accepted)
 	}
-	if got := twoFactor.RecoveryCodesRemaining(ctx, email); got != len(codes)-1 {
-		t.Fatalf("RecoveryCodesRemaining = %d, want %d", got, len(codes)-1)
+	summary, err := svc.SecuritySummary(ctx, email)
+	if err != nil {
+		t.Fatalf("SecuritySummary: %v", err)
+	}
+	if summary.RecoveryCodesRemaining != len(codes)-1 {
+		t.Fatalf("RecoveryCodesRemaining = %d, want %d", summary.RecoveryCodesRemaining, len(codes)-1)
 	}
 }
 
@@ -836,9 +839,9 @@ func TestTOTPCodeCannotBeReplayed(t *testing.T) {
 // TestNextTOTPCodeStillWorksAfterReplayGuard makes sure replay prevention
 // does not lock an honest user out on their next sign-in.
 func TestNextTOTPCodeStillWorksAfterReplayGuard(t *testing.T) {
-	svc, email, twoFactorStore := newTestServiceWithLocalAdminAndTwoFactorStore(t)
+	svc, email, _ := newTestServiceWithLocalAdminAndTwoFactorStore(t)
 	ctx := context.Background()
-	secret, _ := enrollServiceAccount(t, svc, email)
+	secret, codes := enrollServiceAccount(t, svc, email)
 
 	now := time.Now()
 	first, _ := svc.CompletePasswordLogin(ctx, email, testAdminPassword, "1.1.1.1", "ua")
@@ -851,14 +854,17 @@ func TestNextTOTPCodeStillWorksAfterReplayGuard(t *testing.T) {
 	if nextCode == service.TOTPCode(secret, now) {
 		t.Skip("adjacent steps produced the same 6-digit code; nothing to distinguish")
 	}
-	// A fresh authenticator starts from the record the first sign-in
-	// persisted, including its consumed TOTP counter.
-	used, err := newServiceTwoFactorAuthenticator(twoFactorStore).VerifyChallenge(ctx, email, nextCode)
-	if err != nil {
+	second, _ := svc.CompletePasswordLogin(ctx, email, testAdminPassword, "1.1.1.1", "ua")
+	if _, err := svc.CompleteTwoFactorChallenge(ctx, second.PendingToken, nextCode, "1.1.1.1", "ua"); err != nil {
 		t.Fatalf("next-step code rejected: %v", err)
 	}
-	if used {
-		t.Fatal("a TOTP code was reported as a recovery code")
+	// A TOTP code is never spent as a recovery code.
+	summary, err := svc.SecuritySummary(ctx, email)
+	if err != nil {
+		t.Fatalf("SecuritySummary: %v", err)
+	}
+	if summary.RecoveryCodesRemaining != len(codes) {
+		t.Fatalf("RecoveryCodesRemaining = %d, want %d: a TOTP code was taken as a recovery code", summary.RecoveryCodesRemaining, len(codes))
 	}
 }
 
@@ -884,17 +890,23 @@ func TestReplayGuardDoesNotAffectRecoveryCodes(t *testing.T) {
 func TestLegacyRecordWithoutReplayCounterStillAccepts(t *testing.T) {
 	svc, email, twoFactorStore := newTestServiceWithLocalAdminAndTwoFactorStore(t)
 	ctx := context.Background()
-	secret, _ := enrollServiceAccount(t, svc, email)
-	twoFactor := newServiceTwoFactorAuthenticator(twoFactorStore)
+	secret, err := service.GenerateTOTPSecret()
+	if err != nil {
+		t.Fatalf("GenerateTOTPSecret: %v", err)
+	}
 
-	// Rewrite the record the way an older build would have stored it.
+	// Store the record the way an older build would have, before the Service
+	// first reads this account's two-factor state.
 	legacy := service.TwoFactorRecord{Secret: secret, RecoveryCodeHashes: []string{}, EnabledAt: time.Now().Unix()}
 	if err := twoFactorStore.Save(ctx, email, legacy); err != nil {
 		t.Fatalf("save legacy record: %v", err)
 	}
-	twoFactor.SetCache(email, &legacy)
 
-	if _, err := twoFactor.VerifyChallenge(ctx, email, service.TOTPCode(secret, time.Now())); err != nil {
+	result, err := svc.CompletePasswordLogin(ctx, email, testAdminPassword, "1.1.1.1", "ua")
+	if err != nil || result.PendingToken == "" {
+		t.Fatalf("password sign-in = %+v, %v; want a pending challenge", result, err)
+	}
+	if _, err := svc.CompleteTwoFactorChallenge(ctx, result.PendingToken, service.TOTPCode(secret, time.Now()), "1.1.1.1", "ua"); err != nil {
 		t.Fatalf("legacy record (no replay counter) rejected a valid code: %v", err)
 	}
 }

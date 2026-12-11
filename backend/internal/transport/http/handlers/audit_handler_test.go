@@ -45,17 +45,13 @@ func (auditTestOAuth) ExchangeUser(context.Context, string) (authservice.User, e
 
 func newAuditTestHandler(t *testing.T) (*http.ServeMux, *authservice.Service, *serviceaudit.Service) {
 	t.Helper()
-	twoFactorStore, err := memoryTwoFactorStore()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sessionRegistryStore, err := memorySessionStore()
+	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	auth, err := authservice.New(
 		context.Background(),
-		stores.NewAuthStore(t.TempDir()),
+		authStore,
 		auditTestDirectory{admins: map[string]bool{
 			"admin@example.com":  true,
 			"member@example.com": false,

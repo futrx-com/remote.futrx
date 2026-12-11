@@ -294,7 +294,7 @@ func (verifyOAuthProvider) ExchangeUser(context.Context, string) (authservice.Us
 // the two collaborators it now requires. Neither is exercised by these tests.
 func twoFactorStoreForTest(t *testing.T) authservice.TwoFactorStore {
 	t.Helper()
-	store, err := memoryTwoFactorStore()
+	_, store, _, err := stores.NewAuthStores(t.TempDir())
 	if err != nil {
 		t.Fatalf("two-factor store: %v", err)
 	}
@@ -303,7 +303,7 @@ func twoFactorStoreForTest(t *testing.T) authservice.TwoFactorStore {
 
 func sessionRegistryStoreForTest(t *testing.T) authservice.SessionRegistryStore {
 	t.Helper()
-	store, err := memorySessionStore()
+	_, _, store, err := stores.NewAuthStores(t.TempDir())
 	if err != nil {
 		t.Fatalf("session registry store: %v", err)
 	}
