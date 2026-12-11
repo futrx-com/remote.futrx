@@ -1045,10 +1045,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/version/release.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/version/version.go"
   }
 ]

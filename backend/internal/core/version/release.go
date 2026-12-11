@@ -1,3 +1,8 @@
+// Package version parses and orders release tags: the numeric
+// MAJOR.MINOR.PATCH tags (an optional v prefix, and legacy fourth components)
+// that infra publishes and the server, its features, and the data migrations
+// compare. The running binary's own build-stamped version stays in
+// internal/version, where the release builds stamp it with -ldflags.
 package version
 
 import (
@@ -30,6 +35,7 @@ func ParseRelease(tag string) (Release, bool) {
 	return release, true
 }
 
+// String formats the release as its dotted components, without a v prefix.
 func (r Release) String() string {
 	parts := make([]string, len(r))
 	for i, n := range r {

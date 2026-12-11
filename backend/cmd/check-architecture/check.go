@@ -324,7 +324,7 @@ func legacyClass(dir string) string {
 // "core:*" allows every core area.
 var allowedImports = map[string]map[string]bool{
 	layerRoot:        set(classShared),
-	layerService:     set("self-root", "self-internal", classOtherRoot, classOtherService, classLegacyService, "core:access", "core:audit", "core:events", classShared),
+	layerService:     set("self-root", "self-internal", classOtherRoot, classOtherService, classLegacyService, "core:access", "core:audit", "core:events", "core:version", classShared),
 	layerStorage:     set("self-root", "self-service", "self-internal", "core:storage", classShared),
 	layerTransport:   set("self-root", "self-service", "self-internal", "core:transport", classShared),
 	layerIntegration: set("self-root", "self-service", "self-internal", "core:*", classLegacyIntegration, classShared),
@@ -333,7 +333,7 @@ var allowedImports = map[string]map[string]bool{
 
 var importRules = map[string]string{
 	layerRoot:        "constants.go and errors.go may import only shared packages",
-	layerService:     "service/ may import its feature's constants and errors, other features' constants, errors, and service/, core/access, core/audit, core/events, and shared packages",
+	layerService:     "service/ may import its feature's constants and errors, other features' constants, errors, and service/, core/access, core/audit, core/events, core/version, and shared packages",
 	layerStorage:     "storage/ may import only its own feature's constants, errors, and service/, core/storage, and shared packages",
 	layerTransport:   "transport/ may import only its own feature's constants, errors, and service/, core/transport, and shared packages",
 	layerIntegration: "integration/<system>/ may import only its own feature's constants, errors, and service/, core, and shared packages",

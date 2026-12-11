@@ -498,3 +498,37 @@ func TestServiceLayerRules(t *testing.T) {
 		}
 	}
 }
+
+// core/version is a core area, and a feature's service/ may import it like
+// core/access, core/audit, and core/events. The widening is for service/
+// only: storage/ still reaches core through core/storage alone.
+func TestCoreVersionIsSharedWithServices(t *testing.T) {
+	const f = "internal/features/thing/"
+	coreVersion := "\"" + fixtureModule + "/internal/core/version\""
+	files := merge(goodFeature("thing"), map[string]string{
+		"internal/core/version/release.go": "// Package version orders release tags.\npackage version\n\n" +
+			"// Release is a parsed release tag.\ntype Release []int\n",
+		f + "service/release.go": "package service\n\nimport coreversion " + coreVersion + "\n\n" +
+			"// Latest is the newest release this service knows.\nvar Latest coreversion.Release\n",
+		f + "storage/release.go": "package storage\n\nimport coreversion " + coreVersion + "\n\n" +
+			"// Stored is the release the store last wrote.\nvar Stored coreversion.Release\n",
+	})
+	got := checkModule(t, files)
+	for _, v := range got {
+		if v.Rule == ruleCoreLayout {
+			t.Errorf("core/version is a core area, got %+v", v)
+		}
+		if v.Path == f+"service/release.go" && v.Rule == ruleImports {
+			t.Errorf("service/ may import core/version, got %+v", v)
+		}
+	}
+	found := false
+	for _, v := range got {
+		if v.Rule == ruleImports && v.Path == f+"storage/release.go" && v.Detail == "internal/core/version" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("storage/ importing core/version was not reported: %+v", got)
+	}
+}

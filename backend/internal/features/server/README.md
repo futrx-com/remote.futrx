@@ -148,7 +148,7 @@ It implements the service's `TelemetryReporter`.
 - `core/storage`: replacing the run-state files through a temporary copy,
   and their modes.
 - `core/audit`: recording every apply attempt.
-- `internal/version`: ordering release versions.
+- `core/version`: ordering release versions.
 - The wiring builds it like any other feature: `internal/stores/stores.go`
   creates the run store and the telemetry store, and
   `internal/service/services.go` builds the service and its integrations
