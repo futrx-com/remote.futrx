@@ -56,18 +56,13 @@ func (d authRoutesDirectory) AddBootstrapAdmin(ctx context.Context, email string
 	return err
 }
 
-// FirstAdmin returns the oldest administrator.
+// FirstAdmin returns the oldest administrator, by the user service's rule.
 func (d authRoutesDirectory) FirstAdmin(ctx context.Context) (*authservice.UserDirectoryEntry, error) {
-	list, err := d.users.List(ctx)
-	if err != nil {
+	first, err := d.users.FirstAdmin(ctx)
+	if err != nil || first == nil {
 		return nil, err
 	}
-	for _, u := range list {
-		if u.Role == user.RoleAdmin {
-			return &authservice.UserDirectoryEntry{Email: u.Email}, nil
-		}
-	}
-	return nil, nil
+	return &authservice.UserDirectoryEntry{Email: first.Email}, nil
 }
 
 // authRoutesOAuth is a Google provider whose next sign-in returns next.

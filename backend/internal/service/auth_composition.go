@@ -32,24 +32,11 @@ func (a userDirectoryAdapter) AddBootstrapAdmin(ctx context.Context, email strin
 }
 
 func (a userDirectoryAdapter) FirstAdmin(ctx context.Context) (*authservice.UserDirectoryEntry, error) {
-	list, err := a.users.List(ctx)
-	if err != nil {
+	first, err := a.users.FirstAdmin(ctx)
+	if err != nil || first == nil {
 		return nil, err
 	}
-	var oldest *userservice.User
-	for i := range list {
-		candidate := &list[i]
-		if candidate.Role != user.RoleAdmin {
-			continue
-		}
-		if oldest == nil || candidate.AddedAt < oldest.AddedAt {
-			oldest = candidate
-		}
-	}
-	if oldest == nil {
-		return nil, nil
-	}
-	return &authservice.UserDirectoryEntry{Email: oldest.Email}, nil
+	return &authservice.UserDirectoryEntry{Email: first.Email}, nil
 }
 
 // NewSetupTokenIssuer composes the operator-only setup-token use case from
