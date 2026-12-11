@@ -106,6 +106,9 @@ type RunRequest struct {
 	InteractionResponses <-chan InteractionResponse
 	// Instructions contains the two layers of project guidance for this run.
 	Instructions ProjectInstructions
+	// Skills are the skills the user selected for this run, by the name the
+	// CLI invokes them by. The harness invokes them its CLI's way.
+	Skills []string
 }
 
 // Event is the normalized backend event shape emitted by headless harness

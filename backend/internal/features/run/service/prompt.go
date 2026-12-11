@@ -1,7 +1,7 @@
 package service
 
 import (
-	"path"
+	"slices"
 	"strings"
 
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -22,21 +22,14 @@ func promptWithVisibleHistory(events []ChatEvent, prompt string) string {
 		prompt
 }
 
-// promptWithSelectedSkills asks the agent to use the chat's selected skills
-// for its provider, the way its module triggers skills.
-func promptWithSelectedSkills(
-	strategy harnessmodule.SkillStrategy,
-	providerLabel string,
-	provider harnessservice.ProviderID,
-	skills []servicechat.SkillRef,
-	projectScoped bool,
-	prompt string,
-) string {
-	if len(skills) == 0 || strategy == harnessmodule.SkillsNone {
-		return prompt
+// selectedSkills returns the names of the chat's selected skills for
+// provider, each once, by the name its CLI invokes them by, or none when
+// its module has no skills (strategy SkillsNone).
+func selectedSkills(strategy harnessmodule.SkillStrategy, provider harnessservice.ProviderID, skills []servicechat.SkillRef) []string {
+	if strategy == harnessmodule.SkillsNone {
+		return nil
 	}
-
-	triggers := make([]string, 0, len(skills))
+	var names []string
 	for _, skill := range skills {
 		if providerIDFromChatProvider(skill.Provider) != provider {
 			continue
@@ -45,44 +38,11 @@ func promptWithSelectedSkills(
 		if name == "" {
 			name = skillTriggerName(skill.Name)
 		}
-		if name == "" {
-			continue
-		}
-
-		switch strategy {
-		case harnessmodule.SkillsSlashCommand:
-			triggers = append(triggers, "/"+name)
-		case harnessmodule.SkillsDollarMention:
-			triggers = append(triggers, "$"+name)
-		case harnessmodule.SkillsInstructions:
-			if name == "." || name == ".." || path.Base(name) != name {
-				continue
-			}
-			root := "/root/.agents/skills"
-			if projectScoped {
-				root = "/workspace/.agents/skills"
-			}
-			triggers = append(triggers, path.Join(root, name, "SKILL.md"))
+		if name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
 		}
 	}
-	if len(triggers) == 0 {
-		return prompt
-	}
-
-	switch strategy {
-	case harnessmodule.SkillsSlashCommand:
-		return strings.Join(triggers, "\n") + "\n\n" + prompt
-	case harnessmodule.SkillsDollarMention:
-		if strings.TrimSpace(providerLabel) == "" {
-			providerLabel = string(provider)
-		}
-		return "Use these " + providerLabel + " skills for this request: " + strings.Join(triggers, " ") + "\n\n" + prompt
-	case harnessmodule.SkillsInstructions:
-		return "Read and follow the selected skill instructions at " +
-			strings.Join(triggers, ", ") + ".\n\n" + prompt
-	default:
-		return prompt
-	}
+	return names
 }
 
 // skillTriggerName turns a skill's command or name into one trigger word.

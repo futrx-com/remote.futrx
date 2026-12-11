@@ -26,12 +26,14 @@ import (
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/skillfolders"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
+	harnessskills "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/skills"
 	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
@@ -51,7 +53,6 @@ import (
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 )
 
 type AuthStore interface {
@@ -169,7 +170,7 @@ type Services struct {
 	Users               *userservice.Service
 	Permissions         *servicepermission.Service
 	UserSettings        *serviceusersettings.Service
-	Skills              *serviceskills.Catalog
+	Skills              *harnessskills.Catalog
 	PreviewAccess       *previewaccessservice.Service
 	Applications        *serviceapplications.Service
 	Push                *servicepush.Service
@@ -369,8 +370,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		promptOptions...,
 	)
 	userSettingsService := serviceusersettings.New(deps.UserSettings, harnessRuntime)
-	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
-	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
+	skillCatalog := harnessskills.NewCatalog(harnessRuntime, skillfolders.Scanner{}, projectService, authService)
 
 	var shareService *projectshareservice.Service
 	if deps.ProjectShares != nil {

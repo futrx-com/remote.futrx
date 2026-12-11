@@ -18,7 +18,11 @@ import (
 // .claude.json beside it, is refreshed by runs: it is copied into project
 // containers, also when they start, and back after each run. Variables that
 // would replace the subscription login, such as ANTHROPIC_API_KEY, are
-// removed from everything that uses it. Skills are slash commands. Its own
+// removed from everything that uses it. It reads skills from the
+// workspace's .claude/skills, which the platform links to the project's
+// skills, and from its home, where account skills synced from claude.ai
+// follow the login into every container; a selected skill is a slash
+// command (https://code.claude.com/docs/en/skills). Its own
 // compaction can be turned off and its threshold set; it follows the
 // default compaction rules.
 //
@@ -27,8 +31,9 @@ import (
 //     prompt, and Remote approves every tool.
 //   - Native history import and probing incoming history: handoffs into
 //     Claude quote the history in the prompt.
-//   - Input beyond text, MCP servers, extensions, and options: Remote sends
-//     Claude text alone and gives it no MCP servers or controls yet.
+//   - Input beyond text and skills, MCP servers, extensions, and options:
+//     Remote sends Claude text and skills alone and gives it no MCP servers
+//     or controls yet.
 //   - An API key or a cloud provider: Remote offers only the subscription.
 func manifest() adapter.Manifest {
 	return adapter.Manifest{
@@ -72,7 +77,12 @@ func manifest() adapter.Manifest {
 			Shared: []string{"CLAUDE.md", "settings.json", "settings.local.json", "commands", "skills", "plugins"},
 			Beside: []string{globalConfigFile},
 		},
-		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, WorkspaceDir: homeDir, LegacyRoots: []string{containerHome + "/skills"}},
+		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
+		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{
+			{Root: adapter.SkillRootWorkspace, Path: homeDir + "/" + skillsDir},
+			{Root: adapter.SkillRootCLIHome, Path: skillsDir},
+			{Root: adapter.SkillRootCLIHome, Path: syncedSkillsDir, Portable: true},
+		}},
 		Compaction: adapter.Compaction{
 			Auto:  compaction.AutoSupport{Disable: true, Threshold: true, MinPercent: 1, MaxPercent: 100},
 			Rules: compaction.DefaultRules(),

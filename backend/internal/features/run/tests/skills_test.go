@@ -2,7 +2,7 @@ package tests
 
 import (
 	"context"
-	"strings"
+	"slices"
 	"testing"
 
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -45,24 +45,19 @@ func codexTestHarnessPolicy() testHarnessPolicy {
 	}}
 }
 
-// promptWithSelectedSkills runs prompt on a chat of provider with skills
-// selected, for a module that triggers skills with strategy, and returns the
-// prompt the provider was given.
-func promptWithSelectedSkills(
+// requestWithSelectedSkills runs prompt on a chat of provider with skills
+// selected, for a module whose skill strategy is strategy, and returns the
+// request the provider was given.
+func requestWithSelectedSkills(
 	t *testing.T,
 	strategy harnessmodule.SkillStrategy,
-	label string,
 	provider harnessservice.ProviderID,
 	skills []servicechat.SkillRef,
-	projectScoped bool,
 	prompt string,
-) string {
+) harnessservice.RunRequest {
 	t.Helper()
 	store := newMemoryChats()
-	meta := servicechat.Meta{ID: "abcdef12", Provider: provider, SelectedSkills: skills}
-	if projectScoped {
-		meta.ProjectID = "p1"
-	}
+	meta := servicechat.Meta{ID: "abcdef12", Provider: provider, SelectedSkills: skills, ProjectID: "p1"}
 	if _, err := store.Create(context.Background(), meta); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +66,7 @@ func promptWithSelectedSkills(
 	if err := registry.Register(agent); err != nil {
 		t.Fatal(err)
 	}
-	policy := testHarnessPolicy{string(provider): {ID: provider, Label: label, Features: harnessmodule.Features{Skills: strategy}}}
+	policy := testHarnessPolicy{string(provider): {ID: provider, Label: string(provider), Features: harnessmodule.Features{Skills: strategy}}}
 	handle, err := service.New(store, nil, nil, registry, service.WithHarnessPolicy(policy)).Start(service.StartInput{ChatID: meta.ID, Prompt: prompt}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -79,80 +74,34 @@ func promptWithSelectedSkills(
 	if result := awaitIdle(t, handle); result.Err != nil {
 		t.Fatal(result.Err)
 	}
-	return agent.requests[0].Prompt
+	return agent.requests[0]
 }
 
-func TestPromptWithSelectedSkillsPrefixesClaudeSlashCommands(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsSlashCommand, "Claude", harnessservice.ProviderClaude, []servicechat.SkillRef{
+// The run service hands the harness the chat's selected skills for it, by
+// the name its CLI invokes them by (the skill's folder, or its name made one
+// word), each once, and leaves the prompt alone: each harness invokes skills
+// its CLI's way, ahead of any history a handoff adds.
+func TestRunHandsTheHarnessItsSelectedSkills(t *testing.T) {
+	req := requestWithSelectedSkills(t, harnessmodule.SkillsSlashCommand, harnessservice.ProviderClaude, []servicechat.SkillRef{
 		{Name: "Frontend Design", Command: "frontend-design", Provider: servicechat.ProviderClaude},
-	}, true, "build the UI")
-
-	want := "/frontend-design\n\nbuild the UI"
-	if got != want {
-		t.Fatalf("prompt = %q, want %q", got, want)
+		{Name: "Review", Provider: servicechat.ProviderClaude},
+		{Name: "Frontend Design", Command: "frontend-design", Provider: servicechat.ProviderClaude, Source: "user"},
+		{Name: "Codex Only", Command: "codex-only", Provider: servicechat.ProviderCodex},
+	}, "build the UI")
+	if req.Prompt != "build the UI" || !slices.Equal(req.Skills, []string{"frontend-design", "Review"}) {
+		t.Fatalf("request prompt %q, skills %q", req.Prompt, req.Skills)
 	}
-}
-
-func TestPromptWithSelectedSkillsPrefixesCodexDollarTriggers(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harnessservice.ProviderCodex, []servicechat.SkillRef{
-		{Name: "Frontend Design", Command: "frontend-design", Provider: servicechat.ProviderCodex},
-		{Name: "Review", Command: "review", Provider: servicechat.ProviderCodex},
-	}, true, "build the UI")
-
-	if !strings.HasPrefix(got, "Use these Codex skills for this request: $frontend-design $review\n\n") {
-		t.Fatalf("missing codex skill prefix: %q", got)
-	}
-	if !strings.HasSuffix(got, "build the UI") {
-		t.Fatalf("missing original prompt: %q", got)
-	}
-}
-
-func TestPromptWithSelectedSkillsFiltersOtherProviders(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harnessservice.ProviderCodex, []servicechat.SkillRef{
-		{Name: "Claude Only", Command: "claude-only", Provider: servicechat.ProviderClaude},
-	}, true, "ship it")
-
-	if got != "ship it" {
-		t.Fatalf("prompt = %q", got)
-	}
-}
-
-func TestPromptWithSelectedSkillsLoadsScheduledTasksForKimi(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsInstructions, "Kimi", harnessservice.ProviderKimi, []servicechat.SkillRef{{
-		Name:     "Scheduled Tasks",
-		Command:  "scheduled-tasks",
-		Provider: servicechat.ProviderKimi,
-	}}, true, "watch the deploy")
-
-	if !strings.Contains(got, "/workspace/.agents/skills/scheduled-tasks/SKILL.md") {
-		t.Fatalf("Kimi prompt missing scheduled-task skill path: %q", got)
-	}
-	if !strings.HasSuffix(got, "watch the deploy") {
-		t.Fatalf("Kimi prompt missing user request: %q", got)
-	}
-}
-
-func TestSkillTriggerNameFallsBackToSingleToken(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harnessservice.ProviderCodex, []servicechat.SkillRef{
+	spaced := requestWithSelectedSkills(t, harnessmodule.SkillsDollarMention, harnessservice.ProviderCodex, []servicechat.SkillRef{
 		{Name: "Frontend Design", Provider: servicechat.ProviderCodex},
-	}, true, "ship it")
-
-	if !strings.Contains(got, "$Frontend-Design") {
-		t.Fatalf("prompt = %q", got)
+	}, "ship it")
+	if !slices.Equal(spaced.Skills, []string{"Frontend-Design"}) {
+		t.Fatalf("skills = %q", spaced.Skills)
 	}
-}
-
-func TestPromptWithSelectedSkillsSupportsFutureInstructionAgent(t *testing.T) {
-	got := promptWithSelectedSkills(
-		t,
-		harnessmodule.SkillsInstructions,
-		"Future Agent",
-		"future-agent",
-		[]servicechat.SkillRef{{Name: "Review", Command: "review", Provider: "future-agent"}},
-		false,
-		"ship it",
-	)
-	if !strings.Contains(got, "/root/.agents/skills/review/SKILL.md") {
-		t.Fatalf("future-agent prompt missing skill instructions: %q", got)
+	// A module without skills gets none.
+	none := requestWithSelectedSkills(t, harnessmodule.SkillsNone, "future-agent", []servicechat.SkillRef{
+		{Name: "Review", Command: "review", Provider: "future-agent"},
+	}, "ship it")
+	if len(none.Skills) != 0 || none.Prompt != "ship it" {
+		t.Fatalf("request = %q, %q", none.Prompt, none.Skills)
 	}
 }

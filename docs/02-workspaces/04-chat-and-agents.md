@@ -315,12 +315,14 @@ flowchart LR
     Browser -->|"Yes"| MCP["Enable browser MCP and activity keepalive"]
 ```
 
-The catalog reads the canonical host or project skill roots and any
-provider-declared legacy roots after checking execution scope and project
-access. Provider changes clear incompatible selected skills. The module's
-declared skill strategy determines prompt preparation: Claude receives
-slash-style skill triggers, Codex and MiniMax receive dollar mentions, and Kimi and
-Antigravity receive explicit paths to the selected `SKILL.md` files. The
+The catalog reads the skill folders the chat's agent reads, as its harness
+declares them, after checking execution scope and project access: on the
+server for a host chat, and in the project, with Remote's own skills, for a
+project chat. Provider changes clear incompatible selected skills. Each
+harness invokes the selected skills as its CLI documents: Claude starts the
+message with `/name`, Kimi names each as `/skill:name`, Antigravity starts
+the message with `/name` for each, and Codex and MiniMax mention each as
+`$name`. The
 **Scheduled Tasks** skill also receives a scoped schedule capability. Browser
 MCP preparation is a separate feature flag and is currently declared only by
 Claude, Codex, and MiniMax.

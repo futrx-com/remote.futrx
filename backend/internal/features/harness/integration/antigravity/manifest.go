@@ -11,16 +11,19 @@ import (
 // project containers; resumes conversations (it has no headless fork); has a
 // plan mode; signs in with a Google account through Remote, which runs
 // `agy login --no-browser` and copies the login into projects; reads skills
-// through its instructions; manages plugins; offers its sandbox, a named
-// agent, and extra workspace folders as options; and follows the default
-// compaction rules within agy's limit of maxMessageBytes in one message.
+// from the workspace's .agents/skills and its own folders, invoking selected
+// ones as /<name> (https://antigravity.google/docs/skills); manages plugins;
+// offers its sandbox, a named agent, and extra workspace folders as
+// options; and follows the default compaction rules within agy's limit of
+// maxMessageBytes in one message.
 //
 // Not claimed yet, and why:
 //   - Quota: `agy usage --json` exists from 1.5.22, but its JSON is not
 //     documented, so it waits for one real signed-in sample.
 //   - MCP: agy documents no way to reference a secret from its MCP
 //     configuration, and the platform never writes secrets to files.
-//   - Input beyond text: agy's stream input takes text blocks only.
+//   - Input beyond text and skills: agy's stream input takes text blocks
+//     only.
 //   - Native compaction: agy has no headless compactor.
 //   - Control over its own compaction: agy has no setting for it.
 func manifest() adapter.Manifest {
@@ -44,8 +47,14 @@ func manifest() adapter.Manifest {
 			Login:       adapter.LoginCommand{Args: []string{"login", "--no-browser"}, URLPattern: loginURLPattern},
 			Credentials: adapter.Credentials{Files: []string{loginFile}, Env: []string{fileLoginStorage}},
 		}}},
-		Home:       adapter.Home{Dir: homeDir},
-		Skills:     adapter.Skills{Invocation: adapter.SkillsInstructions},
+		Home:  adapter.Home{Dir: homeDir},
+		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
+		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{
+			{Root: adapter.SkillRootWorkspace, Path: adapter.ProjectSkillsFolder},
+			{Root: adapter.SkillRootCLIHome, Path: "antigravity-cli/" + skillsDir},
+			{Root: adapter.SkillRootCLIHome, Path: skillsDir},
+			{Root: adapter.SkillRootCLIHome, Path: "config/" + skillsDir},
+		}},
 		Extensions: adapter.ExtensionSupport{Kinds: []adapter.ExtensionKind{adapter.ExtensionPlugin}},
 		Compaction: adapter.Compaction{MaxMessageBytes: maxMessageBytes, Rules: compaction.DefaultRules()},
 		Options: adapter.OptionSet{

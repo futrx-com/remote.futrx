@@ -44,8 +44,12 @@ func adapterDeviceCodeManifest() adapter.Manifest {
 			Credentials:   adapter.Credentials{Files: []string{"auth.json"}, Refreshed: true, StripEnv: []string{"ACME_API_KEY"}},
 			SavedAccounts: true,
 		}}},
-		Home:   adapter.Home{Dir: ".acme", EnvVar: "ACME_HOME", Shared: []string{"config.toml", "skills"}},
-		Skills: adapter.Skills{Invocation: adapter.SkillsDollarMention, WorkspaceDir: ".acme", HomeDir: "skills"},
+		Home:  adapter.Home{Dir: ".acme", EnvVar: "ACME_HOME", Shared: []string{"config.toml", "skills"}},
+		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
+		Skills: adapter.Skills{Invocation: adapter.SkillsDollarMention, Folders: []adapter.SkillFolder{
+			{Root: adapter.SkillRootWorkspace, Path: ".acme/skills"},
+			{Root: adapter.SkillRootCLIHome, Path: "skills"},
+		}},
 		PersistentState: []provisioning.PersistentDirectory{
 			{Device: "acme-home", HostDirectory: "acme", ContainerPath: "/root/.acme"},
 		},
@@ -217,14 +221,17 @@ func TestAdapterManifestValidateReportsEveryProblem(t *testing.T) {
 		"unknown skills": {func(m *adapter.Manifest) { m.Skills.Invocation = "@mention" }, `unknown Skills.Invocation "@mention"`},
 		"folders without skills": {func(m *adapter.Manifest) {
 			m.Skills.Invocation = adapter.SkillsNone
-		}, "Skills folders need a skill invocation"},
+		}, "Skills folders and PartSkill input need a skill invocation"},
 		"unknown mcp transport": {func(m *adapter.Manifest) { m.MCP.Transports = []adapter.MCPTransport{"grpc"} }, `unknown or repeated transport "grpc"`},
 		"repeated mcp transport": {func(m *adapter.Manifest) {
 			m.MCP.Transports = []adapter.MCPTransport{adapter.MCPStdio, adapter.MCPStdio}
 		}, `unknown or repeated transport "stdio"`},
 		"unknown extension kind": {func(m *adapter.Manifest) { m.Extensions.Kinds = []adapter.ExtensionKind{"theme"} }, `unknown or repeated kind "theme"`},
-		"relative legacy root":   {func(m *adapter.Manifest) { m.Skills.LegacyRoots = []string{"skills"} }, "clean absolute path"},
-		"absolute skills home":   {func(m *adapter.Manifest) { m.Skills.HomeDir = "/root/.acme/skills" }, "Skills.HomeDir"},
+		"absolute skills folder": {func(m *adapter.Manifest) { m.Skills.Folders[1].Path = "/root/.acme/skills" }, "must be relative to its root"},
+		"unknown skills root":    {func(m *adapter.Manifest) { m.Skills.Folders[1].Root = "disk" }, `unknown root "disk"`},
+		"no workspace skills":    {func(m *adapter.Manifest) { m.Skills.Folders = m.Skills.Folders[1:] }, "needs a workspace folder"},
+		"unlinkable folder":      {func(m *adapter.Manifest) { m.Skills.Folders[0].Path = ".acme/agents" }, `must be named "skills"`},
+		"skills without input":   {func(m *adapter.Manifest) { m.Input.Parts = nil }, "takes PartSkill input"},
 		"bad persistent folder":  {func(m *adapter.Manifest) { m.PersistentState[0].ContainerPath = "relative" }, "persistent state"},
 	}
 	for name, tc := range cases {

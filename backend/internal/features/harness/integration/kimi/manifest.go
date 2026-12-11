@@ -13,7 +13,10 @@ import (
 // signs in with a Kimi Code subscription through Remote, which runs
 // `kimi login` and shows its device code, and whose login, a folder of
 // files Kimi refreshes, is copied into projects and back after each run;
-// reads skills through its instructions; and follows the default compaction
+// reads skills from the workspace's .kimi-code/skills and .agents/skills
+// and from its home and the user's .agents/skills, invoking a selected one
+// as /skill:<name> (https://moonshotai.github.io/kimi-code/en/customization/skills.md);
+// and follows the default compaction
 // rules.
 //
 // Not claimed, and why:
@@ -21,9 +24,9 @@ import (
 //     earlier turn starts a fresh session.
 //   - Plan mode: Kimi refuses --plan with --prompt; its plan mode needs the
 //     interactive terminal.
-//   - Input beyond text, MCP servers, and options: print mode takes one
-//     text prompt and no MCP configuration, and Remote offers no Kimi
-//     controls yet.
+//   - Input beyond text and skills, MCP servers, and options: print mode
+//     takes one text prompt and no MCP configuration, and Remote offers no
+//     Kimi controls yet.
 //   - Quota: Kimi reports no plan limits headlessly.
 //   - Control over its own compaction: Kimi cannot turn it off, and reads
 //     its threshold (loop_control.compaction_trigger_ratio) only from
@@ -55,8 +58,14 @@ func manifest() adapter.Manifest {
 			},
 			Credentials: adapter.Credentials{Directory: credentialsDir, Refreshed: true, Env: []string{globalOAuthHost, globalBaseURL}, Settings: []string{configFile}},
 		}}},
-		Home:       adapter.Home{Dir: homeDir, EnvVar: homeVariable},
-		Skills:     adapter.Skills{Invocation: adapter.SkillsInstructions},
+		Home:  adapter.Home{Dir: homeDir, EnvVar: homeVariable},
+		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
+		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{
+			{Root: adapter.SkillRootWorkspace, Path: ".kimi-code/" + skillsDir},
+			{Root: adapter.SkillRootWorkspace, Path: adapter.ProjectSkillsFolder},
+			{Root: adapter.SkillRootCLIHome, Path: skillsDir},
+			{Root: adapter.SkillRootUserHome, Path: adapter.ProjectSkillsFolder},
+		}},
 		Compaction: adapter.Compaction{Rules: compaction.DefaultRules()},
 		PersistentState: []provisioning.PersistentDirectory{{
 			Device:        "kimi-home",

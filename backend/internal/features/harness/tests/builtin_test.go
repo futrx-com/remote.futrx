@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -44,9 +45,6 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 	if got := catalog.DefaultProvider(module.ScopeHost); got != service.ProviderCodex {
 		t.Fatalf("host default = %q, want codex", got)
 	}
-	if roots := catalog.LegacySkillRoots("codex"); !slices.Equal(roots, []string{"/root/.codex/skills"}) {
-		t.Fatalf("Codex legacy skill roots = %v", roots)
-	}
 	if !catalog.SupportsNativeFork(string(service.ProviderClaude)) ||
 		!catalog.SupportsNativeFork(string(service.ProviderCodex)) ||
 		!catalog.SupportsNativeFork(string(service.ProviderMiniMax)) ||
@@ -81,14 +79,16 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 			t.Fatalf("auth binding %q was not built consistently", descriptor.ID)
 		}
 	}
-	if got := runtime.WorkspaceSkillHome("claude"); got != "/workspace/.claude" {
-		t.Fatalf("Claude workspace skill home = %q", got)
+	// Only a CLI that does not read the project's .agents/skills gets its
+	// own workspace folder linked to it.
+	homes := map[string]string{}
+	for _, profile := range catalog.Profiles() {
+		if profile.WorkspaceSkills != nil {
+			homes[profile.ID] = profile.WorkspaceSkills.WorkspaceHome
+		}
 	}
-	if got := runtime.WorkspaceSkillHome("codex"); got != "/workspace/.codex" {
-		t.Fatalf("Codex workspace skill home = %q", got)
-	}
-	if got := runtime.WorkspaceSkillHome("minimax"); got != "/workspace/.minimax" {
-		t.Fatalf("MiniMax workspace skill home = %q", got)
+	if want := map[string]string{"claude": "/workspace/.claude", "codex": "/workspace/.codex", "minimax": "/workspace/.minimax"}; !maps.Equal(homes, want) {
+		t.Fatalf("linked workspace skill homes = %v, want %v", homes, want)
 	}
 	if runtime.AnyAuthenticated() != runtime.AccessReady() {
 		t.Fatal("built-in access gate drifted from managed auth readiness")

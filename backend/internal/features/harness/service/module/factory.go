@@ -73,7 +73,6 @@ type Descriptor struct {
 	AuthInstructions    string
 	APIKeyAuth          *APIKeyAuth
 	SatisfiesAccessGate bool
-	LegacySkillRoots    []string
 	Features            Features
 }
 
@@ -329,14 +328,6 @@ func validateDescriptor(descriptor Descriptor, profile *provisioning.Profile) er
 	default:
 		return fmt.Errorf("%w: provider %q has unknown skill strategy %q", ErrInvalidFactory, descriptor.ID, descriptor.Features.Skills)
 	}
-	if descriptor.Features.Skills == SkillsNone && len(descriptor.LegacySkillRoots) > 0 {
-		return fmt.Errorf("%w: provider %q has skill roots but disables skills", ErrInvalidFactory, descriptor.ID)
-	}
-	for _, root := range descriptor.LegacySkillRoots {
-		if strings.TrimSpace(root) == "" {
-			return fmt.Errorf("%w: provider %q has an empty legacy skill root", ErrInvalidFactory, descriptor.ID)
-		}
-	}
 	return nil
 }
 
@@ -517,7 +508,6 @@ func validateAuth(descriptor Descriptor, binding *auth.Binding) error {
 // pointers with it.
 func cloneDescriptor(descriptor Descriptor) Descriptor {
 	descriptor.ExecutionScopes = append([]ExecutionScope(nil), descriptor.ExecutionScopes...)
-	descriptor.LegacySkillRoots = append([]string(nil), descriptor.LegacySkillRoots...)
 	if descriptor.APIKeyAuth != nil {
 		apiKeyAuth := *descriptor.APIKeyAuth
 		descriptor.APIKeyAuth = &apiKeyAuth

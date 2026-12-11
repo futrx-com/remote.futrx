@@ -62,6 +62,24 @@ func (p *Provider) ID() service.ProviderID {
 	return service.ProviderCodex
 }
 
+// SkillFolders returns the folders holding the skills Codex reads: in a
+// project, the project's skills and the workspace's .codex/skills, which the
+// platform links to them; on the server, the skills in Codex's home and in
+// the user's .agents/skills.
+func (p *Provider) SkillFolders(workspace string) []service.SkillFolder {
+	if workspace != "" {
+		return []service.SkillFolder{
+			{Path: filepath.Join(workspace, ".agents", "skills"), Source: service.SkillSourceProject},
+			{Path: filepath.Join(workspace, ".codex", "skills"), Source: service.SkillSourceProject},
+		}
+	}
+	folders := []service.SkillFolder{{Path: filepath.Join(p.paths.homeDir(), "skills"), Source: service.SkillSourceUser}}
+	if home := p.paths.host.Home; home != "" {
+		folders = append(folders, service.SkillFolder{Path: filepath.Join(home, ".agents", "skills"), Source: service.SkillSourceUser})
+	}
+	return folders
+}
+
 // Parser returns a new Parser that converts req's Codex JSONL output into
 // normalized events.
 func (p *Provider) Parser(req service.RunRequest) service.LineParser {
@@ -69,7 +87,8 @@ func (p *Provider) Parser(req service.RunRequest) service.LineParser {
 }
 
 // Run runs one Codex turn or context export for req through the shared turn
-// runner and streams its events to emit. Access is
+// runner and streams its events to emit, with its selected skills mentioned
+// ahead of the prompt. Access is
 // runtime.SavedAccountAccess: a run on a saved account gets a private
 // CODEX_HOME, and before any account is saved the host login is leased for
 // the run; without saved accounts the caller must be allowed to use the host
@@ -78,6 +97,7 @@ func (p *Provider) Parser(req service.RunRequest) service.LineParser {
 // service.ErrUnverifiedSession when req requires an account home that is not
 // available.
 func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
+	req.Prompt = codexharness.PromptWithSkills(req.Skills, req.Prompt)
 	return harnessruntime.RunTurn(ctx, harnessruntime.TurnSpec{
 		Provider: service.ProviderCodex,
 		Access:   harnessruntime.SavedAccountAccess(service.ProviderCodex, p.accounts, p.accountAuthorizer),

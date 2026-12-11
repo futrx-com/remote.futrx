@@ -44,3 +44,17 @@ func isSignInError(output string) bool {
 	}
 	return false
 }
+
+// promptWithSkills returns prompt with skills invoked as agy takes them: a
+// slash command for each, starting the message, which agy expands itself,
+// also over stream-json input.
+func promptWithSkills(skills []string, prompt string) string {
+	if len(skills) == 0 {
+		return prompt
+	}
+	invocation := "/" + strings.Join(skills, " /")
+	if prompt == "" {
+		return invocation
+	}
+	return invocation + "\n\n" + prompt
+}

@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -70,6 +71,7 @@ type turn struct {
 var (
 	_ service.Provider            = (*provider)(nil)
 	_ service.HistoryInputAdapter = (*provider)(nil)
+	_ service.SkillSource         = (*provider)(nil)
 	_ compaction.Integration      = (*provider)(nil)
 )
 
@@ -234,6 +236,59 @@ func (p *provider) rules() compaction.Rules {
 	return p.manifest.Compaction.Rules.OrDefault()
 }
 
+// message returns the first message of req: a skill part for each skill
+// selected, when the CLI takes skills, then the prompt.
+func (p *provider) message(req service.RunRequest) adapter.Message {
+	var message adapter.Message
+	if slices.Contains(p.manifest.Input.Parts, adapter.PartSkill) {
+		for _, name := range req.Skills {
+			message.Parts = append(message.Parts, adapter.Part{Kind: adapter.PartSkill, Name: name})
+		}
+	}
+	if req.Prompt != "" {
+		message.Parts = append(message.Parts, adapter.Part{Kind: adapter.PartText, Text: req.Prompt})
+	}
+	return message
+}
+
+// SkillFolders returns the folders on the server holding the skills the
+// CLI reads in a chat in the project whose workspace is at workspace, or on
+// the server when workspace is empty. A project offers its own skills
+// (adapter.ProjectSkillsFolder, which every CLI sees), the CLI's other
+// workspace folders, and its portable folders; the server offers the CLI's
+// folders in its home and in the user's home. A CLI without skills has
+// none.
+func (p *provider) SkillFolders(workspace string) []service.SkillFolder {
+	skills := p.manifest.Skills
+	if skills.Invocation == "" || skills.Invocation == adapter.SkillsNone {
+		return nil
+	}
+	var folders []service.SkillFolder
+	add := func(folder, source string) {
+		if folder != "" && !slices.ContainsFunc(folders, func(f service.SkillFolder) bool { return f.Path == folder }) {
+			folders = append(folders, service.SkillFolder{Path: folder, Source: source})
+		}
+	}
+	if workspace != "" {
+		add(filepath.Join(workspace, filepath.FromSlash(adapter.ProjectSkillsFolder)), service.SkillSourceProject)
+	}
+	for _, folder := range skills.Folders {
+		relative := filepath.FromSlash(folder.Path)
+		switch {
+		case folder.Root == adapter.SkillRootWorkspace:
+			if workspace != "" {
+				add(filepath.Join(workspace, relative), service.SkillSourceProject)
+			}
+		case workspace != "" && !folder.Portable:
+		case folder.Root == adapter.SkillRootCLIHome:
+			add(filepath.Join(hostCLIHome(p.manifest, p.host), relative), service.SkillSourceUser)
+		case p.host.Home != "":
+			add(filepath.Join(p.host.Home, relative), service.SkillSourceUser)
+		}
+	}
+	return folders
+}
+
 // HistoryInput uses the adapter's HistoryImporter, or quotes the history in
 // the prompt.
 func (p *provider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
@@ -281,10 +336,7 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 	if err != nil {
 		return err
 	}
-	t.run = adapter.Run{Request: *req, Options: options, Compaction: p.rules()}
-	if req.Prompt != "" {
-		t.run.Message = adapter.TextMessage(req.Prompt)
-	}
+	t.run = adapter.Run{Request: *req, Message: p.message(*req), Options: options, Compaction: p.rules()}
 	if limit := p.manifest.Compaction.MaxMessageBytes; limit > 0 && len(req.Prompt) > limit {
 		// The CLI would cut the message, losing its end: the user's request.
 		return fmt.Errorf("%w: %s takes at most %d bytes in one message, and this one is %d", service.ErrPromptTransportLimit, p.manifest.Label, limit, len(req.Prompt))

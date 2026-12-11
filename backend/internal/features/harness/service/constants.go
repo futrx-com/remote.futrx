@@ -111,3 +111,11 @@ const (
 // PlanUsageAccountReadTimeout bounds one provider account's network and CLI
 // exchange within the aggregate plan-usage read.
 const PlanUsageAccountReadTimeout = 15 * time.Second
+
+// Where a skill comes from (Skill.Source): the server's user folders, the
+// project, or Remote itself.
+const (
+	SkillSourceUser    = "user"
+	SkillSourceProject = "project"
+	SkillSourceRemote  = "remote"
+)

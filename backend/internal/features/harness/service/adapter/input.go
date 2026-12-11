@@ -84,6 +84,18 @@ func (m Message) Validate(support InputSupport) error {
 	return fmt.Errorf("%w: %s", ErrInvalidInput, strings.Join(problems, "; "))
 }
 
+// Skills returns the names of the message's skill parts, in order, each
+// once.
+func (m Message) Skills() []string {
+	var names []string
+	for _, part := range m.Parts {
+		if part.Kind == PartSkill && !slices.Contains(names, part.Name) {
+			names = append(names, part.Name)
+		}
+	}
+	return names
+}
+
 // Text returns the message's text parts joined by blank lines, for CLIs
 // that take only text. Other parts are left out.
 func (m Message) Text() string {

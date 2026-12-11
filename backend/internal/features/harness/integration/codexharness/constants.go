@@ -39,3 +39,7 @@ const (
 	CodexHarnessStderrMaxBufferSize     = 1 * 1024 * 1024
 	CodexHarnessStderrCaptureLimit      = 64 * 1024
 )
+
+// useSkills introduces the skills a turn invokes, each as a $<name> mention,
+// which Codex resolves anywhere in the message.
+const useSkills = "Use these skills for this request:"

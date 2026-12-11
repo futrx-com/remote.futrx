@@ -510,7 +510,6 @@ func (moduleTestProjects) ListSecrets(context.Context, service.ProjectID) ([]ser
 
 func TestModuleCatalogReturnsDefensiveOrderedSnapshots(t *testing.T) {
 	firstDescriptor := moduleTestDescriptor("first-agent")
-	firstDescriptor.LegacySkillRoots = []string{"/root/.first/skills"}
 	firstProfile := moduleTestProfile(firstDescriptor.ID)
 	firstProfile.Credentials.Files = []provisioning.CredentialFile{{HostPath: "original"}}
 	firstProfile.PersistentState = []provisioning.PersistentDirectory{{
@@ -532,7 +531,6 @@ func TestModuleCatalogReturnsDefensiveOrderedSnapshots(t *testing.T) {
 	}
 
 	firstDescriptor.ExecutionScopes[0] = "changed"
-	firstDescriptor.LegacySkillRoots[0] = "/changed"
 	firstProfile.Credentials.Files[0].HostPath = "changed"
 	firstProfile.PersistentState[0].ContainerPath = "/changed"
 	firstProfile.RuntimeAssets[0].Content[0] = 'x'
@@ -542,10 +540,9 @@ func TestModuleCatalogReturnsDefensiveOrderedSnapshots(t *testing.T) {
 		t.Fatalf("descriptor order = %v", got)
 	}
 	descriptors[0].ExecutionScopes[0] = "changed-again"
-	descriptors[0].LegacySkillRoots[0] = "/changed-again"
 
 	fresh := catalog.Descriptors()[0]
-	if fresh.ExecutionScopes[0] != module.ScopeHost || fresh.LegacySkillRoots[0] != "/root/.first/skills" {
+	if fresh.ExecutionScopes[0] != module.ScopeHost {
 		t.Fatalf("catalog descriptor mutated through a snapshot: %#v", fresh)
 	}
 	profiles := catalog.Profiles()

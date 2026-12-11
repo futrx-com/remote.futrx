@@ -9,6 +9,10 @@ const printTimeout = "240m"
 // "<truncated N bytes>", without an error (agy 1.5.29).
 const maxMessageBytes = 192_000
 
+// skillsDir is agy's skills folder in its home, in antigravity-cli, and in
+// config, which it reads in that order before the workspace's.
+const skillsDir = "skills"
+
 // homeDir is where agy keeps its config, rules, plugins, and state, relative
 // to the user's home.
 const homeDir = ".gemini"

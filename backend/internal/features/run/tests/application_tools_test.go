@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -183,8 +183,8 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 		request.RuntimeEnv["REMOTE_APPLICATION_GRANT"] != issuer.access.Env["REMOTE_APPLICATION_GRANT"] {
 		t.Fatalf("runtime env = %#v", request.RuntimeEnv)
 	}
-	if !strings.Contains(request.Prompt, "$scheduled-tasks") {
-		t.Fatalf("provider prompt missing selected skill trigger: %q", request.Prompt)
+	if !slices.Contains(request.Skills, "scheduled-tasks") {
+		t.Fatalf("provider request missing the selected skill: %q", request.Skills)
 	}
 }
 

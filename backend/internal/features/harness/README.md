@@ -62,7 +62,8 @@ it:
 | `Capabilities` | `service/capability/` |
 | `QuotaReader` | `service/quota/` |
 | `Handoff`, `Compaction`, `ContextExporter`, `TokenizerSource` | `service/compaction/`, whose rules the run feature's handoffs apply |
-| `Install`, `Home`, `PersistentState`, `Skills` folders | `service/provisioning/`, `service/hostcli/`, `service/execution/` |
+| `Install`, `Home`, `PersistentState`, the `Skills` link | `service/provisioning/`, `service/hostcli/`, `service/execution/` |
+| `Skills` (which skills a chat can select) | `service/skills/`, reading folders through `integration/skillfolders/` |
 | `Options` | `service/options/` |
 | `MCP` | `service/mcp/` |
 | `Extensions` | `service/extensions/` |

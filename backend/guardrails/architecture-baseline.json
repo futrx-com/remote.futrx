@@ -265,18 +265,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/skills/catalog.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/skills/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/skills/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/user_removal_cleanup.go"
   },
   {

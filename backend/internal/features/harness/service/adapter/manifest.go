@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -83,21 +84,34 @@ type Home struct {
 	Beside []string
 }
 
-// Skills is how the CLI finds and invokes skills.
+// Skills is how the CLI finds and invokes skills, as its documentation
+// describes. A project's skills are Remote's, in the workspace's
+// ProjectSkillsFolder: when the CLI does not read that folder, the platform
+// links the CLI's first workspace folder to it. A skill the user selects
+// reaches the adapter as a PartSkill (Message.Skills), which the adapter
+// writes into the message the way its CLI invokes skills.
 type Skills struct {
-	// Invocation is how a skill is invoked; empty means SkillsNone.
+	// Invocation is how the CLI invokes a skill; empty means SkillsNone.
 	Invocation SkillInvocation
-	// WorkspaceDir is the CLI's folder in the project workspace, such as
-	// ".claude", whose skills folder the platform links to the project's
-	// shared skills.
-	WorkspaceDir string
-	// HomeDir is a skills folder relative to the CLI home, such as
-	// "skills", that gets one link per shared skill.
-	HomeDir string
-	// LegacyRoots are absolute host folders scanned for skills users added
-	// before skills were shared.
-	LegacyRoots []string
+	// Folders are where the CLI reads skills, in its own order.
+	Folders []SkillFolder
 }
+
+// SkillFolder is one folder the CLI reads skills from.
+type SkillFolder struct {
+	// Root is what Path is relative to.
+	Root SkillRoot
+	// Path is the folder, such as ".claude/skills".
+	Path string
+	// Portable marks a folder outside the workspace whose skills the CLI
+	// brings wherever it runs with the same login, such as Claude's account
+	// skills, so project chats offer them too.
+	Portable bool
+}
+
+// SkillRoot names what a SkillFolder is relative to, such as
+// SkillRootWorkspace.
+type SkillRoot string
 
 // SkillInvocation names how the CLI invokes a skill, such as
 // SkillsSlashCommand.
@@ -151,7 +165,7 @@ func (m Manifest) Validate() error {
 	problems = append(problems, m.Auth.problems()...)
 	problems = append(problems, m.Home.problems(m.Auth)...)
 	problems = append(problems, m.Input.problems()...)
-	problems = append(problems, m.Skills.problems()...)
+	problems = append(problems, m.Skills.problems(m.Input)...)
 	problems = append(problems, m.MCP.problems()...)
 	problems = append(problems, m.Extensions.problems()...)
 	problems = append(problems, m.Options.problems(string(m.ID), m.platformEnvironment())...)
@@ -278,32 +292,75 @@ func (h Home) problems(auth Auth) []string {
 	return problems
 }
 
-// problems returns what s breaks: an unknown invocation, skill folders for
-// a CLI without skills (empty or SkillsNone), folders that are not relative paths, and legacy
-// roots that are not absolute.
-func (s Skills) problems() []string {
+// problems returns what s breaks under input: an unknown invocation;
+// folders, or PartSkill input, for a CLI without skills (empty or
+// SkillsNone); and for a CLI with skills, no PartSkill input, no workspace
+// folder, a folder with an unknown root or a path that is not relative, a
+// portable workspace folder, or, when no workspace folder is
+// ProjectSkillsFolder, a first workspace folder that cannot be linked to it
+// because it is not named "skills".
+func (s Skills) problems(input InputSupport) []string {
 	var problems []string
+	takesSkills := slices.Contains(input.Parts, PartSkill)
 	switch s.Invocation {
 	case "", SkillsNone:
-		if s.WorkspaceDir != "" || s.HomeDir != "" || len(s.LegacyRoots) > 0 {
-			problems = append(problems, "Skills folders need a skill invocation other than none")
+		if len(s.Folders) > 0 || takesSkills {
+			problems = append(problems, "Skills folders and PartSkill input need a skill invocation other than none")
 		}
+		return problems
 	case SkillsSlashCommand, SkillsDollarMention, SkillsInstructions:
 	default:
 		problems = append(problems, fmt.Sprintf("unknown Skills.Invocation %q", s.Invocation))
 	}
-	if s.WorkspaceDir != "" && !relativePath(s.WorkspaceDir) {
-		problems = append(problems, fmt.Sprintf("Skills.WorkspaceDir %q must be relative to the workspace", s.WorkspaceDir))
+	if !takesSkills {
+		problems = append(problems, "a CLI with skills takes PartSkill input")
 	}
-	if s.HomeDir != "" && !relativePath(s.HomeDir) {
-		problems = append(problems, fmt.Sprintf("Skills.HomeDir %q must be relative to the CLI home", s.HomeDir))
-	}
-	for _, root := range s.LegacyRoots {
-		if !path.IsAbs(root) || path.Clean(root) != root {
-			problems = append(problems, fmt.Sprintf("Skills.LegacyRoots entry %q must be a clean absolute path", root))
+	var workspace []string
+	for _, folder := range s.Folders {
+		switch folder.Root {
+		case SkillRootWorkspace:
+			workspace = append(workspace, folder.Path)
+			if folder.Portable {
+				problems = append(problems, fmt.Sprintf("Skills folder %q: a workspace folder is not portable", folder.Path))
+			}
+		case SkillRootCLIHome, SkillRootUserHome:
+		default:
+			problems = append(problems, fmt.Sprintf("Skills folder %q has unknown root %q", folder.Path, folder.Root))
+		}
+		if !relativePath(folder.Path) {
+			problems = append(problems, fmt.Sprintf("Skills folder %q must be relative to its root", folder.Path))
 		}
 	}
+	switch {
+	case len(workspace) == 0:
+		problems = append(problems, "Skills.Folders needs a workspace folder, for the project's skills")
+	case !slices.Contains(workspace, ProjectSkillsFolder) && path.Base(workspace[0]) != skillsFolderName:
+		problems = append(problems, fmt.Sprintf("Skills folder %q must be named %q to be linked to %s", workspace[0], skillsFolderName, ProjectSkillsFolder))
+	}
 	return problems
+}
+
+// LinkedWorkspaceDir returns the folder, relative to the workspace, whose
+// skills folder the platform links to ProjectSkillsFolder, such as
+// ".claude", or "" when the CLI reads ProjectSkillsFolder itself or has no
+// skills.
+func (s Skills) LinkedWorkspaceDir() string {
+	var first string
+	for _, folder := range s.Folders {
+		if folder.Root != SkillRootWorkspace {
+			continue
+		}
+		if folder.Path == ProjectSkillsFolder {
+			return ""
+		}
+		if first == "" {
+			first = folder.Path
+		}
+	}
+	if first == "" {
+		return ""
+	}
+	return path.Dir(first)
 }
 
 // relativePath reports whether value is a clean path inside its root: not

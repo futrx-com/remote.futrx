@@ -86,3 +86,21 @@ func autoCompactionEnv(rules compaction.AutoRules) []string {
 	}
 	return env
 }
+
+// promptWithSkills returns prompt with skills invoked the way `claude -p`
+// takes them: the first as the slash command that starts the message, the
+// only one it runs directly, and the others named after it, so Claude loads
+// them itself. Before any handed-over history, the command stays first.
+func promptWithSkills(skills []string, prompt string) string {
+	if len(skills) == 0 {
+		return prompt
+	}
+	invocation := "/" + skills[0]
+	if len(skills) > 1 {
+		invocation += "\n\n" + alsoUseSkills + " /" + strings.Join(skills[1:], " /")
+	}
+	if prompt == "" {
+		return invocation
+	}
+	return invocation + "\n\n" + prompt
+}

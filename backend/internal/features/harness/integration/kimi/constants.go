@@ -20,6 +20,15 @@ const containerHome = "/root/.kimi-code"
 // its OAuth login as an unknown set of files.
 const credentialsDir = "credentials"
 
+// skillsDir is Kimi Code's skills folder in its home and in a project's
+// .kimi-code folder.
+const skillsDir = "skills"
+
+// useSkills introduces the skills a run invokes. Kimi activates every
+// /skill:<name> that follows whitespace, anywhere in the prompt, also in
+// print mode.
+const useSkills = "Use these skills:"
+
 // configFile is Kimi Code's configuration, relative to the home, where
 // `kimi login` records the provider it signed in to and its models. Without
 // it Kimi cannot use the login: a run stops with "No model configured", or

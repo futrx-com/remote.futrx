@@ -25,9 +25,6 @@ func NewFactory(host service.HostEnvironment) (module.Factory, error) {
 		Auth:                module.AuthManagedDevice,
 		AuthInstructions:    "Starts `codex login --device-auth` on the host. Sign in with ChatGPT so Codex uses subscription limits instead of API-key billing.",
 		SatisfiesAccessGate: true,
-		LegacySkillRoots: []string{
-			"/root/.codex/skills",
-		},
 		Features: module.Features{
 			Sessions:              module.SessionSupport{Resume: true, Fork: true},
 			Skills:                module.SkillsDollarMention,

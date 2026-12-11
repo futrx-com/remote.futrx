@@ -84,7 +84,7 @@ A `Login` names the sign-in a call is for: its sign-in `Method`, `AccountID`,
 | `Auth` | The sign-in methods users pick from, see below |
 | `Home` | The CLI home relative to the user's home, the variable that moves it, and what is shared into account homes |
 | `Input` | What a message may hold besides text, see below |
-| `Skills` | How the CLI invokes skills, and which folders it reads them from |
+| `Skills` | How the CLI invokes skills, and which folders it reads them from, see below |
 | `MCP` | Which kinds of MCP server the CLI can load (`Transports`: stdio, HTTP) |
 | `Extensions` | Which kinds of extension the adapter can install and manage in the CLI's home (`Kinds`: plugins, CLI-managed MCP servers) |
 | `Options` | Every control users can set over the CLI, see below |
@@ -93,8 +93,8 @@ A `Login` names the sign-in a call is for: its sign-in `Method`, `AccountID`,
 
 `Input`, `Skills`, `MCP`, and `Extensions` describe what the CLI supports,
 never the items themselves. Which skills and MCP servers a run gets is
-Remote's data: the project's shared skills, linked into the folders `Skills`
-names, and the MCP servers in `Run.MCPServers`. Which extensions are
+Remote's data: the project's shared skills, which the CLI reads from the
+folders `Skills` names, and the MCP servers in `Run.MCPServers`. Which extensions are
 installed is read from the CLI through the `ExtensionManager`.
 
 ## Sign-in methods
@@ -209,6 +209,34 @@ the CLI in. Its value stays in the platform's secret store: `OptionValues`
 only says `true` when one is stored, the platform sets the variable for each
 run, and `Options.Secret` gives the adapter the variable's name, never the
 value. No other option, launch spec, or MCP setting may use that variable.
+
+## Skills
+
+The harness feature owns skills; each adapter says how its CLI finds and
+invokes them, from the CLI's documentation:
+
+- `Skills.Folders` are where the CLI reads skills, each relative to the
+  workspace (`SkillRootWorkspace`), the CLI home (`SkillRootCLIHome`), or the
+  user's home (`SkillRootUserHome`). `Portable` marks a folder whose skills
+  follow the login into every container, such as Claude's account skills.
+- A project's skills live in `ProjectSkillsFolder` (`.agents/skills`), with
+  the skills Remote ships. When the CLI does not read that folder, the
+  platform links the CLI's first workspace folder, which must be named
+  `skills`, to it, and a project run fails without the link.
+- The skills catalog (`service/skills`) offers, for a host chat, the skills in
+  the CLI's home and user folders on the server, and for a project chat the
+  project's, the CLI's other workspace folders', its portable folders', and
+  Remote's.
+- A selected skill reaches `Launch` and `NewProtocol` as a `PartSkill` of
+  `Run.Message` (`Message.Skills`); a CLI with skills lists `PartSkill` in
+  `Input.Parts`. The adapter writes them into the message as the CLI invokes
+  them, before the prompt and any history in it.
+
+| CLI | Folders | Invocation |
+| --- | --- | --- |
+| Claude Code | `.claude/skills` (linked), `$CLAUDE_CONFIG_DIR/skills`, its `synced/` (portable) | The first as `/name` starting the message, the others named after it |
+| Kimi Code | `.kimi-code/skills`, `.agents/skills`, `$KIMI_CODE_HOME/skills`, `~/.agents/skills` | `Use these skills: /skill:a /skill:b` |
+| agy | `.agents/skills`, `~/.gemini/antigravity-cli/skills`, `~/.gemini/skills`, `~/.gemini/config/skills` | `/a /b` starting the message |
 
 ## Compaction
 

@@ -289,15 +289,16 @@ conflated with installation-wide instructions and cross-provider skill links.
 It verifies the destination bytes even when the in-container hash marker is
 current, because both files live in a root-writable provider home.
 
-The canonical project skill directory is `/workspace/.agents/skills`.
-`WorkspaceSkills` creates compatibility links such as
-`/workspace/.claude/skills`, `/workspace/.codex/skills`, and
-`/workspace/.minimax/skills`, migrates legacy children into the canonical
-directory when safe, and can mirror canonical
+The canonical project skill directory is `/workspace/.agents/skills`. Kimi
+and Antigravity read it themselves. For a CLI that does not, the profile's
+`WorkspaceSkills` creates a compatibility link (`/workspace/.claude/skills`,
+`/workspace/.codex/skills`, `/workspace/.minimax/skills`), migrates legacy
+children into the canonical directory when safe, and can mirror canonical
 skills into a provider-home directory (currently Codex's
-`/root/.codex/skills` and MiniMax's `/root/.minimax/skills`). The module descriptor's skill strategy controls how a
-selected skill reaches the prompt: slash-style skill trigger, dollar mention,
-explicit instruction path, or disabled.
+`/root/.codex/skills` and MiniMax's `/root/.minimax/skills`); project
+preparation fails a run of such a CLI when the link cannot be made. An
+adapter's link comes from its manifest's `Skills.Folders`. Each harness
+invokes a selected skill as its CLI documents.
 
 Application tooling is provider-neutral. A module declares `ApplicationTools`;
 the prompt service injects application-owned skills and short-lived runtime

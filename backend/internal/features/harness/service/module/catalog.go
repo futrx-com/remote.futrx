@@ -219,34 +219,6 @@ func (c *Catalog) ValidateAccessGate() error {
 	return ErrNoAccessGate
 }
 
-// LegacySkillRoots returns a copy of the provider-specific host folders to scan
-// for user skills, or nil when the provider is unknown.
-func (c *Catalog) LegacySkillRoots(provider string) []string {
-	descriptor, ok := c.Descriptor(provider)
-	if !ok {
-		return nil
-	}
-	return append([]string(nil), descriptor.LegacySkillRoots...)
-}
-
-// workspaceSkillHome returns the provider's project compatibility directory
-// for skills from its provisioning profile, or "" when the provider is
-// unknown or its profile declares none.
-func (c *Catalog) workspaceSkillHome(provider string) string {
-	if c == nil {
-		return ""
-	}
-	index, ok := c.byID[service.ProviderID(provider)]
-	if !ok {
-		return ""
-	}
-	profile := c.factories[index].profile
-	if profile == nil || profile.WorkspaceSkills == nil {
-		return ""
-	}
-	return profile.WorkspaceSkills.WorkspaceHome
-}
-
 // SupportsNativeFork lets orchestration decide whether a copied chat may send
 // the provider's session ID back with a native fork request.
 func (c *Catalog) SupportsNativeFork(provider string) bool {
@@ -401,24 +373,6 @@ func (r *Runtime) DefaultProvider(scope ExecutionScope) service.ProviderID {
 		return ""
 	}
 	return r.catalog.DefaultProvider(scope)
-}
-
-// LegacySkillRoots returns the provider-specific host folders to scan for
-// user skills; see Catalog.LegacySkillRoots.
-func (r *Runtime) LegacySkillRoots(provider string) []string {
-	if r == nil {
-		return nil
-	}
-	return r.catalog.LegacySkillRoots(provider)
-}
-
-// WorkspaceSkillHome returns the provider's project compatibility directory
-// from the exact provisioning profile validated for this runtime.
-func (r *Runtime) WorkspaceSkillHome(provider string) string {
-	if r == nil {
-		return ""
-	}
-	return r.catalog.workspaceSkillHome(provider)
 }
 
 // SupportsNativeFork reports whether the provider can fork its own sessions,

@@ -88,7 +88,7 @@ func TestKimiAdapterClaimsWhatKimiDoes(t *testing.T) {
 		!slices.Equal(method.Credentials.Env, []string{"KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai", "KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1"}) {
 		t.Fatalf("sign-in methods = %+v", manifest.Auth.Methods)
 	}
-	if manifest.Home.Dir != ".kimi-code" || manifest.Home.EnvVar != "KIMI_CODE_HOME" || manifest.Skills.Invocation != adapter.SkillsInstructions {
+	if manifest.Home.Dir != ".kimi-code" || manifest.Home.EnvVar != "KIMI_CODE_HOME" || manifest.Skills.Invocation != adapter.SkillsSlashCommand {
 		t.Fatalf("home %+v, skills %+v", manifest.Home, manifest.Skills)
 	}
 	// Kimi reads its compaction threshold only from config.toml and cannot

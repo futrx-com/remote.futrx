@@ -499,14 +499,9 @@ func (s *Service) runPromptAs(
 		forkSession = false
 	}
 	effectivePrompt := prompt
-	effectivePrompt = promptWithSelectedSkills(
-		descriptor.Features.Skills,
-		descriptor.Label,
-		providerID,
-		meta.SelectedSkills,
-		meta.ProjectID != "",
-		effectivePrompt,
-	)
+	// The harness invokes the selected skills its CLI's way, ahead of any
+	// history a handoff puts in the prompt.
+	skills := selectedSkills(descriptor.Features.Skills, providerID, meta.SelectedSkills)
 
 	provider := s.harnesses.Lookup(providerID)
 	if provider == nil {
@@ -580,6 +575,7 @@ func (s *Service) runPromptAs(
 			ResumeID:             resumeID,
 			ProjectID:            string(meta.ProjectID),
 			Instructions:         rules,
+			Skills:               skills,
 			Fork:                 forkSession,
 			NativeCheckpoint:     prepared.NativeCheckpoint,
 			NativeConversationID: prepared.NativeConversationID,
@@ -632,14 +628,6 @@ func (s *Service) runPromptAs(
 		} else {
 			freshPrompt = promptWithVisibleHistory(priorEvents, freshPrompt)
 		}
-		freshPrompt = promptWithSelectedSkills(
-			descriptor.Features.Skills,
-			descriptor.Label,
-			providerID,
-			meta.SelectedSkills,
-			meta.ProjectID != "",
-			freshPrompt,
-		)
 		attempt.request.Prompt, attempt.request.ResumeID = freshPrompt, prepared.ResumeID
 		attempt.request.Fork = prepared.NativeCheckpoint != ""
 		attempt.request.NativeCheckpoint = prepared.NativeCheckpoint

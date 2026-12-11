@@ -99,13 +99,14 @@ before execution; native acceptance evidence and terminal status determine
 whether the session bookmark can advance. See
 [conversation storage](../conversation-storage.md).
 
-Selected skills are translated from the module's declared strategy by
-[`promptWithSelectedSkills`](../../../backend/internal/features/run/service/prompt.go):
-
-- `slash-command` prefixes slash-style `/skill-name` triggers;
-- `dollar-mention` adds `$skill-name` instructions;
-- `instructions` points at the selected `SKILL.md` files;
-- `none` leaves the prompt unchanged.
+Selected skills travel as `RunRequest.Skills`, by the name the CLI invokes
+them by; the prompt is left alone. Each harness invokes them its CLI's way,
+ahead of any history a handoff put in the prompt: the adapter bridge hands an
+adapter's run its skills as `PartSkill` parts of the message
+(`Message.Skills`), and Claude, Kimi, and Antigravity write them as their
+CLIs document (see the adapter README's Skills section); Codex and MiniMax
+mention them with `codexharness.PromptWithSkills`. A module whose strategy is
+`none` gets none.
 
 ## Host and project execution
 

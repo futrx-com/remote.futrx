@@ -15,14 +15,13 @@ runtime: each provider still has to implement the behavior it advertises.
 | Descriptor field | Main consumers | Effect |
 | --- | --- | --- |
 | `ID` | module, runtime, and auth registries; chats; settings; API routes | Stable lowercase identity for lookup, persistence, and URLs. |
-| `Label` | auth/capability APIs, frontend, instruction-style skill prompts | Human-readable name; descriptor value overrides a label returned by capability probing. |
+| `Label` | auth/capability APIs, frontend | Human-readable name; descriptor value overrides a label returned by capability probing. |
 | `Default` | chat and user-settings services | Preferred default in every compatible scope. The catalog rejects multiple defaults and a default without host scope. If none is declared, the first compatible module wins. |
 | `ExecutionScopes` | chat create/update/run, capability discovery, skills, profile selection | Controls whether the provider may be used for loose host chats, project chats, or both. |
 | `Auth`, `AuthInstructions`, and optional `APIKeyAuth` | auth registry, HTTP/WebSocket routes, onboarding and Settings | Selects `managed-code`, `managed-device`, `managed-api-key`, `external`, or `none` behavior and supplies an HTTPS key-creation URL when required. |
 | `SatisfiesAccessGate` | startup validation and auth middleware | Allows an authenticated deployment to open after a managed binding authenticates, or immediately for `none`. External auth cannot satisfy the gate. |
-| `LegacySkillRoots` | skill catalog | Adds provider-specific host skill locations behind the canonical `.agents/skills` root. |
 | `Features.Sessions` | prompt service and chat forking | Enables saved-session resume and, separately, native fork. Fork requires resume. |
-| `Features.Skills` | skill catalog and prompt preparation | Chooses no selected-skill injection, slash-style skill triggers, dollar mentions, or `SKILL.md` instructions. `slash-command` describes skill delivery; it is not a general composer-command system. |
+| `Features.Skills` | skill catalog, prompt service, frontend | Whether the CLI has skills (`none` hides the picker and passes none) and how it invokes them. The harness itself invokes the selected skills; `slash-command` describes skill delivery, not a general composer-command system. |
 | `Features.ApplicationTools` | skill catalog, prompt service, capability API/frontend | Permits scoped application tools and application-owned skill injection. |
 | `Features.ExecutionPolicies` | capability API and frontend composer | Exposes approval and sandbox policy controls for providers whose harness accepts both normalized policies. |
 
@@ -32,10 +31,11 @@ policy to host/container composition. During runtime construction, the factory
 uses one validated clone for its project preparer and injects an independent
 clone into the provider build callback.
 
-`Runtime.WorkspaceSkillHome(provider)` is a narrow projection derived from the
-validated private profile. It lets the project skill catalog find the
-provider's compatibility root without putting filesystem policy into the
-public descriptor.
+Where a provider's CLI reads skills is not descriptor metadata either: the
+provider implements `service.SkillSource`, whose `SkillFolders` returns the
+folders on the server for a host or project chat. The adapter bridge derives
+them from the manifest's `Skills.Folders`; Codex and MiniMax declare theirs
+in their providers.
 
 All descriptor and profile snapshots are defensive copies. Mutating a value
 returned by `Descriptor()`, `Descriptors()`, `Profiles()`, or `HostProfiles()`
@@ -243,12 +243,17 @@ See [`chat.Meta`](../../../backend/internal/service/chat/model.go),
 
 ## Skill consumers
 
-[`skills.Service`](../../../backend/internal/service/skills/service.go) reads
-the canonical host/project `.agents/skills` roots plus any declared legacy
-roots. `Runtime.WorkspaceSkillHome` derives the provider compatibility root
-from the validated profile; the skill service uses it only when it resolves
-safely below `/workspace`. Hidden subdirectories are skipped and duplicate
-provider/source/command entries are removed.
+The harness feature owns skills. Its
+[`skills.Catalog`](../../../backend/internal/features/harness/service/skills/skills.go)
+lists, for one harness, the skills in the folders its provider reads them
+from (`service.SkillSource`): for a host chat the CLI's own folders on the
+server; for a project chat the project's `.agents/skills`, the CLI's other
+workspace folders, its portable folders (skills that follow the login, such
+as Claude's synced account skills), and the skills Remote ships, marked
+`remote`. The [`skillfolders`](../../../backend/internal/features/harness/integration/skillfolders/scanner.go)
+scanner reads them from disk, following links and skipping hidden folders;
+duplicate source/command entries are removed, the CLI's first folder
+winning.
 
 Remote does not semantically infer a skill from prompt text. Catalog discovery
 is a deterministic filesystem operation, and activation is an explicit chat
@@ -292,18 +297,17 @@ a skill because its name or description resembles the current prompt. Any
 additional automatic matching performed after launch is provider-native and
 outside this catalog.
 
-`Features.Skills=none` returns an empty provider skill list. Other strategies
-control how an already selected skill reaches the provider:
+`Features.Skills=none` returns an empty provider skill list and passes no
+skills to runs. Otherwise the run service passes the selected skills as
+`RunRequest.Skills`, and the harness invokes them as its CLI documents:
+Claude starts the message with the first as `/name` and names the others,
+Kimi names each as `/skill:name`, Antigravity starts the message with `/name`
+for each, and Codex and MiniMax mention each as `$name`.
 
-- `slash-command` prefixes `/skill-name` lines (currently Claude);
-- `dollar-mention` adds a `$skill-name` instruction (currently Codex);
-- `instructions` tells the provider to read the canonical host/project
-  `SKILL.md` path (currently Kimi and Antigravity).
-
-These are selected-skill delivery strategies, not a general-purpose user
-command parser. They do not install or translate provider-native skills by
-themselves. The profile declares required workspace/home links, and the
-factory's preparation policy plus the shared preparer must make them usable.
+These are selected-skill invocations, not a general-purpose user command
+parser. A project's skills reach a CLI that does not read `.agents/skills`
+itself (Claude, Codex, MiniMax) through a link the profile declares, which
+project preparation makes before such a run, failing it when it cannot.
 
 With `ApplicationTools=true`, eligible running applications supply their own
 skills and scoped runtime access through the applications service. The
@@ -429,7 +433,7 @@ If general commands are added, model the semantic capability as **chat
 commands**. “Slash command” is only the composer syntax—the same operation may
 later be invoked by a button, shortcut, API client, or automation. The
 recommended application owner is a dedicated `chatcommand.Service`, separate
-from `skills.Service` and provider event parsers.
+from the harness skills catalog and provider event parsers.
 
 The presentation catalog may combine three sources while preserving their
 different execution semantics:

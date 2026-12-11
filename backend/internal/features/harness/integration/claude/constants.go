@@ -58,6 +58,20 @@ const (
 	loginTimeout      = 10 * time.Minute
 )
 
+// skillsDir is Claude Code's skills folder, in its home and in a project's
+// .claude folder, and syncedSkillsDir, in its home, holds the account's
+// skills synced from claude.ai, which Claude Code keeps wherever the login
+// runs.
+const (
+	skillsDir       = "skills"
+	syncedSkillsDir = "skills/synced"
+)
+
+// alsoUseSkills introduces the skills after the first: `claude -p` runs only
+// the slash command that starts the message, and a skill named later lets
+// Claude load it itself.
+const alsoUseSkills = "Also use these skills:"
+
 // sandboxEnv lets `claude --dangerously-skip-permissions` run as root. The
 // box is single-user and Remote approves every tool.
 const sandboxEnv = "IS_SANDBOX=1"

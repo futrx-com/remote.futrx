@@ -55,7 +55,9 @@ func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Launch
 
 // NewProtocol returns the stream-json protocol of one run.
 func (Adapter) NewProtocol(run adapter.Run) adapter.Protocol {
-	return newProtocol(run.Request)
+	req := run.Request
+	req.Prompt = promptWithSkills(run.Message.Skills(), req.Prompt)
+	return newProtocol(req)
 }
 
 // ClassifyFailure maps claude's failure to a typed error: before a turn

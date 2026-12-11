@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
@@ -60,7 +61,8 @@ func (p *Provider) ID() service.ProviderID {
 }
 
 // Run runs one MiniMax turn or context export for req in its project container
-// through the shared turn runner and streams its events to emit. A run uses
+// through the shared turn runner and streams its events to emit, with its
+// selected skills mentioned ahead of the prompt. A run uses
 // the Token Plan key the caller may use (runtime.APIKeyAccess), pinned to the
 // key's account and rechecked after preparation, and returns
 // ErrMiniMaxAPIKeyMissing without one. MiniMax uses one project-wide CLI home
@@ -68,6 +70,7 @@ func (p *Provider) ID() service.ProviderID {
 // service.ErrUnverifiedSession. Preparation resolves the model against
 // MiniMax's live list and publishes the runtime model catalog.
 func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
+	req.Prompt = codexharness.PromptWithSkills(req.Skills, req.Prompt)
 	return harnessruntime.RunTurn(ctx, harnessruntime.TurnSpec{
 		Provider: service.ProviderMiniMax,
 		Access:   harnessruntime.APIKeyAccess(p.apiKeys, ErrMiniMaxAPIKeyMissing),
@@ -264,6 +267,19 @@ func (p *Provider) command(ctx context.Context, target harnessruntime.Target, bi
 	// The app-server process must outlive request cancellation long enough for
 	// codexharness.Run to send turn/interrupt and receive the terminal status.
 	return target.Command(context.WithoutCancel(ctx), binary, p.args(req)...)
+}
+
+// SkillFolders returns the folders holding the skills MiniMax reads in a
+// project: the project's skills and the workspace's .minimax/skills, which
+// the platform links to them. MiniMax runs only in projects.
+func (p *Provider) SkillFolders(workspace string) []service.SkillFolder {
+	if workspace == "" {
+		return nil
+	}
+	return []service.SkillFolder{
+		{Path: filepath.Join(workspace, ".agents", "skills"), Source: service.SkillSourceProject},
+		{Path: filepath.Join(workspace, ".minimax", "skills"), Source: service.SkillSourceProject},
+	}
 }
 
 // CompactionConfig returns MiniMax's compaction settings: native context-limit

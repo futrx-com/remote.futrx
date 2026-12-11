@@ -74,7 +74,7 @@ func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Launch
 
 // NewProtocol returns the stream-json protocol of one run.
 func (Adapter) NewProtocol(run adapter.Run) adapter.Protocol {
-	return newProtocol(run.Request, run.Message.Text())
+	return newProtocol(run.Request, promptWithSkills(run.Message.Skills(), run.Message.Text()))
 }
 
 // ClassifyFailure reads agy's stderr: a sign-in message is ErrNotSignedIn,

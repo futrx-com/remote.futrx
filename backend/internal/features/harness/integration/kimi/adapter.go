@@ -38,6 +38,7 @@ func (Adapter) Manifest() adapter.Manifest {
 // through printLauncher instead.
 func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	req := run.Request
+	req.Prompt = promptWithSkills(run.Message.Skills(), req.Prompt)
 	args := []string{"-p", req.Prompt, "--output-format", "stream-json"}
 	if model := normalizeKimiModel(req.Model); model != "" {
 		args = append(args, "--model", model)
@@ -63,7 +64,9 @@ func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Launch
 
 // NewProtocol returns the stream-json protocol of one run.
 func (Adapter) NewProtocol(run adapter.Run) adapter.Protocol {
-	return newProtocol(run.Request)
+	req := run.Request
+	req.Prompt = promptWithSkills(run.Message.Skills(), req.Prompt)
+	return newProtocol(req)
 }
 
 // ClassifyFailure reads the diagnostic kimi printed on stderr: a full

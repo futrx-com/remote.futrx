@@ -48,7 +48,10 @@ the login, and offers a refreshed login back to its account. With
 limits. The manifest's `Compaction` section declares the harness's
 compaction rules (start from `compaction.DefaultRules`), the most its CLI
 takes in one message, and what the CLI lets Remote set about its own
-compaction; `Launch` passes `Run.Compaction`'s auto rules to the CLI. API keys, and saved accounts of a device-code login or a login
+compaction; `Launch` passes `Run.Compaction`'s auto rules to the CLI. Its
+`Skills` section lists the folders the CLI reads skills from, as the CLI's
+documentation gives them, and the adapter writes the selected skills
+(`Run.Message.Skills`) into the message the way the CLI invokes them. API keys, and saved accounts of a device-code login or a login
 kept in a folder, still need a hand-written provider, described in the rest
 of this page.
 

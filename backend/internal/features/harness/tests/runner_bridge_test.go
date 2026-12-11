@@ -51,7 +51,8 @@ func (runnerBridgeAdapter) Manifest() adapter.Manifest {
 			Instructions: "Run `acme` in the Terminal and sign in.",
 		}}},
 		Home:   adapter.Home{Dir: ".acme"},
-		Skills: adapter.Skills{Invocation: adapter.SkillsInstructions, WorkspaceDir: ".acme"},
+		Input:  adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
+		Skills: adapter.Skills{Invocation: adapter.SkillsInstructions, Folders: []adapter.SkillFolder{{Root: adapter.SkillRootWorkspace, Path: ".acme/skills"}}},
 		PersistentState: []provisioning.PersistentDirectory{
 			{Device: "acme-home", HostDirectory: "acme", ContainerPath: "/root/.acme"},
 		},

@@ -1,6 +1,7 @@
 package codexharness
 
 import (
+	"strings"
 	"unicode/utf8"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -17,4 +18,17 @@ func HistoryInput(history conversation.History, prompt string) (string, string, 
 		return "", "", service.ErrPromptTransportLimit
 	}
 	return input, method, err
+}
+
+// PromptWithSkills returns prompt with skills invoked as Codex takes them:
+// a $<name> mention for each, ahead of the prompt.
+func PromptWithSkills(skills []string, prompt string) string {
+	if len(skills) == 0 {
+		return prompt
+	}
+	invocation := useSkills + " $" + strings.Join(skills, " $")
+	if prompt == "" {
+		return invocation
+	}
+	return invocation + "\n\n" + prompt
 }

@@ -40,6 +40,11 @@ func NewFactory(harness adapter.RemoteHarnessAdapter, host service.HostEnvironme
 		return module.Factory{}, err
 	}
 	profile := profileOf(manifest, host)
+	if profile.WorkspaceSkills != nil && slices.Contains(manifest.Scopes, adapter.ScopeProject) {
+		// The CLI sees the project's skills only through the link, so a run
+		// cannot go without it. The caller's own policy comes after.
+		options = append([]module.FactoryOption{module.WithProjectPreparation(module.ProjectPreparationPolicy{SkillLinksRequired: true})}, options...)
+	}
 	return module.NewFactory(descriptor, &profile, func(deps module.Dependencies, validated *provisioning.Profile) (module.Components, error) {
 		return build(harness, manifest, host, deps, *validated)
 	}, options...)
@@ -93,7 +98,6 @@ func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 		Label:               manifest.Label,
 		Default:             manifest.Default,
 		SatisfiesAccessGate: manifest.UnlocksOnboarding,
-		LegacySkillRoots:    slices.Clone(manifest.Skills.LegacyRoots),
 		Auth:                module.AuthNone,
 		Features: module.Features{
 			Sessions: module.SessionSupport{
@@ -155,13 +159,8 @@ func profileOf(manifest adapter.Manifest, host service.HostEnvironment) provisio
 		Credentials:     credentialsOf(manifest, host),
 		PersistentState: slices.Clone(manifest.PersistentState),
 	}
-	if manifest.Skills.WorkspaceDir != "" {
-		profile.WorkspaceSkills = &provisioning.WorkspaceSkills{
-			WorkspaceHome: path.Join(service.ProjectWorkspacePath, manifest.Skills.WorkspaceDir),
-		}
-		if manifest.Skills.HomeDir != "" {
-			profile.WorkspaceSkills.HomeSkillsDir = path.Join(containerHome(manifest), manifest.Skills.HomeDir)
-		}
+	if dir := manifest.Skills.LinkedWorkspaceDir(); dir != "" {
+		profile.WorkspaceSkills = &provisioning.WorkspaceSkills{WorkspaceHome: path.Join(service.ProjectWorkspacePath, dir)}
 	}
 	return profile
 }

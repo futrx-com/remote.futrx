@@ -33,6 +33,24 @@ const (
 )
 
 const (
+	// SkillRootWorkspace is the project's workspace, the folder a project
+	// chat's CLI runs in.
+	SkillRootWorkspace SkillRoot = "workspace"
+	// SkillRootCLIHome is the CLI's home, which Home.EnvVar moves.
+	SkillRootCLIHome SkillRoot = "cli-home"
+	// SkillRootUserHome is the user's home folder.
+	SkillRootUserHome SkillRoot = "user-home"
+)
+
+// ProjectSkillsFolder is where a project's skills live, relative to its
+// workspace: Remote's own skills and the project's, shared by every CLI.
+const ProjectSkillsFolder = ".agents/skills"
+
+// skillsFolderName is the name a CLI's workspace skills folder must have to
+// be linked to ProjectSkillsFolder.
+const skillsFolderName = "skills"
+
+const (
 	// StreamTokens reveals a reply token by token.
 	StreamTokens StreamingStyle = "tokens"
 	// StreamBlocks reveals a reply block by block.

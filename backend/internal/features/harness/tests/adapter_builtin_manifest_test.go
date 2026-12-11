@@ -55,8 +55,13 @@ func adapterBuiltinManifests() map[string]adapter.Manifest {
 				FilesOnDisk: true,
 				Commands:    []string{"compact"},
 			},
-			Home:   adapter.Home{Dir: ".codex", EnvVar: "CODEX_HOME", Shared: []string{"AGENTS.md", "config.toml", "skills"}},
-			Skills: adapter.Skills{Invocation: adapter.SkillsDollarMention, WorkspaceDir: ".codex", HomeDir: "skills", LegacyRoots: []string{"/root/.codex/skills"}},
+			Home: adapter.Home{Dir: ".codex", EnvVar: "CODEX_HOME", Shared: []string{"AGENTS.md", "config.toml", "skills"}},
+			// Codex reads the project's .agents/skills itself.
+			Skills: adapter.Skills{Invocation: adapter.SkillsDollarMention, Folders: []adapter.SkillFolder{
+				{Root: adapter.SkillRootWorkspace, Path: adapter.ProjectSkillsFolder},
+				{Root: adapter.SkillRootCLIHome, Path: "skills"},
+				{Root: adapter.SkillRootUserHome, Path: adapter.ProjectSkillsFolder},
+			}},
 			// Servers go in as -c mcp_servers.<name>... overrides. Only
 			// stdio is declared until HTTP is checked on the pinned CLI.
 			MCP: adapter.MCPSupport{Transports: []adapter.MCPTransport{adapter.MCPStdio}},
@@ -100,7 +105,7 @@ func adapterBuiltinManifests() map[string]adapter.Manifest {
 			Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartImage, adapter.PartSkill, adapter.PartMention}, FilesOnDisk: true},
 			// MiniMax runs the Codex CLI with its own CODEX_HOME.
 			Home:   adapter.Home{Dir: ".minimax", EnvVar: "CODEX_HOME"},
-			Skills: adapter.Skills{Invocation: adapter.SkillsDollarMention, WorkspaceDir: ".minimax", HomeDir: "skills"},
+			Skills: adapter.Skills{Invocation: adapter.SkillsDollarMention, Folders: []adapter.SkillFolder{{Root: adapter.SkillRootWorkspace, Path: adapter.ProjectSkillsFolder}}},
 			PersistentState: []provisioning.PersistentDirectory{
 				{Device: "minimax-home", HostDirectory: "minimax", ContainerPath: "/root/.minimax"},
 			},
@@ -137,11 +142,14 @@ func adapterBuiltinManifests() map[string]adapter.Manifest {
 					Key:          adapter.KeyForm{Fields: []adapter.KeyField{{Label: "Gemini API key", EnvVar: "GEMINI_API_KEY", Secret: true}}},
 				},
 			}},
-			// Its stream input takes text blocks only.
-			Input: adapter.InputSupport{},
+			// Its stream input takes text blocks, which invoke skills.
+			Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 			// agy keeps its config, rules, and state under ~/.gemini.
-			Home:   adapter.Home{Dir: ".gemini"},
-			Skills: adapter.Skills{Invocation: adapter.SkillsInstructions},
+			Home: adapter.Home{Dir: ".gemini"},
+			Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{
+				{Root: adapter.SkillRootWorkspace, Path: adapter.ProjectSkillsFolder},
+				{Root: adapter.SkillRootCLIHome, Path: "config/skills"},
+			}},
 			PersistentState: []provisioning.PersistentDirectory{
 				{Device: "antigravity-home", HostDirectory: "antigravity", ContainerPath: "/root/.gemini/antigravity-cli"},
 			},

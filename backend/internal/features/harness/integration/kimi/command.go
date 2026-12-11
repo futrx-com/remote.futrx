@@ -124,3 +124,16 @@ func contextOverflow(line string) bool {
 	diagnostic = strings.TrimPrefix(diagnostic, compactionFailurePrefix)
 	return (ok && strings.HasPrefix(diagnostic, contextOverflowPrefix)) || line == contextOverflowTitle || compaction.LimitDiagnostic(line)
 }
+
+// promptWithSkills returns prompt with skills invoked as Kimi takes them:
+// each as /skill:<name> after "Use these skills:", ahead of the prompt.
+func promptWithSkills(skills []string, prompt string) string {
+	if len(skills) == 0 {
+		return prompt
+	}
+	invocation := useSkills + " /skill:" + strings.Join(skills, " /skill:")
+	if prompt == "" {
+		return invocation
+	}
+	return invocation + "\n\n" + prompt
+}
