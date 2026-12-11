@@ -138,3 +138,53 @@ func TestConcurrentAddsKeepEveryUser(t *testing.T) {
 		t.Fatalf("Count() = %d, %v; want 20", count, err)
 	}
 }
+
+// An empty file is an empty directory, a legacy "member" role reads back as
+// the empty role, and a blank email is nobody.
+func TestTheStoreReadsLegacyAndEmptyFiles(t *testing.T) {
+	ctx := context.Background()
+	dataDir := t.TempDir()
+	store := newStore(t, dataDir)
+	file := filepath.Join(dataDir, "users.json")
+
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if users, err := store.List(ctx); err != nil || len(users) != 0 {
+		t.Fatalf("List(empty file) = %v, %v; want none", users, err)
+	}
+
+	legacy := `{"users":[{"email":" Old@Example.com ","role":"member","addedAt":5},{"email":"  ","role":"admin"}]}`
+	if err := os.WriteFile(file, []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	users, err := store.List(ctx)
+	if err != nil || len(users) != 1 {
+		t.Fatalf("List(legacy) = %v, %v; want one user", users, err)
+	}
+	if want := (service.User{Email: "old@example.com", Role: "", AddedAt: 5}); users[0] != want {
+		t.Fatalf("legacy user = %+v, want %+v", users[0], want)
+	}
+	if found, err := store.Get(ctx, "  "); err != nil || found != nil {
+		t.Fatalf("Get(blank) = %+v, %v; want nil, nil", found, err)
+	}
+
+	// Writes keep the file private.
+	if err := store.Add(ctx, service.User{Email: "new@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(file); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("users.json = %v, %v; want mode 0600", info, err)
+	}
+}
+
+// A data directory that cannot be created is reported.
+func TestNewReportsAnUnusableDataDir(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := storage.New(filepath.Join(blocker, "data")); err == nil {
+		t.Fatal("New() error = nil, want the folder error")
+	}
+}

@@ -222,8 +222,71 @@ func TestNormalizeRole(t *testing.T) {
 		if got != want {
 			t.Fatalf("NormalizeRole(%q) = %q, want %q", input, got, want)
 		}
-		if valid := service.ValidRole(got); valid != (want != "owner") {
-			t.Fatalf("ValidRole(%q) = %t", got, valid)
+		if valid := got.Valid(); valid != (want != "owner") {
+			t.Fatalf("Role(%q).Valid() = %t", got, valid)
 		}
+	}
+}
+
+// A store failure reaches the caller unchanged, and a failed change is still
+// audited.
+func TestStoreFailuresReachTheCaller(t *testing.T) {
+	ctx := context.Background()
+	storeErr := errors.New("disk on fire")
+	log := &auditLog{}
+	users := service.New(failingRepository{err: storeErr}, service.WithAudit(log),
+		service.WithSignIn(signIn{googleEnabled: true}))
+
+	if _, err := users.List(ctx); !errors.Is(err, storeErr) {
+		t.Fatalf("List = %v", err)
+	}
+	if _, err := users.Get(ctx, "owner@example.com"); !errors.Is(err, storeErr) {
+		t.Fatalf("Get = %v", err)
+	}
+	if _, err := users.IsAdmin(ctx, "owner@example.com"); !errors.Is(err, storeErr) {
+		t.Fatalf("IsAdmin = %v", err)
+	}
+	if _, err := users.IsRegistered(ctx, "owner@example.com"); !errors.Is(err, storeErr) {
+		t.Fatalf("IsRegistered = %v", err)
+	}
+	if _, err := users.Count(ctx); !errors.Is(err, storeErr) {
+		t.Fatalf("Count = %v", err)
+	}
+	if _, err := users.Invite(ctx, admin, "new@example.com", ""); !errors.Is(err, storeErr) {
+		t.Fatalf("Invite = %v", err)
+	}
+	if _, err := users.SetRole(ctx, admin, "owner@example.com", ""); !errors.Is(err, storeErr) {
+		t.Fatalf("SetRole = %v", err)
+	}
+	if err := users.Remove(ctx, admin, "owner@example.com"); !errors.Is(err, storeErr) {
+		t.Fatalf("Remove = %v", err)
+	}
+	if want := []string{coreaudit.ActionUserInvite, coreaudit.ActionUserRoleChange, coreaudit.ActionUserRemove}; !reflect.DeepEqual(log.actions(), want) {
+		t.Fatalf("audit = %v, want %v", log.actions(), want)
+	}
+	for _, entry := range log.entries {
+		if entry.OK || entry.Error != storeErr.Error() {
+			t.Fatalf("entry = %+v, want the store failure", entry)
+		}
+	}
+}
+
+// A store failure while counting administrators stops a demotion or removal.
+func TestAdminCountFailuresStopTheChange(t *testing.T) {
+	ctx := context.Background()
+	storeErr := errors.New("list failed")
+	repo := &listFailingRepository{
+		memoryRepository: newMemoryRepository(service.User{Email: "owner@example.com", Role: user.RoleAdmin}),
+		err:              storeErr,
+	}
+	users := service.New(repo)
+	if _, err := users.SetRole(ctx, admin, "owner@example.com", ""); !errors.Is(err, storeErr) {
+		t.Fatalf("SetRole = %v", err)
+	}
+	if err := users.Remove(ctx, admin, "owner@example.com"); !errors.Is(err, storeErr) {
+		t.Fatalf("Remove = %v", err)
+	}
+	if found, _ := repo.Get(ctx, "owner@example.com"); found == nil || found.Role != user.RoleAdmin {
+		t.Fatalf("owner = %+v, want unchanged", found)
 	}
 }

@@ -20,7 +20,7 @@ type User struct {
 type Role string
 
 // NormalizeRole maps input to a Role. Unknown values are returned as-is so
-// ValidRole rejects them; the legacy "member" value maps to the zero Role.
+// Role.Valid rejects them; the legacy "member" value maps to the zero Role.
 func NormalizeRole(r string) Role {
 	s := strings.ToLower(strings.TrimSpace(r))
 	switch s {
@@ -33,14 +33,14 @@ func NormalizeRole(r string) Role {
 	}
 }
 
-// ValidRole reports whether r is a role a user may hold.
-func ValidRole(r Role) bool {
-	return r == user.RoleAdmin || r == ""
-}
-
 // NormalizeEmail lowercases + trims. Used everywhere to compare emails
 // case-insensitively; OAuth gives us lowercase but humans typing into the
 // admin UI may not.
 func NormalizeEmail(s string) string {
 	return strings.ToLower(strings.TrimSpace(s))
+}
+
+// Valid reports whether r is a role a user may hold.
+func (r Role) Valid() bool {
+	return r == user.RoleAdmin || r == ""
 }

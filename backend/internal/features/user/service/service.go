@@ -237,7 +237,7 @@ func (s *Service) add(ctx context.Context, email string, role Role, addedBy stri
 	if !emailPattern.MatchString(email) {
 		return User{}, user.ErrInvalidEmail
 	}
-	if !ValidRole(role) {
+	if !role.Valid() {
 		return User{}, user.ErrInvalidRole
 	}
 	existing, err := s.repo.Get(ctx, email)
@@ -303,7 +303,7 @@ func (s *Service) setRole(ctx context.Context, email string, role Role) (User, e
 	if !emailPattern.MatchString(email) {
 		return User{}, user.ErrInvalidEmail
 	}
-	if !ValidRole(role) {
+	if !role.Valid() {
 		return User{}, user.ErrInvalidRole
 	}
 	existing, err := s.repo.Get(ctx, email)

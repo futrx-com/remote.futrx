@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -87,5 +88,15 @@ func TestUsersListIsNeverNull(t *testing.T) {
 	got := serve(newUsersMux(newMemoryRepository(), signIn{}), &admin, http.MethodGet, user.UsersRoute, "")
 	if got.Code != http.StatusOK || got.Body.String() != "[]\n" {
 		t.Fatalf("list = %d %q, want 200 []", got.Code, got.Body)
+	}
+}
+
+// A store failure is a 500 carrying its message.
+func TestUsersRoutesAnswer500WhenTheStoreFails(t *testing.T) {
+	mux := http.NewServeMux()
+	transport.New(service.New(failingRepository{err: errors.New("disk on fire")})).RegisterRoutes(mux)
+	got := serve(mux, &admin, http.MethodGet, user.UsersRoute, "")
+	if got.Code != http.StatusInternalServerError || got.Body.String() != `{"error":"disk on fire"}`+"\n" {
+		t.Fatalf("list = %d %q, want 500 with the store's message", got.Code, got.Body)
 	}
 }

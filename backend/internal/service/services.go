@@ -279,18 +279,13 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		servicechat.WithBranchRewinder(notifyingBranchRewinder{source: source, chats: chats, runs: runs})(chatService)
 	}
 	chatAccessService := servicechat.NewAccessService(chatService, projectService)
-	userService := userservice.New(
-		deps.Users,
-		userservice.WithAudit(auditLog),
-		userservice.WithSignIn(deps.Auth),
-		userservice.WithRemovalCleanup(userRemovalCleanup{
-			projects:        projectService,
-			permissions:     permissionService,
-			subscriptions:   pushService,
-			twoFactor:       deps.TwoFactor,
-			sessionRegistry: deps.SessionRegistry,
-		}),
-	)
+	userService := newUsers(deps.Users, deps.Auth, auditLog, userRemovalCleanup{
+		projects:        projectService,
+		permissions:     permissionService,
+		subscriptions:   pushService,
+		twoFactor:       deps.TwoFactor,
+		sessionRegistry: deps.SessionRegistry,
+	})
 	// Chat alerts reach project members and registered users. The project
 	// service is built on `chats`, which feeds push, and the user service on
 	// the project service, so they are handed to push here rather than to
@@ -518,6 +513,24 @@ func (a projectContainersAdapter) ListProjectIDs(ctx context.Context) ([]string,
 		ids = append(ids, string(project.ID))
 	}
 	return ids, nil
+}
+
+// newUsers builds the user directory over its store. It audits every change,
+// asks auth who the local administrator is and whether Google sign-in is
+// configured, and revokes a removed user's identity-keyed resources through
+// cleanup first.
+func newUsers(
+	store userservice.Repository,
+	auth *serviceauth.Service,
+	auditLog serviceaudit.Recorder,
+	cleanup userservice.RemovalCleanup,
+) *userservice.Service {
+	return userservice.New(
+		store,
+		userservice.WithAudit(auditLog),
+		userservice.WithSignIn(auth),
+		userservice.WithRemovalCleanup(cleanup),
+	)
 }
 
 // newPush builds the Web Push service. A deployment without a usable VAPID key

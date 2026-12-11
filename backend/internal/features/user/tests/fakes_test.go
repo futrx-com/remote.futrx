@@ -139,3 +139,35 @@ func (c *removalCleanup) CleanupRemovedUser(_ context.Context, email string) err
 	c.emails = append(c.emails, email)
 	return c.err
 }
+
+// failingRepository is a service.Repository whose every call fails with err.
+type failingRepository struct {
+	err error
+}
+
+// List fails.
+func (r failingRepository) List(context.Context) ([]service.User, error) { return nil, r.err }
+
+// Get fails.
+func (r failingRepository) Get(context.Context, string) (*service.User, error) { return nil, r.err }
+
+// Add fails.
+func (r failingRepository) Add(context.Context, service.User) error { return r.err }
+
+// Remove fails.
+func (r failingRepository) Remove(context.Context, string) error { return r.err }
+
+// SetRole fails.
+func (r failingRepository) SetRole(context.Context, string, service.Role) error { return r.err }
+
+// Count fails.
+func (r failingRepository) Count(context.Context) (int, error) { return 0, r.err }
+
+// listFailingRepository is a memoryRepository whose List fails with err.
+type listFailingRepository struct {
+	*memoryRepository
+	err error
+}
+
+// List fails.
+func (r *listFailingRepository) List(context.Context) ([]service.User, error) { return nil, r.err }

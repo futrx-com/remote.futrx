@@ -75,7 +75,7 @@ func (h *Handler) handleCollection(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		role := service.NormalizeRole(body.Role)
-		if !service.ValidRole(role) {
+		if !role.Valid() {
 			coretransport.SendErr(w, http.StatusBadRequest, "role must be 'admin' or empty")
 			return
 		}
@@ -128,7 +128,7 @@ func (h *Handler) handleResource(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		role := service.NormalizeRole(body.Role)
-		if !service.ValidRole(role) {
+		if !role.Valid() {
 			coretransport.SendErr(w, http.StatusBadRequest, "role must be 'admin' or empty")
 			return
 		}
