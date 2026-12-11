@@ -2,13 +2,13 @@ package httpmiddleware
 
 import (
 	"context"
-	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 type authTestDirectory struct{}
@@ -28,19 +28,12 @@ func (authTestOAuth) ExchangeUser(context.Context, string) (authservice.User, er
 }
 
 func TestProviderLoginGate(t *testing.T) {
-	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
-	if err != nil {
-		t.Fatalf("init two-factor store: %v", err)
-	}
-	auth, err := authservice.New(
+	auth, err := authservice.Open(
 		context.Background(),
-		authStore,
+		t.TempDir(),
 		authTestDirectory{},
 		func(string, string, string) authservice.OAuthProvider { return authTestOAuth{} },
 		"https://remote.example.com",
-		[]byte("test-session-key"),
-		twoFactorStore,
-		sessionRegistryStore,
 		authservice.Options{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,

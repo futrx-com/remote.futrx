@@ -2,10 +2,7 @@ package storage
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
-
-var _ service.SessionRegistryStore = (*SessionStore)(nil)
 
 // SessionStore keeps per-account session registry state: SecurityPreferences
 // (single-active-session, history, recovery-code-alert toggles), the active
@@ -15,13 +12,13 @@ var _ service.SessionRegistryStore = (*SessionStore)(nil)
 // simply has no file - Get returns (nil, nil), which is the correct "nothing
 // enabled" state, not an error.
 type SessionStore struct {
-	*accountRecords[service.SessionRegistryRecord]
+	*accountRecords[auth.SessionRegistryRecord]
 }
 
 // NewSessionStore returns a SessionStore that keeps its files in dataDir, creating the
 // folder if it is missing.
 func NewSessionStore(dataDir string) (*SessionStore, error) {
-	records, err := newAccountRecords[service.SessionRegistryRecord](
+	records, err := newAccountRecords[auth.SessionRegistryRecord](
 		dataDir,
 		auth.SessionsDir,
 		"session registry record",

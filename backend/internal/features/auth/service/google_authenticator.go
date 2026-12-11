@@ -22,20 +22,14 @@ type GoogleAuthenticator struct {
 
 	mu       sync.RWMutex
 	provider OAuthProvider
-	config   OAuthConfig
-}
-
-// OAuthConfig holds the persisted Google OAuth client ID and secret.
-type OAuthConfig struct {
-	GoogleClientID     string `json:"googleClientId"`
-	GoogleClientSecret string `json:"googleClientSecret"`
+	config   auth.OAuthConfig
 }
 
 // OAuthConfigStore persists the Google OAuthConfig. OAuthConfig returns
 // auth.ErrOAuthConfigNotFound when none has been saved.
 type OAuthConfigStore interface {
-	OAuthConfig(context.Context) (OAuthConfig, error)
-	SaveOAuthConfig(context.Context, OAuthConfig) error
+	OAuthConfig(context.Context) (auth.OAuthConfig, error)
+	SaveOAuthConfig(context.Context, auth.OAuthConfig) error
 }
 
 // OAuthProvider is a configured OAuth client: it builds the consent URL and
@@ -138,7 +132,7 @@ func (a *GoogleAuthenticator) authorize(ctx context.Context, user User) error {
 
 // configure trims and validates config, saves it, and swaps in a provider built
 // from it. Empty or oversized values return auth.ErrInvalidOAuthConfig.
-func (a *GoogleAuthenticator) configure(ctx context.Context, config OAuthConfig) error {
+func (a *GoogleAuthenticator) configure(ctx context.Context, config auth.OAuthConfig) error {
 	config.GoogleClientID = strings.TrimSpace(config.GoogleClientID)
 	config.GoogleClientSecret = strings.TrimSpace(config.GoogleClientSecret)
 	if config.GoogleClientID == "" || config.GoogleClientSecret == "" ||

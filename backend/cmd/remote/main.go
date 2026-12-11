@@ -148,7 +148,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("init users: %v", err)
 	}
-	authService, err := newAuthService(ctx, cfg, storeSet, users)
+	authService, err := newAuthService(ctx, cfg, users)
 	if err != nil {
 		log.Fatalf("init auth: %v", err)
 	}
@@ -176,8 +176,6 @@ func main() {
 		Users:             users,
 		Audit:             storeSet.Audit,
 		AuditRetention:    cfg.Audit.RetentionMonths,
-		TwoFactor:         storeSet.TwoFactor,
-		SessionRegistry:   storeSet.SessionRegistry,
 		HarnessQuota:      storeSet.HarnessQuota,
 		AuthBaseURL:       cfg.BaseURL,
 		ProjectContainers: containerStack.ProjectDependencies(),
@@ -265,17 +263,15 @@ func main() {
 	}
 }
 
-// newAuthService composes the runtime auth service from the stores and the
-// deployment's account-security policy. It reads users through a view with no
+// newAuthService composes the runtime auth service over the auth files in the
+// data directory and the deployment's account-security policy. It reads users through a view with no
 // removal cleanup; see the note where main calls it.
-func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stores, users *userservice.Service) (*authservice.Service, error) {
+func newAuthService(ctx context.Context, cfg config.Config, users *userservice.Service) (*authservice.Service, error) {
 	return service.NewAuth(
 		ctx,
-		storeSet.Auth,
+		cfg.DataDir,
 		users,
 		cfg.BaseURL,
-		storeSet.TwoFactor,
-		storeSet.SessionRegistry,
 		service.AuthOptions{
 			PendingLoginTTL:     cfg.Auth.PendingLoginTTL,
 			EnrollmentTTL:       cfg.Auth.EnrollmentTTL,

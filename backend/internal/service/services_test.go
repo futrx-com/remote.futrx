@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"strings"
 	"testing"
 	"time"
@@ -33,21 +32,11 @@ func (p serviceTestProvider) Run(context.Context, harness.RunRequest, func(harne
 }
 
 func TestNewAuthAllowsLocalAdminWithoutGoogleOAuth(t *testing.T) {
-	twoFactorStore, err := authstorage.NewTwoFactorStore(t.TempDir())
-	if err != nil {
-		t.Fatalf("init two-factor store: %v", err)
-	}
-	sessionRegistryStore, err := authstorage.NewSessionStore(t.TempDir())
-	if err != nil {
-		t.Fatalf("init session registry store: %v", err)
-	}
 	auth, err := NewAuth(
 		context.Background(),
-		authstorage.New(t.TempDir()),
+		t.TempDir(),
 		nil,
 		"https://remote.example.com",
-		twoFactorStore,
-		sessionRegistryStore,
 		AuthOptions{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,
@@ -104,17 +93,8 @@ func TestNewRejectsAuthenticatedDeploymentWithoutAgentAccessGate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	twoFactorStore, err := authstorage.NewTwoFactorStore(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	sessionRegistryStore, err := authstorage.NewSessionStore(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
 	auth, err := NewAuth(
-		context.Background(), authstorage.New(t.TempDir()), nil, "https://remote.example.com",
-		twoFactorStore, sessionRegistryStore, AuthOptions{
+		context.Background(), t.TempDir(), nil, "https://remote.example.com", AuthOptions{
 			PendingLoginTTL: time.Minute, EnrollmentTTL: time.Minute, RecoveryCodeCount: 10,
 			SessionHistoryLimit: 20, SetupTokenTTL: time.Minute,
 		},

@@ -15,7 +15,6 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 // Store keeps the auth files in DATA_DIR: the Google OAuth configuration,
@@ -42,10 +41,10 @@ func New(dataDir string) *Store {
 
 // OAuthConfig returns the saved Google OAuth configuration, or
 // ErrOAuthConfigNotFound when none has been saved.
-func (s *Store) OAuthConfig(ctx context.Context) (service.OAuthConfig, error) {
+func (s *Store) OAuthConfig(ctx context.Context) (auth.OAuthConfig, error) {
 	select {
 	case <-ctx.Done():
-		return service.OAuthConfig{}, ctx.Err()
+		return auth.OAuthConfig{}, ctx.Err()
 	default:
 	}
 
@@ -55,26 +54,26 @@ func (s *Store) OAuthConfig(ctx context.Context) (service.OAuthConfig, error) {
 }
 
 // oauthConfigLocked reads oauth.json. The caller holds s.mu.
-func (s *Store) oauthConfigLocked() (service.OAuthConfig, error) {
+func (s *Store) oauthConfigLocked() (auth.OAuthConfig, error) {
 	data, err := os.ReadFile(filepath.Join(s.dataDir, "oauth.json"))
 	if err != nil {
 		if os.IsNotExist(err) {
-			return service.OAuthConfig{}, auth.ErrOAuthConfigNotFound
+			return auth.OAuthConfig{}, auth.ErrOAuthConfigNotFound
 		}
-		return service.OAuthConfig{}, fmt.Errorf("read oauth.json: %w", err)
+		return auth.OAuthConfig{}, fmt.Errorf("read oauth.json: %w", err)
 	}
-	var cfg service.OAuthConfig
+	var cfg auth.OAuthConfig
 	if err := json.Unmarshal(data, &cfg); err != nil {
-		return service.OAuthConfig{}, fmt.Errorf("parse oauth.json: %w", err)
+		return auth.OAuthConfig{}, fmt.Errorf("parse oauth.json: %w", err)
 	}
 	if cfg.GoogleClientID == "" || cfg.GoogleClientSecret == "" {
-		return service.OAuthConfig{}, errors.New("oauth.json present but missing googleClientId or googleClientSecret")
+		return auth.OAuthConfig{}, errors.New("oauth.json present but missing googleClientId or googleClientSecret")
 	}
 	return cfg, nil
 }
 
 // SaveOAuthConfig replaces the Google OAuth configuration.
-func (s *Store) SaveOAuthConfig(ctx context.Context, cfg service.OAuthConfig) error {
+func (s *Store) SaveOAuthConfig(ctx context.Context, cfg auth.OAuthConfig) error {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
@@ -92,7 +91,7 @@ func (s *Store) SaveOAuthConfig(ctx context.Context, cfg service.OAuthConfig) er
 
 // LocalAdmin returns the local administrator's credential, or nil when
 // nobody has claimed the server.
-func (s *Store) LocalAdmin(ctx context.Context) (*service.LocalAdminCredential, error) {
+func (s *Store) LocalAdmin(ctx context.Context) (*auth.LocalAdminCredential, error) {
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -104,7 +103,7 @@ func (s *Store) LocalAdmin(ctx context.Context) (*service.LocalAdminCredential, 
 }
 
 // localAdminLocked reads local-admin.json. The caller holds s.mu.
-func (s *Store) localAdminLocked() (*service.LocalAdminCredential, error) {
+func (s *Store) localAdminLocked() (*auth.LocalAdminCredential, error) {
 	data, err := os.ReadFile(filepath.Join(s.dataDir, "local-admin.json"))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -112,7 +111,7 @@ func (s *Store) localAdminLocked() (*service.LocalAdminCredential, error) {
 		}
 		return nil, fmt.Errorf("read local-admin.json: %w", err)
 	}
-	var credential service.LocalAdminCredential
+	var credential auth.LocalAdminCredential
 	if err := json.Unmarshal(data, &credential); err != nil {
 		return nil, fmt.Errorf("parse local-admin.json: %w", err)
 	}
@@ -125,7 +124,7 @@ func (s *Store) localAdminLocked() (*service.LocalAdminCredential, error) {
 
 // CreateLocalAdmin saves the local administrator's credential, or returns
 // ErrLocalAdminAlreadyClaimed when one already exists.
-func (s *Store) CreateLocalAdmin(ctx context.Context, credential service.LocalAdminCredential) error {
+func (s *Store) CreateLocalAdmin(ctx context.Context, credential auth.LocalAdminCredential) error {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
@@ -147,7 +146,7 @@ func (s *Store) CreateLocalAdmin(ctx context.Context, credential service.LocalAd
 
 // DeleteLocalAdmin removes the local administrator's credential only when it
 // still equals expected, to compensate a failed claim.
-func (s *Store) DeleteLocalAdmin(ctx context.Context, expected service.LocalAdminCredential) error {
+func (s *Store) DeleteLocalAdmin(ctx context.Context, expected auth.LocalAdminCredential) error {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
@@ -178,7 +177,7 @@ func (s *Store) DeleteLocalAdmin(ctx context.Context, expected service.LocalAdmi
 
 // SetupToken returns the first-boot setup token record, or nil when none has
 // been issued.
-func (s *Store) SetupToken(ctx context.Context) (*service.SetupTokenRecord, error) {
+func (s *Store) SetupToken(ctx context.Context) (*auth.SetupTokenRecord, error) {
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -201,7 +200,7 @@ func (s *Store) SetupToken(ctx context.Context) (*service.SetupTokenRecord, erro
 	if record.Hash == "" {
 		return nil, errors.New("setup-token.json is incomplete")
 	}
-	return &service.SetupTokenRecord{
+	return &auth.SetupTokenRecord{
 		Hash:      record.Hash,
 		ExpiresAt: record.ExpiresAt,
 		Used:      record.Used,
@@ -211,7 +210,7 @@ func (s *Store) SetupToken(ctx context.Context) (*service.SetupTokenRecord, erro
 // SaveSetupToken overwrites any existing record, which is what makes a
 // restart or a CLI reissue rotate the token rather than accumulate several
 // live ones.
-func (s *Store) SaveSetupToken(ctx context.Context, record service.SetupTokenRecord) error {
+func (s *Store) SaveSetupToken(ctx context.Context, record auth.SetupTokenRecord) error {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()

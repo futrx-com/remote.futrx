@@ -17,7 +17,6 @@ import (
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
@@ -79,16 +78,8 @@ func TestAdminRoutesMatchTheGolden(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	twoFactor, err := authstorage.NewTwoFactorStore(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	sessions, err := authstorage.NewSessionStore(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
 	auth, err := service.NewAuth(
-		ctx, authstorage.New(t.TempDir()), userservice.New(usersStore), "https://remote.example.com", twoFactor, sessions,
+		ctx, t.TempDir(), userservice.New(usersStore), "https://remote.example.com",
 		service.AuthOptions{
 			PendingLoginTTL: 5 * time.Minute, EnrollmentTTL: 10 * time.Minute, RecoveryCodeCount: 10,
 			SessionHistoryLimit: 20, SetupTokenTTL: 30 * time.Minute,

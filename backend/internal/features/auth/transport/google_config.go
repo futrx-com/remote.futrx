@@ -1,9 +1,11 @@
 package transport
 
 import (
-	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"net/http"
+
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 // googleConfigHandler lets administrators read and save the Google OAuth
@@ -49,7 +51,7 @@ func (h *googleConfigHandler) serve(w http.ResponseWriter, r *http.Request) {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid request")
 			return
 		}
-		err := h.service.ConfigureGoogleOAuth(r.Context(), service.OAuthConfig{
+		err := h.service.ConfigureGoogleOAuth(r.Context(), auth.OAuthConfig{
 			GoogleClientID: body.ClientID, GoogleClientSecret: body.ClientSecret,
 		})
 		if err != nil {

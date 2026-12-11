@@ -3,10 +3,11 @@ package tests
 import (
 	"context"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"testing"
 	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 // twoFactorTestKey is the key every TwoFactorAuthenticator in this file signs
@@ -199,7 +200,7 @@ func TestRegenerateRecoveryCodesReplacesTheSet(t *testing.T) {
 // characterization tests can tell "not yet cached" from "cached with the
 // pre-mutation value" without going through Load, which would silently fall
 // back to the store on a cache miss and mask the very bug being pinned.
-func testTwoFactorCache(a *service.TwoFactorAuthenticator, email string) (record *service.TwoFactorRecord, cached bool) {
+func testTwoFactorCache(a *service.TwoFactorAuthenticator, email string) (record *auth.TwoFactorRecord, cached bool) {
 	return a.Cached(email)
 }
 
@@ -308,8 +309,8 @@ func TestVerifyChallengeUpdatesStoreBeforeCacheBecomesObservable(t *testing.T) {
 	}
 	totp := service.TOTPCode(record.Secret, time.Now())
 
-	var observedDuringSave *service.TwoFactorRecord
-	store.beforeSave = func(_ string, _ service.TwoFactorRecord) {
+	var observedDuringSave *auth.TwoFactorRecord
+	store.beforeSave = func(_ string, _ auth.TwoFactorRecord) {
 		if cached, ok := testTwoFactorCache(a, email); ok && cached != nil {
 			c := *cached
 			observedDuringSave = &c

@@ -8,8 +8,6 @@ import (
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
@@ -23,10 +21,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 )
-
-type AuthStore interface {
-	authservice.Store
-}
 
 // ChatStore exposes conversation persistence at the composition boundary.
 type ChatStore interface {
@@ -43,9 +37,6 @@ type Stores struct {
 	Projects         projectservice.Repository
 	ProjectSecrets   projectservice.SecretsRepository
 	ProjectAccess    projectservice.AccessRepository
-	Auth             AuthStore
-	TwoFactor        authservice.TwoFactorStore
-	SessionRegistry  authservice.SessionRegistryStore
 	Applications     applicationsservice.Store
 	ApplicationTurns applicationsservice.AgentTurnRepository
 	HarnessAPIKeys   harnessauth.APIKeyStore
@@ -93,11 +84,6 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init audit store: %w", err)
 	}
 
-	authStore, twoFactor, sessionRegistry, err := NewAuthStores(dataDir)
-	if err != nil {
-		return Stores{}, err
-	}
-
 	applications, err := applicationsstorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init applications store: %w", err)
@@ -122,9 +108,6 @@ func New(dataDir string) (Stores, error) {
 		Projects:         projectStores.Projects,
 		ProjectSecrets:   projectStores.Secrets,
 		ProjectAccess:    projectStores.Access,
-		Auth:             authStore,
-		TwoFactor:        twoFactor,
-		SessionRegistry:  sessionRegistry,
 		Applications:     applications,
 		ApplicationTurns: applicationsstorage.NewTurnStore(dataDir),
 		HarnessAPIKeys:   harnessCredentials,
@@ -151,26 +134,6 @@ func NewApplicationStore(dataDir string) (applicationsservice.Store, error) {
 		return nil, err
 	}
 	return store, nil
-}
-
-// NewAuthStore opens only the auth files, for commands that manage the
-// first-boot setup token without the rest of the server's state.
-func NewAuthStore(dataDir string) AuthStore {
-	return authstorage.New(dataDir)
-}
-
-// NewAuthStores opens the auth files in dataDir: the auth store, the
-// per-account two-factor enrollments, and the per-account session registry.
-func NewAuthStores(dataDir string) (AuthStore, authservice.TwoFactorStore, authservice.SessionRegistryStore, error) {
-	twoFactor, err := authstorage.NewTwoFactorStore(dataDir)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("init two-factor store: %w", err)
-	}
-	sessionRegistry, err := authstorage.NewSessionStore(dataDir)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("init session registry store: %w", err)
-	}
-	return authstorage.New(dataDir), twoFactor, sessionRegistry, nil
 }
 
 // ChatImportProgress is a committed checkpoint of the legacy chat import.

@@ -69,22 +69,14 @@ func TestAdminUsersRoutes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	authStore := authstorage.New(t.TempDir())
-	if err := authStore.CreateLocalAdmin(ctx, authservice.LocalAdminCredential{
+	authDir := t.TempDir()
+	if err := authstorage.New(authDir).CreateLocalAdmin(ctx, authfeature.LocalAdminCredential{
 		Email: "local@example.com", PasswordHash: "unused",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	twoFactor, err := authstorage.NewTwoFactorStore(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	sessions, err := authstorage.NewSessionStore(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
 	auth, err := service.NewAuth(
-		ctx, authStore, userservice.New(usersStore), "https://remote.example.com", twoFactor, sessions,
+		ctx, authDir, userservice.New(usersStore), "https://remote.example.com",
 		service.AuthOptions{
 			PendingLoginTTL: 5 * time.Minute, EnrollmentTTL: 10 * time.Minute, RecoveryCodeCount: 10,
 			SessionHistoryLimit: 20, SetupTokenTTL: 30 * time.Minute,
@@ -101,7 +93,7 @@ func TestAdminUsersRoutes(t *testing.T) {
 	usertransport.New(users).RegisterRoutes(mux)
 	server := httpmiddleware.NewAuth(auth).Wrap(mux)
 
-	signIn := func(user authservice.User, method authservice.SignInMethod) string {
+	signIn := func(user authservice.User, method authfeature.SignInMethod) string {
 		t.Helper()
 		cookie, err := auth.IssueSession(ctx, user, method, "", "")
 		if err != nil {
@@ -171,7 +163,7 @@ func TestAdminUsersRoutes(t *testing.T) {
 
 	// Nobody is invited until Google sign-in is configured, whatever the body.
 	expectError(owner, http.MethodPost, "/api/admin/users", "{", http.StatusConflict, "configure Google sign-in before adding users")
-	if err := auth.ConfigureGoogleOAuth(ctx, authservice.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}); err != nil {
+	if err := auth.ConfigureGoogleOAuth(ctx, authfeature.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}); err != nil {
 		t.Fatal(err)
 	}
 	expectError(owner, http.MethodPost, "/api/admin/users", "{", http.StatusBadRequest, "invalid json")

@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
 )
 
 const testSetupTokenTTL = 30 * time.Minute
@@ -28,15 +28,15 @@ func TestSetupTokenCommandPrintsAQueryURLAndStoresOnlyTheHash(t *testing.T) {
 		t.Fatalf("printed output did not carry a query token URL:\n%s", printed)
 	}
 
-	record, err := stores.NewAuthStore(dir).SetupToken(context.Background())
-	if err != nil || record == nil {
-		t.Fatalf("SetupToken record = %#v, %v", record, err)
+	record, err := os.ReadFile(filepath.Join(dir, "setup-token.json"))
+	if err != nil {
+		t.Fatalf("read setup-token.json: %v", err)
 	}
 	token := strings.TrimSpace(strings.SplitN(strings.SplitN(printed, "?token=", 2)[1], "\n", 2)[0])
 	if token == "" {
 		t.Fatal("could not read the printed token back")
 	}
-	if record.Hash == token {
+	if strings.Contains(string(record), token) {
 		t.Fatal("the plaintext token was persisted; only its hash may be stored")
 	}
 	if !strings.Contains(printed, token) {
@@ -48,7 +48,7 @@ func TestSetupTokenCommandPrintsAQueryURLAndStoresOnlyTheHash(t *testing.T) {
 // work, since the claim is refused as already-claimed regardless.
 func TestSetupTokenCommandRefusesOnceClaimed(t *testing.T) {
 	dir := t.TempDir()
-	credential, err := json.Marshal(authservice.LocalAdminCredential{
+	credential, err := json.Marshal(auth.LocalAdminCredential{
 		Email: "admin@example.com", PasswordHash: "$argon2id$hash",
 	})
 	if err != nil {

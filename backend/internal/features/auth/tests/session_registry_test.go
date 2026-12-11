@@ -2,9 +2,10 @@ package tests
 
 import (
 	"context"
+	"testing"
+
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	"testing"
 )
 
 func newTestSessionRegistry() *service.SessionRegistry {
@@ -14,7 +15,7 @@ func newTestSessionRegistry() *service.SessionRegistry {
 func TestSingleSessionEnabledSupersedesEarlierSession(t *testing.T) {
 	r := newTestSessionRegistry()
 	email := "user@example.com"
-	if err := r.SetPreferences(context.Background(), email, service.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
+	if err := r.SetPreferences(context.Background(), email, auth.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
 		t.Fatalf("SetPreferences: %v", err)
 	}
 
@@ -58,7 +59,7 @@ func TestSingleSessionDisabledKeepsBothSessionsActive(t *testing.T) {
 func TestRevokeInvalidatesActiveAndLegacyEmptySessions(t *testing.T) {
 	r := newTestSessionRegistry()
 	email := "user@example.com"
-	if err := r.SetPreferences(context.Background(), email, service.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
+	if err := r.SetPreferences(context.Background(), email, auth.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
 		t.Fatalf("SetPreferences: %v", err)
 	}
 	sid, err := r.IssueForAccount(context.Background(), email, auth.SignInMethodPassword, "", "")
@@ -91,7 +92,7 @@ func TestHistoryOnlyRecordedWhenEnabled(t *testing.T) {
 		t.Fatalf("history recorded with HistoryEnabled off: %+v", history)
 	}
 
-	if err := r.SetPreferences(context.Background(), email, service.SecurityPreferences{HistoryEnabled: true}); err != nil {
+	if err := r.SetPreferences(context.Background(), email, auth.SecurityPreferences{HistoryEnabled: true}); err != nil {
 		t.Fatalf("SetPreferences: %v", err)
 	}
 	if _, err := r.IssueForAccount(context.Background(), email, auth.SignInMethodPassword, "1.2.3.4", "ua"); err != nil {
@@ -109,7 +110,7 @@ func TestHistoryOnlyRecordedWhenEnabled(t *testing.T) {
 func TestHistoryUsesConfiguredLimit(t *testing.T) {
 	r := service.NewSessionRegistry(newAuthTestSessionRegistryStore(), 2)
 	email := "user@example.com"
-	if err := r.SetPreferences(context.Background(), email, service.SecurityPreferences{HistoryEnabled: true}); err != nil {
+	if err := r.SetPreferences(context.Background(), email, auth.SecurityPreferences{HistoryEnabled: true}); err != nil {
 		t.Fatalf("SetPreferences: %v", err)
 	}
 	for _, ip := range []string{"1.1.1.1", "2.2.2.2", "3.3.3.3"} {
@@ -141,7 +142,7 @@ func TestAlertOnlySetWhenEnabledAndRecoveryCodeUsed(t *testing.T) {
 		t.Fatalf("alert set with RecoveryCodeAlertEnabled off: %+v", alert)
 	}
 
-	if err := r.SetPreferences(context.Background(), email, service.SecurityPreferences{RecoveryCodeAlertEnabled: true}); err != nil {
+	if err := r.SetPreferences(context.Background(), email, auth.SecurityPreferences{RecoveryCodeAlertEnabled: true}); err != nil {
 		t.Fatalf("SetPreferences: %v", err)
 	}
 

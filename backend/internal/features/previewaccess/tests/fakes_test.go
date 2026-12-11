@@ -27,9 +27,9 @@ const (
 // authStore is an in-memory auth.Store.
 type authStore struct {
 	mu         sync.Mutex
-	oauth      *authservice.OAuthConfig
-	local      *authservice.LocalAdminCredential
-	setupToken *authservice.SetupTokenRecord
+	oauth      *auth.OAuthConfig
+	local      *auth.LocalAdminCredential
+	setupToken *auth.SetupTokenRecord
 }
 
 // accountRecords is an in-memory per-account record store: the two-factor
@@ -82,8 +82,8 @@ func newAuth(t *testing.T, users userDirectory) *authservice.Service {
 		func(string, string, string) authservice.OAuthProvider { return oauthProvider{} },
 		"https://"+verifyBaseHost,
 		[]byte("verify-handler-test-key"),
-		&accountRecords[authservice.TwoFactorRecord]{records: map[string]authservice.TwoFactorRecord{}},
-		&accountRecords[authservice.SessionRegistryRecord]{records: map[string]authservice.SessionRegistryRecord{}},
+		&accountRecords[auth.TwoFactorRecord]{records: map[string]auth.TwoFactorRecord{}},
+		&accountRecords[auth.SessionRegistryRecord]{records: map[string]auth.SessionRegistryRecord{}},
 		authservice.Options{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,
@@ -125,17 +125,17 @@ func responseCookie(rec *httptest.ResponseRecorder, name string) *http.Cookie {
 }
 
 // OAuthConfig returns the saved configuration, or ErrOAuthConfigNotFound.
-func (s *authStore) OAuthConfig(context.Context) (authservice.OAuthConfig, error) {
+func (s *authStore) OAuthConfig(context.Context) (auth.OAuthConfig, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.oauth == nil {
-		return authservice.OAuthConfig{}, auth.ErrOAuthConfigNotFound
+		return auth.OAuthConfig{}, auth.ErrOAuthConfigNotFound
 	}
 	return *s.oauth, nil
 }
 
 // SaveOAuthConfig replaces the configuration.
-func (s *authStore) SaveOAuthConfig(_ context.Context, cfg authservice.OAuthConfig) error {
+func (s *authStore) SaveOAuthConfig(_ context.Context, cfg auth.OAuthConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.oauth = &cfg
@@ -143,7 +143,7 @@ func (s *authStore) SaveOAuthConfig(_ context.Context, cfg authservice.OAuthConf
 }
 
 // LocalAdmin returns the local administrator, or nil.
-func (s *authStore) LocalAdmin(context.Context) (*authservice.LocalAdminCredential, error) {
+func (s *authStore) LocalAdmin(context.Context) (*auth.LocalAdminCredential, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.local == nil {
@@ -154,7 +154,7 @@ func (s *authStore) LocalAdmin(context.Context) (*authservice.LocalAdminCredenti
 }
 
 // CreateLocalAdmin saves the local administrator unless one exists.
-func (s *authStore) CreateLocalAdmin(_ context.Context, credential authservice.LocalAdminCredential) error {
+func (s *authStore) CreateLocalAdmin(_ context.Context, credential auth.LocalAdminCredential) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.local != nil {
@@ -165,7 +165,7 @@ func (s *authStore) CreateLocalAdmin(_ context.Context, credential authservice.L
 }
 
 // DeleteLocalAdmin removes the local administrator if it is expected.
-func (s *authStore) DeleteLocalAdmin(_ context.Context, expected authservice.LocalAdminCredential) error {
+func (s *authStore) DeleteLocalAdmin(_ context.Context, expected auth.LocalAdminCredential) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.local != nil && *s.local != expected {
@@ -176,14 +176,14 @@ func (s *authStore) DeleteLocalAdmin(_ context.Context, expected authservice.Loc
 }
 
 // SetupToken returns the setup token record, or nil.
-func (s *authStore) SetupToken(context.Context) (*authservice.SetupTokenRecord, error) {
+func (s *authStore) SetupToken(context.Context) (*auth.SetupTokenRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.setupToken, nil
 }
 
 // SaveSetupToken replaces the setup token record.
-func (s *authStore) SaveSetupToken(_ context.Context, record authservice.SetupTokenRecord) error {
+func (s *authStore) SaveSetupToken(_ context.Context, record auth.SetupTokenRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.setupToken = &record

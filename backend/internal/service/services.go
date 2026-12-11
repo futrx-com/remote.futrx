@@ -52,10 +52,6 @@ import (
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 )
 
-type AuthStore interface {
-	authservice.Store
-}
-
 // ChatStore is the complete persistence capability required at composition;
 // individual services receive only the narrower contracts they consume.
 type ChatStore interface {
@@ -79,8 +75,6 @@ type Dependencies struct {
 	Users             *userservice.Service
 	Audit             serviceaudit.Store
 	AuditRetention    int
-	TwoFactor         authservice.TwoFactorStore
-	SessionRegistry   authservice.SessionRegistryStore
 	HarnessQuota      harnessquota.Repository
 	AuthBaseURL       string
 	ProjectContainers projectservice.ContainerDependencies
@@ -291,8 +285,8 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		projects:        projectService,
 		permissions:     permissionService,
 		subscriptions:   pushService,
-		twoFactor:       deps.TwoFactor,
-		sessionRegistry: deps.SessionRegistry,
+		twoFactor:       securityStateFunc(deps.Auth.DeleteTwoFactorRecord),
+		sessionRegistry: securityStateFunc(deps.Auth.DeleteSessionRecord),
 	})
 	// Chat alerts reach project members and registered users. The project
 	// service is built on `chats`, which feeds push, and the user service on

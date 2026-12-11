@@ -3,12 +3,13 @@ package tests
 import (
 	"context"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 // enrollTestAccount drives an account through the full 2FA enrollment so the
@@ -438,7 +439,7 @@ func TestEnrollmentCannotBeStartedTwice(t *testing.T) {
 func TestSingleSessionSupersedesPreviousSession(t *testing.T) {
 	svc, email := newTestServiceWithLocalAdmin(t)
 	ctx := context.Background()
-	if err := svc.SetSecurityPreferences(ctx, email, service.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(ctx, email, auth.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 
@@ -469,7 +470,7 @@ func TestSingleSessionAppliesWithoutTwoFactor(t *testing.T) {
 	if svc.TwoFactorEnabled(ctx, email) {
 		t.Fatal("precondition: 2FA should be off")
 	}
-	if err := svc.SetSecurityPreferences(ctx, email, service.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(ctx, email, auth.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 	first, _ := svc.CompletePasswordLogin(ctx, email, testAdminPassword, "1.1.1.1", "ua-1")
@@ -485,7 +486,7 @@ func TestSingleSessionAppliesWithoutTwoFactor(t *testing.T) {
 func TestRevokeSessionEndsTheActiveSession(t *testing.T) {
 	svc, email := newTestServiceWithLocalAdmin(t)
 	ctx := context.Background()
-	if err := svc.SetSecurityPreferences(ctx, email, service.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(ctx, email, auth.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 	login, err := svc.CompletePasswordLogin(ctx, email, testAdminPassword, "1.1.1.1", "ua")
@@ -508,14 +509,14 @@ func TestRevokeSessionEndsTheActiveSession(t *testing.T) {
 func TestTurningSingleSessionOffStopsEnforcing(t *testing.T) {
 	svc, email := newTestServiceWithLocalAdmin(t)
 	ctx := context.Background()
-	if err := svc.SetSecurityPreferences(ctx, email, service.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(ctx, email, auth.SecurityPreferences{SingleSessionEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 	first, _ := svc.CompletePasswordLogin(ctx, email, testAdminPassword, "1.1.1.1", "ua-1")
 	if _, err := svc.CompletePasswordLogin(ctx, email, testAdminPassword, "2.2.2.2", "ua-2"); err != nil {
 		t.Fatalf("second login: %v", err)
 	}
-	if err := svc.SetSecurityPreferences(ctx, email, service.SecurityPreferences{}); err != nil {
+	if err := svc.SetSecurityPreferences(ctx, email, auth.SecurityPreferences{}); err != nil {
 		t.Fatalf("SetSecurityPreferences (off): %v", err)
 	}
 	if _, err := svc.CurrentSession(ctx, first.CookieValue); err != nil {
@@ -528,7 +529,7 @@ func TestTurningSingleSessionOffStopsEnforcing(t *testing.T) {
 func TestHistoryIsNewestFirstAndBounded(t *testing.T) {
 	svc, email := newTestServiceWithLocalAdmin(t)
 	ctx := context.Background()
-	if err := svc.SetSecurityPreferences(ctx, email, service.SecurityPreferences{HistoryEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(ctx, email, auth.SecurityPreferences{HistoryEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 	historyLimit := authTestOptions().SessionHistoryLimit
@@ -603,7 +604,7 @@ func TestHistoryRecordsTheCombinedSignInMethod(t *testing.T) {
 	svc, email := newTestServiceWithLocalAdmin(t)
 	ctx := context.Background()
 	secret, codes := enrollServiceAccount(t, svc, email)
-	if err := svc.SetSecurityPreferences(ctx, email, service.SecurityPreferences{HistoryEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(ctx, email, auth.SecurityPreferences{HistoryEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 
@@ -637,7 +638,7 @@ func TestRecoveryCodeAlertFiresOnlyForRecoveryLogins(t *testing.T) {
 	svc, email := newTestServiceWithLocalAdmin(t)
 	ctx := context.Background()
 	secret, codes := enrollServiceAccount(t, svc, email)
-	if err := svc.SetSecurityPreferences(ctx, email, service.SecurityPreferences{RecoveryCodeAlertEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(ctx, email, auth.SecurityPreferences{RecoveryCodeAlertEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 
@@ -679,7 +680,7 @@ func TestAlertDisabledSuppressesAlert(t *testing.T) {
 	svc, email := newTestServiceWithLocalAdmin(t)
 	ctx := context.Background()
 	_, codes := enrollServiceAccount(t, svc, email)
-	if err := svc.SetSecurityPreferences(ctx, email, service.SecurityPreferences{HistoryEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(ctx, email, auth.SecurityPreferences{HistoryEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 	login, _ := svc.CompletePasswordLogin(ctx, email, testAdminPassword, "9.9.9.9", "ua")
@@ -717,7 +718,7 @@ func TestConcurrentRecoveryCodeUseConsumesItOnce(t *testing.T) {
 	// reach the challenge: without the per-account lock they would all still
 	// read the code as unspent, so the race is lost every time, not by chance.
 	var pause sync.Once
-	twoFactorStore.beforeSave = func(string, service.TwoFactorRecord) {
+	twoFactorStore.beforeSave = func(string, auth.TwoFactorRecord) {
 		pause.Do(func() { time.Sleep(50 * time.Millisecond) })
 	}
 	var wg sync.WaitGroup
@@ -759,7 +760,7 @@ func TestConcurrentRecoveryCodeUseConsumesItOnce(t *testing.T) {
 func TestConcurrentLoginsKeepHistoryConsistent(t *testing.T) {
 	svc, email := newTestServiceWithLocalAdmin(t)
 	ctx := context.Background()
-	if err := svc.SetSecurityPreferences(ctx, email, service.SecurityPreferences{HistoryEnabled: true}); err != nil {
+	if err := svc.SetSecurityPreferences(ctx, email, auth.SecurityPreferences{HistoryEnabled: true}); err != nil {
 		t.Fatalf("SetSecurityPreferences: %v", err)
 	}
 	const logins = 10
@@ -897,7 +898,7 @@ func TestLegacyRecordWithoutReplayCounterStillAccepts(t *testing.T) {
 
 	// Store the record the way an older build would have, before the Service
 	// first reads this account's two-factor state.
-	legacy := service.TwoFactorRecord{Secret: secret, RecoveryCodeHashes: []string{}, EnabledAt: time.Now().Unix()}
+	legacy := auth.TwoFactorRecord{Secret: secret, RecoveryCodeHashes: []string{}, EnabledAt: time.Now().Unix()}
 	if err := twoFactorStore.Save(ctx, email, legacy); err != nil {
 		t.Fatalf("save legacy record: %v", err)
 	}

@@ -2,7 +2,6 @@ package httpmiddleware
 
 import (
 	"context"
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -27,19 +26,12 @@ func (actorTestDirectory) IsRegistered(_ context.Context, email string) (bool, e
 
 func newActorTestAuth(t *testing.T) *authservice.Service {
 	t.Helper()
-	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	auth, err := authservice.New(
+	auth, err := authservice.Open(
 		context.Background(),
-		authStore,
+		t.TempDir(),
 		actorTestDirectory{},
 		func(string, string, string) authservice.OAuthProvider { return authTestOAuth{} },
 		"https://remote.example.com",
-		[]byte("test-session-key"),
-		twoFactorStore,
-		sessionRegistryStore,
 		authservice.Options{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,

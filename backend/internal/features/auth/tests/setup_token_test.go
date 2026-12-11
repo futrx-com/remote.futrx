@@ -3,27 +3,28 @@ package tests
 import (
 	"context"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"testing"
 	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 // setupTokenTestStore is the minimal SetupTokenStore the guard needs, with a
 // hook for the read failure that must make claims fail closed.
 type setupTokenTestStore struct {
-	record  *service.SetupTokenRecord
+	record  *auth.SetupTokenRecord
 	readErr error
 }
 
-func (s *setupTokenTestStore) SetupToken(context.Context) (*service.SetupTokenRecord, error) {
+func (s *setupTokenTestStore) SetupToken(context.Context) (*auth.SetupTokenRecord, error) {
 	if s.readErr != nil {
 		return nil, s.readErr
 	}
 	return s.record, nil
 }
 
-func (s *setupTokenTestStore) SaveSetupToken(_ context.Context, record service.SetupTokenRecord) error {
+func (s *setupTokenTestStore) SaveSetupToken(_ context.Context, record auth.SetupTokenRecord) error {
 	s.record = &record
 	return nil
 }

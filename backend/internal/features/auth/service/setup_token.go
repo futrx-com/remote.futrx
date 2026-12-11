@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 )
 
 //nolint:gosec // RFC 6238 mandates SHA-1 for TOTP interop with authenticator apps.
@@ -27,23 +28,12 @@ type SetupTokenGuard struct {
 	now   func() time.Time
 }
 
-// SetupTokenRecord is the durable half of the first-boot setup token. Only
-// the hash is persisted, so a leaked data directory yields nothing usable -
-// the plaintext exists solely in the terminal output that printed it once.
-// Used is set after a claim consumes the token, which is what makes a token
-// single-use even before it expires.
-type SetupTokenRecord struct {
-	Hash      string
-	ExpiresAt time.Time
-	Used      bool
-}
-
 // SetupTokenStore persists the single first-boot setup token. SetupToken
 // returns (nil, nil) when none has been issued - that absence is the correct
 // "no setup pending" state, not an error.
 type SetupTokenStore interface {
-	SetupToken(context.Context) (*SetupTokenRecord, error)
-	SaveSetupToken(context.Context, SetupTokenRecord) error
+	SetupToken(context.Context) (*auth.SetupTokenRecord, error)
+	SaveSetupToken(context.Context, auth.SetupTokenRecord) error
 }
 
 // SetupTokenIssuerStore is the narrow persistent state needed by the
@@ -51,7 +41,7 @@ type SetupTokenStore interface {
 // session key or OAuth configuration required by the full auth service.
 type SetupTokenIssuerStore interface {
 	SetupTokenStore
-	LocalAdmin(context.Context) (*LocalAdminCredential, error)
+	LocalAdmin(context.Context) (*auth.LocalAdminCredential, error)
 }
 
 // SetupTokenAdminDirectory is the one directory query needed to decide
@@ -78,6 +68,17 @@ func NewSetupTokenGuard(store SetupTokenStore, ttl time.Duration, now func() tim
 		now = time.Now
 	}
 	return &SetupTokenGuard{store: store, ttl: ttl, now: now}
+}
+
+// OpenSetupTokenIssuer builds the standalone setup-token use case over the
+// auth files in dataDir, without opening the rest of the auth state.
+func OpenSetupTokenIssuer(
+	ctx context.Context,
+	dataDir string,
+	admins SetupTokenAdminDirectory,
+	ttl time.Duration,
+) (*SetupTokenIssuer, error) {
+	return NewSetupTokenIssuer(ctx, storage.New(dataDir), admins, ttl)
 }
 
 // NewSetupTokenIssuer builds the standalone setup-token use case. It loads
@@ -151,7 +152,7 @@ func (g *SetupTokenGuard) Issue(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("generate setup token: %w", err)
 	}
 	token := base64.RawURLEncoding.EncodeToString(raw)
-	record := SetupTokenRecord{
+	record := auth.SetupTokenRecord{
 		Hash:      hashSetupToken(token),
 		ExpiresAt: g.now().Add(g.ttl),
 	}

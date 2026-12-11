@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
 )
 
 //nolint:gosec // RFC 6238 mandates SHA-1 for TOTP interop with authenticator apps.
@@ -29,65 +31,20 @@ type SessionRegistry struct {
 	account keyedMutex
 
 	mu    sync.RWMutex
-	cache map[string]*SessionRegistryRecord
-}
-
-// SessionRecord is one entry in an account's bounded sign-in history.
-type SessionRecord struct {
-	SID       string       `json:"sid"`
-	Method    SignInMethod `json:"method"`
-	IP        string       `json:"ip"`
-	UserAgent string       `json:"userAgent"`
-	IssuedAt  int64        `json:"issuedAt"`
-}
-
-// SessionHistory is the bounded (newest-first), bounded-size list of past
-// sign-ins for one account. Only populated while HistoryEnabled is on.
-type SessionHistory struct {
-	Entries []SessionRecord `json:"entries"`
-}
-
-// SecurityAlert is set when a sign-in used a recovery code while
-// RecoveryCodeAlertEnabled is on, and cleared on acknowledgement.
-type SecurityAlert struct {
-	Method       SignInMethod `json:"method"`
-	IP           string       `json:"ip"`
-	UserAgent    string       `json:"userAgent"`
-	OccurredAt   int64        `json:"occurredAt"`
-	Acknowledged bool         `json:"acknowledged"`
-}
-
-// SecurityPreferences holds the three independent, per-account toggles this
-// plan introduces alongside 2FA. Each defaults to false (off). Single active
-// session and history are meaningful with or without 2FA; the alert flag is
-// only settable while 2FA is enabled, since it fires on recovery-code use.
-type SecurityPreferences struct {
-	SingleSessionEnabled     bool `json:"singleSessionEnabled"`
-	HistoryEnabled           bool `json:"historyEnabled"`
-	RecoveryCodeAlertEnabled bool `json:"recoveryCodeAlertEnabled"`
-}
-
-// SessionRegistryRecord is the per-account file SessionRegistryStore
-// persists: preferences, the currently active session id (single-session
-// enforcement), bounded history, and any pending alert.
-type SessionRegistryRecord struct {
-	Preferences     SecurityPreferences `json:"preferences"`
-	ActiveSessionID string              `json:"activeSessionId,omitempty"`
-	History         SessionHistory      `json:"history"`
-	Alert           *SecurityAlert      `json:"alert,omitempty"`
+	cache map[string]*auth.SessionRegistryRecord
 }
 
 // SecuritySummary is the aggregate view the Security settings tab (and its
 // GET /api/me/security endpoint) renders: 2FA status, the three independent
 // SecurityPreferences flags, sign-in history, and any pending alert.
 type SecuritySummary struct {
-	TwoFactorEnabled         bool            `json:"twoFactorEnabled"`
-	RecoveryCodesRemaining   int             `json:"recoveryCodesRemaining"`
-	SingleSessionEnabled     bool            `json:"singleSessionEnabled"`
-	HistoryEnabled           bool            `json:"historyEnabled"`
-	RecoveryCodeAlertEnabled bool            `json:"recoveryCodeAlertEnabled"`
-	Sessions                 []SessionRecord `json:"sessions"`
-	SecurityAlert            *SecurityAlert  `json:"securityAlert,omitempty"`
+	TwoFactorEnabled         bool                 `json:"twoFactorEnabled"`
+	RecoveryCodesRemaining   int                  `json:"recoveryCodesRemaining"`
+	SingleSessionEnabled     bool                 `json:"singleSessionEnabled"`
+	HistoryEnabled           bool                 `json:"historyEnabled"`
+	RecoveryCodeAlertEnabled bool                 `json:"recoveryCodeAlertEnabled"`
+	Sessions                 []auth.SessionRecord `json:"sessions"`
+	SecurityAlert            *auth.SecurityAlert  `json:"securityAlert,omitempty"`
 }
 
 // SessionRegistryStore persists one SessionRegistryRecord per account, keyed
@@ -95,8 +52,8 @@ type SecuritySummary struct {
 // the three SecurityPreferences flags - that absence is the correct
 // "nothing enabled" state, not an error.
 type SessionRegistryStore interface {
-	Get(ctx context.Context, email string) (*SessionRegistryRecord, error)
-	Save(ctx context.Context, email string, record SessionRegistryRecord) error
+	Get(ctx context.Context, email string) (*auth.SessionRegistryRecord, error)
+	Save(ctx context.Context, email string, record auth.SessionRegistryRecord) error
 	Delete(ctx context.Context, email string) error
 }
 
@@ -121,7 +78,7 @@ func NewSessionRegistry(store SessionRegistryStore, historyLimit int) *SessionRe
 	return &SessionRegistry{
 		store:        store,
 		historyLimit: historyLimit,
-		cache:        map[string]*SessionRegistryRecord{},
+		cache:        map[string]*auth.SessionRegistryRecord{},
 	}
 }
 
@@ -136,7 +93,7 @@ func newSessionID() (string, error) {
 
 // Load returns email's registry record (nil if none), reading the store once
 // and caching the result. It does not take the per-account lock.
-func (r *SessionRegistry) Load(ctx context.Context, email string) (*SessionRegistryRecord, error) {
+func (r *SessionRegistry) Load(ctx context.Context, email string) (*auth.SessionRegistryRecord, error) {
 	email = NormalizeEmail(email)
 	r.mu.RLock()
 	if record, ok := r.cache[email]; ok {
@@ -154,7 +111,7 @@ func (r *SessionRegistry) Load(ctx context.Context, email string) (*SessionRegis
 }
 
 // SetCache replaces the cached registry record for email.
-func (r *SessionRegistry) SetCache(email string, record *SessionRegistryRecord) {
+func (r *SessionRegistry) SetCache(email string, record *auth.SessionRegistryRecord) {
 	r.mu.Lock()
 	r.cache[NormalizeEmail(email)] = record
 	r.mu.Unlock()
@@ -162,27 +119,27 @@ func (r *SessionRegistry) SetCache(email string, record *SessionRegistryRecord) 
 
 // Preferences returns email's current SecurityPreferences, defaulting to
 // all-off for an account that has never saved any.
-func (r *SessionRegistry) Preferences(ctx context.Context, email string) (SecurityPreferences, error) {
+func (r *SessionRegistry) Preferences(ctx context.Context, email string) (auth.SecurityPreferences, error) {
 	record, err := r.Load(ctx, email)
 	if err != nil {
-		return SecurityPreferences{}, err
+		return auth.SecurityPreferences{}, err
 	}
 	if record == nil {
-		return SecurityPreferences{}, nil
+		return auth.SecurityPreferences{}, nil
 	}
 	return record.Preferences, nil
 }
 
 // SetPreferences overwrites email's SecurityPreferences. Callers do their
 // own read-modify-write for partial updates.
-func (r *SessionRegistry) SetPreferences(ctx context.Context, email string, prefs SecurityPreferences) error {
+func (r *SessionRegistry) SetPreferences(ctx context.Context, email string, prefs auth.SecurityPreferences) error {
 	email = NormalizeEmail(email)
 	defer r.account.lock(email)()
 	record, err := r.Load(ctx, email)
 	if err != nil {
 		return err
 	}
-	updated := SessionRegistryRecord{}
+	updated := auth.SessionRegistryRecord{}
 	if record != nil {
 		updated = *record
 	}
@@ -203,7 +160,7 @@ func (r *SessionRegistry) SetPreferences(ctx context.Context, email string, pref
 // when method used a recovery code. It always returns a freshly generated
 // session id, even when every flag is off, so callers can uniformly embed
 // it in the signed session (harmless when nothing consults it).
-func (r *SessionRegistry) IssueForAccount(ctx context.Context, email string, method SignInMethod, ip, userAgent string) (string, error) {
+func (r *SessionRegistry) IssueForAccount(ctx context.Context, email string, method auth.SignInMethod, ip, userAgent string) (string, error) {
 	email = NormalizeEmail(email)
 	sid, err := newSessionID()
 	if err != nil {
@@ -215,7 +172,7 @@ func (r *SessionRegistry) IssueForAccount(ctx context.Context, email string, met
 	if err != nil {
 		return "", err
 	}
-	updated := SessionRegistryRecord{}
+	updated := auth.SessionRegistryRecord{}
 	if record != nil {
 		updated = *record
 	}
@@ -225,15 +182,15 @@ func (r *SessionRegistry) IssueForAccount(ctx context.Context, email string, met
 		updated.ActiveSessionID = sid
 	}
 	if updated.Preferences.HistoryEnabled {
-		entry := SessionRecord{SID: sid, Method: method, IP: ip, UserAgent: userAgent, IssuedAt: now}
-		entries := append([]SessionRecord{entry}, updated.History.Entries...)
+		entry := auth.SessionRecord{SID: sid, Method: method, IP: ip, UserAgent: userAgent, IssuedAt: now}
+		entries := append([]auth.SessionRecord{entry}, updated.History.Entries...)
 		if len(entries) > r.historyLimit {
 			entries = entries[:r.historyLimit]
 		}
 		updated.History.Entries = entries
 	}
-	if updated.Preferences.RecoveryCodeAlertEnabled && method.usedRecoveryCode() {
-		updated.Alert = &SecurityAlert{
+	if updated.Preferences.RecoveryCodeAlertEnabled && method.UsedRecoveryCode() {
+		updated.Alert = &auth.SecurityAlert{
 			Method:     method,
 			IP:         ip,
 			UserAgent:  userAgent,
@@ -295,20 +252,20 @@ func (r *SessionRegistry) Revoke(ctx context.Context, email string) error {
 
 // History returns email's bounded sign-in history, empty if the account has
 // never enabled HistoryEnabled or has no registry record.
-func (r *SessionRegistry) History(ctx context.Context, email string) (SessionHistory, error) {
+func (r *SessionRegistry) History(ctx context.Context, email string) (auth.SessionHistory, error) {
 	record, err := r.Load(ctx, email)
 	if err != nil {
-		return SessionHistory{}, err
+		return auth.SessionHistory{}, err
 	}
 	if record == nil {
-		return SessionHistory{}, nil
+		return auth.SessionHistory{}, nil
 	}
 	return record.History, nil
 }
 
 // PendingAlert returns email's unacknowledged SecurityAlert, or nil if there
 // is none.
-func (r *SessionRegistry) PendingAlert(ctx context.Context, email string) (*SecurityAlert, error) {
+func (r *SessionRegistry) PendingAlert(ctx context.Context, email string) (*auth.SecurityAlert, error) {
 	record, err := r.Load(ctx, email)
 	if err != nil || record == nil {
 		return nil, err

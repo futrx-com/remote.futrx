@@ -33,6 +33,15 @@ type removedUserSecurityState interface {
 	Delete(ctx context.Context, email string) error
 }
 
+// securityStateFunc adapts one of the auth service's per-account delete
+// methods to removedUserSecurityState.
+type securityStateFunc func(ctx context.Context, email string) error
+
+// Delete calls f.
+func (f securityStateFunc) Delete(ctx context.Context, email string) error {
+	return f(ctx, email)
+}
+
 // userRemovalCleanup removes identity-keyed authorization, delivery, and
 // security state before the user record disappears. Each operation is
 // idempotent, allowing a failed removal to be retried without restoring

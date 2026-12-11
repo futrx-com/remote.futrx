@@ -19,7 +19,6 @@ import (
 	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -262,22 +261,15 @@ func (auditTestOAuth) ExchangeUser(context.Context, string) (authservice.User, e
 
 func newAuditTestHandler(t *testing.T) (*http.ServeMux, *authservice.Service, *serviceaudit.Service) {
 	t.Helper()
-	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	auth, err := authservice.New(
+	auth, err := authservice.Open(
 		context.Background(),
-		authStore,
+		t.TempDir(),
 		auditTestDirectory{admins: map[string]bool{
 			"admin@example.com":  true,
 			"member@example.com": false,
 		}},
 		func(string, string, string) authservice.OAuthProvider { return auditTestOAuth{} },
 		"https://remote.example.com",
-		[]byte("test-session-key"),
-		twoFactorStore,
-		sessionRegistryStore,
 		authservice.Options{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,

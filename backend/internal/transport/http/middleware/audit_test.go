@@ -2,7 +2,6 @@ package httpmiddleware
 
 import (
 	"context"
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -43,19 +42,12 @@ func auditCallerProbe(seen *serviceaudit.Caller, found *bool) http.Handler {
 
 func newAuditMiddleware(t *testing.T, admins map[string]bool) (*authservice.Service, *Auth) {
 	t.Helper()
-	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	auth, err := authservice.New(
+	auth, err := authservice.Open(
 		context.Background(),
-		authStore,
+		t.TempDir(),
 		auditRoleDirectory{admins: admins},
 		func(string, string, string) authservice.OAuthProvider { return authTestOAuth{} },
 		"https://remote.example.com",
-		[]byte("test-session-key"),
-		twoFactorStore,
-		sessionRegistryStore,
 		authservice.Options{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,

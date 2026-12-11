@@ -73,9 +73,9 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 		t.Fatal(err)
 	}
 	access := projectStores.Access
-	auth, err := authservice.New(
+	auth, err := authservice.Open(
 		context.Background(),
-		stores.NewAuthStore(t.TempDir()),
+		t.TempDir(),
 		membershipUserDirectory{
 			"admin@example.com":    true,
 			"member@example.com":   false,
@@ -83,9 +83,6 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 		},
 		func(string, string, string) authservice.OAuthProvider { return membershipOAuthProvider{} },
 		"https://"+membershipBaseHost,
-		[]byte("membership-routes-test-key"),
-		twoFactorStoreForTest(t),
-		sessionRegistryStoreForTest(t),
 		testAuthOptions(),
 	)
 	if err != nil {
@@ -172,26 +169,6 @@ func (membershipOAuthProvider) AuthCodeURL(string) string { return "https://acco
 // ExchangeUser returns no user.
 func (membershipOAuthProvider) ExchangeUser(context.Context, string) (authservice.User, error) {
 	return authservice.User{}, nil
-}
-
-// twoFactorStoreForTest and sessionRegistryStoreForTest give the auth service
-// the two collaborators it requires. Neither is exercised by these tests.
-func twoFactorStoreForTest(t *testing.T) authservice.TwoFactorStore {
-	t.Helper()
-	_, store, _, err := stores.NewAuthStores(t.TempDir())
-	if err != nil {
-		t.Fatalf("two-factor store: %v", err)
-	}
-	return store
-}
-
-func sessionRegistryStoreForTest(t *testing.T) authservice.SessionRegistryStore {
-	t.Helper()
-	_, _, store, err := stores.NewAuthStores(t.TempDir())
-	if err != nil {
-		t.Fatalf("session registry store: %v", err)
-	}
-	return store
 }
 
 // testAuthOptions are the auth service's tunings, spelled out because New
