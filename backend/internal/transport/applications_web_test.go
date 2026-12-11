@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
@@ -175,7 +174,14 @@ func newTLSAskProjectHandler(t *testing.T, publicHostname string, service *appli
 	if err != nil {
 		t.Fatal(err)
 	}
-	return app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: publicHostname, AuthenticationDisabled: true, ApplicationTargets: service}), project
+	config := projecttransport.Config{PublicHostname: publicHostname, AuthenticationDisabled: true}
+	if service != nil {
+		config.ApplicationSubdomain = func(ctx context.Context, id, label string) (string, bool, error) {
+			target, available, err := service.ProjectWebTargetBySubdomain(ctx, id, label)
+			return target.Subdomain, available, err
+		}
+	}
+	return projecttransport.New(projects, config), project
 }
 
 func TestApplicationWebAuthorizationAndLaunch(t *testing.T) {

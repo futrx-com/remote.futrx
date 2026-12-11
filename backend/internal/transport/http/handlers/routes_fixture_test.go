@@ -15,7 +15,6 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
 
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
@@ -23,7 +22,6 @@ import (
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
 // membershipUserDirectory is an in-memory user directory: the map value is
@@ -63,12 +61,13 @@ func (m membershipAccess) HasAccess(ctx context.Context, projectID, email string
 	return m.access.Has(ctx, projectservice.ID(projectID), servicepermission.NormalizeEmail(email))
 }
 
-// newMembershipRoutesFixture wires the project routes the way production
-// does: the auth middleware attaches the actor, and the project service
-// authorizes through the real permission service over a file store.
+// newMembershipRoutesFixture builds the auth service, the real permission
+// service over a file store, and a project service that authorizes through
+// it, with one project whose only member is member@example.com. Each test
+// mounts its own routes behind the auth middleware in handler.
 func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 	t.Helper()
-	projectStores, err := app.NewProjectRepositories(t.TempDir(), t.TempDir())
+	projectStores, err := stores.NewProjectStores(t.TempDir(), t.TempDir())
 	repo := projectStores.Projects
 	if err != nil {
 		t.Fatal(err)
@@ -103,10 +102,7 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mux := http.NewServeMux()
-	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: membershipBaseHost}).RegisterRoutes(mux)
 	return membershipRoutesFixture{
-		handler:     httpmiddleware.NewAuth(auth).Wrap(mux),
 		auth:        auth,
 		projects:    projects,
 		permissions: permissions,

@@ -30,7 +30,7 @@ func (s *stubAgentQuota) View() []harnessquota.AccountView {
 }
 
 func TestAgentQuotaResponseAndGuards(t *testing.T) {
-	_, auth, _ := newAuditTestHandler(t)
+	auth := newMembershipRoutesFixture(t).auth
 	token, err := auth.IssueSession(context.Background(), authservice.User{
 		Email: "member@example.com", Sub: "google-member",
 	}, authfeature.SignInMethodGoogle, "", "")

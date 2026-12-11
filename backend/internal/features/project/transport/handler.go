@@ -22,29 +22,62 @@ type Handler struct {
 	config             Config
 	publicHostname     string
 	projectHostPattern *regexp.Regexp
+	subroutes          map[string]subroute
 }
 
-// Config supplies the public domain, caller mode, and routes composed by the server.
+// Config supplies the public domain, caller mode, and the child resources
+// other features serve under a project.
 type Config struct {
 	PublicHostname         string
 	AuthenticationDisabled bool
 	Members                service.RegisteredUsers
-	Subroutes              map[string]Subroute
-	ApplicationSubdomain   func(context.Context, string, string) (string, bool, error)
+	// Usage serves /api/projects/{id}/usage. Without it the route answers 503.
+	Usage UsageRoute
+	// Applications serves /api/projects/{id}/applications/... Without it the
+	// route answers 503.
+	Applications ApplicationsRoute
+	// Shares serves /api/projects/{id}/shares/... Without it the route
+	// answers 503.
+	Shares SharesRoute
+	// ApplicationSubdomain resolves an application's web label within a
+	// project for certificate admission and application hosts. Without it no
+	// application host is admitted.
+	ApplicationSubdomain func(context.Context, string, string) (string, bool, error)
 }
 
-// Subroute serves a child resource after the parent has checked project access.
-type Subroute func(w http.ResponseWriter, r *http.Request, id service.ID, email string, parts []string) error
+// UsageRoute serves a project's usage ledger.
+type UsageRoute interface {
+	HandleProjectSummary(w http.ResponseWriter, r *http.Request, projectID string)
+}
+
+// ApplicationsRoute serves a project's application management.
+type ApplicationsRoute interface {
+	HandleProject(w http.ResponseWriter, r *http.Request, projectID string, parts []string)
+}
+
+// SharesRoute serves a project's public preview links.
+type SharesRoute interface {
+	HandleProject(w http.ResponseWriter, r *http.Request, id service.ID, email string, parts []string) error
+}
+
+// subroute serves a child resource after the parent has checked project access.
+type subroute func(w http.ResponseWriter, r *http.Request, id service.ID, email string, parts []string) error
 
 // New binds project management to its public domain and child resources.
 func New(projects *service.Service, config Config) *Handler {
 	host := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(config.PublicHostname)), ".")
-	return &Handler{
+	h := &Handler{
 		projects:           projects,
 		config:             config,
 		publicHostname:     host,
 		projectHostPattern: regexp.MustCompile(`^([a-z0-9][a-z0-9-]*)--(\d{4,5})\.dev\.` + regexp.QuoteMeta(host) + `$`),
 	}
+	h.subroutes = map[string]subroute{
+		project.UsageRouteSegment:        h.usage,
+		project.ApplicationsRouteSegment: h.applications,
+		project.SharesRouteSegment:       h.shares,
+	}
+	return h
 }
 
 // RegisterRoutes mounts the project collection, resources, and certificate admission endpoint.
@@ -166,7 +199,7 @@ func (h *Handler) HandleResource(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(parts) >= 2 {
-		if handle := h.config.Subroutes[parts[1]]; handle != nil {
+		if handle := h.subroutes[parts[1]]; handle != nil {
 			if err := handle(w, r, id, caller.Email, parts); err != nil {
 				SendError(w, err)
 			}
@@ -532,4 +565,33 @@ func SendError(w http.ResponseWriter, err error) {
 	default:
 		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())
 	}
+}
+
+// usage serves the project's usage ledger.
+func (h *Handler) usage(w http.ResponseWriter, r *http.Request, id service.ID, _ string, _ []string) error {
+	if h.config.Usage == nil {
+		coretransport.SendErr(w, http.StatusServiceUnavailable, "usage ledger unavailable")
+		return nil
+	}
+	h.config.Usage.HandleProjectSummary(w, r, string(id))
+	return nil
+}
+
+// applications delegates project application management.
+func (h *Handler) applications(w http.ResponseWriter, r *http.Request, id service.ID, _ string, parts []string) error {
+	if h.config.Applications == nil {
+		coretransport.SendErr(w, http.StatusServiceUnavailable, "applications unavailable")
+		return nil
+	}
+	h.config.Applications.HandleProject(w, r, string(id), parts)
+	return nil
+}
+
+// shares delegates public preview link management.
+func (h *Handler) shares(w http.ResponseWriter, r *http.Request, id service.ID, email string, parts []string) error {
+	if h.config.Shares == nil {
+		coretransport.SendErr(w, http.StatusServiceUnavailable, project.ErrSharesUnavailable.Error())
+		return nil
+	}
+	return h.config.Shares.HandleProject(w, r, id, email, parts[2:])
 }

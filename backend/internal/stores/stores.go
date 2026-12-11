@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
@@ -15,6 +14,7 @@ import (
 	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	projectsharestorage "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
 	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
@@ -97,7 +97,7 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("conversation migration required: %w", err)
 	}
 
-	projectStores, err := app.NewProjectRepositories(dataDir, project.WorkspaceRoot)
+	projectStores, err := projectstorage.OpenRepositories(dataDir, project.WorkspaceRoot)
 	if err != nil {
 		return Stores{}, err
 	}
@@ -178,6 +178,13 @@ func New(dataDir string) (Stores, error) {
 		ProjectShares:    projectShares,
 		Permissions:      permissions,
 	}, nil
+}
+
+// NewProjectStores opens only the project's metadata, secret, and membership
+// stores, for commands that rebuild project containers without the rest of
+// the server's state.
+func NewProjectStores(dataDir, workspaceRoot string) (projectstorage.Repositories, error) {
+	return projectstorage.OpenRepositories(dataDir, workspaceRoot)
 }
 
 // NewApplicationStore opens only the installed-applications store, for

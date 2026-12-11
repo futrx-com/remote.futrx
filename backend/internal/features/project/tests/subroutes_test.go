@@ -1,4 +1,4 @@
-package app_test
+package tests
 
 import (
 	"context"
@@ -10,11 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/app"
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 )
 
 type usageRoute struct{}
@@ -31,7 +32,7 @@ func (applicationRoute) HandleProject(w http.ResponseWriter, _ *http.Request, id
 
 type shareRoute struct{}
 
-func (shareRoute) HandleProject(w http.ResponseWriter, _ *http.Request, id projectservice.ID, email string, parts []string) error {
+func (shareRoute) HandleProject(w http.ResponseWriter, _ *http.Request, id service.ID, email string, parts []string) error {
 	if len(parts) == 0 {
 		return project.ErrNotFound
 	}
@@ -39,22 +40,25 @@ func (shareRoute) HandleProject(w http.ResponseWriter, _ *http.Request, id proje
 	return nil
 }
 
-func TestProjectRouteWiring(t *testing.T) {
-	stores, err := app.NewProjectRepositories(t.TempDir(), t.TempDir())
+// The project router hands its usage, applications, and shares child routes
+// to the routes it is given, after checking project access, and answers 503
+// for any it was not given.
+func TestProjectSubroutes(t *testing.T) {
+	stores, err := storage.OpenRepositories(t.TempDir(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := projectservice.New(stores.Projects, projectservice.ContainerDependencies{}, stores.Secrets, stores.Access)
+	svc := service.New(stores.Projects, service.ContainerDependencies{}, stores.Secrets, stores.Access)
 	member := coreaccess.Caller{Email: "member@example.com"}
 	outsider := coreaccess.Caller{Email: "other@example.com"}
-	m, err := svc.Create(coreaccess.ContextWithSystemActor(context.Background()), projectservice.CreateInput{Name: "Project routes"}, member.Email)
+	m, err := svc.Create(coreaccess.ContextWithSystemActor(context.Background()), service.CreateInput{Name: "Project routes"}, member.Email)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	app.NewProjectHandler(svc, app.ProjectHTTP{Usage: usageRoute{}, Applications: applicationRoute{}, Shares: shareRoute{}}).RegisterRoutes(mux)
+	transport.New(svc, transport.Config{Usage: usageRoute{}, Applications: applicationRoute{}, Shares: shareRoute{}}).RegisterRoutes(mux)
 	empty := http.NewServeMux()
-	app.NewProjectHandler(svc, app.ProjectHTTP{}).RegisterRoutes(empty)
+	transport.New(svc, transport.Config{}).RegisterRoutes(empty)
 	for _, tc := range []struct {
 		api    *http.ServeMux
 		caller coreaccess.Caller
@@ -81,6 +85,7 @@ func TestProjectRouteWiring(t *testing.T) {
 	}
 }
 
+// Opening the project stores reports which one failed and returns none.
 func TestProjectRepositoryInitializationFailure(t *testing.T) {
 	for _, dir := range []string{"projects", "projectsecrets", "projectaccess"} {
 		t.Run(dir, func(t *testing.T) {
@@ -88,8 +93,8 @@ func TestProjectRepositoryInitializationFailure(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(data, dir), []byte("occupied"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			stores, err := app.NewProjectRepositories(data, t.TempDir())
-			if err == nil || !strings.Contains(err.Error(), dir) || stores != (app.ProjectRepositories{}) {
+			stores, err := storage.OpenRepositories(data, t.TempDir())
+			if err == nil || !strings.Contains(err.Error(), dir) || stores != (storage.Repositories{}) {
 				t.Fatalf("opening with blocked %s returned %+v, %v", dir, stores, err)
 			}
 		})

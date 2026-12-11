@@ -1,4 +1,4 @@
-package httphandlers
+package transport
 
 import (
 	"context"
@@ -9,11 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/app"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
+	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
+	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
@@ -25,7 +30,7 @@ import (
 func TestProjectCreateIsAudited(t *testing.T) {
 	mux, auth, auditLog := newAuditTestHandler(t)
 
-	projectStores, err := app.NewProjectRepositories(t.TempDir(), t.TempDir())
+	projectStores, err := projectstorage.OpenRepositories(t.TempDir(), t.TempDir())
 	repo := projectStores.Projects
 	if err != nil {
 		t.Fatalf("project store: %v", err)
@@ -36,9 +41,9 @@ func TestProjectCreateIsAudited(t *testing.T) {
 		nil,
 		nil,
 		projectservice.WithAudit(auditLog),
-		projectservice.WithAuthorizer(newMembershipPermissions(t, t.TempDir(), auth, &memoryProjectAccess{members: map[projectservice.ID][]string{}})),
+		projectservice.WithAuthorizer(auditPermissions(t, auth, &memoryProjectAccess{members: map[projectservice.ID][]string{}})),
 	)
-	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: "remote.futrx.com"}).RegisterRoutes(mux)
+	projecttransport.New(projects, projecttransport.Config{PublicHostname: "remote.futrx.com"}).RegisterRoutes(mux)
 
 	handler := httpmiddleware.NewAuth(auth).
 		RequireLocalAdminSetup(func() bool { return true }).
@@ -111,7 +116,7 @@ func TestProjectCreateIsAudited(t *testing.T) {
 func TestProjectMemberRemovalIsAudited(t *testing.T) {
 	mux, auth, auditLog := newAuditTestHandler(t)
 
-	projectStores, err := app.NewProjectRepositories(t.TempDir(), t.TempDir())
+	projectStores, err := projectstorage.OpenRepositories(t.TempDir(), t.TempDir())
 	repo := projectStores.Projects
 	if err != nil {
 		t.Fatalf("project store: %v", err)
@@ -123,9 +128,9 @@ func TestProjectMemberRemovalIsAudited(t *testing.T) {
 		nil,
 		access,
 		projectservice.WithAudit(auditLog),
-		projectservice.WithAuthorizer(newMembershipPermissions(t, t.TempDir(), auth, &memoryProjectAccess{members: map[projectservice.ID][]string{}})),
+		projectservice.WithAuthorizer(auditPermissions(t, auth, &memoryProjectAccess{members: map[projectservice.ID][]string{}})),
 	)
-	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: "remote.futrx.com"}).RegisterRoutes(mux)
+	projecttransport.New(projects, projecttransport.Config{PublicHostname: "remote.futrx.com"}).RegisterRoutes(mux)
 
 	handler := httpmiddleware.NewAuth(auth).
 		RequireLocalAdminSetup(func() bool { return true }).
@@ -301,4 +306,26 @@ func auditSession(t *testing.T, auth *authservice.Service, email, sub string) st
 		t.Fatal(err)
 	}
 	return cookie
+}
+
+// auditPermissions is the real permission service over a file store, with
+// every permission the server registers, reading membership from access.
+func auditPermissions(t *testing.T, auth *authservice.Service, access projectservice.AccessRepository) *coreaccess.Service {
+	t.Helper()
+	store, err := coreaccess.NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry, err := coreaccess.NewRegistry(
+		coreaccess.ManagementDefinitions(), projectservice.PermissionDefinitions(), servicechat.PermissionDefinitions(),
+		workspaceaccessservice.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	permissions, err := coreaccess.NewService(context.Background(), registry, store, auth, adminMembership{access: access})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return permissions
 }
