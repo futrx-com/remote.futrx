@@ -31,9 +31,9 @@ there.
 | `service/accountaccess/` | `Service` | Applies the permission policy to provider accounts |
 | `service/capability/` | `Service` | Aggregates and caches each provider's capability catalog |
 | `service/adapter/` | `RemoteHarnessAdapter`, `Lifecycle` | The single contract a new harness CLI implements: a `Manifest` (identity, install, features, sign-in methods, the inputs it takes such as images and files, home folder, skills, and the options users can set over the CLI), `Launch` arguments, a `Protocol` that turns CLI output into `Event`s and Remote's input into stdin bytes, failure classification, capability discovery, the MCP servers Remote gives each run, and optional interfaces for preparation, context export, quota, login checks, and extensions such as plugins. The platform reaches the CLI outside a run through a `Machine`. Also the platform's `Lifecycle` of one process: its turns, the background jobs that outlive them, the agent turns those start, and how it ended. Performs no I/O. Not used by any harness yet; see its [README](service/adapter/README.md) |
-| `service/option/` | `Service` | Stores the option values users choose for a harness at three levels (user, project, chat), keeps secret options in a secret store, and resolves them for a run. Not used yet |
+| `service/options/` | `Service` | Stores the option values users choose for a harness at three levels (user, project, chat), keeps secret options in a secret store, and resolves them for a run. Not used yet |
 | `service/mcp/` | `Service` | Stores Remote's MCP servers per user or project, with secret settings in a secret store, and builds a run's servers with each secret behind a variable. Not used yet |
-| `service/extension/` | `Service` | Checks the kind and asks an authorizer before installing, removing, or toggling an extension through a harness's adapter. Not used yet |
+| `service/extensions/` | `Service` | Checks the kind and asks an authorizer before installing, removing, or toggling an extension through a harness's adapter. Not used yet |
 | `service/input/` | `Service` | Turns what a user sends (text, uploads, skills, mentions, or a command) into a harness's checked message, naming attachment files for CLIs that read them from disk. Not used yet |
 | `service/compaction/` | `Integration`, `Config` | The contract a CLI implements to take part in native handoffs: recognizing a full context window (`NativeLimit`), reading or compacting a source session (`NativeSession`), and counting tokens. The run feature runs the handoffs |
 | `service/execution/` | `Preparer` | Prepares a project's container for a run |
@@ -60,9 +60,9 @@ it:
 | `QuotaReader` | `service/quota/` |
 | `Handoff`, `ContextExporter`, `TokenizerSource` | `service/compaction/` |
 | `Install`, `Home`, `PersistentState`, `Skills` folders | `service/provisioning/`, `service/hostcli/`, `service/execution/` |
-| `Options` | `service/option/` |
+| `Options` | `service/options/` |
 | `MCP` | `service/mcp/` |
-| `Extensions` | `service/extension/` |
+| `Extensions` | `service/extensions/` |
 | `Input` | `service/input/` |
 | `Launch`, `Protocol`, `Lifecycle`, `Machine` | `integration/runner/` |
 | The list of harnesses | `service/module/` (`Catalog`) |

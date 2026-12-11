@@ -1,9 +1,9 @@
-// Package extension decides who may change what is installed in a CLI home,
+// Package extensions decides who may change what is installed in a CLI home,
 // and makes those changes through the harness's adapter. It is the platform
 // side of the adapter's Extensions section and ExtensionManager: the adapter
 // says which kinds it manages and how, and this package checks the kind and
 // the caller first.
-package extension
+package extensions
 
 import (
 	"context"

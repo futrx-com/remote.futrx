@@ -12,7 +12,7 @@ Status: no harness uses it yet. `builtin_manifest_test.go` writes each of the
 five shipped harnesses as a manifest to prove they fit. The process runner and
 the `Machine` implementation are in `integration/runner/`, because they start
 processes; the platform packages for options, MCP servers, extensions, and
-input are `service/option/`, `service/mcp/`, `service/extension/`, and
+input are `service/options/`, `service/mcp/`, `service/extensions/`, and
 `service/input/`. What is still missing is the bridge that turns an adapter
 into the `module.Factory` the platform registers today.
 

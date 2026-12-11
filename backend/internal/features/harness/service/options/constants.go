@@ -1,4 +1,4 @@
-package option
+package options
 
 const (
 	// LevelUser holds a user's own defaults, the widest level.

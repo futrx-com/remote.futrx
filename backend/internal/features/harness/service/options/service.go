@@ -1,8 +1,8 @@
-// Package option keeps the values users choose for a harness's options and
+// Package options keeps the values users choose for a harness's options and
 // resolves them for a run. It is the platform side of the adapter's
 // Manifest.Options: the adapter declares the controls, this package stores
 // and merges the choices, and the runner hands the result to the adapter.
-package option
+package options
 
 import (
 	"context"
