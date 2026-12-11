@@ -127,7 +127,13 @@ longer registered.
   Go source with the server's own module versions (offline first) into a
   cache keyed by fingerprint, runs one go-plugin child process per instance,
   binds event publishing and agent turns, and replaces processes when a
-  package is replaced or an instance's configuration changes.
+  package is replaced or an instance's configuration changes. Processes are
+  not meant to outlive the server: the service unit's `KillMode=process`
+  makes systemd stop only the server, so `cmd/remote` calls `Shutdown` on
+  SIGTERM or SIGINT (which also closes the host to new launches), and at
+  startup `StopLeftovers` stops any backend a server that crashed or was
+  killed left running. Fresh processes then start as they always do: the
+  background ones at once, the rest on first use.
 - `integration/containerinstall` implements `Installer` through the lxc CLI:
   it launches a global copy's dedicated container, runs the install and
   uninstall scripts, writes and controls the systemd unit, publishes skills
