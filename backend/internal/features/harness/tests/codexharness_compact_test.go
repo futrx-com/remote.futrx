@@ -1,4 +1,4 @@
-package codexharness
+package tests
 
 import (
 	"context"
@@ -12,19 +12,22 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func TestNativeCompactExportsOnlyFreshForkCheckpoint(t *testing.T) {
+func TestCodexharnessNativeCompactExportsOnlyFreshForkCheckpoint(t *testing.T) {
 	for _, tc := range []struct {
 		name, message string
 		provider      service.ProviderID
 		receiver      bool
+		// forkProvider is the model provider the compaction fork must select.
+		forkProvider string
 	}{
-		{"Codex", "current native state", service.ProviderCodex, false},
-		{"MiniMax", "current native state", service.ProviderMiniMax, false},
-		{"opaque checkpoint", "", service.ProviderCodex, false},
-		{"receiver keeps its native provider", "incoming receiver history", service.ProviderCodex, true},
+		{"Codex", "current native state", service.ProviderCodex, false, "openai_local_compact"},
+		{"MiniMax", "current native state", service.ProviderMiniMax, false, "minimax"},
+		{"opaque checkpoint", "", service.ProviderCodex, false, "openai_local_compact"},
+		{"receiver keeps its native provider", "incoming receiver history", service.ProviderCodex, true, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
@@ -43,18 +46,15 @@ func TestNativeCompactExportsOnlyFreshForkCheckpoint(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			provider := compactModelProvider(tc.provider)
-			if tc.receiver {
-				provider = ""
-			}
-			cmd := exec.CommandContext(ctx, exe, "-test.run=^TestHandoffAppServer$", "--", path, fork, provider, tc.message)
+			cmd := exec.CommandContext(ctx, exe, "-test.run=^TestCodexharnessHandoffAppServer$", "--", codexharnessHandoffArg, path, fork, tc.forkProvider, tc.message)
+			cmd.Env = codexharnessAppServerEnv()
 			req := service.RunRequest{Provider: tc.provider, ResumeID: "source", NativeCheckpoint: "source-turn", Fork: true, ContextOperation: service.CompactContext}
 			if tc.receiver {
 				req.ContextOperation = service.CompactIncomingContext
 				req.HistoryPrefix = "staged history"
 			}
 			var items json.RawMessage
-			err = ExportContext(ctx, cmd, req, string(tc.provider), func(e service.Event) {
+			err = codexharness.ExportContext(ctx, cmd, req, string(tc.provider), func(e service.Event) {
 				if e.Type == service.EventNativeContext {
 					items = e.Data
 					if tc.receiver && e.SessionID != fork {
@@ -76,7 +76,7 @@ func TestNativeCompactExportsOnlyFreshForkCheckpoint(t *testing.T) {
 	}
 }
 
-func TestReadPaginatedForkStopsAtImmutableParentBoundary(t *testing.T) {
+func TestCodexharnessReadPaginatedForkStopsAtImmutableParentBoundary(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(home, "sessions", "2026", "12", "02")
 	if err := os.MkdirAll(dir, 0700); err != nil {
@@ -102,19 +102,38 @@ func TestReadPaginatedForkStopsAtImmutableParentBoundary(t *testing.T) {
 	if err = os.WriteFile(filename(fork), append(data, '\n'), 0600); err != nil {
 		t.Fatal(err)
 	}
-	reader := exportRollout{home: home, path: filename(fork)}
-	result, err := reader.read(context.Background(), fork, "snapshot")
+	thread, err := json.Marshal(map[string]any{"id": 2, "result": map[string]any{"thread": map[string]string{"id": fork, "path": filename(fork)}, "model": "gpt-test"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := codexharnessNewAppServer(t).reply("thread/fork", string(thread)).reply("thread/archive", `{"id":7,"result":{}}`)
+	var result []byte
+	err = codexharness.ExportContext(t.Context(), server.command(t),
+		service.RunRequest{Provider: service.ProviderCodex, ContextOperation: service.ReadContext, ResumeID: parent, Fork: true},
+		"Codex", func(event service.Event) {
+			if event.Type == service.EventNativeContext {
+				result = event.Data
+			}
+		}, "", home)
 	if err != nil || !strings.Contains(string(result), "retained") || strings.Contains(string(result), "discarded") {
 		t.Fatalf("read fork: %s, %v", result, err)
 	}
 }
 
-func TestHandoffAppServer(t *testing.T) {
+// codexharnessHandoffArg follows "--" on the command line of a test binary
+// re-run as the app server of TestCodexharnessHandoffAppServer.
+const codexharnessHandoffArg = "codexharness-handoff-app-server"
+
+// TestCodexharnessHandoffAppServer is not a test of its own: it is the app
+// server TestCodexharnessNativeCompactExportsOnlyFreshForkCheckpoint re-runs
+// the test binary as, and it only acts when the binary is re-run with
+// codexharnessHandoffArg.
+func TestCodexharnessHandoffAppServer(t *testing.T) {
 	i := slices.Index(os.Args, "--")
-	if i < 0 {
+	if i < 0 || i+1 >= len(os.Args) || os.Args[i+1] != codexharnessHandoffArg {
 		return
 	}
-	args := os.Args[i+1:]
+	args := os.Args[i+2:]
 	if len(args) != 4 {
 		t.Fatal("invalid test server arguments")
 	}
@@ -195,42 +214,39 @@ func TestHandoffAppServer(t *testing.T) {
 	}
 }
 
-func TestResumeOnlyTheWinningTrial(t *testing.T) {
+func TestCodexharnessResumeOnlyTheWinningTrial(t *testing.T) {
 	for _, restored := range []string{"winner", "different"} {
 		t.Run(restored, func(t *testing.T) {
-			var wire strings.Builder
-			req := service.RunRequest{RestoreCompactedSession: true, ResumeID: "winner", Prompt: "resume"}
-			run := newAppServerRun(context.Background(), nil, req, "Codex", func(service.Event) {})
-			run.process.encoder = json.NewEncoder(&wire)
-			run.eventParser = newAppServerEventParser(req, "Codex")
-			run.handleResponse(appServerInitializeRequestID, nil)
-			run.handleResponse(appServerUnarchiveRequestID, mustJSON(map[string]any{"thread": map[string]string{"id": restored}}))
-			want := []string{"initialized", "thread/unarchive"}
+			req := service.RunRequest{Provider: service.ProviderCodex, RestoreCompactedSession: true, ResumeID: "winner", Prompt: "resume"}
+			unarchived, err := json.Marshal(map[string]any{"id": 9, "result": map[string]any{"thread": map[string]string{"id": restored}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			server := codexharnessNewAppServer(t).thread("winner", "model").reply("thread/unarchive", string(unarchived))
+			_, err = server.run(t, req, "Codex", nil)
+			want := []string{"initialize", "initialized", "thread/unarchive"}
 			if restored == "winner" {
-				run.handleResponse(appServerThreadRequestID, json.RawMessage(`{"thread":{"id":"winner"},"model":"model"}`))
 				want = append(want, "thread/resume", "turn/start")
 			}
-			if (run.protocolErr != nil) != (restored != "winner") {
-				t.Fatalf("restore %q: %v", restored, run.protocolErr)
+			if (err != nil) != (restored != "winner") {
+				t.Fatalf("restore %q: %v", restored, err)
 			}
 			var methods []string
-			in := json.NewDecoder(strings.NewReader(wire.String()))
-			for in.More() {
-				var msg struct {
-					Method string
-					Params struct {
-						ThreadID string
-						Input    []appServerUserInput
+			for _, message := range server.requests(t) {
+				var params struct {
+					ThreadID string
+					Input    []struct{ Text string }
+				}
+				if len(message.Params) > 0 {
+					if err := json.Unmarshal(message.Params, &params); err != nil {
+						t.Fatal(err)
 					}
 				}
-				if err := in.Decode(&msg); err != nil {
-					t.Fatal(err)
+				methods = append(methods, message.Method)
+				if message.Method != "initialize" && message.Method != "initialized" && params.ThreadID != "winner" {
+					t.Fatalf("%s targeted %q", message.Method, params.ThreadID)
 				}
-				methods = append(methods, msg.Method)
-				if msg.Method != "initialized" && msg.Params.ThreadID != "winner" {
-					t.Fatalf("%s targeted %q", msg.Method, msg.Params.ThreadID)
-				}
-				if msg.Method == "turn/start" && (len(msg.Params.Input) != 1 || msg.Params.Input[0].Text != req.Prompt) {
+				if message.Method == "turn/start" && (len(params.Input) != 1 || params.Input[0].Text != req.Prompt) {
 					t.Fatal("did not deliver the original prompt once")
 				}
 			}

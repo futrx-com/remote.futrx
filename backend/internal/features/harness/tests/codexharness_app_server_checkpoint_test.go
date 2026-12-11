@@ -1,4 +1,4 @@
-package codexharness
+package tests
 
 import (
 	"context"
@@ -12,17 +12,19 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
-func TestRunAppServerForksAtVerifiedNativeCheckpoint(t *testing.T) {
+func TestCodexharnessRunAppServerForksAtVerifiedNativeCheckpoint(t *testing.T) {
 	for _, provider := range []service.ProviderID{service.ProviderCodex, service.ProviderMiniMax} {
 		t.Run(string(provider), func(t *testing.T) {
 			prefix := ""
 			if provider == service.ProviderCodex {
 				prefix = "quoted historical tool result"
 			}
-			events, requests, err := runCheckpointServer(t, provider, prefix,
+			events, requests, err := codexharnessRunCheckpointServer(t, provider, prefix,
 				`{"id":2,"result":{"thread":{"id":"fork-thread"},"model":"gpt-test"}}`,
 				`{"id":5,"result":{"data":[{"id":"retained-turn","status":"completed"}]}}`,
 			)
@@ -38,7 +40,7 @@ func TestRunAppServerForksAtVerifiedNativeCheckpoint(t *testing.T) {
 			if len(requests) != 5 || requests[2].Method != "thread/fork" || requests[3].Method != "thread/turns/list" || requests[4].Method != "turn/start" {
 				t.Fatalf("request sequence = %#v", requests)
 			}
-			var fork appServerThreadParams
+			var fork codexharnessThreadParams
 			if err := json.Unmarshal(requests[2].Params, &fork); err != nil {
 				t.Fatal(err)
 			}
@@ -57,7 +59,7 @@ func TestRunAppServerForksAtVerifiedNativeCheckpoint(t *testing.T) {
 			if verify.ThreadID != "fork-thread" || verify.Limit != 1 || verify.SortDirection != "desc" || verify.ItemsView != "notLoaded" {
 				t.Fatalf("verification request = %#v", verify)
 			}
-			var turn appServerTurnParams
+			var turn codexharnessTurnParams
 			if err := json.Unmarshal(requests[4].Params, &turn); err != nil {
 				t.Fatal(err)
 			}
@@ -77,7 +79,7 @@ func TestRunAppServerForksAtVerifiedNativeCheckpoint(t *testing.T) {
 	}
 }
 
-func TestRunAppServerRejectsUnsafeCheckpointBeforeSendingPrompt(t *testing.T) {
+func TestCodexharnessRunAppServerRejectsUnsafeCheckpointBeforeSendingPrompt(t *testing.T) {
 	for _, test := range []struct {
 		name     string
 		thread   string
@@ -99,7 +101,7 @@ func TestRunAppServerRejectsUnsafeCheckpointBeforeSendingPrompt(t *testing.T) {
 			if thread == "" {
 				thread = `{"id":2,"result":{"thread":{"id":"fork-thread"},"model":"gpt-test"}}`
 			}
-			events, requests, err := runCheckpointServer(t, service.ProviderCodex, "historical context", thread, test.response)
+			events, requests, err := codexharnessRunCheckpointServer(t, service.ProviderCodex, "historical context", thread, test.response)
 			if !errors.Is(err, service.ErrNativeCheckpointUnavailable) {
 				t.Fatalf("error = %v, want unavailable native checkpoint", err)
 			}
@@ -115,41 +117,48 @@ func TestRunAppServerRejectsUnsafeCheckpointBeforeSendingPrompt(t *testing.T) {
 	}
 }
 
-func TestRunAppServerCheckpointRequiresForkAndSource(t *testing.T) {
+func TestCodexharnessRunAppServerCheckpointRequiresForkAndSource(t *testing.T) {
 	for _, request := range []service.RunRequest{
 		{NativeCheckpoint: "turn"},
 		{NativeCheckpoint: "turn", ResumeID: "thread"},
 		{NativeCheckpoint: "turn", Fork: true},
 	} {
 		command := exec.Command("false")
-		err := Run(context.Background(), command, request, "Codex", nil)
+		err := codexharness.Run(context.Background(), command, request, "Codex", nil)
 		if !errors.Is(err, service.ErrNativeCheckpointUnavailable) || command.Process != nil {
 			t.Fatalf("invalid request launched provider: request=%#v, error=%v", request, err)
 		}
 	}
 }
 
-func TestAppServerOnlySuccessfulTurnsExposeNativeCheckpoint(t *testing.T) {
+func TestCodexharnessAppServerOnlySuccessfulTurnsExposeNativeCheckpoint(t *testing.T) {
 	for _, status := range []string{"completed", "interrupted", "failed", "unknown"} {
 		t.Run(status, func(t *testing.T) {
-			parser := newAppServerEventParser(service.RunRequest{Provider: service.ProviderCodex}, "Codex")
-			raw := mustJSON(map[string]any{"threadId": "thread", "turn": map[string]string{"id": "turn", "status": status}})
-			events := parser.ParseNotification("turn/completed", raw)
-			if len(events) != 1 {
+			raw := `{"threadId":"thread","turn":{"id":"turn","status":"` + status + `"}}`
+			events, _ := codexharnessNewAppServer(t).thread("thread", "gpt-test").
+				turn(`{"method":"turn/completed","params":`+raw+`}`).
+				run(t, service.RunRequest{Provider: service.ProviderCodex, Prompt: "work"}, "Codex", nil)
+			terminal := codexharnessNativeEvents(events, "turn/completed")
+			if len(terminal) != 1 {
 				t.Fatalf("events = %#v", events)
 			}
 			want := ""
 			if status == "completed" {
 				want = "turn"
 			}
-			if events[0].NativeCheckpoint != want {
-				t.Fatalf("checkpoint = %q, want %q", events[0].NativeCheckpoint, want)
+			if terminal[0].NativeCheckpoint != want {
+				t.Fatalf("checkpoint = %q, want %q", terminal[0].NativeCheckpoint, want)
 			}
 		})
 	}
 }
 
-func runCheckpointServer(t *testing.T, provider service.ProviderID, prefix, threadResponse, checkpointResponse string) ([]service.Event, []appServerEnvelope, error) {
+// codexharnessRunCheckpointServer runs a checkpoint fork of "source-thread"
+// at "retained-turn", with prefix as staged history, against a shell app
+// server that answers the thread request with threadResponse and the
+// checkpoint check with checkpointResponse. It returns the run's events, the
+// requests the server received, and the run's error.
+func codexharnessRunCheckpointServer(t *testing.T, provider service.ProviderID, prefix, threadResponse, checkpointResponse string) ([]service.Event, []codexharnessWireMessage, error) {
 	t.Helper()
 	requestPath := filepath.Join(t.TempDir(), "requests.jsonl")
 	script := `
@@ -170,7 +179,7 @@ done`
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var events []service.Event
-	err := Run(ctx, exec.Command("sh", "-c", script, "checkpoint-server", requestPath, threadResponse, checkpointResponse), service.RunRequest{
+	err := codexharness.Run(ctx, exec.Command("sh", "-c", script, "checkpoint-server", requestPath, threadResponse, checkpointResponse), service.RunRequest{
 		Provider: provider, ConversationID: "chat", ResumeID: "source-thread", Fork: true,
 		HistoryPrefix: prefix, NativeCheckpoint: "retained-turn", Prompt: "new prompt", TrackInputAcceptance: true,
 	}, "Codex", func(event service.Event) { events = append(events, event) })
@@ -178,9 +187,9 @@ done`
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
-	var requests []appServerEnvelope
+	var requests []codexharnessWireMessage
 	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
-		var envelope appServerEnvelope
+		var envelope codexharnessWireMessage
 		if decodeErr := json.Unmarshal([]byte(line), &envelope); decodeErr != nil {
 			t.Fatal(decodeErr)
 		}
@@ -189,46 +198,139 @@ done`
 	return events, requests, err
 }
 
-func TestStagedHistoryUsesBoundedUTF8Fields(t *testing.T) {
-	input := strings.Repeat("a", maxTurnInputChars-1) + "🙂" + strings.Repeat("b", maxTurnInputChars)
-	blocks := historyTextBlocks("input_text", input)
+// codexharnessMaxTurnInputChars is the character limit the pinned app server
+// enforces across the text of one turn/start, and so the size of each staged
+// history block. TestCodexharnessStagedHistoryUsesBoundedUTF8Fields checks it
+// against codexharness.HistoryInput.
+const codexharnessMaxTurnInputChars = 1 << 20
+
+// codexharnessThreadParams is the part of a thread/start, thread/resume, or
+// thread/fork request the tests read.
+type codexharnessThreadParams struct {
+	ModelProvider         string `json:"modelProvider"`
+	ApprovalPolicy        string `json:"approvalPolicy"`
+	LastTurnID            string `json:"lastTurnId"`
+	ExcludeTurns          bool   `json:"excludeTurns"`
+	DeveloperInstructions string `json:"developerInstructions"`
+	Sandbox               string `json:"sandbox"`
+	ThreadID              string `json:"threadId"`
+	DeferGoalContinuation bool   `json:"deferGoalContinuation"`
+}
+
+// codexharnessTurnParams is a turn/start request's params as sent on the wire.
+type codexharnessTurnParams struct {
+	ApprovalPolicy    string `json:"approvalPolicy"`
+	CollaborationMode struct {
+		Mode     service.RunMode `json:"mode"`
+		Settings struct {
+			DeveloperInstructions *string `json:"developer_instructions"`
+			Model                 string  `json:"model"`
+			ReasoningEffort       *string `json:"reasoning_effort"`
+		} `json:"settings"`
+	} `json:"collaborationMode"`
+	Effort string `json:"effort"`
+	Input  []struct {
+		Text string `json:"text"`
+		Type string `json:"type"`
+	} `json:"input"`
+	Model         string `json:"model"`
+	SandboxPolicy struct {
+		Type string `json:"type"`
+	} `json:"sandboxPolicy"`
+	ServiceTier string `json:"serviceTier"`
+	ThreadID    string `json:"threadId"`
+}
+
+func TestCodexharnessStagedHistoryUsesBoundedUTF8Fields(t *testing.T) {
+	// The test's limit is the one HistoryInput enforces.
+	if _, _, err := codexharness.HistoryInput(conversation.History{}, strings.Repeat("x", codexharnessMaxTurnInputChars)); err != nil {
+		t.Fatalf("input at the limit: %v", err)
+	}
+	if _, _, err := codexharness.HistoryInput(conversation.History{}, strings.Repeat("x", codexharnessMaxTurnInputChars+1)); !errors.Is(err, service.ErrPromptTransportLimit) {
+		t.Fatalf("input over the limit: %v", err)
+	}
+
+	// The staged text is the preamble and the history, so the emoji is the last
+	// character that fits the first block.
+	preamble := utf8.RuneCountInString(service.StagedHistoryPreamble)
+	history := strings.Repeat("a", codexharnessMaxTurnInputChars-1-preamble) + "🙂" + strings.Repeat("b", codexharnessMaxTurnInputChars)
+	server := codexharnessNewAppServer(t).thread("fork-thread", "gpt-test").reply("thread/inject_items", `{"id":8,"result":{}}`)
+	if _, err := server.run(t, service.RunRequest{Provider: service.ProviderCodex, ResumeID: "source", HistoryPrefix: history, Prompt: "continue"}, "Codex", nil); err != nil {
+		t.Fatal(err)
+	}
+	var inject struct {
+		Items []struct {
+			Content []map[string]string `json:"content"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(server.params(t, "thread/inject_items"), &inject); err != nil || len(inject.Items) != 1 {
+		t.Fatalf("inject = %#v, %v", inject, err)
+	}
+	blocks := inject.Items[0].Content
 	var all strings.Builder
 	for _, block := range blocks {
 		text := block["text"]
-		if !utf8.ValidString(text) || utf8.RuneCountInString(text) > maxTurnInputChars || block["type"] != "input_text" {
+		if !utf8.ValidString(text) || utf8.RuneCountInString(text) > codexharnessMaxTurnInputChars || block["type"] != "input_text" {
 			t.Fatal("invalid injection field")
 		}
 		all.WriteString(text)
 	}
-	if len(blocks) != 2 || all.String() != input {
+	if len(blocks) != 2 || all.String() != service.StagedHistoryPreamble+history {
 		t.Fatal("segmented import changed retained history")
 	}
 }
 
-func TestRemoteCompactInputFieldRejection(t *testing.T) {
+func TestCodexharnessRemoteCompactInputFieldRejection(t *testing.T) {
 	message := "Invalid response.create payload: Invalid 'input[194].content[0].text': string too long. Expected a string with maximum length 10485760, but got a string with length 14030245 instead."
-	for _, tc := range []struct{ message, want string }{
+	cases := []struct{ message, want string }{
 		{message, "context_limit"},
 		{strings.Replace(message, "input[194].content[0].text", "tool.name", 1), ""},
 		{"Invalid response.create payload: unrecognized field", ""},
-	} {
+	}
+	var notifications []string
+	for _, tc := range cases {
 		data, err := json.Marshal(map[string]any{"status": 400, "error": map[string]string{"type": "invalid_request_error", "message": tc.message}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := appServerLimitSubtype(nil, "Error running remote compact task: "+string(data)); got != tc.want {
+		notification, err := json.Marshal(map[string]any{"method": "error", "params": map[string]any{
+			"error": map[string]string{"message": "Error running remote compact task: " + string(data)},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		notifications = append(notifications, string(notification))
+	}
+	events, err := codexharnessNewAppServer(t).turn(append(notifications, codexharnessTurnCompleted)...).
+		run(t, service.RunRequest{Provider: service.ProviderCodex, Prompt: "compact"}, "Codex", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reported := codexharnessEventsOfType(events, service.EventError)
+	if len(reported) != len(cases) {
+		t.Fatalf("error events = %#v", reported)
+	}
+	for i, tc := range cases {
+		if got := reported[i].Subtype; got != tc.want {
 			t.Fatalf("subtype %q want %q", got, tc.want)
 		}
 	}
 }
 
-func TestGiverForkCanRecoverOnlyFromMissingThread(t *testing.T) {
-	run := appServerRun{req: service.RunRequest{ContextOperation: service.ReadContext, ResumeID: "source", NativeCheckpoint: "checkpoint"}}
+func TestCodexharnessGiverForkCanRecoverOnlyFromMissingThread(t *testing.T) {
+	req := service.RunRequest{Provider: service.ProviderCodex, ContextOperation: service.ReadContext, ResumeID: "source", NativeCheckpoint: "checkpoint", Fork: true}
 	for _, tc := range []struct {
 		message string
 		missing bool
 	}{{"thread not found", true}, {"no rollout found for thread 123", true}, {"lastTurnId not found", false}, {"account not found", false}, {"access denied", false}} {
-		err := run.responseError(appServerThreadRequestID, tc.message)
+		failure, err := json.Marshal(map[string]any{"id": 2, "error": map[string]any{"code": -1, "message": tc.message}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		server := codexharnessNewAppServer(t).reply("thread/fork", string(failure))
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		err = codexharness.ExportContext(ctx, server.command(t), req, "Codex", func(service.Event) {}, "", t.TempDir())
+		cancel()
 		if errors.Is(err, service.ErrCompactionUnavailable) != tc.missing || errors.Is(err, service.ErrSessionNotFound) {
 			t.Fatalf("source fork %q: %v", tc.message, err)
 		}

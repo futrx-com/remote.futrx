@@ -2,6 +2,7 @@ package minimax
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
@@ -9,9 +10,40 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
+// APIEndpoints are where a MiniMax module sends its API requests: the Token
+// Plan endpoint that validates keys and reads plan usage, and the model list.
+// NewFactory uses MiniMax's own endpoints; NewFactoryWithEndpoints lets a
+// caller, such as a test, point the module at another server.
+type APIEndpoints struct {
+	// Client sends the requests. Nil uses a client that times out after
+	// MiniMaxAPIValidationTimeout and does not follow redirects.
+	Client *http.Client
+	// TokenPlanURL is the Token Plan remains endpoint.
+	TokenPlanURL string
+	// ModelsURL is the model list endpoint.
+	ModelsURL string
+}
+
 // NewFactory returns MiniMax's project-scoped module. The provider uses the
 // Codex app-server harness with a separate home and MiniMax Responses endpoint.
-func NewFactory(service.HostEnvironment) (module.Factory, error) {
+func NewFactory(host service.HostEnvironment) (module.Factory, error) {
+	return NewFactoryWithEndpoints(APIEndpoints{
+		TokenPlanURL: MiniMaxTokenPlanValidationURL,
+		ModelsURL:    MiniMaxModelsURL,
+	})(host)
+}
+
+// NewFactoryWithEndpoints returns the builder of MiniMax's module, as
+// NewFactory builds it, with its API requests sent to endpoints.
+func NewFactoryWithEndpoints(endpoints APIEndpoints) module.FactoryBuilder {
+	return func(service.HostEnvironment) (module.Factory, error) {
+		return newFactory(endpoints)
+	}
+}
+
+// newFactory returns MiniMax's module, whose key validation, plan usage, and
+// model discovery call endpoints.
+func newFactory(endpoints APIEndpoints) (module.Factory, error) {
 	profile := Profile()
 	return module.NewFactory(module.Descriptor{
 		ID:               service.ProviderMiniMax,
@@ -32,7 +64,7 @@ func NewFactory(service.HostEnvironment) (module.Factory, error) {
 			StreamingPresentation: module.StreamingBlocks,
 		},
 	}, &profile, func(deps module.Dependencies, validatedProfile *provisioning.Profile) (module.Components, error) {
-		tokenPlans := newAPIKeyValidator()
+		tokenPlans := newAPIKeyValidator(endpoints)
 		apiKeys, err := auth.NewAPIKeyService(
 			context.Background(),
 			service.ProviderMiniMax,
@@ -51,7 +83,7 @@ func NewFactory(service.HostEnvironment) (module.Factory, error) {
 			Provider: newProvider(
 				deps.ProjectPreparer,
 				apiKeys,
-				newModelCatalogClient(),
+				newModelCatalogClient(endpoints),
 				deps.RuntimeAssets,
 				validatedProfile.CLI.Binary,
 				tokenPlans,

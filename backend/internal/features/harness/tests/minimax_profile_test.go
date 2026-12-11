@@ -1,13 +1,14 @@
-package minimax
+package tests
 
 import (
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-func TestProfileUsesIsolatedCodexHome(t *testing.T) {
-	profile := Profile()
+func TestMinimaxProfileUsesIsolatedCodexHome(t *testing.T) {
+	profile := minimax.Profile()
 	if profile.ID != "minimax" || profile.CLI.Binary != "codex" ||
 		profile.CLI.PackageName != "@openai/codex" ||
 		profile.CLI.Version != provisioning.MustCLIVersion("CODEX_CLI_VERSION") {

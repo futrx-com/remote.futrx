@@ -32,17 +32,12 @@ type modelCatalogClient struct {
 	endpoint string
 }
 
-// newModelCatalogClient returns a client for MiniMax's /models endpoint that
-// times out and does not follow redirects.
-func newModelCatalogClient() *modelCatalogClient {
+// newModelCatalogClient returns a client for endpoints' model list that sends
+// its requests with endpoints' client, or with apiClient's default.
+func newModelCatalogClient(endpoints APIEndpoints) *modelCatalogClient {
 	return &modelCatalogClient{
-		client: &http.Client{
-			Timeout: MiniMaxAPIValidationTimeout,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
-		endpoint: MiniMaxModelsURL,
+		client:   apiClient(endpoints.Client),
+		endpoint: endpoints.ModelsURL,
 	}
 }
 

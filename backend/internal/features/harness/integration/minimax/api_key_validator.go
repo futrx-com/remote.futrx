@@ -24,17 +24,26 @@ type apiKeyValidator struct {
 	endpoint string
 }
 
-// newAPIKeyValidator returns a validator for MiniMax's Token Plan endpoint
-// whose client times out and does not follow redirects.
-func newAPIKeyValidator() *apiKeyValidator {
+// newAPIKeyValidator returns a validator for endpoints' Token Plan endpoint
+// that sends its requests with endpoints' client, or with apiClient's default.
+func newAPIKeyValidator(endpoints APIEndpoints) *apiKeyValidator {
 	return &apiKeyValidator{
-		client: &http.Client{
-			Timeout: MiniMaxAPIValidationTimeout,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
+		client:   apiClient(endpoints.Client),
+		endpoint: endpoints.TokenPlanURL,
+	}
+}
+
+// apiClient returns client, or, when it is nil, a new client that times out
+// after MiniMaxAPIValidationTimeout and does not follow redirects.
+func apiClient(client *http.Client) apiKeyValidationClient {
+	if client != nil {
+		return client
+	}
+	return &http.Client{
+		Timeout: MiniMaxAPIValidationTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
 		},
-		endpoint: MiniMaxTokenPlanValidationURL,
 	}
 }
 

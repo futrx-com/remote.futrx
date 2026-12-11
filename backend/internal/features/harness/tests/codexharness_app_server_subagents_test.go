@@ -1,4 +1,4 @@
-package codexharness
+package tests
 
 import (
 	"encoding/json"
@@ -7,31 +7,47 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func TestAppServerSubagentTrackerCapturesMCPToolDetails(t *testing.T) {
-	tracker := newAppServerSubagentTracker(newAppServerEventParser(service.RunRequest{
+// codexharnessSubagentTool is one tool call listed in a subagent's
+// collaboration event data.
+type codexharnessSubagentTool struct {
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	Status      string          `json:"status"`
+	Input       json.RawMessage `json:"input,omitempty"`
+	Output      string          `json:"output,omitempty"`
+	IsError     bool            `json:"isError,omitempty"`
+	StartedAt   int64           `json:"startedAt,omitempty"`
+	CompletedAt int64           `json:"completedAt,omitempty"`
+	DurationMs  *int64          `json:"durationMs,omitempty"`
+}
+
+func TestCodexharnessAppServerSubagentTrackerCapturesMCPToolDetails(t *testing.T) {
+	events, err := codexharnessTurnEvents(t, service.RunRequest{
 		Provider:       service.ProviderCodex,
 		ConversationID: "chat-1",
-	}, "Codex"))
-	tracker.ParseNotification("parent", "item/started", json.RawMessage(`{
+	}, "Codex", "parent", `{"method":"item/started","params":{
 		"threadId":"child","turnId":"child-turn","item":{
 			"id":"tool-1","type":"mcpToolCall","server":"files","tool":"read",
 			"status":"inProgress","arguments":{"path":"/workspace/file.txt"}
 		}
-	}`))
-	events := tracker.ParseNotification("parent", "item/completed", json.RawMessage(`{
+	}}`, `{"method":"item/completed","params":{
 		"threadId":"child","turnId":"child-turn","item":{
 			"id":"tool-1","type":"mcpToolCall","server":"files","tool":"read",
 			"status":"completed","arguments":{"path":"/workspace/file.txt"},
 			"result":{"content":"complete output"}
 		}
-	}`))
-	if len(events) != 1 || events[0].Type != service.EventCollaboration {
+	}}`, codexharnessTurnCompleted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	completed := codexharnessNativeEvents(events, "item/completed")
+	if len(completed) != 1 || completed[0].Type != service.EventCollaboration {
 		t.Fatalf("events = %#v", events)
 	}
 	var data struct {
-		Tools []appServerSubagentTool `json:"tools"`
+		Tools []codexharnessSubagentTool `json:"tools"`
 	}
-	if err := json.Unmarshal(events[0].Data, &data); err != nil {
+	if err := json.Unmarshal(completed[0].Data, &data); err != nil {
 		t.Fatal(err)
 	}
 	if len(data.Tools) != 1 {

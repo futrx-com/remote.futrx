@@ -1,15 +1,16 @@
-package minimax
+package tests
 
 import (
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
-func TestFactoryDeclaresProjectCodexHarnessFeatures(t *testing.T) {
-	factory, err := NewFactory(testHost())
+func TestMinimaxFactoryDeclaresProjectCodexHarnessFeatures(t *testing.T) {
+	factory, err := minimax.NewFactory(minimaxTestHost())
 	if err != nil {
 		t.Fatal(err)
 	}

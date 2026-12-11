@@ -1,19 +1,21 @@
-package minimax
+package tests
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func TestCapabilitiesExposeDiscoveredMiniMaxModels(t *testing.T) {
-	provider := &Provider{
-		apiKeys: miniMaxTestAPIKeys{key: "sk-cp-key"},
-		models:  miniMaxTestModels{models: []string{"MiniMax-M3", "MiniMax-M2.7", "MiniMax-M2.5-highspeed"}},
-	}
-	caps, err := provider.Capabilities(context.Background(), service.CapabilityRequest{})
+func TestMinimaxCapabilitiesExposeDiscoveredMiniMaxModels(t *testing.T) {
+	env := minimaxNewEnv(t)
+	env.keys.key = "sk-cp-key"
+	env.api.serveModels(minimaxJSON(`{"data":[{"id":"MiniMax-M3"},{"id":"MiniMax-M2.7"},{"id":"MiniMax-M2.5-highspeed"}]}`))
+	caps, err := env.provider().Capabilities(context.Background(), service.CapabilityRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,13 +42,12 @@ func TestCapabilitiesExposeDiscoveredMiniMaxModels(t *testing.T) {
 	}
 }
 
-func TestCapabilitiesReturnUnpinnedFallbackWhenDiscoveryFails(t *testing.T) {
-	provider := &Provider{
-		apiKeys: miniMaxTestAPIKeys{key: "sk-cp-key"},
-		models:  miniMaxTestModels{err: ErrMiniMaxModelDiscoveryUnavailable},
-	}
-	caps, err := provider.Capabilities(context.Background(), service.CapabilityRequest{})
-	if !errors.Is(err, ErrMiniMaxModelDiscoveryUnavailable) {
+func TestMinimaxCapabilitiesReturnUnpinnedFallbackWhenDiscoveryFails(t *testing.T) {
+	env := minimaxNewEnv(t)
+	env.keys.key = "sk-cp-key"
+	env.api.serveModels(minimaxRespond(http.StatusInternalServerError, `{}`))
+	caps, err := env.provider().Capabilities(context.Background(), service.CapabilityRequest{})
+	if !errors.Is(err, minimax.ErrMiniMaxModelDiscoveryUnavailable) {
 		t.Fatalf("error = %v", err)
 	}
 	if caps.Source != service.CapabilitySourceFallback || len(caps.Models) != 1 || caps.Models[0].ID != "" {
@@ -54,11 +55,11 @@ func TestCapabilitiesReturnUnpinnedFallbackWhenDiscoveryFails(t *testing.T) {
 	}
 }
 
-func TestMiniMaxReasoningEffortUsesPerModelSupport(t *testing.T) {
+func TestMinimaxMiniMaxReasoningEffortUsesPerModelSupport(t *testing.T) {
 	tests := []struct {
 		model string
 		input service.ReasoningEffort
-		want  service.ReasoningEffort
+		want  string
 	}{
 		{model: "MiniMax-M3", input: "", want: "high"},
 		{model: "MiniMax-M3", input: "none", want: "none"},
@@ -66,22 +67,22 @@ func TestMiniMaxReasoningEffortUsesPerModelSupport(t *testing.T) {
 		{model: "MiniMax-M3", input: "medium", want: "high"},
 		{model: "MiniMax-M2.7", input: "none", want: "high"},
 	}
+	env := minimaxNewEnv(t)
+	env.api.serveModels(minimaxJSON(`{"data":[{"id":"MiniMax-M3"},{"id":"MiniMax-M3-highspeed"},{"id":"MiniMax-M2.7"}]}`))
 	for _, test := range tests {
-		if got := miniMaxReasoningEffort(test.model, test.input); got != test.want {
-			t.Fatalf("miniMaxReasoningEffort(%q, %q) = %q, want %q", test.model, test.input, got, test.want)
+		req := service.RunRequest{ProjectID: "project", Model: test.model, Preferences: service.RunPreferences{ReasoningEffort: test.input}}
+		if _, err := env.run(context.Background(), req, nil); err != nil {
+			t.Fatal(err)
+		}
+		var turn struct {
+			Effort string `json:"effort"`
+		}
+		sent := env.sent("turn/start")
+		if len(sent) != 1 || json.Unmarshal(sent[0], &turn) != nil {
+			t.Fatalf("turn/start = %s", sent)
+		}
+		if turn.Effort != test.want {
+			t.Fatalf("effort of %q at %q = %q, want %q", test.model, test.input, turn.Effort, test.want)
 		}
 	}
-}
-
-type miniMaxTestModels struct {
-	models []string
-	err    error
-}
-
-func (s miniMaxTestModels) Models(context.Context, string) ([]catalogModel, error) {
-	items := make([]catalogModel, len(s.models))
-	for i, id := range s.models {
-		items[i] = catalogModel{ID: id}
-	}
-	return items, s.err
 }

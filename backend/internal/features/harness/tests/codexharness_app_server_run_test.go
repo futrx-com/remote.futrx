@@ -1,18 +1,25 @@
-package codexharness
+package tests
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func TestRunAppServerStreamsNativePlanTurn(t *testing.T) {
+func TestCodexharnessRunAppServerStreamsNativePlanTurn(t *testing.T) {
 	script := `
 while IFS= read -r line; do
   case "$line" in
@@ -41,7 +48,7 @@ while IFS= read -r line; do
 done`
 
 	var events []service.Event
-	err := Run(
+	err := codexharness.Run(
 		context.Background(),
 		exec.Command("sh", "-c", script),
 		service.RunRequest{
@@ -87,7 +94,7 @@ done`
 	}
 }
 
-func TestRunAppServerKeepsChildTurnsSeparateUntilParentCompletes(t *testing.T) {
+func TestCodexharnessRunAppServerKeepsChildTurnsSeparateUntilParentCompletes(t *testing.T) {
 	script := `
 while IFS= read -r line; do
   case "$line" in
@@ -111,7 +118,7 @@ while IFS= read -r line; do
 done`
 
 	var events []service.Event
-	err := Run(
+	err := codexharness.Run(
 		context.Background(),
 		exec.Command("sh", "-c", script),
 		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "delegate"},
@@ -143,7 +150,7 @@ done`
 		t.Fatalf("parent completion usage = %#v (ok=%t)", usage, ok)
 	}
 
-	collaborations := collaborationEvents(events)
+	collaborations := codexharnessCollaborationEvents(events)
 	if len(collaborations) == 0 {
 		t.Fatalf("no subagent activity emitted: %#v", events)
 	}
@@ -179,7 +186,7 @@ done`
 	}
 }
 
-func TestRunAppServerDrainsLateCollaborationCompletion(t *testing.T) {
+func TestCodexharnessRunAppServerDrainsLateCollaborationCompletion(t *testing.T) {
 	script := `
 while IFS= read -r line; do
   case "$line" in
@@ -196,7 +203,7 @@ while IFS= read -r line; do
 done`
 
 	var events []service.Event
-	err := Run(
+	err := codexharness.Run(
 		context.Background(),
 		exec.Command("sh", "-c", script),
 		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "wait"},
@@ -207,7 +214,7 @@ done`
 		t.Fatal(err)
 	}
 
-	collaborations := collaborationEvents(events)
+	collaborations := codexharnessCollaborationEvents(events)
 	if len(collaborations) != 2 {
 		t.Fatalf("collaboration events = %#v", collaborations)
 	}
@@ -222,7 +229,7 @@ done`
 	}
 }
 
-func TestRunAppServerResolvesUnfinishedCollaborationBeforeCompletion(t *testing.T) {
+func TestCodexharnessRunAppServerResolvesUnfinishedCollaborationBeforeCompletion(t *testing.T) {
 	script := `
 while IFS= read -r line; do
   case "$line" in
@@ -238,7 +245,7 @@ while IFS= read -r line; do
 done`
 
 	var events []service.Event
-	err := Run(
+	err := codexharness.Run(
 		context.Background(),
 		exec.Command("sh", "-c", script),
 		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "wait"},
@@ -249,7 +256,7 @@ done`
 		t.Fatal(err)
 	}
 
-	collaborations := collaborationEvents(events)
+	collaborations := codexharnessCollaborationEvents(events)
 	if len(collaborations) != 2 {
 		t.Fatalf("collaboration events = %#v", collaborations)
 	}
@@ -269,7 +276,8 @@ done`
 	}
 }
 
-func collaborationEvents(events []service.Event) []service.Event {
+// codexharnessCollaborationEvents returns the collaboration events, in order.
+func codexharnessCollaborationEvents(events []service.Event) []service.Event {
 	var collaborations []service.Event
 	for _, event := range events {
 		if event.Type == service.EventCollaboration {
@@ -279,7 +287,7 @@ func collaborationEvents(events []service.Event) []service.Event {
 	return collaborations
 }
 
-func TestRunAppServerMapsMissingResumeThread(t *testing.T) {
+func TestCodexharnessRunAppServerMapsMissingResumeThread(t *testing.T) {
 	script := `
 while IFS= read -r line; do
   case "$line" in
@@ -288,7 +296,7 @@ while IFS= read -r line; do
   esac
 done`
 
-	err := Run(
+	err := codexharness.Run(
 		context.Background(),
 		exec.Command("sh", "-c", script),
 		service.RunRequest{Provider: service.ProviderCodex, ResumeID: "missing", Prompt: "continue"},
@@ -300,73 +308,67 @@ done`
 	}
 }
 
-func TestAppServerParserUsesRequestProvider(t *testing.T) {
-	parser := newAppServerEventParser(service.RunRequest{Provider: service.ProviderCodex}, "Codex")
-	events := parser.ParseNotification("turn/completed", json.RawMessage(`{"turn":{"status":"completed"}}`))
-	if len(events) != 1 || events[0].Provider != service.ProviderCodex {
+func TestCodexharnessAppServerParserUsesRequestProvider(t *testing.T) {
+	server := codexharnessNewAppServer(t).turn(`{"method":"turn/completed","params":{"turn":{"status":"completed"}}}`)
+	events, err := server.run(t, service.RunRequest{Provider: service.ProviderCodex, Prompt: "work"}, "Codex", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	completions := codexharnessEventsOfType(events, service.EventRunCompleted)
+	if len(completions) != 1 || completions[0].Provider != service.ProviderCodex {
 		t.Fatalf("events = %#v", events)
 	}
 }
 
-func TestAppServerRequestStaysPendingUntilExplicitResponse(t *testing.T) {
-	var encoded strings.Builder
-	var events []service.Event
-	handler := newAppServerRequestHandler(
-		service.RunRequest{Provider: service.ProviderCodex, Mode: service.RunModePlan},
-		func(event service.Event) { events = append(events, event) },
-		func(message any) error {
-			data, marshalErr := json.Marshal(message)
-			if marshalErr == nil {
-				encoded.Write(data)
-			}
-			return marshalErr
-		},
-	)
-	err := handler.Handle(appServerEnvelope{
-		ID:     []byte(`"request-42"`),
-		Method: "item/fileChange/requestApproval",
-		Params: []byte(`{"threadId":"thread-1","turnId":"turn-1","itemId":"item-1"}`),
+func TestCodexharnessAppServerRequestStaysPendingUntilExplicitResponse(t *testing.T) {
+	server := codexharnessNewAppServer(t).
+		turn(`{"id":"request-42","method":"item/fileChange/requestApproval","params":{"threadId":"thread-1","turnId":"turn-1","itemId":"item-1"}}`).
+		reply("answer", codexharnessTurnCompleted)
+	responses := make(chan service.InteractionResponse, 1)
+	var answeredEarly []codexharnessWireMessage
+	events, err := server.run(t, service.RunRequest{
+		Provider: service.ProviderCodex, Mode: service.RunModePlan, Prompt: "work", InteractionResponses: responses,
+	}, "Codex", func(event service.Event) {
+		if event.Type == service.EventInteractionRequest {
+			answeredEarly = codexharnessAnswers(server.requests(t))
+			responses <- service.InteractionResponse{ID: `"request-42"`, Result: []byte(`{"decision":"decline"}`)}
+		}
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if encoded.Len() != 0 {
-		t.Fatalf("request was answered before user input: %s", encoded.String())
+	if len(answeredEarly) != 0 {
+		t.Fatalf("request was answered before user input: %#v", answeredEarly)
 	}
-	if len(events) != 1 || events[0].Type != service.EventInteractionRequest || events[0].InteractionID != `"request-42"` {
+	answers := codexharnessAnswers(server.requests(t))
+	if len(answers) != 1 || string(answers[0].ID) != `"request-42"` || !strings.Contains(string(answers[0].Result), `"decision":"decline"`) {
+		t.Fatalf("responses = %#v", answers)
+	}
+	requests := codexharnessEventsOfType(events, service.EventInteractionRequest)
+	if len(requests) != 1 || requests[0].InteractionID != `"request-42"` {
 		t.Fatalf("events = %#v", events)
 	}
-	if err := handler.Respond(service.InteractionResponse{
-		ID: `"request-42"`, Result: []byte(`{"decision":"decline"}`),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(encoded.String(), `"id":"request-42"`) || !strings.Contains(encoded.String(), `"decision":"decline"`) {
-		t.Fatalf("response = %s", encoded.String())
-	}
-	if len(events) != 2 || events[1].Type != service.EventInteractionDone || events[1].Status != "denied" {
+	done := codexharnessEventsOfType(events, service.EventInteractionDone)
+	if len(done) != 1 || done[0].Status != "denied" {
 		t.Fatalf("events = %#v", events)
 	}
 }
 
-func TestAppServerDoesNotPersistSecretInteractionAnswers(t *testing.T) {
-	var events []service.Event
-	handler := newAppServerRequestHandler(
-		service.RunRequest{ConversationID: "chat-1"},
-		func(event service.Event) { events = append(events, event) },
-		func(any) error { return nil },
-	)
-	if err := handler.Handle(appServerEnvelope{
-		ID:     []byte("9"),
-		Method: "item/tool/requestUserInput",
-		Params: []byte(`{"questions":[{"id":"token","question":"Token?","isSecret":true,"options":[]}]}`),
-	}); err != nil {
+func TestCodexharnessAppServerDoesNotPersistSecretInteractionAnswers(t *testing.T) {
+	server := codexharnessNewAppServer(t).
+		turn(`{"id":9,"method":"item/tool/requestUserInput","params":{"questions":[{"id":"token","question":"Token?","isSecret":true,"options":[]}]}}`).
+		reply("answer", codexharnessTurnCompleted)
+	responses := make(chan service.InteractionResponse, 1)
+	events, err := server.run(t, service.RunRequest{ConversationID: "chat-1", Prompt: "ask", InteractionResponses: responses}, "Codex", func(event service.Event) {
+		if event.Type == service.EventInteractionRequest {
+			responses <- service.InteractionResponse{ID: "9", Result: []byte(`{"answers":{"token":{"answers":["super-secret-value"]}}}`)}
+		}
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := handler.Respond(service.InteractionResponse{
-		ID: "9", Result: []byte(`{"answers":{"token":{"answers":["super-secret-value"]}}}`),
-	}); err != nil {
-		t.Fatal(err)
+	if len(codexharnessEventsOfType(events, service.EventInteractionDone)) != 1 {
+		t.Fatalf("the answer did not resolve the request: %#v", events)
 	}
 	persisted, err := json.Marshal(events)
 	if err != nil {
@@ -377,7 +379,7 @@ func TestAppServerDoesNotPersistSecretInteractionAnswers(t *testing.T) {
 	}
 }
 
-func TestRunAppServerUsesNativeTurnInterrupt(t *testing.T) {
+func TestCodexharnessRunAppServerUsesNativeTurnInterrupt(t *testing.T) {
 	script := `
 while IFS= read -r line; do
   case "$line" in
@@ -402,7 +404,7 @@ done`
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var events []service.Event
-	err := Run(
+	err := codexharness.Run(
 		ctx,
 		exec.Command("sh", "-c", script),
 		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "work"},
@@ -425,11 +427,11 @@ done`
 // A run cancelled before its turn exists has nothing to interrupt. When the
 // app-server never starts the turn, the run stops shortly after the cancel
 // instead of waiting for the CLI to exit on its own.
-func TestRunAppServerStopsWhenCancelledBeforeTheTurnStarts(t *testing.T) {
+func TestCodexharnessRunAppServerStopsWhenCancelledBeforeTheTurnStarts(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(100*time.Millisecond, cancel)
 	started := time.Now()
-	err := Run(
+	err := codexharness.Run(
 		ctx,
 		exec.Command("sh", "-c", "exec sleep 60"),
 		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "work"},
@@ -439,7 +441,7 @@ func TestRunAppServerStopsWhenCancelledBeforeTheTurnStarts(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want the cancellation", err)
 	}
-	if elapsed := time.Since(started); elapsed > CodexHarnessStartCancelTimeout+3*time.Second {
+	if elapsed := time.Since(started); elapsed > codexharness.CodexHarnessStartCancelTimeout+3*time.Second {
 		t.Fatalf("Run returned after %v", elapsed)
 	}
 }
@@ -447,7 +449,7 @@ func TestRunAppServerStopsWhenCancelledBeforeTheTurnStarts(t *testing.T) {
 // A cancel during the handshake of an app-server that answers ends the run as
 // soon as the handshake moves on: no turn is started, and the run does not
 // wait out the start-cancel timeout.
-func TestRunAppServerStartsNoTurnAfterACancelDuringTheHandshake(t *testing.T) {
+func TestCodexharnessRunAppServerStartsNoTurnAfterACancelDuringTheHandshake(t *testing.T) {
 	script := `
 while IFS= read -r line; do
   case "$line" in
@@ -459,7 +461,7 @@ done`
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)
 	started := time.Now()
-	err := Run(
+	err := codexharness.Run(
 		ctx,
 		exec.Command("sh", "-c", script),
 		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "work"},
@@ -469,12 +471,12 @@ done`
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want the cancellation", err)
 	}
-	if elapsed := time.Since(started); elapsed >= CodexHarnessStartCancelTimeout {
+	if elapsed := time.Since(started); elapsed >= codexharness.CodexHarnessStartCancelTimeout {
 		t.Fatalf("Run waited %v for a responsive app-server", elapsed)
 	}
 }
 
-func TestRunAppServerResumesAfterLargeResponse(t *testing.T) {
+func TestCodexharnessRunAppServerResumesAfterLargeResponse(t *testing.T) {
 	// A server that returns turn history can send a single reply larger than
 	// the old 16 MiB scanner limit. Later JSON-RPC messages must still arrive.
 	script := `
@@ -495,7 +497,7 @@ while IFS= read -r line; do
 done`
 	cmd := exec.CommandContext(t.Context(), "sh", "-c", script)
 	var completed bool
-	err := Run(t.Context(), cmd, service.RunRequest{Provider: service.ProviderCodex, ResumeID: "existing", Prompt: "continue"}, "Codex", func(e service.Event) {
+	err := codexharness.Run(t.Context(), cmd, service.RunRequest{Provider: service.ProviderCodex, ResumeID: "existing", Prompt: "continue"}, "Codex", func(e service.Event) {
 		if e.Type == service.EventRunCompleted && e.NativeCheckpoint == "next" {
 			completed = true
 		}
@@ -503,4 +505,242 @@ done`
 	if err != nil || !completed {
 		t.Fatalf("resumed turn completed=%t, err=%v", completed, err)
 	}
+}
+
+// codexharnessAppServerArg follows "--" on the command line of a test binary
+// re-run as the scripted app server of TestCodexharnessFakeAppServer.
+const codexharnessAppServerArg = "codexharness-fake-app-server"
+
+// codexharnessTurnCompleted completes the scripted app server's turn "turn-1".
+// It names no thread, so it belongs to whichever thread the run opened.
+const codexharnessTurnCompleted = `{"method":"turn/completed","params":{"turn":{"id":"turn-1","status":"completed"}}}`
+
+// codexharnessAppServer scripts a fake Codex app server, played by the test
+// binary re-run as TestCodexharnessFakeAppServer. After each line Remote
+// sends it, the server writes the reply lines kept for that line's method, or
+// for "answer" when the line is Remote's answer to a server request, and it
+// logs every line it receives.
+type codexharnessAppServer struct {
+	dir     string
+	replies map[string][]string
+}
+
+// codexharnessWireMessage is one JSON-RPC line Remote sent the app server.
+type codexharnessWireMessage struct {
+	ID     json.RawMessage `json:"id,omitempty"`
+	Method string          `json:"method,omitempty"`
+	Params json.RawMessage `json:"params,omitempty"`
+	Result json.RawMessage `json:"result,omitempty"`
+	Error  json.RawMessage `json:"error,omitempty"`
+}
+
+// codexharnessNewAppServer returns a scripted app server that completes the
+// handshake, opens thread "thread-1" on model "gpt-test" for any thread
+// request, and completes turn "turn-1" as soon as it starts.
+func codexharnessNewAppServer(t *testing.T) *codexharnessAppServer {
+	t.Helper()
+	server := &codexharnessAppServer{dir: t.TempDir(), replies: map[string][]string{}}
+	return server.
+		reply("initialize", `{"id":1,"result":{}}`).
+		thread("thread-1", "gpt-test").
+		turn(codexharnessTurnCompleted)
+}
+
+// reply sets the lines the server writes after it receives method, replacing
+// any set before. A line that is valid JSON is compacted onto one line.
+func (s *codexharnessAppServer) reply(method string, lines ...string) *codexharnessAppServer {
+	compacted := make([]string, len(lines))
+	for i, line := range lines {
+		var buffer bytes.Buffer
+		if json.Compact(&buffer, []byte(line)) == nil {
+			line = buffer.String()
+		}
+		compacted[i] = line
+	}
+	s.replies[method] = compacted
+	return s
+}
+
+// thread makes thread/start, thread/resume, and thread/fork open threadID on
+// model.
+func (s *codexharnessAppServer) thread(threadID, model string) *codexharnessAppServer {
+	result, err := json.Marshal(map[string]any{"id": 2, "result": map[string]any{"thread": map[string]string{"id": threadID}, "model": model}})
+	if err != nil {
+		panic(err)
+	}
+	for _, method := range []string{"thread/start", "thread/resume", "thread/fork"} {
+		s.reply(method, string(result))
+	}
+	return s
+}
+
+// turn makes turn/start start turn "turn-1" and then write notifications.
+func (s *codexharnessAppServer) turn(notifications ...string) *codexharnessAppServer {
+	return s.reply("turn/start", append([]string{`{"id":3,"result":{"turn":{"id":"turn-1","status":"inProgress"}}}`}, notifications...)...)
+}
+
+// command saves the script and returns an unstarted command that runs the
+// server.
+func (s *codexharnessAppServer) command(t *testing.T) *exec.Cmd {
+	t.Helper()
+	data, err := json.Marshal(s.replies)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.dir, "replies.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(exe, "-test.run=^TestCodexharnessFakeAppServer$", "--", codexharnessAppServerArg, s.dir)
+	cmd.Env = codexharnessAppServerEnv()
+	return cmd
+}
+
+// codexharnessAppServerEnv returns the environment of a test binary re-run as
+// an app server: the test's own, without the race detector's one-second pause
+// at exit, which every run would otherwise wait for.
+func codexharnessAppServerEnv() []string {
+	return append(os.Environ(), "GORACE="+strings.TrimSpace(os.Getenv("GORACE")+" atexit_sleep_ms=0"))
+}
+
+// run runs req through codexharness.Run against the server, with label as
+// the provider label, and returns the events it emitted and its error. observe,
+// when set, sees each event as it is emitted. A run that does not end within
+// ten seconds is cancelled.
+func (s *codexharnessAppServer) run(t *testing.T, req service.RunRequest, label string, observe func(service.Event)) ([]service.Event, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	var events []service.Event
+	err := codexharness.Run(ctx, s.command(t), req, label, func(event service.Event) {
+		events = append(events, event)
+		if observe != nil {
+			observe(event)
+		}
+	})
+	return events, err
+}
+
+// requests returns the lines Remote has sent the server so far, in order.
+func (s *codexharnessAppServer) requests(t *testing.T) []codexharnessWireMessage {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(s.dir, "requests.jsonl"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var messages []codexharnessWireMessage
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		var message codexharnessWireMessage
+		if err := json.Unmarshal([]byte(line), &message); err != nil {
+			t.Fatalf("decode %q: %v", line, err)
+		}
+		messages = append(messages, message)
+	}
+	return messages
+}
+
+// params returns the params of the first request Remote sent with method,
+// failing the test when there is none.
+func (s *codexharnessAppServer) params(t *testing.T, method string) json.RawMessage {
+	t.Helper()
+	for _, message := range s.requests(t) {
+		if message.Method == method {
+			return message.Params
+		}
+	}
+	t.Fatalf("no %s request in %#v", method, s.requests(t))
+	return nil
+}
+
+// TestCodexharnessFakeAppServer is not a test of its own: it is the scripted
+// app server of codexharnessAppServer, and it only acts when the test binary
+// is re-run with codexharnessAppServerArg. It exits when its input closes.
+func TestCodexharnessFakeAppServer(t *testing.T) {
+	i := slices.Index(os.Args, "--")
+	if i < 0 || len(os.Args) != i+3 || os.Args[i+1] != codexharnessAppServerArg {
+		return
+	}
+	dir := os.Args[i+2]
+	fail := func(err error) {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "replies.json"))
+	if err != nil {
+		fail(err)
+	}
+	var replies map[string][]string
+	if err := json.Unmarshal(data, &replies); err != nil {
+		fail(err)
+	}
+	log, err := os.OpenFile(filepath.Join(dir, "requests.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		fail(err)
+	}
+	in := bufio.NewReader(os.Stdin)
+	for {
+		line, readErr := in.ReadBytes('\n')
+		if line = bytes.TrimSpace(line); len(line) > 0 {
+			if _, err := log.Write(append(line, '\n')); err != nil {
+				fail(err)
+			}
+			var message struct {
+				Method string `json:"method"`
+			}
+			_ = json.Unmarshal(line, &message)
+			key := message.Method
+			if key == "" {
+				key = "answer"
+			}
+			for _, reply := range replies[key] {
+				if _, err := fmt.Fprintln(os.Stdout, reply); err != nil {
+					fail(err)
+				}
+			}
+		}
+		if readErr != nil {
+			os.Exit(0)
+		}
+	}
+}
+
+// codexharnessEventsOfType returns the events of eventType, in order.
+func codexharnessEventsOfType(events []service.Event, eventType service.EventType) []service.Event {
+	var matched []service.Event
+	for _, event := range events {
+		if event.Type == eventType {
+			matched = append(matched, event)
+		}
+	}
+	return matched
+}
+
+// codexharnessNativeEvents returns the events translated from notifications
+// of method, in order.
+func codexharnessNativeEvents(events []service.Event, method string) []service.Event {
+	var matched []service.Event
+	for _, event := range events {
+		if event.Native != nil && event.Native.Method == method {
+			matched = append(matched, event)
+		}
+	}
+	return matched
+}
+
+// codexharnessAnswers returns Remote's answers to server requests among
+// messages: the lines without a method.
+func codexharnessAnswers(messages []codexharnessWireMessage) []codexharnessWireMessage {
+	var answers []codexharnessWireMessage
+	for _, message := range messages {
+		if message.Method == "" {
+			answers = append(answers, message)
+		}
+	}
+	return answers
 }

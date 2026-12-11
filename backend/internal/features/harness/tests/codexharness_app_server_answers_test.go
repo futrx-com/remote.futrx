@@ -1,4 +1,4 @@
-package codexharness
+package tests
 
 import (
 	"encoding/json"
@@ -8,28 +8,33 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func respondToRequest(t *testing.T, method, params, result string) service.Event {
+// codexharnessRespondToRequest runs a turn in which the app server sends a
+// method request with params, answers it with result, and returns the
+// interaction-done event the answer produced.
+func codexharnessRespondToRequest(t *testing.T, method, params, result string) service.Event {
 	t.Helper()
-	var events []service.Event
-	handler := newAppServerRequestHandler(
-		service.RunRequest{ConversationID: "chat-1"},
-		func(event service.Event) { events = append(events, event) },
-		func(any) error { return nil },
-	)
-	if err := handler.Handle(appServerEnvelope{ID: []byte("7"), Method: method, Params: []byte(params)}); err != nil {
+	server := codexharnessNewAppServer(t).
+		turn(`{"id":7,"method":"`+method+`","params":`+params+`}`).
+		reply("answer", codexharnessTurnCompleted)
+	responses := make(chan service.InteractionResponse, 1)
+	events, err := server.run(t, service.RunRequest{ConversationID: "chat-1", Prompt: "ask", InteractionResponses: responses}, "Codex", func(event service.Event) {
+		if event.Type == service.EventInteractionRequest {
+			responses <- service.InteractionResponse{ID: "7", Result: []byte(result)}
+		}
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := handler.Respond(service.InteractionResponse{ID: "7", Result: []byte(result)}); err != nil {
-		t.Fatal(err)
-	}
-	if len(events) != 2 || events[1].Type != service.EventInteractionDone {
+	requests := codexharnessEventsOfType(events, service.EventInteractionRequest)
+	done := codexharnessEventsOfType(events, service.EventInteractionDone)
+	if len(requests) != 1 || len(done) != 1 {
 		t.Fatalf("events = %#v", events)
 	}
-	return events[1]
+	return done[0]
 }
 
-func TestAppServerRecordsAnswersOnTheResolvedEvent(t *testing.T) {
-	resolved := respondToRequest(t,
+func TestCodexharnessAppServerRecordsAnswersOnTheResolvedEvent(t *testing.T) {
+	resolved := codexharnessRespondToRequest(t,
 		"item/tool/requestUserInput",
 		`{"questions":[
 			{"id":"env","question":"Which environment?","options":[{"label":"staging"},{"label":"production"}]},
@@ -53,8 +58,8 @@ func TestAppServerRecordsAnswersOnTheResolvedEvent(t *testing.T) {
 	}
 }
 
-func TestAppServerRecordsOnlyTheNonSecretAnswers(t *testing.T) {
-	resolved := respondToRequest(t,
+func TestCodexharnessAppServerRecordsOnlyTheNonSecretAnswers(t *testing.T) {
+	resolved := codexharnessRespondToRequest(t,
 		"item/tool/requestUserInput",
 		`{"questions":[
 			{"id":"token","question":"Token?","isSecret":true,"options":[]},
@@ -71,8 +76,8 @@ func TestAppServerRecordsOnlyTheNonSecretAnswers(t *testing.T) {
 	}
 }
 
-func TestAppServerRecordsNothingForAnAllSecretPromptOrAnApproval(t *testing.T) {
-	secret := respondToRequest(t,
+func TestCodexharnessAppServerRecordsNothingForAnAllSecretPromptOrAnApproval(t *testing.T) {
+	secret := codexharnessRespondToRequest(t,
 		"item/tool/requestUserInput",
 		`{"questions":[{"id":"token","question":"Token?","isSecret":true,"options":[]}]}`,
 		`{"answers":{"token":{"answers":["super-secret-value"]}}}`,
@@ -81,7 +86,7 @@ func TestAppServerRecordsNothingForAnAllSecretPromptOrAnApproval(t *testing.T) {
 		t.Fatalf("all-secret prompt data = %s, want none", secret.Data)
 	}
 
-	approval := respondToRequest(t,
+	approval := codexharnessRespondToRequest(t,
 		"item/commandExecution/requestApproval",
 		`{"command":"rm -rf build"}`,
 		`{"decision":"accept"}`,
