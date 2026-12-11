@@ -61,7 +61,7 @@ it:
 | `Auth` (sign-in methods, saved accounts), `CredentialChecker`, `AccountKeeper` | `service/auth/`, with `service/accountaccess/` for who may use which account |
 | `Capabilities` | `service/capability/` |
 | `QuotaReader` | `service/quota/` |
-| `Handoff`, `ContextExporter`, `TokenizerSource` | `service/compaction/` |
+| `Handoff`, `Compaction`, `ContextExporter`, `TokenizerSource` | `service/compaction/`, whose rules the run feature's handoffs apply |
 | `Install`, `Home`, `PersistentState`, `Skills` folders | `service/provisioning/`, `service/hostcli/`, `service/execution/` |
 | `Options` | `service/options/` |
 | `MCP` | `service/mcp/` |

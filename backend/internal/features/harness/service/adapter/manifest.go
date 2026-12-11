@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
@@ -45,6 +46,9 @@ type Manifest struct {
 	Extensions ExtensionSupport
 	// Options are the controls users can set over the CLI.
 	Options OptionSet
+	// Compaction is when the chat's context is compacted for this harness:
+	// what the CLI allows, and the rules Remote and the CLI follow.
+	Compaction Compaction
 	// PersistentState lists folders, such as native sessions, that must
 	// survive container replacement.
 	PersistentState []provisioning.PersistentDirectory
@@ -99,6 +103,23 @@ type Skills struct {
 // SkillsSlashCommand.
 type SkillInvocation string
 
+// Compaction is the harness's part in keeping a chat's context within its
+// window. MaxMessageBytes and Auto are facts about the CLI; Rules are the
+// harness's defaults, which users may change within what the CLI allows. The
+// platform gives each run its rules (Run.Compaction), applies the handoff
+// rules to every chat moving to the harness, and refuses a message larger
+// than MaxMessageBytes; the adapter passes the auto rules to its CLI.
+type Compaction struct {
+	// MaxMessageBytes is the most one message to the CLI may hold; the CLI
+	// cuts or refuses a larger one. 0 is no known limit.
+	MaxMessageBytes int
+	// Auto is what the CLI lets Remote set about its own compaction.
+	Auto compaction.AutoSupport
+	// Rules are the harness's compaction rules; the zero Rules mean
+	// compaction.DefaultRules.
+	Rules compaction.Rules
+}
+
 // providerIDPattern is the shape of a stable harness ID.
 var providerIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
@@ -134,6 +155,7 @@ func (m Manifest) Validate() error {
 	problems = append(problems, m.MCP.problems()...)
 	problems = append(problems, m.Extensions.problems()...)
 	problems = append(problems, m.Options.problems(string(m.ID), m.platformEnvironment())...)
+	problems = append(problems, m.Compaction.problems()...)
 	for _, directory := range m.PersistentState {
 		if err := directory.Validate(); err != nil {
 			problems = append(problems, fmt.Sprintf("persistent state: %v", err))
@@ -198,6 +220,19 @@ func installProblems(spec provisioning.CLISpec) []string {
 		}
 	default:
 		problems = append(problems, fmt.Sprintf("unknown Install.InstallMode %q", spec.InstallMode))
+	}
+	return problems
+}
+
+// problems returns what c breaks: a negative message limit, an invalid
+// threshold range, and rules the CLI cannot follow.
+func (c Compaction) problems() []string {
+	var problems []string
+	if c.MaxMessageBytes < 0 {
+		problems = append(problems, fmt.Sprintf("Compaction.MaxMessageBytes %d must not be negative", c.MaxMessageBytes))
+	}
+	for _, problem := range append(c.Auto.Problems(), c.Rules.OrDefault().Problems(c.Auto)...) {
+		problems = append(problems, "Compaction."+problem)
 	}
 	return problems
 }

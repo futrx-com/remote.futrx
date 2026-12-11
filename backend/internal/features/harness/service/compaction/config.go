@@ -16,6 +16,13 @@ type Config struct {
 	NewCompactor   func(source service.RunRequest) Compactor
 	Tokenizer      func(model string) TokenCounter
 
+	// Rules are the harness's compaction rules; the zero Rules mean
+	// DefaultRules.
+	Rules Rules
+	// MaxMessageBytes is the most one message to the CLI may hold, which a
+	// handoff must fit; 0 is no limit.
+	MaxMessageBytes int
+
 	// NativeHistoryImport supports injecting context into an isolated thread.
 	NativeHistoryImport bool
 	// ProbeIncoming compacts staged history on an isolated receiver and archives
@@ -47,13 +54,16 @@ type session struct {
 	run    RunSession
 }
 
-// ConfigFor returns provider's compaction Config, or the zero Config (no
-// native compaction support) when provider does not implement Integration.
+// ConfigFor returns provider's compaction Config, or a Config without native
+// compaction support when provider does not implement Integration. Its Rules
+// are DefaultRules unless the provider set its own.
 func ConfigFor(provider any) Config {
+	var cfg Config
 	if p, ok := provider.(Integration); ok {
-		return p.CompactionConfig()
+		cfg = p.CompactionConfig()
 	}
-	return Config{}
+	cfg.Rules = cfg.Rules.OrDefault()
+	return cfg
 }
 
 // NativeSession adapts harnesses with native read and compact run modes.

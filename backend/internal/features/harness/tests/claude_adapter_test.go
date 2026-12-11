@@ -16,6 +16,7 @@ import (
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
@@ -130,6 +131,42 @@ func TestClaudeClassifyFailureNeedsTheRunsOwnSessionBeforeItStarted(t *testing.T
 		got := a.ClassifyFailure(tc.failure)
 		if (tc.want == nil && got != nil) || (tc.want != nil && !errors.Is(got, tc.want)) {
 			t.Errorf("%s: ClassifyFailure() = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// Claude Code can turn its own compaction off and take a threshold of 1-100
+// percent, so a run passes its auto rules as Claude Code's variables: none
+// for its defaults, DISABLE_AUTO_COMPACT when it is off, and the threshold
+// when one is set. Turning it off keeps a manual /compact working, which a
+// handoff export runs.
+func TestClaudeLaunchPassesTheAutoCompactionRules(t *testing.T) {
+	manifest := claude.Adapter{}.Manifest()
+	if manifest.Compaction.Auto != (compaction.AutoSupport{Disable: true, Threshold: true, MinPercent: 1, MaxPercent: 100}) ||
+		manifest.Compaction.Rules != compaction.DefaultRules() || manifest.Compaction.MaxMessageBytes != 0 {
+		t.Fatalf("compaction = %+v", manifest.Compaction)
+	}
+	custom := compaction.DefaultRules()
+	custom.Auto = compaction.AutoRules{Enabled: false, ThresholdPercent: 70}
+	manifest.Compaction.Rules = custom
+	if err := manifest.Validate(); err != nil {
+		t.Fatalf("Claude cannot follow %+v: %v", custom.Auto, err)
+	}
+	for _, c := range []struct {
+		rules compaction.Rules
+		env   []string
+	}{
+		{compaction.Rules{}, []string{"IS_SANDBOX=1"}},
+		{compaction.DefaultRules(), []string{"IS_SANDBOX=1"}},
+		{custom, []string{"IS_SANDBOX=1", "DISABLE_AUTO_COMPACT=1", "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=70"}},
+	} {
+		run := adapter.Run{Request: service.RunRequest{Prompt: "hi"}, Compaction: c.rules}
+		spec, err := claude.Adapter{}.Launch(run, adapter.LaunchContext{Scope: adapter.ScopeHost})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := spec.Validate(claude.Adapter{}.Manifest(), run); err != nil || !slices.Equal(spec.Env, c.env) {
+			t.Errorf("rules %+v: env %q, %v; want %q", c.rules.Auto, spec.Env, err, c.env)
 		}
 	}
 }

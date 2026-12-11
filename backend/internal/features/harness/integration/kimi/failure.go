@@ -4,10 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"path"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
-	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 
 // listedSession is one session `kimi session list --json` prints.
@@ -28,37 +26,6 @@ type turnEnding struct {
 		Message string         `json:"message"`
 		Details map[string]any `json:"details"`
 	} `json:"error"`
-}
-
-// ReadFailure reads why a run failed from Kimi's session record when kimi
-// printed only that the turn failed (unexplainedTurnFailure), as Kimi 2.10.0
-// does for every provider error, such as an account whose plan has no Kimi
-// Code. It finds the session the run resumed, or else the most recently
-// updated session in the run's folder whose last turn failed, and maps the
-// error of its last failed turn with codedFailure. It returns nil when
-// there is nothing more to tell.
-func (Adapter) ReadFailure(ctx context.Context, failure adapter.Failure, login adapter.Login) error {
-	if login.Machine == nil {
-		return nil
-	}
-	if first, _ := kimiDiagnostic(failure.Stderr); first != unexplainedTurnFailure {
-		return nil
-	}
-	dir := failedSession(ctx, login.Machine, failure.Run.Request.ResumeID)
-	if dir == "" {
-		return nil
-	}
-	record, err := login.Machine.ReadFile(ctx, path.Join(dir, sessionWireRecord), 0)
-	if err != nil {
-		return nil
-	}
-	ending, ok := lastFailedTurn(record)
-	if !ok {
-		return nil
-	}
-	status, _ := ending.Error.Details["statusCode"].(float64)
-	diagnostic := output.TruncateHead(ending.Error.Code+": "+ending.Error.Message, maxDiagnosticBytes)
-	return codedFailure(ending.Error.Code, int(status), diagnostic)
 }
 
 // failedSession returns the folder of the session a failed run ran in: the

@@ -4,6 +4,11 @@ package antigravity
 // lifecycle well before this backstop.
 const printTimeout = "240m"
 
+// maxMessageBytes is the most agy takes in one message: it keeps the first
+// 192,000 bytes of a longer one and replaces the rest with
+// "<truncated N bytes>", without an error (agy 1.5.29).
+const maxMessageBytes = 192_000
+
 // homeDir is where agy keeps its config, rules, plugins, and state, relative
 // to the user's home.
 const homeDir = ".gemini"

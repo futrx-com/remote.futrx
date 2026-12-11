@@ -98,19 +98,14 @@ const (
 // Standard option IDs name controls that mean the same thing on every CLI,
 // so one control in Remote works for each harness that declares it. A
 // harness declares only the ones its CLI supports; anything else is a custom
-// option named "<harness ID>.<name>".
+// option named "<harness ID>.<name>". Compaction is not an option: its rules
+// are the manifest's Compaction section.
 const (
 	// StandardSystemPrompt replaces the CLI's own system prompt (text).
 	StandardSystemPrompt = "instructions.system_prompt"
 	// StandardAppendSystemPrompt is added after the CLI's system prompt and
 	// the project instructions (text).
 	StandardAppendSystemPrompt = "instructions.append"
-	// StandardAutoCompaction lets the CLI compact its own context when the
-	// window fills (bool).
-	StandardAutoCompaction = "compaction.auto"
-	// StandardCompactionThreshold is the share of the context window, in
-	// percent, at which the CLI compacts on its own (number).
-	StandardCompactionThreshold = "compaction.threshold_percent"
 	// StandardMaxTurns caps the agent's turns in one run (number).
 	StandardMaxTurns = "limits.max_turns"
 	// StandardMaxBudgetUSD caps one run's spend, in US dollars (number).

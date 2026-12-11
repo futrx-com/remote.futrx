@@ -5,13 +5,14 @@ import (
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 // Run is what Launch and NewProtocol receive: the request, its first
 // message, the options chosen for it, resolved against the manifest's
-// OptionSet, and the MCP servers Remote gives it, checked with
-// MCPServers.Validate.
+// OptionSet, the MCP servers Remote gives it, checked with
+// MCPServers.Validate, and its compaction rules.
 type Run struct {
 	Request service.RunRequest
 	// Message is the first turn's full input, checked with
@@ -19,6 +20,9 @@ type Run struct {
 	Message    Message
 	Options    Options
 	MCPServers MCPServers
+	// Compaction is the run's compaction rules; the adapter passes their
+	// auto rules to its CLI.
+	Compaction compaction.Rules
 }
 
 // LaunchSpec is how to start one process: what follows the binary, what the

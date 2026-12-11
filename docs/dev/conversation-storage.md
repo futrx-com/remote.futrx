@@ -220,12 +220,27 @@ Remote first reads the giver’s retained native context without invoking compac
 When a returning receiver’s bookmark covers the handoff embedded in the giver’s
 first unseen user turn, Remote transfers that turn and the native records that
 follow it. It verifies the branch, sequence, original provider and user prompt.
-A fresh receiver receives the full readable snapshot. Where the selected
-Codex model advertises a window and its tokenizer is known, Remote checks
-the serialized input against that window minus the receiver’s recorded occupancy.
-With an unknown window or tokenizer, it tries direct delivery. A terminal native
-context-limit rejection before assistant output or tool work permits one retry
-from a safe checkpoint or a fresh receiver. Other failures do not trigger compaction.
+A fresh receiver receives the full readable snapshot. Each harness declares its
+compaction rules in its adapter manifest (`Compaction`, defined once as
+`compaction.Rules` in `backend/internal/features/harness/service/compaction`),
+and Remote applies the receiver's rules to every handoff:
+
+- The input must fit the receiver's handoff budget, a share of its model's
+  context window (`Handoff.BudgetPercent`, 100 by default). Tokens are counted
+  with the model's tokenizer where Remote has one (Codex), and otherwise
+  estimated at `Handoff.BytesPerToken` (3 by default); an estimate of 0, or a
+  model without a reported window, leaves the input unmeasured and it is
+  delivered directly.
+- What the receiver's session already holds counts only for a CLI that does
+  not compact its own context (`Auto.Enabled` off); one that does is measured
+  on what is handed over.
+- The input never exceeds the most the receiver's CLI takes in one message
+  (`MaxMessageBytes`: 192,000 bytes for agy, which silently cuts a longer one),
+  even when nothing else is measured.
+- A terminal native context-limit rejection before assistant output or tool
+  work permits one retry from a safe checkpoint or a fresh receiver, when the
+  receiver's rules allow it (`Handoff.RetryOnOverflow`, on by default). Other
+  failures do not trigger compaction.
 
 Only an oversized handoff triggers native compaction on a fork.
 Codex and MiniMax use the app-server's `thread/compact/start` and copy the

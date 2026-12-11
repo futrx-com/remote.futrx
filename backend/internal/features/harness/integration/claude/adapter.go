@@ -35,15 +35,16 @@ func (Adapter) Manifest() adapter.Manifest {
 // or no permission prompts, the model, effort, Fast mode, the session to
 // resume or fork, at a checkpoint when set, and the project's instructions
 // appended to the system prompt, in a temporary file when they are too
-// large for one argument. The prompt goes on stdin. A checkpoint without a
-// fork of a source session returns ErrCheckpointNeedsFork.
+// large for one argument; and the run's auto compaction rules as Claude
+// Code's variables. The prompt goes on stdin. A checkpoint without a fork of
+// a source session returns ErrCheckpointNeedsFork.
 func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	req := run.Request
 	if req.NativeCheckpoint != "" && (!req.Fork || req.ResumeID == "") {
 		return adapter.LaunchSpec{}, ErrCheckpointNeedsFork
 	}
 	args, instructions := runArgs(req)
-	spec := adapter.LaunchSpec{Env: []string{sandboxEnv}}
+	spec := adapter.LaunchSpec{Env: append([]string{sandboxEnv}, autoCompactionEnv(run.Compaction.OrDefault().Auto)...)}
 	if instructions != "" {
 		spec.TempFiles = []adapter.TempFile{{Name: instructionsFile, Content: []byte(instructions)}}
 		args = append(args, "--append-system-prompt-file", at.TempDir+"/"+instructionsFile)

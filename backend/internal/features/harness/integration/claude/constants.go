@@ -62,6 +62,16 @@ const (
 // box is single-user and Remote approves every tool.
 const sandboxEnv = "IS_SANDBOX=1"
 
+// How a run passes its auto compaction rules to Claude Code:
+// disableAutoCompactEnv turns its own compaction off, leaving a manual
+// /compact (as a handoff export runs) working, and
+// autoCompactPercentVariable sets the share of the context window, 1-100,
+// at which it compacts.
+const (
+	disableAutoCompactEnv      = "DISABLE_AUTO_COMPACT=1"
+	autoCompactPercentVariable = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"
+)
+
 // fastServiceTier is the service tier that turns on Claude's Fast mode, and
 // fastModeSettings the settings that do it.
 const (

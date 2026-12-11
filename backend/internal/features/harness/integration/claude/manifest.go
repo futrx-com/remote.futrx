@@ -3,6 +3,7 @@ package claude
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
@@ -17,7 +18,9 @@ import (
 // .claude.json beside it, is refreshed by runs: it is copied into project
 // containers, also when they start, and back after each run. Variables that
 // would replace the subscription login, such as ANTHROPIC_API_KEY, are
-// removed from everything that uses it. Skills are slash commands.
+// removed from everything that uses it. Skills are slash commands. Its own
+// compaction can be turned off and its threshold set; it follows the
+// default compaction rules.
 //
 // Not claimed, and why:
 //   - Steering, background jobs, and interactions: print mode takes one
@@ -70,6 +73,10 @@ func manifest() adapter.Manifest {
 			Beside: []string{globalConfigFile},
 		},
 		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, WorkspaceDir: homeDir, LegacyRoots: []string{containerHome + "/skills"}},
+		Compaction: adapter.Compaction{
+			Auto:  compaction.AutoSupport{Disable: true, Threshold: true, MinPercent: 1, MaxPercent: 100},
+			Rules: compaction.DefaultRules(),
+		},
 		PersistentState: []provisioning.PersistentDirectory{{
 			Device:        "claude-home",
 			HostDirectory: "claude",

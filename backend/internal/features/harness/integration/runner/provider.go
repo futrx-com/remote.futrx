@@ -228,6 +228,12 @@ func (p *provider) projectsUseHostLogin() bool {
 	return loginPresent(p.manifest, p.method, p.host)
 }
 
+// rules returns the harness's compaction rules: the manifest's, or the
+// defaults when it sets none.
+func (p *provider) rules() compaction.Rules {
+	return p.manifest.Compaction.Rules.OrDefault()
+}
+
 // HistoryInput uses the adapter's HistoryImporter, or quotes the history in
 // the prompt.
 func (p *provider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
@@ -237,10 +243,14 @@ func (p *provider) HistoryInput(history conversation.History, prompt string) (st
 	return service.PromptWithHistory(history, prompt)
 }
 
-// CompactionConfig returns the handoff settings the manifest claims.
+// CompactionConfig returns the handoff settings the manifest claims, with
+// the harness's compaction rules and message limit.
 func (p *provider) CompactionConfig() compaction.Config {
 	handoff := p.manifest.Features.Handoff
-	config := compaction.Config{IsContextLimit: compaction.NativeLimit, NativeHistoryImport: handoff.NativeHistoryImport}
+	config := compaction.Config{
+		IsContextLimit: compaction.NativeLimit, NativeHistoryImport: handoff.NativeHistoryImport,
+		Rules: p.rules(), MaxMessageBytes: p.manifest.Compaction.MaxMessageBytes,
+	}
 	if handoff.NativeCompaction {
 		config.NewCompactor = compaction.NativeSession(p.Run)
 	}
@@ -271,9 +281,13 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 	if err != nil {
 		return err
 	}
-	t.run = adapter.Run{Request: *req, Options: options}
+	t.run = adapter.Run{Request: *req, Options: options, Compaction: p.rules()}
 	if req.Prompt != "" {
 		t.run.Message = adapter.TextMessage(req.Prompt)
+	}
+	if limit := p.manifest.Compaction.MaxMessageBytes; limit > 0 && len(req.Prompt) > limit {
+		// The CLI would cut the message, losing its end: the user's request.
+		return fmt.Errorf("%w: %s takes at most %d bytes in one message, and this one is %d", service.ErrPromptTransportLimit, p.manifest.Label, limit, len(req.Prompt))
 	}
 	if t.grant.account != nil {
 		if t.home, err = p.store.homeFor(*req, *t.grant.account); err != nil {

@@ -3,6 +3,7 @@ package kimi
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
@@ -12,7 +13,8 @@ import (
 // signs in with a Kimi Code subscription through Remote, which runs
 // `kimi login` and shows its device code, and whose login, a folder of
 // files Kimi refreshes, is copied into projects and back after each run;
-// and reads skills through its instructions.
+// reads skills through its instructions; and follows the default compaction
+// rules.
 //
 // Not claimed, and why:
 //   - Fork: Kimi forks only a session's current end, so a chat forked at an
@@ -23,6 +25,9 @@ import (
 //     text prompt and no MCP configuration, and Remote offers no Kimi
 //     controls yet.
 //   - Quota: Kimi reports no plan limits headlessly.
+//   - Control over its own compaction: Kimi cannot turn it off, and reads
+//     its threshold (loop_control.compaction_trigger_ratio) only from
+//     config.toml, with no flag or variable a run could set.
 func manifest() adapter.Manifest {
 	return adapter.Manifest{
 		ID:                service.ProviderKimi,
@@ -50,8 +55,9 @@ func manifest() adapter.Manifest {
 			},
 			Credentials: adapter.Credentials{Directory: credentialsDir, Refreshed: true, Env: []string{globalOAuthHost, globalBaseURL}, Settings: []string{configFile}},
 		}}},
-		Home:   adapter.Home{Dir: homeDir, EnvVar: homeVariable},
-		Skills: adapter.Skills{Invocation: adapter.SkillsInstructions},
+		Home:       adapter.Home{Dir: homeDir, EnvVar: homeVariable},
+		Skills:     adapter.Skills{Invocation: adapter.SkillsInstructions},
+		Compaction: adapter.Compaction{Rules: compaction.DefaultRules()},
 		PersistentState: []provisioning.PersistentDirectory{{
 			Device:        "kimi-home",
 			HostDirectory: "kimi",

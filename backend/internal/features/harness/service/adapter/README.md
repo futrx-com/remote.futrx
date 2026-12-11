@@ -31,7 +31,7 @@ of a login kept in a folder, and a login kept in both files and a folder
 | Method | Returns | Holds |
 | --- | --- | --- |
 | `Manifest()` | `Manifest` | Plain data, see below |
-| `Launch(run, at)` | `LaunchSpec` | Arguments, extra environment, files kept across runs (`Assets`), files for this run only (`TempFiles`, in `at.TempDir`), and a helper `Program` that starts in place of the binary when needed, such as `sh` handing a CLI a prompt too large for one argument. `run` is the request plus its resolved `Options` and its `MCPServers` |
+| `Launch(run, at)` | `LaunchSpec` | Arguments, extra environment, files kept across runs (`Assets`), files for this run only (`TempFiles`, in `at.TempDir`), and a helper `Program` that starts in place of the binary when needed, such as `sh` handing a CLI a prompt too large for one argument. `run` is the request plus its resolved `Options`, its `MCPServers`, and its compaction rules (`Compaction`) |
 | `NewProtocol(run)` | `Protocol` | Per-process state that turns stdout lines into `Event`s and Remote's input into stdin bytes |
 | `ClassifyFailure(f)` | `error` | Native errors mapped to typed ones: `service.ErrSessionNotFound`, `service.ErrNativeCheckpointUnavailable`, `service.ErrContextLimit`, `ErrNotSignedIn`, `ErrRateLimited`. `f.Started` says whether a turn began, and `f.Run` is the run, so the session or checkpoint it named can be told from another |
 | `Capabilities(ctx, login)` | `service.Capabilities` | Models, efforts, and modes, through `login.Machine` or the vendor with `login.Keys`; the fallback catalog with an error when that fails |
@@ -88,6 +88,7 @@ A `Login` names the sign-in a call is for: its sign-in `Method`, `AccountID`,
 | `MCP` | Which kinds of MCP server the CLI can load (`Transports`: stdio, HTTP) |
 | `Extensions` | Which kinds of extension the adapter can install and manage in the CLI's home (`Kinds`: plugins, CLI-managed MCP servers) |
 | `Options` | Every control users can set over the CLI, see below |
+| `Compaction` | When the chat's context is compacted for this harness: the CLI's message limit, what it lets Remote set about its own compaction, and the rules, see below |
 | `PersistentState` | Folders that survive container replacement |
 
 `Input`, `Skills`, `MCP`, and `Extensions` describe what the CLI supports,
@@ -175,8 +176,9 @@ The first message arrives as `Run.Message` (its text alone is also
 
 `Features` say what the platform does differently for a CLI. `Options` are
 what users can control in the CLI itself: any flag, config key, or variable
-it reads, such as overriding the system prompt, auto-compaction, turn and
-budget limits, or which tools it may use.
+it reads, such as overriding the system prompt, turn and budget limits, or
+which tools it may use. Compaction is not an option: its rules are the
+manifest's `Compaction` section.
 
 Each `Option` has an ID, a label, a type (`bool`, `number`, `string`, `text`,
 `choice`, `list`, `secret`), choices or bounds, an optional default (none
@@ -184,9 +186,8 @@ leaves the CLI's own), and whether a change needs a new native session
 (`SessionBound`).
 
 - **Standard IDs** (`StandardSystemPrompt`, `StandardAppendSystemPrompt`,
-  `StandardAutoCompaction`, `StandardCompactionThreshold`, `StandardMaxTurns`,
-  `StandardMaxBudgetUSD`, `StandardWebSearch`, `StandardAllowedTools`,
-  `StandardDeniedTools`) mean the same on every CLI, so one control in Remote
+  `StandardMaxTurns`, `StandardMaxBudgetUSD`, `StandardWebSearch`,
+  `StandardAllowedTools`, `StandardDeniedTools`) mean the same on every CLI, so one control in Remote
   works for each harness that declares it. Each has a fixed type.
 - **Custom IDs** are `<harness ID>.<name>`, such as `claude.strict_mcp_config`,
   for anything only one CLI has.
@@ -208,6 +209,45 @@ the CLI in. Its value stays in the platform's secret store: `OptionValues`
 only says `true` when one is stored, the platform sets the variable for each
 run, and `Options.Secret` gives the adapter the variable's name, never the
 value. No other option, launch spec, or MCP setting may use that variable.
+
+## Compaction
+
+The rules for when a chat's context is compacted are defined once, in
+`service/compaction` (`Rules`, `DefaultRules`), and each harness declares its
+own in `Manifest.Compaction`. They have two parts:
+
+| Rule | Default | Meaning |
+| --- | --- | --- |
+| `Auto.Enabled` | `true` | The CLI keeps its own compaction on, making room in its window itself |
+| `Auto.ThresholdPercent` | `0` | The share of the window at which the CLI compacts; `0` keeps its own |
+| `Handoff.BudgetPercent` | `100` | The share of the receiver's window a handoff may fill: history, request, and a new session's instructions |
+| `Handoff.BytesPerToken` | `3` | How tokens are estimated for a receiver whose tokenizer Remote does not have; `0` sends such a handoff unmeasured |
+| `Handoff.RetryOnOverflow` | `true` | A handoff the receiver rejects as too long, before any work, is sent again with less history |
+
+Beside the rules, the section states two facts about the CLI:
+`MaxMessageBytes`, the most one message may hold (agy cuts a longer one), and
+`Auto` (`compaction.AutoSupport`), whether its own compaction can be turned off
+and which thresholds it takes. `Validate` refuses rules the CLI cannot follow.
+A manifest that sets no rules follows `DefaultRules`.
+
+Everyone applies them:
+
+- The platform gives each run its rules (`Run.Compaction`), and refuses a
+  message larger than `MaxMessageBytes` with `service.ErrPromptTransportLimit`
+  before the CLI starts.
+- The run service applies the handoff rules to every receiver (`compaction.Config`
+  carries them, with the message limit). A handoff over the budget or the
+  message limit is compacted by the giver's CLI when it can, and otherwise
+  trimmed from the oldest turn; the request is always sent whole. A receiver
+  whose CLI compacts itself (`Auto.Enabled`) is measured only on what is
+  handed over; otherwise what its session already holds counts too.
+- The adapter passes the auto rules to its CLI in `Launch`. Claude Code takes
+  `DISABLE_AUTO_COMPACT` and `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`; Kimi reads
+  its threshold only from `config.toml` and agy has no setting, so they
+  declare no `Auto` support and follow the defaults.
+
+The rules' JSON form (`{"auto": {...}, "handoff": {...}}`) is what users will
+change; overrides must pass `Rules.Problems` for the CLI's `AutoSupport`.
 
 ## MCP servers
 
@@ -336,7 +376,8 @@ options    opts := manifest.Options.Resolve(chosen values); servers.Validate(man
            run := Run{Request: req, Message: message, Options: opts, MCPServers: servers}
 prepare    login := chosen method, account, or keys; prepared := a.Prepare(ctx, run, login) when a Preparer
 export     ExportContext(ctx, req, login) instead of a turn, for a context operation
-launch     spec := a.Launch(run, at); spec.Validate(manifest, run); write TempFiles;
+launch     refuse a prompt over Compaction.MaxMessageBytes; run.Compaction = the rules;
+           spec := a.Launch(run, at); spec.Validate(manifest, run); write TempFiles;
            set the method's key and fixed variables and the secret variables; start the binary
 start      proto := a.NewProtocol(run); lc := NewLifecycle(manifest.Features.Turns)
            write proto.Start(); lc.Sent(Input{Kind: InputTurn})

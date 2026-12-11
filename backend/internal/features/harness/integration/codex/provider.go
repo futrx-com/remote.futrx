@@ -284,7 +284,8 @@ func (p *Provider) command(ctx context.Context, target harnessruntime.Target, bi
 }
 
 // CompactionConfig returns Codex's compaction settings: native history import,
-// native session compaction through Run, and tiktoken token counting.
+// native session compaction through Run, tiktoken token counting, and the
+// default compaction rules.
 func (p *Provider) CompactionConfig() compaction.Config {
 	return compaction.Config{
 		NativeHistoryImport: true,
@@ -292,6 +293,7 @@ func (p *Provider) CompactionConfig() compaction.Config {
 		IsContextLimit:      compaction.NativeLimit,
 		NewCompactor:        compaction.NativeSession(p.Run),
 		Tokenizer:           modelTokenizer,
+		Rules:               compaction.DefaultRules(),
 	}
 }
 

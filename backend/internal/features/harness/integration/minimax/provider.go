@@ -267,11 +267,13 @@ func (p *Provider) command(ctx context.Context, target harnessruntime.Target, bi
 }
 
 // CompactionConfig returns MiniMax's compaction settings: native context-limit
-// detection and native session compaction through Run.
+// detection, native session compaction through Run, and the default
+// compaction rules.
 func (p *Provider) CompactionConfig() compaction.Config {
 	return compaction.Config{
 		IsContextLimit: compaction.NativeLimit,
 		NewCompactor:   compaction.NativeSession(p.Run),
+		Rules:          compaction.DefaultRules(),
 	}
 }
 

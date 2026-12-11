@@ -12,7 +12,9 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/antigravity"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
@@ -156,6 +158,31 @@ func TestAntigravityRunChecksAccountUse(t *testing.T) {
 	provider = antigravityBuildProvider(t, module.BuildDependencies{AccountAuthorizer: allowed})
 	if err := provider.Run(context.Background(), service.RunRequest{AccountID: "invented-account"}, nil); !errors.Is(err, auth.ErrAccountNotFound) {
 		t.Fatalf("Run() with a saved account = %v", err)
+	}
+}
+
+// agy keeps the first 192,000 bytes of a message and drops the rest without
+// an error, so its manifest declares that limit, and a larger message is
+// refused before agy starts rather than losing its end: the user's request.
+// It follows the default compaction rules and takes no auto rules.
+func TestAntigravityRefusesAMessageLargerThanAgyTakes(t *testing.T) {
+	section := antigravity.Adapter{}.Manifest().Compaction
+	if section != (adapter.Compaction{MaxMessageBytes: 192_000, Rules: compaction.DefaultRules()}) {
+		t.Fatalf("compaction = %+v", section)
+	}
+	bin := t.TempDir()
+	started := filepath.Join(bin, "started")
+	if err := os.WriteFile(filepath.Join(bin, "agy"), []byte("#!/bin/sh\ntouch '"+started+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	provider := antigravityBuildProvider(t, module.BuildDependencies{AccountAuthorizer: &antigravityAuthorizer{allowChecks: 10}})
+	err := provider.Run(context.Background(), service.RunRequest{Cwd: t.TempDir(), Prompt: strings.Repeat("x", 192_001)}, nil)
+	if !errors.Is(err, service.ErrPromptTransportLimit) {
+		t.Fatalf("Run(192,001 bytes) = %v, want ErrPromptTransportLimit", err)
+	}
+	if _, err := os.Stat(started); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("agy started with a message larger than it takes")
 	}
 }
 

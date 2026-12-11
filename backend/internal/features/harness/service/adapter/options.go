@@ -292,9 +292,9 @@ func standardOptionType(id string) (OptionType, bool) {
 	switch id {
 	case StandardSystemPrompt, StandardAppendSystemPrompt:
 		return OptionText, true
-	case StandardAutoCompaction, StandardWebSearch:
+	case StandardWebSearch:
 		return OptionBool, true
-	case StandardCompactionThreshold, StandardMaxTurns, StandardMaxBudgetUSD:
+	case StandardMaxTurns, StandardMaxBudgetUSD:
 		return OptionNumber, true
 	case StandardAllowedTools, StandardDeniedTools:
 		return OptionList, true

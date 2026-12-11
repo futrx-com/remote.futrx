@@ -2,38 +2,43 @@ package service
 
 import (
 	"fmt"
-	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 )
 
-// receiverCapacity is the receiver's context window and its model's token
-// counter. Either may be missing, in which case nothing can be measured.
+// receiverCapacity is what a handoff must fit in the receiver: its context
+// window and its model's token counter, either of which may be missing, its
+// handoff rules, and the most one message to its CLI may hold.
 type receiverCapacity struct {
-	window int64
-	codec  harnesscompaction.TokenCounter
+	window   int64
+	codec    harnesscompaction.TokenCounter
+	rules    harnesscompaction.HandoffRules
+	maxBytes int
 }
 
-// check reports harness.ErrContextLimit when the fields do not fit in what
-// is left of the window after occupied tokens, and run.ErrUnmeasuredHandoff
-// when that cannot be measured. Each field is tokenized separately because
-// model tokens cannot span messages.
-func (c receiverCapacity) check(occupied int64, fields ...string) error {
+// check reports harness.ErrContextLimit when message, the input the CLI
+// receives, is larger than the CLI takes, or when the fields and message do
+// not fit in the rules' share of the window after occupied tokens; and
+// run.ErrUnmeasuredHandoff when the tokens cannot be measured. Without a
+// tokenizer, tokens are estimated as the rules say. Each field is counted
+// separately because model tokens cannot span messages.
+func (c receiverCapacity) check(occupied int64, message string, fields ...string) error {
+	if c.maxBytes > 0 && len(message) > c.maxBytes {
+		return fmt.Errorf("%w: the input is %d bytes and the CLI takes %d", harnessservice.ErrContextLimit, len(message), c.maxBytes)
+	}
 	if c.window <= 0 {
 		return fmt.Errorf("%w: receiver did not report a context window", run.ErrUnmeasuredHandoff)
 	}
-	if c.codec == nil {
-		return fmt.Errorf("%w: no tokenizer for the selected model", run.ErrUnmeasuredHandoff)
-	}
-	available := c.window - occupied
-	for _, field := range fields {
+	available := c.rules.Budget(c.window) - occupied
+	for _, field := range append(fields, message) {
 		if field == "" {
 			continue
 		}
-		count, err := c.codec.Count(field)
+		count, err := c.count(field)
 		if err != nil {
-			return fmt.Errorf("%w: %v", run.ErrUnmeasuredHandoff, err)
+			return err
 		}
 		available -= int64(count)
 	}
@@ -41,4 +46,20 @@ func (c receiverCapacity) check(occupied int64, fields ...string) error {
 		return harnessservice.ErrContextLimit
 	}
 	return nil
+}
+
+// count returns the tokens of field: counted by the model's tokenizer, or
+// estimated as the rules say when there is none.
+func (c receiverCapacity) count(field string) (int, error) {
+	if c.codec == nil {
+		if count, ok := c.rules.Estimate(field); ok {
+			return count, nil
+		}
+		return 0, fmt.Errorf("%w: no tokenizer for the selected model", run.ErrUnmeasuredHandoff)
+	}
+	count, err := c.codec.Count(field)
+	if err != nil {
+		return 0, fmt.Errorf("%w: %v", run.ErrUnmeasuredHandoff, err)
+	}
+	return count, nil
 }

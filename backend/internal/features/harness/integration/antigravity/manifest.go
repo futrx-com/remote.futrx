@@ -3,6 +3,7 @@ package antigravity
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
@@ -10,8 +11,9 @@ import (
 // project containers; resumes conversations (it has no headless fork); has a
 // plan mode; signs in with a Google account through Remote, which runs
 // `agy login --no-browser` and copies the login into projects; reads skills
-// through its instructions; manages plugins; and offers its sandbox, a
-// named agent, and extra workspace folders as options.
+// through its instructions; manages plugins; offers its sandbox, a named
+// agent, and extra workspace folders as options; and follows the default
+// compaction rules within agy's limit of maxMessageBytes in one message.
 //
 // Not claimed yet, and why:
 //   - Quota: `agy usage --json` exists from 1.5.22, but its JSON is not
@@ -20,6 +22,7 @@ import (
 //     configuration, and the platform never writes secrets to files.
 //   - Input beyond text: agy's stream input takes text blocks only.
 //   - Native compaction: agy has no headless compactor.
+//   - Control over its own compaction: agy has no setting for it.
 func manifest() adapter.Manifest {
 	return adapter.Manifest{
 		ID:      service.ProviderAntigravity,
@@ -44,6 +47,7 @@ func manifest() adapter.Manifest {
 		Home:       adapter.Home{Dir: homeDir},
 		Skills:     adapter.Skills{Invocation: adapter.SkillsInstructions},
 		Extensions: adapter.ExtensionSupport{Kinds: []adapter.ExtensionKind{adapter.ExtensionPlugin}},
+		Compaction: adapter.Compaction{MaxMessageBytes: maxMessageBytes, Rules: compaction.DefaultRules()},
 		Options: adapter.OptionSet{
 			{
 				ID: optionSandbox, Label: "Sandbox", Type: adapter.OptionBool,

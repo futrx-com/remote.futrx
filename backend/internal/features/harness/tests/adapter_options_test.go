@@ -14,8 +14,8 @@ import (
 func adapterSampleOptions() adapter.OptionSet {
 	low, high := 0.0, 100.0
 	return adapter.OptionSet{
-		{ID: adapter.StandardAutoCompaction, Label: "Auto-compact", Type: adapter.OptionBool, Default: json.RawMessage(`true`)},
-		{ID: adapter.StandardCompactionThreshold, Label: "Compact at", Type: adapter.OptionNumber, Min: &low, Max: &high},
+		{ID: adapter.StandardWebSearch, Label: "Web search", Type: adapter.OptionBool, Default: json.RawMessage(`true`)},
+		{ID: adapter.StandardMaxTurns, Label: "Max turns", Type: adapter.OptionNumber, Min: &low, Max: &high},
 		{ID: "acme.profile", Label: "Profile", Type: adapter.OptionString},
 		{ID: adapter.StandardSystemPrompt, Label: "System prompt", Type: adapter.OptionText, SessionBound: true},
 		{ID: "acme.reasoning_summary", Label: "Reasoning summary", Type: adapter.OptionChoice, Choices: []adapter.Choice{
@@ -29,20 +29,20 @@ func adapterSampleOptions() adapter.OptionSet {
 // null falling back to the default, and an option left without a value.
 func TestAdapterOptionSetResolveFillsDefaultsAndTypes(t *testing.T) {
 	options, err := adapterSampleOptions().Resolve(adapter.OptionValues{
-		adapter.StandardCompactionThreshold: json.RawMessage(`85`),
-		"acme.profile":                      json.RawMessage(`"fast"`),
-		adapter.StandardSystemPrompt:        json.RawMessage(`"line one\nline two"`),
-		"acme.reasoning_summary":            json.RawMessage(`"none"`),
-		adapter.StandardAllowedTools:        json.RawMessage(`["Read","Edit"]`),
+		adapter.StandardMaxTurns:     json.RawMessage(`85`),
+		"acme.profile":               json.RawMessage(`"fast"`),
+		adapter.StandardSystemPrompt: json.RawMessage(`"line one\nline two"`),
+		"acme.reasoning_summary":     json.RawMessage(`"none"`),
+		adapter.StandardAllowedTools: json.RawMessage(`["Read","Edit"]`),
 	})
 	if err != nil {
 		t.Fatalf("Resolve() = %v", err)
 	}
-	if value, ok := options.Bool(adapter.StandardAutoCompaction); !ok || !value {
-		t.Errorf("Bool(auto) = %v, %v; want the default true", value, ok)
+	if value, ok := options.Bool(adapter.StandardWebSearch); !ok || !value {
+		t.Errorf("Bool(web search) = %v, %v; want the default true", value, ok)
 	}
-	if value, ok := options.Number(adapter.StandardCompactionThreshold); !ok || value != 85 {
-		t.Errorf("Number(threshold) = %v, %v", value, ok)
+	if value, ok := options.Number(adapter.StandardMaxTurns); !ok || value != 85 {
+		t.Errorf("Number(max turns) = %v, %v", value, ok)
 	}
 	if value, ok := options.String("acme.profile"); !ok || value != "fast" {
 		t.Errorf("String(profile) = %q, %v", value, ok)
@@ -62,15 +62,15 @@ func TestAdapterOptionSetResolveFillsDefaultsAndTypes(t *testing.T) {
 		t.Errorf("List returned the stored slice; a caller changed it to %q", again)
 	}
 
-	cleared, err := adapterSampleOptions().Resolve(adapter.OptionValues{adapter.StandardAutoCompaction: json.RawMessage(`null`)})
+	cleared, err := adapterSampleOptions().Resolve(adapter.OptionValues{adapter.StandardWebSearch: json.RawMessage(`null`)})
 	if err != nil {
 		t.Fatalf("Resolve(null) = %v", err)
 	}
-	if value, ok := cleared.Bool(adapter.StandardAutoCompaction); !ok || !value {
-		t.Errorf("Bool(auto) after null = %v, %v; want the default", value, ok)
+	if value, ok := cleared.Bool(adapter.StandardWebSearch); !ok || !value {
+		t.Errorf("Bool(web search) after null = %v, %v; want the default", value, ok)
 	}
-	if _, ok := cleared.Number(adapter.StandardCompactionThreshold); ok {
-		t.Error("Number(threshold) has a value with no choice and no default")
+	if _, ok := cleared.Number(adapter.StandardMaxTurns); ok {
+		t.Error("Number(max turns) has a value with no choice and no default")
 	}
 	if _, ok := (adapter.Options{}).String(adapter.StandardSystemPrompt); ok {
 		t.Error("the zero Options has a value")
@@ -81,12 +81,12 @@ func TestAdapterOptionSetResolveFillsDefaultsAndTypes(t *testing.T) {
 // named in one ErrInvalidOption.
 func TestAdapterOptionSetResolveReportsEveryProblem(t *testing.T) {
 	_, err := adapterSampleOptions().Resolve(adapter.OptionValues{
-		"acme.unknown":                      json.RawMessage(`1`),
-		adapter.StandardAutoCompaction:      json.RawMessage(`"yes"`),
-		adapter.StandardCompactionThreshold: json.RawMessage(`120`),
-		"acme.profile":                      json.RawMessage(`"two\nlines"`),
-		"acme.reasoning_summary":            json.RawMessage(`"detailed"`),
-		adapter.StandardAllowedTools:        json.RawMessage(`"Read"`),
+		"acme.unknown":               json.RawMessage(`1`),
+		adapter.StandardWebSearch:    json.RawMessage(`"yes"`),
+		adapter.StandardMaxTurns:     json.RawMessage(`120`),
+		"acme.profile":               json.RawMessage(`"two\nlines"`),
+		"acme.reasoning_summary":     json.RawMessage(`"detailed"`),
+		adapter.StandardAllowedTools: json.RawMessage(`"Read"`),
 	})
 	if !errors.Is(err, adapter.ErrInvalidOption) {
 		t.Fatalf("Resolve() = %v, want ErrInvalidOption", err)

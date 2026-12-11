@@ -45,7 +45,10 @@ adapter implements `AccountKeeper`, and the bridge runs each account in its
 own isolated home, checks permissions before and after preparation, leases
 the login, and offers a refreshed login back to its account. With
 `Platform.Quota`, the adapter's `QuotaReader` reads each login's plan
-limits. API keys, and saved accounts of a device-code login or a login
+limits. The manifest's `Compaction` section declares the harness's
+compaction rules (start from `compaction.DefaultRules`), the most its CLI
+takes in one message, and what the CLI lets Remote set about its own
+compaction; `Launch` passes `Run.Compaction`'s auto rules to the CLI. API keys, and saved accounts of a device-code login or a login
 kept in a folder, still need a hand-written provider, described in the rest
 of this page.
 

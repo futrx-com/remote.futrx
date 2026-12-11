@@ -74,9 +74,10 @@ func (c *Compaction) newCompactor(dst harnessservice.RunRequest, src chat.Native
 }
 
 // capacity measures the receiver's context window and how to count tokens
-// for its model. Either may be unknown.
+// for its model, either of which may be unknown, with its handoff rules and
+// message limit.
 func (c *Compaction) capacity(ctx context.Context, req harnessservice.RunRequest, cfg harnesscompaction.Config) receiverCapacity {
-	var capacity receiverCapacity
+	capacity := receiverCapacity{rules: cfg.Rules.Handoff, maxBytes: cfg.MaxMessageBytes}
 	if cfg.Tokenizer != nil {
 		capacity.codec = cfg.Tokenizer(req.Model)
 	}

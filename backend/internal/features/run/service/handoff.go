@@ -74,16 +74,17 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 			return "", "", err
 		}
 		occupied := prepared.ContextTokens
-		if len(history.Records) == 0 && h.receiver.ProbeIncoming != nil {
-			// The receiver can compact its prior history. Only reject the current
-			// request up front if it exceeds the model window on its own.
+		if h.receiver.Rules.Auto.Enabled || (len(history.Records) == 0 && h.receiver.ProbeIncoming != nil) {
+			// The receiver makes room in its own context: its CLI compacts
+			// itself, or it can compact its prior history. Only what is
+			// handed over must fit.
 			occupied = 0
 		}
 		var instructions string
 		if occupied == 0 {
 			instructions = dst.Instructions.Text()
 		}
-		err = capacity.check(occupied, instructions, staged, input)
+		err = capacity.check(occupied, input, instructions, staged)
 		if errors.Is(err, run.ErrUnmeasuredHandoff) {
 			// The receiver decides whether an unmeasured candidate fits.
 			err = nil
@@ -180,14 +181,22 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 
 // NewDelivery starts observing one receiver attempt.
 func (h *Handoff) NewDelivery() Delivery {
-	return Delivery{retryable: h.retryableDelivery, isContextLimit: h.receiver.IsContextLimit}
+	return Delivery{retryable: h.mayRetry(), isContextLimit: h.receiver.IsContextLimit}
+}
+
+// mayRetry reports whether the prepared delivery may be sent again with less
+// history if the receiver rejects it as too long: the receiver's rules allow
+// it, and there is a smaller candidate to send.
+func (h *Handoff) mayRetry() bool {
+	return h.retryableDelivery && h.receiver.Rules.Handoff.RetryOnOverflow
 }
 
 // RetryAfterOverflow reports whether err is a native rejection that should
 // advance to the next candidate. A native rejection advances the candidate
-// only before any receiver work.
+// only before any receiver work, and only when the receiver's rules allow a
+// retry.
 func (h *Handoff) RetryAfterOverflow(err error) bool {
-	if !h.retryableDelivery || !errors.Is(err, harnessservice.ErrContextLimit) {
+	if !h.mayRetry() || !errors.Is(err, harnessservice.ErrContextLimit) {
 		return false
 	}
 	h.retryableDelivery = false

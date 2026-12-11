@@ -10,6 +10,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
@@ -89,6 +90,12 @@ func TestKimiAdapterClaimsWhatKimiDoes(t *testing.T) {
 	}
 	if manifest.Home.Dir != ".kimi-code" || manifest.Home.EnvVar != "KIMI_CODE_HOME" || manifest.Skills.Invocation != adapter.SkillsInstructions {
 		t.Fatalf("home %+v, skills %+v", manifest.Home, manifest.Skills)
+	}
+	// Kimi reads its compaction threshold only from config.toml and cannot
+	// turn its compaction off, so it takes no auto rules and follows the
+	// defaults; it takes any message size.
+	if manifest.Compaction != (adapter.Compaction{Rules: compaction.DefaultRules()}) {
+		t.Fatalf("compaction = %+v", manifest.Compaction)
 	}
 	for _, flag := range []string{"-p, --prompt", "--output-format", `"stream-json"`, "-m, --model", "-S, --session", "--agent-file"} {
 		if !strings.Contains(kimiHelpText, flag) {

@@ -1,9 +1,11 @@
 package claude
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 )
 
 // runArgs returns claude's arguments for a turn of req, and the project
@@ -69,4 +71,18 @@ func withSession(args []string, req service.RunRequest) ([]string, string) {
 		return args, instructions
 	}
 	return append(args, "--append-system-prompt", instructions), ""
+}
+
+// autoCompactionEnv returns the variables that make Claude Code follow
+// rules: none for its own defaults, DISABLE_AUTO_COMPACT when its compaction
+// is off, and its threshold when one is set.
+func autoCompactionEnv(rules compaction.AutoRules) []string {
+	var env []string
+	if !rules.Enabled {
+		env = append(env, disableAutoCompactEnv)
+	}
+	if rules.ThresholdPercent > 0 {
+		env = append(env, autoCompactPercentVariable+"="+strconv.Itoa(rules.ThresholdPercent))
+	}
+	return env
 }
