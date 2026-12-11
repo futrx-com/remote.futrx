@@ -10,6 +10,7 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
@@ -272,7 +273,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, callerEmail string
 		}
 	}
 
-	release, _ := version.ParseRelease(version.Version)
+	release, _ := coreversion.ParseRelease(version.Version)
 	m, err := s.repo.Create(ctx, Meta{
 		CreatedRelease: release.String(),
 		Name:           name,
