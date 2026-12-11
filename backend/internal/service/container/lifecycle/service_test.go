@@ -22,6 +22,7 @@ type recordingRuntime struct {
 	devices   map[string]testDisk
 	busy      bool
 	initErr   error
+	startErr  error
 	attachErr error
 	deleteErr error
 	mountMiss int
@@ -101,6 +102,9 @@ func (r *recordingRuntime) EnsureBootAutostart(_ context.Context, container stri
 }
 func (r *recordingRuntime) Start(_ context.Context, container string) error {
 	*r.events = append(*r.events, "runtime start "+container)
+	if r.startErr != nil {
+		return r.startErr
+	}
 	r.state = project.ContainerStateRunning
 	return nil
 }
@@ -391,5 +395,30 @@ func TestEnsureReportsProvisioningAndRollbackFailures(t *testing.T) {
 	err := newTestService(runtime, &events).Ensure(context.Background(), testProject(t))
 	if !errors.Is(err, attachErr) || !errors.Is(err, deleteErr) {
 		t.Fatalf("error = %v, want joined attachment and rollback failures", err)
+	}
+}
+
+func TestUnconfirmedStartKeepsNewInstanceForRecovery(t *testing.T) {
+	var events []string
+	meta := testProject(t)
+	runtime := &recordingRuntime{
+		events: &events, available: true, state: project.ContainerStateMissing, startErr: context.DeadlineExceeded,
+	}
+	svc := newTestService(runtime, &events)
+	if err := svc.Ensure(context.Background(), meta); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("start error = %v", err)
+	}
+	if slices.Contains(events, "runtime delete project-1") || slices.Contains(events, "provision project-1 My Project") {
+		t.Fatalf("unconfirmed start triggered deletion or provisioning: %v", events)
+	}
+	// The daemon completed the previous start. Retry from the persisted error.
+	meta.Status = project.StatusError
+	runtime.state = project.ContainerStateRunning
+	events = nil
+	if err := svc.Ensure(context.Background(), meta); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(events, "runtime mounted project-1 /workspace") || !slices.Contains(events, "provision project-1 My Project") || slices.Contains(events, "runtime start project-1") {
+		t.Fatalf("recovery did not finish setup on the existing instance: %v", events)
 	}
 }

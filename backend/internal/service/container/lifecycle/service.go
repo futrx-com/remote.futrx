@@ -246,6 +246,11 @@ func (s *Service) Ensure(ctx context.Context, meta projectservice.Meta) error {
 	}
 	if state != project.ContainerStateRunning {
 		if err := s.runtime.Start(ctx, meta.ContainerName); err != nil {
+			// A start that outlives the CLI may still complete. Leave its
+			// configured instance intact so a retry can verify the mounts.
+			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+				return err
+			}
 			return s.launchError(ctx, meta.ContainerName, created, err)
 		}
 	}
@@ -269,7 +274,7 @@ func (s *Service) Ensure(ctx context.Context, meta projectservice.Meta) error {
 			return retryErr
 		}
 	}
-	if created || len(changes) > 0 {
+	if created || len(changes) > 0 || meta.Status == project.StatusError {
 		s.provisioner.Provision(ctx, meta.ContainerName, meta.Name)
 	}
 	return nil

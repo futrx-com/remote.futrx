@@ -17,10 +17,10 @@ import (
 )
 
 const (
-	// Image unpacking on slow disks can take several minutes.
+	// Image unpacking and the first boot on slow disks can take several minutes.
 	defaultLaunchTimeout = 10 * time.Minute
 	migrateTimeout       = 5 * time.Minute
-	startTimeout         = 30 * time.Second
+	startVerifyTimeout   = 30 * time.Second
 	stopTimeout          = 30 * time.Second
 	restartTimeout       = 60 * time.Second
 	deleteTimeout        = 5 * time.Minute
@@ -250,13 +250,41 @@ func (c *Client) EnsureBootAutostart(ctx context.Context, containerName string) 
 }
 
 func (c *Client) Start(ctx context.Context, containerName string) error {
-	if out, err := command.RunWithTimeout(ctx, c.runner, startTimeout, "start", containerName); err != nil {
-		if strings.Contains(out, "is already running") {
+	startCtx, cancel := context.WithTimeout(ctx, c.launchTimeout)
+	out, err := c.runner.Run(startCtx, "start", containerName)
+	startErr := startCtx.Err()
+	cancel()
+	if err == nil || strings.Contains(out, "is already running") {
+		return nil
+	}
+	if startErr != nil {
+		// Killing the CLI does not cancel the daemon's start operation.
+		if ctx.Err() == nil && c.waitForRunning(ctx, containerName) {
 			return nil
 		}
-		return fmt.Errorf("lxc start: %w; output: %s", err, out)
+		err = errors.Join(startErr, err)
 	}
-	return nil
+	return fmt.Errorf("lxc start: %w; output: %s", err, out)
+}
+
+// waitForRunning gives an in-flight daemon operation time to settle.
+func (c *Client) waitForRunning(ctx context.Context, containerName string) bool {
+	ctx, cancel := context.WithTimeout(ctx, startVerifyTimeout)
+	defer cancel()
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		state, err := c.State(ctx, containerName)
+		if err == nil && state == project.ContainerStateRunning {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-ticker.C:
+		}
+	}
+	return false
 }
 
 func (c *Client) Stop(ctx context.Context, containerName string) error {
