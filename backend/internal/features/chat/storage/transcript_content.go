@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	constants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
@@ -66,13 +65,13 @@ func (s transcriptContentStore) ReadTranscriptContent(ctx context.Context, id se
 		return service.TranscriptContentPage{}, missing
 	}
 	if limit <= 0 {
-		limit = constants.DefaultChatTranscriptContentPageBytes
+		limit = chat.DefaultTranscriptContentPageBytes
 	}
 	if limit < utf8.UTFMax {
 		limit = utf8.UTFMax
 	}
-	if limit > constants.MaxChatTranscriptContentPageBytes {
-		limit = constants.MaxChatTranscriptContentPageBytes
+	if limit > chat.MaxTranscriptContentPageBytes {
+		limit = chat.MaxTranscriptContentPageBytes
 	}
 	expression, kind, args, err := contentExpression(ref)
 	if err != nil {

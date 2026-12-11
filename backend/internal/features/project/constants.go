@@ -60,3 +60,10 @@ const (
 	ApplicationsRouteSegment = "applications"
 	SharesRouteSegment       = "shares"
 )
+
+// PreviewMinPort and PreviewMaxPort bound the ports a project preview host
+// may name, the range Caddy accepts.
+const (
+	PreviewMinPort = 1024
+	PreviewMaxPort = 65535
+)

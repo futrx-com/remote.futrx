@@ -3,7 +3,7 @@ package service
 import (
 	"strconv"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
 // TranscriptEventWindow contains enough whole turns to determine a page and
@@ -82,10 +82,10 @@ type transcriptTurnBuffer struct {
 func newTranscriptPageAssembler(query TranscriptPageQuery) *transcriptPageAssembler {
 	limit := query.Limit
 	if limit <= 0 {
-		limit = configconstants.DefaultChatTranscriptTurnLimit
+		limit = chat.DefaultTranscriptTurnLimit
 	}
-	if limit > configconstants.MaxChatTranscriptTurnLimit {
-		limit = configconstants.MaxChatTranscriptTurnLimit
+	if limit > chat.MaxTranscriptTurnLimit {
+		limit = chat.MaxTranscriptTurnLimit
 	}
 	return &transcriptPageAssembler{
 		beforeSeq: query.BeforeSeq,

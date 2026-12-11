@@ -40,3 +40,7 @@ const (
 	SetupRepairInterval = 15 * time.Second
 	SetupRepairTimeout  = 30 * time.Minute
 )
+
+// InteractionResponseQueueCapacity bounds the browser's answers waiting for
+// the active provider turn to consume them.
+const InteractionResponseQueueCapacity = 64

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 )
 
@@ -25,7 +24,7 @@ type containerBuildTarget struct {
 // drifted between them. An application supplies Go source; the shell is the
 // server's to write.
 func containerBuildScript(applicationID, buildVersion string, commands []string) []byte {
-	marker := fmt.Sprintf("%s/%s.build", configconstants.ApplicationContainerBuildMarkerDir, applicationID)
+	marker := fmt.Sprintf("%s/%s.build", applications.ContainerBuildMarkerDir, applicationID)
 
 	var out strings.Builder
 	out.WriteString("set -euo pipefail\n")
@@ -58,7 +57,7 @@ if [ "$(cat "$APP_BUILD_MARKER" 2>/dev/null || true)" != "$APP_BUILD_VERSION" ];
   mkdir -p %s
   printf '%%s\n' "$APP_BUILD_VERSION" >"$APP_BUILD_MARKER"
 fi
-`, shellQuote(configconstants.ApplicationContainerBuildMarkerDir))
+`, shellQuote(applications.ContainerBuildMarkerDir))
 	return []byte(out.String())
 }
 

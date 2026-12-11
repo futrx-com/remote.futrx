@@ -29,7 +29,7 @@ that continues making progress can use its outer provisioning budget. An
 existing compiler is kept until its replacement is verified. Concurrent
 application installs in one container serialize compiler provisioning.
 
-When updating `ApplicationContainerGoVersion`, update `containerGoPins` for
+When updating `applications.ContainerGoVersion`, update `containerGoPins` for
 amd64 and arm64 too. Obtain module ZIPs with
 `GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org go mod download`
 for `golang.org/toolchain@v0.0.1-go<VERSION>.linux-<ARCH>`, then calculate their

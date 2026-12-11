@@ -4,7 +4,6 @@ import (
 	"strings"
 	"sync"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -37,7 +36,7 @@ func (router *interactionResponseRouter) open(
 ) chan harness.InteractionResponse {
 	responses := make(
 		chan harness.InteractionResponse,
-		configconstants.PromptInteractionResponseQueueCapacity,
+		run.InteractionResponseQueueCapacity,
 	)
 	router.mu.Lock()
 	if router.routes == nil {

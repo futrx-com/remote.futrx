@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
@@ -141,7 +140,7 @@ func TestRespondInteractionRefusesAnswersNoRunCanTake(t *testing.T) {
 			t.Fatalf("invalid answer %+v: %v", invalid, err)
 		}
 	}
-	for range configconstants.PromptInteractionResponseQueueCapacity {
+	for range run.InteractionResponseQueueCapacity {
 		if err := svc.RespondInteraction(meta.ID, answer); err != nil {
 			t.Fatal(err)
 		}
