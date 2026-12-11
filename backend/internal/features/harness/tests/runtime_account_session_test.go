@@ -1,4 +1,4 @@
-package runtime
+package tests
 
 import (
 	"context"
@@ -7,10 +7,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func TestVerifyAccountSessionUsesOnlySelectedHome(t *testing.T) {
+func TestRuntimeVerifyAccountSessionUsesOnlySelectedHome(t *testing.T) {
 	for _, tc := range []struct {
 		provider service.ProviderID
 		path     string
@@ -31,7 +32,7 @@ func TestVerifyAccountSessionUsesOnlySelectedHome(t *testing.T) {
 				home, id string
 				want     error
 			}{{owner, "thread", nil}, {other, "thread", service.ErrUnverifiedSession}, {owner, "*", service.ErrUnverifiedSession}} {
-				err := VerifyAccountSession(context.Background(), tc.provider, test.id, "", test.home, "")
+				err := harnessruntime.VerifyAccountSession(context.Background(), tc.provider, test.id, "", test.home, "")
 				if !errors.Is(err, test.want) {
 					t.Fatalf("session %q: %v", test.id, err)
 				}

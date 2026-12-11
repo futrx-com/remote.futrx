@@ -1,4 +1,4 @@
-package runtime
+package tests
 
 import (
 	"context"
@@ -6,25 +6,32 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
+
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 )
 
-func TestLinesEnforcesImmutableNativeByteBoundary(t *testing.T) {
+// Lines with a nonnegative end accepts only a transcript that stops exactly at
+// end after a complete record.
+func TestRuntimeLinesEnforcesImmutableNativeByteBoundary(t *testing.T) {
 	for _, tc := range []struct {
 		input string
 		end   int64
 		valid bool
 	}{{"a\n", 2, true}, {"a", 2, false}, {"a", 1, false}} {
-		_, err := visitLines(context.Background(), strings.NewReader(tc.input), tc.end, func([]byte) (bool, error) { return false, nil })
+		path := filepath.Join(t.TempDir(), "transcript.jsonl")
+		if err := os.WriteFile(path, []byte(tc.input), 0600); err != nil {
+			t.Fatal(err)
+		}
+		err := (harnessruntime.Target{}).Lines(context.Background(), path, tc.end, func([]byte) (bool, error) { return false, nil })
 		if (err == nil) != tc.valid {
 			t.Fatalf("end %d, input %q: %v", tc.end, tc.input, err)
 		}
 	}
 }
 
-func TestFollowWaitsForCompleteFreshJournalRecord(t *testing.T) {
+func TestRuntimeFollowWaitsForCompleteFreshJournalRecord(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	file, err := os.Create(filepath.Join(t.TempDir(), "journal"))
@@ -38,7 +45,7 @@ func TestFollowWaitsForCompleteFreshJournalRecord(t *testing.T) {
 	}
 	write := time.AfterFunc(50*time.Millisecond, func() { _, _ = file.WriteString("sh\n") })
 	defer write.Stop()
-	err = (Target{}).Follow(ctx, file.Name(), int64(len(stale)), func(line []byte) (bool, error) {
+	err = (harnessruntime.Target{}).Follow(ctx, file.Name(), int64(len(stale)), func(line []byte) (bool, error) {
 		if string(line) != "fresh\n" {
 			return false, errors.New("read stale or incomplete record")
 		}
@@ -49,8 +56,8 @@ func TestFollowWaitsForCompleteFreshJournalRecord(t *testing.T) {
 	}
 }
 
-func TestContainerStreamRejectsEOFBeforeCheckpoint(t *testing.T) {
-	target := Target{Wrap: func(string, []string) (string, []string) { return "sh", []string{"-c", "printf 'partial'"} }}
+func TestRuntimeContainerStreamRejectsEOFBeforeCheckpoint(t *testing.T) {
+	target := harnessruntime.Target{Wrap: func(string, []string) (string, []string) { return "sh", []string{"-c", "printf 'partial'"} }}
 	err := target.Follow(context.Background(), "/ignored", 0, func([]byte) (bool, error) { t.Fatal("visited partial record"); return true, nil })
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("early EOF: %v", err)

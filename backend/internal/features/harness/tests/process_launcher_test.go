@@ -1,4 +1,4 @@
-package process
+package tests
 
 import (
 	"bytes"
@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
-func TestInstalledLooksOnThePath(t *testing.T) {
-	launcher := New(func() []string { return nil })
+func TestProcessInstalledLooksOnThePath(t *testing.T) {
+	launcher := process.New(func() []string { return nil })
 	if !launcher.Installed("sh") {
 		t.Fatal("sh should be installed")
 	}
@@ -23,11 +24,11 @@ func TestInstalledLooksOnThePath(t *testing.T) {
 
 // Start gives the command the server's environment as rewritten by
 // Command.Env, without changing the environment it was built from.
-func TestStartRunsWithTheRewrittenEnvironment(t *testing.T) {
+func TestProcessStartRunsWithTheRewrittenEnvironment(t *testing.T) {
 	base := []string{"PATH=/usr/bin:/bin", "GREETING=server"}
-	launcher := New(func() []string { return base })
+	launcher := process.New(func() []string { return base })
 	var output bytes.Buffer
-	process, err := launcher.Start(context.Background(), auth.Command{
+	started, err := launcher.Start(context.Background(), auth.Command{
 		Name: "sh",
 		Args: []string{"-c", `echo "$GREETING $LOGIN_HOME"`},
 		Env: func(env []string) []string {
@@ -38,7 +39,7 @@ func TestStartRunsWithTheRewrittenEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := process.Wait(); err != nil {
+	if err := started.Wait(); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.TrimSpace(output.String()); got != "login /tmp/agent" {
@@ -51,8 +52,8 @@ func TestStartRunsWithTheRewrittenEnvironment(t *testing.T) {
 
 // StartTerminal runs the command on a pseudo-terminal: what it prints can be
 // read, and what is written reaches its input.
-func TestStartTerminalReadsAndWrites(t *testing.T) {
-	launcher := New(func() []string { return []string{"PATH=/usr/bin:/bin"} })
+func TestProcessStartTerminalReadsAndWrites(t *testing.T) {
+	launcher := process.New(func() []string { return []string{"PATH=/usr/bin:/bin"} })
 	terminal, err := launcher.StartTerminal(context.Background(), auth.Command{
 		Name: "sh",
 		Args: []string{"-c", `echo ready; read code; echo "got $code"`},
@@ -83,16 +84,16 @@ func TestStartTerminalReadsAndWrites(t *testing.T) {
 }
 
 // Ending the context stops the command.
-func TestStartStopsWhenTheContextEnds(t *testing.T) {
-	launcher := New(func() []string { return []string{"PATH=/usr/bin:/bin"} })
+func TestProcessStartStopsWhenTheContextEnds(t *testing.T) {
+	launcher := process.New(func() []string { return []string{"PATH=/usr/bin:/bin"} })
 	ctx, cancel := context.WithCancel(context.Background())
-	process, err := launcher.Start(ctx, auth.Command{Name: "sleep", Args: []string{"30"}}, io.Discard)
+	started, err := launcher.Start(ctx, auth.Command{Name: "sleep", Args: []string{"30"}}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
 	cancel()
 	done := make(chan error, 1)
-	go func() { done <- process.Wait() }()
+	go func() { done <- started.Wait() }()
 	select {
 	case err := <-done:
 		if err == nil {

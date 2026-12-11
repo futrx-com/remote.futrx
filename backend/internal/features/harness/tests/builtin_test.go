@@ -1,17 +1,18 @@
-package builtin
+package tests
 
 import (
 	"slices"
 	"testing"
 
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-func TestCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
-	catalog, err := NewCatalog(coreconfig.Host{})
+func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
+	catalog, err := builtin.NewCatalog(coreconfig.Host{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,8 +95,8 @@ func TestCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 	}
 }
 
-func TestCatalogProfilesAreDefensiveCopies(t *testing.T) {
-	catalog, err := NewCatalog(coreconfig.Host{})
+func TestBuiltinCatalogProfilesAreDefensiveCopies(t *testing.T) {
+	catalog, err := builtin.NewCatalog(coreconfig.Host{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,15 +1,16 @@
-package runtime
+package tests
 
 import (
 	"context"
 	"slices"
 	"testing"
 
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func TestBuildContainerCommandPreservesEnvironmentOrderAndPrecedence(t *testing.T) {
-	command := BuildContainerCommand(context.Background(), ContainerCommandSpec{
+func TestRuntimeBuildContainerCommandPreservesEnvironmentOrderAndPrecedence(t *testing.T) {
+	command := harnessruntime.BuildContainerCommand(context.Background(), harnessruntime.ContainerCommandSpec{
 		ContainerName:     "project-container",
 		PrefixEnvironment: []string{"HOME=/root", "PROVIDER_HOME=/root/.provider"},
 		Secrets: []service.ProjectSecret{

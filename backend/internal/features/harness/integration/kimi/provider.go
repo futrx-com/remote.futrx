@@ -62,7 +62,7 @@ func (p *Provider) Parser(req service.RunRequest) service.LineParser {
 // until it ends, reporting progress through emit. Kimi runs only on the
 // default host login (runtime.DefaultLoginAccess): saved accounts fail with
 // auth.ErrAccountNotFound and a resume that requires an isolated account home
-// with service.ErrUnverifiedSession. Plan mode fails with errHeadlessPlanMode.
+// with service.ErrUnverifiedSession. Plan mode fails with ErrHeadlessPlanMode.
 // A context operation exports native context through ACP; any other request
 // runs `kimi -p`, holding back run completion until the process exits
 // cleanly. A forked chat without a context operation starts a fresh session.
@@ -88,7 +88,7 @@ func (p *Provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 // project target Kimi runs in.
 func (p *Provider) prepare(ctx context.Context, turn *harnessruntime.Turn) error {
 	if turn.Request.Mode == service.RunModePlan {
-		return errHeadlessPlanMode
+		return ErrHeadlessPlanMode
 	}
 	// ACP forks the current head for compaction. Ordinary branch recovery
 	// needs a historical turn cursor, which Kimi does not expose.

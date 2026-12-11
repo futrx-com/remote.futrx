@@ -1,16 +1,17 @@
-package kimi
+package tests
 
 import (
 	"encoding/json"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 // Representative kimi-code stream-json output for a tool-using turn:
 // assistant line(s), a tool result line, and a trailing meta resume-hint line.
-func TestParserToolUsingTurn(t *testing.T) {
-	p := NewParser(service.RunRequest{ConversationID: "conv1"})
+func TestKimiParserToolUsingTurn(t *testing.T) {
+	p := kimi.NewParser(service.RunRequest{ConversationID: "conv1"})
 	lines := []string{
 		`{"role":"assistant","content":"Let me check.","tool_calls":[{"type":"function","id":"tc_1","function":{"name":"Shell","arguments":"{\"command\":\"ls\"}"}}]}`,
 		`{"role":"tool","tool_call_id":"tc_1","content":"file1.py\nfile2.py"}`,
@@ -67,8 +68,8 @@ func TestParserToolUsingTurn(t *testing.T) {
 }
 
 // A tool-only assistant line (no content) must not emit an empty text event.
-func TestParserToolOnlyAssistant(t *testing.T) {
-	p := NewParser(service.RunRequest{ConversationID: "c"})
+func TestKimiParserToolOnlyAssistant(t *testing.T) {
+	p := kimi.NewParser(service.RunRequest{ConversationID: "c"})
 	evs, err := p.ParseLine([]byte(`{"role":"assistant","tool_calls":[{"type":"function","id":"t1","function":{"name":"Read","arguments":"{}"}}]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -79,8 +80,8 @@ func TestParserToolOnlyAssistant(t *testing.T) {
 }
 
 // The session id must only be reported once even if a resume id was supplied.
-func TestParserSuppressesKnownSession(t *testing.T) {
-	p := NewParser(service.RunRequest{ConversationID: "c", ResumeID: "session_known"})
+func TestKimiParserSuppressesKnownSession(t *testing.T) {
+	p := kimi.NewParser(service.RunRequest{ConversationID: "c", ResumeID: "session_known"})
 	evs, err := p.ParseLine([]byte(`{"role":"meta","type":"session.resume_hint","session_id":"session_known"}`))
 	if err != nil {
 		t.Fatal(err)
@@ -92,8 +93,8 @@ func TestParserSuppressesKnownSession(t *testing.T) {
 
 // kimi-code reports no tokens today, so a completed run must still name the
 // model while leaving every token bucket and the cost unknown.
-func TestParserRunCompletedCarriesModelWithoutTokens(t *testing.T) {
-	p := NewParser(service.RunRequest{ConversationID: "c", Model: "kimi-k2-turbo"})
+func TestKimiParserRunCompletedCarriesModelWithoutTokens(t *testing.T) {
+	p := kimi.NewParser(service.RunRequest{ConversationID: "c", Model: "kimi-k2-turbo"})
 	evs, err := p.ParseLine([]byte(`{"role":"meta","type":"session.resume_hint","session_id":"s1"}`))
 	if err != nil {
 		t.Fatal(err)
@@ -116,8 +117,8 @@ func TestParserRunCompletedCarriesModelWithoutTokens(t *testing.T) {
 
 // If a future kimi-code release starts emitting a usage object on any line,
 // the parser forwards it rather than silently dropping the counts.
-func TestParserForwardsUsageObjectWhenPresent(t *testing.T) {
-	p := NewParser(service.RunRequest{ConversationID: "c"})
+func TestKimiParserForwardsUsageObjectWhenPresent(t *testing.T) {
+	p := kimi.NewParser(service.RunRequest{ConversationID: "c"})
 	if _, err := p.ParseLine([]byte(
 		`{"role":"assistant","content":"hi","model":"kimi-k2","usage":{"prompt_tokens":11,"completion_tokens":5}}`,
 	)); err != nil {

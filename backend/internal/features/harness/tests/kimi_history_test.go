@@ -1,4 +1,4 @@
-package kimi
+package tests
 
 import (
 	"context"
@@ -8,14 +8,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
-func TestContextRejectionAfterResumeHintDoesNotCompleteTurn(t *testing.T) {
+func TestKimiContextRejectionAfterResumeHintDoesNotCompleteTurn(t *testing.T) {
 	dir := t.TempDir()
 	script := `#!/bin/sh
 echo '{"role":"meta","type":"session.resume_hint","session_id":"saved-session"}'
@@ -26,7 +28,7 @@ exit 1
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	p := &Provider{host: testHost(), accountAuthorizer: &runAccountAuthorizer{allowChecks: 2}}
+	p := kimiNewProvider(t, module.BuildDependencies{AccountAuthorizer: &kimiRunAccountAuthorizer{allowChecks: 2}})
 	err := p.Run(context.Background(), service.RunRequest{Cwd: dir, Prompt: "continue", TrackInputAcceptance: true}, func(e service.Event) {
 		if e.Type == service.EventRunCompleted {
 			t.Error("failed turn emitted completion")
@@ -37,13 +39,23 @@ exit 1
 	}
 }
 
-func TestLargeNativeContextReachesKimiPrintWithoutOSArgument(t *testing.T) {
+// A native context larger than one OS argument may hold reaches kimi's print
+// mode on stdin, and the pinned npm CLI still sees it as the -p argument.
+func TestKimiLargeNativeContextReachesKimiPrintWithoutOSArgument(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("node unavailable")
 	}
 	dir := t.TempDir()
+	// The fake CLI records the arguments it sees and the operating system's
+	// argv of its process.
+	seen := filepath.Join(dir, "seen.json")
 	entry := filepath.Join(dir, "entry.mjs")
-	if err := os.WriteFile(entry, []byte(`process.stdout.write(JSON.stringify(process.argv.slice(2)))`), 0600); err != nil {
+	if err := os.WriteFile(entry, []byte(`import { readFileSync, writeFileSync } from "node:fs";
+writeFileSync(`+strconv.Quote(seen)+`, JSON.stringify({
+  args: process.argv.slice(2),
+  argv: readFileSync("/proc/self/cmdline", "utf8"),
+}));
+`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(entry, filepath.Join(dir, "kimi")); err != nil {
@@ -53,45 +65,33 @@ func TestLargeNativeContextReachesKimiPrintWithoutOSArgument(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	p := &Provider{host: testHost()}
+	p := kimiNewProvider(t, module.BuildDependencies{AccountAuthorizer: &kimiRunAccountAuthorizer{allowChecks: 2}})
+	// Far beyond Linux's 128 KiB single-argument limit: starting any process
+	// with it as one argument fails.
 	marker := strings.Repeat("native context 🙂 ", 20000)
 	input, _, err := p.HistoryInput(conversation.History{Records: []conversation.Record{{Kind: "handoff_context", Text: marker}}}, "next request")
 	if err != nil {
 		t.Fatal(err)
 	}
 	req := service.RunRequest{Prompt: input, Cwd: dir, ResumeID: "receiver"}
-	cmd, _, err := p.buildCmd(context.Background(), req, p.args(req), nil)
+	if err := p.Run(context.Background(), req, nil); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(seen)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, arg := range cmd.Args {
-		if strings.Contains(arg, marker) {
-			t.Fatal("history in OS argv")
-		}
+	var cli struct {
+		Args []string
+		Argv string
 	}
-	raw, err := cmd.Output()
-	if err != nil {
+	if err := json.Unmarshal(raw, &cli); err != nil {
 		t.Fatal(err)
 	}
-	var args []string
-	if err := json.Unmarshal(raw, &args); err != nil {
-		t.Fatal(err)
+	if strings.Contains(cli.Argv, marker) {
+		t.Fatal("history in OS argv")
 	}
-	if !slices.Equal(args, []string{"-p", input, "--output-format", "stream-json", "--session", "receiver"}) {
+	if !slices.Equal(cli.Args, []string{"-p", input, "--output-format", "stream-json", "--session", "receiver"}) {
 		t.Fatal("Kimi CLI input changed")
 	}
-}
-
-func (p *Provider) buildCmd(
-	ctx context.Context,
-	req service.RunRequest,
-	args []string,
-	emit func(service.Event),
-) (*exec.Cmd, string, error) {
-	target, binary, err := p.prepareCommand(ctx, req, emit)
-	if err != nil {
-		return nil, "", err
-	}
-	cmd := kimiPrintCommand(ctx, target, binary, req, args)
-	return cmd, target.ContainerName(), nil
 }

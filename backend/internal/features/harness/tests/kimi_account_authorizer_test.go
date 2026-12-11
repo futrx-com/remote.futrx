@@ -1,4 +1,4 @@
-package kimi
+package tests
 
 import (
 	"context"
@@ -6,17 +6,20 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
-type runAccountAuthorizer struct {
+// kimiRunAccountAuthorizer records every permission check and allows only the
+// first allowChecks of them.
+type kimiRunAccountAuthorizer struct {
 	checks      []rbac.Check
 	allowChecks int
 }
 
-func (a *runAccountAuthorizer) Require(_ context.Context, check rbac.Check) error {
+func (a *kimiRunAccountAuthorizer) Require(_ context.Context, check rbac.Check) error {
 	a.checks = append(a.checks, check)
 	if len(a.checks) <= a.allowChecks {
 		return nil
@@ -24,8 +27,8 @@ func (a *runAccountAuthorizer) Require(_ context.Context, check rbac.Check) erro
 	return rbac.ErrDenied
 }
 
-func TestRuntimeFactoryRequiresDefaultAccountUse(t *testing.T) {
-	factory, err := NewFactory(testHost())
+func TestKimiRuntimeFactoryRequiresDefaultAccountUse(t *testing.T) {
+	factory, err := kimi.NewFactory(kimiTestHost())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +36,7 @@ func TestRuntimeFactoryRequiresDefaultAccountUse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deny := &runAccountAuthorizer{}
+	deny := &kimiRunAccountAuthorizer{}
 	runtime, err := catalog.Build(module.BuildDependencies{AccountAuthorizer: deny})
 	if err != nil {
 		t.Fatal(err)
@@ -45,14 +48,16 @@ func TestRuntimeFactoryRequiresDefaultAccountUse(t *testing.T) {
 	if len(deny.checks) != 1 || deny.checks[0].Permission != auth.PermissionAccountUse || deny.checks[0].Scope != rbac.ProviderAccountScope("kimi", "") {
 		t.Fatalf("account checks = %#v", deny.checks)
 	}
-	if err := (&Provider{host: testHost()}).Run(context.Background(), service.RunRequest{}, nil); !errors.Is(err, rbac.ErrDenied) {
+	// A provider built without an authorizer denies every run.
+	unauthorized := kimiNewProvider(t, module.BuildDependencies{})
+	if err := unauthorized.Run(context.Background(), service.RunRequest{}, nil); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("missing authorizer = %v", err)
 	}
 }
 
-func TestRunRechecksDefaultAccountBeforeProcessStart(t *testing.T) {
-	authorizer := &runAccountAuthorizer{allowChecks: 1}
-	provider := &Provider{host: testHost(), accountAuthorizer: authorizer}
+func TestKimiRunRechecksDefaultAccountBeforeProcessStart(t *testing.T) {
+	authorizer := &kimiRunAccountAuthorizer{allowChecks: 1}
+	provider := kimiNewProvider(t, module.BuildDependencies{AccountAuthorizer: authorizer})
 	if err := provider.Run(context.Background(), service.RunRequest{Cwd: t.TempDir()}, nil); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("revoked permission reached process start: %v", err)
 	}
@@ -61,9 +66,9 @@ func TestRunRechecksDefaultAccountBeforeProcessStart(t *testing.T) {
 	}
 }
 
-func TestRunRejectsSavedAccountIDsWithoutUsingDefaultLogin(t *testing.T) {
-	authorizer := &runAccountAuthorizer{allowChecks: 1}
-	provider := &Provider{host: testHost(), accountAuthorizer: authorizer}
+func TestKimiRunRejectsSavedAccountIDsWithoutUsingDefaultLogin(t *testing.T) {
+	authorizer := &kimiRunAccountAuthorizer{allowChecks: 1}
+	provider := kimiNewProvider(t, module.BuildDependencies{AccountAuthorizer: authorizer})
 	if err := provider.Run(context.Background(), service.RunRequest{AccountID: "invented-account"}, nil); !errors.Is(err, auth.ErrAccountNotFound) {
 		t.Fatalf("unsupported saved account = %v", err)
 	}

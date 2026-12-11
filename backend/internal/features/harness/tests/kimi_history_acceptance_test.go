@@ -1,13 +1,15 @@
-package kimi
+package tests
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
-func TestInputAcceptanceRequiresOutputAndResumeHint(t *testing.T) {
+func TestKimiInputAcceptanceRequiresOutputAndResumeHint(t *testing.T) {
 	for _, withOutput := range []bool{false, true} {
-		parser := NewParser(service.RunRequest{TrackInputAcceptance: true})
+		parser := kimi.NewParser(service.RunRequest{TrackInputAcceptance: true})
 		if withOutput {
 			if _, err := parser.ParseLine([]byte(`{"role":"assistant","content":"done"}`)); err != nil {
 				t.Fatal(err)

@@ -1,17 +1,19 @@
-package kimi
+package tests
 
 import (
+	"context"
 	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-func TestProfilePreservesKimiProvisioningPolicy(t *testing.T) {
+func TestKimiProfilePreservesKimiProvisioningPolicy(t *testing.T) {
 	want := provisioning.Profile{
 		ID: "kimi",
 		CLI: provisioning.CLISpec{
@@ -48,25 +50,28 @@ func TestProfilePreservesKimiProvisioningPolicy(t *testing.T) {
 		}},
 	}
 
-	if got := Profile(); !reflect.DeepEqual(got, want) {
-		t.Fatalf("Profile() = %#v, want %#v", got, want)
+	if got := kimi.Profile(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("kimi.Profile() = %#v, want %#v", got, want)
 	}
 }
 
-func TestProfileReturnsDefensiveCopy(t *testing.T) {
-	profile := Profile()
+// kimiContainerHome is KIMI_CODE_HOME inside a project container.
+const kimiContainerHome = "/root/.kimi-code"
+
+func TestKimiProfileReturnsDefensiveCopy(t *testing.T) {
+	profile := kimi.Profile()
 	profile.Credentials.Directory.ContainerDirs[0] = "/changed"
 	profile.PersistentState[0].ContainerPath = "/changed"
 
-	if got := Profile().Credentials.Directory.ContainerDirs[0]; got != containerKimiHome {
-		t.Fatalf("Profile() retained caller mutation: %q", got)
+	if got := kimi.Profile().Credentials.Directory.ContainerDirs[0]; got != kimiContainerHome {
+		t.Fatalf("kimi.Profile() retained caller mutation: %q", got)
 	}
-	if got := Profile().PersistentState[0].ContainerPath; got != containerKimiHome {
-		t.Fatalf("Profile() retained persistent-state mutation: %q", got)
+	if got := kimi.Profile().PersistentState[0].ContainerPath; got != kimiContainerHome {
+		t.Fatalf("kimi.Profile() retained persistent-state mutation: %q", got)
 	}
 }
 
-func TestFactoryProfileHostCredentialsFollowHostEnvironment(t *testing.T) {
+func TestKimiFactoryProfileHostCredentialsFollowHostEnvironment(t *testing.T) {
 	home := t.TempDir()
 	kimiHome := filepath.Join(t.TempDir(), "kimi-state")
 	for _, tc := range []struct {
@@ -82,7 +87,7 @@ func TestFactoryProfileHostCredentialsFollowHostEnvironment(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("HOME", tc.home)
 			t.Setenv("KIMI_CODE_HOME", tc.kimiHome)
-			factory, err := NewFactory(testHost())
+			factory, err := kimi.NewFactory(kimiTestHost())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -93,17 +98,36 @@ func TestFactoryProfileHostCredentialsFollowHostEnvironment(t *testing.T) {
 			if got := catalog.Profiles()[0].Credentials.Directory.HostPath; got != tc.want {
 				t.Fatalf("catalog profile host credentials = %q, want %q", got, tc.want)
 			}
-			runtime, err := catalog.Build(module.BuildDependencies{CredentialSyncTimeout: time.Second})
+			// The provider's own profile names the host credentials a project
+			// run copies its refreshed login back to.
+			kimiInstallRecordingCLI(t)
+			containers := &kimiFakeContainers{}
+			runtime, err := catalog.Build(module.BuildDependencies{
+				Projects: kimiFakeProjects{project: service.Project{
+					ID:            "project",
+					ContainerName: "profile-project",
+					Status:        service.ProjectStatusRunning,
+				}},
+				Containers:            containers.dependencies(),
+				AccountAuthorizer:     &kimiRunAccountAuthorizer{allowChecks: 2},
+				CredentialSyncTimeout: time.Second,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			provider := runtime.Lookup(service.ProviderKimi).(*Provider)
-			if got := provider.profile.Credentials.Directory.HostPath; got != tc.want {
+			provider := runtime.Lookup(service.ProviderKimi)
+			if err := provider.Run(context.Background(), service.RunRequest{ProjectID: "project", Prompt: "refresh"}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if synced := containers.synced.specs; len(synced) != 1 || synced[0].Directory == nil {
+				t.Fatalf("credentials copied back = %+v", synced)
+			}
+			if got := containers.synced.specs[0].Directory.HostPath; got != tc.want {
 				t.Fatalf("provider profile host credentials = %q, want %q", got, tc.want)
 			}
 		})
 	}
-	if got := Profile().Credentials.Directory.HostPath; got != "/root/.kimi-code/credentials" {
-		t.Fatalf("NewFactory changed Profile()'s default host credentials: %q", got)
+	if got := kimi.Profile().Credentials.Directory.HostPath; got != "/root/.kimi-code/credentials" {
+		t.Fatalf("NewFactory changed kimi.Profile()'s default host credentials: %q", got)
 	}
 }
