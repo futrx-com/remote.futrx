@@ -13,6 +13,7 @@ import (
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	authtransport "github.com/futrx-com/remote.futrx.com/internal/features/auth/transport"
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
+	previewaccesstransport "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/transport"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 	projectsharetransport "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/transport"
@@ -49,8 +50,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	if deps.Services.Auth != nil {
 		auth = routeRegistrars{
 			authtransport.New(deps.Services.Auth),
-			httphandlers.NewAuthVerifyHandler(deps.Services.Auth, deps.Services.Access).
-				WithShares(deps.Services.Shares),
+			previewaccesstransport.New(deps.Services.PreviewAccess),
 		}
 		providerAuthPrefixes := make([]string, 0, len(agentAuthBindings)*2)
 		for _, binding := range agentAuthBindings {

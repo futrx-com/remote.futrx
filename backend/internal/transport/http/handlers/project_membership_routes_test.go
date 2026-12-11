@@ -3,11 +3,13 @@ package httphandlers
 import (
 	"context"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 
 	"github.com/futrx-com/remote.futrx.com/internal/app"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
@@ -79,8 +81,8 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 			"member@example.com":   false,
 			"outsider@example.com": false,
 		},
-		func(string, string, string) authservice.OAuthProvider { return verifyOAuthProvider{} },
-		"https://"+verifyBaseHost,
+		func(string, string, string) authservice.OAuthProvider { return membershipOAuthProvider{} },
+		"https://"+membershipBaseHost,
 		[]byte("membership-routes-test-key"),
 		twoFactorStoreForTest(t),
 		sessionRegistryStoreForTest(t),
@@ -102,7 +104,7 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: verifyBaseHost}).RegisterRoutes(mux)
+	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: membershipBaseHost}).RegisterRoutes(mux)
 	return membershipRoutesFixture{
 		handler:     httpmiddleware.NewAuth(auth).Wrap(mux),
 		auth:        auth,
@@ -363,5 +365,51 @@ func TestProjectShareManagementRequiresMembership(t *testing.T) {
 		if response.Code != tc.status {
 			t.Errorf("%q: got %d, want %d", tc.email, response.Code, tc.status)
 		}
+	}
+}
+
+// membershipBaseHost is the platform host the membership fixture serves.
+const membershipBaseHost = "remote.example.test"
+
+// membershipOAuthProvider is a Google provider no test signs in through.
+type membershipOAuthProvider struct{}
+
+// AuthCodeURL returns a fixed consent URL.
+func (membershipOAuthProvider) AuthCodeURL(string) string { return "https://accounts.example.test" }
+
+// ExchangeUser returns no user.
+func (membershipOAuthProvider) ExchangeUser(context.Context, string) (authservice.User, error) {
+	return authservice.User{}, nil
+}
+
+// twoFactorStoreForTest and sessionRegistryStoreForTest give the auth service
+// the two collaborators it requires. Neither is exercised by these tests.
+func twoFactorStoreForTest(t *testing.T) authservice.TwoFactorStore {
+	t.Helper()
+	_, store, _, err := stores.NewAuthStores(t.TempDir())
+	if err != nil {
+		t.Fatalf("two-factor store: %v", err)
+	}
+	return store
+}
+
+func sessionRegistryStoreForTest(t *testing.T) authservice.SessionRegistryStore {
+	t.Helper()
+	_, _, store, err := stores.NewAuthStores(t.TempDir())
+	if err != nil {
+		t.Fatalf("session registry store: %v", err)
+	}
+	return store
+}
+
+// testAuthOptions are the auth service's tunings, spelled out because New
+// rejects a zero TTL or count and a test only needs them to be valid.
+func testAuthOptions() authservice.Options {
+	return authservice.Options{
+		PendingLoginTTL:     5 * time.Minute,
+		EnrollmentTTL:       10 * time.Minute,
+		RecoveryCodeCount:   10,
+		SessionHistoryLimit: 20,
+		SetupTokenTTL:       30 * time.Minute,
 	}
 }

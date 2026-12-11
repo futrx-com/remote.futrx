@@ -14,8 +14,9 @@ type sharePassCodec struct {
 	payload SignedPayload[SharePass]
 }
 
-// SharePass is the payload inside ShareCookieName: which preview host and port
-// the visitor may see, which share link granted it, and when that stops.
+// SharePass is the payload of the preview share cookie: which preview host
+// and port the visitor may see, which share link granted it, and when that
+// stops.
 type SharePass struct {
 	Slug    string `json:"slug"`
 	Port    int    `json:"port"`

@@ -434,15 +434,15 @@ func (s *Service) Audit() coreaudit.Recorder {
 	return s.audit
 }
 
-// SignSharePass mints the value for ShareCookieName. Callers must already have
-// validated the underlying share token for this slug and port.
+// SignSharePass mints the preview share cookie's value. Callers must already
+// have validated the underlying share token for this slug and port.
 func (s *Service) SignSharePass(pass SharePass) string {
 	return s.sharePasses.sign(pass)
 }
 
-// VerifySharePass authenticates a ShareCookieName value. A valid pass proves
-// only that a share link once granted this slug and port; whether that link is
-// still live is the share service's question.
+// VerifySharePass authenticates a preview share cookie value. A valid pass
+// proves only that a share link once granted this slug and port; whether that
+// link is still live is the share service's question.
 func (s *Service) VerifySharePass(cookieValue string) (*SharePass, error) {
 	return s.sharePasses.verify(cookieValue)
 }

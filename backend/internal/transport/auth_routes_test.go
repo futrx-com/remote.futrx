@@ -5,7 +5,6 @@ import (
 	"encoding/base32"
 	"encoding/json"
 	"fmt"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +16,10 @@ import (
 	"testing"
 	"time"
 
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
+	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
+	previewaccesstransport "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/transport"
+
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
@@ -24,7 +27,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
-	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -252,7 +254,7 @@ func TestAuthRoutesMatchTheGolden(t *testing.T) {
 
 	mux := http.NewServeMux()
 	authtransport.New(auth).RegisterRoutes(mux)
-	httphandlers.NewAuthVerifyHandler(auth, authservice.NewAccessVerifier(auth, nil)).RegisterRoutes(mux)
+	previewaccesstransport.New(previewaccessservice.New(auth, nil)).RegisterRoutes(mux)
 	server := httpmiddleware.NewAuth(auth).RequireLocalAdminSetup(auth.LocalAdminConfigured).Wrap(mux)
 
 	norm := &authNormalizer{aliases: map[string]string{}}

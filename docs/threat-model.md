@@ -151,7 +151,7 @@ do not protect against scripts already executing on the platform's own origin.
 
 ### 19. `return_to` open redirect into preview subdomains — **Low**
 
-**Spoofing.** `isSafeReturnTo` ([`auth_redirect.go`](../backend/internal/transport/http/handlers/auth_redirect.go)) accepts any HTTPS URL on the base host **or any subdomain** — including `*.dev.<host>`, which serves untrusted container content. A crafted `?return_to=` can bounce a freshly authenticated user onto attacker-influenced content on a trusted-looking origin (e.g. a fake password prompt).
+**Spoofing.** `IsSafeReturnTo` ([`principal.go`](../backend/internal/transport/http/principal.go)) accepts any HTTPS URL on the base host **or any subdomain** — including `*.dev.<host>`, which serves untrusted container content. A crafted `?return_to=` can bounce a freshly authenticated user onto attacker-influenced content on a trusted-looking origin (e.g. a fake password prompt).
 
 - **Existing mitigations:** external domains are rejected (https + base-or-subdomain only, ≤2048 chars); the target subdomain is itself `forward_auth`-gated.
 - **Residual gap:** restrict post-login redirects to the main app origin.

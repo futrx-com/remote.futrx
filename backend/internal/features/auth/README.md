@@ -22,11 +22,10 @@ Who is signed in, and how they got there.
   sign-in, and single-use recovery codes.
 - **The Security tab.** Per-account preferences: a single active session,
   sign-in history, and an alert when a recovery code is used.
-- **Share passes.** The signed cookie (`remote_share`) a public preview
-  visitor receives once a share link was accepted. Share links themselves
-  belong to `projectshare`.
-- **Project access at the edge.** `AccessVerifier` decides whether a session
-  may reach a project's preview or workspace host.
+- **Share passes.** Signing and verifying the pass a public preview visitor
+  receives once a share link was accepted, with the session key. The cookie
+  that carries it and the check that accepts it belong to `previewaccess`;
+  share links themselves belong to `projectshare`.
 - Sign-ins, sign-outs, claims, and Google configuration changes are audited.
 
 ## Storage
@@ -69,9 +68,8 @@ Served by the handlers in `transport/`:
 | `POST` | `/api/me/security/alerts/ack` | Acknowledge a recovery-code alert |
 
 `GET /auth/verify`, the edge proxy's forward-auth check for preview and
-workspace hosts, stays in `internal/transport/http/handlers` for now: it
-combines this feature's sessions and `AccessVerifier` with `projectshare`'s
-share links, and a feature's handler may not call another feature.
+workspace hosts, belongs to `previewaccess`, which checks this feature's
+sessions.
 
 ## Integrations
 
@@ -81,10 +79,7 @@ from the userinfo endpoint. It implements the service's `OAuthProvider`.
 ## Depends on
 
 - `core/audit`: recording sign-ins and configuration changes.
-- `core/access`: the actor a project check is made for.
 - `core/storage`: replacing files through a temporary copy.
-- `project` and `workspaceaccess`: `AccessVerifier` looks projects up by slug
-  and checks membership and workspace permissions.
 - The wiring passes in the user directory (`UserDirectory`, the user
   service), the Google provider factory, and the session key from storage.
 

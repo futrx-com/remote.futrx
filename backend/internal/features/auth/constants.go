@@ -15,11 +15,6 @@ const (
 	// between a completed first factor (password/Google) and the 2FA challenge
 	// endpoint. Its lifetime is PendingTwoFactorDuration.
 	PendingTwoFactorCookieName = "remote_2fa_pending"
-	// ShareCookieName carries the signed grant a public-preview visitor
-	// receives after their share token was accepted once. It is set without a
-	// Domain, so the browser scopes it to the single preview hostname it was
-	// issued for and it never reaches the main application or another project.
-	ShareCookieName = "remote_share"
 	// ReturnToCookieName carries the post-login redirect target through the
 	// Google sign-in round-trip.
 	ReturnToCookieName = "return_to"

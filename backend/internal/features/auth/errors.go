@@ -18,14 +18,6 @@ var (
 	ErrInvalidPendingLogin         = errors.New("invalid or expired pending login")
 )
 
-// Project access checks for preview hosts.
-var (
-	ErrAuthenticationRequired = errors.New("authentication required")
-	ErrProjectNotFound        = errors.New("no such project")
-	ErrProjectAccessDenied    = errors.New("forbidden - not a member of this project")
-	ErrAccountNotAuthorized   = errors.New("account not authorized")
-)
-
 // The first-boot setup token.
 var (
 	// ErrSetupTokenRequired is returned for every rejected token - missing,

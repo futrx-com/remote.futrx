@@ -15,6 +15,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/previewaccess"
+	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
+	previewaccesstransport "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/transport"
+
 	"github.com/futrx-com/remote.futrx.com/internal/app"
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
@@ -30,7 +34,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
-	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -154,12 +157,12 @@ func TestPreviewAccessRoutesMatchTheGolden(t *testing.T) {
 		verify.RegisterRoutes(mux)
 		return httpmiddleware.NewBrowserProtection(base).Wrap(httpmiddleware.NewAuth(auth).Wrap(mux))
 	}
-	server := serve(httphandlers.NewAuthVerifyHandler(auth,
-		authservice.NewAccessVerifier(auth, projects).WithWorkspaceAccess(workspace)).WithShares(shares))
-	noWorkspace := serve(httphandlers.NewAuthVerifyHandler(auth,
-		authservice.NewAccessVerifier(auth, projects)).WithShares(shares))
-	noShares := serve(httphandlers.NewAuthVerifyHandler(auth,
-		authservice.NewAccessVerifier(auth, projects).WithWorkspaceAccess(workspace)))
+	server := serve(previewaccesstransport.New(previewaccessservice.New(auth, projects,
+		previewaccessservice.WithWorkspaceAccess(workspace), previewaccessservice.WithShares(shares))))
+	noWorkspace := serve(previewaccesstransport.New(previewaccessservice.New(auth, projects,
+		previewaccessservice.WithShares(shares))))
+	noShares := serve(previewaccesstransport.New(previewaccessservice.New(auth, projects,
+		previewaccessservice.WithWorkspaceAccess(workspace))))
 
 	signIn := func(email string) string {
 		t.Helper()
@@ -207,7 +210,7 @@ func TestPreviewAccessRoutesMatchTheGolden(t *testing.T) {
 			described += " session=" + req.session
 		}
 		if req.share != "" {
-			r.AddCookie(&http.Cookie{Name: authfeature.ShareCookieName, Value: req.share})
+			r.AddCookie(&http.Cookie{Name: previewaccess.ShareCookieName, Value: req.share})
 			described += " share-cookie"
 		}
 		recorder := httptest.NewRecorder()
@@ -223,7 +226,7 @@ func TestPreviewAccessRoutesMatchTheGolden(t *testing.T) {
 			Body:        norm.scrub(recorder.Body.String()),
 		}
 		for _, cookie := range response.Cookies() {
-			if cookie.Name == authfeature.ShareCookieName && cookie.Value != "" {
+			if cookie.Name == previewaccess.ShareCookieName && cookie.Value != "" {
 				shareCookie = cookie.Value
 				norm.alias(cookie.Value)
 			}

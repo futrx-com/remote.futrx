@@ -25,6 +25,7 @@ import (
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
+	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
@@ -166,7 +167,7 @@ type Services struct {
 	Permissions         *servicepermission.Service
 	UserSettings        *serviceusersettings.Service
 	Skills              *serviceskills.Catalog
-	Access              *authservice.AccessVerifier
+	PreviewAccess       *previewaccessservice.Service
 	Applications        *serviceapplications.Service
 	Push                *servicepush.Service
 	Presence            *servicepush.Presence
@@ -365,10 +366,6 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
 	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
 
-	var accessVerifier *authservice.AccessVerifier
-	if authService != nil {
-		accessVerifier = authservice.NewAccessVerifier(authService, projectService).WithWorkspaceAccess(workspaceAccess)
-	}
 	var shareService *projectshareservice.Service
 	if deps.ProjectShares != nil {
 		shareService = projectshareservice.New(deps.ProjectShares, projectService,
@@ -385,6 +382,14 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 				return false
 			}),
 		)
+	}
+	var previewAccess *previewaccessservice.Service
+	if authService != nil {
+		previewOptions := []previewaccessservice.Option{previewaccessservice.WithWorkspaceAccess(workspaceAccess)}
+		if shareService != nil {
+			previewOptions = append(previewOptions, previewaccessservice.WithShares(shareService))
+		}
+		previewAccess = previewaccessservice.New(authService, projectService, previewOptions...)
 	}
 	var applicationsService *serviceapplications.Service
 	if deps.AppStore != nil && deps.AppRegistry != nil {
@@ -454,7 +459,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Permissions:         permissionService,
 		UserSettings:        userSettingsService,
 		Skills:              skillCatalog,
-		Access:              accessVerifier,
+		PreviewAccess:       previewAccess,
 		Applications:        applicationsService,
 		Push:                pushService,
 		Presence:            presenceService,

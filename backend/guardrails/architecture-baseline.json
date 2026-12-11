@@ -1021,18 +1021,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_redirect.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_verify_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_verify_share.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/chat_handler.go"
   },
   {
