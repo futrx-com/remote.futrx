@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
@@ -76,7 +75,7 @@ func TestClaudeReadPlanUsageReadsEverySavedAccountInItsOwnHome(t *testing.T) {
 	}}
 	provider := claudeNewTestRuntime(module.BuildDependencies{
 		Accounts: auth.NewAccountVault(store, claudeAllowAccountUse{}),
-	}).Lookup(service.ProviderClaude).(*claude.Provider)
+	}).Lookup(service.ProviderClaude).(service.PlanUsageReader)
 
 	usages := provider.ReadPlanUsage(context.Background())
 	if len(usages) != 3 {
@@ -133,7 +132,7 @@ func TestClaudeReadPlanUsageReadsTheHostLoginOnlyWhileNoAccountIsActive(t *testi
 			store := &claudeMemoryAccountStore{accounts: test.accounts}
 			provider := claudeNewTestRuntime(module.BuildDependencies{
 				Accounts: auth.NewAccountVault(store, claudeAllowAccountUse{}),
-			}).Lookup(service.ProviderClaude).(*claude.Provider)
+			}).Lookup(service.ProviderClaude).(service.PlanUsageReader)
 			var got []string
 			for _, usage := range provider.ReadPlanUsage(context.Background()) {
 				entry := usage.AccountID + "="
@@ -155,7 +154,7 @@ func TestClaudeReadPlanUsageSkipsAHostWithoutASubscriptionLogin(t *testing.T) {
 	host := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", host)
 	claudeWriteHostFiles(t, host, `{"mcpOAuth":{}}`, `{}`)
-	provider := claudeNewTestRuntime(module.BuildDependencies{}).Lookup(service.ProviderClaude).(*claude.Provider)
+	provider := claudeNewTestRuntime(module.BuildDependencies{}).Lookup(service.ProviderClaude).(service.PlanUsageReader)
 	if usages := provider.ReadPlanUsage(context.Background()); len(usages) != 0 {
 		t.Fatalf("usages = %+v", usages)
 	}
@@ -174,7 +173,7 @@ fi
 	host := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", host)
 	claudeWriteHostFiles(t, host, `{"claudeAiOauth":{"refreshToken":"host"}}`, `{}`)
-	provider := claudeNewTestRuntime(module.BuildDependencies{}).Lookup(service.ProviderClaude).(*claude.Provider)
+	provider := claudeNewTestRuntime(module.BuildDependencies{}).Lookup(service.ProviderClaude).(service.PlanUsageReader)
 	for _, test := range []struct {
 		name string
 		raw  string

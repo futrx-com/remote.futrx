@@ -5,189 +5,243 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
+	"path"
 	"strings"
-	"time"
 
-	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/google/uuid"
 )
 
-// exportClaudeContext serves a native context operation on a retained Claude
-// session. A read uses the source transcript, up to req.NativeCheckpoint when
-// set. A compact forks the session, runs /compact in the fork with a
-// PostCompact hook that records the summary, and deletes the fork's
-// transcript afterwards. It emits the active context as EventNativeContext,
-// then the run's completion. A compact stopped by usage limits returns
-// service.ErrCompactionQuota.
-func exportClaudeContext(ctx context.Context, target harnessruntime.Target, binary string, req service.RunRequest, args []string, emit func(service.Event), opts harnessruntime.ProcessOptions) (err error) {
-	if !req.Fork || req.ResumeID == "" || req.Prompt != "" {
-		return errors.New("Claude native context requires a retained session and fork")
-	}
-	home, err := target.Command(ctx, "sh", "-c", `printf %s "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"`).Output()
-	if err != nil {
-		return err
-	}
-	projects := filepath.Join(string(home), "projects")
-	completion := service.Event{Type: service.EventRunCompleted, Provider: req.Provider}
-	var path, boundary, summary string
-	if req.ContextOperation == service.ReadContext {
-		id, err := uuid.Parse(req.ResumeID)
-		if err != nil || id.String() != req.ResumeID {
-			return errors.New("invalid Claude source session")
-		}
-		path, err = transcript(ctx, target, projects, req.ResumeID)
-		if err != nil {
-			return err
-		}
-	} else {
-		projects, err = target.Resolve(ctx, projects)
-		if err != nil {
-			return err
-		}
-		fork := uuid.NewString()
-		defer func() {
-			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-			defer cancel()
-			files, e := target.Matches(cleanup, projects, "*/"+fork+".jsonl")
-			for _, file := range files {
-				path, verifyErr := target.SessionFile(cleanup, projects, file)
-				if verifyErr == nil && filepath.Dir(filepath.Dir(path)) == projects && filepath.Base(path) == fork+".jsonl" {
-					verifyErr = target.Command(cleanup, "rm", "-f", "--", file).Run()
-				}
-				e = errors.Join(e, verifyErr)
-			}
-			err = errors.Join(err, e)
-		}()
-		private, e := target.PrivateDir(ctx)
-		if e != nil {
-			return e
-		}
-		defer func() { err = errors.Join(err, target.RemovePrivateDir(ctx, private)) }()
-		receipt := filepath.Join(private, "post-compact.json")
-		hook := map[string]string{"type": "command", "command": "cat > '" + strings.ReplaceAll(receipt, "'", "'\"'\"'") + "'"}
-		settings, e := json.Marshal(map[string]any{"hooks": map[string]any{"PostCompact": []any{map[string]any{"matcher": "manual", "hooks": []any{hook}}}}})
-		if e != nil {
-			return e
-		}
-		cmd := target.Command(ctx, binary, append(args, "--session-id", fork, "--settings", string(settings))...)
-		cmd.Stdin = strings.NewReader("/compact\n")
-		harnessruntime.TerminateOnCancel(cmd)
-		parser := NewParser(req)
-		var quotaBlocked bool
-		e = harnessruntime.RunProcess(ctx, cmd, parser, func(event service.Event) {
-			if (event.Quota != nil && event.Quota.Status == "rejected") || (event.Type == service.EventRunFailed && compactQuotaMessage(event.Message)) {
-				quotaBlocked = true
-			}
-			if event.Type == service.EventSystem && event.Subtype == "compact_boundary" {
-				var frame streamMsg
-				if json.Unmarshal(event.Raw, &frame) == nil && frame.SessionID == fork {
-					boundary = frame.UUID
-				}
-			}
-			if event.Type == service.EventRunCompleted {
-				completion = event
-				return
-			}
-			emit(event)
-		}, opts)
-		if err = ctx.Err(); err != nil {
-			return err
-		}
-		if boundary == "" && quotaBlocked {
-			return service.ErrCompactionQuota
-		}
-		if e != nil {
-			return e
-		}
-		if boundary == "" {
-			// The CLI can return a slash-command error in a successful result frame.
-			var result streamMsg
-			if json.Unmarshal(completion.Raw, &result) == nil && result.SessionID == fork {
-				if detail := strings.TrimSpace(result.Result); strings.HasPrefix(detail, "Error during compaction:") {
-					if compactQuotaMessage(strings.TrimPrefix(detail, "Error during compaction:")) {
-						return fmt.Errorf("%w: %s", service.ErrCompactionQuota, detail)
-					}
-					return errors.New(detail)
-				}
-			}
-			return errors.New("Claude did not complete a fresh native compact boundary")
-		}
-		b, e := target.Read(ctx, receipt)
-		if e != nil {
-			return e
-		}
-		var event struct {
-			Session string `json:"session_id"`
-			Hook    string `json:"hook_event_name"`
-			Trigger string
-			Path    string `json:"transcript_path"`
-			Summary string `json:"compact_summary"`
-		}
-		if e = json.Unmarshal(b, &event); e != nil {
-			return e
-		}
-		if event.Session != fork || event.Hook != "PostCompact" || event.Trigger != "manual" || strings.TrimSpace(event.Summary) == "" {
-			return errors.New("Claude returned an invalid PostCompact receipt")
-		}
-		path, e = transcript(ctx, target, projects, fork)
-		if e != nil {
-			return e
-		}
-		actual, e := target.Resolve(ctx, event.Path)
-		if e != nil || path != actual {
-			return errors.New("Claude returned an unexpected fork transcript path")
-		}
-		summary = event.Summary
-	}
-	through := req.NativeCheckpoint
-	if boundary != "" {
-		through = ""
-	}
-	rows, err := activeClaudeContext(ctx, target, path, through, boundary, summary)
-	if err != nil {
-		return err
-	}
-	emit(service.Event{Type: service.EventNativeContext, Data: rows, Provider: req.Provider})
-	emit(completion)
-	return nil
+// compactRun is one /compact run in a fork of the source session: it sends
+// the command, reads claude's lines as a run does, and keeps what the
+// export needs: the fork's compact boundary, the result, the plan limits
+// claude reported, and whether a usage limit stopped it.
+type compactRun struct {
+	run  *protocol
+	fork string
+	// boundary is the UUID of the fork's compact boundary, once written.
+	boundary string
+	quotas   []service.Quota
+	// usage is the compaction's spend, from its result.
+	usage *service.Usage
+	// result is the text of a successful result, where claude reports a
+	// failed slash command, and failure a failed result.
+	result  string
+	failure *adapter.Event
+	// quotaBlocked reports a usage limit stopping the compaction.
+	quotaBlocked bool
 }
 
-// compactQuotaMessage reports whether a CLI error message says a usage or rate
-// limit stopped the compaction.
-func compactQuotaMessage(message string) bool {
-	message = strings.ToLower(strings.TrimSpace(message))
-	return strings.HasPrefix(message, "you've hit your ") && strings.Contains(message, "limit") ||
-		strings.HasPrefix(message, "usage limit reached") || strings.HasPrefix(message, "api error: 429") ||
-		strings.HasPrefix(message, "api error: request rejected (429)") ||
-		strings.HasPrefix(message, "rate limit reached")
+// postCompactReceipt is what the PostCompact hook records.
+type postCompactReceipt struct {
+	Session string `json:"session_id"`
+	Hook    string `json:"hook_event_name"`
+	Trigger string `json:"trigger"`
+	Path    string `json:"transcript_path"`
+	Summary string `json:"compact_summary"`
 }
 
-// transcript returns the resolved path of session id's JSONL transcript in a
-// directory under projects. It wraps service.ErrCompactionUnavailable when
-// there is none and errors when several match or the path is unexpected.
-func transcript(ctx context.Context, t harnessruntime.Target, projects, id string) (string, error) {
-	paths, err := t.Matches(ctx, projects, "*/"+id+".jsonl")
+// exportContext serves a context operation on the session req forks,
+// through machine, whose home holds the session. A read returns the source
+// transcript's active context, up to req.NativeCheckpoint when set; a
+// compaction compacts a fork and returns the fork's.
+func exportContext(ctx context.Context, machine adapter.Machine, req service.RunRequest) (adapter.ContextExport, error) {
+	if req.ContextOperation != service.ReadContext {
+		return compactContext(ctx, machine, req)
+	}
+	id, err := uuid.Parse(req.ResumeID)
+	if err != nil || id.String() != req.ResumeID {
+		return adapter.ContextExport{}, ErrInvalidSourceSession
+	}
+	transcript, err := findTranscript(ctx, machine, req.ResumeID)
+	if err != nil {
+		return adapter.ContextExport{}, err
+	}
+	content, err := machine.ReadFile(ctx, transcript, 0)
+	if err != nil {
+		return adapter.ContextExport{}, err
+	}
+	items, err := activeContext(content, req.NativeCheckpoint, "", "")
+	return adapter.ContextExport{Items: items}, err
+}
+
+// compactContext forks the session req resumes, runs /compact in the fork
+// with a PostCompact hook recording the summary in a private folder, and
+// returns the fork's compacted context, checked against the hook's receipt,
+// with what the compaction spent and the plan limits claude reported. The
+// fork's transcript is deleted afterwards. A compaction a usage limit
+// stopped returns service.ErrCompactionQuota, one whose prompt no longer
+// fits service.ErrContextLimit.
+func compactContext(ctx context.Context, machine adapter.Machine, req service.RunRequest) (exported adapter.ContextExport, err error) {
+	run := &compactRun{run: newProtocol(req), fork: uuid.NewString()}
+	defer func() {
+		exported.Quotas = run.quotas
+		err = errors.Join(err, run.removeFork(ctx, machine))
+	}()
+	private, remove, err := machine.PrivateDir(ctx)
+	if err != nil {
+		return adapter.ContextExport{}, err
+	}
+	defer remove()
+	receipt := path.Join(private, receiptFile)
+	args, instructions := exportArgs(req)
+	if instructions != "" {
+		file := path.Join(private, instructionsFile)
+		if err := machine.WriteFile(ctx, file, []byte(instructions)); err != nil {
+			return adapter.ContextExport{}, fmt.Errorf("write Claude system instructions: %w", err)
+		}
+		args = append(args, "--append-system-prompt-file", file)
+	}
+	settings, err := postCompactSettings(receipt)
+	if err != nil {
+		return adapter.ContextExport{}, err
+	}
+	converseErr := machine.Converse(ctx, run, append(args, "--session-id", run.fork, "--settings", settings)...)
+	if err := ctx.Err(); err != nil {
+		return adapter.ContextExport{}, err
+	}
+	if err := run.outcome(converseErr); err != nil {
+		return adapter.ContextExport{}, err
+	}
+	content, err := machine.ReadFile(ctx, receipt, 0)
+	if err != nil {
+		return adapter.ContextExport{}, err
+	}
+	var hook postCompactReceipt
+	if err := json.Unmarshal(content, &hook); err != nil {
+		return adapter.ContextExport{}, err
+	}
+	if hook.Session != run.fork || hook.Hook != "PostCompact" || hook.Trigger != "manual" || strings.TrimSpace(hook.Summary) == "" {
+		return adapter.ContextExport{}, errors.New("Claude returned an invalid PostCompact receipt")
+	}
+	transcript, err := findTranscript(ctx, machine, run.fork)
+	if err != nil {
+		return adapter.ContextExport{}, err
+	}
+	if !strings.HasSuffix(path.Clean(hook.Path), "/"+transcript) {
+		return adapter.ContextExport{}, errors.New("Claude returned an unexpected fork transcript path")
+	}
+	transcriptContent, err := machine.ReadFile(ctx, transcript, 0)
+	if err != nil {
+		return adapter.ContextExport{}, err
+	}
+	items, err := activeContext(transcriptContent, "", run.boundary, hook.Summary)
+	if err != nil {
+		return adapter.ContextExport{}, err
+	}
+	return adapter.ContextExport{Items: items, Usage: run.usage}, nil
+}
+
+// Start sends /compact and closes the input.
+func (c *compactRun) Start() (adapter.Output, error) {
+	return adapter.Output{Writes: [][]byte{[]byte(compactCommand)}, CloseInput: true}, nil
+}
+
+// Decode reads one line as a run does and keeps what the export needs.
+func (c *compactRun) Decode(line []byte) (adapter.Output, error) {
+	output, err := c.run.Decode(line)
+	if err != nil {
+		return adapter.Output{}, err
+	}
+	var frame streamMsg
+	_ = json.Unmarshal(line, &frame)
+	for _, event := range output.Events {
+		switch event.Kind {
+		case adapter.EventContent:
+			c.content(*event.Content, frame)
+		case adapter.EventTurnCompleted:
+			c.usage = event.Usage
+			if frame.SessionID == c.fork {
+				c.result = strings.TrimSpace(frame.Result)
+			}
+		case adapter.EventFailed:
+			failure := event
+			c.failure = &failure
+			c.quotaBlocked = c.quotaBlocked || errors.Is(event.Err, adapter.ErrRateLimited) || usageLimitMessage(event.Message)
+		}
+	}
+	return adapter.Output{}, nil
+}
+
+// Send takes no input.
+func (c *compactRun) Send(adapter.Input) (adapter.Output, error) {
+	return adapter.Output{}, adapter.ErrInputUnsupported
+}
+
+// content keeps a plan limit, noting a rejected one, and the fork's compact
+// boundary.
+func (c *compactRun) content(event service.Event, frame streamMsg) {
+	switch {
+	case event.Type == service.EventQuotaUpdated && event.Quota != nil:
+		c.quotas = append(c.quotas, *event.Quota)
+		c.quotaBlocked = c.quotaBlocked || event.Quota.Status == "rejected"
+	case event.Type == service.EventSystem && event.Subtype == "compact_boundary" && frame.SessionID == c.fork:
+		c.boundary = frame.UUID
+	}
+}
+
+// outcome returns why the compaction failed, given how the conversation
+// with claude ended, or nil when it wrote a fresh compact boundary: a usage
+// limit stopping it before the boundary, its failed result, or the
+// conversation's error.
+func (c *compactRun) outcome(converseErr error) error {
+	switch {
+	case c.boundary == "" && c.quotaBlocked:
+		return service.ErrCompactionQuota
+	case c.failure != nil && c.failure.Err != nil:
+		return fmt.Errorf("%w: %s", c.failure.Err, c.failure.Message)
+	case c.failure != nil:
+		return fmt.Errorf("%w: %s", service.ErrRunFailed, c.failure.Message)
+	case converseErr != nil:
+		return converseErr
+	case c.boundary != "":
+		return nil
+	}
+	// Claude can report a failed slash command in a successful result.
+	if detail, ok := strings.CutPrefix(c.result, compactionErrorPrefix); ok {
+		if usageLimitMessage(detail) {
+			return fmt.Errorf("%w: %s", service.ErrCompactionQuota, c.result)
+		}
+		return errors.New(c.result)
+	}
+	return ErrNoCompactBoundary
+}
+
+// removeFork deletes the fork's transcripts, even when ctx was cancelled.
+func (c *compactRun) removeFork(ctx context.Context, machine adapter.Machine) error {
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), forkCleanupTimeout)
+	defer cancel()
+	files, err := machine.Glob(cleanup, "projects/*/"+c.fork+".jsonl")
+	for _, file := range files {
+		err = errors.Join(err, machine.Remove(cleanup, file))
+	}
+	return err
+}
+
+// findTranscript returns the path, relative to the CLI home, of session
+// id's transcript, the one file named after it in a folder of projects. It
+// wraps service.ErrCompactionUnavailable when there is none, and errors
+// when there are several.
+func findTranscript(ctx context.Context, machine adapter.Machine, id string) (string, error) {
+	paths, err := machine.Glob(ctx, "projects/*/"+id+".jsonl")
 	if err != nil {
 		return "", err
 	}
-	if len(paths) == 0 {
+	switch len(paths) {
+	case 0:
 		return "", fmt.Errorf("%w: missing Claude transcript", service.ErrCompactionUnavailable)
-	}
-	if len(paths) != 1 {
+	case 1:
+		return paths[0], nil
+	default:
 		return "", fmt.Errorf("cannot locate unique Claude transcript for %s", id)
 	}
-	projects, err = t.Resolve(ctx, projects)
-	if err != nil {
-		return "", err
-	}
-	path, err := t.SessionFile(ctx, projects, paths[0])
-	if err != nil {
-		return "", err
-	}
-	if filepath.Dir(filepath.Dir(path)) != projects || filepath.Base(path) != id+".jsonl" {
-		return "", errors.New("unexpected Claude transcript path")
-	}
-	return path, nil
+}
+
+// postCompactSettings returns the --settings JSON whose manual PostCompact
+// hook writes its input to receipt.
+func postCompactSettings(receipt string) (string, error) {
+	hook := map[string]string{"type": "command", "command": "cat > '" + strings.ReplaceAll(receipt, "'", `'"'"'`) + "'"}
+	settings, err := json.Marshal(map[string]any{"hooks": map[string]any{"PostCompact": []any{map[string]any{"matcher": "manual", "hooks": []any{hook}}}}})
+	return string(settings), err
 }

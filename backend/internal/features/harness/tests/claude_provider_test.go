@@ -2,7 +2,6 @@ package tests
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -23,7 +22,8 @@ import (
 // claudeFakeRun is a fake `claude -p` that records each run in
 // $FAKE_CLAUDE_RECORD: its arguments, NUL-separated, in args, its environment
 // in env, and a copy of the file passed with --append-system-prompt-file in
-// instructions, since the run removes that file afterwards.
+// instructions, since the run removes that file afterwards. It then
+// completes the turn.
 const claudeFakeRun = `
 if [ "$1" = "-p" ]; then
   printf '%s\0' "$@" > "$FAKE_CLAUDE_RECORD/args"
@@ -33,24 +33,35 @@ if [ "$1" = "-p" ]; then
     if [ "$previous" = "--append-system-prompt-file" ]; then cp "$arg" "$FAKE_CLAUDE_RECORD/instructions"; fi
     previous=$arg
   done
+  printf '%s\n' '` + claudeResult + `'
 fi
 `
 
 // claudeFakeLXC is a fake `lxc` that records its arguments, NUL-separated, in
-// $FAKE_LXC_RECORD/args and succeeds without running anything.
+// $FAKE_LXC_RECORD/args and, without running anything, prints what a
+// completed Claude turn prints.
 const claudeFakeLXC = `printf '%s\0' "$@" > "$FAKE_LXC_RECORD/args"
+printf '%s\n' '` + claudeResult + `'
 `
 
+// claudeResult is the result line of a completed Claude turn, which the
+// fakes print.
+const claudeResult = `{"type":"result","subtype":"success","is_error":false,"result":"done","usage":{"input_tokens":1}}`
+
+// claudeNewTestProvider builds Claude's provider from its factory, with
+// project runs prepared through projects and dependencies.
 func claudeNewTestProvider(
 	projects service.ProjectResolver,
 	dependencies provisioning.ContainerDependencies,
-) *claude.Provider {
+) service.Provider {
 	return claudeNewTestRuntime(module.BuildDependencies{
 		Projects:   projects,
 		Containers: dependencies,
-	}).Lookup(service.ProviderClaude).(*claude.Provider)
+	}).Lookup(service.ProviderClaude)
 }
 
+// claudeNewTestRuntime builds Claude from its factory with dependencies, as
+// the server does, for the host environment the test set.
 func claudeNewTestRuntime(dependencies module.BuildDependencies) *module.Runtime {
 	factory, err := claude.NewFactory(claudeTestHost())
 	if err != nil {
@@ -80,7 +91,7 @@ func claudeNewTestRuntime(dependencies module.BuildDependencies) *module.Runtime
 // the vault's authorizer, which allows, decides.
 func TestClaudeFactoryOffersSavedAccountsOnlyWithAVault(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	claudeInstallFakeClaude(t, "exit 0\n")
+	claudeInstallFakeClaude(t, "printf '%s\\n' '"+claudeResult+"'\n")
 	for _, test := range []struct {
 		vault *auth.AccountVault
 		want  bool
@@ -93,7 +104,7 @@ func TestClaudeFactoryOffersSavedAccountsOnlyWithAVault(t *testing.T) {
 		if !ok || binding.AccountsAvailable() != test.want {
 			t.Fatalf("vault %v: accounts available = %v, want %v", test.vault != nil, binding.AccountsAvailable(), test.want)
 		}
-		provider := runtime.Lookup(service.ProviderClaude).(*claude.Provider)
+		provider := runtime.Lookup(service.ProviderClaude)
 		err := provider.Run(context.Background(), service.RunRequest{Cwd: t.TempDir(), Prompt: "hello"}, nil)
 		if usesAccounts := err == nil; usesAccounts != test.want || (!test.want && !errors.Is(err, rbac.ErrDenied)) {
 			t.Fatalf("vault %v: provider uses saved accounts = %v (run error %v)", test.vault != nil, usesAccounts, err)
@@ -111,7 +122,8 @@ auth)
   printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max"}' ;;
 -p)
   printf '{"claudeAiOauth":{"refreshToken":"%s"},"mcpOAuth":{"server":"kept"}}' "$FAKE_CLAUDE_TOKEN" > "$CLAUDE_CONFIG_DIR/.credentials.json"
-  printf '{"oauthAccount":{"accountUuid":"uuid-%s","emailAddress":"%s@example.test"}}' "$FAKE_CLAUDE_ACCOUNT" "$FAKE_CLAUDE_ACCOUNT" > "$CLAUDE_CONFIG_DIR/.claude.json" ;;
+  printf '{"oauthAccount":{"accountUuid":"uuid-%s","emailAddress":"%s@example.test"}}' "$FAKE_CLAUDE_ACCOUNT" "$FAKE_CLAUDE_ACCOUNT" > "$CLAUDE_CONFIG_DIR/.claude.json"
+  printf '%s\n' '`+claudeResult+`' ;;
 esac
 `)
 	host := t.TempDir()
@@ -128,7 +140,7 @@ esac
 	}}
 	provider := claudeNewTestRuntime(module.BuildDependencies{
 		Accounts: auth.NewAccountVault(store, claudeAllowAccountUse{}),
-	}).Lookup(service.ProviderClaude).(*claude.Provider)
+	}).Lookup(service.ProviderClaude)
 	run := func(token, account string) {
 		t.Helper()
 		t.Setenv("FAKE_CLAUDE_TOKEN", token)
@@ -165,7 +177,8 @@ case "$1" in
 auth)
   printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max"}' ;;
 -p)
-  printf '%s\n' '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"five_hour","resetsAt":1790000000}}' ;;
+  printf '%s\n' '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"five_hour","resetsAt":1790000000}}'
+  printf '%s\n' '`+claudeResult+`' ;;
 esac
 `)
 	host := t.TempDir()
@@ -189,7 +202,7 @@ esac
 		{"host login", module.BuildDependencies{}, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			provider := claudeNewTestRuntime(test.dependencies).Lookup(service.ProviderClaude).(*claude.Provider)
+			provider := claudeNewTestRuntime(test.dependencies).Lookup(service.ProviderClaude)
 			var quotas []service.Event
 			err := provider.Run(context.Background(), service.RunRequest{Cwd: t.TempDir(), Prompt: "hello"}, func(event service.Event) {
 				if event.Type == service.EventQuotaUpdated {
@@ -561,7 +574,7 @@ type claudeRun struct {
 // claudeRecordedRun runs req with claudeFakeRun as the CLI and returns what
 // the CLI received. It fails the test when the run fails or never started the
 // CLI.
-func claudeRecordedRun(t *testing.T, provider *claude.Provider, req service.RunRequest) claudeRun {
+func claudeRecordedRun(t *testing.T, provider service.Provider, req service.RunRequest) claudeRun {
 	t.Helper()
 	claudeInstallFakeClaude(t, claudeFakeRun)
 	record := t.TempDir()
@@ -613,7 +626,7 @@ func claudeInstallFakeLXC(t *testing.T) func() []string {
 // claudeNewAccountProjectProvider builds Claude for project runs on the
 // active saved account accountID, signed in as accountUUID and email. Project
 // preparation is faked and records the credentials it seeds; lxc is faked too.
-func claudeNewAccountProjectProvider(t *testing.T, accountID, accountUUID, email string) (*claude.Provider, *claudeRecordingCredentials) {
+func claudeNewAccountProjectProvider(t *testing.T, accountID, accountUUID, email string) (service.Provider, *claudeRecordingCredentials) {
 	t.Helper()
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	claudeInstallFakeClaude(t, claudeFakeAuthStatus)
@@ -633,14 +646,14 @@ func claudeNewAccountProjectProvider(t *testing.T, accountID, accountUUID, email
 		}},
 		Containers: containers,
 		Accounts:   auth.NewAccountVault(store, claudeAllowAccountUse{}),
-	}).Lookup(service.ProviderClaude).(*claude.Provider)
+	}).Lookup(service.ProviderClaude)
 	return provider, credentials
 }
 
 // claudeAccountHome runs req as a project turn on a saved account and returns
 // the isolated account home preparation seeded the container with: HostDir is
 // the home on the host and ContainerDir the home in the container.
-func claudeAccountHome(t *testing.T, provider *claude.Provider, credentials *claudeRecordingCredentials, req service.RunRequest) provisioning.CredentialSpec {
+func claudeAccountHome(t *testing.T, provider service.Provider, credentials *claudeRecordingCredentials, req service.RunRequest) provisioning.CredentialSpec {
 	t.Helper()
 	if err := provider.Run(context.Background(), req, nil); err != nil {
 		t.Fatalf("run %#v: %v", req, err)
@@ -655,21 +668,15 @@ func claudeAccountHome(t *testing.T, provider *claude.Provider, credentials *cla
 
 // claudeHomeIdentity returns the account the login in the Claude config
 // directory home signs in as.
-func claudeHomeIdentity(t *testing.T, home string) auth.AccountIdentity {
+func claudeHomeIdentity(t *testing.T, home string) map[string]string {
 	t.Helper()
-	var credentials map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(claudeReadFile(t, filepath.Join(home, ".credentials.json"))), &credentials); err != nil {
-		t.Fatal(err)
+	files := map[string][]byte{}
+	for _, name := range []string{".credentials.json", ".claude.json"} {
+		files[name] = []byte(claudeReadFile(t, filepath.Join(home, name)))
 	}
-	var config struct {
-		OAuthAccount json.RawMessage `json:"oauthAccount"`
-	}
-	if err := json.Unmarshal([]byte(claudeReadFile(t, filepath.Join(home, ".claude.json"))), &config); err != nil {
-		t.Fatal(err)
-	}
-	stored, err := json.Marshal(map[string]any{"credentials": credentials, "oauthAccount": config.OAuthAccount})
+	login, err := claude.Adapter{}.ReadLogin("subscription", files)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return claude.AccountIdentity(stored)
+	return claude.Adapter{}.AccountIdentity("subscription", login)
 }

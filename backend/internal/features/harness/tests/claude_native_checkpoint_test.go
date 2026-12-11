@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
@@ -56,8 +56,8 @@ func TestClaudeNativeCheckpointUsesExactForkBoundary(t *testing.T) {
 	}
 }
 
-func TestClaudeParserCompletesWithLastMainAssistantCheckpoint(t *testing.T) {
-	parser := claude.NewParser(service.RunRequest{TrackInputAcceptance: true})
+func TestClaudeProtocolCompletesWithLastMainAssistantCheckpoint(t *testing.T) {
+	decoder := claudeNewDecoder(t, service.RunRequest{TrackInputAcceptance: true})
 	for _, line := range []string{
 		`{"type":"system","subtype":"init","session_id":"fork-session"}`,
 		`{"type":"assistant","uuid":"tool-call-message","message":{"content":[{"type":"tool_use","id":"tool-1","name":"Read","input":{}}]}}`,
@@ -67,20 +67,15 @@ func TestClaudeParserCompletesWithLastMainAssistantCheckpoint(t *testing.T) {
 		`{"type":"user","uuid":"subagent-tool-result","parent_tool_use_id":"agent-tool","message":{"content":[]}}`,
 		`{"type":"stream_event","uuid":"stream-wrapper","event":{"type":"message_stop"}}`,
 	} {
-		if _, err := parser.ParseLine([]byte(line)); err != nil {
-			t.Fatal(err)
-		}
+		decoder.decode(line)
 	}
-	events, err := parser.ParseLine([]byte(`{"type":"result","subtype":"success","uuid":"result-wrapper","session_id":"fork-session"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(events) != 1 || events[0].Type != service.EventRunCompleted || events[0].NativeCheckpoint != "final-answer" {
+	events := decoder.decode(`{"type":"result","subtype":"success","uuid":"result-wrapper","session_id":"fork-session"}`)
+	if len(events) != 1 || events[0].Kind != adapter.EventTurnCompleted || events[0].Checkpoint != "final-answer" {
 		t.Fatalf("incorrect completed checkpoint: %#v", events)
 	}
 }
 
-func TestClaudeParserDoesNotOfferAnUnfinishedNativeCheckpoint(t *testing.T) {
+func TestClaudeProtocolDoesNotOfferAnUnfinishedNativeCheckpoint(t *testing.T) {
 	for _, test := range []struct {
 		name   string
 		lines  []string
@@ -95,14 +90,10 @@ func TestClaudeParserDoesNotOfferAnUnfinishedNativeCheckpoint(t *testing.T) {
 		{"assistant error", []string{`{"type":"assistant","uuid":"error-answer","error":"rate_limit","message":{"content":[{"type":"text","text":"limited"}]}}`}, `{"type":"result","subtype":"success"}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			parser := claude.NewParser(service.RunRequest{})
+			decoder := claudeNewDecoder(t, service.RunRequest{})
 			for _, line := range append(test.lines, test.result) {
-				events, err := parser.ParseLine([]byte(line))
-				if err != nil {
-					t.Fatal(err)
-				}
-				for _, event := range events {
-					if event.NativeCheckpoint != "" {
+				for _, event := range decoder.decode(line) {
+					if event.Checkpoint != "" {
 						t.Fatalf("unsafe boundary on event: %#v", event)
 					}
 				}

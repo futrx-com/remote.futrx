@@ -8,8 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
 // claudeFakeLoginOutput is a fake `claude auth login` that records its
@@ -76,23 +78,23 @@ func TestClaudeCodeAuthEnvRequestsFullSignInLink(t *testing.T) {
 // A sign-in without saved accounts completes once the pasted code has made
 // the CLI save a usable host login.
 func TestClaudePlainSignInCompletesWithThePastedCode(t *testing.T) {
-	cliAuth, _, _ := claudeStartLogin(t, "visit: https://claude.com/cai/oauth/authorize?code=true\n")
-	if cliAuth.Authenticated() {
+	binding, _, _ := claudeStartLogin(t, "visit: https://claude.com/cai/oauth/authorize?code=true\n")
+	if binding.Authenticated() {
 		t.Fatal("signed in before the code was pasted")
 	}
-	if err := cliAuth.SubmitCode(context.Background(), "pasted-code"); err != nil {
+	if err := binding.SubmitCode(context.Background(), "pasted-code"); err != nil {
 		t.Fatal(err)
 	}
-	if status := cliAuth.Status(); !status.Authenticated || !status.Login.Completed || status.Login.Error != "" {
+	if status := binding.Status().(auth.CodeStatus); !status.Authenticated || !status.Login.Completed || status.Login.Error != "" {
 		t.Fatalf("status = %#v", status)
 	}
 }
 
 // claudeStartLogin starts a plain (not saved-account) Claude sign-in whose CLI
-// prints output, and returns the Auth running it, the sign-in URL it found,
-// and the environment the CLI ran with. The sign-in is cancelled when the
-// test ends.
-func claudeStartLogin(t *testing.T, output string) (*claude.Auth, string, []string) {
+// prints output, and returns the binding running it, the sign-in URL it
+// found, and the environment the CLI ran with. The sign-in is cancelled when
+// the test ends.
+func claudeStartLogin(t *testing.T, output string) (auth.Binding, string, []string) {
 	t.Helper()
 	claudeInstallFakeClaude(t, claudeFakeLoginOutput)
 	dir := t.TempDir()
@@ -103,17 +105,17 @@ func claudeStartLogin(t *testing.T, output string) (*claude.Auth, string, []stri
 	t.Setenv("FAKE_CLAUDE_LOGIN_OUTPUT", outputPath)
 	t.Setenv("FAKE_CLAUDE_LOGIN_ENV", envPath)
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	cliAuth, err := claude.NewAuth(nil, process.New(os.Environ), claudeTestHost())
-	if err != nil {
-		t.Fatal(err)
+	binding, ok := claudeNewTestRuntime(module.BuildDependencies{Launcher: process.New(os.Environ)}).AuthBinding(service.ProviderClaude)
+	if !ok || binding.Flow() != auth.FlowCode {
+		t.Fatalf("Claude's sign-in = %v, %q", ok, binding.Flow())
 	}
-	result, err := cliAuth.Start(context.Background())
-	t.Cleanup(func() { _ = cliAuth.Cancel(context.Background()) })
+	result, err := binding.StartCode(context.Background())
+	t.Cleanup(func() { _ = binding.CancelCode(context.Background()) })
 	if err != nil {
 		t.Fatalf("start sign-in: %v", err)
 	}
-	if state := cliAuth.Status().Login; !state.Active || !state.AwaitingCode || state.AuthURL != result.URL {
+	if state := binding.Status().(auth.CodeStatus).Login; !state.Active || !state.AwaitingCode || state.AuthURL != result.URL {
 		t.Fatalf("login state = %#v, want awaiting a code at %q", state, result.URL)
 	}
-	return cliAuth, result.URL, strings.Split(strings.TrimSpace(claudeReadFile(t, envPath)), "\n")
+	return binding, result.URL, strings.Split(strings.TrimSpace(claudeReadFile(t, envPath)), "\n")
 }

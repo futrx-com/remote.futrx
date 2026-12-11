@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -16,9 +15,13 @@ import (
 func TestAllReceiversPreserveNativeContext(t *testing.T) {
 	items := json.RawMessage(`[{"type":"additional_tools","tools":[{"name":"inspect"}]},{"role":"developer","content":"project rules"},{"role":"user","content":[{"type":"image","data":"abc"}]},{"role":"user","content":"native summary"}]`)
 	history := conversation.History{ThroughSeq: 12, Records: []conversation.Record{{Kind: "handoff_context", Provider: "codex", Seq: 12, Data: items}}}
-	// Antigravity and Kimi run through the adapter bridge, so their
+	// Antigravity, Claude, and Kimi run through the adapter bridge, so their
 	// receivers are the providers the catalog builds.
 	runtime := buildRuntime(t, true)
+	claudeReceiver, ok := runtime.Lookup(service.ProviderClaude).(service.HistoryInputAdapter)
+	if !ok {
+		t.Fatal("claude takes no history")
+	}
 	antigravity, ok := runtime.Lookup(service.ProviderAntigravity).(service.HistoryInputAdapter)
 	if !ok {
 		t.Fatal("antigravity takes no history")
@@ -27,7 +30,7 @@ func TestAllReceiversPreserveNativeContext(t *testing.T) {
 	if !ok {
 		t.Fatal("kimi takes no history")
 	}
-	receivers := map[string]service.HistoryInputAdapter{"codex": &codex.Provider{}, "claude": &claude.Provider{}, "kimi": kimi, "minimax": &minimax.Provider{}, "antigravity": antigravity}
+	receivers := map[string]service.HistoryInputAdapter{"codex": &codex.Provider{}, "claude": claudeReceiver, "kimi": kimi, "minimax": &minimax.Provider{}, "antigravity": antigravity}
 	for name, receiver := range receivers {
 		t.Run(name, func(t *testing.T) {
 			input, _, err := receiver.HistoryInput(history, "new question")

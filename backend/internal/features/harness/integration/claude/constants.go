@@ -2,41 +2,120 @@ package claude
 
 import "time"
 
+// binary is the Claude Code CLI's command.
+const binary = "claude"
+
+// homeDir is where Claude Code keeps its state, relative to the user's
+// home, and homeVariable is the variable that moves it. containerHome is
+// that home inside a project container.
 const (
-	containerClaudeHome  = "/root/.claude"
-	claudeAccountCommand = `set -eu
-run_home=$1
-shared_home=$2
-shift 2
-for name in CLAUDE.md settings.json settings.local.json commands skills plugins; do
-  target="$shared_home/$name"
-  link="$run_home/$name"
-  if { [ -e "$target" ] || [ -L "$target" ]; } && [ ! -e "$link" ] && [ ! -L "$link" ]; then
-    ln -s "$target" "$link"
-  fi
-done
-exec "$@"`
+	homeDir       = ".claude"
+	homeVariable  = "CLAUDE_CONFIG_DIR"
+	containerHome = "/root/.claude"
 )
 
+// The login's files: credentialsFile, in the home, holds the OAuth tokens,
+// and globalConfigFile holds the account's profile (oauthAccount). The CLI
+// keeps globalConfigFile beside its default home, and inside the home once
+// CLAUDE_CONFIG_DIR moves it. legacyCredentialsFile is where older CLIs
+// kept the tokens.
 const (
-	claudeLoginTimeout = 10 * time.Minute
-	claudeURLReadWait  = 15 * time.Second
-	claudeExitWait     = 30 * time.Second
+	credentialsFile       = ".credentials.json"
+	globalConfigFile      = ".claude.json"
+	legacyCredentialsFile = "credentials.json"
 )
 
-// claudeFullSignInLinkEnv makes newer CLIs print the full authorization URL
-// that claudeAuthURLRE matches instead of the short claude.ai link.
-const claudeFullSignInLinkEnv = "CLAUDE_CODE_FULL_SIGN_IN_LINK=1"
+// The JSON keys of one account's login: its OAuth tokens and organization
+// in credentialsFile, and its profile in globalConfigFile.
+const (
+	oauthKey        = "claudeAiOauth"
+	organizationKey = "organizationUuid"
+	profileKey      = "oauthAccount"
+)
 
-const fastServiceTier = "fast"
+// signInMethod names the Claude subscription sign-in, the only one Remote
+// offers, signInLabel shows it, and signInInstructions tell the user how
+// it works.
+const (
+	signInMethod       = "subscription"
+	signInLabel        = "Claude subscription"
+	signInInstructions = "Starts `claude auth login --claudeai` on the host. Sign in with your Anthropic subscription; credentials are shared with project containers."
+)
 
+// loginURLPattern matches the sign-in link `claude auth login` prints. The
+// CLI prints it as an OSC 8 terminal hyperlink, so the match stops at the
+// ESC and BEL bytes around it; otherwise they end up in the OAuth state.
+const loginURLPattern = `https://(?:claude\.ai|claude\.com/cai)/oauth/authorize\?[^[:space:][:cntrl:]]+`
+
+// fullSignInLinkEnv makes newer CLIs print the full authorization URL that
+// loginURLPattern matches instead of the short claude.ai link.
+const fullSignInLinkEnv = "CLAUDE_CODE_FULL_SIGN_IN_LINK=1"
+
+// The sign-in's timing: the link must appear within loginReadyTimeout, and
+// the whole login ends after loginTimeout.
+const (
+	loginReadyTimeout = 15 * time.Second
+	loginTimeout      = 10 * time.Minute
+)
+
+// sandboxEnv lets `claude --dangerously-skip-permissions` run as root. The
+// box is single-user and Remote approves every tool.
+const sandboxEnv = "IS_SANDBOX=1"
+
+// fastServiceTier is the service tier that turns on Claude's Fast mode, and
+// fastModeSettings the settings that do it.
+const (
+	fastServiceTier  = "fast"
+	fastModeSettings = `{"fastMode":true}`
+)
+
+// ultracodeEffort is Claude Code's session setting layered on xhigh effort.
 const ultracodeEffort = "ultracode"
 
+// modelResolutionWorkers bounds the /model probes resolving selections at
+// once.
 const modelResolutionWorkers = 4
 
-// claudeUsageRequestID names the one control request a usage read sends.
-const claudeUsageRequestID = "remote-plan-usage"
+// instructionsFile is the temporary file that carries project instructions
+// too large for one argument, or holding a NUL byte, and
+// maxInlineInstructionsBytes is the most that travels as an argument.
+const (
+	instructionsFile           = "instructions.md"
+	maxInlineInstructionsBytes = 120 << 10
+)
 
-// planUsageExitGrace lets Claude exit after answering a plan-usage read before its
-// process group is stopped.
-const planUsageExitGrace = 2 * time.Second
+// usageRequestID names the one control request a plan-usage read sends.
+const usageRequestID = "remote-plan-usage"
+
+// compactCommand is what a compaction sends the forked session, and
+// receiptFile is where its PostCompact hook records the summary.
+const (
+	compactCommand = "/compact\n"
+	receiptFile    = "post-compact.json"
+)
+
+// forkCleanupTimeout bounds deleting a compaction's fork after the export.
+const forkCleanupTimeout = 3 * time.Second
+
+// inputAcceptedStatus marks the input-acceptance event an assistant message
+// produces.
+const inputAcceptedStatus = "claude_assistant_message"
+
+// What Claude Code says when it fails: the error codes on an assistant
+// message, and the messages of a missing resumed session, a missing or
+// unsupported fork checkpoint, a missing login, and a compaction error.
+const (
+	promptTooLongError      = "prompt_too_long"
+	authenticationError     = "authentication_failed"
+	rateLimitError          = "rate_limit"
+	promptTooLongMessage    = "Prompt is too long"
+	missingSessionPrefix    = "No conversation found with session ID: "
+	missingCheckpointPrefix = "No message found with message.uuid of: "
+	unsupportedCheckpoint   = "unknown option '--resume-session-at"
+	notSignedInPrefix       = "Not logged in"
+	compactionErrorPrefix   = "Error during compaction:"
+	genericFailureMessage   = "Claude returned an error"
+)
+
+// claudeAIAuthMethod is how `claude auth status` names a subscription login.
+const claudeAIAuthMethod = "claude.ai"

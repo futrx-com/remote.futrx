@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
@@ -26,8 +26,8 @@ import (
 // in on the plan in $FAKE_CLAUDE_PLAN (pro by default) and, like the CLI for
 // most logins, without an email of its own, so the login's profile supplies
 // it. A login whose token is "rejected" reads as signed out. A run (-p) with
-// $FAKE_CLAUDE_RUN_STARTED set creates that file and then holds until
-// $FAKE_CLAUDE_RUN_RELEASE exists.
+// $FAKE_CLAUDE_RUN_STARTED set creates that file, holds until
+// $FAKE_CLAUDE_RUN_RELEASE exists, and completes.
 const claudeFakeAuthStatus = `
 if [ "$1 $2" = "auth status" ]; then
   if grep -q '"rejected"' "$CLAUDE_CONFIG_DIR/.credentials.json"; then
@@ -40,6 +40,7 @@ fi
 if [ "$1" = "-p" ] && [ -n "$FAKE_CLAUDE_RUN_STARTED" ]; then
   : > "$FAKE_CLAUDE_RUN_STARTED"
   while [ ! -e "$FAKE_CLAUDE_RUN_RELEASE" ]; do sleep 0.02; done
+  printf '%s\n' '` + claudeResult + `'
   exit 0
 fi
 `
@@ -75,9 +76,9 @@ fi
 func TestClaudeCheckOAuthUsableRejectsExpiredLoginWithoutRefreshToken(t *testing.T) {
 	host := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", host)
-	cliAuth, err := claude.NewAuth(nil, process.New(os.Environ), claudeTestHost())
-	if err != nil {
-		t.Fatal(err)
+	cliAuth, ok := claudeNewTestRuntime(module.BuildDependencies{Launcher: process.New(os.Environ)}).AuthBinding(service.ProviderClaude)
+	if !ok {
+		t.Fatal("Claude has no sign-in")
 	}
 	now := time.Now()
 	for _, test := range []struct {
@@ -113,7 +114,7 @@ func TestClaudeIsolatedClaudeAuthEnvOverridesInheritedCredentials(t *testing.T) 
 	}}
 	provider := claudeNewTestRuntime(module.BuildDependencies{
 		Accounts: auth.NewAccountVault(store, claudeAllowAccountUse{}),
-	}).Lookup(service.ProviderClaude).(*claude.Provider)
+	}).Lookup(service.ProviderClaude)
 
 	env := claudeRecordedRun(t, provider, service.RunRequest{Cwd: t.TempDir(), Prompt: "hello"}).env
 	joined := strings.Join(env, "\n")
@@ -193,67 +194,65 @@ func TestClaudeAccountIdentityReadsOAuthAccount(t *testing.T) {
 		{name: "malformed profile", credential: `{"oauthAccount":"person"}`, want: auth.AccountIdentity{}},
 		{name: "not JSON", credential: `not json`, want: auth.AccountIdentity{}},
 	} {
-		if got := claude.AccountIdentity([]byte(test.credential)); !maps.Equal(got, test.want) {
+		if got := claudeAccountIdentity([]byte(test.credential)); !maps.Equal(got, test.want) {
 			t.Errorf("%s: AccountIdentity = %#v, want %#v", test.name, got, test.want)
 		}
 	}
 
-	saved := claude.AccountIdentity(claudeTestClaudeCredential("saved", "uuid-1", "person@example.test"))
-	if !saved.Same(claude.AccountIdentity(claudeTestClaudeCredential("refreshed", "uuid-1", ""))) {
+	saved := claudeAccountIdentity(claudeTestClaudeCredential("saved", "uuid-1", "person@example.test"))
+	if !saved.Same(claudeAccountIdentity(claudeTestClaudeCredential("refreshed", "uuid-1", ""))) {
 		t.Error("a refreshed login without an email no longer matches its account")
 	}
-	if !saved.Same(claude.AccountIdentity(claudeTestClaudeCredential("renamed", "uuid-1", "new@example.test"))) {
+	if !saved.Same(claudeAccountIdentity(claudeTestClaudeCredential("renamed", "uuid-1", "new@example.test"))) {
 		t.Error("a changed email turned the login into another account")
 	}
-	if saved.Same(claude.AccountIdentity(claudeTestClaudeCredential("other", "uuid-2", "person@example.test"))) {
+	if saved.Same(claudeAccountIdentity(claudeTestClaudeCredential("other", "uuid-2", "person@example.test"))) {
 		t.Error("another account with the same email matched")
 	}
 }
 
-// If the config file cannot be written after the credentials file was, the
-// credentials are restored so the host never mixes two accounts, and a failed
-// restore is reported rather than discarded.
-func TestClaudeWriteAccountCredentialRestoresCredentialsWhenConfigWriteFails(t *testing.T) {
-	for _, test := range []struct {
-		name         string
-		restoreFails bool
-	}{
-		{name: "restored"},
-		{name: "restore fails", restoreFails: true},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			dir := t.TempDir()
-			previous := `{"claudeAiOauth":{"refreshToken":"old"},"mcpOAuth":{"server":"kept"}}`
-			claudeWriteHostFiles(t, dir, previous, `{"oauthAccount":{"accountUuid":"uuid-old"}}`)
-			// The first write installs the new credentials, the second is
-			// the config file, and the third restores the credentials.
-			writes := 0
-			write := claudeFailingCredentialWriter(func(string) bool {
-				writes++
-				return writes == 2 || (writes == 3 && test.restoreFails)
-			})
+// claudeAccountIdentity returns the account Claude's adapter says a saved
+// login signs in as.
+func claudeAccountIdentity(credential []byte) auth.AccountIdentity {
+	return auth.AccountIdentity(claude.Adapter{}.AccountIdentity("subscription", credential))
+}
 
-			err := claude.WriteAccountCredential(
-				write,
-				filepath.Join(dir, ".credentials.json"),
-				filepath.Join(dir, ".claude.json"),
-				claudeTestClaudeCredential("new", "uuid-new", ""),
-			)
-			if err == nil || !strings.Contains(err.Error(), "write .claude.json: disk full") {
-				t.Fatalf("error = %v", err)
-			}
-			restoreFailure := "restore previous Claude credentials: write .credentials.json: disk full"
-			if strings.Contains(err.Error(), restoreFailure) != test.restoreFails {
-				t.Fatalf("error = %q, want restore failure reported: %v", err, test.restoreFails)
-			}
-			credentials := claudeReadFile(t, filepath.Join(dir, ".credentials.json"))
-			if (credentials == previous) == test.restoreFails {
-				t.Fatalf("host credentials = %s", credentials)
-			}
-			if config := claudeReadFile(t, filepath.Join(dir, ".claude.json")); !strings.Contains(config, "uuid-old") {
-				t.Fatalf("host config = %s", config)
-			}
-		})
+// Claude's adapter reads one account's login from the CLI's files, leaving
+// the home's other entries out, and writes it back keeping them; a file
+// holding no subscription login is not signed in.
+func TestClaudeAccountLoginsLeaveTheHomesOtherEntries(t *testing.T) {
+	a := claude.Adapter{}
+	files := map[string][]byte{
+		".credentials.json": []byte(`{"claudeAiOauth":{"refreshToken":"old"},"organizationUuid":"org","mcpOAuth":{"server":"kept"}}`),
+		".claude.json":      []byte(`{"oauthAccount":{"accountUuid":"uuid-old"},"projects":{"/workspace":{}}}`),
+	}
+	login, err := a.ReadLogin("subscription", files)
+	if err != nil || strings.Contains(string(login), "mcpOAuth") || strings.Contains(string(login), "projects") ||
+		!strings.Contains(string(login), "org") || !strings.Contains(string(login), "uuid-old") {
+		t.Fatalf("ReadLogin() = %s, %v", login, err)
+	}
+	written, err := a.WriteLogin("subscription", files, claudeTestClaudeCredential("new", "uuid-new", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentials, config := string(written[".credentials.json"]), string(written[".claude.json"])
+	if !strings.Contains(credentials, `"refreshToken": "new"`) || !strings.Contains(credentials, "kept") || strings.Contains(credentials, "org") ||
+		!strings.Contains(config, "uuid-new") || !strings.Contains(config, "/workspace") {
+		t.Fatalf("WriteLogin() = %s, %s", credentials, config)
+	}
+	if _, err := a.WriteLogin("subscription", files, json.RawMessage(`{"credentials":{}}`)); !errors.Is(err, claude.ErrNotSubscriptionLogin) {
+		t.Fatalf("WriteLogin(no subscription) = %v", err)
+	}
+	for name, broken := range map[string]map[string][]byte{
+		"no files":        {},
+		"no subscription": {".credentials.json": []byte(`{"mcpOAuth":{}}`)},
+	} {
+		if _, err := a.ReadLogin("subscription", broken); !errors.Is(err, adapter.ErrNotSignedIn) {
+			t.Errorf("ReadLogin(%s) = %v, want ErrNotSignedIn", name, err)
+		}
+	}
+	if _, err := a.ReadLogin("subscription", map[string][]byte{".credentials.json": []byte(`not json`)}); err == nil || errors.Is(err, adapter.ErrNotSignedIn) {
+		t.Fatalf("ReadLogin(unreadable) = %v", err)
 	}
 }
 
@@ -454,9 +453,7 @@ func TestClaudeNewAuthRestoresActiveAccountOverDifferentHostLogin(t *testing.T) 
 		ActiveAccountID: "one",
 		Accounts:        []auth.AccountRecord{{ID: "one", Label: "One", Credential: claudeTestClaudeCredential("saved", "uuid-1", "")}},
 	}}
-	if _, err := claude.NewAuth(auth.NewAccountVault(store, claudeAllowAccountUse{}), process.New(os.Environ), claudeTestHost()); err != nil {
-		t.Fatal(err)
-	}
+	claudeNewTestAuth(t, store)
 	if got := claudeReadFile(t, filepath.Join(host, ".credentials.json")); !strings.Contains(got, "saved") {
 		t.Fatalf("active account was not restored: %s", got)
 	}
@@ -479,7 +476,7 @@ func (s *claudeMemoryAccountStore) SaveHarnessAccounts(_ context.Context, _ serv
 // them.
 type claudeAccounts struct {
 	binding  auth.Binding
-	provider *claude.Provider
+	provider service.Provider
 }
 
 // claudeNewTestAuth builds Claude from its factory with saved accounts over
@@ -496,7 +493,7 @@ func claudeNewTestAuth(t *testing.T, store auth.AccountStore) claudeAccounts {
 	if !ok || !binding.AccountsAvailable() {
 		t.Fatal("Claude was built without saved accounts")
 	}
-	return claudeAccounts{binding: binding, provider: runtime.Lookup(service.ProviderClaude).(*claude.Provider)}
+	return claudeAccounts{binding: binding, provider: runtime.Lookup(service.ProviderClaude)}
 }
 
 // holdHostRun starts a turn and returns once its CLI is running; the turn
@@ -546,20 +543,6 @@ func (a claudeAccounts) holdHostRun(t *testing.T) (release func()) {
 	}
 	t.Cleanup(release)
 	return release
-}
-
-// claudeFailingCredentialWriter writes CLI files like production, but fails with
-// "disk full" whenever fail returns true for the path.
-func claudeFailingCredentialWriter(fail func(path string) bool) func(string, []byte) error {
-	return func(path string, data []byte) error {
-		if fail(path) {
-			return fmt.Errorf("write %s: disk full", filepath.Base(path))
-		}
-		if err := os.MkdirAll(filepath.Dir(path), corestorage.DirMode); err != nil {
-			return err
-		}
-		return corestorage.ReplaceFile(path, data, corestorage.FileMode)
-	}
 }
 
 // claudeTestClaudeCredential returns a saved Claude account credential: the

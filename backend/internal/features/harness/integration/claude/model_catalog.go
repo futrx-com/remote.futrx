@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
 
 // claudeModelCatalog is the model list Claude Code offers: the label of its
@@ -40,12 +40,8 @@ type modelCommandResponse struct {
 // CLI's /model command, then resolves each selection's label with up to
 // modelResolutionWorkers parallel /model calls. The bool is false when some
 // labels fell back to built-in names.
-func queryModelCatalog(
-	ctx context.Context,
-	req service.CapabilityRequest,
-	host service.HostEnvironment,
-) (claudeModelCatalog, bool, error) {
-	result, err := runModelCommand(ctx, req, host, "")
+func queryModelCatalog(ctx context.Context, machine adapter.Machine) (claudeModelCatalog, bool, error) {
+	result, err := runModelCommand(ctx, machine, "")
 	if err != nil {
 		return claudeModelCatalog{}, false, err
 	}
@@ -65,7 +61,7 @@ func queryModelCatalog(
 			defer wait.Done()
 			for index := range jobs {
 				id := selectionIDs[index]
-				label, resolveErr := resolveModelLabel(ctx, req, host, id)
+				label, resolveErr := resolveModelLabel(ctx, machine, id)
 				if resolveErr == nil {
 					resolved[index] = true
 				} else {
@@ -102,29 +98,15 @@ func queryModelCatalog(
 	}, fullyResolved, nil
 }
 
-// runModelCommand runs the headless /model command, passing --model selection
-// when selection is set, and returns its result text. It errors when the
-// command fails or the CLI reports an error.
-func runModelCommand(
-	ctx context.Context,
-	req service.CapabilityRequest,
-	host service.HostEnvironment,
-	selection string,
-) (string, error) {
+// runModelCommand runs the headless /model command, passing --model
+// selection when selection is set, and returns its result text. It errors
+// when the command fails or the CLI reports an error.
+func runModelCommand(ctx context.Context, machine adapter.Machine, selection string) (string, error) {
 	args := []string{"-p", "--no-session-persistence", "--output-format", "json"}
 	if selection != "" {
 		args = append(args, "--model", selection)
 	}
-	args = append(args, "/model")
-	cmd := harnessruntime.NewCapabilityCommand(
-		ctx,
-		req,
-		host,
-		[]string{"HOME=/root", "IS_SANDBOX=1"},
-		"claude",
-		args...,
-	)
-	output, err := cmd.Output()
+	output, err := machine.Output(ctx, append(args, "/model")...)
 	if err != nil {
 		return "", err
 	}
@@ -172,8 +154,8 @@ func parseModelCatalogResult(result string) (string, []string, error) {
 
 // resolveModelLabel returns the label of the model the CLI resolves selection
 // to.
-func resolveModelLabel(ctx context.Context, req service.CapabilityRequest, host service.HostEnvironment, selection string) (string, error) {
-	result, err := runModelCommand(ctx, req, host, selection)
+func resolveModelLabel(ctx context.Context, machine adapter.Machine, selection string) (string, error) {
+	result, err := runModelCommand(ctx, machine, selection)
 	if err != nil {
 		return "", err
 	}

@@ -2,37 +2,68 @@ package claude
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 
-	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
 
-var claudeModelVersionPattern = regexp.MustCompile(`(?i)\b(fable|opus|sonnet|haiku)\s+(\d+)(?:\.(\d+))?`)
-
 // effortDiscoveryResult carries the outcome of the /effort probe that
-// Capabilities runs alongside the model catalog query.
+// capabilities runs alongside the model catalog query.
 type effortDiscoveryResult struct {
 	options []service.CapabilityOption
 	err     error
 }
 
-// queryHelpEffortOptions reads the effort levels listed in `claude --help` on
-// the requested host or container, the fallback when /effort fails. It
-// returns nil when the help text lists none; command errors are ignored.
-func queryHelpEffortOptions(ctx context.Context, req service.CapabilityRequest, host service.HostEnvironment) []service.CapabilityOption {
-	helpCmd := harnessruntime.NewCapabilityCommand(
-		ctx,
-		req,
-		host,
-		[]string{"HOME=/root", "IS_SANDBOX=1"},
-		"claude",
-		"--help",
-	)
-	helpOutput, _ := helpCmd.CombinedOutput()
-	return parseHelpEfforts(string(helpOutput))
+// claudeModelVersionPattern matches a model family and version in a label,
+// such as "Opus 4.8".
+var claudeModelVersionPattern = regexp.MustCompile(`(?i)\b(fable|opus|sonnet|haiku)\s+(\d+)(?:\.(\d+))?`)
+
+// contextLabel matches the context window a model label names, such as
+// "200k context".
+var contextLabel = regexp.MustCompile(`(?i)([0-9]+)([mk]?)\s+context`)
+
+// capabilities asks claude on machine for its model catalog and effort
+// choices. The effort probe runs in parallel with the catalog, so detecting
+// Ultracode adds no startup delay, and falls back to --help. When the
+// catalog cannot be read it returns the built-in models with a warning and
+// the error; other gaps only set a warning.
+func capabilities(ctx context.Context, machine adapter.Machine) (service.Capabilities, error) {
+	effortDone := make(chan effortDiscoveryResult, 1)
+	go func() {
+		options, err := queryEffortOptions(ctx, machine)
+		effortDone <- effortDiscoveryResult{options: options, err: err}
+	}()
+	catalog, fullyResolved, catalogErr := queryModelCatalog(ctx, machine)
+	effortResult := <-effortDone
+	reasoning, effortErr := effortResult.options, effortResult.err
+	if effortErr != nil || len(reasoning) == 0 {
+		reasoning = queryHelpEffortOptions(ctx, machine)
+	}
+	if catalogErr != nil {
+		caps := buildCapabilities(fallbackModelCatalog(), reasoning)
+		caps.Warning = "Claude model catalog could not be read from the CLI"
+		return caps, fmt.Errorf("claude capability discovery: %w", catalogErr)
+	}
+	caps := buildCapabilities(catalog, reasoning)
+	if effortErr != nil || len(reasoning) == 0 {
+		caps.Warning = "Claude effort levels could not be read from the CLI"
+	}
+	if !fullyResolved {
+		caps.Warning = "Some Claude model versions could not be resolved by the CLI"
+	}
+	return caps, nil
+}
+
+// queryHelpEffortOptions reads the effort levels `claude --help` lists, the
+// fallback when /effort fails. It returns nil when the help text lists
+// none; command errors are ignored.
+func queryHelpEffortOptions(ctx context.Context, machine adapter.Machine) []service.CapabilityOption {
+	help, _ := machine.CombinedOutput(ctx, "--help")
+	return parseHelpEfforts(string(help))
 }
 
 // buildCapabilities turns a model catalog and the provider-wide effort choices
@@ -216,8 +247,6 @@ func autoModelLabel(resolved string) string {
 	}
 	return "Auto · " + resolved
 }
-
-var contextLabel = regexp.MustCompile(`(?i)([0-9]+)([mk]?)\s+context`)
 
 // claudeContextWindow returns a model selection's context window in tokens:
 // 1M for a [1m] selection, otherwise the size its label names (such as

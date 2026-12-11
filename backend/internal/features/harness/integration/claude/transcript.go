@@ -1,14 +1,12 @@
 package claude
 
 import (
-	"context"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"regexp"
 	"slices"
 	"strings"
-
-	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 )
 
 // retainedSegment is compact metadata naming the messages a compaction kept
@@ -38,10 +36,12 @@ type claudeChain struct {
 	boundaries map[string]claudeRecord
 }
 
+// extraSummaryNewlines matches the blank lines Claude Code collapses when it
+// saves a compact summary.
 var extraSummaryNewlines = regexp.MustCompile(`\n{3,}`)
 
-// PostCompact reports the model output. Claude Code formats that output before
-// writing the summary message to the transcript.
+// savedCompactSummary returns receipt, the model's summary the PostCompact
+// hook reports, formatted as Claude Code saves it in the transcript.
 func savedCompactSummary(receipt string) string {
 	text := receipt
 	before, rest, ok := strings.Cut(text, "<analysis>")
@@ -61,6 +61,39 @@ func savedCompactSummary(receipt string) string {
 		}
 	}
 	return strings.TrimSpace(extraSummaryNewlines.ReplaceAllString(text, "\n\n"))
+}
+
+// readChain indexes the main-thread records of transcript, up to the record
+// through when set, and returns them with their UUIDs in order.
+func readChain(transcript []byte, through string) (claudeChain, []string, error) {
+	c := claudeChain{map[string]string{}, map[string]json.RawMessage{}, map[string]claudeRecord{}}
+	var order []string
+	for _, line := range bytes.Split(transcript, []byte("\n")) {
+		if len(bytes.TrimSpace(line)) == 0 {
+			continue
+		}
+		var r claudeRecord
+		if err := json.Unmarshal(line, &r); err != nil {
+			return claudeChain{}, nil, err
+		}
+		if r.UUID == "" || r.Parent == nil || r.IsSidechain || r.TeamName != "" {
+			continue
+		}
+		var parent string
+		if err := json.Unmarshal(r.Parent, &parent); err != nil {
+			return claudeChain{}, nil, err
+		}
+		order = append(order, r.UUID)
+		c.parents[r.UUID] = parent
+		c.rows[r.UUID] = line
+		if r.Subtype == "compact_boundary" {
+			c.boundaries[r.UUID] = r
+		}
+		if through != "" && through == r.UUID {
+			break
+		}
+	}
+	return c, order, nil
 }
 
 // walk follows parent links from start up to, but not including, stop and
@@ -125,35 +158,14 @@ func (c claudeChain) restorePreserved(boundary claudeRecord) error {
 	return nil
 }
 
-// activeClaudeContext returns, as a JSON array of raw transcript records, the
-// active conversation after the latest compact boundary up to the leaf:
-// through when set, otherwise the newest record without children. A set
-// boundary must be that manual compact boundary, and a set summary must
-// appear in a compact summary record. Progress records and synthetic API
-// errors are left out.
-func activeClaudeContext(ctx context.Context, target harnessruntime.Target, path, through, boundary, summary string) ([]byte, error) {
-	c := claudeChain{map[string]string{}, map[string]json.RawMessage{}, map[string]claudeRecord{}}
-	var order []string
-	err := target.Lines(ctx, path, -1, func(line []byte) (bool, error) {
-		var r claudeRecord
-		if err := json.Unmarshal(line, &r); err != nil {
-			return false, err
-		}
-		if r.UUID == "" || r.Parent == nil || r.IsSidechain || r.TeamName != "" {
-			return false, nil
-		}
-		var parent string
-		if err := json.Unmarshal(r.Parent, &parent); err != nil {
-			return false, err
-		}
-		order = append(order, r.UUID)
-		c.parents[r.UUID] = parent
-		c.rows[r.UUID] = line
-		if r.Subtype == "compact_boundary" {
-			c.boundaries[r.UUID] = r
-		}
-		return through != "" && through == r.UUID, nil
-	})
+// activeContext returns, as a JSON array of raw transcript records, the
+// active conversation of transcript, a session's JSON lines, after the
+// latest compact boundary up to the leaf: through when set, otherwise the
+// newest record without children. A set boundary must be that manual
+// compact boundary, and a set summary must appear in a compact summary
+// record. Progress records and synthetic API errors are left out.
+func activeContext(transcript []byte, through, boundary, summary string) ([]byte, error) {
+	c, order, err := readChain(transcript, through)
 	if err != nil {
 		return nil, err
 	}

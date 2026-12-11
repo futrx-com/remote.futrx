@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
@@ -12,103 +13,12 @@ import (
 
 // adapterBuiltinManifests writes each harness Remote ships today as a Manifest,
 // with the values in its integration/<name>/factory.go and profile.go, or,
-// for Kimi, which runs on the adapter, takes its own. It proves the contract
-// can express all of them.
+// for Claude and Kimi, which run on the adapter, takes their own. It proves
+// the contract can express all of them.
 func adapterBuiltinManifests() map[string]adapter.Manifest {
 	return map[string]adapter.Manifest{
-		"claude": {
-			ID: service.ProviderClaude, Label: "Claude",
-			Scopes:            []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
-			UnlocksOnboarding: true,
-			Install: provisioning.CLISpec{
-				Binary: "claude", PackageName: "@anthropic-ai/claude-code",
-				Version: provisioning.MustCLIVersion("CLAUDE_CODE_VERSION"), InstallMode: provisioning.InstallWithNPM,
-				VersionArgs: []string{"--version"}, CheckVersion: true, ReportVersion: true,
-				InstallTimeout: 5 * time.Minute, WaitTimeout: 2 * time.Minute,
-			},
-			Features: adapter.Features{
-				Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
-				Turns:    adapter.TurnFeatures{PlanMode: true, BackgroundJobs: true},
-				Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
-				Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
-			},
-			Auth: adapter.Auth{Methods: []adapter.SignInMethod{
-				{
-					ID: "subscription", Label: "Claude subscription", Kind: adapter.AuthPastedCode,
-					Instructions: "Starts `claude auth login --claudeai` on the host. Sign in with your Anthropic subscription; credentials are shared with project containers.",
-					Login: adapter.LoginCommand{
-						Args:       []string{"auth", "login", "--claudeai"},
-						Env:        []string{"CLAUDE_CODE_FULL_SIGN_IN_LINK=1"},
-						URLPattern: `https://(?:claude\.ai|claude\.com/cai)/oauth/authorize\?[^[:space:][:cntrl:]]+`,
-						// The CLI must print its link within 15 seconds.
-						ReadyTimeout: 15 * time.Second,
-						Timeout:      10 * time.Minute,
-					},
-					// The platform always sets CLAUDE_CONFIG_DIR, which keeps
-					// .claude.json inside the home too.
-					Credentials: adapter.Credentials{
-						Files:     []string{".credentials.json", ".claude.json"},
-						Refreshed: true,
-						StripEnv:  []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
-					},
-					SavedAccounts: true,
-				},
-				// Remote offers neither of these today; they show how Claude's
-				// other documented sign-ins are declared. Bedrock uses
-				// CLAUDE_CODE_USE_BEDROCK and the standard AWS variables.
-				{
-					ID: "api-key", Label: "Anthropic API key", Kind: adapter.AuthAPIKey,
-					Instructions:  "Paste an API key from the Claude Console.",
-					Key:           adapter.KeyForm{Fields: []adapter.KeyField{{Label: "API key", EnvVar: "ANTHROPIC_API_KEY", Secret: true}}},
-					SavedAccounts: true,
-				},
-				{
-					ID: "bedrock", Label: "Amazon Bedrock", Kind: adapter.AuthAPIKey,
-					Instructions: "Enter the AWS region and an access key allowed to use Bedrock.",
-					Key: adapter.KeyForm{
-						Fields: []adapter.KeyField{
-							{Label: "AWS region", EnvVar: "AWS_REGION"},
-							{Label: "Access key ID", EnvVar: "AWS_ACCESS_KEY_ID", Secret: true},
-							{Label: "Secret access key", EnvVar: "AWS_SECRET_ACCESS_KEY", Secret: true},
-						},
-						Env: []string{"CLAUDE_CODE_USE_BEDROCK=1"},
-					},
-				},
-			}},
-			// Images and PDFs go in as content blocks over stream-json, and
-			// Remote's own context export already sends /compact.
-			Input: adapter.InputSupport{
-				Parts:      []adapter.PartKind{adapter.PartImage, adapter.PartFile, adapter.PartSkill, adapter.PartCommand},
-				MediaTypes: []string{"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"},
-				Commands:   []string{"compact"},
-			},
-			Home: adapter.Home{
-				Dir: ".claude", EnvVar: "CLAUDE_CONFIG_DIR",
-				Shared: []string{"CLAUDE.md", "settings.json", "settings.local.json", "commands", "skills", "plugins"},
-			},
-			Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, WorkspaceDir: ".claude", LegacyRoots: []string{"/root/.claude/skills"}},
-			// --mcp-config takes stdio and HTTP servers.
-			MCP: adapter.MCPSupport{Transports: []adapter.MCPTransport{adapter.MCPStdio, adapter.MCPHTTP}},
-			// `claude plugin` and `claude mcp` manage what is installed in
-			// its home.
-			Extensions: adapter.ExtensionSupport{Kinds: []adapter.ExtensionKind{adapter.ExtensionPlugin, adapter.ExtensionMCPServer}},
-			// Remote exposes none of these today; they show how Claude's own
-			// flags would be declared: --system-prompt,
-			// --append-system-prompt, --max-turns, --max-budget-usd,
-			// --allowedTools, --disallowedTools, and --strict-mcp-config.
-			Options: adapter.OptionSet{
-				{ID: adapter.StandardSystemPrompt, Label: "System prompt", Type: adapter.OptionText},
-				{ID: adapter.StandardAppendSystemPrompt, Label: "Extra instructions", Type: adapter.OptionText},
-				{ID: adapter.StandardMaxTurns, Label: "Max turns", Type: adapter.OptionNumber, Min: adapterPtr(1.0)},
-				{ID: adapter.StandardMaxBudgetUSD, Label: "Max budget (USD)", Type: adapter.OptionNumber, Min: adapterPtr(0.0)},
-				{ID: adapter.StandardAllowedTools, Label: "Allowed tools", Type: adapter.OptionList},
-				{ID: adapter.StandardDeniedTools, Label: "Denied tools", Type: adapter.OptionList},
-				{ID: "claude.strict_mcp_config", Label: "Only Remote's MCP servers", Type: adapter.OptionBool},
-			},
-			PersistentState: []provisioning.PersistentDirectory{
-				{Device: "claude-home", HostDirectory: "claude", ContainerPath: "/root/.claude"},
-			},
-		},
+		// Claude runs on the adapter; this is its own manifest.
+		"claude": claude.Adapter{}.Manifest(),
 		"codex": {
 			ID: service.ProviderCodex, Label: "Codex",
 			Scopes:            []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},

@@ -3,7 +3,6 @@ package tests
 import (
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
@@ -12,11 +11,7 @@ import (
 func TestClaudeTheFiveHourWindowIsRead(t *testing.T) {
 	line := `{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1787563200,"rateLimitType":"five_hour","overageStatus":"rejected","overageDisabledReason":"org_level_disabled","isUsingOverage":false},"uuid":"4d7f37b1","session_id":"92387bf9"}`
 
-	events, err := claude.NewParser(service.RunRequest{}).ParseLine([]byte(line))
-	if err != nil {
-		t.Fatalf("Parse() = %v", err)
-	}
-	quota := claudeOnlyQuota(t, events)
+	quota := claudeOnlyQuota(t, claudeContents(claudeNewDecoder(t, service.RunRequest{}).decode(line)))
 
 	if quota.Window != service.QuotaWindowSession {
 		t.Errorf("window = %q, want the session window", quota.Window)
@@ -40,11 +35,7 @@ func TestClaudeTheFiveHourWindowIsRead(t *testing.T) {
 func TestClaudeTheWeeklyWindowIsRead(t *testing.T) {
 	line := `{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1788000000,"rateLimitType":"seven_day","utilization":0.82}}`
 
-	events, err := claude.NewParser(service.RunRequest{}).ParseLine([]byte(line))
-	if err != nil {
-		t.Fatalf("Parse() = %v", err)
-	}
-	quota := claudeOnlyQuota(t, events)
+	quota := claudeOnlyQuota(t, claudeContents(claudeNewDecoder(t, service.RunRequest{}).decode(line)))
 
 	if quota.Window != service.QuotaWindowWeekly {
 		t.Errorf("window = %q, want the weekly window", quota.Window)
@@ -63,11 +54,7 @@ func TestClaudeTheWeeklyWindowIsRead(t *testing.T) {
 func TestClaudeAnUnknownWindowIsDropped(t *testing.T) {
 	line := `{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"thirty_day"}}`
 
-	events, err := claude.NewParser(service.RunRequest{}).ParseLine([]byte(line))
-	if err != nil {
-		t.Fatalf("Parse() = %v", err)
-	}
-	for _, ev := range events {
+	for _, ev := range claudeContents(claudeNewDecoder(t, service.RunRequest{}).decode(line)) {
 		if ev.Type == service.EventQuotaUpdated {
 			t.Fatalf("an unrecognized window was stored as %+v", ev.Quota)
 		}
@@ -82,11 +69,7 @@ func TestClaudeAMalformedPayloadIsIgnored(t *testing.T) {
 		`{"type":"rate_limit_event","rate_limit_info":"not an object"}`,
 		`{"type":"rate_limit_event","rate_limit_info":{}}`,
 	} {
-		events, err := claude.NewParser(service.RunRequest{}).ParseLine([]byte(line))
-		if err != nil {
-			t.Fatalf("Parse(%s) = %v, want the line ignored", line, err)
-		}
-		for _, ev := range events {
+		for _, ev := range claudeContents(claudeNewDecoder(t, service.RunRequest{}).decode(line)) {
 			if ev.Type == service.EventQuotaUpdated {
 				t.Errorf("Parse(%s) produced a reading: %+v", line, ev.Quota)
 			}

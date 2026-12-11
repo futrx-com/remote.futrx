@@ -6,31 +6,16 @@ import (
 	"errors"
 	"strings"
 
-	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
 
-// queryEffortOptions asks Claude Code's local /effort command for the choices
-// available to the current account and configuration. Unlike --help, this
-// includes session settings such as Ultracode only when workflows are enabled.
-// The command is handled locally and does not invoke a model or consume tokens.
-func queryEffortOptions(
-	ctx context.Context,
-	req service.CapabilityRequest,
-	host service.HostEnvironment,
-) ([]service.CapabilityOption, error) {
-	cmd := harnessruntime.NewCapabilityCommand(
-		ctx,
-		req,
-		host,
-		[]string{"HOME=/root", "IS_SANDBOX=1"},
-		"claude",
-		"-p",
-		"--no-session-persistence",
-		"--output-format", "json",
-		"/effort",
-	)
-	output, err := cmd.Output()
+// queryEffortOptions asks Claude Code's local /effort command for the
+// choices available to the account and configuration. Unlike --help, it
+// lists session settings such as Ultracode only when workflows are on. The
+// command runs locally and spends no tokens.
+func queryEffortOptions(ctx context.Context, machine adapter.Machine) ([]service.CapabilityOption, error) {
+	output, err := machine.Output(ctx, "-p", "--no-session-persistence", "--output-format", "json", "/effort")
 	if err != nil {
 		return nil, err
 	}
