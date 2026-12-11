@@ -1,4 +1,4 @@
-package antigravity
+package tests
 
 import (
 	"encoding/json"
@@ -6,12 +6,18 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/antigravity"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
 
-// decodeAll feeds lines to protocol and returns every event.
-func decodeAll(t *testing.T, protocol *protocol, lines ...string) []adapter.Event {
+// antigravityProtocol returns agy's protocol for one run of prompt.
+func antigravityProtocol(req service.RunRequest, prompt string) adapter.Protocol {
+	return antigravity.Adapter{}.NewProtocol(adapter.Run{Request: req, Message: adapter.TextMessage(prompt)})
+}
+
+// antigravityDecodeAll feeds lines to protocol and returns every event.
+func antigravityDecodeAll(t *testing.T, protocol adapter.Protocol, lines ...string) []adapter.Event {
 	t.Helper()
 	var events []adapter.Event
 	for _, line := range lines {
@@ -24,26 +30,31 @@ func decodeAll(t *testing.T, protocol *protocol, lines ...string) []adapter.Even
 	return events
 }
 
-// TestStartSendsThePromptOnStdin checks that the prompt, however large,
-// travels whole as one stream-json user event and the input closes.
-func TestStartSendsThePromptOnStdin(t *testing.T) {
+// TestAntigravityStartSendsThePromptOnStdin checks that the prompt, however
+// large, travels whole as one stream-json user event and the input closes.
+func TestAntigravityStartSendsThePromptOnStdin(t *testing.T) {
 	prompt := "first" + strings.Repeat("λ", 100000) + "last"
-	output, err := newProtocol(service.RunRequest{}, prompt).Start()
+	output, err := antigravityProtocol(service.RunRequest{}, prompt).Start()
 	if err != nil || !output.CloseInput || len(output.Writes) != 1 {
 		t.Fatalf("Start() = %+v, %v", output, err)
 	}
-	var input streamInput
+	var input struct {
+		Event   string `json:"event"`
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+	}
 	if err := json.Unmarshal(output.Writes[0], &input); err != nil || input.Event != "user" || input.Message.Content != prompt {
 		t.Fatal("the prompt changed on its way to stdin")
 	}
 }
 
-// TestDecodeRunsATurn checks a whole tracked turn: the session, input
-// acceptance once, a tool's start and completion, streamed text without the
-// result repeating it, and completion, as the Lifecycle sees them.
-func TestDecodeRunsATurn(t *testing.T) {
-	p := newProtocol(service.RunRequest{TrackInputAcceptance: true, Model: "gemini-3-pro"}, "hi")
-	events := decodeAll(t, p,
+// TestAntigravityDecodeRunsATurn checks a whole tracked turn: the session,
+// input acceptance once, a tool's start and completion, streamed text without
+// the result repeating it, and completion, as the Lifecycle sees them.
+func TestAntigravityDecodeRunsATurn(t *testing.T) {
+	p := antigravityProtocol(service.RunRequest{TrackInputAcceptance: true, Model: "gemini-3-pro"}, "hi")
+	events := antigravityDecodeAll(t, p,
 		`{"event":"init","conversation_id":"native"}`,
 		`{"event":"step_update","step_update":{"conversation_id":"native","step_index":0,"state":"DONE","step_type":"user_input"}}`,
 		`{"event":"step_update","step_update":{"conversation_id":"native","step_index":1,"state":"DONE","step_type":"tool","tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":"tests"},"output":"passed"}}}`,
@@ -51,7 +62,7 @@ func TestDecodeRunsATurn(t *testing.T) {
 		`{"event":"step_update","step_update":{"conversation_id":"native","step_index":2,"state":"DONE","step_type":"agent_response","text_delta":"\n"}}`,
 		`{"event":"result","result":{"conversation_id":"native","status":"SUCCESS","response":"hello\n"}}`,
 	)
-	lifecycle := adapter.NewLifecycle(Adapter{}.Manifest().Features.Turns)
+	lifecycle := adapter.NewLifecycle(antigravity.Adapter{}.Manifest().Features.Turns)
 	if err := lifecycle.Sent(adapter.Input{Kind: adapter.InputTurn, Message: adapter.TextMessage("hi")}); err != nil {
 		t.Fatal(err)
 	}
@@ -92,31 +103,32 @@ func TestDecodeRunsATurn(t *testing.T) {
 	}
 }
 
-// TestDecodeFailures checks agy 1.5.29's real not-signed-in result, an
-// echoed context-limit error kept out of the reply, and a cancelled turn.
-func TestDecodeFailures(t *testing.T) {
-	signIn := decodeAll(t, newProtocol(service.RunRequest{}, "hi"),
+// TestAntigravityDecodeFailures checks agy 1.5.29's real not-signed-in
+// result, an echoed context-limit error kept out of the reply, a cancelled
+// turn, an unknown event, and that input after the prompt is refused.
+func TestAntigravityDecodeFailures(t *testing.T) {
+	signIn := antigravityDecodeAll(t, antigravityProtocol(service.RunRequest{}, "hi"),
 		`{"event":"result","result":{"conversation_id":"","status":"ERROR","response":"","error":"authentication failed or timed out","duration_seconds":0,"num_turns":0,"usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":0},"finished_reason":"error"}}`)
 	if len(signIn) != 1 || signIn[0].Kind != adapter.EventFailed || !errors.Is(signIn[0].Err, adapter.ErrNotSignedIn) {
 		t.Fatalf("sign-in failure = %+v", signIn)
 	}
 
-	limit := decodeAll(t, newProtocol(service.RunRequest{}, "hi"),
+	limit := antigravityDecodeAll(t, antigravityProtocol(service.RunRequest{}, "hi"),
 		`{"event":"result","result":{"status":"ERROR","error":"prompt is too long","response":"prompt is too long"}}`)
 	if len(limit) != 1 || limit[0].Kind != adapter.EventFailed || !errors.Is(limit[0].Err, service.ErrContextLimit) || limit[0].Message != "prompt is too long" {
 		t.Fatalf("context failure = %+v", limit)
 	}
 
-	cancelled := decodeAll(t, newProtocol(service.RunRequest{}, "hi"), `{"event":"result","result":{"status":"CANCELED"}}`)
+	cancelled := antigravityDecodeAll(t, antigravityProtocol(service.RunRequest{}, "hi"), `{"event":"result","result":{"status":"CANCELED"}}`)
 	if len(cancelled) != 1 || cancelled[0].Kind != adapter.EventTurnCompleted || !cancelled[0].Interrupted {
 		t.Fatalf("cancelled = %+v", cancelled)
 	}
 
-	unknown := decodeAll(t, newProtocol(service.RunRequest{}, "hi"), `{"event":"heartbeat"}`)
+	unknown := antigravityDecodeAll(t, antigravityProtocol(service.RunRequest{}, "hi"), `{"event":"heartbeat"}`)
 	if len(unknown) != 1 || unknown[0].Content == nil || unknown[0].Content.Type != service.EventProviderNative {
 		t.Fatalf("unknown event = %+v", unknown)
 	}
-	if _, err := newProtocol(service.RunRequest{}, "hi").Send(adapter.Input{Kind: adapter.InputInterrupt}); !errors.Is(err, adapter.ErrInputUnsupported) {
+	if _, err := antigravityProtocol(service.RunRequest{}, "hi").Send(adapter.Input{Kind: adapter.InputInterrupt}); !errors.Is(err, adapter.ErrInputUnsupported) {
 		t.Fatalf("Send() = %v, want ErrInputUnsupported so an interrupt becomes a signal", err)
 	}
 }

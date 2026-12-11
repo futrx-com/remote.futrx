@@ -1,9 +1,10 @@
-package runner
+package tests
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runner"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,30 +20,30 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-// bridgeAdapter is lineAdapter with a manifest the bridge can run: an
-// external sign-in, a CLI named fakeCLI, and a capability probe.
-type bridgeAdapter struct {
-	lineAdapter
+// runnerBridgeAdapter is runnerLineAdapter with a manifest the bridge can run: an
+// external sign-in, a CLI named runnerFakeCLI, and a capability probe.
+type runnerBridgeAdapter struct {
+	runnerLineAdapter
 }
 
-// deviceAdapter signs in with a device code, which the bridge cannot run yet.
-type deviceAdapter struct {
-	bridgeAdapter
+// runnerDeviceAdapter signs in with a device code, which the bridge cannot run yet.
+type runnerDeviceAdapter struct {
+	runnerBridgeAdapter
 }
 
-// policy allows or denies every check.
-type policy struct{ allow bool }
+// runnerPolicy allows or denies every check.
+type runnerPolicy struct{ allow bool }
 
-// fakeCLI is the command the bridged harness runs.
-const fakeCLI = "acme-fake-cli"
+// runnerFakeCLI is the command the bridged harness runs.
+const runnerFakeCLI = "acme-fake-cli"
 
 // Manifest describes the fake CLI.
-func (bridgeAdapter) Manifest() adapter.Manifest {
+func (runnerBridgeAdapter) Manifest() adapter.Manifest {
 	return adapter.Manifest{
 		ID: "acme", Label: "Acme",
 		Scopes: []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
 		Install: provisioning.CLISpec{
-			Binary: fakeCLI, PackageName: "@acme/cli", Version: "1.0.0", InstallMode: provisioning.InstallWithNPM,
+			Binary: runnerFakeCLI, PackageName: "@acme/cli", Version: "1.0.0", InstallMode: provisioning.InstallWithNPM,
 			InstallTimeout: time.Minute, WaitTimeout: time.Minute,
 		},
 		Features: adapter.Features{
@@ -63,7 +64,7 @@ func (bridgeAdapter) Manifest() adapter.Manifest {
 }
 
 // Launch passes the resume ID; the prompt goes on stdin.
-func (bridgeAdapter) Launch(run adapter.Run, _ adapter.LaunchContext) (adapter.LaunchSpec, error) {
+func (runnerBridgeAdapter) Launch(run adapter.Run, _ adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	if run.Request.ResumeID != "" {
 		return adapter.LaunchSpec{Args: []string{"--resume", run.Request.ResumeID}}, nil
 	}
@@ -71,7 +72,7 @@ func (bridgeAdapter) Launch(run adapter.Run, _ adapter.LaunchContext) (adapter.L
 }
 
 // Capabilities lists one model per line of `models`, or falls back.
-func (bridgeAdapter) Capabilities(ctx context.Context, login adapter.Login) (service.Capabilities, error) {
+func (runnerBridgeAdapter) Capabilities(ctx context.Context, login adapter.Login) (service.Capabilities, error) {
 	output, err := login.Machine.Output(ctx, "models")
 	if err != nil {
 		return service.Capabilities{
@@ -87,8 +88,8 @@ func (bridgeAdapter) Capabilities(ctx context.Context, login adapter.Login) (ser
 }
 
 // Manifest signs in with a device code.
-func (deviceAdapter) Manifest() adapter.Manifest {
-	manifest := bridgeAdapter{}.Manifest()
+func (runnerDeviceAdapter) Manifest() adapter.Manifest {
+	manifest := runnerBridgeAdapter{}.Manifest()
 	manifest.Auth.Methods = []adapter.SignInMethod{{
 		ID: "subscription", Label: "Acme", Kind: adapter.AuthDeviceCode, Instructions: "Sign in.",
 		Login:       adapter.LoginCommand{Args: []string{"login"}, URLPattern: `https://acme\.example`, CodePattern: `[A-Z]{4}`},
@@ -98,40 +99,40 @@ func (deviceAdapter) Manifest() adapter.Manifest {
 }
 
 // Require allows or denies.
-func (p policy) Require(context.Context, rbac.Check) error {
+func (p runnerPolicy) Require(context.Context, rbac.Check) error {
 	if p.allow {
 		return nil
 	}
 	return rbac.ErrDenied
 }
 
-// installFakeCLI puts a fakeCLI running script on PATH and returns a file
+// runnerInstallFakeCLI puts a runnerFakeCLI running script on PATH and returns a file
 // that exists once the CLI has started.
-func installFakeCLI(t *testing.T, script string) string {
+func runnerInstallFakeCLI(t *testing.T, script string) string {
 	t.Helper()
 	bin := t.TempDir()
 	started := filepath.Join(bin, "started")
 	content := "#!/bin/sh\ntouch '" + started + "'\n" + script + "\n"
-	if err := os.WriteFile(filepath.Join(bin, fakeCLI), []byte(content), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, runnerFakeCLI), []byte(content), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return started
 }
 
-// bridgedProvider builds the bridged harness through a catalog, as the
+// runnerBridgedProvider builds the bridged harness through a catalog, as the
 // platform does, with an authorizer that allows or denies every check.
-func bridgedProvider(t *testing.T, harness adapter.RemoteHarnessAdapter, allow bool) (service.Provider, module.Factory) {
+func runnerBridgedProvider(t *testing.T, harness adapter.RemoteHarnessAdapter, allow bool) (service.Provider, module.Factory) {
 	t.Helper()
-	factory, err := NewFactory(harness, service.HostEnvironment{Home: t.TempDir(), Environ: os.Environ})
+	factory, err := runner.NewFactory(harness, service.HostEnvironment{Home: t.TempDir(), Environ: os.Environ})
 	if err != nil {
-		t.Fatalf("NewFactory() = %v", err)
+		t.Fatalf("runner.NewFactory() = %v", err)
 	}
 	catalog, err := module.NewCatalog(factory)
 	if err != nil {
 		t.Fatalf("NewCatalog() = %v", err)
 	}
-	runtime, err := catalog.Build(module.BuildDependencies{AccountAuthorizer: policy{allow: allow}, CredentialSyncTimeout: time.Second})
+	runtime, err := catalog.Build(module.BuildDependencies{AccountAuthorizer: runnerPolicy{allow: allow}, CredentialSyncTimeout: time.Second})
 	if err != nil {
 		t.Fatalf("Build() = %v", err)
 	}
@@ -139,7 +140,7 @@ func bridgedProvider(t *testing.T, harness adapter.RemoteHarnessAdapter, allow b
 }
 
 // run runs one host turn of prompt and returns its events and error.
-func run(t *testing.T, provider service.Provider, req service.RunRequest) ([]service.Event, error) {
+func runnerRun(t *testing.T, provider service.Provider, req service.RunRequest) ([]service.Event, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(rbac.ContextWithActor(context.Background(), rbac.UserActor("ana@example.com")), 10*time.Second)
 	defer cancel()
@@ -152,8 +153,8 @@ func run(t *testing.T, provider service.Provider, req service.RunRequest) ([]ser
 	return events, err
 }
 
-// types returns the type of each event.
-func types(events []service.Event) []service.EventType {
+// runnerEventTypes returns the type of each event.
+func runnerEventTypes(events []service.Event) []service.EventType {
 	var out []service.EventType
 	for _, event := range events {
 		out = append(out, event.Type)
@@ -163,8 +164,8 @@ func types(events []service.Event) []service.EventType {
 
 // TestNewFactoryMapsTheManifest checks the descriptor and profile the bridge
 // derives from a manifest.
-func TestNewFactoryMapsTheManifest(t *testing.T) {
-	_, factory := bridgedProvider(t, bridgeAdapter{}, true)
+func TestRunnerNewFactoryMapsTheManifest(t *testing.T) {
+	_, factory := runnerBridgedProvider(t, runnerBridgeAdapter{}, true)
 	descriptor := factory.Descriptor()
 	if descriptor.ID != "acme" || descriptor.Auth != module.AuthExternal ||
 		descriptor.AuthInstructions != "Run `acme` in the Terminal and sign in." ||
@@ -182,7 +183,7 @@ func TestNewFactoryMapsTheManifest(t *testing.T) {
 		t.Fatalf("profiles = %+v", profiles)
 	}
 	profile := profiles[0]
-	if profile.ID != "acme" || profile.CLI.Binary != fakeCLI || profile.CLI.Name != "acme" || profile.Credentials.Name != "acme" ||
+	if profile.ID != "acme" || profile.CLI.Binary != runnerFakeCLI || profile.CLI.Name != "acme" || profile.Credentials.Name != "acme" ||
 		len(profile.PersistentState) != 1 || profile.WorkspaceSkills == nil || profile.WorkspaceSkills.WorkspaceHome != "/workspace/.acme" {
 		t.Fatalf("profile = %+v", profile)
 	}
@@ -190,25 +191,25 @@ func TestNewFactoryMapsTheManifest(t *testing.T) {
 
 // TestNewFactoryRefusesSignInItCannotRun checks that a device-code harness
 // is refused rather than half wired.
-func TestNewFactoryRefusesSignInItCannotRun(t *testing.T) {
-	if _, err := NewFactory(deviceAdapter{}, service.HostEnvironment{}); !errors.Is(err, ErrUnsupportedSignIn) {
-		t.Fatalf("NewFactory(device code) = %v, want ErrUnsupportedSignIn", err)
+func TestRunnerNewFactoryRefusesSignInItCannotRun(t *testing.T) {
+	if _, err := runner.NewFactory(runnerDeviceAdapter{}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
+		t.Fatalf("runner.NewFactory(device code) = %v, want runner.ErrUnsupportedSignIn", err)
 	}
 }
 
 // TestBridgedProviderRunsAHostTurn checks a host turn from the request to
 // the chat's events: the prompt reaches the CLI, the session ID and text are
 // reported, and the run completes.
-func TestBridgedProviderRunsAHostTurn(t *testing.T) {
-	installFakeCLI(t, `read prompt; echo "session:s1"; echo "text:you said $prompt"; echo done`)
-	provider, _ := bridgedProvider(t, bridgeAdapter{}, true)
-	events, err := run(t, provider, service.RunRequest{Prompt: "hello"})
+func TestRunnerBridgedProviderRunsAHostTurn(t *testing.T) {
+	runnerInstallFakeCLI(t, `read prompt; echo "session:s1"; echo "text:you said $prompt"; echo done`)
+	provider, _ := runnerBridgedProvider(t, runnerBridgeAdapter{}, true)
+	events, err := runnerRun(t, provider, service.RunRequest{Prompt: "hello"})
 	if err != nil {
 		t.Fatalf("Run() = %v", err)
 	}
 	want := []service.EventType{service.EventSessionUpdated, service.EventAssistantTextDelta, service.EventRunCompleted}
-	if !slices.Equal(types(events), want) {
-		t.Fatalf("events = %q, want %q", types(events), want)
+	if !slices.Equal(runnerEventTypes(events), want) {
+		t.Fatalf("events = %q, want %q", runnerEventTypes(events), want)
 	}
 	if events[0].SessionID != "s1" || events[1].Text != "you said hello" || events[1].Provider != "acme" || events[1].ConversationID != "chat" {
 		t.Fatalf("events = %+v", events)
@@ -217,10 +218,10 @@ func TestBridgedProviderRunsAHostTurn(t *testing.T) {
 
 // TestBridgedProviderReportsFailures checks a CLI that is not signed in, and
 // a plan-mode run on a harness without plan mode.
-func TestBridgedProviderReportsFailures(t *testing.T) {
-	installFakeCLI(t, `read prompt; echo "text:starting"; echo "error: please log in" >&2; exit 1`)
-	provider, _ := bridgedProvider(t, bridgeAdapter{}, true)
-	events, err := run(t, provider, service.RunRequest{Prompt: "hello"})
+func TestRunnerBridgedProviderReportsFailures(t *testing.T) {
+	runnerInstallFakeCLI(t, `read prompt; echo "text:starting"; echo "error: please log in" >&2; exit 1`)
+	provider, _ := runnerBridgedProvider(t, runnerBridgeAdapter{}, true)
+	events, err := runnerRun(t, provider, service.RunRequest{Prompt: "hello"})
 	if !errors.Is(err, service.ErrRunFailed) || !errors.Is(err, adapter.ErrNotSignedIn) {
 		t.Fatalf("Run() = %v, want ErrRunFailed and ErrNotSignedIn", err)
 	}
@@ -228,17 +229,17 @@ func TestBridgedProviderReportsFailures(t *testing.T) {
 	if last.Type != service.EventRunFailed || !strings.Contains(last.Message, "Run `acme` in the Terminal") {
 		t.Fatalf("last event = %+v, want a failure telling the user how to sign in", last)
 	}
-	if _, err := run(t, provider, service.RunRequest{Prompt: "plan", Mode: service.RunModePlan}); !errors.Is(err, ErrPlanModeUnsupported) {
-		t.Fatalf("Run(plan) = %v, want ErrPlanModeUnsupported", err)
+	if _, err := runnerRun(t, provider, service.RunRequest{Prompt: "plan", Mode: service.RunModePlan}); !errors.Is(err, runner.ErrPlanModeUnsupported) {
+		t.Fatalf("Run(plan) = %v, want runner.ErrPlanModeUnsupported", err)
 	}
 }
 
 // TestBridgedProviderRefusesBeforeStarting checks that a caller without
 // access is refused before the CLI starts.
-func TestBridgedProviderRefusesBeforeStarting(t *testing.T) {
-	started := installFakeCLI(t, `read prompt; echo done`)
-	provider, _ := bridgedProvider(t, bridgeAdapter{}, false)
-	if _, err := run(t, provider, service.RunRequest{Prompt: "hello"}); !errors.Is(err, rbac.ErrDenied) {
+func TestRunnerBridgedProviderRefusesBeforeStarting(t *testing.T) {
+	started := runnerInstallFakeCLI(t, `read prompt; echo done`)
+	provider, _ := runnerBridgedProvider(t, runnerBridgeAdapter{}, false)
+	if _, err := runnerRun(t, provider, service.RunRequest{Prompt: "hello"}); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("Run() = %v, want ErrDenied", err)
 	}
 	if _, err := os.Stat(started); !errors.Is(err, os.ErrNotExist) {
@@ -248,9 +249,9 @@ func TestBridgedProviderRefusesBeforeStarting(t *testing.T) {
 
 // TestBridgedProviderCapabilitiesAndHandoffs checks capabilities through a
 // Machine, their fallback without the CLI, history input, and compaction.
-func TestBridgedProviderCapabilitiesAndHandoffs(t *testing.T) {
-	installFakeCLI(t, `printf 'acme-1\nacme-2\n'`)
-	provider, _ := bridgedProvider(t, bridgeAdapter{}, true)
+func TestRunnerBridgedProviderCapabilitiesAndHandoffs(t *testing.T) {
+	runnerInstallFakeCLI(t, `printf 'acme-1\nacme-2\n'`)
+	provider, _ := runnerBridgedProvider(t, runnerBridgeAdapter{}, true)
 	caps, err := provider.Capabilities(context.Background(), service.CapabilityRequest{})
 	if err != nil || caps.Provider != "acme" || len(caps.Models) != 2 {
 		t.Fatalf("Capabilities() = %+v, %v", caps, err)
@@ -269,24 +270,24 @@ func TestBridgedProviderCapabilitiesAndHandoffs(t *testing.T) {
 	}
 }
 
-// tempFileAdapter passes its instructions in a temporary file.
-type tempFileAdapter struct {
-	bridgeAdapter
+// runnerTempFileAdapter passes its instructions in a temporary file.
+type runnerTempFileAdapter struct {
+	runnerBridgeAdapter
 	seenTempDir *string
 }
 
-// exportingAdapter exports its session for handoffs.
-type exportingAdapter struct {
-	bridgeAdapter
+// runnerExportingAdapter exports its session for handoffs.
+type runnerExportingAdapter struct {
+	runnerBridgeAdapter
 }
 
-// assetAdapter places a launch asset, which a host run cannot take.
-type assetAdapter struct {
-	bridgeAdapter
+// runnerAssetAdapter places a launch asset, which a host run cannot take.
+type runnerAssetAdapter struct {
+	runnerBridgeAdapter
 }
 
 // Launch writes the instructions to a temporary file and names it.
-func (a tempFileAdapter) Launch(_ adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
+func (a runnerTempFileAdapter) Launch(_ adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	*a.seenTempDir = at.TempDir
 	return adapter.LaunchSpec{
 		Args:      []string{filepath.Join(at.TempDir, "instructions.md")},
@@ -295,19 +296,19 @@ func (a tempFileAdapter) Launch(_ adapter.Run, at adapter.LaunchContext) (adapte
 }
 
 // Manifest claims native compaction.
-func (exportingAdapter) Manifest() adapter.Manifest {
-	manifest := bridgeAdapter{}.Manifest()
+func (runnerExportingAdapter) Manifest() adapter.Manifest {
+	manifest := runnerBridgeAdapter{}.Manifest()
 	manifest.Features.Handoff.NativeCompaction = true
 	return manifest
 }
 
 // ExportContext returns the session's items from its home.
-func (exportingAdapter) ExportContext(_ context.Context, req service.RunRequest, login adapter.Login) (json.RawMessage, error) {
+func (runnerExportingAdapter) ExportContext(_ context.Context, req service.RunRequest, login adapter.Login) (json.RawMessage, error) {
 	return json.RawMessage(`[{"session":"` + req.ResumeID + `","home":"` + login.Machine.Home() + `"}]`), nil
 }
 
 // Launch places an asset.
-func (assetAdapter) Launch(adapter.Run, adapter.LaunchContext) (adapter.LaunchSpec, error) {
+func (runnerAssetAdapter) Launch(adapter.Run, adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	return adapter.LaunchSpec{Assets: []provisioning.RuntimeAsset{
 		{Path: "/root/.acme/rules.md", HashPath: "/root/.acme/.rules.sha256", Content: []byte("rules")},
 	}}, nil
@@ -315,18 +316,18 @@ func (assetAdapter) Launch(adapter.Run, adapter.LaunchContext) (adapter.LaunchSp
 
 // TestBridgedProviderWritesAndRemovesTempFiles checks that a run's temporary
 // files exist while the CLI runs and are gone afterwards.
-func TestBridgedProviderWritesAndRemovesTempFiles(t *testing.T) {
-	installFakeCLI(t, `read prompt; echo "text:$(cat "$1")"; echo done`)
+func TestRunnerBridgedProviderWritesAndRemovesTempFiles(t *testing.T) {
+	runnerInstallFakeCLI(t, `read prompt; echo "text:$(cat "$1")"; echo done`)
 	var tempDir string
-	provider, _ := bridgedProvider(t, tempFileAdapter{seenTempDir: &tempDir}, true)
-	events, err := run(t, provider, service.RunRequest{Prompt: "hello"})
+	provider, _ := runnerBridgedProvider(t, runnerTempFileAdapter{seenTempDir: &tempDir}, true)
+	events, err := runnerRun(t, provider, service.RunRequest{Prompt: "hello"})
 	if err != nil {
 		t.Fatalf("Run() = %v", err)
 	}
 	if len(events) < 1 || events[0].Text != "be brief" {
 		t.Fatalf("events = %+v, want the CLI to read its instructions file", events)
 	}
-	if !strings.HasPrefix(tempDir, runTempPrefix) {
+	if !strings.HasPrefix(tempDir, "/tmp/remote-run-") {
 		t.Fatalf("temp dir = %q", tempDir)
 	}
 	if _, err := os.Stat(tempDir); !errors.Is(err, os.ErrNotExist) {
@@ -337,17 +338,17 @@ func TestBridgedProviderWritesAndRemovesTempFiles(t *testing.T) {
 // TestBridgedProviderExportsContext checks that a context operation goes to
 // the adapter's ContextExporter, with a Machine in the run's home, instead
 // of starting the CLI.
-func TestBridgedProviderExportsContext(t *testing.T) {
-	started := installFakeCLI(t, `echo done`)
-	provider, _ := bridgedProvider(t, exportingAdapter{}, true)
+func TestRunnerBridgedProviderExportsContext(t *testing.T) {
+	started := runnerInstallFakeCLI(t, `echo done`)
+	provider, _ := runnerBridgedProvider(t, runnerExportingAdapter{}, true)
 	if provider.(compaction.Integration).CompactionConfig().NewCompactor == nil {
 		t.Fatal("native compaction is claimed but no compactor is configured")
 	}
-	events, err := run(t, provider, service.RunRequest{ContextOperation: service.ReadContext, ResumeID: "s1", Fork: true})
+	events, err := runnerRun(t, provider, service.RunRequest{ContextOperation: service.ReadContext, ResumeID: "s1", Fork: true})
 	if err != nil {
 		t.Fatalf("Run(read context) = %v", err)
 	}
-	if got := types(events); !slices.Equal(got, []service.EventType{service.EventNativeContext, service.EventRunCompleted}) {
+	if got := runnerEventTypes(events); !slices.Equal(got, []service.EventType{service.EventNativeContext, service.EventRunCompleted}) {
 		t.Fatalf("events = %q", got)
 	}
 	if !strings.Contains(string(events[0].Data), `"session":"s1"`) || !strings.Contains(string(events[0].Data), "/.acme") {
@@ -360,11 +361,11 @@ func TestBridgedProviderExportsContext(t *testing.T) {
 
 // TestBridgedProviderRefusesHostAssets checks that launch assets, which only
 // a project container takes, fail a host run before the CLI starts.
-func TestBridgedProviderRefusesHostAssets(t *testing.T) {
-	started := installFakeCLI(t, `echo done`)
-	provider, _ := bridgedProvider(t, assetAdapter{}, true)
-	if _, err := run(t, provider, service.RunRequest{Prompt: "hello"}); !errors.Is(err, ErrAssetsNeedProject) {
-		t.Fatalf("Run() = %v, want ErrAssetsNeedProject", err)
+func TestRunnerBridgedProviderRefusesHostAssets(t *testing.T) {
+	started := runnerInstallFakeCLI(t, `echo done`)
+	provider, _ := runnerBridgedProvider(t, runnerAssetAdapter{}, true)
+	if _, err := runnerRun(t, provider, service.RunRequest{Prompt: "hello"}); !errors.Is(err, runner.ErrAssetsNeedProject) {
+		t.Fatalf("Run() = %v, want runner.ErrAssetsNeedProject", err)
 	}
 	if _, err := os.Stat(started); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("the CLI started despite the refused assets")

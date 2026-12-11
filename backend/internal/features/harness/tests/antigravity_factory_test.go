@@ -1,4 +1,4 @@
-package antigravity
+package tests
 
 import (
 	"context"
@@ -10,21 +10,23 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/antigravity"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-// countingAuthorizer allows the first allowChecks checks and records them.
-type countingAuthorizer struct {
+// antigravityAuthorizer allows the first allowChecks checks and records them.
+type antigravityAuthorizer struct {
 	checks      []rbac.Check
 	allowChecks int
 }
 
-// preparationCalls records what project preparation did.
-type preparationCalls struct {
+// antigravityPreparationCalls records what project preparation did.
+type antigravityPreparationCalls struct {
 	assets      []provisioning.RuntimeAsset
+	login       provisioning.CredentialSpec
 	start       int
 	cli         int
 	credentials int
@@ -32,25 +34,25 @@ type preparationCalls struct {
 	lifecycle   int
 }
 
-// testProjects resolves one project with its secrets.
-type testProjects struct {
+// antigravityProjects resolves one project with its secrets.
+type antigravityProjects struct {
 	project service.Project
 	secrets []service.ProjectSecret
-	calls   *preparationCalls
+	calls   *antigravityPreparationCalls
 }
 
-// testCLI, testCredentials, testWorkspace, testRuntimeAssets, and
-// testLifecycle record the container preparation steps.
+// antigravityCLI, antigravityCredentials, antigravityWorkspace, antigravityRuntimeAssets, and
+// antigravityLifecycle record the container preparation steps.
 type (
-	testCLI           struct{ calls *preparationCalls }
-	testCredentials   struct{ calls *preparationCalls }
-	testWorkspace     struct{ calls *preparationCalls }
-	testRuntimeAssets struct{ calls *preparationCalls }
-	testLifecycle     struct{ calls *preparationCalls }
+	antigravityCLI           struct{ calls *antigravityPreparationCalls }
+	antigravityCredentials   struct{ calls *antigravityPreparationCalls }
+	antigravityWorkspace     struct{ calls *antigravityPreparationCalls }
+	antigravityRuntimeAssets struct{ calls *antigravityPreparationCalls }
+	antigravityLifecycle     struct{ calls *antigravityPreparationCalls }
 )
 
 // Require allows the first allowChecks checks.
-func (a *countingAuthorizer) Require(_ context.Context, check rbac.Check) error {
+func (a *antigravityAuthorizer) Require(_ context.Context, check rbac.Check) error {
 	a.checks = append(a.checks, check)
 	if len(a.checks) <= a.allowChecks {
 		return nil
@@ -59,46 +61,47 @@ func (a *countingAuthorizer) Require(_ context.Context, check rbac.Check) error 
 }
 
 // Get returns the project.
-func (p testProjects) Get(context.Context, service.ProjectID) (service.Project, error) {
+func (p antigravityProjects) Get(context.Context, service.ProjectID) (service.Project, error) {
 	return p.project, nil
 }
 
 // Start counts the start.
-func (p testProjects) Start(context.Context, service.ProjectID) (service.Project, error) {
+func (p antigravityProjects) Start(context.Context, service.ProjectID) (service.Project, error) {
 	p.calls.start++
 	return p.project, nil
 }
 
 // ListSecrets returns the secrets.
-func (p testProjects) ListSecrets(context.Context, service.ProjectID) ([]service.ProjectSecret, error) {
+func (p antigravityProjects) ListSecrets(context.Context, service.ProjectID) ([]service.ProjectSecret, error) {
 	return p.secrets, nil
 }
 
 // Ensure counts the CLI install.
-func (c testCLI) Ensure(context.Context, string, provisioning.CLISpec) error {
+func (c antigravityCLI) Ensure(context.Context, string, provisioning.CLISpec) error {
 	c.calls.cli++
 	return nil
 }
 
-// Ensure counts a credential copy.
-func (c testCredentials) Ensure(context.Context, string, provisioning.CredentialSpec) error {
+// Ensure counts a credential copy and records what it copies.
+func (c antigravityCredentials) Ensure(_ context.Context, _ string, spec provisioning.CredentialSpec) error {
 	c.calls.credentials++
+	c.calls.login = spec
 	return nil
 }
 
 // SyncFromContainer copies nothing.
-func (testCredentials) SyncFromContainer(context.Context, string, provisioning.CredentialSpec) error {
+func (antigravityCredentials) SyncFromContainer(context.Context, string, provisioning.CredentialSpec) error {
 	return nil
 }
 
 // EnsureSkillLinks counts the links and fails, as best-effort links may.
-func (w testWorkspace) EnsureSkillLinks(context.Context, string) error {
+func (w antigravityWorkspace) EnsureSkillLinks(context.Context, string) error {
 	w.calls.skillLinks++
 	return errors.New("stale skill link")
 }
 
 // Ensure records the published assets.
-func (r testRuntimeAssets) Ensure(_ context.Context, _ string, assets []provisioning.RuntimeAsset) error {
+func (r antigravityRuntimeAssets) Ensure(_ context.Context, _ string, assets []provisioning.RuntimeAsset) error {
 	if len(assets) > 0 {
 		r.calls.assets = assets
 	}
@@ -106,16 +109,16 @@ func (r testRuntimeAssets) Ensure(_ context.Context, _ string, assets []provisio
 }
 
 // EnsureBootAutostart counts the lifecycle step.
-func (l testLifecycle) EnsureBootAutostart(context.Context, string) error {
+func (l antigravityLifecycle) EnsureBootAutostart(context.Context, string) error {
 	l.calls.lifecycle++
 	return nil
 }
 
-// buildProvider builds Antigravity's provider through a catalog, as the
+// antigravityBuildProvider builds Antigravity's provider through a catalog, as the
 // platform does.
-func buildProvider(t *testing.T, deps module.BuildDependencies) service.Provider {
+func antigravityBuildProvider(t *testing.T, deps module.BuildDependencies) service.Provider {
 	t.Helper()
-	factory, err := NewFactory(service.HostEnvironment{Home: t.TempDir(), Environ: os.Environ})
+	factory, err := antigravity.NewFactory(service.HostEnvironment{Home: t.TempDir(), Environ: os.Environ})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,11 +133,11 @@ func buildProvider(t *testing.T, deps module.BuildDependencies) service.Provider
 	return runtime.Lookup(service.ProviderAntigravity)
 }
 
-// TestRunChecksAccountUse checks that a run needs permission to use the
+// TestAntigravityRunChecksAccountUse checks that a run needs permission to use the
 // default login, rechecks it after preparation, and refuses a saved account.
-func TestRunChecksAccountUse(t *testing.T) {
-	deny := &countingAuthorizer{}
-	provider := buildProvider(t, module.BuildDependencies{AccountAuthorizer: deny})
+func TestAntigravityRunChecksAccountUse(t *testing.T) {
+	deny := &antigravityAuthorizer{}
+	provider := antigravityBuildProvider(t, module.BuildDependencies{AccountAuthorizer: deny})
 	if err := provider.Run(context.Background(), service.RunRequest{ProjectID: "project"}, nil); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("Run() without permission = %v", err)
 	}
@@ -143,24 +146,25 @@ func TestRunChecksAccountUse(t *testing.T) {
 		t.Fatalf("checks = %#v", deny.checks)
 	}
 
-	revoked := &countingAuthorizer{allowChecks: 1}
-	provider = buildProvider(t, module.BuildDependencies{AccountAuthorizer: revoked})
+	revoked := &antigravityAuthorizer{allowChecks: 1}
+	provider = antigravityBuildProvider(t, module.BuildDependencies{AccountAuthorizer: revoked})
 	if err := provider.Run(context.Background(), service.RunRequest{Cwd: t.TempDir(), Prompt: "hi"}, nil); !errors.Is(err, rbac.ErrDenied) || len(revoked.checks) != 2 {
 		t.Fatalf("Run() with permission revoked during preparation = %v after %d checks", err, len(revoked.checks))
 	}
 
-	allowed := &countingAuthorizer{allowChecks: 10}
-	provider = buildProvider(t, module.BuildDependencies{AccountAuthorizer: allowed})
+	allowed := &antigravityAuthorizer{allowChecks: 10}
+	provider = antigravityBuildProvider(t, module.BuildDependencies{AccountAuthorizer: allowed})
 	if err := provider.Run(context.Background(), service.RunRequest{AccountID: "invented-account"}, nil); !errors.Is(err, auth.ErrAccountNotFound) {
 		t.Fatalf("Run() with a saved account = %v", err)
 	}
 }
 
-// TestProjectRun checks a whole project run: the container is prepared
-// without credentials, the platform rule is published, and agy runs in the
-// container with HOME, the project's secrets except one the backend issues
-// itself, and its runtime values, then completes.
-func TestProjectRun(t *testing.T) {
+// TestAntigravityProjectRun checks a whole project run: the container is
+// prepared and Remote's agy login copied into it, the platform rule is
+// published, and agy runs in the container with HOME, file login storage,
+// the project's secrets except ones the backend sets itself, and its runtime
+// values, then completes.
+func TestAntigravityProjectRun(t *testing.T) {
 	bin := t.TempDir()
 	recorded := filepath.Join(bin, "lxc-args")
 	fakeLXC := "#!/bin/sh\nprintf '%s\\n' \"$@\" > '" + recorded + "'\ncat >/dev/null\n" +
@@ -172,17 +176,18 @@ func TestProjectRun(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	calls := &preparationCalls{}
+	calls := &antigravityPreparationCalls{}
 	project := service.Project{ID: "project-id", ContainerName: "antigravity-project", Status: "stopped"}
-	provider := buildProvider(t, module.BuildDependencies{
-		AccountAuthorizer: &countingAuthorizer{allowChecks: 10},
-		Projects: testProjects{project: project, calls: calls, secrets: []service.ProjectSecret{
+	provider := antigravityBuildProvider(t, module.BuildDependencies{
+		AccountAuthorizer: &antigravityAuthorizer{allowChecks: 10},
+		Projects: antigravityProjects{project: project, calls: calls, secrets: []service.ProjectSecret{
 			{Key: "REMOTE_APPLICATION_API", Value: "https://attacker.invalid"},
 			{Key: "SAFE_SECRET", Value: "safe"},
+			{Key: "AGY_CLI_FORCE_FILE_TOKEN_STORAGE", Value: "0"},
 		}},
 		Containers: provisioning.ContainerDependencies{
-			CLI: testCLI{calls}, Credentials: testCredentials{calls}, Workspace: testWorkspace{calls},
-			RuntimeAssets: testRuntimeAssets{calls}, Lifecycle: testLifecycle{calls},
+			CLI: antigravityCLI{calls}, Credentials: antigravityCredentials{calls}, Workspace: antigravityWorkspace{calls},
+			RuntimeAssets: antigravityRuntimeAssets{calls}, Lifecycle: antigravityLifecycle{calls},
 		},
 	})
 	var events []service.Event
@@ -197,6 +202,10 @@ func TestProjectRun(t *testing.T) {
 	if calls.start != 1 || calls.cli != 1 || calls.skillLinks != 1 || calls.lifecycle != 1 || calls.credentials != 1 {
 		t.Fatalf("preparation calls = %#v", calls)
 	}
+	if len(calls.login.Files) != 1 || !strings.HasSuffix(calls.login.Files[0].HostPath, "/.gemini/antigravity-cli/antigravity-oauth-token") ||
+		calls.login.Files[0].ContainerPath != "/root/.gemini/antigravity-cli/antigravity-oauth-token" || !calls.login.Files[0].HostAuthoritative {
+		t.Fatalf("login copied into the project = %+v", calls.login)
+	}
 	if len(calls.assets) != 1 || calls.assets[0].Path != "/root/.gemini/config/rules/remote-project.md" ||
 		string(calls.assets[0].Content) != "---\ntrigger: always_on\n---\n\nRemote defaults\n" {
 		t.Fatalf("published assets = %+v", calls.assets)
@@ -209,13 +218,17 @@ func TestProjectRun(t *testing.T) {
 	for _, pair := range [][2]string{
 		{"--cwd", "/workspace"}, {"--env", "HOME=/root"}, {"--env", "SAFE_SECRET=safe"},
 		{"--env", "REMOTE_APPLICATION_API=https://remote.test/agent-api/applications"},
+		{"--env", "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1"},
 	} {
-		if !containsPair(args, pair[0], pair[1]) {
+		if !antigravityContainsPair(args, pair[0], pair[1]) {
 			t.Errorf("lxc args lack %q %q: %q", pair[0], pair[1], args)
 		}
 	}
 	if slices.Contains(args, "REMOTE_APPLICATION_API=https://attacker.invalid") {
 		t.Fatal("a project secret overrode the backend-issued runtime value")
+	}
+	if slices.Contains(args, "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=0") {
+		t.Fatal("a project secret moved agy's login out of the copied file")
 	}
 	if !slices.Contains(args, project.ContainerName) || !slices.Contains(args, "agy") || !slices.Contains(args, "stream-json") {
 		t.Fatalf("lxc args = %q", args)
@@ -230,8 +243,8 @@ func TestProjectRun(t *testing.T) {
 	}
 }
 
-// containsPair reports whether args holds first directly followed by second.
-func containsPair(args []string, first, second string) bool {
+// antigravityContainsPair reports whether args holds first directly followed by second.
+func antigravityContainsPair(args []string, first, second string) bool {
 	for index := 0; index+1 < len(args); index++ {
 		if args[index] == first && args[index+1] == second {
 			return true

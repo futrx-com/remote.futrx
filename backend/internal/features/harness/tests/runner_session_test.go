@@ -1,8 +1,9 @@
-package runner
+package tests
 
 import (
 	"context"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runner"
 	"os/exec"
 	"slices"
 	"strings"
@@ -14,44 +15,44 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
 
-// lineAdapter is an adapter for a fake CLI written in sh. It speaks lines:
+// runnerLineAdapter is an adapter for a fake CLI written in sh. It speaks lines:
 // "session:<id>", "text:<text>", "done", and "fail:<message>". A one-way run
 // writes the prompt and closes the input; a two-way run writes "turn
 // <prompt>" and keeps the input open.
-type lineAdapter struct {
+type runnerLineAdapter struct {
 	twoWay bool
 }
 
-// lineProtocol is lineAdapter's per-process state.
-type lineProtocol struct {
+// runnerLineProtocol is runnerLineAdapter's per-process state.
+type runnerLineProtocol struct {
 	prompt string
 	twoWay bool
 }
 
-// recorder collects a session's updates.
-type recorder struct {
+// runnerRecorder collects a session's updates.
+type runnerRecorder struct {
 	mu      sync.Mutex
-	updates []Update
+	updates []runner.Update
 	seen    chan string
 }
 
 // Manifest returns a manifest whose turns may leave background jobs.
-func (lineAdapter) Manifest() adapter.Manifest {
+func (runnerLineAdapter) Manifest() adapter.Manifest {
 	return adapter.Manifest{ID: "line", Features: adapter.Features{Turns: adapter.TurnFeatures{BackgroundJobs: true}}}
 }
 
 // Launch is not used: the tests build the command themselves.
-func (lineAdapter) Launch(adapter.Run, adapter.LaunchContext) (adapter.LaunchSpec, error) {
+func (runnerLineAdapter) Launch(adapter.Run, adapter.LaunchContext) (adapter.LaunchSpec, error) {
 	return adapter.LaunchSpec{}, nil
 }
 
 // NewProtocol returns the protocol state of one process.
-func (a lineAdapter) NewProtocol(run adapter.Run) adapter.Protocol {
-	return &lineProtocol{prompt: run.Message.Text(), twoWay: a.twoWay}
+func (a runnerLineAdapter) NewProtocol(run adapter.Run) adapter.Protocol {
+	return &runnerLineProtocol{prompt: run.Message.Text(), twoWay: a.twoWay}
 }
 
 // ClassifyFailure recognizes a sign-in error on stderr.
-func (lineAdapter) ClassifyFailure(failure adapter.Failure) error {
+func (runnerLineAdapter) ClassifyFailure(failure adapter.Failure) error {
 	if strings.Contains(failure.Stderr, "please log in") {
 		return adapter.ErrNotSignedIn
 	}
@@ -59,12 +60,12 @@ func (lineAdapter) ClassifyFailure(failure adapter.Failure) error {
 }
 
 // Capabilities is not used.
-func (lineAdapter) Capabilities(context.Context, adapter.Login) (service.Capabilities, error) {
+func (runnerLineAdapter) Capabilities(context.Context, adapter.Login) (service.Capabilities, error) {
 	return service.Capabilities{}, nil
 }
 
 // Start writes the first turn.
-func (p *lineProtocol) Start() (adapter.Output, error) {
+func (p *runnerLineProtocol) Start() (adapter.Output, error) {
 	if p.twoWay {
 		return adapter.Output{Writes: [][]byte{[]byte("turn " + p.prompt + "\n")}}, nil
 	}
@@ -72,7 +73,7 @@ func (p *lineProtocol) Start() (adapter.Output, error) {
 }
 
 // Decode turns one line into an event.
-func (p *lineProtocol) Decode(line []byte) (adapter.Output, error) {
+func (p *runnerLineProtocol) Decode(line []byte) (adapter.Output, error) {
 	kind, value, _ := strings.Cut(string(line), ":")
 	var event adapter.Event
 	switch kind {
@@ -92,20 +93,20 @@ func (p *lineProtocol) Decode(line []byte) (adapter.Output, error) {
 
 // Send writes a two-way turn, and refuses everything else, so an interrupt
 // falls back to a signal.
-func (p *lineProtocol) Send(input adapter.Input) (adapter.Output, error) {
+func (p *runnerLineProtocol) Send(input adapter.Input) (adapter.Output, error) {
 	if p.twoWay && input.Kind == adapter.InputTurn {
 		return adapter.Output{Writes: [][]byte{[]byte("turn " + input.Message.Text() + "\n")}}, nil
 	}
 	return adapter.Output{}, adapter.ErrInputUnsupported
 }
 
-// newRecorder returns an empty recorder.
-func newRecorder() *recorder {
-	return &recorder{seen: make(chan string, 64)}
+// runnerNewRecorder returns an empty runnerRecorder.
+func runnerNewRecorder() *runnerRecorder {
+	return &runnerRecorder{seen: make(chan string, 64)}
 }
 
 // record keeps update and announces its text, if any.
-func (r *recorder) record(update Update) {
+func (r *runnerRecorder) record(update runner.Update) {
 	r.mu.Lock()
 	r.updates = append(r.updates, update)
 	r.mu.Unlock()
@@ -115,7 +116,7 @@ func (r *recorder) record(update Update) {
 }
 
 // texts returns the text of every content update, in order.
-func (r *recorder) texts() []string {
+func (r *runnerRecorder) texts() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var texts []string
@@ -127,13 +128,13 @@ func (r *recorder) texts() []string {
 	return texts
 }
 
-// startScript starts script as the CLI of a run whose first message is
+// runnerStartScript starts script as the CLI of a run whose first message is
 // prompt.
-func startScript(t *testing.T, ctx context.Context, harness adapter.RemoteHarnessAdapter, script, prompt string, record *recorder) *Session {
+func runnerStartScript(t *testing.T, ctx context.Context, harness adapter.RemoteHarnessAdapter, script, prompt string, record *runnerRecorder) *runner.Session {
 	t.Helper()
-	session, err := Start(ctx, exec.Command("sh", "-c", script), harness, adapter.Run{Message: adapter.TextMessage(prompt)}, record.record)
+	session, err := runner.Start(ctx, exec.Command("sh", "-c", script), harness, adapter.Run{Message: adapter.TextMessage(prompt)}, record.record)
 	if err != nil {
-		t.Fatalf("Start() = %v", err)
+		t.Fatalf("runner.Start() = %v", err)
 	}
 	return session
 }
@@ -141,9 +142,9 @@ func startScript(t *testing.T, ctx context.Context, harness adapter.RemoteHarnes
 // TestSessionOneWayRun checks a CLI that reads its prompt and prints its
 // answer: the prompt reaches stdin, every line is decoded, and the run
 // completes.
-func TestSessionOneWayRun(t *testing.T) {
-	record := newRecorder()
-	session := startScript(t, context.Background(), lineAdapter{},
+func TestRunnerSessionOneWayRun(t *testing.T) {
+	record := runnerNewRecorder()
+	session := runnerStartScript(t, context.Background(), runnerLineAdapter{},
 		`read prompt; echo "session:s1"; echo "text:you said $prompt"; echo done`, "hello", record)
 	outcome, err := session.Wait()
 	if err != nil || outcome.Result != adapter.ResultCompleted || outcome.SessionID != "s1" || outcome.Turns != 1 {
@@ -157,9 +158,9 @@ func TestSessionOneWayRun(t *testing.T) {
 // TestSessionTwoWayRunClosesWhenSettled checks a CLI that keeps reading
 // requests: once the turn completes, the session closes its input and the CLI
 // exits by itself.
-func TestSessionTwoWayRunClosesWhenSettled(t *testing.T) {
-	record := newRecorder()
-	session := startScript(t, context.Background(), lineAdapter{twoWay: true},
+func TestRunnerSessionTwoWayRunClosesWhenSettled(t *testing.T) {
+	record := runnerNewRecorder()
+	session := runnerStartScript(t, context.Background(), runnerLineAdapter{twoWay: true},
 		`while read cmd arg; do if [ "$cmd" = turn ]; then echo "text:$arg"; echo done; fi; done`, "first", record)
 	done := make(chan struct{})
 	go func() { _, _ = session.Wait(); close(done) }()
@@ -180,9 +181,9 @@ func TestSessionTwoWayRunClosesWhenSettled(t *testing.T) {
 
 // TestSessionClassifiesFailures checks that a CLI dying mid-turn fails with
 // ErrTurnIncomplete, joined with the adapter's reading of its stderr.
-func TestSessionClassifiesFailures(t *testing.T) {
-	record := newRecorder()
-	session := startScript(t, context.Background(), lineAdapter{},
+func TestRunnerSessionClassifiesFailures(t *testing.T) {
+	record := runnerNewRecorder()
+	session := runnerStartScript(t, context.Background(), runnerLineAdapter{},
 		`read prompt; echo "text:starting"; echo "error: please log in" >&2; exit 1`, "hello", record)
 	outcome, err := session.Wait()
 	if outcome.Result != adapter.ResultFailed || !outcome.Started {
@@ -196,9 +197,9 @@ func TestSessionClassifiesFailures(t *testing.T) {
 // TestSessionInterruptsWithASignal checks that an interrupt the protocol
 // cannot send reaches the process group as SIGINT, and the run ends
 // interrupted.
-func TestSessionInterruptsWithASignal(t *testing.T) {
-	record := newRecorder()
-	session := startScript(t, context.Background(), lineAdapter{},
+func TestRunnerSessionInterruptsWithASignal(t *testing.T) {
+	record := runnerNewRecorder()
+	session := runnerStartScript(t, context.Background(), runnerLineAdapter{},
 		`trap 'exit 130' INT; read prompt; echo "text:working"; sleep 10 >/dev/null 2>&1 & wait`, "hello", record)
 	select {
 	case <-record.seen:
@@ -217,10 +218,10 @@ func TestSessionInterruptsWithASignal(t *testing.T) {
 
 // TestSessionStopsWhenContextEnds checks that cancelling the context kills
 // the process group, and the unfinished turn fails.
-func TestSessionStopsWhenContextEnds(t *testing.T) {
+func TestRunnerSessionStopsWhenContextEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	record := newRecorder()
-	session := startScript(t, ctx, lineAdapter{}, `read prompt; echo "text:working"; sleep 10`, "hello", record)
+	record := runnerNewRecorder()
+	session := runnerStartScript(t, ctx, runnerLineAdapter{}, `read prompt; echo "text:working"; sleep 10`, "hello", record)
 	<-record.seen
 	cancel()
 	outcome, err := session.Wait()

@@ -1,8 +1,9 @@
-package runner
+package tests
 
 import (
 	"context"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runner"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,31 +14,31 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
 
-// pingProtocol writes "ping", keeps the CLI's answer, and closes the input.
-type pingProtocol struct {
+// runnerPingProtocol writes "ping", keeps the CLI's answer, and closes the input.
+type runnerPingProtocol struct {
 	answer string
 }
 
 // Start writes the request.
-func (p *pingProtocol) Start() (adapter.Output, error) {
+func (p *runnerPingProtocol) Start() (adapter.Output, error) {
 	return adapter.Output{Writes: [][]byte{[]byte("ping\n")}}, nil
 }
 
 // Decode keeps the answer and closes the input.
-func (p *pingProtocol) Decode(line []byte) (adapter.Output, error) {
+func (p *runnerPingProtocol) Decode(line []byte) (adapter.Output, error) {
 	p.answer = string(line)
 	return adapter.Output{CloseInput: true}, nil
 }
 
 // Send takes no input.
-func (p *pingProtocol) Send(adapter.Input) (adapter.Output, error) {
+func (p *runnerPingProtocol) Send(adapter.Input) (adapter.Output, error) {
 	return adapter.Output{}, adapter.ErrInputUnsupported
 }
 
-// newHostMachine returns a Machine on the host whose CLI is sh, with a home
+// runnerNewHostMachine returns a Machine on the host whose CLI is sh, with a home
 // holding a session file, a link to a file outside it, and a link to a
 // folder outside it, and returns the home and the outside folder.
-func newHostMachine(t *testing.T) (*Machine, string, string) {
+func runnerNewHostMachine(t *testing.T) (*runner.Machine, string, string) {
 	t.Helper()
 	home, outside := t.TempDir(), t.TempDir()
 	write := func(name, content string) {
@@ -56,13 +57,13 @@ func newHostMachine(t *testing.T) (*Machine, string, string) {
 	if err := os.Symlink(outside, filepath.Join(home, "linkdir")); err != nil {
 		t.Fatal(err)
 	}
-	return NewMachine(harnessruntime.Target{Dir: home}, "sh", home, home), home, outside
+	return runner.NewMachine(harnessruntime.Target{Dir: home}, "sh", home, home), home, outside
 }
 
 // TestMachineReadsOnlyInsideTheHome checks reading, globbing, and removing
 // inside the home, and refusing every way out of it.
-func TestMachineReadsOnlyInsideTheHome(t *testing.T) {
-	machine, home, outside := newHostMachine(t)
+func TestRunnerMachineReadsOnlyInsideTheHome(t *testing.T) {
+	machine, home, outside := runnerNewHostMachine(t)
 	ctx := context.Background()
 
 	content, err := machine.ReadFile(ctx, "sessions/a/s1.jsonl", 6)
@@ -107,8 +108,8 @@ func TestMachineReadsOnlyInsideTheHome(t *testing.T) {
 
 // TestMachinePrivateDir checks that a private folder can be read while open
 // and is removed afterwards.
-func TestMachinePrivateDir(t *testing.T) {
-	machine, _, _ := newHostMachine(t)
+func TestRunnerMachinePrivateDir(t *testing.T) {
+	machine, _, _ := runnerNewHostMachine(t)
 	ctx := context.Background()
 	dir, remove, err := machine.PrivateDir(ctx)
 	if err != nil {
@@ -132,8 +133,8 @@ func TestMachinePrivateDir(t *testing.T) {
 
 // TestMachineRunsTheCLI checks a one-shot command, its failure with stderr,
 // and a two-way exchange driven by a protocol.
-func TestMachineRunsTheCLI(t *testing.T) {
-	machine, _, _ := newHostMachine(t)
+func TestRunnerMachineRunsTheCLI(t *testing.T) {
+	machine, _, _ := runnerNewHostMachine(t)
 	ctx := context.Background()
 	if output, err := machine.Output(ctx, "-c", "echo hi"); err != nil || string(output) != "hi\n" {
 		t.Fatalf("Output() = %q, %v", output, err)
@@ -141,7 +142,7 @@ func TestMachineRunsTheCLI(t *testing.T) {
 	if _, err := machine.Output(ctx, "-c", "echo boom >&2; exit 3"); err == nil || !strings.Contains(err.Error(), "boom") {
 		t.Fatalf("Output(failing) = %v, want an error with its stderr", err)
 	}
-	protocol := &pingProtocol{}
+	protocol := &runnerPingProtocol{}
 	if err := machine.Converse(ctx, protocol, "-c", `while read line; do echo "got:$line"; done`); err != nil {
 		t.Fatalf("Converse() = %v", err)
 	}
