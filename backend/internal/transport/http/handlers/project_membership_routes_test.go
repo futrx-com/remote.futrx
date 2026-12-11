@@ -103,7 +103,7 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	NewProjectHandler(projects, nil, auth, sharesPublicHostname, nil).RegisterRoutes(mux)
+	NewProjectHandler(projects, nil, auth, verifyBaseHost, nil).RegisterRoutes(mux)
 	return membershipRoutesFixture{
 		handler:     httpmiddleware.NewAuth(auth).Wrap(mux),
 		auth:        auth,
@@ -345,5 +345,23 @@ func TestExplicitAllowDoesNotBypassTheHandlersMembershipCheck(t *testing.T) {
 	response := fixture.do(t, "outsider@example.com", http.MethodPost, "/api/projects/"+fixture.projectID+"/start", "")
 	if response.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusForbidden)
+	}
+}
+
+func TestProjectShareManagementRequiresMembership(t *testing.T) {
+	fixture := newMembershipRoutesFixture(t)
+	path := "/api/projects/" + fixture.projectID + "/shares"
+	for _, tc := range []struct {
+		email  string
+		status int
+	}{
+		{"", http.StatusUnauthorized}, {"outsider@example.com", http.StatusForbidden},
+		{"member@example.com", http.StatusServiceUnavailable}, {"admin@example.com", http.StatusServiceUnavailable},
+	} {
+		// Only an authorized caller reaches the unavailable share handler in this fixture.
+		response := fixture.do(t, tc.email, http.MethodPost, path, `{"port":3000}`)
+		if response.Code != tc.status {
+			t.Errorf("%q: got %d, want %d", tc.email, response.Code, tc.status)
+		}
 	}
 }

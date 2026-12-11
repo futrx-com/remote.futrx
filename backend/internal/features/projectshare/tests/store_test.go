@@ -1,4 +1,4 @@
-package fileprojectshares
+package tests
 
 import (
 	"context"
@@ -8,14 +8,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 )
 
 const projectID = serviceproject.ID("aaaa1111")
 
 func TestListOnMissingProjectFileIsEmpty(t *testing.T) {
-	store := newStore(t)
+	store, _ := newStore(t)
 	shares, err := store.List(context.Background(), projectID)
 	if err != nil {
 		t.Fatalf("List: %v", err)
@@ -26,9 +27,9 @@ func TestListOnMissingProjectFileIsEmpty(t *testing.T) {
 }
 
 func TestUpdateRoundTripsRecordsAndKeepsTheFilePrivate(t *testing.T) {
-	store := newStore(t)
+	store, dir := newStore(t)
 	ctx := context.Background()
-	record := serviceshare.Record{
+	record := service.Record{
 		ID:        "1f2e3d4c",
 		TokenHash: strings.Repeat("a", 64),
 		Port:      3000,
@@ -39,7 +40,7 @@ func TestUpdateRoundTripsRecordsAndKeepsTheFilePrivate(t *testing.T) {
 		RevokedAt: 1_700_000_100_000,
 	}
 
-	saved, err := store.Update(ctx, projectID, func(current []serviceshare.Record) ([]serviceshare.Record, error) {
+	saved, err := store.Update(ctx, projectID, func(current []service.Record) ([]service.Record, error) {
 		return append(current, record), nil
 	})
 	if err != nil {
@@ -57,7 +58,7 @@ func TestUpdateRoundTripsRecordsAndKeepsTheFilePrivate(t *testing.T) {
 		t.Fatalf("List = %#v, want the persisted record", reloaded)
 	}
 
-	path := filepath.Join(store.root, string(projectID)+".json")
+	path := filepath.Join(dir, "projectshares", string(projectID)+".json")
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatalf("Stat: %v", err)
@@ -78,18 +79,18 @@ func TestUpdateRoundTripsRecordsAndKeepsTheFilePrivate(t *testing.T) {
 }
 
 func TestUpdateErrorLeavesStoredRecordsUnchanged(t *testing.T) {
-	store := newStore(t)
+	store, _ := newStore(t)
 	ctx := context.Background()
-	record := serviceshare.Record{ID: "1f2e3d4c", TokenHash: "digest", Port: 3000, ExpiresAt: 1}
+	record := service.Record{ID: "1f2e3d4c", TokenHash: "digest", Port: 3000, ExpiresAt: 1}
 
-	if _, err := store.Update(ctx, projectID, func(current []serviceshare.Record) ([]serviceshare.Record, error) {
+	if _, err := store.Update(ctx, projectID, func(current []service.Record) ([]service.Record, error) {
 		return append(current, record), nil
 	}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 
 	sentinel := errors.New("boom")
-	if _, err := store.Update(ctx, projectID, func([]serviceshare.Record) ([]serviceshare.Record, error) {
+	if _, err := store.Update(ctx, projectID, func([]service.Record) ([]service.Record, error) {
 		return nil, sentinel
 	}); !errors.Is(err, sentinel) {
 		t.Fatalf("Update error = %v, want %v", err, sentinel)
@@ -105,32 +106,33 @@ func TestUpdateErrorLeavesStoredRecordsUnchanged(t *testing.T) {
 }
 
 func TestUpdateToEmptyRemovesTheFile(t *testing.T) {
-	store := newStore(t)
+	store, dir := newStore(t)
 	ctx := context.Background()
 
-	if _, err := store.Update(ctx, projectID, func(current []serviceshare.Record) ([]serviceshare.Record, error) {
-		return append(current, serviceshare.Record{ID: "1f2e3d4c", TokenHash: "digest", Port: 3000}), nil
+	if _, err := store.Update(ctx, projectID, func(current []service.Record) ([]service.Record, error) {
+		return append(current, service.Record{ID: "1f2e3d4c", TokenHash: "digest", Port: 3000}), nil
 	}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
-	if _, err := store.Update(ctx, projectID, func([]serviceshare.Record) ([]serviceshare.Record, error) {
+	if _, err := store.Update(ctx, projectID, func([]service.Record) ([]service.Record, error) {
 		return nil, nil
 	}); err != nil {
 		t.Fatalf("Update to empty: %v", err)
 	}
 
-	if _, err := os.Stat(filepath.Join(store.root, string(projectID)+".json")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(dir, "projectshares", string(projectID)+".json")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("Stat after emptying = %v, want the file removed", err)
 	}
 }
 
-func newStore(t *testing.T) *Store {
+func newStore(t *testing.T) (*storage.Store, string) {
 	t.Helper()
-	store, err := New(t.TempDir())
+	dir := t.TempDir()
+	store, err := storage.New(dir)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	return store
+	return store, dir
 }
 
 // runtimeSupportsFileModes reports whether POSIX permission bits survive on

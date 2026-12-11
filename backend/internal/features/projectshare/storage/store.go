@@ -1,12 +1,4 @@
-package fileprojectshares
-
-// File-backed storage for per-project public preview links. One JSON file per
-// project at <dataDir>/projectshares/<projectID>.json, mode 0600, holding the
-// link records plus an updatedAt unix-ms stamp. Atomic write via temp+rename,
-// one mutex per project.
-//
-// Only the SHA-256 digest of each token is stored, so this file cannot be
-// turned back into a working preview link.
+package storage
 
 import (
 	"context"
@@ -20,33 +12,36 @@ import (
 	"time"
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 )
 
-var _ serviceshare.Repository = (*Store)(nil)
+var _ service.Repository = (*Store)(nil)
 
+// Store persists links in one private JSON file per project.
 type Store struct {
 	root string
 
 	mu    sync.Mutex
-	locks map[serviceproject.ID]*sync.Mutex
+	locks map[service.ProjectID]*sync.Mutex
 }
 
+// New opens the share directory under the application data directory.
 func New(dataDir string) (*Store, error) {
 	dir := filepath.Join(dataDir, "projectshares")
 	if err := os.MkdirAll(dir, corestorage.DirMode); err != nil {
 		return nil, fmt.Errorf("create projectshares dir: %w", err)
 	}
 	_ = os.Chmod(dir, corestorage.DirMode)
-	return &Store{root: dir, locks: map[serviceproject.ID]*sync.Mutex{}}, nil
+	return &Store{root: dir, locks: map[service.ProjectID]*sync.Mutex{}}, nil
 }
 
-func (s *Store) path(id serviceproject.ID) string {
+// path returns the path of a project’s share file.
+func (s *Store) path(id service.ProjectID) string {
 	return filepath.Join(s.root, string(id)+".json")
 }
 
-func (s *Store) lock(id serviceproject.ID) *sync.Mutex {
+// lock returns the mutex shared by readers and writers for one project.
+func (s *Store) lock(id service.ProjectID) *sync.Mutex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if m, ok := s.locks[id]; ok {
@@ -57,18 +52,20 @@ func (s *Store) lock(id serviceproject.ID) *sync.Mutex {
 	return m
 }
 
-func (s *Store) List(_ context.Context, projectID serviceproject.ID) ([]serviceshare.Record, error) {
+// List reads a snapshot of the project’s records.
+func (s *Store) List(_ context.Context, projectID service.ProjectID) ([]service.Record, error) {
 	mu := s.lock(projectID)
 	mu.Lock()
 	defer mu.Unlock()
 	return s.loadLocked(projectID)
 }
 
+// Update holds the project lock across reading, applying the change, and saving.
 func (s *Store) Update(
 	_ context.Context,
-	projectID serviceproject.ID,
-	fn func([]serviceshare.Record) ([]serviceshare.Record, error),
-) ([]serviceshare.Record, error) {
+	projectID service.ProjectID,
+	fn func([]service.Record) ([]service.Record, error),
+) ([]service.Record, error) {
 	if fn == nil {
 		return nil, errors.New("share update function is required")
 	}
@@ -90,7 +87,8 @@ func (s *Store) Update(
 	return next, nil
 }
 
-func (s *Store) loadLocked(id serviceproject.ID) ([]serviceshare.Record, error) {
+// loadLocked reads a share file while the caller holds its project lock.
+func (s *Store) loadLocked(id service.ProjectID) ([]service.Record, error) {
 	raw, err := os.ReadFile(s.path(id))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -108,7 +106,8 @@ func (s *Store) loadLocked(id serviceproject.ID) ([]serviceshare.Record, error) 
 	return shareRecordsToService(file.Shares), nil
 }
 
-func (s *Store) saveLocked(id serviceproject.ID, shares []serviceshare.Record) error {
+// saveLocked replaces the project file atomically or removes it when empty.
+func (s *Store) saveLocked(id service.ProjectID, shares []service.Record) error {
 	if len(shares) == 0 {
 		if err := os.Remove(s.path(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err

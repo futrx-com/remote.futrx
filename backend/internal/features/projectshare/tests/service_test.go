@@ -1,4 +1,4 @@
-package share
+package tests
 
 import (
 	"context"
@@ -11,6 +11,8 @@ import (
 	"time"
 
 	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
@@ -24,52 +26,52 @@ const (
 func TestCreateValidatesInput(t *testing.T) {
 	tests := []struct {
 		name    string
-		input   CreateInput
+		input   service.CreateInput
 		project serviceproject.ID
 		wantErr error
 	}{
-		{name: "defaults to 24h", input: CreateInput{Port: 3000}, project: projectOne},
-		{name: "explicit ttl", input: CreateInput{Port: 3000, TTLHours: 168}, project: projectOne},
-		{name: "max ttl", input: CreateInput{Port: 3000, TTLHours: 720}, project: projectOne},
+		{name: "defaults to 24h", input: service.CreateInput{Port: 3000}, project: projectOne},
+		{name: "explicit ttl", input: service.CreateInput{Port: 3000, TTLHours: 168}, project: projectOne},
+		{name: "max ttl", input: service.CreateInput{Port: 3000, TTLHours: 720}, project: projectOne},
 		{
 			name:    "port below range",
-			input:   CreateInput{Port: 1023},
+			input:   service.CreateInput{Port: 1023},
 			project: projectOne,
-			wantErr: ErrInvalidPort,
+			wantErr: projectshare.ErrInvalidPort,
 		},
 		{
 			name:    "port above range",
-			input:   CreateInput{Port: 70000},
+			input:   service.CreateInput{Port: 70000},
 			project: projectOne,
-			wantErr: ErrInvalidPort,
+			wantErr: projectshare.ErrInvalidPort,
 		},
 		{
 			name:    "browser DevTools port",
-			input:   CreateInput{Port: configconstants.ProjectPreviewBrowserDevToolsPort},
+			input:   service.CreateInput{Port: configconstants.ProjectPreviewBrowserDevToolsPort},
 			project: projectOne,
-			wantErr: ErrPortNotShareable,
+			wantErr: projectshare.ErrPortNotShareable,
 		},
 		{
 			name:    "ttl below minimum",
-			input:   CreateInput{Port: 3000, TTLHours: -1},
+			input:   service.CreateInput{Port: 3000, TTLHours: -1},
 			project: projectOne,
-			wantErr: ErrInvalidTTL,
+			wantErr: projectshare.ErrInvalidTTL,
 		},
 		{
 			name:    "ttl above maximum",
-			input:   CreateInput{Port: 3000, TTLHours: 721},
+			input:   service.CreateInput{Port: 3000, TTLHours: 721},
 			project: projectOne,
-			wantErr: ErrInvalidTTL,
+			wantErr: projectshare.ErrInvalidTTL,
 		},
 		{
 			name:    "unknown project",
-			input:   CreateInput{Port: 3000},
+			input:   service.CreateInput{Port: 3000},
 			project: serviceproject.ID("cccc3333"),
 			wantErr: serviceproject.ErrNotFound,
 		},
 		{
 			name:    "malformed project id",
-			input:   CreateInput{Port: 3000},
+			input:   service.CreateInput{Port: 3000},
 			project: serviceproject.ID("nope"),
 			wantErr: serviceproject.ErrInvalidID,
 		},
@@ -77,8 +79,8 @@ func TestCreateValidatesInput(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			service, _ := newTestService(t)
-			created, err := service.Create(
+			svc, _ := newTestService(t)
+			created, err := svc.Create(
 				context.Background(), test.project, test.input, "Owner@Example.com",
 			)
 			if test.wantErr != nil {
@@ -99,7 +101,7 @@ func TestCreateValidatesInput(t *testing.T) {
 			if created.Metadata.CreatedBy != "owner@example.com" {
 				t.Fatalf("createdBy = %q, want it normalized", created.Metadata.CreatedBy)
 			}
-			wantTTL := configconstants.ProjectShareDefaultTTL
+			wantTTL := projectshare.DefaultTTL
 			if test.input.TTLHours != 0 {
 				wantTTL = time.Duration(test.input.TTLHours) * time.Hour
 			}
@@ -112,9 +114,9 @@ func TestCreateValidatesInput(t *testing.T) {
 }
 
 func TestCreateStoresOnlyTheTokenDigest(t *testing.T) {
-	service, repo := newTestService(t)
-	created, err := service.Create(
-		context.Background(), projectOne, CreateInput{Port: 3000}, "owner@example.com",
+	svc, repo := newTestService(t)
+	created, err := svc.Create(
+		context.Background(), projectOne, service.CreateInput{Port: 3000}, "owner@example.com",
 	)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
@@ -134,48 +136,48 @@ func TestCreateStoresOnlyTheTokenDigest(t *testing.T) {
 }
 
 func TestCreateBoundsLabelAndLinkCount(t *testing.T) {
-	service, _ := newTestService(t)
-	created, err := service.Create(context.Background(), projectOne, CreateInput{
+	svc, _ := newTestService(t)
+	created, err := svc.Create(context.Background(), projectOne, service.CreateInput{
 		Port:  3000,
-		Label: "  client\ndemo" + strings.Repeat("x", configconstants.ProjectShareMaxLabelLength),
+		Label: "  client\ndemo" + strings.Repeat("x", projectshare.MaxLabelLength),
 	}, "owner@example.com")
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	if len([]rune(created.Metadata.Label)) > configconstants.ProjectShareMaxLabelLength {
-		t.Fatalf("label length = %d, want at most %d", len(created.Metadata.Label), configconstants.ProjectShareMaxLabelLength)
+	if len([]rune(created.Metadata.Label)) > projectshare.MaxLabelLength {
+		t.Fatalf("label length = %d, want at most %d", len(created.Metadata.Label), projectshare.MaxLabelLength)
 	}
 	if strings.ContainsAny(created.Metadata.Label, "\n\r") {
 		t.Fatalf("label = %q, want newlines flattened", created.Metadata.Label)
 	}
 
-	for i := 1; i < configconstants.ProjectShareMaxPerProject; i++ {
-		if _, err := service.Create(
-			context.Background(), projectOne, CreateInput{Port: 3000}, "owner@example.com",
+	for i := 1; i < projectshare.MaxPerProject; i++ {
+		if _, err := svc.Create(
+			context.Background(), projectOne, service.CreateInput{Port: 3000}, "owner@example.com",
 		); err != nil {
 			t.Fatalf("Create number %d: %v", i+1, err)
 		}
 	}
-	if _, err := service.Create(
-		context.Background(), projectOne, CreateInput{Port: 3000}, "owner@example.com",
-	); !errors.Is(err, ErrTooManyShares) {
-		t.Fatalf("Create beyond the cap = %v, want %v", err, ErrTooManyShares)
+	if _, err := svc.Create(
+		context.Background(), projectOne, service.CreateInput{Port: 3000}, "owner@example.com",
+	); !errors.Is(err, projectshare.ErrTooManyShares) {
+		t.Fatalf("Create beyond the cap = %v, want %v", err, projectshare.ErrTooManyShares)
 	}
 }
 
 func TestValidate(t *testing.T) {
 	base := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	now := base
-	service, _ := newTestService(t, WithClock(func() time.Time { return now }))
+	svc, _ := newTestService(t, service.WithClock(func() time.Time { return now }))
 
-	created, err := service.Create(
-		context.Background(), projectOne, CreateInput{Port: 3000}, "owner@example.com",
+	created, err := svc.Create(
+		context.Background(), projectOne, service.CreateInput{Port: 3000}, "owner@example.com",
 	)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	otherProject, err := service.Create(
-		context.Background(), projectTwo, CreateInput{Port: 3000}, "owner@example.com",
+	otherProject, err := svc.Create(
+		context.Background(), projectTwo, service.CreateInput{Port: 3000}, "owner@example.com",
 	)
 	if err != nil {
 		t.Fatalf("Create for second project: %v", err)
@@ -210,19 +212,19 @@ func TestValidate(t *testing.T) {
 		{
 			name: "one second before expiry",
 			slug: slugOne, port: 3000, token: created.Token,
-			at: base.Add(configconstants.ProjectShareDefaultTTL - time.Second), want: true,
+			at: base.Add(projectshare.DefaultTTL - time.Second), want: true,
 		},
 		{
 			name: "after expiry",
 			slug: slugOne, port: 3000, token: created.Token,
-			at: base.Add(configconstants.ProjectShareDefaultTTL + time.Second),
+			at: base.Add(projectshare.DefaultTTL + time.Second),
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			now = test.at
-			grant, got := service.Validate(context.Background(), test.slug, test.port, test.token)
+			grant, got := svc.Validate(context.Background(), test.slug, test.port, test.token)
 			if got != test.want {
 				t.Fatalf("Validate(%q, %d) = %v, want %v", test.slug, test.port, got, test.want)
 			}
@@ -235,30 +237,30 @@ func TestValidate(t *testing.T) {
 
 func TestRevokeStopsValidationAndListing(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	service, repo := newTestService(t, WithClock(func() time.Time { return now }))
+	svc, repo := newTestService(t, service.WithClock(func() time.Time { return now }))
 	ctx := context.Background()
 
-	created, err := service.Create(ctx, projectOne, CreateInput{Port: 3000}, "owner@example.com")
+	created, err := svc.Create(ctx, projectOne, service.CreateInput{Port: 3000}, "owner@example.com")
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	if _, ok := service.Validate(ctx, slugOne, 3000, created.Token); !ok {
+	if _, ok := svc.Validate(ctx, slugOne, 3000, created.Token); !ok {
 		t.Fatal("Validate before revoke = false, want true")
 	}
-	if !service.Allows(ctx, slugOne, 3000, created.Metadata.ID) {
+	if !svc.Allows(ctx, slugOne, 3000, created.Metadata.ID) {
 		t.Fatal("Allows before revoke = false, want true")
 	}
 
-	if err := service.Revoke(ctx, projectOne, created.Metadata.ID); err != nil {
+	if err := svc.Revoke(ctx, projectOne, created.Metadata.ID); err != nil {
 		t.Fatalf("Revoke: %v", err)
 	}
-	if _, ok := service.Validate(ctx, slugOne, 3000, created.Token); ok {
+	if _, ok := svc.Validate(ctx, slugOne, 3000, created.Token); ok {
 		t.Fatal("Validate after revoke = true, want false")
 	}
-	if service.Allows(ctx, slugOne, 3000, created.Metadata.ID) {
+	if svc.Allows(ctx, slugOne, 3000, created.Metadata.ID) {
 		t.Fatal("Allows after revoke = true, want false")
 	}
-	list, err := service.List(ctx, projectOne)
+	list, err := svc.List(ctx, projectOne)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -268,30 +270,30 @@ func TestRevokeStopsValidationAndListing(t *testing.T) {
 	if stored := repo.snapshot(projectOne); len(stored) != 1 || stored[0].RevokedAt != now.UnixMilli() {
 		t.Fatalf("stored record after revoke = %#v, want revokedAt stamped", stored)
 	}
-	if err := service.Revoke(ctx, projectOne, created.Metadata.ID); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("second Revoke = %v, want %v", err, ErrNotFound)
+	if err := svc.Revoke(ctx, projectOne, created.Metadata.ID); !errors.Is(err, projectshare.ErrNotFound) {
+		t.Fatalf("second Revoke = %v, want %v", err, projectshare.ErrNotFound)
 	}
-	if err := service.Revoke(ctx, projectOne, ID("missing")); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("Revoke of an unknown id = %v, want %v", err, ErrNotFound)
+	if err := svc.Revoke(ctx, projectOne, service.ID("missing")); !errors.Is(err, projectshare.ErrNotFound) {
+		t.Fatalf("Revoke of an unknown id = %v, want %v", err, projectshare.ErrNotFound)
 	}
 }
 
 func TestListReturnsLiveSharesNewestFirst(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	service, _ := newTestService(t, WithClock(func() time.Time { return now }))
+	svc, _ := newTestService(t, service.WithClock(func() time.Time { return now }))
 	ctx := context.Background()
 
-	short, err := service.Create(ctx, projectOne, CreateInput{Port: 3000, TTLHours: 1}, "owner@example.com")
+	short, err := svc.Create(ctx, projectOne, service.CreateInput{Port: 3000, TTLHours: 1}, "owner@example.com")
 	if err != nil {
 		t.Fatalf("Create short: %v", err)
 	}
 	now = now.Add(time.Minute)
-	long, err := service.Create(ctx, projectOne, CreateInput{Port: 5173, TTLHours: 168}, "owner@example.com")
+	long, err := svc.Create(ctx, projectOne, service.CreateInput{Port: 5173, TTLHours: 168}, "owner@example.com")
 	if err != nil {
 		t.Fatalf("Create long: %v", err)
 	}
 
-	list, err := service.List(ctx, projectOne)
+	list, err := svc.List(ctx, projectOne)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -300,7 +302,7 @@ func TestListReturnsLiveSharesNewestFirst(t *testing.T) {
 	}
 
 	now = now.Add(2 * time.Hour)
-	list, err = service.List(ctx, projectOne)
+	list, err = svc.List(ctx, projectOne)
 	if err != nil {
 		t.Fatalf("List after expiry: %v", err)
 	}
@@ -309,14 +311,14 @@ func TestListReturnsLiveSharesNewestFirst(t *testing.T) {
 	}
 }
 
-func newTestService(t *testing.T, options ...Option) (*Service, *memoryRepo) {
+func newTestService(t *testing.T, options ...service.Option) (*service.Service, *memoryRepo) {
 	t.Helper()
-	repo := &memoryRepo{shares: map[serviceproject.ID][]Record{}}
+	repo := &memoryRepo{shares: map[serviceproject.ID][]service.Record{}}
 	projects := &fakeProjects{metas: []serviceproject.Meta{
 		{ID: projectOne, Slug: slugOne},
 		{ID: projectTwo, Slug: slugTwo},
 	}}
-	return New(repo, projects, options...), repo
+	return service.New(repo, projects, options...), repo
 }
 
 type fakeProjects struct {
@@ -346,23 +348,23 @@ func (p *fakeProjects) GetBySlug(_ context.Context, slug string) (serviceproject
 
 type memoryRepo struct {
 	mu     sync.Mutex
-	shares map[serviceproject.ID][]Record
+	shares map[serviceproject.ID][]service.Record
 }
 
-func (r *memoryRepo) List(_ context.Context, projectID serviceproject.ID) ([]Record, error) {
+func (r *memoryRepo) List(_ context.Context, projectID serviceproject.ID) ([]service.Record, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]Record(nil), r.shares[projectID]...), nil
+	return append([]service.Record(nil), r.shares[projectID]...), nil
 }
 
 func (r *memoryRepo) Update(
 	_ context.Context,
 	projectID serviceproject.ID,
-	fn func([]Record) ([]Record, error),
-) ([]Record, error) {
+	fn func([]service.Record) ([]service.Record, error),
+) ([]service.Record, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	next, err := fn(append([]Record(nil), r.shares[projectID]...))
+	next, err := fn(append([]service.Record(nil), r.shares[projectID]...))
 	if err != nil {
 		return nil, err
 	}
@@ -370,10 +372,10 @@ func (r *memoryRepo) Update(
 	return next, nil
 }
 
-func (r *memoryRepo) snapshot(projectID serviceproject.ID) []Record {
+func (r *memoryRepo) snapshot(projectID serviceproject.ID) []service.Record {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]Record(nil), r.shares[projectID]...)
+	return append([]service.Record(nil), r.shares[projectID]...)
 }
 
 // encoded renders everything the repository holds, so a test can assert no

@@ -14,9 +14,9 @@ import (
 	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
@@ -28,9 +28,14 @@ type ProjectHandler struct {
 	usage              ProjectUsage
 	apps               ProjectApplications
 	applications       *applicationsservice.Service
-	shares             *serviceshare.Service
+	shares             ProjectShares
 	publicHostname     string
 	projectHostPattern *regexp.Regexp
+}
+
+// ProjectShares serves share routes after project membership has been checked.
+type ProjectShares interface {
+	HandleProject(w http.ResponseWriter, r *http.Request, id serviceproject.ID, email string, resource []string) error
 }
 
 // ProjectApplications serves a project's application routes once the
@@ -86,7 +91,7 @@ func (h *ProjectHandler) WithApplications(applications *applicationsservice.Serv
 
 // WithShares enables the public preview link routes under
 // /api/projects/{id}/shares. Without it those routes report 503.
-func (h *ProjectHandler) WithShares(shares *serviceshare.Service) *ProjectHandler {
+func (h *ProjectHandler) WithShares(shares ProjectShares) *ProjectHandler {
 	h.shares = shares
 	return h
 }
@@ -228,8 +233,14 @@ func (h *ProjectHandler) HandleResource(w http.ResponseWriter, r *http.Request) 
 		h.usage.HandleProjectSummary(w, r, string(id))
 		return
 	}
-	if len(parts) >= 2 && parts[1] == "shares" {
-		h.handleShares(w, r, id, parts)
+	if len(parts) >= 2 && parts[1] == projectshare.RouteSegment {
+		if h.shares == nil {
+			httptransport.SendErr(w, http.StatusServiceUnavailable, projectshare.ErrUnavailable.Error())
+			return
+		}
+		if err := h.shares.HandleProject(w, r, id, email, parts[2:]); err != nil {
+			sendProjectError(w, err)
+		}
 		return
 	}
 

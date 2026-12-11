@@ -41,10 +41,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/config/constants/share.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/config/containers.go"
   },
   {
@@ -1037,30 +1033,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/share/errors.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/share/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/share/port_policy.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/share/ports.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/share/record.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/share/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/skills/catalog.go"
   },
   {
@@ -1162,14 +1134,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/stores/fileprojectsecrets/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/fileprojectshares/records.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/fileprojectshares/store.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1366,10 +1330,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/project_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/project_shares_handler.go"
   },
   {
     "rule": "legacy-freeze",

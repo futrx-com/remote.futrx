@@ -17,6 +17,7 @@ import (
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
+	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
@@ -39,7 +40,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
@@ -65,7 +65,7 @@ type Dependencies struct {
 	Projects          serviceproject.Repository
 	ProjectSecrets    serviceproject.SecretsRepository
 	ProjectAccess     serviceproject.AccessRepository
-	ProjectShares     serviceshare.Repository
+	ProjectShares     projectshareservice.Repository
 	Permissions       *servicepermission.Service
 	Auth              *serviceauth.Service
 	Users             serviceuser.Repository
@@ -147,7 +147,7 @@ type Services struct {
 	Chats               *servicechat.Service
 	ChatAccess          *servicechat.AccessService
 	Projects            *serviceproject.Service
-	Shares              *serviceshare.Service
+	Shares              *projectshareservice.Service
 	Prompt              *runservice.Service
 	Harnesses           *harnessmodule.Runtime
 	HarnessCapabilities *harnesscapability.Service
@@ -365,10 +365,10 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	if authService != nil {
 		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAccess(workspaceAccess)
 	}
-	var shareService *serviceshare.Service
+	var shareService *projectshareservice.Service
 	if deps.ProjectShares != nil {
-		shareService = serviceshare.New(deps.ProjectShares, projectService,
-			serviceshare.WithProtectedPort(func(port int) bool {
+		shareService = projectshareservice.New(deps.ProjectShares, projectService,
+			projectshareservice.WithProtectedPort(func(port int) bool {
 				if deps.AppRegistry == nil {
 					return false
 				}

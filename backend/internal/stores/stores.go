@@ -10,6 +10,8 @@ import (
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
+	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
+	projectsharestorage "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
 	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
 	serverservice "github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	serverstorage "github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
@@ -22,7 +24,6 @@ import (
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileaudit"
@@ -31,7 +32,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectsecrets"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectshares"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusers"
@@ -72,7 +72,7 @@ type Stores struct {
 	Email            serviceemail.ConfigurationStore
 	HarnessQuota     harnessquota.Repository
 	HarnessAccounts  harnessauth.AccountStore
-	ProjectShares    serviceshare.Repository
+	ProjectShares    projectshareservice.Repository
 	Permissions      servicepermission.Repository
 }
 
@@ -115,7 +115,7 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("init project access store: %w", err)
 	}
 
-	projectShares, err := fileprojectshares.New(dataDir)
+	projectShares, err := projectsharestorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init project shares store: %w", err)
 	}

@@ -1,12 +1,14 @@
-package fileprojectshares
+package storage
 
-import serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
+import "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 
+// sharesFile is the persisted envelope for a project’s links.
 type sharesFile struct {
 	Shares    []shareRecord `json:"shares"`
 	UpdatedAt int64         `json:"updatedAt"`
 }
 
+// shareRecord is the on-disk representation of a preview link.
 type shareRecord struct {
 	ID        string `json:"id"`
 	TokenHash string `json:"tokenHash"`
@@ -18,7 +20,8 @@ type shareRecord struct {
 	RevokedAt int64  `json:"revokedAt,omitempty"`
 }
 
-func shareRecordsFromService(records []serviceshare.Record) []shareRecord {
+// shareRecordsFromService maps service records to their JSON representation.
+func shareRecordsFromService(records []service.Record) []shareRecord {
 	if records == nil {
 		return nil
 	}
@@ -38,14 +41,15 @@ func shareRecordsFromService(records []serviceshare.Record) []shareRecord {
 	return stored
 }
 
-func shareRecordsToService(stored []shareRecord) []serviceshare.Record {
+// shareRecordsToService restores the service records from a share file.
+func shareRecordsToService(stored []shareRecord) []service.Record {
 	if stored == nil {
 		return nil
 	}
-	records := make([]serviceshare.Record, len(stored))
+	records := make([]service.Record, len(stored))
 	for index, record := range stored {
-		records[index] = serviceshare.Record{
-			ID:        serviceshare.ID(record.ID),
+		records[index] = service.Record{
+			ID:        service.ID(record.ID),
 			TokenHash: record.TokenHash,
 			Port:      record.Port,
 			Label:     record.Label,

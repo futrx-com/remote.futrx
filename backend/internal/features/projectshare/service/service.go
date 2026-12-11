@@ -1,4 +1,4 @@
-package share
+package service
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
@@ -25,8 +25,42 @@ type Service struct {
 	protectedPort func(int) bool
 }
 
+// ProjectID identifies a project in the project directory and share store.
+type ProjectID = serviceproject.ID
+
+// Repository is the storage port for per-project share links. Implementations
+// persist atomically and serialize concurrent callers per project.
+type Repository interface {
+	List(ctx context.Context, projectID ProjectID) ([]Record, error)
+	// Update hands the project's stored links to fn and persists whatever fn
+	// returns. fn runs while the project's records are locked, so callers can
+	// read-modify-write without racing another request.
+	Update(
+		ctx context.Context,
+		projectID ProjectID,
+		fn func([]Record) ([]Record, error),
+	) ([]Record, error)
+}
+
+// Projects is the lookup the share service needs into the project directory:
+// creation resolves an ID to its slug, and edge authorization resolves a
+// preview hostname's slug back to the project holding the links.
+type Projects interface {
+	Get(ctx context.Context, id serviceproject.ID) (serviceproject.Meta, error)
+	GetBySlug(ctx context.Context, slug string) (serviceproject.Meta, error)
+}
+
 // Option customizes a Service at construction.
 type Option func(*Service)
+
+// New constructs the share service with a project directory and repository.
+func New(repo Repository, projects Projects, options ...Option) *Service {
+	service := &Service{repo: repo, projects: projects, now: time.Now}
+	for _, option := range options {
+		option(service)
+	}
+	return service
+}
 
 // WithClock replaces the wall clock, so expiry behavior is testable.
 func WithClock(now func() time.Time) Option {
@@ -44,34 +78,27 @@ func WithProtectedPort(protected func(int) bool) Option {
 	return func(s *Service) { s.protectedPort = protected }
 }
 
+// ShareablePort checks both platform and catalog reservations for this port.
 func (s *Service) ShareablePort(port int) error {
 	if err := ShareablePort(port); err != nil {
 		return err
 	}
 	if s != nil && s.protectedPort != nil && s.protectedPort(port) {
-		return ErrPortNotShareable
+		return projectshare.ErrPortNotShareable
 	}
 	return nil
-}
-
-func New(repo Repository, projects Projects, options ...Option) *Service {
-	service := &Service{repo: repo, projects: projects, now: time.Now}
-	for _, option := range options {
-		option(service)
-	}
-	return service
 }
 
 // Create mints one share link for a project's preview port. The plaintext
 // token is returned exactly once; only its digest reaches the store.
 func (s *Service) Create(
 	ctx context.Context,
-	projectID serviceproject.ID,
+	projectID ProjectID,
 	input CreateInput,
 	createdBy string,
 ) (Created, error) {
 	if s == nil || s.repo == nil {
-		return Created{}, ErrUnavailable
+		return Created{}, projectshare.ErrUnavailable
 	}
 	if !serviceproject.ValidID(projectID) {
 		return Created{}, serviceproject.ErrInvalidID
@@ -110,22 +137,22 @@ func (s *Service) Create(
 
 	if _, err := s.repo.Update(ctx, projectID, func(stored []Record) ([]Record, error) {
 		live := activeOnly(stored, now.UnixMilli())
-		if len(live) >= configconstants.ProjectShareMaxPerProject {
-			return nil, ErrTooManyShares
+		if len(live) >= projectshare.MaxPerProject {
+			return nil, projectshare.ErrTooManyShares
 		}
 		return append(live, record), nil
 	}); err != nil {
 		return Created{}, err
 	}
 
-	return Created{Metadata: metadataFromRecord(record), Token: token, Slug: project.Slug}, nil
+	return Created{Metadata: record.metadata(), Token: token, Slug: project.Slug}, nil
 }
 
 // List returns the project's still-usable links, newest first. Expired and
 // revoked records are storage detail and never surface.
-func (s *Service) List(ctx context.Context, projectID serviceproject.ID) ([]Metadata, error) {
+func (s *Service) List(ctx context.Context, projectID ProjectID) ([]Metadata, error) {
 	if s == nil || s.repo == nil {
-		return nil, ErrUnavailable
+		return nil, projectshare.ErrUnavailable
 	}
 	if !serviceproject.ValidID(projectID) {
 		return nil, serviceproject.ErrInvalidID
@@ -143,22 +170,22 @@ func (s *Service) List(ctx context.Context, projectID serviceproject.ID) ([]Meta
 	})
 	metadata := make([]Metadata, 0, len(live))
 	for _, record := range live {
-		metadata = append(metadata, metadataFromRecord(record))
+		metadata = append(metadata, record.metadata())
 	}
 	return metadata, nil
 }
 
 // Revoke closes one link immediately. Revoking an already-revoked or expired
-// link reports ErrNotFound, so the caller sees the same outcome as a bad id.
-func (s *Service) Revoke(ctx context.Context, projectID serviceproject.ID, id ID) error {
+// link reports projectshare.ErrNotFound, so the caller sees the same outcome as a bad id.
+func (s *Service) Revoke(ctx context.Context, projectID ProjectID, id ID) error {
 	if s == nil || s.repo == nil {
-		return ErrUnavailable
+		return projectshare.ErrUnavailable
 	}
 	if !serviceproject.ValidID(projectID) {
 		return serviceproject.ErrInvalidID
 	}
 	if id == "" {
-		return ErrNotFound
+		return projectshare.ErrNotFound
 	}
 	if _, err := s.projects.Get(ctx, projectID); err != nil {
 		return err
@@ -174,7 +201,7 @@ func (s *Service) Revoke(ctx context.Context, projectID serviceproject.ID, id ID
 			next[index].RevokedAt = now
 			return next, nil
 		}
-		return nil, ErrNotFound
+		return nil, projectshare.ErrNotFound
 	})
 	return err
 }
@@ -233,6 +260,7 @@ func (s *Service) Allows(ctx context.Context, slug string, port int, id ID) bool
 	return false
 }
 
+// sharesForSlug loads the links belonging to the project named by a preview host.
 func (s *Service) sharesForSlug(ctx context.Context, slug string) ([]Record, bool) {
 	slug = strings.ToLower(strings.TrimSpace(slug))
 	if slug == "" || s.projects == nil {
@@ -249,51 +277,34 @@ func (s *Service) sharesForSlug(ctx context.Context, slug string) ([]Record, boo
 	return shares, true
 }
 
+// resolveTTL applies the default lifetime or checks the requested duration.
 func resolveTTL(hours int) (time.Duration, error) {
 	if hours == 0 {
-		return configconstants.ProjectShareDefaultTTL, nil
+		return projectshare.DefaultTTL, nil
 	}
 	ttl := time.Duration(hours) * time.Hour
-	if ttl < configconstants.ProjectShareMinTTL || ttl > configconstants.ProjectShareMaxTTL {
-		return 0, ErrInvalidTTL
+	if ttl < projectshare.MinTTL || ttl > projectshare.MaxTTL {
+		return 0, projectshare.ErrInvalidTTL
 	}
 	return ttl, nil
 }
 
-func activeOnly(shares []Record, nowMilli int64) []Record {
-	live := make([]Record, 0, len(shares))
-	for _, candidate := range shares {
-		if candidate.active(nowMilli) {
-			live = append(live, candidate)
-		}
-	}
-	return live
-}
-
-func metadataFromRecord(record Record) Metadata {
-	return Metadata{
-		ID:        record.ID,
-		Port:      record.Port,
-		Label:     record.Label,
-		CreatedBy: record.CreatedBy,
-		CreatedAt: record.CreatedAt,
-		ExpiresAt: record.ExpiresAt,
-	}
-}
-
+// hashToken returns the SHA-256 digest kept in a share record.
 func hashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
 }
 
+// newToken generates the bearer token returned at creation.
 func newToken() (string, error) {
-	buf := make([]byte, configconstants.ProjectShareTokenBytes)
+	buf := make([]byte, projectshare.TokenBytes)
 	if _, err := rand.Read(buf); err != nil {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(buf), nil
 }
 
+// newID generates the identifier used to manage a link.
 func newID() (ID, error) {
 	buf := make([]byte, 8)
 	if _, err := rand.Read(buf); err != nil {
@@ -316,8 +327,8 @@ func sanitizeLabel(label string) string {
 	}, label)
 	cleaned = strings.TrimSpace(cleaned)
 	runes := []rune(cleaned)
-	if len(runes) > configconstants.ProjectShareMaxLabelLength {
-		cleaned = strings.TrimSpace(string(runes[:configconstants.ProjectShareMaxLabelLength]))
+	if len(runes) > projectshare.MaxLabelLength {
+		cleaned = strings.TrimSpace(string(runes[:projectshare.MaxLabelLength]))
 	}
 	return cleaned
 }

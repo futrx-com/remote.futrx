@@ -1,8 +1,11 @@
-// Package share owns public preview links: time-boxed, revocable grants that
-// let someone without a platform account open one project's
-// <slug>--<port>.dev.<host> preview. A share never widens access to installed
-// application web routes, Chromium's DevTools port, or the main application.
-package share
+package service
+
+import (
+	"net/url"
+	"strconv"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
+)
 
 // ID identifies one share link inside a project.
 type ID string
@@ -38,4 +41,13 @@ type Created struct {
 	Metadata Metadata
 	Token    string
 	Slug     string
+}
+
+// PreviewURL builds the initial preview link carrying the token issued by Create.
+func (c Created) PreviewURL(publicHost string) string {
+	if c.Slug == "" || publicHost == "" {
+		return ""
+	}
+	return "https://" + c.Slug + "--" + strconv.Itoa(c.Metadata.Port) + ".dev." + publicHost +
+		"/?" + projectshare.QueryParam + "=" + url.QueryEscape(c.Token)
 }
