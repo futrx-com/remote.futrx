@@ -101,7 +101,7 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	NewProjectHandler(projects, nil, auth, verifyBaseHost, nil).RegisterRoutes(mux)
+	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: verifyBaseHost}).RegisterRoutes(mux)
 	return membershipRoutesFixture{
 		handler:     httpmiddleware.NewAuth(auth).Wrap(mux),
 		auth:        auth,

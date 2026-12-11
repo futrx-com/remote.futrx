@@ -35,7 +35,7 @@ func TestProjectCreateIsAudited(t *testing.T) {
 		projectservice.WithAudit(auditLog),
 		projectservice.WithAuthorizer(newMembershipPermissions(t, t.TempDir(), auth, &memoryProjectAccess{members: map[projectservice.ID][]string{}})),
 	)
-	NewProjectHandler(projects, nil, auth, "remote.futrx.com", nil).RegisterRoutes(mux)
+	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: "remote.futrx.com"}).RegisterRoutes(mux)
 
 	handler := httpmiddleware.NewAuth(auth).
 		RequireLocalAdminSetup(func() bool { return true }).
@@ -122,7 +122,7 @@ func TestProjectMemberRemovalIsAudited(t *testing.T) {
 		projectservice.WithAudit(auditLog),
 		projectservice.WithAuthorizer(newMembershipPermissions(t, t.TempDir(), auth, &memoryProjectAccess{members: map[projectservice.ID][]string{}})),
 	)
-	NewProjectHandler(projects, nil, auth, "remote.futrx.com", nil).RegisterRoutes(mux)
+	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: "remote.futrx.com"}).RegisterRoutes(mux)
 
 	handler := httpmiddleware.NewAuth(auth).
 		RequireLocalAdminSetup(func() bool { return true }).

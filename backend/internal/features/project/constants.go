@@ -43,3 +43,11 @@ const (
 )
 
 const WorkspaceRoot = "/var/lib/remote/projects"
+
+const (
+	CollectionRoute  = "/api/projects"
+	ReorderRoute     = "/api/projects/reorder"
+	ResourceRoute    = "/api/projects/"
+	TLSAskRoute      = "/internal/tls-ask"
+	RequestBodyLimit = 1 << 16
+)

@@ -1,8 +1,6 @@
 package service
 
-import (
-	"context"
-)
+import "context"
 
 // AccessRepository is the storage port for per-project membership lists. Each
 // project gets a flat sorted list of registered emails. Emails are stored

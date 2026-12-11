@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
@@ -13,7 +13,7 @@ import (
 func TestCapabilitiesDenyBeforeRepositoryOrContainerIO(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		key  rbac.Key
+		key  coreaccess.Key
 		call func(*service.Service) error
 	}{
 		{"secrets read", project.PermissionSecretsManage, func(s *service.Service) error { _, e := s.ListSecrets(context.Background(), "abcd"); return e }},
@@ -34,13 +34,13 @@ func TestCapabilitiesDenyBeforeRepositoryOrContainerIO(t *testing.T) {
 		{"upgrade", project.PermissionControlsManage, func(s *service.Service) error { _, e := s.Upgrade(context.Background(), "abcd", false); return e }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			policy := &recordingAuthorizer{err: rbac.ErrDenied}
+			policy := &recordingAuthorizer{err: coreaccess.ErrDenied}
 			s := service.New(nil, service.ContainerDependencies{}, nil, nil, service.WithAuthorizer(policy))
-			if err := tc.call(s); !errors.Is(err, rbac.ErrDenied) {
+			if err := tc.call(s); !errors.Is(err, coreaccess.ErrDenied) {
 				t.Fatal(err)
 			}
 			checks := policy.recorded()
-			if len(checks) != 1 || checks[0].Permission != tc.key || checks[0].Scope != rbac.ProjectScope("abcd") {
+			if len(checks) != 1 || checks[0].Permission != tc.key || checks[0].Scope != coreaccess.ProjectScope("abcd") {
 				t.Fatal(checks)
 			}
 		})

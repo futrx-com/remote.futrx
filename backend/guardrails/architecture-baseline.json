@@ -1241,10 +1241,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/project_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/security_handler.go"
   },
   {

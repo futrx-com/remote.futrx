@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
@@ -17,26 +17,26 @@ import (
 // authorization, call the protected entry points directly.
 type allowAllAuthorizer struct{}
 
-func (allowAllAuthorizer) Require(context.Context, permission.Check) error { return nil }
+func (allowAllAuthorizer) Require(context.Context, coreaccess.Check) error { return nil }
 
 // recordingAuthorizer records every check and answers with a fixed error.
 type recordingAuthorizer struct {
 	mu     sync.Mutex
-	checks []permission.Check
+	checks []coreaccess.Check
 	err    error
 }
 
-func (a *recordingAuthorizer) Require(_ context.Context, check permission.Check) error {
+func (a *recordingAuthorizer) Require(_ context.Context, check coreaccess.Check) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.checks = append(a.checks, check)
 	return a.err
 }
 
-func (a *recordingAuthorizer) recorded() []permission.Check {
+func (a *recordingAuthorizer) recorded() []coreaccess.Check {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return append([]permission.Check(nil), a.checks...)
+	return append([]coreaccess.Check(nil), a.checks...)
 }
 
 // accessTestRepository is an in-memory AccessRepository.
@@ -101,7 +101,7 @@ func lifecycleCalls(l *startTestLifecycle) int {
 
 type protectedCall struct {
 	name string
-	key  permission.Key
+	key  coreaccess.Key
 	call func(context.Context, *service.Service, service.ID) error
 }
 
@@ -159,7 +159,7 @@ func TestProtectedEntryPointsRequireTheirPermissionAtProjectScope(t *testing.T) 
 				t.Fatalf("%s() error = %v", test.name, err)
 			}
 			checks := authorizer.recorded()
-			want := permission.Check{Permission: test.key, Scope: permission.ProjectScope("abcd")}
+			want := coreaccess.Check{Permission: test.key, Scope: coreaccess.ProjectScope("abcd")}
 			if len(checks) != 1 || checks[0] != want {
 				t.Fatalf("checks = %#v, want exactly %#v", checks, want)
 			}
@@ -173,10 +173,10 @@ func TestDeniedCallsStopBeforeAnySideEffect(t *testing.T) {
 			membersRepo := &accessTestRepository{}
 			repo := &startTestRepository{meta: service.Meta{ID: "abcd", Status: project.StatusRunning, ContainerName: "project"}}
 			lifecycle := &startTestLifecycle{state: project.ContainerStateRunning}
-			svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle}, nil, membersRepo, service.WithAuthorizer(&recordingAuthorizer{err: permission.ErrDenied}))
+			svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle}, nil, membersRepo, service.WithAuthorizer(&recordingAuthorizer{err: coreaccess.ErrDenied}))
 
 			err := test.call(context.Background(), svc, "abcd")
-			if !errors.Is(err, permission.ErrDenied) {
+			if !errors.Is(err, coreaccess.ErrDenied) {
 				t.Fatalf("%s() error = %v, want ErrDenied", test.name, err)
 			}
 			if repo.meta.Status != project.StatusRunning {
@@ -198,12 +198,12 @@ func TestAuthorizationPrecedesDomainErrors(t *testing.T) {
 	svc := service.New(
 		missingProjectRepository{&startTestRepository{}},
 		service.ContainerDependencies{}, nil, &accessTestRepository{},
-		service.WithAuthorizer(&recordingAuthorizer{err: permission.ErrDenied}),
+		service.WithAuthorizer(&recordingAuthorizer{err: coreaccess.ErrDenied}),
 	)
 
 	for _, test := range protectedCalls() {
 		err := test.call(context.Background(), svc, "beef")
-		if !errors.Is(err, permission.ErrDenied) {
+		if !errors.Is(err, coreaccess.ErrDenied) {
 			t.Fatalf("%s() on a missing project error = %v, want ErrDenied", test.name, err)
 		}
 	}
@@ -226,17 +226,17 @@ func TestMalformedIdentifiersKeepTheirErrorAndSkipAuthorization(t *testing.T) {
 }
 
 func TestServiceWithoutAnAuthorizerFailsClosed(t *testing.T) {
-	system := permission.ContextWithSystemActor(context.Background())
-	user := permission.ContextWithActor(context.Background(), permission.UserActor("member@example.com"))
+	system := coreaccess.ContextWithSystemActor(context.Background())
+	user := coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("member@example.com"))
 
 	for _, test := range protectedCalls() {
 		t.Run(test.name, func(t *testing.T) {
 			svc, _, _ := authorizationTestService(nil)
 
-			if err := test.call(context.Background(), svc, "abcd"); !errors.Is(err, permission.ErrActorRequired) {
+			if err := test.call(context.Background(), svc, "abcd"); !errors.Is(err, coreaccess.ErrActorRequired) {
 				t.Fatalf("no actor: error = %v, want ErrActorRequired", err)
 			}
-			if err := test.call(user, svc, "abcd"); !errors.Is(err, permission.ErrDenied) {
+			if err := test.call(user, svc, "abcd"); !errors.Is(err, coreaccess.ErrDenied) {
 				t.Fatalf("human actor: error = %v, want ErrDenied", err)
 			}
 			if err := test.call(system, svc, "abcd"); err != nil {
@@ -263,17 +263,17 @@ func TestAccessManagementKeepsItsDomainInvariantsAfterAuthorization(t *testing.T
 }
 
 func TestPermissionDefinitionsRegisterCleanly(t *testing.T) {
-	registry, err := permission.NewRegistry(service.PermissionDefinitions())
+	registry, err := coreaccess.NewRegistry(service.PermissionDefinitions())
 	if err != nil {
 		t.Fatalf("NewRegistry() error = %v", err)
 	}
-	for _, key := range []permission.Key{project.PermissionLifecycleManage, project.PermissionAccessManage} {
+	for _, key := range []coreaccess.Key{project.PermissionLifecycleManage, project.PermissionAccessManage} {
 		definition, ok := registry.Lookup(key)
 		if !ok {
 			t.Fatalf("%s was not registered", key)
 		}
-		if definition.Baseline != permission.BaselineProjectMember || !definition.Delegable ||
-			len(definition.Scopes) != 1 || definition.Scopes[0] != permission.ScopeProject {
+		if definition.Baseline != coreaccess.BaselineProjectMember || !definition.Delegable ||
+			len(definition.Scopes) != 1 || definition.Scopes[0] != coreaccess.ScopeProject {
 			t.Fatalf("%s = %#v, want a delegable project-scoped member-baseline permission", key, definition)
 		}
 	}
@@ -282,7 +282,7 @@ func TestPermissionDefinitionsRegisterCleanly(t *testing.T) {
 func TestBoundPermissionRejectsMalformedIDWithoutConsultingAuthorizer(t *testing.T) {
 	authorizer := &recordingAuthorizer{}
 	svc, _, _ := authorizationTestService(authorizer)
-	ctx := permission.ContextWithActor(context.Background(), permission.UserActor("u@example.com"))
+	ctx := coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("u@example.com"))
 
 	for name, bound := range map[string]func(context.Context, service.ID) error{
 		"lifecycle": func(ctx context.Context, id service.ID) error { _, err := svc.Stop(ctx, id); return err },
@@ -306,27 +306,27 @@ func TestBoundPermissionWithoutInjectedAuthorizerDenies(t *testing.T) {
 		"lifecycle": func(ctx context.Context, id service.ID) error { _, err := svc.Stop(ctx, id); return err },
 		"access":    func(ctx context.Context, id service.ID) error { _, err := svc.ListAccess(ctx, id); return err },
 	} {
-		if err := bound(permission.ContextWithActor(context.Background(), permission.UserActor("u@example.com")), "abcd"); !errors.Is(err, permission.ErrDenied) {
+		if err := bound(coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("u@example.com")), "abcd"); !errors.Is(err, coreaccess.ErrDenied) {
 			t.Fatalf("%s: user error = %v, want ErrDenied", name, err)
 		}
-		if err := bound(context.Background(), "abcd"); !errors.Is(err, permission.ErrActorRequired) {
+		if err := bound(context.Background(), "abcd"); !errors.Is(err, coreaccess.ErrActorRequired) {
 			t.Fatalf("%s: anonymous error = %v, want ErrActorRequired", name, err)
 		}
 	}
 }
 
 func TestProjectCreationChecksPlatformPermissionBeforeProvisioning(t *testing.T) {
-	a := &recordingAuthorizer{err: permission.ErrDenied}
+	a := &recordingAuthorizer{err: coreaccess.ErrDenied}
 	s := service.New(nil, service.ContainerDependencies{}, nil, nil, service.WithAuthorizer(a))
-	if _, err := s.Create(context.Background(), service.CreateInput{Name: "Denied"}, "member@example.com"); !errors.Is(err, permission.ErrDenied) {
+	if _, err := s.Create(context.Background(), service.CreateInput{Name: "Denied"}, "member@example.com"); !errors.Is(err, coreaccess.ErrDenied) {
 		t.Fatalf("Create: %v", err)
 	}
-	if len(a.checks) != 1 || a.checks[0] != (permission.Check{Permission: project.PermissionCreate, Scope: permission.PlatformScope()}) {
+	if len(a.checks) != 1 || a.checks[0] != (coreaccess.Check{Permission: project.PermissionCreate, Scope: coreaccess.PlatformScope()}) {
 		t.Fatalf("checks = %v", a.checks)
 	}
 	// Nil dependencies would panic if any repository/provisioning work ran.
 	s = service.New(nil, service.ContainerDependencies{}, nil, nil)
-	if _, err := s.Create(context.Background(), service.CreateInput{Name: "No actor"}, "member@example.com"); !errors.Is(err, permission.ErrActorRequired) {
+	if _, err := s.Create(context.Background(), service.CreateInput{Name: "No actor"}, "member@example.com"); !errors.Is(err, coreaccess.ErrActorRequired) {
 		t.Fatalf("missing actor: %v", err)
 	}
 }

@@ -13,19 +13,20 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/app"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
+	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
-	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 	"github.com/gorilla/websocket"
 )
@@ -160,7 +161,7 @@ func (f *webFixture) handler() http.Handler {
 
 // newTLSAskProjectHandler is a project handler with one project, answering
 // certificate requests for the applications of service.
-func newTLSAskProjectHandler(t *testing.T, publicHostname string, service *applicationsservice.Service) (*httphandlers.ProjectHandler, projectservice.Meta) {
+func newTLSAskProjectHandler(t *testing.T, publicHostname string, service *applicationsservice.Service) (*projecttransport.Handler, projectservice.Meta) {
 	t.Helper()
 	repo, err := projectstorage.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
 	if err != nil {
@@ -175,7 +176,7 @@ func newTLSAskProjectHandler(t *testing.T, publicHostname string, service *appli
 	if err != nil {
 		t.Fatal(err)
 	}
-	return httphandlers.NewProjectHandler(projects, nil, nil, publicHostname, nil).WithApplications(service), project
+	return app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: publicHostname, AuthenticationDisabled: true, ApplicationTargets: service}), project
 }
 
 func TestApplicationWebAuthorizationAndLaunch(t *testing.T) {

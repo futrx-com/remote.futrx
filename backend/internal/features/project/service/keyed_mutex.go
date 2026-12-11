@@ -1,8 +1,6 @@
 package service
 
-import (
-	"sync"
-)
+import "sync"
 
 // keyedMutex hands out one mutex per key, created on first use. A caller holds
 // a key's lock exclusively; different keys never block each other.

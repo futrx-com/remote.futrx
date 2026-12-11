@@ -14,7 +14,7 @@ import (
 // root filesystem with the backend, DATA_DIR and sshd.
 const containerHeadroomBytes uint64 = 2 << 30
 
-// CheckCapacity reports serviceproject.ErrInsufficientStorage when the storage
+// CheckCapacity reports project.ErrInsufficientStorage when the storage
 // pool cannot hold one more container from the base image. The image is
 // published uncompressed, so its size is close to what unpacking it writes.
 //

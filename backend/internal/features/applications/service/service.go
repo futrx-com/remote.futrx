@@ -205,7 +205,7 @@ type Accounts interface {
 	IsAdmin(ctx context.Context, email string) (bool, error)
 }
 
-// ProjectDirectory lists the projects a user can see. *serviceproject.Service
+// ProjectDirectory lists the projects a user can see. *projectservice.Service
 // implements it.
 type ProjectDirectory interface {
 	ListVisible(ctx context.Context, email string, isAdmin bool) ([]projectservice.Meta, error)

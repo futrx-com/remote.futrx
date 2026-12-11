@@ -78,7 +78,7 @@ func importsAny(imports []string, forbidden ...string) (string, bool) {
 // through ports: identity, membership, and persistence.
 func TestPermissionPackageDependsOnlyOnItsOwnPorts(t *testing.T) {
 	forbidden := []string{
-		"service/auth", "features/user", "service/project", "service/chat",
+		"service/auth", "features/user", "features/project", "service/chat",
 		"stores", "transport",
 	}
 	for _, source := range productionSources(t) {

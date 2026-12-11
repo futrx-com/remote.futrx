@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
@@ -397,7 +397,7 @@ func TestStartUpgradesApplicationsOnlyAfterAStoppedContainerStarts(t *testing.T)
 			svc.SetContainerRestorer(func(context.Context, string) error { return nil })
 			upgraded := make(chan string, 2)
 			svc.SetContainerUpgrader(func(_ context.Context, projectID string) { upgraded <- projectID })
-			if _, err := svc.Start(rbac.ContextWithSystemActor(context.Background()), repo.meta.ID); err != nil {
+			if _, err := svc.Start(coreaccess.ContextWithSystemActor(context.Background()), repo.meta.ID); err != nil {
 				t.Fatal(err)
 			}
 			select {
@@ -410,7 +410,7 @@ func TestStartUpgradesApplicationsOnlyAfterAStoppedContainerStarts(t *testing.T)
 					t.Fatal("a started container's applications were not upgraded")
 				}
 			}
-			if _, err := svc.Start(rbac.ContextWithSystemActor(context.Background()), repo.meta.ID); err != nil {
+			if _, err := svc.Start(coreaccess.ContextWithSystemActor(context.Background()), repo.meta.ID); err != nil {
 				t.Fatal(err)
 			}
 			select {

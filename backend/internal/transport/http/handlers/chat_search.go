@@ -36,7 +36,7 @@ func (h *ChatHandler) handleSearchMetadata(w http.ResponseWriter, r *http.Reques
 	}
 	projects, err := h.listSearchProjects(r.Context(), email, isAdmin)
 	if err != nil {
-		sendProjectError(w, err)
+		h.searchProjectError(w, err)
 		return
 	}
 	result := servicechat.SearchWorkspace(metas, projects, query, time.Now())
@@ -90,7 +90,7 @@ func (h *ChatHandler) HandleSearchAll(w http.ResponseWriter, r *http.Request) {
 	if len(query.Facets["project"]) > 0 {
 		projects, err = h.listSearchProjects(r.Context(), email, isAdmin)
 		if err != nil {
-			sendProjectError(w, err)
+			h.searchProjectError(w, err)
 			return
 		}
 	}

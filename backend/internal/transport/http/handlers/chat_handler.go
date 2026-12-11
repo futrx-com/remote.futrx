@@ -19,12 +19,13 @@ import (
 )
 
 type ChatHandler struct {
-	searchProjects *projectservice.Service
-	chats          *servicechat.Service
-	access         *servicechat.AccessService
-	auth           *serviceauth.Service
-	files          *serviceworkspacefiles.Service
-	audit          serviceaudit.Recorder
+	searchProjects     *projectservice.Service
+	searchProjectError func(http.ResponseWriter, error)
+	chats              *servicechat.Service
+	access             *servicechat.AccessService
+	auth               *serviceauth.Service
+	files              *serviceworkspacefiles.Service
+	audit              serviceaudit.Recorder
 }
 
 func NewChatHandler(
@@ -54,8 +55,9 @@ func auditWorkspaceTarget(meta servicechat.Meta) serviceaudit.Target {
 	return serviceaudit.Target{Type: serviceaudit.TargetChat, ID: string(meta.ID), Name: meta.Title}
 }
 
-func (h *ChatHandler) WithSearchProjects(projects *projectservice.Service) *ChatHandler {
+func (h *ChatHandler) WithSearchProjects(projects *projectservice.Service, sendError func(http.ResponseWriter, error)) *ChatHandler {
 	h.searchProjects = projects
+	h.searchProjectError = sendError
 	return h
 }
 

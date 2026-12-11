@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
@@ -70,11 +70,11 @@ func TestProjectSetupReceivesSecretsAfterContainerPreparation(t *testing.T) {
 			var err error
 			switch operation {
 			case "create":
-				result, err = svc.Create(rbac.ContextWithSystemActor(context.Background()), service.CreateInput{Name: "project"}, "")
+				result, err = svc.Create(coreaccess.ContextWithSystemActor(context.Background()), service.CreateInput{Name: "project"}, "")
 			case "start":
-				result, err = svc.Start(rbac.ContextWithSystemActor(context.Background()), "abcd")
+				result, err = svc.Start(coreaccess.ContextWithSystemActor(context.Background()), "abcd")
 			case "upgrade":
-				result, err = svc.Upgrade(rbac.ContextWithSystemActor(context.Background()), "abcd", false)
+				result, err = svc.Upgrade(coreaccess.ContextWithSystemActor(context.Background()), "abcd", false)
 			}
 			if err != nil || result.Status != project.StatusRunning {
 				t.Fatalf("%s = %+v, %v", operation, result, err)
@@ -101,7 +101,7 @@ func TestSetupFailurePersistsAndStartOrRestartRetries(t *testing.T) {
 				return nil
 			})
 			svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle, Setup: setup}, nil, nil)
-			got, err := svc.Start(rbac.ContextWithSystemActor(context.Background()), "abcd")
+			got, err := svc.Start(coreaccess.ContextWithSystemActor(context.Background()), "abcd")
 			if !errors.Is(err, want) || got.Status != project.StatusError || repo.meta.ErrorMsg != want.Error() {
 				t.Fatalf("failure was not persisted: %+v, %v", got, err)
 			}
@@ -109,9 +109,9 @@ func TestSetupFailurePersistsAndStartOrRestartRetries(t *testing.T) {
 				t.Fatal("failed setup destroyed the repairable container")
 			}
 			if retry == "start" {
-				got, err = svc.Start(rbac.ContextWithSystemActor(context.Background()), "abcd")
+				got, err = svc.Start(coreaccess.ContextWithSystemActor(context.Background()), "abcd")
 			} else {
-				got, err = svc.Restart(rbac.ContextWithSystemActor(context.Background()), "abcd")
+				got, err = svc.Restart(coreaccess.ContextWithSystemActor(context.Background()), "abcd")
 			}
 			if err != nil || got.Status != project.StatusRunning || got.ErrorMsg != "" || attempts != 2 {
 				t.Fatalf("retry = %+v, %v, attempts=%d", got, err, attempts)
@@ -128,7 +128,7 @@ func TestSetupDoesNotRunWhenSecretLoadingFails(t *testing.T) {
 		return nil
 	})
 	svc := service.New(repo, service.ContainerDependencies{Lifecycle: &startTestLifecycle{state: project.ContainerStateRunning}, Setup: setup}, setupSecrets{err: want}, nil)
-	got, err := svc.Start(rbac.ContextWithSystemActor(context.Background()), "abcd")
+	got, err := svc.Start(coreaccess.ContextWithSystemActor(context.Background()), "abcd")
 	if !errors.Is(err, want) || got.Status != project.StatusError {
 		t.Fatalf("missing secret error = %+v, %v", got, err)
 	}
@@ -147,7 +147,7 @@ func TestStartRepairsFailedUpgradeWithoutReplacingContainer(t *testing.T) {
 		return nil
 	})
 	svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle, Setup: setup}, nil, nil)
-	if _, err := svc.Upgrade(rbac.ContextWithSystemActor(context.Background()), "abcd", false); !errors.Is(err, project.ErrSetupFailed) {
+	if _, err := svc.Upgrade(coreaccess.ContextWithSystemActor(context.Background()), "abcd", false); !errors.Is(err, project.ErrSetupFailed) {
 		t.Fatalf("upgrade error = %v", err)
 	}
 	if transition := <-transitions; transition != "delete" {
@@ -170,7 +170,7 @@ func TestStartRepairsFailedUpgradeWithoutReplacingContainer(t *testing.T) {
 		return nil
 	})
 	for range 2 {
-		got, err := svc.Start(rbac.ContextWithSystemActor(context.Background()), "abcd")
+		got, err := svc.Start(coreaccess.ContextWithSystemActor(context.Background()), "abcd")
 		if err != nil || got.Status != project.StatusRunning || got.ErrorMsg != "" {
 			t.Fatalf("Start = %+v, %v", got, err)
 		}
@@ -191,7 +191,7 @@ func TestStartReportsApplicationRecoveryFailure(t *testing.T) {
 	svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
 	want := errors.New("restore failed")
 	svc.SetContainerRestorer(func(context.Context, string) error { return want })
-	got, err := svc.Start(rbac.ContextWithSystemActor(context.Background()), "abcd")
+	got, err := svc.Start(coreaccess.ContextWithSystemActor(context.Background()), "abcd")
 	if !errors.Is(err, want) || got.Status != project.StatusError {
 		t.Fatalf("Start = %+v, %v", got, err)
 	}

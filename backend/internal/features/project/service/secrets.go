@@ -1,8 +1,6 @@
 package service
 
-import (
-	"context"
-)
+import "context"
 
 // Secret is one per-project environment variable. Stored on the host and
 // injected as `--env KEY=VALUE` when running provider commands inside the

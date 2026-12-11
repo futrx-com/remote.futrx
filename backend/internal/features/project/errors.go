@@ -1,8 +1,6 @@
 package project
 
-import (
-	"errors"
-)
+import "errors"
 
 var (
 	ErrReservedNameSeparator = errors.New("project name must not contain consecutive hyphens (--)")
@@ -22,3 +20,10 @@ var (
 )
 
 var ErrProjectBusy = errors.New("project has an active agent process")
+
+var (
+	ErrNotMember          = errors.New("not a member of this project")
+	ErrAdminOnly          = errors.New("admin only")
+	ErrUnregisteredMember = errors.New("user not registered - add them in the users panel first")
+	ErrLastMember         = errors.New("cannot remove the last member - ask an admin")
+)

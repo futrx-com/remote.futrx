@@ -6,11 +6,13 @@ import (
 	"io/fs"
 	"net/http"
 
+	"github.com/futrx-com/remote.futrx.com/internal/app"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 	projectsharetransport "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/transport"
 	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
 	servertransport "github.com/futrx-com/remote.futrx.com/internal/features/server/transport"
@@ -91,7 +93,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		deps.Services.ChatAccess,
 		deps.Services.Auth,
 		deps.Files,
-	).WithAudit(auditLog).WithSearchProjects(deps.Services.Projects)
+	).WithAudit(auditLog).WithSearchProjects(deps.Services.Projects, projecttransport.SendError)
 
 	// The launch route and application origins are served before the auth
 	// middleware, so the handler gets the caller from Identify instead.
@@ -102,15 +104,21 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	}
 	applicationsHandler := applicationstransport.New(deps.Services.Applications).WithWeb(applicationsWeb)
 
+	projectRoutes := app.ProjectHTTP{
+		PublicHostname:         deps.PublicHostname,
+		AuthenticationDisabled: deps.Services.Auth == nil,
+		Applications:           applicationsHandler,
+		ApplicationTargets:     deps.Services.Applications,
+		Usage:                  usageHandler,
+		Shares:                 shareHandler,
+	}
+
+	if deps.Services.Users != nil {
+		projectRoutes.Members = deps.Services.Users
+	}
 	handler := httptransport.NewHandler(httptransport.Handlers{
-		Chats: chatHandler,
-		Projects: httphandlers.NewProjectHandler(
-			deps.Services.Projects,
-			deps.Services.Users,
-			deps.Services.Auth,
-			deps.PublicHostname,
-			applicationsHandler,
-		).WithUsage(usageHandler).WithShares(shareHandler).WithApplications(deps.Services.Applications),
+		Chats:        chatHandler,
+		Projects:     app.NewProjectHandler(deps.Services.Projects, projectRoutes),
 		Applications: applicationsHandler,
 		Users:        usertransport.New(deps.Services.Users),
 		AgentAuth: httphandlers.NewAgentAuthHandler(

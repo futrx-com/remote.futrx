@@ -129,10 +129,10 @@ func TestProjectsAreIndependentAndDeleteAllIsIdempotent(t *testing.T) {
 	}
 
 	if got := listAccess(t, store, accessProjectID); len(got) != 0 {
-		t.Fatalf("List(deleted accessProjectID) = %q, want empty", got)
+		t.Fatalf("List(deleted project) = %q, want empty", got)
 	}
 	if got := listAccess(t, store, other); !slices.Equal(got, []string{"bob@example.com"}) {
-		t.Fatalf("List(other accessProjectID) = %q, want it untouched", got)
+		t.Fatalf("List(other project) = %q, want it untouched", got)
 	}
 }
 

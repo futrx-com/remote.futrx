@@ -130,10 +130,10 @@ func TestSecretStoresAreIndependentAndDeleteAllIsIdempotent(t *testing.T) {
 	}
 
 	if got := listSecret(t, store, secretProjectID); len(got) != 0 {
-		t.Fatalf("List(deleted secretProjectID) = %#v, want empty", got)
+		t.Fatalf("List(deleted project) = %#v, want empty", got)
 	}
 	if got := listSecret(t, store, other); len(got) != 1 || got[0].Value != "b" {
-		t.Fatalf("List(other secretProjectID) = %#v, want it untouched", got)
+		t.Fatalf("List(other project) = %#v, want it untouched", got)
 	}
 }
 

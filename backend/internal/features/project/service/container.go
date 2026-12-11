@@ -1,19 +1,6 @@
 package service
 
-import (
-	"context"
-)
-
-// Repository persists project metadata and indexes it by ID and slug.
-type Repository interface {
-	List(ctx context.Context) ([]Meta, error)
-	Create(ctx context.Context, meta Meta) (Meta, error)
-	Get(ctx context.Context, id ID) (Meta, error)
-	GetBySlug(ctx context.Context, slug string) (Meta, error)
-	Update(ctx context.Context, id ID, fn func(*Meta)) (Meta, error)
-	SetStatus(ctx context.Context, id ID, status Status, errMsg string) (Meta, error)
-	Delete(ctx context.Context, id ID) error
-}
+import "context"
 
 // ChatCleanup removes the conversations owned by a project before the project
 // itself is destroyed. Keeping this as a narrow port avoids coupling project
