@@ -10,9 +10,18 @@ the end-to-end design is in the
 [installable applications developer guide](../../../../docs/dev/installable-applications/README.md).
 
 - The catalog: every application compiled into the binary or added from the
-  marketplace, read through the `Registry`. An application declares its
+  marketplace, loaded and validated by `Catalog` (`service/catalog.go`), which
+  implements `Registry` and `PackageCatalog`. An application declares its
   scopes, port, inputs, service, web origin, socket, UI extension, backend,
-  publishers, and subscriptions in `application.json`.
+  publishers, and subscriptions in `application.json`; its UI, backend,
+  container programs, and skills come from its `ui/`, `backend/`,
+  `backend/container/`, and `skills/` directories. Built-in applications must
+  load; an uploaded package that does not is skipped and its reason listed by
+  `Packages`. Uploads are decoded strictly; packages stored by earlier
+  releases keep the lenient decoder they were accepted under. `Script` is the
+  generated install script: an optional preinstall, the build of
+  `backend/container/` with the pinned Go toolchain, and the custom
+  `infra/install.sh`, with any payload staged ahead of it.
 - Installed copies (`Instance`): one per application per scope. `Install`
   resolves the inputs (defaults, generated passwords, JSON settings),
   claims the slot, readies the project container or names a dedicated one
@@ -71,6 +80,14 @@ the end-to-end design is in the
   compiled backends, their generated modules, the Go build cache, and each
   copy's backend data, which only an uninstall deletes.
 
+- `DATA_DIR/app-packages/applications/<id>/` (folders 0700, files 0600): the
+  uploaded packages, laid out as a catalog; `meta/<id>.json` records who
+  uploaded each and from which archive, and `staging/` holds uploads still
+  being written and is cleared on start.
+- `DATA_DIR/host-tools/<name>/<version>/<name>` and `bin/<name>`: the host
+  executables applications declare, checksum-verified and published through
+  the `bin/` symlink.
+
 Install runs, grants, active agent turns, and the marketplace index cache are
 kept in memory.
 
@@ -110,7 +127,22 @@ longer registered.
   Go source with the server's own module versions (offline first) into a
   cache keyed by fingerprint, runs one go-plugin child process per instance,
   binds event publishing and agent turns, and replaces processes when a
-  package is replaced or an instance's configuration changes.
+  package is replaced or an instance's configuration changes. Processes are
+  not meant to outlive the server: the service unit's `KillMode=process`
+  makes systemd stop only the server, so `cmd/remote` calls `Shutdown` on
+  SIGTERM or SIGINT (which also closes the host to new launches), and at
+  startup `StopLeftovers` stops any backend a server that crashed or was
+  killed left running. Fresh processes then start as they always do: the
+  background ones at once, the rest on first use.
+- `integration/containerinstall` implements `Installer` through the lxc CLI:
+  it launches a global copy's dedicated container, runs the install and
+  uninstall scripts, writes and controls the systemd unit, publishes skills
+  into the project workspace, and adds the host proxy device.
+- `integration/hosttools` installs the host executables an application
+  declares, downloading over HTTPS with an idle timeout and refusing anything
+  whose SHA-256 does not match.
+- `integration/hostports` implements `PortAllocator`, skipping ports `ss`
+  reports bound on the host.
 - `integration/marketplace` implements `Marketplace`: it downloads the release
   index from `MarketplaceReleasesURL`, verifies its Ed25519 signature with the
   embedded key, caches it for a minute, and opens release archives with an
@@ -128,35 +160,42 @@ longer registered.
   `service.go` and `agent_turn.go` declare: `ProjectContainers`,
   `RunningProjects`, `Accounts`, `ProjectDirectory`, `AgentChats`,
   `AgentProjects`, `AgentIdentities`, and `AgentPrompts`.
-- The legacy catalog and container integration
-  `internal/integration/containers/applications`, which implements
-  `Registry`, `PackageCatalog`, `Installer`, and `PortAllocator`. It moves
-  into this feature in a later phase.
+- The legacy container integrations `internal/integration/containers/command`,
+  `assets`, and `listeners`, used by `integration/containerinstall` and
+  `integration/hostports`.
 - The wiring: `internal/stores/stores.go` opens both stores (and
   `NewApplicationStore` for `cmd/upgrade-workspaces`);
   `internal/service/services.go` builds the service with the marketplace
-  client, the project visibility, and the agent runtime, and
+  client, the project visibility, and the agent runtime;
+  `NewApplicationCatalog` opens the package store and loads the catalog,
+  `NewApplicationContainers` builds the installer and the port allocator, and
   `NewApplicationBackends` builds the backend host for `cmd/remote/main.go`
-  and `pkg/applicationtest`; `internal/transport/transport.go` builds the
-  handlers, gives the web routes the auth middleware's `Identify`, and hands
-  the project handler this handler and the service.
+  and `pkg/applicationtest`; `NewWorkspaceApplications` builds the service
+  `cmd/upgrade-workspaces` restores project applications with; and
+  `internal/transport/transport.go` builds the handlers, gives the web routes
+  the auth middleware's `Identify`, and hands the project handler this handler
+  and the service.
 
 ## Known exceptions
 
 - `RequireWebAccess` recognises the workspace applications by id until
   applications declare the permissions they need in their manifest.
+- `cmd/validate-catalog` is a contract with futrx-com/remote-applications:
+  its marketplace check (`tools/marketplace`) runs it against Remote's main
+  branch to validate an application through `NewCatalog` before publishing
+  it. Keep its name, argument, and exit status stable.
 
 ## Tests
 
 `tests/` covers the feature through its exported API with fakes for the
-interfaces the service declares, temporary directories for storage, and real
-backends compiled with the Go toolchain (skipped by `-short` or without one).
-Two groups of tests need what `tests/` may not import, so they live next to
-it:
+interfaces the service declares, fixture catalogs (`fstest.MapFS`), a fake lxc
+runner, temporary directories for storage, and real backends compiled with the
+Go toolchain (skipped by `-short` or without one). The catalog's validation
+rules are reached by loading each case as an `application.json`; the host tool
+installer runs the artifacts it installs, so its fixtures are shell scripts.
+One group of tests needs what `tests/` may not import, so it lives next to the
+wiring:
 
-- `internal/integration/containers/applications/backend_catalog_test.go`
-  compiles backends read through the real catalog loader, on the host built
-  by `NewApplicationBackends`.
 - `internal/transport/applications_web_test.go` and
   `applications_web_browser_test.go` run the web routes as the wiring builds
   them, with real sessions, the auth middleware's `Identify`, the browser

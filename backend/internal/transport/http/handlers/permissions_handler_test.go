@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -33,7 +33,7 @@ func newPermissionsRoutesFixture(t *testing.T) permissionsRoutesFixture {
 	role, err := base.permissions.CreateRole(adminContext(), servicepermission.RoleInput{
 		Name: "Access managers",
 		Rules: []servicepermission.RoleRule{
-			{Permission: serviceproject.PermissionAccessManage, Effect: servicepermission.Allow},
+			{Permission: project.PermissionAccessManage, Effect: servicepermission.Allow},
 		},
 	})
 	if err != nil {

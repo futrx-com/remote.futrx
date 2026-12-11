@@ -7,16 +7,17 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
-type creationProjectPath struct{ projects *serviceproject.Service }
+type creationProjectPath struct{ projects *projectservice.Service }
 
 func (p creationProjectPath) WorkspaceForProject(ctx context.Context, id servicechat.ProjectID) (string, error) {
-	return p.projects.WorkspaceForProject(ctx, serviceproject.ID(id))
+	return p.projects.WorkspaceForProject(ctx, projectservice.ID(id))
 }
 
 func TestHTTPProjectCreationDenialLeavesRepositoryUntouched(t *testing.T) {
@@ -29,7 +30,7 @@ func TestHTTPProjectCreationDenialLeavesRepositoryUntouched(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.permissions.SetAssignment(adminContext(), rbac.AssignmentInput{UserEmail: "member@example.com", Permission: serviceproject.PermissionCreate, Effect: rbac.Deny, Scope: rbac.PlatformScope()}); err != nil {
+	if _, err = f.permissions.SetAssignment(adminContext(), rbac.AssignmentInput{UserEmail: "member@example.com", Permission: project.PermissionCreate, Effect: rbac.Deny, Scope: rbac.PlatformScope()}); err != nil {
 		t.Fatal(err)
 	}
 	denied := f.do(t, "member@example.com", "POST", "/api/projects", `{"name":"Denied project"}`)

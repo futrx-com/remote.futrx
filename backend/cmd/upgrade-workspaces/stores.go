@@ -3,42 +3,32 @@ package main
 import (
 	"fmt"
 
+	"github.com/futrx-com/remote.futrx.com/internal/app"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectaccess"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectsecrets"
 )
 
 type workspaceStores struct {
-	Projects       serviceproject.Repository
-	ProjectSecrets serviceproject.SecretsRepository
-	ProjectAccess  serviceproject.AccessRepository
+	Projects       projectservice.Repository
+	ProjectSecrets projectservice.SecretsRepository
+	ProjectAccess  projectservice.AccessRepository
 	Applications   applicationsservice.Store
 }
 
 // Workspace recycling runs while the backend owns conversation storage. Open
 // only the project and application files required to rebuild its containers.
 func newWorkspaceStores(dataDir, workspaceRoot string) (workspaceStores, error) {
-	projects, err := fileproject.NewWithWorkspaceRoot(dataDir, workspaceRoot)
+	projectStores, err := app.NewProjectRepositories(dataDir, workspaceRoot)
 	if err != nil {
-		return workspaceStores{}, fmt.Errorf("init project store: %w", err)
-	}
-	secrets, err := fileprojectsecrets.New(dataDir)
-	if err != nil {
-		return workspaceStores{}, fmt.Errorf("init project secrets store: %w", err)
-	}
-	access, err := fileprojectaccess.New(dataDir)
-	if err != nil {
-		return workspaceStores{}, fmt.Errorf("init project access store: %w", err)
+		return workspaceStores{}, err
 	}
 	applications, err := stores.NewApplicationStore(dataDir)
 	if err != nil {
 		return workspaceStores{}, fmt.Errorf("init applications store: %w", err)
 	}
 	return workspaceStores{
-		Projects: projects, ProjectSecrets: secrets,
-		ProjectAccess: access, Applications: applications,
+		Projects: projectStores.Projects, ProjectSecrets: projectStores.Secrets,
+		ProjectAccess: projectStores.Access, Applications: applications,
 	}, nil
 }

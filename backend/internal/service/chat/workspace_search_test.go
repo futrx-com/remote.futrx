@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 func TestWorkspaceSearchRanksChatTitleAndProjectMatches(t *testing.T) {
-	projects := []project.Meta{{ID: "aaaa", Name: "test", Slug: "test"}}
+	projects := []projectservice.Meta{{ID: "aaaa", Name: "test", Slug: "test"}}
 	metas := []Meta{
 		{ID: "aaaa", Title: "Postgres migration for user settings"},
 		{ID: "bbbb", Title: "Set up Nginx reverse proxy with TLS", ProjectID: "aaaa"},
@@ -30,7 +30,7 @@ func TestWorkspaceSearchRanksChatTitleAndProjectMatches(t *testing.T) {
 }
 
 func TestWorkspaceSearchFacetCountsAndDateSort(t *testing.T) {
-	projects := []project.Meta{{ID: "aaaa", Name: "Ops"}}
+	projects := []projectservice.Meta{{ID: "aaaa", Name: "Ops"}}
 	metas := []Meta{
 		{ID: "aaaa", Title: "Zebra ops", ProjectID: "aaaa", Provider: ProviderClaude, Model: "opus", CreatedAt: 10, LastMessageAt: 100},
 		{ID: "bbbb", Title: "Able ops", ProjectID: "aaaa", Provider: ProviderClaude, Model: "sonnet", CreatedAt: 20, LastMessageAt: 90},

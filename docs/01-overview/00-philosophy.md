@@ -563,5 +563,5 @@ If those questions have no concrete answers, the feature is not yet compatible w
 - Codex execution: [`backend/internal/integration/harnesses/codex/command.go`](../../backend/internal/integration/harnesses/codex/command.go)
 - Claude execution: [`backend/internal/integration/harnesses/claude/command.go`](../../backend/internal/integration/harnesses/claude/command.go)
 - Kimi execution: [`backend/internal/integration/harnesses/kimi/command.go`](../../backend/internal/integration/harnesses/kimi/command.go)
-- Project secrets and `.env`: [`backend/internal/service/project/env_writer.go`](../../backend/internal/service/project/env_writer.go)
+- Project secrets and `.env`: [`backend/internal/features/project/storage/secret_store.go`](../../backend/internal/features/project/storage/secret_store.go)
 - Reverse-proxy boundary: [`infra/templates/Caddyfile.tmpl`](../../infra/templates/Caddyfile.tmpl)

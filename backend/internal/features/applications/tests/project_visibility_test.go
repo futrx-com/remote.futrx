@@ -8,7 +8,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 // svcAccounts answers who is registered and who administers the server.
@@ -31,13 +31,13 @@ func (a *svcAccounts) IsAdmin(_ context.Context, email string) (bool, error) {
 // svcProjectDirectory lists projects per caller: administrators see every
 // project, members only theirs.
 type svcProjectDirectory struct {
-	all     []serviceproject.Meta
+	all     []projectservice.Meta
 	members map[string][]string
 	err     error
 	asked   []bool
 }
 
-func (d *svcProjectDirectory) ListVisible(_ context.Context, email string, isAdmin bool) ([]serviceproject.Meta, error) {
+func (d *svcProjectDirectory) ListVisible(_ context.Context, email string, isAdmin bool) ([]projectservice.Meta, error) {
 	d.asked = append(d.asked, isAdmin)
 	if d.err != nil {
 		return nil, d.err
@@ -45,7 +45,7 @@ func (d *svcProjectDirectory) ListVisible(_ context.Context, email string, isAdm
 	if isAdmin {
 		return d.all, nil
 	}
-	var visible []serviceproject.Meta
+	var visible []projectservice.Meta
 	for _, meta := range d.all {
 		for _, id := range d.members[email] {
 			if string(meta.ID) == id {
@@ -62,7 +62,7 @@ func svcVisibilityFixture() (*svcAccounts, *svcProjectDirectory) {
 		admin:      map[string]bool{"admin@example.com": true},
 	}
 	projects := &svcProjectDirectory{
-		all: []serviceproject.Meta{
+		all: []projectservice.Meta{
 			{ID: "p1", Slug: "alpha"},
 			{ID: "p2", Slug: "beta"},
 		},

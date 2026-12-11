@@ -22,20 +22,21 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	service "github.com/futrx-com/remote.futrx.com/internal/service"
+	"github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
+
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 	"github.com/futrx-com/remote.futrx.com/internal/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
@@ -76,16 +77,7 @@ func main() {
 	// checkout. That is what makes them survive an
 	// update: updating replaces the program and its built-in catalog, and never
 	// touches this directory or the instances installed from it.
-	appPackages, err := containerapplications.NewPackageStore(
-		filepath.Join(cfg.DataDir, "app-packages"),
-	)
-	if err != nil {
-		log.Fatalf("open application packages: %v", err)
-	}
-	appRegistry, err := containerapplications.NewRegistry(
-		containerapplications.EmbeddedCatalog(),
-		appPackages,
-	)
+	appRegistry, err := service.NewApplicationCatalog(applicationsservice.EmbeddedCatalog(), cfg.DataDir)
 	if err != nil {
 		log.Fatalf("load application catalog: %v", err)
 	}
@@ -101,6 +93,14 @@ func main() {
 		cfg.Applications.GoTool,
 		applicationEvents,
 	)
+	// Backends a previous server left running (it crashed or was killed before
+	// it could stop them) are unreachable now; stop them before any launches.
+	if stopped := appBackends.StopLeftovers(); stopped > 0 {
+		log.Printf("applications: stopped %d backend processes a previous server left running", stopped)
+	}
+	// systemd stops only this process (KillMode=process), so the backends are
+	// stopped here when the server is told to stop.
+	stopBackendsOnSignal(appBackends, applications.BackendShutdownTimeout)
 	// Service-owned workers are closed after construction below. These defers
 	// then cancel the shared lifecycle, wait for dynamic dispatch, and finally
 	// stop child backends. Defers run in last-in, first-out order.
@@ -108,14 +108,16 @@ func main() {
 	defer applicationEvents.Close()
 	defer cancel()
 
+	lxcRunner := lxc.New()
 	containerStack := config.NewContainerStack(
-		lxc.New(),
+		lxcRunner,
 		harnessModules.Profiles(),
-		config.ContainerStackOptions{
-			AppRegistry: appRegistry,
-			DataDir:     cfg.DataDir,
-		},
+		config.ContainerStackOptions{},
 	)
+	// Applications are installed through the same lxc runner, and an
+	// application that needs a host-side executable has it installed beneath
+	// the server's state directory, never into the host's own package set.
+	appContainers := service.NewApplicationContainers(lxcRunner, appRegistry, cfg.DataDir)
 
 	////////////////////////////////////////
 	// Persistence
@@ -194,8 +196,8 @@ func main() {
 		AppStore:             storeSet.Applications,
 		AppTurns:             storeSet.ApplicationTurns,
 		AppRegistry:          appRegistry,
-		AppInstaller:         containerStack.AppInstaller,
-		AppPorts:             containerStack.AppPorts,
+		AppInstaller:         appContainers.Installer,
+		AppPorts:             appContainers.Ports,
 		AppBackends:          appBackends,
 		AppPackages:          appRegistry,
 		ApplicationLifecycle: applicationLifecycle,
@@ -203,7 +205,7 @@ func main() {
 		CurrentVersion:       version.Version,
 		InstallDir:           cfg.InstallDir,
 		DataDir:              cfg.DataDir,
-		WorkspaceRoot:        fileproject.WorkspaceRoot,
+		WorkspaceRoot:        project.WorkspaceRoot,
 		SelfUpdate:           storeSet.SelfUpdate,
 		VersionTelemetry:     storeSet.VersionTelemetry,
 		UpdateLifecycle:      updateLifecycle,
@@ -275,7 +277,7 @@ func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stor
 	return service.NewAuth(
 		ctx,
 		storeSet.Auth,
-		serviceuser.New(storeSet.Users),
+		userservice.New(storeSet.Users),
 		cfg.BaseURL,
 		storeSet.TwoFactor,
 		storeSet.SessionRegistry,
@@ -295,7 +297,7 @@ func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stor
 func permissionDefinitions() [][]rbac.Definition {
 	return [][]rbac.Definition{
 		rbac.ManagementDefinitions(),
-		serviceproject.PermissionDefinitions(),
+		projectservice.PermissionDefinitions(),
 		workspaceaccessservice.PermissionDefinitions(),
 		servicechat.PermissionDefinitions(),
 		harnessauth.PermissionDefinitions(),
@@ -326,7 +328,7 @@ func newPermissionService(
 // layer's membership port, so the evaluator does not import the project
 // service.
 type projectMembership struct {
-	access serviceproject.AccessRepository
+	access projectservice.AccessRepository
 }
 
 func (m projectMembership) HasAccess(ctx context.Context, projectID string, email string) (bool, error) {
@@ -337,5 +339,5 @@ func (m projectMembership) HasAccess(ctx context.Context, projectID string, emai
 	if email == "" {
 		return false, nil
 	}
-	return m.access.Has(ctx, serviceproject.ID(projectID), email)
+	return m.access.Has(ctx, projectservice.ID(projectID), email)
 }

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 // containerGuestInspector owns the batched in-container OS and disk probe.
@@ -15,7 +15,7 @@ type containerGuestInspector struct {
 
 // inspect batches several /proc reads + commands into one `lxc exec sh -c`
 // round-trip. The output is split on `=== KEY ===` markers.
-func (i *containerGuestInspector) inspect(ctx context.Context, name string) (*serviceproject.OSInfo, []serviceproject.DiskUsage) {
+func (i *containerGuestInspector) inspect(ctx context.Context, name string) (*projectservice.OSInfo, []projectservice.DiskUsage) {
 	script := `
 echo "=== OS_RELEASE ==="
 cat /etc/os-release 2>/dev/null
@@ -37,7 +37,7 @@ echo "=== END ==="
 	}
 	sections := splitSections(raw)
 
-	osInfo := &serviceproject.OSInfo{}
+	osInfo := &projectservice.OSInfo{}
 	if release := sections["OS_RELEASE"]; release != "" {
 		for _, line := range strings.Split(release, "\n") {
 			if strings.HasPrefix(line, "PRETTY_NAME=") {
@@ -59,7 +59,7 @@ echo "=== END ==="
 		}
 	}
 
-	var disks []serviceproject.DiskUsage
+	var disks []projectservice.DiskUsage
 	for _, line := range strings.Split(sections["DF"], "\n") {
 		fields := strings.Fields(line)
 		// df -P -B1 columns: Filesystem 1B-blocks Used Available Capacity MountedOn
@@ -69,7 +69,7 @@ echo "=== END ==="
 		total, _ := strconv.ParseInt(fields[1], 10, 64)
 		used, _ := strconv.ParseInt(fields[2], 10, 64)
 		available, _ := strconv.ParseInt(fields[3], 10, 64)
-		disks = append(disks, serviceproject.DiskUsage{
+		disks = append(disks, projectservice.DiskUsage{
 			MountPath:  fields[5],
 			Filesystem: fields[0],
 			TotalBytes: total,

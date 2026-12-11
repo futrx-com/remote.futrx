@@ -18,12 +18,12 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // Service runs agent turns: one at a time per chat, admitted against the
@@ -59,9 +59,9 @@ type ChatMeta = servicechat.Meta
 // ProjectResolver decouples runner from project service internals. Lets tests
 // stub project lookup/start without pulling in HTTP or persistence.
 type ProjectResolver interface {
-	Get(ctx context.Context, id serviceproject.ID) (serviceproject.Meta, error)
-	Start(ctx context.Context, id serviceproject.ID) (serviceproject.Meta, error)
-	ListSecrets(ctx context.Context, id serviceproject.ID) ([]serviceproject.Secret, error)
+	Get(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
+	Start(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
+	ListSecrets(ctx context.Context, id projectservice.ID) ([]projectservice.Secret, error)
 }
 
 // HarnessRegistry finds the provider that runs a chat's agent.
@@ -114,7 +114,7 @@ type ApplicationToolIssuer interface {
 type ApplicationToolRequest struct {
 	Actor                 Actor
 	ChatID                servicechat.ID
-	ProjectID             serviceproject.ID
+	ProjectID             projectservice.ID
 	ApplicationInstanceID string
 	ApplicationRequestID  string
 	Context               json.RawMessage
@@ -348,7 +348,7 @@ func (s *Service) RespondInteraction(id servicechat.ID, response harness.Interac
 }
 
 // ProjectBusy reports whether a run is active in the project.
-func (s *Service) ProjectBusy(id serviceproject.ID) bool {
+func (s *Service) ProjectBusy(id projectservice.ID) bool {
 	return s.projectRuns.busy(servicechat.ProjectID(id))
 }
 
@@ -421,7 +421,7 @@ func (s *Service) runPromptAs(
 	var rules harness.ProjectInstructions
 	if meta.ProjectID != "" {
 		cwd = harness.ProjectWorkspacePath
-		rules, err = s.instructions.forProject(ctx, s.projects, serviceproject.ID(meta.ProjectID))
+		rules, err = s.instructions.forProject(ctx, s.projects, projectservice.ID(meta.ProjectID))
 		if err != nil {
 			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
 			return err
@@ -450,7 +450,7 @@ func (s *Service) runPromptAs(
 	runtimeEnv := map[string]string(nil)
 	if descriptor.Features.ApplicationTools && s.applicationTools != nil {
 		access, err := s.applicationTools.IssueApplicationTools(ctx, ApplicationToolRequest{
-			Actor: input.Actor, ChatID: id, ProjectID: serviceproject.ID(meta.ProjectID),
+			Actor: input.Actor, ChatID: id, ProjectID: projectservice.ID(meta.ProjectID),
 			ApplicationInstanceID: input.ApplicationInstanceID, ApplicationRequestID: input.ApplicationRequestID,
 			Context: input.ApplicationContext,
 		})

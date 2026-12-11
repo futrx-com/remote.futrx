@@ -11,20 +11,21 @@ import (
 
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 type ChatHandler struct {
-	searchProjects *serviceproject.Service
-	chats          *servicechat.Service
-	access         *servicechat.AccessService
-	auth           *serviceauth.Service
-	files          *serviceworkspacefiles.Service
-	audit          serviceaudit.Recorder
+	searchProjects     *projectservice.Service
+	searchProjectError func(http.ResponseWriter, error)
+	chats              *servicechat.Service
+	access             *servicechat.AccessService
+	auth               *serviceauth.Service
+	files              *serviceworkspacefiles.Service
+	audit              serviceaudit.Recorder
 }
 
 func NewChatHandler(
@@ -54,8 +55,9 @@ func auditWorkspaceTarget(meta servicechat.Meta) serviceaudit.Target {
 	return serviceaudit.Target{Type: serviceaudit.TargetChat, ID: string(meta.ID), Name: meta.Title}
 }
 
-func (h *ChatHandler) WithSearchProjects(projects *serviceproject.Service) *ChatHandler {
+func (h *ChatHandler) WithSearchProjects(projects *projectservice.Service, sendError func(http.ResponseWriter, error)) *ChatHandler {
 	h.searchProjects = projects
+	h.searchProjectError = sendError
 	return h
 }
 

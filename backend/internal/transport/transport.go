@@ -3,24 +3,28 @@ package transport
 import (
 	"context"
 	"errors"
-	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	"io/fs"
 	"net/http"
 
+	"github.com/futrx-com/remote.futrx.com/internal/app"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
+	projectsharetransport "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/transport"
 	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
 	servertransport "github.com/futrx-com/remote.futrx.com/internal/features/server/transport"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
+	usertransport "github.com/futrx-com/remote.futrx.com/internal/features/user/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
-	service "github.com/futrx-com/remote.futrx.com/internal/service"
+	"github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
@@ -81,6 +85,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		agentApplications = deps.Services.Applications
 	}
 	agentApplicationsHandler := applicationstransport.NewAgentHandler(agentApplications)
+	shareHandler := projectsharetransport.New(deps.Services.Shares, deps.PublicHostname)
 	usageHandler := usagetransport.New(deps.Services.Usage)
 	agentQuotaHandler := httphandlers.NewAgentQuotaHandler(deps.Services.HarnessQuota, deps.Services.Auth).WithAccountAccess(deps.Services.AccountAccess)
 	chatHandler := httphandlers.NewChatHandler(
@@ -88,7 +93,7 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		deps.Services.ChatAccess,
 		deps.Services.Auth,
 		deps.Files,
-	).WithAudit(auditLog).WithSearchProjects(deps.Services.Projects)
+	).WithAudit(auditLog).WithSearchProjects(deps.Services.Projects, projecttransport.SendError)
 
 	// The launch route and application origins are served before the auth
 	// middleware, so the handler gets the caller from Identify instead.
@@ -99,17 +104,23 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	}
 	applicationsHandler := applicationstransport.New(deps.Services.Applications).WithWeb(applicationsWeb)
 
+	projectRoutes := app.ProjectHTTP{
+		PublicHostname:         deps.PublicHostname,
+		AuthenticationDisabled: deps.Services.Auth == nil,
+		Applications:           applicationsHandler,
+		ApplicationTargets:     deps.Services.Applications,
+		Usage:                  usageHandler,
+		Shares:                 shareHandler,
+	}
+
+	if deps.Services.Users != nil {
+		projectRoutes.Members = deps.Services.Users
+	}
 	handler := httptransport.NewHandler(httptransport.Handlers{
-		Chats: chatHandler,
-		Projects: httphandlers.NewProjectHandler(
-			deps.Services.Projects,
-			deps.Services.Users,
-			deps.Services.Auth,
-			deps.PublicHostname,
-			applicationsHandler,
-		).WithUsage(usageHandler).WithShares(deps.Services.Shares).WithApplications(deps.Services.Applications),
+		Chats:        chatHandler,
+		Projects:     app.NewProjectHandler(deps.Services.Projects, projectRoutes),
 		Applications: applicationsHandler,
-		Users:        httphandlers.NewUsersHandler(deps.Services.Users, deps.Services.Auth),
+		Users:        usertransport.New(deps.Services.Users),
 		AgentAuth: httphandlers.NewAgentAuthHandler(
 			agentAuthBindings,
 			deps.Services.Auth,
@@ -158,7 +169,7 @@ type accessGate struct {
 	workspaceAccess *workspaceaccessservice.Service
 	auth            *serviceauth.Service
 	principal       *httptransport.PrincipalResolver
-	projects        *serviceproject.Service
+	projects        *projectservice.Service
 	chats           chatProjectFinder
 }
 
@@ -166,7 +177,7 @@ type chatProjectFinder interface {
 	Get(ctx context.Context, id servicechat.ID) (servicechat.Meta, error)
 }
 
-func newAccessGate(auth *serviceauth.Service, projects *serviceproject.Service, chats chatProjectFinder) *accessGate {
+func newAccessGate(auth *serviceauth.Service, projects *projectservice.Service, chats chatProjectFinder) *accessGate {
 	if auth == nil {
 		return nil
 	}
@@ -188,7 +199,7 @@ func (g *accessGate) CallerAndAdmin(ctx context.Context, r *http.Request) (strin
 	return session.Email, isAdmin, nil
 }
 
-func (g *accessGate) HasAccess(ctx context.Context, projectID serviceproject.ID, email string) (bool, error) {
+func (g *accessGate) HasAccess(ctx context.Context, projectID projectservice.ID, email string) (bool, error) {
 	if g == nil || g.projects == nil {
 		return false, nil
 	}
@@ -211,7 +222,7 @@ func (g *accessGate) CanUploadToChat(ctx context.Context, r *http.Request, chatI
 		return false, err
 	}
 	if !isAdmin && meta.ProjectID != "" {
-		allowed, err := g.HasAccess(ctx, serviceproject.ID(meta.ProjectID), email)
+		allowed, err := g.HasAccess(ctx, projectservice.ID(meta.ProjectID), email)
 		if err != nil || !allowed {
 			return false, err
 		}

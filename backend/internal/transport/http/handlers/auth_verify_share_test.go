@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
@@ -27,7 +28,7 @@ const (
 // and drops the token from the URL.
 func TestVerifyAcceptsShareTokenAndIssuesScopedCookie(t *testing.T) {
 	handler, shares := newVerifyHandler(t)
-	shares.grant = serviceshare.AuthorizationGrant{
+	shares.grant = projectshareservice.AuthorizationGrant{
 		ID:        "1f2e3d4c",
 		ExpiresAt: time.Now().Add(24 * time.Hour).UnixMilli(),
 	}
@@ -163,7 +164,7 @@ func TestVerifyRejectsShareAttempts(t *testing.T) {
 			handler, shares := newVerifyHandler(t)
 			shares.validToken = test.validToken
 			shares.allows = test.allows
-			shares.grant = serviceshare.AuthorizationGrant{
+			shares.grant = projectshareservice.AuthorizationGrant{
 				ID:        "1f2e3d4c",
 				ExpiresAt: time.Now().Add(time.Hour).UnixMilli(),
 			}
@@ -240,37 +241,37 @@ func newVerifyHandler(t *testing.T) (*authVerifyHandler, *shareAuthorizerStub) {
 
 type shareAuthorizerStub struct {
 	validToken string
-	grant      serviceshare.AuthorizationGrant
+	grant      projectshareservice.AuthorizationGrant
 	allows     bool
 }
 
 func (s *shareAuthorizerStub) ShareablePort(port int) error {
-	return serviceshare.ShareablePort(port)
+	return projectshareservice.ShareablePort(port)
 }
 
 func (s *shareAuthorizerStub) Validate(
 	_ context.Context, _ string, _ int, token string,
-) (serviceshare.AuthorizationGrant, bool) {
+) (projectshareservice.AuthorizationGrant, bool) {
 	if s.validToken == "" || token != s.validToken {
-		return serviceshare.AuthorizationGrant{}, false
+		return projectshareservice.AuthorizationGrant{}, false
 	}
 	return s.grant, true
 }
 
-func (s *shareAuthorizerStub) Allows(context.Context, string, int, serviceshare.ID) bool {
+func (s *shareAuthorizerStub) Allows(context.Context, string, int, projectshareservice.ID) bool {
 	return s.allows
 }
 
 type verifyProjectDirectory struct{}
 
-func (verifyProjectDirectory) GetBySlug(_ context.Context, slug string) (serviceproject.Meta, error) {
+func (verifyProjectDirectory) GetBySlug(_ context.Context, slug string) (projectservice.Meta, error) {
 	if slug != verifyProjectSlug {
-		return serviceproject.Meta{}, serviceproject.ErrNotFound
+		return projectservice.Meta{}, project.ErrNotFound
 	}
-	return serviceproject.Meta{ID: "aaaa1111", Slug: slug}, nil
+	return projectservice.Meta{ID: "aaaa1111", Slug: slug}, nil
 }
 
-func (verifyProjectDirectory) HasAccess(context.Context, serviceproject.ID, string) (bool, error) {
+func (verifyProjectDirectory) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
 	return false, nil
 }
 

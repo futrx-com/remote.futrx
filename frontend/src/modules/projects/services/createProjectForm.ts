@@ -5,7 +5,7 @@ import type {
 } from "@/modules/projects/models/project.ts";
 
 class CreateProjectFormLogic {
-  // Mirrors backend Slugify (service/project/slug.go), except the empty
+  // Mirrors backend Slugify (features/project/service/slug.go), except the empty
   // result stays empty here so validation can reject symbol-only names
   // instead of silently previewing the server's "project" fallback.
   slugify(name: string): string {
@@ -37,7 +37,7 @@ class CreateProjectFormLogic {
     return out;
   }
 
-  // Mirrors fileproject.Store.resolveSlugLocked so distinct display names
+  // Mirrors the project store’s resolveSlugLocked so distinct display names
   // whose slugs collide preview the same numbered slug the backend allocates.
   private availableSlug(base: string, projects: ProjectMeta[]): string | null {
     const taken = new Set(projects.map((project) => project.slug));

@@ -171,43 +171,6 @@ type Connection struct {
 	DatabaseEnv string `json:"databaseEnv,omitempty"`
 }
 
-// HostTool is an executable an application needs on the Remote host itself, next to
-// the server process, rather than inside a container. Remote ships no tool of
-// its own and keeps no package list: the application supplies the download and the
-// checksum it must have, so installing Remote never pulls in a dependency only
-// one optional application cares about, and a host that installs nothing keeps
-// exactly the software it started with.
-//
-// The download is fetched over HTTPS and rejected unless it hashes to the
-// declared SHA-256, so the application — not the network, and not a package mirror —
-// decides what ends up on the host.
-type HostTool struct {
-	// Name is the executable's filename once installed. It is also how a
-	// consumer looks the tool up, so it must be a plain name: no slashes.
-	Name string `json:"name"`
-	// Version is recorded in the install path, so upgrading an application installs
-	// beside the old copy instead of overwriting a binary in use.
-	Version string `json:"version"`
-	// Downloads is keyed by host architecture as Go names it ("amd64",
-	// "arm64"). A host whose architecture is absent cannot install the application.
-	Downloads map[string]HostToolDownload `json:"downloads"`
-	// VersionArgs runs the installed binary to prove it works before the
-	// install is reported as successful. Defaults to ["version"].
-	VersionArgs []string `json:"versionArgs,omitempty"`
-}
-
-// HostToolDownload is one architecture's artifact.
-type HostToolDownload struct {
-	// URL must be https. It is fetched verbatim; no mirror is substituted.
-	URL string `json:"url"`
-	// SHA256 is the hex digest of the bytes at URL, before decompression.
-	SHA256 string `json:"sha256"`
-	// Compression is "", "gzip" or "bzip2" — how the artifact wraps the single
-	// executable. Archives holding more than one file are deliberately not
-	// supported: one application, one binary, one checksum to read.
-	Compression string `json:"compression,omitempty"`
-}
-
 // ApplicationUI describes the browser-side extension an application ships in its ui/
 // directory. It is what lets an application contribute to the Remote UI itself —
 // a button, a panel, a popup — instead of only installing software in a

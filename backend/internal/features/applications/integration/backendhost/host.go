@@ -50,6 +50,10 @@ type Host struct {
 	// generations prevent work built from a pre-replacement catalog snapshot
 	// from being launched after the application's source or manifest changes.
 	generations map[string]uint64
+	// closed is set by Shutdown. A closed host launches nothing, so neither a
+	// late request nor the background restorer can start a backend that
+	// would outlive the server.
+	closed bool
 }
 
 // Catalog supplies the Go source of an application's backend. It is the registry,
@@ -210,19 +214,40 @@ func (h *Host) InvalidateApplication(applicationID string) {
 	}
 }
 
-// Shutdown stops every running backend. The server calls it on the way out so
-// backend processes do not outlive it.
+// Shutdown stops every running backend and closes the host to new launches.
+// The server calls it when it is told to stop, so backend processes do not
+// outlive it. Backends stop in parallel: each may take go-plugin's grace
+// period to exit, and the server has to be gone within its stop timeout.
 func (h *Host) Shutdown() {
 	h.mu.Lock()
+	h.closed = true
 	ids := make([]string, 0, len(h.running))
 	for id := range h.running {
 		ids = append(ids, id)
 	}
 	h.mu.Unlock()
 
+	var stopping sync.WaitGroup
 	for _, id := range ids {
-		_ = h.Stop(context.Background(), id)
+		stopping.Add(1)
+		go func() {
+			defer stopping.Done()
+			_ = h.Stop(context.Background(), id)
+		}()
 	}
+	stopping.Wait()
+}
+
+// StopLeftovers stops backend processes a previous server left running: every
+// process executing one of this host's compiled binaries that is not a child
+// of this process. A server stops its backends when it is told to stop, so
+// leftovers exist only after it crashed or was killed, and nothing addresses
+// them any more. Call it once at startup, before the first launch. It returns
+// how many it stopped.
+func (h *Host) StopLeftovers() int {
+	leftovers := findLeftoverBackends("/proc", h.builder.binaryDir(), os.Getpid())
+	stopLeftoverBackends("/proc", leftovers, applications.LeftoverBackendGrace)
+	return len(leftovers)
 }
 
 // ---- launching --------------------------------------------------------------
@@ -238,6 +263,12 @@ func (h *Host) ensure(ctx context.Context, instance api.Instance) (*backendProce
 	}
 
 	for {
+		h.mu.Lock()
+		closed := h.closed
+		h.mu.Unlock()
+		if closed {
+			return nil, applications.ErrBackendHostClosed
+		}
 		generation, current := h.snapshot(applicationID, instanceID)
 		// A live process needs nothing else when it was initialized from this
 		// exact instance configuration and the application's current package
@@ -351,6 +382,13 @@ func (h *Host) launch(
 	started.generation = generation
 
 	h.mu.Lock()
+	// Shutdown may have closed the host while this launch was in flight. It
+	// only stops processes it can see in running, so this one stops itself.
+	if h.closed {
+		h.mu.Unlock()
+		started.stop()
+		return nil, applications.ErrBackendHostClosed
+	}
 	if h.generations[applicationID] != generation {
 		h.mu.Unlock()
 		started.stop()

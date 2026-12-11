@@ -20,7 +20,7 @@ import (
 	"testing/fstest"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	containerapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
 // marketplace is a signed release index served from disk, in the layout of
@@ -185,11 +185,7 @@ func TestRestoreMarketplaceApplicationsKeepsInstalledVersions(t *testing.T) {
 		}
 	}
 
-	store, err := containerapps.NewPackageStore(filepath.Join(dataDir, "app-packages"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	registry, err := containerapps.NewRegistry(fstest.MapFS{"applications/README.md": &fstest.MapFile{}}, store)
+	registry, err := service.NewApplicationCatalog(fstest.MapFS{"applications/README.md": &fstest.MapFile{}}, dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
