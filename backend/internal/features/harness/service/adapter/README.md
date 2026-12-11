@@ -8,8 +8,9 @@ credentials, containers, and timeouts are written once for every CLI.
 Nothing here performs I/O. When an adapter needs its CLI or the CLI's files
 outside a run, the platform hands it a `Machine`.
 
-Status: Antigravity runs on it (`integration/antigravity/`). The other four
-harnesses still have hand-written providers;
+Status: Antigravity and Kimi run on it (`integration/antigravity/`,
+`integration/kimi/`). The other three harnesses still have hand-written
+providers;
 [`tests/adapter_builtin_manifest_test.go`](../../tests/adapter_builtin_manifest_test.go)
 writes each shipped harness as a manifest to prove they fit. The process
 runner and the `Machine` implementation are in `integration/runner/`, because
@@ -17,16 +18,18 @@ they start processes; the platform packages for options, MCP servers,
 extensions, and input are `service/options/`, `service/mcp/`,
 `service/extensions/`, and `service/input/`. `runner.NewFactory` is the bridge that turns an adapter
 into the `module.Factory` the platform registers; it runs harnesses that sign
-in externally, with a pasted code, or not at all, and refuses the other
-sign-in kinds, saved accounts, and logins that runs refresh until the
-harnesses that use them move over.
+in externally, with a pasted code, with a device code, or not at all, with
+the login in files or in a folder, refreshed by runs or not. It refuses
+API-key methods, saved accounts, and a login kept in both files and a
+folder (`ErrUnsupportedSignIn`) until the harnesses that use them move
+over.
 
 ## Required
 
 | Method | Returns | Holds |
 | --- | --- | --- |
 | `Manifest()` | `Manifest` | Plain data, see below |
-| `Launch(run, at)` | `LaunchSpec` | Arguments, extra environment, files kept across runs (`Assets`), and files for this run only (`TempFiles`, in `at.TempDir`). `run` is the request plus its resolved `Options` and its `MCPServers` |
+| `Launch(run, at)` | `LaunchSpec` | Arguments, extra environment, files kept across runs (`Assets`), files for this run only (`TempFiles`, in `at.TempDir`), and a helper `Program` that starts in place of the binary when needed, such as `sh` handing a CLI a prompt too large for one argument. `run` is the request plus its resolved `Options` and its `MCPServers` |
 | `NewProtocol(run)` | `Protocol` | Per-process state that turns stdout lines into `Event`s and Remote's input into stdin bytes |
 | `ClassifyFailure(f)` | `error` | Native errors mapped to typed ones: `service.ErrSessionNotFound`, `service.ErrContextLimit`, `ErrNotSignedIn`, `ErrRateLimited`. `f.Started` says whether a turn began |
 | `Capabilities(ctx, login)` | `service.Capabilities` | Models, efforts, and modes, through `login.Machine` or the vendor with `login.Keys`; the fallback catalog with an error when that fails |
@@ -58,10 +61,11 @@ nothing outside it or a `PrivateDir` can be read (`ErrOutsideHome`).
 | --- | --- |
 | `Output(args...)` | One-shot commands, such as listing models |
 | `CombinedOutput(args...)` | One-shot commands whose answer goes to stderr, such as some CLIs' `--help` |
-| `Converse(protocol, args...)` | Two-way commands driven by a `Protocol`, such as a JSON-RPC model list, a usage request, or an export through ACP |
-| `ReadFile(path, offset)`, `Glob(pattern)`, `Remove(path)` | The CLI's own files, such as session transcripts |
+| `Converse(protocol, args...)` | Two-way commands driven by a `Protocol`, such as a JSON-RPC model list, a usage request, or an export through ACP. A `Pusher` protocol also writes between lines, so its caller can send the next request after work of its own; a `ProtocolEnvironment` adds variables the platform does not own, such as a token a local server checks. Ending the context asks the CLI to stop with SIGTERM before it is killed |
+| `Fetch(url, headers)` | A GET from inside the machine, on its loopback, for a CLI that serves what an adapter needs from a local server it started with `Converse`; headers, such as a token, never reach a command line |
+| `ReadFile(path, offset)`, `Glob(pattern)`, `Remove(path)` | The CLI's own files, such as session transcripts; `ReadFile` reads only what follows `offset`, so a journal can be followed |
 | `PrivateDir()` | A folder for a receipt or a hook's output, removed afterwards |
-| `Home()`, `WorkDir()` | Paths as the CLI sees them |
+| `Home()`, `WorkDir()` | Paths as the CLI sees them; a context export's `WorkDir` has its links resolved, as a CLI records the folder it ran in |
 
 A `Login` names the sign-in a call is for: its sign-in `Method`, `AccountID`,
 `Machine`, and for an API-key method its `Keys`.
@@ -105,9 +109,15 @@ instructions, and a kind:
 Each method also says which variables would override it (`StripEnv`), which
 variables every command using it needs (`Credentials.Env`, such as one that
 keeps the login in a file rather than the system keyring), and whether users
-can keep several logins (`SavedAccounts`). The bridge runs a pasted-code login
-on the server and copies its files into each project container before every
-run, replacing the container's own. A run uses one
+can keep several logins (`SavedAccounts`). The bridge runs a pasted-code or
+device-code login on the server and copies its files (`Credentials.Files`)
+or folder (`Credentials.Directory`) into each project container before
+every run. A login no run refreshes replaces the container's own. One that
+runs refresh (`Credentials.Refreshed`) is copied in only when the server's
+copy is newer, and copied back to the server after each successful project
+run, one run at a time. A project with no login on the server or in the
+container fails before the CLI starts. On the server, the CLI home follows
+the server's own value of `Home.EnvVar` when it sets one. A run uses one
 method, named in `LaunchContext.Method` and `Login.Method`.
 
 ## Input
@@ -323,6 +333,6 @@ exit       outcome := lc.Exited(waitErr); remove TempDir;
 | `input.go` | `Message`, `Part`, `InputSupport` |
 | `machine.go` | `Machine`, `Login` |
 | `launch.go` | `Run`, `LaunchSpec`, `LaunchContext`, `TempFile`, `Preparation` |
-| `protocol.go` | `Protocol`, `Output`, `Input` |
+| `protocol.go` | `Protocol`, `Pusher`, `ProtocolEnvironment`, `Output`, `Input` |
 | `event.go` | `Event`, `Interaction` |
 | `lifecycle.go` | `Lifecycle`, `Outcome` |

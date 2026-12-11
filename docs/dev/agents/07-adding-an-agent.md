@@ -29,6 +29,27 @@ a data migration, not a cosmetic rename. A built-in may add a named
 [`model.go`](../../../backend/internal/features/harness/service/provider.go), but the catalog—not the
 constant—registers it.
 
+## Prefer the adapter contract
+
+A new harness should implement the harness adapter
+([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md))
+and register `runner.NewFactory(Adapter{}, host)` as its `NewFactory`, as
+Antigravity and Kimi do. The bridge in
+[`integration/runner`](../../../backend/internal/features/harness/integration/runner/bridge.go)
+then derives the descriptor and profile from the manifest and supplies the
+provider, its `Run`, and the sign-in binding. It runs external, pasted-code,
+and device-code sign-in, or none, with the login in files or a folder,
+copied into projects before each run and, when runs refresh it, back after
+each one. API keys and saved accounts still need a hand-written provider,
+described in the rest of this page.
+
+[`kimi/`](../../../backend/internal/features/harness/integration/kimi/) shows
+the adapter's harder parts: a device-code login kept in a folder that runs
+refresh, a prompt too large for one argument (`LaunchSpec.Program`), failures
+classified from stderr, and a context export that holds a JSON-RPC
+conversation with its CLI (`adapter.Pusher`) and reads a local server the CLI
+starts (`Machine.Fetch`).
+
 ## Create the provider package
 
 Use the existing packages under
@@ -81,11 +102,10 @@ supply only what is native to the CLI:
 | `Execute` | The native run: build the command with `turn.Target.Command`, run it with your parser or protocol, and map native failures to shared errors such as `ErrSessionNotFound` or `ErrContextLimit` |
 | `WriteBack` | A `runtime.CredentialWriteBack` when runs refresh a login that must be copied back; nil otherwise |
 
-See the Kimi integration for a complete example. A CLI that signs in
-externally or not at all can instead implement the harness adapter
-([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md))
-and register it through `runner.NewFactory`, as Antigravity does; the bridge
-then supplies `Run` and the rest of the provider.
+See the Claude integration for a complete example. A CLI the adapter bridge
+can run implements the harness adapter instead (see
+[Prefer the adapter contract](#prefer-the-adapter-contract)); the bridge then
+supplies `Run` and the rest of the provider.
 
 Use the injected `harness.ProjectPreparer` rather than importing project-service
 models or copying the start/provision/secret sequence. The generic module

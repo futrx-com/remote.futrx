@@ -152,8 +152,9 @@ protocol.
 
 After a successful run, Claude, Codex, and Kimi make a best-effort credential
 sync from the container. Its application-wide timeout currently defaults to
-30 seconds through `config.HarnessOptions`; Antigravity has no credential sync
-contract.
+30 seconds through `config.HarnessOptions`. For Kimi, the adapter bridge does
+it because Kimi's login is `Refreshed`, one run at a time; Antigravity's login
+is not refreshed, so nothing is copied back.
 
 Factories express only real policy differences:
 
@@ -162,7 +163,7 @@ Factories express only real policy differences:
 | Claude | Seed from its profile | Best effort | Best effort | Required when Browser is enabled |
 | Codex | Reject host API-key auth, then seed | Fatal | Best effort | Required when Browser is enabled |
 | MiniMax | Require the host-managed Token Plan subscription key before preparation | Fatal | Best effort | Required when Browser is enabled |
-| Kimi | Seed/synchronize its dynamic directory | Best effort | Best effort | Not used |
+| Kimi | Seed/synchronize its login folder, newer copy winning (built by the adapter bridge from `Credentials.Directory`) | Best effort | Best effort | Not used |
 | Antigravity | Copy the host login file, host-authoritative, when there is one | Best effort | Not used | Not used |
 
 Failures to list project secrets are currently ignored and the run continues
@@ -179,8 +180,8 @@ The provider-specific implementations are in:
 - [`claude/command.go`](../../../backend/internal/features/harness/integration/claude/command.go)
 - [`codex/command.go`](../../../backend/internal/features/harness/integration/codex/command.go)
 - [`minimax/command.go`](../../../backend/internal/features/harness/integration/minimax/command.go)
-- [`kimi/command.go`](../../../backend/internal/features/harness/integration/kimi/command.go)
-- [`antigravity/command.go`](../../../backend/internal/features/harness/integration/antigravity/command.go)
+- [`kimi/adapter.go`](../../../backend/internal/features/harness/integration/kimi/adapter.go) (`Launch`)
+- [`antigravity/adapter.go`](../../../backend/internal/features/harness/integration/antigravity/adapter.go) (`Launch`)
 
 The shared orchestration and command construction are in:
 
@@ -343,16 +344,35 @@ Do not use it as the reference when changing app-server event handling.
 
 ### Kimi
 
-[`kimi.Provider.Run`](../../../backend/internal/features/harness/integration/kimi/provider.go) runs
-`kimi -p <prompt> --output-format stream-json` through `RunProcess` and parses
-it with [`kimi.Parser`](../../../backend/internal/features/harness/integration/kimi/parser.go).
+Kimi runs on the adapter contract too. Its
+[`Adapter`](../../../backend/internal/features/harness/integration/kimi/adapter.go)
+launches `kimi -p <prompt> --output-format stream-json`, with `--model`, and
+`--session` to resume or `--agent-file` with Remote's project agent on a new
+project session. A prompt over 120 KiB goes on stdin instead: the launch
+spec's `Program` is `sh`, which runs kimi's Node entry with a module that puts
+the prompt back in its arguments, since the pinned CLI reads `-p` only from
+`process.argv`.
 
-Kimi's OpenAI-chat-shaped JSONL maps assistant content and tool calls, tool
-results, and the final `role=meta,type=session.resume_hint` record. That final
-record supplies a changed session ID and is also Kimi's de-facto
-`run.completed`; the CLI does not provide a separate completion, reasoning, or
-usage line. Because Kimi has no native fork primitive, `Run` clears `ResumeID`
-when `Fork` is true.
+The [`protocol`](../../../backend/internal/features/harness/integration/kimi/protocol.go)
+maps Kimi's OpenAI-chat-shaped JSONL: assistant content and tool calls, tool
+results, and the final `role=meta,type=session.resume_hint` record, which
+supplies a changed session ID, input acceptance when tracked, and the turn's
+completion; the CLI prints no separate completion, reasoning, or usage line
+(2.7.3 starts with a `system.version` meta line, which carries nothing). The
+run completes only when kimi also exits cleanly. Failures are classified from
+kimi's stderr: a full context window is `ErrContextLimit`, "No model
+configured" (no login) or Kimi's login and provider-authentication errors
+`ErrNotSignedIn`, `Session "<id>" not found.` before the turn started
+`ErrSessionNotFound`, so Remote starts a fresh session, and a provider rate
+limit `ErrRateLimited`; each failure shows kimi's own message.
+
+A context export forks and, unless it only reads, compacts the session over
+`kimi acp`, through the `Machine`: the ACP client writes its requests between
+lines (`adapter.Pusher`), waits for the fork's journal to record the
+compaction (woken by Kimi's "Compaction completed." notice), reads the
+fork's model view from `kimi vis` with a one-time token through
+`Machine.Fetch`, inlines the session's media blobs, and deletes the fork.
+Because Kimi forks only a session's current end, forked chats start fresh.
 
 ### Antigravity
 
@@ -377,7 +397,7 @@ words become the run's failure message. Quota fields are not reported as turn
 usage.
 
 Antigravity and Kimi both clear resume state for requested forks because they
-do not declare native fork support.
+do not declare native fork support; the adapter bridge does it for them.
 
 ## Sessions, forks, and recovery
 

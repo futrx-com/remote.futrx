@@ -11,12 +11,12 @@ and errors) stays in its folder here.
 | [`claude/`](claude/) | Claude Code: stream-json runs, saved accounts, plan usage |
 | [`codex/`](codex/) | Codex: app-server runs, saved accounts, plan usage |
 | [`minimax/`](minimax/) | MiniMax: the Codex app-server with a MiniMax endpoint and API keys |
-| [`kimi/`](kimi/) | Kimi Code: print-mode runs, context export over ACP |
-| [`antigravity/`](antigravity/) | Antigravity (`agy`): the first harness on the adapter contract. Stream-json runs through the `runner` bridge, Google sign-in from the browser, plugins |
+| [`kimi/`](kimi/) | Kimi Code, on the adapter contract: print-mode runs through the `runner` bridge, device-code sign-in, context export over ACP and `kimi vis` |
+| [`antigravity/`](antigravity/) | Antigravity (`agy`), the first harness on the adapter contract: stream-json runs through the `runner` bridge, Google sign-in from the browser, plugins |
 | [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
 | [`codexharness/`](codexharness/) | The Codex app-server protocol, shared by `codex/` and `minimax/` |
 | [`runtime/`](runtime/) | The shared turn runner, access strategies, credential copy-back, and process and container commands |
-| [`runner/`](runner/) | Runs a CLI through its `service/adapter` contract: `NewFactory`, the bridge to a `module.Factory`; a `Session` per process; and a `Machine` for work outside a run. Antigravity runs through it |
+| [`runner/`](runner/) | Runs a CLI through its `service/adapter` contract: `NewFactory`, the bridge to a `module.Factory`; a `Session` per process; and a `Machine` for work outside a run. Antigravity and Kimi run through it |
 | [`process/`](process/) | Starts the CLIs' login commands on the host, on a pseudo-terminal when needed |
 
 ## How a harness works
@@ -64,7 +64,7 @@ Access is one of three strategies in [`runtime/access.go`](runtime/access.go):
 
 | Strategy | Used by | What it does |
 | --- | --- | --- |
-| `DefaultLoginAccess` | kimi, antigravity | The host login only. A named account and a resume that requires an isolated account home are refused |
+| `DefaultLoginAccess` | kimi, antigravity (both through the `runner` bridge) | The host login only. A named account and a resume that requires an isolated account home are refused |
 | `SavedAccountAccess` | claude, codex | The requested or active saved account, each in its own isolated CLI home, or the host login when none is active |
 | `APIKeyAccess` | minimax | The key the caller may use, pinned to its account |
 
@@ -75,6 +75,12 @@ injected `ProjectPreparer`) and the binary. `Execute` builds the command with
 maps native failures to shared errors such as `service.ErrSessionNotFound` or
 `service.ErrContextLimit`. A CLI whose runs refresh a login sets
 `WriteBack` to a `runtime.CredentialWriteBack`.
+
+A harness on the adapter contract does not write a `TurnSpec`: the `runner`
+bridge builds one for it, preparing the target from the manifest, calling
+the adapter's `Launch`, and running the CLI through a `Session` driven by the
+adapter's `Protocol`, with `WriteBack` set when the sign-in method's login is
+`Refreshed`.
 
 ### 3. It reports what it can do
 
@@ -91,7 +97,7 @@ returns the matching binding from `service/auth`:
 | Auth mode | Binding | Used by |
 | --- | --- | --- |
 | `managed-code` | `NewCodeBinding` (paste an authorization code) | claude, antigravity (built by the `runner` bridge) |
-| `managed-device` | `NewDeviceBinding` (enter a device code) | codex, kimi |
+| `managed-device` | `NewDeviceBinding` (enter a device code) | codex, kimi (built by the `runner` bridge) |
 | `managed-api-key` | `NewAPIKeyBinding` | minimax |
 | `external` | `NewExternalBinding` (the user signs in inside the CLI) | none of the built-in CLIs; the `runner` bridge builds it for an adapter's external method |
 
@@ -115,20 +121,25 @@ contract. A provider with subscription limits implements `ReadPlanUsage`
 | claude | host, project | managed-code | saved accounts | `RunProcess` + stream-json parser | yes | yes |
 | codex | host, project | managed-device | saved accounts | `codexharness` app-server | yes | yes |
 | minimax | project | managed-api-key | API keys | `codexharness` app-server | yes | no |
-| kimi | host, project | managed-device | default login | `RunProcess` + print parser; ACP for export | no | yes |
+| kimi | host, project | managed-device | default login | the `runner` bridge with its adapter's print-mode `Protocol`; ACP and `kimi vis` through a `Machine` for export | no | yes |
 | antigravity | host, project | managed-code | default login | the `runner` bridge with its adapter's stream-json `Protocol` | no | no |
 
 ## Adding a harness
 
 A new harness should implement the adapter contract in
 [`service/adapter/`](../service/adapter/README.md) and register
-`runner.NewFactory(Adapter{}, host)`. Start from [`antigravity/`](antigravity/):
-`manifest.go` describes the CLI, `adapter.go` builds its arguments and reads
-its capabilities, `protocol.go` turns its output into events, and
-`factory.go` is one line. The bridge runs harnesses that sign in externally,
-with a pasted code, or not at all so far; until it runs device codes, API
-keys, and saved accounts, a harness that needs them is written by hand as
-below. Start that kind from [`kimi/`](kimi/).
+`runner.NewFactory(Adapter{}, host)`. Start from [`antigravity/`](antigravity/)
+or [`kimi/`](kimi/): `manifest.go` describes the CLI, `adapter.go` builds its
+arguments, classifies its failures, and reads its capabilities,
+`protocol.go` turns its output into events, and `factory.go` is one line.
+Kimi also shows a device-code sign-in whose login folder runs refresh, a
+prompt too large for one argument (`LaunchSpec.Program`), and a context
+export that talks JSON-RPC to its CLI and reads a local server through the
+`Machine` (`acp.go`, `native_context.go`, `model_context.go`). The bridge
+runs harnesses that sign in externally, with a pasted code, with a device
+code, or not at all so far; until it runs API keys and saved accounts, a
+harness that needs them is written by hand as below. Start that kind from
+[`claude/`](claude/) or [`minimax/`](minimax/).
 
 1. **Decide the contract.** Pick a stable ID (`[a-z][a-z0-9-]*`; it is stored
    in chats and settings, so changing it later is a data migration), the
