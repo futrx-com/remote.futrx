@@ -3,8 +3,8 @@ package httphandlers
 import (
 	"net/http"
 
+	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 )
 
 // AuthHandler composes the independent authentication HTTP flows behind the
@@ -32,7 +32,7 @@ func NewAuthHandler(auth *serviceauth.Service, access *serviceauth.AccessVerifie
 
 // WithShares lets public preview links authorize <slug>--<port>.dev.<host>
 // requests at /auth/verify. Without it the edge stays session-only.
-func (h *AuthHandler) WithShares(shares *serviceshare.Service) *AuthHandler {
+func (h *AuthHandler) WithShares(shares *projectshareservice.Service) *AuthHandler {
 	if shares != nil {
 		h.verify.shares = shares
 	}

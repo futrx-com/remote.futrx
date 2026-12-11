@@ -6,18 +6,16 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
+	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 )
-
-// shareQueryParam carries a public preview token on the visitor's first hit.
-const shareQueryParam = "share"
 
 // shareAuthorizer is the slice of the share service this edge gate needs.
 type shareAuthorizer interface {
 	ShareablePort(port int) error
-	Validate(ctx context.Context, slug string, port int, token string) (serviceshare.AuthorizationGrant, bool)
-	Allows(ctx context.Context, slug string, port int, id serviceshare.ID) bool
+	Validate(ctx context.Context, slug string, port int, token string) (projectshareservice.AuthorizationGrant, bool)
+	Allows(ctx context.Context, slug string, port int, id projectshareservice.ID) bool
 }
 
 // authorizeShare is the public-link gate for preview hosts. It reports whether
@@ -56,7 +54,7 @@ func (h *authVerifyHandler) authorizeShare(
 
 	original := forwardedURI(r)
 	if original != nil {
-		if token := original.Query().Get(shareQueryParam); token != "" {
+		if token := original.Query().Get(projectshare.QueryParam); token != "" {
 			granted, ok := h.shares.Validate(r.Context(), slug, port, token)
 			if !ok {
 				return false
@@ -74,7 +72,7 @@ func (h *authVerifyHandler) authorizeShare(
 	if err != nil || pass == nil || pass.Slug != slug || pass.Port != port {
 		return false
 	}
-	if !h.shares.Allows(r.Context(), slug, port, serviceshare.ID(pass.ShareID)) {
+	if !h.shares.Allows(r.Context(), slug, port, projectshareservice.ID(pass.ShareID)) {
 		return false
 	}
 	w.WriteHeader(http.StatusOK)
@@ -86,7 +84,7 @@ func (h *authVerifyHandler) startShareSession(
 	r *http.Request,
 	slug string,
 	port int,
-	granted serviceshare.AuthorizationGrant,
+	granted projectshareservice.AuthorizationGrant,
 	landing string,
 ) {
 	expires := time.UnixMilli(granted.ExpiresAt)
@@ -122,7 +120,7 @@ func shareLandingURL(r *http.Request, original *url.URL, base string) string {
 
 	clean := *original
 	query := clean.Query()
-	query.Del(shareQueryParam)
+	query.Del(projectshare.QueryParam)
 	clean.RawQuery = query.Encode()
 	if clean.Path == "" {
 		clean.Path = "/"

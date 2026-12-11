@@ -9,10 +9,13 @@ import (
 	"net/http"
 
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
+	projectsharetransport "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/transport"
 	pushtransport "github.com/futrx-com/remote.futrx.com/internal/features/push/transport"
 	servertransport "github.com/futrx-com/remote.futrx.com/internal/features/server/transport"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
+	usertransport "github.com/futrx-com/remote.futrx.com/internal/features/user/transport"
 	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubtransport "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
@@ -75,11 +78,12 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 	if deps.Services.Auth != nil {
 		chatSocket = chatSocket.WithAccessChecker(gate)
 	}
-	var agentApplications httphandlers.AgentApplications
+	var agentApplications applicationstransport.AgentApplications
 	if deps.Services.Applications != nil {
 		agentApplications = deps.Services.Applications
 	}
-	agentApplicationsHandler := httphandlers.NewAgentApplicationsHandler(agentApplications)
+	agentApplicationsHandler := applicationstransport.NewAgentHandler(agentApplications)
+	shareHandler := projectsharetransport.New(deps.Services.Shares, deps.PublicHostname)
 	usageHandler := usagetransport.New(deps.Services.Usage)
 	agentQuotaHandler := httphandlers.NewAgentQuotaHandler(deps.Services.HarnessQuota, deps.Services.Auth).WithAccountAccess(deps.Services.AccountAccess)
 	chatHandler := httphandlers.NewChatHandler(
@@ -89,11 +93,14 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		deps.Files,
 	).WithAudit(auditLog).WithSearchProjects(deps.Services.Projects)
 
-	applicationsHandler := httphandlers.NewApplicationsHandler(
-		deps.Services.Applications,
-		deps.Services.Auth,
-		deps.Services.Projects,
-	).WithWebHost(deps.PublicHostname)
+	// The launch route and application origins are served before the auth
+	// middleware, so the handler gets the caller from Identify instead.
+	applicationsWeb := applicationstransport.WebConfig{PublicHost: deps.PublicHostname}
+	if deps.Services.Auth != nil {
+		applicationsWeb.BaseURL = deps.Services.Auth.BaseURL()
+		applicationsWeb.Identify = httpmiddleware.NewAuth(deps.Services.Auth).Identify
+	}
+	applicationsHandler := applicationstransport.New(deps.Services.Applications).WithWeb(applicationsWeb)
 
 	handler := httptransport.NewHandler(httptransport.Handlers{
 		Chats: chatHandler,
@@ -103,9 +110,9 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 			deps.Services.Auth,
 			deps.PublicHostname,
 			applicationsHandler,
-		).WithUsage(usageHandler).WithShares(deps.Services.Shares),
+		).WithUsage(usageHandler).WithShares(shareHandler).WithApplications(deps.Services.Applications),
 		Applications: applicationsHandler,
-		Users:        httphandlers.NewUsersHandler(deps.Services.Users, deps.Services.Auth),
+		Users:        usertransport.New(deps.Services.Users),
 		AgentAuth: httphandlers.NewAgentAuthHandler(
 			agentAuthBindings,
 			deps.Services.Auth,

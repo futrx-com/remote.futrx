@@ -11,7 +11,6 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"syscall"
 	"time"
 
@@ -19,9 +18,8 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
-	containerapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	serviceapps "github.com/futrx-com/remote.futrx.com/internal/service/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 )
@@ -49,24 +47,17 @@ func main() {
 	}
 	// Recycling replaces the container. Restore every running project app from
 	// the same catalog as the server, including its stored application packages.
-	packages, err := containerapps.NewPackageStore(filepath.Join(cfg.DataDir, "app-packages"))
-	if err != nil {
-		log.Fatalf("open application packages: %v", err)
-	}
-	registry, err := containerapps.NewRegistry(containerapps.EmbeddedCatalog(), packages)
+	apps, err := service.NewWorkspaceApplications(cfg.DataDir, lxcClient, storeSet.Applications)
 	if err != nil {
 		log.Fatalf("load application catalog: %v", err)
 	}
-	containerStack := config.NewContainerStack(lxcClient, harnessModules.Profiles(), config.ContainerStackOptions{
-		AppRegistry: registry, DataDir: cfg.DataDir,
-	})
+	containerStack := config.NewContainerStack(lxcClient, harnessModules.Profiles(), config.ContainerStackOptions{})
 	projects := serviceproject.New(
 		storeSet.Projects,
 		containerStack.ProjectDependencies(),
 		storeSet.ProjectSecrets,
 		storeSet.ProjectAccess,
 	)
-	apps := serviceapps.New(registry, storeSet.Applications, containerStack.AppInstaller, nil, containerStack.AppPorts)
 
 	progress := newProgressWriter(*progressFile)
 	upgraded, skipped, setupFailed, failed, err := upgradeAll(

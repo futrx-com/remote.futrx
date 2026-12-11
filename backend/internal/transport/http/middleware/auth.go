@@ -105,6 +105,28 @@ func (m *Auth) Wrap(next http.Handler) http.Handler {
 	})
 }
 
+// Identify records who is calling on routes Wrap does not guard: the
+// application launch route and the application origins, which are served
+// before platform routing. A request with a valid session gets the same
+// caller and actor Wrap attaches, whether or not the account is still
+// registered; every request passes through, and the handler decides what an
+// anonymous or unregistered caller gets.
+func (m *Auth) Identify(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		session, err := m.principal.Session(r)
+		if err == nil && session != nil && strings.TrimSpace(session.Email) != "" {
+			isAdmin, _ := m.auth.IsAdmin(r.Context(), session.Email)
+			ctx := coretransport.WithCaller(r.Context(), coreaccess.Caller{
+				Email:   strings.ToLower(strings.TrimSpace(session.Email)),
+				Sub:     session.Sub,
+				IsAdmin: isAdmin,
+			})
+			r = r.WithContext(permission.ContextWithActor(ctx, permission.UserActor(session.Email)))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (m *Auth) isProviderAuthPath(path string) bool {
 	for _, prefix := range m.providerAuthPrefixes {
 		if strings.HasPrefix(path, prefix) {

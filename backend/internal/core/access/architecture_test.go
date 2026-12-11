@@ -78,7 +78,7 @@ func importsAny(imports []string, forbidden ...string) (string, bool) {
 // through ports: identity, membership, and persistence.
 func TestPermissionPackageDependsOnlyOnItsOwnPorts(t *testing.T) {
 	forbidden := []string{
-		"service/auth", "service/user", "service/project", "service/chat",
+		"service/auth", "features/user", "service/project", "service/chat",
 		"stores", "transport",
 	}
 	for _, source := range productionSources(t) {
@@ -195,10 +195,9 @@ func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 			"internal/core/access/actor.go",
 		},
 		"ContextWithActor": {
-			"internal/features/run/service/run.go",                         // authenticated transport or persisted application owner
-			"internal/service/auth/access.go",                              // validates the forward-auth session
-			"internal/transport/http/handlers/applications_web_handler.go", // validates application-origin sessions
-			"internal/transport/http/middleware/auth.go",                   // attaches the authenticated session's actor
+			"internal/features/run/service/run.go",       // authenticated transport or persisted application owner
+			"internal/service/auth/access.go",            // validates the forward-auth session
+			"internal/transport/http/middleware/auth.go", // attaches the authenticated session's actor, also on application origins
 			"internal/core/access/actor.go",
 		},
 	}

@@ -25,19 +25,19 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	applicationbackends "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
-	containerapplications "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
@@ -82,16 +82,7 @@ func main() {
 	// checkout. That is what makes them survive an
 	// update: updating replaces the program and its built-in catalog, and never
 	// touches this directory or the instances installed from it.
-	appPackages, err := containerapplications.NewPackageStore(
-		filepath.Join(cfg.DataDir, "app-packages"),
-	)
-	if err != nil {
-		log.Fatalf("open application packages: %v", err)
-	}
-	appRegistry, err := containerapplications.NewRegistry(
-		containerapplications.EmbeddedCatalog(),
-		appPackages,
-	)
+	appRegistry, err := service.NewApplicationCatalog(applicationsservice.EmbeddedCatalog(), cfg.DataDir)
 	if err != nil {
 		log.Fatalf("load application catalog: %v", err)
 	}
@@ -101,13 +92,11 @@ func main() {
 	// Application backends are compiled from the catalog's embedded Go source and
 	// run as child processes. Their binaries and per-instance data live beside
 	// the rest of the server's state so an uninstall leaves nothing behind.
-	appBackends := applicationbackends.New(
-		filepath.Join(cfg.DataDir, "applications"),
+	appBackends := service.NewApplicationBackends(
+		filepath.Join(cfg.DataDir, applications.StoreDir),
 		appRegistry,
-		applicationbackends.Options{
-			GoTool: cfg.Applications.GoTool,
-			Events: applicationEvents,
-		},
+		cfg.Applications.GoTool,
+		applicationEvents,
 	)
 	// Service-owned workers are closed after construction below. These defers
 	// then cancel the shared lifecycle, wait for dynamic dispatch, and finally
@@ -116,14 +105,16 @@ func main() {
 	defer applicationEvents.Close()
 	defer cancel()
 
+	lxcRunner := lxc.New()
 	containerStack := config.NewContainerStack(
-		lxc.New(),
+		lxcRunner,
 		harnessModules.Profiles(),
-		config.ContainerStackOptions{
-			AppRegistry: appRegistry,
-			DataDir:     cfg.DataDir,
-		},
+		config.ContainerStackOptions{},
 	)
+	// Applications are installed through the same lxc runner, and an
+	// application that needs a host-side executable has it installed beneath
+	// the server's state directory, never into the host's own package set.
+	appContainers := service.NewApplicationContainers(lxcRunner, appRegistry, cfg.DataDir)
 
 	////////////////////////////////////////
 	// Persistence
@@ -203,8 +194,8 @@ func main() {
 		AppStore:             storeSet.Applications,
 		AppTurns:             storeSet.ApplicationTurns,
 		AppRegistry:          appRegistry,
-		AppInstaller:         containerStack.AppInstaller,
-		AppPorts:             containerStack.AppPorts,
+		AppInstaller:         appContainers.Installer,
+		AppPorts:             appContainers.Ports,
 		AppBackends:          appBackends,
 		AppPackages:          appRegistry,
 		ApplicationLifecycle: applicationLifecycle,
@@ -305,7 +296,7 @@ func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stor
 	return service.NewAuth(
 		ctx,
 		storeSet.Auth,
-		serviceuser.New(storeSet.Users),
+		userservice.New(storeSet.Users),
 		cfg.BaseURL,
 		storeSet.TwoFactor,
 		storeSet.SessionRegistry,

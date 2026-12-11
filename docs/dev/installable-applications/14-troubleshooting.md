@@ -64,7 +64,7 @@ Common causes:
 Reproduce without running the server:
 
 ```bash
-cd backend && go test ./internal/integration/containers/applications/
+cd backend && go test ./internal/features/applications/...
 ```
 
 ## My application does not appear in the catalog
@@ -298,12 +298,12 @@ failures.
 |---|---|
 | Catalog will not load | `registry.go`, `registry_backend.go` |
 | Wrong container behaviour | `installer.go` |
-| Wrong instances or scopes returned | `service/applications/service.go` |
-| Wrong status code or authorization | `transport/http/handlers/applications_handler.go` |
+| Wrong instances or scopes returned | `features/applications/service/service.go` |
+| Wrong status code or authorization | `features/applications/transport/handler.go` |
 | Extension not loading in the browser | `modules/applications/state/memory/extensionHost.ts` |
 | Contribution not rendering | `modules/applications/state/memory/extensionStore.ts`, `modules/applications/services/extensionContributionState.ts`, `modules/applications/ui/ExtensionSlot.tsx` |
 | Button looks wrong | `modules/applications/state/memory/extensionApi.ts`, `modules/applications/constants/extensions.ts` |
-| Backend will not compile or start | `internal/integration/applications/builder.go`, `host.go` |
-| Backend call refused or mis-authorized | `service/applications/backend.go` |
-| Wrong headers or status from a backend | `transport/http/handlers/applications_backend_handler.go` |
+| Backend will not compile or start | `features/applications/integration/backendhost/builder.go`, `host.go` |
+| Backend call refused or mis-authorized | `features/applications/service/backend.go` |
+| Wrong headers or status from a backend | `features/applications/transport/backend.go` |
 | `remote.backend` reaches the wrong instance | `modules/applications/transport/http/extensionBackend.ts` |

@@ -10,9 +10,10 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
 // ownerEmail is the administrator every chat alert fixture registers, with
@@ -41,7 +42,7 @@ func newChatAlertFixture(t *testing.T, chats ...servicechat.Meta) *chatAlertFixt
 			names:   map[serviceproject.ID]string{},
 			members: map[serviceproject.ID][]string{},
 		},
-		users:    &userDirectory{users: []serviceuser.User{{Email: ownerEmail, Role: serviceuser.RoleAdmin}}},
+		users:    &userDirectory{users: []userservice.User{{Email: ownerEmail, Role: user.RoleAdmin}}},
 		presence: service.NewPresence(time.Now),
 	}
 	f.register(t, ownerEmail)
@@ -154,9 +155,9 @@ func TestAProjectWhoseNameCannotBeReadIsTitledRemote(t *testing.T) {
 func TestProjectAudienceExcludesAccessEntriesForRemovedUsers(t *testing.T) {
 	f := newChatAlertFixture(t, servicechat.Meta{ID: "abcdef12", ProjectID: "beefcafe"})
 	f.projects.members["beefcafe"] = []string{"Active@Example.com", "removed@example.com"}
-	f.users.users = []serviceuser.User{
+	f.users.users = []userservice.User{
 		{Email: "active@example.com", Role: ""},
-		{Email: "admin@example.com", Role: serviceuser.RoleAdmin},
+		{Email: "admin@example.com", Role: user.RoleAdmin},
 		{Email: "outsider@example.com", Role: ""},
 	}
 	for _, email := range []string{"active@example.com", "removed@example.com", "admin@example.com", "outsider@example.com"} {
@@ -186,7 +187,7 @@ func TestAMemberWhoIsAlsoAnAdminIsNotifiedOnce(t *testing.T) {
 
 func TestALooseChatReachesEveryRegisteredUser(t *testing.T) {
 	f := newChatAlertFixture(t, servicechat.Meta{ID: "beefcafe"})
-	f.users.users = append(f.users.users, serviceuser.User{Email: " Member@Example.com ", Role: ""})
+	f.users.users = append(f.users.users, userservice.User{Email: " Member@Example.com ", Role: ""})
 	f.register(t, "member@example.com")
 	f.register(t, "unregistered@example.com")
 

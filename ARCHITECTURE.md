@@ -491,7 +491,7 @@ builds none in: they are published from
 [futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
 and reach a server only as signed marketplace releases an administrator adds,
 stored under `DATA_DIR/app-packages`
-([application packages](docs/dev/installable-applications/16-uploaded-packages.md)). [`internal/integration/applications`](backend/internal/integration/applications/)
+([application packages](docs/dev/installable-applications/16-uploaded-packages.md)). [`internal/features/applications/integration/backendhost`](backend/internal/features/applications/integration/backendhost/)
 materializes an application's `backend/` beside a copy of the SDK into a generated
 module whose dependency versions are read from the running binary's own build
 info — so `go build` resolves entirely from the module cache the server's build

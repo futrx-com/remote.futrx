@@ -4,13 +4,24 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
+	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/backendhost"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/containerinstall"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/hostports"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/hosttools"
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/marketplace"
+	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
@@ -20,6 +31,7 @@ import (
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
+	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
@@ -30,16 +42,14 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/server/integration/versiontelemetry"
 	serverservice "github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
-	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/service/applications"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
 )
 
 type AuthStore interface {
@@ -63,10 +73,10 @@ type Dependencies struct {
 	Projects          serviceproject.Repository
 	ProjectSecrets    serviceproject.SecretsRepository
 	ProjectAccess     serviceproject.AccessRepository
-	ProjectShares     serviceshare.Repository
+	ProjectShares     projectshareservice.Repository
 	Permissions       *servicepermission.Service
 	Auth              *serviceauth.Service
-	Users             serviceuser.Repository
+	Users             userservice.Repository
 	UserSettings      serviceusersettings.Repository
 	Audit             serviceaudit.Store
 	AuditRetention    int
@@ -147,14 +157,14 @@ type Services struct {
 	Chats               *servicechat.Service
 	ChatAccess          *servicechat.AccessService
 	Projects            *serviceproject.Service
-	Shares              *serviceshare.Service
+	Shares              *projectshareservice.Service
 	Prompt              *runservice.Service
 	Harnesses           *harnessmodule.Runtime
 	HarnessCapabilities *harnesscapability.Service
 	Runs                *runservice.Hub
 	Workspace           *workspacehubservice.Service
 	Auth                *serviceauth.Service
-	Users               *serviceuser.Service
+	Users               *userservice.Service
 	Permissions         *servicepermission.Service
 	UserSettings        *serviceusersettings.Service
 	Skills              *serviceskills.Catalog
@@ -282,17 +292,13 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		servicechat.WithBranchRewinder(notifyingBranchRewinder{source: source, chats: chats, runs: runs})(chatService)
 	}
 	chatAccessService := servicechat.NewAccessService(chatService, projectService)
-	userService := serviceuser.New(
-		deps.Users,
-		serviceuser.WithAudit(auditLog),
-		serviceuser.WithRemovalCleanup(userRemovalCleanup{
-			projects:        projectService,
-			permissions:     permissionService,
-			subscriptions:   pushService,
-			twoFactor:       deps.TwoFactor,
-			sessionRegistry: deps.SessionRegistry,
-		}),
-	)
+	userService := newUsers(deps.Users, deps.Auth, auditLog, userRemovalCleanup{
+		projects:        projectService,
+		permissions:     permissionService,
+		subscriptions:   pushService,
+		twoFactor:       deps.TwoFactor,
+		sessionRegistry: deps.SessionRegistry,
+	})
 	// Chat alerts reach project members and registered users. The project
 	// service is built on `chats`, which feeds push, and the user service on
 	// the project service, so they are handed to push here rather than to
@@ -368,10 +374,10 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	if authService != nil {
 		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAccess(workspaceAccess)
 	}
-	var shareService *serviceshare.Service
+	var shareService *projectshareservice.Service
 	if deps.ProjectShares != nil {
-		shareService = serviceshare.New(deps.ProjectShares, projectService,
-			serviceshare.WithProtectedPort(func(port int) bool {
+		shareService = projectshareservice.New(deps.ProjectShares, projectService,
+			projectshareservice.WithProtectedPort(func(port int) bool {
 				if deps.AppRegistry == nil {
 					return false
 				}
@@ -387,12 +393,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	}
 	var applicationsService *serviceapplications.Service
 	if deps.AppStore != nil && deps.AppRegistry != nil {
-		applicationsService = serviceapplications.New(
-			deps.AppRegistry,
-			deps.AppStore,
-			deps.AppInstaller,
-			projectContainersAdapter{projects: projectService},
-			deps.AppPorts,
+		applicationOptions := []serviceapplications.Option{
 			serviceapplications.WithBackendHost(deps.AppBackends),
 			serviceapplications.WithInstallRuns(ctx),
 			serviceapplications.WithPackageCatalog(deps.AppPackages),
@@ -402,6 +403,18 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			serviceapplications.WithAgentToolURL(deps.AuthBaseURL),
 			serviceapplications.WithWorkspaceAccess(workspaceAccess),
 			serviceapplications.WithAudit(auditLog),
+			serviceapplications.WithMarketplace(marketplace.New(applications.MarketplaceReleasesURL)),
+		}
+		if authService != nil {
+			applicationOptions = append(applicationOptions, serviceapplications.WithProjectVisibility(authService, projectService))
+		}
+		applicationsService = serviceapplications.New(
+			deps.AppRegistry,
+			deps.AppStore,
+			deps.AppInstaller,
+			projectContainersAdapter{projects: projectService},
+			deps.AppPorts,
+			applicationOptions...,
 		)
 		projectService.SetContainerRestorer(applicationsService.RestoreProject)
 		projectService.SetContainerUpgrader(func(ctx context.Context, projectID string) {
@@ -460,6 +473,63 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	}, nil
 }
 
+// NewApplicationBackends builds the process host that compiles application
+// backends from catalog and runs them as child processes, keeping binaries and
+// per-instance data under root. goTool overrides where the Go toolchain is
+// found; events receives the events backends publish, and nil refuses
+// backends that declare publishers. The toolchain inherits this process's
+// environment. The server's composition root and the application test
+// helpers build their host through it.
+func NewApplicationBackends(root string, catalog backendhost.Catalog, goTool string, events backendhost.EventSink) *backendhost.Host {
+	return backendhost.New(root, catalog, backendhost.Options{GoTool: goTool, Environ: os.Environ, Events: events})
+}
+
+// NewApplicationCatalog loads the installable-application catalog: base, the
+// catalog compiled into the binary, plus the packages administrators added,
+// which live in the server's state directory rather than in the binary so an
+// update, which replaces the program and its built-in catalog, never touches
+// them or the copies installed from them.
+func NewApplicationCatalog(base fs.FS, dataDir string) (*serviceapplications.Catalog, error) {
+	packages, err := applicationsstorage.NewPackageStore(filepath.Join(dataDir, applications.PackageStoreDir))
+	if err != nil {
+		return nil, fmt.Errorf("open application packages: %w", err)
+	}
+	return serviceapplications.NewCatalog(base, packages)
+}
+
+// ApplicationContainers is the container side of the applications feature:
+// the installer that realizes installed copies in LXD containers and the host
+// port allocator for their proxy devices.
+type ApplicationContainers struct {
+	Installer *containerinstall.Installer
+	Ports     *hostports.Allocator
+}
+
+// NewApplicationContainers builds the installer over runner, reading scripts
+// and skills from catalog, with the host tools an application declares
+// installed beneath dataDir rather than into the host's own package set, and
+// the host port allocator.
+func NewApplicationContainers(runner containerinstall.Runner, catalog *serviceapplications.Catalog, dataDir string) ApplicationContainers {
+	hostTools := hosttools.New(dataDir, hosttools.NewDownloader(http.DefaultClient, applications.HostToolDownloadIdleTimeout))
+	return ApplicationContainers{
+		Installer: containerinstall.New(runner, catalog, hostTools),
+		Ports:     hostports.New(),
+	}
+}
+
+// NewWorkspaceApplications builds the applications service that
+// cmd/upgrade-workspaces restores project applications with after it replaced
+// their containers: the server's catalog, including its stored packages, the
+// installed copies in store, and the container side over runner.
+func NewWorkspaceApplications(dataDir string, runner containerinstall.Runner, store serviceapplications.Store) (*serviceapplications.Service, error) {
+	catalog, err := NewApplicationCatalog(serviceapplications.EmbeddedCatalog(), dataDir)
+	if err != nil {
+		return nil, err
+	}
+	containers := NewApplicationContainers(runner, catalog, dataDir)
+	return serviceapplications.New(catalog, store, containers.Installer, nil, containers.Ports), nil
+}
+
 // projectContainersAdapter lets the applications service resolve and ready a
 // project's container without importing the project service's concrete types.
 type projectContainersAdapter struct {
@@ -502,6 +572,24 @@ func (a projectContainersAdapter) ListProjectIDs(ctx context.Context) ([]string,
 		ids = append(ids, string(project.ID))
 	}
 	return ids, nil
+}
+
+// newUsers builds the user directory over its store. It audits every change,
+// asks auth who the local administrator is and whether Google sign-in is
+// configured, and revokes a removed user's identity-keyed resources through
+// cleanup first.
+func newUsers(
+	store userservice.Repository,
+	auth *serviceauth.Service,
+	auditLog serviceaudit.Recorder,
+	cleanup userservice.RemovalCleanup,
+) *userservice.Service {
+	return userservice.New(
+		store,
+		userservice.WithAudit(auditLog),
+		userservice.WithSignIn(auth),
+		userservice.WithRemovalCleanup(cleanup),
+	)
 }
 
 // newPush builds the Web Push service. A deployment without a usable VAPID key

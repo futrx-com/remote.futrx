@@ -18,14 +18,16 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
-	hostapps "github.com/futrx-com/remote.futrx.com/internal/integration/applications"
-	catalogapps "github.com/futrx-com/remote.futrx.com/internal/integration/containers/applications"
+	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	"github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
-func Registry(t *testing.T) *catalogapps.Registry {
+// Registry loads the catalog compiled into this build through Remote's real
+// catalog loader, failing the test when it does not load.
+func Registry(t *testing.T) *applicationsservice.Catalog {
 	t.Helper()
-	registry, err := catalogapps.NewRegistry(catalogapps.EmbeddedCatalog(), nil)
+	registry, err := applicationsservice.NewCatalog(applicationsservice.EmbeddedCatalog(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +55,7 @@ func BackendRoutes(t *testing.T, id string, want []string) {
 	if !ok || app.Backend == nil {
 		t.Fatalf("%s has no backend", id)
 	}
-	host := hostapps.New(t.TempDir(), registry, hostapps.Options{GoTool: goTool})
+	host := service.NewApplicationBackends(t.TempDir(), registry, goTool, nil)
 	t.Cleanup(host.Shutdown)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()

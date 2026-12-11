@@ -7,7 +7,7 @@ before its package is stored. A malformed file is refused rather than producing 
 broken catalog entry.
 
 The Go type behind it is `Application` in
-[`service/applications/model.go`](../../../backend/internal/service/applications/model.go).
+[`features/applications/service/application.go`](../../../backend/internal/features/applications/service/application.go).
 
 ## Complete example
 
