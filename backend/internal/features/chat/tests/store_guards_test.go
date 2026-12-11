@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
@@ -75,9 +74,9 @@ func TestEventReadsBoundWhatTheyReturn(t *testing.T) {
 		}
 	}
 	page, err := s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{
-		Limit: constants.MaxChatTranscriptTurnLimit + 50, ByteLimit: constants.MaxChatTranscriptByteLimit * 2,
+		Limit: chat.MaxTranscriptTurnLimit + 50, ByteLimit: chat.MaxTranscriptByteLimit * 2,
 	})
-	if err != nil || len(page.Turns) != constants.MaxChatTranscriptTurnLimit || !page.HasMore {
+	if err != nil || len(page.Turns) != chat.MaxTranscriptTurnLimit || !page.HasMore {
 		t.Fatalf("transcript over the limits: %d turns, more %v, %v", len(page.Turns), page.HasMore, err)
 	}
 }
@@ -85,7 +84,7 @@ func TestEventReadsBoundWhatTheyReturn(t *testing.T) {
 func TestTranscriptContentPagesAToolInputAndRefusesBadReferences(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	input, _ := json.Marshal(map[string]string{"q": strings.Repeat("x", constants.ChatTranscriptInlineFieldBytes)})
+	input, _ := json.Marshal(map[string]string{"q": strings.Repeat("x", chat.TranscriptInlineFieldBytes)})
 	appendEvents(t, s, "aaaa",
 		service.Event{T: 1, Type: "user", TurnID: "one", Text: "look"},
 		service.Event{T: 2, Type: "tool_use_start", TurnID: "one", ID: "tool-1", Name: "lookup", Input: input})
@@ -105,7 +104,7 @@ func TestTranscriptContentPagesAToolInputAndRefusesBadReferences(t *testing.T) {
 	if !preview.Truncated || preview.ContentRef == "" {
 		t.Fatalf("oversized input was not cut to a preview: %+v", preview)
 	}
-	content, err := s.ReadTranscriptContent(testContext, "aaaa", preview.ContentRef, 0, constants.MaxChatTranscriptContentPageBytes*4)
+	content, err := s.ReadTranscriptContent(testContext, "aaaa", preview.ContentRef, 0, chat.MaxTranscriptContentPageBytes*4)
 	if err != nil || !content.Complete || content.Content != string(input) {
 		t.Fatalf("tool input: %d bytes, complete %v, %v", len(content.Content), content.Complete, err)
 	}

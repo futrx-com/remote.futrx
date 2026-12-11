@@ -19,3 +19,7 @@ const (
 	// MaxPerProject bounds the live grants owned by one project.
 	MaxPerProject = 50
 )
+
+// BrowserDevToolsPort is Chromium's loopback DevTools (CDP) listener in a
+// project, which a share link may not expose.
+const BrowserDevToolsPort = 9222

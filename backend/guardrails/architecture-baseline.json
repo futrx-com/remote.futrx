@@ -5,19 +5,7 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/config/constants/application_container.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/constants/chat.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/config/constants/codex_harness.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/constants/email.go"
   },
   {
     "rule": "legacy-freeze",
@@ -30,10 +18,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/config/constants/plan_usage.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/constants/project_preview.go"
   },
   {
     "rule": "legacy-freeze",

@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"strconv"
 
-	constants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
@@ -24,20 +24,20 @@ func (s contentReader) readDisplayEvent(ctx context.Context, branch string, seq 
 	err := s.db.QueryRowContext(ctx, `SELECT json_remove(payload_json,'$.raw','$.native','$.input','$.output','$.data'),
  coalesce(substr(payload_json -> '$.input',1,?),''),coalesce(length(CAST(payload_json -> '$.input' AS BLOB)),0),
  coalesce(substr(json_extract(payload_json,'$.output'),1,?),''),coalesce(length(CAST(json_extract(payload_json,'$.output') AS BLOB)),0)
- FROM events WHERE branch_id=? AND seq=?`, constants.ChatTranscriptInlineFieldBytes, constants.ChatTranscriptInlineFieldBytes, branch, seq).Scan(&base, &input, &inputBytes, &output, &outputBytes)
+ FROM events WHERE branch_id=? AND seq=?`, chat.TranscriptInlineFieldBytes, chat.TranscriptInlineFieldBytes, branch, seq).Scan(&base, &input, &inputBytes, &output, &outputBytes)
 	if err != nil {
 		return event, err
 	}
 	if err = json.Unmarshal(base, &event); err != nil {
 		return event, err
 	}
-	if inputBytes > constants.ChatTranscriptInlineFieldBytes {
-		event.Input, _ = json.Marshal(map[string]any{"preview": utf8Prefix(input, constants.ChatTranscriptInlineFieldBytes), "truncated": true, "contentRef": contentReference(branch, seq, "tool_input", "")})
+	if inputBytes > chat.TranscriptInlineFieldBytes {
+		event.Input, _ = json.Marshal(map[string]any{"preview": utf8Prefix(input, chat.TranscriptInlineFieldBytes), "truncated": true, "contentRef": contentReference(branch, seq, "tool_input", "")})
 	} else if inputBytes > 0 {
 		event.Input = json.RawMessage(input)
 	}
-	event.Output = utf8Prefix(output, constants.ChatTranscriptInlineFieldBytes)
-	if outputBytes > constants.ChatTranscriptInlineFieldBytes {
+	event.Output = utf8Prefix(output, chat.TranscriptInlineFieldBytes)
+	if outputBytes > chat.TranscriptInlineFieldBytes {
 		event.OutputRef = contentReference(branch, seq, "tool_output", "")
 		event.OutputBytes = outputBytes
 		event.OutputTruncated = true
@@ -104,7 +104,7 @@ func (s contentReader) readCollaborationTools(ctx context.Context, branch string
  coalesce(substr(obj -> '$.input',1,?),''),coalesce(length(CAST(obj -> '$.input' AS BLOB)),0),
  CASE WHEN json_type(obj,'$.output')='text' THEN substr(json_extract(obj,'$.output'),1,?) ELSE '' END,
  CASE WHEN json_type(obj,'$.output')='text' THEN length(CAST(json_extract(obj,'$.output') AS BLOB)) ELSE 0 END,
- coalesce(json_type(obj,'$.output')='text',0) FROM entries`, branch, seq, constants.ChatTranscriptInlineFieldBytes, constants.ChatTranscriptInlineFieldBytes)
+ coalesce(json_type(obj,'$.output')='text',0) FROM entries`, branch, seq, chat.TranscriptInlineFieldBytes, chat.TranscriptInlineFieldBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -130,15 +130,15 @@ func (s contentReader) readCollaborationTools(ctx context.Context, branch string
 			tools = append(tools, nil)
 			continue
 		}
-		if inputBytes > constants.ChatTranscriptInlineFieldBytes {
-			tool["input"] = map[string]any{"preview": utf8Prefix(input, constants.ChatTranscriptInlineFieldBytes), "truncated": true, "contentRef": contentReference(branch, seq, "collaboration_tool_input", strconv.Itoa(index))}
+		if inputBytes > chat.TranscriptInlineFieldBytes {
+			tool["input"] = map[string]any{"preview": utf8Prefix(input, chat.TranscriptInlineFieldBytes), "truncated": true, "contentRef": contentReference(branch, seq, "collaboration_tool_input", strconv.Itoa(index))}
 		} else if inputBytes > 0 {
 			tool["input"] = json.RawMessage(input)
 		}
 		if hasOutput {
-			tool["output"] = utf8Prefix(output, constants.ChatTranscriptInlineFieldBytes)
+			tool["output"] = utf8Prefix(output, chat.TranscriptInlineFieldBytes)
 		}
-		if outputBytes > constants.ChatTranscriptInlineFieldBytes {
+		if outputBytes > chat.TranscriptInlineFieldBytes {
 			tool["outputRef"] = contentReference(branch, seq, "collaboration_tool_output", strconv.Itoa(index))
 			tool["outputBytes"] = outputBytes
 			tool["outputTruncated"] = true
@@ -164,7 +164,7 @@ func (s contentReader) readCollaborationStates(ctx context.Context, branch strin
  SELECT key,type,CASE WHEN type='object' AND json_type(obj,'$.message')='text' THEN json_remove(obj,'$.message') ELSE raw END,
  CASE WHEN json_type(obj,'$.message')='text' THEN substr(json_extract(obj,'$.message'),1,?) ELSE '' END,
  CASE WHEN json_type(obj,'$.message')='text' THEN length(CAST(json_extract(obj,'$.message') AS BLOB)) ELSE 0 END,
- coalesce(json_type(obj,'$.message')='text',0) FROM entries`, branch, seq, constants.ChatTranscriptInlineFieldBytes)
+ coalesce(json_type(obj,'$.message')='text',0) FROM entries`, branch, seq, chat.TranscriptInlineFieldBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -191,9 +191,9 @@ func (s contentReader) readCollaborationStates(ctx context.Context, branch strin
 			continue
 		}
 		if hasMessage {
-			state["message"] = utf8Prefix(message, constants.ChatTranscriptInlineFieldBytes)
+			state["message"] = utf8Prefix(message, chat.TranscriptInlineFieldBytes)
 		}
-		if size > constants.ChatTranscriptInlineFieldBytes {
+		if size > chat.TranscriptInlineFieldBytes {
 			state["messageRef"] = contentReference(branch, seq, "collaboration_agent_message", key)
 			state["messageBytes"] = size
 			state["messageTruncated"] = true

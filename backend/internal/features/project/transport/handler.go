@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
@@ -383,7 +382,7 @@ func (h *Handler) HandleTLSAsk(w http.ResponseWriter, r *http.Request) {
 	if mm := h.projectHostPattern.FindStringSubmatch(domain); mm != nil {
 		slug = mm[1]
 		port, err := strconv.Atoi(mm[2])
-		if err != nil || port < configconstants.ProjectPreviewMinPort || port > configconstants.ProjectPreviewMaxPort {
+		if err != nil || port < project.PreviewMinPort || port > project.PreviewMaxPort {
 			http.Error(w, "port out of range", http.StatusNotFound)
 			return
 		}
