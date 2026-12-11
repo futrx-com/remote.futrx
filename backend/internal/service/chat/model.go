@@ -37,6 +37,7 @@ type Meta struct {
 	LastMessageAt        int64      `json:"lastMessageAt"`
 	LastReadAt           int64      `json:"lastReadAt,omitempty"`
 	Running              bool       `json:"running,omitempty"`
+	LastRunOutcome       string     `json:"lastRunOutcome,omitempty"`
 	Model                string     `json:"model"`
 	Mode                 string     `json:"mode"`
 	ReasoningEffort      string     `json:"reasoningEffort"`

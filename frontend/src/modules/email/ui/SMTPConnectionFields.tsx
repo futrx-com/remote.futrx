@@ -6,6 +6,7 @@ import {
 } from "@/modules/email/constants/email-providers.ts";
 import type { SMTPFormInput } from "@/modules/email/models/application/smtpSettingsForm.ts";
 import { ExternalLink } from "@/core/ui/icons.tsx";
+import { Select } from "@/core/ui/Select.tsx";
 
 const inputClass =
   "w-full h-10 rounded-md bg-inset border border-line px-3 text-sm text-ink-100 focus:outline-none focus:border-accent-blue";
@@ -97,37 +98,26 @@ export function SMTPConnectionFields({
         <div class="grid grid-cols-2 gap-3">
           <label class="block space-y-1.5">
             <span class="text-xs text-ink-300">Security</span>
-            <select
+            <Select
               value={form.tlsMode}
-              onChange={(e) =>
-                onTlsMode(
-                  (e.currentTarget as HTMLSelectElement).value as TLSMode,
-                )
-              }
+              onChange={(value) => onTlsMode(value as TLSMode)}
+              ariaLabel="Security"
               class={inputClass}
-            >
-              {TLS_MODE_OPTIONS.map((opt) => (
-                <option value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+              options={TLS_MODE_OPTIONS}
+            />
           </label>
           <label class="block space-y-1.5">
             <span class="text-xs text-ink-300">Authentication</span>
-            <select
+            <Select
               value={form.authentication}
               disabled={form.tlsMode === "none"}
-              onChange={(e) =>
-                onAuthentication(
-                  (e.currentTarget as HTMLSelectElement)
-                    .value as AuthenticationMode,
-                )
+              onChange={(value) =>
+                onAuthentication(value as AuthenticationMode)
               }
+              ariaLabel="Authentication"
               class={`${inputClass} disabled:opacity-50`}
-            >
-              {AUTHENTICATION_MODE_OPTIONS.map((opt) => (
-                <option value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+              options={AUTHENTICATION_MODE_OPTIONS}
+            />
           </label>
         </div>
       )}

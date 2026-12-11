@@ -2,7 +2,7 @@ import { useTurnVisibility } from "@/modules/chat/hooks/useTurnVisibility.ts";
 import { useTurnPresentation } from "@/modules/chat/hooks/useTurnPresentation.ts";
 import { useTurnInsights } from "@/modules/chat/hooks/useTurnInsights.ts";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import type { AssistantMessageBlock } from "@/modules/chat/models/chatMessage.ts";
 import { AssistantPartList } from "@/modules/chat/ui/messages/AssistantPartList.tsx";
 import { CopyButton } from "@/modules/chat/ui/messages/CopyButton.tsx";
@@ -11,9 +11,6 @@ import {
   LiveRunCard,
   WorkedRunCard,
 } from "@/modules/chat/ui/messages/RunCard.tsx";
-
-/** How many of a running turn's latest steps stay on screen. */
-const LIVE_STEPS = 6;
 
 export function AssistantMessage({
   block,
@@ -57,30 +54,15 @@ export function AssistantMessage({
     [live, block.parts],
   );
   const [workOpen, setWorkOpen] = useState(false);
-  const [earlierOpen, setEarlierOpen] = useState(false);
-  useEffect(() => {
-    if (!live) setEarlierOpen(false);
-  }, [live]);
-
   if (!hasVisibleAssistantContent(block)) return null;
 
   const open = workOpen || expandWork;
   const folded = new Set(layout.work);
-
-  // While running, older steps tuck behind a count so the latest one stays in
-  // view. Anything that needs the reader is exempt.
-  const earlier = live
-    ? block.parts
-        .map((_, index) => index)
-        .slice(0, -LIVE_STEPS)
-        .filter(
-          (index) =>
-            !turnPresentationService.mustStayVisible(block.parts[index]),
-        )
-    : [];
-  const hidden = new Set(
-    live ? (earlierOpen || expandWork ? [] : earlier) : open ? [] : layout.work,
-  );
+  const hidden = open ? undefined : folded;
+  const toggleWork = () => {
+    onToggleWork?.();
+    setWorkOpen((current) => !current);
+  };
   const replyText = () =>
     layout.reply
       .map((index) => block.parts[index])
@@ -96,6 +78,8 @@ export function AssistantMessage({
         <LiveRunCard
           startedAt={startedAt || block.t}
           activity={turnInsightService.activity(block.parts)}
+          open={open}
+          onToggle={layout.work.length > 0 ? toggleWork : undefined}
           steps={
             block.parts.filter(
               (part) => part.kind === "tool" || part.kind === "collaboration",
@@ -104,6 +88,7 @@ export function AssistantMessage({
         />
       ) : layout.work.length > 0 ? (
         <WorkedRunCard
+          endedAt={block.endedAt}
           tallies={turnInsightService.tallies(block.parts)}
           label={turnPresentationService.workedLabel(
             startedAt || block.t,
@@ -111,35 +96,14 @@ export function AssistantMessage({
             layout.work.length,
           )}
           open={open}
-          onToggle={() => {
-            onToggleWork?.();
-            setWorkOpen(!open);
-          }}
+          onToggle={toggleWork}
         />
       ) : null}
-
-      {live && earlier.length > 0 && (
-        <div class="run-step" data-node="dot">
-          <button
-            type="button"
-            class="turn-step -mx-1.5 rounded-lg px-1.5 hover:text-ink-100"
-            aria-expanded={earlierOpen}
-            onClick={() => {
-              onToggleWork?.();
-              setEarlierOpen((current) => !current);
-            }}
-          >
-            {earlierOpen ? "Hide" : "Show"} {earlier.length} earlier{" "}
-            {earlier.length === 1 ? "step" : "steps"}
-          </button>
-        </div>
-      )}
 
       <AssistantPartList
         parts={block.parts}
         hidden={hidden}
-        secondary={live ? undefined : folded}
-        timeline={live}
+        secondary={folded}
         hydratedPartIndex={hydratedPartIndex}
         streaming={live}
         streamingPresentation={streamingPresentation}

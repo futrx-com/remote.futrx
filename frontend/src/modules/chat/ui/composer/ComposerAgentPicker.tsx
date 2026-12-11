@@ -201,7 +201,7 @@ export function ComposerAgentPicker({
         <span class="min-w-0 flex-1 truncate text-[12.5px] font-medium">
           {loading ? "Loading agents…" : shortLabel}
         </span>
-        {!loading && <ChevronDown class="h-3 w-3 flex-none opacity-50" />}
+        {!loading && <ChevronDown class="h-3 w-3 flex-none" />}
       </button>
 
       {open && !loading && !streaming && (

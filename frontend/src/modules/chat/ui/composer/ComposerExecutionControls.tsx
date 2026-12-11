@@ -187,10 +187,7 @@ export function ComposerExecutionControls({
           >
             <Icon class="h-3.5 w-3.5 flex-none opacity-70" aria-hidden="true" />
             <span class="max-w-[7rem] truncate font-medium">{summary}</span>
-            <ChevronDown
-              class="h-3 w-3 flex-none opacity-60"
-              aria-hidden="true"
-            />
+            <ChevronDown class="h-3 w-3 flex-none" aria-hidden="true" />
           </button>
         </div>
       ))}

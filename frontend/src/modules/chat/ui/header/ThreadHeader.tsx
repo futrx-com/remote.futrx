@@ -2,7 +2,7 @@ import type { ChatFind } from "@/modules/chat/hooks/useChatFind.ts";
 import type { ComponentChildren } from "preact";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { Menu, Search } from "@/core/ui/icons.tsx";
-import { ProjectBadge } from "@/modules/projects/ui/ProjectBadge.tsx";
+import { ProjectIcon } from "@/modules/projects/ui/ProjectIcon.tsx";
 import { ProjectStatusDot } from "@/modules/projects/ui/ProjectStatusDot.tsx";
 import type { ProjectStatus } from "@/modules/projects/models/project.ts";
 
@@ -38,11 +38,7 @@ export function ThreadHeader({
       <div class="codex-thread-heading flex min-w-0 flex-1 items-center gap-2">
         {projectName && chat.projectId && (
           <>
-            <ProjectBadge
-              id={chat.projectId}
-              name={projectName}
-              class="!h-[1.125rem] !w-[1.125rem] !rounded-[0.3125rem] !text-[8.5px]"
-            />
+            <ProjectIcon />
             <span class="hidden max-w-[12rem] truncate text-[14px] text-ink-400 sm:block">
               {projectName}
             </span>

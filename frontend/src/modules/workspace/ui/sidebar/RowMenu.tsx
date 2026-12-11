@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
@@ -8,25 +8,37 @@ export interface RowMenuItem {
   label: string;
   icon: ComponentChildren;
   danger?: boolean;
+  /** Something waiting behind this item: a count or a release tag. */
+  badge?: string;
+  /** Draws a rule above the item, to set it apart from the ones before. */
+  separated?: boolean;
   onSelect: (event: Event) => void;
 }
 
 const MENU_WIDTH = 184;
 
-/** A row's "more" button. The menu is drawn on <body> so the scrolling list
+/** A menu button: a row's "more" button unless `trigger` says otherwise. The menu is drawn on <body> so the scrolling list
  *  (and the drawer's transform) cannot clip or offset it. */
 export function RowMenu({
   label,
   items,
   class: className = "",
+  trigger,
+  header,
 }: {
   label: string;
   items: RowMenuItem[];
   class?: string;
+  /** Replaces the "more" icon; `class` then styles the whole button, and the
+   *  menu is at least as wide as it. */
+  trigger?: ComponentChildren;
+  /** A caption above the items. */
+  header?: string;
 }) {
   const [position, setPosition] = useState<{
     top: number;
     left: number;
+    width: number;
   } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -49,14 +61,19 @@ export function RowMenu({
       )
         close();
     }
-    const onMove = () => close();
+    const onResize = () => close();
+    // Only a scroll that moves the button strands the menu; a transcript
+    // scrolling elsewhere on the page must not dismiss it.
+    function onScroll(event: Event) {
+      if ((event.target as Node).contains(triggerRef.current)) close();
+    }
     window.addEventListener("mousedown", onPress);
-    window.addEventListener("resize", onMove);
-    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onResize);
+    window.addEventListener("scroll", onScroll, true);
     return () => {
       window.removeEventListener("mousedown", onPress);
-      window.removeEventListener("resize", onMove);
-      window.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [open]);
 
@@ -71,14 +88,18 @@ export function RowMenu({
     event.stopPropagation();
     if (open) return close();
     const rect = triggerRef.current!.getBoundingClientRect();
-    const height = items.length * 34 + 10;
+    const rowHeight = window.innerWidth < 768 ? 44 : 34;
+    const height =
+      items.length * rowHeight +
+      items.filter((item) => item.separated).length * 9 +
+      (header ? 32 : 0) +
+      10;
+    const width = trigger ? Math.max(MENU_WIDTH, rect.width) : MENU_WIDTH;
     const below = rect.bottom + 4 + height <= window.innerHeight;
     setPosition({
       top: below ? rect.bottom + 4 : Math.max(8, rect.top - height - 4),
-      left: Math.max(
-        8,
-        Math.min(rect.left, window.innerWidth - MENU_WIDTH - 8),
-      ),
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+      width,
     });
   }
 
@@ -100,13 +121,17 @@ export function RowMenu({
         ref={triggerRef}
         type="button"
         onClick={toggle}
-        class={`pressable grid h-7 w-7 flex-none place-items-center rounded-lg text-ink-400 hover:bg-tint-strong hover:text-ink-50 ${className} ${open ? "!opacity-100" : ""}`}
+        class={
+          trigger
+            ? className
+            : `pressable grid h-7 w-7 flex-none place-items-center rounded-lg text-ink-400 hover:bg-tint-strong hover:text-ink-50 ${className} ${open ? "!opacity-100" : ""}`
+        }
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="More"
+        title={trigger ? label : "More"}
       >
-        <MoreHorizontal class="h-4 w-4" />
+        {trigger ?? <MoreHorizontal class="h-4 w-4" />}
       </button>
       {position &&
         createPortal(
@@ -115,30 +140,47 @@ export function RowMenu({
             role="menu"
             aria-label={label}
             onKeyDown={onMenuKeyDown}
-            class="menu-pop fixed z-[60] rounded-xl border border-line bg-raised p-1 shadow-pop"
+            class="menu-pop fixed z-[60] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-xl border border-line bg-raised p-1 shadow-pop"
             style={{
               top: `${position.top}px`,
               left: `${position.left}px`,
-              width: `${MENU_WIDTH}px`,
+              width: `${position.width}px`,
             }}
           >
-            {items.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                onClick={(event) => {
-                  close();
-                  item.onSelect(event);
-                }}
-                class={`flex h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px]
-                      ${item.danger ? "text-accent-red hover:bg-accent-red/10" : "text-ink-100 hover:bg-tint-strong"}`}
+            {header && (
+              <div
+                class="h-8 truncate px-2.5 text-xs leading-8 text-ink-400"
+                title={header}
               >
-                <span class="grid h-4 w-4 place-items-center opacity-80">
-                  {item.icon}
-                </span>
-                {item.label}
-              </button>
+                {header}
+              </div>
+            )}
+            {items.map((item) => (
+              <Fragment key={item.label}>
+                {item.separated && (
+                  <div role="separator" class="mx-1 my-1 h-px bg-line" />
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={(event) => {
+                    close();
+                    item.onSelect(event);
+                  }}
+                  class={`flex h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] max-md:h-11
+                        ${item.danger ? "text-accent-red hover:bg-accent-red/10" : "text-ink-100 hover:bg-tint-strong"}`}
+                >
+                  <span class="grid h-4 w-4 place-items-center opacity-80">
+                    {item.icon}
+                  </span>
+                  <span class="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.badge && (
+                    <span class="max-w-[6rem] truncate rounded-full bg-accent-blue/15 px-2 py-0.5 text-[11px] font-medium text-accent-blue">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              </Fragment>
             ))}
           </div>,
           document.body,

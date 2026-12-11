@@ -20,7 +20,7 @@ export function SurfaceLauncher({
   const panelRef = useRef<HTMLElement>(null);
   const keys = surfaceShortcutService.assign(surfaces);
   useDismissShortcut(onClose);
-  useEffect(() => panelRef.current?.focus(), []);
+  useEffect(() => panelRef.current?.focus({ preventScroll: true }), []);
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -39,7 +39,7 @@ export function SurfaceLauncher({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       aria-label="Open a surface"
-      class="turn-enter relative flex h-full w-full flex-none flex-col border-l border-line bg-canvas focus:outline-none md:w-[22rem]"
+      class="workspace-surfaces-launcher relative flex h-full w-full flex-none flex-col border-l border-line bg-canvas focus:outline-none md:w-[22rem]"
     >
       <div class="workspace-pane-header surface-header justify-end !border-b-0">
         <button

@@ -4,7 +4,7 @@ import type {
   QuotaTone,
 } from "@/modules/usage/models/planQuota.ts";
 import { usePlanQuota } from "@/modules/usage/hooks/usePlanQuota.ts";
-import { Key, Loader } from "@/core/ui/icons.tsx";
+import { Loader } from "@/core/ui/icons.tsx";
 
 const PLAN_QUOTA_TONE_TEXT_CLASSES: Record<QuotaTone, string> = {
   ok: "text-accent-blue",
@@ -31,43 +31,46 @@ export function PlanQuotaSection() {
   if (!loading && providers.length === 0) return null;
 
   return (
-    <section class="rounded-card border border-line bg-surface px-4 py-3 space-y-3">
-      <div class="flex items-center gap-2">
-        <Key class="w-4 h-4 text-ink-300" />
-        <h3 class="text-[13px] font-medium text-ink-100">Plan limits</h3>
-        <span class="text-[11.5px] text-ink-400">
-          current usage of each subscription account
-        </span>
+    <section class="space-y-3">
+      <header>
+        <h2 class="text-base font-semibold text-ink-50">Plan limits</h2>
+        <p class="mt-1 text-[13px] text-ink-300">
+          Limits reported by your connected subscription accounts.
+        </p>
+      </header>
+      <div>
+        {loading && providers.length === 0 ? (
+          <div class="flex items-center gap-2 text-[12px] text-ink-400">
+            <Loader class="w-3.5 h-3.5 animate-spin" /> Reading plan limits…
+          </div>
+        ) : (
+          <ul class="grid gap-3">
+            {providers.flatMap((provider) =>
+              provider.accounts.map((account) => (
+                <AccountPlan
+                  key={`${provider.provider}:${account.id}`}
+                  account={account}
+                  providerLabel={provider.label}
+                />
+              )),
+            )}
+          </ul>
+        )}
       </div>
-      {loading && providers.length === 0 ? (
-        <div class="flex items-center gap-2 text-[12px] text-ink-400">
-          <Loader class="w-3.5 h-3.5 animate-spin" /> Reading plan limits…
-        </div>
-      ) : (
-        <ul class="divide-y divide-line">
-          {providers.map((provider) => (
-            <li key={provider.provider} class="py-2.5 first:pt-0 last:pb-0">
-              <span class="text-[13px] font-medium text-ink-100">
-                {provider.label}
-              </span>
-              {provider.accounts.map((account) => (
-                <AccountPlan key={account.id} account={account} />
-              ))}
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }
 
-/**
- * One account's windows. When the current login is the provider's only plan,
- * the provider heading already names it.
- */
-function AccountPlan({ account }: { account: PlanQuotaAccount }) {
+function AccountPlan({
+  account,
+  providerLabel,
+}: {
+  account: PlanQuotaAccount;
+  providerLabel: string;
+}) {
   return (
-    <div class="mt-2 first:mt-1.5">
+    <li class="min-w-0 rounded-lg border border-line bg-surface p-4">
+      <h3 class="mb-2 text-sm font-semibold text-ink-50">{providerLabel}</h3>
       {account.label && (
         <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span class="truncate text-[12px] font-medium text-ink-200">
@@ -79,7 +82,7 @@ function AccountPlan({ account }: { account: PlanQuotaAccount }) {
             </span>
           )}
           {account.detail && (
-            <span class="truncate text-[11px] text-ink-400">
+            <span class="break-all text-xs text-ink-300">
               {account.detail}
             </span>
           )}
@@ -93,7 +96,7 @@ function AccountPlan({ account }: { account: PlanQuotaAccount }) {
       {account.windows.map((window) => (
         <WindowRow key={window.kind} window={window} />
       ))}
-    </div>
+    </li>
   );
 }
 
@@ -107,18 +110,28 @@ function AccountPlan({ account }: { account: PlanQuotaAccount }) {
 function WindowRow({ window }: { window: PlanQuotaWindow }) {
   const toneClass = PLAN_QUOTA_TONE_TEXT_CLASSES[window.tone];
   return (
-    <div class="mt-1.5">
+    <div class="mt-3 first:mt-0">
       <div class="flex items-baseline justify-between gap-2">
-        <span class="text-[11.5px] text-ink-300">{window.label}</span>
-        <span class={`text-[11.5px] tabular-nums ${toneClass}`}>
+        <span class="text-[13px] text-ink-200">{window.label}</span>
+        <span class={`text-[12px] font-medium tabular-nums ${toneClass}`}>
           {window.value}
         </span>
       </div>
       {window.barPercent != null && (
-        <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-tint">
+        <div
+          class="mt-2 h-2 overflow-hidden rounded-full bg-tint-strong"
+          role="progressbar"
+          aria-label={window.label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.max(0, Math.min(100, window.barPercent))}
+          aria-valuetext={window.value}
+        >
           <div
             class={`h-full rounded-full bg-current ${toneClass}`}
-            style={{ width: `${window.barPercent}%` }}
+            style={{
+              width: `${Math.max(0, Math.min(100, window.barPercent))}%`,
+            }}
           />
         </div>
       )}

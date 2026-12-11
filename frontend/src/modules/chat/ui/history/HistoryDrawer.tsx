@@ -7,6 +7,7 @@ import {
 } from "@/modules/chat/models/history.ts";
 import { useChatHistoryRequests } from "@/modules/chat/hooks/useChatHistoryRequests.ts";
 import { Check, Clock, Loader, RotateCcw } from "@/core/ui/icons.tsx";
+import { Select } from "@/core/ui/Select.tsx";
 import { DiffView } from "@/modules/chat/ui/history/DiffView.tsx";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";
 
@@ -281,32 +282,22 @@ export function HistoryDrawer({
         <div class="flex flex-1 min-h-0 flex-col md:grid md:grid-cols-[300px_minmax(0,1fr)]">
           <section class="h-[42%] min-h-0 flex-none border-b border-line flex flex-col bg-inset md:h-auto md:border-b-0 md:border-r">
             <div class="flex-none p-3 border-b border-line space-y-2">
-              <select
+              <Select
                 value={selectedRepoId}
-                onChange={(event) =>
-                  void selectRepo(
-                    (event.currentTarget as HTMLSelectElement).value,
-                  )
-                }
+                onChange={(value) => void selectRepo(value)}
                 disabled={reposLoading || repos.length === 0}
-                class="w-full h-9 bg-inset border border-line rounded-md px-2 text-[13px] text-ink-100 focus:outline-none focus:border-accent-blue/60"
+                class="w-full h-9 text-[13px]"
+                ariaLabel="Git repository"
                 title="Git repository"
-              >
-                {repos.length === 0 ? (
-                  <option value="">No repositories</option>
-                ) : (
-                  repos.map((repo) => (
-                    <option
-                      key={repo.id}
-                      value={repo.id}
-                      class="bg-surface text-ink-100"
-                    >
-                      {repoLabel(repo)}
-                      {repo.dirty ? " *" : ""}
-                    </option>
-                  ))
-                )}
-              </select>
+                options={
+                  repos.length === 0
+                    ? [{ value: "", label: "No repositories" }]
+                    : repos.map((repo) => ({
+                        value: repo.id,
+                        label: `${repoLabel(repo)}${repo.dirty ? " *" : ""}`,
+                      }))
+                }
+              />
               {selectedRepo && (
                 <div class="flex items-center gap-2 text-[12px] text-ink-300 min-w-0">
                   <span class="truncate">

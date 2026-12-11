@@ -1,4 +1,5 @@
 import { useTextFormat } from "@/core/hooks/useTextFormat.ts";
+import { Select } from "@/core/ui/Select.tsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { FacetView, SortId } from "@/modules/workspace/models/search.ts";
 import type { FilterControl } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
@@ -168,22 +169,17 @@ export function FilterPanelBody({
         </span>
         <label class="ml-auto flex items-center gap-1.5 text-[11px] text-ink-400">
           Sort
-          <select
+          <Select
             value={search.sort}
-            onChange={(event) =>
-              search.setSort(
-                (event.currentTarget as HTMLSelectElement).value as SortId,
-              )
-            }
-            class="rounded-control border border-line bg-inset px-1.5 py-1 text-[11px] text-ink-100
-                   focus:outline-none focus:border-accent-blue/60"
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => search.setSort(value as SortId)}
+            ariaLabel="Sort chats"
+            wrapperClass="w-auto shrink-0"
+            class="w-auto rounded-control px-1.5 text-[11px]"
+            options={SORT_OPTIONS.map((option) => ({
+              value: option.value,
+              label: option.label,
+            }))}
+          />
         </label>
       </footer>
     </div>

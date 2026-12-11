@@ -1,10 +1,11 @@
+import { ChatStatusIndicators } from "@/modules/workspace/ui/ChatStatusIndicators.tsx";
 import { useShortcutRules } from "@/core/hooks/useShortcutRules.ts";
 import { useRelativeTimeFormat } from "@/modules/workspace/hooks/useRelativeTimeFormat.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/constants/chat.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
-import { Edit, Eye, EyeOff, GitFork, Loader, Trash } from "@/core/ui/icons.tsx";
+import { Edit, Eye, EyeOff, GitFork, Trash } from "@/core/ui/icons.tsx";
 import { RowMenu } from "@/modules/workspace/ui/sidebar/RowMenu.tsx";
 
 export function ChatRow({
@@ -31,7 +32,7 @@ export function ChatRow({
   const { relativeTimeService } = useRelativeTimeFormat();
 
   const rawUnread = (chat.lastMessageAt || 0) > (chat.lastReadAt || 0);
-  const unread = !active && !chat.running && rawUnread;
+  const unread = !active && rawUnread;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -84,7 +85,7 @@ export function ChatRow({
       data-unread={unread ? "true" : "false"}
     >
       {editing ? (
-        <div class="flex min-w-0 flex-1 items-center gap-2 py-3 pl-2 pr-1">
+        <div class="sidebar-chat-edit flex min-w-0 flex-1 items-center gap-2 py-3 pl-2 pr-1">
           <input
             ref={inputRef}
             value={draft}
@@ -115,27 +116,17 @@ export function ChatRow({
             {chat.title || "Untitled"}
           </span>
           {leading}
-          {chat.running ? (
-            <Loader
-              class="h-3.5 w-3.5 flex-none animate-spin text-accent-blue"
-              aria-label="Working"
-            />
-          ) : unread ? (
-            <span
-              class="h-2 w-2 flex-none rounded-full bg-accent-blue"
-              title="Unread"
-            />
-          ) : null}
+          <ChatStatusIndicators chat={chat} unread={unread} />
         </button>
       )}
 
-      {/* Age hands its slot to the row menu on hover; touch screens, with no
-          hover, always show the menu. */}
+      {/* Age and the row menu wait for hover; touch screens, with no hover,
+          always show the menu. */}
       {!editing && (
         <>
           <span
             class="sidebar-chat-age pointer-events-none hidden flex-none pr-2.5 text-xs tabular-nums text-ink-400
-                   md:block md:group-hover:hidden md:group-focus-within:hidden"
+                   md:group-hover:block md:group-focus-within:block"
             title={relativeTimeService.ago(chat.lastMessageAt)}
           >
             {relativeTimeService.shortAgo(chat.lastMessageAt)}

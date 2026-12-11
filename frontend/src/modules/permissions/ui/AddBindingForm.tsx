@@ -7,6 +7,7 @@ import type {
   RbacScopeKind,
 } from "@/modules/permissions/models/rbac.ts";
 import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
+import { Select } from "@/core/ui/Select.tsx";
 import {
   INPUT_CLASS,
   SELECT_CLASS,
@@ -77,19 +78,14 @@ export function AddBindingForm({
           autoComplete="off"
           class={INPUT_CLASS}
         />
-        <select
+        <Select
           value={roleId}
-          onChange={(e) => setRoleId((e.target as HTMLSelectElement).value)}
+          onChange={setRoleId}
           class={SELECT_CLASS}
-          aria-label="Role"
-        >
-          <option value="">Choose role…</option>
-          {roles.map((role) => (
-            <option key={role.id} value={role.id}>
-              {role.name}
-            </option>
-          ))}
-        </select>
+          ariaLabel="Role"
+          placeholder="Choose role…"
+          options={roles.map((role) => ({ value: role.id, label: role.name }))}
+        />
         <ScopeFields
           offered={offered}
           kind={kind}

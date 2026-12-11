@@ -11,7 +11,8 @@ import { useActiveProjectExtensions } from "@/modules/applications/hooks/useActi
 import { SidebarContainer } from "@/modules/workspace/ui/SidebarContainer.tsx";
 import { WorkspaceProviders } from "@/core/providers/WorkspaceProviders.tsx";
 
-/** The chrome around every workspace page: sidebar, palette and modals. */
+/** The chrome around every workspace page: sidebar, palette and modals.
+ *  Settings brings its own sidebar, so the chat one steps aside there. */
 export function WorkspaceLayout({ children }: { children: ComponentChildren }) {
   const workspace = useWorkspaceContext();
   const { auth } = useAuthContext();
@@ -33,9 +34,11 @@ export function WorkspaceLayout({ children }: { children: ComponentChildren }) {
     <>
       <AppShell
         sidebar={
-          <SidebarContainer
-            updateTag={auth.isAdmin ? selfUpdate.updateTag : null}
-          />
+          workspace.ui.view === "chat" && (
+            <SidebarContainer
+              updateTag={auth.isAdmin ? selfUpdate.updateTag : null}
+            />
+          )
         }
       >
         {children}

@@ -33,6 +33,7 @@ export default {
         },
         // Elevation scale, deepest to highest.
         app: channel("--bg-app-rgb"),
+        sidebar: channel("--bg-sidebar-rgb"),
         canvas: channel("--bg-canvas-rgb"),
         surface: channel("--bg-surface-rgb"),
         raised: channel("--bg-raised-rgb"),

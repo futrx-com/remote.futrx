@@ -3,30 +3,89 @@
   background: rgb(var(--bg-canvas-rgb));
 }
 
-.settings-menu,
+/* Without the chat sidebar beside it, the pane is no longer a window card. */
+.codex-main:has(> .settings-page) {
+  border-radius: 0;
+  border-inline-start: 0;
+}
+
 .settings-picker {
   display: none;
 }
 
-.settings-nav {
+.settings-sidebar {
+  display: flex;
   flex: none;
-  width: 12.5rem;
+  flex-direction: column;
+  width: 292px;
+  min-height: 0;
+  background: rgb(var(--bg-sidebar-rgb));
+}
+
+.settings-sidebar-header {
+  flex: none;
+  padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 0.75rem 0.25rem;
+}
+
+.settings-nav {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  border-inline-end: 1px solid var(--line);
-  background: rgb(var(--bg-app-rgb));
-  padding: 1.125rem 0.75rem;
+  padding: 0.5rem 0.75rem 1rem;
+}
+
+.settings-search {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  margin-bottom: 1.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.75rem;
+  color: rgb(var(--fg-subtle));
+  background: rgb(var(--bg-canvas-rgb) / 0.55);
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.settings-search:focus-within {
+  border-color: rgb(var(--brand-text) / 0.65);
+  background: rgb(var(--bg-canvas-rgb));
+}
+
+.settings-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: rgb(var(--fg-bright));
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.settings-search input::placeholder {
+  color: rgb(var(--fg-subtle));
+}
+
+.settings-search-empty {
+  padding: 0.5rem 0.625rem;
+  color: rgb(var(--fg-muted));
+  font-size: 0.8125rem;
 }
 
 .settings-nav-group + .settings-nav-group {
-  margin-top: 1.25rem;
+  margin-top: 1.625rem;
 }
 
 .settings-nav-group h2 {
-  padding: 0 0.625rem 0.375rem;
+  padding: 0 0.625rem 0.625rem;
   color: rgb(var(--fg-subtle));
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.045em;
+  letter-spacing: 0.075em;
   text-transform: uppercase;
 }
 
@@ -35,13 +94,17 @@
   align-items: center;
   gap: 0.625rem;
   width: 100%;
-  min-height: 2.375rem;
-  padding: 0.375rem 0.625rem;
+  min-height: 2.625rem;
+  padding: 0.5rem 0.625rem;
   border: 1px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: 0.625rem;
   color: rgb(var(--fg-muted));
   text-align: start;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
 }
 
 .settings-nav-item:hover {
@@ -50,25 +113,25 @@
 }
 
 .settings-nav-item[aria-current] {
-  border-color: rgb(var(--accent-blue) / 0.24);
-  background: rgb(var(--accent-blue) / 0.09);
-  color: rgb(var(--brand-text));
+  border-color: var(--line-strong);
+  background: var(--tint-strong);
+  color: rgb(var(--fg-bright));
   font-weight: 600;
 }
 
 .settings-content {
-  width: min(100%, 69rem);
+  width: min(100%, 90rem);
   margin-inline: auto;
-  padding: clamp(1rem, 3cqi, 2.5rem);
-  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+  padding: clamp(1.5rem, 4cqi, 3.75rem);
+  padding-bottom: max(3rem, env(safe-area-inset-bottom));
 }
 
 .settings-section-heading {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
-  padding-block: 0.125rem 1.25rem;
-  margin-bottom: 1.25rem;
+  gap: 1rem;
+  padding-block: 0.5rem 1.75rem;
+  margin-bottom: 1.75rem;
   border-bottom: 1px solid var(--line-strong);
 }
 
@@ -76,16 +139,16 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 1px solid rgb(var(--accent-blue) / 0.2);
-  border-radius: 0.75rem;
-  color: rgb(var(--brand-text));
-  background: rgb(var(--accent-blue) / 0.08);
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.875rem;
+  color: rgb(var(--fg-bright));
+  background: var(--tint);
 }
 
 .settings-section-heading h1 {
-  font-size: clamp(1.375rem, 3cqi, 1.875rem);
+  font-size: clamp(1.75rem, 3.5cqi, 2.25rem);
   font-weight: 650;
   letter-spacing: -0.035em;
   line-height: 1.2;
@@ -93,8 +156,8 @@
 }
 
 .settings-section-heading p {
-  margin-top: 0.25rem;
-  font-size: 0.8125rem;
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
   color: rgb(var(--fg-muted));
 }
 
@@ -179,16 +242,56 @@
   align-self: end;
 }
 
+/* Wide: the sidebar carries the title and the way back, so the top bar goes. */
+@container settings (width >= 44rem) {
+  .settings-page > header {
+    display: none;
+  }
+
+  /* The same window card the chat pane is, set into the sidebar. */
+  .settings-layout {
+    background: rgb(var(--bg-sidebar-rgb));
+  }
+
+  .settings-layout > main {
+    border-inline-start: 1px solid var(--line);
+    border-start-start-radius: 0.875rem;
+    border-end-start-radius: 0.875rem;
+    background: rgb(var(--bg-canvas-rgb));
+  }
+}
+
+/* The app frame already clears the inset on these viewports. */
+@media (min-width: 768px) and (min-height: 500px) {
+  .settings-sidebar-header {
+    padding-top: 0.75rem;
+  }
+}
+
 @container settings (width < 44rem) {
   .settings-layout {
     flex-direction: column;
   }
 
-  .settings-nav {
+  .settings-sidebar {
     width: auto;
-    border-inline-end: 0;
+  }
+
+  .settings-sidebar-header {
+    display: none;
+  }
+
+  .settings-nav {
+    flex: none;
+    position: relative;
+    z-index: 20;
+    overflow: visible;
     border-bottom: 1px solid var(--line);
     padding: 0.625rem 1rem;
+  }
+
+  .settings-search {
+    display: none;
   }
 
   .settings-nav-groups {
@@ -200,44 +303,14 @@
     position: relative;
   }
 
-  .settings-picker select {
-    appearance: none;
+  .settings-picker > div {
     width: 100%;
+  }
+
+  .settings-picker button[role="combobox"] {
     min-height: 2.75rem;
-    padding: 0.5rem 2.5rem 0.5rem 0.75rem;
-    border: 1px solid var(--line-strong);
-    border-radius: 0.5rem;
-    background: rgb(var(--bg-surface-rgb));
-    color: rgb(var(--fg-bright));
     font-size: 1rem;
   }
-
-  .settings-picker svg {
-    position: absolute;
-    inset-inline-end: 0.75rem;
-    top: 50%;
-    transform: translateY(-50%);
-    pointer-events: none;
-    color: rgb(var(--fg-muted));
-  }
-}
-
-@media (width < 768px) {
-  .settings-menu {
-    display: grid;
-  }
-  .settings-back {
-    display: none;
-  }
-}
-
-.settings-content:is(
-  [data-section="appearance"],
-  [data-section="notifications"],
-  [data-section="security"],
-  [data-section="email"]
-) {
-  width: min(100%, 53rem);
 }
 
 .settings-content :is(input, select, textarea).bg-inset {

@@ -125,20 +125,20 @@ function InstalledRow({
   };
 
   return (
-    <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 space-y-1.5">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="flex-none text-ink-300">
+    <article class="rounded-xl border border-line bg-surface p-4 space-y-3 transition-colors hover:border-line-strong">
+      <div class="flex flex-wrap items-center gap-3 min-w-0">
+        <span class="grid h-10 w-10 flex-none place-items-center rounded-lg border border-line bg-tint text-ink-100">
           <AppIcon
             application={
               application ?? { id: instance.applicationId, name: instance.name }
             }
-            class="w-4 h-4"
+            class="w-5 h-5"
           />
         </span>
-        <span class="text-[13px] font-medium text-ink-50 truncate">
+        <span class="text-[14px] font-semibold text-ink-50 truncate">
           {instance.name}
         </span>
-        <span class="text-[11px] text-ink-400 font-mono">
+        <span class="rounded border border-line px-1.5 py-0.5 text-[10.5px] text-ink-400 font-mono">
           {instance.applicationId}
         </span>
         <StatusBadge status={instance.status} />
@@ -148,7 +148,7 @@ function InstalledRow({
         {pendingUpgrade && (
           <span
             title={`Installed at ${instance.applicationVersion || "an unknown version"}. Starting it re-runs the install script at ${pendingUpgrade}.`}
-            class="text-[10.5px] px-1.5 py-0.5 rounded border border-accent-yellow/30 text-accent-yellow whitespace-nowrap"
+            class="rounded-full border border-accent-yellow/30 bg-accent-yellow/[0.08] px-2 py-1 text-[10.5px] text-accent-yellow whitespace-nowrap"
           >
             {pendingUpgrade} on start
           </span>
@@ -192,7 +192,7 @@ function InstalledRow({
       </div>
 
       {connectionAssigned ? (
-        <div class="flex items-center gap-2 text-[12px] text-ink-300 flex-wrap">
+        <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-[12px] text-ink-300">
           <span class="text-ink-400">host</span>
           {editingPort ? (
             <span class="inline-flex items-center gap-1">
@@ -202,7 +202,7 @@ function InstalledRow({
                 onInput={(event) =>
                   setPortDraft((event.target as HTMLInputElement).value)
                 }
-                class="h-7 w-20 px-2 rounded border border-white/10 bg-black/30 text-[12px] font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50"
+                class="h-7 w-20 px-2 rounded border border-line bg-inset text-[12px] font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50"
               />
               <IconButton
                 label="Save port"
@@ -244,11 +244,11 @@ function InstalledRow({
             ))}
         </div>
       ) : applicationHasPort ? (
-        <div class="text-[12px] text-ink-400">
+        <div class="border-t border-line pt-3 text-[12px] text-ink-400">
           Connection details were not assigned before this attempt failed.
         </div>
       ) : (
-        <div class="text-[12px] text-ink-400 flex items-center gap-2 flex-wrap">
+        <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-[12px] text-ink-400">
           <span>{instanceSummary(application, running)}</span>
           {instance.envPublic &&
             Object.entries(instance.envPublic).map(([key, value]) => (
@@ -269,7 +269,7 @@ function InstalledRow({
       {err && (
         <div class="text-[11.5px] text-accent-red break-words">{err}</div>
       )}
-    </div>
+    </article>
   );
 }
 
@@ -287,7 +287,7 @@ function InstanceError({ message }: { message: string }) {
         <summary class="w-fit cursor-pointer select-none text-ink-300 hover:text-ink-100">
           Technical details
         </summary>
-        <pre class="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-black/25 p-2 font-mono text-[11px] text-accent-red">
+        <pre class="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-inset p-2 font-mono text-[11px] text-accent-red">
           {message}
         </pre>
       </details>
@@ -342,7 +342,7 @@ function ConnectionDetails({
       </button>
 
       {open && (
-        <div class="rounded-md border border-white/[0.08] bg-black/20 p-2.5 space-y-1.5 text-[12px]">
+        <div class="rounded-md border border-line bg-inset p-2.5 space-y-1.5 text-[12px]">
           <CopyLine label="Host (containers)" value={fromContainers} />
           <CopyLine label="Host (host)" value={fromHost} />
           <CopyLine
@@ -423,13 +423,13 @@ function SecretLine({ label, value }: { label: string; value: string }) {
 function StatusBadge({ status }: { status: AppInstanceStatus }) {
   const styles: Record<AppInstanceStatus, string> = {
     running: "text-accent-green border-accent-green/30 bg-accent-green/[0.08]",
-    stopped: "text-ink-300 border-white/15 bg-white/[0.04]",
+    stopped: "text-ink-300 border-line bg-tint",
     installing: "text-accent-blue border-accent-blue/30 bg-accent-blue/[0.08]",
     error: "text-accent-red border-accent-red/30 bg-accent-red/[0.08]",
   };
   return (
     <span
-      class={`text-[10.5px] px-1.5 py-0.5 rounded border ${styles[status]}`}
+      class={`inline-flex items-center rounded-full border px-2 py-1 text-[10.5px] font-medium capitalize ${styles[status]}`}
     >
       {status}
     </span>

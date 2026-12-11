@@ -4,7 +4,7 @@ import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { DropPosition } from "@/modules/workspace/models/workspace.ts";
 import { ChevronRight, Compose, Plus, Settings } from "@/core/ui/icons.tsx";
-import { ProjectBadge } from "@/modules/projects/ui/ProjectBadge.tsx";
+import { ProjectIcon } from "@/modules/projects/ui/ProjectIcon.tsx";
 import { ProjectStatusDot } from "@/modules/projects/ui/ProjectStatusDot.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
 import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
@@ -73,14 +73,18 @@ export function ProjectGroup({
   const canCreateChat =
     useEffectivePermissions(project.id)["chats.project.create"] === true;
   const provisioning = project.status === "provisioning";
-  const hasUnread = chats.some(
-    (chat) => (chat.lastMessageAt || 0) > (chat.lastReadAt || 0),
-  );
+  // Chats that are working or waiting to be read are never folded out of sight.
+  const needsAttention = (chat: ChatMeta) =>
+    chat.running ||
+    (chat.id !== activeChatId &&
+      (chat.lastMessageAt || 0) > (chat.lastReadAt || 0));
+  const hasActivity = chats.some(needsAttention);
   // The list grows in place instead of scrolling inside the scrolling
   // sidebar. The open chat is always among the rows shown.
   const [limit, setLimit] = useState(CHATS_PER_PROJECT);
   const shown = chats.filter(
-    (chat, index) => index < limit || chat.id === activeChatId,
+    (chat, index) =>
+      index < limit || chat.id === activeChatId || needsAttention(chat),
   );
   const remaining = chats.length - shown.length;
 
@@ -110,17 +114,17 @@ export function ProjectGroup({
         <button
           type="button"
           onClick={onToggle}
-          class="flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-lg px-2 py-1 text-left"
+          class="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-lg px-2.5 py-1 text-left"
           aria-expanded={!collapsed}
           aria-describedby={statusId}
           aria-label={
             collapsed ? `Expand ${project.name}` : `Collapse ${project.name}`
           }
         >
-          <ProjectBadge id={project.id} name={project.name} />
+          <ProjectIcon />
           <span
             dir="auto"
-            class="min-w-0 flex-1 truncate text-sm font-semibold text-ink-50"
+            class="min-w-0 flex-1 truncate text-sm font-medium text-ink-100"
             title={project.name}
           >
             {project.name}
@@ -133,10 +137,10 @@ export function ProjectGroup({
             project.status === "missing") && (
             <ProjectStatusDot status={project.status} />
           )}
-          {hasUnread && collapsed && (
+          {hasActivity && collapsed && (
             <span
               class="h-1.5 w-1.5 flex-none rounded-full bg-accent-blue"
-              title="Unread chats"
+              title="Running or unread chats"
             />
           )}
           <span
@@ -144,7 +148,7 @@ export function ProjectGroup({
             aria-hidden="true"
           >
             <ChevronRight
-              class={`h-3 w-3 text-ink-400 ${collapsed ? "rtl:rotate-180" : "rotate-90"}`}
+              class={`h-3 w-3 text-ink-400 ${collapsed ? "rtl:rotate-180" : "rotate-90 md:opacity-0 md:group-hover/head:opacity-100 md:group-focus-within/head:opacity-100"}`}
             />
           </span>
         </button>
@@ -198,14 +202,14 @@ export function ProjectGroup({
       )}
 
       {!collapsed && (
-        <div class="project-chats ms-4 mt-0.5">
-          <div class="project-chat-list space-y-px border-s border-line">
+        <div class="project-chats">
+          <div>
             {chats.length === 0 ? (
               <button
                 type="button"
                 onClick={onNewChat}
                 disabled={provisioning || !canCreateChat}
-                class="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2
+                class="inline-flex min-h-8 items-center gap-1.5 rounded-lg ps-10 pe-2
                        text-[12.5px] text-ink-400 transition-colors hover:bg-tint hover:text-ink-100
                        disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -234,7 +238,7 @@ export function ProjectGroup({
                   remaining > 0 ? current + CHATS_PAGE : CHATS_PER_PROJECT,
                 )
               }
-              class="min-h-8 w-full rounded-md ps-3 pe-2 text-start text-sm text-ink-300 transition-colors hover:bg-tint hover:text-ink-100"
+              class="min-h-8 w-full rounded-lg ps-10 pe-2 text-start text-sm text-ink-300 transition-colors hover:bg-tint hover:text-ink-100"
             >
               {remaining > 0 ? "Show more" : "Show less"}
             </button>

@@ -25,80 +25,87 @@ import { AppShell } from "@/modules/workspace/ui/layout/AppShell.tsx";
 export function WorkspaceSkeleton() {
   const collapsed = useSidebarCollapsedPreference();
 
+  // Settings has its own sidebar; the chat one never appears there.
+  const settings = /^\/(projects\/[^/]+\/)?settings/.test(
+    window.location.pathname,
+  );
+
   return (
     <AppShell
       sidebar={
-        <aside
-          data-collapsed={collapsed ? "true" : "false"}
-          class={`codex-sidebar safe-top hidden md:flex flex-col bg-app
+        !settings && (
+          <aside
+            data-collapsed={collapsed ? "true" : "false"}
+            class={`codex-sidebar safe-top hidden md:flex flex-col bg-sidebar
                   ${collapsed ? "md:w-[60px]" : "md:w-[284px]"}`}
-        >
-          <header class={`px-2.5 pt-2.5 pb-1 ${collapsed ? "md:px-2" : ""}`}>
-            <div
-              class={`flex min-h-9 items-center gap-1 ${collapsed ? "md:justify-center" : ""}`}
-            >
+          >
+            <header class={`px-2.5 pt-2.5 pb-1 ${collapsed ? "md:px-2" : ""}`}>
               <div
-                class={`flex flex-1 min-w-0 items-center gap-2 pl-1.5 ${collapsed ? "hidden" : ""}`}
+                class={`flex min-h-9 items-center gap-1 ${collapsed ? "md:justify-center" : ""}`}
               >
-                <img
-                  src="/brand-mark.png"
-                  alt=""
+                <div
+                  class={`flex flex-1 min-w-0 items-center gap-2 pl-1.5 ${collapsed ? "hidden" : ""}`}
+                >
+                  <img
+                    src="/brand-mark.png"
+                    alt=""
+                    aria-hidden="true"
+                    class="h-[22px] w-[22px] flex-none"
+                  />
+                  <span class="truncate text-[14px] font-semibold text-ink-50">
+                    Remote
+                  </span>
+                </div>
+                <span
+                  class="grid h-8 w-8 flex-none place-items-center text-ink-500"
                   aria-hidden="true"
-                  class="h-[22px] w-[22px] flex-none"
-                />
-                <span class="truncate text-[14px] font-semibold text-ink-50">
-                  Remote
+                >
+                  <PanelLeft class="h-4 w-4" />
                 </span>
               </div>
-              <span
-                class="grid h-8 w-8 flex-none place-items-center text-ink-500"
-                aria-hidden="true"
-              >
-                <PanelLeft class="h-4 w-4" />
-              </span>
-            </div>
+
+              {!collapsed && (
+                <div class="mt-2.5" aria-hidden="true">
+                  <Skeleton class="h-8 w-full !rounded-lg" />
+                  <div class="mt-2.5 flex h-9 items-center gap-2.5 px-2.5 text-ink-500">
+                    <Compose class="h-4 w-4 flex-none" />
+                    <span class="text-[13.5px]">New chat</span>
+                  </div>
+                  <div class="mt-2 flex h-9 items-center gap-2.5 rounded-[0.625rem] bg-tint px-2.5">
+                    <Search class="h-3.5 w-3.5 flex-none text-ink-500" />
+                    <span class="text-[13px] text-ink-500">Search</span>
+                  </div>
+                </div>
+              )}
+            </header>
 
             {!collapsed && (
-              <div class="mt-2.5" aria-hidden="true">
-                <Skeleton class="h-8 w-full !rounded-lg" />
-                <div class="mt-2.5 flex h-9 items-center gap-2.5 px-2.5 text-ink-500">
-                  <Compose class="h-4 w-4 flex-none" />
-                  <span class="text-[13.5px]">New chat</span>
+              <>
+                <div class="flex-1 min-h-0 overflow-hidden px-2.5 pb-3 pt-3">
+                  <SidebarSkeleton />
                 </div>
-                <div class="mt-2 flex h-9 items-center gap-2.5 rounded-[0.625rem] bg-tint px-2.5">
-                  <Search class="h-3.5 w-3.5 flex-none text-ink-500" />
-                  <span class="text-[13px] text-ink-500">Search</span>
-                </div>
-              </div>
+
+                <footer class="safe-bottom-control flex items-center gap-2 border-t border-line px-3 pt-2.5">
+                  <Skeleton class="h-7 w-7 flex-none rounded-full" />
+                  <Skeleton class="h-2.5 w-[52%]" />
+                  <div class="flex-1" />
+                  <span
+                    class="grid h-8 w-8 flex-none place-items-center text-ink-500"
+                    aria-hidden="true"
+                  >
+                    <Settings class="h-4 w-4" />
+                  </span>
+                  <span
+                    class="grid h-8 w-8 flex-none place-items-center text-ink-500"
+                    aria-hidden="true"
+                  >
+                    <LogOut class="h-4 w-4" />
+                  </span>
+                </footer>
+              </>
             )}
-          </header>
-
-          {!collapsed && (
-            <>
-              <div class="flex-1 min-h-0 overflow-hidden px-2.5 pb-3 pt-3">
-                <SidebarSkeleton />
-              </div>
-
-              <footer class="safe-bottom-control flex items-center gap-2 border-t border-line px-3 pt-2.5">
-                <Skeleton class="h-7 w-7 flex-none rounded-full" />
-                <Skeleton class="h-2.5 w-[52%]" />
-                <div class="flex-1" />
-                <span
-                  class="grid h-8 w-8 flex-none place-items-center text-ink-500"
-                  aria-hidden="true"
-                >
-                  <Settings class="h-4 w-4" />
-                </span>
-                <span
-                  class="grid h-8 w-8 flex-none place-items-center text-ink-500"
-                  aria-hidden="true"
-                >
-                  <LogOut class="h-4 w-4" />
-                </span>
-              </footer>
-            </>
-          )}
-        </aside>
+          </aside>
+        )
       }
     >
       <ChatSkeleton />

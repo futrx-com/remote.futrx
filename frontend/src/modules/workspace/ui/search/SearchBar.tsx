@@ -1,4 +1,4 @@
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   FilterControl,
   QueryControl,
@@ -20,34 +20,40 @@ import { Search, SlidersHorizontal, X } from "@/core/ui/icons.tsx";
 export function SearchBar({
   search,
   resultCount,
+  onDismiss,
 }: {
   search: QueryControl & FilterControl;
   resultCount: number;
+  /** Escape on an already empty field: the user is done searching. */
+  onDismiss: () => void;
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // The field only mounts when asked for, so it takes the cursor right away.
+  useEffect(() => inputRef.current?.focus(), []);
+
   useDismissOnOutside(filtersOpen, () => setFiltersOpen(false), rootRef);
 
   const onKeyDown = useDismissKeyDown((event) => {
-    if (!search.query) return;
-    // Clear the query before letting Escape bubble out and close the
-    // whole sidebar — one Escape, one obvious effect.
+    // One Escape, one obvious effect: clear the query, then close the field,
+    // and only then let it reach the sidebar.
     event.stopPropagation();
-    search.setQuery("");
+    if (search.query) search.setQuery("");
+    else onDismiss();
   });
 
   const showClear = search.query.length > 0;
 
   return (
-    <div ref={rootRef} class="relative mt-2">
+    <div ref={rootRef} class="relative">
       <div class="flex items-center gap-1.5">
         <label
-          class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-line px-2 transition-colors
-                      focus-within:bg-inset focus-within:ring-1 focus-within:ring-accent-blue/50"
+          class="sidebar-search flex h-10 min-w-0 flex-1 items-center gap-3 rounded-xl border border-line px-2.5 transition-colors
+                      hover:bg-tint focus-within:bg-inset max-md:h-11 focus-within:ring-1 focus-within:ring-accent-blue/50"
         >
-          <Search class="h-3.5 w-3.5 flex-none text-ink-400" />
+          <Search class="h-[18px] w-[18px] flex-none text-ink-300" />
           <input
             ref={inputRef}
             value={search.query}
@@ -56,7 +62,7 @@ export function SearchBar({
             }
             onKeyDown={onKeyDown}
             placeholder="Search"
-            class="min-w-0 flex-1 bg-transparent text-sm text-ink-100 placeholder:text-ink-400 focus:outline-none"
+            class="min-w-0 flex-1 bg-transparent text-sm font-medium text-ink-100 placeholder:text-ink-400 focus:outline-none"
             autocomplete="off"
             spellcheck={false}
             // An Arabic or Hebrew query reads right-to-left; let the browser
@@ -83,7 +89,7 @@ export function SearchBar({
         <button
           type="button"
           onClick={() => setFiltersOpen((open) => !open)}
-          class={`relative grid h-8 w-8 flex-none place-items-center rounded-md transition-colors
+          class={`relative grid h-8 w-8 flex-none place-items-center rounded-lg max-md:h-11 max-md:w-11 transition-colors
                   ${
                     filtersOpen || search.hasActiveFilters
                       ? "bg-accent-blue/[0.16] text-accent-blue"

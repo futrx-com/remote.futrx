@@ -44,7 +44,22 @@ export function ApplicationsSection({
       {scope === "global" && controller.managesPackages && (
         <MarketplaceApplications controller={controller} />
       )}
-      <InstalledList controller={controller} />
+      <section class="space-y-3">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 class="text-[15px] font-semibold text-ink-50">
+              Installed applications
+            </h2>
+            <p class="mt-0.5 text-[12px] text-ink-400">
+              Running services and their connection details
+            </p>
+          </div>
+          <span class="rounded-full border border-line bg-surface px-2.5 py-1 text-[11.5px] text-ink-300 tabular-nums">
+            {instances.length} {instances.length === 1 ? "app" : "apps"}
+          </span>
+        </div>
+        <InstalledList controller={controller} />
+      </section>
 
       {/* Uploading extends the server-wide catalog, so it sits above the grid
           it feeds rather than inside it. It is shown wherever an admin manages
@@ -54,17 +69,27 @@ export function ApplicationsSection({
         <ApplicationPackages controller={controller} />
       )}
 
-      <div class="space-y-2.5">
-        <h3 class="text-[13px] font-medium text-ink-100">
-          Available applications
-        </h3>
+      <section class="space-y-3">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 class="text-[15px] font-semibold text-ink-50">
+              Application catalog
+            </h2>
+            <p class="mt-0.5 text-[12px] text-ink-400">
+              Add services to this {scope === "global" ? "server" : "project"}
+            </p>
+          </div>
+          <span class="rounded-full border border-line bg-surface px-2.5 py-1 text-[11.5px] text-ink-300 tabular-nums">
+            {installable.length} available
+          </span>
+        </div>
         <CatalogGrid
           applications={installable}
           installedIds={installedApplicationIds}
           failedIds={failedApplicationIds}
           controller={controller}
         />
-      </div>
+      </section>
 
       <ExtensionSlot
         name={EXTENSION_SLOTS.applicationsPanel}

@@ -149,7 +149,7 @@ export function ApplicationPackages({
         class={`rounded-md border border-dashed px-3 py-4 text-center transition-colors ${
           dragging
             ? "border-accent-blue/60 bg-accent-blue/[0.06]"
-            : "border-white/[0.12] bg-white/[0.02]"
+            : "border-line bg-inset"
         }`}
       >
         <input
@@ -304,7 +304,7 @@ function PackageRow({
     useApplicationPresentation();
 
   return (
-    <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2 flex items-start gap-2.5">
+    <div class="rounded-md border border-line bg-surface px-3 py-2 flex items-start gap-2.5">
       <Boxes class="w-4 h-4 mt-0.5 flex-none text-ink-300" />
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2 flex-wrap">
@@ -338,7 +338,7 @@ function PackageRow({
         onClick={onRemove}
         title="Remove this uploaded application"
         aria-label={`Remove ${pkg.name || pkg.id}`}
-        class="h-7 w-7 flex-none rounded text-ink-400 hover:text-accent-red hover:bg-white/[0.08] grid place-items-center"
+        class="h-7 w-7 flex-none rounded text-ink-400 hover:text-accent-red hover:bg-tint-strong grid place-items-center"
       >
         <Trash class="w-3.5 h-3.5" />
       </button>

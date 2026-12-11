@@ -33,6 +33,7 @@ export interface ChatMeta {
   lastMessageAt: number;
   lastReadAt?: number;
   running?: boolean;
+  lastRunOutcome?: "completed" | "failed" | "interrupted";
   model?: string;
   mode?: ChatMode;
   reasoningEffort?: ReasoningEffort;

@@ -31,11 +31,6 @@ export interface WorkspaceStoreActions {
   seedChat: (chat: ChatMeta) => void;
 }
 
-export interface ChatTimeGroup {
-  label: string;
-  chats: ChatMeta[];
-}
-
 export interface WorkspaceUiState {
   activeChatId: string | null;
   /** The project whose settings are open, when `view` is "project-settings". */

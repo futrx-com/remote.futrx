@@ -1,12 +1,8 @@
+import { ChatStatusIndicators } from "@/modules/workspace/ui/ChatStatusIndicators.tsx";
 import type { SearchHit } from "@/modules/workspace/models/search.ts";
 import { useRelativeTime } from "@/modules/workspace/hooks/useRelativeTime.ts";
 import { HighlightedText } from "@/core/ui/HighlightedText.tsx";
-import {
-  CornerDownLeft,
-  Folder,
-  Loader,
-  MessageSquare,
-} from "@/core/ui/icons.tsx";
+import { CornerDownLeft, Folder } from "@/core/ui/icons.tsx";
 
 /**
  * One ranked result in the palette. The sidebar's `SearchResultRow` shows the
@@ -45,13 +41,11 @@ export function PaletteResultRow({
       class={`flex w-full items-start gap-2.5 rounded-card px-3 py-2 text-left transition-colors
               ${active ? "bg-accent-blue/[0.14]" : "hover:bg-tint"}`}
     >
-      {chat.running ? (
-        <Loader class="mt-0.5 h-4 w-4 flex-none animate-spin text-accent-blue" />
-      ) : (
-        <MessageSquare
-          class={`mt-0.5 h-4 w-4 flex-none ${active ? "text-accent-blue" : "text-ink-400"}`}
-        />
-      )}
+      <ChatStatusIndicators
+        chat={chat}
+        unread={hit.doc.unread}
+        class="mt-0.5"
+      />
 
       <span class="min-w-0 flex-1">
         <HighlightedText

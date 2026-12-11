@@ -137,6 +137,7 @@ export function MessageList({
     <div
       ref={scrollRef}
       onScroll={onScroll}
+      aria-busy={status === "loading"}
       class="codex-message-scroll h-full overflow-y-auto overflow-x-hidden touch-scroll scrollbar-thin px-4 pb-10 pt-5 sm:px-6 md:px-8 md:pt-8"
     >
       {/* Position the reading column so WebKit paints selection gaps inside it. */}
@@ -144,7 +145,14 @@ export function MessageList({
         ref={contentRef}
         class="relative mx-auto w-full min-w-0 max-w-[48rem] space-y-6 md:space-y-8"
       >
-        {status === "loading" && <MessageSkeleton />}
+        {status === "loading" && blocks.length === 0 && (
+          <div
+            key={chatId}
+            class="chat-opening-placeholder absolute inset-x-0 top-0"
+          >
+            <MessageSkeleton />
+          </div>
+        )}
 
         {(hiddenCount > 0 || hasOlder) && (
           <div class="flex justify-center">

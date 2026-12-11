@@ -13,7 +13,7 @@
 
    One block per theme, and nothing below this point hard-codes a colour. The
    elevation scale runs app -> canvas -> surface -> raised, with `inset` for
-   wells (inputs, code bodies) that sit *below* their container. `line` and
+   nested surfaces such as inputs and code bodies. `line` and
    `tint` are polarity-flipping translucents: white-on-dark, ink-on-light.
 --------------------------------------------------------------------------- */
 :root,
@@ -27,10 +27,11 @@ html[data-theme="dark"] {
   --brand-text: 76 196 252;
 
   --bg-app-rgb: 10 10 10;
+  --bg-sidebar-rgb: 23 23 23;
   --bg-canvas-rgb: 13 13 13;
   --bg-surface-rgb: 17 17 17;
   --bg-raised-rgb: 26 26 26;
-  --bg-inset-rgb: 8 8 8;
+  --bg-inset-rgb: 23 23 23;
 
   --fg-bright: 250 250 250;
   --fg: 234 234 234;
@@ -106,6 +107,7 @@ html[data-theme="light"] {
   --brand-text: 3 91 214;
 
   --bg-app-rgb: 250 250 250;
+  --bg-sidebar-rgb: var(--bg-app-rgb);
   --bg-canvas-rgb: 255 255 255;
   --bg-surface-rgb: 250 250 250;
   --bg-raised-rgb: 255 255 255;
@@ -313,6 +315,31 @@ html[data-theme="light"] {
     transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
     will-change: transform;
   }
+  @media (prefers-reduced-motion: no-preference) {
+    .workspace-surfaces-launcher {
+      animation: workspace-surfaces-slide-in 220ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    @keyframes workspace-surfaces-slide-in {
+      from {
+        transform: translateX(100%);
+      }
+    }
+
+    @media (min-width: 768px) {
+      .workspace-surfaces-launcher {
+        animation-name: workspace-surfaces-dock-in;
+      }
+
+      /* Keep the launcher at full width while the adjacent chat gives up space. */
+      @keyframes workspace-surfaces-dock-in {
+        from {
+          margin-right: -22rem;
+        }
+      }
+    }
+  }
+
   .workspace-pane {
     width: 0;
     max-width: 0;
@@ -382,6 +409,18 @@ html[data-theme="light"] {
      so unresolved regions carry a lit fill of their own — never a spinner over
      an empty page. The crest is a fixed top highlight that keeps a resting bar
      from reading as a flat hole punched in the panel. */
+  /* Keep fast chat opens from flashing a placeholder or moving the scroll area. */
+  .chat-opening-placeholder {
+    visibility: hidden;
+    animation: show-chat-placeholder 0s 180ms forwards;
+  }
+
+  @keyframes show-chat-placeholder {
+    to {
+      visibility: visible;
+    }
+  }
+
   .skeleton {
     position: relative;
     overflow: hidden;
@@ -637,30 +676,10 @@ html[data-theme="light"] {
     transition-duration: 60ms;
   }
 
-  /* A project's monogram. The hue is picked from a fixed set by project
-     id, so a project keeps its colour everywhere it appears. */
-  .project-badge {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 1.125rem;
-    height: 1.125rem;
-    border-radius: 0.3125rem;
-    font-size: 8.5px;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    background: hsl(var(--badge-hue) 45% 55% / 0.18);
-    color: hsl(var(--badge-hue) 60% 74%);
-  }
-  html[data-theme="light"] .project-badge {
-    background: hsl(var(--badge-hue) 45% 45% / 0.13);
-    color: hsl(var(--badge-hue) 55% 28%);
-  }
-
   .sidebar-row {
     display: flex;
     align-items: center;
-    border-radius: 0.375rem;
+    border-radius: 0.5rem;
     transition: background-color 100ms ease;
   }
   .sidebar-row:hover {
@@ -670,46 +689,36 @@ html[data-theme="light"] {
     background: var(--tint-strong);
   }
 
-  .codex-sidebar {
-    font-family:
-      system-ui,
-      -apple-system,
-      "Segoe UI",
-      "Geist Variable",
-      sans-serif;
+  /* One row shape for every sidebar destination: icon, label, pill. */
+  .sidebar-nav-item {
+    @apply flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-start text-sm font-medium text-ink-200 hover:bg-tint hover:text-ink-50 disabled:opacity-40;
+  }
+  .sidebar-nav-item[aria-current="page"] {
+    background: var(--tint-strong);
+    color: rgb(var(--fg-bright));
+  }
+  .sidebar-nav-icon {
+    @apply h-[18px] w-[18px] flex-none text-ink-300;
   }
 
-  .sidebar-compose {
-    @apply flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm font-medium text-ink-100 hover:bg-tint-strong disabled:opacity-40;
+  /* Chat titles start on the same edge as project names and destinations. */
+  .sidebar-project .project-chats .sidebar-chat-select,
+  .sidebar-project .project-chats .sidebar-chat-edit {
+    padding-inline-start: 2.5rem;
   }
-  .sidebar-project {
-    margin-block-end: 0.375rem;
-  }
-  .project-chat-list {
-    --project-chat-indent: 0.25rem;
-    padding-inline-start: var(--project-chat-indent);
-  }
-  .project-chats .sidebar-chat-select {
-    padding-inline-start: 0.375rem;
+
+  .project-chats .sidebar-row {
+    min-height: 2rem;
+    border-radius: 0.5rem;
   }
   .project-chats .sidebar-row[data-active="true"] {
-    position: relative;
+    background: var(--tint-active);
   }
   .project-chats .sidebar-row[data-active="true"] .sidebar-chat-age {
     display: none;
   }
   .project-chats .sidebar-row[data-active="true"] .sidebar-chat-actions {
     display: flex;
-  }
-  .project-chats .sidebar-row[data-active="true"]::before {
-    content: "";
-    position: absolute;
-    inset-block: 0.1875rem;
-    inset-inline-start: calc(-1 * var(--project-chat-indent) - 2px);
-    width: 3px;
-    border-radius: 999px;
-    background: rgb(var(--brand-text));
-    pointer-events: none;
   }
   .project-chats .sidebar-row span[dir="auto"] {
     color: rgb(var(--fg-muted));
@@ -720,7 +729,7 @@ html[data-theme="light"] {
     color: rgb(var(--fg-bright));
   }
   @media (pointer: coarse) {
-    .sidebar-compose,
+    .sidebar-nav-item,
     .sidebar-project-header,
     .project-chats .sidebar-row {
       min-height: 2.75rem;
@@ -968,126 +977,11 @@ html[data-theme="light"] {
   /* ---------------------------------------------------------------------------
      Turn activity: "Working for 7s" / "Worked for 11m 39s"
   --------------------------------------------------------------------------- */
-  .run-card {
-    position: relative;
-    display: flex;
-    width: 100%;
-    align-items: center;
-    gap: 0.625rem;
-    min-height: 2.75rem;
-    padding: 0.4375rem 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: 0.625rem;
-    text-align: start;
-  }
-  button.run-card {
-    transition:
-      border-color 140ms ease,
-      background-color 140ms ease,
-      transform 200ms var(--ease-spring);
-  }
-  button.run-card:hover {
-    border-color: var(--line-strong);
-    background: var(--tint);
-  }
-  button.run-card:active {
-    transform: scale(0.995);
-  }
-  .run-card-done[aria-expanded="false"] {
-    margin-bottom: 0.375rem;
-  }
   .run-chevron {
     transition: transform 280ms var(--ease-spring);
   }
-  .run-card[aria-expanded="true"] .run-chevron {
+  button[aria-expanded="true"] .run-chevron {
     transform: rotate(180deg);
-  }
-
-  .run-seal,
-  .run-orb {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 1.4375rem;
-    height: 1.4375rem;
-    border-radius: 999px;
-  }
-
-  .run-seal {
-    background: rgb(var(--accent-green) / 0.15);
-    color: rgb(var(--accent-green));
-  }
-
-  .run-tally {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3125rem;
-    height: 1.375rem;
-    padding-inline: 0.375rem;
-    border-radius: 0.3125rem;
-    font-size: 12px;
-    color: rgb(var(--fg-muted));
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .run-tally[data-failed="true"] {
-    background: rgb(var(--accent-red) / 0.13);
-    color: rgb(var(--accent-red));
-  }
-
-  /* Running: light travels along the top edge and the orb turns. Both stop
-     the moment the turn is waiting on the reader. */
-  .run-card-live {
-    overflow: hidden;
-  }
-  .run-card-live::before {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    height: 1px;
-    background: linear-gradient(
-        90deg,
-        transparent,
-        var(--signal-from),
-        var(--signal-to),
-        transparent
-      )
-      0 0 / 45% 100% no-repeat;
-    animation: signal-sweep 2.2s cubic-bezier(0.45, 0.05, 0.35, 1) infinite;
-  }
-  .run-orb {
-    position: relative;
-    background: conic-gradient(
-      from 0deg,
-      transparent 8%,
-      var(--signal-from) 60%,
-      var(--signal-to)
-    );
-    -webkit-mask: radial-gradient(
-      farthest-side,
-      transparent calc(100% - 3px),
-      #000 calc(100% - 2.5px)
-    );
-    mask: radial-gradient(
-      farthest-side,
-      transparent calc(100% - 3px),
-      #000 calc(100% - 2.5px)
-    );
-    animation: spin 0.95s linear infinite;
-  }
-  .run-card-live[data-waiting="true"] {
-    border-color: rgb(var(--accent-yellow) / 0.5);
-  }
-  .run-card-live[data-waiting="true"]::before {
-    display: none;
-  }
-  .run-card-live[data-waiting="true"] .run-orb {
-    background: rgb(var(--accent-yellow) / 0.18);
-    color: rgb(var(--accent-yellow));
-    -webkit-mask: none;
-    mask: none;
-    animation: none;
   }
 
   /* The timeline: one rail from the run card through every step. */
@@ -1151,26 +1045,19 @@ html[data-theme="light"] {
   /* ---------------------------------------------------------------------------
      Empty thread
   --------------------------------------------------------------------------- */
-  .hero-mark {
-    width: 3rem;
-    height: 3rem;
-    margin: 0 auto 1rem;
-  }
-  .hero-mark img {
-    width: 100%;
-    height: 100%;
-  }
-  .starter-card {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 0.75rem 0.875rem;
-    border: 1px solid var(--line);
-    border-radius: 0.625rem;
+  .starter-prompt {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    border-radius: 0.5rem;
+    color: rgb(var(--brand-text));
+    font-size: 0.8125rem;
     text-align: start;
   }
-  .starter-card:hover {
-    border-color: var(--line-strong);
+
+  .starter-prompt:hover {
     background: var(--tint);
   }
 
@@ -1566,16 +1453,19 @@ html[data-theme="light"] {
 /* ---------------------------------------------------------------------------
    Desktop window chrome
 
-   Panes are flush and separated by a single hairline: the sidebar is one
-   tonal step off the canvas, and nothing is framed as a floating card.
+   The workspace canvas meets the sidebar at a rounded top corner.
 --------------------------------------------------------------------------- */
 @media (min-width: 768px) {
-  /* Two neutral planes divided by a single hairline. */
   .codex-sidebar {
     height: auto;
     min-height: 0;
     max-height: none;
-    border-inline-end: 1px solid var(--line);
+  }
+
+  .codex-main {
+    border-start-start-radius: 0.875rem;
+    border-end-start-radius: 0.875rem;
+    border-inline-start: 1px solid var(--line);
   }
 }
 
@@ -1615,6 +1505,27 @@ html[data-theme="light"] {
 @keyframes skeleton-sweep {
   to {
     transform: translateX(100%);
+  }
+}
+
+.marketplace-update-progress {
+  animation: marketplace-update-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes marketplace-update-sweep {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marketplace-update-progress {
+    animation: none;
+    opacity: 0.75;
+    transform: translateX(75%);
   }
 }
 
@@ -1740,8 +1651,6 @@ html[data-theme="light"] {
     color: rgb(var(--fg-muted));
     background: none;
   }
-  .run-orb,
-  .run-card-live::before,
   .codex-composer-card[data-working="true"]::after {
     animation: none;
   }

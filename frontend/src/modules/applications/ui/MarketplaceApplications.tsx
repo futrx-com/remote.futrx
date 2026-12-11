@@ -51,42 +51,54 @@ export function MarketplaceApplications({
       {marketplace.apps.map((app) => (
         <div
           key={app.id}
-          class="flex items-center gap-3 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2"
+          class="rounded-md border border-line bg-surface px-3 py-2"
         >
-          <div class="flex-1 min-w-0">
-            <strong class="text-[13px] text-ink-100">{app.name}</strong>
-            <span class="ml-2 text-xs text-ink-400">
-              {app.update && app.localVersion !== app.version
-                ? app.localVersion + " → "
-                : ""}
-              {app.version}
-            </span>
-            <p class="text-xs text-ink-400">{app.description}</p>
+          <div class="flex items-center gap-3">
+            <div class="flex-1 min-w-0">
+              <strong class="text-[13px] text-ink-100">{app.name}</strong>
+              <span class="ml-2 text-xs text-ink-400">
+                {app.update && app.localVersion !== app.version
+                  ? app.localVersion + " → "
+                  : ""}
+                {app.version}
+              </span>
+              <p class="text-xs text-ink-400">{app.description}</p>
+            </div>
+            {app.update || app.available ? (
+              <button
+                type="button"
+                disabled={!!busy}
+                class="rounded-control bg-accent-blue/15 px-3 py-1 text-xs text-accent-blue disabled:opacity-50"
+                title={
+                  app.update
+                    ? "Update the server catalog and running copies; stopped copies update on start"
+                    : "Add this release to the server catalog"
+                }
+                onClick={() => void apply(app)}
+              >
+                {busy === app.id
+                  ? "Updating…"
+                  : app.update
+                    ? "Update"
+                    : "Add to catalog"}
+              </button>
+            ) : (
+              <span class="text-xs text-ink-400">
+                {app.localVersion === app.version
+                  ? "Current"
+                  : "Local " + app.localVersion}
+              </span>
+            )}
           </div>
-          {app.update || app.available ? (
-            <button
-              type="button"
-              disabled={!!busy}
-              class="rounded-control bg-accent-blue/15 px-3 py-1 text-xs text-accent-blue disabled:opacity-50"
-              title={
-                app.update
-                  ? "Update the server catalog and running copies; stopped copies update on start"
-                  : "Add this release to the server catalog"
-              }
-              onClick={() => void apply(app)}
+          {busy === app.id && (
+            <div
+              role="progressbar"
+              aria-label={`Updating ${app.name}`}
+              aria-valuetext="Update in progress"
+              class="mt-2 h-1.5 overflow-hidden rounded-full bg-tint-strong"
             >
-              {busy === app.id
-                ? "Applying…"
-                : app.update
-                  ? "Update"
-                  : "Add to catalog"}
-            </button>
-          ) : (
-            <span class="text-xs text-ink-400">
-              {app.localVersion === app.version
-                ? "Current"
-                : "Local " + app.localVersion}
-            </span>
+              <div class="marketplace-update-progress h-full w-2/5 rounded-full bg-accent-blue" />
+            </div>
           )}
         </div>
       ))}
