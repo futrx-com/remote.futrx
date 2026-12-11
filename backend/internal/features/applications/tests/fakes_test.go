@@ -119,8 +119,8 @@ func (f *svcFakeRegistry) UIAsset(string, string) ([]byte, bool) { return nil, f
 // fails any operation a test asks it to.
 type svcFakeStore struct {
 	mu        sync.RWMutex
-	global    []service.Instance
-	byProject map[string][]service.Instance
+	global    []applications.Instance
+	byProject map[string][]applications.Instance
 
 	listAllErr     error
 	listGlobalErr  error
@@ -128,43 +128,43 @@ type svcFakeStore struct {
 	getErr         error
 	deleteErr      error
 	// failPut decides, per write, whether the write fails.
-	failPut func(service.Instance) error
+	failPut func(applications.Instance) error
 	// missing hides ids from Get while the lists still report them, which is
 	// what a concurrent uninstall between a list and a load looks like.
 	missing map[string]bool
 
-	puts    []service.Instance
+	puts    []applications.Instance
 	deleted []string
 }
 
-func (f *svcFakeStore) ListGlobal(context.Context) ([]service.Instance, error) {
+func (f *svcFakeStore) ListGlobal(context.Context) ([]applications.Instance, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	if f.listGlobalErr != nil {
 		return nil, f.listGlobalErr
 	}
-	return append([]service.Instance(nil), f.global...), nil
+	return append([]applications.Instance(nil), f.global...), nil
 }
 
-func (f *svcFakeStore) ListProject(_ context.Context, projectID string) ([]service.Instance, error) {
+func (f *svcFakeStore) ListProject(_ context.Context, projectID string) ([]applications.Instance, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	if f.listProjectErr != nil {
 		return nil, f.listProjectErr
 	}
-	return append([]service.Instance(nil), f.byProject[projectID]...), nil
+	return append([]applications.Instance(nil), f.byProject[projectID]...), nil
 }
 
 // ListAll spans both scopes, as the real store does. A caller asking "is this
 // application installed anywhere" gets the wrong answer from a fake that only knows
 // about global instances.
-func (f *svcFakeStore) ListAll(context.Context) ([]service.Instance, error) {
+func (f *svcFakeStore) ListAll(context.Context) ([]applications.Instance, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	if f.listAllErr != nil {
 		return nil, f.listAllErr
 	}
-	all := append([]service.Instance(nil), f.global...)
+	all := append([]applications.Instance(nil), f.global...)
 	for _, group := range svcProjectInstanceGroups(f.byProject) {
 		all = append(all, group...)
 	}
@@ -173,28 +173,28 @@ func (f *svcFakeStore) ListAll(context.Context) ([]service.Instance, error) {
 
 // Get scans the lists the fixture was built from, so a test can hand the
 // service an instance without a second source of truth for it.
-func (f *svcFakeStore) Get(_ context.Context, id string) (service.Instance, bool, error) {
+func (f *svcFakeStore) Get(_ context.Context, id string) (applications.Instance, bool, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	if f.getErr != nil {
-		return service.Instance{}, false, f.getErr
+		return applications.Instance{}, false, f.getErr
 	}
 	if f.missing[id] {
-		return service.Instance{}, false, nil
+		return applications.Instance{}, false, nil
 	}
-	for _, group := range append([][]service.Instance{f.global}, svcProjectInstanceGroups(f.byProject)...) {
+	for _, group := range append([][]applications.Instance{f.global}, svcProjectInstanceGroups(f.byProject)...) {
 		for _, candidate := range group {
 			if candidate.ID == id {
 				return candidate, true, nil
 			}
 		}
 	}
-	return service.Instance{}, false, nil
+	return applications.Instance{}, false, nil
 }
 
 // Put upserts, so a service that installs and then acts on what it installed
 // sees one instance rather than two.
-func (f *svcFakeStore) Put(_ context.Context, instance service.Instance) error {
+func (f *svcFakeStore) Put(_ context.Context, instance applications.Instance) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.failPut != nil {
@@ -206,7 +206,7 @@ func (f *svcFakeStore) Put(_ context.Context, instance service.Instance) error {
 	group := &f.global
 	if instance.Scope == applications.ScopeProject {
 		if f.byProject == nil {
-			f.byProject = map[string][]service.Instance{}
+			f.byProject = map[string][]applications.Instance{}
 		}
 		existing := f.byProject[instance.ProjectID]
 		group = &existing
@@ -256,7 +256,7 @@ func (f *svcFakeStore) putCount() int {
 }
 
 // lastPut returns the last write the store accepted.
-func (f *svcFakeStore) lastPut(t *testing.T) service.Instance {
+func (f *svcFakeStore) lastPut(t *testing.T) applications.Instance {
 	t.Helper()
 	f.mu.RLock()
 	defer f.mu.RUnlock()
@@ -266,8 +266,8 @@ func (f *svcFakeStore) lastPut(t *testing.T) service.Instance {
 	return f.puts[len(f.puts)-1]
 }
 
-func svcProjectInstanceGroups(byProject map[string][]service.Instance) [][]service.Instance {
-	groups := make([][]service.Instance, 0, len(byProject))
+func svcProjectInstanceGroups(byProject map[string][]applications.Instance) [][]applications.Instance {
+	groups := make([][]applications.Instance, 0, len(byProject))
 	for _, group := range byProject {
 		groups = append(groups, group)
 	}
@@ -512,14 +512,14 @@ func (h *svcRecordingHost) ensuredIDs() []string {
 // when it succeeds — so what the store does with the bytes is irrelevant here.
 type svcRecordingCatalog struct {
 	stored  []service.PackageView
-	uploads []service.PackageUpload
+	uploads []applications.PackageUpload
 	// archives holds what each upload's archive contained.
 	archives []string
 	removed  []string
 	// pkg is what AddPackage reports having stored. The zero value stands
 	// in for an ordinary UI package, so a test only sets it when the id or the
 	// version is what it is about.
-	pkg        service.Package
+	pkg        applications.Package
 	installErr error
 	removeErr  error
 	// registry and swapTo model the package store's atomic catalog swap: once
@@ -537,7 +537,7 @@ func (c *svcRecordingCatalog) Packages() []service.PackageView {
 	return append([]service.PackageView(nil), c.stored...)
 }
 
-func (c *svcRecordingCatalog) AddPackage(upload service.PackageUpload) (service.PackageMutation, error) {
+func (c *svcRecordingCatalog) AddPackage(upload applications.PackageUpload) (applications.PackageMutation, error) {
 	c.uploads = append(c.uploads, upload)
 	var contents []byte
 	if upload.Archive != nil {
@@ -545,14 +545,14 @@ func (c *svcRecordingCatalog) AddPackage(upload service.PackageUpload) (service.
 	}
 	c.archives = append(c.archives, string(contents))
 	if c.installErr != nil {
-		return service.PackageMutation{}, c.installErr
+		return applications.PackageMutation{}, c.installErr
 	}
 	if len(contents) == 0 {
-		return service.PackageMutation{}, fmt.Errorf("%w: the archive is empty", applications.ErrPackageInvalid)
+		return applications.PackageMutation{}, fmt.Errorf("%w: the archive is empty", applications.ErrPackageInvalid)
 	}
 	pkg := c.pkg
 	if pkg.ID == "" {
-		pkg = service.Package{ID: "uploaded-app", Name: "Uploaded App"}
+		pkg = applications.Package{ID: "uploaded-app", Name: "Uploaded App"}
 	}
 	pkg.UploadedBy = upload.Actor
 	replaced := false
@@ -566,7 +566,7 @@ func (c *svcRecordingCatalog) AddPackage(upload service.PackageUpload) (service.
 	if c.registry != nil && c.swapTo != nil {
 		c.registry.set(*c.swapTo)
 	}
-	return service.PackageMutation{Package: pkg, Replaced: replaced}, nil
+	return applications.PackageMutation{Package: pkg, Replaced: replaced}, nil
 }
 
 func (c *svcRecordingCatalog) RemovePackage(id string) error {

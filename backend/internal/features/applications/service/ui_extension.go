@@ -57,14 +57,14 @@ func newUIExtensionAccumulator(registry Registry) *uiExtensionAccumulator {
 }
 
 // addAll adds every instance, as installed in projectID ("" for global).
-func (a *uiExtensionAccumulator) addAll(instances []Instance, projectID string) {
+func (a *uiExtensionAccumulator) addAll(instances []applications.Instance, projectID string) {
 	for _, instance := range instances {
 		a.add(instance, projectID)
 	}
 }
 
 // add adds a running instance whose application ships a UI.
-func (a *uiExtensionAccumulator) add(instance Instance, projectID string) {
+func (a *uiExtensionAccumulator) add(instance applications.Instance, projectID string) {
 	if instance.Status != applications.StatusRunning {
 		return
 	}
@@ -91,7 +91,7 @@ func (a *uiExtensionAccumulator) add(instance Instance, projectID string) {
 // addBackend records the instance an extension should address for a backend
 // call. The same instance can be reached through both the global list and a
 // project list, so the entry is deduplicated by instance id.
-func (a *uiExtensionAccumulator) addBackend(extension *UIExtension, application Application, instance Instance) {
+func (a *uiExtensionAccumulator) addBackend(extension *UIExtension, application Application, instance applications.Instance) {
 	if application.Backend == nil {
 		return
 	}

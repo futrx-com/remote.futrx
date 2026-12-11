@@ -11,7 +11,7 @@ import (
 )
 
 func TestWebPortRequiresRunningDeclaredProjectInstallation(t *testing.T) {
-	store := &svcFakeStore{byProject: map[string][]service.Instance{
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{
 		"p1": {{ID: "editor-1", ApplicationID: "editor", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusStopped}},
 		"p2": {{ID: "editor-2", ApplicationID: "editor", ProjectID: "p2", Scope: applications.ScopeProject, Status: applications.StatusRunning}},
 	}}
@@ -36,8 +36,8 @@ func TestWebPortRequiresRunningDeclaredProjectInstallation(t *testing.T) {
 
 func TestNamedWebTargetUsesProjectAndRejectsAmbiguity(t *testing.T) {
 	ctx := context.Background()
-	first := service.Instance{ID: "first", ApplicationID: "editor", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusRunning}
-	store := &svcFakeStore{byProject: map[string][]service.Instance{"p1": {first}}}
+	first := applications.Instance{ID: "first", ApplicationID: "editor", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusRunning}
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{"p1": {first}}}
 	registry := &svcSingleRegistry{application: service.Application{ID: "editor", Web: &service.ApplicationWeb{Port: 8400, Subdomain: "code"}}}
 	s := service.New(registry, store, nil, nil, nil)
 	for _, tc := range []struct {
@@ -53,12 +53,12 @@ func TestNamedWebTargetUsesProjectAndRejectsAmbiguity(t *testing.T) {
 	}
 	second := first
 	second.ID = "second"
-	store.byProject["p1"] = []service.Instance{first, second}
+	store.byProject["p1"] = []applications.Instance{first, second}
 	if _, ok, _ := s.ProjectWebTargetBySubdomain(ctx, "p1", "code"); ok {
 		t.Fatal("ambiguous label accepted")
 	}
 	first.Status = applications.StatusStopped
-	store.byProject["p1"] = []service.Instance{first}
+	store.byProject["p1"] = []applications.Instance{first}
 	if _, ok, _ := s.ProjectWebTargetBySubdomain(ctx, "p1", "code"); ok {
 		t.Fatal("stopped app accepted")
 	}
@@ -69,8 +69,8 @@ func TestNamedWebTargetUsesProjectAndRejectsAmbiguity(t *testing.T) {
 func TestWebTargetResolvesOnlyRunningProjectWebInstallations(t *testing.T) {
 	ctx := context.Background()
 	store := &svcFakeStore{
-		global: []service.Instance{{ID: "global", ApplicationID: "editor", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}},
-		byProject: map[string][]service.Instance{"p1": {
+		global: []applications.Instance{{ID: "global", ApplicationID: "editor", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}},
+		byProject: map[string][]applications.Instance{"p1": {
 			{ID: "running", ApplicationID: "editor", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusRunning},
 			{ID: "stopped", ApplicationID: "editor", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusStopped},
 			{ID: "unknown", ApplicationID: "gone", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusRunning},
@@ -115,8 +115,8 @@ func TestWebTargetResolvesOnlyRunningProjectWebInstallations(t *testing.T) {
 func TestProjectSocketTargetRequiresARunningProjectSocket(t *testing.T) {
 	ctx := context.Background()
 	store := &svcFakeStore{
-		global: []service.Instance{{ID: "global", ApplicationID: "live", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}},
-		byProject: map[string][]service.Instance{"p1": {
+		global: []applications.Instance{{ID: "global", ApplicationID: "live", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}},
+		byProject: map[string][]applications.Instance{"p1": {
 			{ID: "running", ApplicationID: "live", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusRunning},
 			{ID: "stopped", ApplicationID: "live", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusStopped},
 		}},
@@ -146,7 +146,7 @@ func TestProjectSocketTargetRequiresARunningProjectSocket(t *testing.T) {
 func TestBrowserViewerUsesTheRunningBrowserInstallation(t *testing.T) {
 	ctx := context.Background()
 	token := "browser-token"
-	store := &svcFakeStore{byProject: map[string][]service.Instance{
+	store := &svcFakeStore{byProject: map[string][]applications.Instance{
 		"p1": {
 			{ID: "stopped", ApplicationID: "browser", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusStopped},
 			{ID: "running", ApplicationID: "browser", ProjectID: "p1", Scope: applications.ScopeProject, Status: applications.StatusRunning,

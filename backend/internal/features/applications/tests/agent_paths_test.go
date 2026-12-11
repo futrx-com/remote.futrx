@@ -47,10 +47,10 @@ type svcReceiptFaults struct {
 	puts          int
 }
 
-func (r *svcReceiptFaults) Get(context.Context, string, string) (service.AgentTurnRecord, bool, error) {
-	return service.AgentTurnRecord{}, false, r.getErr
+func (r *svcReceiptFaults) Get(context.Context, string, string) (applications.AgentTurnRecord, bool, error) {
+	return applications.AgentTurnRecord{}, false, r.getErr
 }
-func (r *svcReceiptFaults) Put(context.Context, string, service.AgentTurnRecord) error {
+func (r *svcReceiptFaults) Put(context.Context, string, applications.AgentTurnRecord) error {
 	r.puts++
 	if r.failSecondPut && r.puts == 2 {
 		return errors.New("receipt write failed")
@@ -209,8 +209,8 @@ func TestApplicationToolIssuePaths(t *testing.T) {
 }
 
 // svcGlobalCopy is a running global copy of applicationID.
-func svcGlobalCopy(applicationID string) service.Instance {
-	return service.Instance{ID: "global-" + applicationID, ApplicationID: applicationID, Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
+func svcGlobalCopy(applicationID string) applications.Instance {
+	return applications.Instance{ID: "global-" + applicationID, ApplicationID: applicationID, Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
 }
 
 // svcAgentService is the fixture's service with an agent runtime over deps

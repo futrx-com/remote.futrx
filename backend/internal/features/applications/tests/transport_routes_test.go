@@ -27,7 +27,7 @@ type httpRoutesSetup struct {
 
 func httpNewRoutesSetup(t *testing.T) *httpRoutesSetup {
 	t.Helper()
-	scopes := []service.Scope{applications.ScopeGlobal, applications.ScopeProject}
+	scopes := []applications.Scope{applications.ScopeGlobal, applications.ScopeProject}
 	registry := httpNewRegistry(
 		service.Application{
 			ID: "db", Name: "Database", Version: "1", Scopes: scopes, Install: "install.sh",
@@ -42,13 +42,13 @@ func httpNewRoutesSetup(t *testing.T) *httpRoutesSetup {
 	)
 	env := map[string]string{"DB_USER": "app", "DB_PASSWORD": "s3cret"}
 	store := httpNewStore(
-		service.Instance{ID: "db1", ApplicationID: "db", ApplicationVersion: "1", Scope: applications.ScopeProject, ProjectID: "p1",
+		applications.Instance{ID: "db1", ApplicationID: "db", ApplicationVersion: "1", Scope: applications.ScopeProject, ProjectID: "p1",
 			ContainerName: "p1-container", InternalPort: 5432, ExternalPort: 15432, Env: env, Status: applications.StatusRunning},
-		service.Instance{ID: "db0", ApplicationID: "db", ApplicationVersion: "1", Scope: applications.ScopeGlobal,
+		applications.Instance{ID: "db0", ApplicationID: "db", ApplicationVersion: "1", Scope: applications.ScopeGlobal,
 			ContainerName: "futrx-app-db", InternalPort: 5432, ExternalPort: 15433, Env: env, Status: applications.StatusRunning},
-		service.Instance{ID: "ui1", ApplicationID: "ui", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning},
-		service.Instance{ID: "failed", ApplicationID: "db", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusError},
-		service.Instance{ID: "orphan", ApplicationID: "removed-app", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning},
+		applications.Instance{ID: "ui1", ApplicationID: "ui", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning},
+		applications.Instance{ID: "failed", ApplicationID: "db", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusError},
+		applications.Instance{ID: "orphan", ApplicationID: "removed-app", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning},
 	)
 	installer := &httpInstaller{}
 	handler := transport.New(service.New(registry, store, installer, nil, nil))

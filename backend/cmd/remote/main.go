@@ -75,7 +75,7 @@ func main() {
 	// checkout. That is what makes them survive an
 	// update: updating replaces the program and its built-in catalog, and never
 	// touches this directory or the instances installed from it.
-	appRegistry, err := service.NewApplicationCatalog(applicationsservice.EmbeddedCatalog(), cfg.DataDir)
+	appRegistry, err := applicationsservice.OpenCatalog(applicationsservice.EmbeddedCatalog(), cfg.DataDir)
 	if err != nil {
 		log.Fatalf("load application catalog: %v", err)
 	}
@@ -197,8 +197,6 @@ func main() {
 			DegradedCapabilityCacheTTL: cfg.Harness.DegradedCapabilityCacheTTL,
 			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
 		},
-		AppStore:             storeSet.Applications,
-		AppTurns:             storeSet.ApplicationTurns,
 		AppRegistry:          appRegistry,
 		AppInstaller:         appContainers.Installer,
 		AppPorts:             appContainers.Ports,

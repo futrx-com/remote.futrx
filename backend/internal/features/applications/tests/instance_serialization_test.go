@@ -172,16 +172,16 @@ type svcObservedGetStore struct {
 	reloadOnce sync.Once
 }
 
-func svcNewObservedGetStore(instance service.Instance) *svcObservedGetStore {
+func svcNewObservedGetStore(instance applications.Instance) *svcObservedGetStore {
 	return &svcObservedGetStore{
-		svcFakeStore: &svcFakeStore{global: []service.Instance{instance}},
+		svcFakeStore: &svcFakeStore{global: []applications.Instance{instance}},
 		listAt:       1,
 		listed:       make(chan struct{}),
 		reloaded:     make(chan struct{}),
 	}
 }
 
-func (s *svcObservedGetStore) ListAll(ctx context.Context) ([]service.Instance, error) {
+func (s *svcObservedGetStore) ListAll(ctx context.Context) ([]applications.Instance, error) {
 	instances, err := s.svcFakeStore.ListAll(ctx)
 	s.mu.Lock()
 	s.lists++
@@ -192,7 +192,7 @@ func (s *svcObservedGetStore) ListAll(ctx context.Context) ([]service.Instance, 
 	return instances, err
 }
 
-func (s *svcObservedGetStore) Get(ctx context.Context, id string) (service.Instance, bool, error) {
+func (s *svcObservedGetStore) Get(ctx context.Context, id string) (applications.Instance, bool, error) {
 	instance, found, err := s.svcFakeStore.Get(ctx, id)
 	s.mu.Lock()
 	s.gets++
@@ -336,7 +336,7 @@ func TestBackendCallReadLockKeepsStopOutOfLazyLaunch(t *testing.T) {
 	stop := svcNewGate()
 	application := svcSerializedSubscriberApplication("1")
 	instance := svcSerializedSubscriberInstance("1", applications.StatusRunning)
-	store := &svcFakeStore{global: []service.Instance{instance}}
+	store := &svcFakeStore{global: []applications.Instance{instance}}
 	host := &svcSerializationHost{call: call, notified: make(chan api.Instance, 1)}
 	s := service.New(
 		svcMapRegistry{"consumer": application},
@@ -379,7 +379,7 @@ func TestBackendCallReadLockKeepsStopOutOfLazyLaunch(t *testing.T) {
 
 func TestInstanceLifecycleEventsKeepCommittedTransitionOrder(t *testing.T) {
 	application := svcSerializedSubscriberApplication("1")
-	store := &svcFakeStore{global: []service.Instance{svcSerializedSubscriberInstance("1", applications.StatusRunning)}}
+	store := &svcFakeStore{global: []applications.Instance{svcSerializedSubscriberInstance("1", applications.StatusRunning)}}
 	publisher := &svcBlockingStoppedPublisher{
 		svcRecordingPublisher: &svcRecordingPublisher{},
 		stoppedEntered:        make(chan struct{}),
@@ -430,7 +430,7 @@ func TestInstanceLifecycleEventsKeepCommittedTransitionOrder(t *testing.T) {
 // the idle entry is actually dropped from memory is not observable here.)
 func TestInstanceLockSetReferenceCountsAndEvicts(t *testing.T) {
 	application := svcSerializedSubscriberApplication("1")
-	store := &svcFakeStore{global: []service.Instance{svcSerializedSubscriberInstance("1", applications.StatusRunning)}}
+	store := &svcFakeStore{global: []applications.Instance{svcSerializedSubscriberInstance("1", applications.StatusRunning)}}
 	host := svcNewGatedCallHost()
 	installer := &svcGatedInstaller{}
 	s := service.New(svcMapRegistry{"consumer": application}, store, installer, nil, nil, service.WithBackendHost(host))
@@ -480,7 +480,7 @@ func svcNewSerializedRoutingFixture(
 	installer service.Installer,
 	applicationVersion string,
 	instanceVersion string,
-	status service.InstanceStatus,
+	status applications.InstanceStatus,
 ) (*service.Service, *svcEventSource, *svcSerializationHost, *svcObservedGetStore, context.CancelFunc) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -510,8 +510,8 @@ func svcSerializedSubscriberApplication(version string) service.Application {
 	return application
 }
 
-func svcSerializedSubscriberInstance(version string, status service.InstanceStatus) service.Instance {
-	return service.Instance{
+func svcSerializedSubscriberInstance(version string, status applications.InstanceStatus) applications.Instance {
+	return applications.Instance{
 		ID:                 "copy-1",
 		ApplicationID:      "consumer",
 		ApplicationVersion: version,

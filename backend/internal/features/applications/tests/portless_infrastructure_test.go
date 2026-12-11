@@ -14,7 +14,7 @@ func svcPortlessApplication() service.Application {
 		ID:      "mount-tool",
 		Name:    "Mount Tool",
 		Install: "infra/install.sh",
-		Scopes:  []service.Scope{applications.ScopeProject},
+		Scopes:  []applications.Scope{applications.ScopeProject},
 		Service: &service.ApplicationService{Name: "mount-tool", Command: []string{"/usr/local/bin/mount-tool"}},
 	}
 }
@@ -73,7 +73,7 @@ func TestInstallPortlessInfrastructureProvisionsWithoutAPort(t *testing.T) {
 // accepting a no-op.
 func TestSetPortOnPortlessInfrastructureIsRefused(t *testing.T) {
 	s, _, _, store := svcPortlessService(svcPortlessApplication())
-	store.global = []service.Instance{{
+	store.global = []applications.Instance{{
 		ID: "abc123", ApplicationID: "mount-tool", Scope: applications.ScopeProject,
 		ProjectID: "proj-1", Status: applications.StatusRunning,
 	}}

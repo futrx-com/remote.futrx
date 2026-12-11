@@ -192,7 +192,7 @@ func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 	catalog := svcSourceCatalog{
 		application: service.Application{
 			ID: id, Name: "Reminders", Description: "Runtime fixture", Version: "1",
-			Scopes: []service.Scope{applications.ScopeProject},
+			Scopes: []applications.Scope{applications.ScopeProject},
 			Backend: &service.ApplicationBackend{
 				Access: applications.BackendAccessRegistered, Background: true, AgentTurns: true, AgentTools: true,
 			},
@@ -200,7 +200,7 @@ func TestBackgroundApplicationOwnsDeliveryAcrossChildRestart(t *testing.T) {
 		source: fstest.MapFS{"main.go": &fstest.MapFile{Data: []byte(svcScheduledBackendMain)}},
 	}
 	f := svcNewRuntimeFixture(t)
-	f.store.byProject = map[string][]service.Instance{"project": {{ID: "scheduler", ApplicationID: id, Scope: applications.ScopeProject, ProjectID: "project", Status: applications.StatusRunning}}}
+	f.store.byProject = map[string][]applications.Instance{"project": {{ID: "scheduler", ApplicationID: id, Scope: applications.ScopeProject, ProjectID: "project", Status: applications.StatusRunning}}}
 	events := coreevents.NewApplicationBus(ctx)
 	defer events.Close()
 	host := svcNewBackendHost(t, catalog, backendhost.Options{Events: events})

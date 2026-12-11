@@ -16,7 +16,7 @@ import (
 // httpUIMux serves the catalog of one application, "plug", whose ui/ holds
 // assets.
 func httpUIMux(assets map[string][]byte) (*http.ServeMux, *httpRegistry) {
-	registry := httpNewRegistry(service.Application{ID: "plug", Scopes: []service.Scope{applications.ScopeGlobal}, UI: &service.ApplicationUI{Entry: "scripts/main.js"}})
+	registry := httpNewRegistry(service.Application{ID: "plug", Scopes: []applications.Scope{applications.ScopeGlobal}, UI: &service.ApplicationUI{Entry: "scripts/main.js"}})
 	for path, data := range assets {
 		registry.setAsset("plug", path, data)
 	}
@@ -162,15 +162,15 @@ func TestHTTPUIAssetRoute(t *testing.T) {
 // Every registered user reads the catalog and the extensions installed around
 // them: the global ones and those of the projects they can see.
 func TestHTTPCatalogAndExtensionRoutes(t *testing.T) {
-	scopes := []service.Scope{applications.ScopeGlobal, applications.ScopeProject}
+	scopes := []applications.Scope{applications.ScopeGlobal, applications.ScopeProject}
 	ui := &service.ApplicationUI{Entry: "main.js"}
 	registry := httpNewRegistry(
 		service.Application{ID: "clock", Name: "Clock", Scopes: scopes, UI: ui},
 		service.Application{ID: "board", Name: "Board", Scopes: scopes, UI: ui},
 	)
 	store := httpNewStore(
-		service.Instance{ID: "c1", ApplicationID: "clock", Scope: applications.ScopeGlobal, Status: applications.StatusRunning},
-		service.Instance{ID: "b1", ApplicationID: "board", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
+		applications.Instance{ID: "c1", ApplicationID: "clock", Scope: applications.ScopeGlobal, Status: applications.StatusRunning},
+		applications.Instance{ID: "b1", ApplicationID: "board", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
 	)
 	projects := &httpProjects{projects: []project.Meta{{ID: "p", Slug: "proj"}}, members: map[string]bool{httpMember: true}}
 	mux := httpMux(transport.New(service.New(registry, store, nil, nil, nil, service.WithProjectVisibility(&httpAccounts{}, projects))))

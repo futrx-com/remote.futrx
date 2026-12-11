@@ -1,12 +1,10 @@
-package service
+package applications
 
 import (
 	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
-
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 )
 
 // applicationIDPattern is what an application id may look like. It is
@@ -30,31 +28,31 @@ func PackageID(manifest []byte) (string, error) {
 		ID string `json:"id"`
 	}
 	if err := json.Unmarshal(manifest, &claimed); err != nil {
-		return "", fmt.Errorf("%w: application.json is not valid JSON (%s)", applications.ErrPackageInvalid, err)
+		return "", fmt.Errorf("%w: application.json is not valid JSON (%s)", ErrPackageInvalid, err)
 	}
 	id := strings.TrimSpace(claimed.ID)
 	if id == "" {
 		return "", fmt.Errorf(
 			`%w: application.json must set "id" — it is the application's permanent identity`,
-			applications.ErrPackageInvalid)
+			ErrPackageInvalid)
 	}
 	if !ValidApplicationID(id) {
 		return "", fmt.Errorf(
 			"%w: id %q must be lowercase letters, digits and dashes, starting with a letter or digit",
-			applications.ErrPackageInvalid, id)
+			ErrPackageInvalid, id)
 	}
-	if isCatalogMetadataDirectory(id) {
-		return "", fmt.Errorf("%w: id %q is reserved", applications.ErrPackageInvalid, id)
+	if IsCatalogMetadataDirectory(id) {
+		return "", fmt.Errorf("%w: id %q is reserved", ErrPackageInvalid, id)
 	}
 	return id, nil
 }
 
-// isCatalogMetadataDirectory identifies directories that may sit beside
+// IsCatalogMetadataDirectory identifies directories that may sit beside
 // applications without being one. Every other directory is validated as an
 // application and fails the catalog if it does not parse, so the list is
 // intentionally closed: it is the escape hatch for catalog-level material, not
 // a place to put an application. The name is also refused as an uploaded
 // package id, so a package can never shadow one.
-func isCatalogMetadataDirectory(name string) bool {
+func IsCatalogMetadataDirectory(name string) bool {
 	return name == "docs"
 }

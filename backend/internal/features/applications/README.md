@@ -70,6 +70,12 @@ the end-to-end design is in the
 
 ## Storage
 
+`service.Open` opens the installed-instance and agent-turn files, and
+`service.OpenCatalog` the package store; nothing outside the service opens
+them. The package store validates an upload through `service.CatalogPackageReader`,
+the catalog's own loader, so storage needs nothing else from the service. The
+instance, package, and turn record types live in the feature root.
+
 - `DATA_DIR/applications/global.json` and
   `DATA_DIR/applications/projects/<project-id>.json` (mode 0600, folders 0700):
   the installed instances, including generated secrets, replaced through a

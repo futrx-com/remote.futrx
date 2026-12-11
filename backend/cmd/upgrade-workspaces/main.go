@@ -19,7 +19,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	"github.com/futrx-com/remote.futrx.com/internal/service"
 )
 
 func main() {
@@ -40,27 +39,21 @@ func main() {
 		log.Fatalf("configure agent modules: %v", err)
 	}
 	containerStack := config.NewContainerStack(lxcClient, harnessModules.Profiles(), config.ContainerStackOptions{})
-	storeSet, err := newWorkspaceStores(cfg.DataDir, project.WorkspaceRoot, containerStack.ProjectDependencies())
+	services, err := openWorkspaceServices(cfg.DataDir, project.WorkspaceRoot, lxcClient, containerStack.ProjectDependencies())
 	if err != nil {
-		log.Fatalf("init stores: %v", err)
-	}
-	// Recycling replaces the container. Restore every running project app from
-	// the same catalog as the server, including its stored application packages.
-	apps, err := service.NewWorkspaceApplications(cfg.DataDir, lxcClient, storeSet.Applications)
-	if err != nil {
-		log.Fatalf("load application catalog: %v", err)
+		log.Fatalf("init services: %v", err)
 	}
 
 	progress := newProgressWriter(*progressFile)
 	upgraded, skipped, setupFailed, failed, err := upgradeAll(
 		context.Background(),
-		storeSet.Projects,
+		services.Projects,
 		containerStack.Lifecycle,
 		*dryRun,
 		*includeBusy,
 		progress,
 		workspaceHook(flag.Args()),
-		apps.RestoreProject,
+		services.Applications.RestoreProject,
 	)
 	if err != nil {
 		log.Fatalf("upgrade workspaces: %v", err)

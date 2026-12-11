@@ -12,7 +12,6 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 )
 
 // TurnStore retains generic turn receipts independently of application process data.
@@ -22,34 +21,32 @@ type TurnStore struct {
 	mu   sync.Mutex
 }
 
-var _ service.AgentTurnRepository = (*TurnStore)(nil)
-
 // NewTurnStore keeps receipts under <dataDir>/application-turns.
 func NewTurnStore(dataDir string) *TurnStore {
 	return &TurnStore{root: filepath.Join(dataDir, applications.TurnsDir)}
 }
 
 // Get returns the receipt of one request of an installed copy.
-func (s *TurnStore) Get(ctx context.Context, id, request string) (service.AgentTurnRecord, bool, error) {
+func (s *TurnStore) Get(ctx context.Context, id, request string) (applications.AgentTurnRecord, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return service.AgentTurnRecord{}, false, err
+		return applications.AgentTurnRecord{}, false, err
 	}
 	data, err := os.ReadFile(s.filename(id, request))
 	if errors.Is(err, os.ErrNotExist) {
-		return service.AgentTurnRecord{}, false, nil
+		return applications.AgentTurnRecord{}, false, nil
 	}
 	if err != nil {
-		return service.AgentTurnRecord{}, false, err
+		return applications.AgentTurnRecord{}, false, err
 	}
-	var record service.AgentTurnRecord
+	var record applications.AgentTurnRecord
 	err = json.Unmarshal(data, &record)
 	return record, err == nil, err
 }
 
 // Put writes a receipt and syncs the directories that hold it.
-func (s *TurnStore) Put(ctx context.Context, id string, record service.AgentTurnRecord) error {
+func (s *TurnStore) Put(ctx context.Context, id string, record applications.AgentTurnRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := ctx.Err(); err != nil {

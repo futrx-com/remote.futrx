@@ -92,7 +92,7 @@ func TestPackageArchiveRejections(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			registry, _, root := newTestRegistry(t)
-			_, err := registry.AddPackage(service.PackageUpload{Archive: tc.archive})
+			_, err := registry.AddPackage(applications.PackageUpload{Archive: tc.archive})
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("add = %v, want %q", err, tc.want)
 			}
@@ -108,7 +108,7 @@ func TestPackageArchiveRejections(t *testing.T) {
 // Directory entries and archiver bookkeeping carry nothing and are dropped.
 func TestPackageArchiveDropsDirectoryEntries(t *testing.T) {
 	registry, _, _ := newTestRegistry(t)
-	_, err := registry.AddPackage(service.PackageUpload{Archive: zipWith(t,
+	_, err := registry.AddPackage(applications.PackageUpload{Archive: zipWith(t,
 		member("ui/", fs.ModeDir|0o755, ""),
 		member("ui/scripts", fs.ModeDir|0o755, ""),
 		member("application.json", 0o644, uploadedManifest),
@@ -138,7 +138,7 @@ func TestReleaseMustMatchItsPublishedIdentity(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			registry, _, _ := newTestRegistry(t)
-			_, err := registry.AddPackage(service.PackageUpload{
+			_, err := registry.AddPackage(applications.PackageUpload{
 				Archive: bytes.NewReader(archive), ReleaseID: tc.id, ReleaseVersion: tc.version,
 				ExpectedSHA256: hex.EncodeToString(digest[:]),
 			})
@@ -178,7 +178,7 @@ func TestPackageListingOrderAndStrayEntries(t *testing.T) {
 	// A crashed upload's leftovers are cleared when the store opens.
 	write("staging/upload-crashed/contents/application.json", "{}")
 
-	store, err := storage.NewPackageStore(root)
+	store, err := storage.NewPackageStore(root, service.CatalogPackageReader{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestPackageStoreReportsAnUnusableDirectory(t *testing.T) {
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := storage.NewPackageStore(file); err == nil || !strings.Contains(err.Error(), "prepare package store") {
+	if _, err := storage.NewPackageStore(file, service.CatalogPackageReader{}); err == nil || !strings.Contains(err.Error(), "prepare package store") {
 		t.Fatalf("open on a file = %v", err)
 	}
 
@@ -215,7 +215,7 @@ func TestPackageStoreReportsAnUnusableDirectory(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, applications.PackageStagingDir)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := registry.AddPackage(service.PackageUpload{Archive: zipOf(t, uploadedPackage())}); err == nil ||
+	if _, err := registry.AddPackage(applications.PackageUpload{Archive: zipOf(t, uploadedPackage())}); err == nil ||
 		!strings.Contains(err.Error(), "stage package") {
 		t.Fatalf("add without staging = %v", err)
 	}

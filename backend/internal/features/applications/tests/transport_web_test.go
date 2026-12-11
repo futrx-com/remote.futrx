@@ -53,15 +53,15 @@ type webSetup struct {
 
 func webNewSetup(t *testing.T, upstream *httptest.Server) *webSetup {
 	t.Helper()
-	scopes := []service.Scope{applications.ScopeProject}
+	scopes := []applications.Scope{applications.ScopeProject}
 	setup := &webSetup{
 		registry: httpNewRegistry(
 			service.Application{ID: "editor", Scopes: scopes, Web: &service.ApplicationWeb{Port: 8400, Subdomain: "editor"}},
 			service.Application{ID: "code-server", Scopes: scopes, Web: &service.ApplicationWeb{Port: 8080, Subdomain: "code"}},
 		),
 		store: httpNewStore(
-			service.Instance{ID: "e1", ApplicationID: "editor", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
-			service.Instance{ID: "c1", ApplicationID: "code-server", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
+			applications.Instance{ID: "e1", ApplicationID: "editor", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
+			applications.Instance{ID: "c1", ApplicationID: "code-server", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
 		),
 		accounts: &httpAccounts{},
 		projects: &httpProjects{projects: []project.Meta{{ID: "p", Slug: "project"}}, members: map[string]bool{httpMember: true}},

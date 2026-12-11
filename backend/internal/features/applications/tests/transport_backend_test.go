@@ -27,7 +27,7 @@ type httpBackendSetup struct {
 
 func httpNewBackendSetup(t *testing.T) *httpBackendSetup {
 	t.Helper()
-	scopes := []service.Scope{applications.ScopeGlobal, applications.ScopeProject}
+	scopes := []applications.Scope{applications.ScopeGlobal, applications.ScopeProject}
 	registry := httpNewRegistry(
 		service.Application{ID: "kv", Name: "KV", Scopes: scopes, Backend: &service.ApplicationBackend{}},
 		service.Application{ID: "locked", Name: "Locked", Scopes: scopes,
@@ -35,11 +35,11 @@ func httpNewBackendSetup(t *testing.T) *httpBackendSetup {
 		service.Application{ID: "plain", Name: "Plain", Scopes: scopes},
 	)
 	store := httpNewStore(
-		service.Instance{ID: "pinst", ApplicationID: "kv", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning},
-		service.Instance{ID: "ginst", ApplicationID: "kv", Scope: applications.ScopeGlobal, Status: applications.StatusRunning},
-		service.Instance{ID: "plocked", ApplicationID: "locked", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning},
-		service.Instance{ID: "pplain", ApplicationID: "plain", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning},
-		service.Instance{ID: "pstopped", ApplicationID: "kv", Scope: applications.ScopeProject, ProjectID: "p2", Status: applications.StatusStopped},
+		applications.Instance{ID: "pinst", ApplicationID: "kv", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning},
+		applications.Instance{ID: "ginst", ApplicationID: "kv", Scope: applications.ScopeGlobal, Status: applications.StatusRunning},
+		applications.Instance{ID: "plocked", ApplicationID: "locked", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning},
+		applications.Instance{ID: "pplain", ApplicationID: "plain", Scope: applications.ScopeProject, ProjectID: "p1", Status: applications.StatusRunning},
+		applications.Instance{ID: "pstopped", ApplicationID: "kv", Scope: applications.ScopeProject, ProjectID: "p2", Status: applications.StatusStopped},
 	)
 	host := &httpBackendHost{response: api.Text(http.StatusOK, "ok")}
 	handler := transport.New(service.New(registry, store, nil, nil, nil, service.WithBackendHost(host)))

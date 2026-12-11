@@ -66,7 +66,7 @@ func loadApplicationManifest(
 	if application.ID != id {
 		return Application{}, nil, fmt.Errorf("application id %q does not match directory %q", application.ID, id)
 	}
-	if !ValidApplicationID(application.ID) {
+	if !applications.ValidApplicationID(application.ID) {
 		return Application{}, nil, fmt.Errorf(
 			"application id %q must be lowercase letters, digits and dashes, starting with a letter or digit",
 			application.ID,

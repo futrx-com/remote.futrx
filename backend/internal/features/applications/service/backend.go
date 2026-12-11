@@ -23,9 +23,9 @@ type backendRunner struct {
 // application installed both globally and in a project has one process for each, so
 // the SPA needs the instance, not just the application, to call the right one.
 type BackendInstance struct {
-	InstanceID string `json:"instanceId"`
-	Scope      Scope  `json:"scope"`
-	ProjectID  string `json:"projectId,omitempty"`
+	InstanceID string             `json:"instanceId"`
+	Scope      applications.Scope `json:"scope"`
+	ProjectID  string             `json:"projectId,omitempty"`
 }
 
 // BackendDescriptor is what an instance's backend reports about itself, plus
@@ -118,7 +118,7 @@ func (r *backendRunner) instance(
 // start brings up an instance's backend, if it has one. An application with no
 // backend, or a server with no backend host, is a no-op rather than an error, so
 // the ordinary install path does not have to ask first.
-func (r *backendRunner) start(ctx context.Context, application Application, instance Instance) error {
+func (r *backendRunner) start(ctx context.Context, application Application, instance applications.Instance) error {
 	if application.Backend == nil || r.host == nil {
 		return nil
 	}
@@ -132,7 +132,7 @@ func (r *backendRunner) start(ctx context.Context, application Application, inst
 }
 
 // stop terminates an instance's backend process, keeping its data.
-func (r *backendRunner) stop(ctx context.Context, application Application, instance Instance) error {
+func (r *backendRunner) stop(ctx context.Context, application Application, instance applications.Instance) error {
 	if application.Backend == nil || r.host == nil {
 		return nil
 	}
@@ -141,7 +141,7 @@ func (r *backendRunner) stop(ctx context.Context, application Application, insta
 
 // remove terminates an instance's backend and discards its data
 // directory. Uninstalling is the only thing that deletes a backend's state.
-func (r *backendRunner) remove(ctx context.Context, application Application, instance Instance) error {
+func (r *backendRunner) remove(ctx context.Context, application Application, instance applications.Instance) error {
 	if application.Backend == nil || r.host == nil {
 		return nil
 	}
@@ -150,7 +150,7 @@ func (r *backendRunner) remove(ctx context.Context, application Application, ins
 
 // move brings an instance's backend in line with the status it is
 // transitioning to.
-func (r *backendRunner) move(ctx context.Context, application Application, instance Instance, target InstanceStatus) error {
+func (r *backendRunner) move(ctx context.Context, application Application, instance applications.Instance, target applications.InstanceStatus) error {
 	if target == applications.StatusRunning {
 		return r.start(ctx, application, instance)
 	}
@@ -187,7 +187,7 @@ func backendCaller(caller coreaccess.Caller) api.Caller {
 
 // backendInstanceDetails is the instance as the backend host and the backend
 // see it.
-func backendInstanceDetails(application Application, instance Instance) api.Instance {
+func backendInstanceDetails(application Application, instance applications.Instance) api.Instance {
 	return api.Instance{
 		ID:                 instance.ID,
 		ApplicationID:      instance.ApplicationID,

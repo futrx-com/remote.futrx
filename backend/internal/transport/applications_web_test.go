@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 
@@ -82,7 +83,7 @@ type webFixture struct {
 	auth      *authservice.Service
 	store     *applicationsstorage.Store
 	registry  *webTestRegistry
-	instance  applicationsservice.Instance
+	instance  applications.Instance
 	projects  webTestProjects
 	base      *url.URL
 	transport http.RoundTripper
@@ -112,8 +113,8 @@ func newWebFixture(t *testing.T, baseURL string) *webFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry := &webTestRegistry{application: applicationsservice.Application{ID: "editor", Scopes: []applicationsservice.Scope{"project"}, Web: &applicationsservice.ApplicationWeb{Port: 8400, Subdomain: "editor"}}}
-	instance := applicationsservice.Instance{ID: webTestID, ApplicationID: "editor", Scope: "project", ProjectID: "aaaa1111", Status: "running"}
+	registry := &webTestRegistry{application: applicationsservice.Application{ID: "editor", Scopes: []applications.Scope{"project"}, Web: &applicationsservice.ApplicationWeb{Port: 8400, Subdomain: "editor"}}}
+	instance := applications.Instance{ID: webTestID, ApplicationID: "editor", Scope: "project", ProjectID: "aaaa1111", Status: "running"}
 	if err := store.Put(context.Background(), instance); err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +242,7 @@ func TestApplicationWebAuthorizationAndLaunch(t *testing.T) {
 			}
 		})
 	}
-	for _, state := range []applicationsservice.InstanceStatus{"stopped", "error"} {
+	for _, state := range []applications.InstanceStatus{"stopped", "error"} {
 		f.instance.Status = state
 		if err := f.store.Put(context.Background(), f.instance); err != nil {
 			t.Fatal(err)
@@ -321,8 +322,8 @@ func TestApplicationWebCertificatesRequireRunningProjectInstall(t *testing.T) {
 	webHost := "editor--" + project.Slug + ".remote.test"
 	for _, tc := range []struct {
 		name, host string
-		state      applicationsservice.InstanceStatus
-		scope      applicationsservice.Scope
+		state      applications.InstanceStatus
+		scope      applications.Scope
 		projectID  string
 		web        bool
 		want       int

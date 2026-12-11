@@ -338,7 +338,7 @@ func (h *Handler) removePackage(w http.ResponseWriter, r *http.Request, id strin
 // ---- shared install + lifecycle -------------------------------------------
 
 // install installs an application synchronously at scope.
-func (h *Handler) install(w http.ResponseWriter, r *http.Request, scope service.Scope, projectID string) {
+func (h *Handler) install(w http.ResponseWriter, r *http.Request, scope applications.Scope, projectID string) {
 	if h.service == nil {
 		coretransport.SendErr(w, http.StatusServiceUnavailable, "applications unavailable")
 		return
@@ -367,7 +367,7 @@ func (h *Handler) install(w http.ResponseWriter, r *http.Request, scope service.
 // handleInstallations lists (GET) and starts (POST) observed installs.
 // Installation state is authorized by its requested scope before dispatch:
 // global routes require an admin; project routes require project membership.
-func (h *Handler) handleInstallations(w http.ResponseWriter, r *http.Request, scope service.Scope, project string) {
+func (h *Handler) handleInstallations(w http.ResponseWriter, r *http.Request, scope applications.Scope, project string) {
 	w.Header().Set("Cache-Control", "no-store")
 	switch r.Method {
 	case http.MethodGet:

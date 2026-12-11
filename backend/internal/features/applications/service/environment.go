@@ -57,7 +57,7 @@ func resolveEnv(application Application, provided map[string]string) (map[string
 // It preserves values that still exist, applies defaults/generators for new
 // declarations, and drops removed keys so an upgrade cannot retain obsolete
 // credentials or expose them after their secret declaration disappears.
-func reconcileInstanceEnv(application Application, inst *Instance) error {
+func reconcileInstanceEnv(application Application, inst *applications.Instance) error {
 	env, err := resolveEnv(application, inst.Env)
 	if err != nil {
 		return err

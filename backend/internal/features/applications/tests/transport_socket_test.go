@@ -32,16 +32,16 @@ type webSocketSetup struct {
 
 func webNewSocketSetup(t *testing.T, upstream *httptest.Server, options ...service.Option) *webSocketSetup {
 	t.Helper()
-	scopes := []service.Scope{applications.ScopeProject}
+	scopes := []applications.Scope{applications.ScopeProject}
 	registry := httpNewRegistry(
 		service.Application{ID: "shell", Scopes: scopes, Socket: &service.ApplicationSocket{Port: 7681}},
 		service.Application{ID: "terminal", Scopes: scopes, Socket: &service.ApplicationSocket{Port: 7682}},
 		service.Application{ID: "plain", Scopes: scopes},
 	)
 	store := httpNewStore(
-		service.Instance{ID: "i", ApplicationID: "shell", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
-		service.Instance{ID: "term", ApplicationID: "terminal", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
-		service.Instance{ID: "plain", ApplicationID: "plain", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
+		applications.Instance{ID: "i", ApplicationID: "shell", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
+		applications.Instance{ID: "term", ApplicationID: "terminal", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
+		applications.Instance{ID: "plain", ApplicationID: "plain", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
 	)
 	projects := &httpProjects{projects: []project.Meta{{ID: "p", Slug: "proj"}}, members: map[string]bool{httpMember: true}}
 	policy := &httpPolicy{}
@@ -275,7 +275,7 @@ func TestHTTPSocketRelayRefusals(t *testing.T) {
 	httpCheckStatus(t, "project directory failure", serve("/api/projects/p/applications/i/socket", httpMember), http.StatusInternalServerError)
 
 	hidden := webNewSocketSetup(t, upstream)
-	hidden.handler = transport.New(service.New(httpNewRegistry(service.Application{ID: "shell", Scopes: []service.Scope{applications.ScopeProject},
+	hidden.handler = transport.New(service.New(httpNewRegistry(service.Application{ID: "shell", Scopes: []applications.Scope{applications.ScopeProject},
 		Socket: &service.ApplicationSocket{Port: 7681}}), hidden.store, nil, nil, nil))
 	httpCheckStatus(t, "no project visibility", httpServeProject(hidden.handler,
 		webUpgrade(httpRequest(http.MethodGet, "/api/projects/p/applications/i/socket", "", httpMember))), http.StatusServiceUnavailable)

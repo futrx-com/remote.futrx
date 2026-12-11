@@ -38,7 +38,7 @@ func svcBackendApplication(mutate func(*service.Application)) service.Applicatio
 	application := service.Application{
 		ID:      "demo",
 		Name:    "Demo",
-		Scopes:  []service.Scope{applications.ScopeGlobal},
+		Scopes:  []applications.Scope{applications.ScopeGlobal},
 		Backend: &service.ApplicationBackend{},
 	}
 	if mutate != nil {
@@ -49,7 +49,7 @@ func svcBackendApplication(mutate func(*service.Application)) service.Applicatio
 
 // svcBackendService builds a service with no container runtime at all, which
 // is the point: a backend application installs and runs on a host with no LXD.
-func svcBackendService(application service.Application, instances []service.Instance, host service.BackendHost) (*service.Service, *svcFakeStore) {
+func svcBackendService(application service.Application, instances []applications.Instance, host service.BackendHost) (*service.Service, *svcFakeStore) {
 	store := &svcFakeStore{global: instances}
 	return service.New(
 		&svcSingleRegistry{application: application},
@@ -59,12 +59,12 @@ func svcBackendService(application service.Application, instances []service.Inst
 	), store
 }
 
-func svcWithInstance(application service.Application, instance service.Instance, host service.BackendHost) (*service.Service, *svcFakeStore) {
-	return svcBackendService(application, []service.Instance{instance}, host)
+func svcWithInstance(application service.Application, instance applications.Instance, host service.BackendHost) (*service.Service, *svcFakeStore) {
+	return svcBackendService(application, []applications.Instance{instance}, host)
 }
 
-func svcRunningInstance() service.Instance {
-	return service.Instance{ID: "abc123", ApplicationID: "demo", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
+func svcRunningInstance() applications.Instance {
+	return applications.Instance{ID: "abc123", ApplicationID: "demo", Scope: applications.ScopeGlobal, Status: applications.StatusRunning}
 }
 
 func svcAnyCaller() coreaccess.Caller {
@@ -199,7 +199,7 @@ func TestCallBackendRefusals(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		application service.Application
-		instance    service.Instance
+		instance    applications.Instance
 		caller      coreaccess.Caller
 		host        service.BackendHost
 		want        error
@@ -223,7 +223,7 @@ func TestCallBackendRefusals(t *testing.T) {
 		{
 			name:        "the app is stopped",
 			application: svcBackendApplication(nil),
-			instance: service.Instance{
+			instance: applications.Instance{
 				ID: "abc123", ApplicationID: "demo", Scope: applications.ScopeGlobal, Status: applications.StatusStopped,
 			},
 			caller: svcAnyCaller(),
@@ -243,7 +243,7 @@ func TestCallBackendRefusals(t *testing.T) {
 		{
 			name:        "an unknown instance",
 			application: svcBackendApplication(nil),
-			instance:    service.Instance{ID: "other", ApplicationID: "demo", Status: applications.StatusRunning},
+			instance:    applications.Instance{ID: "other", ApplicationID: "demo", Status: applications.StatusRunning},
 			caller:      svcAnyCaller(),
 			host:        &svcRecordingHost{},
 			want:        applications.ErrNotFound,
@@ -251,7 +251,7 @@ func TestCallBackendRefusals(t *testing.T) {
 		{
 			name:        "an instance whose application left the catalog",
 			application: svcBackendApplication(nil),
-			instance:    service.Instance{ID: "abc123", ApplicationID: "gone", Status: applications.StatusRunning},
+			instance:    applications.Instance{ID: "abc123", ApplicationID: "gone", Status: applications.StatusRunning},
 			caller:      svcAnyCaller(),
 			host:        &svcRecordingHost{},
 			want:        applications.ErrUnknownApplication,
@@ -456,7 +456,7 @@ func TestStoredAndReportedInstanceErrorsAreBounded(t *testing.T) {
 	}
 }
 
-func svcFailedInstanceWithError(message string) service.Instance {
+func svcFailedInstanceWithError(message string) applications.Instance {
 	instance := svcRunningInstance()
 	instance.Status = applications.StatusError
 	instance.Error = message

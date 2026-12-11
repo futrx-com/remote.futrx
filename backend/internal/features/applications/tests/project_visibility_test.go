@@ -122,8 +122,8 @@ func TestVisibleProjectsReportDirectoryFailures(t *testing.T) {
 func TestVisibleUIExtensionsFollowTheCallersProjects(t *testing.T) {
 	accounts, projects := svcVisibilityFixture()
 	store := &svcFakeStore{
-		global: []service.Instance{svcInstance("global-app", "", applications.StatusRunning)},
-		byProject: map[string][]service.Instance{
+		global: []applications.Instance{svcInstance("global-app", "", applications.StatusRunning)},
+		byProject: map[string][]applications.Instance{
 			"p1": {svcInstance("alpha-app", "p1", applications.StatusRunning)},
 			"p2": {svcInstance("beta-app", "p2", applications.StatusRunning)},
 		},

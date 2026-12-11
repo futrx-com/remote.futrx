@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
@@ -20,7 +18,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/hosttools"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/marketplace"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
@@ -84,10 +81,8 @@ type Dependencies struct {
 	HarnessAccounts   harnessauth.AccountStore
 	HarnessOptions    HarnessOptions
 
-	// Installable-application capabilities. When AppStore and
-	// AppRegistry are set the Applications service is enabled.
-	AppTurns     serviceapplications.AgentTurnRepository
-	AppStore     serviceapplications.Store
+	// Installable-application capabilities. When AppRegistry is set the
+	// Applications service is enabled over the files in DataDir.
 	AppRegistry  serviceapplications.Registry
 	AppInstaller serviceapplications.Installer
 	AppPorts     serviceapplications.PortAllocator
@@ -391,14 +386,14 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		previewAccess = previewaccessservice.New(authService, projectService, previewOptions...)
 	}
 	var applicationsService *serviceapplications.Service
-	if deps.AppStore != nil && deps.AppRegistry != nil {
+	if deps.AppRegistry != nil {
 		applicationOptions := []serviceapplications.Option{
 			serviceapplications.WithBackendHost(deps.AppBackends),
 			serviceapplications.WithInstallRuns(ctx),
 			serviceapplications.WithPackageCatalog(deps.AppPackages),
 			serviceapplications.WithLifecyclePublisher(deps.ApplicationLifecycle),
 			serviceapplications.WithEventSource(ctx, deps.ApplicationEvents),
-			serviceapplications.WithAgentRuntime(ctx, serviceapplications.AgentDependencies{Chats: chatService, Projects: projectService, Identities: authService, Prompts: promptService, Turns: deps.AppTurns}),
+			serviceapplications.WithAgentRuntime(ctx, serviceapplications.AgentDependencies{Chats: chatService, Projects: projectService, Identities: authService, Prompts: promptService}),
 			serviceapplications.WithAgentToolURL(deps.AuthBaseURL),
 			serviceapplications.WithWorkspaceAccess(workspaceAccess),
 			serviceapplications.WithAudit(auditLog),
@@ -407,14 +402,17 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		if authService != nil {
 			applicationOptions = append(applicationOptions, serviceapplications.WithProjectVisibility(authService, projectService))
 		}
-		applicationsService = serviceapplications.New(
+		applicationsService, err = serviceapplications.Open(
+			deps.DataDir,
 			deps.AppRegistry,
-			deps.AppStore,
 			deps.AppInstaller,
 			projectContainersAdapter{projects: projectService},
 			deps.AppPorts,
 			applicationOptions...,
 		)
+		if err != nil {
+			return Services{}, err
+		}
 		projectService.SetContainerRestorer(applicationsService.RestoreProject)
 		projectService.SetContainerUpgrader(func(ctx context.Context, projectID string) {
 			applicationsService.UpgradeProject(ctx, projectID)
@@ -483,19 +481,6 @@ func NewApplicationBackends(root string, catalog backendhost.Catalog, goTool str
 	return backendhost.New(root, catalog, backendhost.Options{GoTool: goTool, Environ: os.Environ, Events: events})
 }
 
-// NewApplicationCatalog loads the installable-application catalog: base, the
-// catalog compiled into the binary, plus the packages administrators added,
-// which live in the server's state directory rather than in the binary so an
-// update, which replaces the program and its built-in catalog, never touches
-// them or the copies installed from them.
-func NewApplicationCatalog(base fs.FS, dataDir string) (*serviceapplications.Catalog, error) {
-	packages, err := applicationsstorage.NewPackageStore(filepath.Join(dataDir, applications.PackageStoreDir))
-	if err != nil {
-		return nil, fmt.Errorf("open application packages: %w", err)
-	}
-	return serviceapplications.NewCatalog(base, packages)
-}
-
 // ApplicationContainers is the container side of the applications feature:
 // the installer that realizes installed copies in LXD containers and the host
 // port allocator for their proxy devices.
@@ -519,14 +504,14 @@ func NewApplicationContainers(runner containerinstall.Runner, catalog *serviceap
 // NewWorkspaceApplications builds the applications service that
 // cmd/upgrade-workspaces restores project applications with after it replaced
 // their containers: the server's catalog, including its stored packages, the
-// installed copies in store, and the container side over runner.
-func NewWorkspaceApplications(dataDir string, runner containerinstall.Runner, store serviceapplications.Store) (*serviceapplications.Service, error) {
-	catalog, err := NewApplicationCatalog(serviceapplications.EmbeddedCatalog(), dataDir)
+// installed copies in dataDir, and the container side over runner.
+func NewWorkspaceApplications(dataDir string, runner containerinstall.Runner) (*serviceapplications.Service, error) {
+	catalog, err := serviceapplications.OpenCatalog(serviceapplications.EmbeddedCatalog(), dataDir)
 	if err != nil {
 		return nil, err
 	}
 	containers := NewApplicationContainers(runner, catalog, dataDir)
-	return serviceapplications.New(catalog, store, containers.Installer, nil, containers.Ports), nil
+	return serviceapplications.Open(dataDir, catalog, containers.Installer, nil, containers.Ports)
 }
 
 // projectContainersAdapter lets the applications service resolve and ready a
