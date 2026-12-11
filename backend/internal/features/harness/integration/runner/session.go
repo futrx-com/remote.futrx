@@ -1,0 +1,341 @@
+// Package runner runs harness CLIs through their adapters. A Session drives
+// one process: it writes what the adapter's Protocol produces to the CLI's
+// stdin, feeds every stdout line to the Protocol and the Lifecycle, sends
+// later input, and reports how the process ended. A Machine is what adapters
+// get to run their CLI and read its files outside a run. Nothing here knows
+// any particular CLI.
+package runner
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os/exec"
+	"sync"
+	"syscall"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+)
+
+// Session is one running harness process. Once the run has nothing left to
+// do (adapter.Lifecycle.Settled), it closes the CLI's input so the CLI
+// exits. Its methods are safe to call from any goroutine.
+type Session struct {
+	harness   adapter.RemoteHarnessAdapter
+	protocol  adapter.Protocol
+	lifecycle *adapter.Lifecycle
+	cmd       *exec.Cmd
+	input     *stdinWriter
+	report    func(Update)
+	stderr    *tailBuffer
+	done      chan struct{}
+
+	mu          sync.Mutex
+	inputClosed bool
+	failure     *adapter.Event
+	outcome     adapter.Outcome
+	err         error
+}
+
+// Update is what a Session reports for each decoded event: the event and
+// the state change it caused. Err is set when the Protocol could not decode
+// a line (Event is then empty) or the Lifecycle refused the event, which was
+// then not applied.
+type Update struct {
+	Event      adapter.Event
+	Transition adapter.Transition
+	Err        error
+}
+
+// stdinWriter writes to the CLI's stdin from its own goroutine, in order,
+// so a CLI that stops reading never blocks the loop reading its output.
+type stdinWriter struct {
+	pipe    io.WriteCloser
+	mu      sync.Mutex
+	wake    *sync.Cond
+	queue   [][]byte
+	closing bool
+	stopped bool
+}
+
+// tailBuffer keeps the last limit bytes written to it.
+type tailBuffer struct {
+	mu    sync.Mutex
+	data  []byte
+	limit int
+}
+
+// Start starts cmd, which must be the adapter's launch command for run, in
+// a process group of its own, and drives it with the adapter's Protocol. The
+// first turn, run.Message, counts as sent once the Protocol's Start output
+// is written. report receives every decoded event from the session's reading
+// goroutine and must not call Send itself. When ctx ends, the process group
+// is stopped.
+func Start(ctx context.Context, cmd *exec.Cmd, harness adapter.RemoteHarnessAdapter, run adapter.Run, report func(Update)) (*Session, error) {
+	s := &Session{
+		harness:   harness,
+		protocol:  harness.NewProtocol(run),
+		lifecycle: adapter.NewLifecycle(harness.Manifest().Features.Turns),
+		cmd:       cmd,
+		report:    report,
+		stderr:    &tailBuffer{limit: stderrTailBytes},
+		done:      make(chan struct{}),
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if cmd.WaitDelay == 0 {
+		// A background child holding stderr must not keep Wait from
+		// returning once the CLI itself has exited.
+		cmd.WaitDelay = converseGrace
+	}
+	pipe, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	cmd.Stderr = s.stderr
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("start %s: %w", harness.Manifest().ID, err)
+	}
+	s.input = newStdinWriter(pipe)
+	go s.input.run()
+
+	s.mu.Lock()
+	output, err := s.protocol.Start()
+	if err == nil {
+		err = s.lifecycle.Sent(adapter.Input{Kind: adapter.InputTurn, Message: run.Message})
+	}
+	if err != nil {
+		s.mu.Unlock()
+		s.Stop()
+		s.input.stop()
+		_ = cmd.Wait()
+		return nil, err
+	}
+	s.apply(output)
+	s.mu.Unlock()
+
+	go s.read(stdout)
+	go func() {
+		select {
+		case <-ctx.Done():
+			s.Stop()
+		case <-s.done:
+		}
+	}()
+	return s, nil
+}
+
+// Send hands input to the CLI after the Lifecycle allows it. An interrupt
+// the Protocol cannot send, or sent after the input closed, interrupts the
+// process group with SIGINT instead. Other input after the input closed
+// returns adapter.ErrSessionClosed.
+func (s *Session) Send(input adapter.Input) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.lifecycle.Allow(input); err != nil {
+		return err
+	}
+	if s.inputClosed {
+		if input.Kind != adapter.InputInterrupt {
+			return adapter.ErrSessionClosed
+		}
+		return s.signalInterrupt(input)
+	}
+	output, err := s.protocol.Send(input)
+	if errors.Is(err, adapter.ErrInputUnsupported) && input.Kind == adapter.InputInterrupt {
+		return s.signalInterrupt(input)
+	}
+	if err != nil {
+		return err
+	}
+	s.apply(output)
+	return s.lifecycle.Sent(input)
+}
+
+// Stop kills the whole process group at once, background jobs included.
+func (s *Session) Stop() {
+	if s.cmd.Process != nil {
+		_ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL)
+	}
+}
+
+// Wait blocks until the process exits and returns how the run ended. For a
+// failed run, the error joins the adapter's classification of the failure,
+// when it recognized one, with the Lifecycle's reason.
+func (s *Session) Wait() (adapter.Outcome, error) {
+	<-s.done
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.outcome, s.err
+}
+
+// read feeds every stdout line to the Protocol until the output ends, then
+// reaps the process and records the outcome.
+func (s *Session) read(stdout io.Reader) {
+	reader := bufio.NewReaderSize(stdout, 64<<10)
+	for {
+		line, err := reader.ReadBytes('\n')
+		switch {
+		case len(line) > maxLineBytes:
+			s.report(Update{Err: ErrLineTooLong})
+		case len(line) > 0:
+			s.decode(trimNewline(line))
+		}
+		if err != nil {
+			break
+		}
+	}
+	s.finish(s.cmd.Wait())
+}
+
+// decode hands one line to the Protocol and applies what it returns, then
+// closes the input when the run has nothing left to do.
+func (s *Session) decode(line []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	output, err := s.protocol.Decode(line)
+	if err != nil {
+		s.report(Update{Err: err})
+		return
+	}
+	s.apply(output)
+	if s.lifecycle.Settled() && !s.inputClosed {
+		s.inputClosed = true
+		s.input.push(nil, true)
+	}
+}
+
+// apply queues output's writes, closes the input when it asks, and applies
+// its events to the Lifecycle, reporting each. The caller holds s.mu.
+func (s *Session) apply(output adapter.Output) {
+	if !s.inputClosed {
+		s.input.push(output.Writes, output.CloseInput)
+		s.inputClosed = output.CloseInput
+	}
+	for _, event := range output.Events {
+		transition, err := s.lifecycle.Observe(event)
+		if err == nil && event.Kind == adapter.EventFailed {
+			failure := event
+			s.failure = &failure
+		}
+		s.report(Update{Event: event, Transition: transition, Err: err})
+	}
+}
+
+// signalInterrupt sends SIGINT to the process group and records the
+// interrupt. The caller holds s.mu.
+func (s *Session) signalInterrupt(input adapter.Input) error {
+	if err := syscall.Kill(-s.cmd.Process.Pid, syscall.SIGINT); err != nil {
+		return err
+	}
+	return s.lifecycle.Sent(input)
+}
+
+// finish records how the process ended: it stops the writer and any
+// descendant left in the group, closes the Lifecycle, and for a failed run
+// asks the adapter to classify the failure.
+func (s *Session) finish(waitErr error) {
+	s.input.stop()
+	s.Stop()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	outcome := s.lifecycle.Exited(waitErr)
+	err := outcome.Err
+	if outcome.Result == adapter.ResultFailed {
+		failure := adapter.Failure{
+			ExitCode: exitCode(waitErr),
+			Stderr:   s.stderr.String(),
+			Err:      waitErr,
+			Event:    s.failure,
+			Started:  outcome.Started,
+		}
+		if classified := s.harness.ClassifyFailure(failure); classified != nil {
+			err = errors.Join(classified, outcome.Err)
+		}
+	}
+	s.outcome, s.err = outcome, err
+	close(s.done)
+}
+
+// newStdinWriter returns a writer for pipe; run it in its own goroutine.
+func newStdinWriter(pipe io.WriteCloser) *stdinWriter {
+	writer := &stdinWriter{pipe: pipe}
+	writer.wake = sync.NewCond(&writer.mu)
+	return writer
+}
+
+// push queues writes and, with closeAfter, closing the pipe after them.
+func (w *stdinWriter) push(writes [][]byte, closeAfter bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.queue = append(w.queue, writes...)
+	w.closing = w.closing || closeAfter
+	w.wake.Signal()
+}
+
+// run writes queued data in order until the queue is closed and empty, a
+// write fails, or stop is called, then closes the pipe.
+func (w *stdinWriter) run() {
+	defer func() { _ = w.pipe.Close() }()
+	for {
+		w.mu.Lock()
+		for len(w.queue) == 0 && !w.closing && !w.stopped {
+			w.wake.Wait()
+		}
+		if w.stopped || len(w.queue) == 0 {
+			w.mu.Unlock()
+			return
+		}
+		data := w.queue[0]
+		w.queue = w.queue[1:]
+		w.mu.Unlock()
+		if _, err := w.pipe.Write(data); err != nil {
+			return
+		}
+	}
+}
+
+// stop ends run after its current write.
+func (w *stdinWriter) stop() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.stopped = true
+	w.wake.Broadcast()
+}
+
+// Write keeps the last limit bytes of everything written, and always
+// reports the whole of data as written.
+func (b *tailBuffer) Write(data []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.data = append(b.data, data...)
+	if len(b.data) > b.limit {
+		b.data = b.data[len(b.data)-b.limit:]
+	}
+	return len(data), nil
+}
+
+// String returns the kept bytes.
+func (b *tailBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return string(b.data)
+}
+
+// exitCode returns the process's exit code: 0 for a clean exit, its code
+// for a failed exit, and -1 when it did not exit on its own.
+func exitCode(err error) int {
+	if err == nil {
+		return 0
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		return exit.ExitCode()
+	}
+	return -1
+}

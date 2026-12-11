@@ -30,6 +30,11 @@ there.
 | `service/auth/` | `Registry`, `AccountVault`, `CodeService`, `DeviceService`, `APIKeyService` | Provider sign-in (authorization code, device code, API key), saved accounts, and their permissions. Login commands run through a `Launcher` |
 | `service/accountaccess/` | `Service` | Applies the permission policy to provider accounts |
 | `service/capability/` | `Service` | Aggregates and caches each provider's capability catalog |
+| `service/adapter/` | `RemoteHarnessAdapter`, `Lifecycle` | The single contract a new harness CLI implements: a `Manifest` (identity, install, features, sign-in methods, the inputs it takes such as images and files, home folder, skills, and the options users can set over the CLI), `Launch` arguments, a `Protocol` that turns CLI output into `Event`s and Remote's input into stdin bytes, failure classification, capability discovery, the MCP servers Remote gives each run, and optional interfaces for preparation, context export, quota, login checks, and extensions such as plugins. The platform reaches the CLI outside a run through a `Machine`. Also the platform's `Lifecycle` of one process: its turns, the background jobs that outlive them, the agent turns those start, and how it ended. Performs no I/O. Not used by any harness yet; see its [README](service/adapter/README.md) |
+| `service/option/` | `Service` | Stores the option values users choose for a harness at three levels (user, project, chat), keeps secret options in a secret store, and resolves them for a run. Not used yet |
+| `service/mcp/` | `Service` | Stores Remote's MCP servers per user or project, with secret settings in a secret store, and builds a run's servers with each secret behind a variable. Not used yet |
+| `service/extension/` | `Service` | Checks the kind and asks an authorizer before installing, removing, or toggling an extension through a harness's adapter. Not used yet |
+| `service/input/` | `Service` | Turns what a user sends (text, uploads, skills, mentions, or a command) into a harness's checked message, naming attachment files for CLIs that read them from disk. Not used yet |
 | `service/compaction/` | `Integration`, `Config` | The contract a CLI implements to take part in native handoffs: recognizing a full context window (`NativeLimit`), reading or compacting a source session (`NativeSession`), and counting tokens. The run feature runs the handoffs |
 | `service/execution/` | `Preparer` | Prepares a project's container for a run |
 | `service/provisioning/` | `Profile` | What each CLI needs installed and mounted: specs, credentials, runtime assets, and the default skills |
@@ -39,8 +44,28 @@ there.
 | `integration/claude/`, `codex/`, `minimax/`, `kimi/`, `antigravity/` | `NewFactory`, `Provider` | One CLI each: its module definition, runs, event parsing, capabilities, sign-in, saved accounts, and plan usage |
 | `integration/builtin/` | `NewCatalog`, `CLIs` | The CLIs compiled into Remote, in registration order, and the catalog built from them. Only the commands under `cmd/` and tests import it |
 | `integration/codexharness/` | `Run`, `AppServerArgs`, `NewCLISpec` | The Codex app-server protocol, shared by `codex/` and `minimax/` |
+| `integration/runner/` | `Start`, `Session`, `NewMachine` | Runs a CLI through its adapter: a `Session` drives one process with the adapter's `Protocol` and `Lifecycle`, and a `Machine` lets adapters run their CLI and read its files inside its home. Not used by any harness yet |
 | `integration/runtime/` | `RunTurn`, `TurnSpec`, `Target` | The shared turn runner every CLI's `Run` goes through, its three access strategies and credential copy-back, and the process and container command mechanics |
 | `tests/` | | The conformance suite every CLI passes (`conformance_test.go`, with the checks a CLI does not meet yet in `knownDivergences`), and other cross-CLI tests, such as every receiver keeping native context in a handoff |
+
+### Adapter parts and the packages that run them
+
+Each part of the adapter has one platform package that runs it, named after
+it:
+
+| Adapter part | Platform package |
+| --- | --- |
+| `Auth` (sign-in methods, saved accounts) | `service/auth/`, with `service/accountaccess/` for who may use which account |
+| `Capabilities` | `service/capability/` |
+| `QuotaReader` | `service/quota/` |
+| `Handoff`, `ContextExporter`, `TokenizerSource` | `service/compaction/` |
+| `Install`, `Home`, `PersistentState`, `Skills` folders | `service/provisioning/`, `service/hostcli/`, `service/execution/` |
+| `Options` | `service/option/` |
+| `MCP` | `service/mcp/` |
+| `Extensions` | `service/extension/` |
+| `Input` | `service/input/` |
+| `Launch`, `Protocol`, `Lifecycle`, `Machine` | `integration/runner/` |
+| The list of harnesses | `service/module/` (`Catalog`) |
 
 Each package keeps its own constants in `constants.go` and its sentinel
 errors in `errors.go`. Integration packages may import each other. Outside
