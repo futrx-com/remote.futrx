@@ -15,7 +15,10 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
+	"time"
 
 	remote "github.com/futrx-com/remote.futrx.com"
 	"github.com/futrx-com/remote.futrx.com/internal/app"
@@ -268,11 +271,32 @@ func main() {
 	address := cfg.Addr()
 	server := transport.NewHTTPServer(address, handler)
 
+	// systemd stops the service with SIGTERM and, with KillMode=process,
+	// signals only this process. Shutting down lets main return so its
+	// deferred cleanup runs; exiting on the signal instead left every
+	// application backend running after each restart.
+	stopping := make(chan os.Signal, 1)
+	signal.Notify(stopping, syscall.SIGTERM, os.Interrupt)
+	go func() {
+		<-stopping
+		log.Printf("remote.futrx shutting down")
+		shutdownCtx, release := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer release()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			log.Printf("http shutdown: %v", err)
+		}
+	}()
+
 	log.Printf("remote.futrx listening on %s", address)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 }
+
+// shutdownTimeout bounds how long a stopping server waits for in-flight HTTP
+// requests before its cleanup runs. Hijacked WebSocket connections are not
+// waited for.
+const shutdownTimeout = 5 * time.Second
 
 // newAuthService composes the runtime auth service from the stores and the
 // deployment's account-security policy. It reads users through a view with no
