@@ -1,11 +1,12 @@
 package httphandlers
 
 import (
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+
 	"net/http"
 
 	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 // PermissionAccountsHandler serves /api/admin/permissions/accounts: the saved
@@ -29,11 +30,11 @@ func (h *PermissionAccountsHandler) RegisterRoutes(mux *http.ServeMux) {
 // HandleAccounts lists the account targets the caller may manage.
 func (h *PermissionAccountsHandler) HandleAccounts(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		httptransport.SendErr(w, 405, "method not allowed")
+		coretransport.SendErr(w, 405, "method not allowed")
 		return
 	}
 	if h.accounts == nil {
-		httptransport.SendErr(w, 503, "accounts unavailable")
+		coretransport.SendErr(w, 503, "accounts unavailable")
 		return
 	}
 	targets, err := h.accounts.Targets(r.Context())
@@ -41,5 +42,5 @@ func (h *PermissionAccountsHandler) HandleAccounts(w http.ResponseWriter, r *htt
 		accesshandler.SendError(w, err)
 		return
 	}
-	httptransport.SendJSON(w, 200, targets)
+	coretransport.SendJSON(w, 200, targets)
 }

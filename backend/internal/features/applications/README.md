@@ -172,7 +172,7 @@ longer registered.
   `NewApplicationBackends` builds the backend host for `cmd/remote/main.go`
   and `pkg/applicationtest`; `NewWorkspaceApplications` builds the service
   `cmd/upgrade-workspaces` restores project applications with; and
-  `internal/transport/transport.go` builds the handlers, gives the web routes
+  `internal/app` builds the handlers, gives the web routes
   the auth middleware's `Identify`, and hands the project handler this handler
   and the service.
 
@@ -196,7 +196,7 @@ installer runs the artifacts it installs, so its fixtures are shell scripts.
 One group of tests needs what `tests/` may not import, so it lives next to the
 wiring:
 
-- `internal/transport/applications_web_test.go` and
+- `internal/app/applications_web_test.go` and
   `applications_web_browser_test.go` run the web routes as the wiring builds
   them, with real sessions, the auth middleware's `Identify`, the browser
   protection, and the project handler's certificate check. The browser test

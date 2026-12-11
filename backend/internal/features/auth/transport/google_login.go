@@ -5,13 +5,13 @@ import (
 	crand "crypto/rand"
 	"encoding/base64"
 	"errors"
-	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 	"net/http"
 	"net/url"
 	"time"
+
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 // googleLoginHandler runs the Google sign-in round-trip.
@@ -44,7 +44,7 @@ func (h *googleLoginHandler) login(w http.ResponseWriter, r *http.Request) {
 		MaxAge: 600,
 	})
 
-	if returnTo := r.URL.Query().Get("return_to"); returnTo != "" && httptransport.IsSafeReturnTo(returnTo, h.service.BaseURL()) {
+	if returnTo := r.URL.Query().Get("return_to"); returnTo != "" && coretransport.IsSafeReturnTo(returnTo, h.service.BaseURL()) {
 		http.SetCookie(w, &http.Cookie{
 			Name: auth.ReturnToCookieName, Value: returnTo,
 			Path: "/", Domain: h.service.CookieDomain(),
@@ -108,7 +108,7 @@ func (h *googleLoginHandler) callback(w http.ResponseWriter, r *http.Request) {
 	setSessionCookie(w, h.service, result.CookieValue)
 
 	target := "/"
-	if cookie, err := r.Cookie(auth.ReturnToCookieName); err == nil && httptransport.IsSafeReturnTo(cookie.Value, h.service.BaseURL()) {
+	if cookie, err := r.Cookie(auth.ReturnToCookieName); err == nil && coretransport.IsSafeReturnTo(cookie.Value, h.service.BaseURL()) {
 		target = cookie.Value
 	}
 	http.SetCookie(w, &http.Cookie{

@@ -264,7 +264,7 @@ From a checkout with those installed, run:
 
 ```bash
 cd backend
-FUTRX_BROWSER_TEST=1 go test ./internal/transport/http/handlers -run TestApplicationWebBrowserIsolation -count=1 -v
+FUTRX_BROWSER_TEST=1 go test ./internal/app -run TestApplicationWebBrowserIsolation -count=1 -v
 ```
 
 Set `PLAYWRIGHT_BROWSERS_PATH` if Chromium is installed outside Playwright's

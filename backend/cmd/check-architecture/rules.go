@@ -53,7 +53,7 @@ var rules = map[string]rule{
 	},
 	ruleWiring: {
 		"a feature's subfolder is imported outside the wiring",
-		"Only internal/app (and, until it exists, internal/service, internal/stores, and internal/transport) and the offline cmd/usage-rebuild command may import storage/, transport/, or integration/. Call the feature's service/ instead.",
+		"Only internal/app (and internal/service and internal/stores, which still build the services and stores) and the offline cmd/usage-rebuild command may import storage/, transport/, or integration/. Call the feature's service/ instead.",
 	},
 	ruleImportName: {
 		"a feature package imported under another name",
@@ -61,7 +61,7 @@ var rules = map[string]rule{
 	},
 	ruleAppWiring: {
 		"an app file wires another feature",
-		"internal/app/<feature>.go imports only that feature's subfolders. Pass other features in as their *Service.",
+		"internal/app/<feature>.go imports only that feature's subfolders. Pass other features in as their *Service. Test files in internal/app, which test the wiring end to end, may import any feature's subfolders.",
 	},
 	ruleFeatureLayout: {
 		"unexpected folder or Go file in a feature",
@@ -160,9 +160,8 @@ var bannedNames = map[string]bool{
 // legacyWiring are the composition packages that predate internal/app. They
 // may import feature subfolders until internal/app replaces them.
 var legacyWiring = map[string]bool{
-	"internal/service":   true,
-	"internal/stores":    true,
-	"internal/transport": true,
+	"internal/service": true,
+	"internal/stores":  true,
 	// usage-rebuild is a separate offline command that builds the usage
 	// service on its own store, so it is its own composition root.
 	"cmd/usage-rebuild": true,

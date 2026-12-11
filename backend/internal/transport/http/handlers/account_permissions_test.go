@@ -7,12 +7,13 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coremiddleware "github.com/futrx-com/remote.futrx.com/internal/core/transport/middleware"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	accountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
-	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
 type permissionAccountSource struct{ harnessauth.AccountController }
@@ -40,7 +41,7 @@ func testAccountMetadataRoutes(t *testing.T, provider harness.ProviderID) {
 	NewAgentAuthHandler([]harnessauth.Binding{binding}, f.auth, agentAuthTestModules{{ID: provider, Label: string(provider), Auth: harnessmodule.AuthExternal}}).WithAccountAccess(access).RegisterRoutes(mux)
 	NewAgentQuotaHandler(permissionQuota{provider: provider}, f.auth).WithAccountAccess(access).RegisterRoutes(mux)
 	NewPermissionAccountsHandler(access).RegisterRoutes(mux)
-	f.handler = httpmiddleware.NewAuth(f.auth).Wrap(mux)
+	f.handler = coremiddleware.NewAuth(fixtureSessions{f.auth}).Wrap(mux)
 	if _, err := f.permissions.SetAssignment(adminContext(), rbac.AssignmentInput{UserEmail: "member@example.com", Permission: harnessauth.PermissionAccountUse, Effect: rbac.Allow, Scope: rbac.ProviderAccountScope(string(provider), "team")}); err != nil {
 		t.Fatal(err)
 	}
@@ -67,4 +68,27 @@ func testAccountMetadataRoutes(t *testing.T, provider harness.ProviderID) {
 			t.Fatalf("revoked %s: %d %s", path, r.Code, r.Body)
 		}
 	}
+}
+
+// fixtureSessions reads the browser session through the auth service, as
+// the auth feature's transport does for the server's middleware.
+type fixtureSessions struct{ auth *authservice.Service }
+
+// Session returns the email and subject of the session r carries.
+func (s fixtureSessions) Session(r *http.Request) (string, string, error) {
+	session, err := s.auth.CurrentSession(r.Context(), sessionCookie(r))
+	if err != nil {
+		return "", "", err
+	}
+	return session.Email, session.Sub, nil
+}
+
+// IsAdmin reports whether email is an administrator.
+func (s fixtureSessions) IsAdmin(ctx context.Context, email string) (bool, error) {
+	return s.auth.IsAdmin(ctx, email)
+}
+
+// IsRegistered reports whether email is a registered user.
+func (s fixtureSessions) IsRegistered(ctx context.Context, email string) (bool, error) {
+	return s.auth.IsRegistered(ctx, email)
 }

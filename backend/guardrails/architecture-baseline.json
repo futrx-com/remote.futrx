@@ -769,10 +769,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/application_host.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/agent_auth_handler.go"
   },
   {
@@ -798,38 +794,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/skill_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/middleware/auth.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/middleware/browser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/principal.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/response.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/server.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/static.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/websocket.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/transport.go"
   },
   {
     "rule": "legacy-freeze",
