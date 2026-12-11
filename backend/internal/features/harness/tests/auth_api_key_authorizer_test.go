@@ -1,4 +1,4 @@
-package auth
+package tests
 
 import (
 	"context"
@@ -7,42 +7,48 @@ import (
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
-type apiKeyAccountAuthorizer func(context.Context, rbac.Check) error
+// authAPIKeyAccountAuthorizer adapts a function to auth.AccountAuthorizer.
+type authAPIKeyAccountAuthorizer func(context.Context, rbac.Check) error
 
-func (f apiKeyAccountAuthorizer) Require(ctx context.Context, check rbac.Check) error {
+func (f authAPIKeyAccountAuthorizer) Require(ctx context.Context, check rbac.Check) error {
 	return f(ctx, check)
 }
 
-func newAuthorizedAPIKeyService(t *testing.T, authorizer AccountAuthorizer, named bool) *APIKeyService {
+// authNewAuthorizedAPIKeyService returns a MiniMax API key service holding
+// "legacy-key" that checks access with authorizer and validates keys with
+// validator, which may be nil. With named, it is switched to the saved
+// accounts "work" (active, "work-key") and "home" ("home-key").
+func authNewAuthorizedAPIKeyService(t *testing.T, authorizer auth.AccountAuthorizer, validator auth.APIKeyValidator, named bool) *auth.APIKeyService {
 	t.Helper()
-	store := &apiKeyTestStore{keys: map[service.ProviderID]string{service.ProviderMiniMax: "legacy-key"}}
-	svc, err := NewAPIKeyService(context.Background(), service.ProviderMiniMax, store, nil, authorizer)
+	store := &authAPIKeyTestStore{keys: map[service.ProviderID]string{service.ProviderMiniMax: "legacy-key"}}
+	svc, err := auth.NewAPIKeyService(context.Background(), service.ProviderMiniMax, store, validator, authorizer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if named {
-		accounts := &fakeAccountStore{sets: map[service.ProviderID]AccountSet{
+		accounts := &authFakeAccountStore{sets: map[service.ProviderID]auth.AccountSet{
 			service.ProviderMiniMax: {
 				ActiveAccountID: "work",
-				Accounts: []AccountRecord{
+				Accounts: []auth.AccountRecord{
 					{ID: "work", Label: "Work", Credential: []byte(`"work-key"`)},
 					{ID: "home", Label: "Home", Credential: []byte(`"home-key"`)},
 				},
 			},
 		}}
-		if err := svc.EnableAccounts(context.Background(), NewAccountVault(accounts, authorizer), "MiniMax"); err != nil {
+		if err := svc.EnableAccounts(context.Background(), auth.NewAccountVault(accounts, authorizer), "MiniMax"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	return svc
 }
 
-func TestAPIKeyRunDenialDoesNotReturnCredentials(t *testing.T) {
+func TestAuthAPIKeyRunDenialDoesNotReturnCredentials(t *testing.T) {
 	for _, named := range []bool{false, true} {
-		deny := &denyAccountUse{}
-		svc := newAuthorizedAPIKeyService(t, deny, named)
+		deny := &authDenyAccountUse{}
+		svc := authNewAuthorizedAPIKeyService(t, deny, nil, named)
 		for _, id := range []string{"", "work", "home"} {
 			credential, ok, err := svc.APIKeyForRun(context.Background(), id)
 			if !errors.Is(err, rbac.ErrDenied) || ok || credential.Key != "" {
@@ -56,21 +62,21 @@ func TestAPIKeyRunDenialDoesNotReturnCredentials(t *testing.T) {
 		if got := deny.checks[0].Scope; got != rbac.ProviderAccountScope("minimax", resolved) {
 			t.Fatalf("default authorization scope = %#v", got)
 		}
-		svc.authorizer = nil
-		if credential, ok, err := svc.APIKeyForRun(context.Background(), ""); !errors.Is(err, rbac.ErrDenied) || ok || credential.Key != "" {
+		unauthorized := authNewAuthorizedAPIKeyService(t, nil, nil, named)
+		if credential, ok, err := unauthorized.APIKeyForRun(context.Background(), ""); !errors.Is(err, rbac.ErrDenied) || ok || credential.Key != "" {
 			t.Fatalf("missing authorizer returned a credential or wrong error: %v", err)
 		}
 	}
 }
 
-func TestAPIKeyRunRechecksChangedDefault(t *testing.T) {
-	authorizer := apiKeyAccountAuthorizer(func(_ context.Context, check rbac.Check) error {
-		if check.Permission == PermissionAccountsManage || check.Scope == rbac.ProviderAccountScope("minimax", "work") {
+func TestAuthAPIKeyRunRechecksChangedDefault(t *testing.T) {
+	authorizer := authAPIKeyAccountAuthorizer(func(_ context.Context, check rbac.Check) error {
+		if check.Permission == auth.PermissionAccountsManage || check.Scope == rbac.ProviderAccountScope("minimax", "work") {
 			return nil
 		}
 		return rbac.ErrDenied
 	})
-	svc := newAuthorizedAPIKeyService(t, authorizer, true)
+	svc := authNewAuthorizedAPIKeyService(t, authorizer, nil, true)
 	credential, ok, err := svc.APIKeyForRun(context.Background(), "")
 	if err != nil || !ok || credential.AccountID != "work" || credential.Key != "work-key" {
 		t.Fatalf("authorized default acquisition failed: ok=%v err=%v", ok, err)
@@ -86,28 +92,28 @@ func TestAPIKeyRunRechecksChangedDefault(t *testing.T) {
 	}
 }
 
-func TestAPIKeyRunAccessKeepsAcquiredDefaultScopeAfterAccountMigration(t *testing.T) {
+func TestAuthAPIKeyRunAccessKeepsAcquiredDefaultScopeAfterAccountMigration(t *testing.T) {
 	allowLegacy := true
-	authorizer := apiKeyAccountAuthorizer(func(_ context.Context, check rbac.Check) error {
+	authorizer := authAPIKeyAccountAuthorizer(func(_ context.Context, check rbac.Check) error {
 		if check.Scope == rbac.ProviderAccountScope("minimax", "") && !allowLegacy {
 			return rbac.ErrDenied
 		}
 		return nil
 	})
-	svc := newAuthorizedAPIKeyService(t, authorizer, false)
+	svc := authNewAuthorizedAPIKeyService(t, authorizer, nil, false)
 	credential, ok, err := svc.APIKeyForRun(context.Background(), "")
 	if err != nil || !ok || credential.AccountID != "" {
 		t.Fatalf("legacy acquisition failed: ok=%v err=%v", ok, err)
 	}
 	// A named default is configured during run setup. Its grant cannot
 	// authorize the previously acquired key's now-denied default scope.
-	accounts := &fakeAccountStore{sets: map[service.ProviderID]AccountSet{
+	accounts := &authFakeAccountStore{sets: map[service.ProviderID]auth.AccountSet{
 		service.ProviderMiniMax: {
 			ActiveAccountID: "work",
-			Accounts:        []AccountRecord{{ID: "work", Label: "Work", Credential: []byte(`"work-key"`)}},
+			Accounts:        []auth.AccountRecord{{ID: "work", Label: "Work", Credential: []byte(`"work-key"`)}},
 		},
 	}}
-	if err := svc.EnableAccounts(context.Background(), NewAccountVault(accounts, authorizer), "MiniMax"); err != nil {
+	if err := svc.EnableAccounts(context.Background(), auth.NewAccountVault(accounts, authorizer), "MiniMax"); err != nil {
 		t.Fatal(err)
 	}
 	allowLegacy = false
@@ -119,9 +125,9 @@ func TestAPIKeyRunAccessKeepsAcquiredDefaultScopeAfterAccountMigration(t *testin
 	}
 }
 
-func TestAPIKeyRunAccessRejectsDeletedCredential(t *testing.T) {
+func TestAuthAPIKeyRunAccessRejectsDeletedCredential(t *testing.T) {
 	for _, named := range []bool{false, true} {
-		svc := newAuthorizedAPIKeyService(t, allowAccountUse{}, named)
+		svc := authNewAuthorizedAPIKeyService(t, authAllowAccountUse{}, nil, named)
 		credential, ok, err := svc.APIKeyForRun(context.Background(), "")
 		if err != nil || !ok {
 			t.Fatalf("acquisition failed: ok=%v err=%v", ok, err)
@@ -129,21 +135,21 @@ func TestAPIKeyRunAccessRejectsDeletedCredential(t *testing.T) {
 		if err := svc.Delete(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		if err := svc.RequireRunAccess(context.Background(), credential.AccountID); !errors.Is(err, ErrAccountNotFound) {
+		if err := svc.RequireRunAccess(context.Background(), credential.AccountID); !errors.Is(err, auth.ErrAccountNotFound) {
 			t.Fatalf("named=%v deleted credential remained usable: %v", named, err)
 		}
 	}
 }
 
-func TestAPIKeyManagementDenialPrecedesValidationAndMutation(t *testing.T) {
+func TestAuthAPIKeyManagementDenialPrecedesValidationAndMutation(t *testing.T) {
 	for _, named := range []bool{false, true} {
-		deny := &denyAccountUse{}
-		svc := newAuthorizedAPIKeyService(t, deny, named)
+		deny := &authDenyAccountUse{}
 		validated := false
-		svc.validator = APIKeyValidatorFunc(func(context.Context, string) error {
+		validator := auth.APIKeyValidatorFunc(func(context.Context, string) error {
 			validated = true
 			return nil
 		})
+		svc := authNewAuthorizedAPIKeyService(t, deny, validator, named)
 		operations := []func() error{
 			func() error { return svc.Set(context.Background(), "replacement-key") },
 			func() error { return svc.Delete(context.Background()) },
@@ -164,7 +170,7 @@ func TestAPIKeyManagementDenialPrecedesValidationAndMutation(t *testing.T) {
 			t.Fatal("denied mutation called the provider validator")
 		}
 		for _, check := range deny.checks {
-			if check.Permission != PermissionAccountsManage || check.Scope != rbac.PlatformScope() {
+			if check.Permission != auth.PermissionAccountsManage || check.Scope != rbac.PlatformScope() {
 				t.Fatalf("management checked wrong permission: %#v", check)
 			}
 		}

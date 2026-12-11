@@ -1,4 +1,4 @@
-package auth
+package tests
 
 import (
 	"bytes"
@@ -14,17 +14,25 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
-const testAccountProvider = service.ProviderCodex
+// authTestAccountProvider is the provider the saved-account fakes stand in
+// for.
+const authTestAccountProvider = service.ProviderCodex
 
-// testCredential is the opaque credential format the fakes understand: "id"
+// authAccountErrorLimit is how many bytes of a provider error an account login
+// keeps before cutting it with "...". It mirrors the auth package's private
+// limit, so a change there must be made here too.
+const authAccountErrorLimit = 300
+
+// authTestCredential is the opaque credential format the fakes understand: "id"
 // is the stable account identity and "token" changes on every refresh.
-func testCredential(id, token string) json.RawMessage {
+func authTestCredential(id, token string) json.RawMessage {
 	return json.RawMessage(fmt.Sprintf(`{"id":%q,"token":%q}`, id, token))
 }
 
-func credentialID(credential json.RawMessage) string {
+func authCredentialID(credential json.RawMessage) string {
 	var fields struct {
 		ID string `json:"id"`
 	}
@@ -32,49 +40,49 @@ func credentialID(credential json.RawMessage) string {
 	return fields.ID
 }
 
-func cloneCredential(credential json.RawMessage) json.RawMessage {
+func authCloneCredential(credential json.RawMessage) json.RawMessage {
 	if credential == nil {
 		return nil
 	}
 	return append(json.RawMessage(nil), credential...)
 }
 
-// twoAccounts is a vault with the active account "work" (identity w) and an
+// authTwoAccounts is a vault with the active account "work" (identity w) and an
 // inactive account "home" (identity h).
-func twoAccounts() AccountSet {
-	return AccountSet{
+func authTwoAccounts() auth.AccountSet {
+	return auth.AccountSet{
 		ActiveAccountID: "work",
-		Accounts: []AccountRecord{
-			{ID: "work", Label: "Work", Email: "w@example.com", Credential: testCredential("w", "t1")},
-			{ID: "home", Label: "Home", Email: "h@example.com", Credential: testCredential("h", "t1")},
+		Accounts: []auth.AccountRecord{
+			{ID: "work", Label: "Work", Email: "w@example.com", Credential: authTestCredential("w", "t1")},
+			{ID: "home", Label: "Home", Email: "h@example.com", Credential: authTestCredential("h", "t1")},
 		},
 	}
 }
 
-type fakeAccountStore struct {
+type authFakeAccountStore struct {
 	mu      sync.Mutex
-	sets    map[service.ProviderID]AccountSet
+	sets    map[service.ProviderID]auth.AccountSet
 	loadErr error
 	saveErr error
 	loads   int
 	saves   int
 }
 
-func newFakeAccountStore(set AccountSet) *fakeAccountStore {
-	return &fakeAccountStore{sets: map[service.ProviderID]AccountSet{testAccountProvider: set.Clone()}}
+func authNewFakeAccountStore(set auth.AccountSet) *authFakeAccountStore {
+	return &authFakeAccountStore{sets: map[service.ProviderID]auth.AccountSet{authTestAccountProvider: set.Clone()}}
 }
 
-func (s *fakeAccountStore) HarnessAccounts(_ context.Context, provider service.ProviderID) (AccountSet, error) {
+func (s *authFakeAccountStore) HarnessAccounts(_ context.Context, provider service.ProviderID) (auth.AccountSet, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loads++
 	if s.loadErr != nil {
-		return AccountSet{}, s.loadErr
+		return auth.AccountSet{}, s.loadErr
 	}
 	return s.sets[provider].Clone(), nil
 }
 
-func (s *fakeAccountStore) SaveHarnessAccounts(_ context.Context, provider service.ProviderID, set AccountSet) error {
+func (s *authFakeAccountStore) SaveHarnessAccounts(_ context.Context, provider service.ProviderID, set auth.AccountSet) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.saveErr != nil {
@@ -85,38 +93,38 @@ func (s *fakeAccountStore) SaveHarnessAccounts(_ context.Context, provider servi
 	return nil
 }
 
-func (s *fakeAccountStore) failSaves(err error) {
+func (s *authFakeAccountStore) failSaves(err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.saveErr = err
 }
 
 // saved returns what the store last committed.
-func (s *fakeAccountStore) saved() AccountSet {
+func (s *authFakeAccountStore) saved() auth.AccountSet {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.sets[testAccountProvider].Clone()
+	return s.sets[authTestAccountProvider].Clone()
 }
 
-func (s *fakeAccountStore) saveCount() int {
+func (s *authFakeAccountStore) saveCount() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.saves
 }
 
-// fakeAccountCredentials keeps the host login in memory. Validation echoes
+// authFakeAccountCredentials keeps the host login in memory. Validation echoes
 // the credential unless a test scripts it.
-type fakeAccountCredentials struct {
+type authFakeAccountCredentials struct {
 	mu         sync.Mutex
 	host       json.RawMessage
 	readErr    error
 	writeErr   error
 	writes     int
 	validated  []json.RawMessage
-	validateFn func(json.RawMessage) (ValidatedAccount, error)
+	validateFn func(json.RawMessage) (auth.ValidatedAccount, error)
 }
 
-func (c *fakeAccountCredentials) ReadHost() (json.RawMessage, error) {
+func (c *authFakeAccountCredentials) ReadHost() (json.RawMessage, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.readErr != nil {
@@ -125,78 +133,78 @@ func (c *fakeAccountCredentials) ReadHost() (json.RawMessage, error) {
 	if c.host == nil {
 		return nil, fmt.Errorf("open auth.json: %w", fs.ErrNotExist)
 	}
-	return cloneCredential(c.host), nil
+	return authCloneCredential(c.host), nil
 }
 
-func (c *fakeAccountCredentials) WriteHost(credential json.RawMessage) error {
+func (c *authFakeAccountCredentials) WriteHost(credential json.RawMessage) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.writes++
 	if c.writeErr != nil {
 		return c.writeErr
 	}
-	c.host = cloneCredential(credential)
+	c.host = authCloneCredential(credential)
 	return nil
 }
 
-func (c *fakeAccountCredentials) Validate(ctx context.Context, credential json.RawMessage) (ValidatedAccount, error) {
+func (c *authFakeAccountCredentials) Validate(ctx context.Context, credential json.RawMessage) (auth.ValidatedAccount, error) {
 	c.mu.Lock()
-	c.validated = append(c.validated, cloneCredential(credential))
+	c.validated = append(c.validated, authCloneCredential(credential))
 	validate := c.validateFn
 	c.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return ValidatedAccount{}, err
+		return auth.ValidatedAccount{}, err
 	}
 	if validate != nil {
 		return validate(credential)
 	}
-	id := credentialID(credential)
-	return ValidatedAccount{Email: id + "@example.com", PlanType: "plus", Credential: cloneCredential(credential)}, nil
+	id := authCredentialID(credential)
+	return auth.ValidatedAccount{Email: id + "@example.com", PlanType: "plus", Credential: authCloneCredential(credential)}, nil
 }
 
-func (c *fakeAccountCredentials) Identity(credential json.RawMessage) AccountIdentity {
-	return AccountIdentity{"id": credentialID(credential)}
+func (c *authFakeAccountCredentials) Identity(credential json.RawMessage) auth.AccountIdentity {
+	return auth.AccountIdentity{"id": authCredentialID(credential)}
 }
 
-func (c *fakeAccountCredentials) hostCredential() json.RawMessage {
+func (c *authFakeAccountCredentials) hostCredential() json.RawMessage {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return cloneCredential(c.host)
+	return authCloneCredential(c.host)
 }
 
 // setHost stands in for the CLI or a credential sync-back changing the host
 // login.
-func (c *fakeAccountCredentials) setHost(credential json.RawMessage) {
+func (c *authFakeAccountCredentials) setHost(credential json.RawMessage) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.host = cloneCredential(credential)
+	c.host = authCloneCredential(credential)
 }
 
-func (c *fakeAccountCredentials) failWrites(err error) {
+func (c *authFakeAccountCredentials) failWrites(err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.writeErr = err
 }
 
-func (c *fakeAccountCredentials) failReads(err error) {
+func (c *authFakeAccountCredentials) failReads(err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.readErr = err
 }
 
-func (c *fakeAccountCredentials) onValidate(validate func(json.RawMessage) (ValidatedAccount, error)) {
+func (c *authFakeAccountCredentials) onValidate(validate func(json.RawMessage) (auth.ValidatedAccount, error)) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.validateFn = validate
 }
 
-func (c *fakeAccountCredentials) writeCount() int {
+func (c *authFakeAccountCredentials) writeCount() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.writes
 }
 
-func (c *fakeAccountCredentials) validations() []string {
+func (c *authFakeAccountCredentials) validations() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	validated := make([]string, 0, len(c.validated))
@@ -206,55 +214,55 @@ func (c *fakeAccountCredentials) validations() []string {
 	return validated
 }
 
-// refreshTo scripts a validation that refreshes the credential to token.
-func refreshTo(token string) func(json.RawMessage) (ValidatedAccount, error) {
-	return func(credential json.RawMessage) (ValidatedAccount, error) {
-		id := credentialID(credential)
-		return ValidatedAccount{Email: id + "@example.com", PlanType: "pro", Credential: testCredential(id, token)}, nil
+// authRefreshTo scripts a validation that refreshes the credential to token.
+func authRefreshTo(token string) func(json.RawMessage) (auth.ValidatedAccount, error) {
+	return func(credential json.RawMessage) (auth.ValidatedAccount, error) {
+		id := authCredentialID(credential)
+		return auth.ValidatedAccount{Email: id + "@example.com", PlanType: "pro", Credential: authTestCredential(id, token)}, nil
 	}
 }
 
-// signsInAs scripts a validation that reveals the credential belongs to id,
+// authSignsInAs scripts a validation that reveals the credential belongs to id,
 // whatever it claims.
-func signsInAs(id string) func(json.RawMessage) (ValidatedAccount, error) {
-	return func(json.RawMessage) (ValidatedAccount, error) {
-		return ValidatedAccount{Email: id + "@example.com", Credential: testCredential(id, "real")}, nil
+func authSignsInAs(id string) func(json.RawMessage) (auth.ValidatedAccount, error) {
+	return func(json.RawMessage) (auth.ValidatedAccount, error) {
+		return auth.ValidatedAccount{Email: id + "@example.com", Credential: authTestCredential(id, "real")}, nil
 	}
 }
 
-func failValidation(err error) func(json.RawMessage) (ValidatedAccount, error) {
-	return func(json.RawMessage) (ValidatedAccount, error) { return ValidatedAccount{}, err }
+func authFailValidation(err error) func(json.RawMessage) (auth.ValidatedAccount, error) {
+	return func(json.RawMessage) (auth.ValidatedAccount, error) { return auth.ValidatedAccount{}, err }
 }
 
-type fakeAccountLoginFlow struct {
+type authFakeAccountLoginFlow struct {
 	mu          sync.Mutex
-	credentials *fakeAccountCredentials
+	credentials *authFakeAccountCredentials
 	resetErr    error
 	prepareErr  error
 	startErr    error
 	resets      int
 	starts      int
-	logins      []*fakeAccountLogin
+	logins      []*authFakeAccountLogin
 	// undoHostWrites makes each login's Finish restore the host login it
 	// found at Prepare, as a provider does for a CLI that ignored the
 	// isolated location.
 	undoHostWrites bool
 }
 
-func (f *fakeAccountLoginFlow) Reset(context.Context) error {
+func (f *authFakeAccountLoginFlow) Reset(context.Context) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.resets++
 	return f.resetErr
 }
 
-func (f *fakeAccountLoginFlow) Prepare() (AccountLogin, error) {
+func (f *authFakeAccountLoginFlow) Prepare() (auth.AccountLogin, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.prepareErr != nil {
 		return nil, f.prepareErr
 	}
-	login := &fakeAccountLogin{marker: fmt.Sprintf("FAKE_LOGIN_HOME=/tmp/login-%d", len(f.logins)+1)}
+	login := &authFakeAccountLogin{marker: fmt.Sprintf("FAKE_LOGIN_HOME=/tmp/login-%d", len(f.logins)+1)}
 	if f.undoHostWrites {
 		login.credentials = f.credentials
 		login.hostBefore = f.credentials.hostCredential()
@@ -263,29 +271,29 @@ func (f *fakeAccountLoginFlow) Prepare() (AccountLogin, error) {
 	return login, nil
 }
 
-func (f *fakeAccountLoginFlow) Start(context.Context) (LoginSnapshot, error) {
+func (f *authFakeAccountLoginFlow) Start(context.Context) (auth.LoginSnapshot, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.starts++
 	if f.startErr != nil {
-		return LoginSnapshot{}, f.startErr
+		return auth.LoginSnapshot{}, f.startErr
 	}
-	return LoginSnapshot{Active: true, URL: "https://login.example/account"}, nil
+	return auth.LoginSnapshot{Active: true, URL: "https://login.example/account"}, nil
 }
 
-func (f *fakeAccountLoginFlow) set(update func(*fakeAccountLoginFlow)) {
+func (f *authFakeAccountLoginFlow) set(update func(*authFakeAccountLoginFlow)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	update(f)
 }
 
-func (f *fakeAccountLoginFlow) counts() (resets, prepares, starts int) {
+func (f *authFakeAccountLoginFlow) counts() (resets, prepares, starts int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.resets, len(f.logins), f.starts
 }
 
-func (f *fakeAccountLoginFlow) login(t *testing.T, index int) *fakeAccountLogin {
+func (f *authFakeAccountLoginFlow) login(t *testing.T, index int) *authFakeAccountLogin {
 	t.Helper()
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -295,12 +303,12 @@ func (f *fakeAccountLoginFlow) login(t *testing.T, index int) *fakeAccountLogin 
 	return f.logins[index]
 }
 
-type fakeAccountLogin struct {
+type authFakeAccountLogin struct {
 	mu          sync.Mutex
 	marker      string
 	credential  json.RawMessage
 	err         error
-	credentials *fakeAccountCredentials
+	credentials *authFakeAccountCredentials
 	hostBefore  json.RawMessage
 	finishes    int
 	aborts      int
@@ -308,11 +316,11 @@ type fakeAccountLogin struct {
 	output      string
 }
 
-func (l *fakeAccountLogin) Env(base []string) []string {
+func (l *authFakeAccountLogin) Env(base []string) []string {
 	return append(append([]string(nil), base...), l.marker)
 }
 
-func (l *fakeAccountLogin) Finish(exitErr error, output string) (json.RawMessage, error) {
+func (l *authFakeAccountLogin) Finish(exitErr error, output string) (json.RawMessage, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.finishes++
@@ -329,52 +337,56 @@ func (l *fakeAccountLogin) Finish(exitErr error, output string) (json.RawMessage
 	if l.credential == nil {
 		return nil, errors.New("login wrote no credential")
 	}
-	return cloneCredential(l.credential), nil
+	return authCloneCredential(l.credential), nil
 }
 
-func (l *fakeAccountLogin) Abort() {
+func (l *authFakeAccountLogin) Abort() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.aborts++
 }
 
 // finishWith scripts what Finish collects from the isolated location.
-func (l *fakeAccountLogin) finishWith(credential json.RawMessage, err error) {
+func (l *authFakeAccountLogin) finishWith(credential json.RawMessage, err error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.credential, l.err = cloneCredential(credential), err
+	l.credential, l.err = authCloneCredential(credential), err
 }
 
-func (l *fakeAccountLogin) calls() (finishes, aborts int) {
+func (l *authFakeAccountLogin) calls() (finishes, aborts int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.finishes, l.aborts
 }
 
-type accountHarness struct {
-	store       *fakeAccountStore
-	credentials *fakeAccountCredentials
-	flow        *fakeAccountLoginFlow
-	service     *AccountService
-	changes     atomic.Int32
+type authAccountHarness struct {
+	store       *authFakeAccountStore
+	credentials *authFakeAccountCredentials
+	flow        *authFakeAccountLoginFlow
+	service     *auth.AccountService
+	// authorizer is what open hands the vault; it allows everything unless
+	// a test replaces it before opening.
+	authorizer auth.AccountAuthorizer
+	changes    atomic.Int32
 	// changedHook, when set before an operation, runs inside Changed.
 	changedHook func()
 }
 
-// newAccountFakes builds the fakes without opening the service, so a test
+// authNewAccountFakes builds the fakes without opening the service, so a test
 // can inject failures that Open must survive.
-func newAccountFakes(saved AccountSet, host json.RawMessage) *accountHarness {
-	credentials := &fakeAccountCredentials{host: cloneCredential(host)}
-	return &accountHarness{
-		store:       newFakeAccountStore(saved),
+func authNewAccountFakes(saved auth.AccountSet, host json.RawMessage) *authAccountHarness {
+	credentials := &authFakeAccountCredentials{host: authCloneCredential(host)}
+	return &authAccountHarness{
+		store:       authNewFakeAccountStore(saved),
 		credentials: credentials,
-		flow:        &fakeAccountLoginFlow{credentials: credentials},
+		flow:        &authFakeAccountLoginFlow{credentials: credentials},
+		authorizer:  authAllowAccountUse{},
 	}
 }
 
-func (h *accountHarness) config() AccountConfig {
-	return AccountConfig{
-		Provider: testAccountProvider, Label: "Codex",
+func (h *authAccountHarness) config() auth.AccountConfig {
+	return auth.AccountConfig{
+		Provider: authTestAccountProvider, Label: "Codex",
 		Credentials: h.credentials, Login: h.flow,
 		Changed: func() {
 			h.changes.Add(1)
@@ -385,13 +397,13 @@ func (h *accountHarness) config() AccountConfig {
 	}
 }
 
-func (h *accountHarness) open(t *testing.T, configure ...func(*AccountConfig)) *accountHarness {
+func (h *authAccountHarness) open(t *testing.T, configure ...func(*auth.AccountConfig)) *authAccountHarness {
 	t.Helper()
 	config := h.config()
 	for _, apply := range configure {
 		apply(&config)
 	}
-	svc, err := NewAccountVault(h.store, allowAccountUse{}).Open(context.Background(), config)
+	svc, err := auth.NewAccountVault(h.store, h.authorizer).Open(context.Background(), config)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -399,16 +411,16 @@ func (h *accountHarness) open(t *testing.T, configure ...func(*AccountConfig)) *
 	return h
 }
 
-func newAccountHarness(t *testing.T, saved AccountSet, host json.RawMessage, configure ...func(*AccountConfig)) *accountHarness {
+func authNewAccountHarness(t *testing.T, saved auth.AccountSet, host json.RawMessage, configure ...func(*auth.AccountConfig)) *authAccountHarness {
 	t.Helper()
-	return newAccountFakes(saved, host).open(t, configure...)
+	return authNewAccountFakes(saved, host).open(t, configure...)
 }
 
-func loginMayWriteHost(config *AccountConfig) { config.LoginMayWriteHost = true }
+func authLoginMayWriteHost(config *auth.AccountConfig) { config.LoginMayWriteHost = true }
 
-func replacePendingLogin(config *AccountConfig) { config.ReplacePendingLogin = true }
+func authReplacePendingLogin(config *auth.AccountConfig) { config.ReplacePendingLogin = true }
 
-func (h *accountHarness) requireHost(t *testing.T, want json.RawMessage) {
+func (h *authAccountHarness) requireHost(t *testing.T, want json.RawMessage) {
 	t.Helper()
 	if got := h.credentials.hostCredential(); !bytes.Equal(got, want) {
 		t.Fatalf("host credential = %s, want %s", got, want)
@@ -416,7 +428,7 @@ func (h *accountHarness) requireHost(t *testing.T, want json.RawMessage) {
 }
 
 // requireActive checks that memory and the store agree on the active account.
-func (h *accountHarness) requireActive(t *testing.T, id string) {
+func (h *authAccountHarness) requireActive(t *testing.T, id string) {
 	t.Helper()
 	if got := h.service.AccountsSnapshot().ActiveAccountID; got != id {
 		t.Fatalf("snapshot active account = %q, want %q", got, id)
@@ -426,7 +438,7 @@ func (h *accountHarness) requireActive(t *testing.T, id string) {
 	}
 }
 
-func (h *accountHarness) requireSavedCredential(t *testing.T, id string, want json.RawMessage) {
+func (h *authAccountHarness) requireSavedCredential(t *testing.T, id string, want json.RawMessage) {
 	t.Helper()
 	record, ok := h.store.saved().Find(id)
 	if !ok {
@@ -437,21 +449,21 @@ func (h *accountHarness) requireSavedCredential(t *testing.T, id string, want js
 	}
 }
 
-func (h *accountHarness) requireNoSaves(t *testing.T) {
+func (h *authAccountHarness) requireNoSaves(t *testing.T) {
 	t.Helper()
 	if saves := h.store.saveCount(); saves != 0 {
 		t.Fatalf("store saved %d times, want none", saves)
 	}
 }
 
-func (h *accountHarness) requireNoPendingLogin(t *testing.T) {
+func (h *authAccountHarness) requireNoPendingLogin(t *testing.T) {
 	t.Helper()
 	if env, ok := h.service.LoginEnv([]string{"BASE=1"}); ok {
 		t.Fatalf("LoginEnv = %v while no account login should be pending", env)
 	}
 }
 
-func (h *accountHarness) beginRun(t *testing.T) func() {
+func (h *authAccountHarness) beginRun(t *testing.T) func() {
 	t.Helper()
 	release, err := h.service.BeginRun()
 	if err != nil {
@@ -460,7 +472,7 @@ func (h *accountHarness) beginRun(t *testing.T) func() {
 	return release
 }
 
-func (h *accountHarness) startLogin(t *testing.T, label, accountID string) *fakeAccountLogin {
+func (h *authAccountHarness) startLogin(t *testing.T, label, accountID string) *authFakeAccountLogin {
 	t.Helper()
 	if _, err := h.service.StartAccountLogin(context.Background(), label, accountID); err != nil {
 		t.Fatalf("StartAccountLogin(%q, %q): %v", label, accountID, err)
@@ -469,7 +481,7 @@ func (h *accountHarness) startLogin(t *testing.T, label, accountID string) *fake
 	return h.flow.login(t, prepares-1)
 }
 
-func snapshotItem(t *testing.T, snapshot AccountsSnapshot, label string) Account {
+func authSnapshotItem(t *testing.T, snapshot auth.AccountsSnapshot, label string) auth.Account {
 	t.Helper()
 	for _, item := range snapshot.Items {
 		if item.Label == label {
@@ -477,20 +489,20 @@ func snapshotItem(t *testing.T, snapshot AccountsSnapshot, label string) Account
 		}
 	}
 	t.Fatalf("snapshot %#v lacks account %q", snapshot, label)
-	return Account{}
+	return auth.Account{}
 }
 
-func TestAccountIdentityKnown(t *testing.T) {
+func TestAuthAccountIdentityKnown(t *testing.T) {
 	for _, test := range []struct {
 		name     string
-		identity AccountIdentity
+		identity auth.AccountIdentity
 		want     bool
 	}{
 		{"nil", nil, false},
-		{"empty", AccountIdentity{}, false},
-		{"only empty values", AccountIdentity{"account": "", "email": ""}, false},
-		{"one identifier", AccountIdentity{"account": "a"}, true},
-		{"one of several", AccountIdentity{"account": "", "email": "a@example.com"}, true},
+		{"empty", auth.AccountIdentity{}, false},
+		{"only empty values", auth.AccountIdentity{"account": "", "email": ""}, false},
+		{"one identifier", auth.AccountIdentity{"account": "a"}, true},
+		{"one of several", auth.AccountIdentity{"account": "", "email": "a@example.com"}, true},
 	} {
 		if got := test.identity.Known(); got != test.want {
 			t.Errorf("%s: Known() = %t, want %t", test.name, got, test.want)
@@ -498,22 +510,22 @@ func TestAccountIdentityKnown(t *testing.T) {
 	}
 }
 
-func TestAccountIdentitySame(t *testing.T) {
+func TestAuthAccountIdentitySame(t *testing.T) {
 	for _, test := range []struct {
 		name string
-		a, b AccountIdentity
+		a, b auth.AccountIdentity
 		want bool
 	}{
-		{"same identifier", AccountIdentity{"account": "a"}, AccountIdentity{"account": "a"}, true},
-		{"different identifier", AccountIdentity{"account": "a"}, AccountIdentity{"account": "b"}, false},
-		{"shared key agrees, extra key on one side", AccountIdentity{"account": "a", "email": "x@example.com"}, AccountIdentity{"account": "a"}, true},
-		{"one shared key disagrees", AccountIdentity{"account": "a", "email": "x@example.com"}, AccountIdentity{"account": "a", "email": "y@example.com"}, false},
-		{"no shared key", AccountIdentity{"account": "a"}, AccountIdentity{"email": "x@example.com"}, false},
-		{"empty value on one side", AccountIdentity{"account": "a", "email": ""}, AccountIdentity{"account": "a", "email": "x@example.com"}, true},
-		{"only empty values", AccountIdentity{"account": ""}, AccountIdentity{"account": ""}, false},
-		{"known against empty value", AccountIdentity{"account": "a"}, AccountIdentity{"account": ""}, false},
+		{"same identifier", auth.AccountIdentity{"account": "a"}, auth.AccountIdentity{"account": "a"}, true},
+		{"different identifier", auth.AccountIdentity{"account": "a"}, auth.AccountIdentity{"account": "b"}, false},
+		{"shared key agrees, extra key on one side", auth.AccountIdentity{"account": "a", "email": "x@example.com"}, auth.AccountIdentity{"account": "a"}, true},
+		{"one shared key disagrees", auth.AccountIdentity{"account": "a", "email": "x@example.com"}, auth.AccountIdentity{"account": "a", "email": "y@example.com"}, false},
+		{"no shared key", auth.AccountIdentity{"account": "a"}, auth.AccountIdentity{"email": "x@example.com"}, false},
+		{"empty value on one side", auth.AccountIdentity{"account": "a", "email": ""}, auth.AccountIdentity{"account": "a", "email": "x@example.com"}, true},
+		{"only empty values", auth.AccountIdentity{"account": ""}, auth.AccountIdentity{"account": ""}, false},
+		{"known against empty value", auth.AccountIdentity{"account": "a"}, auth.AccountIdentity{"account": ""}, false},
 		{"nil identities", nil, nil, false},
-		{"known against nil", AccountIdentity{"account": "a"}, nil, false},
+		{"known against nil", auth.AccountIdentity{"account": "a"}, nil, false},
 	} {
 		if got := test.a.Same(test.b); got != test.want {
 			t.Errorf("%s: a.Same(b) = %t, want %t", test.name, got, test.want)
@@ -524,8 +536,8 @@ func TestAccountIdentitySame(t *testing.T) {
 	}
 }
 
-func TestAccountServiceImportCurrentRequiresHostLogin(t *testing.T) {
-	h := newAccountHarness(t, AccountSet{}, nil)
+func TestAuthAccountServiceImportCurrentRequiresHostLogin(t *testing.T) {
+	h := authNewAccountHarness(t, auth.AccountSet{}, nil)
 
 	err := h.service.ImportCurrent(context.Background(), "Work")
 	if err == nil || err.Error() != "Codex is not signed in" {
@@ -544,19 +556,19 @@ func TestAccountServiceImportCurrentRequiresHostLogin(t *testing.T) {
 	h.requireNoSaves(t)
 }
 
-func TestAccountServiceImportCurrentRejectsLabelsBeforeValidating(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("n", "t1"))
+func TestAuthAccountServiceImportCurrentRejectsLabelsBeforeValidating(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("n", "t1"))
 
 	for _, test := range []struct {
 		label string
 		want  error
 	}{
-		{"", ErrAccountLabelRequired},
-		{"   ", ErrAccountLabelRequired},
-		{strings.Repeat("é", 65), ErrAccountLabelInvalid},
-		{" WORK ", ErrAccountLabelConflict},
-		{"home", ErrAccountLabelConflict},
+		{"", auth.ErrAccountLabelRequired},
+		{"   ", auth.ErrAccountLabelRequired},
+		{strings.Repeat("é", 65), auth.ErrAccountLabelInvalid},
+		{" WORK ", auth.ErrAccountLabelConflict},
+		{"home", auth.ErrAccountLabelConflict},
 	} {
 		if err := h.service.ImportCurrent(context.Background(), test.label); !errors.Is(err, test.want) {
 			t.Errorf("ImportCurrent(%q) = %v, want %v", test.label, err, test.want)
@@ -566,16 +578,16 @@ func TestAccountServiceImportCurrentRejectsLabelsBeforeValidating(t *testing.T) 
 		t.Fatalf("validated %v for rejected labels", validated)
 	}
 	h.requireNoSaves(t)
-	h.requireHost(t, testCredential("n", "t1"))
+	h.requireHost(t, authTestCredential("n", "t1"))
 }
 
-func TestAccountServiceImportCurrentRefusedDuringRun(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceImportCurrentRefusedDuringRun(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	release := h.beginRun(t)
 	defer release()
-	h.credentials.setHost(testCredential("n", "t1"))
+	h.credentials.setHost(authTestCredential("n", "t1"))
 
-	if err := h.service.ImportCurrent(context.Background(), "New"); !errors.Is(err, ErrAccountInUse) {
+	if err := h.service.ImportCurrent(context.Background(), "New"); !errors.Is(err, auth.ErrAccountInUse) {
 		t.Fatalf("ImportCurrent during a run = %v, want ErrAccountInUse", err)
 	}
 	if validated := h.credentials.validations(); len(validated) != 0 {
@@ -585,10 +597,10 @@ func TestAccountServiceImportCurrentRefusedDuringRun(t *testing.T) {
 	h.requireActive(t, "work")
 }
 
-func TestAccountServiceImportCurrentSavesValidatedLoginAsActive(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("n", "t1"))
-	h.credentials.onValidate(refreshTo("t2"))
+func TestAuthAccountServiceImportCurrentSavesValidatedLoginAsActive(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("n", "t1"))
+	h.credentials.onValidate(authRefreshTo("t2"))
 
 	if err := h.service.ImportCurrent(context.Background(), "  New  "); err != nil {
 		t.Fatalf("ImportCurrent: %v", err)
@@ -598,15 +610,15 @@ func TestAccountServiceImportCurrentSavesValidatedLoginAsActive(t *testing.T) {
 	if len(snapshot.Items) != 3 {
 		t.Fatalf("snapshot = %#v, want three accounts", snapshot)
 	}
-	item := snapshotItem(t, snapshot, "New")
+	item := authSnapshotItem(t, snapshot, "New")
 	if !item.Active || snapshot.ActiveAccountID != item.ID || item.ID == "" ||
 		item.Email != "n@example.com" || item.PlanType != "pro" || item.ValidatedAt == nil {
 		t.Fatalf("imported account = %#v in %#v", item, snapshot)
 	}
 	h.requireActive(t, item.ID)
-	h.requireSavedCredential(t, item.ID, testCredential("n", "t2"))
-	h.requireHost(t, testCredential("n", "t2"))
-	if validated := h.credentials.validations(); len(validated) != 1 || validated[0] != string(testCredential("n", "t1")) {
+	h.requireSavedCredential(t, item.ID, authTestCredential("n", "t2"))
+	h.requireHost(t, authTestCredential("n", "t2"))
+	if validated := h.credentials.validations(); len(validated) != 1 || validated[0] != string(authTestCredential("n", "t1")) {
 		t.Fatalf("validated %v, want the host login once", validated)
 	}
 	if changes := h.changes.Load(); changes != 1 {
@@ -614,11 +626,11 @@ func TestAccountServiceImportCurrentSavesValidatedLoginAsActive(t *testing.T) {
 	}
 }
 
-func TestAccountServiceImportCurrentRequiresIdentity(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("n", "t1"))
-	h.credentials.onValidate(func(json.RawMessage) (ValidatedAccount, error) {
-		return ValidatedAccount{Email: "n@example.com", Credential: json.RawMessage(`{"token":"t2"}`)}, nil
+func TestAuthAccountServiceImportCurrentRequiresIdentity(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("n", "t1"))
+	h.credentials.onValidate(func(json.RawMessage) (auth.ValidatedAccount, error) {
+		return auth.ValidatedAccount{Email: "n@example.com", Credential: json.RawMessage(`{"token":"t2"}`)}, nil
 	})
 
 	err := h.service.ImportCurrent(context.Background(), "New")
@@ -626,16 +638,16 @@ func TestAccountServiceImportCurrentRequiresIdentity(t *testing.T) {
 		t.Fatalf("ImportCurrent of an identity-less login = %v", err)
 	}
 	h.requireNoSaves(t)
-	h.requireHost(t, testCredential("n", "t1"))
+	h.requireHost(t, authTestCredential("n", "t1"))
 	if items := h.service.AccountsSnapshot().Items; len(items) != 2 {
 		t.Fatalf("accounts = %#v, want the original two", items)
 	}
 }
 
-func TestAccountServiceImportCurrentStoreFailureChangesNothing(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("n", "t1"))
-	h.credentials.onValidate(refreshTo("t2"))
+func TestAuthAccountServiceImportCurrentStoreFailureChangesNothing(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("n", "t1"))
+	h.credentials.onValidate(authRefreshTo("t2"))
 	saveErr := errors.New("disk full")
 	h.store.failSaves(saveErr)
 	writes := h.credentials.writeCount()
@@ -647,20 +659,20 @@ func TestAccountServiceImportCurrentStoreFailureChangesNothing(t *testing.T) {
 	if len(snapshot.Items) != 2 || snapshot.ActiveAccountID != "work" {
 		t.Fatalf("snapshot after a failed save = %#v", snapshot)
 	}
-	h.requireHost(t, testCredential("n", "t1"))
+	h.requireHost(t, authTestCredential("n", "t1"))
 	if h.credentials.writeCount() != writes {
 		t.Fatal("the host was written although the store refused the account")
 	}
 }
 
-func TestAccountServiceActivateAccountRejectsUnknownAndRunning(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceActivateAccountRejectsUnknownAndRunning(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 
-	if err := h.service.ActivateAccount(context.Background(), "missing"); !errors.Is(err, ErrAccountNotFound) {
+	if err := h.service.ActivateAccount(context.Background(), "missing"); !errors.Is(err, auth.ErrAccountNotFound) {
 		t.Fatalf("ActivateAccount(missing) = %v, want ErrAccountNotFound", err)
 	}
 	release := h.beginRun(t)
-	if err := h.service.ActivateAccount(context.Background(), "home"); !errors.Is(err, ErrAccountInUse) {
+	if err := h.service.ActivateAccount(context.Background(), "home"); !errors.Is(err, auth.ErrAccountInUse) {
 		t.Fatalf("ActivateAccount during a run = %v, want ErrAccountInUse", err)
 	}
 	release()
@@ -670,27 +682,27 @@ func TestAccountServiceActivateAccountRejectsUnknownAndRunning(t *testing.T) {
 	}
 	h.requireNoSaves(t)
 	h.requireActive(t, "work")
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 }
 
-func TestAccountServiceActivateAccountValidatesBeforeTouchingHost(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceActivateAccountValidatesBeforeTouchingHost(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	var hostDuringValidation json.RawMessage
-	h.credentials.onValidate(func(credential json.RawMessage) (ValidatedAccount, error) {
+	h.credentials.onValidate(func(credential json.RawMessage) (auth.ValidatedAccount, error) {
 		hostDuringValidation = h.credentials.hostCredential()
-		return refreshTo("t2")(credential)
+		return authRefreshTo("t2")(credential)
 	})
 
 	if err := h.service.ActivateAccount(context.Background(), "home"); err != nil {
 		t.Fatalf("ActivateAccount: %v", err)
 	}
-	if !bytes.Equal(hostDuringValidation, testCredential("w", "t1")) {
+	if !bytes.Equal(hostDuringValidation, authTestCredential("w", "t1")) {
 		t.Fatalf("host during validation = %s, want the outgoing login", hostDuringValidation)
 	}
 	h.requireActive(t, "home")
-	h.requireSavedCredential(t, "home", testCredential("h", "t2"))
-	h.requireHost(t, testCredential("h", "t2"))
-	item := snapshotItem(t, h.service.AccountsSnapshot(), "Home")
+	h.requireSavedCredential(t, "home", authTestCredential("h", "t2"))
+	h.requireHost(t, authTestCredential("h", "t2"))
+	item := authSnapshotItem(t, h.service.AccountsSnapshot(), "Home")
 	if !item.Active || item.PlanType != "pro" || item.ValidatedAt == nil {
 		t.Fatalf("activated account = %#v", item)
 	}
@@ -699,119 +711,119 @@ func TestAccountServiceActivateAccountValidatesBeforeTouchingHost(t *testing.T) 
 	}
 }
 
-func TestAccountServiceActivateAccountValidationFailureChangesNothing(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceActivateAccountValidationFailureChangesNothing(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	rejected := errors.New("token revoked")
-	h.credentials.onValidate(failValidation(rejected))
+	h.credentials.onValidate(authFailValidation(rejected))
 
 	if err := h.service.ActivateAccount(context.Background(), "home"); !errors.Is(err, rejected) {
 		t.Fatalf("ActivateAccount with a rejected login = %v", err)
 	}
 	h.requireNoSaves(t)
 	h.requireActive(t, "work")
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 }
 
-func TestAccountServiceActivateAccountRejectsIdentityChange(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.onValidate(signsInAs("x"))
+func TestAuthAccountServiceActivateAccountRejectsIdentityChange(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.onValidate(authSignsInAs("x"))
 
 	err := h.service.ActivateAccount(context.Background(), "home")
-	if !errors.Is(err, ErrAccountIdentityMismatch) {
+	if !errors.Is(err, auth.ErrAccountIdentityMismatch) {
 		t.Fatalf("ActivateAccount of a login for another account = %v, want ErrAccountIdentityMismatch", err)
 	}
 	h.requireNoSaves(t)
 	h.requireActive(t, "work")
-	h.requireSavedCredential(t, "home", testCredential("h", "t1"))
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireSavedCredential(t, "home", authTestCredential("h", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 }
 
-func TestAccountServiceActivateAccountKeepsOutgoingRefreshedLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceActivateAccountKeepsOutgoingRefreshedLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	// The CLI refreshed the outgoing account's login on the host.
-	h.credentials.setHost(testCredential("w", "t5"))
+	h.credentials.setHost(authTestCredential("w", "t5"))
 
 	if err := h.service.ActivateAccount(context.Background(), "home"); err != nil {
 		t.Fatalf("ActivateAccount: %v", err)
 	}
-	h.requireSavedCredential(t, "work", testCredential("w", "t5"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t5"))
 	h.requireActive(t, "home")
-	h.requireHost(t, testCredential("h", "t1"))
-	want := []string{string(testCredential("w", "t5")), string(testCredential("h", "t1"))}
+	h.requireHost(t, authTestCredential("h", "t1"))
+	want := []string{string(authTestCredential("w", "t5")), string(authTestCredential("h", "t1"))}
 	if validated := h.credentials.validations(); strings.Join(validated, " ") != strings.Join(want, " ") {
 		t.Fatalf("validated %v, want %v", validated, want)
 	}
 }
 
-func TestAccountServiceActivateAccountDoesNotCaptureForeignHostLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("x", "t1"))
+func TestAuthAccountServiceActivateAccountDoesNotCaptureForeignHostLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("x", "t1"))
 
 	if err := h.service.ActivateAccount(context.Background(), "home"); err != nil {
 		t.Fatalf("ActivateAccount: %v", err)
 	}
 	saved := h.store.saved()
 	for _, record := range saved.Accounts {
-		if credentialID(record.Credential) == "x" {
+		if authCredentialID(record.Credential) == "x" {
 			t.Fatalf("foreign host login entered the vault as %q", record.ID)
 		}
 	}
-	h.requireSavedCredential(t, "work", testCredential("w", "t1"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t1"))
 	h.requireActive(t, "home")
-	h.requireHost(t, testCredential("h", "t1"))
-	if validated := h.credentials.validations(); len(validated) != 1 || validated[0] != string(testCredential("h", "t1")) {
+	h.requireHost(t, authTestCredential("h", "t1"))
+	if validated := h.credentials.validations(); len(validated) != 1 || validated[0] != string(authTestCredential("h", "t1")) {
 		t.Fatalf("validated %v, want only the target account", validated)
 	}
 }
 
-func TestAccountServiceActivateAccountProceedsWhenOutgoingLoginIsRejected(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("w", "t5"))
-	h.credentials.onValidate(func(credential json.RawMessage) (ValidatedAccount, error) {
-		if credentialID(credential) == "w" {
-			return ValidatedAccount{}, errors.New("temporarily unavailable")
+func TestAuthAccountServiceActivateAccountProceedsWhenOutgoingLoginIsRejected(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("w", "t5"))
+	h.credentials.onValidate(func(credential json.RawMessage) (auth.ValidatedAccount, error) {
+		if authCredentialID(credential) == "w" {
+			return auth.ValidatedAccount{}, errors.New("temporarily unavailable")
 		}
-		return refreshTo("t2")(credential)
+		return authRefreshTo("t2")(credential)
 	})
 
 	if err := h.service.ActivateAccount(context.Background(), "home"); err != nil {
 		t.Fatalf("ActivateAccount: %v", err)
 	}
-	h.requireSavedCredential(t, "work", testCredential("w", "t1"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t1"))
 	h.requireActive(t, "home")
-	h.requireHost(t, testCredential("h", "t2"))
+	h.requireHost(t, authTestCredential("h", "t2"))
 }
 
-func TestAccountServiceActivateAccountHostWriteFailureIsRetriedBeforeRuns(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceActivateAccountHostWriteFailureIsRetriedBeforeRuns(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	h.credentials.failWrites(errors.New("read-only file system"))
 
 	err := h.service.ActivateAccount(context.Background(), "home")
-	if !errors.Is(err, ErrAccountNotApplied) {
+	if !errors.Is(err, auth.ErrAccountNotApplied) {
 		t.Fatalf("ActivateAccount with a failing host write = %v, want ErrAccountNotApplied", err)
 	}
 	// The store is the authority: the selection is committed even though
 	// the host still holds the old login.
 	h.requireActive(t, "home")
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 
 	writes := h.credentials.writeCount()
 	release, err := h.service.BeginRun()
-	if !errors.Is(err, ErrAccountNotApplied) || release != nil {
+	if !errors.Is(err, auth.ErrAccountNotApplied) || release != nil {
 		t.Fatalf("BeginRun with a stale host = (%v, %v), want a refusal", release != nil, err)
 	}
 	if h.credentials.writeCount() != writes+1 {
 		t.Fatal("BeginRun did not retry the host write")
 	}
 	// A refused run holds no lease, so the account can still be changed.
-	if err := h.service.ActivateAccount(context.Background(), "home"); !errors.Is(err, ErrAccountNotApplied) {
+	if err := h.service.ActivateAccount(context.Background(), "home"); !errors.Is(err, auth.ErrAccountNotApplied) {
 		t.Fatalf("ActivateAccount after a refused run = %v, want ErrAccountNotApplied", err)
 	}
 
 	h.credentials.failWrites(nil)
 	release = h.beginRun(t)
 	release()
-	h.requireHost(t, testCredential("h", "t1"))
+	h.requireHost(t, authTestCredential("h", "t1"))
 	writes = h.credentials.writeCount()
 	release = h.beginRun(t)
 	release()
@@ -820,13 +832,13 @@ func TestAccountServiceActivateAccountHostWriteFailureIsRetriedBeforeRuns(t *tes
 	}
 }
 
-func TestAccountServiceDeleteAccount(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceDeleteAccount(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 
-	if err := h.service.DeleteAccount(context.Background(), "work"); !errors.Is(err, ErrActiveAccountDelete) {
+	if err := h.service.DeleteAccount(context.Background(), "work"); !errors.Is(err, auth.ErrActiveAccountDelete) {
 		t.Fatalf("DeleteAccount(active) = %v, want ErrActiveAccountDelete", err)
 	}
-	if err := h.service.DeleteAccount(context.Background(), "missing"); !errors.Is(err, ErrAccountNotFound) {
+	if err := h.service.DeleteAccount(context.Background(), "missing"); !errors.Is(err, auth.ErrAccountNotFound) {
 		t.Fatalf("DeleteAccount(missing) = %v, want ErrAccountNotFound", err)
 	}
 	h.requireNoSaves(t)
@@ -861,7 +873,7 @@ func TestAccountServiceDeleteAccount(t *testing.T) {
 	}
 }
 
-func TestAccountServiceStartAccountLoginNormalizesLabels(t *testing.T) {
+func TestAuthAccountServiceStartAccountLoginNormalizesLabels(t *testing.T) {
 	for _, test := range []struct {
 		name      string
 		label     string
@@ -870,16 +882,16 @@ func TestAccountServiceStartAccountLoginNormalizesLabels(t *testing.T) {
 		wantLabel string
 	}{
 		{name: "new account label is trimmed", label: "  New  ", wantLabel: "New"},
-		{name: "new account needs a label", label: "  ", wantErr: ErrAccountLabelRequired},
-		{name: "label too long", label: strings.Repeat("x", 65), wantErr: ErrAccountLabelInvalid},
-		{name: "new account label conflicts", label: "WORK", wantErr: ErrAccountLabelConflict},
+		{name: "new account needs a label", label: "  ", wantErr: auth.ErrAccountLabelRequired},
+		{name: "label too long", label: strings.Repeat("x", 65), wantErr: auth.ErrAccountLabelInvalid},
+		{name: "new account label conflicts", label: "WORK", wantErr: auth.ErrAccountLabelConflict},
 		{name: "reconnect keeps saved label", label: " ", accountID: "home", wantLabel: "Home"},
 		{name: "reconnect may restyle its own label", label: "HOME", accountID: "home", wantLabel: "HOME"},
 		{name: "reconnect may rename", label: "Laptop", accountID: "home", wantLabel: "Laptop"},
-		{name: "reconnect cannot take another label", label: "work", accountID: "home", wantErr: ErrAccountLabelConflict},
+		{name: "reconnect cannot take another label", label: "work", accountID: "home", wantErr: auth.ErrAccountLabelConflict},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+			h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 			_, err := h.service.StartAccountLogin(context.Background(), test.label, test.accountID)
 			if test.wantErr != nil {
 				if !errors.Is(err, test.wantErr) {
@@ -898,11 +910,11 @@ func TestAccountServiceStartAccountLoginNormalizesLabels(t *testing.T) {
 			if test.accountID != "" {
 				identity = "h"
 			}
-			h.flow.login(t, 0).finishWith(testCredential(identity, "t9"), nil)
+			h.flow.login(t, 0).finishWith(authTestCredential(identity, "t9"), nil)
 			if handled, err := h.service.FinishLogin(nil, ""); !handled || err != nil {
 				t.Fatalf("FinishLogin = (%t, %v)", handled, err)
 			}
-			item := snapshotItem(t, h.service.AccountsSnapshot(), test.wantLabel)
+			item := authSnapshotItem(t, h.service.AccountsSnapshot(), test.wantLabel)
 			if test.accountID != "" && item.ID != test.accountID {
 				t.Fatalf("reconnected account got ID %q, want %q", item.ID, test.accountID)
 			}
@@ -910,10 +922,10 @@ func TestAccountServiceStartAccountLoginNormalizesLabels(t *testing.T) {
 	}
 }
 
-func TestAccountServiceStartAccountLoginRefusals(t *testing.T) {
+func TestAuthAccountServiceStartAccountLoginRefusals(t *testing.T) {
 	t.Run("unknown reconnect account", func(t *testing.T) {
-		h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-		if _, err := h.service.StartAccountLogin(context.Background(), "", "missing"); !errors.Is(err, ErrAccountNotFound) {
+		h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+		if _, err := h.service.StartAccountLogin(context.Background(), "", "missing"); !errors.Is(err, auth.ErrAccountNotFound) {
 			t.Fatalf("StartAccountLogin(missing) = %v, want ErrAccountNotFound", err)
 		}
 		h.requireNoPendingLogin(t)
@@ -922,10 +934,10 @@ func TestAccountServiceStartAccountLoginRefusals(t *testing.T) {
 		}
 	})
 	t.Run("running", func(t *testing.T) {
-		h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+		h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 		release := h.beginRun(t)
 		defer release()
-		if _, err := h.service.StartAccountLogin(context.Background(), "New", ""); !errors.Is(err, ErrAccountInUse) {
+		if _, err := h.service.StartAccountLogin(context.Background(), "New", ""); !errors.Is(err, auth.ErrAccountInUse) {
 			t.Fatalf("StartAccountLogin during a run = %v, want ErrAccountInUse", err)
 		}
 		h.requireNoPendingLogin(t)
@@ -934,9 +946,9 @@ func TestAccountServiceStartAccountLoginRefusals(t *testing.T) {
 		}
 	})
 	t.Run("reset failure", func(t *testing.T) {
-		h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+		h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 		busy := errors.New("a Codex login is already in progress")
-		h.flow.set(func(f *fakeAccountLoginFlow) { f.resetErr = busy })
+		h.flow.set(func(f *authFakeAccountLoginFlow) { f.resetErr = busy })
 		if _, err := h.service.StartAccountLogin(context.Background(), "New", ""); !errors.Is(err, busy) {
 			t.Fatalf("StartAccountLogin with a failing reset = %v", err)
 		}
@@ -946,9 +958,9 @@ func TestAccountServiceStartAccountLoginRefusals(t *testing.T) {
 		}
 	})
 	t.Run("prepare failure", func(t *testing.T) {
-		h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+		h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 		noSpace := errors.New("no space left on device")
-		h.flow.set(func(f *fakeAccountLoginFlow) { f.prepareErr = noSpace })
+		h.flow.set(func(f *authFakeAccountLoginFlow) { f.prepareErr = noSpace })
 		_, err := h.service.StartAccountLogin(context.Background(), "New", "")
 		if !errors.Is(err, noSpace) || !strings.Contains(err.Error(), "prepare Codex login") {
 			t.Fatalf("StartAccountLogin with a failing prepare = %v", err)
@@ -957,8 +969,8 @@ func TestAccountServiceStartAccountLoginRefusals(t *testing.T) {
 	})
 }
 
-func TestAccountServiceLoginEnvOnlyWhilePending(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceLoginEnvOnlyWhilePending(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	h.requireNoPendingLogin(t)
 
 	login := h.startLogin(t, "New", "")
@@ -974,10 +986,10 @@ func TestAccountServiceLoginEnvOnlyWhilePending(t *testing.T) {
 	h.requireNoPendingLogin(t)
 }
 
-func TestAccountServiceStartFailureAbortsPendingLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceStartFailureAbortsPendingLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	startErr := errors.New("codex: command not found")
-	h.flow.set(func(f *fakeAccountLoginFlow) { f.startErr = startErr })
+	h.flow.set(func(f *authFakeAccountLoginFlow) { f.startErr = startErr })
 
 	if _, err := h.service.StartAccountLogin(context.Background(), "New", ""); !errors.Is(err, startErr) {
 		t.Fatalf("StartAccountLogin with a failing start = %v", err)
@@ -987,17 +999,17 @@ func TestAccountServiceStartFailureAbortsPendingLogin(t *testing.T) {
 	}
 	h.requireNoPendingLogin(t)
 
-	h.flow.set(func(f *fakeAccountLoginFlow) { f.startErr = nil })
+	h.flow.set(func(f *authFakeAccountLoginFlow) { f.startErr = nil })
 	h.startLogin(t, "New", "")
 }
 
-func TestAccountServiceSecondLoginWhilePending(t *testing.T) {
+func TestAuthAccountServiceSecondLoginWhilePending(t *testing.T) {
 	t.Run("refused", func(t *testing.T) {
-		h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+		h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 		first := h.startLogin(t, "First", "")
 
 		_, err := h.service.StartAccountLogin(context.Background(), "Second", "")
-		if !errors.Is(err, ErrAccountLoginInProgress) || err.Error() != "a Codex account login is already in progress" {
+		if !errors.Is(err, auth.ErrAccountLoginInProgress) || err.Error() != "a Codex account login is already in progress" {
 			t.Fatalf("second StartAccountLogin = %v, want ErrAccountLoginInProgress", err)
 		}
 		if _, aborts := first.calls(); aborts != 0 {
@@ -1008,7 +1020,7 @@ func TestAccountServiceSecondLoginWhilePending(t *testing.T) {
 		}
 	})
 	t.Run("replaced", func(t *testing.T) {
-		h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"), replacePendingLogin)
+		h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"), authReplacePendingLogin)
 		first := h.startLogin(t, "First", "")
 		second := h.startLogin(t, "Second", "")
 
@@ -1018,27 +1030,27 @@ func TestAccountServiceSecondLoginWhilePending(t *testing.T) {
 		if env, ok := h.service.LoginEnv(nil); !ok || env[0] != second.marker {
 			t.Fatalf("LoginEnv = (%v, %t), want the second login", env, ok)
 		}
-		second.finishWith(testCredential("n", "t1"), nil)
+		second.finishWith(authTestCredential("n", "t1"), nil)
 		if handled, err := h.service.FinishLogin(nil, ""); !handled || err != nil {
 			t.Fatalf("FinishLogin = (%t, %v)", handled, err)
 		}
 		if finishes, _ := first.calls(); finishes != 0 {
 			t.Fatal("the replaced login was finished")
 		}
-		snapshotItem(t, h.service.AccountsSnapshot(), "Second")
+		authSnapshotItem(t, h.service.AccountsSnapshot(), "Second")
 	})
 }
 
-func TestAccountServiceFinishLoginWithoutPendingLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceFinishLoginWithoutPendingLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	if handled, err := h.service.FinishLogin(nil, "plain login output"); handled || err != nil {
 		t.Fatalf("FinishLogin without an account login = (%t, %v), want (false, nil)", handled, err)
 	}
 	h.requireNoSaves(t)
 }
 
-func TestAccountServiceFinishLoginFailureSavesNothing(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceFinishLoginFailureSavesNothing(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	login := h.startLogin(t, "New", "")
 	exitErr := errors.New("exit status 1")
 
@@ -1057,20 +1069,20 @@ func TestAccountServiceFinishLoginFailureSavesNothing(t *testing.T) {
 	}
 	h.requireNoSaves(t)
 	h.requireNoPendingLogin(t)
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 }
 
-func TestAccountServiceFinishLoginValidationFailureSavesNothing(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceFinishLoginValidationFailureSavesNothing(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	login := h.startLogin(t, "New", "")
-	login.finishWith(testCredential("n", "t1"), nil)
-	h.credentials.onValidate(failValidation(errors.New("usage endpoint said: " + strings.Repeat("x", 1000))))
+	login.finishWith(authTestCredential("n", "t1"), nil)
+	h.credentials.onValidate(authFailValidation(errors.New("usage endpoint said: " + strings.Repeat("x", 1000))))
 
 	handled, err := h.service.FinishLogin(nil, "")
 	if !handled || err == nil {
 		t.Fatalf("FinishLogin of a rejected login = (%t, %v)", handled, err)
 	}
-	if message := err.Error(); len(message) != accountErrorLimit+len("...") || !strings.HasSuffix(message, "...") ||
+	if message := err.Error(); len(message) != authAccountErrorLimit+len("...") || !strings.HasSuffix(message, "...") ||
 		!strings.HasPrefix(message, "usage endpoint said: ") {
 		t.Fatalf("validation error was not shortened: %d bytes", len(message))
 	}
@@ -1082,64 +1094,64 @@ func TestAccountServiceFinishLoginValidationFailureSavesNothing(t *testing.T) {
 
 	// Short errors keep their identity.
 	login = h.startLogin(t, "New", "")
-	login.finishWith(testCredential("n", "t1"), nil)
+	login.finishWith(authTestCredential("n", "t1"), nil)
 	rejected := errors.New("not a subscription account")
-	h.credentials.onValidate(failValidation(rejected))
+	h.credentials.onValidate(authFailValidation(rejected))
 	if _, err := h.service.FinishLogin(nil, ""); !errors.Is(err, rejected) {
 		t.Fatalf("FinishLogin = %v, want the validation error", err)
 	}
 }
 
-func TestAccountServiceFinishLoginActivatesWhenIdle(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceFinishLoginActivatesWhenIdle(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	login := h.startLogin(t, " New ", "")
-	login.finishWith(testCredential("n", "t1"), nil)
-	h.credentials.onValidate(refreshTo("t2"))
+	login.finishWith(authTestCredential("n", "t1"), nil)
+	h.credentials.onValidate(authRefreshTo("t2"))
 	changes := h.changes.Load()
 
 	if handled, err := h.service.FinishLogin(nil, "Successfully logged in"); !handled || err != nil {
 		t.Fatalf("FinishLogin = (%t, %v)", handled, err)
 	}
-	item := snapshotItem(t, h.service.AccountsSnapshot(), "New")
+	item := authSnapshotItem(t, h.service.AccountsSnapshot(), "New")
 	if !item.Active || item.Email != "n@example.com" || item.ValidatedAt == nil {
 		t.Fatalf("new account = %#v", item)
 	}
 	h.requireActive(t, item.ID)
-	h.requireSavedCredential(t, item.ID, testCredential("n", "t2"))
-	h.requireHost(t, testCredential("n", "t2"))
+	h.requireSavedCredential(t, item.ID, authTestCredential("n", "t2"))
+	h.requireHost(t, authTestCredential("n", "t2"))
 	h.requireNoPendingLogin(t)
 	if h.changes.Load() != changes {
 		t.Fatal("FinishLogin called Changed; the provider publishes the finished login")
 	}
 }
 
-func TestAccountServiceFinishLoginDuringRunSavesWithoutActivating(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceFinishLoginDuringRunSavesWithoutActivating(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	login := h.startLogin(t, "New", "")
 	release := h.beginRun(t)
 	defer release()
-	login.finishWith(testCredential("n", "t1"), nil)
+	login.finishWith(authTestCredential("n", "t1"), nil)
 	writes := h.credentials.writeCount()
 
 	if handled, err := h.service.FinishLogin(nil, ""); !handled || err != nil {
 		t.Fatalf("FinishLogin = (%t, %v)", handled, err)
 	}
-	item := snapshotItem(t, h.service.AccountsSnapshot(), "New")
+	item := authSnapshotItem(t, h.service.AccountsSnapshot(), "New")
 	if item.Active {
 		t.Fatal("a login finished during a run switched the active account")
 	}
-	h.requireSavedCredential(t, item.ID, testCredential("n", "t1"))
+	h.requireSavedCredential(t, item.ID, authTestCredential("n", "t1"))
 	h.requireActive(t, "work")
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 	if h.credentials.writeCount() != writes {
 		t.Fatal("a login finished during a run wrote the host")
 	}
 }
 
-func TestAccountServiceReconnectReplacesSavedAccount(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceReconnectReplacesSavedAccount(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	login := h.startLogin(t, "", "home")
-	login.finishWith(testCredential("h", "t9"), nil)
+	login.finishWith(authTestCredential("h", "t9"), nil)
 
 	if handled, err := h.service.FinishLogin(nil, ""); !handled || err != nil {
 		t.Fatalf("FinishLogin = (%t, %v)", handled, err)
@@ -1148,23 +1160,23 @@ func TestAccountServiceReconnectReplacesSavedAccount(t *testing.T) {
 	if len(snapshot.Items) != 2 {
 		t.Fatalf("reconnect added an account: %#v", snapshot)
 	}
-	if item := snapshotItem(t, snapshot, "Home"); item.ID != "home" || !item.Active {
+	if item := authSnapshotItem(t, snapshot, "Home"); item.ID != "home" || !item.Active {
 		t.Fatalf("reconnected account = %#v", item)
 	}
-	h.requireSavedCredential(t, "home", testCredential("h", "t9"))
+	h.requireSavedCredential(t, "home", authTestCredential("h", "t9"))
 	h.requireActive(t, "home")
-	h.requireHost(t, testCredential("h", "t9"))
+	h.requireHost(t, authTestCredential("h", "t9"))
 }
 
-func TestAccountServiceReconnectOfDeletedAccount(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceReconnectOfDeletedAccount(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	login := h.startLogin(t, "", "home")
 	if err := h.service.DeleteAccount(context.Background(), "home"); err != nil {
 		t.Fatalf("DeleteAccount: %v", err)
 	}
-	login.finishWith(testCredential("h", "t9"), nil)
+	login.finishWith(authTestCredential("h", "t9"), nil)
 
-	if handled, err := h.service.FinishLogin(nil, ""); !handled || !errors.Is(err, ErrAccountNotFound) {
+	if handled, err := h.service.FinishLogin(nil, ""); !handled || !errors.Is(err, auth.ErrAccountNotFound) {
 		t.Fatalf("FinishLogin for a deleted account = (%t, %v), want ErrAccountNotFound", handled, err)
 	}
 	if saves := h.store.saveCount(); saves != 1 {
@@ -1173,15 +1185,15 @@ func TestAccountServiceReconnectOfDeletedAccount(t *testing.T) {
 	if _, ok := h.store.saved().Find("home"); ok {
 		t.Fatal("the deleted account was saved again")
 	}
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 }
 
-func TestAccountServiceLoginMayWriteHostBlocksRuns(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"), loginMayWriteHost)
+func TestAuthAccountServiceLoginMayWriteHostBlocksRuns(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"), authLoginMayWriteHost)
 	login := h.startLogin(t, "New", "")
 
 	release, err := h.service.BeginRun()
-	if !errors.Is(err, ErrAccountLoginInProgress) || release != nil {
+	if !errors.Is(err, auth.ErrAccountLoginInProgress) || release != nil {
 		t.Fatalf("BeginRun during a blocking login = (%t, %v), want ErrAccountLoginInProgress", release != nil, err)
 	}
 
@@ -1192,34 +1204,34 @@ func TestAccountServiceLoginMayWriteHostBlocksRuns(t *testing.T) {
 	h.beginRun(t)()
 }
 
-func TestAccountServiceRunsProceedDuringNonBlockingLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceRunsProceedDuringNonBlockingLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	h.startLogin(t, "New", "")
 	h.beginRun(t)()
 }
 
-func TestAccountServiceRunLeases(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceRunLeases(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	ctx := context.Background()
 	first := h.beginRun(t)
 	second := h.beginRun(t)
 
-	h.credentials.setHost(testCredential("n", "t1"))
-	if err := h.service.ImportCurrent(ctx, "New"); !errors.Is(err, ErrAccountInUse) {
+	h.credentials.setHost(authTestCredential("n", "t1"))
+	if err := h.service.ImportCurrent(ctx, "New"); !errors.Is(err, auth.ErrAccountInUse) {
 		t.Fatalf("ImportCurrent during runs = %v, want ErrAccountInUse", err)
 	}
-	h.credentials.setHost(testCredential("w", "t1"))
-	if err := h.service.ActivateAccount(ctx, "home"); !errors.Is(err, ErrAccountInUse) {
+	h.credentials.setHost(authTestCredential("w", "t1"))
+	if err := h.service.ActivateAccount(ctx, "home"); !errors.Is(err, auth.ErrAccountInUse) {
 		t.Fatalf("ActivateAccount during runs = %v, want ErrAccountInUse", err)
 	}
-	if _, err := h.service.StartAccountLogin(ctx, "New", ""); !errors.Is(err, ErrAccountInUse) {
+	if _, err := h.service.StartAccountLogin(ctx, "New", ""); !errors.Is(err, auth.ErrAccountInUse) {
 		t.Fatalf("StartAccountLogin during runs = %v, want ErrAccountInUse", err)
 	}
 
 	// Releasing one lease twice must not release the other.
 	first()
 	first()
-	if err := h.service.ActivateAccount(ctx, "home"); !errors.Is(err, ErrAccountInUse) {
+	if err := h.service.ActivateAccount(ctx, "home"); !errors.Is(err, auth.ErrAccountInUse) {
 		t.Fatalf("ActivateAccount with one run left = %v, want ErrAccountInUse", err)
 	}
 	second()
@@ -1228,8 +1240,8 @@ func TestAccountServiceRunLeases(t *testing.T) {
 	}
 }
 
-func TestAccountServiceBeginRunForSelectsTheRequestedAccountAtomically(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceBeginRunForSelectsTheRequestedAccountAtomically(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 
 	release, err := h.service.BeginRunFor(context.Background(), "home")
 	if err != nil {
@@ -1237,27 +1249,27 @@ func TestAccountServiceBeginRunForSelectsTheRequestedAccountAtomically(t *testin
 	}
 	defer release()
 	h.requireActive(t, "home")
-	h.requireHost(t, testCredential("h", "t1"))
+	h.requireHost(t, authTestCredential("h", "t1"))
 	if got := h.changes.Load(); got != 1 {
 		t.Fatalf("account change notifications = %d, want 1", got)
 	}
 
-	if second, err := h.service.BeginRunFor(context.Background(), "work"); !errors.Is(err, ErrAccountInUse) || second != nil {
+	if second, err := h.service.BeginRunFor(context.Background(), "work"); !errors.Is(err, auth.ErrAccountInUse) || second != nil {
 		t.Fatalf("BeginRunFor another account during the lease = (%t, %v), want ErrAccountInUse", second != nil, err)
 	}
 }
 
-func TestAccountServiceBeginRunForRejectsAnUnknownAccount(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	if release, err := h.service.BeginRunFor(context.Background(), "missing"); !errors.Is(err, ErrAccountNotFound) || release != nil {
+func TestAuthAccountServiceBeginRunForRejectsAnUnknownAccount(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	if release, err := h.service.BeginRunFor(context.Background(), "missing"); !errors.Is(err, auth.ErrAccountNotFound) || release != nil {
 		t.Fatalf("BeginRunFor missing account = (%t, %v), want ErrAccountNotFound", release != nil, err)
 	}
 	h.requireActive(t, "work")
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 }
 
-func TestAccountServiceRunCredentialsDoNotSwitchTheSharedHost(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceRunCredentialsDoNotSwitchTheSharedHost(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	legacyRelease := h.beginRun(t)
 	defer legacyRelease()
 
@@ -1273,97 +1285,97 @@ func TestAccountServiceRunCredentialsDoNotSwitchTheSharedHost(t *testing.T) {
 		t.Fatalf("run credentials = work %#v, home %#v", work, home)
 	}
 	h.requireActive(t, "work")
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 	h.requireNoSaves(t)
 }
 
-func TestAccountServiceCapturesAnIsolatedRunIntoItsOwnAccount(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceCapturesAnIsolatedRunIntoItsOwnAccount(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	run, ok, err := h.service.CredentialForRun(context.Background(), "home")
 	if err != nil || !ok {
 		t.Fatalf("CredentialForRun(home) = (%#v, %t, %v)", run, ok, err)
 	}
-	if err := h.service.CaptureRunCredential(context.Background(), run, testCredential("h", "t2")); err != nil {
+	if err := h.service.CaptureRunCredential(context.Background(), run, authTestCredential("h", "t2")); err != nil {
 		t.Fatal(err)
 	}
-	h.requireSavedCredential(t, "home", testCredential("h", "t2"))
-	h.requireSavedCredential(t, "work", testCredential("w", "t1"))
+	h.requireSavedCredential(t, "home", authTestCredential("h", "t2"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t1"))
 	h.requireActive(t, "work")
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 }
 
 // The host holds the active account's login. A run that refreshes that login
 // in its own home rotates the token the host copy holds, so the host gets the
 // refreshed login too; a stale host copy would be signed out by the CLI's
 // next refresh.
-func TestAccountServiceCaptureOfTheActiveAccountRefreshesTheHost(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceCaptureOfTheActiveAccountRefreshesTheHost(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	run, ok, err := h.service.CredentialForRun(context.Background(), "work")
 	if err != nil || !ok {
 		t.Fatalf("CredentialForRun(work) = (%#v, %t, %v)", run, ok, err)
 	}
-	if err := h.service.CaptureRunCredential(context.Background(), run, testCredential("w", "t2")); err != nil {
+	if err := h.service.CaptureRunCredential(context.Background(), run, authTestCredential("w", "t2")); err != nil {
 		t.Fatal(err)
 	}
-	h.requireSavedCredential(t, "work", testCredential("w", "t2"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t2"))
 	h.requireActive(t, "work")
-	h.requireHost(t, testCredential("w", "t2"))
+	h.requireHost(t, authTestCredential("w", "t2"))
 }
 
 // While a run uses the host login, the refreshed login is saved but the host
 // is left alone and marked stale; it gets the login before the next run.
-func TestAccountServiceCaptureOfTheActiveAccountWaitsForTheHostRun(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceCaptureOfTheActiveAccountWaitsForTheHostRun(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	run, ok, err := h.service.CredentialForRun(context.Background(), "work")
 	if err != nil || !ok {
 		t.Fatalf("CredentialForRun(work) = (%#v, %t, %v)", run, ok, err)
 	}
 	release := h.beginRun(t)
-	if err := h.service.CaptureRunCredential(context.Background(), run, testCredential("w", "t2")); err != nil {
+	if err := h.service.CaptureRunCredential(context.Background(), run, authTestCredential("w", "t2")); err != nil {
 		t.Fatal(err)
 	}
-	h.requireSavedCredential(t, "work", testCredential("w", "t2"))
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t2"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 	release()
 
 	h.beginRun(t)()
-	h.requireHost(t, testCredential("w", "t2"))
+	h.requireHost(t, authTestCredential("w", "t2"))
 }
 
 // A failed host write keeps the refreshed login saved and is retried before
 // the next run.
-func TestAccountServiceCaptureOfTheActiveAccountRetriesAFailedHostWrite(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceCaptureOfTheActiveAccountRetriesAFailedHostWrite(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	run, ok, err := h.service.CredentialForRun(context.Background(), "work")
 	if err != nil || !ok {
 		t.Fatalf("CredentialForRun(work) = (%#v, %t, %v)", run, ok, err)
 	}
 	h.credentials.failWrites(errors.New("read-only file system"))
-	err = h.service.CaptureRunCredential(context.Background(), run, testCredential("w", "t2"))
-	if !errors.Is(err, ErrAccountNotApplied) {
+	err = h.service.CaptureRunCredential(context.Background(), run, authTestCredential("w", "t2"))
+	if !errors.Is(err, auth.ErrAccountNotApplied) {
 		t.Fatalf("CaptureRunCredential with a read-only host = %v, want ErrAccountNotApplied", err)
 	}
-	h.requireSavedCredential(t, "work", testCredential("w", "t2"))
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t2"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 
 	h.credentials.failWrites(nil)
 	h.beginRun(t)()
-	h.requireHost(t, testCredential("w", "t2"))
+	h.requireHost(t, authTestCredential("w", "t2"))
 }
 
-func TestAccountServiceDeleteInactiveAccountDuringRun(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceDeleteInactiveAccountDuringRun(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	release := h.beginRun(t)
 	defer release()
 
 	if err := h.service.DeleteAccount(context.Background(), "home"); err != nil {
 		t.Fatalf("DeleteAccount of an inactive account during a run: %v", err)
 	}
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 }
 
-func TestAccountServiceCaptureAfterRunWithoutActiveAccount(t *testing.T) {
-	h := newAccountHarness(t, AccountSet{}, testCredential("n", "t1"))
+func TestAuthAccountServiceCaptureAfterRunWithoutActiveAccount(t *testing.T) {
+	h := authNewAccountHarness(t, auth.AccountSet{}, authTestCredential("n", "t1"))
 
 	if err := h.service.CaptureAfterRun(context.Background()); err != nil {
 		t.Fatalf("CaptureAfterRun: %v", err)
@@ -1372,11 +1384,11 @@ func TestAccountServiceCaptureAfterRunWithoutActiveAccount(t *testing.T) {
 		t.Fatalf("validated %v without an active account", validated)
 	}
 	h.requireNoSaves(t)
-	h.requireHost(t, testCredential("n", "t1"))
+	h.requireHost(t, authTestCredential("n", "t1"))
 }
 
-func TestAccountServiceCaptureAfterRunUnchangedLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceCaptureAfterRunUnchangedLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 
 	if err := h.service.CaptureAfterRun(context.Background()); err != nil {
 		t.Fatalf("CaptureAfterRun: %v", err)
@@ -1387,108 +1399,108 @@ func TestAccountServiceCaptureAfterRunUnchangedLogin(t *testing.T) {
 	h.requireNoSaves(t)
 }
 
-func TestAccountServiceCaptureAfterRunSavesSameAccountLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("w", "t2"))
+func TestAuthAccountServiceCaptureAfterRunSavesSameAccountLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("w", "t2"))
 	writes := h.credentials.writeCount()
 
 	if err := h.service.CaptureAfterRun(context.Background()); err != nil {
 		t.Fatalf("CaptureAfterRun: %v", err)
 	}
-	if validated := h.credentials.validations(); len(validated) != 1 || validated[0] != string(testCredential("w", "t2")) {
+	if validated := h.credentials.validations(); len(validated) != 1 || validated[0] != string(authTestCredential("w", "t2")) {
 		t.Fatalf("validated %v, want the refreshed host login", validated)
 	}
-	h.requireSavedCredential(t, "work", testCredential("w", "t2"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t2"))
 	h.requireActive(t, "work")
-	h.requireHost(t, testCredential("w", "t2"))
+	h.requireHost(t, authTestCredential("w", "t2"))
 	if h.credentials.writeCount() != writes {
 		t.Fatal("the host was rewritten although validation did not refresh it")
 	}
 }
 
-func TestAccountServiceCaptureAfterRunWritesLoginRefreshedByValidation(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("w", "t2"))
-	h.credentials.onValidate(refreshTo("t3"))
+func TestAuthAccountServiceCaptureAfterRunWritesLoginRefreshedByValidation(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("w", "t2"))
+	h.credentials.onValidate(authRefreshTo("t3"))
 
 	if err := h.service.CaptureAfterRun(context.Background()); err != nil {
 		t.Fatalf("CaptureAfterRun: %v", err)
 	}
-	h.requireSavedCredential(t, "work", testCredential("w", "t3"))
-	h.requireHost(t, testCredential("w", "t3"))
-	if item := snapshotItem(t, h.service.AccountsSnapshot(), "Work"); item.PlanType != "pro" {
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t3"))
+	h.requireHost(t, authTestCredential("w", "t3"))
+	if item := authSnapshotItem(t, h.service.AccountsSnapshot(), "Work"); item.PlanType != "pro" {
 		t.Fatalf("captured account metadata = %#v", item)
 	}
 }
 
-func TestAccountServiceCaptureAfterRunQuarantinesOtherAccountLogin(t *testing.T) {
+func TestAuthAccountServiceCaptureAfterRunQuarantinesOtherAccountLogin(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		// host is what the run synchronized back; validate is what the
 		// provider learns about it.
 		host     json.RawMessage
-		validate func(json.RawMessage) (ValidatedAccount, error)
+		validate func(json.RawMessage) (auth.ValidatedAccount, error)
 	}{
-		{name: "claims another account", host: testCredential("x", "t1")},
+		{name: "claims another account", host: authTestCredential("x", "t1")},
 		// A container can forge the identity claims; the validated login
 		// shows which account it really signs in as.
-		{name: "forged claims", host: testCredential("w", "forged"), validate: signsInAs("x")},
+		{name: "forged claims", host: authTestCredential("w", "forged"), validate: authSignsInAs("x")},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+			h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 			h.credentials.setHost(test.host)
 			h.credentials.onValidate(test.validate)
 
 			err := h.service.CaptureAfterRun(context.Background())
-			if !errors.Is(err, ErrAccountIdentityMismatch) {
+			if !errors.Is(err, auth.ErrAccountIdentityMismatch) {
 				t.Fatalf("CaptureAfterRun = %v, want ErrAccountIdentityMismatch", err)
 			}
 			h.requireNoSaves(t)
-			h.requireSavedCredential(t, "work", testCredential("w", "t1"))
-			h.requireHost(t, testCredential("w", "t1"))
+			h.requireSavedCredential(t, "work", authTestCredential("w", "t1"))
+			h.requireHost(t, authTestCredential("w", "t1"))
 		})
 	}
 }
 
-func TestAccountServiceCaptureAfterRunRestoreFailureIsRetriedBeforeRuns(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("x", "t1"))
+func TestAuthAccountServiceCaptureAfterRunRestoreFailureIsRetriedBeforeRuns(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("x", "t1"))
 	h.credentials.failWrites(errors.New("read-only file system"))
 
 	err := h.service.CaptureAfterRun(context.Background())
-	if !errors.Is(err, ErrAccountIdentityMismatch) || !errors.Is(err, ErrAccountNotApplied) {
+	if !errors.Is(err, auth.ErrAccountIdentityMismatch) || !errors.Is(err, auth.ErrAccountNotApplied) {
 		t.Fatalf("CaptureAfterRun = %v, want an identity mismatch that was not restored", err)
 	}
-	if _, err := h.service.BeginRun(); !errors.Is(err, ErrAccountNotApplied) {
+	if _, err := h.service.BeginRun(); !errors.Is(err, auth.ErrAccountNotApplied) {
 		t.Fatalf("BeginRun with the foreign login still on the host = %v", err)
 	}
-	h.requireHost(t, testCredential("x", "t1"))
+	h.requireHost(t, authTestCredential("x", "t1"))
 
 	h.credentials.failWrites(nil)
 	h.beginRun(t)()
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 	h.requireNoSaves(t)
 }
 
-func TestAccountServiceCaptureAfterRunLeavesRejectedLoginUnsaved(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("w", "t2"))
+func TestAuthAccountServiceCaptureAfterRunLeavesRejectedLoginUnsaved(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("w", "t2"))
 	unavailable := errors.New("provider unavailable")
-	h.credentials.onValidate(failValidation(unavailable))
+	h.credentials.onValidate(authFailValidation(unavailable))
 	writes := h.credentials.writeCount()
 
 	if err := h.service.CaptureAfterRun(context.Background()); !errors.Is(err, unavailable) {
 		t.Fatalf("CaptureAfterRun = %v, want the validation error", err)
 	}
 	h.requireNoSaves(t)
-	h.requireHost(t, testCredential("w", "t2"))
+	h.requireHost(t, authTestCredential("w", "t2"))
 	if h.credentials.writeCount() != writes {
 		t.Fatal("a login that failed validation was replaced on the host")
 	}
 }
 
-func TestAccountServiceCaptureAfterRunRequiresReadableHost(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceCaptureAfterRunRequiresReadableHost(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	unreadable := errors.New("permission denied")
 	h.credentials.failReads(unreadable)
 
@@ -1498,9 +1510,9 @@ func TestAccountServiceCaptureAfterRunRequiresReadableHost(t *testing.T) {
 	h.requireNoSaves(t)
 }
 
-func TestAccountServiceCaptureAfterRunStoreFailureKeepsSavedLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("w", "t2"))
+func TestAuthAccountServiceCaptureAfterRunStoreFailureKeepsSavedLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("w", "t2"))
 	saveErr := errors.New("disk full")
 	h.store.failSaves(saveErr)
 
@@ -1512,29 +1524,29 @@ func TestAccountServiceCaptureAfterRunStoreFailureKeepsSavedLogin(t *testing.T) 
 	if err := h.service.CaptureAfterRun(context.Background()); err != nil {
 		t.Fatalf("CaptureAfterRun: %v", err)
 	}
-	h.requireSavedCredential(t, "work", testCredential("w", "t2"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t2"))
 }
 
-func TestNewAccountVaultWithoutStore(t *testing.T) {
-	if vault := NewAccountVault(nil, allowAccountUse{}); vault != nil {
+func TestAuthNewAccountVaultWithoutStore(t *testing.T) {
+	if vault := auth.NewAccountVault(nil, authAllowAccountUse{}); vault != nil {
 		t.Fatalf("NewAccountVault(nil, allowAccountUse{}) = %#v, want nil", vault)
 	}
 }
 
-func TestAccountVaultOpenRejectsIncompleteConfig(t *testing.T) {
+func TestAuthAccountVaultOpenRejectsIncompleteConfig(t *testing.T) {
 	for _, test := range []struct {
 		name  string
-		clear func(*AccountConfig)
+		clear func(*auth.AccountConfig)
 	}{
-		{"provider", func(c *AccountConfig) { c.Provider = "" }},
-		{"label", func(c *AccountConfig) { c.Label = "" }},
-		{"credentials", func(c *AccountConfig) { c.Credentials = nil }},
-		{"login", func(c *AccountConfig) { c.Login = nil }},
+		{"provider", func(c *auth.AccountConfig) { c.Provider = "" }},
+		{"label", func(c *auth.AccountConfig) { c.Label = "" }},
+		{"credentials", func(c *auth.AccountConfig) { c.Credentials = nil }},
+		{"login", func(c *auth.AccountConfig) { c.Login = nil }},
 	} {
-		h := newAccountFakes(twoAccounts(), testCredential("w", "t1"))
+		h := authNewAccountFakes(authTwoAccounts(), authTestCredential("w", "t1"))
 		config := h.config()
 		test.clear(&config)
-		if svc, err := NewAccountVault(h.store, allowAccountUse{}).Open(context.Background(), config); err == nil || svc != nil {
+		if svc, err := auth.NewAccountVault(h.store, authAllowAccountUse{}).Open(context.Background(), config); err == nil || svc != nil {
 			t.Errorf("Open without %s = (%v, %v), want an error", test.name, svc, err)
 		}
 		if h.store.loads != 0 {
@@ -1543,12 +1555,12 @@ func TestAccountVaultOpenRejectsIncompleteConfig(t *testing.T) {
 	}
 }
 
-func TestAccountVaultOpenReturnsStoreErrors(t *testing.T) {
-	h := newAccountFakes(twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountVaultOpenReturnsStoreErrors(t *testing.T) {
+	h := authNewAccountFakes(authTwoAccounts(), authTestCredential("w", "t1"))
 	loadErr := errors.New("corrupt accounts file")
 	h.store.loadErr = loadErr
 
-	if _, err := NewAccountVault(h.store, allowAccountUse{}).Open(context.Background(), h.config()); !errors.Is(err, loadErr) {
+	if _, err := auth.NewAccountVault(h.store, authAllowAccountUse{}).Open(context.Background(), h.config()); !errors.Is(err, loadErr) {
 		t.Fatalf("Open with a failing store = %v", err)
 	}
 	if h.credentials.writeCount() != 0 {
@@ -1556,10 +1568,10 @@ func TestAccountVaultOpenReturnsStoreErrors(t *testing.T) {
 	}
 }
 
-func TestAccountVaultOpenReconcilesHostLogin(t *testing.T) {
+func TestAuthAccountVaultOpenReconcilesHostLogin(t *testing.T) {
 	for _, test := range []struct {
 		name       string
-		saved      AccountSet
+		saved      auth.AccountSet
 		host       json.RawMessage
 		readErr    error
 		wantHost   json.RawMessage
@@ -1567,16 +1579,16 @@ func TestAccountVaultOpenReconcilesHostLogin(t *testing.T) {
 	}{
 		// The CLI may have refreshed the active account's login after the
 		// saved copy was taken; the next capture validates it.
-		{name: "same account kept", saved: twoAccounts(), host: testCredential("w", "t5"), wantHost: testCredential("w", "t5")},
-		{name: "unchanged login kept", saved: twoAccounts(), host: testCredential("w", "t1"), wantHost: testCredential("w", "t1")},
-		{name: "other account replaced", saved: twoAccounts(), host: testCredential("x", "t1"), wantHost: testCredential("w", "t1"), wantWrites: 1},
-		{name: "identity-less login replaced", saved: twoAccounts(), host: json.RawMessage(`{"token":"t1"}`), wantHost: testCredential("w", "t1"), wantWrites: 1},
-		{name: "signed-out host written", saved: twoAccounts(), wantHost: testCredential("w", "t1"), wantWrites: 1},
-		{name: "unreadable host written", saved: twoAccounts(), host: testCredential("w", "t5"), readErr: errors.New("permission denied"), wantHost: testCredential("w", "t1"), wantWrites: 1},
-		{name: "no active account leaves host alone", saved: AccountSet{}, host: testCredential("x", "t1"), wantHost: testCredential("x", "t1")},
+		{name: "same account kept", saved: authTwoAccounts(), host: authTestCredential("w", "t5"), wantHost: authTestCredential("w", "t5")},
+		{name: "unchanged login kept", saved: authTwoAccounts(), host: authTestCredential("w", "t1"), wantHost: authTestCredential("w", "t1")},
+		{name: "other account replaced", saved: authTwoAccounts(), host: authTestCredential("x", "t1"), wantHost: authTestCredential("w", "t1"), wantWrites: 1},
+		{name: "identity-less login replaced", saved: authTwoAccounts(), host: json.RawMessage(`{"token":"t1"}`), wantHost: authTestCredential("w", "t1"), wantWrites: 1},
+		{name: "signed-out host written", saved: authTwoAccounts(), wantHost: authTestCredential("w", "t1"), wantWrites: 1},
+		{name: "unreadable host written", saved: authTwoAccounts(), host: authTestCredential("w", "t5"), readErr: errors.New("permission denied"), wantHost: authTestCredential("w", "t1"), wantWrites: 1},
+		{name: "no active account leaves host alone", saved: auth.AccountSet{}, host: authTestCredential("x", "t1"), wantHost: authTestCredential("x", "t1")},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			h := newAccountFakes(test.saved, test.host)
+			h := authNewAccountFakes(test.saved, test.host)
 			h.credentials.readErr = test.readErr
 			h.open(t)
 
@@ -1589,24 +1601,24 @@ func TestAccountVaultOpenReconcilesHostLogin(t *testing.T) {
 	}
 }
 
-func TestAccountVaultOpenSurvivesHostWriteFailure(t *testing.T) {
-	h := newAccountFakes(twoAccounts(), testCredential("x", "t1"))
+func TestAuthAccountVaultOpenSurvivesHostWriteFailure(t *testing.T) {
+	h := authNewAccountFakes(authTwoAccounts(), authTestCredential("x", "t1"))
 	h.credentials.writeErr = errors.New("read-only file system")
 	h.open(t)
 
-	h.requireHost(t, testCredential("x", "t1"))
+	h.requireHost(t, authTestCredential("x", "t1"))
 	release, err := h.service.BeginRun()
-	if !errors.Is(err, ErrAccountNotApplied) || release != nil {
+	if !errors.Is(err, auth.ErrAccountNotApplied) || release != nil {
 		t.Fatalf("BeginRun with a stale host = (%t, %v), want ErrAccountNotApplied", release != nil, err)
 	}
 
 	h.credentials.failWrites(nil)
 	h.beginRun(t)()
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 }
 
-// withinDeadline fails the test instead of hanging when fn deadlocks.
-func withinDeadline(t *testing.T, name string, fn func()) {
+// authWithinDeadline fails the test instead of hanging when fn deadlocks.
+func authWithinDeadline(t *testing.T, name string, fn func()) {
 	t.Helper()
 	done := make(chan struct{})
 	go func() {
@@ -1620,8 +1632,8 @@ func withinDeadline(t *testing.T, name string, fn func()) {
 	}
 }
 
-func TestAccountServiceChangedRunsWithoutLocks(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceChangedRunsWithoutLocks(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	ctx := context.Background()
 	var hookErr error
 	h.changedHook = func() {
@@ -1642,13 +1654,13 @@ func TestAccountServiceChangedRunsWithoutLocks(t *testing.T) {
 		run  func() error
 	}{
 		{"ImportCurrent", func() error {
-			h.credentials.setHost(testCredential("n", "t1"))
+			h.credentials.setHost(authTestCredential("n", "t1"))
 			return h.service.ImportCurrent(ctx, "New")
 		}},
 		{"ActivateAccount", func() error { return h.service.ActivateAccount(ctx, "home") }},
 		{"DeleteAccount", func() error { return h.service.DeleteAccount(ctx, "work") }},
 		{"refused ActivateAccount", func() error {
-			if err := h.service.ActivateAccount(ctx, "missing"); !errors.Is(err, ErrAccountNotFound) {
+			if err := h.service.ActivateAccount(ctx, "missing"); !errors.Is(err, auth.ErrAccountNotFound) {
 				return fmt.Errorf("ActivateAccount(missing) = %v", err)
 			}
 			return nil
@@ -1656,7 +1668,7 @@ func TestAccountServiceChangedRunsWithoutLocks(t *testing.T) {
 	} {
 		changes := h.changes.Load()
 		var err error
-		withinDeadline(t, operation.name, func() { err = operation.run() })
+		authWithinDeadline(t, operation.name, func() { err = operation.run() })
 		if err != nil {
 			t.Fatalf("%s: %v", operation.name, err)
 		}
@@ -1669,9 +1681,9 @@ func TestAccountServiceChangedRunsWithoutLocks(t *testing.T) {
 	}
 
 	login := h.startLogin(t, "Other", "")
-	login.finishWith(testCredential("o", "t1"), nil)
+	login.finishWith(authTestCredential("o", "t1"), nil)
 	changes := h.changes.Load()
-	withinDeadline(t, "FinishLogin", func() {
+	authWithinDeadline(t, "FinishLogin", func() {
 		if handled, err := h.service.FinishLogin(nil, ""); !handled || err != nil {
 			t.Errorf("FinishLogin = (%t, %v)", handled, err)
 		}
@@ -1681,8 +1693,8 @@ func TestAccountServiceChangedRunsWithoutLocks(t *testing.T) {
 	}
 }
 
-func TestAccountServiceConcurrentUse(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceConcurrentUse(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	ctx := context.Background()
 	const iterations = 40
 	var wait sync.WaitGroup
@@ -1699,8 +1711,8 @@ func TestAccountServiceConcurrentUse(t *testing.T) {
 					t.Errorf("BeginRun: %v", err)
 					return
 				}
-				id := credentialID(h.credentials.hostCredential())
-				h.credentials.setHost(testCredential(id, fmt.Sprintf("r%d-%d", runner, index)))
+				id := authCredentialID(h.credentials.hostCredential())
+				h.credentials.setHost(authTestCredential(id, fmt.Sprintf("r%d-%d", runner, index)))
 				release()
 				if err := h.service.CaptureAfterRun(ctx); err != nil {
 					t.Errorf("CaptureAfterRun: %v", err)
@@ -1714,7 +1726,7 @@ func TestAccountServiceConcurrentUse(t *testing.T) {
 		defer wait.Done()
 		for index := 0; index < iterations; index++ {
 			target := []string{"home", "work"}[index%2]
-			if err := h.service.ActivateAccount(ctx, target); err != nil && !errors.Is(err, ErrAccountInUse) {
+			if err := h.service.ActivateAccount(ctx, target); err != nil && !errors.Is(err, auth.ErrAccountInUse) {
 				t.Errorf("ActivateAccount(%s): %v", target, err)
 				return
 			}
@@ -1744,8 +1756,8 @@ func TestAccountServiceConcurrentUse(t *testing.T) {
 	h.requireHost(t, active.Credential)
 	for id, identity := range map[string]string{"work": "w", "home": "h"} {
 		record, _ := saved.Find(id)
-		if credentialID(record.Credential) != identity {
-			t.Fatalf("account %q holds a login for %q", id, credentialID(record.Credential))
+		if authCredentialID(record.Credential) != identity {
+			t.Fatalf("account %q holds a login for %q", id, authCredentialID(record.Credential))
 		}
 	}
 }
@@ -1754,48 +1766,48 @@ func TestAccountServiceConcurrentUse(t *testing.T) {
 // its lease when the login finishes, so the reconnected login is saved but not
 // written to the host. It must still reach the host before the next run, and
 // the old host login the run leaves behind must not replace it.
-func TestAccountServiceReconnectOfActiveAccountDuringRunReachesHost(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceReconnectOfActiveAccountDuringRunReachesHost(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	login := h.startLogin(t, "", "work")
 	release := h.beginRun(t)
-	login.finishWith(testCredential("w", "t9"), nil)
+	login.finishWith(authTestCredential("w", "t9"), nil)
 	if handled, err := h.service.FinishLogin(nil, ""); !handled || err != nil {
 		t.Fatalf("FinishLogin = (%t, %v)", handled, err)
 	}
-	h.requireSavedCredential(t, "work", testCredential("w", "t9"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t9"))
 	release()
 
 	// The old login, which the user reconnected to replace, no longer
 	// validates.
-	h.credentials.onValidate(func(credential json.RawMessage) (ValidatedAccount, error) {
-		if bytes.Equal(credential, testCredential("w", "t1")) {
-			return ValidatedAccount{}, errors.New("refresh token revoked")
+	h.credentials.onValidate(func(credential json.RawMessage) (auth.ValidatedAccount, error) {
+		if bytes.Equal(credential, authTestCredential("w", "t1")) {
+			return auth.ValidatedAccount{}, errors.New("refresh token revoked")
 		}
-		return ValidatedAccount{Email: "w@example.com", Credential: credential}, nil
+		return auth.ValidatedAccount{Email: "w@example.com", Credential: credential}, nil
 	})
 	_ = h.service.CaptureAfterRun(context.Background())
 	h.beginRun(t)()
 
-	h.requireSavedCredential(t, "work", testCredential("w", "t9"))
-	h.requireHost(t, testCredential("w", "t9"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t9"))
+	h.requireHost(t, authTestCredential("w", "t9"))
 }
 
 // Finish undoes host writes a CLI made outside its isolated location. A
 // host write the service made during the login, such as an activation, must
 // not be silently undone: either the activation is refused while such a login
 // is pending, or the host is brought back in line before the next run.
-func TestAccountServiceHostWriteUndoneByFailedLoginIsReconciled(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"), loginMayWriteHost)
-	h.flow.set(func(f *fakeAccountLoginFlow) { f.undoHostWrites = true })
+func TestAuthAccountServiceHostWriteUndoneByFailedLoginIsReconciled(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"), authLoginMayWriteHost)
+	h.flow.set(func(f *authFakeAccountLoginFlow) { f.undoHostWrites = true })
 	login := h.startLogin(t, "New", "")
 
 	if err := h.service.ActivateAccount(context.Background(), "home"); err != nil {
-		if errors.Is(err, ErrAccountLoginInProgress) {
+		if errors.Is(err, auth.ErrAccountLoginInProgress) {
 			return
 		}
 		t.Fatalf("ActivateAccount during a login: %v", err)
 	}
-	h.requireHost(t, testCredential("h", "t1"))
+	h.requireHost(t, authTestCredential("h", "t1"))
 	login.finishWith(nil, errors.New("login cancelled"))
 	if handled, _ := h.service.FinishLogin(nil, ""); !handled {
 		t.Fatal("FinishLogin did not handle the pending login")
@@ -1803,64 +1815,64 @@ func TestAccountServiceHostWriteUndoneByFailedLoginIsReconciled(t *testing.T) {
 
 	h.beginRun(t)()
 	h.requireActive(t, "home")
-	h.requireHost(t, testCredential("h", "t1"))
+	h.requireHost(t, authTestCredential("h", "t1"))
 }
 
 // Reconnecting must sign in as the same provider account, so a label never
 // silently changes accounts.
-func TestAccountServiceReconnectRejectsAnotherAccount(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceReconnectRejectsAnotherAccount(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	login := h.startLogin(t, "", "home")
-	login.finishWith(testCredential("x", "t9"), nil)
+	login.finishWith(authTestCredential("x", "t9"), nil)
 
 	handled, err := h.service.FinishLogin(nil, "")
-	if !handled || !errors.Is(err, ErrAccountIdentityMismatch) {
+	if !handled || !errors.Is(err, auth.ErrAccountIdentityMismatch) {
 		t.Fatalf("FinishLogin = (%t, %v), want an identity mismatch", handled, err)
 	}
 	h.requireNoSaves(t)
-	h.requireSavedCredential(t, "home", testCredential("h", "t1"))
+	h.requireSavedCredential(t, "home", authTestCredential("h", "t1"))
 	h.requireActive(t, "work")
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 }
 
 // Re-selecting the active account keeps a login the CLI refreshed on the host
 // instead of writing the older saved copy over it.
-func TestAccountServiceReactivatingKeepsRefreshedHostLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("w", "t2"))
+func TestAuthAccountServiceReactivatingKeepsRefreshedHostLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("w", "t2"))
 
 	if err := h.service.ActivateAccount(context.Background(), "work"); err != nil {
 		t.Fatalf("ActivateAccount: %v", err)
 	}
-	h.requireSavedCredential(t, "work", testCredential("w", "t2"))
-	h.requireHost(t, testCredential("w", "t2"))
+	h.requireSavedCredential(t, "work", authTestCredential("w", "t2"))
+	h.requireHost(t, authTestCredential("w", "t2"))
 }
 
 // A run starts on the active account even when something replaced or
 // removed the host login since the last change, such as a manual login in a
 // terminal or a partial credential copy.
-func TestAccountServiceBeginRunRestoresActiveAccountOnHost(t *testing.T) {
+func TestAuthAccountServiceBeginRunRestoresActiveAccountOnHost(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		host json.RawMessage
 	}{
-		{name: "another account", host: testCredential("x", "t1")},
+		{name: "another account", host: authTestCredential("x", "t1")},
 		{name: "signed out"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+			h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 			h.credentials.setHost(test.host)
 			h.beginRun(t)()
-			h.requireHost(t, testCredential("w", "t1"))
+			h.requireHost(t, authTestCredential("w", "t1"))
 		})
 	}
 
 	// A refreshed login for the active account is left for capture.
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
-	h.credentials.setHost(testCredential("w", "t2"))
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	h.credentials.setHost(authTestCredential("w", "t2"))
 	writes := h.credentials.writeCount()
 	h.beginRun(t)()
-	h.requireHost(t, testCredential("w", "t2"))
+	h.requireHost(t, authTestCredential("w", "t2"))
 	if h.credentials.writeCount() != writes {
 		t.Fatal("BeginRun rewrote a same-account host login")
 	}
@@ -1869,10 +1881,10 @@ func TestAccountServiceBeginRunRestoresActiveAccountOnHost(t *testing.T) {
 // While the host has not received the committed login, what it holds is
 // older rather than refreshed, so capture writes the committed login instead
 // of saving the host's.
-func TestAccountServiceCaptureWhileHostStaleWritesCommittedLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceCaptureWhileHostStaleWritesCommittedLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	h.credentials.failWrites(errors.New("disk full"))
-	if err := h.service.ActivateAccount(context.Background(), "home"); !errors.Is(err, ErrAccountNotApplied) {
+	if err := h.service.ActivateAccount(context.Background(), "home"); !errors.Is(err, auth.ErrAccountNotApplied) {
 		t.Fatalf("ActivateAccount = %v, want ErrAccountNotApplied", err)
 	}
 	h.credentials.failWrites(nil)
@@ -1881,24 +1893,24 @@ func TestAccountServiceCaptureWhileHostStaleWritesCommittedLogin(t *testing.T) {
 		t.Fatalf("CaptureAfterRun: %v", err)
 	}
 	h.requireActive(t, "home")
-	h.requireSavedCredential(t, "home", testCredential("h", "t1"))
-	h.requireHost(t, testCredential("h", "t1"))
+	h.requireSavedCredential(t, "home", authTestCredential("h", "t1"))
+	h.requireHost(t, authTestCredential("h", "t1"))
 }
 
 // Importing writes the host, so it waits for a login whose CLI may write the
 // host itself.
-func TestAccountServiceImportCurrentRefusedDuringHostWritingLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"), loginMayWriteHost)
+func TestAuthAccountServiceImportCurrentRefusedDuringHostWritingLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"), authLoginMayWriteHost)
 	h.startLogin(t, "New", "")
 
-	if err := h.service.ImportCurrent(context.Background(), "Imported"); !errors.Is(err, ErrAccountLoginInProgress) {
+	if err := h.service.ImportCurrent(context.Background(), "Imported"); !errors.Is(err, auth.ErrAccountLoginInProgress) {
 		t.Fatalf("ImportCurrent = %v, want ErrAccountLoginInProgress", err)
 	}
 	h.requireNoSaves(t)
 }
 
-func TestAccountServiceTracksIsolatedRunsPerAccount(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceTracksIsolatedRunsPerAccount(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	first := h.service.BeginIsolatedRun("work")
 	second := h.service.BeginIsolatedRun("work")
 	if h.service.WithIdleIsolatedAccount("work", func() {}) || !h.service.WithIdleIsolatedAccount("home", func() {}) {
@@ -1915,8 +1927,8 @@ func TestAccountServiceTracksIsolatedRunsPerAccount(t *testing.T) {
 	}
 }
 
-func TestAccountServiceUsageReadFinishesBeforeAnIsolatedRunStarts(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceUsageReadFinishesBeforeAnIsolatedRunStarts(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	reading := make(chan struct{})
 	finish := make(chan struct{})
 	readDone := make(chan bool, 1)
@@ -1955,8 +1967,8 @@ func TestAccountServiceUsageReadFinishesBeforeAnIsolatedRunStarts(t *testing.T) 
 	}
 }
 
-func TestAccountServiceWithIdleHostLoginSkipsABusyHostLogin(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"), loginMayWriteHost)
+func TestAuthAccountServiceWithIdleHostLoginSkipsABusyHostLogin(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"), authLoginMayWriteHost)
 	read := 0
 	count := func() { read++ }
 
@@ -1978,8 +1990,8 @@ func TestAccountServiceWithIdleHostLoginSkipsABusyHostLogin(t *testing.T) {
 
 // Account changes wait for a host read instead of rewriting the login under
 // the CLI that is reading it.
-func TestAccountServiceWithIdleHostLoginHoldsAccountChanges(t *testing.T) {
-	h := newAccountHarness(t, twoAccounts(), testCredential("w", "t1"))
+func TestAuthAccountServiceWithIdleHostLoginHoldsAccountChanges(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
 	reading := make(chan struct{})
 	finish := make(chan struct{})
 	readDone := make(chan bool, 1)
@@ -1998,7 +2010,7 @@ func TestAccountServiceWithIdleHostLoginHoldsAccountChanges(t *testing.T) {
 		t.Fatalf("ActivateAccount finished during a host read: %v", err)
 	case <-time.After(100 * time.Millisecond):
 	}
-	h.requireHost(t, testCredential("w", "t1"))
+	h.requireHost(t, authTestCredential("w", "t1"))
 
 	close(finish)
 	if !<-readDone {

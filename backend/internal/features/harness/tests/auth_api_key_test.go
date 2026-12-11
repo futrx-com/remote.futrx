@@ -1,4 +1,4 @@
-package auth
+package tests
 
 import (
 	"context"
@@ -6,34 +6,35 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
-type apiKeyTestStore struct {
+type authAPIKeyTestStore struct {
 	keys map[service.ProviderID]string
 	err  error
 }
 
-type rejectingStoredKeyValidator struct{}
+type authRejectingStoredKeyValidator struct{}
 
-func (rejectingStoredKeyValidator) ValidateAPIKey(context.Context, string) error {
+func (authRejectingStoredKeyValidator) ValidateAPIKey(context.Context, string) error {
 	return nil
 }
 
-func (rejectingStoredKeyValidator) ValidateAPIKeyFormat(key string) error {
+func (authRejectingStoredKeyValidator) ValidateAPIKeyFormat(key string) error {
 	if key == "legacy-key" {
-		return ErrAPIKeyRejected
+		return auth.ErrAPIKeyRejected
 	}
 	return nil
 }
 
-func (s *apiKeyTestStore) HarnessAPIKey(_ context.Context, id service.ProviderID) (string, error) {
+func (s *authAPIKeyTestStore) HarnessAPIKey(_ context.Context, id service.ProviderID) (string, error) {
 	if s.err != nil {
 		return "", s.err
 	}
 	return s.keys[id], nil
 }
 
-func (s *apiKeyTestStore) SaveHarnessAPIKey(_ context.Context, id service.ProviderID, key string) error {
+func (s *authAPIKeyTestStore) SaveHarnessAPIKey(_ context.Context, id service.ProviderID, key string) error {
 	if s.err != nil {
 		return s.err
 	}
@@ -41,7 +42,7 @@ func (s *apiKeyTestStore) SaveHarnessAPIKey(_ context.Context, id service.Provid
 	return nil
 }
 
-func (s *apiKeyTestStore) DeleteHarnessAPIKey(_ context.Context, id service.ProviderID) error {
+func (s *authAPIKeyTestStore) DeleteHarnessAPIKey(_ context.Context, id service.ProviderID) error {
 	if s.err != nil {
 		return s.err
 	}
@@ -49,9 +50,9 @@ func (s *apiKeyTestStore) DeleteHarnessAPIKey(_ context.Context, id service.Prov
 	return nil
 }
 
-func TestAPIKeyServiceLoadsMutatesAndPublishesOnlyStatus(t *testing.T) {
-	store := &apiKeyTestStore{keys: map[service.ProviderID]string{service.ProviderMiniMax: "stored-key"}}
-	svc, err := NewAPIKeyService(context.Background(), service.ProviderMiniMax, store, nil, allowAccountUse{})
+func TestAuthAPIKeyServiceLoadsMutatesAndPublishesOnlyStatus(t *testing.T) {
+	store := &authAPIKeyTestStore{keys: map[service.ProviderID]string{service.ProviderMiniMax: "stored-key"}}
+	svc, err := auth.NewAPIKeyService(context.Background(), service.ProviderMiniMax, store, nil, authAllowAccountUse{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,16 +85,16 @@ func TestAPIKeyServiceLoadsMutatesAndPublishesOnlyStatus(t *testing.T) {
 	}
 }
 
-func TestAPIKeyServiceDoesNotActivateAStoredUnsupportedCredentialClass(t *testing.T) {
-	store := &apiKeyTestStore{keys: map[service.ProviderID]string{
+func TestAuthAPIKeyServiceDoesNotActivateAStoredUnsupportedCredentialClass(t *testing.T) {
+	store := &authAPIKeyTestStore{keys: map[service.ProviderID]string{
 		service.ProviderMiniMax: "legacy-key",
 	}}
-	svc, err := NewAPIKeyService(
+	svc, err := auth.NewAPIKeyService(
 		context.Background(),
 		service.ProviderMiniMax,
 		store,
-		rejectingStoredKeyValidator{},
-		allowAccountUse{},
+		authRejectingStoredKeyValidator{},
+		authAllowAccountUse{},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -109,15 +110,15 @@ func TestAPIKeyServiceDoesNotActivateAStoredUnsupportedCredentialClass(t *testin
 	}
 }
 
-func TestAPIKeyServiceMigratesAndSelectsNamedAccounts(t *testing.T) {
+func TestAuthAPIKeyServiceMigratesAndSelectsNamedAccounts(t *testing.T) {
 	ctx := context.Background()
-	legacy := &apiKeyTestStore{keys: map[service.ProviderID]string{service.ProviderMiniMax: "legacy-key"}}
-	accounts := &fakeAccountStore{sets: map[service.ProviderID]AccountSet{service.ProviderMiniMax: {}}}
-	svc, err := NewAPIKeyService(ctx, service.ProviderMiniMax, legacy, nil, allowAccountUse{})
+	legacy := &authAPIKeyTestStore{keys: map[service.ProviderID]string{service.ProviderMiniMax: "legacy-key"}}
+	accounts := &authFakeAccountStore{sets: map[service.ProviderID]auth.AccountSet{service.ProviderMiniMax: {}}}
+	svc, err := auth.NewAPIKeyService(ctx, service.ProviderMiniMax, legacy, nil, authAllowAccountUse{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.EnableAccounts(ctx, NewAccountVault(accounts, allowAccountUse{}), "MiniMax"); err != nil {
+	if err := svc.EnableAccounts(ctx, auth.NewAccountVault(accounts, authAllowAccountUse{}), "MiniMax"); err != nil {
 		t.Fatal(err)
 	}
 	snapshot := svc.AccountsSnapshot()
@@ -131,7 +132,7 @@ func TestAPIKeyServiceMigratesAndSelectsNamedAccounts(t *testing.T) {
 	if _, remains := legacy.keys[service.ProviderMiniMax]; remains {
 		t.Fatal("legacy key remains after successful migration")
 	}
-	binding := NewAPIKeyBinding(service.ProviderMiniMax, svc)
+	binding := auth.NewAPIKeyBinding(service.ProviderMiniMax, svc)
 	if !binding.AccountsAvailable() || binding.Snapshot().Accounts == nil {
 		t.Fatalf("named API-key accounts were not attached to the auth binding: %#v", binding.Snapshot())
 	}
@@ -170,37 +171,37 @@ func TestAPIKeyServiceMigratesAndSelectsNamedAccounts(t *testing.T) {
 	}
 }
 
-func TestAPIKeyServiceRejectsBlankAndUnavailableStorage(t *testing.T) {
-	svc, err := NewAPIKeyService(context.Background(), service.ProviderMiniMax, nil, nil, allowAccountUse{})
+func TestAuthAPIKeyServiceRejectsBlankAndUnavailableStorage(t *testing.T) {
+	svc, err := auth.NewAPIKeyService(context.Background(), service.ProviderMiniMax, nil, nil, authAllowAccountUse{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.Set(context.Background(), "  "); !errors.Is(err, ErrAPIKeyRequired) {
+	if err := svc.Set(context.Background(), "  "); !errors.Is(err, auth.ErrAPIKeyRequired) {
 		t.Fatalf("blank key error = %v", err)
 	}
-	if err := svc.Set(context.Background(), "key"); !errors.Is(err, ErrAPIKeyStoreUnavailable) {
+	if err := svc.Set(context.Background(), "key"); !errors.Is(err, auth.ErrAPIKeyStoreUnavailable) {
 		t.Fatalf("unavailable store error = %v", err)
 	}
-	if err := svc.Delete(context.Background()); !errors.Is(err, ErrAPIKeyStoreUnavailable) {
+	if err := svc.Delete(context.Background()); !errors.Is(err, auth.ErrAPIKeyStoreUnavailable) {
 		t.Fatalf("unavailable delete error = %v", err)
 	}
 }
 
-func TestAPIKeyServiceValidatesBeforeReplacingStoredKey(t *testing.T) {
-	store := &apiKeyTestStore{keys: map[service.ProviderID]string{
+func TestAuthAPIKeyServiceValidatesBeforeReplacingStoredKey(t *testing.T) {
+	store := &authAPIKeyTestStore{keys: map[service.ProviderID]string{
 		service.ProviderMiniMax: "working-key",
 	}}
-	validationErr := ErrAPIKeyRejected
+	validationErr := auth.ErrAPIKeyRejected
 	validatedKey := ""
-	svc, err := NewAPIKeyService(
+	svc, err := auth.NewAPIKeyService(
 		context.Background(),
 		service.ProviderMiniMax,
 		store,
-		APIKeyValidatorFunc(func(_ context.Context, key string) error {
+		auth.APIKeyValidatorFunc(func(_ context.Context, key string) error {
 			validatedKey = key
 			return validationErr
 		}),
-		allowAccountUse{},
+		authAllowAccountUse{},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -209,7 +210,7 @@ func TestAPIKeyServiceValidatesBeforeReplacingStoredKey(t *testing.T) {
 	updates, unsubscribe := svc.Subscribe()
 	defer unsubscribe()
 	<-updates
-	if err := svc.Set(context.Background(), " rejected-key "); !errors.Is(err, ErrAPIKeyRejected) {
+	if err := svc.Set(context.Background(), " rejected-key "); !errors.Is(err, auth.ErrAPIKeyRejected) {
 		t.Fatalf("Set error = %v, want ErrAPIKeyRejected", err)
 	}
 	if validatedKey != "rejected-key" {
@@ -239,12 +240,12 @@ func TestAPIKeyServiceValidatesBeforeReplacingStoredKey(t *testing.T) {
 	}
 }
 
-func TestNewAPIKeyServiceReturnsStorageErrors(t *testing.T) {
+func TestAuthNewAPIKeyServiceReturnsStorageErrors(t *testing.T) {
 	want := errors.New("read failed")
-	_, err := NewAPIKeyService(context.Background(), service.ProviderMiniMax, &apiKeyTestStore{
+	_, err := auth.NewAPIKeyService(context.Background(), service.ProviderMiniMax, &authAPIKeyTestStore{
 		keys: map[service.ProviderID]string{},
 		err:  want,
-	}, nil, allowAccountUse{})
+	}, nil, authAllowAccountUse{})
 	if !errors.Is(err, want) {
 		t.Fatalf("error = %v, want %v", err, want)
 	}

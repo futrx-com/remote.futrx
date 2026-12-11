@@ -1,17 +1,18 @@
-package auth
+package tests
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
-func TestRegistryPreservesOrderAndReturnsDefensiveCopies(t *testing.T) {
-	registry := NewRegistry()
-	claude := NewCodeBinding(service.ProviderClaude, nil)
-	codex := NewDeviceBinding[bindingTestStatus](service.ProviderCodex, nil)
-	for _, binding := range []Binding{claude, codex} {
+func TestAuthRegistryPreservesOrderAndReturnsDefensiveCopies(t *testing.T) {
+	registry := auth.NewRegistry()
+	claude := auth.NewCodeBinding(service.ProviderClaude, nil)
+	codex := auth.NewDeviceBinding[authBindingTestStatus](service.ProviderCodex, nil)
+	for _, binding := range []auth.Binding{claude, codex} {
 		if err := registry.Register(binding); err != nil {
 			t.Fatalf("Register(%q): %v", binding.ID(), err)
 		}
@@ -21,7 +22,7 @@ func TestRegistryPreservesOrderAndReturnsDefensiveCopies(t *testing.T) {
 	if len(bindings) != 2 || bindings[0].ID() != service.ProviderClaude || bindings[1].ID() != service.ProviderCodex {
 		t.Fatalf("Bindings = %#v", bindings)
 	}
-	bindings[0] = Binding{}
+	bindings[0] = auth.Binding{}
 	if got := registry.Bindings()[0].ID(); got != service.ProviderClaude {
 		t.Fatalf("registry mutated through returned slice: first ID = %q", got)
 	}
@@ -30,32 +31,32 @@ func TestRegistryPreservesOrderAndReturnsDefensiveCopies(t *testing.T) {
 	}
 }
 
-func TestRegistryRejectsInvalidAndDuplicateBindings(t *testing.T) {
-	registry := NewRegistry()
-	if err := registry.Register(Binding{}); !errors.Is(err, ErrInvalidBinding) {
+func TestAuthRegistryRejectsInvalidAndDuplicateBindings(t *testing.T) {
+	registry := auth.NewRegistry()
+	if err := registry.Register(auth.Binding{}); !errors.Is(err, auth.ErrInvalidBinding) {
 		t.Fatalf("Register(empty) error = %v", err)
 	}
-	binding := NewCodeBinding(service.ProviderClaude, nil)
+	binding := auth.NewCodeBinding(service.ProviderClaude, nil)
 	if err := registry.Register(binding); err != nil {
 		t.Fatalf("Register(claude): %v", err)
 	}
-	if err := registry.Register(binding); !errors.Is(err, ErrInvalidBinding) {
+	if err := registry.Register(binding); !errors.Is(err, auth.ErrInvalidBinding) {
 		t.Fatalf("Register(duplicate) error = %v", err)
 	}
 }
 
-func TestRegistryRequiresAtLeastOneAuthenticatedProvider(t *testing.T) {
-	registry := NewRegistry()
+func TestAuthRegistryRequiresAtLeastOneAuthenticatedProvider(t *testing.T) {
+	registry := auth.NewRegistry()
 	authenticated := false
-	svc := NewDeviceService(DeviceConfig[bindingTestStatus]{
+	svc := auth.NewDeviceService(auth.DeviceConfig[authBindingTestStatus]{
 		Authenticated: func() bool { return authenticated },
-		BuildStatus: func() DeviceStatusBuilder[bindingTestStatus] {
-			return func(state DeviceState) bindingTestStatus {
-				return bindingTestStatus{Authenticated: authenticated, DeviceLogin: state}
+		BuildStatus: func() auth.DeviceStatusBuilder[authBindingTestStatus] {
+			return func(state auth.DeviceState) authBindingTestStatus {
+				return authBindingTestStatus{Authenticated: authenticated, DeviceLogin: state}
 			}
 		},
 	})
-	if err := registry.Register(NewDeviceBinding(service.ProviderCodex, svc)); err != nil {
+	if err := registry.Register(auth.NewDeviceBinding(service.ProviderCodex, svc)); err != nil {
 		t.Fatalf("Register(codex): %v", err)
 	}
 	if registry.AnyAuthenticated() {

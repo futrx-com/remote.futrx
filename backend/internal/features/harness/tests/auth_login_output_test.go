@@ -1,8 +1,9 @@
-package auth
+package tests
 
 import (
 	"context"
 	"errors"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,7 +13,7 @@ import (
 	"time"
 )
 
-func TestOutputTailCleansTerminalOutput(t *testing.T) {
+func TestAuthOutputTailCleansTerminalOutput(t *testing.T) {
 	cases := []struct {
 		name, output string
 		limit        int
@@ -29,14 +30,14 @@ func TestOutputTailCleansTerminalOutput(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := OutputTail(tc.output, tc.limit); got != tc.want {
+			if got := auth.OutputTail(tc.output, tc.limit); got != tc.want {
 				t.Fatalf("OutputTail(%q, %d) = %q, want %q", tc.output, tc.limit, got, tc.want)
 			}
 		})
 	}
 }
 
-func writeScript(t *testing.T, body string) string {
+func authWriteScript(t *testing.T, body string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "login")
 	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body), 0o700); err != nil {
@@ -45,7 +46,7 @@ func writeScript(t *testing.T, body string) string {
 	return path
 }
 
-type recordedCompletion struct {
+type authRecordedCompletion struct {
 	mu      sync.Mutex
 	calls   int
 	err     error
@@ -53,40 +54,40 @@ type recordedCompletion struct {
 	outputs []string
 }
 
-func (r *recordedCompletion) resolve(err error, output string) DeviceCompletion {
+func (r *authRecordedCompletion) resolve(err error, output string) auth.DeviceCompletion {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls++
 	r.err, r.output = err, output
 	r.outputs = append(r.outputs, output)
-	return DeviceCompletion{Completed: err == nil}
+	return auth.DeviceCompletion{Completed: err == nil}
 }
 
-func (r *recordedCompletion) snapshot() (int, error, string) {
+func (r *authRecordedCompletion) snapshot() (int, error, string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.calls, r.err, r.output
 }
 
-func testDeviceService(command string, ttl time.Duration, completion *recordedCompletion) *DeviceService[DeviceState] {
-	return NewDeviceService(DeviceConfig[DeviceState]{
+func authTestDeviceService(command string, ttl time.Duration, completion *authRecordedCompletion) *auth.DeviceService[auth.DeviceState] {
+	return auth.NewDeviceService(auth.DeviceConfig[auth.DeviceState]{
 		Command:         command,
 		Env:             func(base []string) []string { return base },
-		Launcher:        testLauncher{},
+		Launcher:        authTestLauncher(),
 		StartErrorLabel: "test login",
 		ReadyTimeout:    2 * time.Second,
 		LoginTimeout:    10 * time.Second,
 		LoginTTL:        ttl,
 		URLPattern:      regexp.MustCompile(`https://device\.test/[a-z]+`),
 		CodePattern:     regexp.MustCompile(`[A-Z0-9]{4}-[A-Z0-9]{5}`),
-		BuildStatus: func() DeviceStatusBuilder[DeviceState] {
-			return func(state DeviceState) DeviceState { return state }
+		BuildStatus: func() auth.DeviceStatusBuilder[auth.DeviceState] {
+			return func(state auth.DeviceState) auth.DeviceState { return state }
 		},
 		ResolveCompletion: completion.resolve,
 	})
 }
 
-func waitForDeviceLogin(t *testing.T, service *DeviceService[DeviceState]) DeviceState {
+func authWaitForDeviceLogin(t *testing.T, service *auth.DeviceService[auth.DeviceState]) auth.DeviceState {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for service.LoginState().Active {
@@ -98,14 +99,14 @@ func waitForDeviceLogin(t *testing.T, service *DeviceService[DeviceState]) Devic
 	return service.LoginState()
 }
 
-func TestDeviceLoginPassesFinalOutputToCompletion(t *testing.T) {
-	script := writeScript(t, `
+func TestAuthDeviceLoginPassesFinalOutputToCompletion(t *testing.T) {
+	script := authWriteScript(t, `
 printf '\033[94mhttps://device.test/login\033[0m\n'
 printf 'ABCD-12345\n'
 printf 'Error: \033[31mdevice code expired\033[0m'
 `)
-	completion := &recordedCompletion{}
-	service := testDeviceService(script, time.Minute, completion)
+	completion := &authRecordedCompletion{}
+	service := authTestDeviceService(script, time.Minute, completion)
 
 	state, err := service.StartDeviceLogin(context.Background())
 	if err != nil {
@@ -114,7 +115,7 @@ printf 'Error: \033[31mdevice code expired\033[0m'
 	if state.VerificationURI != "https://device.test/login" || state.UserCode != "ABCD-12345" {
 		t.Fatalf("started state = %#v", state)
 	}
-	waitForDeviceLogin(t, service)
+	authWaitForDeviceLogin(t, service)
 	calls, exitErr, output := completion.snapshot()
 	if calls != 1 || exitErr != nil {
 		t.Fatalf("completion calls = %d, err = %v", calls, exitErr)
@@ -125,11 +126,11 @@ printf 'Error: \033[31mdevice code expired\033[0m'
 	}
 }
 
-func TestDeviceLoginReplacedProcessDoesNotResolveTheNewLogin(t *testing.T) {
+func TestAuthDeviceLoginReplacedProcessDoesNotResolveTheNewLogin(t *testing.T) {
 	gate := filepath.Join(t.TempDir(), "gate")
 	// The gate is claimed before the prompt is printed, so only the first
 	// process can take the long-running branch.
-	script := writeScript(t, `
+	script := authWriteScript(t, `
 if mkdir "`+gate+`" 2>/dev/null; then
   printf 'https://device.test/login\n'
   printf 'ABCD-12345\n'
@@ -140,16 +141,16 @@ printf 'https://device.test/login\n'
 printf 'ABCD-12345\n'
 printf 'second process\n'
 `)
-	completion := &recordedCompletion{}
+	completion := &authRecordedCompletion{}
 	// A zero TTL makes the first login immediately replaceable.
-	service := testDeviceService(script, 0, completion)
+	service := authTestDeviceService(script, 0, completion)
 	if _, err := service.StartDeviceLogin(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.StartDeviceLogin(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	state := waitForDeviceLogin(t, service)
+	state := authWaitForDeviceLogin(t, service)
 	// Give the killed first process time to report, if it wrongly would.
 	time.Sleep(200 * time.Millisecond)
 
@@ -162,8 +163,8 @@ printf 'second process\n'
 	}
 }
 
-func TestCodeLoginPassesFinalOutputToCompletion(t *testing.T) {
-	script := writeScript(t, `
+func TestAuthCodeLoginPassesFinalOutputToCompletion(t *testing.T) {
+	script := authWriteScript(t, `
 printf 'visit: https://code.test/authorize?x=1'
 sleep 0.05
 printf '&state=test\n'
@@ -177,8 +178,8 @@ printf '\033[32mLogin successful for %s.\033[0m\n' "$code"
 		gotOut   string
 		resolved bool
 	)
-	service := NewCodeService(CodeConfig{
-		Launcher:       testLauncher{},
+	service := auth.NewCodeService(auth.CodeConfig{
+		Launcher:       authTestLauncher(),
 		Command:        script,
 		URLPattern:     regexp.MustCompile(`https://code\.test/authorize\?[^\s]+`),
 		LoginTimeout:   10 * time.Second,
@@ -215,26 +216,36 @@ printf '\033[32mLogin successful for %s.\033[0m\n' "$code"
 	}
 }
 
-func TestNormalizeLoginLabelAllowsBlankLabelOnlyForReconnect(t *testing.T) {
-	if label, err := normalizeLoginLabel("  ", "account-id"); err != nil || label != "" {
-		t.Fatalf("reconnect label = %q, %v", label, err)
-	}
-	if _, err := normalizeLoginLabel("  ", ""); err != ErrAccountLabelRequired {
+// An account login's label may be blank only when it reconnects a saved
+// account, which then keeps its saved label; a given label is trimmed.
+func TestAuthNormalizeLoginLabelAllowsBlankLabelOnlyForReconnect(t *testing.T) {
+	h := authNewAccountHarness(t, authTwoAccounts(), authTestCredential("w", "t1"))
+	if _, err := h.service.StartAccountLogin(context.Background(), "  ", ""); err != auth.ErrAccountLabelRequired {
 		t.Fatalf("new account blank label error = %v", err)
 	}
-	if label, err := normalizeLoginLabel("  Company ", "account-id"); err != nil || label != "Company" {
-		t.Fatalf("reconnect with label = %q, %v", label, err)
+	for _, test := range []struct{ label, want string }{
+		{label: "  ", want: "Home"},
+		{label: "  Company ", want: "Company"},
+	} {
+		login := h.startLogin(t, test.label, "home")
+		login.finishWith(authTestCredential("h", "t2"), nil)
+		if handled, err := h.service.FinishLogin(nil, ""); !handled || err != nil {
+			t.Fatalf("reconnect with label %q: FinishLogin = (%t, %v)", test.label, handled, err)
+		}
+		if item := authSnapshotItem(t, h.service.AccountsSnapshot(), test.want); item.ID != "home" {
+			t.Fatalf("reconnect with label %q saved %#v, want account home labeled %q", test.label, item, test.want)
+		}
 	}
 }
 
-type recordedCodeCompletion struct {
+type authRecordedCodeCompletion struct {
 	mu     sync.Mutex
 	calls  int
 	err    error
 	output string
 }
 
-func (r *recordedCodeCompletion) resolve(exitErr error, output string) (bool, error) {
+func (r *authRecordedCodeCompletion) resolve(exitErr error, output string) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls++
@@ -245,15 +256,15 @@ func (r *recordedCodeCompletion) resolve(exitErr error, output string) (bool, er
 	return true, nil
 }
 
-func (r *recordedCodeCompletion) snapshot() (int, error, string) {
+func (r *authRecordedCodeCompletion) snapshot() (int, error, string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.calls, r.err, r.output
 }
 
-func testCodeService(script string, completion *recordedCodeCompletion) *CodeService {
-	return NewCodeService(CodeConfig{
-		Launcher:          testLauncher{},
+func authTestCodeService(script string, completion *authRecordedCodeCompletion) *auth.CodeService {
+	return auth.NewCodeService(auth.CodeConfig{
+		Launcher:          authTestLauncher(),
 		Command:           script,
 		URLPattern:        regexp.MustCompile(`https://code\.test/authorize\?[^\s]+`),
 		LoginTimeout:      10 * time.Second,
@@ -264,7 +275,7 @@ func testCodeService(script string, completion *recordedCodeCompletion) *CodeSer
 	})
 }
 
-func waitForCodeLogin(t *testing.T, service *CodeService) CodeLoginState {
+func authWaitForCodeLogin(t *testing.T, service *auth.CodeService) auth.CodeLoginState {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for service.Status().Login.Active {
@@ -278,19 +289,19 @@ func waitForCodeLogin(t *testing.T, service *CodeService) CodeLoginState {
 
 // A CLI that opened the browser itself receives the login through its local
 // callback and exits without ever reading a pasted code.
-func TestCodeLoginResolvesWhenCLIFinishesWithoutCode(t *testing.T) {
-	script := writeScript(t, `
+func TestAuthCodeLoginResolvesWhenCLIFinishesWithoutCode(t *testing.T) {
+	script := authWriteScript(t, `
 printf 'visit: https://code.test/authorize?x=1\n'
 printf 'Paste code here if prompted > '
 sleep 0.2
 printf 'Login successful.\n'
 `)
-	completion := &recordedCodeCompletion{}
-	service := testCodeService(script, completion)
+	completion := &authRecordedCodeCompletion{}
+	service := authTestCodeService(script, completion)
 	if _, err := service.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if state := waitForCodeLogin(t, service); !state.Completed || state.Error != "" {
+	if state := authWaitForCodeLogin(t, service); !state.Completed || state.Error != "" {
 		t.Fatalf("login state = %#v", state)
 	}
 	calls, exitErr, output := completion.snapshot()
@@ -306,19 +317,19 @@ printf 'Login successful.\n'
 	}
 }
 
-func TestCodeLoginPastedAfterCLIFailedReportsTheFailure(t *testing.T) {
-	script := writeScript(t, `
+func TestAuthCodeLoginPastedAfterCLIFailedReportsTheFailure(t *testing.T) {
+	script := authWriteScript(t, `
 printf 'visit: https://code.test/authorize?x=1\n'
 sleep 0.2
 printf 'OAuth error: state mismatch\n'
 exit 1
 `)
-	completion := &recordedCodeCompletion{}
-	service := testCodeService(script, completion)
+	completion := &authRecordedCodeCompletion{}
+	service := authTestCodeService(script, completion)
 	if _, err := service.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	waitForCodeLogin(t, service)
+	authWaitForCodeLogin(t, service)
 	err := service.SubmitCode(context.Background(), "pasted")
 	if err != nil && strings.Contains(err.Error(), "stdin") {
 		t.Fatalf("paste after exit reported a terminal write error: %v", err)
@@ -332,13 +343,13 @@ exit 1
 	}
 }
 
-func TestCodeLoginCancelDoesNotResolveCompletion(t *testing.T) {
-	script := writeScript(t, `
+func TestAuthCodeLoginCancelDoesNotResolveCompletion(t *testing.T) {
+	script := authWriteScript(t, `
 printf 'visit: https://code.test/authorize?x=1\n'
 read code
 `)
-	completion := &recordedCodeCompletion{}
-	service := testCodeService(script, completion)
+	completion := &authRecordedCodeCompletion{}
+	service := authTestCodeService(script, completion)
 	if _, err := service.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +360,7 @@ read code
 	if calls, _, _ := completion.snapshot(); calls != 0 {
 		t.Fatalf("cancelled login resolved %d times", calls)
 	}
-	if state := service.Status().Login; state != (CodeLoginState{}) {
+	if state := service.Status().Login; state != (auth.CodeLoginState{}) {
 		t.Fatalf("login state after cancel = %#v", state)
 	}
 }
