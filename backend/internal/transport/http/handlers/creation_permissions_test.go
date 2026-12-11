@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
@@ -18,29 +17,6 @@ type creationProjectPath struct{ projects *projectservice.Service }
 
 func (p creationProjectPath) WorkspaceForProject(ctx context.Context, id servicechat.ProjectID) (string, error) {
 	return p.projects.WorkspaceForProject(ctx, projectservice.ID(id))
-}
-
-func TestHTTPProjectCreationDenialLeavesRepositoryUntouched(t *testing.T) {
-	f := newMembershipRoutesFixture(t)
-	allowed := f.do(t, "member@example.com", "POST", "/api/projects", `{"name":"Allowed project"}`)
-	if allowed.Code != 201 {
-		t.Fatalf("allowed: %d %s", allowed.Code, allowed.Body)
-	}
-	before, err := f.projects.List(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.permissions.SetAssignment(adminContext(), rbac.AssignmentInput{UserEmail: "member@example.com", Permission: project.PermissionCreate, Effect: rbac.Deny, Scope: rbac.PlatformScope()}); err != nil {
-		t.Fatal(err)
-	}
-	denied := f.do(t, "member@example.com", "POST", "/api/projects", `{"name":"Denied project"}`)
-	if denied.Code != 403 {
-		t.Fatalf("denied: %d %s", denied.Code, denied.Body)
-	}
-	after, err := f.projects.List(context.Background())
-	if err != nil || len(after) != len(before) {
-		t.Fatalf("side effect: %v %v", after, err)
-	}
 }
 
 func TestHTTPHostAndProjectChatCreationAndForkHonorPolicy(t *testing.T) {

@@ -111,7 +111,7 @@ Renaming a key needs a stored-record migration first.
 ## Testing
 
 See [`permissions_test.go`](../../backend/internal/features/project/tests/permissions_test.go)
-and [`project_membership_routes_test.go`](../../backend/internal/transport/http/handlers/project_membership_routes_test.go)
+and [`membership_routes_test.go`](../../backend/internal/features/project/tests/membership_routes_test.go)
 for working examples. Attach an actor with:
 
 ```go
