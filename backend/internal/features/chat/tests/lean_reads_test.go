@@ -2,7 +2,6 @@ package tests
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 
 	"context"
 	"encoding/json"
@@ -20,11 +19,11 @@ import (
 func TestDuplicateToolUpdatesRemainBoundedAndPageOnce(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	appendEvents(t, s, "aaaa", service.Event{Type: "user", TurnID: "turn", Text: "start"}, service.Event{Type: "tool_use_start", TurnID: "turn", ID: "tool", Input: json.RawMessage(`{"command":"check"}`)})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "user", TurnID: "turn", Text: "start"}, chat.Event{Type: "tool_use_start", TurnID: "turn", ID: "tool", Input: json.RawMessage(`{"command":"check"}`)})
 	for i := 0; i < 200; i++ {
-		appendEvents(t, s, "aaaa", service.Event{Type: "tool_use_end", TurnID: "turn", ID: "tool", Output: strings.Repeat("x", 1000)})
+		appendEvents(t, s, "aaaa", chat.Event{Type: "tool_use_end", TurnID: "turn", ID: "tool", Output: strings.Repeat("x", 1000)})
 	}
-	page, err := s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{ByteLimit: 1})
+	page, err := s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{ByteLimit: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +33,7 @@ func TestDuplicateToolUpdatesRemainBoundedAndPageOnce(t *testing.T) {
 	if page.Turns[0].Events[1].Seq != 202 {
 		t.Fatal("missing latest completion")
 	}
-	previous, err := s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{BeforeSeq: page.NextBefore})
+	previous, err := s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{BeforeSeq: page.NextBefore})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,8 +48,8 @@ func TestCollaborationContentComesFromRetainedEvent(t *testing.T) {
 	makeChat(t, s, "bbbb")
 	large := strings.Repeat("🙂 payload ", 10000)
 	raw, _ := json.Marshal(map[string]any{"tools": []any{map[string]any{"name": "Read", "input": map[string]any{"text": large}, "output": large}}, "agentsStates": map[string]any{"agent\"key": map[string]any{"message": large}}})
-	appendEvents(t, s, "aaaa", service.Event{Type: "user", TurnID: "one", T: 1, Text: "go"}, service.Event{Type: "collaboration", TurnID: "one", ID: "agent", T: 2, Data: raw})
-	page, err := s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "user", TurnID: "one", T: 1, Text: "go"}, chat.Event{Type: "collaboration", TurnID: "one", ID: "agent", T: 2, Data: raw})
+	page, err := s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +98,7 @@ func TestCollaborationContentComesFromRetainedEvent(t *testing.T) {
 func TestSearchReadsSavedEventsWhileAnotherConnectionHoldsTheWriter(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	appendEvents(t, s, "aaaa", service.Event{Type: "assistant_text", TurnID: "one", Text: "durable message"})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", TurnID: "one", Text: "durable message"})
 	tx, err := s.DB().Begin() // The store opens IMMEDIATE write transactions.
 	if err != nil {
 		t.Fatal(err)
@@ -117,12 +116,12 @@ func TestLargeSingleTextEventSearchAndForkPrefix(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
 	text := strings.Repeat("🙂 alpha ", 6000) + "midneedle " + strings.Repeat("omega ", 6000)
-	appendEvents(t, s, "aaaa", service.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: text}, service.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "futureword"})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: text}, chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "futureword"})
 	hits, err := s.SearchTranscript(testContext, "aaaa", "midneedle", 10)
 	if err != nil || len(hits) != 1 {
 		t.Fatalf("large text search: %+v %v", hits, err)
 	}
-	if _, err = s.ForkChat(testContext, "aaaa", service.Meta{ID: "bbbb"}, 1); err != nil {
+	if _, err = s.ForkChat(testContext, "aaaa", chat.Meta{ID: "bbbb"}, 1); err != nil {
 		t.Fatal(err)
 	}
 	hits, err = s.SearchTranscript(testContext, "bbbb", "midneedle", 10)
@@ -142,7 +141,7 @@ func TestLargeTextEventSearchScalesLinearly(t *testing.T) {
 		s := testStore(t)
 		makeChat(t, s, "aaaa")
 		text := strings.Repeat("🙂 alpha ", megabytes*1024*1024/11) + "tailneedle"
-		appendEvents(t, s, "aaaa", service.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: text})
+		appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: text})
 		start := time.Now()
 		hits, err := s.SearchTranscript(testContext, "aaaa", "tailneedle", 10)
 		if err != nil || len(hits) != 1 {
@@ -167,8 +166,8 @@ func TestCollaborationPreservesOpaqueJSONShapes(t *testing.T) {
 		t.Run(raw, func(t *testing.T) {
 			s := testStore(t)
 			makeChat(t, s, "aaaa")
-			appendEvents(t, s, "aaaa", service.Event{Type: "collaboration", ID: "agent", Data: json.RawMessage(raw)})
-			page, err := s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{})
+			appendEvents(t, s, "aaaa", chat.Event{Type: "collaboration", ID: "agent", Data: json.RawMessage(raw)})
+			page, err := s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -189,7 +188,7 @@ func TestCollaborationPreservesOpaqueJSONShapes(t *testing.T) {
 func TestConcurrentFirstSearchWhileTextContinues(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	appendEvents(t, s, "aaaa", service.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "anchorphrase "})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "anchorphrase "})
 	start := make(chan struct{})
 	failures := make(chan error, 8)
 	var group sync.WaitGroup
@@ -198,7 +197,7 @@ func TestConcurrentFirstSearchWhileTextContinues(t *testing.T) {
 		defer group.Done()
 		<-start
 		for i := 0; i < 100; i++ {
-			if _, err := s.AppendEvent(testContext, "aaaa", service.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "continued text "}); err != nil {
+			if _, err := s.AppendEvent(testContext, "aaaa", chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "continued text "}); err != nil {
 				failures <- err
 				return
 			}
@@ -234,12 +233,12 @@ func TestSearchHitsReportSourceKindAndTime(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
 	appendEvents(t, s, "aaaa",
-		service.Event{Type: "user", TurnID: "one", Text: "please check kindneedle", T: 100},
-		service.Event{Type: "thinking", TurnID: "one", MessageID: "think", Text: "kindneedle reasoning", T: 200},
-		service.Event{Type: "tool_use_start", TurnID: "one", ID: "tool", Name: "Bash", T: 300},
-		service.Event{Type: "tool_use_end", TurnID: "one", ID: "tool", Output: "kindneedle output", T: 400},
-		service.Event{Type: "assistant_text", TurnID: "one", MessageID: "answer", Text: "kindneedle ", T: 500},
-		service.Event{Type: "assistant_text", TurnID: "one", MessageID: "answer", Text: "answer", T: 600},
+		chat.Event{Type: "user", TurnID: "one", Text: "please check kindneedle", T: 100},
+		chat.Event{Type: "thinking", TurnID: "one", MessageID: "think", Text: "kindneedle reasoning", T: 200},
+		chat.Event{Type: "tool_use_start", TurnID: "one", ID: "tool", Name: "Bash", T: 300},
+		chat.Event{Type: "tool_use_end", TurnID: "one", ID: "tool", Output: "kindneedle output", T: 400},
+		chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "answer", Text: "kindneedle ", T: 500},
+		chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "answer", Text: "answer", T: 600},
 	)
 	hits, err := s.SearchTranscript(testContext, "aaaa", "kindneedle", 10)
 	if err != nil {
@@ -259,8 +258,8 @@ func TestSearchMatchesLastWordAsPrefix(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
 	appendEvents(t, s, "aaaa",
-		service.Event{Type: "user", TurnID: "one", Text: "please run the integration tests", T: 100},
-		service.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "Testing finished: zebra-start passed", T: 200},
+		chat.Event{Type: "user", TurnID: "one", Text: "please run the integration tests", T: 100},
+		chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "Testing finished: zebra-start passed", T: 200},
 	)
 	for query, want := range map[string]int{
 		"t":                2, // "the", "tests", "Testing"
@@ -286,9 +285,9 @@ func TestSearchPagesReachTheOldestMatch(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
 	for i := 0; i < 250; i++ {
-		appendEvents(t, s, "aaaa", service.Event{Type: "user", TurnID: fmt.Sprintf("turn-%03d", i), Text: fmt.Sprintf("pagedword number %d", i), T: int64(1000 + i)})
+		appendEvents(t, s, "aaaa", chat.Event{Type: "user", TurnID: fmt.Sprintf("turn-%03d", i), Text: fmt.Sprintf("pagedword number %d", i), T: int64(1000 + i)})
 	}
-	var all []service.SearchHit
+	var all []chat.SearchHit
 	before := int64(0)
 	for page := 0; page < 10; page++ {
 		hits, err := s.SearchTranscriptPage(testContext, "aaaa", "pagedword", 100, before)
@@ -320,14 +319,14 @@ func TestTranscriptWindowAroundAnchor(t *testing.T) {
 	userSeq := map[int]int64{}
 	for i := 1; i <= 30; i++ {
 		turn := fmt.Sprintf("turn-%02d", i)
-		seq, err := s.AppendEvent(testContext, "aaaa", service.Event{Type: "user", TurnID: turn, Text: fmt.Sprintf("question %d", i), T: int64(i * 10)})
+		seq, err := s.AppendEvent(testContext, "aaaa", chat.Event{Type: "user", TurnID: turn, Text: fmt.Sprintf("question %d", i), T: int64(i * 10)})
 		if err != nil {
 			t.Fatal(err)
 		}
 		userSeq[i] = seq.Seq
-		appendEvents(t, s, "aaaa", service.Event{Type: "assistant_text", TurnID: turn, MessageID: turn, Text: fmt.Sprintf("answer %d", i), T: int64(i*10 + 1)})
+		appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", TurnID: turn, MessageID: turn, Text: fmt.Sprintf("answer %d", i), T: int64(i*10 + 1)})
 	}
-	turnsOf := func(page service.TranscriptPage) []string {
+	turnsOf := func(page chat.TranscriptPage) []string {
 		var ids []string
 		for _, turn := range page.Turns {
 			ids = append(ids, turn.ID)
@@ -335,7 +334,7 @@ func TestTranscriptWindowAroundAnchor(t *testing.T) {
 		return ids
 	}
 
-	page, err := s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{Limit: 7, AnchorSeq: userSeq[15], NewerTurns: 3})
+	page, err := s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{Limit: 7, AnchorSeq: userSeq[15], NewerTurns: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +348,7 @@ func TestTranscriptWindowAroundAnchor(t *testing.T) {
 
 	// Near the end there are fewer newer turns than asked for: the page ends
 	// with the transcript and reports nothing newer.
-	page, err = s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{Limit: 7, AnchorSeq: userSeq[29], NewerTurns: 3})
+	page, err = s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{Limit: 7, AnchorSeq: userSeq[29], NewerTurns: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +362,7 @@ func TestSearchUntilBoundsMatchesByTime(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
 	for i := 1; i <= 5; i++ {
-		appendEvents(t, s, "aaaa", service.Event{Type: "user", TurnID: fmt.Sprintf("turn-%d", i), Text: "timedword", T: int64(i * 100)})
+		appendEvents(t, s, "aaaa", chat.Event{Type: "user", TurnID: fmt.Sprintf("turn-%d", i), Text: "timedword", T: int64(i * 100)})
 	}
 	hits, err := s.SearchTranscriptUntil(testContext, "aaaa", "timedword", 10, 300)
 	if err != nil {
@@ -378,8 +377,8 @@ func TestSearchUsesLatestRetainedToolOutputAcrossPaginationAndRewind(t *testing.
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
 	appendEvents(t, s, "aaaa",
-		service.Event{Type: "tool_use_end", ID: "tool", TurnID: "one", T: 10, Output: "old value"},
-		service.Event{Type: "tool_use_end", ID: "tool", TurnID: "one", T: 20, Output: "updated value"},
+		chat.Event{Type: "tool_use_end", ID: "tool", TurnID: "one", T: 10, Output: "old value"},
+		chat.Event{Type: "tool_use_end", ID: "tool", TurnID: "one", T: 20, Output: "updated value"},
 	)
 	// A page cursor restricts hits, but must not resurrect a superseded item.
 	hits, err := s.SearchTranscriptPage(testContext, "aaaa", "old", 10, 2)
@@ -398,7 +397,7 @@ func TestSearchUsesLatestRetainedToolOutputAcrossPaginationAndRewind(t *testing.
 func TestSearchReturnsDistinctExcerptsFromLargeEvent(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	appendEvents(t, s, "aaaa", service.Event{Type: "assistant_text", Text: "first needle " + strings.Repeat("gap ", 4000) + "last needle"})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", Text: "first needle " + strings.Repeat("gap ", 4000) + "last needle"})
 	hits, err := s.SearchTranscript(testContext, "aaaa", "needle", 10)
 	if err != nil || len(hits) != 2 || hits[0].ItemID == hits[1].ItemID {
 		t.Fatalf("distinct excerpts: %+v %v", hits, err)

@@ -1,7 +1,7 @@
 package tests
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 
 	"context"
@@ -247,10 +247,10 @@ func TestMigrationDoesNotOverwriteLiveSQLiteOnSubsequentUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Create(ctx, service.Meta{ID: "abcd", Title: "New SQLite chat"}); err != nil {
+	if _, err := store.Create(ctx, chat.Meta{ID: "abcd", Title: "New SQLite chat"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AppendEvent(ctx, "abcd", service.Event{Type: "user", Text: "new"}); err != nil {
+	if _, err := store.AppendEvent(ctx, "abcd", chat.Event{Type: "user", Text: "new"}); err != nil {
 		t.Fatal(err)
 	}
 	store.Close()
@@ -437,7 +437,7 @@ func TestMigrationPersistsSenderFieldsForHandoff(t *testing.T) {
 			if raw != user || strings.Contains(canonical, "provider") || patched != 3 {
 				t.Fatalf("unexpected event or backfill count: %q, %q, %d", raw, canonical, patched)
 			}
-			prepared, err := store.PrepareRun(ctx, service.RunPreparation{ChatID: id, RunID: "handoff", Provider: "codex"})
+			prepared, err := store.PrepareRun(ctx, chat.RunPreparation{ChatID: id, RunID: "handoff", Provider: "codex"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -445,7 +445,7 @@ func TestMigrationPersistsSenderFieldsForHandoff(t *testing.T) {
 				t.Fatalf("cross-provider handoff used incorrect provenance: %+v", src)
 			}
 			// The giver's own recovery path still reads migrated portable rows.
-			prepared, err = store.PrepareRun(ctx, service.RunPreparation{ChatID: id, RunID: "recover", Provider: "kimi", AccountID: "other"})
+			prepared, err = store.PrepareRun(ctx, chat.RunPreparation{ChatID: id, RunID: "recover", Provider: "kimi", AccountID: "other"})
 			if err != nil {
 				t.Fatal(err)
 			}

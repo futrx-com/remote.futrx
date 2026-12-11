@@ -2,7 +2,6 @@ package tests
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 
 	"context"
@@ -26,7 +25,7 @@ func releasedSearchFixture(t *testing.T) (root, digest string, fileSize int64) {
 		t.Fatal(err)
 	}
 	makeChat(t, s, "aaaa")
-	appendEvents(t, s, "aaaa", service.Event{Type: "user", Text: "preserve this message"})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "user", Text: "preserve this message"})
 	if _, err := s.DB().Exec(`ALTER TABLE conversation_migration DROP COLUMN search_space_reclaimed;
  CREATE TABLE old_search_copy(body BLOB); INSERT INTO old_search_copy VALUES(zeroblob(4194304)); DROP TABLE old_search_copy`); err != nil {
 		t.Fatal(err)

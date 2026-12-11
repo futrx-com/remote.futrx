@@ -12,7 +12,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
@@ -43,23 +43,23 @@ func (a *svcRuntimeAccess) HasAccess(context.Context, project.ID, string) (bool,
 
 // svcRuntimeChats places every chat in "project" except "other", which is in
 // another project, and serves events as one transcript.
-type svcRuntimeChats struct{ events []chatservice.Event }
+type svcRuntimeChats struct{ events []chat.Event }
 
-func (c svcRuntimeChats) Get(_ context.Context, id chatservice.ID) (chatservice.Meta, error) {
-	p := chatservice.ProjectID("project")
+func (c svcRuntimeChats) Get(_ context.Context, id chat.ID) (chat.Meta, error) {
+	p := chat.ProjectID("project")
 	if id == "other" {
 		p = "elsewhere"
 	}
-	return chatservice.Meta{ID: id, ProjectID: p}, nil
+	return chat.Meta{ID: id, ProjectID: p}, nil
 }
-func (c svcRuntimeChats) EventPage(_ context.Context, _ chatservice.ID, q chatservice.EventPageQuery) (chatservice.EventPage, error) {
-	out := []chatservice.Event{}
+func (c svcRuntimeChats) EventPage(_ context.Context, _ chat.ID, q chat.EventPageQuery) (chat.EventPage, error) {
+	out := []chat.Event{}
 	for _, e := range c.events {
 		if q.BeforeSeq == 0 || e.Seq < q.BeforeSeq {
 			out = append(out, e)
 		}
 	}
-	return chatservice.EventPage{Events: out}, nil
+	return chat.EventPage{Events: out}, nil
 }
 
 // svcRuntimePrompts starts agent runs that end when the test finishes them.
@@ -70,7 +70,7 @@ type svcRuntimePrompts struct {
 	err    error
 }
 
-func (p *svcRuntimePrompts) Start(in runservice.StartInput, _ func(chatservice.Event)) (runservice.RunHandle, error) {
+func (p *svcRuntimePrompts) Start(in runservice.StartInput, _ func(chat.Event)) (runservice.RunHandle, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.err != nil {
@@ -113,7 +113,7 @@ func svcNewRuntimeFixture(t *testing.T) *svcRuntimeFixture {
 
 // dependencies are the agent services the fixture runs turns with.
 func (f *svcRuntimeFixture) dependencies() service.AgentDependencies {
-	return service.AgentDependencies{Chats: svcRuntimeChats{events: []chatservice.Event{{Seq: 1, TurnID: "turn-1", Text: "first"}, {Seq: 2, TurnID: "another", Text: "hidden"}, {Seq: 3, TurnID: "turn-1", Text: "last"}}}, Projects: f.access, Identities: f.access, Prompts: f.prompts, Turns: f.repo}
+	return service.AgentDependencies{Chats: svcRuntimeChats{events: []chat.Event{{Seq: 1, TurnID: "turn-1", Text: "first"}, {Seq: 2, TurnID: "another", Text: "hidden"}, {Seq: 3, TurnID: "turn-1", Text: "last"}}}, Projects: f.access, Identities: f.access, Prompts: f.prompts, Turns: f.repo}
 }
 
 func (f *svcRuntimeFixture) service(t *testing.T) *service.Service {

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // eventStore is the Store's event log: reading a branch's events, appending
@@ -20,12 +19,12 @@ type eventStore struct{ *Store }
 
 // readEventsRange returns the replayable events of branch's lineage after
 // sequence after and through sequence through, oldest first.
-func readEventsRange(ctx context.Context, q sqlQuerier, branch string, after, through int64) ([]service.Event, error) {
+func readEventsRange(ctx context.Context, q sqlQuerier, branch string, after, through int64) ([]chat.Event, error) {
 	segments, err := branchSegments(ctx, q, branch, through)
 	if err != nil {
 		return nil, err
 	}
-	out := []service.Event{}
+	out := []chat.Event{}
 	for i := len(segments) - 1; i >= 0; i-- {
 		seg := segments[i]
 		rows, err := q.QueryContext(ctx, `SELECT seq,payload_json FROM events WHERE branch_id=? AND seq>? AND seq<=? AND `+chat.ReplayableEventSQL+` ORDER BY seq`, seg.id, after, seg.through)
@@ -44,15 +43,15 @@ func readEventsRange(ctx context.Context, q sqlQuerier, branch string, after, th
 
 // decodeEventRows decodes rows of sequence and payload into events, setting
 // each event's sequence and normalizing its session fields.
-func decodeEventRows(rows *sql.Rows) ([]service.Event, error) {
-	out := []service.Event{}
+func decodeEventRows(rows *sql.Rows) ([]chat.Event, error) {
+	out := []chat.Event{}
 	for rows.Next() {
 		var seq int64
 		var raw []byte
 		if err := rows.Scan(&seq, &raw); err != nil {
 			return nil, err
 		}
-		var ev service.Event
+		var ev chat.Event
 		if err := json.Unmarshal(raw, &ev); err != nil {
 			return nil, fmt.Errorf("decode authoritative event %d: %w", seq, err)
 		}
@@ -65,13 +64,13 @@ func decodeEventRows(rows *sql.Rows) ([]service.Event, error) {
 
 // ReadEvents returns every replayable event of the chat's active branch,
 // including the ones it inherits.
-func (s eventStore) ReadEvents(ctx context.Context, id service.ID) ([]service.Event, error) {
+func (s eventStore) ReadEvents(ctx context.Context, id chat.ID) ([]chat.Event, error) {
 	return s.ReadEventsAfter(ctx, id, 0)
 }
 
 // ReadEventsAfter returns the replayable events of the chat's active branch
 // after sequence after.
-func (s eventStore) ReadEventsAfter(ctx context.Context, id service.ID, after int64) ([]service.Event, error) {
+func (s eventStore) ReadEventsAfter(ctx context.Context, id chat.ID, after int64) ([]chat.Event, error) {
 	branch, last, err := activeBranch(ctx, s.db, id)
 	if err != nil {
 		return nil, err
@@ -82,7 +81,7 @@ func (s eventStore) ReadEventsAfter(ctx context.Context, id service.ID, after in
 // ScanEvents calls visit for every event of the chat's active branch,
 // checkpoints included, reading pages of 256 so no connection is held while
 // visit runs. It returns the context's error.
-func (s eventStore) ScanEvents(ctx context.Context, id service.ID, visit func(service.Event)) error {
+func (s eventStore) ScanEvents(ctx context.Context, id chat.ID, visit func(chat.Event)) error {
 	branch, last, err := activeBranch(ctx, s.db, id)
 	if err != nil {
 		return err
@@ -121,10 +120,10 @@ func (s eventStore) ScanEvents(ctx context.Context, id service.ID, visit func(se
 // ReadEventsPage returns up to q.Limit replayable events (200 by default, at
 // most 1000) before q.BeforeSeq, oldest first, with the cursor of the page
 // before.
-func (s eventStore) ReadEventsPage(ctx context.Context, id service.ID, q service.EventPageQuery) (service.EventPage, error) {
+func (s eventStore) ReadEventsPage(ctx context.Context, id chat.ID, q chat.EventPageQuery) (chat.EventPage, error) {
 	branch, last, err := activeBranch(ctx, s.db, id)
 	if err != nil {
-		return service.EventPage{}, err
+		return chat.EventPage{}, err
 	}
 	limit := q.Limit
 	if limit <= 0 {
@@ -139,18 +138,18 @@ func (s eventStore) ReadEventsPage(ctx context.Context, id service.ID, q service
 	}
 	segments, err := branchSegments(ctx, s.db, branch, last)
 	if err != nil {
-		return service.EventPage{}, err
+		return chat.EventPage{}, err
 	}
-	events := []service.Event{}
+	events := []chat.Event{}
 	for _, seg := range segments {
 		rows, err := s.db.QueryContext(ctx, `SELECT seq,payload_json FROM events WHERE branch_id=? AND seq<=? AND seq<? AND `+chat.ReplayableEventSQL+` ORDER BY seq DESC LIMIT ?`, seg.id, seg.through, before, limit+1-len(events))
 		if err != nil {
-			return service.EventPage{}, err
+			return chat.EventPage{}, err
 		}
 		batch, err := decodeEventRows(rows)
 		rows.Close()
 		if err != nil {
-			return service.EventPage{}, err
+			return chat.EventPage{}, err
 		}
 		events = append(events, batch...)
 		if len(events) > limit {
@@ -168,39 +167,39 @@ func (s eventStore) ReadEventsPage(ctx context.Context, id service.ID, q service
 	if more {
 		next = events[0].Seq
 	}
-	return service.EventPage{Events: events, LastSeq: last, HasMore: more, NextBefore: next}, nil
+	return chat.EventPage{Events: events, LastSeq: last, HasMore: more, NextBefore: next}, nil
 }
 
 // AppendEvent appends ev to the chat's active branch and returns it with its
 // sequence. A user, complete, or error event also moves the chat's last-
 // message time.
-func (s eventStore) AppendEvent(ctx context.Context, id service.ID, ev service.Event) (service.Event, error) {
-	events := []service.Event{ev}
+func (s eventStore) AppendEvent(ctx context.Context, id chat.ID, ev chat.Event) (chat.Event, error) {
+	events := []chat.Event{ev}
 	err := s.append(ctx, id, events, true)
 	return events[0], err
 }
 
 // AppendCopiedEvent appends an event copied from other history to the chat's
 // active branch without moving its last-message time.
-func (s eventStore) AppendCopiedEvent(ctx context.Context, id service.ID, ev service.Event) (service.Event, error) {
-	events := []service.Event{ev}
+func (s eventStore) AppendCopiedEvent(ctx context.Context, id chat.ID, ev chat.Event) (chat.Event, error) {
+	events := []chat.Event{ev}
 	err := s.append(ctx, id, events, false)
 	return events[0], err
 }
 
 // AppendStreamEvents appends a run's streamed events to the chat's active
 // branch in one transaction, without moving its last-message time.
-func (s eventStore) AppendStreamEvents(ctx context.Context, id service.ID, events []service.Event) error {
+func (s eventStore) AppendStreamEvents(ctx context.Context, id chat.ID, events []chat.Event) error {
 	return s.append(ctx, id, events, false)
 }
 
 // ReadTranscriptEventWindow returns the events of the last limit turns (20 by
 // default, at most 100) that start before sequence before, or before the end
 // when before is zero.
-func (s eventStore) ReadTranscriptEventWindow(ctx context.Context, id service.ID, before int64, limit int) (service.TranscriptEventWindow, error) {
+func (s eventStore) ReadTranscriptEventWindow(ctx context.Context, id chat.ID, before int64, limit int) (chat.TranscriptEventWindow, error) {
 	branch, last, err := activeBranch(ctx, s.db, id)
 	if err != nil {
-		return service.TranscriptEventWindow{}, err
+		return chat.TranscriptEventWindow{}, err
 	}
 	if limit <= 0 {
 		limit = 20
@@ -214,28 +213,28 @@ func (s eventStore) ReadTranscriptEventWindow(ctx context.Context, id service.ID
 	}
 	rows, err := s.db.QueryContext(ctx, chat.LineageSQL+`SELECT e.seq FROM lineage l JOIN events e ON e.branch_id=l.id WHERE e.seq=e.turn_start_seq AND e.seq<=l.max_seq ORDER BY e.seq DESC LIMIT ?`, branch, cutoff, limit+1)
 	if err != nil {
-		return service.TranscriptEventWindow{}, err
+		return chat.TranscriptEventWindow{}, err
 	}
 	var start int64
 	for rows.Next() {
 		if err = rows.Scan(&start); err != nil {
 			rows.Close()
-			return service.TranscriptEventWindow{}, err
+			return chat.TranscriptEventWindow{}, err
 		}
 	}
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
-		return service.TranscriptEventWindow{}, err
+		return chat.TranscriptEventWindow{}, err
 	}
 	events, err := readEventsRange(ctx, s.db, branch, start-1, cutoff)
-	return service.TranscriptEventWindow{Events: events, LastSeq: last}, err
+	return chat.TranscriptEventWindow{Events: events, LastSeq: last}, err
 }
 
 // append writes events to the chat's active branch in one transaction under
 // the writer lock, timing each event that has no time. With touch, a user,
 // complete, or error event moves the chat's last-message time.
-func (s eventStore) append(ctx context.Context, id service.ID, events []service.Event, touch bool) error {
+func (s eventStore) append(ctx context.Context, id chat.ID, events []chat.Event, touch bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -273,7 +272,7 @@ func (s eventStore) append(ctx context.Context, id service.ID, events []service.
 
 // appendEventTx deliberately does not mutate chat metadata: import must retain
 // the exact legacy metadata snapshot, and copied history is not new activity.
-func (s eventStore) appendEventTx(ctx context.Context, tx *sql.Tx, branch string, ev service.Event, raw []byte) (service.Event, error) {
+func (s eventStore) appendEventTx(ctx context.Context, tx *sql.Tx, branch string, ev chat.Event, raw []byte) (chat.Event, error) {
 	var last, ordinal, start int64
 	var turnID string
 	var hasUser bool
@@ -295,7 +294,7 @@ func (s eventStore) appendEventTx(ctx context.Context, tx *sql.Tx, branch string
 	if bytes.Equal(raw, payload) {
 		raw = nil
 	}
-	fresh := start == 0 || service.EventStartsTranscriptTurn(turnID, hasUser, true, ev)
+	fresh := start == 0 || chat.EventStartsTranscriptTurn(turnID, hasUser, true, ev)
 	if fresh {
 		ordinal++
 		turnID = ev.TurnID

@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
 // transcriptItem is one item of a transcript page: its turn, its sequence
@@ -15,7 +15,7 @@ type transcriptItem struct {
 	turnStart    int64
 	startSeq     int64
 	endSeq       int64
-	payload      []service.Event
+	payload      []chat.Event
 	payloadBytes int
 }
 
@@ -60,20 +60,20 @@ func (buffer *transcriptPageBuffer) appendItem(item transcriptItem) bool {
 
 // page returns the buffered items as turns in display order, with the cursor
 // of the page before.
-func (buffer *transcriptPageBuffer) page(lastSeq int64) service.TranscriptPage {
+func (buffer *transcriptPageBuffer) page(lastSeq int64) chat.TranscriptPage {
 	for left, right := 0, len(buffer.items)-1; left < right; left, right = left+1, right-1 {
 		buffer.items[left], buffer.items[right] = buffer.items[right], buffer.items[left]
 	}
-	turns := make([]service.TranscriptTurn, 0, len(buffer.turns))
+	turns := make([]chat.TranscriptTurn, 0, len(buffer.turns))
 	var lastTurnOrdinal int64 = -1
 	for _, item := range buffer.items {
 		last := len(turns) - 1
 		if last < 0 || lastTurnOrdinal != item.turnOrdinal {
-			turns = append(turns, service.TranscriptTurn{
+			turns = append(turns, chat.TranscriptTurn{
 				ID:       transcriptTurnID(item),
 				StartSeq: item.startSeq,
 				EndSeq:   item.endSeq,
-				Events:   append([]service.Event(nil), item.payload...),
+				Events:   append([]chat.Event(nil), item.payload...),
 			})
 			lastTurnOrdinal = item.turnOrdinal
 			continue
@@ -93,7 +93,7 @@ func (buffer *transcriptPageBuffer) page(lastSeq int64) service.TranscriptPage {
 	if buffer.hasMore && len(buffer.items) > 0 {
 		nextBefore = buffer.items[0].startSeq
 	}
-	return service.TranscriptPage{
+	return chat.TranscriptPage{
 		Turns:      turns,
 		NextBefore: nextBefore,
 		LastSeq:    lastSeq,

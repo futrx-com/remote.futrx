@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -20,28 +21,28 @@ type Live struct {
 type LiveRuns interface {
 	// Follow replays the chat's events after afterSeq, then a sync message,
 	// then streams new events until the Feed is closed.
-	Follow(ctx context.Context, id ID, afterSeq int64) (Feed, error)
+	Follow(ctx context.Context, id chat.ID, afterSeq int64) (Feed, error)
 	// Start starts a run of the prompt, sending its transient messages to
 	// transient.
-	Start(input PromptInput, transient func(Event)) error
+	Start(input PromptInput, transient func(chat.Event)) error
 	// CancelPrompt asks the chat's run to stop and reports whether one was
 	// running.
-	CancelPrompt(ctx context.Context, id ID) bool
+	CancelPrompt(ctx context.Context, id chat.ID) bool
 	// RespondInteraction hands an answer to the chat's run.
-	RespondInteraction(id ID, response harness.InteractionResponse) error
+	RespondInteraction(id chat.ID, response harness.InteractionResponse) error
 }
 
 // Feed is one connection's stream of a chat's events.
 type Feed interface {
-	Events() <-chan Event
-	SendTransient(Event)
+	Events() <-chan chat.Event
+	SendTransient(chat.Event)
 	Close()
 }
 
 // PromptInput is a prompt sent over a live connection by Email, with
 // IsAdmin from the session, never from the client.
 type PromptInput struct {
-	ChatID        ID
+	ChatID        chat.ID
 	Prompt        string
 	BrowserDevice string
 	Email         string
@@ -58,23 +59,23 @@ func NewLive(runs LiveRuns) *Live {
 }
 
 // Follow opens the chat's event stream after afterSeq.
-func (l *Live) Follow(ctx context.Context, id ID, afterSeq int64) (Feed, error) {
+func (l *Live) Follow(ctx context.Context, id chat.ID, afterSeq int64) (Feed, error) {
 	return l.runs.Follow(ctx, id, afterSeq)
 }
 
 // Prompt starts a run of input, sending its transient messages to transient.
-func (l *Live) Prompt(input PromptInput, transient func(Event)) error {
+func (l *Live) Prompt(input PromptInput, transient func(chat.Event)) error {
 	return l.runs.Start(input, transient)
 }
 
 // Cancel asks the chat's run to stop and reports whether one was running.
-func (l *Live) Cancel(ctx context.Context, id ID) bool {
+func (l *Live) Cancel(ctx context.Context, id chat.ID) bool {
 	return l.runs.CancelPrompt(ctx, id)
 }
 
 // Respond hands the browser's answer to the agent's question interactionID
 // to the chat's run.
-func (l *Live) Respond(id ID, interactionID string, result, failure json.RawMessage) error {
+func (l *Live) Respond(id chat.ID, interactionID string, result, failure json.RawMessage) error {
 	return l.runs.RespondInteraction(id, harness.InteractionResponse{
 		ID: interactionID, Result: result, Error: failure,
 	})
@@ -83,13 +84,13 @@ func (l *Live) Respond(id ID, interactionID string, result, failure json.RawMess
 // PromptAckEvent tells the sending browser what happened to its prompt, so
 // a queued message is only dropped there once a run has accepted it. It is
 // transient: never stored or sent to other connections.
-func PromptAckEvent(clientID string, accepted bool) Event {
+func PromptAckEvent(clientID string, accepted bool) chat.Event {
 	subtype := "prompt_rejected"
 	if accepted {
 		subtype = "prompt_accepted"
 	}
 	data, _ := json.Marshal(map[string]string{"clientId": clientID})
-	return Event{
+	return chat.Event{
 		T:       time.Now().UnixMilli(),
 		Type:    "system",
 		Subtype: subtype,
@@ -99,6 +100,6 @@ func PromptAckEvent(clientID string, accepted bool) Event {
 
 // ErrorEvent is the transient error message a live connection sends: a run
 // that could not be cancelled or an answer that could not be delivered.
-func ErrorEvent(message string) Event {
-	return Event{T: time.Now().UnixMilli(), Type: "error", Message: message}
+func ErrorEvent(message string) chat.Event {
+	return chat.Event{T: time.Now().UnixMilli(), Type: "error", Message: message}
 }

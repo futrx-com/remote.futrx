@@ -1,7 +1,7 @@
 package tests
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 
 	"context"
@@ -38,7 +38,7 @@ func TestOfflineUpgradeCleansOnlyVerifiedLegacyEventsOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	if _, err := store.AppendEvent(ctx, "aaaa", service.Event{Type: "user", Text: "after import"}); err != nil {
+	if _, err := store.AppendEvent(ctx, "aaaa", chat.Event{Type: "user", Text: "after import"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Delete(ctx, "bbbb"); err != nil {

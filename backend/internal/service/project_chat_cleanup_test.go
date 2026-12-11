@@ -6,24 +6,25 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 type cleanupChatRepository struct {
 	chatservice.Repository
-	chats      []chatservice.Meta
+	chats      []chat.Meta
 	listErr    error
-	deleteErr  map[chatservice.ID]error
-	deleted    []chatservice.ID
+	deleteErr  map[chat.ID]error
+	deleted    []chat.ID
 	operations *[]string
 }
 
-func (repository *cleanupChatRepository) List(context.Context) ([]chatservice.Meta, error) {
+func (repository *cleanupChatRepository) List(context.Context) ([]chat.Meta, error) {
 	return repository.chats, repository.listErr
 }
 
-func (repository *cleanupChatRepository) Delete(_ context.Context, id chatservice.ID) error {
+func (repository *cleanupChatRepository) Delete(_ context.Context, id chat.ID) error {
 	if err := repository.deleteErr[id]; err != nil {
 		return err
 	}
@@ -36,15 +37,15 @@ func (repository *cleanupChatRepository) Delete(_ context.Context, id chatservic
 
 func TestProjectChatCleanupCancelsThenDeletesOnlyMatchingChats(t *testing.T) {
 	var operations []string
-	repository := &cleanupChatRepository{chats: []chatservice.Meta{
+	repository := &cleanupChatRepository{chats: []chat.Meta{
 		{ID: "aaaaaaaa", ProjectID: "deadbeef"},
 		{ID: "bbbbbbbb", ProjectID: "feedface"},
 		{ID: "cccccccc", ProjectID: "deadbeef"},
 	}, operations: &operations}
-	var cancelled []chatservice.ID
+	var cancelled []chat.ID
 	cleanup := projectChatCleanup{
 		chats: repository,
-		cancel: func(_ context.Context, id chatservice.ID) error {
+		cancel: func(_ context.Context, id chat.ID) error {
 			cancelled = append(cancelled, id)
 			operations = append(operations, "cancel:"+string(id))
 			return nil
@@ -54,10 +55,10 @@ func TestProjectChatCleanupCancelsThenDeletesOnlyMatchingChats(t *testing.T) {
 	if err := cleanup.DeleteProjectChats(context.Background(), project.ID("deadbeef")); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(repository.deleted, []chatservice.ID{"aaaaaaaa", "cccccccc"}) {
+	if !slices.Equal(repository.deleted, []chat.ID{"aaaaaaaa", "cccccccc"}) {
 		t.Fatalf("deleted chats = %v", repository.deleted)
 	}
-	if !slices.Equal(cancelled, []chatservice.ID{"aaaaaaaa", "cccccccc"}) {
+	if !slices.Equal(cancelled, []chat.ID{"aaaaaaaa", "cccccccc"}) {
 		t.Fatalf("cancelled chats = %v", cancelled)
 	}
 	wantOperations := []string{
@@ -75,16 +76,16 @@ func TestProjectChatCleanupReportsFailuresAndContinues(t *testing.T) {
 	wantDeleteErr := errors.New("delete failed")
 	wantCancelErr := errors.New("cancel failed")
 	repository := &cleanupChatRepository{
-		chats: []chatservice.Meta{
+		chats: []chat.Meta{
 			{ID: "aaaaaaaa", ProjectID: "deadbeef"},
 			{ID: "bbbbbbbb", ProjectID: "deadbeef"},
 			{ID: "cccccccc", ProjectID: "deadbeef"},
 		},
-		deleteErr: map[chatservice.ID]error{"aaaaaaaa": wantDeleteErr},
+		deleteErr: map[chat.ID]error{"aaaaaaaa": wantDeleteErr},
 	}
 	cleanup := projectChatCleanup{
 		chats: repository,
-		cancel: func(_ context.Context, id chatservice.ID) error {
+		cancel: func(_ context.Context, id chat.ID) error {
 			if id == "bbbbbbbb" {
 				return wantCancelErr
 			}
@@ -96,13 +97,13 @@ func TestProjectChatCleanupReportsFailuresAndContinues(t *testing.T) {
 	if !errors.Is(err, wantDeleteErr) || !errors.Is(err, wantCancelErr) {
 		t.Fatalf("cleanup error = %v, want both failures", err)
 	}
-	if !slices.Equal(repository.deleted, []chatservice.ID{"cccccccc"}) {
+	if !slices.Equal(repository.deleted, []chat.ID{"cccccccc"}) {
 		t.Fatalf("successful deletions = %v, want cleanup to continue", repository.deleted)
 	}
 }
 
 func TestProjectChatCleanupDoesNotDeleteWithoutCancellation(t *testing.T) {
-	repository := &cleanupChatRepository{chats: []chatservice.Meta{
+	repository := &cleanupChatRepository{chats: []chat.Meta{
 		{ID: "aaaaaaaa", ProjectID: "deadbeef"},
 	}}
 	cleanup := projectChatCleanup{chats: repository}

@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // branchStore is the Store's branches: forking a chat as a new branch,
@@ -37,10 +36,10 @@ func inheritedTurnOrdinal(ctx context.Context, tx *sql.Tx, parent string, cutoff
 // at sequence cutoff, or at its end when cutoff is -1. The fork shares the
 // parent's events instead of copying them and starts without native session
 // IDs.
-func (s branchStore) ForkChat(ctx context.Context, source service.ID, target service.Meta, cutoff int64) (service.Meta, error) {
+func (s branchStore) ForkChat(ctx context.Context, source chat.ID, target chat.Meta, cutoff int64) (chat.Meta, error) {
 	target = normalizeMeta(target)
-	if !service.ValidID(target.ID) {
-		return service.Meta{}, chat.ErrInvalidID
+	if !chat.ValidID(target.ID) {
+		return chat.Meta{}, chat.ErrInvalidID
 	}
 	target.ClearSessionIDs()
 	target.ForkPending = false
@@ -77,7 +76,7 @@ func (s branchStore) ForkChat(ctx context.Context, source service.ID, target ser
 
 // TruncateEventsBefore rewinds the chat to before the time before and returns
 // the events it keeps.
-func (s branchStore) TruncateEventsBefore(ctx context.Context, id service.ID, before int64) ([]service.Event, error) {
+func (s branchStore) TruncateEventsBefore(ctx context.Context, id chat.ID, before int64) ([]chat.Event, error) {
 	if err := s.RewindBranch(ctx, id, before); err != nil {
 		return nil, err
 	}
@@ -86,7 +85,7 @@ func (s branchStore) TruncateEventsBefore(ctx context.Context, id service.ID, be
 
 // RewindBranch switches history atomically without materializing the retained
 // prefix. HTTP callers can then request the ordinary bounded transcript page.
-func (s branchStore) RewindBranch(ctx context.Context, id service.ID, before int64) error {
+func (s branchStore) RewindBranch(ctx context.Context, id chat.ID, before int64) error {
 	if before <= 0 {
 		return chat.ErrInvalidRewindTimestamp
 	}
@@ -148,8 +147,8 @@ func (s branchStore) RewindBranch(ctx context.Context, id service.ID, before int
 
 // Delete removes the chat, its import checkpoint, and each of its branches
 // that no other chat still forks from.
-func (s branchStore) Delete(ctx context.Context, id service.ID) error {
-	if !service.ValidID(id) {
+func (s branchStore) Delete(ctx context.Context, id chat.ID) error {
+	if !chat.ValidID(id) {
 		return chat.ErrInvalidID
 	}
 	s.mu.Lock()
@@ -174,7 +173,7 @@ func (s branchStore) Delete(ctx context.Context, id service.ID) error {
 
 // pruneChatBranches deletes the deleted chat's branches that no branch forks
 // from, then each parent that frees whose chat is also gone.
-func pruneChatBranches(ctx context.Context, tx *sql.Tx, id service.ID) error {
+func pruneChatBranches(ctx context.Context, tx *sql.Tx, id chat.ID) error {
 	rows, err := tx.QueryContext(ctx, "SELECT id FROM branches WHERE chat_id=?", id)
 	if err != nil {
 		return err

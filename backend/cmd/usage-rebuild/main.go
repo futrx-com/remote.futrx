@@ -21,8 +21,9 @@ import (
 	"sort"
 	"strings"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
@@ -44,14 +45,11 @@ func main() {
 }
 
 func run(ctx context.Context, dataDir, workspaceRoot string, dryRun bool) error {
-	chats, err := chatstorage.New(dataDir)
+	chats, err := chatservice.OpenDatabase(ctx, dataDir)
 	if err != nil {
-		return fmt.Errorf("open chat store (stop the backend before offline rebuild): %w", err)
+		return fmt.Errorf("open conversations (stop the backend and migrate them before an offline rebuild): %w", err)
 	}
 	defer chats.Close()
-	if err := chats.EnsureRuntimeReady(ctx, dataDir); err != nil {
-		return fmt.Errorf("conversation migration required before usage rebuild: %w", err)
-	}
 	projects, err := projectservice.Open(dataDir, workspaceRoot, projectservice.ContainerDependencies{})
 	if err != nil {
 		return fmt.Errorf("open project store: %w", err)

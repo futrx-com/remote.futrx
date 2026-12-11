@@ -4,7 +4,7 @@ import (
 	"path"
 	"strings"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
@@ -28,7 +28,7 @@ func promptWithSelectedSkills(
 	strategy harnessmodule.SkillStrategy,
 	providerLabel string,
 	provider harness.ProviderID,
-	skills []chatservice.SkillRef,
+	skills []chat.SkillRef,
 	projectScoped bool,
 	prompt string,
 ) string {

@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // upgradeSchemaV1 converts a v1 database to the current schema in tx: it adds
@@ -140,7 +139,7 @@ func migrateEventFields(ctx context.Context, tx *sql.Tx) error {
 			return nil
 		}
 		for _, r := range page {
-			var event service.Event
+			var event chat.Event
 			if err = json.Unmarshal(r.raw, &event); err != nil {
 				return fmt.Errorf("decode event %s/%d: %w", r.branch, r.seq, err)
 			}
@@ -184,7 +183,7 @@ func migrateSessionMaps(ctx context.Context, tx *sql.Tx) error {
 	maps := map[string]map[string]sessionState{}
 	for rows.Next() {
 		var id, account string
-		var provider service.Provider
+		var provider chat.Provider
 		var state sessionState
 		var openRun bool
 		if err = rows.Scan(&id, &provider, &account, &state.NativeSessionID, &state.HistoryThroughSeq, &state.State, &openRun); err != nil {

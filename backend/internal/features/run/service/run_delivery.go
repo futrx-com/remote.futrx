@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
@@ -12,7 +13,7 @@ import (
 // text stream without acceptance evidence cannot make a native session resumable.
 type runDelivery struct {
 	store            chatservice.ConversationRuntime
-	run              chatservice.RunReference
+	run              chat.RunReference
 	nativeID         string
 	nativeCheckpoint string
 	contextTokens    int64
@@ -35,7 +36,7 @@ func (d *runDelivery) observe(ctx context.Context, event harness.Event) {
 		if d.accepted || d.acceptanceErr != nil {
 			return
 		}
-		evidence := chatservice.InputAcceptance{NativeSessionID: d.nativeID, Evidence: event.Status}
+		evidence := chat.InputAcceptance{NativeSessionID: d.nativeID, Evidence: event.Status}
 		d.acceptanceErr = d.store.AcceptRunInput(ctx, d.run, evidence)
 		d.accepted = d.acceptanceErr == nil
 	case harness.EventRunCompleted:
@@ -69,6 +70,6 @@ func (d *runDelivery) finish(ctx context.Context, cancellation, errorFromRun err
 	case d.completed:
 		status = "completed"
 	}
-	outcome := chatservice.RunOutcome{Status: status, ContextTokens: d.contextTokens, NativeSessionID: d.nativeID, NativeCheckpoint: d.nativeCheckpoint}
+	outcome := chat.RunOutcome{Status: status, ContextTokens: d.contextTokens, NativeSessionID: d.nativeID, NativeCheckpoint: d.nativeCheckpoint}
 	return errors.Join(err, d.store.FinishRun(ctx, d.run, outcome))
 }

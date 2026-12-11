@@ -14,7 +14,6 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 )
 
@@ -23,17 +22,17 @@ import (
 
 func TestStoreRefusesInvalidAndMissingChats(t *testing.T) {
 	s := testStore(t)
-	if _, err := s.Create(testContext, service.Meta{ID: "NOT-HEX"}); !errors.Is(err, chat.ErrInvalidID) {
+	if _, err := s.Create(testContext, chat.Meta{ID: "NOT-HEX"}); !errors.Is(err, chat.ErrInvalidID) {
 		t.Fatalf("create: %v", err)
 	}
 	makeChat(t, s, "aaaa")
-	if _, err := s.ForkChat(testContext, "aaaa", service.Meta{ID: "NOT-HEX"}, -1); !errors.Is(err, chat.ErrInvalidID) {
+	if _, err := s.ForkChat(testContext, "aaaa", chat.Meta{ID: "NOT-HEX"}, -1); !errors.Is(err, chat.ErrInvalidID) {
 		t.Fatalf("fork: %v", err)
 	}
-	for name, read := range map[string]func(service.ID) error{
-		"get":     func(id service.ID) error { _, err := s.Get(testContext, id); return err },
-		"events":  func(id service.ID) error { _, err := s.ReadEvents(testContext, id); return err },
-		"version": func(id service.ID) error { _, err := s.HistoryVersion(testContext, id); return err },
+	for name, read := range map[string]func(chat.ID) error{
+		"get":     func(id chat.ID) error { _, err := s.Get(testContext, id); return err },
+		"events":  func(id chat.ID) error { _, err := s.ReadEvents(testContext, id); return err },
+		"version": func(id chat.ID) error { _, err := s.HistoryVersion(testContext, id); return err },
 	} {
 		if err := read("NOT-HEX"); !errors.Is(err, chat.ErrInvalidID) {
 			t.Fatalf("%s of an invalid id: %v", name, err)
@@ -47,15 +46,15 @@ func TestStoreRefusesInvalidAndMissingChats(t *testing.T) {
 func TestEventReadsBoundWhatTheyReturn(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	events := make([]service.Event, 0, 1100)
+	events := make([]chat.Event, 0, 1100)
 	for i := range 1100 {
-		events = append(events, service.Event{T: int64(i + 1), Type: "user", Text: fmt.Sprintf("turn %d", i)})
+		events = append(events, chat.Event{T: int64(i + 1), Type: "user", Text: fmt.Sprintf("turn %d", i)})
 	}
 	if err := s.AppendStreamEvents(testContext, "aaaa", events); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ limit, want int }{{0, 200}, {5000, 1000}, {7, 7}} {
-		page, err := s.ReadEventsPage(testContext, "aaaa", service.EventPageQuery{Limit: tc.limit})
+		page, err := s.ReadEventsPage(testContext, "aaaa", chat.EventPageQuery{Limit: tc.limit})
 		if err != nil || len(page.Events) != tc.want || !page.HasMore || page.LastSeq != 1100 {
 			t.Fatalf("page limit %d: %d events, more %v, %v", tc.limit, len(page.Events), page.HasMore, err)
 		}
@@ -74,7 +73,7 @@ func TestEventReadsBoundWhatTheyReturn(t *testing.T) {
 			t.Fatalf("window before %d limit %d: %d events, %v", tc.before, tc.limit, len(window.Events), err)
 		}
 	}
-	page, err := s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{
+	page, err := s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{
 		Limit: constants.MaxChatTranscriptTurnLimit + 50, ByteLimit: constants.MaxChatTranscriptByteLimit * 2,
 	})
 	if err != nil || len(page.Turns) != constants.MaxChatTranscriptTurnLimit || !page.HasMore {
@@ -87,9 +86,9 @@ func TestTranscriptContentPagesAToolInputAndRefusesBadReferences(t *testing.T) {
 	makeChat(t, s, "aaaa")
 	input, _ := json.Marshal(map[string]string{"q": strings.Repeat("x", constants.ChatTranscriptInlineFieldBytes)})
 	appendEvents(t, s, "aaaa",
-		service.Event{T: 1, Type: "user", TurnID: "one", Text: "look"},
-		service.Event{T: 2, Type: "tool_use_start", TurnID: "one", ID: "tool-1", Name: "lookup", Input: input})
-	page, err := s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{})
+		chat.Event{T: 1, Type: "user", TurnID: "one", Text: "look"},
+		chat.Event{T: 2, Type: "tool_use_start", TurnID: "one", ID: "tool-1", Name: "lookup", Input: input})
+	page, err := s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{})
 	if err != nil || len(page.Turns) != 1 {
 		t.Fatalf("page: %+v %v", page, err)
 	}
@@ -135,7 +134,7 @@ func TestTranscriptSearchBoundsItsQueryAndPage(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
 	for i := range 120 {
-		appendEvents(t, s, "aaaa", service.Event{T: int64(i + 1), Type: "user", TurnID: fmt.Sprintf("t%d", i), Text: fmt.Sprintf("needle %d", i)})
+		appendEvents(t, s, "aaaa", chat.Event{T: int64(i + 1), Type: "user", TurnID: fmt.Sprintf("t%d", i), Text: fmt.Sprintf("needle %d", i)})
 	}
 	if hits, err := s.SearchTranscript(testContext, "aaaa", "   ", 10); err != nil || hits == nil || len(hits) != 0 {
 		t.Fatalf("blank query: %v %v", hits, err)
@@ -153,29 +152,29 @@ func TestTranscriptSearchBoundsItsQueryAndPage(t *testing.T) {
 func TestRunStatePreconditions(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	appendEvents(t, s, "aaaa", service.Event{T: 1, Type: "user", Text: "hello"})
-	if _, err := s.PrepareRun(testContext, service.RunPreparation{ChatID: "aaaa", Provider: chat.ProviderClaude}); err == nil {
+	appendEvents(t, s, "aaaa", chat.Event{T: 1, Type: "user", Text: "hello"})
+	if _, err := s.PrepareRun(testContext, chat.RunPreparation{ChatID: "aaaa", Provider: chat.ProviderClaude}); err == nil {
 		t.Fatal("a run without an ID was prepared")
 	}
 	beyond := int64(5)
-	if _, err := s.PrepareRun(testContext, service.RunPreparation{ChatID: "aaaa", RunID: "run", Provider: chat.ProviderClaude, ThroughSeq: &beyond}); err == nil {
+	if _, err := s.PrepareRun(testContext, chat.RunPreparation{ChatID: "aaaa", RunID: "run", Provider: chat.ProviderClaude, ThroughSeq: &beyond}); err == nil {
 		t.Fatal("a history boundary past the branch was accepted")
 	}
-	run, err := s.PrepareRun(testContext, service.RunPreparation{ChatID: "aaaa", RunID: "run", Provider: chat.ProviderClaude})
+	run, err := s.PrepareRun(testContext, chat.RunPreparation{ChatID: "aaaa", RunID: "run", Provider: chat.ProviderClaude})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RecordRunInput(testContext, run.RunReference, ""); err == nil {
 		t.Fatal("input without a delivery method was recorded")
 	}
-	if err := s.AcceptRunInput(testContext, run.RunReference, service.InputAcceptance{}); err == nil {
+	if err := s.AcceptRunInput(testContext, run.RunReference, chat.InputAcceptance{}); err == nil {
 		t.Fatal("acceptance without evidence was recorded")
 	}
 	// Callbacks for a chat deleted meanwhile are ignored.
 	if err := s.Delete(testContext, "aaaa"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AcceptRunInput(testContext, run.RunReference, service.InputAcceptance{Evidence: "late"}); err != nil {
+	if err := s.AcceptRunInput(testContext, run.RunReference, chat.InputAcceptance{Evidence: "late"}); err != nil {
 		t.Fatalf("late acceptance for a deleted chat: %v", err)
 	}
 }
@@ -188,7 +187,7 @@ func TestImportRefusesChangedSourcesAndUnverifiedChats(t *testing.T) {
 	if err := s.BeginImport(testContext, "other manifest"); err == nil {
 		t.Fatal("a changed source manifest was accepted")
 	}
-	meta := service.Meta{ID: "aaaa", Title: "Imported"}
+	meta := chat.Meta{ID: "aaaa", Title: "Imported"}
 	raw, _ := json.Marshal(meta)
 	p, err := s.BeginImportChat(testContext, meta, raw, "fingerprint")
 	if err != nil {
@@ -199,7 +198,7 @@ func TestImportRefusesChangedSourcesAndUnverifiedChats(t *testing.T) {
 	}
 	stale := p
 	stale.EventCount = 5
-	if err := s.ImportEventBatch(testContext, stale, []storage.ImportEvent{{Event: service.Event{Type: "user", Text: "x"}, Raw: []byte(`{"type":"user","text":"x"}`)}}); err == nil {
+	if err := s.ImportEventBatch(testContext, stale, []storage.ImportEvent{{Event: chat.Event{Type: "user", Text: "x"}, Raw: []byte(`{"type":"user","text":"x"}`)}}); err == nil {
 		t.Fatal("a batch not following its checkpoint was committed")
 	}
 	if err := s.FinishImportChat(testContext, meta, raw, p, "not the checksum"); err == nil {

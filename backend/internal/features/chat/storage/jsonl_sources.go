@@ -11,13 +11,13 @@ import (
 	"sort"
 	"syscall"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
 // source is one legacy chat folder to import.
 type source struct {
-	id            service.ID
-	meta          service.Meta
+	id            chat.ID
+	meta          chat.Meta
 	rawMeta       []byte
 	path          string
 	fingerprint   string
@@ -39,8 +39,8 @@ func discover(root string) ([]source, string, error) {
 	var sources []source
 	manifest := sha256.New()
 	for _, entry := range entries {
-		id := service.ID(entry.Name())
-		if !entry.IsDir() || !service.ValidID(id) {
+		id := chat.ID(entry.Name())
+		if !entry.IsDir() || !chat.ValidID(id) {
 			return nil, "", fmt.Errorf("unexpected entry in legacy chats directory: %s", entry.Name())
 		}
 		dir := filepath.Join(root, "chats", entry.Name())
@@ -56,14 +56,14 @@ func discover(root string) ([]source, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
-		var meta service.Meta
+		var meta chat.Meta
 		if err := json.Unmarshal(rawMeta, &meta); err != nil {
 			return nil, "", fmt.Errorf("chat %s metadata: %w", id, err)
 		}
 		if meta.ID != id {
 			return nil, "", fmt.Errorf("chat directory %s does not match metadata ID %q", id, meta.ID)
 		}
-		meta.Provider = service.NormalizeProvider(meta.Provider)
+		meta.Provider = chat.NormalizeProvider(meta.Provider)
 		meta.NormalizeSessions()
 		src := source{id: id, meta: meta, rawMeta: rawMeta, path: filepath.Join(dir, "events.jsonl")}
 		eventsStat, err := os.Lstat(src.path)

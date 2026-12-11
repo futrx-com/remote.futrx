@@ -8,7 +8,6 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
@@ -20,7 +19,7 @@ import (
 // membership check but still needs the files tool in the chat's project.
 func TestUploadRequiresFileCapabilityEvenForAuthenticatedAdministrator(t *testing.T) {
 	f := newFixture(t)
-	f.chats.metas["abcd"] = chatservice.Meta{ID: "abcd", ProjectID: "beef"}
+	f.chats.metas["abcd"] = chat.Meta{ID: "abcd", ProjectID: "beef"}
 	f.policy.deny[admin.Email] = true
 	files := f.service()
 	ctx := signedIn(context.Background(), admin)

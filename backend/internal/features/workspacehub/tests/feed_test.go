@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
@@ -17,7 +17,7 @@ import (
 // to proj1 only, and a chat in each project plus one outside any project.
 func memberWorkspace() *workspace {
 	w := newWorkspace(
-		[]chatservice.Meta{chat("chat1", "proj1"), chat("chat_secret", "proj_secret"), chat("loose_chat", "")},
+		[]chat.Meta{testChat("chat1", "proj1"), testChat("chat_secret", "proj_secret"), testChat("loose_chat", "")},
 		testProject("proj1"), testProject("proj_secret"),
 	)
 	w.projects.grant("proj1", member.Email)
@@ -48,7 +48,7 @@ func TestSnapshotForMemberHoldsTheirProjectsAndLooseChats(t *testing.T) {
 	if want := []project.Meta{testProject("proj1")}; !reflect.DeepEqual(snapshot.Projects, want) {
 		t.Fatalf("projects = %+v, want %+v", snapshot.Projects, want)
 	}
-	if want := []chatservice.Meta{chat("chat1", "proj1"), chat("loose_chat", "")}; !reflect.DeepEqual(snapshot.Chats, want) {
+	if want := []chat.Meta{testChat("chat1", "proj1"), testChat("loose_chat", "")}; !reflect.DeepEqual(snapshot.Chats, want) {
 		t.Fatalf("chats = %+v, want %+v", snapshot.Chats, want)
 	}
 	for _, check := range w.projects.accessChecks() {
@@ -67,7 +67,7 @@ func TestSnapshotLeavesOutAProjectWhoseCheckFails(t *testing.T) {
 	if len(snapshot.Projects) != 0 {
 		t.Fatalf("projects = %+v, want none", snapshot.Projects)
 	}
-	if want := []chatservice.Meta{chat("loose_chat", "")}; !reflect.DeepEqual(snapshot.Chats, want) {
+	if want := []chat.Meta{testChat("loose_chat", "")}; !reflect.DeepEqual(snapshot.Chats, want) {
 		t.Fatalf("chats = %+v, want only the loose chat", snapshot.Chats)
 	}
 }
@@ -114,7 +114,7 @@ func TestFeedAdministratorSeesEveryEventUnchecked(t *testing.T) {
 
 	for _, ev := range []service.Event{
 		{Type: workspacehub.EventProjectUpsert, Project: ptr(testProject("proj_secret"))},
-		{Type: workspacehub.EventChatUpsert, Chat: ptr(chat("chat_secret", "proj_secret"))},
+		{Type: workspacehub.EventChatUpsert, Chat: ptr(testChat("chat_secret", "proj_secret"))},
 		{Type: workspacehub.EventProjectUpsert},
 		{Type: workspacehub.EventChatUpsert},
 	} {
@@ -142,7 +142,7 @@ func TestFeedMemberReceivesUpsertOfProjectTheyBelongTo(t *testing.T) {
 func TestFeedMemberAddedToProjectStartsSeeingItsChats(t *testing.T) {
 	w := memberWorkspace()
 	feed := w.open(t, member)
-	secretChat := service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(chat("chat_secret", "proj_secret"))}
+	secretChat := service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(testChat("chat_secret", "proj_secret"))}
 
 	if _, ok := w.deliver(t, feed, secretChat); ok {
 		t.Fatal("chat in a project the member cannot reach was forwarded")
@@ -189,7 +189,7 @@ func TestFeedRevokedAccessSendsDelete(t *testing.T) {
 	}
 	// The project is gone from the member's set: its chats stop, and a second
 	// upsert is suppressed instead of deleting again.
-	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(chat("chat1", "proj1"))}); ok {
+	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(testChat("chat1", "proj1"))}); ok {
 		t.Fatal("chat in a revoked project was forwarded")
 	}
 	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(testProject("proj1"))}); ok {
@@ -233,7 +233,7 @@ func TestFeedChatUpsertForReachableProject(t *testing.T) {
 	w := memberWorkspace()
 	feed := w.open(t, member)
 
-	got, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(chat("chat1", "proj1"))})
+	got, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(testChat("chat1", "proj1"))})
 	if !ok || got.Type != workspacehub.EventChatUpsert {
 		t.Fatalf("Visible = %+v, %t; want the chat.upsert", got, ok)
 	}
@@ -243,7 +243,7 @@ func TestFeedChatUpsertBlockedForUnreachableProject(t *testing.T) {
 	w := memberWorkspace()
 	feed := w.open(t, member)
 
-	if got, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(chat("chat_secret", "proj_secret"))}); ok {
+	if got, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(testChat("chat_secret", "proj_secret"))}); ok {
 		t.Fatalf("Visible = %+v, want the chat.upsert suppressed", got)
 	}
 }
@@ -252,7 +252,7 @@ func TestFeedLooseChatAlwaysForwarded(t *testing.T) {
 	w := newWorkspace(nil)
 	feed := w.open(t, member)
 
-	got, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(chat("loose_chat", ""))})
+	got, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(testChat("loose_chat", ""))})
 	if !ok || got.Type != workspacehub.EventChatUpsert {
 		t.Fatalf("Visible = %+v, %t; want the loose chat forwarded", got, ok)
 	}
@@ -268,7 +268,7 @@ func TestFeedProjectDeleteAlwaysForwardedAndForgetsTheProject(t *testing.T) {
 			t.Fatalf("Visible(%+v) = %+v, %t; want it forwarded", ev, got, ok)
 		}
 	}
-	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(chat("chat1", "proj1"))}); ok {
+	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(testChat("chat1", "proj1"))}); ok {
 		t.Fatal("chat in a deleted project was forwarded")
 	}
 }
@@ -328,7 +328,7 @@ type listedChats struct {
 	before func()
 }
 
-func (l listedChats) List(ctx context.Context) ([]chatservice.Meta, error) {
+func (l listedChats) List(ctx context.Context) ([]chat.Meta, error) {
 	l.before()
 	return l.chats.List(ctx)
 }

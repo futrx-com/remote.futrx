@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
@@ -17,14 +17,14 @@ func TestHubPublishesEachEventKindToEverySubscriber(t *testing.T) {
 	defer first.Close()
 	defer second.Close()
 
-	hub.PublishChatUpsert(chat("c1", "p1"))
+	hub.PublishChatUpsert(testChat("c1", "p1"))
 	hub.PublishChatDelete("c2")
 	hub.PublishProjectUpsert(testProject("p1"))
 	hub.PublishProjectDelete("p2")
 
 	// The JSON is what the socket sends, so its shape is part of the API.
 	want := []string{
-		`{"type":"chat.upsert","chat":` + mustJSON(t, chat("c1", "p1")) + `}`,
+		`{"type":"chat.upsert","chat":` + mustJSON(t, testChat("c1", "p1")) + `}`,
 		`{"type":"chat.delete","id":"c2"}`,
 		`{"type":"project.upsert","project":` + mustJSON(t, testProject("p1")) + `}`,
 		`{"type":"project.delete","id":"p2"}`,
@@ -43,7 +43,7 @@ func TestHubUpsertsCarryACopyOfTheMeta(t *testing.T) {
 	sub := hub.Subscribe()
 	defer sub.Close()
 
-	meta := chat("c1", "")
+	meta := testChat("c1", "")
 	hub.PublishChatUpsert(meta)
 	meta.Title = "changed after publishing"
 	if got := receive(t, sub.Events()); got.Chat.Title != "Chat c1" {
@@ -87,7 +87,7 @@ func TestHubDropsASubscriberThatFillsItsBuffer(t *testing.T) {
 	defer keepingUp.Close()
 
 	for i := 0; i <= workspacehub.SubscriptionBuffer; i++ {
-		hub.PublishChatDelete(chatservice.ID("c"))
+		hub.PublishChatDelete(chat.ID("c"))
 		if i < workspacehub.SubscriptionBuffer {
 			receive(t, keepingUp.Events())
 		}

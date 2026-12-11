@@ -9,7 +9,6 @@ import (
 
 	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
@@ -54,7 +53,7 @@ func TestRespondInteractionRoutesAnswerToActiveRun(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	store := newMemoryChats()
-	meta, err := store.Create(ctx, chatservice.Meta{
+	meta, err := store.Create(ctx, chat.Meta{
 		ID:       "aabbccddeeff",
 		Provider: chat.ProviderCodex,
 		Cwd:      t.TempDir(),
@@ -112,7 +111,7 @@ func TestRespondInteractionRoutesAnswerToActiveRun(t *testing.T) {
 
 func TestRespondInteractionRefusesAnswersNoRunCanTake(t *testing.T) {
 	store := newMemoryChats()
-	meta, err := store.Create(context.Background(), chatservice.Meta{ID: "aabbccddeeff", Provider: chat.ProviderCodex})
+	meta, err := store.Create(context.Background(), chat.Meta{ID: "aabbccddeeff", Provider: chat.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
 	}

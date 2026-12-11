@@ -6,8 +6,9 @@ import (
 
 	"context"
 	"errors"
-	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"testing"
+
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 )
 
 type denyCreation struct{ checks []coreaccess.Check }
@@ -18,12 +19,12 @@ func (a *denyCreation) Require(_ context.Context, check coreaccess.Check) error 
 }
 
 func TestCreateAndForkAuthorizeBeforeSideEffects(t *testing.T) {
-	for _, projectID := range []service.ProjectID{"", "project-one"} {
+	for _, projectID := range []chat.ProjectID{"", "project-one"} {
 		for _, fork := range []bool{false, true} {
 			a := &denyCreation{}
 			// Unimplemented repository methods panic, so a denial must stop before
 			// creation, event reads, native session forks or copied-event writes.
-			repo := &forkRepository{source: service.Meta{ID: "abcd", ProjectID: projectID, Provider: chat.ProviderCodex}}
+			repo := &forkRepository{source: chat.Meta{ID: "abcd", ProjectID: projectID, Provider: chat.ProviderCodex}}
 			s := service.New(repo, nil, nil, service.WithAuthorizer(a))
 			var err error
 			if fork {

@@ -7,7 +7,6 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
@@ -175,29 +174,29 @@ func newTestService() (*service.Service, *memoryRepo, *recordingSender) {
 // test can move. err fails every read; reads counts them.
 type chatDirectory struct {
 	mu    sync.Mutex
-	chats map[chatservice.ID]chatservice.Meta
+	chats map[chat.ID]chat.Meta
 	err   error
 	reads int
 }
 
-func newChatDirectory(chats ...chatservice.Meta) *chatDirectory {
-	directory := &chatDirectory{chats: map[chatservice.ID]chatservice.Meta{}}
-	for _, chat := range chats {
-		directory.chats[chat.ID] = chat
+func newChatDirectory(chats ...chat.Meta) *chatDirectory {
+	directory := &chatDirectory{chats: map[chat.ID]chat.Meta{}}
+	for _, chatMeta := range chats {
+		directory.chats[chatMeta.ID] = chatMeta
 	}
 	return directory
 }
 
-func (d *chatDirectory) Get(_ context.Context, id chatservice.ID) (chatservice.Meta, error) {
+func (d *chatDirectory) Get(_ context.Context, id chat.ID) (chat.Meta, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.reads++
 	if d.err != nil {
-		return chatservice.Meta{}, d.err
+		return chat.Meta{}, d.err
 	}
 	meta, ok := d.chats[id]
 	if !ok {
-		return chatservice.Meta{}, chat.ErrNotFound
+		return chat.Meta{}, chat.ErrNotFound
 	}
 	return meta, nil
 }
@@ -209,12 +208,12 @@ func (d *chatDirectory) readCount() int {
 }
 
 // markRead moves the chat's read marker, as opening it in the UI does.
-func (d *chatDirectory) markRead(id chatservice.ID, at int64) {
+func (d *chatDirectory) markRead(id chat.ID, at int64) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	chat := d.chats[id]
-	chat.LastReadAt = at
-	d.chats[id] = chat
+	chatMeta := d.chats[id]
+	chatMeta.LastReadAt = at
+	d.chats[id] = chatMeta
 }
 
 // projectDirectory is a service.ProjectReader and service.MemberLister over

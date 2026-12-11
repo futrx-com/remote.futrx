@@ -13,7 +13,7 @@ import (
 
 func TestWorkspaceSearchRanksChatTitleAndProjectMatches(t *testing.T) {
 	projects := []project.Meta{{ID: "aaaa", Name: "test", Slug: "test"}}
-	metas := []service.Meta{
+	metas := []chat.Meta{
 		{ID: "aaaa", Title: "Postgres migration for user settings"},
 		{ID: "bbbb", Title: "Set up Nginx reverse proxy with TLS", ProjectID: "aaaa"},
 		{ID: "cccc", Title: "Test"},
@@ -23,7 +23,7 @@ func TestWorkspaceSearchRanksChatTitleAndProjectMatches(t *testing.T) {
 		t.Fatalf("hits: %+v", result.Hits)
 	}
 	first, second := result.Hits[0], result.Hits[1]
-	if first.Chat.ID != "cccc" || first.MatchedField != "title" || !slices.Equal(first.TitleSpans, []service.TextSpan{{Start: 0, End: 4}}) {
+	if first.Chat.ID != "cccc" || first.MatchedField != "title" || !slices.Equal(first.TitleSpans, []chat.TextSpan{{Start: 0, End: 4}}) {
 		t.Fatalf("title match: %+v", first)
 	}
 	if second.Chat.ID != "bbbb" || second.MatchedField != "project" || len(second.TitleSpans) != 0 {
@@ -33,7 +33,7 @@ func TestWorkspaceSearchRanksChatTitleAndProjectMatches(t *testing.T) {
 
 func TestWorkspaceSearchFacetCountsAndDateSort(t *testing.T) {
 	projects := []project.Meta{{ID: "aaaa", Name: "Ops"}}
-	metas := []service.Meta{
+	metas := []chat.Meta{
 		{ID: "aaaa", Title: "Zebra ops", ProjectID: "aaaa", Provider: chat.ProviderClaude, Model: "opus", CreatedAt: 10, LastMessageAt: 100},
 		{ID: "bbbb", Title: "Able ops", ProjectID: "aaaa", Provider: chat.ProviderClaude, Model: "sonnet", CreatedAt: 20, LastMessageAt: 90},
 		{ID: "cccc", Title: "Delta ops", ProjectID: "aaaa", Provider: chat.ProviderCodex, Model: "gpt", CreatedAt: 30, LastMessageAt: 80},
@@ -56,7 +56,7 @@ func TestWorkspaceSearchFacetCountsAndDateSort(t *testing.T) {
 		t.Fatalf("model counts: %v", result.Counts["model"])
 	}
 	delete(selection.Facets, "model")
-	if ids := service.WorkspaceMessageChatIDs(metas, projects, selection); !slices.Equal(ids, []service.ID{"aaaa", "bbbb", "eeee"}) {
+	if ids := service.WorkspaceMessageChatIDs(metas, projects, selection); !slices.Equal(ids, []chat.ID{"aaaa", "bbbb", "eeee"}) {
 		t.Fatalf("message chat scope: %v", ids)
 	}
 }
@@ -64,19 +64,19 @@ func TestWorkspaceSearchFacetCountsAndDateSort(t *testing.T) {
 func TestWorkspaceMatcherPreservesFuzzyUnicodeAndUTF16Highlights(t *testing.T) {
 	for _, tc := range []struct {
 		query, field string
-		spans        []service.TextSpan
+		spans        []chat.TextSpan
 	}{
-		{"cafe", "😀 Café", []service.TextSpan{{Start: 3, End: 7}}},
-		{"wss", "workspace sidebar state", []service.TextSpan{{Start: 0, End: 1}, {Start: 10, End: 11}, {Start: 18, End: 19}}},
-		{"serch", "search settings", []service.TextSpan{{Start: 0, End: 6}}},
-		{"→", "a → b", []service.TextSpan{{Start: 2, End: 3}}},
-		{"ملفات۵", "ملفات 5", []service.TextSpan{{Start: 0, End: 5}, {Start: 6, End: 7}}},
+		{"cafe", "😀 Café", []chat.TextSpan{{Start: 3, End: 7}}},
+		{"wss", "workspace sidebar state", []chat.TextSpan{{Start: 0, End: 1}, {Start: 10, End: 11}, {Start: 18, End: 19}}},
+		{"serch", "search settings", []chat.TextSpan{{Start: 0, End: 6}}},
+		{"→", "a → b", []chat.TextSpan{{Start: 2, End: 3}}},
+		{"ملفات۵", "ملفات 5", []chat.TextSpan{{Start: 0, End: 5}, {Start: 6, End: 7}}},
 		{"sidebar other", "workspace sidebar state", nil},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
-			result := service.SearchWorkspace([]service.Meta{{ID: "aaaa", Title: tc.field}}, nil, service.WorkspaceSearchQuery{Query: tc.query}, time.Now())
+			result := service.SearchWorkspace([]chat.Meta{{ID: "aaaa", Title: tc.field}}, nil, service.WorkspaceSearchQuery{Query: tc.query}, time.Now())
 			matched := len(result.Hits) == 1
-			var spans []service.TextSpan
+			var spans []chat.TextSpan
 			if matched {
 				spans = result.Hits[0].TitleSpans
 			}

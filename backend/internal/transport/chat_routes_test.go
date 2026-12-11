@@ -65,7 +65,7 @@ type chatRouteRepository struct {
 type chatRouteProjects struct{ projects *projectservice.Service }
 
 // WorkspaceForProject returns the project's workspace folder.
-func (p chatRouteProjects) WorkspaceForProject(ctx context.Context, id chatservice.ProjectID) (string, error) {
+func (p chatRouteProjects) WorkspaceForProject(ctx context.Context, id chat.ProjectID) (string, error) {
 	cwd, err := p.projects.WorkspaceForProject(ctx, project.ID(id))
 	if errors.Is(err, project.ErrNotFound) {
 		return "", chat.ErrProjectNotFound
@@ -138,9 +138,9 @@ func newChatRouteServices(t *testing.T, f *chatRouteFixture) {
 	ctx := context.Background()
 	f.createChat = func(id, title, provider, projectID string, at int64) {
 		t.Helper()
-		meta := chatservice.Meta{
-			ID: chatservice.ID(id), Title: title, Provider: chatservice.Provider(provider),
-			ProjectID: chatservice.ProjectID(projectID), Cwd: f.root + "/host", CreatedAt: at, LastMessageAt: at,
+		meta := chat.Meta{
+			ID: chat.ID(id), Title: title, Provider: chat.Provider(provider),
+			ProjectID: chat.ProjectID(projectID), Cwd: f.root + "/host", CreatedAt: at, LastMessageAt: at,
 		}
 		if _, err := store.Create(ctx, meta); err != nil {
 			t.Fatal(err)
@@ -148,16 +148,16 @@ func newChatRouteServices(t *testing.T, f *chatRouteFixture) {
 	}
 	f.appendEvent = func(id string, at int64, eventType, turn, text string) {
 		t.Helper()
-		if _, err := store.AppendEvent(ctx, chatservice.ID(id), chatservice.Event{T: at, Type: eventType, TurnID: turn, Text: text}); err != nil {
+		if _, err := store.AppendEvent(ctx, chat.ID(id), chat.Event{T: at, Type: eventType, TurnID: turn, Text: text}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	f.startRun = func(id string) func() {
-		runID, ok := runs.StartRun(chatservice.ID(id), func() {})
+		runID, ok := runs.StartRun(chat.ID(id), func() {})
 		if !ok {
 			t.Fatalf("chat %s is already running", id)
 		}
-		return func() { runs.FinishRun(chatservice.ID(id), runID) }
+		return func() { runs.FinishRun(chat.ID(id), runID) }
 	}
 }
 

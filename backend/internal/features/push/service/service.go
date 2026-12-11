@@ -18,7 +18,7 @@ import (
 	"sync/atomic"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
@@ -76,7 +76,7 @@ type ChatSources struct {
 // ChatReader reads a chat's metadata: its project and when it was last read.
 // The chat repository implements it.
 type ChatReader interface {
-	Get(ctx context.Context, id chatservice.ID) (chatservice.Meta, error)
+	Get(ctx context.Context, id chat.ID) (chat.Meta, error)
 }
 
 // ProjectReader reads a project's metadata for the project name a chat
@@ -259,7 +259,7 @@ func (s *Service) SetChatSources(sources ChatSources) {
 // on the chat's unread slot is released when no device accepts the
 // notification. It does nothing while push is disabled or before
 // SetChatSources.
-func (s *Service) ChatEvent(chatID chatservice.ID, event chatservice.Event) {
+func (s *Service) ChatEvent(chatID chat.ID, event chat.Event) {
 	if !s.Enabled() {
 		return
 	}
@@ -280,7 +280,7 @@ func (s *Service) ChatEvent(chatID chatservice.ID, event chatservice.Event) {
 
 // ChatDeleted drops everything chat alerts hold for a chat that no longer
 // exists.
-func (s *Service) ChatDeleted(chatID chatservice.ID) {
+func (s *Service) ChatDeleted(chatID chat.ID) {
 	if s == nil {
 		return
 	}

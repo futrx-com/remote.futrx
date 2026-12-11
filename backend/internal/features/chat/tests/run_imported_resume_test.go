@@ -1,7 +1,7 @@
 package tests
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 
 	"context"
@@ -19,11 +19,11 @@ func importedChat(t *testing.T, provider harness.ProviderID, owner string) *hand
 	t.Helper()
 	ctx := context.Background()
 	f := newHandoffFixture(t)
-	meta, err := f.store.Update(ctx, f.id, func(m *service.Meta) { m.Provider = provider; m.SetSessionID(provider, "original") })
+	meta, err := f.store.Update(ctx, f.id, func(m *chat.Meta) { m.Provider = provider; m.SetSessionID(provider, "original") })
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, e := range []service.Event{
+	for i, e := range []chat.Event{
 		{Type: "user", Text: "old request"},
 		{Type: "tool_use_end", Output: strings.Repeat("x", 1<<20)},
 		{Type: "complete", Provider: provider, AccountID: owner, Status: "completed", Native: &harness.NativeEnvelope{Method: "turn/completed", ThreadID: "original", TurnID: "cursor"}},
@@ -107,7 +107,7 @@ func TestMissingImportedSessionDoesNotStartNewThread(t *testing.T) {
 
 func TestRecoverAlreadyRewoundImport(t *testing.T) {
 	f := importedChat(t, harness.ProviderCodex, "")
-	for _, e := range []service.Event{{Type: "user", T: 10, Text: "discarded"}, {Type: "error", T: 11, Message: "failed"}} {
+	for _, e := range []chat.Event{{Type: "user", T: 10, Text: "discarded"}, {Type: "error", T: 11, Message: "failed"}} {
 		if _, err := f.store.AppendEvent(context.Background(), f.id, e); err != nil {
 			t.Fatal(err)
 		}
@@ -132,7 +132,7 @@ func TestRecoverAlreadyRewoundImport(t *testing.T) {
 func TestOversizedFreshHistoryStagesWithoutANativeSource(t *testing.T) {
 	f := newHandoffFixture(t)
 	output := strings.Repeat("a", (1<<20)+1)
-	if _, err := f.store.AppendEvent(context.Background(), f.id, service.Event{Type: "tool_use_end", Provider: harness.ProviderCodex, AccountID: "owner", Output: output}); err != nil {
+	if _, err := f.store.AppendEvent(context.Background(), f.id, chat.Event{Type: "tool_use_end", Provider: harness.ProviderCodex, AccountID: "owner", Output: output}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.run(t, harness.ProviderCodex, "owner", "continue"); err != nil {
@@ -205,7 +205,7 @@ func TestClaudeImportRewindUsesTerminalAssistantUUID(t *testing.T) {
 			if _, err = db.Exec(`UPDATE events SET payload_json=json_set(payload_json,'$.native.method','result','$.native.itemId','wrong-result') WHERE seq=3`); err != nil {
 				t.Fatal(err)
 			}
-			if _, err = f.store.AppendEvent(context.Background(), f.id, service.Event{T: 4, Type: "user", Text: "discarded"}); err != nil {
+			if _, err = f.store.AppendEvent(context.Background(), f.id, chat.Event{T: 4, Type: "user", Text: "discarded"}); err != nil {
 				t.Fatal(err)
 			}
 			if err = f.store.RewindBranch(context.Background(), f.id, 4); err != nil {

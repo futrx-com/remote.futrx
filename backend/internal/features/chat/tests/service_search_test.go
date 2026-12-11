@@ -11,18 +11,18 @@ import (
 )
 
 // fakeSearch serves fixed hits per chat, newest first, honouring maxT.
-type fakeSearch map[service.ID][]service.SearchHit
+type fakeSearch map[chat.ID][]chat.SearchHit
 
-func (f fakeSearch) SearchTranscriptPage(context.Context, service.ID, string, int, int64) ([]service.SearchHit, error) {
+func (f fakeSearch) SearchTranscriptPage(context.Context, chat.ID, string, int, int64) ([]chat.SearchHit, error) {
 	return nil, errors.New("unused")
 }
 
-func (f fakeSearch) SearchTranscriptUntil(_ context.Context, id service.ID, _ string, limit int, maxT int64) ([]service.SearchHit, error) {
+func (f fakeSearch) SearchTranscriptUntil(_ context.Context, id chat.ID, _ string, limit int, maxT int64) ([]chat.SearchHit, error) {
 	hits, ok := f[id]
 	if !ok {
 		return nil, chat.ErrTranscriptUnavailable
 	}
-	out := []service.SearchHit{}
+	out := []chat.SearchHit{}
 	for _, hit := range hits {
 		if maxT == 0 || hit.T <= maxT {
 			out = append(out, hit)
@@ -41,7 +41,7 @@ func TestSearchChatsPagesAcrossChatsByTime(t *testing.T) {
 		"bbbb": {{StartSeq: 7, T: 700}, {StartSeq: 4, T: 500}, {StartSeq: 2, T: 200}},
 	}
 	svc := service.New(nil, nil, nil, service.WithTranscriptSearchSource(source))
-	ids := []service.ID{"aaaa", "bbbb", "cccc"} // cccc has no transcript and is skipped
+	ids := []chat.ID{"aaaa", "bbbb", "cccc"} // cccc has no transcript and is skipped
 
 	var got []string
 	cursor := service.ChatSearchCursor{}

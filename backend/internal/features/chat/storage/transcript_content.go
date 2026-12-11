@@ -12,7 +12,6 @@ import (
 
 	constants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // transcriptContentStore is the Store's paging of oversized event fields.
@@ -37,23 +36,23 @@ func contentReference(branch string, seq int64, kind, key string) string {
 // ReadTranscriptContent returns up to limit bytes of a referenced oversized
 // field after byte offset after, cut at rune boundaries. A reference outside
 // the chat's retained lineage is chat.ErrTranscriptContentNotFound.
-func (s transcriptContentStore) ReadTranscriptContent(ctx context.Context, id service.ID, contentID string, after int64, limit int) (service.TranscriptContentPage, error) {
+func (s transcriptContentStore) ReadTranscriptContent(ctx context.Context, id chat.ID, contentID string, after int64, limit int) (chat.TranscriptContentPage, error) {
 	missing := chat.ErrTranscriptContentNotFound
 	if len(contentID) > 8192 {
-		return service.TranscriptContentPage{}, missing
+		return chat.TranscriptContentPage{}, missing
 	}
 	var ref eventContentRef
 	raw, err := base64.RawURLEncoding.DecodeString(contentID)
 	if err != nil || len(raw) > 4096 || json.Unmarshal(raw, &ref) != nil || ref.Seq <= 0 || after < 0 {
-		return service.TranscriptContentPage{}, missing
+		return chat.TranscriptContentPage{}, missing
 	}
 	branch, last, err := activeBranch(ctx, s.db, id)
 	if err != nil {
-		return service.TranscriptContentPage{}, err
+		return chat.TranscriptContentPage{}, err
 	}
 	segments, err := branchSegments(ctx, s.db, branch, last)
 	if err != nil {
-		return service.TranscriptContentPage{}, err
+		return chat.TranscriptContentPage{}, err
 	}
 	allowed := false
 	for _, seg := range segments {
@@ -63,7 +62,7 @@ func (s transcriptContentStore) ReadTranscriptContent(ctx context.Context, id se
 		}
 	}
 	if !allowed {
-		return service.TranscriptContentPage{}, missing
+		return chat.TranscriptContentPage{}, missing
 	}
 	if limit <= 0 {
 		limit = constants.DefaultChatTranscriptContentPageBytes
@@ -76,17 +75,17 @@ func (s transcriptContentStore) ReadTranscriptContent(ctx context.Context, id se
 	}
 	expression, kind, args, err := contentExpression(ref)
 	if err != nil {
-		return service.TranscriptContentPage{}, err
+		return chat.TranscriptContentPage{}, err
 	}
 	args = append(args, ref.Branch, ref.Seq, kind, after+1, limit+utf8.UTFMax)
 	var total sql.NullInt64
 	var chunk []byte
 	err = s.db.QueryRowContext(ctx, `WITH content(value) AS (SELECT `+expression+` FROM events e WHERE branch_id=? AND seq=? AND event_type=?) SELECT length(CAST(value AS BLOB)),substr(CAST(value AS BLOB),?,?) FROM content`, args...).Scan(&total, &chunk)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && (!total.Valid || after > total.Int64) {
-		return service.TranscriptContentPage{}, missing
+		return chat.TranscriptContentPage{}, missing
 	}
 	if err != nil {
-		return service.TranscriptContentPage{}, err
+		return chat.TranscriptContentPage{}, err
 	}
 	start := 0
 	for start < len(chunk) && !utf8.RuneStart(chunk[start]) {
@@ -104,7 +103,7 @@ func (s transcriptContentStore) ReadTranscriptContent(ctx context.Context, id se
 	if !complete {
 		next = after + int64(end)
 	}
-	return service.TranscriptContentPage{ContentID: contentID, Content: string(chunk[start:end]), NextAfter: next, TotalBytes: total.Int64, Complete: complete}, nil
+	return chat.TranscriptContentPage{ContentID: contentID, Content: string(chunk[start:end]), NextAfter: next, TotalBytes: total.Int64, Complete: complete}, nil
 }
 
 // contentExpression returns the SQL that selects the referenced field of an

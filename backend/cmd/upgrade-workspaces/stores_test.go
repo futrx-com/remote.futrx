@@ -6,20 +6,21 @@ import (
 	"path/filepath"
 	"testing"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	backendstores "github.com/futrx-com/remote.futrx.com/internal/stores"
 )
 
 func TestWorkspaceStoresWorkWhileBackendOwnsConversationStorage(t *testing.T) {
 	root := t.TempDir()
 	// The backend's own stores hold the conversation database and its lock.
-	backend, err := backendstores.New(root)
+	backend, err := chatservice.OpenDatabase(context.Background(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = backend.Close() })
-	if other, err := backendstores.New(root); err == nil {
+	if other, err := chatservice.OpenDatabase(context.Background(), root); err == nil {
 		_ = other.Close()
 		t.Fatal("fixture did not hold the backend's conversation lock")
 	}
@@ -38,7 +39,7 @@ func TestWorkspaceStoresWorkWhileBackendOwnsConversationStorage(t *testing.T) {
 	if _, err := stores.Applications.ListProject(ctx, "abcdef"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := backend.Chats.List(ctx); err != nil {
+	if _, err := backend.List(ctx); err != nil {
 		t.Fatalf("workspace maintenance disturbed backend database: %v", err)
 	}
 }

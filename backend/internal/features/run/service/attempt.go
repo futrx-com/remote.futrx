@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -33,7 +33,7 @@ type setupVerifier interface {
 // input, and verifies a setup repair before reporting its completion.
 func (attempt *providerAttempt) execute(
 	ctx context.Context,
-	prepared chatservice.PreparedRun,
+	prepared chat.PreparedRun,
 	emit func(ChatEvent),
 ) (runErr error) {
 	rnr := attempt.service

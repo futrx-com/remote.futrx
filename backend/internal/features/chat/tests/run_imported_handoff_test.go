@@ -1,14 +1,13 @@
 package tests
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-
 	"context"
 	"errors"
 	"strings"
 	"testing"
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
@@ -16,17 +15,17 @@ import (
 func seedPostImportCheckpoint(t *testing.T, f *handoffFixture, account string, provider harness.ProviderID, cursor string) {
 	t.Helper()
 	ctx := context.Background()
-	r, err := f.store.PrepareRun(ctx, service.RunPreparation{ChatID: f.id, Provider: provider, AccountID: account, RunID: "later", ForceFresh: true})
+	r, err := f.store.PrepareRun(ctx, chat.RunPreparation{ChatID: f.id, Provider: provider, AccountID: account, RunID: "later", ForceFresh: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = f.store.RecordRunInput(ctx, r.RunReference, "direct"); err != nil {
 		t.Fatal(err)
 	}
-	if err = f.store.AcceptRunInput(ctx, r.RunReference, service.InputAcceptance{NativeSessionID: "later-thread", Evidence: "test_ack"}); err != nil {
+	if err = f.store.AcceptRunInput(ctx, r.RunReference, chat.InputAcceptance{NativeSessionID: "later-thread", Evidence: "test_ack"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range []service.Event{{Type: "user", Text: "retained post-import question"}, {Type: "assistant_text", Text: "retained answer"}, {Type: "complete", Status: "completed"}} {
+	for _, row := range []chat.Event{{Type: "user", Text: "retained post-import question"}, {Type: "assistant_text", Text: "retained answer"}, {Type: "complete", Status: "completed"}} {
 		f.timestamp++
 		row.T = f.timestamp
 		row.TurnID = "later"
@@ -36,7 +35,7 @@ func seedPostImportCheckpoint(t *testing.T, f *handoffFixture, account string, p
 			t.Fatal(err)
 		}
 	}
-	if err = f.store.FinishRun(ctx, r.RunReference, service.RunOutcome{Status: "completed", NativeSessionID: "later-thread", NativeCheckpoint: cursor}); err != nil {
+	if err = f.store.FinishRun(ctx, r.RunReference, chat.RunOutcome{Status: "completed", NativeSessionID: "later-thread", NativeCheckpoint: cursor}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -132,7 +131,7 @@ func TestImportedHandoffOwnership(t *testing.T) {
 			}
 			f.timestamp++
 			cut := f.timestamp
-			if _, err := f.store.AppendEvent(ctx, f.id, service.Event{Type: "user", Provider: f.codex.id, AccountID: tc.giver, Text: "discarded request", T: cut}); err != nil {
+			if _, err := f.store.AppendEvent(ctx, f.id, chat.Event{Type: "user", Provider: f.codex.id, AccountID: tc.giver, Text: "discarded request", T: cut}); err != nil {
 				t.Fatal(err)
 			}
 			if err := f.store.RewindBranch(ctx, f.id, cut); err != nil {
@@ -218,7 +217,7 @@ func TestImportedHandoffAcrossHarnesses(t *testing.T) {
 			f.harnesses = reg
 			f.policy = testHarnessPolicy{string(desc.ID): desc}
 			f.compaction = runservice.NewCompaction(runservice.CompactionDependencies{Providers: reg})
-			if _, err := f.store.Update(ctx, f.id, func(m *service.Meta) { m.ProjectID = "test-project" }); err != nil {
+			if _, err := f.store.Update(ctx, f.id, func(m *chat.Meta) { m.ProjectID = "test-project" }); err != nil {
 				t.Fatal(err)
 			}
 			cursor := ""
@@ -227,7 +226,7 @@ func TestImportedHandoffAcrossHarnesses(t *testing.T) {
 			}
 			seedPostImportCheckpoint(t, f, "owner", desc.ID, cursor)
 			f.timestamp++
-			if _, err := f.store.AppendEvent(ctx, f.id, service.Event{Type: "user", Provider: desc.ID, AccountID: "owner", Text: "discarded future", T: f.timestamp}); err != nil {
+			if _, err := f.store.AppendEvent(ctx, f.id, chat.Event{Type: "user", Provider: desc.ID, AccountID: "owner", Text: "discarded future", T: f.timestamp}); err != nil {
 				t.Fatal(err)
 			}
 			if err := f.store.RewindBranch(ctx, f.id, f.timestamp); err != nil {

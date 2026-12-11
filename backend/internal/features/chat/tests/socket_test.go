@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/transport"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
@@ -47,7 +48,7 @@ func newRecordingRuns(store service.Repository) *recordingRuns {
 }
 
 // Follow subscribes to the chat's events after afterSeq.
-func (r *recordingRuns) Follow(ctx context.Context, id service.ID, afterSeq int64) (service.Feed, error) {
+func (r *recordingRuns) Follow(ctx context.Context, id chat.ID, afterSeq int64) (service.Feed, error) {
 	subscription, err := r.hub.SubscribeAfter(ctx, id, afterSeq)
 	if err != nil {
 		return nil, err
@@ -64,7 +65,7 @@ func (r *recordingRuns) fail(start, respond error) {
 }
 
 // Start records the prompt and fails with startErr.
-func (r *recordingRuns) Start(input service.PromptInput, _ func(service.Event)) error {
+func (r *recordingRuns) Start(input service.PromptInput, _ func(chat.Event)) error {
 	r.prompts <- input
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -72,10 +73,10 @@ func (r *recordingRuns) Start(input service.PromptInput, _ func(service.Event)) 
 }
 
 // CancelPrompt reports that nothing was running.
-func (r *recordingRuns) CancelPrompt(context.Context, service.ID) bool { return false }
+func (r *recordingRuns) CancelPrompt(context.Context, chat.ID) bool { return false }
 
 // RespondInteraction records the answer and fails with respondErr.
-func (r *recordingRuns) RespondInteraction(_ service.ID, response harness.InteractionResponse) error {
+func (r *recordingRuns) RespondInteraction(_ chat.ID, response harness.InteractionResponse) error {
 	r.responses <- response
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -127,10 +128,10 @@ func (c *socketClient) send(raw string) {
 }
 
 // next reads the next event.
-func (c *socketClient) next() service.Event {
+func (c *socketClient) next() chat.Event {
 	c.t.Helper()
 	_ = c.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-	var event service.Event
+	var event chat.Event
 	if err := c.conn.ReadJSON(&event); err != nil {
 		c.t.Fatal(err)
 	}
@@ -174,7 +175,7 @@ func TestPromptAckEventRejected(t *testing.T) {
 
 func TestChatPromptCannotSpoofItsRemoteAuthor(t *testing.T) {
 	f := newChatRoutesFixture(t)
-	meta, err := f.store.Create(context.Background(), service.Meta{ID: "abcdef12", Title: "shared"})
+	meta, err := f.store.Create(context.Background(), chat.Meta{ID: "abcdef12", Title: "shared"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +203,7 @@ func TestChatPromptCannotSpoofItsRemoteAuthor(t *testing.T) {
 // is not a member of; members and the administrator get through.
 func TestChatSocketChecksTheCallerAndProjectMembership(t *testing.T) {
 	f := newChatRoutesFixture(t)
-	if _, err := f.store.Create(context.Background(), service.Meta{ID: "c0ffee02", Title: "Members", ProjectID: chatRoutesProject}); err != nil {
+	if _, err := f.store.Create(context.Background(), chat.Meta{ID: "c0ffee02", Title: "Members", ProjectID: chatRoutesProject}); err != nil {
 		t.Fatal(err)
 	}
 	server := newChatSocketServer(t, f, newRecordingRuns(f.store), transport.SocketConfig{})
@@ -243,11 +244,11 @@ func TestChatSocketChecksTheCallerAndProjectMembership(t *testing.T) {
 // questions, ignoring messages it cannot read.
 func TestChatSocketStreamsTheChatAndAnswersItsMessages(t *testing.T) {
 	f := newChatRoutesFixture(t)
-	if _, err := f.store.Create(context.Background(), service.Meta{ID: "c0ffee01", Title: "Streamed"}); err != nil {
+	if _, err := f.store.Create(context.Background(), chat.Meta{ID: "c0ffee01", Title: "Streamed"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"first", "second"} {
-		if _, err := f.store.AppendEvent(context.Background(), "c0ffee01", service.Event{T: 10, Type: "user", Text: text}); err != nil {
+		if _, err := f.store.AppendEvent(context.Background(), "c0ffee01", chat.Event{T: 10, Type: "user", Text: text}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -311,10 +312,10 @@ func TestChatSocketStreamsTheChatAndAnswersItsMessages(t *testing.T) {
 // not a sequence as zero.
 func TestChatSocketReplaysEverythingForAnInvalidSince(t *testing.T) {
 	f := newChatRoutesFixture(t)
-	if _, err := f.store.Create(context.Background(), service.Meta{ID: "c0ffee01", Title: "Streamed"}); err != nil {
+	if _, err := f.store.Create(context.Background(), chat.Meta{ID: "c0ffee01", Title: "Streamed"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.AppendEvent(context.Background(), "c0ffee01", service.Event{T: 10, Type: "user", Text: "first"}); err != nil {
+	if _, err := f.store.AppendEvent(context.Background(), "c0ffee01", chat.Event{T: 10, Type: "user", Text: "first"}); err != nil {
 		t.Fatal(err)
 	}
 	server := newChatSocketServer(t, f, newRecordingRuns(f.store), transport.SocketConfig{AuthenticationDisabled: true})
@@ -330,7 +331,7 @@ func TestChatSocketReplaysEverythingForAnInvalidSince(t *testing.T) {
 // cannot be read, and a membership check that fails.
 func TestChatSocketAnswersLookupFailures(t *testing.T) {
 	f := newChatRoutesFixture(t)
-	if _, err := f.store.Create(context.Background(), service.Meta{ID: "c0ffee02", Title: "Members", ProjectID: chatRoutesProject}); err != nil {
+	if _, err := f.store.Create(context.Background(), chat.Meta{ID: "c0ffee02", Title: "Members", ProjectID: chatRoutesProject}); err != nil {
 		t.Fatal(err)
 	}
 	chats := service.New(f.store, f.projects, nil)
@@ -360,7 +361,7 @@ func TestChatSocketAnswersLookupFailures(t *testing.T) {
 // the upgrade when the chat's events cannot be followed.
 func TestChatSocketClosesWhenTheStreamCannotOpen(t *testing.T) {
 	f := newChatRoutesFixture(t)
-	if _, err := f.store.Create(context.Background(), service.Meta{ID: "c0ffee01", Title: "Streamed"}); err != nil {
+	if _, err := f.store.Create(context.Background(), chat.Meta{ID: "c0ffee01", Title: "Streamed"}); err != nil {
 		t.Fatal(err)
 	}
 	chats := service.New(f.store, f.projects, nil)
@@ -385,6 +386,6 @@ func TestChatSocketClosesWhenTheStreamCannotOpen(t *testing.T) {
 type unfollowableRuns struct{ *recordingRuns }
 
 // Follow fails.
-func (unfollowableRuns) Follow(context.Context, service.ID, int64) (service.Feed, error) {
+func (unfollowableRuns) Follow(context.Context, chat.ID, int64) (service.Feed, error) {
 	return nil, errors.New("hub unavailable")
 }

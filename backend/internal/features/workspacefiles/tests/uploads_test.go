@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/storage"
@@ -23,12 +22,12 @@ type fixedUploadTarget struct {
 }
 
 // Get is unused by the upload completion.
-func (fixedUploadTarget) Get(context.Context, chatservice.ID) (chatservice.Meta, error) {
-	return chatservice.Meta{}, chat.ErrNotFound
+func (fixedUploadTarget) Get(context.Context, chat.ID) (chat.Meta, error) {
+	return chat.Meta{}, chat.ErrNotFound
 }
 
 // UploadTarget returns dir or err.
-func (f fixedUploadTarget) UploadTarget(context.Context, chatservice.ID) (string, error) {
+func (f fixedUploadTarget) UploadTarget(context.Context, chat.ID) (string, error) {
 	return f.dir, f.err
 }
 

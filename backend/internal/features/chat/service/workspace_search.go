@@ -38,11 +38,11 @@ type WorkspaceSearchQuery struct {
 // WorkspaceSearchHit is a chat that matches, with its project, score, and
 // the matched spans of its title.
 type WorkspaceSearchHit struct {
-	Chat         Meta          `json:"chat"`
-	Project      *project.Meta `json:"project"`
-	Score        float64       `json:"score"`
-	TitleSpans   []TextSpan    `json:"titleSpans"`
-	MatchedField string        `json:"matchedField"`
+	Chat         chat.Meta       `json:"chat"`
+	Project      *project.Meta   `json:"project"`
+	Score        float64         `json:"score"`
+	TitleSpans   []chat.TextSpan `json:"titleSpans"`
+	MatchedField string          `json:"matchedField"`
 }
 
 // WorkspaceSearchResult is the matching chats, the count of each facet's
@@ -70,7 +70,7 @@ func (q WorkspaceSearchQuery) Validate() error {
 }
 
 // SearchWorkspace matches and sorts the caller's visible chats.
-func SearchWorkspace(metas []Meta, projects []project.Meta, q WorkspaceSearchQuery, now time.Time) WorkspaceSearchResult {
+func SearchWorkspace(metas []chat.Meta, projects []project.Meta, q WorkspaceSearchQuery, now time.Time) WorkspaceSearchResult {
 	result := WorkspaceSearchResult{
 		Hits: []WorkspaceSearchHit{}, Counts: newWorkspaceFacetCounts(),
 		Counted: q.WithCounts, Total: len(metas),
@@ -136,7 +136,7 @@ func (selection WorkspaceSearchSelection) Validate() error {
 }
 
 // includesDate reports whether the chat's date falls in the selection.
-func (s WorkspaceSearchSelection) includesDate(meta Meta) bool {
+func (s WorkspaceSearchSelection) includesDate(meta chat.Meta) bool {
 	at := meta.LastMessageAt
 	if s.DateField == "createdAt" {
 		at = meta.CreatedAt

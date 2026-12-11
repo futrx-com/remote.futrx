@@ -2,14 +2,15 @@ package transport
 
 import (
 	"context"
-	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
+
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
@@ -18,9 +19,9 @@ import (
 // noChats is a chat directory with no chats, so a rebuild succeeds empty.
 type noChats struct{}
 
-func (noChats) List(context.Context) ([]chatservice.Meta, error) { return nil, nil }
+func (noChats) List(context.Context) ([]chat.Meta, error) { return nil, nil }
 
-func (noChats) ReadEvents(context.Context, chatservice.ID) ([]chatservice.Event, error) {
+func (noChats) ReadEvents(context.Context, chat.ID) ([]chat.Event, error) {
 	return nil, nil
 }
 

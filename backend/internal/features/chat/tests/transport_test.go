@@ -124,7 +124,7 @@ func (chatRoutesProjects) ListVisible(_ context.Context, email string, isAdmin b
 }
 
 // WorkspaceForProject returns the project's workspace folder.
-func (p chatRoutesProjects) WorkspaceForProject(_ context.Context, id service.ProjectID) (string, error) {
+func (p chatRoutesProjects) WorkspaceForProject(_ context.Context, id chat.ProjectID) (string, error) {
 	if id != chatRoutesProject {
 		return "", chat.ErrProjectNotFound
 	}
@@ -163,7 +163,7 @@ func TestHTTPHostAndProjectChatCreationAndForkHonorPolicy(t *testing.T) {
 		if response.Code != 201 {
 			t.Fatalf("allowed create: %d %s", response.Code, response.Body)
 		}
-		var created service.Meta
+		var created chat.Meta
 		if err := json.Unmarshal(response.Body.Bytes(), &created); err != nil {
 			t.Fatal(err)
 		}
@@ -217,14 +217,14 @@ func TestHTTPChatCreationIgnoresTmuxSession(t *testing.T) {
 func TestWorkspaceSearchRoutesScopeMetadataCountsAndMessages(t *testing.T) {
 	f := newChatRoutesFixture(t)
 	ctx := context.Background()
-	for _, meta := range []service.Meta{
+	for _, meta := range []chat.Meta{
 		{ID: "aaaa", Title: "Private chat", ProjectID: chatRoutesProject, Provider: chat.ProviderClaude},
 		{ID: "bbbb", Title: "Public chat", Provider: chat.ProviderCodex},
 	} {
 		if _, err := f.store.Create(ctx, meta); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.store.AppendEvent(ctx, meta.ID, service.Event{Type: "user", Text: "searchneedle", T: 1000}); err != nil {
+		if _, err := f.store.AppendEvent(ctx, meta.ID, chat.Event{Type: "user", Text: "searchneedle", T: 1000}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -244,7 +244,7 @@ func TestWorkspaceSearchRoutesScopeMetadataCountsAndMessages(t *testing.T) {
 		t.Fatalf("member metadata: %d %s", response.Code, response.Body)
 	}
 
-	messageSearch := func(email string, want service.ID) {
+	messageSearch := func(email string, want chat.ID) {
 		t.Helper()
 		response := f.do(t, email, "POST", "/api/chats/search", `{"query":"searchneedle","facets":{"provider":["claude"]}}`)
 		var hits []service.ChatSearchHit
@@ -287,13 +287,13 @@ func TestChatRoutesServeOneChatAndItsHistory(t *testing.T) {
 	)
 	f.serve(chats, transport.Config{})
 	ctx := context.Background()
-	if _, err := f.store.Create(ctx, service.Meta{ID: "c0ffee01", Title: "History", Provider: chat.ProviderClaude}); err != nil {
+	if _, err := f.store.Create(ctx, chat.Meta{ID: "c0ffee01", Title: "History", Provider: chat.ProviderClaude}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.Create(ctx, service.Meta{ID: "c0ffee02", Title: "Members", ProjectID: chatRoutesProject, Provider: chat.ProviderClaude}); err != nil {
+	if _, err := f.store.Create(ctx, chat.Meta{ID: "c0ffee02", Title: "Members", ProjectID: chatRoutesProject, Provider: chat.ProviderClaude}); err != nil {
 		t.Fatal(err)
 	}
-	for _, event := range []service.Event{
+	for _, event := range []chat.Event{
 		{T: 100, Type: "user", TurnID: "one", Text: "first needle"},
 		{T: 200, Type: "assistant_text", TurnID: "one", MessageID: "m1", Text: "first answer"},
 		{T: 300, Type: "complete", TurnID: "one"},
@@ -364,7 +364,7 @@ func TestChatRoutesServeOneChatAndItsHistory(t *testing.T) {
 // the routes of a server running without the auth service.
 func TestChatRoutesWithoutAuthenticationTreatEveryCallerAsAdministrator(t *testing.T) {
 	f := newChatRoutesFixture(t)
-	if _, err := f.store.Create(context.Background(), service.Meta{ID: "c0ffee02", Title: "Members", ProjectID: chatRoutesProject}); err != nil {
+	if _, err := f.store.Create(context.Background(), chat.Meta{ID: "c0ffee02", Title: "Members", ProjectID: chatRoutesProject}); err != nil {
 		t.Fatal(err)
 	}
 	f.serve(service.New(f.store, f.projects, nil, service.WithTranscriptSearchSource(f.store)), transport.Config{AuthenticationDisabled: true})
@@ -431,10 +431,10 @@ func (p failingProjects) ListVisible(context.Context, string, bool) ([]project.M
 type runningChats struct{}
 
 // IsRunning reports true.
-func (runningChats) IsRunning(service.ID) bool { return true }
+func (runningChats) IsRunning(chat.ID) bool { return true }
 
 // Cancel does nothing.
-func (runningChats) Cancel(context.Context, service.ID) error { return nil }
+func (runningChats) Cancel(context.Context, chat.ID) error { return nil }
 
 // brokenMembership fails every membership check.
 type brokenMembership struct{ chatRoutesProjects }
@@ -448,7 +448,7 @@ func (brokenMembership) HasAccess(context.Context, project.ID, string) (bool, er
 // while its run is active.
 func TestChatRoutesRefuseToRewindARunningChat(t *testing.T) {
 	f := newChatRoutesFixture(t)
-	if _, err := f.store.Create(context.Background(), service.Meta{ID: "c0ffee01", Title: "Busy"}); err != nil {
+	if _, err := f.store.Create(context.Background(), chat.Meta{ID: "c0ffee01", Title: "Busy"}); err != nil {
 		t.Fatal(err)
 	}
 	f.serve(service.New(f.store, f.projects, runningChats{}, service.WithBranchRewinder(f.store)), transport.Config{})

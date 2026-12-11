@@ -2,7 +2,6 @@ package tests
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 
 	"encoding/json"
@@ -30,14 +29,14 @@ func TestInterruptedClaudeToolResultHandoff(t *testing.T) {
 			acceptNativeTestRun(t, s, run, "source")
 			msg := json.RawMessage(fmt.Sprintf(`{"type":"user","session_id":%q,"uuid":"result-uuid","parent_tool_use_id":%q,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"call"}]}}`, tc.session, tc.parent))
 			appendEvents(t, s, "aaaa",
-				service.Event{T: 1, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "resume"},
-				service.Event{T: 2, Type: "tool_use_end", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", ID: "call", Native: &harness.NativeEnvelope{Payload: msg}},
+				chat.Event{T: 1, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "resume"},
+				chat.Event{T: 2, Type: "tool_use_end", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", ID: "call", Native: &harness.NativeEnvelope{Payload: msg}},
 			)
 			if tc.laterOutput {
-				appendEvents(t, s, "aaaa", service.Event{T: 3, Type: "assistant_text", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "partial"})
+				appendEvents(t, s, "aaaa", chat.Event{T: 3, Type: "assistant_text", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "partial"})
 			}
-			appendEvents(t, s, "aaaa", service.Event{T: 4, Type: "error", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Message: "usage limit"})
-			if err := s.FinishRun(testContext, run.RunReference, service.RunOutcome{Status: "failed"}); err != nil {
+			appendEvents(t, s, "aaaa", chat.Event{T: 4, Type: "error", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Message: "usage limit"})
+			if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed"}); err != nil {
 				t.Fatal(err)
 			}
 			dst := prepareNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "switch")
@@ -81,15 +80,15 @@ func TestRewoundResumedClaudeHandoffUsesSameTurnInit(t *testing.T) {
 			init := json.RawMessage(fmt.Sprintf(`{"type":"system","subtype":"init","session_id":%q,"parent_tool_use_id":%q}`, tc.session, tc.parent))
 			result := json.RawMessage(`{"type":"user","uuid":"latest-result","session_id":"source","message":{"content":[{"type":"tool_result","tool_use_id":"call"}]}}`)
 			appendEvents(t, s, "aaaa",
-				service.Event{T: 20, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "continue"},
-				service.Event{T: 21, Type: "system", Subtype: "init", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: tc.account, Native: &harness.NativeEnvelope{Payload: init}},
-				service.Event{T: 22, Type: "tool_use_end", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Native: &harness.NativeEnvelope{Payload: result}},
-				service.Event{T: 23, Type: "error", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Message: "rate limit"},
+				chat.Event{T: 20, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "continue"},
+				chat.Event{T: 21, Type: "system", Subtype: "init", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: tc.account, Native: &harness.NativeEnvelope{Payload: init}},
+				chat.Event{T: 22, Type: "tool_use_end", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Native: &harness.NativeEnvelope{Payload: result}},
+				chat.Event{T: 23, Type: "error", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Message: "rate limit"},
 			)
-			if err := s.FinishRun(testContext, run.RunReference, service.RunOutcome{Status: "failed"}); err != nil {
+			if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed"}); err != nil {
 				t.Fatal(err)
 			}
-			appendEvents(t, s, "aaaa", service.Event{T: 30, Type: "user", Provider: chat.ProviderCodex, Text: "discarded retry"})
+			appendEvents(t, s, "aaaa", chat.Event{T: 30, Type: "user", Provider: chat.ProviderCodex, Text: "discarded retry"})
 			if err := s.RewindBranch(testContext, "aaaa", 30); err != nil {
 				t.Fatal(err)
 			}
@@ -124,8 +123,8 @@ func TestClaudeQuotaOnFirstResponseHandoff(t *testing.T) {
 			makeChat(t, s, "aaaa")
 			completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "giver", "old", "old-cursor", 10)
 			appendEvents(t, s, "aaaa",
-				service.Event{T: 15, Type: "tool_use_end", Provider: chat.ProviderClaude, AccountID: "giver", ID: "old-call"},
-				service.Event{T: 19, Type: "user", Provider: chat.ProviderCodex, Text: "discarded switch"},
+				chat.Event{T: 15, Type: "tool_use_end", Provider: chat.ProviderClaude, AccountID: "giver", ID: "old-call"},
+				chat.Event{T: 19, Type: "user", Provider: chat.ProviderCodex, Text: "discarded switch"},
 			)
 			if err := s.RewindBranch(testContext, "aaaa", 19); err != nil {
 				t.Fatal(err)
@@ -134,16 +133,16 @@ func TestClaudeQuotaOnFirstResponseHandoff(t *testing.T) {
 			acceptNativeTestRun(t, s, run, "new")
 			raw := json.RawMessage(fmt.Sprintf(`{"type":"assistant","error":"rate_limit","is_api_error_message":true,"uuid":"quota-uuid","session_id":%q,"parent_tool_use_id":%q}`, tc.receiptSession, tc.parent))
 			appendEvents(t, s, "aaaa",
-				service.Event{T: 20, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "resume"},
-				service.Event{T: 21, Type: "session", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", SessionID: "new"},
-				service.Event{T: 22, Type: "provider_event", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Name: "input.accepted", Status: "claude_assistant_message", Native: &harness.NativeEnvelope{Payload: raw}},
-				service.Event{T: 23, Type: "error", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Message: "usage limit"},
+				chat.Event{T: 20, Type: "user", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Text: "resume"},
+				chat.Event{T: 21, Type: "session", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", SessionID: "new"},
+				chat.Event{T: 22, Type: "provider_event", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Name: "input.accepted", Status: "claude_assistant_message", Native: &harness.NativeEnvelope{Payload: raw}},
+				chat.Event{T: 23, Type: "error", TurnID: run.RunID, Provider: chat.ProviderClaude, AccountID: "giver", Message: "usage limit"},
 			)
-			if err := s.FinishRun(testContext, run.RunReference, service.RunOutcome{Status: "failed"}); err != nil {
+			if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed"}); err != nil {
 				t.Fatal(err)
 			}
 			if tc.rewind {
-				appendEvents(t, s, "aaaa", service.Event{T: 30, Type: "user", Provider: chat.ProviderCodex, Text: "retry"})
+				appendEvents(t, s, "aaaa", chat.Event{T: 30, Type: "user", Provider: chat.ProviderCodex, Text: "retry"})
 				if err := s.RewindBranch(testContext, "aaaa", 30); err != nil {
 					t.Fatal(err)
 				}
@@ -163,16 +162,16 @@ func TestClaudeQuotaOnFirstResponseHandoff(t *testing.T) {
 	}
 }
 
-func completeNativeTestRun(t *testing.T, s *storage.Store, id service.ID, provider service.Provider, account, nativeID, cursor string, timestamp int64) int64 {
+func completeNativeTestRun(t *testing.T, s *storage.Store, id chat.ID, provider chat.Provider, account, nativeID, cursor string, timestamp int64) int64 {
 	t.Helper()
 	run := prepareNativeTestRun(t, s, id, provider, account, fmt.Sprintf("run-%d", timestamp))
 	appendEvents(t, s, string(id),
-		service.Event{T: timestamp, TurnID: run.RunID, Type: "user", Text: run.RunID + " request", Provider: provider, AccountID: account},
-		service.Event{T: timestamp + 1, TurnID: run.RunID, Type: "assistant_text", Text: run.RunID + " response", Provider: provider, AccountID: account},
-		service.Event{T: timestamp + 2, TurnID: run.RunID, Type: "complete", Provider: provider, AccountID: account},
+		chat.Event{T: timestamp, TurnID: run.RunID, Type: "user", Text: run.RunID + " request", Provider: provider, AccountID: account},
+		chat.Event{T: timestamp + 1, TurnID: run.RunID, Type: "assistant_text", Text: run.RunID + " response", Provider: provider, AccountID: account},
+		chat.Event{T: timestamp + 2, TurnID: run.RunID, Type: "complete", Provider: provider, AccountID: account},
 	)
 	acceptNativeTestRun(t, s, run, nativeID)
-	if err := s.FinishRun(testContext, run.RunReference, service.RunOutcome{Status: "completed", NativeSessionID: nativeID, NativeCheckpoint: cursor}); err != nil {
+	if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "completed", NativeSessionID: nativeID, NativeCheckpoint: cursor}); err != nil {
 		t.Fatal(err)
 	}
 	_, tail, err := activeBranch(testContext, s.DB(), id)
@@ -182,9 +181,9 @@ func completeNativeTestRun(t *testing.T, s *storage.Store, id service.ID, provid
 	return tail
 }
 
-func prepareNativeTestRun(t *testing.T, s *storage.Store, id service.ID, provider service.Provider, account, runID string) service.PreparedRun {
+func prepareNativeTestRun(t *testing.T, s *storage.Store, id chat.ID, provider chat.Provider, account, runID string) chat.PreparedRun {
 	t.Helper()
-	run, err := s.PrepareRun(testContext, service.RunPreparation{
+	run, err := s.PrepareRun(testContext, chat.RunPreparation{
 		ChatID: id, RunID: runID, Provider: provider, AccountID: account, AllowNativeFork: true,
 	})
 	if err != nil {
@@ -193,19 +192,19 @@ func prepareNativeTestRun(t *testing.T, s *storage.Store, id service.ID, provide
 	return run
 }
 
-func acceptNativeTestRun(t *testing.T, s *storage.Store, run service.PreparedRun, nativeID string) {
+func acceptNativeTestRun(t *testing.T, s *storage.Store, run chat.PreparedRun, nativeID string) {
 	t.Helper()
 	if err := s.RecordRunInput(testContext, run.RunReference, "prompt_context_v1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AcceptRunInput(testContext, run.RunReference, service.InputAcceptance{NativeSessionID: nativeID, Evidence: "native_ack"}); err != nil {
+	if err := s.AcceptRunInput(testContext, run.RunReference, chat.InputAcceptance{NativeSessionID: nativeID, Evidence: "native_ack"}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func forkNativeTestChat(t *testing.T, s *storage.Store, source, target service.ID, cutoff int64) {
+func forkNativeTestChat(t *testing.T, s *storage.Store, source, target chat.ID, cutoff int64) {
 	t.Helper()
-	if _, err := s.ForkChat(testContext, source, service.Meta{ID: target, Provider: chat.ProviderClaude}, cutoff); err != nil {
+	if _, err := s.ForkChat(testContext, source, chat.Meta{ID: target, Provider: chat.ProviderClaude}, cutoff); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -244,7 +243,7 @@ func TestNativeCheckpointForkSurvivesSourceGrowthAndReopen(t *testing.T) {
 	if run.History.AfterSeq != cutoff || run.History.ThroughSeq != cutoff || len(run.History.Records) != 0 {
 		t.Fatalf("source growth changed fork history: %+v", run.History)
 	}
-	page, err := s.ReadTranscriptPage(testContext, "bbbb", service.TranscriptPageQuery{})
+	page, err := s.ReadTranscriptPage(testContext, "bbbb", chat.TranscriptPageQuery{})
 	if err != nil || len(page.Turns) != 1 {
 		t.Fatalf("hidden checkpoint created a visible turn: %+v, %v", page, err)
 	}
@@ -333,7 +332,7 @@ func TestNativeCheckpointNestedBranchesKeepHarnessAndAccountBoundaries(t *testin
 	completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "one", "claude-one", "claude:later", 40)
 	forkNativeTestChat(t, s, "bbbb", "cccc", second)
 	for _, test := range []struct {
-		provider service.Provider
+		provider chat.Provider
 		account  string
 		session  string
 		cursor   string
@@ -374,11 +373,11 @@ func TestNativeCheckpointRequiresAcceptedSuccessfulRun(t *testing.T) {
 			s := testStore(t)
 			makeChat(t, s, "aaaa")
 			run := prepareNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "", "original")
-			appendEvents(t, s, "aaaa", service.Event{T: 10, Type: "user", Text: "kept"})
+			appendEvents(t, s, "aaaa", chat.Event{T: 10, Type: "user", Text: "kept"})
 			if test.accepted {
 				acceptNativeTestRun(t, s, run, "native")
 			}
-			if err := s.FinishRun(testContext, run.RunReference, service.RunOutcome{Status: test.status, NativeSessionID: "native", NativeCheckpoint: test.cursor}); err != nil {
+			if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: test.status, NativeSessionID: "native", NativeCheckpoint: test.cursor}); err != nil {
 				t.Fatal(err)
 			}
 			forkNativeTestChat(t, s, "aaaa", "bbbb", -1)
@@ -402,15 +401,15 @@ func TestNativeCheckpointForkRequiresNewSessionIdentity(t *testing.T) {
 			completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "", "source", "claude:first", 10)
 			forkNativeTestChat(t, s, "aaaa", "bbbb", -1)
 			run := prepareNativeTestRun(t, s, "bbbb", chat.ProviderClaude, "", "fork")
-			appendEvents(t, s, "bbbb", service.Event{T: 20, Type: "user", Text: "continue fork"})
+			appendEvents(t, s, "bbbb", chat.Event{T: 20, Type: "user", Text: "continue fork"})
 			if err := s.RecordRunInput(testContext, run.RunReference, "prompt_context_v1"); err != nil {
 				t.Fatal(err)
 			}
-			err := s.AcceptRunInput(testContext, run.RunReference, service.InputAcceptance{NativeSessionID: nativeID, Evidence: "ack"})
+			err := s.AcceptRunInput(testContext, run.RunReference, chat.InputAcceptance{NativeSessionID: nativeID, Evidence: "ack"})
 			if (err == nil) != (nativeID == "new-session") {
 				t.Fatalf("fork acceptance with session %q: %v", nativeID, err)
 			}
-			if err := s.FinishRun(testContext, run.RunReference, service.RunOutcome{Status: "completed", NativeSessionID: nativeID, NativeCheckpoint: "claude:fork"}); err != nil {
+			if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "completed", NativeSessionID: nativeID, NativeCheckpoint: "claude:fork"}); err != nil {
 				t.Fatal(err)
 			}
 			session := currentTestSession(t, s, "bbbb", chat.ProviderClaude, "")
@@ -431,7 +430,7 @@ func TestNativeCheckpointStaleFinishCannotAppendCheckpoint(t *testing.T) {
 			s := testStore(t)
 			makeChat(t, s, "aaaa")
 			old := prepareNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "", "old")
-			appendEvents(t, s, "aaaa", service.Event{T: 10, Type: "user", Text: "old"})
+			appendEvents(t, s, "aaaa", chat.Event{T: 10, Type: "user", Text: "old"})
 			acceptNativeTestRun(t, s, old, "old-native")
 			if replacement == "branch" {
 				if err := s.RewindBranch(testContext, "aaaa", 10); err != nil {
@@ -439,7 +438,7 @@ func TestNativeCheckpointStaleFinishCannotAppendCheckpoint(t *testing.T) {
 				}
 			}
 			next := prepareNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "", "new")
-			if err := s.FinishRun(testContext, old.RunReference, service.RunOutcome{Status: "completed", NativeSessionID: "old-native", NativeCheckpoint: "claude:stale"}); err != nil {
+			if err := s.FinishRun(testContext, old.RunReference, chat.RunOutcome{Status: "completed", NativeSessionID: "old-native", NativeCheckpoint: "claude:stale"}); err != nil {
 				t.Fatal(err)
 			}
 			if nativeTestCheckpointCount(t, s) != 0 {
@@ -458,9 +457,9 @@ func TestInterruptedForkRecoversFromInheritedCheckpoint(t *testing.T) {
 	cutoff := completeNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "", "native", "claude:first", 10)
 	forkNativeTestChat(t, s, "aaaa", "bbbb", -1)
 	run := prepareNativeTestRun(t, s, "bbbb", chat.ProviderClaude, "", "fork")
-	appendEvents(t, s, "bbbb", service.Event{T: 20, Type: "user", Text: "uncertain delivery"})
+	appendEvents(t, s, "bbbb", chat.Event{T: 20, Type: "user", Text: "uncertain delivery"})
 	acceptNativeTestRun(t, s, run, "new-native")
-	if err := s.FinishRun(testContext, run.RunReference, service.RunOutcome{Status: "interrupted", NativeCheckpoint: "claude:unsafe"}); err != nil {
+	if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "interrupted", NativeCheckpoint: "claude:unsafe"}); err != nil {
 		t.Fatal(err)
 	}
 	next := prepareNativeTestRun(t, s, "bbbb", chat.ProviderClaude, "", "retry")
@@ -485,14 +484,14 @@ func TestNativeCheckpointFallbackForUnavailableEvidence(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			s := testStore(t)
 			makeChat(t, s, "aaaa")
-			appendEvents(t, s, "aaaa", service.Event{T: 10, Type: "user", Text: "retained"})
+			appendEvents(t, s, "aaaa", chat.Event{T: 10, Type: "user", Text: "retained"})
 			data, err := json.Marshal(nativeCheckpoint{Version: test.version, SessionID: "native", ConversationID: "aaaa", Cursor: test.cursor, ThroughSeq: 1})
 			if err != nil {
 				t.Fatal(err)
 			}
-			appendEvents(t, s, "aaaa", service.Event{T: 11, Type: "system", Subtype: chat.NativeCheckpointSubtype, Provider: chat.ProviderClaude, Data: data})
+			appendEvents(t, s, "aaaa", chat.Event{T: 11, Type: "system", Subtype: chat.NativeCheckpointSubtype, Provider: chat.ProviderClaude, Data: data})
 			forkNativeTestChat(t, s, "aaaa", "bbbb", -1)
-			run, err := s.PrepareRun(testContext, service.RunPreparation{ChatID: "bbbb", RunID: "fork", Provider: chat.ProviderClaude, AllowNativeFork: test.allow, ForceFresh: test.forceFresh})
+			run, err := s.PrepareRun(testContext, chat.RunPreparation{ChatID: "bbbb", RunID: "fork", Provider: chat.ProviderClaude, AllowNativeFork: test.allow, ForceFresh: test.forceFresh})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -507,12 +506,12 @@ func TestNativeCheckpointFailureRollsBackSessionAndEventTogether(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
 	run := prepareNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "", "run")
-	appendEvents(t, s, "aaaa", service.Event{T: 10, Type: "user", Text: "retained"})
+	appendEvents(t, s, "aaaa", chat.Event{T: 10, Type: "user", Text: "retained"})
 	acceptNativeTestRun(t, s, run, "native")
 	if _, err := s.DB().Exec(`CREATE TRIGGER reject_session_finish BEFORE UPDATE OF sessions_json ON chats BEGIN SELECT RAISE(ABORT,'reject session finish'); END`); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.FinishRun(testContext, run.RunReference, service.RunOutcome{Status: "completed", NativeCheckpoint: "claude:done"}); err == nil {
+	if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "completed", NativeCheckpoint: "claude:done"}); err == nil {
 		t.Fatal("expected checkpoint transaction failure")
 	}
 	if nativeTestCheckpointCount(t, s) != 0 {
@@ -533,19 +532,19 @@ func TestNativeCheckpointExcludedFromEventReadersButRetainedForMaintenance(t *te
 	makeChat(t, s, "aaaa")
 	run := prepareNativeTestRun(t, s, "aaaa", chat.ProviderClaude, "", "run")
 	appendEvents(t, s, "aaaa",
-		service.Event{T: 10, TurnID: "run", Type: "user", Text: "request"},
-		service.Event{T: 11, TurnID: "run", Type: "system"},
-		service.Event{T: 12, TurnID: "run", Type: "system", Subtype: "other_system_event"},
-		service.Event{T: 13, TurnID: "run", Type: "provider_event", Subtype: chat.NativeCheckpointSubtype},
-		service.Event{T: 14, TurnID: "run", Type: "assistant_text", Text: "response"},
-		service.Event{T: 15, TurnID: "run", Type: "complete"},
+		chat.Event{T: 10, TurnID: "run", Type: "user", Text: "request"},
+		chat.Event{T: 11, TurnID: "run", Type: "system"},
+		chat.Event{T: 12, TurnID: "run", Type: "system", Subtype: "other_system_event"},
+		chat.Event{T: 13, TurnID: "run", Type: "provider_event", Subtype: chat.NativeCheckpointSubtype},
+		chat.Event{T: 14, TurnID: "run", Type: "assistant_text", Text: "response"},
+		chat.Event{T: 15, TurnID: "run", Type: "complete"},
 	)
 	acceptNativeTestRun(t, s, run, "native")
-	if err := s.FinishRun(testContext, run.RunReference, service.RunOutcome{Status: "completed", NativeCheckpoint: "claude:done"}); err != nil {
+	if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "completed", NativeCheckpoint: "claude:done"}); err != nil {
 		t.Fatal(err)
 	}
 	forkNativeTestChat(t, s, "aaaa", "bbbb", -1)
-	for _, id := range []service.ID{"aaaa", "bbbb"} {
+	for _, id := range []chat.ID{"aaaa", "bbbb"} {
 		t.Run(string(id), func(t *testing.T) {
 			events, err := s.ReadEvents(testContext, id)
 			if err != nil || len(events) != 6 {
@@ -558,11 +557,11 @@ func TestNativeCheckpointExcludedFromEventReadersButRetainedForMaintenance(t *te
 			if err != nil || len(after) != 0 {
 				t.Fatalf("completed chat reconnect replays internal checkpoint: %+v, %v", after, err)
 			}
-			page, err := s.ReadEventsPage(testContext, id, service.EventPageQuery{Limit: 2})
+			page, err := s.ReadEventsPage(testContext, id, chat.EventPageQuery{Limit: 2})
 			if err != nil || page.LastSeq != 7 || !page.HasMore || page.NextBefore != 5 || !reflect.DeepEqual(page.Events, events[4:]) {
 				t.Fatalf("checkpoint consumed event page budget or changed cursor: %+v, %v", page, err)
 			}
-			older, err := s.ReadEventsPage(testContext, id, service.EventPageQuery{Limit: 4, BeforeSeq: page.NextBefore})
+			older, err := s.ReadEventsPage(testContext, id, chat.EventPageQuery{Limit: 4, BeforeSeq: page.NextBefore})
 			if err != nil || older.LastSeq != 7 || older.HasMore || !reflect.DeepEqual(older.Events, events[:4]) {
 				t.Fatalf("older page lost ordinary system events: %+v, %v", older, err)
 			}
@@ -570,8 +569,8 @@ func TestNativeCheckpointExcludedFromEventReadersButRetainedForMaintenance(t *te
 			if err != nil || window.LastSeq != 7 || !reflect.DeepEqual(window.Events, events) {
 				t.Fatalf("transcript event window exposed checkpoint: %+v, %v", window, err)
 			}
-			var scanned []service.Event
-			if err := s.ScanEvents(testContext, id, func(event service.Event) { scanned = append(scanned, event) }); err != nil {
+			var scanned []chat.Event
+			if err := s.ScanEvents(testContext, id, func(event chat.Event) { scanned = append(scanned, event) }); err != nil {
 				t.Fatal(err)
 			}
 			if len(scanned) != 7 || scanned[6].Type != "system" || scanned[6].Subtype != chat.NativeCheckpointSubtype {
@@ -590,7 +589,7 @@ func TestFailedStagingKeepsOriginalReceiverCheckpoint(t *testing.T) {
 	if err := s.RecordRunInput(testContext, run.RunReference, harness.StagedContextDelivery); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.FinishRun(testContext, run.RunReference, service.RunOutcome{Status: "failed", NativeSessionID: "partial-fork"}); err != nil {
+	if err := s.FinishRun(testContext, run.RunReference, chat.RunOutcome{Status: "failed", NativeSessionID: "partial-fork"}); err != nil {
 		t.Fatal(err)
 	}
 	retry := prepareNativeTestRun(t, s, "aaaa", chat.ProviderCodex, "receiver", "retry")

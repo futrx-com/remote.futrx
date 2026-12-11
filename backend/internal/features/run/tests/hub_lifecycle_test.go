@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 )
 
@@ -16,7 +15,7 @@ type versionedStore struct {
 	releaseVersion chan struct{}
 }
 
-func (s *versionedStore) HistoryVersion(context.Context, chatservice.ID) (string, error) {
+func (s *versionedStore) HistoryVersion(context.Context, chat.ID) (string, error) {
 	version := s.version
 	if s.versionRead != nil {
 		close(s.versionRead)
@@ -24,13 +23,13 @@ func (s *versionedStore) HistoryVersion(context.Context, chatservice.ID) (string
 	}
 	return version, nil
 }
-func (s *versionedStore) ReadEvents(context.Context, chatservice.ID) ([]chatservice.Event, error) {
-	return []chatservice.Event{{Seq: 1, Type: "user", Text: s.version}}, nil
+func (s *versionedStore) ReadEvents(context.Context, chat.ID) ([]chat.Event, error) {
+	return []chat.Event{{Seq: 1, Type: "user", Text: s.version}}, nil
 }
-func (s *versionedStore) ReadEventsAfter(ctx context.Context, id chatservice.ID, _ int64) ([]chatservice.Event, error) {
+func (s *versionedStore) ReadEventsAfter(ctx context.Context, id chat.ID, _ int64) ([]chat.Event, error) {
 	return s.ReadEvents(ctx, id)
 }
-func (s *versionedStore) AppendEvent(_ context.Context, _ chatservice.ID, event chatservice.Event) (chatservice.Event, error) {
+func (s *versionedStore) AppendEvent(_ context.Context, _ chat.ID, event chat.Event) (chat.Event, error) {
 	return event, nil
 }
 

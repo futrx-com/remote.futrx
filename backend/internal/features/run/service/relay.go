@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
@@ -17,7 +18,7 @@ type runEventRelay struct {
 	store         chatservice.Repository
 	meter         meter
 	ctx           context.Context
-	chatID        chatservice.ID
+	chatID        chat.ID
 	providerID    harness.ProviderID
 	ledger        ledgerRun
 	emit          func(ChatEvent)
@@ -77,7 +78,7 @@ func (r *runEventRelay) finish() {
 func (r *runEventRelay) emitAgentEvent(ev harness.Event, emit func(ChatEvent)) {
 	if ev.Type == harness.EventSessionUpdated && ev.SessionID != "" {
 		_, _ = r.store.Update(r.ctx, r.chatID, func(m *ChatMeta) {
-			m.SetSessionID(chatservice.Provider(ev.Provider), ev.SessionID)
+			m.SetSessionID(chat.Provider(ev.Provider), ev.SessionID)
 			m.ForkPending = false
 			if m.Model == "" && ev.Model != "" {
 				m.Model = ev.Model

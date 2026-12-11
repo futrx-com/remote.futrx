@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // importStore is the Store's side of the JSONL import: its checkpoints, the
@@ -26,7 +25,7 @@ type importStore struct{ *Store }
 // fingerprint, how far into the events file the import got, and the checksum
 // state so far.
 type ImportProgress struct {
-	ChatID      service.ID
+	ChatID      chat.ID
 	BranchID    string
 	Fingerprint string
 	ByteOffset  int64
@@ -39,7 +38,7 @@ type ImportProgress struct {
 // ImportEvent is a legacy event to import and the exact bytes it was read
 // from.
 type ImportEvent struct {
-	Event service.Event
+	Event chat.Event
 	Raw   []byte
 }
 
@@ -112,7 +111,7 @@ func (s importStore) BeginImport(ctx context.Context, manifest string) error {
 // BeginImportChat returns the chat's import checkpoint, creating the chat and
 // the checkpoint on its first import. It fails when the source changed since
 // that import began.
-func (s importStore) BeginImportChat(ctx context.Context, meta service.Meta, rawMeta []byte, fingerprint string) (ImportProgress, error) {
+func (s importStore) BeginImportChat(ctx context.Context, meta chat.Meta, rawMeta []byte, fingerprint string) (ImportProgress, error) {
 	var p ImportProgress
 	p.ChatID = meta.ID
 	var status string
@@ -168,7 +167,7 @@ func (s importStore) ImportEventBatch(ctx context.Context, p ImportProgress, eve
 // FinishImportChat verifies the imported chat against its source: the event
 // count, order, checksum, and normalized content, the branch's end, and the
 // metadata. It then seeds the legacy session and marks the chat imported.
-func (s importStore) FinishImportChat(ctx context.Context, meta service.Meta, rawMeta []byte, p ImportProgress, expectedHash string) error {
+func (s importStore) FinishImportChat(ctx context.Context, meta chat.Meta, rawMeta []byte, p ImportProgress, expectedHash string) error {
 	// Read incrementally so validation never materializes a whole conversation.
 	rows, err := s.DB().QueryContext(ctx, `SELECT seq,raw_json,payload_json FROM events WHERE branch_id=? ORDER BY seq`, p.BranchID)
 	if err != nil {
@@ -190,7 +189,7 @@ func (s importStore) FinishImportChat(ctx context.Context, meta service.Meta, ra
 			rows.Close()
 			return errors.New("imported sequence is not strictly increasing")
 		}
-		var event service.Event
+		var event chat.Event
 		if err := json.Unmarshal(raw, &event); err != nil {
 			rows.Close()
 			return err

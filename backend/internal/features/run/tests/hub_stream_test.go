@@ -6,7 +6,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 )
@@ -14,7 +14,7 @@ import (
 func streamFixture(t *testing.T) (*memoryChats, *service.Hub, *service.Subscription) {
 	t.Helper()
 	store := newMemoryChats()
-	if _, err := store.Create(t.Context(), chatservice.Meta{ID: "abcd"}); err != nil {
+	if _, err := store.Create(t.Context(), chat.Meta{ID: "abcd"}); err != nil {
 		t.Fatal(err)
 	}
 	h := service.NewHub(store)
@@ -35,7 +35,7 @@ func TestStreamCommitsBeforeBroadcast(t *testing.T) {
 		defer cancel()
 		runID, _ := h.StartRun("abcd", cancel)
 		<-sub.Events()
-		text := chatservice.Event{Type: "assistant_text", Text: "one"}
+		text := chat.Event{Type: "assistant_text", Text: "one"}
 		h.Emit("abcd", text)
 		select {
 		case e := <-sub.Events():
@@ -46,7 +46,7 @@ func TestStreamCommitsBeforeBroadcast(t *testing.T) {
 			t.Fatal("first chunk waited for a batch")
 		}
 
-		h.Emit("abcd", chatservice.Event{Type: "thinking", Text: "two"})
+		h.Emit("abcd", chat.Event{Type: "thinking", Text: "two"})
 		select {
 		case <-sub.Events():
 			t.Fatal("uncommitted text was broadcast")
@@ -58,7 +58,7 @@ func TestStreamCommitsBeforeBroadcast(t *testing.T) {
 			t.Fatal(e)
 		}
 		h.Emit("abcd", text)
-		h.Emit("abcd", chatservice.Event{Type: "tool_use_start", Name: "read"})
+		h.Emit("abcd", chat.Event{Type: "tool_use_start", Name: "read"})
 		if a, b := receiveEvent(t, sub), receiveEvent(t, sub); a.Seq != 3 || a.Text != "one" || b.Seq != 4 || b.Name != "read" {
 			t.Fatalf("tool crossed pending text: %v %v", a, b)
 		}
@@ -66,7 +66,7 @@ func TestStreamCommitsBeforeBroadcast(t *testing.T) {
 		h.Emit("abcd", text)
 		<-sub.Events()
 		h.Emit("abcd", text)
-		h.Emit("abcd", chatservice.Event{Type: "assistant_text", Raw: []byte("invalid JSON")})
+		h.Emit("abcd", chat.Event{Type: "assistant_text", Raw: []byte("invalid JSON")})
 		if h.PersistenceError("abcd") == nil || runCtx.Err() == nil {
 			t.Fatal("a failed batch allowed the run to proceed")
 		}
@@ -86,7 +86,7 @@ func TestStreamFlushesAtCapacityAndBeforeIdle(t *testing.T) {
 		_, h, sub := streamFixture(t)
 		runID, _ := h.StartRun("abcd", func() {})
 		<-sub.Events()
-		text := chatservice.Event{Type: "assistant_text", Text: "piece"}
+		text := chat.Event{Type: "assistant_text", Text: "piece"}
 		h.Emit("abcd", text)
 		<-sub.Events()
 		for range run.StreamBatchSize {

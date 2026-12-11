@@ -120,11 +120,15 @@ func main() {
 	////////////////////////////////////////
 	// Persistence
 	////////////////////////////////////////
+	chats, err := chatservice.OpenDatabase(ctx, cfg.DataDir)
+	if err != nil {
+		log.Fatalf("init stores: %v", err)
+	}
+	defer chats.Close()
 	storeSet, err := stores.New(cfg.DataDir)
 	if err != nil {
 		log.Fatalf("init stores: %v", err)
 	}
-	defer storeSet.Close()
 
 	////////////////////////////////////////
 	// Application services
@@ -174,7 +178,7 @@ func main() {
 		PlatformInstructions:      string(provisioning.InstructionsTemplate(publicHostname)),
 		ReadWorkspaceInstructions: hostfs.ReadWorkspaceInstructions,
 
-		Chats:             storeSet.Chats,
+		Chats:             chats,
 		Projects:          projects,
 		Permissions:       permissionService,
 		Auth:              authService,

@@ -24,15 +24,8 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	_ "modernc.org/sqlite"
 )
-
-var _ service.Repository = (*Store)(nil)
-var _ service.TranscriptEventSource = (*Store)(nil)
-var _ service.TranscriptEventWindowSource = (*Store)(nil)
-var _ service.TranscriptReader = (*Store)(nil)
-var _ service.CopiedEventAppender = (*Store)(nil)
 
 // Store is the conversation database: chats and their metadata, branches,
 // events, and native sessions. It holds the store lock until closed. Writes
@@ -146,10 +139,10 @@ func newID() string {
 
 // normalizeMeta fills a new chat's ID, times, title, and mode, and normalizes
 // its agent settings.
-func normalizeMeta(meta service.Meta) service.Meta {
+func normalizeMeta(meta chat.Meta) chat.Meta {
 	now := time.Now().UnixMilli()
 	if meta.ID == "" {
-		meta.ID = service.ID(newID()[:12])
+		meta.ID = chat.ID(newID()[:12])
 	}
 	if meta.CreatedAt == 0 {
 		meta.CreatedAt = now
@@ -166,18 +159,18 @@ func normalizeMeta(meta service.Meta) service.Meta {
 	if meta.Mode == "" {
 		meta.Mode = "default"
 	}
-	meta.Provider = service.NormalizeProvider(meta.Provider)
+	meta.Provider = chat.NormalizeProvider(meta.Provider)
 	meta.NormalizeSessions()
-	meta.ReasoningEffort = service.NormalizeReasoningEffort(meta.ReasoningEffort)
-	meta.ServiceTier = service.NormalizeServiceTier(meta.ServiceTier)
-	meta.SelectedSkills = service.NormalizeSelectedSkills(meta.SelectedSkills, meta.Provider)
+	meta.ReasoningEffort = chat.NormalizeReasoningEffort(meta.ReasoningEffort)
+	meta.ServiceTier = chat.NormalizeServiceTier(meta.ServiceTier)
+	meta.SelectedSkills = chat.NormalizeSelectedSkills(meta.SelectedSkills, meta.Provider)
 	meta.Running = false
 	return meta
 }
 
 // mergeMeta encodes meta over the stored raw metadata, keeping only the
 // fields Meta does not know.
-func mergeMeta(meta service.Meta, raw []byte) ([]byte, error) {
+func mergeMeta(meta chat.Meta, raw []byte) ([]byte, error) {
 	encoded, err := json.Marshal(meta)
 	if err != nil {
 		return nil, err
@@ -205,7 +198,7 @@ func mergeMeta(meta service.Meta, raw []byte) ([]byte, error) {
 
 // metaFields returns the JSON names of Meta's fields.
 func metaFields() []string {
-	t := reflect.TypeOf(service.Meta{})
+	t := reflect.TypeOf(chat.Meta{})
 	fields := make([]string, 0, t.NumField())
 	for i := 0; i < t.NumField(); i++ {
 		key := strings.Split(t.Field(i).Tag.Get("json"), ",")[0]
@@ -217,18 +210,18 @@ func metaFields() []string {
 }
 
 // decodeMeta decodes stored chat metadata and normalizes it.
-func decodeMeta(raw []byte) (service.Meta, error) {
-	var meta service.Meta
+func decodeMeta(raw []byte) (chat.Meta, error) {
+	var meta chat.Meta
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		return meta, err
 	}
-	meta.Provider = service.NormalizeProvider(meta.Provider)
+	meta.Provider = chat.NormalizeProvider(meta.Provider)
 	meta.NormalizeSessions()
-	meta.ReasoningEffort = service.NormalizeReasoningEffort(meta.ReasoningEffort)
-	meta.ServiceTier = service.NormalizeServiceTier(meta.ServiceTier)
-	meta.ApprovalPolicy = service.NormalizeApprovalPolicy(meta.ApprovalPolicy)
-	meta.SandboxPolicy = service.NormalizeSandboxPolicy(meta.SandboxPolicy)
-	meta.SelectedSkills = service.NormalizeSelectedSkills(meta.SelectedSkills, meta.Provider)
+	meta.ReasoningEffort = chat.NormalizeReasoningEffort(meta.ReasoningEffort)
+	meta.ServiceTier = chat.NormalizeServiceTier(meta.ServiceTier)
+	meta.ApprovalPolicy = chat.NormalizeApprovalPolicy(meta.ApprovalPolicy)
+	meta.SandboxPolicy = chat.NormalizeSandboxPolicy(meta.SandboxPolicy)
+	meta.SelectedSkills = chat.NormalizeSelectedSkills(meta.SelectedSkills, meta.Provider)
 	if meta.LastReadAt == 0 {
 		meta.LastReadAt = meta.LastMessageAt
 	}
@@ -237,10 +230,10 @@ func decodeMeta(raw []byte) (service.Meta, error) {
 }
 
 // Create stores a new chat, with the defaults it lacks, and its first branch.
-func (s *Store) Create(ctx context.Context, meta service.Meta) (service.Meta, error) {
+func (s *Store) Create(ctx context.Context, meta chat.Meta) (chat.Meta, error) {
 	meta = normalizeMeta(meta)
-	if !service.ValidID(meta.ID) {
-		return service.Meta{}, chat.ErrInvalidID
+	if !chat.ValidID(meta.ID) {
+		return chat.Meta{}, chat.ErrInvalidID
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -257,9 +250,9 @@ func (s *Store) Create(ctx context.Context, meta service.Meta) (service.Meta, er
 
 // readMeta returns the chat's metadata and its stored bytes, or
 // chat.ErrNotFound.
-func readMeta(ctx context.Context, q rowQuerier, id service.ID) (service.Meta, []byte, error) {
-	if !service.ValidID(id) {
-		return service.Meta{}, nil, chat.ErrInvalidID
+func readMeta(ctx context.Context, q rowQuerier, id chat.ID) (chat.Meta, []byte, error) {
+	if !chat.ValidID(id) {
+		return chat.Meta{}, nil, chat.ErrInvalidID
 	}
 	var raw []byte
 	err := q.QueryRowContext(ctx, "SELECT meta_json FROM chats WHERE id=?", id).Scan(&raw)
@@ -267,7 +260,7 @@ func readMeta(ctx context.Context, q rowQuerier, id service.ID) (service.Meta, [
 		err = chat.ErrNotFound
 	}
 	if err != nil {
-		return service.Meta{}, nil, err
+		return chat.Meta{}, nil, err
 	}
 	m, err := decodeMeta(raw)
 	if err != nil {
@@ -277,19 +270,19 @@ func readMeta(ctx context.Context, q rowQuerier, id service.ID) (service.Meta, [
 }
 
 // Get returns the chat's metadata, or chat.ErrNotFound.
-func (s *Store) Get(ctx context.Context, id service.ID) (service.Meta, error) {
+func (s *Store) Get(ctx context.Context, id chat.ID) (chat.Meta, error) {
 	m, _, err := readMeta(ctx, s.db, id)
 	return m, err
 }
 
 // List returns every chat's metadata, the most recent message first.
-func (s *Store) List(ctx context.Context) ([]service.Meta, error) {
+func (s *Store) List(ctx context.Context) ([]chat.Meta, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT meta_json FROM chats ORDER BY last_message_at DESC,id")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []service.Meta{}
+	out := []chat.Meta{}
 	for rows.Next() {
 		var raw []byte
 		if err = rows.Scan(&raw); err != nil {
@@ -305,7 +298,7 @@ func (s *Store) List(ctx context.Context) ([]service.Meta, error) {
 }
 
 // writeMetaTx stores the chat's metadata in tx, merged over raw.
-func writeMetaTx(ctx context.Context, tx *sql.Tx, meta service.Meta, raw []byte) error {
+func writeMetaTx(ctx context.Context, tx *sql.Tx, meta chat.Meta, raw []byte) error {
 	data, err := mergeMeta(meta, raw)
 	if err != nil {
 		return err
@@ -316,12 +309,12 @@ func writeMetaTx(ctx context.Context, tx *sql.Tx, meta service.Meta, raw []byte)
 
 // Update applies fn to the chat's metadata and stores the result, keeping
 // stored fields this version does not know.
-func (s *Store) Update(ctx context.Context, id service.ID, fn func(*service.Meta)) (service.Meta, error) {
+func (s *Store) Update(ctx context.Context, id chat.ID, fn func(*chat.Meta)) (chat.Meta, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return service.Meta{}, err
+		return chat.Meta{}, err
 	}
 	defer tx.Rollback()
 	meta, raw, err := readMeta(ctx, tx, id)
@@ -330,11 +323,11 @@ func (s *Store) Update(ctx context.Context, id service.ID, fn func(*service.Meta
 	}
 	fn(&meta)
 	meta.ID = id
-	meta.Provider = service.NormalizeProvider(meta.Provider)
+	meta.Provider = chat.NormalizeProvider(meta.Provider)
 	meta.NormalizeSessions()
-	meta.ReasoningEffort = service.NormalizeReasoningEffort(meta.ReasoningEffort)
-	meta.ServiceTier = service.NormalizeServiceTier(meta.ServiceTier)
-	meta.SelectedSkills = service.NormalizeSelectedSkills(meta.SelectedSkills, meta.Provider)
+	meta.ReasoningEffort = chat.NormalizeReasoningEffort(meta.ReasoningEffort)
+	meta.ServiceTier = chat.NormalizeServiceTier(meta.ServiceTier)
+	meta.SelectedSkills = chat.NormalizeSelectedSkills(meta.SelectedSkills, meta.Provider)
 	meta.Running = false
 	if err = writeMetaTx(ctx, tx, meta, raw); err != nil {
 		return meta, err
@@ -343,8 +336,8 @@ func (s *Store) Update(ctx context.Context, id service.ID, fn func(*service.Meta
 }
 
 // activeBranch returns the chat's active branch and its last sequence.
-func activeBranch(ctx context.Context, q rowQuerier, id service.ID) (string, int64, error) {
-	if !service.ValidID(id) {
+func activeBranch(ctx context.Context, q rowQuerier, id chat.ID) (string, int64, error) {
+	if !chat.ValidID(id) {
 		return "", 0, chat.ErrInvalidID
 	}
 	var branch string
@@ -358,7 +351,7 @@ func activeBranch(ctx context.Context, q rowQuerier, id service.ID) (string, int
 
 // HistoryVersion changes when a rewind replaces the active branch. Clients
 // compare it before reusing a sequence cursor from an earlier connection.
-func (s *Store) HistoryVersion(ctx context.Context, id service.ID) (string, error) {
+func (s *Store) HistoryVersion(ctx context.Context, id chat.ID) (string, error) {
 	branch, _, err := activeBranch(ctx, s.db, id)
 	return branch, err
 }
@@ -422,7 +415,7 @@ func (s *Store) initialize() error {
 
 // createChatTx inserts the chat and its first branch in tx, storing rawMeta
 // when given, and returns the branch.
-func (s *Store) createChatTx(ctx context.Context, tx *sql.Tx, meta service.Meta, rawMeta []byte) (string, error) {
+func (s *Store) createChatTx(ctx context.Context, tx *sql.Tx, meta chat.Meta, rawMeta []byte) (string, error) {
 	branch := newID()
 	encoded := rawMeta
 	var err error

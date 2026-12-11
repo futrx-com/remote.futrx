@@ -48,17 +48,17 @@ func TestSchemaVersionReadsTheDatabaseWhileTheStoreIsOpen(t *testing.T) {
 // new activity, while a new user message is.
 func TestCopiedEventsKeepTheLastMessageTime(t *testing.T) {
 	s := testStore(t)
-	if _, err := s.Create(testContext, service.Meta{ID: "aaaa", CreatedAt: 100, LastMessageAt: 100}); err != nil {
+	if _, err := s.Create(testContext, chat.Meta{ID: "aaaa", CreatedAt: 100, LastMessageAt: 100}); err != nil {
 		t.Fatal(err)
 	}
-	copied, err := s.AppendCopiedEvent(testContext, "aaaa", service.Event{T: 500, Type: "user", Text: "copied"})
+	copied, err := s.AppendCopiedEvent(testContext, "aaaa", chat.Event{T: 500, Type: "user", Text: "copied"})
 	if err != nil || copied.Seq != 1 {
 		t.Fatalf("copied event: %+v %v", copied, err)
 	}
 	if meta, err := s.Get(testContext, "aaaa"); err != nil || meta.LastMessageAt != 100 {
 		t.Fatalf("copied event moved the last message time: %d %v", meta.LastMessageAt, err)
 	}
-	if _, err := s.AppendEvent(testContext, "aaaa", service.Event{T: 600, Type: "user", Text: "new"}); err != nil {
+	if _, err := s.AppendEvent(testContext, "aaaa", chat.Event{T: 600, Type: "user", Text: "new"}); err != nil {
 		t.Fatal(err)
 	}
 	if meta, err := s.Get(testContext, "aaaa"); err != nil || meta.LastMessageAt != 600 {
@@ -72,12 +72,12 @@ func TestDeletingAForkedChatKeepsTheForksHistory(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
 	appendEvents(t, s, "aaaa",
-		service.Event{T: 10, Type: "user", Text: "inherited"},
-		service.Event{T: 20, Type: "complete"})
-	if _, err := s.ForkChat(testContext, "aaaa", service.Meta{ID: "bbbb", Title: "Fork"}, -1); err != nil {
+		chat.Event{T: 10, Type: "user", Text: "inherited"},
+		chat.Event{T: 20, Type: "complete"})
+	if _, err := s.ForkChat(testContext, "aaaa", chat.Meta{ID: "bbbb", Title: "Fork"}, -1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ForkChat(testContext, "aaaa", service.Meta{ID: "cccc"}, 99); err == nil {
+	if _, err := s.ForkChat(testContext, "aaaa", chat.Meta{ID: "cccc"}, 99); err == nil {
 		t.Fatal("fork past the end of history was accepted")
 	}
 	if err := s.Delete(testContext, "aaaa"); err != nil {
@@ -111,8 +111,8 @@ func TestTruncateEventsBeforeReturnsTheKeptEvents(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
 	appendEvents(t, s, "aaaa",
-		service.Event{T: 10, Type: "user", Text: "kept"},
-		service.Event{T: 20, Type: "user", Text: "dropped"})
+		chat.Event{T: 10, Type: "user", Text: "kept"},
+		chat.Event{T: 20, Type: "user", Text: "dropped"})
 	events, err := s.TruncateEventsBefore(testContext, "aaaa", 20)
 	if err != nil || len(events) != 1 || events[0].Text != "kept" {
 		t.Fatalf("kept events: %+v %v", events, err)
@@ -134,7 +134,7 @@ func TestServiceAuditsCreationAndDeletionAndReadsEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	appendEvents(t, s, string(meta.ID), service.Event{T: 10, Type: "user", Text: "hello"})
+	appendEvents(t, s, string(meta.ID), chat.Event{T: 10, Type: "user", Text: "hello"})
 	if events, err := chats.Events(ctx, meta.ID); err != nil || len(events) != 1 {
 		t.Fatalf("events: %+v %v", events, err)
 	}

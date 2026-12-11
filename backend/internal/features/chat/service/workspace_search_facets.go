@@ -18,17 +18,17 @@ func workspaceFacets() [chat.WorkspaceFacetCount]string {
 }
 
 // workspaceProjectsByID indexes projects by ID.
-func workspaceProjectsByID(projects []project.Meta) map[ProjectID]*project.Meta {
-	index := make(map[ProjectID]*project.Meta, len(projects))
+func workspaceProjectsByID(projects []project.Meta) map[chat.ProjectID]*project.Meta {
+	index := make(map[chat.ProjectID]*project.Meta, len(projects))
 	for i := range projects {
-		index[ProjectID(projects[i].ID)] = &projects[i]
+		index[chat.ProjectID(projects[i].ID)] = &projects[i]
 	}
 	return index
 }
 
 // workspaceFacetValues returns the chat's value for each facet. A chat
 // outside a project is in the project " unassigned".
-func workspaceFacetValues(meta Meta, p *project.Meta, skills []string) workspaceChatFacets {
+func workspaceFacetValues(meta chat.Meta, p *project.Meta, skills []string) workspaceChatFacets {
 	projectID := " unassigned"
 	if p != nil {
 		projectID = string(p.ID)
@@ -48,7 +48,7 @@ func workspaceFacetValues(meta Meta, p *project.Meta, skills []string) workspace
 }
 
 // workspaceSkillNames returns the names of the chat's selected skills.
-func workspaceSkillNames(meta Meta) []string {
+func workspaceSkillNames(meta chat.Meta) []string {
 	names := make([]string, 0, len(meta.SelectedSkills))
 	for _, skill := range meta.SelectedSkills {
 		names = append(names, skill.Name)
@@ -73,9 +73,9 @@ func (values workspaceChatFacets) matchMask(selection WorkspaceSearchSelection) 
 
 // WorkspaceMessageChatIDs applies chat facets and dates to the authorized
 // chats. The message query itself is evaluated only against transcripts.
-func WorkspaceMessageChatIDs(metas []Meta, projects []project.Meta, selection WorkspaceSearchSelection) []ID {
+func WorkspaceMessageChatIDs(metas []chat.Meta, projects []project.Meta, selection WorkspaceSearchSelection) []chat.ID {
 	index := workspaceProjectsByID(projects)
-	ids := make([]ID, 0, len(metas))
+	ids := make([]chat.ID, 0, len(metas))
 	for _, meta := range metas {
 		if !selection.includesDate(meta) {
 			continue

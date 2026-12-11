@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
@@ -51,10 +52,10 @@ type Service struct {
 }
 
 // ChatEvent is a chat event a run stores and streams.
-type ChatEvent = chatservice.Event
+type ChatEvent = chat.Event
 
 // ChatMeta is the chat a run belongs to.
-type ChatMeta = chatservice.Meta
+type ChatMeta = chat.Meta
 
 // ProjectResolver decouples runner from project service internals. Lets tests
 // stub project lookup/start without pulling in HTTP or persistence.
@@ -113,7 +114,7 @@ type ApplicationToolIssuer interface {
 // ApplicationToolRequest is the run an issuer grants application tools to.
 type ApplicationToolRequest struct {
 	Actor                 Actor
-	ChatID                chatservice.ID
+	ChatID                chat.ID
 	ProjectID             project.ID
 	ApplicationInstanceID string
 	ApplicationRequestID  string
@@ -335,7 +336,7 @@ func (s *Service) Start(input StartInput, emitTransient func(ChatEvent)) (RunHan
 
 // CancelPrompt requests cancellation of the chat's active run, records the
 // request, and reports whether a run was active.
-func (s *Service) CancelPrompt(ctx context.Context, id chatservice.ID) bool {
+func (s *Service) CancelPrompt(ctx context.Context, id chat.ID) bool {
 	canceled := s.hub.CancelRun(id)
 	s.audit.recordRunCancellation(ctx, id, canceled)
 	return canceled
@@ -343,13 +344,13 @@ func (s *Service) CancelPrompt(ctx context.Context, id chatservice.ID) bool {
 
 // RespondInteraction hands the browser's answer to the agent's question to
 // the chat's active run.
-func (s *Service) RespondInteraction(id chatservice.ID, response harness.InteractionResponse) error {
+func (s *Service) RespondInteraction(id chat.ID, response harness.InteractionResponse) error {
 	return s.interactions.respond(id, response)
 }
 
 // ProjectBusy reports whether a run is active in the project.
 func (s *Service) ProjectBusy(id project.ID) bool {
-	return s.projectRuns.busy(chatservice.ProjectID(id))
+	return s.projectRuns.busy(chat.ProjectID(id))
 }
 
 // admitProject reserves the chat's project for the run and returns the
@@ -500,10 +501,10 @@ func (s *Service) runPromptAs(
 	}
 
 	var priorEvents []ChatEvent
-	var prepared chatservice.PreparedRun
+	var prepared chat.PreparedRun
 	instructionsKey := boundInstructionsKey(descriptor, rules)
 	if s.conversationRuntime != nil {
-		prepared, err = s.conversationRuntime.PrepareRun(ctx, chatservice.RunPreparation{
+		prepared, err = s.conversationRuntime.PrepareRun(ctx, chat.RunPreparation{
 			ChatID: id, RunID: ledgerRunID, Provider: providerID, BoundInstructionsKey: instructionsKey,
 			AccountID: meta.AccountID, ForceFresh: s.harnessPolicy != nil && !descriptor.Features.Sessions.Resume,
 			AllowNativeFork: s.harnessPolicy == nil || descriptor.Features.Sessions.Fork,
@@ -569,8 +570,8 @@ func (s *Service) runPromptAs(
 			Preferences: harness.RunPreferences{
 				ReasoningEffort: harness.ReasoningEffort(meta.ReasoningEffort),
 				ServiceTier:     harness.ServiceTier(meta.ServiceTier),
-				ApprovalPolicy:  chatservice.NormalizeApprovalPolicy(meta.ApprovalPolicy),
-				SandboxPolicy:   chatservice.NormalizeSandboxPolicy(meta.SandboxPolicy),
+				ApprovalPolicy:  chat.NormalizeApprovalPolicy(meta.ApprovalPolicy),
+				SandboxPolicy:   chat.NormalizeSandboxPolicy(meta.SandboxPolicy),
 			},
 			RuntimeEnv:           runtimeEnv,
 			InteractionResponses: interactionResponses,
@@ -605,7 +606,7 @@ func (s *Service) runPromptAs(
 			useFreshReceiver = useFreshReceiver || handoffFromOwner
 			restoreCheckpoint := overflow && !useFreshReceiver
 			through := prepared.History.ThroughSeq
-			prepared, err = s.conversationRuntime.PrepareRun(ctx, chatservice.RunPreparation{
+			prepared, err = s.conversationRuntime.PrepareRun(ctx, chat.RunPreparation{
 				ChatID: id, RunID: newLedgerRunID(), Provider: providerID, BoundInstructionsKey: instructionsKey,
 				AccountID: meta.AccountID, ForceFresh: !restoreCheckpoint, RestoreCheckpoint: restoreCheckpoint, AllowNativeFork: restoreCheckpoint && descriptor.Features.Sessions.Fork, ThroughSeq: &through,
 			})

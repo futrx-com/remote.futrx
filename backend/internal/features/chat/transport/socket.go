@@ -71,8 +71,8 @@ func (s *Socket) RegisterRoutes(mux *http.ServeMux, upgrader websocket.Upgrader)
 // connection, streams the chat after the since query parameter, and handles
 // the browser's messages until either side leaves.
 func (s *Socket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, r *http.Request) {
-	id := service.ID(strings.TrimPrefix(r.URL.Path, chat.SocketRoute))
-	if !service.ValidID(id) {
+	id := chat.ID(strings.TrimPrefix(r.URL.Path, chat.SocketRoute))
+	if !chat.ValidID(id) {
 		http.Error(w, "invalid chat id", http.StatusBadRequest)
 		return
 	}

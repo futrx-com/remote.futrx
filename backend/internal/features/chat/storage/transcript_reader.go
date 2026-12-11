@@ -10,7 +10,6 @@ import (
 
 	constants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // transcriptStore is the Store's transcript pages, read through the event
@@ -28,10 +27,10 @@ type transcriptItemHeader struct {
 // ReadTranscriptPage returns a page of the chat's turns, newest first up to
 // the turn limit and byte budget: before q.BeforeSeq, or ending q.NewerTurns
 // turns after the one holding q.AnchorSeq.
-func (s transcriptStore) ReadTranscriptPage(ctx context.Context, id service.ID, q service.TranscriptPageQuery) (service.TranscriptPage, error) {
+func (s transcriptStore) ReadTranscriptPage(ctx context.Context, id chat.ID, q chat.TranscriptPageQuery) (chat.TranscriptPage, error) {
 	branch, last, err := activeBranch(ctx, s.db, id)
 	if err != nil {
-		return service.TranscriptPage{}, err
+		return chat.TranscriptPage{}, err
 	}
 	limit := q.Limit
 	if limit <= 0 {
@@ -53,13 +52,13 @@ func (s transcriptStore) ReadTranscriptPage(ctx context.Context, id service.ID, 
 	}
 	segments, err := branchSegments(ctx, s.db, branch, last)
 	if err != nil {
-		return service.TranscriptPage{}, err
+		return chat.TranscriptPage{}, err
 	}
 	var newerFrom int64
 	if q.NewerTurns > 0 {
 		newerFrom, err = s.newerTurnBoundary(ctx, segments, q.AnchorSeq, min(q.NewerTurns, constants.MaxChatTranscriptTurnLimit))
 		if err != nil {
-			return service.TranscriptPage{}, err
+			return chat.TranscriptPage{}, err
 		}
 		before = math.MaxInt64
 		if newerFrom > 0 {
@@ -73,7 +72,7 @@ func (s transcriptStore) ReadTranscriptPage(ctx context.Context, id service.ID, 
 		for !stop {
 			headers, err := s.readTranscriptHeaders(ctx, seg, cursor)
 			if err != nil {
-				return service.TranscriptPage{}, err
+				return chat.TranscriptPage{}, err
 			}
 			for _, h := range headers {
 				item := h.item
@@ -84,7 +83,7 @@ func (s transcriptStore) ReadTranscriptPage(ctx context.Context, id service.ID, 
 				}
 				item, err = s.readTranscriptItem(ctx, seg, h)
 				if err != nil {
-					return service.TranscriptPage{}, err
+					return chat.TranscriptPage{}, err
 				}
 				added := buffer.appendItem(item)
 				if !added {

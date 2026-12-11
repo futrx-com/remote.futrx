@@ -2,7 +2,6 @@ package tests
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 
 	"context"
@@ -68,7 +67,7 @@ INSERT INTO runs(id,branch_id,turn_id,harness_session_id,provider,account_id,mod
 		{"fork", 5, `{"seq":5,"t":55,"type":"assistant_text","turnId":"fork-turn","text":"isolated"}`},
 	}
 	for _, entry := range events {
-		var event service.Event
+		var event chat.Event
 		if err = json.Unmarshal([]byte(entry.raw), &event); err != nil {
 			t.Fatal(err)
 		}
@@ -141,7 +140,7 @@ func TestUpgradeSchemaPreservesCanonicalDataAndCurrentSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []struct {
-		provider               service.Provider
+		provider               chat.Provider
 		account, native, state string
 		through                int64
 	}{
@@ -176,12 +175,12 @@ func TestUpgradeSchemaPreservesCanonicalDataAndCurrentSessions(t *testing.T) {
 	if ordinal != 1 || start != 1 || key != "first" || item != "tool:tool-1" || itemStart != 2 {
 		t.Fatalf("derived event fields: %d %d %s %s %d", ordinal, start, key, item, itemStart)
 	}
-	for _, id := range []service.ID{"aaaaaaaaaaaa", "bbbbbbbbbbbb", "cccccccccccc"} {
+	for _, id := range []chat.ID{"aaaaaaaaaaaa", "bbbbbbbbbbbb", "cccccccccccc"} {
 		events, err := store.ReadEvents(ctx, id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := map[service.ID]int{"aaaaaaaaaaaa": 6, "bbbbbbbbbbbb": 5, "cccccccccccc": 3}[id]
+		want := map[chat.ID]int{"aaaaaaaaaaaa": 6, "bbbbbbbbbbbb": 5, "cccccccccccc": 3}[id]
 		if len(events) != want {
 			t.Fatalf("chat %s has %d events; want %d", id, len(events), want)
 		}

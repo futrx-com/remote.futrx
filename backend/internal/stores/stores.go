@@ -1,15 +1,12 @@
 package stores
 
 import (
-	"context"
 	"fmt"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 
@@ -17,18 +14,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 )
 
-// ChatStore exposes conversation persistence at the composition boundary.
-type ChatStore interface {
-	chatservice.Repository
-	chatservice.TranscriptEventSource
-	chatservice.TranscriptEventWindowSource
-	chatservice.TranscriptReader
-}
-
 type Stores struct {
 	Audit            serviceaudit.Store
-	Chats            ChatStore
-	closeChats       func() error
 	Applications     applicationsservice.Store
 	ApplicationTurns applicationsservice.AgentTurnRepository
 	HarnessAPIKeys   harnessauth.APIKeyStore
@@ -37,30 +24,7 @@ type Stores struct {
 	Permissions      servicepermission.Repository
 }
 
-// Close releases the authoritative database and its process lock.
-func (stores Stores) Close() error {
-	if stores.closeChats != nil {
-		return stores.closeChats()
-	}
-	return nil
-}
-
 func New(dataDir string) (Stores, error) {
-	chats, err := chatstorage.New(dataDir)
-	if err != nil {
-		return Stores{}, fmt.Errorf("init chat store: %w", err)
-	}
-
-	ready := false
-	defer func() {
-		if !ready {
-			_ = chats.Close()
-		}
-	}()
-	if err := chats.EnsureRuntimeReady(context.Background(), dataDir); err != nil {
-		return Stores{}, fmt.Errorf("conversation migration required: %w", err)
-	}
-
 	auditLog, err := serviceaudit.NewFileStore(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init audit store: %w", err)
@@ -82,11 +46,8 @@ func New(dataDir string) (Stores, error) {
 	}
 
 	harnessCredentials := fileauth.New(dataDir)
-	ready = true
 	return Stores{
 		Audit:            auditLog,
-		Chats:            chats,
-		closeChats:       chats.Close,
 		Applications:     applications,
 		ApplicationTurns: applicationsstorage.NewTurnStore(dataDir),
 		HarnessAPIKeys:   harnessCredentials,
@@ -105,32 +66,4 @@ func NewApplicationStore(dataDir string) (applicationsservice.Store, error) {
 		return nil, err
 	}
 	return store, nil
-}
-
-// ChatImportProgress is a committed checkpoint of the legacy chat import.
-type ChatImportProgress = chatstorage.ImportProgress
-
-// ChatMigrationOptions tunes the legacy chat import.
-type ChatMigrationOptions = chatstorage.MigrationOptions
-
-// ChatMigrationResult is what a chat migration did.
-type ChatMigrationResult = chatstorage.MigrationResult
-
-// MigrateChats upgrades the conversation database in dataDir and imports the
-// legacy JSONL chat files into it, for remote migrate-chats. The backend must
-// be stopped.
-func MigrateChats(ctx context.Context, dataDir string, options ChatMigrationOptions) (ChatMigrationResult, error) {
-	return chatstorage.Migrate(ctx, dataDir, options)
-}
-
-// ChatMigrationStatus reports the conversation migration's state in dataDir
-// without changing anything, for remote storage-status.
-func ChatMigrationStatus(ctx context.Context, dataDir string) (string, error) {
-	return chatstorage.MigrationStatus(ctx, dataDir)
-}
-
-// ChatSchemaVersion reports the conversation database schema in dataDir, for
-// remote storage-schema.
-func ChatSchemaVersion(ctx context.Context, dataDir string) (int, error) {
-	return chatstorage.SchemaVersion(ctx, dataDir)
 }

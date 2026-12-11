@@ -4,7 +4,7 @@ import (
 	"context"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 )
@@ -20,7 +20,7 @@ type audience struct {
 // each once.
 func (a audience) recipients(
 	ctx context.Context,
-	meta chatservice.Meta,
+	meta chat.Meta,
 ) ([]string, error) {
 	users, err := a.registeredUsers(ctx)
 	if err != nil {

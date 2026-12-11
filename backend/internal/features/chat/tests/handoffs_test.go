@@ -2,7 +2,6 @@ package tests
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 
 	"context"
@@ -18,21 +17,21 @@ func TestPendingDeliveryAfterReopenStartsFresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	meta, err := store.Create(ctx, service.Meta{ID: "abcdef123456", Provider: chat.ProviderClaude})
+	meta, err := store.Create(ctx, chat.Meta{ID: "abcdef123456", Provider: chat.ProviderClaude})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = store.AppendEvent(ctx, meta.ID, service.Event{Type: "user", Text: "retained request"}); err != nil {
+	if _, err = store.AppendEvent(ctx, meta.ID, chat.Event{Type: "user", Text: "retained request"}); err != nil {
 		t.Fatal(err)
 	}
-	first, err := store.PrepareRun(ctx, service.RunPreparation{ChatID: meta.ID, RunID: "attempt-1", Provider: chat.ProviderClaude})
+	first, err := store.PrepareRun(ctx, chat.RunPreparation{ChatID: meta.ID, RunID: "attempt-1", Provider: chat.ProviderClaude})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = store.RecordRunInput(ctx, first.RunReference, "prompt_context_v1"); err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AcceptRunInput(ctx, first.RunReference, service.InputAcceptance{NativeSessionID: "native-session", Evidence: "native-ack"}); err != nil {
+	if err = store.AcceptRunInput(ctx, first.RunReference, chat.InputAcceptance{NativeSessionID: "native-session", Evidence: "native-ack"}); err != nil {
 		t.Fatal(err)
 	}
 	if err = store.Close(); err != nil {
@@ -43,7 +42,7 @@ func TestPendingDeliveryAfterReopenStartsFresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	next, err := store.PrepareRun(ctx, service.RunPreparation{ChatID: meta.ID, RunID: "attempt-2", Provider: chat.ProviderClaude})
+	next, err := store.PrepareRun(ctx, chat.RunPreparation{ChatID: meta.ID, RunID: "attempt-2", Provider: chat.ProviderClaude})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,31 +65,31 @@ func TestAcceptanceLeavesSafeBookmarkUntilCompletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	meta, err := store.Create(ctx, service.Meta{ID: "abcdef123456", Provider: chat.ProviderClaude})
+	meta, err := store.Create(ctx, chat.Meta{ID: "abcdef123456", Provider: chat.ProviderClaude})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = store.AppendEvent(ctx, meta.ID, service.Event{Type: "user", Text: "old"}); err != nil {
+	if _, err = store.AppendEvent(ctx, meta.ID, chat.Event{Type: "user", Text: "old"}); err != nil {
 		t.Fatal(err)
 	}
-	prepared, err := store.PrepareRun(ctx, service.RunPreparation{ChatID: meta.ID, RunID: "run-1", Provider: chat.ProviderClaude})
+	prepared, err := store.PrepareRun(ctx, chat.RunPreparation{ChatID: meta.ID, RunID: "run-1", Provider: chat.ProviderClaude})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = store.AppendEvent(ctx, meta.ID, service.Event{Type: "user", Text: "new"}); err != nil {
+	if _, err = store.AppendEvent(ctx, meta.ID, chat.Event{Type: "user", Text: "new"}); err != nil {
 		t.Fatal(err)
 	}
 	if err = store.RecordRunInput(ctx, prepared.RunReference, "prompt_context_v1"); err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AcceptRunInput(ctx, prepared.RunReference, service.InputAcceptance{NativeSessionID: "native", Evidence: "native-ack"}); err != nil {
+	if err = store.AcceptRunInput(ctx, prepared.RunReference, chat.InputAcceptance{NativeSessionID: "native", Evidence: "native-ack"}); err != nil {
 		t.Fatal(err)
 	}
 	session := currentTestSession(t, store, meta.ID, chat.ProviderClaude, "")
 	if session.HistoryThroughSeq != 0 || session.State != "accepted" {
 		t.Fatalf("unfinished input marked safe: %+v", session)
 	}
-	if err = store.FinishRun(ctx, prepared.RunReference, service.RunOutcome{Status: "completed"}); err != nil {
+	if err = store.FinishRun(ctx, prepared.RunReference, chat.RunOutcome{Status: "completed"}); err != nil {
 		t.Fatal(err)
 	}
 	session = currentTestSession(t, store, meta.ID, chat.ProviderClaude, "")
@@ -106,12 +105,12 @@ func TestHandoffRangeKeepsLargeContentAndExcludesTelemetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	meta, err := store.Create(ctx, service.Meta{ID: "abcdef123456", Provider: chat.ProviderClaude})
+	meta, err := store.Create(ctx, chat.Meta{ID: "abcdef123456", Provider: chat.ProviderClaude})
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := strings.Repeat("history λ ", 10000)
-	for _, event := range []service.Event{
+	for _, event := range []chat.Event{
 		{Type: "user", Text: "original request"},
 		{Type: "provider_event", Data: json.RawMessage(`{"diagnostic":"` + strings.Repeat("opaque", 20000) + `"}`)},
 		{Type: "assistant_text", Text: text, Provider: chat.ProviderCodex},
@@ -120,7 +119,7 @@ func TestHandoffRangeKeepsLargeContentAndExcludesTelemetry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	prepared, err := store.PrepareRun(ctx, service.RunPreparation{ChatID: meta.ID, RunID: "run-large", Provider: chat.ProviderCodex})
+	prepared, err := store.PrepareRun(ctx, chat.RunPreparation{ChatID: meta.ID, RunID: "run-large", Provider: chat.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,17 +141,17 @@ func TestPrepareRunHistoryReadFailureFinalizesAttempt(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	meta, err := store.Create(ctx, service.Meta{ID: "abcdef123456", Provider: chat.ProviderClaude})
+	meta, err := store.Create(ctx, chat.Meta{ID: "abcdef123456", Provider: chat.ProviderClaude})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = store.AppendEvent(ctx, meta.ID, service.Event{Type: "user", Text: "history"}); err != nil {
+	if _, err = store.AppendEvent(ctx, meta.ID, chat.Event{Type: "user", Text: "history"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = store.DB().Exec(`UPDATE events SET payload_json='invalid-json'`); err != nil {
 		t.Fatal(err)
 	}
-	_, err = store.PrepareRun(ctx, service.RunPreparation{ChatID: meta.ID, RunID: "failed-read", Provider: chat.ProviderClaude})
+	_, err = store.PrepareRun(ctx, chat.RunPreparation{ChatID: meta.ID, RunID: "failed-read", Provider: chat.ProviderClaude})
 	if err == nil {
 		t.Fatal("corrupt history was accepted")
 	}
@@ -162,7 +161,7 @@ func TestPrepareRunHistoryReadFailureFinalizesAttempt(t *testing.T) {
 	}
 }
 
-func currentTestSession(t *testing.T, store *storage.Store, id service.ID, provider service.Provider, account string) sessionState {
+func currentTestSession(t *testing.T, store *storage.Store, id chat.ID, provider chat.Provider, account string) sessionState {
 	t.Helper()
 	_, _, sessions, err := readSessions(context.Background(), store.DB(), id)
 	if err != nil {
@@ -181,8 +180,8 @@ func TestLateDeliveryCannotChangeReplacementRunOrBranch(t *testing.T) {
 			ctx := context.Background()
 			store := testStore(t)
 			makeChat(t, store, "abcd")
-			appendEvents(t, store, "abcd", service.Event{T: 10, Type: "user", Text: "history"})
-			old, err := store.PrepareRun(ctx, service.RunPreparation{ChatID: "abcd", RunID: "old", Provider: chat.ProviderClaude})
+			appendEvents(t, store, "abcd", chat.Event{T: 10, Type: "user", Text: "history"})
+			old, err := store.PrepareRun(ctx, chat.RunPreparation{ChatID: "abcd", RunID: "old", Provider: chat.ProviderClaude})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -194,20 +193,20 @@ func TestLateDeliveryCannotChangeReplacementRunOrBranch(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			next, err := store.PrepareRun(ctx, service.RunPreparation{ChatID: "abcd", RunID: "new", Provider: chat.ProviderClaude})
+			next, err := store.PrepareRun(ctx, chat.RunPreparation{ChatID: "abcd", RunID: "new", Provider: chat.ProviderClaude})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if err = store.RecordRunInput(ctx, next.RunReference, "prompt_context"); err != nil {
 				t.Fatal(err)
 			}
-			if err = store.AcceptRunInput(ctx, next.RunReference, service.InputAcceptance{NativeSessionID: "new-native", Evidence: "ack"}); err != nil {
+			if err = store.AcceptRunInput(ctx, next.RunReference, chat.InputAcceptance{NativeSessionID: "new-native", Evidence: "ack"}); err != nil {
 				t.Fatal(err)
 			}
-			if err = store.AcceptRunInput(ctx, old.RunReference, service.InputAcceptance{NativeSessionID: "old-native", Evidence: "late-ack"}); err != nil {
+			if err = store.AcceptRunInput(ctx, old.RunReference, chat.InputAcceptance{NativeSessionID: "old-native", Evidence: "late-ack"}); err != nil {
 				t.Fatal(err)
 			}
-			if err = store.FinishRun(ctx, old.RunReference, service.RunOutcome{Status: "completed", NativeSessionID: "old-native"}); err != nil {
+			if err = store.FinishRun(ctx, old.RunReference, chat.RunOutcome{Status: "completed", NativeSessionID: "old-native"}); err != nil {
 				t.Fatal(err)
 			}
 			session := currentTestSession(t, store, "abcd", chat.ProviderClaude, "")
@@ -217,10 +216,10 @@ func TestLateDeliveryCannotChangeReplacementRunOrBranch(t *testing.T) {
 			if err = store.RecordRunInput(ctx, old.RunReference, "prompt_context"); err == nil {
 				t.Fatal("stale run may still deliver input")
 			}
-			if err = store.FinishRun(ctx, next.RunReference, service.RunOutcome{Status: "completed"}); err != nil {
+			if err = store.FinishRun(ctx, next.RunReference, chat.RunOutcome{Status: "completed"}); err != nil {
 				t.Fatal(err)
 			}
-			if err = store.FinishRun(ctx, old.RunReference, service.RunOutcome{Status: "failed"}); err != nil {
+			if err = store.FinishRun(ctx, old.RunReference, chat.RunOutcome{Status: "failed"}); err != nil {
 				t.Fatal(err)
 			}
 			session = currentTestSession(t, store, "abcd", chat.ProviderClaude, "")
@@ -235,20 +234,20 @@ func TestSessionRequiresDeliveryAndAcceptanceBeforeCompletion(t *testing.T) {
 	ctx := context.Background()
 	store := testStore(t)
 	makeChat(t, store, "abcd")
-	run, err := store.PrepareRun(ctx, service.RunPreparation{ChatID: "abcd", RunID: "run", Provider: chat.ProviderClaude})
+	run, err := store.PrepareRun(ctx, chat.RunPreparation{ChatID: "abcd", RunID: "run", Provider: chat.ProviderClaude})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AcceptRunInput(ctx, run.RunReference, service.InputAcceptance{NativeSessionID: "native", Evidence: "ack"}); err == nil {
+	if err = store.AcceptRunInput(ctx, run.RunReference, chat.InputAcceptance{NativeSessionID: "native", Evidence: "ack"}); err == nil {
 		t.Fatal("input accepted before delivery was recorded")
 	}
 	if err = store.RecordRunInput(ctx, run.RunReference, "prompt_context"); err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AcceptRunInput(ctx, run.RunReference, service.InputAcceptance{NativeSessionID: "native"}); err == nil {
+	if err = store.AcceptRunInput(ctx, run.RunReference, chat.InputAcceptance{NativeSessionID: "native"}); err == nil {
 		t.Fatal("input accepted without provider evidence")
 	}
-	if err = store.FinishRun(ctx, run.RunReference, service.RunOutcome{Status: "completed", NativeSessionID: "native"}); err != nil {
+	if err = store.FinishRun(ctx, run.RunReference, chat.RunOutcome{Status: "completed", NativeSessionID: "native"}); err != nil {
 		t.Fatal(err)
 	}
 	if session := currentTestSession(t, store, "abcd", chat.ProviderClaude, ""); session.State != "uncertain" {

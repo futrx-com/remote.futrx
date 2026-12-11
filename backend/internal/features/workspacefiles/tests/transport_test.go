@@ -15,7 +15,6 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
@@ -32,7 +31,7 @@ func TestWorkspaceDenialsPrecedeFilesystemOperationsOperations(t *testing.T) {
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			f := newFixture(t)
-			f.chats.metas["abcd"] = chatservice.Meta{ID: "abcd", ProjectID: "beef", Cwd: f.hostWS}
+			f.chats.metas["abcd"] = chat.Meta{ID: "abcd", ProjectID: "beef", Cwd: f.hostWS}
 			f.policy.err = coreaccess.ErrDenied
 			mux := f.mux(t, f.service(), transport.Config{})
 
@@ -266,10 +265,10 @@ func (f *fixture) uploadEntries() []coreaudit.Entry {
 
 // upload creates an upload of content into chat as caller and sends it in
 // one chunk, returning the upload's path.
-func upload(t *testing.T, mux http.Handler, caller *coreaccess.Caller, chat, filename, content string) string {
+func upload(t *testing.T, mux http.Handler, caller *coreaccess.Caller, meta, filename, content string) string {
 	t.Helper()
 	created := serve(mux, caller, http.MethodPost, workspacefiles.UploadsRoute,
-		tusHeader(strconv.Itoa(len(content)), "chatId "+chat, "filename "+filename), "")
+		tusHeader(strconv.Itoa(len(content)), "chatId "+meta, "filename "+filename), "")
 	if created.Code != http.StatusCreated {
 		t.Fatalf("create = %d %q", created.Code, created.Body)
 	}

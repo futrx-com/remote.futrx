@@ -14,7 +14,6 @@ import (
 	"os"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // importChat imports one legacy chat from its checkpoint on, committing each
@@ -72,7 +71,7 @@ func importChat(ctx context.Context, store *Store, src source, options Migration
 			p.ByteOffset += int64(len(line))
 			raw := bytes.TrimSpace(line)
 			if len(raw) > 0 {
-				var event service.Event
+				var event chat.Event
 				if err := json.Unmarshal(raw, &event); err != nil {
 					return p, fmt.Errorf("malformed event ending at byte %d: %w", p.ByteOffset, err)
 				}

@@ -13,10 +13,10 @@ import (
 
 type forkRepository struct {
 	service.Repository
-	events  []service.Event
-	copied  []service.Event
-	source  service.Meta
-	created service.Meta
+	events  []chat.Event
+	copied  []chat.Event
+	source  chat.Meta
+	created chat.Meta
 }
 
 type forkSessionPolicy map[string]bool
@@ -41,10 +41,10 @@ func (p scopedProviderPolicy) SupportsScope(provider string, scope harnessmodule
 
 type defaultScopedProviderPolicy struct {
 	scopedProviderPolicy
-	provider service.Provider
+	provider chat.Provider
 }
 
-func (p defaultScopedProviderPolicy) DefaultProvider(harnessmodule.ExecutionScope) service.Provider {
+func (p defaultScopedProviderPolicy) DefaultProvider(harnessmodule.ExecutionScope) chat.Provider {
 	return p.provider
 }
 
@@ -102,35 +102,35 @@ func TestCreateAndUpdateEnforceProviderExecutionScope(t *testing.T) {
 		t.Fatalf("host chat with project agent error = %v", err)
 	}
 
-	repo := &forkRepository{source: service.Meta{ID: "deadbeef", Provider: "project-agent", ProjectID: "abcd"}}
+	repo := &forkRepository{source: chat.Meta{ID: "deadbeef", Provider: "project-agent", ProjectID: "abcd"}}
 	svc = service.New(repo, nil, nil, service.WithProviderPolicy(policy))
-	hostAgent := service.Provider("host-agent")
+	hostAgent := chat.Provider("host-agent")
 	if _, err := svc.Update(coreaccess.ContextWithSystemActor(context.Background()), "deadbeef", service.UpdateInput{Provider: &hostAgent}); err != chat.ErrInvalidProvider {
 		t.Fatalf("project update to host agent error = %v", err)
 	}
 }
 
-func (r *forkRepository) Get(context.Context, service.ID) (service.Meta, error) {
+func (r *forkRepository) Get(context.Context, chat.ID) (chat.Meta, error) {
 	if r.source.ID != "" {
 		return r.source, nil
 	}
-	return service.Meta{ID: "deadbeef", Title: "Source", Provider: "codex"}, nil
+	return chat.Meta{ID: "deadbeef", Title: "Source", Provider: "codex"}, nil
 }
 
-func (r *forkRepository) ReadEvents(context.Context, service.ID) ([]service.Event, error) {
-	return append([]service.Event(nil), r.events...), nil
+func (r *forkRepository) ReadEvents(context.Context, chat.ID) ([]chat.Event, error) {
+	return append([]chat.Event(nil), r.events...), nil
 }
 
-func (r *forkRepository) Create(_ context.Context, meta service.Meta) (service.Meta, error) {
+func (r *forkRepository) Create(_ context.Context, meta chat.Meta) (chat.Meta, error) {
 	meta.ID = "fadecafe"
 	r.created = meta
 	return meta, nil
 }
 
-func (r *forkRepository) Update(_ context.Context, _ service.ID, mutate func(*service.Meta)) (service.Meta, error) {
+func (r *forkRepository) Update(_ context.Context, _ chat.ID, mutate func(*chat.Meta)) (chat.Meta, error) {
 	meta := r.source
 	if meta.ID == "" {
-		meta = service.Meta{ID: "deadbeef", Provider: chat.ProviderCodex}
+		meta = chat.Meta{ID: "deadbeef", Provider: chat.ProviderCodex}
 	}
 	mutate(&meta)
 	r.source = meta
@@ -138,11 +138,11 @@ func (r *forkRepository) Update(_ context.Context, _ service.ID, mutate func(*se
 }
 
 func TestForkClearsSessionForProviderWithoutNativeFork(t *testing.T) {
-	repo := &forkRepository{source: service.Meta{
+	repo := &forkRepository{source: chat.Meta{
 		ID:       "deadbeef",
 		Title:    "Source",
 		Provider: chat.ProviderAntigravity,
-		Sessions: service.SessionIDs{
+		Sessions: chat.SessionIDs{
 			chat.ProviderAntigravity: "agy-session",
 			"future-agent":           "future-session",
 		},
@@ -163,11 +163,11 @@ func TestForkClearsSessionForProviderWithoutNativeFork(t *testing.T) {
 }
 
 func TestForkRetainsSessionOnlyForNativeForkProvider(t *testing.T) {
-	repo := &forkRepository{source: service.Meta{
+	repo := &forkRepository{source: chat.Meta{
 		ID:       "deadbeef",
 		Title:    "Source",
 		Provider: chat.ProviderCodex,
-		Sessions: service.SessionIDs{chat.ProviderCodex: "codex-session"},
+		Sessions: chat.SessionIDs{chat.ProviderCodex: "codex-session"},
 	}}
 	svc := service.New(repo, nil, nil, service.WithSessionPolicy(forkSessionPolicy{string(chat.ProviderCodex): true}))
 
@@ -182,10 +182,10 @@ func TestForkRetainsSessionOnlyForNativeForkProvider(t *testing.T) {
 }
 
 func TestUpdateAccountStartsAFreshProviderSession(t *testing.T) {
-	repo := &forkRepository{source: service.Meta{
+	repo := &forkRepository{source: chat.Meta{
 		ID:          "deadbeef",
 		Provider:    chat.ProviderCodex,
-		Sessions:    service.SessionIDs{chat.ProviderCodex: "codex-session", chat.ProviderClaude: "claude-session"},
+		Sessions:    chat.SessionIDs{chat.ProviderCodex: "codex-session", chat.ProviderClaude: "claude-session"},
 		ForkPending: true,
 	}}
 	svc := service.New(repo, nil, nil)
@@ -203,17 +203,17 @@ func TestUpdateAccountStartsAFreshProviderSession(t *testing.T) {
 	}
 }
 
-func (r *forkRepository) AppendEvent(_ context.Context, _ service.ID, event service.Event) (service.Event, error) {
+func (r *forkRepository) AppendEvent(_ context.Context, _ chat.ID, event chat.Event) (chat.Event, error) {
 	return event, nil
 }
 
-func (r *forkRepository) AppendCopiedEvent(_ context.Context, _ service.ID, event service.Event) (service.Event, error) {
+func (r *forkRepository) AppendCopiedEvent(_ context.Context, _ chat.ID, event chat.Event) (chat.Event, error) {
 	r.copied = append(r.copied, event)
 	return event, nil
 }
 
 func TestForkAppendsEveryHistoryEventThroughTheCopiedEventPort(t *testing.T) {
-	repo := &forkRepository{events: []service.Event{
+	repo := &forkRepository{events: []chat.Event{
 		{Seq: 1, Type: "tool_use_start", Name: "AskUserQuestion"},
 		{Seq: 2, Type: "complete"},
 		{Seq: 3, Type: "error", Message: "old failure"},

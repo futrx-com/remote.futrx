@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -37,10 +36,10 @@ func (p *scriptedProvider) Run(_ context.Context, req harness.RunRequest, emit f
 
 // runScripted runs one prompt on a chat of provider and returns the events
 // the chat stored, without the user message.
-func runScripted(t *testing.T, provider *scriptedProvider) ([]chatservice.Event, *memoryChats, chatservice.Meta) {
+func runScripted(t *testing.T, provider *scriptedProvider) ([]chat.Event, *memoryChats, chat.Meta) {
 	t.Helper()
 	store := newMemoryChats()
-	meta, err := store.Create(context.Background(), chatservice.Meta{ID: "abcdef123456", Provider: provider.id})
+	meta, err := store.Create(context.Background(), chat.Meta{ID: "abcdef123456", Provider: provider.id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +121,7 @@ func TestChatEventFromAgentEventPersistsTurnStatusProvider(t *testing.T) {
 		{T: 123, Type: harness.EventTurnStatus, Status: "inProgress"},
 	}}
 	events, _, _ := runScripted(t, provider)
-	if ev := events[0]; ev.Type != "turn_status" || ev.Provider != chatservice.Provider(harness.ProviderMiniMax) || ev.Status != "inProgress" {
+	if ev := events[0]; ev.Type != "turn_status" || ev.Provider != chat.Provider(harness.ProviderMiniMax) || ev.Status != "inProgress" {
 		t.Fatalf("unexpected turn status event: %#v", ev)
 	}
 }
@@ -181,34 +180,34 @@ func TestChatEventFromAgentEventMapsEveryAgentEvent(t *testing.T) {
 		{T: 15, Type: harness.EventError, Message: "transient"},
 	}}
 	events, _, _ := runScripted(t, provider)
-	byTime := map[int64]chatservice.Event{}
+	byTime := map[int64]chat.Event{}
 	for _, ev := range events {
 		byTime[ev.T] = ev
 	}
-	check := func(at int64, ok func(chatservice.Event) bool) {
+	check := func(at int64, ok func(chat.Event) bool) {
 		t.Helper()
 		if ev, found := byTime[at]; !found || !ok(ev) {
 			t.Fatalf("event %d mapped to %#v", at, ev)
 		}
 	}
-	check(1, func(e chatservice.Event) bool {
+	check(1, func(e chat.Event) bool {
 		return e.Type == "provider_event" && e.Name == string(harness.EventInputAccepted)
 	})
-	check(2, func(e chatservice.Event) bool {
+	check(2, func(e chat.Event) bool {
 		return e.Type == "system" && e.Subtype == "init" && string(e.Data) == `{"a":1}`
 	})
-	check(7, func(e chatservice.Event) bool {
+	check(7, func(e chat.Event) bool {
 		return e.Type == "interaction_request" && e.ID == "9" && e.Name == "question" && string(e.Input) == string(input)
 	})
-	check(10, func(e chatservice.Event) bool {
+	check(10, func(e chat.Event) bool {
 		return e.Type == "collaboration" && e.ID == "subagent" && e.Name == "Researcher"
 	})
-	check(11, func(e chatservice.Event) bool { return e.Type == "provider_event" && e.Name == "thread/started" })
-	check(12, func(e chatservice.Event) bool {
+	check(11, func(e chat.Event) bool { return e.Type == "provider_event" && e.Name == "thread/started" })
+	check(12, func(e chat.Event) bool {
 		return e.Type == "usage_update" && string(e.Usage) == `{"input_tokens":1}`
 	})
-	check(14, func(e chatservice.Event) bool { return e.Type == "turn_status" && e.Status == "interrupted" })
-	check(15, func(e chatservice.Event) bool { return e.Type == "error" && e.Message == "transient" })
+	check(14, func(e chat.Event) bool { return e.Type == "turn_status" && e.Status == "interrupted" })
+	check(15, func(e chat.Event) bool { return e.Type == "error" && e.Message == "transient" })
 	if _, found := byTime[13]; found {
 		t.Fatal("a quota observation became a chat event")
 	}

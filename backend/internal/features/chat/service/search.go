@@ -9,41 +9,17 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
-// SearchHit identifies a matching item in the active conversation branch.
-type SearchHit struct {
-	TurnID   string `json:"turnId"`
-	ItemID   string `json:"itemId"`
-	StartSeq int64  `json:"startSeq"`
-	EndSeq   int64  `json:"endSeq"`
-	// Kind is the matching event's type, such as "user", "assistant_text",
-	// "thinking" or "tool_use_end", so a client can show who said it.
-	Kind string `json:"kind"`
-	// T is when the matching event was recorded, in Unix milliseconds.
-	T int64 `json:"t"`
-	// Text is a plain-text excerpt; Markdown syntax is removed for display.
-	Text string `json:"text"`
-	// Highlights mark the matched words in Text as UTF-16 offsets, so a
-	// browser can slice Text with them directly.
-	Highlights []TextSpan `json:"highlights"`
-}
-
-// TextSpan is a half-open [Start, End) range of UTF-16 code units.
-type TextSpan struct {
-	Start int `json:"start"`
-	End   int `json:"end"`
-}
-
 // ChatSearchHit is a match found by searching across chats.
 type ChatSearchHit struct {
-	ChatID ID `json:"chatId"`
-	SearchHit
+	ChatID chat.ID `json:"chatId"`
+	chat.SearchHit
 }
 
 // ChatSearchCursor continues a cross-chat search after its last hit. Hits are
 // ordered by time, then chat, then sequence, all descending.
 type ChatSearchCursor struct {
 	T        int64
-	ChatID   ID
+	ChatID   chat.ID
 	StartSeq int64
 }
 
@@ -58,10 +34,10 @@ func ParseChatSearchCursor(raw string) (ChatSearchCursor, error) {
 	}
 	t, errT := strconv.ParseInt(parts[0], 10, 64)
 	seq, errSeq := strconv.ParseInt(parts[2], 10, 64)
-	if errT != nil || errSeq != nil || t <= 0 || !ValidID(ID(parts[1])) {
+	if errT != nil || errSeq != nil || t <= 0 || !chat.ValidID(chat.ID(parts[1])) {
 		return ChatSearchCursor{}, chat.ErrInvalidSearchCursor
 	}
-	return ChatSearchCursor{T: t, ChatID: ID(parts[1]), StartSeq: seq}, nil
+	return ChatSearchCursor{T: t, ChatID: chat.ID(parts[1]), StartSeq: seq}, nil
 }
 
 // compare orders positions newest first, using chat and sequence to settle ties.

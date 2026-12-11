@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	constants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
 // contentReader is the Store's reading of an event's display content and
@@ -16,8 +16,8 @@ type contentReader struct{ *Store }
 
 // JSON extraction stays inside SQLite. A huge raw/native envelope or tool
 // result cannot escape into Go merely to render a small transcript preview.
-func (s contentReader) readDisplayEvent(ctx context.Context, branch string, seq int64) (service.Event, error) {
-	var event service.Event
+func (s contentReader) readDisplayEvent(ctx context.Context, branch string, seq int64) (chat.Event, error) {
+	var event chat.Event
 	var base []byte
 	var input, output string
 	var inputBytes, outputBytes int64

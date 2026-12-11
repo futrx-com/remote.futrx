@@ -3,7 +3,7 @@ package service
 import (
 	"strings"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 )
 
@@ -11,7 +11,7 @@ import (
 func notificationText(
 	kind Kind,
 	projectName string,
-	event chatservice.Event,
+	event chat.Event,
 ) (title, body string) {
 	projectName = truncatePushText(strings.TrimSpace(projectName), 120)
 	if projectName == "" {
@@ -52,7 +52,7 @@ func errorBody(detail string) string {
 
 // completionBody is the run's private summary on one line, bounded to fit an
 // encrypted push payload, or fallback when the run left none.
-func completionBody(event chatservice.Event, fallback string) string {
+func completionBody(event chat.Event, fallback string) string {
 	summary := strings.Join(strings.Fields(event.NotificationSummary), " ")
 	if summary == "" {
 		return fallback

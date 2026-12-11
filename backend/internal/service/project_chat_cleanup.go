@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
@@ -13,7 +14,7 @@ import (
 // the narrow cleanup contract owned by the project service.
 type projectChatCleanup struct {
 	chats  chatservice.Repository
-	cancel func(context.Context, chatservice.ID) error
+	cancel func(context.Context, chat.ID) error
 }
 
 func (cleanup projectChatCleanup) DeleteProjectChats(
@@ -26,20 +27,20 @@ func (cleanup projectChatCleanup) DeleteProjectChats(
 	}
 
 	var failures []error
-	for _, chat := range chats {
-		if chat.ProjectID != chatservice.ProjectID(projectID) {
+	for _, meta := range chats {
+		if meta.ProjectID != chat.ProjectID(projectID) {
 			continue
 		}
 		if cleanup.cancel == nil {
-			failures = append(failures, fmt.Errorf("cancel chat %s: cancellation unavailable", chat.ID))
+			failures = append(failures, fmt.Errorf("cancel chat %s: cancellation unavailable", meta.ID))
 			continue
 		}
-		if err := cleanup.cancel(ctx, chat.ID); err != nil {
-			failures = append(failures, fmt.Errorf("cancel chat %s: %w", chat.ID, err))
+		if err := cleanup.cancel(ctx, meta.ID); err != nil {
+			failures = append(failures, fmt.Errorf("cancel chat %s: %w", meta.ID, err))
 			continue
 		}
-		if err := cleanup.chats.Delete(ctx, chat.ID); err != nil {
-			failures = append(failures, fmt.Errorf("delete chat %s: %w", chat.ID, err))
+		if err := cleanup.chats.Delete(ctx, meta.ID); err != nil {
+			failures = append(failures, fmt.Errorf("delete chat %s: %w", meta.ID, err))
 		}
 	}
 	return errors.Join(failures...)

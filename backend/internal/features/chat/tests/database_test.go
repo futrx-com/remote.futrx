@@ -12,7 +12,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"golang.org/x/sys/unix"
 )
 
@@ -55,14 +55,14 @@ type nativeCheckpoint struct {
 
 // sessionKey returns the key of a provider and account's entry in a chat's
 // session map.
-func sessionKey(provider service.Provider, account string) string {
+func sessionKey(provider chat.Provider, account string) string {
 	key, _ := json.Marshal([2]string{string(provider), account})
 	return string(key)
 }
 
 // readSessions returns the chat's active branch, its last sequence, and its
 // session map.
-func readSessions(ctx context.Context, q sqlQuerier, id service.ID) (string, int64, map[string]sessionState, error) {
+func readSessions(ctx context.Context, q sqlQuerier, id chat.ID) (string, int64, map[string]sessionState, error) {
 	var branch string
 	var tail int64
 	var raw []byte
@@ -79,7 +79,7 @@ func readSessions(ctx context.Context, q sqlQuerier, id service.ID) (string, int
 }
 
 // activeBranch returns the chat's active branch and its last sequence.
-func activeBranch(ctx context.Context, q sqlQuerier, id service.ID) (string, int64, error) {
+func activeBranch(ctx context.Context, q sqlQuerier, id chat.ID) (string, int64, error) {
 	var branch string
 	var seq int64
 	err := q.QueryRowContext(ctx, "SELECT b.id,b.last_seq FROM chats c JOIN branches b ON b.id=c.active_branch_id WHERE c.id=?", id).Scan(&branch, &seq)

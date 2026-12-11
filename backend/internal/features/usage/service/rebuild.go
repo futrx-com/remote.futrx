@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
@@ -21,8 +21,8 @@ type RebuildResult struct {
 // record. Only completed runs are counted; a failed run bills nothing the
 // platform can observe.
 func recordFromChatEvent(
-	chat chatservice.Meta,
-	event chatservice.Event,
+	meta chat.Meta,
+	event chat.Event,
 	slugs map[string]string,
 	prices usage.PriceTable,
 ) (usage.Record, bool) {
@@ -31,7 +31,7 @@ func recordFromChatEvent(
 	}
 	provider := strings.TrimSpace(string(event.Provider))
 	if provider == "" {
-		provider = strings.TrimSpace(string(chatservice.NormalizeProvider(chat.Provider)))
+		provider = strings.TrimSpace(string(chat.NormalizeProvider(meta.Provider)))
 	}
 	parsed, hasUsage := harness.ParseUsage(event.Usage)
 	// Before the normalized usage schema was versioned, Remote persisted
@@ -43,15 +43,15 @@ func recordFromChatEvent(
 	}
 	model := strings.TrimSpace(parsed.Model)
 	if model == "" {
-		model = strings.TrimSpace(chat.Model)
+		model = strings.TrimSpace(meta.Model)
 	}
 
 	record := usage.Record{
 		At:                   event.T,
-		ProjectID:            string(chat.ProjectID),
-		ProjectSlug:          slugs[string(chat.ProjectID)],
-		ChatID:               string(chat.ID),
-		RunID:                fmt.Sprintf("%s-%d", chat.ID, event.Seq),
+		ProjectID:            string(meta.ProjectID),
+		ProjectSlug:          slugs[string(meta.ProjectID)],
+		ChatID:               string(meta.ID),
+		RunID:                fmt.Sprintf("%s-%d", meta.ID, event.Seq),
 		UserEmail:            event.UserEmail,
 		ApplicationID:        event.ApplicationID,
 		ApplicationRequestID: event.ApplicationRequestID,

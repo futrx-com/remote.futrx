@@ -1,8 +1,6 @@
 package tests
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
@@ -60,7 +59,7 @@ func testHandoffRoute(t *testing.T, imported bool, branch, destination string, g
 	case "rewind":
 		if !giverQuota {
 			f.timestamp = rewindAt
-			if _, err := f.store.AppendEvent(ctx, f.id, service.Event{Type: "user", T: rewindAt, Text: "discarded draft", Provider: f.codex.id, AccountID: "giver"}); err != nil {
+			if _, err := f.store.AppendEvent(ctx, f.id, chat.Event{Type: "user", T: rewindAt, Text: "discarded draft", Provider: f.codex.id, AccountID: "giver"}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -68,7 +67,7 @@ func testHandoffRoute(t *testing.T, imported bool, branch, destination string, g
 			t.Fatal(err)
 		}
 	case "fork":
-		meta, err := f.store.ForkChat(ctx, f.id, service.Meta{ID: "fedcba123456", Provider: f.codex.id, Cwd: t.TempDir()}, forkAt)
+		meta, err := f.store.ForkChat(ctx, f.id, chat.Meta{ID: "fedcba123456", Provider: f.codex.id, Cwd: t.TempDir()}, forkAt)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +139,7 @@ func testHandoffCredits(t *testing.T, route string, oversized, giverOut, receive
 		f.audit = recoveryAudit{account: "A"}
 		seedPostImportCheckpoint(t, f, "A", f.codex.id, "retained-cursor")
 		f.timestamp++
-		row := service.Event{Type: "user", Provider: f.codex.id, AccountID: "A", Text: "discarded draft", T: f.timestamp}
+		row := chat.Event{Type: "user", Provider: f.codex.id, AccountID: "A", Text: "discarded draft", T: f.timestamp}
 		if _, err := f.store.AppendEvent(context.Background(), f.id, row); err != nil {
 			t.Fatal(err)
 		}

@@ -10,6 +10,7 @@ import (
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationstransport "github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
 	authtransport "github.com/futrx-com/remote.futrx.com/internal/features/auth/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	chattransport "github.com/futrx-com/remote.futrx.com/internal/features/chat/transport"
 	emailtransport "github.com/futrx-com/remote.futrx.com/internal/features/email/transport"
@@ -222,7 +223,7 @@ type chatRuns struct {
 }
 
 // Follow subscribes to the chat's events after afterSeq.
-func (c chatRuns) Follow(ctx context.Context, id chatservice.ID, afterSeq int64) (chatservice.Feed, error) {
+func (c chatRuns) Follow(ctx context.Context, id chat.ID, afterSeq int64) (chatservice.Feed, error) {
 	subscription, err := c.hub.SubscribeAfter(ctx, id, afterSeq)
 	if err != nil {
 		return nil, err
@@ -231,7 +232,7 @@ func (c chatRuns) Follow(ctx context.Context, id chatservice.ID, afterSeq int64)
 }
 
 // Start starts a run of the prompt as the input's caller.
-func (c chatRuns) Start(input chatservice.PromptInput, transient func(chatservice.Event)) error {
+func (c chatRuns) Start(input chatservice.PromptInput, transient func(chat.Event)) error {
 	_, err := c.runs.Start(runservice.StartInput{
 		ChatID:        input.ChatID,
 		Prompt:        input.Prompt,
@@ -243,12 +244,12 @@ func (c chatRuns) Start(input chatservice.PromptInput, transient func(chatservic
 }
 
 // CancelPrompt asks the chat's run to stop.
-func (c chatRuns) CancelPrompt(ctx context.Context, id chatservice.ID) bool {
+func (c chatRuns) CancelPrompt(ctx context.Context, id chat.ID) bool {
 	return c.runs.CancelPrompt(ctx, id)
 }
 
 // RespondInteraction hands an answer to the chat's run.
-func (c chatRuns) RespondInteraction(id chatservice.ID, response harness.InteractionResponse) error {
+func (c chatRuns) RespondInteraction(id chat.ID, response harness.InteractionResponse) error {
 	return c.runs.RespondInteraction(id, response)
 }
 

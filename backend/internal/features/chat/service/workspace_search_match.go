@@ -7,6 +7,7 @@ import (
 	"unicode"
 	"unicode/utf16"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"golang.org/x/text/unicode/norm"
 )
@@ -93,9 +94,9 @@ func workspaceSearchTokens(query string) [][]uint16 {
 
 // matchWorkspaceField scores a field that matches every token, with the
 // merged spans matched; zero when a token does not match.
-func matchWorkspaceField(field []uint16, tokens [][]uint16) (int, []TextSpan) {
+func matchWorkspaceField(field []uint16, tokens [][]uint16) (int, []chat.TextSpan) {
 	score := 0
-	var spans []TextSpan
+	var spans []chat.TextSpan
 	for _, token := range tokens {
 		points, ranges := matchWorkspaceToken(field, token)
 		if points == 0 {
@@ -104,7 +105,7 @@ func matchWorkspaceField(field []uint16, tokens [][]uint16) (int, []TextSpan) {
 		score += points
 		spans = append(spans, ranges...)
 	}
-	slices.SortStableFunc(spans, func(a, b TextSpan) int { return a.Start - b.Start })
+	slices.SortStableFunc(spans, func(a, b chat.TextSpan) int { return a.Start - b.Start })
 	merged := spans[:0]
 	for _, span := range spans {
 		if n := len(merged); n > 0 && span.Start <= merged[n-1].End {
@@ -119,7 +120,7 @@ func matchWorkspaceField(field []uint16, tokens [][]uint16) (int, []TextSpan) {
 // matchWorkspaceToken scores the best match of token in field: exact,
 // prefix, or word start, then a word within one or two edits, then an
 // acronym.
-func matchWorkspaceToken(field, token []uint16) (int, []TextSpan) {
+func matchWorkspaceToken(field, token []uint16) (int, []chat.TextSpan) {
 	for start := 0; start+len(token) <= len(field); start++ {
 		if !slices.Equal(field[start:start+len(token)], token) {
 			continue
@@ -133,7 +134,7 @@ func matchWorkspaceToken(field, token []uint16) (int, []TextSpan) {
 		case !workspaceWord(rune(field[start-1])):
 			score = 70
 		}
-		return score, []TextSpan{{Start: start, End: start + len(token)}}
+		return score, []chat.TextSpan{{Start: start, End: start + len(token)}}
 	}
 	if len(token) >= 4 {
 		budget := 1
@@ -155,7 +156,7 @@ func matchWorkspaceToken(field, token []uint16) (int, []TextSpan) {
 				end += width
 			}
 			if workspaceWithinEdits(field[start:end], token, budget) {
-				return 14, []TextSpan{{Start: start, End: end}}
+				return 14, []chat.TextSpan{{Start: start, End: end}}
 			}
 			start = end
 		}
@@ -211,8 +212,8 @@ func workspaceWithinEdits(left, right []uint16, budget int) bool {
 
 // workspaceAcronym matches token's characters at word starts in field, in
 // order, allowing runs within a word; nil when it does not match.
-func workspaceAcronym(field, token []uint16) []TextSpan {
-	positions := make([]TextSpan, len(token))
+func workspaceAcronym(field, token []uint16) []chat.TextSpan {
+	positions := make([]chat.TextSpan, len(token))
 	failed := make(map[[2]int]bool)
 	var place func(int, int) bool
 	place = func(index, cursor int) bool {
@@ -230,7 +231,7 @@ func workspaceAcronym(field, token []uint16) []TextSpan {
 			}
 			continues := index > 0 && at == cursor
 			if continues || at == 0 || !workspaceWord(rune(field[at-1])) {
-				positions[index] = TextSpan{Start: at, End: at + 1}
+				positions[index] = chat.TextSpan{Start: at, End: at + 1}
 				if place(index+1, at+1) {
 					return true
 				}
@@ -247,8 +248,8 @@ func workspaceAcronym(field, token []uint16) []TextSpan {
 
 // scoreWorkspaceChat scores a chat against tokens by its best field, plus a
 // share of the others; every chat matches no tokens.
-func scoreWorkspaceChat(meta Meta, p *project.Meta, skills []string, tokens [][]uint16) (WorkspaceSearchHit, bool) {
-	hit := WorkspaceSearchHit{Chat: meta, Project: p, TitleSpans: []TextSpan{}, MatchedField: "none"}
+func scoreWorkspaceChat(meta chat.Meta, p *project.Meta, skills []string, tokens [][]uint16) (WorkspaceSearchHit, bool) {
+	hit := WorkspaceSearchHit{Chat: meta, Project: p, TitleSpans: []chat.TextSpan{}, MatchedField: "none"}
 	if len(tokens) == 0 {
 		return hit, true
 	}

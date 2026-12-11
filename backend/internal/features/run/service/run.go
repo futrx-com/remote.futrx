@@ -6,7 +6,7 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
 // Actor is supplied by the authenticated socket or the stored schedule owner.
@@ -18,7 +18,7 @@ type Actor struct {
 
 // StartInput is one request to run the chat's agent on a prompt.
 type StartInput struct {
-	ChatID                chatservice.ID
+	ChatID                chat.ID
 	Prompt                string
 	BrowserDevice         string
 	Actor                 Actor

@@ -39,11 +39,11 @@ type accountSelectionRepository struct {
 	writes int
 }
 
-func (r *accountSelectionRepository) Create(ctx context.Context, meta service.Meta) (service.Meta, error) {
+func (r *accountSelectionRepository) Create(ctx context.Context, meta chat.Meta) (chat.Meta, error) {
 	r.writes++
 	return r.forkRepository.Create(ctx, meta)
 }
-func (r *accountSelectionRepository) Update(ctx context.Context, id service.ID, mutate func(*service.Meta)) (service.Meta, error) {
+func (r *accountSelectionRepository) Update(ctx context.Context, id chat.ID, mutate func(*chat.Meta)) (chat.Meta, error) {
 	r.writes++
 	return r.forkRepository.Update(ctx, id, mutate)
 }
@@ -72,7 +72,7 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 					binding = binding.WithAccounts(chatSavedAccounts{})
 				}
 				access := harnessaccountaccess.New(policy, []harnessauth.Binding{binding})
-				repo := &accountSelectionRepository{forkRepository: &forkRepository{source: service.Meta{ID: "deadbeef", Provider: tc.provider, AccountID: tc.accountID}}}
+				repo := &accountSelectionRepository{forkRepository: &forkRepository{source: chat.Meta{ID: "deadbeef", Provider: tc.provider, AccountID: tc.accountID}}}
 				if operation == "account" || operation == "provider" {
 					repo.source.AccountID = "old"
 				}
@@ -81,7 +81,7 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 				}
 				svc := service.New(repo, nil, nil, service.WithAuthorizer(policy), service.WithAccountAccess(access))
 				member := coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("member@example.com"))
-				selectAccount := func() (service.Meta, error) {
+				selectAccount := func() (chat.Meta, error) {
 					switch operation {
 					case "create":
 						return svc.Create(member, service.CreateInput{Provider: tc.provider, AccountID: tc.accountID})
@@ -137,7 +137,7 @@ func (d *deniedAccountSelection) Resolve(_ context.Context, p harness.ProviderID
 }
 func TestChatAccountSelectionDeniesCreateForkAndChangesBeforeWrites(t *testing.T) {
 	for _, operation := range []string{"create", "fork", "account", "provider"} {
-		repo := &forkRepository{source: service.Meta{ID: "deadbeef", Provider: chat.ProviderCodex, AccountID: "old"}}
+		repo := &forkRepository{source: chat.Meta{ID: "deadbeef", Provider: chat.ProviderCodex, AccountID: "old"}}
 		policy := &deniedAccountSelection{}
 		svc := service.New(repo, nil, nil, service.WithAccountAccess(policy))
 		ctx := coreaccess.ContextWithSystemActor(context.Background())
@@ -151,7 +151,7 @@ func TestChatAccountSelectionDeniesCreateForkAndChangesBeforeWrites(t *testing.T
 			id := "forged"
 			_, err = svc.Update(ctx, "deadbeef", service.UpdateInput{AccountID: &id})
 		case "provider":
-			provider := service.Provider(chat.ProviderClaude)
+			provider := chat.Provider(chat.ProviderClaude)
 			_, err = svc.Update(ctx, "deadbeef", service.UpdateInput{Provider: &provider})
 		}
 		if !errors.Is(err, coreaccess.ErrDenied) {

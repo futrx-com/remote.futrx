@@ -7,12 +7,11 @@ import (
 	"errors"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // An import bookmark may refer to the implicit default account. On a rewind the
 // bookmark is gone, but the import boundary and retained completion are immutable.
-func importedResume(ctx context.Context, tx *sql.Tx, in service.RunPreparation, branch string, tail int64, sessions map[string]sessionState) (sessionState, string, *service.ImportedTurn, error) {
+func importedResume(ctx context.Context, tx *sql.Tx, in chat.RunPreparation, branch string, tail int64, sessions map[string]sessionState) (sessionState, string, *chat.ImportedTurn, error) {
 	var empty sessionState
 	seed := sessions[sessionKey(in.Provider, "")]
 	hasSeed := seed.State == "legacy_assumed" && seed.NativeSessionID != ""
@@ -56,7 +55,7 @@ func importedResume(ctx context.Context, tx *sql.Tx, in service.RunPreparation, 
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return empty, "", nil, err
 	}
-	var completion service.Event
+	var completion chat.Event
 	if raw != nil {
 		if err := json.Unmarshal(raw, &completion); err != nil {
 			return empty, "", nil, err
@@ -83,13 +82,13 @@ func importedResume(ctx context.Context, tx *sql.Tx, in service.RunPreparation, 
 			return empty, "", nil, err
 		}
 	}
-	turn := &service.ImportedTurn{}
+	turn := &chat.ImportedTurn{}
 	if nativeID != "" && (!hasSeed || nativeID == seed.NativeSessionID) {
-		turn = &service.ImportedTurn{AccountID: completion.AccountID, TurnID: completion.TurnID, CompletedAt: completion.T}
+		turn = &chat.ImportedTurn{AccountID: completion.AccountID, TurnID: completion.TurnID, CompletedAt: completion.T}
 	} else if hasSeed && !fork {
 		nativeID, cursor = seed.NativeSessionID, ""
 	} else {
-		return empty, "", nil, service.UnverifiedSessionError()
+		return empty, "", nil, chat.UnverifiedSessionError()
 	}
 	if fork && in.Provider == chat.ProviderClaude && nativeID != "" {
 		cursor, err = importedClaudeCursor(ctx, tx, source, seq, nativeID)

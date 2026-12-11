@@ -7,7 +7,6 @@ import (
 	"errors"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // checkpointStore is the Store's native checkpoints, recorded as system
@@ -28,7 +27,7 @@ type nativeCheckpoint struct {
 
 // saveNativeCheckpoint appends the run's native checkpoint as a hidden system
 // event at the end of its branch and returns that event's sequence.
-func (s checkpointStore) saveNativeCheckpoint(ctx context.Context, tx *sql.Tx, run service.RunReference, session sessionState, tail int64, cursor string) (int64, error) {
+func (s checkpointStore) saveNativeCheckpoint(ctx context.Context, tx *sql.Tx, run chat.RunReference, session sessionState, tail int64, cursor string) (int64, error) {
 	var timestamp int64
 	var turnID string
 	if err := tx.QueryRowContext(ctx, "SELECT t,turn_id FROM events WHERE branch_id=? AND seq=?", run.BranchID, tail).Scan(&timestamp, &turnID); err != nil {
@@ -40,7 +39,7 @@ func (s checkpointStore) saveNativeCheckpoint(ctx context.Context, tx *sql.Tx, r
 	if err != nil {
 		return 0, err
 	}
-	event, err := s.appendEventTx(ctx, tx, run.BranchID, service.Event{
+	event, err := s.appendEventTx(ctx, tx, run.BranchID, chat.Event{
 		T: timestamp, TurnID: turnID, Type: "system", Subtype: chat.NativeCheckpointSubtype,
 		Provider: run.Provider, AccountID: run.AccountID, Data: raw,
 	}, nil)
@@ -50,7 +49,7 @@ func (s checkpointStore) saveNativeCheckpoint(ctx context.Context, tx *sql.Tx, r
 // retainedNativeCheckpoint returns the latest valid native checkpoint of
 // provider and account in branch's lineage through through, with its
 // ThroughSeq moved to the checkpoint event itself, or an empty one.
-func retainedNativeCheckpoint(ctx context.Context, q sqlQuerier, branch string, through int64, provider service.Provider, account string) (nativeCheckpoint, error) {
+func retainedNativeCheckpoint(ctx context.Context, q sqlQuerier, branch string, through int64, provider chat.Provider, account string) (nativeCheckpoint, error) {
 	var raw []byte
 	var seq int64
 	err := q.QueryRowContext(ctx, chat.LineageSQL+`SELECT e.seq,e.payload_json FROM lineage l JOIN events e ON e.branch_id=l.id
@@ -66,7 +65,7 @@ func retainedNativeCheckpoint(ctx context.Context, q sqlQuerier, branch string, 
 	if err != nil {
 		return nativeCheckpoint{}, err
 	}
-	var event service.Event
+	var event chat.Event
 	if err = json.Unmarshal(raw, &event); err != nil {
 		return nativeCheckpoint{}, err
 	}

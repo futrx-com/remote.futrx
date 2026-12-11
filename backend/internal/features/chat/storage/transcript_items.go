@@ -5,7 +5,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // transcriptItemMode is how an event combines with earlier events of its
@@ -16,7 +15,7 @@ type transcriptItemMode uint8
 // transcriptItemIdentity returns the transcript item an event belongs to, how
 // it combines with the item's earlier events, and whether the transcript
 // shows it.
-func transcriptItemIdentity(event service.Event, ordinal int64) (string, transcriptItemMode, bool) {
+func transcriptItemIdentity(event chat.Event, ordinal int64) (string, transcriptItemMode, bool) {
 	switch event.Type {
 	case "provider_event", "usage_update", "session", "sync", "system", "permission_request":
 		return "", chat.TranscriptItemSingle, false

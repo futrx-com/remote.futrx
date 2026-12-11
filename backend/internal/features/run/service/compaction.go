@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
@@ -39,11 +39,11 @@ type ProjectReader interface {
 // HandoffProgress publishes a native compaction while it runs. The returned
 // function ends it.
 type HandoffProgress interface {
-	BeginHandoffCompaction(chatservice.ID, chatservice.Provider, chatservice.Provider) func()
+	BeginHandoffCompaction(chat.ID, chat.Provider, chat.Provider) func()
 }
 
 // HandoffUsage starts an accounting stream only for a native compaction that performs inference.
-type HandoffUsage func(context.Context, chatservice.NativeSource) func(harness.Event)
+type HandoffUsage func(context.Context, chat.NativeSource) func(harness.Event)
 
 // NewCompaction returns a Compaction that uses deps.
 func NewCompaction(deps CompactionDependencies) *Compaction { return &Compaction{deps: deps} }
@@ -56,7 +56,7 @@ func (c *Compaction) NewHandoff(usage HandoffUsage) *Handoff {
 
 // newCompactor opens a read-only fork of the giver's session, or returns nil
 // when the giver has no session or cannot export one.
-func (c *Compaction) newCompactor(dst harness.RunRequest, src chatservice.NativeSource) Compactor {
+func (c *Compaction) newCompactor(dst harness.RunRequest, src chat.NativeSource) Compactor {
 	if src.SessionID == "" {
 		return nil
 	}

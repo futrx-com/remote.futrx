@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
@@ -25,10 +24,10 @@ func TestRebuildReadsSQLiteAndNeverRecreatesLegacyIndex(t *testing.T) {
 	if err := store.EnsureRuntimeReady(ctx, root); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Create(ctx, chatservice.Meta{ID: "abcd", Provider: chat.ProviderCodex}); err != nil {
+	if _, err := store.Create(ctx, chat.Meta{ID: "abcd", Provider: chat.ProviderCodex}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AppendEvent(ctx, "abcd", chatservice.Event{Type: "complete", T: 1795114492991, TurnID: "new-sqlite-run"}); err != nil {
+	if _, err := store.AppendEvent(ctx, "abcd", chat.Event{Type: "complete", T: 1795114492991, TurnID: "new-sqlite-run"}); err != nil {
 		t.Fatal(err)
 	}
 	store.Close()

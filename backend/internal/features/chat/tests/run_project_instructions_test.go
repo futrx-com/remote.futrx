@@ -1,7 +1,7 @@
 package tests
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 
 	"context"
@@ -34,7 +34,7 @@ func TestKimiProjectRulesRefreshOldConversationsAndResumeUnchangedOnes(t *testin
 	f.policy = testHarnessPolicy{"kimi": compiledHarness(t, harness.ProviderKimi)}
 	workspace := t.TempDir()
 	f.projects = rulesProject{workspace: workspace}
-	_, err := f.store.Update(context.Background(), f.id, func(m *service.Meta) { m.ProjectID = "project-id" })
+	_, err := f.store.Update(context.Background(), f.id, func(m *chat.Meta) { m.ProjectID = "project-id" })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,19 +1,18 @@
 package tests
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-
 	"context"
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
-func forkHandoffFixture(t *testing.T, f *handoffFixture) service.ID {
+func forkHandoffFixture(t *testing.T, f *handoffFixture) chat.ID {
 	t.Helper()
 	source := f.id
-	_, err := f.store.ForkChat(context.Background(), source, service.Meta{
+	_, err := f.store.ForkChat(context.Background(), source, chat.Meta{
 		ID: "fedcba654321", Provider: harness.ProviderClaude, Cwd: t.TempDir(),
 	}, -1)
 	if err != nil {

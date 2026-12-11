@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -41,15 +40,15 @@ func (p *collaborationPromptProvider) Run(
 }
 
 // capturedEvents is an event log that keeps exactly what the hub writes.
-type capturedEvents struct{ events []chatservice.Event }
+type capturedEvents struct{ events []chat.Event }
 
-func (c *capturedEvents) ReadEvents(context.Context, chatservice.ID) ([]chatservice.Event, error) {
+func (c *capturedEvents) ReadEvents(context.Context, chat.ID) ([]chat.Event, error) {
 	return nil, nil
 }
-func (c *capturedEvents) ReadEventsAfter(context.Context, chatservice.ID, int64) ([]chatservice.Event, error) {
+func (c *capturedEvents) ReadEventsAfter(context.Context, chat.ID, int64) ([]chat.Event, error) {
 	return nil, nil
 }
-func (c *capturedEvents) AppendEvent(_ context.Context, _ chatservice.ID, ev chatservice.Event) (chatservice.Event, error) {
+func (c *capturedEvents) AppendEvent(_ context.Context, _ chat.ID, ev chat.Event) (chat.Event, error) {
 	c.events = append(c.events, ev)
 	return ev, nil
 }
@@ -59,7 +58,7 @@ func (c *capturedEvents) AppendEvent(_ context.Context, _ chatservice.ID, ev cha
 func stripSubagentNotificationSummaries(t *testing.T, data json.RawMessage) json.RawMessage {
 	t.Helper()
 	store := newMemoryChats()
-	meta, err := store.Create(context.Background(), chatservice.Meta{ID: "abcdef12", Provider: chat.ProviderCodex})
+	meta, err := store.Create(context.Background(), chat.Meta{ID: "abcdef12", Provider: chat.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +192,7 @@ func TestStripSubagentNotificationSummariesKeepsMalformedPayloadBytes(t *testing
 func TestRelayStripsNotificationSummaryFromSubagentMessages(t *testing.T) {
 	ctx := context.Background()
 	store := newMemoryChats()
-	chat, err := store.Create(ctx, chatservice.Meta{ID: "abcdef12", Provider: chat.ProviderCodex})
+	chatMeta, err := store.Create(ctx, chat.Meta{ID: "abcdef12", Provider: chat.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,11 +212,11 @@ func TestRelayStripsNotificationSummaryFromSubagentMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	hub := service.NewHub(store)
-	sub, err := hub.Subscribe(ctx, chat.ID)
+	sub, err := hub.Subscribe(ctx, chatMeta.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	handle, err := service.New(store, nil, hub, registry).Start(service.StartInput{ChatID: chat.ID, Prompt: "fix routes"}, nil)
+	handle, err := service.New(store, nil, hub, registry).Start(service.StartInput{ChatID: chatMeta.ID, Prompt: "fix routes"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,15 +224,15 @@ func TestRelayStripsNotificationSummaryFromSubagentMessages(t *testing.T) {
 		t.Fatal(result.Err)
 	}
 	sub.Close()
-	var live []chatservice.Event
+	var live []chat.Event
 	for event := range sub.Events() {
 		live = append(live, event)
 	}
-	events, err := store.ReadEvents(ctx, chat.ID)
+	events, err := store.ReadEvents(ctx, chatMeta.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var persisted []chatservice.Event
+	var persisted []chat.Event
 	for _, event := range events {
 		if event.Type == "collaboration" {
 			persisted = append(persisted, event)
@@ -265,7 +264,7 @@ func marshalSubagentThread(t *testing.T) json.RawMessage {
 	return data
 }
 
-func assertCleanCollaboration(t *testing.T, events []chatservice.Event) {
+func assertCleanCollaboration(t *testing.T, events []chat.Event) {
 	t.Helper()
 	var found int
 	for _, event := range events {

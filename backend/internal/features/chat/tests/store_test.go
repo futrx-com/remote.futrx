@@ -2,7 +2,6 @@ package tests
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 
 	"context"
@@ -37,18 +36,18 @@ func testStoreAt(t *testing.T, root string) *storage.Store {
 	})
 	return s
 }
-func makeChat(t *testing.T, s *storage.Store, id string) service.Meta {
+func makeChat(t *testing.T, s *storage.Store, id string) chat.Meta {
 	t.Helper()
-	m, err := s.Create(testContext, service.Meta{ID: service.ID(id), Title: id, Provider: chat.ProviderClaude, CreatedAt: 1, LastMessageAt: 1, LastReadAt: 1})
+	m, err := s.Create(testContext, chat.Meta{ID: chat.ID(id), Title: id, Provider: chat.ProviderClaude, CreatedAt: 1, LastMessageAt: 1, LastReadAt: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return m
 }
-func appendEvents(t *testing.T, s *storage.Store, id string, events ...service.Event) {
+func appendEvents(t *testing.T, s *storage.Store, id string, events ...chat.Event) {
 	t.Helper()
 	for _, ev := range events {
-		if _, err := s.AppendEvent(testContext, service.ID(id), ev); err != nil {
+		if _, err := s.AppendEvent(testContext, chat.ID(id), ev); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -64,8 +63,8 @@ func TestCRUDDurabilityAndExclusiveOwnership(t *testing.T) {
 	if _, err := storage.New(root); err == nil {
 		t.Fatal("second writer acquired store")
 	}
-	appendEvents(t, s, "abcd", service.Event{Type: "user", Text: "hello", T: 8}, service.Event{Type: "assistant_text", Text: "world", T: 9})
-	meta, err := s.Update(testContext, "abcd", func(m *service.Meta) { m.Title = "changed"; m.SetSessionID(chat.ProviderClaude, "native") })
+	appendEvents(t, s, "abcd", chat.Event{Type: "user", Text: "hello", T: 8}, chat.Event{Type: "assistant_text", Text: "world", T: 9})
+	meta, err := s.Update(testContext, "abcd", func(m *chat.Meta) { m.Title = "changed"; m.SetSessionID(chat.ProviderClaude, "native") })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +136,7 @@ func TestChatStoredWithTmuxSessionStillLoads(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].ID != "abcd" {
 		t.Fatalf("list %+v err %v", list, err)
 	}
-	if _, err = s.Update(testContext, "abcd", func(m *service.Meta) { m.Title = "renamed" }); err != nil {
+	if _, err = s.Update(testContext, "abcd", func(m *chat.Meta) { m.Title = "renamed" }); err != nil {
 		t.Fatal(err)
 	}
 	meta, err = s.Get(testContext, "abcd")
@@ -160,7 +159,7 @@ func TestAppendAtomicOnMetadataFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.AppendEvent(testContext, "abcd", service.Event{Type: "user", Text: "must roll back", T: 10}); err == nil {
+	if _, err = s.AppendEvent(testContext, "abcd", chat.Event{Type: "user", Text: "must roll back", T: 10}); err == nil {
 		t.Fatal("expected failure")
 	}
 	events, err := s.ReadEvents(testContext, "abcd")
@@ -182,14 +181,14 @@ func TestConcurrentAppendAndPaging(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for j := 0; j < 12; j++ {
-				if _, err := s.AppendEvent(testContext, "abcd", service.Event{Type: "assistant_text", Text: "piece"}); err != nil {
+				if _, err := s.AppendEvent(testContext, "abcd", chat.Event{Type: "assistant_text", Text: "piece"}); err != nil {
 					t.Error(err)
 				}
 			}
 		}()
 	}
 	wg.Wait()
-	page, err := s.ReadEventsPage(testContext, "abcd", service.EventPageQuery{Limit: 10})
+	page, err := s.ReadEventsPage(testContext, "abcd", chat.EventPageQuery{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +200,7 @@ func TestConcurrentAppendAndPaging(t *testing.T) {
 		t.Fatalf("after %+v %v", after, err)
 	}
 	var count int
-	if err = s.ScanEvents(testContext, "abcd", func(ev service.Event) {
+	if err = s.ScanEvents(testContext, "abcd", func(ev chat.Event) {
 		count++
 		if ev.Seq != int64(count) {
 			t.Errorf("seq %d count %d", ev.Seq, count)
@@ -217,8 +216,8 @@ func TestConcurrentAppendAndPaging(t *testing.T) {
 func TestForkRewindRetainPrefixWithoutCopyAndDeleteSource(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	appendEvents(t, s, "aaaa", service.Event{Type: "user", TurnID: "one", T: 1, Text: "first"}, service.Event{Type: "assistant_text", TurnID: "one", T: 2, Text: "answer"}, service.Event{Type: "user", TurnID: "two", T: 3, Text: "second"}, service.Event{Type: "assistant_text", TurnID: "two", T: 4, Text: "future"})
-	_, err := s.ForkChat(testContext, "aaaa", service.Meta{ID: "bbbb", Provider: chat.ProviderClaude, Sessions: service.SessionIDs{chat.ProviderClaude: "native"}}, 2)
+	appendEvents(t, s, "aaaa", chat.Event{Type: "user", TurnID: "one", T: 1, Text: "first"}, chat.Event{Type: "assistant_text", TurnID: "one", T: 2, Text: "answer"}, chat.Event{Type: "user", TurnID: "two", T: 3, Text: "second"}, chat.Event{Type: "assistant_text", TurnID: "two", T: 4, Text: "future"})
+	_, err := s.ForkChat(testContext, "aaaa", chat.Meta{ID: "bbbb", Provider: chat.ProviderClaude, Sessions: chat.SessionIDs{chat.ProviderClaude: "native"}}, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,17 +232,17 @@ func TestForkRewindRetainPrefixWithoutCopyAndDeleteSource(t *testing.T) {
 	if meta.SessionID(chat.ProviderClaude) != "" {
 		t.Fatal("fork retained future native state")
 	}
-	appendEvents(t, s, "bbbb", service.Event{Type: "user", TurnID: "fork", T: 5, Text: "forked"})
+	appendEvents(t, s, "bbbb", chat.Event{Type: "user", TurnID: "fork", T: 5, Text: "forked"})
 	if err = s.RewindBranch(testContext, "aaaa", 3); err != nil {
 		t.Fatal(err)
 	}
-	appendEvents(t, s, "aaaa", service.Event{Type: "user", TurnID: "rewound", T: 6, Text: "replacement"})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "user", TurnID: "rewound", T: 6, Text: "replacement"})
 	a, _ := s.ReadEvents(testContext, "aaaa")
 	b, _ := s.ReadEvents(testContext, "bbbb")
 	if len(a) != 3 || a[2].Text != "replacement" || len(b) != 3 || b[2].Text != "forked" {
 		t.Fatalf("forks a %+v b %+v", a, b)
 	}
-	page, err := s.ReadTranscriptPage(testContext, "bbbb", service.TranscriptPageQuery{Limit: 1})
+	page, err := s.ReadTranscriptPage(testContext, "bbbb", chat.TranscriptPageQuery{Limit: 1})
 	if err != nil || len(page.Turns) != 1 || page.Turns[0].ID != "fork" || !page.HasMore {
 		t.Fatalf("projection %+v %v", page, err)
 	}
@@ -269,17 +268,17 @@ func TestForkRewindRetainPrefixWithoutCopyAndDeleteSource(t *testing.T) {
 func TestDeleteKeepsSharedHistoryUntilLastForkIsDeleted(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	appendEvents(t, s, "aaaa", service.Event{Type: "user", Text: "shared history"})
-	for _, fork := range []service.ID{"bbbb", "cccc"} {
-		if _, err := s.ForkChat(testContext, "aaaa", service.Meta{ID: fork}, -1); err != nil {
+	appendEvents(t, s, "aaaa", chat.Event{Type: "user", Text: "shared history"})
+	for _, fork := range []chat.ID{"bbbb", "cccc"} {
+		if _, err := s.ForkChat(testContext, "aaaa", chat.Meta{ID: fork}, -1); err != nil {
 			t.Fatal(err)
 		}
-		appendEvents(t, s, string(fork), service.Event{Type: "user", Text: "private history"})
+		appendEvents(t, s, string(fork), chat.Event{Type: "user", Text: "private history"})
 		if hits, err := s.SearchTranscript(testContext, fork, "history", 10); err != nil || len(hits) != 2 {
 			t.Fatalf("search fork %s: hits %v, error %v", fork, hits, err)
 		}
 	}
-	for _, id := range []service.ID{"aaaa", "bbbb"} {
+	for _, id := range []chat.ID{"aaaa", "bbbb"} {
 		if err := s.Delete(testContext, id); err != nil {
 			t.Fatal(err)
 		}
@@ -302,17 +301,17 @@ func TestDeleteKeepsSharedHistoryUntilLastForkIsDeleted(t *testing.T) {
 func TestVersionedSnapshotDoesNotLeakIntoFork(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	appendEvents(t, s, "aaaa", service.Event{Type: "user", TurnID: "one", Text: "run"}, service.Event{Type: "collaboration", TurnID: "one", ID: "agent", Data: json.RawMessage(`{"message":"old state"}`)})
-	_, err := s.ForkChat(testContext, "aaaa", service.Meta{ID: "bbbb"}, -1)
+	appendEvents(t, s, "aaaa", chat.Event{Type: "user", TurnID: "one", Text: "run"}, chat.Event{Type: "collaboration", TurnID: "one", ID: "agent", Data: json.RawMessage(`{"message":"old state"}`)})
+	_, err := s.ForkChat(testContext, "aaaa", chat.Meta{ID: "bbbb"}, -1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	appendEvents(t, s, "aaaa", service.Event{Type: "collaboration", TurnID: "one", ID: "agent", Data: json.RawMessage(`{"message":"new state"}`)})
-	a, err := s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "collaboration", TurnID: "one", ID: "agent", Data: json.RawMessage(`{"message":"new state"}`)})
+	a, err := s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := s.ReadTranscriptPage(testContext, "bbbb", service.TranscriptPageQuery{})
+	b, err := s.ReadTranscriptPage(testContext, "bbbb", chat.TranscriptPageQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,8 +329,8 @@ func TestLargeContentBoundedUTF8AndSearchBeyondPreview(t *testing.T) {
 	makeChat(t, s, "aaaa")
 	makeChat(t, s, "bbbb")
 	output := strings.Repeat("a🙂z", 20000) + " needleafterpreview"
-	appendEvents(t, s, "aaaa", service.Event{Type: "user", TurnID: "one", Text: "run"}, service.Event{Type: "tool_use_start", TurnID: "one", ID: "tool", Input: json.RawMessage(`{"command":"cat log"}`)}, service.Event{Type: "tool_use_end", TurnID: "one", ID: "tool", Output: output})
-	page, err := s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "user", TurnID: "one", Text: "run"}, chat.Event{Type: "tool_use_start", TurnID: "one", ID: "tool", Input: json.RawMessage(`{"command":"cat log"}`)}, chat.Event{Type: "tool_use_end", TurnID: "one", ID: "tool", Output: output})
+	page, err := s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,12 +430,12 @@ func TestIndexedPlans(t *testing.T) {
 func TestTextSearchAssemblesDeltasAndRetainsHistoricalCutoff(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	appendEvents(t, s, "aaaa", service.Event{Type: "user", TurnID: "one", Text: "question"}, service.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "consol"}, service.Event{Type: "provider_event"}, service.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "idated "}, service.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "history"})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "user", TurnID: "one", Text: "question"}, chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "consol"}, chat.Event{Type: "provider_event"}, chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "idated "}, chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: "history"})
 	hits, err := s.SearchTranscript(testContext, "aaaa", "consolidated history", 10)
 	if err != nil || len(hits) != 1 {
 		t.Fatalf("cross-delta search %+v %v", hits, err)
 	}
-	_, err = s.ForkChat(testContext, "aaaa", service.Meta{ID: "bbbb"}, 4)
+	_, err = s.ForkChat(testContext, "aaaa", chat.Meta{ID: "bbbb"}, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -448,7 +447,7 @@ func TestTextSearchAssemblesDeltasAndRetainsHistoricalCutoff(t *testing.T) {
 	if err != nil || len(hits) != 0 {
 		t.Fatalf("future leaked %+v %v", hits, err)
 	}
-	appendEvents(t, s, "aaaa", service.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: " futureanswer"}, service.Event{Type: "complete", TurnID: "one"})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", TurnID: "one", MessageID: "m", Text: " futureanswer"}, chat.Event{Type: "complete", TurnID: "one"})
 	hits, err = s.SearchTranscript(testContext, "bbbb", "futureanswer", 10)
 	if err != nil || len(hits) != 0 {
 		t.Fatalf("new future leaked %+v %v", hits, err)
@@ -466,7 +465,7 @@ func TestTextSearchAcrossChunkBoundaryAndUTF8(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
 	text := strings.Repeat("a ", 4093) + "boundaryphrase 🙂 end"
-	appendEvents(t, s, "aaaa", service.Event{Type: "assistant_text", TurnID: "one", Text: text}, service.Event{Type: "complete", TurnID: "one"})
+	appendEvents(t, s, "aaaa", chat.Event{Type: "assistant_text", TurnID: "one", Text: text}, chat.Event{Type: "complete", TurnID: "one"})
 	hits, err := s.SearchTranscript(testContext, "aaaa", "boundaryphrase", 10)
 	if err != nil || len(hits) != 1 {
 		t.Fatalf("chunk boundary search %+v %v", hits, err)
@@ -479,14 +478,14 @@ func TestTextSearchAcrossChunkBoundaryAndUTF8(t *testing.T) {
 func TestDeleteConversationRemovesSessionState(t *testing.T) {
 	s := testStore(t)
 	makeChat(t, s, "aaaa")
-	run, err := s.PrepareRun(testContext, service.RunPreparation{ChatID: "aaaa", RunID: "test-run", Provider: chat.ProviderClaude})
+	run, err := s.PrepareRun(testContext, chat.RunPreparation{ChatID: "aaaa", RunID: "test-run", Provider: chat.ProviderClaude})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = s.RecordRunInput(testContext, run.RunReference, "prompt_context"); err != nil {
 		t.Fatal(err)
 	}
-	if err = s.AcceptRunInput(testContext, run.RunReference, service.InputAcceptance{NativeSessionID: "native", Evidence: "test"}); err != nil {
+	if err = s.AcceptRunInput(testContext, run.RunReference, chat.InputAcceptance{NativeSessionID: "native", Evidence: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.Delete(testContext, "aaaa"); err != nil {
@@ -512,11 +511,11 @@ func TestLongHistoryIndexedReadsAndIsolation(t *testing.T) {
 	makeChat(t, s, "bbbb")
 	started := time.Now()
 	for batch := 0; batch < 20; batch++ {
-		events := make([]service.Event, 0, 500)
+		events := make([]chat.Event, 0, 500)
 		for i := batch * 500; i < (batch+1)*500; i++ {
 			turn := i / 100
 			offset := i % 100
-			event := service.Event{Seq: int64(i + 1), T: int64(i + 1), TurnID: fmt.Sprintf("t%03d", turn), Type: "assistant_text", Text: fmt.Sprintf("piece%d ", offset), MessageID: fmt.Sprintf("m%d", turn)}
+			event := chat.Event{Seq: int64(i + 1), T: int64(i + 1), TurnID: fmt.Sprintf("t%03d", turn), Type: "assistant_text", Text: fmt.Sprintf("piece%d ", offset), MessageID: fmt.Sprintf("m%d", turn)}
 			if offset == 0 {
 				event.Type = "user"
 				event.Text = fmt.Sprintf("question %d", turn)
@@ -539,9 +538,9 @@ func TestLongHistoryIndexedReadsAndIsolation(t *testing.T) {
 		}
 	}
 	importTime := time.Since(started)
-	appendEvents(t, s, "bbbb", service.Event{Type: "user", Text: "another project's confidential message"})
+	appendEvents(t, s, "bbbb", chat.Event{Type: "user", Text: "another project's confidential message"})
 	started = time.Now()
-	page, err := s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{BeforeSeq: 5001, Limit: 2})
+	page, err := s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{BeforeSeq: 5001, Limit: 2})
 	pageTime := time.Since(started)
 	if err != nil || len(page.Turns) != 2 || page.Turns[0].ID != "t048" || page.Turns[1].ID != "t049" || page.LastSeq != 10000 {
 		t.Fatalf("long page %+v %v", page, err)
@@ -557,7 +556,7 @@ func TestLongHistoryIndexedReadsAndIsolation(t *testing.T) {
 		t.Fatalf("cross-chat search %+v %v", hits, err)
 	}
 	started = time.Now()
-	_, err = s.ForkChat(testContext, "aaaa", service.Meta{ID: "cccc"}, 5000)
+	_, err = s.ForkChat(testContext, "aaaa", chat.Meta{ID: "cccc"}, 5000)
 	forkTime := time.Since(started)
 	if err != nil {
 		t.Fatal(err)
@@ -577,7 +576,7 @@ func TestLongHistoryIndexedReadsAndIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err = s.ReadTranscriptPage(testContext, "aaaa", service.TranscriptPageQuery{Limit: 1})
+	page, err = s.ReadTranscriptPage(testContext, "aaaa", chat.TranscriptPageQuery{Limit: 1})
 	if err != nil || page.LastSeq != 5000 || len(page.Turns) != 1 || page.Turns[0].ID != "t049" {
 		t.Fatalf("rewound page %+v %v", page, err)
 	}

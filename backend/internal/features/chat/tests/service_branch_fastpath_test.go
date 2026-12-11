@@ -18,24 +18,24 @@ type branchOnlyRepository struct {
 	forkCalls   int
 	rewindCalls int
 	cutoff      int64
-	forkMeta    service.Meta
+	forkMeta    chat.Meta
 	branchErr   error
 	gate        *branchIdleGate
 }
 
-func (*branchOnlyRepository) ReadEvents(context.Context, service.ID) ([]service.Event, error) {
+func (*branchOnlyRepository) ReadEvents(context.Context, chat.ID) ([]chat.Event, error) {
 	panic("branch operation must not load full history")
 }
-func (*branchOnlyRepository) Create(context.Context, service.Meta) (service.Meta, error) {
+func (*branchOnlyRepository) Create(context.Context, chat.Meta) (chat.Meta, error) {
 	panic("branch operation must not create a copied chat")
 }
-func (*branchOnlyRepository) AppendEvent(context.Context, service.ID, service.Event) (service.Event, error) {
+func (*branchOnlyRepository) AppendEvent(context.Context, chat.ID, chat.Event) (chat.Event, error) {
 	panic("branch operation must not copy events")
 }
-func (*branchOnlyRepository) TruncateEventsBefore(context.Context, service.ID, int64) ([]service.Event, error) {
+func (*branchOnlyRepository) TruncateEventsBefore(context.Context, chat.ID, int64) ([]chat.Event, error) {
 	panic("branch rewind must not materialize legacy history")
 }
-func (r *branchOnlyRepository) ForkChat(_ context.Context, id service.ID, meta service.Meta, cutoff int64) (service.Meta, error) {
+func (r *branchOnlyRepository) ForkChat(_ context.Context, id chat.ID, meta chat.Meta, cutoff int64) (chat.Meta, error) {
 	if id != r.source.ID {
 		panic("wrong fork source")
 	}
@@ -45,7 +45,7 @@ func (r *branchOnlyRepository) ForkChat(_ context.Context, id service.ID, meta s
 	meta.ID = "feedface"
 	return meta, r.branchErr
 }
-func (r *branchOnlyRepository) RewindBranch(_ context.Context, id service.ID, cutoff int64) error {
+func (r *branchOnlyRepository) RewindBranch(_ context.Context, id chat.ID, cutoff int64) error {
 	if id != r.source.ID {
 		panic("wrong rewind target")
 	}
@@ -62,9 +62,9 @@ type branchIdleGate struct {
 	calls           int
 }
 
-func (g *branchIdleGate) IsRunning(service.ID) bool                { return g.running }
-func (g *branchIdleGate) Cancel(context.Context, service.ID) error { return nil }
-func (g *branchIdleGate) MutateIdle(_ service.ID, fn func() error) error {
+func (g *branchIdleGate) IsRunning(chat.ID) bool                { return g.running }
+func (g *branchIdleGate) Cancel(context.Context, chat.ID) error { return nil }
+func (g *branchIdleGate) MutateIdle(_ chat.ID, fn func() error) error {
 	g.calls++
 	if g.running {
 		return chat.ErrChatRunning
@@ -77,9 +77,9 @@ func (g *branchIdleGate) MutateIdle(_ service.ID, fn func() error) error {
 func TestForkUsesBranchPortWithoutReadingOrCopyingHistory(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		t.Run(map[bool]string{false: "success", true: "failure"}[fail], func(t *testing.T) {
-			repo := &branchOnlyRepository{forkRepository: &forkRepository{source: service.Meta{
+			repo := &branchOnlyRepository{forkRepository: &forkRepository{source: chat.Meta{
 				ID: "deadbeef", Title: "Source", Provider: chat.ProviderCodex, AccountID: "account", ProjectID: "project",
-				Sessions: service.SessionIDs{chat.ProviderCodex: "native-codex", chat.ProviderClaude: "native-claude"},
+				Sessions: chat.SessionIDs{chat.ProviderCodex: "native-codex", chat.ProviderClaude: "native-claude"},
 			}}}
 			if fail {
 				repo.branchErr = errors.New("branch failed")
@@ -112,7 +112,7 @@ func TestRewindUsesBranchPortInsideIdleGateWithoutLoadingHistory(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gate := &branchIdleGate{running: tc.running}
-			repo := &branchOnlyRepository{forkRepository: &forkRepository{source: service.Meta{ID: "deadbeef"}}, gate: gate, branchErr: tc.branchErr}
+			repo := &branchOnlyRepository{forkRepository: &forkRepository{source: chat.Meta{ID: "deadbeef"}}, gate: gate, branchErr: tc.branchErr}
 			svc := service.New(repo, nil, gate, service.WithBranchRewinder(repo))
 			events, err := svc.Rewind(context.Background(), "deadbeef", 123)
 			wantErr := tc.branchErr
@@ -140,7 +140,7 @@ func TestRewindUsesBranchPortInsideIdleGateWithoutLoadingHistory(t *testing.T) {
 }
 
 func TestBranchForkStillAuthorizesBeforeStorage(t *testing.T) {
-	repo := &branchOnlyRepository{forkRepository: &forkRepository{source: service.Meta{ID: "deadbeef", ProjectID: "project", Provider: chat.ProviderCodex}}}
+	repo := &branchOnlyRepository{forkRepository: &forkRepository{source: chat.Meta{ID: "deadbeef", ProjectID: "project", Provider: chat.ProviderCodex}}}
 	svc := service.New(repo, nil, nil, service.WithBranchForker(repo), service.WithAuthorizer(&denyCreation{}))
 	if _, err := svc.Fork(context.Background(), "deadbeef"); !errors.Is(err, coreaccess.ErrDenied) {
 		t.Fatalf("error=%v", err)

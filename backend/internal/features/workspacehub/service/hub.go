@@ -3,7 +3,7 @@ package service
 import (
 	"sync"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
 )
@@ -16,10 +16,10 @@ type Hub struct {
 
 // Event is one change to the workspace, as the socket sends it.
 type Event struct {
-	Type    string            `json:"type"`
-	Chat    *chatservice.Meta `json:"chat,omitempty"`
-	Project *project.Meta     `json:"project,omitempty"`
-	ID      string            `json:"id,omitempty"`
+	Type    string        `json:"type"`
+	Chat    *chat.Meta    `json:"chat,omitempty"`
+	Project *project.Meta `json:"project,omitempty"`
+	ID      string        `json:"id,omitempty"`
 }
 
 // Subscription is one subscriber's buffered queue of events.
@@ -47,13 +47,13 @@ func (h *Hub) Subscribe() *Subscription {
 	return sub
 }
 
-// PublishChatUpsert reports that chat was created or changed.
-func (h *Hub) PublishChatUpsert(chat chatservice.Meta) {
-	h.Publish(Event{Type: workspacehub.EventChatUpsert, Chat: &chat})
+// PublishChatUpsert reports that the chat was created or changed.
+func (h *Hub) PublishChatUpsert(meta chat.Meta) {
+	h.Publish(Event{Type: workspacehub.EventChatUpsert, Chat: &meta})
 }
 
 // PublishChatDelete reports that the chat with id was deleted.
-func (h *Hub) PublishChatDelete(id chatservice.ID) {
+func (h *Hub) PublishChatDelete(id chat.ID) {
 	h.Publish(Event{Type: workspacehub.EventChatDelete, ID: string(id)})
 }
 

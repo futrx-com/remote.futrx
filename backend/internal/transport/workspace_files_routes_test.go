@@ -127,7 +127,7 @@ func (s *filesAuditStore) snapshot() []serviceaudit.Entry {
 type filesProjects struct{ workspace string }
 
 // WorkspaceForProject returns the project's workspace.
-func (p filesProjects) WorkspaceForProject(_ context.Context, id chatservice.ProjectID) (string, error) {
+func (p filesProjects) WorkspaceForProject(_ context.Context, id chat.ProjectID) (string, error) {
 	if id != filesProject {
 		return "", chat.ErrProjectNotFound
 	}
@@ -183,7 +183,7 @@ func newFilesFixture(t *testing.T) *filesFixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	for _, meta := range []chatservice.Meta{
+	for _, meta := range []chat.Meta{
 		{ID: filesHostChat, Title: "Host chat", Cwd: f.hostWS},
 		{ID: filesProjectChat, Title: "Project chat", Cwd: filepath.Join(f.projectWS, "src"), ProjectID: filesProject},
 	} {
@@ -380,8 +380,8 @@ func TestWorkspaceFilesGate(t *testing.T) {
 				}
 			}
 		}
-		for _, chat := range []string{"deadbeef", "zz"} {
-			missing := strings.Replace(path, filesHostChat, chat, 1)
+		for _, chatMeta := range []string{"deadbeef", "zz"} {
+			missing := strings.Replace(path, filesHostChat, chatMeta, 1)
 			got := f.send("member@example.com", http.MethodGet, missing, nil, "")
 			if got.Code != http.StatusNotFound || got.Body.String() != "404 page not found\n" {
 				t.Fatalf("GET %s = %d %q", missing, got.Code, got.Body)
@@ -643,7 +643,7 @@ func TestWorkspaceFilesRoutesWithAuthentication(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	for _, meta := range []chatservice.Meta{
+	for _, meta := range []chat.Meta{
 		{ID: filesHostChat, Cwd: f.hostWS},
 		{ID: filesProjectChat, Cwd: f.projectWS, ProjectID: filesProject},
 	} {
@@ -730,8 +730,8 @@ func TestWorkspaceFilesRoutesWithAuthentication(t *testing.T) {
 		}
 	}
 
-	create := func(email, chat string) *httptest.ResponseRecorder {
-		return send(email, http.MethodPost, "/api/uploads", tusHeader("4", map[string]string{"chatId": chat, "filename": "a.txt"}))
+	create := func(email, chatMeta string) *httptest.ResponseRecorder {
+		return send(email, http.MethodPost, "/api/uploads", tusHeader("4", map[string]string{"chatId": chatMeta, "filename": "a.txt"}))
 	}
 	if got := create("", filesHostChat); got.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous upload = %d %q", got.Code, got.Body)

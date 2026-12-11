@@ -11,8 +11,9 @@ import (
 	"strconv"
 	"time"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
 )
 
 func runChatMigration(ctx context.Context, root string, out io.Writer) error {
@@ -37,9 +38,9 @@ func runChatMigration(ctx context.Context, root string, out io.Writer) error {
 			}
 		}
 	}
-	result, err := stores.MigrateChats(ctx, root, stores.ChatMigrationOptions{
+	result, err := chatservice.Migrate(ctx, root, chatservice.MigrationOptions{
 		ChatsImported: report,
-		Progress: func(p stores.ChatImportProgress) error {
+		Progress: func(p chatservice.ImportProgress) error {
 			if lastChat == string(p.ChatID) && time.Since(lastReport) < time.Second {
 				return nil
 			}

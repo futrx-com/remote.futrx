@@ -35,7 +35,7 @@ func NewAccessService(chats *Service, projects ProjectAccess) *AccessService {
 }
 
 // List returns the chats the caller may see.
-func (s *AccessService) List(ctx context.Context, email string, isAdmin bool) ([]Meta, error) {
+func (s *AccessService) List(ctx context.Context, email string, isAdmin bool) ([]chat.Meta, error) {
 	metas, err := s.chats.List(ctx)
 	if err != nil {
 		return nil, err
@@ -43,7 +43,7 @@ func (s *AccessService) List(ctx context.Context, email string, isAdmin bool) ([
 	if isAdmin || s.projects == nil {
 		return metas, nil
 	}
-	visible := make([]Meta, 0, len(metas))
+	visible := make([]chat.Meta, 0, len(metas))
 	for _, meta := range metas {
 		if meta.ProjectID == "" {
 			visible = append(visible, meta)
@@ -59,34 +59,34 @@ func (s *AccessService) List(ctx context.Context, email string, isAdmin bool) ([
 
 // Create creates a chat, in a project only for its members and
 // administrators.
-func (s *AccessService) Create(ctx context.Context, input CreateInput, email string, isAdmin bool) (Meta, error) {
+func (s *AccessService) Create(ctx context.Context, input CreateInput, email string, isAdmin bool) (chat.Meta, error) {
 	if input.ProjectID != "" {
 		hasAccess, err := s.canAccessProject(ctx, project.ID(input.ProjectID), email, isAdmin)
 		if err != nil {
-			return Meta{}, err
+			return chat.Meta{}, err
 		}
 		if !hasAccess {
-			return Meta{}, chat.ErrProjectMembershipRequired
+			return chat.Meta{}, chat.ErrProjectMembershipRequired
 		}
 	}
 	return s.chats.Create(ctx, input)
 }
 
 // Get returns the chat if the caller may see it.
-func (s *AccessService) Get(ctx context.Context, id ID, email string, isAdmin bool) (Meta, error) {
+func (s *AccessService) Get(ctx context.Context, id chat.ID, email string, isAdmin bool) (chat.Meta, error) {
 	meta, err := s.chats.Get(ctx, id)
 	if err != nil {
-		return Meta{}, err
+		return chat.Meta{}, err
 	}
 	if meta.ProjectID == "" {
 		return meta, nil
 	}
 	hasAccess, err := s.canAccessProject(ctx, project.ID(meta.ProjectID), email, isAdmin)
 	if err != nil {
-		return Meta{}, err
+		return chat.Meta{}, err
 	}
 	if !hasAccess {
-		return Meta{}, chat.ErrProjectAccessDenied
+		return chat.Meta{}, chat.ErrProjectAccessDenied
 	}
 	return meta, nil
 }
@@ -103,7 +103,7 @@ func (s *AccessService) VisibleProjects(ctx context.Context, email string, isAdm
 
 // HasProjectAccess reports whether email is a member of the project; never
 // without the project service.
-func (s *AccessService) HasProjectAccess(ctx context.Context, id ProjectID, email string) (bool, error) {
+func (s *AccessService) HasProjectAccess(ctx context.Context, id chat.ProjectID, email string) (bool, error) {
 	if s.projects == nil {
 		return false, nil
 	}

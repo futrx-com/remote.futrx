@@ -79,7 +79,7 @@ func (h *Handler) HandleCollection(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if metas == nil {
-			metas = []service.Meta{}
+			metas = []chat.Meta{}
 		}
 		coretransport.SendJSON(w, http.StatusOK, metas)
 
@@ -107,7 +107,7 @@ func (h *Handler) HandleCollection(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) HandleResource(w http.ResponseWriter, r *http.Request) {
 	rest := strings.TrimPrefix(r.URL.Path, chat.ResourceRoute)
 	parts := strings.SplitN(rest, "/", 2)
-	id := service.ID(parts[0])
+	id := chat.ID(parts[0])
 
 	email, isAdmin, ok := h.caller(w, r)
 	if !ok {
@@ -275,7 +275,7 @@ func (h *Handler) HandleSearchAll(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleSearch serves GET search?q=: the chat's messages that match.
-func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request, id service.ID) {
+func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request, id chat.ID) {
 	if r.Method != http.MethodGet {
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
@@ -286,18 +286,18 @@ func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request, id servic
 		return
 	}
 	if hits == nil {
-		hits = []service.SearchHit{}
+		hits = []chat.SearchHit{}
 	}
 	coretransport.SendJSON(w, http.StatusOK, hits)
 }
 
 // handleEvents serves GET events: a page of the chat's events.
-func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request, id service.ID) {
+func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request, id chat.ID) {
 	if r.Method != http.MethodGet {
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	page, err := h.chats.EventPage(r.Context(), id, service.EventPageQuery{
+	page, err := h.chats.EventPage(r.Context(), id, chat.EventPageQuery{
 		Limit:     intQuery(r, "limit", 200),
 		BeforeSeq: int64Query(r, "before", 0),
 	})
@@ -309,12 +309,12 @@ func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request, id servic
 }
 
 // handleTranscript serves GET transcript: a page of the chat's turns.
-func (h *Handler) handleTranscript(w http.ResponseWriter, r *http.Request, id service.ID) {
+func (h *Handler) handleTranscript(w http.ResponseWriter, r *http.Request, id chat.ID) {
 	if r.Method != http.MethodGet {
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	page, err := h.chats.TranscriptPage(r.Context(), id, service.TranscriptPageQuery{
+	page, err := h.chats.TranscriptPage(r.Context(), id, chat.TranscriptPageQuery{
 		Limit:      intQuery(r, "limit", 0),
 		BeforeSeq:  int64Query(r, "before", 0),
 		ByteLimit:  intQuery(r, "bytes", 0),
@@ -330,7 +330,7 @@ func (h *Handler) handleTranscript(w http.ResponseWriter, r *http.Request, id se
 
 // handleTranscriptContent serves GET transcript/content: a chunk of an
 // oversized event field.
-func (h *Handler) handleTranscriptContent(w http.ResponseWriter, r *http.Request, id service.ID) {
+func (h *Handler) handleTranscriptContent(w http.ResponseWriter, r *http.Request, id chat.ID) {
 	if r.Method != http.MethodGet {
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
@@ -351,7 +351,7 @@ func (h *Handler) handleTranscriptContent(w http.ResponseWriter, r *http.Request
 
 // handleRewind serves POST rewind: drops the events from beforeT on and
 // answers the rest of the transcript as events.
-func (h *Handler) handleRewind(w http.ResponseWriter, r *http.Request, id service.ID) {
+func (h *Handler) handleRewind(w http.ResponseWriter, r *http.Request, id chat.ID) {
 	if r.Method != http.MethodPost {
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
@@ -367,16 +367,16 @@ func (h *Handler) handleRewind(w http.ResponseWriter, r *http.Request, id servic
 		sendChatError(w, err)
 		return
 	}
-	page, err := h.chats.TranscriptPage(r.Context(), id, service.TranscriptPageQuery{})
+	page, err := h.chats.TranscriptPage(r.Context(), id, chat.TranscriptPageQuery{})
 	if err != nil {
 		sendChatError(w, err)
 		return
 	}
-	events := make([]service.Event, 0)
+	events := make([]chat.Event, 0)
 	for _, turn := range page.Turns {
 		events = append(events, turn.Events...)
 	}
-	coretransport.SendJSON(w, http.StatusOK, service.EventPage{
+	coretransport.SendJSON(w, http.StatusOK, chat.EventPage{
 		Events:     events,
 		NextBefore: page.NextBefore,
 		LastSeq:    page.LastSeq,
@@ -385,7 +385,7 @@ func (h *Handler) handleRewind(w http.ResponseWriter, r *http.Request, id servic
 }
 
 // handleFork serves POST fork: a copy of the chat.
-func (h *Handler) handleFork(w http.ResponseWriter, r *http.Request, id service.ID) {
+func (h *Handler) handleFork(w http.ResponseWriter, r *http.Request, id chat.ID) {
 	if r.Method != http.MethodPost {
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
@@ -399,7 +399,7 @@ func (h *Handler) handleFork(w http.ResponseWriter, r *http.Request, id service.
 }
 
 // handleMarkRead serves POST read.
-func (h *Handler) handleMarkRead(w http.ResponseWriter, r *http.Request, id service.ID) {
+func (h *Handler) handleMarkRead(w http.ResponseWriter, r *http.Request, id chat.ID) {
 	if r.Method != http.MethodPost {
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
@@ -413,7 +413,7 @@ func (h *Handler) handleMarkRead(w http.ResponseWriter, r *http.Request, id serv
 }
 
 // handleMarkUnread serves POST unread.
-func (h *Handler) handleMarkUnread(w http.ResponseWriter, r *http.Request, id service.ID) {
+func (h *Handler) handleMarkUnread(w http.ResponseWriter, r *http.Request, id chat.ID) {
 	if r.Method != http.MethodPost {
 		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return

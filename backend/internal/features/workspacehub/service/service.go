@@ -11,7 +11,7 @@ import (
 	"context"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
@@ -26,7 +26,7 @@ type Service struct {
 // ChatLister lists every chat for the snapshot. The chat service implements
 // it, marking which chats are running.
 type ChatLister interface {
-	List(ctx context.Context) ([]chatservice.Meta, error)
+	List(ctx context.Context) ([]chat.Meta, error)
 }
 
 // ProjectReader lists every project for the snapshot and says whether a user

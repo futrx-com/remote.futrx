@@ -209,7 +209,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	chats := notifyingChatRepository{
 		Repository: deps.Chats,
 		workspace:  workspace,
-		running: func(id chatservice.ID) bool {
+		running: func(id chat.ID) bool {
 			return runs != nil && runs.IsRunning(id)
 		},
 		push: pushService,
@@ -236,7 +236,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		projectservice.WithBuildVersion(deps.CurrentVersion),
 		projectservice.WithChatCleanup(projectChatCleanup{
 			chats: chats,
-			cancel: func(ctx context.Context, id chatservice.ID) error {
+			cancel: func(ctx context.Context, id chat.ID) error {
 				if runs == nil {
 					return errors.New("run controller is unavailable")
 				}
@@ -257,7 +257,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	}
 	accountAccess := harnessaccountaccess.New(permissionService, harnessRuntime.Bindings())
 	runs = runservice.NewHub(chats)
-	runs.SetRunningSubscriber(func(id chatservice.ID, _ bool) {
+	runs.SetRunningSubscriber(func(id chat.ID, _ bool) {
 		chats.publishChat(context.Background(), id)
 	})
 
@@ -632,7 +632,7 @@ type chatProjectResolver struct {
 	projects *projectservice.Service
 }
 
-func (r chatProjectResolver) WorkspaceForProject(ctx context.Context, id chatservice.ProjectID) (string, error) {
+func (r chatProjectResolver) WorkspaceForProject(ctx context.Context, id chat.ProjectID) (string, error) {
 	cwd, err := r.projects.WorkspaceForProject(ctx, project.ID(id))
 	// The chat service has its own name for a project that is gone, so it can
 	// tell that apart from a workspace it failed to read without importing the

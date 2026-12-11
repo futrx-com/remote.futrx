@@ -1,7 +1,7 @@
 package tests
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 
 	"context"
@@ -176,7 +176,7 @@ type handoffFixture struct {
 	projects      runservice.ProjectResolver
 	options       []runservice.Option
 	claude, codex *switchingProvider
-	id            service.ID
+	id            chat.ID
 	timestamp     int64
 }
 
@@ -187,13 +187,13 @@ type clockedStore struct {
 	now *int64
 }
 
-func (s clockedStore) AppendEvent(ctx context.Context, id service.ID, ev service.Event) (service.Event, error) {
+func (s clockedStore) AppendEvent(ctx context.Context, id chat.ID, ev chat.Event) (chat.Event, error) {
 	*s.now++
 	ev.T = *s.now
 	return s.Store.AppendEvent(ctx, id, ev)
 }
 
-func (s clockedStore) AppendStreamEvents(ctx context.Context, id service.ID, events []service.Event) error {
+func (s clockedStore) AppendStreamEvents(ctx context.Context, id chat.ID, events []chat.Event) error {
 	for i := range events {
 		*s.now++
 		events[i].T = *s.now
@@ -226,7 +226,7 @@ func newHandoffFixture(t *testing.T) *handoffFixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	meta, err := store.Create(context.Background(), service.Meta{ID: "abcdef123456", Provider: harness.ProviderClaude, Cwd: t.TempDir()})
+	meta, err := store.Create(context.Background(), chat.Meta{ID: "abcdef123456", Provider: harness.ProviderClaude, Cwd: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func (f *handoffFixture) svc() *runservice.Service {
 // chat is idle again.
 func (f *handoffFixture) run(t *testing.T, provider harness.ProviderID, account, prompt string) error {
 	t.Helper()
-	_, err := f.store.Update(context.Background(), f.id, func(m *service.Meta) { m.Provider = provider; m.AccountID = account })
+	_, err := f.store.Update(context.Background(), f.id, func(m *chat.Meta) { m.Provider = provider; m.AccountID = account })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestNativeHandoffPublishesTransientCompactionStatus(t *testing.T) {
 				t.Fatalf("unexpected run result: %v", err)
 			}
 			sub.Close()
-			var snapshots []service.Event
+			var snapshots []chat.Event
 			for ev := range sub.Events() {
 				if ev.Type == "sync" {
 					snapshots = append(snapshots, ev)
@@ -664,7 +664,7 @@ func TestCodexWireLimitStagesTheWholeHandoffAndElidesItOnReturn(t *testing.T) {
 func (f *handoffFixture) rewindAfterToolResult(t *testing.T, provider harness.ProviderID, account, output string) {
 	t.Helper()
 	ctx := context.Background()
-	for _, event := range []service.Event{
+	for _, event := range []chat.Event{
 		{Type: "user", Text: "oldest recovery message"},
 		{Type: "tool_use_start", ID: "pair", Name: "read_file"},
 		{Type: "tool_use_end", ID: "pair", Output: output},
@@ -753,7 +753,7 @@ func TestRewoundHistoryFitsEachReceiver(t *testing.T) {
 			}
 			f.harnesses = registry
 			f.policy = testHarnessPolicy{string(receiver.id): descriptor}
-			if _, err := f.store.Update(ctx, f.id, func(m *service.Meta) { m.ProjectID = "test-project" }); err != nil {
+			if _, err := f.store.Update(ctx, f.id, func(m *chat.Meta) { m.ProjectID = "test-project" }); err != nil {
 				t.Fatal(err)
 			}
 			if err := f.run(t, receiver.id, "", "completed task"); err != nil {

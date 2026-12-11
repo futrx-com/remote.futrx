@@ -2,7 +2,6 @@ package tests
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 
 	"context"
@@ -35,7 +34,7 @@ func TestTranscriptCollapsesTelemetryAndLoadsFullResponses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	events := []service.Event{
+	events := []chat.Event{
 		{Seq: 1, T: 1, Type: "user", TurnID: "turn-1", Text: "question"},
 		{Seq: 2, T: 2, Type: "provider_event", TurnID: "turn-1", Data: json.RawMessage(`{"raw":"telemetry"}`)},
 		{Seq: 3, T: 3, Type: "tool_use_start", TurnID: "turn-1", ID: "tool-1", Name: "Bash", Input: json.RawMessage(`{"command":"test"}`)},
@@ -51,7 +50,7 @@ func TestTranscriptCollapsesTelemetryAndLoadsFullResponses(t *testing.T) {
 	appendEvents(t, store, "abcd", events...)
 
 	page, err := store.ReadTranscriptPage(
-		context.Background(), "abcd", service.TranscriptPageQuery{Limit: 10},
+		context.Background(), "abcd", chat.TranscriptPageQuery{Limit: 10},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +58,7 @@ func TestTranscriptCollapsesTelemetryAndLoadsFullResponses(t *testing.T) {
 	if len(page.Turns) != 2 {
 		t.Fatalf("displayed page = %#v", page)
 	}
-	var displayed []service.Event
+	var displayed []chat.Event
 	for _, turn := range page.Turns {
 		displayed = append(displayed, turn.Events...)
 	}
@@ -104,14 +103,14 @@ func TestTranscriptCollapsesTelemetryAndLoadsFullResponses(t *testing.T) {
 }
 
 func TestTranscriptPagesInsideOneLargeTurnByBytes(t *testing.T) {
-	events := []service.Event{{Seq: 1, T: 1, Type: "user", TurnID: "turn-1", Text: "question"}}
+	events := []chat.Event{{Seq: 1, T: 1, Type: "user", TurnID: "turn-1", Text: "question"}}
 	for seq := int64(2); seq <= 11; seq++ {
-		events = append(events, service.Event{
+		events = append(events, chat.Event{
 			Seq: seq, T: seq, Type: "assistant_text", TurnID: "turn-1",
 			MessageID: "message-" + string(rune('a'+seq)), Text: strings.Repeat("x", 900),
 		})
 	}
-	events = append(events, service.Event{Seq: 12, T: 12, Type: "complete", TurnID: "turn-1"})
+	events = append(events, chat.Event{Seq: 12, T: 12, Type: "complete", TurnID: "turn-1"})
 	store := testStore(t)
 	makeChat(t, store, "abcd")
 	appendEvents(t, store, "abcd", events...)
@@ -120,7 +119,7 @@ func TestTranscriptPagesInsideOneLargeTurnByBytes(t *testing.T) {
 	seen := make(map[int64]struct{})
 	pages := 0
 	for {
-		page, err := store.ReadTranscriptPage(context.Background(), "abcd", service.TranscriptPageQuery{
+		page, err := store.ReadTranscriptPage(context.Background(), "abcd", chat.TranscriptPageQuery{
 			Limit: 10, BeforeSeq: before, ByteLimit: 1_500,
 		})
 		if err != nil {
@@ -152,8 +151,8 @@ func TestTranscriptContentPreservesByteOffsetBoundaries(t *testing.T) {
 	output := strings.Repeat("a🙂z", 6_000)
 	store := testStore(t)
 	makeChat(t, store, "abcd")
-	appendEvents(t, store, "abcd", service.Event{Type: "tool_use_end", TurnID: "turn", ID: "tool", Output: output})
-	page, err := store.ReadTranscriptPage(context.Background(), "abcd", service.TranscriptPageQuery{})
+	appendEvents(t, store, "abcd", chat.Event{Type: "tool_use_end", TurnID: "turn", ID: "tool", Output: output})
+	page, err := store.ReadTranscriptPage(context.Background(), "abcd", chat.TranscriptPageQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,9 +191,9 @@ func TestTranscriptContentPreservesByteOffsetBoundaries(t *testing.T) {
 }
 
 func TestTranscriptPagesTenThenTwentyTurnsWithoutGaps(t *testing.T) {
-	events := make([]service.Event, 31)
+	events := make([]chat.Event, 31)
 	for turn := 1; turn <= len(events); turn++ {
-		events[turn-1] = service.Event{
+		events[turn-1] = chat.Event{
 			Seq:    int64(turn),
 			T:      int64(turn),
 			Type:   "user",
@@ -209,7 +208,7 @@ func TestTranscriptPagesTenThenTwentyTurnsWithoutGaps(t *testing.T) {
 	latest, err := store.ReadTranscriptPage(
 		context.Background(),
 		"abcd",
-		service.TranscriptPageQuery{Limit: 10},
+		chat.TranscriptPageQuery{Limit: 10},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -219,7 +218,7 @@ func TestTranscriptPagesTenThenTwentyTurnsWithoutGaps(t *testing.T) {
 	older, err := store.ReadTranscriptPage(
 		context.Background(),
 		"abcd",
-		service.TranscriptPageQuery{Limit: 20, BeforeSeq: latest.NextBefore},
+		chat.TranscriptPageQuery{Limit: 20, BeforeSeq: latest.NextBefore},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +228,7 @@ func TestTranscriptPagesTenThenTwentyTurnsWithoutGaps(t *testing.T) {
 	oldest, err := store.ReadTranscriptPage(
 		context.Background(),
 		"abcd",
-		service.TranscriptPageQuery{Limit: 20, BeforeSeq: older.NextBefore},
+		chat.TranscriptPageQuery{Limit: 20, BeforeSeq: older.NextBefore},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +239,7 @@ func TestTranscriptPagesTenThenTwentyTurnsWithoutGaps(t *testing.T) {
 func readAllTranscriptContent(
 	t *testing.T,
 	store *storage.Store,
-	chatID service.ID,
+	chatID chat.ID,
 	contentID string,
 	limit int,
 ) string {
@@ -267,7 +266,7 @@ func readAllTranscriptContent(
 
 func assertTurnPage(
 	t *testing.T,
-	page service.TranscriptPage,
+	page chat.TranscriptPage,
 	first int,
 	last int,
 	nextBefore int64,

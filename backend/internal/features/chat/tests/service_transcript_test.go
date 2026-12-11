@@ -13,14 +13,14 @@ import (
 
 type transcriptRepository struct {
 	service.Repository
-	events  []service.Event
+	events  []chat.Event
 	scanErr error
 	scans   int
 }
 
 type transcriptWindowRepository struct {
 	transcriptRepository
-	window       service.TranscriptEventWindow
+	window       chat.TranscriptEventWindow
 	windowErr    error
 	windows      int
 	gotBeforeSeq int64
@@ -29,10 +29,10 @@ type transcriptWindowRepository struct {
 
 func (r *transcriptWindowRepository) ReadTranscriptEventWindow(
 	_ context.Context,
-	_ service.ID,
+	_ chat.ID,
 	beforeSeq int64,
 	turnLimit int,
-) (service.TranscriptEventWindow, error) {
+) (chat.TranscriptEventWindow, error) {
 	r.windows++
 	r.gotBeforeSeq = beforeSeq
 	r.gotTurnLimit = turnLimit
@@ -41,8 +41,8 @@ func (r *transcriptWindowRepository) ReadTranscriptEventWindow(
 
 func (r *transcriptRepository) ScanEvents(
 	ctx context.Context,
-	_ service.ID,
-	visit func(service.Event),
+	_ chat.ID,
+	visit func(chat.Event),
 ) error {
 	r.scans++
 	for _, event := range r.events {
@@ -55,14 +55,14 @@ func (r *transcriptRepository) ScanEvents(
 }
 
 func TestTranscriptPagePagesWholeTurnsAndCompactsDeltas(t *testing.T) {
-	events := []service.Event{
+	events := []chat.Event{
 		{T: 1, Type: "user", Text: "older question"},
 		{T: 2, Type: "assistant_text", Text: "older answer"},
 		{T: 3, Type: "complete"},
 		{T: 4, Type: "user", TurnID: "turn-new", Text: "new question"},
 	}
 	for i := 0; i < 300; i++ {
-		events = append(events, service.Event{
+		events = append(events, chat.Event{
 			T:         int64(5 + i),
 			Type:      "assistant_text",
 			TurnID:    "turn-new",
@@ -70,14 +70,14 @@ func TestTranscriptPagePagesWholeTurnsAndCompactsDeltas(t *testing.T) {
 			Text:      "x",
 		})
 	}
-	events = append(events, service.Event{T: 305, Type: "complete", TurnID: "turn-new"})
+	events = append(events, chat.Event{T: 305, Type: "complete", TurnID: "turn-new"})
 	assignEventSequences(events)
 
 	svc := newTranscriptService(events)
 	page, err := svc.TranscriptPage(
 		context.Background(),
 		"abcd",
-		service.TranscriptPageQuery{Limit: 1},
+		chat.TranscriptPageQuery{Limit: 1},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestTranscriptPagePagesWholeTurnsAndCompactsDeltas(t *testing.T) {
 	older, err := svc.TranscriptPage(
 		context.Background(),
 		"abcd",
-		service.TranscriptPageQuery{Limit: 1, BeforeSeq: page.NextBefore},
+		chat.TranscriptPageQuery{Limit: 1, BeforeSeq: page.NextBefore},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +117,7 @@ func TestTranscriptPagePagesWholeTurnsAndCompactsDeltas(t *testing.T) {
 }
 
 func TestTranscriptPageKeepsIncompleteTurnAndToolLifecycleTogether(t *testing.T) {
-	events := []service.Event{
+	events := []chat.Event{
 		{T: 1, Type: "user", TurnID: "turn-old", Text: "old"},
 		{T: 2, Type: "assistant_text", TurnID: "turn-old", Text: "done"},
 		{T: 3, Type: "complete", TurnID: "turn-old"},
@@ -126,7 +126,7 @@ func TestTranscriptPageKeepsIncompleteTurnAndToolLifecycleTogether(t *testing.T)
 		{T: 6, Type: "tool_use_start", TurnID: "turn-live", ID: "tool-1", Name: "Bash"},
 	}
 	for i := 0; i < 260; i++ {
-		events = append(events, service.Event{
+		events = append(events, chat.Event{
 			T:         int64(7 + i),
 			Type:      "thinking",
 			TurnID:    "turn-live",
@@ -135,15 +135,15 @@ func TestTranscriptPageKeepsIncompleteTurnAndToolLifecycleTogether(t *testing.T)
 		})
 	}
 	events = append(events,
-		service.Event{T: 267, Type: "tool_use_end", TurnID: "turn-live", ID: "tool-1", Output: "ok"},
-		service.Event{T: 268, Type: "assistant_text", TurnID: "turn-live", Text: "after"},
+		chat.Event{T: 267, Type: "tool_use_end", TurnID: "turn-live", ID: "tool-1", Output: "ok"},
+		chat.Event{T: 268, Type: "assistant_text", TurnID: "turn-live", Text: "after"},
 	)
 	assignEventSequences(events)
 
 	page, err := newTranscriptService(events).TranscriptPage(
 		context.Background(),
 		"abcd",
-		service.TranscriptPageQuery{Limit: 1},
+		chat.TranscriptPageQuery{Limit: 1},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -169,9 +169,9 @@ func TestTranscriptPageKeepsIncompleteTurnAndToolLifecycleTogether(t *testing.T)
 }
 
 func TestTranscriptPageTreatsLegacyOrphanEventsAsOneSafePage(t *testing.T) {
-	events := make([]service.Event, 300)
+	events := make([]chat.Event, 300)
 	for i := range events {
-		events[i] = service.Event{
+		events[i] = chat.Event{
 			Seq:  int64(i + 1),
 			T:    int64(i + 1),
 			Type: "assistant_text",
@@ -182,7 +182,7 @@ func TestTranscriptPageTreatsLegacyOrphanEventsAsOneSafePage(t *testing.T) {
 	page, err := newTranscriptService(events).TranscriptPage(
 		context.Background(),
 		"abcd",
-		service.TranscriptPageQuery{Limit: 1},
+		chat.TranscriptPageQuery{Limit: 1},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -197,9 +197,9 @@ func TestTranscriptPageTreatsLegacyOrphanEventsAsOneSafePage(t *testing.T) {
 }
 
 func TestTranscriptPageNormalizesTurnLimits(t *testing.T) {
-	events := make([]service.Event, 105)
+	events := make([]chat.Event, 105)
 	for i := range events {
-		events[i] = service.Event{
+		events[i] = chat.Event{
 			Seq:    int64(i + 1),
 			T:      int64(i + 1),
 			Type:   "user",
@@ -222,7 +222,7 @@ func TestTranscriptPageNormalizesTurnLimits(t *testing.T) {
 			page, err := newTranscriptService(events).TranscriptPage(
 				context.Background(),
 				"abcd",
-				service.TranscriptPageQuery{Limit: tt.limit},
+				chat.TranscriptPageQuery{Limit: tt.limit},
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -243,7 +243,7 @@ func TestTranscriptPagePreservesValidationAndScanErrors(t *testing.T) {
 	if _, err := svc.TranscriptPage(
 		context.Background(),
 		"abc",
-		service.TranscriptPageQuery{},
+		chat.TranscriptPageQuery{},
 	); !errors.Is(err, chat.ErrInvalidID) {
 		t.Fatalf("invalid id error = %v, want %v", err, chat.ErrInvalidID)
 	}
@@ -254,7 +254,7 @@ func TestTranscriptPagePreservesValidationAndScanErrors(t *testing.T) {
 	if _, err := svc.TranscriptPage(
 		context.Background(),
 		"abcd",
-		service.TranscriptPageQuery{},
+		chat.TranscriptPageQuery{},
 	); !errors.Is(err, scanErr) {
 		t.Fatalf("scan error = %v, want %v", err, scanErr)
 	}
@@ -262,9 +262,9 @@ func TestTranscriptPagePreservesValidationAndScanErrors(t *testing.T) {
 
 func TestTranscriptPageUsesConfiguredEventWindow(t *testing.T) {
 	repository := &transcriptWindowRepository{
-		transcriptRepository: transcriptRepository{events: []service.Event{{Seq: 99, Type: "user"}}},
-		window: service.TranscriptEventWindow{
-			Events: []service.Event{
+		transcriptRepository: transcriptRepository{events: []chat.Event{{Seq: 99, Type: "user"}}},
+		window: chat.TranscriptEventWindow{
+			Events: []chat.Event{
 				{Seq: 30, Type: "user", TurnID: "turn-oldest", Text: "oldest"},
 				{Seq: 40, Type: "user", TurnID: "turn-older", Text: "older"},
 				{Seq: 41, Type: "complete", TurnID: "turn-older"},
@@ -284,7 +284,7 @@ func TestTranscriptPageUsesConfiguredEventWindow(t *testing.T) {
 	page, err := svc.TranscriptPage(
 		context.Background(),
 		"abcd",
-		service.TranscriptPageQuery{Limit: 1, BeforeSeq: 50},
+		chat.TranscriptPageQuery{Limit: 1, BeforeSeq: 50},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -315,7 +315,7 @@ func TestTranscriptPagePropagatesConfiguredEventWindowError(t *testing.T) {
 	if _, err := svc.TranscriptPage(
 		context.Background(),
 		"abcd",
-		service.TranscriptPageQuery{},
+		chat.TranscriptPageQuery{},
 	); !errors.Is(err, windowErr) {
 		t.Fatalf("window error = %v, want %v", err, windowErr)
 	}
@@ -325,7 +325,7 @@ func TestTranscriptPagePropagatesConfiguredEventWindowError(t *testing.T) {
 }
 
 func TestTranscriptEventsCoalesceOnlyWhenIdentityMatches(t *testing.T) {
-	base := service.Event{
+	base := chat.Event{
 		Type:            "assistant_text",
 		TurnID:          "turn-1",
 		MessageID:       "message-1",
@@ -334,36 +334,36 @@ func TestTranscriptEventsCoalesceOnlyWhenIdentityMatches(t *testing.T) {
 	}
 	tests := []struct {
 		name  string
-		left  service.Event
-		right service.Event
+		left  chat.Event
+		right chat.Event
 		want  bool
 	}{
 		{name: "assistant identity", left: base, right: base, want: true},
 		{
 			name:  "thinking identity",
-			left:  service.Event{Type: "thinking", TurnID: "turn-1", MessageID: "message-1"},
-			right: service.Event{Type: "thinking", TurnID: "turn-1", MessageID: "message-1"},
+			left:  chat.Event{Type: "thinking", TurnID: "turn-1", MessageID: "message-1"},
+			right: chat.Event{Type: "thinking", TurnID: "turn-1", MessageID: "message-1"},
 			want:  true,
 		},
-		{name: "event type", left: base, right: withTranscriptEvent(base, func(event *service.Event) { event.Type = "thinking" })},
-		{name: "unsupported type", left: service.Event{Type: "user"}, right: service.Event{Type: "user"}},
-		{name: "turn", left: base, right: withTranscriptEvent(base, func(event *service.Event) { event.TurnID = "turn-2" })},
-		{name: "message", left: base, right: withTranscriptEvent(base, func(event *service.Event) { event.MessageID = "message-2" })},
-		{name: "provider", left: base, right: withTranscriptEvent(base, func(event *service.Event) { event.Provider = chat.ProviderClaude })},
-		{name: "scheduled task", left: base, right: withTranscriptEvent(base, func(event *service.Event) { event.ScheduledTaskID = "task-2" })},
+		{name: "event type", left: base, right: withTranscriptEvent(base, func(event *chat.Event) { event.Type = "thinking" })},
+		{name: "unsupported type", left: chat.Event{Type: "user"}, right: chat.Event{Type: "user"}},
+		{name: "turn", left: base, right: withTranscriptEvent(base, func(event *chat.Event) { event.TurnID = "turn-2" })},
+		{name: "message", left: base, right: withTranscriptEvent(base, func(event *chat.Event) { event.MessageID = "message-2" })},
+		{name: "provider", left: base, right: withTranscriptEvent(base, func(event *chat.Event) { event.Provider = chat.ProviderClaude })},
+		{name: "scheduled task", left: base, right: withTranscriptEvent(base, func(event *chat.Event) { event.ScheduledTaskID = "task-2" })},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Two events that coalesce project as one event, with both texts.
 			left, right := tt.left, tt.right
 			left.Text, right.Text = "left", "right"
-			events := []service.Event{left, right}
+			events := []chat.Event{left, right}
 			assignEventSequences(events)
-			page, err := newTranscriptService(events).TranscriptPage(context.Background(), "abcd", service.TranscriptPageQuery{})
+			page, err := newTranscriptService(events).TranscriptPage(context.Background(), "abcd", chat.TranscriptPageQuery{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			var projected []service.Event
+			var projected []chat.Event
 			for _, turn := range page.Turns {
 				projected = append(projected, turn.Events...)
 			}
@@ -375,18 +375,18 @@ func TestTranscriptEventsCoalesceOnlyWhenIdentityMatches(t *testing.T) {
 	}
 }
 
-func newTranscriptService(events []service.Event) *service.Service {
+func newTranscriptService(events []chat.Event) *service.Service {
 	repository := &transcriptRepository{events: events}
 	return service.New(repository, nil, nil, service.WithTranscriptEventSource(repository))
 }
 
-func assignEventSequences(events []service.Event) {
+func assignEventSequences(events []chat.Event) {
 	for i := range events {
 		events[i].Seq = int64(i + 1)
 	}
 }
 
-func withTranscriptEvent(event service.Event, update func(*service.Event)) service.Event {
+func withTranscriptEvent(event chat.Event, update func(*chat.Event)) chat.Event {
 	update(&event)
 	return event
 }

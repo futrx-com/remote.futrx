@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
@@ -34,16 +33,14 @@ type sessionState struct {
 
 // sessionKey returns the key of a provider and account's entry in a chat's
 // session map.
-func sessionKey(provider service.Provider, account string) string {
+func sessionKey(provider chat.Provider, account string) string {
 	key, _ := json.Marshal([2]string{string(provider), account})
 	return string(key)
 }
 
-var _ service.ConversationRuntime = (*Store)(nil)
-
 // SeedLegacySessionsTx makes only the migration assumption selected by the
 // operator: the last assigned harness owns the imported prefix.
-func SeedLegacySessionsTx(ctx context.Context, tx *sql.Tx, meta service.Meta, lastSeq int64) error {
+func SeedLegacySessionsTx(ctx context.Context, tx *sql.Tx, meta chat.Meta, lastSeq int64) error {
 	nativeID := meta.SessionID(meta.Provider)
 	if nativeID == "" {
 		return nil
@@ -57,7 +54,7 @@ func SeedLegacySessionsTx(ctx context.Context, tx *sql.Tx, meta service.Meta, la
 
 // readSessions returns the chat's active branch, its last sequence, and the
 // native session state of each provider and account.
-func readSessions(ctx context.Context, q sqlQuerier, id service.ID) (string, int64, map[string]sessionState, error) {
+func readSessions(ctx context.Context, q sqlQuerier, id chat.ID) (string, int64, map[string]sessionState, error) {
 	var branch string
 	var tail int64
 	var raw []byte
@@ -77,7 +74,7 @@ func readSessions(ctx context.Context, q sqlQuerier, id service.ID) (string, int
 }
 
 // writeSessionsTx stores the chat's session map in tx.
-func writeSessionsTx(ctx context.Context, tx *sql.Tx, id service.ID, sessions map[string]sessionState) error {
+func writeSessionsTx(ctx context.Context, tx *sql.Tx, id chat.ID, sessions map[string]sessionState) error {
 	raw, err := json.Marshal(sessions)
 	if err != nil {
 		return err
@@ -90,14 +87,14 @@ func writeSessionsTx(ctx context.Context, tx *sql.Tx, id service.ID, sessions ma
 // account and returns what it starts from: the native session or checkpoint
 // to resume, the history the agent has not seen, and the giver of a handoff.
 // If reading that history fails, the run is finished as failed.
-func (s runStore) PrepareRun(ctx context.Context, input service.RunPreparation) (service.PreparedRun, error) {
+func (s runStore) PrepareRun(ctx context.Context, input chat.RunPreparation) (chat.PreparedRun, error) {
 	// Reserve the run before loading its immutable history range, keeping the
 	// writer lock out of potentially large history reads.
 	s.mu.Lock()
 	prepared, err := s.prepareRunLocked(ctx, input)
 	s.mu.Unlock()
 	if err != nil {
-		return service.PreparedRun{}, err
+		return chat.PreparedRun{}, err
 	}
 	if src := prepared.Source; src != nil {
 		h, through := prepared.History, src.EvidenceSeq
@@ -108,22 +105,22 @@ func (s runStore) PrepareRun(ctx context.Context, input service.RunPreparation) 
 				return nil, nil
 			}
 			events, err := readPortableHistory(ctx, s.db, h.BranchID, after, through, true)
-			return service.ConversationRecords(events), err
+			return chat.ConversationRecords(events), err
 		}
 		return prepared, nil
 	}
 	events, err := readPortableHistory(ctx, s.db, prepared.History.BranchID, prepared.History.AfterSeq, prepared.History.ThroughSeq, false)
-	prepared.History.Records = service.ConversationRecords(events)
+	prepared.History.Records = chat.ConversationRecords(events)
 	if err != nil {
-		finishErr := s.FinishRun(context.WithoutCancel(ctx), prepared.RunReference, service.RunOutcome{Status: "failed"})
-		return service.PreparedRun{}, errors.Join(err, finishErr)
+		finishErr := s.FinishRun(context.WithoutCancel(ctx), prepared.RunReference, chat.RunOutcome{Status: "failed"})
+		return chat.PreparedRun{}, errors.Join(err, finishErr)
 	}
 	return prepared, nil
 }
 
 // RecordRunInput records how the pending run's input was delivered. It fails
 // unless the run is current and pending.
-func (s runStore) RecordRunInput(ctx context.Context, run service.RunReference, method string) error {
+func (s runStore) RecordRunInput(ctx context.Context, run chat.RunReference, method string) error {
 	if method == "" {
 		return errors.New("run input delivery method is required")
 	}
@@ -143,7 +140,7 @@ func (s runStore) RecordRunInput(ctx context.Context, run service.RunReference, 
 // AcceptRunInput records the provider's evidence that the run's recorded
 // input was accepted, and the native session it names. Callbacks from a
 // replaced run are ignored.
-func (s runStore) AcceptRunInput(ctx context.Context, run service.RunReference, evidence service.InputAcceptance) error {
+func (s runStore) AcceptRunInput(ctx context.Context, run chat.RunReference, evidence chat.InputAcceptance) error {
 	if evidence.Evidence == "" {
 		return errors.New("input acceptance requires provider evidence")
 	}
@@ -171,11 +168,11 @@ func (s runStore) AcceptRunInput(ctx context.Context, run service.RunReference, 
 // native session resumable through the branch's end and may save a native
 // checkpoint; any other outcome leaves the session uncertain, and a failed
 // handoff export restores the state from before it.
-func (s runStore) FinishRun(ctx context.Context, run service.RunReference, outcome service.RunOutcome) error {
+func (s runStore) FinishRun(ctx context.Context, run chat.RunReference, outcome chat.RunOutcome) error {
 	_, err := s.updateRunSession(ctx, run, func(tx *sql.Tx, session *sessionState, tail int64) error {
 		// A failed export never contacted the receiver. Preserve its safe bookmark,
 		// or let a new branch inherit its checkpoint again on retry.
-		if session.State == "pending" && session.BeforeHandoff != "" && (session.DeliveryMethod == "" || session.DeliveryMethod == service.StagedContextDelivery()) {
+		if session.State == "pending" && session.BeforeHandoff != "" && (session.DeliveryMethod == "" || session.DeliveryMethod == chat.StagedContextDelivery()) {
 			if session.ForkFromSessionID != "" {
 				*session = sessionState{}
 			} else {
@@ -213,22 +210,22 @@ func (s runStore) FinishRun(ctx context.Context, run service.RunReference, outco
 
 // prepareRunLocked chooses the run's starting session and history boundary
 // and marks the session pending. The caller holds the writer lock.
-func (s runStore) prepareRunLocked(ctx context.Context, input service.RunPreparation) (service.PreparedRun, error) {
+func (s runStore) prepareRunLocked(ctx context.Context, input chat.RunPreparation) (chat.PreparedRun, error) {
 	if input.RunID == "" {
-		return service.PreparedRun{}, errors.New("run ID is required")
+		return chat.PreparedRun{}, errors.New("run ID is required")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return service.PreparedRun{}, err
+		return chat.PreparedRun{}, err
 	}
 	defer tx.Rollback()
 	branch, tail, sessions, err := readSessions(ctx, tx, input.ChatID)
 	if err != nil {
-		return service.PreparedRun{}, err
+		return chat.PreparedRun{}, err
 	}
 	if input.ThroughSeq != nil {
 		if *input.ThroughSeq < 0 || *input.ThroughSeq > tail {
-			return service.PreparedRun{}, errors.New("history boundary is outside the active branch")
+			return chat.PreparedRun{}, errors.New("history boundary is outside the active branch")
 		}
 		tail = *input.ThroughSeq
 	}
@@ -243,12 +240,12 @@ func (s runStore) prepareRunLocked(ctx context.Context, input service.RunPrepara
 		input.ForceFresh = true
 	}
 	var checkpoint string
-	var imported *service.ImportedTurn
+	var imported *chat.ImportedTurn
 	if (!exists || session.State == "uncertain") && input.AllowNativeFork && !input.ForceFresh {
 		// Fork at a completed turn so input accepted after it is replayed only as history.
 		saved, err := retainedNativeCheckpoint(ctx, tx, branch, tail, input.Provider, input.AccountID)
 		if err != nil {
-			return service.PreparedRun{}, err
+			return chat.PreparedRun{}, err
 		}
 		if saved.Cursor != "" {
 			checkpoint = saved.Cursor
@@ -260,7 +257,7 @@ func (s runStore) prepareRunLocked(ctx context.Context, input service.RunPrepara
 		(!exists || session.Recovering || (session.State == "uncertain" && session.HistoryThroughSeq == 0)) {
 		recovered, cursor, turn, err := importedResume(ctx, tx, input, branch, tail, sessions)
 		if err != nil {
-			return service.PreparedRun{}, err
+			return chat.PreparedRun{}, err
 		}
 		if turn != nil {
 			session, checkpoint, imported = recovered, cursor, turn
@@ -275,10 +272,10 @@ func (s runStore) prepareRunLocked(ctx context.Context, input service.RunPrepara
 		session.NativeConversationID = string(input.ChatID)
 	}
 	if session.HistoryThroughSeq > tail {
-		return service.PreparedRun{}, fmt.Errorf("session bookmark %d is after history boundary %d", session.HistoryThroughSeq, tail)
+		return chat.PreparedRun{}, fmt.Errorf("session bookmark %d is after history boundary %d", session.HistoryThroughSeq, tail)
 	}
-	prepared := service.PreparedRun{
-		RunReference:         service.RunReference{ChatID: input.ChatID, BranchID: branch, RunID: input.RunID, Provider: input.Provider, AccountID: input.AccountID},
+	prepared := chat.PreparedRun{
+		RunReference:         chat.RunReference{ChatID: input.ChatID, BranchID: branch, RunID: input.RunID, Provider: input.Provider, AccountID: input.AccountID},
 		ImportedTurn:         imported,
 		ResumeID:             session.NativeSessionID,
 		ContextTokens:        session.ContextTokens,
@@ -288,21 +285,21 @@ func (s runStore) prepareRunLocked(ctx context.Context, input service.RunPrepara
 	}
 	prepared.Source, err = handoffSource(ctx, tx, prepared, sessions)
 	if err != nil {
-		return service.PreparedRun{}, err
+		return chat.PreparedRun{}, err
 	}
 	if prepared.Source != nil && prepared.History.AfterSeq > 0 {
 		// Verify the first user input after the receiver's bookmark before eliding
 		// a history envelope embedded in the giver's native session.
-		var first service.Event
+		var first chat.Event
 		var raw []byte
 		err = tx.QueryRowContext(ctx, chat.LineageSQL+`SELECT r.payload_json FROM lineage l JOIN events r ON r.branch_id=l.id
             WHERE r.seq<=l.max_seq AND r.seq>? AND r.event_type='user' AND `+chat.TurnHasEvidenceSQL+` ORDER BY r.seq LIMIT 1`, branch, tail, prepared.History.AfterSeq).Scan(&raw)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return service.PreparedRun{}, err
+			return chat.PreparedRun{}, err
 		}
 		if err == nil {
 			if err = json.Unmarshal(raw, &first); err != nil {
-				return service.PreparedRun{}, err
+				return chat.PreparedRun{}, err
 			}
 			if first.Provider == prepared.Source.Provider && first.AccountID == prepared.Source.AccountID {
 				prepared.FirstUnseenPrompt = first.Text
@@ -316,7 +313,7 @@ func (s runStore) prepareRunLocked(ctx context.Context, input service.RunPrepara
 	session.State, session.RunID, session.DeliveryMethod = "pending", input.RunID, ""
 	sessions[key] = session
 	if err = writeSessionsTx(ctx, tx, input.ChatID, sessions); err != nil {
-		return service.PreparedRun{}, err
+		return chat.PreparedRun{}, err
 	}
 	return prepared, tx.Commit()
 }
@@ -324,7 +321,7 @@ func (s runStore) prepareRunLocked(ctx context.Context, input service.RunPrepara
 // updateRunSession ignores callbacks from a replaced run or branch. The token
 // comparison and update share a transaction, so late completion cannot make a
 // different native session resumable.
-func (s runStore) updateRunSession(ctx context.Context, run service.RunReference, update func(*sql.Tx, *sessionState, int64) error) (bool, error) {
+func (s runStore) updateRunSession(ctx context.Context, run chat.RunReference, update func(*sql.Tx, *sessionState, int64) error) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -367,7 +364,7 @@ func (s runStore) updateRunSession(ctx context.Context, run service.RunReference
 // lineage after after and through through, without raw or native payloads and
 // with recovered sender fields. With requireEvidence, user input and
 // attachments count only when their turn shows the agent received them.
-func readPortableHistory(ctx context.Context, q sqlQuerier, branch string, after, through int64, requireEvidence bool) ([]service.Event, error) {
+func readPortableHistory(ctx context.Context, q sqlQuerier, branch string, after, through int64, requireEvidence bool) ([]chat.Event, error) {
 	var evidence string
 	if requireEvidence {
 		// A failed send also has a UI user row. Include its input only when the
@@ -390,15 +387,15 @@ func readPortableHistory(ctx context.Context, q sqlQuerier, branch string, after
 
 // Resolve only provenance and the native boundary. A switch never needs to
 // decode tool outputs or replay the full event range to discover its giver.
-func handoffSource(ctx context.Context, q sqlQuerier, run service.PreparedRun, sessions map[string]sessionState) (*service.NativeSource, error) {
+func handoffSource(ctx context.Context, q sqlQuerier, run chat.PreparedRun, sessions map[string]sessionState) (*chat.NativeSource, error) {
 	h := run.History
 	if h.AfterSeq == h.ThroughSeq {
 		return nil, nil
 	}
 	var seq int64
 	var outputBranch string
-	var src service.NativeSource
-	var userProvider service.Provider
+	var src chat.NativeSource
+	var userProvider chat.Provider
 	var userAccount, userModel string
 	err := q.QueryRowContext(ctx, chat.LineageSQL+`
  , last_output AS (
@@ -453,7 +450,7 @@ func handoffSource(ctx context.Context, q sqlQuerier, run service.PreparedRun, s
 			if src.Provider != "" {
 				return nil, errors.New("multiple native sessions cover unattributed history")
 			}
-			src.Provider, src.AccountID = service.Provider(owner[0]), owner[1]
+			src.Provider, src.AccountID = chat.Provider(owner[0]), owner[1]
 		}
 		if src.Provider == "" {
 			// Pre-bookmark, single-harness chats can still recover their own visible history.

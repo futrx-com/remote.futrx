@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
 // CleanupResult counts the legacy event files the cleanup removed and kept.
@@ -82,7 +82,7 @@ func cleanEventsDirectory(ctx context.Context, path string, db *sql.DB, result *
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if !entry.IsDir() || !service.ValidID(service.ID(entry.Name())) {
+		if !entry.IsDir() || !chat.ValidID(chat.ID(entry.Name())) {
 			continue
 		}
 		dir, err := chats.OpenRoot(entry.Name())

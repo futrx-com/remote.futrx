@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // searchStore is the Store's transcript search.
@@ -21,24 +20,24 @@ type searchPage struct {
 	phrase       searchPhrase
 	limit        int
 	before, maxT int64
-	hits         []service.SearchHit
+	hits         []chat.SearchHit
 }
 
 // SearchTranscript returns the chat's newest matches for text, at most limit.
-func (s searchStore) SearchTranscript(ctx context.Context, id service.ID, text string, limit int) ([]service.SearchHit, error) {
+func (s searchStore) SearchTranscript(ctx context.Context, id chat.ID, text string, limit int) ([]chat.SearchHit, error) {
 	return s.SearchTranscriptPage(ctx, id, text, limit, 0)
 }
 
 // SearchTranscriptPage returns matches newest first. A positive `before`
 // continues a previous page: only matches starting below that sequence.
-func (s searchStore) SearchTranscriptPage(ctx context.Context, id service.ID, text string, limit int, before int64) ([]service.SearchHit, error) {
+func (s searchStore) SearchTranscriptPage(ctx context.Context, id chat.ID, text string, limit int, before int64) ([]chat.SearchHit, error) {
 	return s.searchTranscript(ctx, id, text, limit, before, 0)
 }
 
 // SearchTranscriptUntil returns matches newest first, recorded at or before
 // maxT (Unix milliseconds) when maxT is positive. Cross-chat search pages by
 // time, since sequences are per chat.
-func (s searchStore) SearchTranscriptUntil(ctx context.Context, id service.ID, text string, limit int, maxT int64) ([]service.SearchHit, error) {
+func (s searchStore) SearchTranscriptUntil(ctx context.Context, id chat.ID, text string, limit int, maxT int64) ([]chat.SearchHit, error) {
 	return s.searchTranscript(ctx, id, text, limit, 0, maxT)
 }
 
@@ -46,10 +45,10 @@ func (s searchStore) SearchTranscriptUntil(ctx context.Context, id service.ID, t
 // first, returning at most limit hits (30 by default, at most 100), before
 // sequence before and at or before time maxT when they are positive. At most
 // two searches run at once.
-func (s searchStore) searchTranscript(ctx context.Context, id service.ID, text string, limit int, before, maxT int64) ([]service.SearchHit, error) {
+func (s searchStore) searchTranscript(ctx context.Context, id chat.ID, text string, limit int, before, maxT int64) ([]chat.SearchHit, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return []service.SearchHit{}, nil
+		return []chat.SearchHit{}, nil
 	}
 	if len(text) > 4096 {
 		return nil, fmt.Errorf("search query exceeds 4096 bytes")
@@ -61,7 +60,7 @@ func (s searchStore) searchTranscript(ctx context.Context, id service.ID, text s
 		limit = 100
 	}
 
-	q := searchPage{phrase: newSearchPhrase(text), limit: limit, before: before, maxT: maxT, hits: []service.SearchHit{}}
+	q := searchPage{phrase: newSearchPhrase(text), limit: limit, before: before, maxT: maxT, hits: []chat.SearchHit{}}
 	select {
 	case s.searchSlots <- struct{}{}:
 		defer func() { <-s.searchSlots }()
@@ -174,8 +173,8 @@ func (q *searchPage) consider(ctx context.Context, first textPart, end int64, tu
 	if first.Offset != 0 {
 		id += "-" + strconv.Itoa(first.Offset)
 	}
-	snippet, spans := service.SearchSnippet(marked)
-	h := service.SearchHit{TurnID: turn, ItemID: id, StartSeq: start, EndSeq: end, T: t, Kind: kind, Text: snippet, Highlights: spans}
+	snippet, spans := chat.SearchSnippet(marked)
+	h := chat.SearchHit{TurnID: turn, ItemID: id, StartSeq: start, EndSeq: end, T: t, Kind: kind, Text: snippet, Highlights: spans}
 	// Overlapping text chunks can produce the same excerpt. Keep its newest occurrence.
 	for i, old := range q.hits {
 		if old.TurnID == turn && old.Text == snippet {

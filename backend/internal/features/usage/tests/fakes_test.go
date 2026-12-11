@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 )
@@ -106,16 +106,16 @@ func (p fakeProjects) ListVisible(
 }
 
 type fakeChats struct {
-	metas  []chatservice.Meta
-	events map[chatservice.ID][]chatservice.Event
+	metas  []chat.Meta
+	events map[chat.ID][]chat.Event
 }
 
-func (c fakeChats) List(context.Context) ([]chatservice.Meta, error) { return c.metas, nil }
+func (c fakeChats) List(context.Context) ([]chat.Meta, error) { return c.metas, nil }
 
 func (c fakeChats) ReadEvents(
 	_ context.Context,
-	id chatservice.ID,
-) ([]chatservice.Event, error) {
+	id chat.ID,
+) ([]chat.Event, error) {
 	return c.events[id], nil
 }
 

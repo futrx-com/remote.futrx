@@ -12,23 +12,23 @@ import (
 
 type uploadRepository struct {
 	service.Repository
-	meta service.Meta
+	meta chat.Meta
 }
 
-func (r *uploadRepository) Get(context.Context, service.ID) (service.Meta, error) { return r.meta, nil }
+func (r *uploadRepository) Get(context.Context, chat.ID) (chat.Meta, error) { return r.meta, nil }
 
 type uploadProjects struct {
 	workspace string
 	err       error
 }
 
-func (p uploadProjects) WorkspaceForProject(context.Context, service.ProjectID) (string, error) {
+func (p uploadProjects) WorkspaceForProject(context.Context, chat.ProjectID) (string, error) {
 	return p.workspace, p.err
 }
 
 func uploadTarget(t *testing.T, projects service.ProjectResolver) (string, error) {
 	t.Helper()
-	repo := &uploadRepository{meta: service.Meta{ID: "deadbeef", ProjectID: "p1", Cwd: "/chat/cwd"}}
+	repo := &uploadRepository{meta: chat.Meta{ID: "deadbeef", ProjectID: "p1", Cwd: "/chat/cwd"}}
 	return service.New(repo, projects, nil).UploadTarget(context.Background(), "deadbeef")
 }
 

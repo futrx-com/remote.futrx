@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
@@ -89,7 +89,7 @@ func handoffData(history conversation.History) json.RawMessage {
 // recordedProgress records the compaction status a handoff publishes.
 type recordedProgress struct{ begun, ended int }
 
-func (p *recordedProgress) BeginHandoffCompaction(chatservice.ID, chatservice.Provider, chatservice.Provider) func() {
+func (p *recordedProgress) BeginHandoffCompaction(chat.ID, chat.Provider, chat.Provider) func() {
 	p.begun++
 	return func() { p.ended++ }
 }
@@ -115,10 +115,10 @@ func newGiverCompaction(t *testing.T, giver *giverAgent, deps service.Compaction
 }
 
 // fromGiver is a run that hands the chat over from giver's session.
-func fromGiver(giver *giverAgent) chatservice.PreparedRun {
-	return chatservice.PreparedRun{
-		RunReference: chatservice.RunReference{ChatID: "abcd"},
-		Source:       &chatservice.NativeSource{Provider: giver.id, AccountID: "giver", SessionID: "giver-session", Model: "giver-model"},
+func fromGiver(giver *giverAgent) chat.PreparedRun {
+	return chat.PreparedRun{
+		RunReference: chat.RunReference{ChatID: "abcd"},
+		Source:       &chat.NativeSource{Provider: giver.id, AccountID: "giver", SessionID: "giver-session", Model: "giver-model"},
 	}
 }
 
@@ -134,7 +134,7 @@ func toReceiver() harness.RunRequest {
 type reduction struct {
 	t        *testing.T
 	handoff  *service.Handoff
-	prepared chatservice.PreparedRun
+	prepared chat.PreparedRun
 	receiver *receiverAgent
 	dst      harness.RunRequest
 	reducing bool
@@ -204,7 +204,7 @@ func TestHandoffCompactsGiverOnceAfterNativeRejection(t *testing.T) {
 	giver := &giverAgent{id: harness.ProviderClaude, rows: json.RawMessage(`[{"role":"user","content":"long direct export"}]`), compacted: json.RawMessage(`[{"type":"compaction","summary":"short"}]`)}
 	progress := &recordedProgress{}
 	var usage []harness.Event
-	handoff := newGiverCompaction(t, giver, service.CompactionDependencies{Progress: progress}).NewHandoff(func(_ context.Context, src chatservice.NativeSource) func(harness.Event) {
+	handoff := newGiverCompaction(t, giver, service.CompactionDependencies{Progress: progress}).NewHandoff(func(_ context.Context, src chat.NativeSource) func(harness.Event) {
 		return func(ev harness.Event) { usage = append(usage, ev) }
 	})
 	receiver := &receiverAgent{cfg: service.CompactionConfig{IsContextLimit: service.NativeLimit}}
@@ -289,13 +289,13 @@ func TestHandoffStagesHistoryOverTheTransportLimit(t *testing.T) {
 func TestRecoveryDeliversRetainedHistoryAsPromptContext(t *testing.T) {
 	handoff := service.NewCompaction(service.CompactionDependencies{Providers: harness.NewRegistry()}).NewHandoff(nil)
 	receiver := &receiverAgent{}
-	prepared := chatservice.PreparedRun{History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "earlier question"}}}}
+	prepared := chat.PreparedRun{History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "earlier question"}}}}
 	dst := toReceiver()
 	input, method, err := handoff.Prepare(context.Background(), prepared, &dst, receiver)
 	if err != nil || method != harness.PromptContextDelivery || !strings.Contains(input, "earlier question") {
 		t.Fatalf("recovery: %q %q %v", input, method, err)
 	}
-	for _, prepared := range []chatservice.PreparedRun{{}, prepared} {
+	for _, prepared := range []chat.PreparedRun{{}, prepared} {
 		dst := toReceiver()
 		dst.RequireAccountHome = true
 		if input, _, err := handoff.Prepare(context.Background(), prepared, &dst, receiver); err != nil || !strings.Contains(input, "continue") {
@@ -319,7 +319,7 @@ func TestRecoveryOverflowReducesTheRetainedRange(t *testing.T) {
 		}
 		return text, "", err
 	}}
-	prepared := chatservice.PreparedRun{History: conversation.History{AfterSeq: 2, Records: records}}
+	prepared := chat.PreparedRun{History: conversation.History{AfterSeq: 2, Records: records}}
 	dst := toReceiver()
 	input, method, err := handoff.Prepare(context.Background(), prepared, &dst, receiver)
 	if err != nil || method != "native_context_reduced" || !strings.Contains(input, "newest retained message") || !strings.Contains(input, "read_file") || !strings.Contains(input, "tool output omitted") {
@@ -327,7 +327,7 @@ func TestRecoveryOverflowReducesTheRetainedRange(t *testing.T) {
 	}
 	dst = toReceiver()
 	dst.RequireAccountHome = true
-	if _, _, err := handoff.Prepare(context.Background(), chatservice.PreparedRun{History: conversation.History{Records: records}}, &dst, &receiverAgent{}); err != nil {
+	if _, _, err := handoff.Prepare(context.Background(), chat.PreparedRun{History: conversation.History{Records: records}}, &dst, &receiverAgent{}); err != nil {
 		t.Fatalf("account home recovery is delivered as is: %v", err)
 	}
 }
@@ -355,23 +355,23 @@ func TestGiverHistoryNeedsAVerifiedSource(t *testing.T) {
 		name     string
 		giver    giverAgent
 		accounts service.AccountAccess
-		mutate   func(*chatservice.PreparedRun, *harness.RunRequest)
+		mutate   func(*chat.PreparedRun, *harness.RunRequest)
 		want     string
 		wantErr  error
 	}{
 		{name: "account check fails", accounts: fixedAccount{err: errors.New("revoked")}, want: "revoked"},
 		{name: "account changed", accounts: fixedAccount{account: "other"}, want: "original handoff account is unavailable"},
 		{name: "no export and no retained turns", giver: giverAgent{noExport: true}, want: "no verified conversation history"},
-		{name: "no export for the account home", giver: giverAgent{noExport: true}, mutate: func(_ *chatservice.PreparedRun, dst *harness.RunRequest) { dst.RequireAccountHome = true }, wantErr: harness.ErrUnverifiedSession},
-		{name: "tail for the account home", mutate: func(p *chatservice.PreparedRun, dst *harness.RunRequest) {
+		{name: "no export for the account home", giver: giverAgent{noExport: true}, mutate: func(_ *chat.PreparedRun, dst *harness.RunRequest) { dst.RequireAccountHome = true }, wantErr: harness.ErrUnverifiedSession},
+		{name: "tail for the account home", mutate: func(p *chat.PreparedRun, dst *harness.RunRequest) {
 			p.Source.EvidenceSeq, dst.RequireAccountHome = 5, true
 		}, wantErr: harness.ErrUnverifiedSession},
-		{name: "tail without a reader", mutate: func(p *chatservice.PreparedRun, _ *harness.RunRequest) { p.Source.EvidenceSeq = 5 }, want: "retained conversation history is unavailable"},
-		{name: "empty tail", mutate: func(p *chatservice.PreparedRun, _ *harness.RunRequest) {
+		{name: "tail without a reader", mutate: func(p *chat.PreparedRun, _ *harness.RunRequest) { p.Source.EvidenceSeq = 5 }, want: "retained conversation history is unavailable"},
+		{name: "empty tail", mutate: func(p *chat.PreparedRun, _ *harness.RunRequest) {
 			p.Source.EvidenceSeq = 5
 			p.ReadRetained = func(context.Context, int64) ([]conversation.Record, error) { return nil, nil }
 		}, want: "cannot reconstruct the retained giver turn"},
-		{name: "tail read fails", mutate: func(p *chatservice.PreparedRun, _ *harness.RunRequest) {
+		{name: "tail read fails", mutate: func(p *chat.PreparedRun, _ *harness.RunRequest) {
 			p.Source.EvidenceSeq = 5
 			p.ReadRetained = func(context.Context, int64) ([]conversation.Record, error) { return nil, errors.New("tail unreadable") }
 		}, want: "tail unreadable"},
@@ -519,7 +519,7 @@ func TestRecoveryCompactsOnTheReceiver(t *testing.T) {
 		}
 		return prompt, "", nil
 	}}
-	prepared := chatservice.PreparedRun{ContextTokens: 10, History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "retained"}}}}
+	prepared := chat.PreparedRun{ContextTokens: 10, History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "retained"}}}}
 	dst := toReceiver()
 	if _, method, err := handoff.Prepare(context.Background(), prepared, &dst, receiver); err != nil || method != harness.StagedContextDelivery || dst.ResumeID != "recovered" {
 		t.Fatalf("recovery compaction: %q %v", method, err)
@@ -660,12 +660,12 @@ func TestGiverWithoutANativeSessionHandsOverItsRetainedTurns(t *testing.T) {
 	if err := registry.Register(native); err != nil {
 		t.Fatal(err)
 	}
-	for _, source := range []chatservice.NativeSource{
+	for _, source := range []chat.NativeSource{
 		{Provider: harness.ProviderKimi, AccountID: "giver", SessionID: "kimi-session", EvidenceSeq: 3},
 		{Provider: harness.ProviderClaude, AccountID: "giver", EvidenceSeq: 3},
 	} {
 		handoff := service.NewCompaction(service.CompactionDependencies{Providers: registry}).NewHandoff(nil)
-		prepared := chatservice.PreparedRun{Source: &source, ReadRetained: retained}
+		prepared := chat.PreparedRun{Source: &source, ReadRetained: retained}
 		dst := toReceiver()
 		input, _, err := handoff.Prepare(context.Background(), prepared, &dst, &receiverAgent{})
 		if err != nil || !strings.Contains(input, "retained giver question") {

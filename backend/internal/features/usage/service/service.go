@@ -18,7 +18,7 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
@@ -62,8 +62,8 @@ type ProjectDirectory interface {
 // ChatDirectory is what a rebuild reads: every chat's metadata and its
 // persisted event log.
 type ChatDirectory interface {
-	List(ctx context.Context) ([]chatservice.Meta, error)
-	ReadEvents(ctx context.Context, id chatservice.ID) ([]chatservice.Event, error)
+	List(ctx context.Context) ([]chat.Meta, error)
+	ReadEvents(ctx context.Context, id chat.ID) ([]chat.Event, error)
 }
 
 var _ Repository = (*storage.Store)(nil)
@@ -310,23 +310,23 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 	slugs := s.projectSlugs(ctx)
 	result := RebuildResult{}
 	records := make([]usage.Record, 0, len(chats))
-	for _, chat := range chats {
+	for _, meta := range chats {
 		if err := ctx.Err(); err != nil {
 			return RebuildResult{}, err
 		}
 		result.Chats++
-		events, err := s.chats.ReadEvents(ctx, chat.ID)
+		events, err := s.chats.ReadEvents(ctx, meta.ID)
 		if err != nil {
-			return RebuildResult{}, fmt.Errorf("read events for chat %s: %w", chat.ID, err)
+			return RebuildResult{}, fmt.Errorf("read events for chat %s: %w", meta.ID, err)
 		}
 		for _, event := range events {
-			prior, found := existing[recordKey(string(chat.ID), event.T)]
+			prior, found := existing[recordKey(string(meta.ID), event.T)]
 			// Live ledger records carry provider/model attribution that old chat
 			// events did not persist. Prefer it before interpreting legacy usage.
-			effectiveChat := chat
+			effectiveChat := meta
 			if found {
 				if event.Provider == "" && prior.Provider != "" {
-					event.Provider = chatservice.Provider(prior.Provider)
+					event.Provider = chat.Provider(prior.Provider)
 				}
 				if prior.Model != "" {
 					effectiveChat.Model = prior.Model

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
@@ -22,19 +22,19 @@ import (
 // touches: store one chat's metadata, and echo appended events back.
 type chatRepoStub struct {
 	mu   sync.Mutex
-	meta chatservice.Meta
+	meta chat.Meta
 	seq  int64
 }
 
-func (r *chatRepoStub) List(context.Context) ([]chatservice.Meta, error) {
-	return []chatservice.Meta{r.meta}, nil
+func (r *chatRepoStub) List(context.Context) ([]chat.Meta, error) {
+	return []chat.Meta{r.meta}, nil
 }
 
-func (r *chatRepoStub) Create(_ context.Context, meta chatservice.Meta) (chatservice.Meta, error) {
+func (r *chatRepoStub) Create(_ context.Context, meta chat.Meta) (chat.Meta, error) {
 	return meta, nil
 }
 
-func (r *chatRepoStub) Get(context.Context, chatservice.ID) (chatservice.Meta, error) {
+func (r *chatRepoStub) Get(context.Context, chat.ID) (chat.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.meta, nil
@@ -42,42 +42,42 @@ func (r *chatRepoStub) Get(context.Context, chatservice.ID) (chatservice.Meta, e
 
 func (r *chatRepoStub) Update(
 	_ context.Context,
-	_ chatservice.ID,
-	fn func(*chatservice.Meta),
-) (chatservice.Meta, error) {
+	_ chat.ID,
+	fn func(*chat.Meta),
+) (chat.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	fn(&r.meta)
 	return r.meta, nil
 }
 
-func (r *chatRepoStub) Delete(context.Context, chatservice.ID) error { return nil }
+func (r *chatRepoStub) Delete(context.Context, chat.ID) error { return nil }
 
-func (r *chatRepoStub) ReadEvents(context.Context, chatservice.ID) ([]chatservice.Event, error) {
+func (r *chatRepoStub) ReadEvents(context.Context, chat.ID) ([]chat.Event, error) {
 	return nil, nil
 }
 
 func (r *chatRepoStub) ReadEventsPage(
 	context.Context,
-	chatservice.ID,
-	chatservice.EventPageQuery,
-) (chatservice.EventPage, error) {
-	return chatservice.EventPage{}, nil
+	chat.ID,
+	chat.EventPageQuery,
+) (chat.EventPage, error) {
+	return chat.EventPage{}, nil
 }
 
 func (r *chatRepoStub) ReadEventsAfter(
 	context.Context,
-	chatservice.ID,
+	chat.ID,
 	int64,
-) ([]chatservice.Event, error) {
+) ([]chat.Event, error) {
 	return nil, nil
 }
 
 func (r *chatRepoStub) AppendEvent(
 	_ context.Context,
-	_ chatservice.ID,
-	ev chatservice.Event,
-) (chatservice.Event, error) {
+	_ chat.ID,
+	ev chat.Event,
+) (chat.Event, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.seq++
@@ -85,7 +85,7 @@ func (r *chatRepoStub) AppendEvent(
 	return ev, nil
 }
 
-func (r *chatRepoStub) AppendStreamEvents(ctx context.Context, id chatservice.ID, events []chatservice.Event) error {
+func (r *chatRepoStub) AppendStreamEvents(ctx context.Context, id chat.ID, events []chat.Event) error {
 	for i, ev := range events {
 		events[i], _ = r.AppendEvent(ctx, id, ev)
 	}
@@ -94,9 +94,9 @@ func (r *chatRepoStub) AppendStreamEvents(ctx context.Context, id chatservice.ID
 
 func (r *chatRepoStub) TruncateEventsBefore(
 	context.Context,
-	chatservice.ID,
+	chat.ID,
 	int64,
-) ([]chatservice.Event, error) {
+) ([]chat.Event, error) {
 	return nil, nil
 }
 
@@ -194,7 +194,7 @@ func newPushWithDevice(t *testing.T, email string) (*servicepush.Service, *captu
 
 // newNotifyingChat assembles the same wrapper services.New builds, so the test
 // exercises the real append -> notify path rather than push alone.
-func newNotifyingChat(t *testing.T, meta chatservice.Meta) (
+func newNotifyingChat(t *testing.T, meta chat.Meta) (
 	notifyingChatRepository,
 	*capturingSender,
 ) {
@@ -216,12 +216,12 @@ func newNotifyingChat(t *testing.T, meta chatservice.Meta) (
 }
 
 func TestAppendingATerminalEventRaisesANotification(t *testing.T) {
-	repo, sender := newNotifyingChat(t, chatservice.Meta{
+	repo, sender := newNotifyingChat(t, chat.Meta{
 		ID:    "beefcafe",
 		Title: "Fix the flaky upload test",
 	})
 
-	_, err := repo.AppendEvent(context.Background(), "beefcafe", chatservice.Event{
+	_, err := repo.AppendEvent(context.Background(), "beefcafe", chat.Event{
 		T:    1,
 		Type: "complete",
 	})
@@ -243,10 +243,10 @@ func TestAppendingATerminalEventRaisesANotification(t *testing.T) {
 }
 
 func TestAppendingCopiedHistoryDoesNotRaiseNotifications(t *testing.T) {
-	repo, sender := newNotifyingChat(t, chatservice.Meta{ID: "beefcafe", Title: "Forked chat"})
+	repo, sender := newNotifyingChat(t, chat.Meta{ID: "beefcafe", Title: "Forked chat"})
 	ctx := context.Background()
 
-	for _, event := range []chatservice.Event{
+	for _, event := range []chat.Event{
 		{Type: "tool_use_start", Name: "AskUserQuestion"},
 		{Type: "complete"},
 		{Type: "error", Message: "historical failure"},
@@ -263,10 +263,10 @@ func TestAppendingCopiedHistoryDoesNotRaiseNotifications(t *testing.T) {
 }
 
 func TestDeletingAChatForgetsItsNotificationState(t *testing.T) {
-	repo, sender := newNotifyingChat(t, chatservice.Meta{ID: "beefcafe", Title: "Plan"})
+	repo, sender := newNotifyingChat(t, chat.Meta{ID: "beefcafe", Title: "Plan"})
 	ctx := context.Background()
 
-	_, _ = repo.AppendEvent(ctx, "beefcafe", chatservice.Event{Type: "tool_use_start", Name: "AskUserQuestion"})
+	_, _ = repo.AppendEvent(ctx, "beefcafe", chat.Event{Type: "tool_use_start", Name: "AskUserQuestion"})
 	repo.push.Wait()
 	if err := repo.Delete(ctx, "beefcafe"); err != nil {
 		t.Fatal(err)
@@ -274,7 +274,7 @@ func TestDeletingAChatForgetsItsNotificationState(t *testing.T) {
 
 	// Had push kept the chat's state, the parked question would swallow this
 	// completion, and the unread question would keep the chat quiet.
-	_, _ = repo.AppendEvent(ctx, "beefcafe", chatservice.Event{Type: "complete"})
+	_, _ = repo.AppendEvent(ctx, "beefcafe", chat.Event{Type: "complete"})
 	repo.push.Wait()
 	if sent := sender.captured(); len(sent) != 2 || sent[1].Kind != push.KindComplete {
 		t.Fatalf("captured %+v, want the question and then the completion", sent)

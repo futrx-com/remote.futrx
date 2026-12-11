@@ -2,7 +2,6 @@ package tests
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 
 	"bytes"
 	"encoding/json"
@@ -42,7 +41,7 @@ func TestAppendItemPreservesCurrentAndPreviousNativePayloads(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			store := testStore(t)
 			makeChat(t, store, "abcd")
-			original := []service.Event{
+			original := []chat.Event{
 				{T: 1, Type: test.startType, TurnID: "turn-1", ID: "item-1", Provider: chat.ProviderCodex,
 					Name: "WebSearch", Input: json.RawMessage(`{"query":"SQLite"}`), Raw: json.RawMessage(test.startRaw)},
 				{T: 2, Type: test.endType, TurnID: "turn-1", ID: "item-1", Provider: chat.ProviderCodex,
@@ -58,7 +57,7 @@ func TestAppendItemPreservesCurrentAndPreviousNativePayloads(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var committed []service.Event
+			var committed []chat.Event
 			for _, event := range original {
 				stored, err := store.AppendEvent(testContext, "abcd", event)
 				if err != nil {
@@ -74,7 +73,7 @@ func TestAppendItemPreservesCurrentAndPreviousNativePayloads(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(stored, committed) {
 				t.Fatalf("committed events changed: %+v, err %v; want %+v", stored, err, committed)
 			}
-			page, err := store.ReadTranscriptPage(testContext, "abcd", service.TranscriptPageQuery{})
+			page, err := store.ReadTranscriptPage(testContext, "abcd", chat.TranscriptPageQuery{})
 			if err != nil || len(page.Turns) != 1 {
 				t.Fatalf("read projected turn: %+v, err %v", page, err)
 			}

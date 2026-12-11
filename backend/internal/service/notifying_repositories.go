@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
@@ -14,7 +15,7 @@ import (
 type notifyingChatRepository struct {
 	chatservice.Repository
 	workspace *workspacehubservice.Hub
-	running   func(chatservice.ID) bool
+	running   func(chat.ID) bool
 	// push receives every appended event so it can raise notifications for
 	// the few that matter, and forgets a chat once it is deleted.
 	push *servicepush.Service
@@ -26,23 +27,23 @@ type notifyingBranchRewinder struct {
 	runs   *runservice.Hub
 }
 
-func (r notifyingChatRepository) HistoryVersion(ctx context.Context, id chatservice.ID) (string, error) {
+func (r notifyingChatRepository) HistoryVersion(ctx context.Context, id chat.ID) (string, error) {
 	if source, ok := r.Repository.(chatservice.HistoryVersionSource); ok {
 		return source.HistoryVersion(ctx, id)
 	}
 	return "", nil
 }
 
-func (r notifyingBranchRewinder) RewindBranch(ctx context.Context, id chatservice.ID, before int64) error {
+func (r notifyingBranchRewinder) RewindBranch(ctx context.Context, id chat.ID, before int64) error {
 	if err := r.source.RewindBranch(ctx, id, before); err != nil {
 		return err
 	}
 	r.chats.publishChat(ctx, id)
-	r.runs.BroadcastTransient(id, chatservice.Event{Type: "system", Subtype: "history_reset"})
+	r.runs.BroadcastTransient(id, chat.Event{Type: "system", Subtype: "history_reset"})
 	return nil
 }
 
-func (r notifyingChatRepository) Create(ctx context.Context, meta chatservice.Meta) (chatservice.Meta, error) {
+func (r notifyingChatRepository) Create(ctx context.Context, meta chat.Meta) (chat.Meta, error) {
 	next, err := r.Repository.Create(ctx, meta)
 	if err == nil {
 		r.workspace.PublishChatUpsert(r.withRunning(next))
@@ -52,9 +53,9 @@ func (r notifyingChatRepository) Create(ctx context.Context, meta chatservice.Me
 
 func (r notifyingChatRepository) Update(
 	ctx context.Context,
-	id chatservice.ID,
-	fn func(*chatservice.Meta),
-) (chatservice.Meta, error) {
+	id chat.ID,
+	fn func(*chat.Meta),
+) (chat.Meta, error) {
 	next, err := r.Repository.Update(ctx, id, fn)
 	if err == nil {
 		r.workspace.PublishChatUpsert(r.withRunning(next))
@@ -62,7 +63,7 @@ func (r notifyingChatRepository) Update(
 	return next, err
 }
 
-func (r notifyingChatRepository) Delete(ctx context.Context, id chatservice.ID) error {
+func (r notifyingChatRepository) Delete(ctx context.Context, id chat.ID) error {
 	err := r.Repository.Delete(ctx, id)
 	if err == nil {
 		r.workspace.PublishChatDelete(id)
@@ -73,21 +74,21 @@ func (r notifyingChatRepository) Delete(ctx context.Context, id chatservice.ID) 
 
 func (r notifyingChatRepository) AppendEvent(
 	ctx context.Context,
-	id chatservice.ID,
-	ev chatservice.Event,
-) (chatservice.Event, error) {
+	id chat.ID,
+	ev chat.Event,
+) (chat.Event, error) {
 	return r.appendEvent(ctx, id, ev, true)
 }
 
 func (r notifyingChatRepository) AppendCopiedEvent(
 	ctx context.Context,
-	id chatservice.ID,
-	ev chatservice.Event,
-) (chatservice.Event, error) {
+	id chat.ID,
+	ev chat.Event,
+) (chat.Event, error) {
 	return r.appendEvent(ctx, id, ev, false)
 }
 
-func (r notifyingChatRepository) AppendStreamEvents(ctx context.Context, id chatservice.ID, events []chatservice.Event) error {
+func (r notifyingChatRepository) AppendStreamEvents(ctx context.Context, id chat.ID, events []chat.Event) error {
 	if err := r.Repository.AppendStreamEvents(ctx, id, events); err != nil {
 		return err
 	}
@@ -99,10 +100,10 @@ func (r notifyingChatRepository) AppendStreamEvents(ctx context.Context, id chat
 
 func (r notifyingChatRepository) appendEvent(
 	ctx context.Context,
-	id chatservice.ID,
-	ev chatservice.Event,
+	id chat.ID,
+	ev chat.Event,
 	notify bool,
-) (chatservice.Event, error) {
+) (chat.Event, error) {
 	next, err := r.Repository.AppendEvent(ctx, id, ev)
 	if err != nil {
 		return next, err
@@ -118,9 +119,9 @@ func (r notifyingChatRepository) appendEvent(
 
 func (r notifyingChatRepository) TruncateEventsBefore(
 	ctx context.Context,
-	id chatservice.ID,
+	id chat.ID,
 	beforeT int64,
-) ([]chatservice.Event, error) {
+) ([]chat.Event, error) {
 	events, err := r.Repository.TruncateEventsBefore(ctx, id, beforeT)
 	if err == nil {
 		r.publishChat(ctx, id)
@@ -128,13 +129,13 @@ func (r notifyingChatRepository) TruncateEventsBefore(
 	return events, err
 }
 
-func (r notifyingChatRepository) publishChat(ctx context.Context, id chatservice.ID) {
+func (r notifyingChatRepository) publishChat(ctx context.Context, id chat.ID) {
 	if meta, err := r.Repository.Get(ctx, id); err == nil {
 		r.workspace.PublishChatUpsert(r.withRunning(meta))
 	}
 }
 
-func (r notifyingChatRepository) withRunning(meta chatservice.Meta) chatservice.Meta {
+func (r notifyingChatRepository) withRunning(meta chat.Meta) chat.Meta {
 	if r.running != nil {
 		meta.Running = r.running(meta.ID)
 	}
@@ -197,7 +198,7 @@ type notifyingBranchForker struct {
 	chats  notifyingChatRepository
 }
 
-func (r notifyingBranchForker) ForkChat(ctx context.Context, id chatservice.ID, meta chatservice.Meta, cutoff int64) (chatservice.Meta, error) {
+func (r notifyingBranchForker) ForkChat(ctx context.Context, id chat.ID, meta chat.Meta, cutoff int64) (chat.Meta, error) {
 	next, err := r.source.ForkChat(ctx, id, meta, cutoff)
 	if err == nil {
 		r.chats.workspace.PublishChatUpsert(r.chats.withRunning(next))
