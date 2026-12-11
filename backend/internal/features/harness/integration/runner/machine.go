@@ -85,9 +85,10 @@ func (m *Machine) CombinedOutput(ctx context.Context, args ...string) ([]byte, e
 // asked to stop with SIGTERM, which lxc forwards into a container, and its
 // process group is killed after a short grace; Converse then returns ctx's
 // error. After the output ends the CLI gets a short grace to exit before
-// its process group is stopped. A CLI that exits with a failure before the
-// protocol closed its input returns ErrConversationEnded with the tail of
-// its standard error.
+// its process group is stopped. A CLI that stops reading its input gets no
+// more writes, but what it prints still reaches the protocol. A CLI that
+// exits with a failure before the protocol closed its input returns
+// ErrConversationEnded with the tail of its standard error.
 func (m *Machine) Converse(ctx context.Context, protocol adapter.Protocol, args ...string) error {
 	target := m.target
 	if environmental, ok := protocol.(adapter.ProtocolEnvironment); ok {
@@ -430,21 +431,27 @@ func loopbackHTTP(rawURL string) bool {
 // converse drives protocol over one CLI's stdin and stdout until the output
 // ends: Start, then Decode for every line and, for an adapter.Pusher, every
 // pushed Output, writing what each returns and closing the input when one
-// asks. Lines the protocol cannot decode are skipped. It reports whether
-// the protocol closed the input.
+// asks. Lines the protocol cannot decode are skipped. A CLI that stops
+// reading its input, usually because it is exiting, gets no more writes,
+// but what it prints still reaches the protocol. It reports whether the
+// protocol closed the input.
 func converse(protocol adapter.Protocol, stdin io.Writer, stdout io.Reader) (closed bool, err error) {
+	unread := false
 	write := func(output adapter.Output) error {
 		if closed {
 			return nil
 		}
 		for _, data := range output.Writes {
+			if unread {
+				break
+			}
 			if _, err := stdin.Write(data); err != nil {
-				return err
+				unread = true
 			}
 		}
 		if output.CloseInput {
 			closed = true
-			if closer, ok := stdin.(io.Closer); ok {
+			if closer, ok := stdin.(io.Closer); ok && !unread {
 				return closer.Close()
 			}
 		}

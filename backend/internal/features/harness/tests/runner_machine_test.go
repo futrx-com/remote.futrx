@@ -362,3 +362,39 @@ func TestRunnerMachineConverseReportsACLIThatQuits(t *testing.T) {
 		t.Fatalf("Converse(CLI failing after the protocol finished) = %v", err)
 	}
 }
+
+// runnerLateProtocol answers the CLI's first line with a write, which the
+// CLI no longer reads, and keeps every line it prints.
+type runnerLateProtocol struct {
+	lines []string
+}
+
+// Start writes nothing.
+func (p *runnerLateProtocol) Start() (adapter.Output, error) { return adapter.Output{}, nil }
+
+// Decode keeps the line and answers the first one.
+func (p *runnerLateProtocol) Decode(line []byte) (adapter.Output, error) {
+	p.lines = append(p.lines, string(line))
+	if len(p.lines) == 1 {
+		return adapter.Output{Writes: [][]byte{[]byte("ignored\n")}}, nil
+	}
+	return adapter.Output{CloseInput: true}, nil
+}
+
+// Send takes no input.
+func (p *runnerLateProtocol) Send(adapter.Input) (adapter.Output, error) {
+	return adapter.Output{}, adapter.ErrInputUnsupported
+}
+
+// TestRunnerMachineConverseKeepsReadingACLIThatStoppedReading checks that a
+// CLI that closed its input still has what it prints afterwards decoded.
+func TestRunnerMachineConverseKeepsReadingACLIThatStoppedReading(t *testing.T) {
+	machine, _, _ := runnerNewHostMachine(t)
+	protocol := &runnerLateProtocol{}
+	if err := machine.Converse(context.Background(), protocol, "-c", "exec 0<&-; echo first; sleep 0.2; echo second"); err != nil {
+		t.Fatalf("Converse() = %v", err)
+	}
+	if !slices.Equal(protocol.lines, []string{"first", "second"}) {
+		t.Fatalf("lines = %q", protocol.lines)
+	}
+}
