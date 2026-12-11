@@ -9,8 +9,8 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -680,7 +680,7 @@ func TestInstanceErrorMasksATrailingPartialSecret(t *testing.T) {
 type svcClosedPrompts struct{ started chan struct{} }
 
 // Start returns a run whose result channel is already closed.
-func (p *svcClosedPrompts) Start(runservice.StartInput, func(chat.Event)) (runservice.RunHandle, error) {
+func (p *svcClosedPrompts) Start(runservice.StartInput, func(chatservice.Event)) (runservice.RunHandle, error) {
 	done := make(chan runservice.RunResult)
 	close(done)
 	close(p.started)

@@ -24,6 +24,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
@@ -31,7 +32,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 
@@ -296,7 +296,7 @@ func permissionDefinitions() [][]rbac.Definition {
 		rbac.ManagementDefinitions(),
 		projectservice.PermissionDefinitions(),
 		workspaceaccessservice.PermissionDefinitions(),
-		servicechat.PermissionDefinitions(),
+		chatservice.PermissionDefinitions(),
 		harnessauth.PermissionDefinitions(),
 	}
 }

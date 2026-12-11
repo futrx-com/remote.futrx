@@ -18,9 +18,9 @@ import (
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 )
 
@@ -122,7 +122,7 @@ func newMembershipPermissions(
 		t.Fatal(err)
 	}
 	registry, err := servicepermission.NewRegistry(
-		servicepermission.ManagementDefinitions(), projectservice.PermissionDefinitions(), servicechat.PermissionDefinitions(), workspaceaccessservice.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
+		servicepermission.ManagementDefinitions(), projectservice.PermissionDefinitions(), chatservice.PermissionDefinitions(), workspaceaccessservice.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
 	)
 	if err != nil {
 		t.Fatal(err)

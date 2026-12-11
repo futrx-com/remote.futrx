@@ -7,17 +7,17 @@ import (
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // memberWorkspace is a workspace with two projects, where the member belongs
 // to proj1 only, and a chat in each project plus one outside any project.
 func memberWorkspace() *workspace {
 	w := newWorkspace(
-		[]servicechat.Meta{chat("chat1", "proj1"), chat("chat_secret", "proj_secret"), chat("loose_chat", "")},
+		[]chatservice.Meta{chat("chat1", "proj1"), chat("chat_secret", "proj_secret"), chat("loose_chat", "")},
 		project("proj1"), project("proj_secret"),
 	)
 	w.projects.grant("proj1", member.Email)
@@ -48,7 +48,7 @@ func TestSnapshotForMemberHoldsTheirProjectsAndLooseChats(t *testing.T) {
 	if want := []projectservice.Meta{project("proj1")}; !reflect.DeepEqual(snapshot.Projects, want) {
 		t.Fatalf("projects = %+v, want %+v", snapshot.Projects, want)
 	}
-	if want := []servicechat.Meta{chat("chat1", "proj1"), chat("loose_chat", "")}; !reflect.DeepEqual(snapshot.Chats, want) {
+	if want := []chatservice.Meta{chat("chat1", "proj1"), chat("loose_chat", "")}; !reflect.DeepEqual(snapshot.Chats, want) {
 		t.Fatalf("chats = %+v, want %+v", snapshot.Chats, want)
 	}
 	for _, check := range w.projects.accessChecks() {
@@ -67,7 +67,7 @@ func TestSnapshotLeavesOutAProjectWhoseCheckFails(t *testing.T) {
 	if len(snapshot.Projects) != 0 {
 		t.Fatalf("projects = %+v, want none", snapshot.Projects)
 	}
-	if want := []servicechat.Meta{chat("loose_chat", "")}; !reflect.DeepEqual(snapshot.Chats, want) {
+	if want := []chatservice.Meta{chat("loose_chat", "")}; !reflect.DeepEqual(snapshot.Chats, want) {
 		t.Fatalf("chats = %+v, want only the loose chat", snapshot.Chats)
 	}
 }
@@ -328,7 +328,7 @@ type listedChats struct {
 	before func()
 }
 
-func (l listedChats) List(ctx context.Context) ([]servicechat.Meta, error) {
+func (l listedChats) List(ctx context.Context) ([]chatservice.Meta, error) {
 	l.before()
 	return l.chats.List(ctx)
 }

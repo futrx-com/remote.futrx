@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -20,8 +20,8 @@ type RebuildResult struct {
 // record. Only completed runs are counted; a failed run bills nothing the
 // platform can observe.
 func recordFromChatEvent(
-	chat servicechat.Meta,
-	event servicechat.Event,
+	chat chatservice.Meta,
+	event chatservice.Event,
 	slugs map[string]string,
 	prices PriceTable,
 ) (Record, bool) {
@@ -30,7 +30,7 @@ func recordFromChatEvent(
 	}
 	provider := strings.TrimSpace(string(event.Provider))
 	if provider == "" {
-		provider = strings.TrimSpace(string(servicechat.NormalizeProvider(chat.Provider)))
+		provider = strings.TrimSpace(string(chatservice.NormalizeProvider(chat.Provider)))
 	}
 	usage, hasUsage := harness.ParseUsage(event.Usage)
 	// Before the normalized usage schema was versioned, Remote persisted

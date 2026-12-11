@@ -13,11 +13,11 @@ import (
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
@@ -317,7 +317,7 @@ func auditPermissions(t *testing.T, auth *authservice.Service, access projectser
 		t.Fatal(err)
 	}
 	registry, err := coreaccess.NewRegistry(
-		coreaccess.ManagementDefinitions(), projectservice.PermissionDefinitions(), servicechat.PermissionDefinitions(),
+		coreaccess.ManagementDefinitions(), projectservice.PermissionDefinitions(), chatservice.PermissionDefinitions(),
 		workspaceaccessservice.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
 	)
 	if err != nil {

@@ -18,6 +18,7 @@ import (
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
@@ -25,7 +26,6 @@ import (
 	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
@@ -135,7 +135,7 @@ func TestAdminRoutesMatchTheGolden(t *testing.T) {
 	}
 	registry, err := coreaccess.NewRegistry(
 		coreaccess.ManagementDefinitions(), projectservice.PermissionDefinitions(), workspaceaccessservice.PermissionDefinitions(),
-		servicechat.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
+		chatservice.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
 	)
 	if err != nil {
 		t.Fatal(err)

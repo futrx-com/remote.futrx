@@ -6,10 +6,11 @@ import (
 	"sync"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // memoryRepo is an in-memory service.Repository. err fails every
@@ -173,31 +174,31 @@ func newTestService() (*service.Service, *memoryRepo, *recordingSender) {
 // test can move. err fails every read; reads counts them.
 type chatDirectory struct {
 	mu    sync.Mutex
-	chats map[servicechat.ID]servicechat.Meta
+	chats map[chatservice.ID]chatservice.Meta
 	err   error
 	reads int
 }
 
-func newChatDirectory(chats ...servicechat.Meta) *chatDirectory {
-	directory := &chatDirectory{chats: map[servicechat.ID]servicechat.Meta{}}
+func newChatDirectory(chats ...chatservice.Meta) *chatDirectory {
+	directory := &chatDirectory{chats: map[chatservice.ID]chatservice.Meta{}}
 	for _, chat := range chats {
 		directory.chats[chat.ID] = chat
 	}
 	return directory
 }
 
-func (d *chatDirectory) Get(_ context.Context, id servicechat.ID) (servicechat.Meta, error) {
+func (d *chatDirectory) Get(_ context.Context, id chatservice.ID) (chatservice.Meta, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.reads++
 	if d.err != nil {
-		return servicechat.Meta{}, d.err
+		return chatservice.Meta{}, d.err
 	}
-	chat, ok := d.chats[id]
+	meta, ok := d.chats[id]
 	if !ok {
-		return servicechat.Meta{}, servicechat.ErrNotFound
+		return chatservice.Meta{}, chat.ErrNotFound
 	}
-	return chat, nil
+	return meta, nil
 }
 
 func (d *chatDirectory) readCount() int {
@@ -207,7 +208,7 @@ func (d *chatDirectory) readCount() int {
 }
 
 // markRead moves the chat's read marker, as opening it in the UI does.
-func (d *chatDirectory) markRead(id servicechat.ID, at int64) {
+func (d *chatDirectory) markRead(id chatservice.ID, at int64) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	chat := d.chats[id]

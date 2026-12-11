@@ -5,10 +5,10 @@ import (
 	"sync"
 	"testing"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 func TestHubPublishesEachEventKindToEverySubscriber(t *testing.T) {
@@ -87,7 +87,7 @@ func TestHubDropsASubscriberThatFillsItsBuffer(t *testing.T) {
 	defer keepingUp.Close()
 
 	for i := 0; i <= workspacehub.SubscriptionBuffer; i++ {
-		hub.PublishChatDelete(servicechat.ID("c"))
+		hub.PublishChatDelete(chatservice.ID("c"))
 		if i < workspacehub.SubscriptionBuffer {
 			receive(t, keepingUp.Events())
 		}

@@ -3,20 +3,20 @@ package service
 import (
 	"sync"
 
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 )
 
 // Subscription is one client's stream of a chat's events from the Hub.
 type Subscription struct {
 	room   *room
-	events chan servicechat.Event
+	events chan chatservice.Event
 	mu     sync.Mutex
 	closed bool
 }
 
 // Events returns the stream. It is closed when the subscription is closed or
 // falls too far behind.
-func (s *Subscription) Events() <-chan servicechat.Event {
+func (s *Subscription) Events() <-chan chatservice.Event {
 	return s.events
 }
 
@@ -30,12 +30,12 @@ func (s *Subscription) Close() {
 
 // SendTransient sends ev to this subscriber only, without writing it, unless
 // its buffer is full.
-func (s *Subscription) SendTransient(ev servicechat.Event) {
+func (s *Subscription) SendTransient(ev chatservice.Event) {
 	_ = s.trySend(ev)
 }
 
 // trySend queues ev and reports whether it fit.
-func (s *Subscription) trySend(ev servicechat.Event) bool {
+func (s *Subscription) trySend(ev chatservice.Event) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {

@@ -5,17 +5,17 @@ import (
 	"testing"
 	"time"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 func TestHubSubscribeReplaysAndBroadcasts(t *testing.T) {
 	store := newMemoryChats()
-	if _, err := store.Create(context.Background(), servicechat.Meta{ID: "abcd"}); err != nil {
+	if _, err := store.Create(context.Background(), chatservice.Meta{ID: "abcd"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AppendEvent(context.Background(), "abcd", servicechat.Event{T: 1, Type: "user", Text: "hi"}); err != nil {
+	if _, err := store.AppendEvent(context.Background(), "abcd", chatservice.Event{T: 1, Type: "user", Text: "hi"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -33,7 +33,7 @@ func TestHubSubscribeReplaysAndBroadcasts(t *testing.T) {
 		t.Fatalf("unexpected sync event: %#v", ev)
 	}
 
-	hub.Emit("abcd", servicechat.Event{T: 2, Type: "assistant_text", Text: "hello"})
+	hub.Emit("abcd", chatservice.Event{T: 2, Type: "assistant_text", Text: "hello"})
 	if ev := receiveEvent(t, sub); ev.Type != "assistant_text" || ev.Text != "hello" {
 		t.Fatalf("unexpected broadcast event: %#v", ev)
 	}
@@ -41,13 +41,13 @@ func TestHubSubscribeReplaysAndBroadcasts(t *testing.T) {
 
 func TestHubSubscribeAfterOnlyReplaysMissingEvents(t *testing.T) {
 	store := newMemoryChats()
-	if _, err := store.Create(context.Background(), servicechat.Meta{ID: "abcd"}); err != nil {
+	if _, err := store.Create(context.Background(), chatservice.Meta{ID: "abcd"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AppendEvent(context.Background(), "abcd", servicechat.Event{T: 1, Type: "user", Text: "first"}); err != nil {
+	if _, err := store.AppendEvent(context.Background(), "abcd", chatservice.Event{T: 1, Type: "user", Text: "first"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AppendEvent(context.Background(), "abcd", servicechat.Event{T: 2, Type: "assistant_text", Text: "second"}); err != nil {
+	if _, err := store.AppendEvent(context.Background(), "abcd", chatservice.Event{T: 2, Type: "assistant_text", Text: "second"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -129,7 +129,7 @@ func TestHubRepeatedCancelIsIdempotentUntilRunFinishes(t *testing.T) {
 func TestHubPublishesRunningTransitions(t *testing.T) {
 	hub := service.NewHub(nil)
 	updates := make(chan bool, 2)
-	hub.SetRunningSubscriber(func(id servicechat.ID, running bool) {
+	hub.SetRunningSubscriber(func(id chatservice.ID, running bool) {
 		if id == "abcd" {
 			updates <- running
 		}
@@ -175,7 +175,7 @@ func TestHubEmitAllowsAppendNotificationsToReadRunning(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		hub.Emit("abcd", servicechat.Event{T: 1, Type: "user", Text: "hi"})
+		hub.Emit("abcd", chatservice.Event{T: 1, Type: "user", Text: "hi"})
 		close(done)
 	}()
 
@@ -195,23 +195,23 @@ type callbackStore struct {
 	append func()
 }
 
-func (s callbackStore) ReadEvents(ctx context.Context, chatID servicechat.ID) ([]servicechat.Event, error) {
+func (s callbackStore) ReadEvents(ctx context.Context, chatID chatservice.ID) ([]chatservice.Event, error) {
 	return nil, nil
 }
 
 func (s callbackStore) ReadEventsAfter(
 	ctx context.Context,
-	chatID servicechat.ID,
+	chatID chatservice.ID,
 	afterSeq int64,
-) ([]servicechat.Event, error) {
+) ([]chatservice.Event, error) {
 	return nil, nil
 }
 
 func (s callbackStore) AppendEvent(
 	ctx context.Context,
-	chatID servicechat.ID,
-	ev servicechat.Event,
-) (servicechat.Event, error) {
+	chatID chatservice.ID,
+	ev chatservice.Event,
+) (chatservice.Event, error) {
 	if s.append != nil {
 		s.append()
 	}
@@ -232,7 +232,7 @@ func receiveRunning(t *testing.T, updates <-chan bool) bool {
 
 func TestHubTransientEventsAreNotStored(t *testing.T) {
 	store := newMemoryChats()
-	if _, err := store.Create(context.Background(), servicechat.Meta{ID: "abcd"}); err != nil {
+	if _, err := store.Create(context.Background(), chatservice.Meta{ID: "abcd"}); err != nil {
 		t.Fatal(err)
 	}
 	hub := service.NewHub(store)
@@ -248,13 +248,13 @@ func TestHubTransientEventsAreNotStored(t *testing.T) {
 	receiveEvent(t, a)
 	receiveEvent(t, b)
 
-	hub.BroadcastTransient("abcd", servicechat.Event{Type: "system", Subtype: "history_reset"})
+	hub.BroadcastTransient("abcd", chatservice.Event{Type: "system", Subtype: "history_reset"})
 	for _, sub := range []*service.Subscription{a, b} {
 		if ev := receiveEvent(t, sub); ev.Subtype != "history_reset" {
 			t.Fatalf("broadcast = %+v", ev)
 		}
 	}
-	a.SendTransient(servicechat.Event{Type: "system", Subtype: "prompt_accepted"})
+	a.SendTransient(chatservice.Event{Type: "system", Subtype: "prompt_accepted"})
 	if ev := receiveEvent(t, a); ev.Subtype != "prompt_accepted" {
 		t.Fatalf("direct event = %+v", ev)
 	}
@@ -264,7 +264,7 @@ func TestHubTransientEventsAreNotStored(t *testing.T) {
 	default:
 	}
 	b.Close()
-	b.SendTransient(servicechat.Event{Type: "system"})
+	b.SendTransient(chatservice.Event{Type: "system"})
 	if events, _ := store.ReadEvents(context.Background(), "abcd"); len(events) != 0 {
 		t.Fatalf("transient events were stored: %+v", events)
 	}
@@ -285,7 +285,7 @@ func TestHubDropsASubscriberThatFallsBehind(t *testing.T) {
 	}
 	receiveEvent(t, sub)
 	for range run.SubscriptionLiveBuffer + 1 {
-		hub.BroadcastTransient("abcd", servicechat.Event{Type: "system"})
+		hub.BroadcastTransient("abcd", chatservice.Event{Type: "system"})
 	}
 	received := 0
 	for range sub.Events() {

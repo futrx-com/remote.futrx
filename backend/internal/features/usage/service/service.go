@@ -18,9 +18,9 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -61,8 +61,8 @@ type ProjectDirectory interface {
 // ChatDirectory is what a rebuild reads: every chat's metadata and its
 // persisted event log.
 type ChatDirectory interface {
-	List(ctx context.Context) ([]servicechat.Meta, error)
-	ReadEvents(ctx context.Context, id servicechat.ID) ([]servicechat.Event, error)
+	List(ctx context.Context) ([]chatservice.Meta, error)
+	ReadEvents(ctx context.Context, id chatservice.ID) ([]chatservice.Event, error)
 }
 
 // New returns a Service that keeps the ledger in repo, names projects through
@@ -304,7 +304,7 @@ func (s *Service) Rebuild(ctx context.Context, caller coreaccess.Caller) (Rebuil
 			effectiveChat := chat
 			if found {
 				if event.Provider == "" && prior.Provider != "" {
-					event.Provider = servicechat.Provider(prior.Provider)
+					event.Provider = chatservice.Provider(prior.Provider)
 				}
 				if prior.Model != "" {
 					effectiveChat.Model = prior.Model

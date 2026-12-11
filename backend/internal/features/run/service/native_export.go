@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -18,7 +18,7 @@ func compactionUnavailable(err error) bool {
 
 // readExport runs a native export and returns its receipt: a complete,
 // non-empty native context, or the reason there is none.
-func readExport(ctx context.Context, src chat.NativeSource, export func(context.Context, func(harness.Event)) error, observe func(harness.Event)) (harness.Event, error) {
+func readExport(ctx context.Context, src chatservice.NativeSource, export func(context.Context, func(harness.Event)) error, observe func(harness.Event)) (harness.Event, error) {
 	var receipt harness.Event
 	var complete, failed, overflow, quota bool
 	err := export(ctx, func(e harness.Event) {

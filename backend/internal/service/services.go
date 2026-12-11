@@ -23,6 +23,8 @@ import (
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
@@ -43,7 +45,6 @@ import (
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
@@ -60,10 +61,10 @@ type AuthStore interface {
 // ChatStore is the complete persistence capability required at composition;
 // individual services receive only the narrower contracts they consume.
 type ChatStore interface {
-	servicechat.Repository
-	servicechat.TranscriptEventSource
-	servicechat.TranscriptEventWindowSource
-	servicechat.TranscriptReader
+	chatservice.Repository
+	chatservice.TranscriptEventSource
+	chatservice.TranscriptEventWindowSource
+	chatservice.TranscriptReader
 }
 
 type Dependencies struct {
@@ -153,8 +154,8 @@ type AuthOptions struct {
 type Services struct {
 	AccountAccess       *harnessaccountaccess.Service
 	SetupRepair         *runservice.Repairer
-	Chats               *servicechat.Service
-	ChatAccess          *servicechat.AccessService
+	Chats               *chatservice.Service
+	ChatAccess          *chatservice.AccessService
 	Projects            *projectservice.Service
 	Shares              *projectshareservice.Service
 	Prompt              *runservice.Service
@@ -218,7 +219,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	chats := notifyingChatRepository{
 		Repository: deps.Chats,
 		workspace:  workspace,
-		running: func(id servicechat.ID) bool {
+		running: func(id chatservice.ID) bool {
 			return runs != nil && runs.IsRunning(id)
 		},
 		push: pushService,
@@ -240,7 +241,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		projectservice.WithBuildVersion(deps.CurrentVersion),
 		projectservice.WithChatCleanup(projectChatCleanup{
 			chats: chats,
-			cancel: func(ctx context.Context, id servicechat.ID) error {
+			cancel: func(ctx context.Context, id chatservice.ID) error {
 				if runs == nil {
 					return errors.New("run controller is unavailable")
 				}
@@ -261,34 +262,35 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	}
 	accountAccess := harnessaccountaccess.New(permissionService, harnessRuntime.Bindings())
 	runs = runservice.NewHub(chats)
-	runs.SetRunningSubscriber(func(id servicechat.ID, _ bool) {
+	runs.SetRunningSubscriber(func(id chatservice.ID, _ bool) {
 		chats.publishChat(context.Background(), id)
 	})
 
-	chatService := servicechat.New(
+	chatService := chatservice.New(
 		chats,
 		chatProjectResolver{projects: projectService},
 		runs,
-		servicechat.WithAudit(auditLog),
-		servicechat.WithTranscriptEventSource(deps.Chats),
-		servicechat.WithTranscriptEventWindowSource(deps.Chats),
-		servicechat.WithTranscriptReader(deps.Chats),
-		servicechat.WithCopiedEventAppender(chats),
-		servicechat.WithSessionPolicy(harnessRuntime),
-		servicechat.WithProviderPolicy(harnessRuntime),
-		servicechat.WithAuthorizer(permissionService),
-		servicechat.WithAccountAccess(accountAccess),
+		chatservice.WithAudit(auditLog),
+		chatservice.WithTranscriptEventSource(deps.Chats),
+		chatservice.WithTranscriptEventWindowSource(deps.Chats),
+		chatservice.WithTranscriptReader(deps.Chats),
+		chatservice.WithCopiedEventAppender(chats),
+		chatservice.WithSessionPolicy(harnessRuntime),
+		chatservice.WithProviderPolicy(harnessRuntime),
+		chatservice.WithAuthorizer(permissionService),
+		chatservice.WithAccountAccess(accountAccess),
+		chatservice.WithHomeDir(os.Getenv("HOME")),
 	)
-	if source, ok := deps.Chats.(servicechat.TranscriptSearchSource); ok {
-		servicechat.WithTranscriptSearchSource(source)(chatService)
+	if source, ok := deps.Chats.(chatservice.TranscriptSearchSource); ok {
+		chatservice.WithTranscriptSearchSource(source)(chatService)
 	}
-	if source, ok := deps.Chats.(servicechat.BranchForker); ok {
-		servicechat.WithBranchForker(notifyingBranchForker{source: source, chats: chats})(chatService)
+	if source, ok := deps.Chats.(chatservice.BranchForker); ok {
+		chatservice.WithBranchForker(notifyingBranchForker{source: source, chats: chats})(chatService)
 	}
-	if source, ok := deps.Chats.(servicechat.BranchRewinder); ok {
-		servicechat.WithBranchRewinder(notifyingBranchRewinder{source: source, chats: chats, runs: runs})(chatService)
+	if source, ok := deps.Chats.(chatservice.BranchRewinder); ok {
+		chatservice.WithBranchRewinder(notifyingBranchRewinder{source: source, chats: chats, runs: runs})(chatService)
 	}
-	chatAccessService := servicechat.NewAccessService(chatService, projectService)
+	chatAccessService := chatservice.NewAccessService(chatService, projectService)
 	userService := newUsers(deps.Users, deps.Auth, auditLog, userRemovalCleanup{
 		projects:        projectService,
 		permissions:     permissionService,
@@ -331,7 +333,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		runservice.WithProjectInstructions(deps.PlatformInstructions, deps.ReadWorkspaceInstructions),
 		runservice.WithHomeDir(os.Getenv("HOME")),
 	}
-	if runtime, ok := deps.Chats.(servicechat.ConversationRuntime); ok {
+	if runtime, ok := deps.Chats.(chatservice.ConversationRuntime); ok {
 		promptOptions = append(promptOptions, runservice.WithConversationRuntime(runtime))
 	}
 	promptOptions = append(promptOptions, runservice.WithStartGate(serverService))
@@ -638,13 +640,13 @@ type chatProjectResolver struct {
 	projects *projectservice.Service
 }
 
-func (r chatProjectResolver) WorkspaceForProject(ctx context.Context, id servicechat.ProjectID) (string, error) {
+func (r chatProjectResolver) WorkspaceForProject(ctx context.Context, id chatservice.ProjectID) (string, error) {
 	cwd, err := r.projects.WorkspaceForProject(ctx, projectservice.ID(id))
 	// The chat service has its own name for a project that is gone, so it can
 	// tell that apart from a workspace it failed to read without importing the
 	// project package.
 	if errors.Is(err, project.ErrNotFound) {
-		return "", servicechat.ErrProjectNotFound
+		return "", chat.ErrProjectNotFound
 	}
 	return cwd, err
 }

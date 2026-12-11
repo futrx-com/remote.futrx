@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -35,8 +35,8 @@ type AgentTurnRepository interface {
 
 // AgentChats reads the chat an application turn runs in.
 type AgentChats interface {
-	Get(context.Context, servicechat.ID) (servicechat.Meta, error)
-	EventPage(context.Context, servicechat.ID, servicechat.EventPageQuery) (servicechat.EventPage, error)
+	Get(context.Context, chatservice.ID) (chatservice.Meta, error)
+	EventPage(context.Context, chatservice.ID, chatservice.EventPageQuery) (chatservice.EventPage, error)
 }
 
 // AgentProjects reports whether a user is a member of a project.
@@ -52,7 +52,7 @@ type AgentIdentities interface {
 
 // AgentPrompts starts agent runs.
 type AgentPrompts interface {
-	Start(runservice.StartInput, func(servicechat.Event)) (runservice.RunHandle, error)
+	Start(runservice.StartInput, func(chatservice.Event)) (runservice.RunHandle, error)
 }
 
 // AgentDependencies are the services the agent runtime starts and reads
@@ -124,7 +124,7 @@ func (r *agentRuntime) authorize(ctx context.Context, i Instance, chatID, email 
 	if r.Chats == nil || r.Identities == nil || email == "" {
 		return runservice.Actor{}, api.ErrAgentAccess
 	}
-	meta, err := r.Chats.Get(ctx, servicechat.ID(chatID))
+	meta, err := r.Chats.Get(ctx, chatservice.ID(chatID))
 	if err != nil {
 		return runservice.Actor{}, fmt.Errorf("%w: chat unavailable", api.ErrAgentAccess)
 	}
@@ -217,7 +217,7 @@ func (t *agentTurns) start(id string, in api.AgentTurnRequest) (api.AgentTurn, e
 		return api.AgentTurn{}, err
 	}
 	handle, err := r.Prompts.Start(runservice.StartInput{
-		ChatID: servicechat.ID(in.ChatID), Prompt: in.Prompt, Actor: actor, ParentContext: r.ctx,
+		ChatID: chatservice.ID(in.ChatID), Prompt: in.Prompt, Actor: actor, ParentContext: r.ctx,
 		ApplicationInstanceID: id, ApplicationID: i.ApplicationID, ApplicationRequestID: in.RequestID, ApplicationContext: in.Context,
 	}, nil)
 	if err != nil {
@@ -331,7 +331,7 @@ func (t *agentTurns) read(id string, query api.AgentTurnQuery) (api.AgentTurn, e
 	}
 	before := query.BeforeSeq
 	for {
-		page, err := r.Chats.EventPage(ctx, servicechat.ID(turn.ChatID), servicechat.EventPageQuery{Limit: 200, BeforeSeq: before})
+		page, err := r.Chats.EventPage(ctx, chatservice.ID(turn.ChatID), chatservice.EventPageQuery{Limit: 200, BeforeSeq: before})
 		if err != nil {
 			return api.AgentTurn{}, err
 		}

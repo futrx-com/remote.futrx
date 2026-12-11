@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -46,7 +46,7 @@ func checkCapacity(t *testing.T, window int, counter service.TokenCounter, model
 		}},
 		render: func(conversation.History, string) (string, string, error) { return input, "", nil },
 	}
-	prepared := servicechat.PreparedRun{ContextTokens: occupied, History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "earlier"}}}}
+	prepared := chatservice.PreparedRun{ContextTokens: occupied, History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "earlier"}}}}
 	dst := harness.RunRequest{Provider: harness.ProviderCodex, Model: "gpt-4o", Instructions: harness.ProjectInstructions{Platform: instructions}}
 	_, _, err := compaction.NewHandoff(nil).Prepare(context.Background(), prepared, &dst, receiver)
 	return err

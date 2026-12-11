@@ -14,11 +14,12 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/transport"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // The files gate answers before the caller is read, the chat is looked up, or
@@ -31,7 +32,7 @@ func TestWorkspaceDenialsPrecedeFilesystemOperationsOperations(t *testing.T) {
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			f := newFixture(t)
-			f.chats.metas["abcd"] = servicechat.Meta{ID: "abcd", ProjectID: "beef", Cwd: f.hostWS}
+			f.chats.metas["abcd"] = chatservice.Meta{ID: "abcd", ProjectID: "beef", Cwd: f.hostWS}
 			f.policy.err = coreaccess.ErrDenied
 			mux := f.mux(t, f.service(), transport.Config{})
 
@@ -198,9 +199,9 @@ func TestFileRoutesChatErrors(t *testing.T) {
 		body   string
 	}{
 		{coreaccess.ErrDenied, http.StatusForbidden, jsonError("permission denied")},
-		{servicechat.ErrInvalidID, http.StatusBadRequest, jsonError("invalid chat id")},
-		{servicechat.ErrNotFound, http.StatusNotFound, jsonError("chat not found")},
-		{servicechat.ErrProjectAccessDenied, http.StatusForbidden, jsonError("not a member of this chat's project")},
+		{chat.ErrInvalidID, http.StatusBadRequest, jsonError("invalid chat id")},
+		{chat.ErrNotFound, http.StatusNotFound, jsonError("chat not found")},
+		{chat.ErrProjectAccessDenied, http.StatusForbidden, jsonError("not a member of this chat's project")},
 		{storeFailed, http.StatusInternalServerError, jsonError("chat store offline")},
 	} {
 		f := newFixture(t)

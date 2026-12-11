@@ -21,10 +21,10 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // Service opens workspace files for a chat, decides the files gate and who
@@ -70,15 +70,15 @@ type UploadStore interface {
 // Chats looks chats up by ID and resolves the folder uploads into a chat
 // land in. *servicechat.Service implements it.
 type Chats interface {
-	Get(ctx context.Context, id servicechat.ID) (servicechat.Meta, error)
-	UploadTarget(ctx context.Context, id servicechat.ID) (string, error)
+	Get(ctx context.Context, id chatservice.ID) (chatservice.Meta, error)
+	UploadTarget(ctx context.Context, id chatservice.ID) (string, error)
 }
 
 // ChatAccess returns a chat the caller may see: administrators see every
 // chat, and anyone else the chats outside a project and those in projects
 // they are a member of. *servicechat.AccessService implements it.
 type ChatAccess interface {
-	Get(ctx context.Context, id servicechat.ID, email string, isAdmin bool) (servicechat.Meta, error)
+	Get(ctx context.Context, id chatservice.ID, email string, isAdmin bool) (chatservice.Meta, error)
 }
 
 // Projects answers project membership. *projectservice.Service implements it.
@@ -194,7 +194,7 @@ func (s *Service) AuthorizeFiles(ctx context.Context, chatID string) error {
 	if s.chats == nil {
 		return workspacefiles.ErrFilesUnavailable
 	}
-	meta, err := s.chats.Get(ctx, servicechat.ID(chatID))
+	meta, err := s.chats.Get(ctx, chatservice.ID(chatID))
 	if err != nil {
 		return chatLookupError{kind: workspacefiles.ErrChatNotFound, cause: err}
 	}
@@ -208,7 +208,7 @@ func (s *Service) AuthorizeFiles(ctx context.Context, chatID string) error {
 // message and are classified as ErrPermissionDenied, ErrInvalidChat,
 // ErrChatNotFound, or ErrChatForbidden; any other error is returned as it is.
 func (s *Service) Chat(ctx context.Context, caller Caller, id string) (Chat, error) {
-	meta, err := s.access.Get(ctx, servicechat.ID(id), caller.Email, caller.IsAdmin)
+	meta, err := s.access.Get(ctx, chatservice.ID(id), caller.Email, caller.IsAdmin)
 	if err != nil {
 		return Chat{}, classifyChatError(err)
 	}
@@ -224,7 +224,7 @@ func (s *Service) CanUpload(ctx context.Context, caller Caller, chatID string) (
 	if caller.Email == "" || s.chats == nil {
 		return false, nil
 	}
-	meta, err := s.chats.Get(ctx, servicechat.ID(chatID))
+	meta, err := s.chats.Get(ctx, chatservice.ID(chatID))
 	if err != nil {
 		return false, err
 	}
@@ -286,7 +286,7 @@ func (s *Service) finishUpload(ctx context.Context, upload Upload) (string, erro
 	if err != nil {
 		return "", err
 	}
-	target, err := s.chats.UploadTarget(ctx, servicechat.ID(chatID))
+	target, err := s.chats.UploadTarget(ctx, chatservice.ID(chatID))
 	if err != nil {
 		return "", fmt.Errorf("resolve chat %s upload dir: %w", chatID, err)
 	}

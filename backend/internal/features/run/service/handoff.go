@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
@@ -19,7 +19,7 @@ type Handoff struct {
 	receiver          CompactionConfig
 	compaction        *Compaction
 	usage             HandoffUsage
-	source            chat.NativeSource
+	source            chatservice.NativeSource
 	child             Compactor
 	direct, compacted json.RawMessage
 	retryCompacted    bool
@@ -33,7 +33,7 @@ type Handoff struct {
 
 // Prepare reads before compacting. The only reasons to compact are a measured
 // overflow on the actual outgoing prompt or a safe native rejection on delivery.
-func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *harness.RunRequest, adapter harness.HistoryInputAdapter) (string, string, error) {
+func (h *Handoff) Prepare(ctx context.Context, prepared chatservice.PreparedRun, dst *harness.RunRequest, adapter harness.HistoryInputAdapter) (string, string, error) {
 	h.retryableDelivery = false
 	h.receiver = configFor(adapter)
 	recovering := prepared.Source == nil
@@ -200,7 +200,7 @@ func (h *Handoff) RetryAfterOverflow(err error) bool {
 // giverHistory reads the giver's native context and the retained turns after
 // it. A completed checkpoint covers only a prefix when the giver accepted or
 // produced more data before an interruption. Read the remainder on demand.
-func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, dst harness.RunRequest) (json.RawMessage, error) {
+func (h *Handoff) giverHistory(ctx context.Context, prepared chatservice.PreparedRun, dst harness.RunRequest) (json.RawMessage, error) {
 	src := *prepared.Source
 	if h.compaction.deps.Accounts != nil {
 		account, err := h.compaction.deps.Accounts.Resolve(ctx, src.Provider, src.AccountID)
@@ -266,7 +266,7 @@ func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, d
 
 // export runs a native export, accounting for its inference when the
 // handoff has a usage stream.
-func (h *Handoff) export(ctx context.Context, src chat.NativeSource, compact func(context.Context, func(harness.Event)) error) (harness.Event, error) {
+func (h *Handoff) export(ctx context.Context, src chatservice.NativeSource, compact func(context.Context, func(harness.Event)) error) (harness.Event, error) {
 	var observe func(harness.Event)
 	if h.usage != nil {
 		observe = h.usage(ctx, src)
@@ -281,7 +281,7 @@ func (h *Handoff) compactOnReceiver(ctx context.Context, dst harness.RunRequest,
 	if err != nil {
 		return "", err
 	}
-	src := chat.NativeSource{Provider: dst.Provider, AccountID: dst.AccountID, Model: dst.Model}
+	src := chatservice.NativeSource{Provider: dst.Provider, AccountID: dst.AccountID, Model: dst.Model}
 	compact := func(items json.RawMessage) (string, error) {
 		req := dst
 		prefix, _, err := harness.PromptWithHistory(historyFor(items), "")

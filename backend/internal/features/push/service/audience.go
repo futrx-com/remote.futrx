@@ -4,10 +4,10 @@ import (
 	"context"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 )
 
 // audience mirrors chat visibility: project chats reach registered members
@@ -21,7 +21,7 @@ type audience struct {
 // each once.
 func (a audience) recipients(
 	ctx context.Context,
-	meta servicechat.Meta,
+	meta chatservice.Meta,
 ) ([]string, error) {
 	users, err := a.registeredUsers(ctx)
 	if err != nil {
