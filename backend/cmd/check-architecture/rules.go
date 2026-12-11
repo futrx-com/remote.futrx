@@ -77,11 +77,11 @@ var rules = map[string]rule{
 	},
 	ruleFeatureTests: {
 		"feature has no tests",
-		"Add tests in features/<name>/tests/ (package tests). Features listed in colocatedTests keep their tests beside the code instead.",
+		"Add tests in features/<name>/tests/ (package tests).",
 	},
 	ruleTestPlacement: {
 		"test file outside tests/",
-		"A feature's tests live in features/<name>/tests/, and that folder holds only _test.go files. Features listed in colocatedTests keep their tests beside the code instead.",
+		"A feature's tests live in features/<name>/tests/, and that folder holds only _test.go files.",
 	},
 	ruleServiceIO: {
 		"disk access in business logic",
@@ -148,12 +148,6 @@ var rules = map[string]rule{
 		"Put new backend code in internal/features/<name>/ or internal/core/. Legacy folders only shrink as features move out.",
 	},
 }
-
-// colocatedTests are the features whose tests stay beside the code they test,
-// in its own package, instead of in tests/. harness tests unexported parsers
-// and protocol handling that the feature does not export; its README lists
-// this under "Known exceptions".
-var colocatedTests = map[string]bool{"harness": true}
 
 var coreAreas = map[string]bool{"access": true, "audit": true, "config": true, "events": true, "storage": true, "transport": true}
 

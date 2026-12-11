@@ -35,12 +35,6 @@ func queryHelpEffortOptions(ctx context.Context, req service.CapabilityRequest, 
 	return parseHelpEfforts(string(helpOutput))
 }
 
-// fallbackCapabilities returns Claude's capabilities from the built-in model
-// catalog and effort levels, without running the CLI.
-func fallbackCapabilities() service.Capabilities {
-	return buildCapabilities(fallbackModelCatalog(), fallbackReasoningOptions())
-}
-
 // buildCapabilities turns a model catalog and the provider-wide effort choices
 // into Claude's capabilities: an Auto model for the CLI's default, then one
 // model per selection with its context window, the effort choices it supports

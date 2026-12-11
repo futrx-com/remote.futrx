@@ -509,7 +509,8 @@ func TestServiceLayerRules(t *testing.T) {
 // A feature may split service/ into subpackages. Each keeps its own constants
 // and errors, is imported under its folder name inside the feature and as
 // <feature><folder> outside it, and declares Service and New only where it
-// has a service.go. Only features in colocatedTests keep tests beside the code.
+// has a service.go. Its tests live in tests/ like any feature's: one beside
+// the code is reported.
 func TestSplitServiceRules(t *testing.T) {
 	const h = "internal/features/harness/"
 	harness := fixtureModule + "/internal/features/harness"
@@ -524,6 +525,7 @@ func TestSplitServiceRules(t *testing.T) {
 			"const Retries = 2\n\n// Vault keeps accounts.\ntype Vault struct{ registry *service.Registry }\n",
 		h + "service/auth/service.go":     "package auth\n\n// Engine signs in.\ntype Engine struct{}\n",
 		h + "service/auth/vault_test.go":  "package auth\n\nimport _ \"" + fixtureModule + "/internal/stores/filething\"\n",
+		h + "tests/auth_test.go":          "package tests\n",
 		h + "service/auth/deep/nested.go": "package deep\n",
 		h + "service/quota/service.go": "package quota\n\n// Service keeps readings.\ntype Service struct{}\n\n" +
 			"// New returns a Service.\nfunc New() *Service { return &Service{} }\n",
@@ -539,6 +541,7 @@ func TestSplitServiceRules(t *testing.T) {
 		Violation{Rule: ruleServiceEntry, Path: h + "service/auth/service.go", Detail: "type Service"},
 		Violation{Rule: ruleServiceEntry, Path: h + "service/auth/service.go", Detail: "func New"},
 		Violation{Rule: ruleImports, Path: h + "service/auth/vault_test.go", Detail: "internal/stores/filething"},
+		Violation{Rule: ruleTestPlacement, Path: h + "service/auth/vault_test.go"},
 		Violation{Rule: ruleFeatureLayout, Path: h + "service/auth/deep"},
 		Violation{Rule: ruleImportName, Path: h + "service/quota/renamed.go", Detail: "internal/features/harness/service/auth"},
 		Violation{Rule: ruleImportName, Path: "internal/features/other/service/wrong.go", Detail: "internal/features/harness/service/auth"},
@@ -547,9 +550,7 @@ func TestSplitServiceRules(t *testing.T) {
 	for _, v := range got {
 		switch {
 		case v.Rule == ruleFeatureTests && v.Path == "internal/features/harness":
-			t.Errorf("a feature with colocated tests needs no tests/: %+v", v)
-		case v.Rule == ruleTestPlacement && strings.HasPrefix(v.Path, h):
-			t.Errorf("colocated tests may sit beside the code: %+v", v)
+			t.Errorf("the feature's tests/ holds a test: %+v", v)
 		case v.Rule == ruleServiceEntry && v.Path == h+"service/service.go":
 			t.Errorf("a split service/ needs no root service.go: %+v", v)
 		case v.Rule == ruleServiceEntry && strings.HasPrefix(v.Path, h+"service/quota/"):

@@ -288,7 +288,11 @@ is cancelled. A check a CLI cannot meet yet goes in `knownDivergences` with the
 reason; never weaken the check. The suite fails when a listed divergence no
 longer applies, so remove the entry when you fix it.
 
-Then add focused tests for every provider-owned boundary:
+Then add focused tests for every provider-owned boundary. They live in
+`internal/features/harness/tests/` with the suite, test the provider through
+its exported API, and carry its name: `tests/<provider>_*_test.go`, with
+`Test<Provider>…` tests and `<provider>…` helpers.
+
 
 - command arguments, environment, cancellation, resume, and session behavior;
 - factory wiring for the provider's project-preparation options;
@@ -300,11 +304,10 @@ Then add focused tests for every provider-owned boundary:
 - factory identity, scope, auth flow, features, and fresh component builds;
 - configuration catalog order, default, project profiles, and host profiles.
 
-Extend `internal/features/harness/service/execution` tests for changes to common project
-lifecycle, ordering, error, or best-effort semantics. Extend
-`internal/features/harness/integration/runtime` tests for changes to common
-container-command and environment precedence. Keep native arguments and
-protocol assertions in the provider package.
+Extend the `execution_*` tests for changes to common project lifecycle,
+ordering, error, or best-effort semantics, and the `runtime_*` tests for
+changes to common container-command and environment precedence. Keep native
+arguments and protocol assertions in the provider's own test files.
 
 Extend transport/frontend tests only when the shared contract changes. Add an
 infrastructure or release-classifier regression whenever a new profile path,

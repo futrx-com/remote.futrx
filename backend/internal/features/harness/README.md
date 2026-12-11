@@ -47,7 +47,7 @@ there.
 | `integration/codexharness/` | `Run`, `AppServerArgs`, `NewCLISpec` | The Codex app-server protocol, shared by `codex/` and `minimax/` |
 | `integration/runner/` | `NewFactory`, `Start`, `Session`, `NewMachine` | Runs a CLI through its adapter. `NewFactory` is the bridge to the platform: it turns an adapter into the `module.Factory` the catalog registers, with the descriptor and profile from its manifest and a provider that runs each turn through a `Session`, which drives one process with the adapter's `Protocol` and `Lifecycle`. A `Machine` lets adapters run their CLI and read its files inside its home. The bridge runs external and pasted-code sign-in, or none, so far: a pasted-code login runs on the server through `service/auth`'s code sign-in, and its files are copied into project containers. Antigravity runs through it |
 | `integration/runtime/` | `RunTurn`, `TurnSpec`, `Target` | The shared turn runner every CLI's `Run` goes through, its three access strategies and credential copy-back, and the process and container command mechanics |
-| `tests/` | | The conformance suite every CLI passes (`conformance_test.go`, with the checks a CLI does not meet yet in `knownDivergences`), and other cross-CLI tests, such as every receiver keeping native context in a handoff |
+| `tests/` | | Every test of the feature, through its exported API. Each package's tests carry its name (`claude_parser_test.go`, `TestClaude…`, `claude…` helpers). Also the conformance suite every CLI passes (`conformance_test.go`, with the checks a CLI does not meet yet in `knownDivergences`), and other cross-CLI tests, such as every receiver keeping native context in a handoff |
 
 ### Adapter parts and the packages that run them
 
@@ -111,10 +111,3 @@ environment.
   signed-in user.
 - `model/conversation`: the history records handed between harnesses.
 - `shared/output`: trimming CLI output kept in install errors.
-
-## Known exceptions
-
-- Tests stay beside the code they test, in its own package, instead of in
-  `tests/`: they exercise unexported parsers and protocol handling the feature
-  does not export. `colocatedTests` in the architecture check allows this for
-  this feature only.

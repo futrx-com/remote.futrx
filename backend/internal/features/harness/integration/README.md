@@ -170,9 +170,12 @@ below. Start that kind from [`kimi/`](kimi/).
    descriptor and profile rules, host paths from the host environment, history,
    compaction, the fallback catalog, refusing runs without access before
    anything starts, reporting a missing CLI, and stopping on cancel. Pass it
-   without adding to `knownDivergences`. Then add the CLI's own tests next to
-   its code: arguments and environment, parser fixtures, capability parsing,
-   sign-in, and the profile.
+   without adding to `knownDivergences`. Then add the CLI's own tests to
+   [`tests/`](../tests/), through its exported API: arguments and
+   environment, parser fixtures, capability parsing, sign-in, and the profile.
+   Name them after the package, such as `tests/acme_parser_test.go` with
+   `TestAcme…` tests and `acme…` helpers, so every package's tests can share
+   the one `tests` package.
 6. **Check release safety.** Profile paths, download URLs, and version pins in
    `factory*.go`, `profile*.go`, `install*.go`, `provisioning*.go`,
    `constants.go`, and `assets/` are protected by the
@@ -194,7 +197,8 @@ From [Backend guardrails](../../../../GUARDRAILS.md):
   functions.
 - Each package keeps its constants in `constants.go` and its sentinel errors
   in `errors.go`; every function and type has a doc comment.
-- Tests stay beside the code they test (a known exception for this feature).
+- Tests live in the feature's [`tests/`](../tests/) package and test this code
+  through its exported API, each file and helper named after its package.
 
 ## Read next
 

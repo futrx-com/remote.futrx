@@ -380,13 +380,7 @@ func (c *checker) checkImports(f *sourceFile) {
 		c.checkImportName(f, spec, target)
 		switch f.loc.zone {
 		case zoneFeature:
-			layer := f.loc.layer
-			if f.test {
-				// A test beside the code, where colocatedTests allows one,
-				// follows the tests/ rules.
-				layer = layerTests
-			}
-			if problem := featureImportProblem(layer, class, target); problem != "" {
+			if problem := featureImportProblem(f.loc.layer, class, target); problem != "" {
 				c.add(ruleImports, f.path, target, problem)
 			}
 		case zoneCore:
@@ -539,7 +533,7 @@ func (c *checker) checkNames(f *sourceFile) {
 		if got != "tests" {
 			c.add(rulePackageName, f.path, got, fmt.Sprintf("package %s, want package tests", got))
 		}
-	case f.test && f.loc.zone == zoneFeature && !colocatedTests[f.loc.feature]:
+	case f.test && f.loc.zone == zoneFeature:
 		// test-placement reports tests outside tests/.
 	case f.test && got == base+"_test":
 	case got != base:
@@ -549,7 +543,7 @@ func (c *checker) checkNames(f *sourceFile) {
 
 func (c *checker) checkTestPlacement(f *sourceFile) {
 	switch {
-	case f.test && f.loc.layer != layerTests && !colocatedTests[f.loc.feature]:
+	case f.test && f.loc.layer != layerTests:
 		c.add(ruleTestPlacement, f.path, "", "")
 	case !f.test && f.loc.layer == layerTests:
 		c.add(ruleTestPlacement, f.path, "non-test file", "tests/ holds only _test.go files")
@@ -902,7 +896,7 @@ func (c *checker) checkFeatures() {
 		default:
 			c.checkServiceEntry(dir + "/service/service.go")
 		}
-		if !colocatedTests[name] && !c.hasTests(dir+"/tests") {
+		if !c.hasTests(dir + "/tests") {
 			c.add(ruleFeatureTests, dir, "", "no _test.go files in tests/")
 		}
 		if bannedNames[name] {

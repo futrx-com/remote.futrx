@@ -32,7 +32,7 @@ type accountCredential struct {
 type accountCredentials struct {
 	// host locates the CLI's files on this host.
 	host service.HostEnvironment
-	// validate is validateAccountCredential; tests replace it.
+	// validate checks a saved login with the CLI: validateAccountCredential.
 	validate func(context.Context, json.RawMessage) (auth.ValidatedAccount, error)
 }
 

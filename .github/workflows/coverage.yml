@@ -49,17 +49,11 @@ jobs:
         run: |
           # A feature's tests live in its own tests/ package. -coverpkg credits
           # the feature's code, and only that feature's code, to those tests.
-          # A feature without tests/ keeps its tests beside the code (see
-          # colocatedTests in cmd/check-architecture), so all its packages run.
           shopt -s nullglob
           : > coverage-features.out
           for feature in internal/features/*/; do
-            packages="./${feature}tests"
-            if [ ! -d "${feature}tests" ]; then
-              packages="./${feature}..."
-            fi
             go test -coverprofile=coverage-feature.out -covermode=atomic \
-              -coverpkg="./${feature}..." "$packages"
+              -coverpkg="./${feature}..." "./${feature}tests"
             tail -n +2 coverage-feature.out >> coverage-features.out
           done
 

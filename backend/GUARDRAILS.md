@@ -124,8 +124,6 @@ A feature's tests live in `tests/` and test it through its exported API. They us
 
 Because `tests/` is its own package, the coverage workflow runs each feature's tests with `-coverpkg=./internal/features/<name>/...` so Codecov credits the feature's code.
 
-One feature is an exception: `harness` keeps its tests beside the code they test, in its own package, because they exercise unexported parsers and protocol handling the feature does not export. `colocatedTests` in the architecture check lists it, and its README records it under "Known exceptions". Those tests follow the `tests/` import rules.
-
 ## Rules
 
 Each violation names its rule. The checker's [rule list](cmd/check-architecture/rules.go) has the fix for each one.
