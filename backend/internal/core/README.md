@@ -11,7 +11,7 @@ standard library, third-party modules, and other core packages.
 | [events](events/) | The in-process event streams services publish to and subscribe through: the generic `Dispatcher` and `Bus`, the application and self-update events, and the `ApplicationBus` of public application events. See [Lifecycle publishers and subscribers](../../../docs/dev/lifecycle-events.md) |
 | [transport](transport/) | `RequireCaller` (the caller the auth middleware recorded, or 401), `DecodeJSON`, `SendJSON`, and `SendErr` |
 | [storage](storage/) | `ReplaceFile` and `ReplaceFileWith`: write a temporary file, flush it to disk, then rename it over the old one; `SyncDir`, which flushes a folder so a rename survives a crash; the private `DirMode` and `FileMode` |
-| [version](version/) | `Release` and `ParseRelease`: parse release tags (an optional `v` prefix, legacy fourth components) and order them. The build-stamped `Version` stays in `internal/version` |
+| [version](version/) | `Release` and `ParseRelease`: parse release tags (an optional `v` prefix, legacy fourth components) and order them. The running binary's own version is stamped into `cmd/remote` as `main.buildVersion` and reaches the features through the wiring |
 
 `config` is created when a feature first needs it.
 Move something into core once two features need it, not before. The rules are

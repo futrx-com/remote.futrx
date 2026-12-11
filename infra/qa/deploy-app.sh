@@ -107,7 +107,7 @@ app_version="$(release_build_version "$install_dir" "$candidate_sha")"
 (
     cd backend
     go build -trimpath \
-        -ldflags="-s -w -X github.com/futrx-com/remote.futrx.com/internal/version.Version=${app_version}" \
+        -ldflags="-s -w -X main.buildVersion=${app_version}" \
         -o "$stage_dir/remote" ./cmd/remote
 )
 

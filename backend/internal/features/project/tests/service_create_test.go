@@ -9,7 +9,6 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
 
 func TestCreateRefusesBeforeRecordingWhenTheHostIsFull(t *testing.T) {
@@ -57,15 +56,13 @@ func TestProjectNameRejectsReservedSeparator(t *testing.T) {
 }
 
 func TestCreateRecordsWorkspaceMigrationBaseline(t *testing.T) {
-	original := version.Version
-	t.Cleanup(func() { version.Version = original })
 	for _, tc := range []struct{ build, want string }{
 		{"v0.40.0", "0.40.0"},
 		{"qa-0.39.0-abcdef", ""},
+		{"dev", ""},
 	} {
-		version.Version = tc.build
 		repo := &startTestRepository{}
-		svc := service.New(repo, service.ContainerDependencies{}, nil, nil)
+		svc := service.New(repo, service.ContainerDependencies{}, nil, nil, service.WithBuildVersion(tc.build))
 		meta, err := svc.Create(coreaccess.ContextWithSystemActor(context.Background()), service.CreateInput{Name: "demo"}, "")
 		if err != nil || meta.CreatedRelease != tc.want {
 			t.Fatalf("build %s: createdRelease=%q err=%v", tc.build, meta.CreatedRelease, err)

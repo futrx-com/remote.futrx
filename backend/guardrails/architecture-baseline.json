@@ -1042,9 +1042,5 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/ws/chat_socket.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/version/version.go"
   }
 ]

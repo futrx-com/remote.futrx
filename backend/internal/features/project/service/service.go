@@ -14,7 +14,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
-	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
 
 // Service manages project records, membership, secrets, and container lifecycle.
@@ -27,6 +26,9 @@ type Service struct {
 	requireAccess    projectAuthorizer
 	workspace        *workspaceaccessservice.Service
 	access           *accessList
+	// buildVersion is the release the server was built as, recorded on every
+	// new project as its CreatedRelease. Empty or unparsable means none.
+	buildVersion string
 }
 
 // Repository persists project metadata and indexes it by ID and slug.
@@ -123,6 +125,13 @@ func (s *Service) record(ctx context.Context, action string, target coreaudit.Ta
 // destroying the container or project record.
 func WithChatCleanup(chats ChatCleanup) Option {
 	return func(service *Service) { service.chats = chats }
+}
+
+// WithBuildVersion sets the release the server was built as. New projects
+// record it as their CreatedRelease, the baseline workspace migrations start
+// from; a build that is not a release tag, such as "dev", records none.
+func WithBuildVersion(release string) Option {
+	return func(service *Service) { service.buildVersion = release }
 }
 
 // ListSecrets returns every secret with its plaintext value, so a call is a
@@ -273,7 +282,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, callerEmail string
 		}
 	}
 
-	release, _ := coreversion.ParseRelease(version.Version)
+	release, _ := coreversion.ParseRelease(s.buildVersion)
 	m, err := s.repo.Create(ctx, Meta{
 		CreatedRelease: release.String(),
 		Name:           name,
