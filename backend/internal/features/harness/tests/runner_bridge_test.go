@@ -279,8 +279,8 @@ func (runnerExportingAdapter) Manifest() adapter.Manifest {
 }
 
 // ExportContext returns the session's items from its home.
-func (runnerExportingAdapter) ExportContext(_ context.Context, req service.RunRequest, login adapter.Login) (json.RawMessage, error) {
-	return json.RawMessage(`[{"session":"` + req.ResumeID + `","home":"` + login.Machine.Home() + `"}]`), nil
+func (runnerExportingAdapter) ExportContext(_ context.Context, req service.RunRequest, login adapter.Login) (adapter.ContextExport, error) {
+	return adapter.ContextExport{Items: json.RawMessage(`[{"session":"` + req.ResumeID + `","home":"` + login.Machine.Home() + `"}]`)}, nil
 }
 
 // Launch places an asset.
@@ -384,8 +384,9 @@ func (runnerLimitAdapter) ClassifyFailure(failure adapter.Failure) error {
 }
 
 // ExportContext returns the Machine's work folder.
-func (runnerWorkDirAdapter) ExportContext(_ context.Context, _ service.RunRequest, login adapter.Login) (json.RawMessage, error) {
-	return json.Marshal([]string{login.Machine.WorkDir()})
+func (runnerWorkDirAdapter) ExportContext(_ context.Context, _ service.RunRequest, login adapter.Login) (adapter.ContextExport, error) {
+	items, err := json.Marshal([]string{login.Machine.WorkDir()})
+	return adapter.ContextExport{Items: items}, err
 }
 
 // TestRunnerBridgedProviderRunsTheLaunchProgram checks that a launch

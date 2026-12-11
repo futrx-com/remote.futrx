@@ -194,6 +194,15 @@ func TestAdapterManifestValidateReportsEveryProblem(t *testing.T) {
 		"absolute home":        {func(m *adapter.Manifest) { m.Home.Dir = "/root/.acme" }, "Home.Dir"},
 		"accounts without var": {func(m *adapter.Manifest) { m.Home.EnvVar, m.Home.Shared = "", nil }, "need Home.EnvVar"},
 		"shared without var":   {func(m *adapter.Manifest) { m.Home.EnvVar, adapterFirst(m).SavedAccounts = "", false }, "Home.Shared needs Home.EnvVar"},
+		"beside in a folder":   {func(m *adapter.Manifest) { m.Home.Beside = []string{"state/.acme.json"} }, `Home.Beside entry "state/.acme.json" must be a plain file name`},
+		"beside without var": {func(m *adapter.Manifest) {
+			m.Home.EnvVar, m.Home.Shared, m.Home.Beside, adapterFirst(m).SavedAccounts = "", nil, []string{".acme.json"}, false
+		}, "Home.Beside needs Home.EnvVar"},
+		"seed without files": {func(m *adapter.Manifest) {
+			*m = adapterKeyManifest()
+			adapterFirst(m).Credentials.SeedOnLaunch = true
+		}, "SeedOnLaunch needs credential files"},
+		"bad legacy device": {func(m *adapter.Manifest) { adapterFirst(m).Credentials.LegacyDevices = []string{"-x y"} }, `LegacyDevices entry "-x y" is not a device name`},
 
 		"text as an input kind": {func(m *adapter.Manifest) { m.Input.Parts = []adapter.PartKind{adapter.PartText} }, "unknown, repeated, or text kind"},
 		"bad media type": {func(m *adapter.Manifest) {

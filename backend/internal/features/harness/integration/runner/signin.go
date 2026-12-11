@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
@@ -29,6 +30,22 @@ type DeviceStatus struct {
 // instead of failing later.
 type noLauncher struct{}
 
+// hostSignIn is a harness's sign-in on the host: the managed login of its
+// first method, if any, and, once opened, the saved accounts whose pending
+// login takes the login command over.
+type hostSignIn struct {
+	harness  adapter.RemoteHarnessAdapter
+	manifest adapter.Manifest
+	method   adapter.SignInMethod
+	host     service.HostEnvironment
+	// code and device are the managed login of a pasted-code or a
+	// device-code method; at most one is set.
+	code   *auth.CodeService
+	device *auth.DeviceService[DeviceStatus]
+	// accounts is set once the saved accounts are open, or nil.
+	accounts *auth.AccountService
+}
+
 // Installed reports false: nothing can be started.
 func (noLauncher) Installed(string) bool { return false }
 
@@ -42,46 +59,102 @@ func (noLauncher) Start(context.Context, auth.Command, io.Writer) (auth.Process,
 	return nil, ErrNoLauncher
 }
 
-// signInBinding returns the auth binding of the manifest's first sign-in
-// method: a managed code sign-in for AuthPastedCode, a managed device-code
-// sign-in for AuthDeviceCode, and external otherwise. ok is false when the
-// manifest has no sign-in.
-func signInBinding(manifest adapter.Manifest, host service.HostEnvironment, launcher auth.Launcher) (binding auth.Binding, ok bool) {
+// newHostSignIn returns the host sign-in of harness, whose manifest is
+// manifest, starting login commands with launcher.
+func newHostSignIn(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, launcher auth.Launcher) *hostSignIn {
+	s := &hostSignIn{harness: harness, manifest: manifest, host: host}
 	if len(manifest.Auth.Methods) == 0 {
-		return auth.Binding{}, false
+		return s
 	}
-	method := manifest.Auth.Methods[0]
-	switch method.Kind {
+	s.method = manifest.Auth.Methods[0]
+	switch s.method.Kind {
 	case adapter.AuthPastedCode:
-		return auth.NewCodeBinding(manifest.ID, codeService(manifest, method, host, launcher)), true
+		s.code = codeService(s, launcher)
 	case adapter.AuthDeviceCode:
-		return auth.NewDeviceBinding(manifest.ID, deviceService(manifest, method, host, launcher)), true
+		s.device = deviceService(s, launcher)
+	}
+	return s
+}
+
+// binding returns the auth binding of the first sign-in method: a managed
+// code sign-in for AuthPastedCode, with the saved accounts when they are
+// open, a managed device-code sign-in for AuthDeviceCode, and external
+// otherwise. ok is false when the manifest has no sign-in.
+func (s *hostSignIn) binding() (binding auth.Binding, ok bool) {
+	switch {
+	case len(s.manifest.Auth.Methods) == 0:
+		return auth.Binding{}, false
+	case s.code != nil:
+		binding := auth.NewCodeBinding(s.manifest.ID, s.code)
+		if s.accounts != nil {
+			binding = binding.WithAccounts(s.accounts)
+		}
+		return binding, true
+	case s.device != nil:
+		return auth.NewDeviceBinding(s.manifest.ID, s.device), true
 	default:
-		return auth.NewExternalBinding(manifest.ID), true
+		return auth.NewExternalBinding(s.manifest.ID), true
 	}
 }
 
-// codeService returns the sign-in service of a pasted-code method. It runs
-// the method's login command on the host on a pseudo-terminal, shows the
-// sign-in link it prints, and types the code the user pastes. The host is
-// signed in while its login is in the host CLI home (loginPresent).
-func codeService(manifest adapter.Manifest, method adapter.SignInMethod, host service.HostEnvironment, launcher auth.Launcher) *auth.CodeService {
+// signedIn reports whether the host CLI home holds a usable login: the
+// adapter's CredentialChecker decides when it has one, and otherwise the
+// login's files being there (loginPresent).
+func (s *hostSignIn) signedIn() bool {
+	checker, ok := s.harness.(adapter.CredentialChecker)
+	if !ok {
+		return loginPresent(s.manifest, s.method, s.host)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), loginCheckTimeout)
+	defer cancel()
+	machine := hostMachine(s.manifest, s.method, s.host, s.host.Home)
+	return checker.CheckLogin(ctx, adapter.Login{Method: s.method.ID, Machine: machine}) == nil
+}
+
+// environment returns base for the method's login command: that of the
+// pending account login, which writes to its private home, or the host's.
+func (s *hostSignIn) environment(base []string) []string {
+	if s.accounts != nil {
+		if environment, ok := s.accounts.LoginEnv(base); ok {
+			return environment
+		}
+	}
+	return loginEnvironment(base, s.manifest, s.method, s.host)
+}
+
+// resolve hands the outcome of a pending account login to the account
+// service; a host login keeps the code service's own check.
+func (s *hostSignIn) resolve(exitErr error, loginOutput string) (bool, error) {
+	if s.accounts == nil {
+		return false, nil
+	}
+	return s.accounts.FinishLogin(exitErr, loginOutput)
+}
+
+// codeService returns the sign-in service of s's pasted-code method. It
+// runs the method's login command on the host on a pseudo-terminal, shows
+// the sign-in link it prints, and types the code the user pastes. The host
+// is signed in while it holds a usable login (hostSignIn.signedIn). A
+// pending account login writes to its own home instead, and its outcome
+// goes to the account service.
+func codeService(s *hostSignIn, launcher auth.Launcher) *auth.CodeService {
 	if launcher == nil {
 		launcher = noLauncher{}
 	}
-	home := hostCLIHome(manifest, host)
+	manifest, method := s.manifest, s.method
 	label := manifest.Label
 	return auth.NewCodeService(auth.CodeConfig{
-		Command:  manifest.Install.Binary,
-		Args:     slices.Clone(method.Login.Args),
-		Env:      func(base []string) []string { return loginEnvironment(base, manifest, method, host) },
-		Launcher: launcher,
+		Command:           manifest.Install.Binary,
+		Args:              slices.Clone(method.Login.Args),
+		Env:               s.environment,
+		ResolveCompletion: s.resolve,
+		Launcher:          launcher,
 		// The manifest is validated, so the pattern compiles.
 		URLPattern:     regexp.MustCompile(method.Login.URLPattern),
 		LoginTimeout:   orDefault(method.Login.Timeout, defaultLoginTimeout),
 		URLReadTimeout: orDefault(method.Login.ReadyTimeout, defaultLoginReadyTimeout),
 		ExitTimeout:    loginExitTimeout,
-		Authenticated:  func() bool { return loginPresent(home, method.Credentials) },
+		Authenticated:  s.signedIn,
 		NotFound:       fmt.Errorf("%w: %s", ErrCLINotInstalled, manifest.Install.Binary),
 		CodeRequired:   ErrCodeRequired,
 		NoSession:      ErrNoSignIn,
@@ -105,17 +178,17 @@ func codeService(manifest adapter.Manifest, method adapter.SignInMethod, host se
 	})
 }
 
-// deviceService returns the sign-in service of a device-code method. It
+// deviceService returns the sign-in service of s's device-code method. It
 // runs the method's login command on the host, shows the link and code it
-// prints until the code expires, and reports the login complete once it is
-// in the host CLI home (loginPresent). Durations the method leaves unset
+// prints until the code expires, and reports the login complete once the
+// host holds it (hostSignIn.signedIn). Durations the method leaves unset
 // use the platform's defaults; the code lives as long as the login.
-func deviceService(manifest adapter.Manifest, method adapter.SignInMethod, host service.HostEnvironment, launcher auth.Launcher) *auth.DeviceService[DeviceStatus] {
+func deviceService(s *hostSignIn, launcher auth.Launcher) *auth.DeviceService[DeviceStatus] {
 	if launcher == nil {
 		launcher = noLauncher{}
 	}
-	home := hostCLIHome(manifest, host)
-	signedIn := func() bool { return loginPresent(home, method.Credentials) }
+	manifest, method, host := s.manifest, s.method, s.host
+	signedIn := s.signedIn
 	command := strings.Join(append([]string{manifest.Install.Binary}, method.Login.Args...), " ")
 	timeout := orDefault(method.Login.Timeout, defaultLoginTimeout)
 	label := manifest.Label
@@ -167,27 +240,70 @@ func loginEnvironment(base []string, manifest adapter.Manifest, method adapter.S
 }
 
 // cliEnvironment returns base for any command of the CLI on the host that
-// uses method: the stripped variables removed, the home variable set when
-// the manifest has one, and the method's credential variables set.
+// uses method in the default home: the stripped variables removed, the
+// home variable set when the manifest has one, and the method's credential
+// variables set. A CLI that keeps files beside its home keeps the home
+// variable as the server has it, since setting it would move them.
 func cliEnvironment(base []string, manifest adapter.Manifest, method adapter.SignInMethod, host service.HostEnvironment) []string {
-	stripped := map[string]bool{}
-	for _, name := range method.Credentials.StripEnv {
-		stripped[name] = true
-	}
-	var environment []string
-	for _, entry := range base {
-		name, _, _ := strings.Cut(entry, "=")
-		if !stripped[name] {
-			environment = append(environment, entry)
-		}
-	}
-	if manifest.Home.EnvVar != "" {
+	environment := withoutVariables(base, method.Credentials.StripEnv)
+	if manifest.Home.EnvVar != "" && len(manifest.Home.Beside) == 0 {
 		environment = setVariable(environment, manifest.Home.EnvVar+"="+hostCLIHome(manifest, host))
 	}
 	for _, entry := range method.Credentials.Env {
 		environment = setVariable(environment, entry)
 	}
 	return environment
+}
+
+// homeEnvironment returns base for any command of the CLI on the host that
+// uses method in the CLI home home, such as an isolated account home: the
+// stripped variables removed, the home variable set to home, and the
+// method's credential variables set.
+func homeEnvironment(base []string, manifest adapter.Manifest, method adapter.SignInMethod, home string) []string {
+	environment := setVariable(withoutVariables(base, method.Credentials.StripEnv), manifest.Home.EnvVar+"="+home)
+	for _, entry := range method.Credentials.Env {
+		environment = setVariable(environment, entry)
+	}
+	return environment
+}
+
+// withoutVariables returns base without the variables names lists.
+func withoutVariables(base, names []string) []string {
+	var environment []string
+	for _, entry := range base {
+		name, _, _ := strings.Cut(entry, "=")
+		if !slices.Contains(names, name) {
+			environment = append(environment, entry)
+		}
+	}
+	return environment
+}
+
+// reservedVariables returns the variables a project secret may not set for
+// method's runs, and a conversation may not add: HOME, the home variable,
+// and the method's stripped and credential variables.
+func reservedVariables(manifest adapter.Manifest, method adapter.SignInMethod) []string {
+	reserved := append([]string{"HOME"}, method.Credentials.StripEnv...)
+	if manifest.Home.EnvVar != "" {
+		reserved = append(reserved, manifest.Home.EnvVar)
+	}
+	for _, entry := range method.Credentials.Env {
+		name, _, _ := strings.Cut(entry, "=")
+		reserved = append(reserved, name)
+	}
+	return reserved
+}
+
+// hostMachine returns a Machine of the host's default CLI home, starting
+// commands in workDir, with the environment of method's commands there.
+func hostMachine(manifest adapter.Manifest, method adapter.SignInMethod, host service.HostEnvironment, workDir string) *Machine {
+	if workDir == "" {
+		workDir = containerUserHome
+	}
+	target := harnessruntime.Target{Dir: workDir, Env: cliEnvironment(host.Variables(), manifest, method, host)}
+	machine := NewMachine(target, manifest.Install.Binary, hostCLIHome(manifest, host), workDir)
+	machine.reserved = reservedVariables(manifest, method)
+	return machine
 }
 
 // setVariable returns environment with entry, a NAME=value pair, in place of
@@ -203,16 +319,18 @@ func setVariable(environment []string, entry string) []string {
 	return append(out, entry)
 }
 
-// loginPresent reports whether the login credentials describe is in home:
-// every credential file is a non-empty regular file, and the credential
-// folder holds at least one regular file. A login kept nowhere is never
-// present.
-func loginPresent(home string, credentials adapter.Credentials) bool {
+// loginPresent reports whether the host holds method's login: every
+// credential file is a non-empty regular file, and the credential folder
+// holds at least one regular file. A login kept nowhere is never present.
+func loginPresent(manifest adapter.Manifest, method adapter.SignInMethod, host service.HostEnvironment) bool {
+	credentials := method.Credentials
 	if len(credentials.Files) == 0 && credentials.Directory == "" {
 		return false
 	}
+	home := hostCLIHome(manifest, host)
+	files := hostLoginFiles(manifest, method, host)
 	for _, file := range credentials.Files {
-		info, err := os.Stat(filepath.Join(home, file))
+		info, err := os.Stat(files.paths[file])
 		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
 			return false
 		}

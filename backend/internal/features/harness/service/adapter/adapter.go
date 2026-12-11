@@ -62,10 +62,13 @@ type Preparer interface {
 // ContextExporter is implemented by an adapter whose manifest sets
 // Handoff.NativeCompaction. For a request whose ContextOperation reads or
 // compacts the CLI's own session, the platform calls ExportContext instead
-// of running a turn, and reports the result as service.EventNativeContext:
-// the JSON array of native items the receiver imports.
+// of running a turn, and reports the result: the plan-limit readings as
+// service.EventQuotaUpdated, the items as service.EventNativeContext, and
+// the usage on the run's completion, which the platform records like a
+// run's. An export that fails still has the plan-limit readings it
+// returns recorded.
 type ContextExporter interface {
-	ExportContext(ctx context.Context, req service.RunRequest, login Login) (json.RawMessage, error)
+	ExportContext(ctx context.Context, req service.RunRequest, login Login) (ContextExport, error)
 }
 
 // QuotaReader is implemented by an adapter whose manifest sets
@@ -111,6 +114,40 @@ type ExtensionManager interface {
 	SetExtensionEnabled(ctx context.Context, login Login, kind ExtensionKind, id string, enabled bool) error
 }
 
+// AccountKeeper is implemented by an adapter whose file-based sign-in
+// method keeps SavedAccounts. The platform stores each account's login,
+// places it in the account's isolated CLI home for its runs, and copies a
+// refreshed one back; the adapter says which part of the credential files
+// is one account's login, whose it is, and whether the CLI accepts it. It
+// does no I/O: files are given and returned as contents, by their name in
+// Credentials.Files.
+type AccountKeeper interface {
+	// ReadLogin returns the one account's login that files hold, leaving
+	// out what belongs to the home rather than the account, such as
+	// settings or other tools' tokens. A missing file is absent from files.
+	// It returns an error wrapping ErrNotSignedIn when files hold no login.
+	ReadLogin(method string, files map[string][]byte) (json.RawMessage, error)
+	// WriteLogin returns files with login in place of the login they held,
+	// keeping everything else in them. A file missing from files starts
+	// empty. It returns an error when login is not one of method's.
+	WriteLogin(method string, files map[string][]byte, login json.RawMessage) (map[string][]byte, error)
+	// AccountIdentity returns the stable identifiers login records for its
+	// account, such as an account ID or an email, under keys of the
+	// adapter's choosing; none when it records none. Two logins with an
+	// identifier in common and none in conflict are the same account.
+	AccountIdentity(method string, login json.RawMessage) map[string]string
+	// DescribeAccount asks the CLI, through login.Machine, whose home holds
+	// the login, whether it is a usable login of method, and returns its
+	// email and plan. The CLI may refresh the login's files meanwhile; the
+	// platform reads them back and keeps the refreshed login.
+	DescribeAccount(ctx context.Context, login Login) (AccountProfile, error)
+	// SessionFiles returns patterns, relative to the CLI home, matching the
+	// files of native session id, such as "projects/*/<id>.jsonl". A resume
+	// that may only continue in its account's isolated home is refused
+	// unless one matches there.
+	SessionFiles(id string) []string
+}
+
 // HistoryImporter is implemented by an adapter that turns another harness's
 // history into its own input. Without it the platform uses
 // service.PromptWithHistory.
@@ -124,8 +161,28 @@ type TokenizerSource interface {
 	Tokenizer(model string) compaction.TokenCounter
 }
 
+// ContextExport is what a context export produced: the JSON array of native
+// items the receiver imports, and what the CLI reported while compacting,
+// its usage and plan-limit readings, which the platform records like a
+// run's. A read without the CLI has only Items.
+type ContextExport struct {
+	Items  json.RawMessage
+	Usage  *service.Usage
+	Quotas []service.Quota
+}
+
+// AccountProfile is what the CLI says about one saved account's login.
+type AccountProfile struct {
+	Email string
+	// Plan is the subscription, such as "max".
+	Plan string
+}
+
 // Failure is what the platform knows about a run that did not complete.
 type Failure struct {
+	// Run is the run that failed, so a classifier can tell the session or
+	// checkpoint it asked for from another one a message names.
+	Run Run
 	// ExitCode is the process exit code, or -1 when it did not exit on its
 	// own or never started.
 	ExitCode int
@@ -157,12 +214,14 @@ func Validate(a RemoteHarnessAdapter) error {
 	_, keys := a.(KeyValidator)
 	_, checker := a.(CredentialChecker)
 	_, extensions := a.(ExtensionManager)
+	_, keeper := a.(AccountKeeper)
 	return errors.Join(
 		agree("Platform.Quota", manifest.Features.Platform.Quota, "QuotaReader", quota),
 		agree("Extensions.Kinds", len(manifest.Extensions.Kinds) > 0, "ExtensionManager", extensions),
 		agree("Handoff.NativeCompaction", manifest.Features.Handoff.NativeCompaction, "ContextExporter", exporter),
 		agree("an api-key sign-in method", manifest.Auth.has(AuthAPIKey), "KeyValidator", keys),
 		require("CredentialChecker", checker, "a file-based sign-in method", manifest.Auth.has(AuthDeviceCode, AuthPastedCode)),
+		agree("saved accounts of a file-based sign-in method", manifest.Auth.keepsFileAccounts(), "AccountKeeper", keeper),
 	)
 }
 

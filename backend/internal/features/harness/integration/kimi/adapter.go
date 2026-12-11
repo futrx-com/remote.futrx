@@ -6,7 +6,6 @@ package kimi
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -107,19 +106,19 @@ func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.C
 // `kimi vis` view, deleting the fork afterwards. Errors say the export did
 // not complete, and wrap service.ErrCompactionUnavailable when Kimi cannot
 // fork or compact natively.
-func (Adapter) ExportContext(ctx context.Context, req service.RunRequest, login adapter.Login) (json.RawMessage, error) {
+func (Adapter) ExportContext(ctx context.Context, req service.RunRequest, login adapter.Login) (adapter.ContextExport, error) {
 	if !req.Fork || req.ResumeID == "" || req.Prompt != "" {
-		return nil, ErrNoSourceSession
+		return adapter.ContextExport{}, ErrNoSourceSession
 	}
 	if req.NativeCheckpoint != "" {
-		return nil, fmt.Errorf("%w: Kimi cannot fork at a historical checkpoint", service.ErrCompactionUnavailable)
+		return adapter.ContextExport{}, fmt.Errorf("%w: Kimi cannot fork at a historical checkpoint", service.ErrCompactionUnavailable)
 	}
 	if login.Machine == nil {
-		return nil, ErrNoMachine
+		return adapter.ContextExport{}, ErrNoMachine
 	}
 	items, err := exportContext(ctx, login.Machine, req)
 	if err != nil {
-		return nil, fmt.Errorf("Kimi did not complete its native compaction export: %w", err)
+		return adapter.ContextExport{}, fmt.Errorf("Kimi did not complete its native compaction export: %w", err)
 	}
-	return items, nil
+	return adapter.ContextExport{Items: items}, nil
 }

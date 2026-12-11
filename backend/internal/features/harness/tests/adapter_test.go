@@ -21,8 +21,8 @@ var adapterErrAPIKeyLogin = errors.New("acme is signed in with an API key")
 // adapterExampleAdapter is a complete adapter for an imaginary CLI that speaks a
 // two-way JSON-lines protocol. It shows what an integration writes: a
 // manifest, launch arguments, a protocol, failure mapping, discovery through
-// a two-way probe, a context export that reads session files, and a login
-// check.
+// a two-way probe, a context export that reads session files, a login
+// check, and the saved accounts' logins.
 type adapterExampleAdapter struct{}
 
 // adapterExampleProtocol is the per-process state of adapterExampleAdapter's protocol.
@@ -252,23 +252,24 @@ func (adapterExampleAdapter) Capabilities(ctx context.Context, login adapter.Log
 }
 
 // ExportContext returns the saved session's transcript lines as a JSON array.
-func (adapterExampleAdapter) ExportContext(ctx context.Context, req service.RunRequest, login adapter.Login) (json.RawMessage, error) {
+func (adapterExampleAdapter) ExportContext(ctx context.Context, req service.RunRequest, login adapter.Login) (adapter.ContextExport, error) {
 	matches, err := login.Machine.Glob(ctx, "sessions/*/"+req.ResumeID+".jsonl")
 	if err != nil {
-		return nil, err
+		return adapter.ContextExport{}, err
 	}
 	if len(matches) != 1 {
-		return nil, service.ErrCompactionUnavailable
+		return adapter.ContextExport{}, service.ErrCompactionUnavailable
 	}
 	content, err := login.Machine.ReadFile(ctx, matches[0], 0)
 	if err != nil {
-		return nil, err
+		return adapter.ContextExport{}, err
 	}
 	items := []json.RawMessage{}
 	for _, line := range strings.Split(strings.TrimSpace(string(content)), "\n") {
 		items = append(items, json.RawMessage(line))
 	}
-	return json.Marshal(items)
+	encoded, err := json.Marshal(items)
+	return adapter.ContextExport{Items: encoded}, err
 }
 
 // CheckLogin refuses a missing login and an API-key login.
@@ -281,6 +282,55 @@ func (adapterExampleAdapter) CheckLogin(ctx context.Context, login adapter.Login
 		return adapterErrAPIKeyLogin
 	}
 	return nil
+}
+
+// ReadLogin returns auth.json's token, the one account's login it holds.
+func (adapterExampleAdapter) ReadLogin(_ string, files map[string][]byte) (json.RawMessage, error) {
+	var login struct {
+		Token string `json:"token"`
+	}
+	if json.Unmarshal(files["auth.json"], &login) != nil || login.Token == "" {
+		return nil, adapter.ErrNotSignedIn
+	}
+	return json.Marshal(login.Token)
+}
+
+// WriteLogin replaces auth.json with the account's token.
+func (adapterExampleAdapter) WriteLogin(_ string, _ map[string][]byte, login json.RawMessage) (map[string][]byte, error) {
+	var token string
+	if json.Unmarshal(login, &token) != nil || token == "" {
+		return nil, errors.New("not an acme login")
+	}
+	content, err := json.Marshal(map[string]string{"token": token})
+	return map[string][]byte{"auth.json": content}, err
+}
+
+// AccountIdentity reads the account from the token, "<account>.<secret>".
+func (adapterExampleAdapter) AccountIdentity(_ string, login json.RawMessage) map[string]string {
+	var token string
+	if json.Unmarshal(login, &token) != nil {
+		return nil
+	}
+	account, _, ok := strings.Cut(token, ".")
+	if !ok || account == "" {
+		return nil
+	}
+	return map[string]string{"account": account}
+}
+
+// DescribeAccount asks `acme whoami` for the login's email and plan.
+func (adapterExampleAdapter) DescribeAccount(ctx context.Context, login adapter.Login) (adapter.AccountProfile, error) {
+	output, err := login.Machine.Output(ctx, "whoami")
+	if err != nil {
+		return adapter.AccountProfile{}, err
+	}
+	email, plan, _ := strings.Cut(strings.TrimSpace(string(output)), " ")
+	return adapter.AccountProfile{Email: email, Plan: plan}, nil
+}
+
+// SessionFiles names the transcript of session id.
+func (adapterExampleAdapter) SessionFiles(id string) []string {
+	return []string{"sessions/*/" + id + ".jsonl"}
 }
 
 // Start writes the handshake.
@@ -464,6 +514,15 @@ func (m *adapterFakeMachine) PrivateDir(context.Context) (string, func(), error)
 	return "/tmp/acme-private", func() {}, nil
 }
 
+// WriteFile stores a file in the fixed private folder.
+func (m *adapterFakeMachine) WriteFile(_ context.Context, name string, data []byte) error {
+	if !strings.HasPrefix(name, "/tmp/acme-private/") {
+		return adapter.ErrOutsideHome
+	}
+	m.files[name] = string(data)
+	return nil
+}
+
 // Fetch is not used.
 func (m *adapterFakeMachine) Fetch(context.Context, string, map[string]string) ([]byte, error) {
 	return nil, errors.New("adapterFakeMachine.Fetch is not scripted")
@@ -519,6 +578,35 @@ func (adapterExtensionAdapter) RemoveExtension(context.Context, adapter.Login, a
 // SetExtensionEnabled changes nothing.
 func (adapterExtensionAdapter) SetExtensionEnabled(context.Context, adapter.Login, adapter.ExtensionKind, string, bool) error {
 	return nil
+}
+
+// adapterKeeperAdapter implements AccountKeeper around any manifest, with
+// the example's logins.
+type adapterKeeperAdapter struct{ adapterBareAdapter }
+
+// ReadLogin reads the example's login.
+func (adapterKeeperAdapter) ReadLogin(method string, files map[string][]byte) (json.RawMessage, error) {
+	return adapterExampleAdapter{}.ReadLogin(method, files)
+}
+
+// WriteLogin writes the example's login.
+func (adapterKeeperAdapter) WriteLogin(method string, files map[string][]byte, login json.RawMessage) (map[string][]byte, error) {
+	return adapterExampleAdapter{}.WriteLogin(method, files, login)
+}
+
+// AccountIdentity reads the example's account.
+func (adapterKeeperAdapter) AccountIdentity(method string, login json.RawMessage) map[string]string {
+	return adapterExampleAdapter{}.AccountIdentity(method, login)
+}
+
+// DescribeAccount describes every login as one account.
+func (adapterKeeperAdapter) DescribeAccount(context.Context, adapter.Login) (adapter.AccountProfile, error) {
+	return adapter.AccountProfile{Email: "ana@example.com"}, nil
+}
+
+// SessionFiles names the example's transcripts.
+func (adapterKeeperAdapter) SessionFiles(id string) []string {
+	return adapterExampleAdapter{}.SessionFiles(id)
 }
 
 // adapterKeyAdapter implements KeyValidator around any manifest.
@@ -604,6 +692,10 @@ func TestAdapterValidateChecksFeaturesAgainstInterfaces(t *testing.T) {
 	withQuota.Features.Platform.Quota = true
 	noExport := adapterDeviceCodeManifest()
 	noExport.Features.Handoff = adapter.HandoffFeatures{}
+	noExport.Auth.Methods[0].SavedAccounts = false
+	withAccounts := noExport
+	withAccounts.Auth = adapter.Auth{Methods: slices.Clone(noExport.Auth.Methods)}
+	withAccounts.Auth.Methods[0].SavedAccounts = true
 	withPlugins := noExport
 	withPlugins.Extensions = adapter.ExtensionSupport{Kinds: []adapter.ExtensionKind{adapter.ExtensionPlugin}}
 
@@ -629,6 +721,9 @@ func TestAdapterValidateChecksFeaturesAgainstInterfaces(t *testing.T) {
 		"key with validator":         {adapterKeyAdapter{adapterBareAdapter{adapterKeyManifestWithout(adapter.HandoffFeatures{})}}, nil},
 		"validator without key":      {adapterKeyAdapter{adapterBareAdapter{noExport}}, adapter.ErrFeatureMismatch},
 		"login check on api key":     {adapterCheckedKeyAdapter{adapterKeyAdapter{adapterBareAdapter{adapterKeyManifestWithout(adapter.HandoffFeatures{})}}}, adapter.ErrFeatureMismatch},
+		"accounts without keeper":    {adapterBareAdapter{withAccounts}, adapter.ErrFeatureMismatch},
+		"keeper without accounts":    {adapterKeeperAdapter{adapterBareAdapter{noExport}}, adapter.ErrFeatureMismatch},
+		"keeper with accounts":       {adapterKeeperAdapter{adapterBareAdapter{withAccounts}}, nil},
 	}
 	for name, tc := range cases {
 		err := adapter.Validate(tc.harness)
@@ -768,9 +863,9 @@ func TestAdapterExampleAdapterUsesTheMachine(t *testing.T) {
 		t.Fatalf("Capabilities() without a machine = %+v, %v; want fallback and an error", caps, err)
 	}
 
-	items, err := a.ExportContext(context.Background(), service.RunRequest{ResumeID: "s0"}, login)
-	if err != nil || string(items) != `[{"role":"user"},{"role":"assistant"}]` {
-		t.Fatalf("ExportContext() = %s, %v", items, err)
+	exported, err := a.ExportContext(context.Background(), service.RunRequest{ResumeID: "s0"}, login)
+	if err != nil || string(exported.Items) != `[{"role":"user"},{"role":"assistant"}]` {
+		t.Fatalf("ExportContext() = %s, %v", exported.Items, err)
 	}
 	if _, err := a.ExportContext(context.Background(), service.RunRequest{ResumeID: "gone"}, login); !errors.Is(err, service.ErrCompactionUnavailable) {
 		t.Fatalf("ExportContext(missing) = %v, want ErrCompactionUnavailable", err)
@@ -945,5 +1040,39 @@ func TestAdapterExampleAdapterSendsAttachmentsAndCommands(t *testing.T) {
 	}
 	if !slices.Equal(run.stdin, want) {
 		t.Fatalf("stdin = %q, want %q", run.stdin, want)
+	}
+}
+
+// TestAdapterExampleAdapterKeepsAccountLogins checks the example's saved
+// accounts: the login it reads from and writes to its files, the account
+// a login names, and what the CLI says about it.
+func TestAdapterExampleAdapterKeepsAccountLogins(t *testing.T) {
+	a := adapterExampleAdapter{}
+	if _, err := a.ReadLogin("subscription", map[string][]byte{}); !errors.Is(err, adapter.ErrNotSignedIn) {
+		t.Fatalf("ReadLogin(no files) = %v, want ErrNotSignedIn", err)
+	}
+	files, err := a.WriteLogin("subscription", map[string][]byte{}, json.RawMessage(`"ana.secret"`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	login, err := a.ReadLogin("subscription", files)
+	if err != nil || string(login) != `"ana.secret"` {
+		t.Fatalf("ReadLogin(written) = %s, %v", login, err)
+	}
+	if identity := a.AccountIdentity("subscription", login); identity["account"] != "ana" {
+		t.Fatalf("AccountIdentity() = %v", identity)
+	}
+	if _, err := a.WriteLogin("subscription", files, json.RawMessage(`{}`)); err == nil {
+		t.Fatal("WriteLogin() took a login of another kind")
+	}
+	machine := &adapterFakeMachine{outputs: func(args []string) ([]byte, error) {
+		return []byte("ana@example.com max\n"), nil
+	}}
+	profile, err := a.DescribeAccount(context.Background(), adapter.Login{Method: "subscription", Machine: machine})
+	if err != nil || profile.Email != "ana@example.com" || profile.Plan != "max" || !slices.Equal(machine.commands[0], []string{"whoami"}) {
+		t.Fatalf("DescribeAccount() = %+v, %v", profile, err)
+	}
+	if patterns := a.SessionFiles("s1"); !slices.Equal(patterns, []string{"sessions/*/s1.jsonl"}) {
+		t.Fatalf("SessionFiles() = %v", patterns)
 	}
 }

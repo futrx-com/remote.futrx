@@ -21,7 +21,8 @@ type runnerProjects struct{}
 
 // runnerContainers provisions nothing in a project container. It records
 // the login copied in and copied back, and whether two copies back ever
-// overlapped.
+// overlapped. A copy back writes refresh's contents, by file name, to the
+// host, as if the run had refreshed those files in the container.
 type runnerContainers struct {
 	mu          sync.Mutex
 	seeded      []provisioning.CredentialSpec
@@ -29,6 +30,7 @@ type runnerContainers struct {
 	copying     int
 	overlapped  bool
 	copyLasting time.Duration
+	refresh     map[string]string
 }
 
 // runnerContainerCLI reports the CLI as installed, and runnerWorkspace
@@ -72,13 +74,22 @@ func (c *runnerContainers) Ensure(_ context.Context, _ string, spec provisioning
 	return nil
 }
 
-// SyncFromContainer records the login copied back, taking copyLasting, and
-// notes when another copy was running meanwhile.
+// SyncFromContainer records the login copied back, writes the refreshed
+// files, takes copyLasting, and notes when another copy was running
+// meanwhile.
 func (c *runnerContainers) SyncFromContainer(_ context.Context, container string, spec provisioning.CredentialSpec) error {
 	c.mu.Lock()
 	c.copying++
 	c.overlapped = c.overlapped || c.copying > 1 || container != runnerContainerName
 	c.copiedBack = append(c.copiedBack, spec)
+	for _, file := range spec.Files {
+		if content, ok := c.refresh[filepath.Base(file.HostPath)]; ok {
+			if err := os.WriteFile(file.HostPath, []byte(content), 0o600); err != nil {
+				c.mu.Unlock()
+				return err
+			}
+		}
+	}
 	c.mu.Unlock()
 	time.Sleep(c.copyLasting)
 	c.mu.Lock()

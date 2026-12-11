@@ -64,7 +64,8 @@ type LaunchContext struct {
 	WorkDir string
 	// Home is the CLI home of this run, as the process sees it: the default
 	// home or the saved account's isolated copy. The platform sets
-	// Manifest().Home.EnvVar to it.
+	// Manifest().Home.EnvVar to it, except for the default home of a CLI
+	// that keeps files beside it (Home.Beside).
 	Home string
 	// TempDir is this run's private folder, as the process sees it. The
 	// platform creates it only when the spec has TempFiles.

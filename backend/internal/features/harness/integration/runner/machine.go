@@ -219,6 +219,38 @@ func (m *Machine) PrivateDir(ctx context.Context) (string, func(), error) {
 	return dir, remove, nil
 }
 
+// WriteFile writes data, readable by its owner only, to the file at name
+// inside a folder from PrivateDir. A name anywhere else, or one that is a
+// link, returns adapter.ErrOutsideHome.
+func (m *Machine) WriteFile(ctx context.Context, name string, data []byte) error {
+	if !filepath.IsAbs(name) {
+		return adapter.ErrOutsideHome
+	}
+	full := filepath.Clean(name)
+	parent, err := m.target.Resolve(ctx, filepath.Dir(full))
+	if err != nil {
+		return err
+	}
+	if !m.inPrivateDir(ctx, full, parent) {
+		return adapter.ErrOutsideHome
+	}
+	target := filepath.Join(parent, filepath.Base(full))
+	if m.target.Container == nil {
+		file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, 0o600)
+		if err != nil {
+			return err
+		}
+		if _, err := file.Write(data); err != nil {
+			_ = file.Close()
+			return err
+		}
+		return file.Close()
+	}
+	write := m.target.Command(ctx, "sh", "-c", `umask 077 && [ ! -L "$1" ] && cat > "$1"`, "write-private-file", target)
+	write.Stdin = bytes.NewReader(data)
+	return write.Run()
+}
+
 // Fetch GETs rawURL from inside the machine with curl, which reads headers
 // from its input so they never reach a command line, and returns the body.
 // The URL must be http on the machine's loopback; a response other than 2xx
@@ -311,6 +343,28 @@ func (m *Machine) contains(ctx context.Context, resolved string, allowRoot bool)
 		}
 		rel, err := filepath.Rel(rootResolved, resolved)
 		if err == nil && ((rel == "." && allowRoot) || (rel != "." && filepath.IsLocal(rel))) {
+			return true
+		}
+	}
+	return false
+}
+
+// inPrivateDir reports whether full, unresolved, and its resolved parent
+// both lie inside a private folder still open.
+func (m *Machine) inPrivateDir(ctx context.Context, full, parent string) bool {
+	m.mu.Lock()
+	private := slices.Clone(m.private)
+	m.mu.Unlock()
+	for _, root := range private {
+		rel, err := filepath.Rel(root, full)
+		if err != nil || rel == "." || !filepath.IsLocal(rel) {
+			continue
+		}
+		rootResolved, err := m.target.Resolve(ctx, root)
+		if err != nil {
+			continue
+		}
+		if rel, err := filepath.Rel(rootResolved, parent); err == nil && (rel == "." || filepath.IsLocal(rel)) {
 			return true
 		}
 	}

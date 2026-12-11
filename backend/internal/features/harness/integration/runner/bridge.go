@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
@@ -21,8 +23,11 @@ import (
 // The bridge runs harnesses whose first sign-in method is external, a
 // pasted code, or a device code, or that need no sign-in. A file-based
 // login is copied into project containers before each run, and one that
-// runs refresh is copied back after each one. API-key methods, saved
-// accounts, and a login kept in both files and a folder return
+// runs refresh is copied back after each one. A pasted-code login kept in
+// files may keep saved accounts, each run in its own isolated home; with
+// Platform.Quota, the provider also reads every account's plan limits.
+// API-key methods, saved accounts of a device-code login or of a login kept
+// in a folder, and a login kept in both files and a folder return
 // ErrUnsupportedSignIn until the harnesses that use them move to the
 // adapter.
 func NewFactory(harness adapter.RemoteHarnessAdapter, host service.HostEnvironment, options ...module.FactoryOption) (module.Factory, error) {
@@ -36,12 +41,47 @@ func NewFactory(harness adapter.RemoteHarnessAdapter, host service.HostEnvironme
 	}
 	profile := profileOf(manifest, host)
 	return module.NewFactory(descriptor, &profile, func(deps module.Dependencies, validated *provisioning.Profile) (module.Components, error) {
-		components := module.Components{Provider: newProvider(harness, manifest, host, deps, *validated)}
-		if binding, ok := signInBinding(manifest, host, deps.Launcher); ok {
-			components.Auth = &binding
-		}
-		return components, nil
+		return build(harness, manifest, host, deps, *validated)
 	}, options...)
+}
+
+// build returns the provider and sign-in binding of harness for deps: the
+// host sign-in of its first method and, when it keeps saved accounts and
+// the platform has an account vault, the account service its sign-in, runs,
+// and plan-limit reads share.
+func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, deps module.Dependencies, profile provisioning.Profile) (module.Components, error) {
+	signIn := newHostSignIn(harness, manifest, host, deps.Launcher)
+	var store *accountStore
+	if signIn.method.SavedAccounts && deps.Accounts != nil {
+		store = newAccountStore(harness.(adapter.AccountKeeper), manifest, host, signIn.code)
+		accounts, err := deps.Accounts.Open(context.Background(), auth.AccountConfig{
+			Provider:    manifest.ID,
+			Label:       manifest.Label,
+			Credentials: store,
+			Login:       accountLoginFlow{store: store},
+			// Cancelling a code login stops it without reporting an
+			// outcome, so an abandoned account login must be replaceable.
+			ReplacePendingLogin: true,
+			// Account logins write to a private home, so runs may continue
+			// during one.
+			LoginMayWriteHost: false,
+			Changed:           signIn.code.Broadcast,
+		})
+		if err != nil {
+			return module.Components{}, fmt.Errorf("open saved %s accounts: %w", manifest.Label, err)
+		}
+		signIn.accounts = accounts
+		store.accounts = accounts
+	}
+	p := newProvider(harness, manifest, host, deps, profile, store)
+	components := module.Components{Provider: p}
+	if reader, ok := harness.(adapter.QuotaReader); ok && manifest.Features.Platform.Quota {
+		components.Provider = &quotaProvider{provider: p, usage: newPlanUsage(reader, p, store)}
+	}
+	if binding, ok := signIn.binding(); ok {
+		components.Auth = &binding
+	}
+	return components, nil
 }
 
 // descriptorOf returns the module descriptor manifest describes. Its sign-in
@@ -77,8 +117,8 @@ func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 	if len(manifest.Auth.Methods) > 0 {
 		method := manifest.Auth.Methods[0]
 		switch {
-		case method.SavedAccounts:
-			return module.Descriptor{}, fmt.Errorf("%w: %s keeps saved accounts", ErrUnsupportedSignIn, manifest.ID)
+		case method.SavedAccounts && (method.Kind != adapter.AuthPastedCode || method.Credentials.Directory != ""):
+			return module.Descriptor{}, fmt.Errorf("%w: %s keeps saved accounts of a %s login", ErrUnsupportedSignIn, manifest.ID, method.Kind)
 		case len(method.Credentials.Files) > 0 && method.Credentials.Directory != "":
 			// Containers take a login's files or its folder, not both.
 			return module.Descriptor{}, fmt.Errorf("%w: %s keeps its login in files and a folder", ErrUnsupportedSignIn, manifest.ID)
@@ -133,14 +173,19 @@ func profileOf(manifest adapter.Manifest, host service.HostEnvironment) provisio
 // every run. A login no run refreshes replaces the container's copy: the
 // login Remote holds wins. One that runs refresh (Credentials.Refreshed) is
 // copied only when the host's copy is newer, since a run may have
-// refreshed the container's, and is copied back after each run. A file the
-// host lacks is skipped, so without a Remote login a project keeps any
-// login made inside it.
+// refreshed the container's, and is copied back after each run into a host
+// folder kept private. A file the host lacks is skipped, so without a
+// Remote login a project keeps any login made inside it. A file kept beside
+// the home (Home.Beside) is copied from beside the host home, unless the
+// server moved that home with Home.EnvVar, to beside the container's.
 //
 // A credential folder is copied file by file the same way, newer copy
 // winning, and copied back after each run while the host has a login. A
 // project run with no login on the host or in the container fails before
 // the CLI starts, telling the user to sign in.
+//
+// SeedOnLaunch also copies the login into every container when it starts,
+// and LegacyDevices are removed from a container before a copy.
 func credentialsOf(manifest adapter.Manifest, host service.HostEnvironment) provisioning.CredentialSpec {
 	spec := provisioning.CredentialSpec{Name: string(manifest.ID)}
 	if len(manifest.Auth.Methods) == 0 {
@@ -151,16 +196,20 @@ func credentialsOf(manifest adapter.Manifest, host service.HostEnvironment) prov
 		return spec
 	}
 	hostHome, home := hostCLIHome(manifest, host), containerHome(manifest)
+	hostFiles := hostLoginFiles(manifest, method, host)
 	for _, file := range method.Credentials.Files {
 		spec.Files = append(spec.Files, provisioning.CredentialFile{
-			HostPath:          filepath.Join(hostHome, file),
-			ContainerPath:     path.Join(home, file),
+			HostPath:          hostFiles.paths[file],
+			ContainerPath:     containerLoginPath(manifest, home, file, len(manifest.Home.Beside) == 0),
 			Mode:              credentialFileMode,
 			HostAuthoritative: !method.Credentials.Refreshed,
 		})
 	}
-	if len(spec.Files) > 0 {
-		spec.ContainerDir = path.Dir(spec.Files[0].ContainerPath)
+	if folder := homeFolderOf(manifest, method.Credentials.Files); folder != "" {
+		spec.ContainerDir = path.Join(home, folder)
+		if method.Credentials.Refreshed {
+			spec.HostDir = filepath.Join(hostHome, folder)
+		}
 	}
 	if folder := method.Credentials.Directory; folder != "" {
 		spec.Directory = &provisioning.CredentialDirectory{
@@ -173,7 +222,23 @@ func credentialsOf(manifest adapter.Manifest, host service.HostEnvironment) prov
 			SyncUnavailableIsNoop:    true,
 		}
 	}
+	if !spec.Empty() {
+		spec.SeedOnLaunch = method.Credentials.SeedOnLaunch
+		spec.LegacyDevices = slices.Clone(method.Credentials.LegacyDevices)
+	}
 	return spec
+}
+
+// homeFolderOf returns the folder, relative to the CLI home, of the first
+// of files kept in the home rather than beside it: "." for one directly in
+// the home, or empty when every file is kept beside it.
+func homeFolderOf(manifest adapter.Manifest, files []string) string {
+	for _, file := range files {
+		if !slices.Contains(manifest.Home.Beside, file) {
+			return path.Dir(file)
+		}
+	}
+	return ""
 }
 
 // foldersDownTo returns root and every folder from it down to folder,

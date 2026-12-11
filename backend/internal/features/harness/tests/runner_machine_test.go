@@ -305,3 +305,44 @@ func TestRunnerMachineReadsFromAnOffset(t *testing.T) {
 		t.Fatalf("ReadFile(past the end) = %q, %v", content, err)
 	}
 }
+
+// TestRunnerMachineWritesOnlyInsidePrivateDirs checks that WriteFile writes
+// a private file inside a folder from PrivateDir, and refuses the home, a
+// closed private folder, a link, and the folder itself.
+func TestRunnerMachineWritesOnlyInsidePrivateDirs(t *testing.T) {
+	machine, home, outside := runnerNewHostMachine(t)
+	ctx := context.Background()
+	dir, remove, err := machine.PrivateDir(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(dir, "instructions.md")
+	if err := machine.WriteFile(ctx, name, []byte("be brief")); err != nil {
+		t.Fatalf("WriteFile() = %v", err)
+	}
+	info, err := os.Stat(name)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("written file = %v, %v", info, err)
+	}
+	if content, err := machine.ReadFile(ctx, name, 0); err != nil || string(content) != "be brief" {
+		t.Fatalf("ReadFile() = %q, %v", content, err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "secret"), filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	for _, refused := range []string{filepath.Join(home, "note"), "note", dir, filepath.Join(dir, "..", "escape")} {
+		if err := machine.WriteFile(ctx, refused, []byte("x")); !errors.Is(err, adapter.ErrOutsideHome) {
+			t.Errorf("WriteFile(%q) = %v, want ErrOutsideHome", refused, err)
+		}
+	}
+	if err := machine.WriteFile(ctx, filepath.Join(dir, "link"), []byte("x")); err == nil {
+		t.Error("WriteFile() followed a link")
+	}
+	if content, _ := os.ReadFile(filepath.Join(outside, "secret")); string(content) != "do not read" {
+		t.Fatalf("the outside file was written: %q", content)
+	}
+	remove()
+	if err := machine.WriteFile(ctx, name, []byte("late")); err == nil {
+		t.Fatal("WriteFile() wrote into a removed private folder")
+	}
+}

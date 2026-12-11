@@ -19,6 +19,9 @@ type Event struct {
 	// SessionID is the native session of EventSessionIdentified, used to
 	// resume or fork it.
 	SessionID string
+	// Model is the model an EventSessionIdentified's session runs, when the
+	// CLI names it, such as the one it picked for a run that chose none.
+	Model string
 	// TurnID names the turn of a turn event when the CLI has one.
 	TurnID string
 	// Origin says who started an EventTurnStarted. Empty lets the Lifecycle
@@ -26,8 +29,12 @@ type Event struct {
 	Origin TurnOrigin
 	// Interrupted marks an EventTurnCompleted that stopped on an interrupt.
 	Interrupted bool
-	// Usage is the token usage of an EventTurnCompleted.
+	// Usage is the token usage of an EventTurnCompleted, or of an
+	// EventFailed when the CLI reported what the failed turn spent.
 	Usage *service.Usage
+	// ContextTokens is the size of an EventTurnCompleted's last main-thread
+	// inference, input and cache included, which a handoff measures.
+	ContextTokens int64
 	// Checkpoint is an EventTurnCompleted's native cursor for an exact fork.
 	Checkpoint string
 	// JobID names the background job of EventJobStarted and

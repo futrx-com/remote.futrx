@@ -41,6 +41,10 @@ type Machine interface {
 	// PrivateDir creates a folder for the caller alone and returns its path
 	// as the CLI sees it, and a function that removes it.
 	PrivateDir(ctx context.Context) (string, func(), error)
+	// WriteFile writes data, readable by its owner only, to the file at
+	// path inside a folder from PrivateDir, such as an input too large for
+	// an argument. Anywhere else it fails with ErrOutsideHome.
+	WriteFile(ctx context.Context, path string, data []byte) error
 	// Fetch GETs url from inside the machine and returns the body, for a
 	// CLI that serves what an adapter needs from a local server it started
 	// with Converse. The URL must be http on the machine's loopback

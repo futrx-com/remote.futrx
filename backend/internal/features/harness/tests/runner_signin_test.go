@@ -62,9 +62,6 @@ func (a runnerCodeAdapter) Manifest() adapter.Manifest {
 		},
 	}
 	switch a.variant {
-	case "saved-accounts":
-		method.SavedAccounts = true
-		manifest.Home.EnvVar = "ACME_HOME"
 	case "refreshed":
 		method.Credentials.Refreshed = true
 	case "files-and-folder":
@@ -310,18 +307,44 @@ func TestRunnerPastedCodeHostRunsKeepTheLogin(t *testing.T) {
 	}
 }
 
-// TestRunnerRefusesSignInItCannotRunYet checks that saved accounts, a
-// login kept in both files and a folder, and API keys are refused rather
-// than half wired.
+// TestRunnerRefusesSignInItCannotRunYet checks that saved accounts of a
+// device-code login or of a login kept in a folder, a login kept in both
+// files and a folder, and API keys are refused rather than half wired.
 func TestRunnerRefusesSignInItCannotRunYet(t *testing.T) {
-	for _, variant := range []string{"saved-accounts", "files-and-folder"} {
-		if _, err := runner.NewFactory(runnerCodeAdapter{variant: variant}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
-			t.Errorf("NewFactory(%s) = %v, want ErrUnsupportedSignIn", variant, err)
+	if _, err := runner.NewFactory(runnerCodeAdapter{variant: "files-and-folder"}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
+		t.Errorf("NewFactory(files-and-folder) = %v, want ErrUnsupportedSignIn", err)
+	}
+	for _, variant := range []string{"device-code", "folder"} {
+		if _, err := runner.NewFactory(runnerUnsupportedAccountsAdapter{variant: variant}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
+			t.Errorf("NewFactory(saved accounts of a %s login) = %v, want ErrUnsupportedSignIn", variant, err)
 		}
 	}
 	if _, err := runner.NewFactory(runnerKeyAdapter{}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
 		t.Errorf("NewFactory(api key) = %v, want ErrUnsupportedSignIn", err)
 	}
+}
+
+// runnerUnsupportedAccountsAdapter keeps saved accounts of a login the
+// bridge cannot run them for yet: a device code, or a folder.
+type runnerUnsupportedAccountsAdapter struct {
+	runnerAccountsAdapter
+	variant string
+}
+
+// Manifest turns the accounts harness's login into a device code or a
+// folder.
+func (a runnerUnsupportedAccountsAdapter) Manifest() adapter.Manifest {
+	manifest := a.runnerAccountsAdapter.Manifest()
+	method := &manifest.Auth.Methods[0]
+	switch a.variant {
+	case "device-code":
+		method.Kind = adapter.AuthDeviceCode
+		method.Login.CodePattern = `[A-Z0-9]{4}-[A-Z0-9]{4}`
+	case "folder":
+		method.Credentials.Files, method.Credentials.Directory = nil, "state"
+		manifest.Home.Beside = nil
+	}
+	return manifest
 }
 
 // runnerKeyAdapter signs in with an API key, which the bridge cannot run

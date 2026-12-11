@@ -8,8 +8,9 @@ var ErrLineTooLong = errors.New("harness output line is too long")
 
 // ErrUnsupportedSignIn means the bridge cannot yet run the harness's first
 // sign-in method: it runs external, pasted-code, and device-code sign-in,
-// or none, so far, without API keys, saved accounts, or a login kept in
-// both files and a folder.
+// or none, and saved accounts of a pasted-code login kept in files, so far
+// without API keys, saved accounts of a device-code login or of a login
+// kept in a folder, or a login kept in both files and a folder.
 var ErrUnsupportedSignIn = errors.New("the adapter bridge does not run this sign-in method yet")
 
 // ErrPlanModeUnsupported means a plan-mode run reached a harness whose
@@ -37,3 +38,7 @@ var ErrNoSignIn = errors.New("no sign-in is running; start sign-in again")
 // ErrInvalidHeader means a Machine fetch was given a header that is empty or
 // would split into several.
 var ErrInvalidHeader = errors.New("invalid fetch header")
+
+// ErrNoPlanLimits means a saved account's plan-limit read answered without
+// any limits.
+var ErrNoPlanLimits = errors.New("the CLI reported no plan limits for this account")

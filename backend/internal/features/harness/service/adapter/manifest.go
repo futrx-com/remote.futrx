@@ -54,9 +54,11 @@ type Manifest struct {
 // container.
 type Scope string
 
-// Home is the folder the CLI keeps its state in. The platform always sets
-// EnvVar to the run's home, the default one or a saved account's isolated
-// copy, so every credential and session path is relative to one folder.
+// Home is the folder the CLI keeps its state in. The platform sets EnvVar
+// to the run's home, the default one or a saved account's isolated copy, so
+// every credential and session path is relative to one folder; only a CLI
+// that keeps files beside its default home (Beside) runs that home with
+// EnvVar as the server has it.
 type Home struct {
 	// Dir is the default home relative to the user's home folder, such as
 	// ".codex".
@@ -68,6 +70,13 @@ type Home struct {
 	// platform links into every isolated account home, such as settings and
 	// skills.
 	Shared []string
+	// Beside lists files the CLI keeps next to its default home, in the
+	// folder that holds it, while EnvVar is unset, and inside the home once
+	// EnvVar moves it, such as Claude's ".claude.json". Since setting
+	// EnvVar would move them, the platform leaves it as the server has it
+	// for the default home and sets it only for isolated account homes.
+	// Credentials.Files may name them.
+	Beside []string
 }
 
 // Skills is how the CLI finds and invokes skills.
@@ -199,8 +208,9 @@ func (s Scope) valid() bool {
 }
 
 // problems returns what h breaks: Dir must be a relative path, EnvVar a
-// variable name, Shared entries relative paths, and an isolated home needs
-// EnvVar to move it.
+// variable name, Shared entries relative paths, Beside entries plain file
+// names, and an isolated home or files beside the home need EnvVar to move
+// them.
 func (h Home) problems(auth Auth) []string {
 	var problems []string
 	if !relativePath(h.Dir) {
@@ -216,6 +226,14 @@ func (h Home) problems(auth Auth) []string {
 	}
 	if h.EnvVar == "" && len(h.Shared) > 0 {
 		problems = append(problems, "Home.Shared needs Home.EnvVar to isolate account homes")
+	}
+	for _, file := range h.Beside {
+		if !relativePath(file) || strings.Contains(file, "/") {
+			problems = append(problems, fmt.Sprintf("Home.Beside entry %q must be a plain file name", file))
+		}
+	}
+	if h.EnvVar == "" && len(h.Beside) > 0 {
+		problems = append(problems, "Home.Beside needs Home.EnvVar, which moves those files into the home")
 	}
 	for _, method := range auth.Methods {
 		if h.EnvVar == "" && method.SavedAccounts && method.fileBased() {

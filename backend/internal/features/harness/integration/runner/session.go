@@ -24,6 +24,7 @@ import (
 // exits. Its methods are safe to call from any goroutine.
 type Session struct {
 	harness   adapter.RemoteHarnessAdapter
+	run       adapter.Run
 	protocol  adapter.Protocol
 	lifecycle *adapter.Lifecycle
 	cmd       *exec.Cmd
@@ -76,6 +77,7 @@ type tailBuffer struct {
 func Start(ctx context.Context, cmd *exec.Cmd, harness adapter.RemoteHarnessAdapter, run adapter.Run, report func(Update)) (*Session, error) {
 	s := &Session{
 		harness:   harness,
+		run:       run,
 		protocol:  harness.NewProtocol(run),
 		lifecycle: adapter.NewLifecycle(harness.Manifest().Features.Turns),
 		cmd:       cmd,
@@ -248,6 +250,7 @@ func (s *Session) finish(waitErr error) {
 	err := outcome.Err
 	if outcome.Result == adapter.ResultFailed {
 		failure := adapter.Failure{
+			Run:      s.run,
 			ExitCode: exitCode(waitErr),
 			Stderr:   s.stderr.String(),
 			Err:      waitErr,

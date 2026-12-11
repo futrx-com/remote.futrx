@@ -40,3 +40,31 @@ const loginErrorBytes = 300
 // contextLimitSubtype marks a failure because the context window is full,
 // so the platform can tell it from other failures.
 const contextLimitSubtype = "context_limit"
+
+// accountHomesDir is the folder, inside the default CLI home, that holds
+// the isolated homes of runs on saved accounts.
+const accountHomesDir = "run-accounts"
+
+// linkSharedScript links shared entries of the default home into an
+// isolated account home inside a container, then runs the command. Its
+// arguments are the account home, the default home, the number of entries,
+// the entries, and the command.
+const linkSharedScript = `set -eu
+run_home=$1
+shared_home=$2
+count=$3
+shift 3
+while [ "$count" -gt 0 ]; do
+  target="$shared_home/$1"
+  link="$run_home/$1"
+  if { [ -e "$target" ] || [ -L "$target" ]; } && [ ! -e "$link" ] && [ ! -L "$link" ]; then
+    mkdir -p "$(dirname "$link")"
+    ln -s "$target" "$link"
+  fi
+  shift
+  count=$((count - 1))
+done
+exec "$@"`
+
+// loginCheckTimeout bounds asking the adapter whether the host is signed in.
+const loginCheckTimeout = 10 * time.Second

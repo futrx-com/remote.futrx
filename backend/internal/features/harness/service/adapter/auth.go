@@ -112,10 +112,20 @@ type Credentials struct {
 	// the method, such as one that makes the CLI keep its login in Files
 	// rather than the system keyring.
 	Env []string
+	// SeedOnLaunch also copies the login into every project container when
+	// it starts, not only before a run, so the CLI is signed in in the
+	// container's own terminal too.
+	SeedOnLaunch bool
+	// LegacyDevices are disk devices an earlier Remote shared the login
+	// with, removed from a container before the login is copied in.
+	LegacyDevices []string
 }
 
 // signInMethodIDPattern is the shape of a sign-in method ID.
 var signInMethodIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// deviceNamePattern is the shape of a container disk device name.
+var deviceNamePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 
 // problems returns every rule a breaks: unique method IDs, and each
 // method's own rules.
@@ -135,6 +145,12 @@ func (a Auth) problems() []string {
 // has reports whether a has a method of one of kinds.
 func (a Auth) has(kinds ...AuthKind) bool {
 	return slices.ContainsFunc(a.Methods, func(method SignInMethod) bool { return slices.Contains(kinds, method.Kind) })
+}
+
+// keepsFileAccounts reports whether a file-based method of a keeps saved
+// accounts.
+func (a Auth) keepsFileAccounts() bool {
+	return slices.ContainsFunc(a.Methods, func(method SignInMethod) bool { return method.SavedAccounts && method.fileBased() })
 }
 
 // environment returns every variable a method sets or removes: key fields,
@@ -309,6 +325,14 @@ func (c Credentials) problems(name string) []string {
 	}
 	if c.Refreshed && !c.storedInHome() {
 		problems = append(problems, name+": Credentials.Refreshed needs credential files to copy back")
+	}
+	if c.SeedOnLaunch && !c.storedInHome() {
+		problems = append(problems, name+": Credentials.SeedOnLaunch needs credential files to copy")
+	}
+	for _, device := range c.LegacyDevices {
+		if !deviceNamePattern.MatchString(device) {
+			problems = append(problems, fmt.Sprintf("%s: Credentials.LegacyDevices entry %q is not a device name", name, device))
+		}
 	}
 	return problems
 }

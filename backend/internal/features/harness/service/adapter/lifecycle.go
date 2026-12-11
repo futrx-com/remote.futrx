@@ -51,6 +51,8 @@ type TurnSummary struct {
 	Interrupted bool
 	Usage       *service.Usage
 	Checkpoint  string
+	// ContextTokens is the size of the turn's last inference.
+	ContextTokens int64
 }
 
 // Outcome is how a process ended.
@@ -313,11 +315,12 @@ func (l *Lifecycle) begin(id string, origin TurnOrigin) {
 // turn's unanswered interactions close with it.
 func (l *Lifecycle) finish(event Event) {
 	l.last = TurnSummary{
-		ID:          l.current.id,
-		Origin:      l.current.origin,
-		Interrupted: event.Interrupted || l.interrupting,
-		Usage:       event.Usage,
-		Checkpoint:  event.Checkpoint,
+		ID:            l.current.id,
+		Origin:        l.current.origin,
+		Interrupted:   event.Interrupted || l.interrupting,
+		Usage:         event.Usage,
+		Checkpoint:    event.Checkpoint,
+		ContextTokens: event.ContextTokens,
 	}
 	l.completed++
 	l.current, l.interrupting = nil, false

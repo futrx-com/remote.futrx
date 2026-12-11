@@ -92,6 +92,11 @@ func (m *antigravityScriptedMachine) PrivateDir(context.Context) (string, func()
 	return "", nil, errors.New("not scripted")
 }
 
+// WriteFile is not used.
+func (m *antigravityScriptedMachine) WriteFile(context.Context, string, []byte) error {
+	return errors.New("not scripted")
+}
+
 // Fetch is not used.
 func (m *antigravityScriptedMachine) Fetch(context.Context, string, map[string]string) ([]byte, error) {
 	return nil, errors.New("not scripted")

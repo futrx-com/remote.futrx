@@ -1,0 +1,92 @@
+package runner
+
+import (
+	"context"
+	"strings"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+)
+
+// access decides who may run a turn and which login it runs on. Without
+// saved accounts every turn runs on the CLI's default login, which the
+// caller must be allowed to use. With them, a turn runs on the requested or
+// active saved account, in that account's isolated CLI home, or on the
+// default login while no account is active.
+type access struct {
+	provider   service.ProviderID
+	authorizer auth.AccountAuthorizer
+	// accounts is nil without saved accounts.
+	accounts *auth.AccountService
+}
+
+// grant is the login a turn may run on, how to check that access again,
+// and how to give the login back.
+type grant struct {
+	// account is the saved account the run uses in its own isolated CLI
+	// home, or nil for the default login.
+	account *auth.RunCredential
+	// accountID tags the run's events; empty for the default login.
+	accountID string
+	// recheck repeats the access check after a long preparation.
+	recheck func(context.Context) error
+	// release gives the login back.
+	release func()
+}
+
+// acquire checks that the caller in ctx may run req and reserves the login
+// it runs on until the grant is released. A resume that may only continue in
+// its account's isolated home (RequireAccountHome) is refused with
+// service.ErrUnverifiedSession when the run would not use that home.
+func (a access) acquire(ctx context.Context, req *service.RunRequest) (grant, error) {
+	if a.accounts == nil {
+		return a.defaultLogin(ctx, req)
+	}
+	saved, isolated, err := a.accounts.CredentialForRun(ctx, req.AccountID)
+	if err != nil {
+		return grant{}, err
+	}
+	if req.RequireAccountHome && (!isolated || saved.AccountID != req.AccountID) {
+		return grant{}, service.ErrUnverifiedSession
+	}
+	if isolated {
+		// Plan-limit reads leave the account alone until this run has
+		// offered its refreshed login back.
+		return grant{
+			account:   &saved,
+			accountID: saved.AccountID,
+			recheck: func(ctx context.Context) error {
+				return a.accounts.RequireRunAccess(ctx, saved.AccountID)
+			},
+			release: a.accounts.BeginIsolatedRun(saved.AccountID),
+		}, nil
+	}
+	release, err := a.accounts.BeginRunFor(ctx, req.AccountID)
+	if err != nil {
+		return grant{}, err
+	}
+	return grant{
+		recheck: func(ctx context.Context) error { return a.accounts.RequireRunAccess(ctx, "") },
+		release: release,
+	}, nil
+}
+
+// defaultLogin grants the default login when the caller may use it,
+// refusing a named saved account and a resume that needs an isolated home.
+func (a access) defaultLogin(ctx context.Context, req *service.RunRequest) (grant, error) {
+	if err := auth.RequireAccountUse(ctx, a.authorizer, a.provider, ""); err != nil {
+		return grant{}, err
+	}
+	if strings.TrimSpace(req.AccountID) != "" {
+		return grant{}, auth.ErrAccountNotFound
+	}
+	if req.RequireAccountHome {
+		return grant{}, service.ErrUnverifiedSession
+	}
+	return grant{
+		recheck: func(ctx context.Context) error {
+			return auth.RequireAccountUse(ctx, a.authorizer, a.provider, "")
+		},
+		release: func() {},
+	}, nil
+}
