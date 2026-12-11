@@ -97,7 +97,7 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 		if !handoffTooLarge(err) {
 			return "", "", err
 		}
-		return "", "", fmt.Errorf("current request does not fit the receiver: %w", err)
+		return "", "", fmt.Errorf("current request does not fit the receiver on its own; shorten it or attach long text as a file: %w", err)
 	}
 	if !h.retryCompacted {
 		history, method := prepared.History, harnessservice.PromptContextDelivery

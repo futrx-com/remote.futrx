@@ -138,3 +138,15 @@ func TestHandoffFallsThroughFromReceiverCompactionToTrimming(t *testing.T) {
 		t.Fatalf("after %d failed receiver compactions = %q, %v", probes, method, err)
 	}
 }
+
+// A receiver whose CLI takes at most so many bytes in one message, such as
+// agy, gets history trimmed to fit, even when its window is unknown.
+func TestHandoffOverTheReceiversMessageLimitIsTrimmed(t *testing.T) {
+	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: rulesHistory(t), compactErr: harnessservice.ErrCompactionUnavailable}
+	handoff := newGiverCompaction(t, giver, service.CompactionDependencies{}).NewHandoff(nil)
+	dst := toReceiver()
+	input, method, err := handoff.Prepare(context.Background(), fromGiver(giver), &dst, &receiverAgent{cfg: harnesscompaction.Config{MaxMessageBytes: 2000}})
+	if err != nil || method != "native_context_reduced" || len(input) > 2000 || !strings.Contains(input, "newest turn") || strings.Contains(input, "CRIMSON") {
+		t.Fatalf("handoff = %q, %v: %d bytes", method, err, len(input))
+	}
+}

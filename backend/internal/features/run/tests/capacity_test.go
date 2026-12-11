@@ -123,20 +123,21 @@ func TestReceiverCapacityFollowsTheReceiversRules(t *testing.T) {
 		tokenized string
 		occupied  int64
 		input     string
-		full      bool
+		// want is the error for an input that does not fit, or nil.
+		want error
 	}{
-		{"self-compacting receiver ignores its own context", harnesscompaction.Config{}, 100, "gpt-4o", 1000, "word", false},
-		{"counted context fills the window", rules(func(r *harnesscompaction.Rules) { r.Auto.Enabled = false }), 100, "gpt-4o", 100, "word", true},
-		{"within the budget", rules(func(r *harnesscompaction.Rules) { r.Handoff.BudgetPercent = 50 }), 100, "gpt-4o", 0, words(50), false},
-		{"over the budget", rules(func(r *harnesscompaction.Rules) { r.Handoff.BudgetPercent = 50 }), 100, "gpt-4o", 0, words(51), true},
-		{"estimated within the window", rules(func(r *harnesscompaction.Rules) { r.Handoff.BytesPerToken = 4 }), 10, "other-model", 0, strings.Repeat("x", 40), false},
-		{"estimated over the window", rules(func(r *harnesscompaction.Rules) { r.Handoff.BytesPerToken = 4 }), 10, "other-model", 0, strings.Repeat("x", 41), true},
-		{"default estimate", harnesscompaction.Config{}, 10, "other-model", 0, strings.Repeat("x", 31), true},
-		{"message limit with no window", harnesscompaction.Config{MaxMessageBytes: 10}, 0, "gpt-4o", 0, strings.Repeat("x", 11), true},
-		{"within the message limit", harnesscompaction.Config{MaxMessageBytes: 10}, 0, "gpt-4o", 0, strings.Repeat("x", 10), false},
+		{"self-compacting receiver ignores its own context", harnesscompaction.Config{}, 100, "gpt-4o", 1000, "word", nil},
+		{"counted context fills the window", rules(func(r *harnesscompaction.Rules) { r.Auto.Enabled = false }), 100, "gpt-4o", 100, "word", harnessservice.ErrContextLimit},
+		{"within the budget", rules(func(r *harnesscompaction.Rules) { r.Handoff.BudgetPercent = 50 }), 100, "gpt-4o", 0, words(50), nil},
+		{"over the budget", rules(func(r *harnesscompaction.Rules) { r.Handoff.BudgetPercent = 50 }), 100, "gpt-4o", 0, words(51), harnessservice.ErrContextLimit},
+		{"estimated within the window", rules(func(r *harnesscompaction.Rules) { r.Handoff.BytesPerToken = 4 }), 10, "other-model", 0, strings.Repeat("x", 40), nil},
+		{"estimated over the window", rules(func(r *harnesscompaction.Rules) { r.Handoff.BytesPerToken = 4 }), 10, "other-model", 0, strings.Repeat("x", 41), harnessservice.ErrContextLimit},
+		{"default estimate", harnesscompaction.Config{}, 10, "other-model", 0, strings.Repeat("x", 31), harnessservice.ErrContextLimit},
+		{"message limit with no window", harnesscompaction.Config{MaxMessageBytes: 10}, 0, "gpt-4o", 0, strings.Repeat("x", 11), harnessservice.ErrPromptTransportLimit},
+		{"within the message limit", harnesscompaction.Config{MaxMessageBytes: 10}, 0, "gpt-4o", 0, strings.Repeat("x", 10), nil},
 	} {
 		_, err := prepareCapacity(t, c.cfg, c.window, wordCounter{}, c.tokenized, c.occupied, "", c.input)
-		if c.full && !errors.Is(err, harnessservice.ErrContextLimit) || !c.full && err != nil {
+		if c.want != nil && !errors.Is(err, c.want) || c.want == nil && err != nil {
 			t.Errorf("%s: %v", c.name, err)
 		}
 	}

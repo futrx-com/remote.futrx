@@ -18,15 +18,16 @@ type receiverCapacity struct {
 	maxBytes int
 }
 
-// check reports harness.ErrContextLimit when message, the input the CLI
-// receives, is larger than the CLI takes, or when the fields and message do
-// not fit in the rules' share of the window after occupied tokens; and
+// check reports harness.ErrPromptTransportLimit when message, the input the
+// CLI receives, is larger than the CLI takes in one message;
+// harness.ErrContextLimit when the fields and message do not fit in the
+// rules' share of the window after occupied tokens; and
 // run.ErrUnmeasuredHandoff when the tokens cannot be measured. Without a
 // tokenizer, tokens are estimated as the rules say. Each field is counted
 // separately because model tokens cannot span messages.
 func (c receiverCapacity) check(occupied int64, message string, fields ...string) error {
 	if c.maxBytes > 0 && len(message) > c.maxBytes {
-		return fmt.Errorf("%w: the input is %d bytes and the CLI takes %d", harnessservice.ErrContextLimit, len(message), c.maxBytes)
+		return fmt.Errorf("%w: the message is %d bytes, and the CLI takes at most %d", harnessservice.ErrPromptTransportLimit, len(message), c.maxBytes)
 	}
 	if c.window <= 0 {
 		return fmt.Errorf("%w: receiver did not report a context window", run.ErrUnmeasuredHandoff)
