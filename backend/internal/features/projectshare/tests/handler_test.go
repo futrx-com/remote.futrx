@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/transport"
 )
@@ -15,7 +16,7 @@ import (
 // into a URL.
 func TestShareURLTokenIsQueryEscaped(t *testing.T) {
 	const sharesPublicHostname = "remote.example.test"
-	created := service.Created{Slug: "demo", Metadata: service.Metadata{Port: 3000}, Token: "a+b/c="}
+	created := service.Created{Slug: "demo", Metadata: projectshare.Metadata{Port: 3000}, Token: "a+b/c="}
 	got := created.PreviewURL(sharesPublicHostname)
 	want := "https://" + created.Slug + "--3000.dev." + sharesPublicHostname +
 		"/?share=" + url.QueryEscape("a+b/c=")

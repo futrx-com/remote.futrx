@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
 )
 
@@ -29,7 +29,7 @@ func TestListOnMissingProjectFileIsEmpty(t *testing.T) {
 func TestUpdateRoundTripsRecordsAndKeepsTheFilePrivate(t *testing.T) {
 	store, dir := newStore(t)
 	ctx := context.Background()
-	record := service.Record{
+	record := projectshare.Record{
 		ID:        "1f2e3d4c",
 		TokenHash: strings.Repeat("a", 64),
 		Port:      3000,
@@ -40,7 +40,7 @@ func TestUpdateRoundTripsRecordsAndKeepsTheFilePrivate(t *testing.T) {
 		RevokedAt: 1_700_000_100_000,
 	}
 
-	saved, err := store.Update(ctx, projectID, func(current []service.Record) ([]service.Record, error) {
+	saved, err := store.Update(ctx, projectID, func(current []projectshare.Record) ([]projectshare.Record, error) {
 		return append(current, record), nil
 	})
 	if err != nil {
@@ -81,16 +81,16 @@ func TestUpdateRoundTripsRecordsAndKeepsTheFilePrivate(t *testing.T) {
 func TestUpdateErrorLeavesStoredRecordsUnchanged(t *testing.T) {
 	store, _ := newStore(t)
 	ctx := context.Background()
-	record := service.Record{ID: "1f2e3d4c", TokenHash: "digest", Port: 3000, ExpiresAt: 1}
+	record := projectshare.Record{ID: "1f2e3d4c", TokenHash: "digest", Port: 3000, ExpiresAt: 1}
 
-	if _, err := store.Update(ctx, projectID, func(current []service.Record) ([]service.Record, error) {
+	if _, err := store.Update(ctx, projectID, func(current []projectshare.Record) ([]projectshare.Record, error) {
 		return append(current, record), nil
 	}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 
 	sentinel := errors.New("boom")
-	if _, err := store.Update(ctx, projectID, func([]service.Record) ([]service.Record, error) {
+	if _, err := store.Update(ctx, projectID, func([]projectshare.Record) ([]projectshare.Record, error) {
 		return nil, sentinel
 	}); !errors.Is(err, sentinel) {
 		t.Fatalf("Update error = %v, want %v", err, sentinel)
@@ -109,12 +109,12 @@ func TestUpdateToEmptyRemovesTheFile(t *testing.T) {
 	store, dir := newStore(t)
 	ctx := context.Background()
 
-	if _, err := store.Update(ctx, projectID, func(current []service.Record) ([]service.Record, error) {
-		return append(current, service.Record{ID: "1f2e3d4c", TokenHash: "digest", Port: 3000}), nil
+	if _, err := store.Update(ctx, projectID, func(current []projectshare.Record) ([]projectshare.Record, error) {
+		return append(current, projectshare.Record{ID: "1f2e3d4c", TokenHash: "digest", Port: 3000}), nil
 	}); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
-	if _, err := store.Update(ctx, projectID, func([]service.Record) ([]service.Record, error) {
+	if _, err := store.Update(ctx, projectID, func([]projectshare.Record) ([]projectshare.Record, error) {
 		return nil, nil
 	}); err != nil {
 		t.Fatalf("Update to empty: %v", err)

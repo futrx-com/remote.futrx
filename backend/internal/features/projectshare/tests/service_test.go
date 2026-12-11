@@ -273,7 +273,7 @@ func TestRevokeStopsValidationAndListing(t *testing.T) {
 	if err := svc.Revoke(ctx, projectOne, created.Metadata.ID); !errors.Is(err, projectshare.ErrNotFound) {
 		t.Fatalf("second Revoke = %v, want %v", err, projectshare.ErrNotFound)
 	}
-	if err := svc.Revoke(ctx, projectOne, service.ID("missing")); !errors.Is(err, projectshare.ErrNotFound) {
+	if err := svc.Revoke(ctx, projectOne, projectshare.ID("missing")); !errors.Is(err, projectshare.ErrNotFound) {
 		t.Fatalf("Revoke of an unknown id = %v, want %v", err, projectshare.ErrNotFound)
 	}
 }
@@ -313,7 +313,7 @@ func TestListReturnsLiveSharesNewestFirst(t *testing.T) {
 
 func newTestService(t *testing.T, options ...service.Option) (*service.Service, *memoryRepo) {
 	t.Helper()
-	repo := &memoryRepo{shares: map[project.ID][]service.Record{}}
+	repo := &memoryRepo{shares: map[project.ID][]projectshare.Record{}}
 	projects := &fakeProjects{metas: []project.Meta{
 		{ID: projectOne, Slug: slugOne},
 		{ID: projectTwo, Slug: slugTwo},
@@ -348,23 +348,23 @@ func (p *fakeProjects) GetBySlug(_ context.Context, slug string) (project.Meta, 
 
 type memoryRepo struct {
 	mu     sync.Mutex
-	shares map[project.ID][]service.Record
+	shares map[project.ID][]projectshare.Record
 }
 
-func (r *memoryRepo) List(_ context.Context, projectID project.ID) ([]service.Record, error) {
+func (r *memoryRepo) List(_ context.Context, projectID project.ID) ([]projectshare.Record, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]service.Record(nil), r.shares[projectID]...), nil
+	return append([]projectshare.Record(nil), r.shares[projectID]...), nil
 }
 
 func (r *memoryRepo) Update(
 	_ context.Context,
 	projectID project.ID,
-	fn func([]service.Record) ([]service.Record, error),
-) ([]service.Record, error) {
+	fn func([]projectshare.Record) ([]projectshare.Record, error),
+) ([]projectshare.Record, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	next, err := fn(append([]service.Record(nil), r.shares[projectID]...))
+	next, err := fn(append([]projectshare.Record(nil), r.shares[projectID]...))
 	if err != nil {
 		return nil, err
 	}
@@ -372,10 +372,10 @@ func (r *memoryRepo) Update(
 	return next, nil
 }
 
-func (r *memoryRepo) snapshot(projectID project.ID) []service.Record {
+func (r *memoryRepo) snapshot(projectID project.ID) []projectshare.Record {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]service.Record(nil), r.shares[projectID]...)
+	return append([]projectshare.Record(nil), r.shares[projectID]...)
 }
 
 // encoded renders everything the repository holds, so a test can assert no

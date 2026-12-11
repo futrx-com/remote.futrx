@@ -46,7 +46,7 @@ func New(shares *service.Service, publicHostname string) *Handler {
 
 // HandleProject serves an authorized project share request. It returns project errors
 // to the parent route for the same error mapping as other project operations.
-func (h *Handler) HandleProject(w http.ResponseWriter, r *http.Request, id service.ProjectID, email string, resource []string) error {
+func (h *Handler) HandleProject(w http.ResponseWriter, r *http.Request, id projectshare.ProjectID, email string, resource []string) error {
 	if h.shares == nil {
 		coretransport.SendErr(w, http.StatusServiceUnavailable, projectshare.ErrUnavailable.Error())
 		return nil
@@ -73,7 +73,7 @@ func (h *Handler) HandleProject(w http.ResponseWriter, r *http.Request, id servi
 		coretransport.SendErr(w, http.StatusBadRequest, "missing share id")
 		return nil
 	}
-	if err := h.shares.Revoke(r.Context(), id, service.ID(shareID)); err != nil {
+	if err := h.shares.Revoke(r.Context(), id, projectshare.ID(shareID)); err != nil {
 		return sendShareError(w, err)
 	}
 	coretransport.SendJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -81,7 +81,7 @@ func (h *Handler) HandleProject(w http.ResponseWriter, r *http.Request, id servi
 }
 
 // listShares writes the metadata for the project’s active links.
-func (h *Handler) listShares(w http.ResponseWriter, r *http.Request, id service.ProjectID) error {
+func (h *Handler) listShares(w http.ResponseWriter, r *http.Request, id projectshare.ProjectID) error {
 	shares, err := h.shares.List(r.Context(), id)
 	if err != nil {
 		return sendShareError(w, err)
@@ -95,7 +95,7 @@ func (h *Handler) listShares(w http.ResponseWriter, r *http.Request, id service.
 }
 
 // createShare decodes the request and returns the newly issued preview URL.
-func (h *Handler) createShare(w http.ResponseWriter, r *http.Request, id service.ProjectID, email string) error {
+func (h *Handler) createShare(w http.ResponseWriter, r *http.Request, id projectshare.ProjectID, email string) error {
 	var body createShareRequest
 	if err := coretransport.DecodeJSON(r, 1<<16, &body); err != nil {
 		coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
@@ -116,7 +116,7 @@ func (h *Handler) createShare(w http.ResponseWriter, r *http.Request, id service
 }
 
 // shareMetadata maps management metadata to the API response.
-func shareMetadata(metadata service.Metadata) shareResponse {
+func shareMetadata(metadata projectshare.Metadata) shareResponse {
 	return shareResponse{
 		ID:        string(metadata.ID),
 		Port:      metadata.Port,

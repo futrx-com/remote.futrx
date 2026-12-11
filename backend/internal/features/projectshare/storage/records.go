@@ -1,6 +1,6 @@
 package storage
 
-import "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
+import "github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 
 // sharesFile is the persisted envelope for a project’s links.
 type sharesFile struct {
@@ -21,7 +21,7 @@ type shareRecord struct {
 }
 
 // shareRecordsFromService maps service records to their JSON representation.
-func shareRecordsFromService(records []service.Record) []shareRecord {
+func shareRecordsFromService(records []projectshare.Record) []shareRecord {
 	if records == nil {
 		return nil
 	}
@@ -42,14 +42,14 @@ func shareRecordsFromService(records []service.Record) []shareRecord {
 }
 
 // shareRecordsToService restores the service records from a share file.
-func shareRecordsToService(stored []shareRecord) []service.Record {
+func shareRecordsToService(stored []shareRecord) []projectshare.Record {
 	if stored == nil {
 		return nil
 	}
-	records := make([]service.Record, len(stored))
+	records := make([]projectshare.Record, len(stored))
 	for index, record := range stored {
-		records[index] = service.Record{
-			ID:        service.ID(record.ID),
+		records[index] = projectshare.Record{
+			ID:        projectshare.ID(record.ID),
 			TokenHash: record.TokenHash,
 			Port:      record.Port,
 			Label:     record.Label,

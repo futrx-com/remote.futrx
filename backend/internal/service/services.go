@@ -71,7 +71,6 @@ type Dependencies struct {
 	// membership; New configures a sibling over the same files. Without it New
 	// opens the files in DataDir with no container capabilities.
 	Projects          *projectservice.Service
-	ProjectShares     projectshareservice.Repository
 	Permissions       *servicepermission.Service
 	Auth              *authservice.Service
 	Users             *userservice.Service
@@ -366,22 +365,22 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
 	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
 
-	var shareService *projectshareservice.Service
-	if deps.ProjectShares != nil {
-		shareService = projectshareservice.New(deps.ProjectShares, projectService,
-			projectshareservice.WithProtectedPort(func(port int) bool {
-				if deps.AppRegistry == nil {
-					return false
-				}
-				for _, application := range deps.AppRegistry.List() {
-					if (application.Web != nil && application.Web.Port == port) ||
-						(application.Socket != nil && application.Socket.Port == port) {
-						return true
-					}
-				}
+	shareService, err := projectshareservice.Open(deps.DataDir, projectService,
+		projectshareservice.WithProtectedPort(func(port int) bool {
+			if deps.AppRegistry == nil {
 				return false
-			}),
-		)
+			}
+			for _, application := range deps.AppRegistry.List() {
+				if (application.Web != nil && application.Web.Port == port) ||
+					(application.Socket != nil && application.Socket.Port == port) {
+					return true
+				}
+			}
+			return false
+		}),
+	)
+	if err != nil {
+		return Services{}, err
 	}
 	var previewAccess *previewaccessservice.Service
 	if authService != nil {

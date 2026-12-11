@@ -10,8 +10,6 @@ import (
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
-	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
-	projectsharestorage "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 
@@ -36,7 +34,6 @@ type Stores struct {
 	HarnessAPIKeys   harnessauth.APIKeyStore
 	HarnessQuota     harnessquota.Repository
 	HarnessAccounts  harnessauth.AccountStore
-	ProjectShares    projectshareservice.Repository
 	Permissions      servicepermission.Repository
 }
 
@@ -62,11 +59,6 @@ func New(dataDir string) (Stores, error) {
 	}()
 	if err := chats.EnsureRuntimeReady(context.Background(), dataDir); err != nil {
 		return Stores{}, fmt.Errorf("conversation migration required: %w", err)
-	}
-
-	projectShares, err := projectsharestorage.New(dataDir)
-	if err != nil {
-		return Stores{}, fmt.Errorf("init project shares store: %w", err)
 	}
 
 	auditLog, err := serviceaudit.NewFileStore(dataDir)
@@ -100,7 +92,6 @@ func New(dataDir string) (Stores, error) {
 		HarnessAPIKeys:   harnessCredentials,
 		HarnessQuota:     harnessQuota,
 		HarnessAccounts:  harnessCredentials,
-		ProjectShares:    projectShares,
 		Permissions:      permissions,
 	}, nil
 }

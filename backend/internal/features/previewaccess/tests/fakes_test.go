@@ -13,6 +13,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 )
 
@@ -301,6 +302,6 @@ func (s *shareAuthorizerStub) Validate(
 }
 
 // Allows reports allows.
-func (s *shareAuthorizerStub) Allows(context.Context, string, int, projectshareservice.ID) bool {
+func (s *shareAuthorizerStub) Allows(context.Context, string, int, projectshare.ID) bool {
 	return s.allows
 }

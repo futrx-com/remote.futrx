@@ -57,7 +57,7 @@ type Projects interface {
 type Shares interface {
 	ShareablePort(port int) error
 	Validate(ctx context.Context, slug string, port int, token string) (projectshareservice.AuthorizationGrant, bool)
-	Allows(ctx context.Context, slug string, port int, id projectshareservice.ID) bool
+	Allows(ctx context.Context, slug string, port int, id projectshare.ID) bool
 }
 
 // Option configures an optional collaborator.
@@ -152,7 +152,7 @@ func (s *Service) AllowsSharePass(ctx context.Context, cookieValue, slug string,
 	if err != nil || pass == nil || pass.Slug != slug || pass.Port != port {
 		return false
 	}
-	return s.shares.Allows(ctx, slug, port, projectshareservice.ID(pass.ShareID))
+	return s.shares.Allows(ctx, slug, port, projectshare.ID(pass.ShareID))
 }
 
 // AuthorizeSession checks the session in sessionCookie for slug's port, or

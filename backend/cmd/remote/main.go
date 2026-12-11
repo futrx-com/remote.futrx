@@ -176,7 +176,6 @@ func main() {
 
 		Chats:             storeSet.Chats,
 		Projects:          projects,
-		ProjectShares:     storeSet.ProjectShares,
 		Permissions:       permissionService,
 		Auth:              authService,
 		Users:             users,
