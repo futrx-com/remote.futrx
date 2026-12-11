@@ -3,12 +3,13 @@ package httphandlers
 import (
 	"context"
 	"encoding/json"
-	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
 )
 
 type stubAgentCapabilitiesService struct {

@@ -540,3 +540,18 @@ func TestCoreVersionIsSharedWithServices(t *testing.T) {
 		t.Errorf("storage/ importing core/version was not reported: %+v", got)
 	}
 }
+
+func TestAppTestsMayWireSeveralFeatures(t *testing.T) {
+	importOne := func(path string) string {
+		return "package app\n\nimport _ \"" + fixtureModule + path + "\"\n"
+	}
+	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
+		"internal/app/thing.go":        importOne("/internal/features/thing/transport"),
+		"internal/app/other_wiring.go": importOne("/internal/features/thing/storage"),
+		"internal/app/routes_test.go": "package app\n\nimport (\n\t_ \"" + fixtureModule + "/internal/features/thing/transport\"\n\t_ \"" +
+			fixtureModule + "/internal/features/other/storage\"\n)\n",
+	})
+	expect(t, checkModule(t, files),
+		Violation{Rule: ruleAppWiring, Path: "internal/app/other_wiring.go", Detail: "internal/features/thing/storage"},
+	)
+}

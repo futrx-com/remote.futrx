@@ -8,7 +8,6 @@ import (
 	"math"
 	"slices"
 
-	constants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
@@ -34,17 +33,17 @@ func (s transcriptStore) ReadTranscriptPage(ctx context.Context, id chat.ID, q c
 	}
 	limit := q.Limit
 	if limit <= 0 {
-		limit = constants.DefaultChatTranscriptTurnLimit
+		limit = chat.DefaultTranscriptTurnLimit
 	}
-	if limit > constants.MaxChatTranscriptTurnLimit {
-		limit = constants.MaxChatTranscriptTurnLimit
+	if limit > chat.MaxTranscriptTurnLimit {
+		limit = chat.MaxTranscriptTurnLimit
 	}
 	budget := q.ByteLimit
 	if budget <= 0 {
-		budget = constants.DefaultChatTranscriptByteLimit
+		budget = chat.DefaultTranscriptByteLimit
 	}
-	if budget > constants.MaxChatTranscriptByteLimit {
-		budget = constants.MaxChatTranscriptByteLimit
+	if budget > chat.MaxTranscriptByteLimit {
+		budget = chat.MaxTranscriptByteLimit
 	}
 	before := q.BeforeSeq
 	if before <= 0 {
@@ -56,7 +55,7 @@ func (s transcriptStore) ReadTranscriptPage(ctx context.Context, id chat.ID, q c
 	}
 	var newerFrom int64
 	if q.NewerTurns > 0 {
-		newerFrom, err = s.newerTurnBoundary(ctx, segments, q.AnchorSeq, min(q.NewerTurns, constants.MaxChatTranscriptTurnLimit))
+		newerFrom, err = s.newerTurnBoundary(ctx, segments, q.AnchorSeq, min(q.NewerTurns, chat.MaxTranscriptTurnLimit))
 		if err != nil {
 			return chat.TranscriptPage{}, err
 		}

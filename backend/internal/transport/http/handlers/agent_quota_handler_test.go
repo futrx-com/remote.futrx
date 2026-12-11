@@ -2,13 +2,14 @@ package httphandlers
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
-	"net/http"
-	"net/http/httptest"
-	"testing"
 )
 
 type stubAgentQuota struct {

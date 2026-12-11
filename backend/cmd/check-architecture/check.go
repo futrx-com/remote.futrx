@@ -302,8 +302,6 @@ func legacyClass(dir string) string {
 	switch {
 	case dir == "internal/config":
 		return "core:config"
-	case dir == "internal/transport/http":
-		return "core:transport"
 	case parts[1] == "service":
 		return classLegacyService
 	case parts[1] == "stores":
@@ -373,13 +371,15 @@ func (c *checker) checkImports(f *sourceFile) {
 					fmt.Sprintf("core may not import %s (%s)", target, describe(class)))
 			}
 		case zoneApp:
-			if class == classOtherSub {
+			// A test of the wiring builds several features end to end, so
+			// only production files are held to one feature per file.
+			if class == classOtherSub && !f.test {
 				owner := locate(target).feature
-				switch {
-				case locate(target).layer == layerStorage && !f.test:
+				if locate(target).layer == layerStorage {
 					c.add(ruleWiring, f.path, target,
 						fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, owner))
-				case f.name != owner+".go" && f.name != owner+"_test.go":
+				}
+				if f.name != owner+".go" && f.name != owner+"_test.go" {
 					c.add(ruleAppWiring, f.path, target,
 						fmt.Sprintf("only internal/app/%s.go may import %s", owner, target))
 				}

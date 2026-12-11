@@ -13,7 +13,6 @@ import (
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 // webGateway serves the web origins of project applications: the launch
@@ -49,7 +48,7 @@ var webRoutePart = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 // handler dispatches by Host before platform path routing.
 func (g *webGateway) handler(platform http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if httptransport.IsApplicationHost(r.Host, g.config.PublicHost) {
+		if coretransport.IsApplicationHost(r.Host, g.config.PublicHost) {
 			g.identify(g.serveHost).ServeHTTP(w, r)
 			return
 		}
@@ -96,7 +95,7 @@ func (g *webGateway) launch(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "application unavailable", http.StatusInternalServerError)
 			return
 		}
-		host := httptransport.ApplicationHost(project.Slug, target.Subdomain, g.config.PublicHost)
+		host := coretransport.ApplicationHost(project.Slug, target.Subdomain, g.config.PublicHost)
 		if !available || host == "" {
 			break
 		}
@@ -126,7 +125,7 @@ func (g *webGateway) launch(w http.ResponseWriter, r *http.Request) {
 // serveHost proxies a request on an application origin to the application's
 // service in its project container.
 func (g *webGateway) serveHost(w http.ResponseWriter, r *http.Request) {
-	label, slug, named := httptransport.ApplicationProject(r.Host, g.config.PublicHost)
+	label, slug, named := coretransport.ApplicationProject(r.Host, g.config.PublicHost)
 	if !named {
 		http.NotFound(w, r)
 		return
@@ -144,7 +143,7 @@ func (g *webGateway) serveHost(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "application unavailable", http.StatusInternalServerError)
 			return
 		}
-		if !available || target.ProjectID != project.ID || !httptransport.MatchesApplicationHost(r.Host, project.Slug, target.Subdomain, g.config.PublicHost) {
+		if !available || target.ProjectID != project.ID || !coretransport.MatchesApplicationHost(r.Host, project.Slug, target.Subdomain, g.config.PublicHost) {
 			continue
 		}
 		if err := g.service.AuthorizeWeb(r.Context(), target.InstanceID); err != nil {
@@ -171,7 +170,7 @@ func (g *webGateway) projects(w http.ResponseWriter, r *http.Request) ([]service
 	if !signedIn || caller.Email == "" {
 		if r.Method == http.MethodGet && r.Header.Get("Upgrade") == "" {
 			returnTo := g.scheme() + "://" + r.Host + r.URL.RequestURI()
-			if httptransport.IsSafeReturnTo(returnTo, g.config.BaseURL) {
+			if coretransport.IsSafeReturnTo(returnTo, g.config.BaseURL) {
 				w.Header().Set("Cache-Control", "no-store")
 				http.Redirect(w, r, g.config.BaseURL+"/?return_to="+url.QueryEscape(returnTo), http.StatusFound)
 				return nil, false

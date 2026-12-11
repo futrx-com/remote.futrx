@@ -151,3 +151,8 @@ const TextFooter = "Sent by Remote · Powered by FutrX"
 // cell padding rather than a margin because Outlook drops margins on block
 // elements.
 const BlockGap = `padding:0 0 20px 0;`
+
+// SMTPDialTimeout bounds how long the SMTP integration waits to connect,
+// upgrade TLS, authenticate, and complete one verify or send operation
+// before giving up.
+const SMTPDialTimeout = 15 * time.Second

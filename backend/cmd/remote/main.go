@@ -37,7 +37,9 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 
-	"github.com/futrx-com/remote.futrx.com/internal/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/app"
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
 )
 
 func main() {
@@ -252,11 +254,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	handler, err := transport.NewHTTPHandler(transport.Dependencies{
+	handler, err := app.NewHTTPHandler(app.Dependencies{
 		Services:       serviceSet,
 		Static:         static,
 		DataDir:        cfg.DataDir,
 		PublicHostname: publicHostname,
+		UploadMaxBytes: os.Getenv(workspacefiles.UploadMaxBytesEnv),
 	})
 	if err != nil {
 		log.Fatalf("init http handler: %v", err)
@@ -266,7 +269,7 @@ func main() {
 	// Process runtime
 	////////////////////////////////////////
 	address := cfg.Addr()
-	server := transport.NewHTTPServer(address, handler)
+	server := coretransport.NewServer(address, handler)
 
 	log.Printf("remote.futrx listening on %s", address)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

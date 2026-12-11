@@ -102,11 +102,21 @@ func newPermissions(t *testing.T, identity *authservice.Service, projects projec
 // verifyMux serves /auth/verify from svc.
 func verifyMux(svc *service.Service) *http.ServeMux {
 	mux := http.NewServeMux()
-	transport.New(svc).RegisterRoutes(mux)
+	transport.New(svc, transport.Config{SessionToken: sessionCookie}).RegisterRoutes(mux)
 	return mux
 }
 
 // adminContext is a request context acting as the administrator.
 func adminContext() context.Context {
 	return coreaccess.ContextWithActor(context.Background(), coreaccess.UserActor("admin@example.com"))
+}
+
+// sessionCookie reads the auth feature's session cookie, as the wiring's
+// session reader does.
+func sessionCookie(r *http.Request) string {
+	cookie, err := r.Cookie(auth.SessionCookieName)
+	if err != nil {
+		return ""
+	}
+	return cookie.Value
 }

@@ -252,3 +252,21 @@ const (
 	TranscriptItemReplace
 	TranscriptItemAppend
 )
+
+// Transcript page bounds. A page holds DefaultTranscriptTurnLimit turns
+// unless the caller asks for a positive number, at most
+// MaxTranscriptTurnLimit, and DefaultTranscriptByteLimit bytes, at most
+// MaxTranscriptByteLimit, so one history read never becomes an unbounded
+// allocation; large turns continue with the sequence cursor. A field over
+// TranscriptInlineFieldBytes is cut to a preview, and its full content is
+// read in chunks of DefaultTranscriptContentPageBytes, at most
+// MaxTranscriptContentPageBytes.
+const (
+	DefaultTranscriptTurnLimit        = 20
+	MaxTranscriptTurnLimit            = 100
+	DefaultTranscriptByteLimit        = 4 * 1024 * 1024
+	MaxTranscriptByteLimit            = 8 * 1024 * 1024
+	TranscriptInlineFieldBytes        = 32 * 1024
+	DefaultTranscriptContentPageBytes = 256 * 1024
+	MaxTranscriptContentPageBytes     = 1024 * 1024
+)

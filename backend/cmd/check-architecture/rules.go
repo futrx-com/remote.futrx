@@ -53,7 +53,7 @@ var rules = map[string]rule{
 	},
 	ruleWiring: {
 		"a feature's subfolder is imported outside its service or the wiring",
-		"Only the feature's own service/ (and tests) imports its storage/: the service opens its stores, so the wiring calls the service's Open. Only internal/app (and, until it exists, internal/service and internal/transport) may import transport/ or integration/. Call the feature's service/ instead.",
+		"Only the feature's own service/ (and tests) imports its storage/: the service opens its stores, so the wiring calls the service's Open. Only internal/app (and internal/service, which still builds the services) may import transport/ or integration/. Call the feature's service/ instead.",
 	},
 	ruleImportName: {
 		"a feature package imported under another name",
@@ -61,7 +61,7 @@ var rules = map[string]rule{
 	},
 	ruleAppWiring: {
 		"an app file wires another feature",
-		"internal/app/<feature>.go imports only that feature's subfolders. Pass other features in as their *Service.",
+		"internal/app/<feature>.go imports only that feature's subfolders. Pass other features in as their *Service. Test files in internal/app, which test the wiring end to end, may import any feature's subfolders.",
 	},
 	ruleFeatureLayout: {
 		"unexpected folder or Go file in a feature",
@@ -161,6 +161,5 @@ var bannedNames = map[string]bool{
 // may import a feature's transport/ and integration/ until internal/app
 // replaces them; no wiring imports storage/.
 var legacyWiring = map[string]bool{
-	"internal/service":   true,
-	"internal/transport": true,
+	"internal/service": true,
 }

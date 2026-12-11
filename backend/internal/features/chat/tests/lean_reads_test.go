@@ -12,8 +12,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	constants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 )
 
 func TestDuplicateToolUpdatesRemainBoundedAndPageOnce(t *testing.T) {
@@ -70,7 +68,7 @@ func TestCollaborationContentComesFromRetainedEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	refs := []string{data.Tools[0].Input.ContentRef, data.Tools[0].OutputRef, data.AgentsStates["agent\"key"].MessageRef}
-	if len(data.Tools[0].Output) > constants.ChatTranscriptInlineFieldBytes || len(data.AgentsStates["agent\"key"].Message) > constants.ChatTranscriptInlineFieldBytes {
+	if len(data.Tools[0].Output) > chat.TranscriptInlineFieldBytes || len(data.AgentsStates["agent\"key"].Message) > chat.TranscriptInlineFieldBytes {
 		t.Fatal("unbounded preview")
 	}
 	for _, ref := range refs {

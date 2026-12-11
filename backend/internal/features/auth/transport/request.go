@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 // readJSONBody decodes the request body into v, reading at most
@@ -24,5 +24,9 @@ func readJSONBody(r *http.Request, v any) error {
 // callerEmail returns the lower-cased email of the session the request
 // carries, or "" when it carries none.
 func callerEmail(r *http.Request, svc *service.Service) (string, error) {
-	return httptransport.NewPrincipalResolver(svc).Email(r)
+	email, _, err := NewSessions(svc).Session(r)
+	if err != nil {
+		return "", err
+	}
+	return strings.ToLower(strings.TrimSpace(email)), nil
 }

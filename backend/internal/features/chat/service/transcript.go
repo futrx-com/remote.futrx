@@ -3,7 +3,6 @@ package service
 import (
 	"strconv"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
@@ -32,10 +31,10 @@ type transcriptTurnBuffer struct {
 func newTranscriptPageAssembler(query chat.TranscriptPageQuery) *transcriptPageAssembler {
 	limit := query.Limit
 	if limit <= 0 {
-		limit = configconstants.DefaultChatTranscriptTurnLimit
+		limit = chat.DefaultTranscriptTurnLimit
 	}
-	if limit > configconstants.MaxChatTranscriptTurnLimit {
-		limit = configconstants.MaxChatTranscriptTurnLimit
+	if limit > chat.MaxTranscriptTurnLimit {
+		limit = chat.MaxTranscriptTurnLimit
 	}
 	return &transcriptPageAssembler{
 		beforeSeq: query.BeforeSeq,

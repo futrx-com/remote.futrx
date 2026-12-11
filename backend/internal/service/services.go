@@ -8,7 +8,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
@@ -21,6 +20,7 @@ import (
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/email"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
@@ -438,7 +438,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// configuration); every feature that merely wants to send mail takes the
 	// Mailer facade. smtp.Client satisfies emailoutbound.Sender directly, so
 	// composition needs no adapter between the two.
-	emailService := serviceemail.Open(deps.DataDir, emailsmtp.New(constants.SMTPDialTimeout))
+	emailService := serviceemail.Open(deps.DataDir, emailsmtp.New(email.SMTPDialTimeout))
 	mailer := serviceemail.NewMailer(emailService, serviceemail.NewUserDirectory(userService))
 
 	return Services{

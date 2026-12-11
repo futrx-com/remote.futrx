@@ -97,7 +97,7 @@ project`.
 - The harness (`internal/service/harness`): agents, their settings, and the
   sessions the policy may fork.
 - The run feature drives runs through the service's ports; the wiring
-  (`internal/transport/transport.go`) adapts its hub and service to the
+  (`internal/app`) adapts its hub and service to the
   socket's `LiveRuns`. `internal/service/services.go` builds the service.
   `service.OpenDatabase` opens the database and checks its migration; the
   server and the offline usage rebuild call it. Run, usage, and push still

@@ -1,11 +1,14 @@
 package httphandlers
 
 import (
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+
 	"encoding/json"
 	"errors"
 	"fmt"
-	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	"net/http"
+
+	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
@@ -13,7 +16,6 @@ import (
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 // AgentAuthHandler exposes the shared host-side auth flows registered by the
@@ -149,7 +151,7 @@ type agentAuthAPIKeyResponse struct {
 
 func (h *AgentAuthHandler) handleCatalog(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	bindings := make(map[string]harnessauth.Binding, len(h.bindings))
@@ -198,7 +200,7 @@ func (h *AgentAuthHandler) handleCatalog(w http.ResponseWriter, r *http.Request)
 			Status: status,
 		})
 	}
-	httptransport.SendJSON(w, http.StatusOK, agentAuthCatalogResponse{Providers: providers})
+	coretransport.SendJSON(w, http.StatusOK, agentAuthCatalogResponse{Providers: providers})
 }
 
 // Raw status is reserved for account managers; the catalog exposes filtered
@@ -210,7 +212,7 @@ func (h *AgentAuthHandler) handleStatus(binding harnessauth.Binding, w http.Resp
 			return
 		}
 	}
-	httptransport.SendJSON(w, http.StatusOK, binding.Status())
+	coretransport.SendJSON(w, http.StatusOK, binding.Status())
 }
 
 func (h *AgentAuthHandler) handleCodeStart(binding harnessauth.Binding, w http.ResponseWriter, r *http.Request) {
@@ -218,21 +220,21 @@ func (h *AgentAuthHandler) handleCodeStart(binding harnessauth.Binding, w http.R
 		return
 	}
 	if binding.AccountsAvailable() {
-		httptransport.SendErr(w, http.StatusBadRequest, "account label is required; use the saved-account login flow")
+		coretransport.SendErr(w, http.StatusBadRequest, "account label is required; use the saved-account login flow")
 		return
 	}
 
 	result, err := binding.StartCode(r.Context())
 	h.recordAgentAuth(r, binding, serviceaudit.ActionSettingsAgentConnect, "start", err)
 	if err != nil {
-		httptransport.SendErr(w, http.StatusInternalServerError, err.Error())
+		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	out := map[string]any{"url": result.URL}
 	if result.Resumed {
 		out["resumed"] = true
 	}
-	httptransport.SendJSON(w, http.StatusOK, out)
+	coretransport.SendJSON(w, http.StatusOK, out)
 }
 
 func (h *AgentAuthHandler) handleCodeSubmit(binding harnessauth.Binding, w http.ResponseWriter, r *http.Request) {
@@ -244,7 +246,7 @@ func (h *AgentAuthHandler) handleCodeSubmit(binding harnessauth.Binding, w http.
 		Code string `json:"code"`
 	}
 	if err := readJSONBody(r, &body); err != nil {
-		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	err := binding.SubmitCode(r.Context(), body.Code)
@@ -254,10 +256,10 @@ func (h *AgentAuthHandler) handleCodeSubmit(binding harnessauth.Binding, w http.
 		if binding.IsCodeInputError(err) {
 			status = http.StatusBadRequest
 		}
-		httptransport.SendErr(w, status, err.Error())
+		coretransport.SendErr(w, status, err.Error())
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, map[string]bool{"success": true})
+	coretransport.SendJSON(w, http.StatusOK, map[string]bool{"success": true})
 }
 
 func (h *AgentAuthHandler) handleCodeCancel(binding harnessauth.Binding, w http.ResponseWriter, r *http.Request) {
@@ -267,10 +269,10 @@ func (h *AgentAuthHandler) handleCodeCancel(binding harnessauth.Binding, w http.
 	err := binding.CancelCode(r.Context())
 	h.recordAgentAuth(r, binding, serviceaudit.ActionSettingsAgentDisconnect, "cancel", err)
 	if err != nil {
-		httptransport.SendErr(w, http.StatusInternalServerError, err.Error())
+		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	coretransport.SendJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (h *AgentAuthHandler) handleDeviceStart(binding harnessauth.Binding, w http.ResponseWriter, r *http.Request) {
@@ -278,21 +280,21 @@ func (h *AgentAuthHandler) handleDeviceStart(binding harnessauth.Binding, w http
 		return
 	}
 	if binding.AccountsAvailable() {
-		httptransport.SendErr(w, http.StatusBadRequest, "account label is required; use the saved-account login flow")
+		coretransport.SendErr(w, http.StatusBadRequest, "account label is required; use the saved-account login flow")
 		return
 	}
 	state, err := binding.StartDevice(r.Context())
 	h.recordAgentAuth(r, binding, serviceaudit.ActionSettingsAgentConnect, "device", err)
 	if err != nil {
-		httptransport.SendErr(w, http.StatusInternalServerError, err.Error())
+		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, state)
+	coretransport.SendJSON(w, http.StatusOK, state)
 }
 
 func (h *AgentAuthHandler) handleAPIKey(binding harnessauth.Binding, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost && r.Method != http.MethodDelete {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	if !h.requireAdminAccess(w, r) {
@@ -309,7 +311,7 @@ func (h *AgentAuthHandler) handleAPIKey(binding harnessauth.Binding, w http.Resp
 			AccountID string `json:"accountId"`
 		}
 		if decodeErr := readJSONBody(r, &body); decodeErr != nil {
-			httptransport.SendErr(w, http.StatusBadRequest, decodeErr.Error())
+			coretransport.SendErr(w, http.StatusBadRequest, decodeErr.Error())
 			return
 		}
 		err = binding.SetAPIKeyAccount(r.Context(), body.Label, body.AccountID, body.APIKey)
@@ -323,10 +325,10 @@ func (h *AgentAuthHandler) handleAPIKey(binding harnessauth.Binding, w http.Resp
 			errors.Is(err, harnessauth.ErrAccountLabelConflict) || errors.Is(err, harnessauth.ErrAccountNotFound) {
 			status = http.StatusBadRequest
 		}
-		httptransport.SendErr(w, status, err.Error())
+		coretransport.SendErr(w, status, err.Error())
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, binding.Snapshot())
+	coretransport.SendJSON(w, http.StatusOK, binding.Snapshot())
 }
 
 func (h *AgentAuthHandler) handleAccountImport(binding harnessauth.Binding, w http.ResponseWriter, r *http.Request) {
@@ -337,14 +339,14 @@ func (h *AgentAuthHandler) handleAccountImport(binding harnessauth.Binding, w ht
 		Label string `json:"label"`
 	}
 	if err := readJSONBody(r, &body); err != nil {
-		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := binding.ImportCurrentAccount(r.Context(), body.Label); err != nil {
 		h.sendAccountError(w, err)
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, binding.Snapshot())
+	coretransport.SendJSON(w, http.StatusOK, binding.Snapshot())
 }
 
 func (h *AgentAuthHandler) handleAccountLoginStart(binding harnessauth.Binding, w http.ResponseWriter, r *http.Request) {
@@ -356,7 +358,7 @@ func (h *AgentAuthHandler) handleAccountLoginStart(binding harnessauth.Binding, 
 		AccountID string `json:"accountId"`
 	}
 	if err := readJSONBody(r, &body); err != nil {
-		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	state, err := binding.StartAccountLogin(r.Context(), body.Label, body.AccountID)
@@ -364,7 +366,7 @@ func (h *AgentAuthHandler) handleAccountLoginStart(binding harnessauth.Binding, 
 		h.sendAccountError(w, err)
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, state)
+	coretransport.SendJSON(w, http.StatusOK, state)
 }
 
 func (h *AgentAuthHandler) handleAccountActivate(binding harnessauth.Binding, w http.ResponseWriter, r *http.Request) {
@@ -375,19 +377,19 @@ func (h *AgentAuthHandler) handleAccountActivate(binding harnessauth.Binding, w 
 		AccountID string `json:"accountId"`
 	}
 	if err := readJSONBody(r, &body); err != nil {
-		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := binding.ActivateAccount(r.Context(), body.AccountID); err != nil {
 		h.sendAccountError(w, err)
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, binding.Snapshot())
+	coretransport.SendJSON(w, http.StatusOK, binding.Snapshot())
 }
 
 func (h *AgentAuthHandler) handleAccountDelete(binding harnessauth.Binding, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	if !h.requireAdminAccess(w, r) {
@@ -397,14 +399,14 @@ func (h *AgentAuthHandler) handleAccountDelete(binding harnessauth.Binding, w ht
 		AccountID string `json:"accountId"`
 	}
 	if err := readJSONBody(r, &body); err != nil {
-		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
+		coretransport.SendErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := binding.DeleteAccount(r.Context(), body.AccountID); err != nil {
 		h.sendAccountError(w, err)
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, binding.Snapshot())
+	coretransport.SendJSON(w, http.StatusOK, binding.Snapshot())
 }
 
 func (h *AgentAuthHandler) sendAccountError(w http.ResponseWriter, err error) {
@@ -420,12 +422,12 @@ func (h *AgentAuthHandler) sendAccountError(w http.ResponseWriter, err error) {
 		errors.Is(err, harnessauth.ErrAccountLoginInProgress), errors.Is(err, harnessauth.ErrAccountIdentityMismatch):
 		status = http.StatusConflict
 	}
-	httptransport.SendErr(w, status, err.Error())
+	coretransport.SendErr(w, status, err.Error())
 }
 
 func (h *AgentAuthHandler) requireMutationAccess(w http.ResponseWriter, r *http.Request) bool {
 	if r.Method != http.MethodPost {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return false
 	}
 	return h.requireAdminAccess(w, r)
@@ -437,11 +439,11 @@ func (h *AgentAuthHandler) requireAdminAccess(w http.ResponseWriter, r *http.Req
 	}
 	email, err := callerEmailFromRequest(r, h.auth)
 	if err != nil || email == "" {
-		httptransport.SendErr(w, http.StatusUnauthorized, "authentication required")
+		coretransport.SendErr(w, http.StatusUnauthorized, "authentication required")
 		return false
 	}
 	if ok, _ := h.auth.IsAdmin(r.Context(), email); !ok {
-		httptransport.SendErr(w, http.StatusForbidden, "admin only")
+		coretransport.SendErr(w, http.StatusForbidden, "admin only")
 		return false
 	}
 	return true

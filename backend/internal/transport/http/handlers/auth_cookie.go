@@ -1,22 +1,33 @@
 package httphandlers
 
 import (
-	"context"
-	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
+	"errors"
 	"net/http"
+	"strings"
+
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
-// callerEmailFromRequest reads the session cookie and returns the email it
-// authenticates. Useful from any handler that needs to know "who is asking
-// right now" without baking auth into its parameter list.
+// callerEmailFromRequest returns the lower-cased email of the session the
+// request carries. The harness handlers here have not moved into a feature,
+// so they read the session through the auth service themselves.
 func callerEmailFromRequest(r *http.Request, auth *authservice.Service) (string, error) {
-	return httptransport.NewPrincipalResolver(auth).Email(r)
+	if auth == nil {
+		return "", errors.New("no auth service")
+	}
+	session, err := auth.CurrentSession(r.Context(), sessionCookie(r))
+	if err != nil || session == nil {
+		return "", err
+	}
+	return strings.ToLower(strings.TrimSpace(session.Email)), nil
 }
 
-// callerStateFromRequest returns the caller email and their isAdmin flag.
-// Used by per-project handlers that need both bits and don't want to call
-// the auth service twice.
-func callerStateFromRequest(ctx context.Context, r *http.Request, auth *authservice.Service) (string, bool, error) {
-	return httptransport.NewPrincipalResolver(auth).EmailAndAdmin(ctx, r)
+// sessionCookie returns the value of the auth session cookie r carries, or "".
+func sessionCookie(r *http.Request) string {
+	cookie, err := r.Cookie(authfeature.SessionCookieName)
+	if err != nil {
+		return ""
+	}
+	return cookie.Value
 }

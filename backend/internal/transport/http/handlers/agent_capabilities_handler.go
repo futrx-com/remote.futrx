@@ -1,6 +1,8 @@
 package httphandlers
 
 import (
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+
 	"context"
 	"errors"
 	"net/http"
@@ -9,7 +11,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
-	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 type AgentCapabilitiesService interface {
@@ -30,36 +31,36 @@ func (h *AgentCapabilitiesHandler) RegisterRoutes(mux *http.ServeMux) {
 
 func (h *AgentCapabilitiesHandler) HandleCollection(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
+		coretransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	if h.catalog == nil {
-		httptransport.SendErr(w, http.StatusServiceUnavailable, "agent capabilities unavailable")
+		coretransport.SendErr(w, http.StatusServiceUnavailable, "agent capabilities unavailable")
 		return
 	}
 	items, err := h.catalog.List(r.Context(), harnesscapability.ListQuery{
 		ProjectID:     project.ID(strings.TrimSpace(r.URL.Query().Get("projectId"))),
-		SessionCookie: httptransport.SessionCookieValue(r),
+		SessionCookie: sessionCookie(r),
 		Refresh:       r.URL.Query().Get("refresh") == "1",
 	})
 	if err != nil {
 		sendAgentCapabilitiesError(w, err)
 		return
 	}
-	httptransport.SendJSON(w, http.StatusOK, map[string][]harness.Capabilities{"providers": items})
+	coretransport.SendJSON(w, http.StatusOK, map[string][]harness.Capabilities{"providers": items})
 }
 
 func sendAgentCapabilitiesError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, harnesscapability.ErrProjectLookupUnavailable):
-		httptransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
+		coretransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
 	case errors.Is(err, harnesscapability.ErrProjectNotFound):
-		httptransport.SendErr(w, http.StatusNotFound, err.Error())
+		coretransport.SendErr(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, harnesscapability.ErrAuthenticationRequired):
-		httptransport.SendErr(w, http.StatusUnauthorized, err.Error())
+		coretransport.SendErr(w, http.StatusUnauthorized, err.Error())
 	case errors.Is(err, harnesscapability.ErrProjectAccessDenied):
-		httptransport.SendErr(w, http.StatusForbidden, err.Error())
+		coretransport.SendErr(w, http.StatusForbidden, err.Error())
 	default:
-		httptransport.SendErr(w, http.StatusInternalServerError, err.Error())
+		coretransport.SendErr(w, http.StatusInternalServerError, err.Error())
 	}
 }

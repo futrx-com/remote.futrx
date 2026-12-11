@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	configconstants "github.com/futrx-com/remote.futrx.com/internal/config/constants"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
@@ -47,7 +46,7 @@ func TestCreateValidatesInput(t *testing.T) {
 		},
 		{
 			name:    "browser DevTools port",
-			input:   service.CreateInput{Port: configconstants.ProjectPreviewBrowserDevToolsPort},
+			input:   service.CreateInput{Port: projectshare.BrowserDevToolsPort},
 			project: projectOne,
 			wantErr: projectshare.ErrPortNotShareable,
 		},
@@ -207,7 +206,7 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name: "browser DevTools port",
-			slug: slugOne, port: configconstants.ProjectPreviewBrowserDevToolsPort, token: created.Token, at: base,
+			slug: slugOne, port: projectshare.BrowserDevToolsPort, token: created.Token, at: base,
 		},
 		{
 			name: "one second before expiry",
