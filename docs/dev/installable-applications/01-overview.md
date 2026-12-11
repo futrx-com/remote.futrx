@@ -381,5 +381,5 @@ that one extension its own UI. Everything else keeps working.
 
 **The catalog fails loudly.** A malformed `application.json`, a `ui` block naming a
 file that does not exist, or a port without infrastructure — all of
-these fail `NewRegistry()`, which means the build and the tests fail. A broken
+these fail `NewCatalog()`, which means the build and the tests fail. A broken
 application never reaches a browser as a 404.

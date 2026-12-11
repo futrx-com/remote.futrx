@@ -174,12 +174,10 @@ longer registered.
 
 - `RequireWebAccess` recognises the workspace applications by id until
   applications declare the permissions they need in their manifest.
-- `internal/integration/containers/applications/registry.go` is a
-  compatibility shim, not part of the feature: `NewRegistry` and the
-  `Registry` alias of `Catalog` exist only because
-  futrx-com/remote-applications' marketplace validator (`tools/marketplace`)
-  generates a program that imports that path. It is removed once that tool
-  validates through a public API.
+- `cmd/validate-catalog` is a contract with futrx-com/remote-applications:
+  its marketplace check (`tools/marketplace`) runs it against Remote's main
+  branch to validate an application through `NewCatalog` before publishing
+  it. Keep its name, argument, and exit status stable.
 
 ## Tests
 

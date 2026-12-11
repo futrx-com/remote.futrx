@@ -49,10 +49,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/integration/containers/applications/registry.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/integration/containers/assets/publisher.go"
   },
   {
