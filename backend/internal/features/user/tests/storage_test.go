@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
-	"github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 )
 
@@ -27,7 +26,7 @@ func TestAddNormalizesTheEmailAndGetIgnoresCase(t *testing.T) {
 	store := newStore(t, t.TempDir())
 	ctx := context.Background()
 
-	if err := store.Add(ctx, service.User{Email: " Alice@Example.com ", Role: "", AddedBy: "admin@example.com"}); err != nil {
+	if err := store.Add(ctx, user.User{Email: " Alice@Example.com ", Role: "", AddedBy: "admin@example.com"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -46,7 +45,7 @@ func TestAddNormalizesTheEmailAndGetIgnoresCase(t *testing.T) {
 func TestAddAndRemoveReportTheDocumentedErrors(t *testing.T) {
 	store := newStore(t, t.TempDir())
 	ctx := context.Background()
-	if err := store.Add(ctx, service.User{Email: "alice@example.com"}); err != nil {
+	if err := store.Add(ctx, user.User{Email: "alice@example.com"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -55,8 +54,8 @@ func TestAddAndRemoveReportTheDocumentedErrors(t *testing.T) {
 		err  error
 		want error
 	}{
-		{name: "duplicate add", err: store.Add(ctx, service.User{Email: "ALICE@example.com"}), want: user.ErrAlreadyExists},
-		{name: "blank add", err: store.Add(ctx, service.User{Email: "  "}), want: user.ErrInvalidEmail},
+		{name: "duplicate add", err: store.Add(ctx, user.User{Email: "ALICE@example.com"}), want: user.ErrAlreadyExists},
+		{name: "blank add", err: store.Add(ctx, user.User{Email: "  "}), want: user.ErrInvalidEmail},
 		{name: "remove unknown", err: store.Remove(ctx, "nobody@example.com"), want: user.ErrNotFound},
 		{name: "remove blank", err: store.Remove(ctx, ""), want: user.ErrInvalidEmail},
 		{name: "role for unknown", err: store.SetRole(ctx, "nobody@example.com", user.RoleAdmin), want: user.ErrNotFound},
@@ -74,7 +73,7 @@ func TestSetRoleRemoveAndCountPersistAcrossANewStore(t *testing.T) {
 	ctx := context.Background()
 	store := newStore(t, dataDir)
 	for _, email := range []string{"carol@example.com", "alice@example.com", "bob@example.com"} {
-		if err := store.Add(ctx, service.User{Email: email, Role: ""}); err != nil {
+		if err := store.Add(ctx, user.User{Email: email, Role: ""}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -112,7 +111,7 @@ func TestACorruptUsersFileIsReportedNotOverwritten(t *testing.T) {
 	if _, err := store.Count(context.Background()); err == nil {
 		t.Fatal("Count() error = nil, want a parse error")
 	}
-	if err := store.Add(context.Background(), service.User{Email: "alice@example.com"}); err == nil {
+	if err := store.Add(context.Background(), user.User{Email: "alice@example.com"}); err == nil {
 		t.Fatal("Add() error = nil, want the parse error rather than replacing every user")
 	}
 	if raw, _ := os.ReadFile(file); string(raw) != "{not json" {
@@ -127,7 +126,7 @@ func TestConcurrentAddsKeepEveryUser(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := store.Add(context.Background(), service.User{Email: fmt.Sprintf("user%02d@example.com", i)}); err != nil {
+			if err := store.Add(context.Background(), user.User{Email: fmt.Sprintf("user%02d@example.com", i)}); err != nil {
 				t.Errorf("Add() error = %v", err)
 			}
 		}()
@@ -162,7 +161,7 @@ func TestTheStoreReadsLegacyAndEmptyFiles(t *testing.T) {
 	if err != nil || len(users) != 1 {
 		t.Fatalf("List(legacy) = %v, %v; want one user", users, err)
 	}
-	if want := (service.User{Email: "old@example.com", Role: "", AddedAt: 5}); users[0] != want {
+	if want := (user.User{Email: "old@example.com", Role: "", AddedAt: 5}); users[0] != want {
 		t.Fatalf("legacy user = %+v, want %+v", users[0], want)
 	}
 	if found, err := store.Get(ctx, "  "); err != nil || found != nil {
@@ -170,7 +169,7 @@ func TestTheStoreReadsLegacyAndEmptyFiles(t *testing.T) {
 	}
 
 	// Writes keep the file private.
-	if err := store.Add(ctx, service.User{Email: "new@example.com"}); err != nil {
+	if err := store.Add(ctx, user.User{Email: "new@example.com"}); err != nil {
 		t.Fatal(err)
 	}
 	if info, err := os.Stat(file); err != nil || info.Mode().Perm() != 0o600 {

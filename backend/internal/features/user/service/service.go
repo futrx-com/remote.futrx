@@ -13,6 +13,7 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 )
 
 // emailPattern is intentionally permissive: anything with a non-empty local
@@ -34,11 +35,11 @@ type Service struct {
 // persist atomically. Emails are stored case-normalized (lowercase) but
 // callers may pass any case to lookups.
 type Repository interface {
-	List(ctx context.Context) ([]User, error)
-	Get(ctx context.Context, email string) (*User, error)
-	Add(ctx context.Context, u User) error
+	List(ctx context.Context) ([]user.User, error)
+	Get(ctx context.Context, email string) (*user.User, error)
+	Add(ctx context.Context, u user.User) error
 	Remove(ctx context.Context, email string) error
-	SetRole(ctx context.Context, email string, role Role) error
+	SetRole(ctx context.Context, email string, role user.Role) error
 	Count(ctx context.Context) (int, error)
 }
 
@@ -61,6 +62,19 @@ type SignIn interface {
 // Option configures an optional user-service collaborator.
 type Option func(*Service)
 
+var _ Repository = (*storage.Store)(nil)
+
+// Open returns a Service over the user directory in dataDir. The server opens
+// it once and derives configured copies with With, so every user service it
+// runs shares one store.
+func Open(dataDir string, options ...Option) (*Service, error) {
+	store, err := storage.New(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	return New(store, options...), nil
+}
+
 // New returns a Service over repo.
 func New(repo Repository, options ...Option) *Service {
 	service := &Service{repo: repo, audit: coreaudit.Nop{}}
@@ -68,6 +82,16 @@ func New(repo Repository, options ...Option) *Service {
 		option(service)
 	}
 	return service
+}
+
+// With returns a copy of s over the same store with options applied on top
+// of the ones it already has.
+func (s *Service) With(options ...Option) *Service {
+	copied := *s
+	for _, option := range options {
+		option(&copied)
+	}
+	return &copied
 }
 
 // WithRemovalCleanup revokes identity-keyed resources before user deletion.
@@ -90,7 +114,7 @@ func WithSignIn(signIn SignIn) Option {
 }
 
 // List returns every registered user, sorted by email.
-func (s *Service) List(ctx context.Context) ([]User, error) {
+func (s *Service) List(ctx context.Context) ([]user.User, error) {
 	if s == nil || s.repo == nil {
 		return nil, nil
 	}
@@ -98,11 +122,11 @@ func (s *Service) List(ctx context.Context) ([]User, error) {
 }
 
 // Get returns the user registered under email, or nil when there is none.
-func (s *Service) Get(ctx context.Context, email string) (*User, error) {
+func (s *Service) Get(ctx context.Context, email string) (*user.User, error) {
 	if s == nil || s.repo == nil {
 		return nil, user.ErrNotFound
 	}
-	email = NormalizeEmail(email)
+	email = user.NormalizeEmail(email)
 	if !emailPattern.MatchString(email) {
 		return nil, user.ErrInvalidEmail
 	}
@@ -114,7 +138,7 @@ func (s *Service) IsRegistered(ctx context.Context, email string) (bool, error) 
 	if s == nil || s.repo == nil {
 		return false, nil
 	}
-	email = NormalizeEmail(email)
+	email = user.NormalizeEmail(email)
 	if email == "" {
 		return false, nil
 	}
@@ -130,7 +154,7 @@ func (s *Service) IsAdmin(ctx context.Context, email string) (bool, error) {
 	if s == nil || s.repo == nil {
 		return false, nil
 	}
-	email = NormalizeEmail(email)
+	email = user.NormalizeEmail(email)
 	if email == "" {
 		return false, nil
 	}
@@ -143,12 +167,12 @@ func (s *Service) IsAdmin(ctx context.Context, email string) (bool, error) {
 
 // FirstAdmin returns the administrator added first, or nil when the directory
 // has none. Of administrators added at the same moment, the first listed wins.
-func (s *Service) FirstAdmin(ctx context.Context) (*User, error) {
+func (s *Service) FirstAdmin(ctx context.Context) (*user.User, error) {
 	list, err := s.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var oldest *User
+	var oldest *user.User
 	for i := range list {
 		candidate := &list[i]
 		if candidate.Role != user.RoleAdmin {
@@ -184,18 +208,18 @@ func (s *Service) AuthorizeInvite(caller coreaccess.Caller) error {
 
 // Invite adds email to the directory with role on behalf of caller, who must
 // be allowed to invite. Refusals by AuthorizeInvite are not audited.
-func (s *Service) Invite(ctx context.Context, caller coreaccess.Caller, email string, role Role) (User, error) {
+func (s *Service) Invite(ctx context.Context, caller coreaccess.Caller, email string, role user.Role) (user.User, error) {
 	if err := s.AuthorizeInvite(caller); err != nil {
-		return User{}, err
+		return user.User{}, err
 	}
 	return s.Add(ctx, email, role, caller.Email)
 }
 
 // Add validates email + role, lowercases, fails if the user already exists.
 // addedBy is the admin who initiated the add (empty for bootstrap).
-func (s *Service) Add(ctx context.Context, email string, role Role, addedBy string) (User, error) {
+func (s *Service) Add(ctx context.Context, email string, role user.Role, addedBy string) (user.User, error) {
 	added, err := s.add(ctx, email, role, addedBy)
-	s.record(ctx, coreaudit.ActionUserInvite, email, coreaudit.Meta{"role": string(role), "addedBy": NormalizeEmail(addedBy)}, err)
+	s.record(ctx, coreaudit.ActionUserInvite, email, coreaudit.Meta{"role": string(role), "addedBy": user.NormalizeEmail(addedBy)}, err)
 	return added, err
 }
 
@@ -218,12 +242,12 @@ func (s *Service) Remove(ctx context.Context, caller coreaccess.Caller, email st
 // SetRole changes the role of email on behalf of caller, who must be an
 // administrator. It refuses to demote the local administrator or the last
 // admin. Refusals for the caller or the local administrator are not audited.
-func (s *Service) SetRole(ctx context.Context, caller coreaccess.Caller, email string, role Role) (User, error) {
+func (s *Service) SetRole(ctx context.Context, caller coreaccess.Caller, email string, role user.Role) (user.User, error) {
 	if err := s.AuthorizeAdmin(caller); err != nil {
-		return User{}, err
+		return user.User{}, err
 	}
 	if s.isLocalAdmin(email) && role != user.RoleAdmin {
-		return User{}, user.ErrCannotDemoteLocalAdmin
+		return user.User{}, user.ErrCannotDemoteLocalAdmin
 	}
 	updated, err := s.setRole(ctx, email, role)
 	s.record(ctx, coreaudit.ActionUserRoleChange, email, coreaudit.Meta{"role": string(role)}, err)
@@ -243,38 +267,38 @@ func (s *Service) record(ctx context.Context, action, email string, meta coreaud
 	if s == nil || s.audit == nil {
 		return
 	}
-	target := coreaudit.Target{Type: coreaudit.TargetUser, ID: NormalizeEmail(email), Name: NormalizeEmail(email)}
+	target := coreaudit.Target{Type: coreaudit.TargetUser, ID: user.NormalizeEmail(email), Name: user.NormalizeEmail(email)}
 	s.audit.Record(ctx, coreaudit.Result(action, target, meta, err))
 }
 
 // add stores a new user after checking the email, the role, and that the
 // email is not registered yet.
-func (s *Service) add(ctx context.Context, email string, role Role, addedBy string) (User, error) {
+func (s *Service) add(ctx context.Context, email string, role user.Role, addedBy string) (user.User, error) {
 	if s == nil || s.repo == nil {
-		return User{}, user.ErrNotFound
+		return user.User{}, user.ErrNotFound
 	}
-	email = NormalizeEmail(email)
+	email = user.NormalizeEmail(email)
 	if !emailPattern.MatchString(email) {
-		return User{}, user.ErrInvalidEmail
+		return user.User{}, user.ErrInvalidEmail
 	}
 	if !role.Valid() {
-		return User{}, user.ErrInvalidRole
+		return user.User{}, user.ErrInvalidRole
 	}
 	existing, err := s.repo.Get(ctx, email)
 	if err != nil {
-		return User{}, err
+		return user.User{}, err
 	}
 	if existing != nil {
-		return User{}, user.ErrAlreadyExists
+		return user.User{}, user.ErrAlreadyExists
 	}
-	u := User{
+	u := user.User{
 		Email:   email,
 		Role:    role,
 		AddedAt: time.Now().UnixMilli(),
-		AddedBy: NormalizeEmail(addedBy),
+		AddedBy: user.NormalizeEmail(addedBy),
 	}
 	if err := s.repo.Add(ctx, u); err != nil {
-		return User{}, err
+		return user.User{}, err
 	}
 	return u, nil
 }
@@ -285,7 +309,7 @@ func (s *Service) remove(ctx context.Context, email string) error {
 	if s == nil || s.repo == nil {
 		return user.ErrNotFound
 	}
-	email = NormalizeEmail(email)
+	email = user.NormalizeEmail(email)
 	if !emailPattern.MatchString(email) {
 		return user.ErrInvalidEmail
 	}
@@ -315,35 +339,35 @@ func (s *Service) remove(ctx context.Context, email string) error {
 
 // setRole changes a registered user's role unless that would demote the last
 // admin.
-func (s *Service) setRole(ctx context.Context, email string, role Role) (User, error) {
+func (s *Service) setRole(ctx context.Context, email string, role user.Role) (user.User, error) {
 	if s == nil || s.repo == nil {
-		return User{}, user.ErrNotFound
+		return user.User{}, user.ErrNotFound
 	}
-	email = NormalizeEmail(email)
+	email = user.NormalizeEmail(email)
 	if !emailPattern.MatchString(email) {
-		return User{}, user.ErrInvalidEmail
+		return user.User{}, user.ErrInvalidEmail
 	}
 	if !role.Valid() {
-		return User{}, user.ErrInvalidRole
+		return user.User{}, user.ErrInvalidRole
 	}
 	existing, err := s.repo.Get(ctx, email)
 	if err != nil {
-		return User{}, err
+		return user.User{}, err
 	}
 	if existing == nil {
-		return User{}, user.ErrNotFound
+		return user.User{}, user.ErrNotFound
 	}
 	if existing.Role == user.RoleAdmin && role != user.RoleAdmin {
 		admins, err := s.countAdmins(ctx)
 		if err != nil {
-			return User{}, err
+			return user.User{}, err
 		}
 		if admins <= 1 {
-			return User{}, user.ErrCannotDemoteLastAdmin
+			return user.User{}, user.ErrCannotDemoteLastAdmin
 		}
 	}
 	if err := s.repo.SetRole(ctx, email, role); err != nil {
-		return User{}, err
+		return user.User{}, err
 	}
 	updated := *existing
 	updated.Role = role

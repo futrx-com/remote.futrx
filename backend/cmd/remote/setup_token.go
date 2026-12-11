@@ -29,14 +29,14 @@ func runSetupToken(ctx context.Context, dataDir, baseURL string, setupTokenTTL t
 		return err
 	}
 	authStore := stores.NewAuthStore(dataDir)
-	usersStore, err := stores.NewUserStore(dataDir)
+	users, err := userservice.Open(dataDir)
 	if err != nil {
 		return fmt.Errorf("open user directory: %w", err)
 	}
 	setupTokens, err := service.NewSetupTokenIssuer(
 		ctx,
 		authStore,
-		userservice.New(usersStore),
+		users,
 		setupTokenTTL,
 	)
 	if err != nil {

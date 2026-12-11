@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/previewaccess"
 	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
@@ -80,7 +81,7 @@ func TestPreviewAccessRoutesMatchTheGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	users := userservice.New(usersStore)
-	for _, seeded := range []userservice.User{
+	for _, seeded := range []user.User{
 		{Email: "admin@example.com", Role: user.RoleAdmin},
 		{Email: "member@example.com"},
 		{Email: "outsider@example.com"},

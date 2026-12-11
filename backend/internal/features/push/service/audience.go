@@ -7,7 +7,6 @@ import (
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 )
 
 // audience mirrors chat visibility: project chats reach registered members
@@ -39,14 +38,14 @@ func (a audience) recipients(
 	if err != nil {
 		return nil, err
 	}
-	active := make(map[string]userservice.User, len(users))
+	active := make(map[string]user.User, len(users))
 	for _, u := range users {
-		active[userservice.NormalizeEmail(u.Email)] = u
+		active[user.NormalizeEmail(u.Email)] = u
 	}
 	recipients := make([]string, 0, len(members)+len(users))
 	seen := make(map[string]struct{}, len(members)+len(users))
 	for _, member := range members {
-		email := userservice.NormalizeEmail(member)
+		email := user.NormalizeEmail(member)
 		if _, registered := active[email]; !registered {
 			continue
 		}
@@ -62,7 +61,7 @@ func (a audience) recipients(
 
 // registeredUsers lists every registered user, or nobody when no user
 // directory is wired.
-func (a audience) registeredUsers(ctx context.Context) ([]userservice.User, error) {
+func (a audience) registeredUsers(ctx context.Context) ([]user.User, error) {
 	if a.users == nil {
 		return nil, nil
 	}
@@ -70,10 +69,10 @@ func (a audience) registeredUsers(ctx context.Context) ([]userservice.User, erro
 }
 
 // userEmails returns the normalized email of each user.
-func userEmails(users []userservice.User) []string {
+func userEmails(users []user.User) []string {
 	emails := make([]string, 0, len(users))
 	for _, u := range users {
-		emails = append(emails, userservice.NormalizeEmail(u.Email))
+		emails = append(emails, user.NormalizeEmail(u.Email))
 	}
 	return emails
 }
@@ -81,7 +80,7 @@ func userEmails(users []userservice.User) []string {
 // appendUniqueEmail appends the normalized email unless it is blank or
 // already in seen, which it records.
 func appendUniqueEmail(emails []string, seen map[string]struct{}, email string) []string {
-	email = userservice.NormalizeEmail(email)
+	email = user.NormalizeEmail(email)
 	if email == "" {
 		return emails
 	}

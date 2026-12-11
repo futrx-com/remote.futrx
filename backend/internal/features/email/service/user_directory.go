@@ -7,7 +7,6 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/email"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 )
 
 // UserDirectory resolves a user key to the address mail for that user goes
@@ -23,7 +22,7 @@ type UserDirectory struct {
 
 // UserLookup is the part of the user service UserDirectory reads.
 type UserLookup interface {
-	Get(ctx context.Context, email string) (*userservice.User, error)
+	Get(ctx context.Context, email string) (*user.User, error)
 }
 
 var _ Directory = UserDirectory{}

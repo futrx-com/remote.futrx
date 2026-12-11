@@ -24,8 +24,6 @@ import (
 	serverstorage "github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
@@ -55,7 +53,6 @@ type Stores struct {
 	ProjectSecrets   projectservice.SecretsRepository
 	ProjectAccess    projectservice.AccessRepository
 	Auth             AuthStore
-	Users            userservice.Repository
 	UserSettings     serviceusersettings.Repository
 	TwoFactor        authservice.TwoFactorStore
 	SessionRegistry  authservice.SessionRegistryStore
@@ -104,11 +101,6 @@ func New(dataDir string) (Stores, error) {
 	projectShares, err := projectsharestorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init project shares store: %w", err)
-	}
-
-	users, err := userstorage.New(dataDir)
-	if err != nil {
-		return Stores{}, fmt.Errorf("init users store: %w", err)
 	}
 
 	userSettings, err := usersettingsstorage.New(dataDir)
@@ -161,7 +153,6 @@ func New(dataDir string) (Stores, error) {
 		ProjectSecrets:   projectStores.Secrets,
 		ProjectAccess:    projectStores.Access,
 		Auth:             authStore,
-		Users:            users,
 		UserSettings:     userSettings,
 		TwoFactor:        twoFactor,
 		SessionRegistry:  sessionRegistry,
@@ -192,16 +183,6 @@ func NewProjectStores(dataDir, workspaceRoot string) (projectstorage.Repositorie
 // state.
 func NewApplicationStore(dataDir string) (applicationsservice.Store, error) {
 	store, err := applicationsstorage.New(dataDir)
-	if err != nil {
-		return nil, err
-	}
-	return store, nil
-}
-
-// NewUserStore opens only the user directory, for commands that read who is
-// registered without the rest of the server's state.
-func NewUserStore(dataDir string) (userservice.Repository, error) {
-	store, err := userstorage.New(dataDir)
 	if err != nil {
 		return nil, err
 	}

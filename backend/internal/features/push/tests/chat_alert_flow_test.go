@@ -13,7 +13,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 )
 
 // ownerEmail is the administrator every chat alert fixture registers, with
@@ -42,7 +41,7 @@ func newChatAlertFixture(t *testing.T, chats ...chatservice.Meta) *chatAlertFixt
 			names:   map[projectservice.ID]string{},
 			members: map[projectservice.ID][]string{},
 		},
-		users:    &userDirectory{users: []userservice.User{{Email: ownerEmail, Role: user.RoleAdmin}}},
+		users:    &userDirectory{users: []user.User{{Email: ownerEmail, Role: user.RoleAdmin}}},
 		presence: service.NewPresence(time.Now),
 	}
 	f.register(t, ownerEmail)
@@ -155,7 +154,7 @@ func TestAProjectWhoseNameCannotBeReadIsTitledRemote(t *testing.T) {
 func TestProjectAudienceExcludesAccessEntriesForRemovedUsers(t *testing.T) {
 	f := newChatAlertFixture(t, chatservice.Meta{ID: "abcdef12", ProjectID: "beefcafe"})
 	f.projects.members["beefcafe"] = []string{"Active@Example.com", "removed@example.com"}
-	f.users.users = []userservice.User{
+	f.users.users = []user.User{
 		{Email: "active@example.com", Role: ""},
 		{Email: "admin@example.com", Role: user.RoleAdmin},
 		{Email: "outsider@example.com", Role: ""},
@@ -187,7 +186,7 @@ func TestAMemberWhoIsAlsoAnAdminIsNotifiedOnce(t *testing.T) {
 
 func TestALooseChatReachesEveryRegisteredUser(t *testing.T) {
 	f := newChatAlertFixture(t, chatservice.Meta{ID: "beefcafe"})
-	f.users.users = append(f.users.users, userservice.User{Email: " Member@Example.com ", Role: ""})
+	f.users.users = append(f.users.users, user.User{Email: " Member@Example.com ", Role: ""})
 	f.register(t, "member@example.com")
 	f.register(t, "unregistered@example.com")
 

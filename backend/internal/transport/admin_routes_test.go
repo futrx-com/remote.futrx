@@ -70,7 +70,7 @@ func TestAdminRoutesMatchTheGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, seeded := range []userservice.User{
+	for _, seeded := range []user.User{
 		{Email: "owner@example.com", Role: user.RoleAdmin, AddedAt: 1},
 		{Email: "member@example.com", AddedAt: 2, AddedBy: "owner@example.com"},
 		{Email: "reviewer@example.com", AddedAt: 3, AddedBy: "owner@example.com"},

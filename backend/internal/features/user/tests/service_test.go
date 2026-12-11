@@ -18,7 +18,7 @@ var (
 )
 
 func TestRemoveCleansIdentityResourcesBeforeDeletingTheUser(t *testing.T) {
-	repo := newMemoryRepository(service.User{Email: "member@example.com", Role: ""})
+	repo := newMemoryRepository(user.User{Email: "member@example.com", Role: ""})
 	cleanup := &removalCleanup{}
 	users := service.New(repo, service.WithRemovalCleanup(cleanup))
 
@@ -34,7 +34,7 @@ func TestRemoveCleansIdentityResourcesBeforeDeletingTheUser(t *testing.T) {
 }
 
 func TestRemoveKeepsTheUserActiveWhenRevocationFails(t *testing.T) {
-	repo := newMemoryRepository(service.User{Email: "member@example.com", Role: ""})
+	repo := newMemoryRepository(user.User{Email: "member@example.com", Role: ""})
 	wantErr := errors.New("revoke failed")
 	users := service.New(repo, service.WithRemovalCleanup(&removalCleanup{err: wantErr}))
 
@@ -51,8 +51,8 @@ func TestRemoveKeepsTheUserActiveWhenRevocationFails(t *testing.T) {
 func TestOnlyAdministratorsChangeTheDirectory(t *testing.T) {
 	ctx := context.Background()
 	repo := newMemoryRepository(
-		service.User{Email: "owner@example.com", Role: user.RoleAdmin},
-		service.User{Email: "member@example.com"},
+		user.User{Email: "owner@example.com", Role: user.RoleAdmin},
+		user.User{Email: "member@example.com"},
 	)
 	log := &auditLog{}
 	users := service.New(repo, service.WithAudit(log), service.WithSignIn(signIn{googleEnabled: true}))
@@ -123,8 +123,8 @@ func TestInviteNeedsGoogleSignIn(t *testing.T) {
 func TestTheLocalAdministratorIsNeitherDemotedNorRemoved(t *testing.T) {
 	ctx := context.Background()
 	repo := newMemoryRepository(
-		service.User{Email: "local@example.com", Role: user.RoleAdmin},
-		service.User{Email: "owner@example.com", Role: user.RoleAdmin},
+		user.User{Email: "local@example.com", Role: user.RoleAdmin},
+		user.User{Email: "owner@example.com", Role: user.RoleAdmin},
 	)
 	log := &auditLog{}
 	cleanup := &removalCleanup{}
@@ -155,7 +155,7 @@ func TestTheLocalAdministratorIsNeitherDemotedNorRemoved(t *testing.T) {
 // audited.
 func TestTheLastAdministratorIsNeitherDemotedNorRemoved(t *testing.T) {
 	ctx := context.Background()
-	repo := newMemoryRepository(service.User{Email: "owner@example.com", Role: user.RoleAdmin})
+	repo := newMemoryRepository(user.User{Email: "owner@example.com", Role: user.RoleAdmin})
 	log := &auditLog{}
 	users := service.New(repo, service.WithAudit(log))
 
@@ -179,8 +179,8 @@ func TestTheLastAdministratorIsNeitherDemotedNorRemoved(t *testing.T) {
 func TestLookups(t *testing.T) {
 	ctx := context.Background()
 	users := service.New(newMemoryRepository(
-		service.User{Email: "owner@example.com", Role: user.RoleAdmin},
-		service.User{Email: "member@example.com"},
+		user.User{Email: "owner@example.com", Role: user.RoleAdmin},
+		user.User{Email: "member@example.com"},
 	))
 
 	if found, err := users.Get(ctx, " Owner@Example.com "); err != nil || found == nil || found.Email != "owner@example.com" {
@@ -215,10 +215,10 @@ func TestLookups(t *testing.T) {
 }
 
 func TestNormalizeRole(t *testing.T) {
-	for input, want := range map[string]service.Role{
+	for input, want := range map[string]user.Role{
 		"admin": user.RoleAdmin, " ADMIN ": user.RoleAdmin, "": "", "member": "", "Member": "", "owner": "owner",
 	} {
-		got := service.NormalizeRole(input)
+		got := user.NormalizeRole(input)
 		if got != want {
 			t.Fatalf("NormalizeRole(%q) = %q, want %q", input, got, want)
 		}
@@ -276,7 +276,7 @@ func TestAdminCountFailuresStopTheChange(t *testing.T) {
 	ctx := context.Background()
 	storeErr := errors.New("list failed")
 	repo := &listFailingRepository{
-		memoryRepository: newMemoryRepository(service.User{Email: "owner@example.com", Role: user.RoleAdmin}),
+		memoryRepository: newMemoryRepository(user.User{Email: "owner@example.com", Role: user.RoleAdmin}),
 		err:              storeErr,
 	}
 	users := service.New(repo)
@@ -296,10 +296,10 @@ func TestAdminCountFailuresStopTheChange(t *testing.T) {
 func TestFirstAdminIsTheOldestAdministrator(t *testing.T) {
 	ctx := context.Background()
 	users := service.New(newMemoryRepository(
-		service.User{Email: "zoe@example.com", Role: user.RoleAdmin, AddedAt: 5},
-		service.User{Email: "amy@example.com", Role: user.RoleAdmin, AddedAt: 9},
-		service.User{Email: "early@example.com", AddedAt: 1},
-		service.User{Email: "tie-b@example.com", Role: user.RoleAdmin, AddedAt: 7},
+		user.User{Email: "zoe@example.com", Role: user.RoleAdmin, AddedAt: 5},
+		user.User{Email: "amy@example.com", Role: user.RoleAdmin, AddedAt: 9},
+		user.User{Email: "early@example.com", AddedAt: 1},
+		user.User{Email: "tie-b@example.com", Role: user.RoleAdmin, AddedAt: 7},
 	))
 	first, err := users.FirstAdmin(ctx)
 	if err != nil || first == nil || first.Email != "zoe@example.com" {
@@ -307,14 +307,14 @@ func TestFirstAdminIsTheOldestAdministrator(t *testing.T) {
 	}
 
 	tied := service.New(newMemoryRepository(
-		service.User{Email: "tie-b@example.com", Role: user.RoleAdmin, AddedAt: 3},
-		service.User{Email: "tie-a@example.com", Role: user.RoleAdmin, AddedAt: 3},
+		user.User{Email: "tie-b@example.com", Role: user.RoleAdmin, AddedAt: 3},
+		user.User{Email: "tie-a@example.com", Role: user.RoleAdmin, AddedAt: 3},
 	))
 	if first, err := tied.FirstAdmin(ctx); err != nil || first == nil || first.Email != "tie-a@example.com" {
 		t.Fatalf("tied FirstAdmin() = %+v, %v; want the first listed, tie-a@example.com", first, err)
 	}
 
-	members := service.New(newMemoryRepository(service.User{Email: "member@example.com", AddedAt: 1}))
+	members := service.New(newMemoryRepository(user.User{Email: "member@example.com", AddedAt: 1}))
 	if first, err := members.FirstAdmin(ctx); err != nil || first != nil {
 		t.Fatalf("FirstAdmin() without administrators = %+v, %v; want nil", first, err)
 	}

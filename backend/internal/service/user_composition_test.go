@@ -3,18 +3,18 @@ package service
 import (
 	"context"
 	"errors"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"reflect"
 	"sync"
 	"testing"
 	"time"
+
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
-	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 )
 
 // userCompositionAudit records the actions the user directory audits.
@@ -67,22 +67,22 @@ func TestNewUsersWiresAuthAuditAndRemovalCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := userstorage.New(t.TempDir())
+	directory, err := userservice.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, seeded := range []userservice.User{
+	for _, seeded := range []user.User{
 		{Email: "local@example.com", Role: user.RoleAdmin},
 		{Email: "owner@example.com", Role: user.RoleAdmin},
 		{Email: "member@example.com"},
 	} {
-		if err := store.Add(ctx, seeded); err != nil {
+		if _, err := directory.Add(ctx, seeded.Email, seeded.Role, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
 	audit := &userCompositionAudit{}
 	cleanup := &userCompositionCleanup{}
-	users := newUsers(store, auth, audit, cleanup)
+	users := newUsers(directory, auth, audit, cleanup)
 	admin := coreaccess.Caller{Email: "owner@example.com", IsAdmin: true}
 
 	if _, err := users.SetRole(ctx, admin, "local@example.com", ""); !errors.Is(err, user.ErrCannotDemoteLocalAdmin) {

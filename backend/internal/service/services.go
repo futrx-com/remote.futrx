@@ -78,7 +78,7 @@ type Dependencies struct {
 	ProjectShares     projectshareservice.Repository
 	Permissions       *servicepermission.Service
 	Auth              *authservice.Service
-	Users             userservice.Repository
+	Users             *userservice.Service
 	UserSettings      serviceusersettings.Repository
 	Audit             serviceaudit.Store
 	AuditRetention    int
@@ -577,22 +577,25 @@ func (a projectContainersAdapter) ListProjectIDs(ctx context.Context) ([]string,
 	return ids, nil
 }
 
-// newUsers builds the user directory over its store. It audits every change,
+// newUsers configures the user directory main opened. It audits every change,
 // asks auth who the local administrator is and whether Google sign-in is
 // configured, and revokes a removed user's identity-keyed resources through
 // cleanup first.
 func newUsers(
-	store userservice.Repository,
+	users *userservice.Service,
 	auth *authservice.Service,
 	auditLog serviceaudit.Recorder,
 	cleanup userservice.RemovalCleanup,
 ) *userservice.Service {
-	return userservice.New(
-		store,
+	options := []userservice.Option{
 		userservice.WithAudit(auditLog),
 		userservice.WithSignIn(auth),
 		userservice.WithRemovalCleanup(cleanup),
-	)
+	}
+	if users == nil {
+		return userservice.New(nil, options...)
+	}
+	return users.With(options...)
 }
 
 // newPush builds the Web Push service. A deployment without a usable VAPID key

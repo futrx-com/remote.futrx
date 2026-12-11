@@ -20,7 +20,7 @@ import (
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
-	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 )
 
 // Service is the stable Push entry point. Registration policy, notification
@@ -92,7 +92,7 @@ type MemberLister interface {
 // UserLister lists the registered users, the only people a chat alert
 // reaches. The user service implements it.
 type UserLister interface {
-	List(ctx context.Context) ([]userservice.User, error)
+	List(ctx context.Context) ([]user.User, error)
 }
 
 // Status is what the settings page needs to offer notifications to the

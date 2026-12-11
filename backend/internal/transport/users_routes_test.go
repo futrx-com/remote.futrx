@@ -3,7 +3,6 @@ package transport
 import (
 	"context"
 	"encoding/json"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
@@ -60,7 +61,7 @@ func TestAdminUsersRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, seeded := range []userservice.User{
+	for _, seeded := range []user.User{
 		{Email: "owner@example.com", Role: user.RoleAdmin, AddedAt: 1},
 		{Email: "member@example.com", AddedAt: 2, AddedBy: "owner@example.com"},
 	} {
@@ -133,10 +134,10 @@ func TestAdminUsersRoutes(t *testing.T) {
 		t.Helper()
 		expect(cookie, method, path, body, status, `{"error":"`+message+`"}`+"\n")
 	}
-	expectUser := func(cookie, method, path, body string, status int, want userservice.User) {
+	expectUser := func(cookie, method, path, body string, status int, want user.User) {
 		t.Helper()
 		got := send(cookie, method, path, body)
-		var decoded userservice.User
+		var decoded user.User
 		if err := json.Unmarshal(got.Body.Bytes(), &decoded); err != nil || got.Code != status {
 			t.Fatalf("%s %s %s = %d %s, want %d", method, path, body, got.Code, got.Body, status)
 		}
@@ -177,7 +178,7 @@ func TestAdminUsersRoutes(t *testing.T) {
 	expectError(owner, http.MethodPost, "/api/admin/users", `{"email":"new@example.com","role":"owner"}`, http.StatusBadRequest, "role must be 'admin' or empty")
 	expectError(owner, http.MethodPost, "/api/admin/users", `{"email":"not-an-email"}`, http.StatusBadRequest, "invalid email")
 	expectUser(owner, http.MethodPost, "/api/admin/users", `{"email":" New@Example.com ","role":"member"}`, http.StatusCreated,
-		userservice.User{Email: "new@example.com", AddedAt: -1, AddedBy: "owner@example.com"})
+		user.User{Email: "new@example.com", AddedAt: -1, AddedBy: "owner@example.com"})
 	expectError(owner, http.MethodPost, "/api/admin/users", `{"email":"new@example.com"}`, http.StatusConflict, "user already exists")
 
 	// A user's resource path must name a valid, escaped email.
@@ -193,9 +194,9 @@ func TestAdminUsersRoutes(t *testing.T) {
 	expectError(owner, http.MethodPut, "/api/admin/users/ghost%40example.com/role", `{"role":"admin"}`, http.StatusNotFound, "user not found")
 	expectError(owner, http.MethodPut, "/api/admin/users/not-an-email/role", `{"role":"admin"}`, http.StatusBadRequest, "invalid email")
 	expectUser(owner, http.MethodPut, "/api/admin/users/New%40example.com/role", `{"role":"admin"}`, http.StatusOK,
-		userservice.User{Email: "new@example.com", Role: user.RoleAdmin, AddedAt: -1, AddedBy: "owner@example.com"})
+		user.User{Email: "new@example.com", Role: user.RoleAdmin, AddedAt: -1, AddedBy: "owner@example.com"})
 	expectUser(owner, http.MethodPut, "/api/admin/users/new%40example.com/role", `{"role":"member"}`, http.StatusOK,
-		userservice.User{Email: "new@example.com", AddedAt: -1, AddedBy: "owner@example.com"})
+		user.User{Email: "new@example.com", AddedAt: -1, AddedBy: "owner@example.com"})
 
 	// The local administrator is an administrator without a directory entry,
 	// and the directory keeps its own last administrator.

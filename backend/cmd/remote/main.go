@@ -144,7 +144,11 @@ func main() {
 	// cleanup needs the project service, which needs authorization, which
 	// needs auth. Only removal differs between the two views, and auth never
 	// removes users; the user service that service.New builds keeps cleanup.
-	authService, err := newAuthService(ctx, cfg, storeSet)
+	users, err := userservice.Open(cfg.DataDir)
+	if err != nil {
+		log.Fatalf("init users: %v", err)
+	}
+	authService, err := newAuthService(ctx, cfg, storeSet, users)
 	if err != nil {
 		log.Fatalf("init auth: %v", err)
 	}
@@ -169,7 +173,7 @@ func main() {
 		ProjectShares:     storeSet.ProjectShares,
 		Permissions:       permissionService,
 		Auth:              authService,
-		Users:             storeSet.Users,
+		Users:             users,
 		UserSettings:      storeSet.UserSettings,
 		Audit:             storeSet.Audit,
 		AuditRetention:    cfg.Audit.RetentionMonths,
@@ -270,11 +274,11 @@ func main() {
 // newAuthService composes the runtime auth service from the stores and the
 // deployment's account-security policy. It reads users through a view with no
 // removal cleanup; see the note where main calls it.
-func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stores) (*authservice.Service, error) {
+func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stores, users *userservice.Service) (*authservice.Service, error) {
 	return service.NewAuth(
 		ctx,
 		storeSet.Auth,
-		userservice.New(storeSet.Users),
+		users,
 		cfg.BaseURL,
 		storeSet.TwoFactor,
 		storeSet.SessionRegistry,
