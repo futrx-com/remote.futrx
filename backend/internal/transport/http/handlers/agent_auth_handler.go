@@ -4,14 +4,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
 	"net/http"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
@@ -22,7 +23,7 @@ type AgentAuthHandler struct {
 	accountAccess *harnessaccountaccess.Service
 	bindings      []harnessauth.Binding
 	modules       agentModuleDescriptors
-	auth          *serviceauth.Service
+	auth          *authservice.Service
 	audit         serviceaudit.Recorder
 }
 
@@ -32,7 +33,7 @@ type agentModuleDescriptors interface {
 
 func NewAgentAuthHandler(
 	bindings []harnessauth.Binding,
-	auth *serviceauth.Service,
+	auth *authservice.Service,
 	modules ...agentModuleDescriptors,
 ) *AgentAuthHandler {
 	handler := &AgentAuthHandler{
@@ -170,7 +171,7 @@ func (h *AgentAuthHandler) handleCatalog(w http.ResponseWriter, r *http.Request)
 				var err error
 				status, err = h.accountAccess.Visible(r.Context(), binding.ID(), status)
 				if err != nil {
-					sendPermissionsError(w, err)
+					accesshandler.SendError(w, err)
 					return
 				}
 			}
@@ -205,7 +206,7 @@ func (h *AgentAuthHandler) handleCatalog(w http.ResponseWriter, r *http.Request)
 func (h *AgentAuthHandler) handleStatus(binding harnessauth.Binding, w http.ResponseWriter, r *http.Request) {
 	if h.accountAccess != nil {
 		if err := h.accountAccess.RequireManage(r.Context()); err != nil {
-			sendPermissionsError(w, err)
+			accesshandler.SendError(w, err)
 			return
 		}
 	}

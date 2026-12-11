@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"slices"
 
-	"github.com/futrx-com/remote.futrx.com/internal/version"
+	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
 )
 
 //go:embed releases
@@ -23,7 +23,7 @@ var migrationID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // once on the server), or both; they share the folder's ID and receipts are kept
 // per scope.
 type migration struct {
-	release version.Release
+	release coreversion.Release
 	id      string
 	script  string
 	host    string
@@ -32,7 +32,7 @@ type migration struct {
 // catalog reads every release folder and returns those through target, in
 // release order. A nil target selects every folder: an untagged build carries
 // all of the code its scripts prepare for.
-func catalog(files fs.FS, target version.Release) ([]migration, error) {
+func catalog(files fs.FS, target coreversion.Release) ([]migration, error) {
 	entries, err := fs.ReadDir(files, "releases")
 	if err != nil {
 		return nil, err
@@ -40,7 +40,7 @@ func catalog(files fs.FS, target version.Release) ([]migration, error) {
 	var selected []migration
 	ids := make(map[string]bool)
 	for _, entry := range entries {
-		release, ok := version.ParseRelease(entry.Name())
+		release, ok := coreversion.ParseRelease(entry.Name())
 		if !entry.IsDir() || !ok || len(release) != 3 || entry.Name() != release.String() {
 			return nil, fmt.Errorf("invalid migration release folder %q", entry.Name())
 		}

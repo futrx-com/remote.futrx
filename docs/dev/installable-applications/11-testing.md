@@ -11,7 +11,7 @@ git clone https://github.com/futrx-com/remote.futrx .core
 tools/marketplace check <id>
 ```
 
-The check first loads the application through Remote's own `NewRegistry()`, the
+The check first loads the application through Remote's own `NewCatalog()`, the
 validator every marketplace release passes when it is stored. This catches: a mismatched `id`, a missing `name`, an invalid capability layout or
 `scopes`, a `service` application with no port or no install script, a `ui` or
 `backend` application declaring a port, a `ui` block naming a file that does not

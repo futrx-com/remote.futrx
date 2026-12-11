@@ -7,39 +7,16 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
-type creationProjectPath struct{ projects *serviceproject.Service }
+type creationProjectPath struct{ projects *projectservice.Service }
 
 func (p creationProjectPath) WorkspaceForProject(ctx context.Context, id servicechat.ProjectID) (string, error) {
-	return p.projects.WorkspaceForProject(ctx, serviceproject.ID(id))
-}
-
-func TestHTTPProjectCreationDenialLeavesRepositoryUntouched(t *testing.T) {
-	f := newMembershipRoutesFixture(t)
-	allowed := f.do(t, "member@example.com", "POST", "/api/projects", `{"name":"Allowed project"}`)
-	if allowed.Code != 201 {
-		t.Fatalf("allowed: %d %s", allowed.Code, allowed.Body)
-	}
-	before, err := f.projects.List(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.permissions.SetAssignment(adminContext(), rbac.AssignmentInput{UserEmail: "member@example.com", Permission: serviceproject.PermissionCreate, Effect: rbac.Deny, Scope: rbac.PlatformScope()}); err != nil {
-		t.Fatal(err)
-	}
-	denied := f.do(t, "member@example.com", "POST", "/api/projects", `{"name":"Denied project"}`)
-	if denied.Code != 403 {
-		t.Fatalf("denied: %d %s", denied.Code, denied.Body)
-	}
-	after, err := f.projects.List(context.Background())
-	if err != nil || len(after) != len(before) {
-		t.Fatalf("side effect: %v %v", after, err)
-	}
+	return p.projects.WorkspaceForProject(ctx, projectservice.ID(id))
 }
 
 func TestHTTPHostAndProjectChatCreationAndForkHonorPolicy(t *testing.T) {
@@ -52,7 +29,7 @@ func TestHTTPHostAndProjectChatCreationAndForkHonorPolicy(t *testing.T) {
 		t.Cleanup(func() { _ = store.Close() })
 		chats := servicechat.New(store, creationProjectPath{f.projects}, nil, servicechat.WithAuthorizer(f.permissions))
 		mux := http.NewServeMux()
-		NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth, nil).RegisterRoutes(mux)
+		NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth).RegisterRoutes(mux)
 		f.handler = httpmiddleware.NewAuth(f.auth).Wrap(mux)
 		input := servicechat.CreateInput{Title: "Allowed", Provider: servicechat.ProviderClaude}
 		scope, key := rbac.PlatformScope(), servicechat.PermissionHostCreate
@@ -104,7 +81,7 @@ func TestHTTPChatCreationIgnoresTmuxSession(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 	chats := servicechat.New(store, creationProjectPath{f.projects}, nil, servicechat.WithAuthorizer(f.permissions))
 	mux := http.NewServeMux()
-	NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth, nil).RegisterRoutes(mux)
+	NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth).RegisterRoutes(mux)
 	f.handler = httpmiddleware.NewAuth(f.auth).Wrap(mux)
 
 	// Older clients may still send tmuxSession. The key is ignored, whatever

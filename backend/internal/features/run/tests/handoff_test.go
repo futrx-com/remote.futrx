@@ -9,11 +9,12 @@ import (
 	"testing"
 
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // giverAgent is a harness whose native session can be read or compacted.
@@ -539,7 +540,7 @@ func TestReceiverWindowIsMeasuredInItsProjectContainer(t *testing.T) {
 		fits     bool
 	}{
 		{"measured in the container", projectReader{container: "remote-p1"}, false},
-		{"project unreadable", projectReader{err: serviceproject.ErrNotFound}, true},
+		{"project unreadable", projectReader{err: project.ErrNotFound}, true},
 		{"no project reader", nil, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -579,8 +580,8 @@ type projectReader struct {
 	err       error
 }
 
-func (p projectReader) Get(context.Context, serviceproject.ID) (serviceproject.Meta, error) {
-	return serviceproject.Meta{ContainerName: p.container}, p.err
+func (p projectReader) Get(context.Context, projectservice.ID) (projectservice.Meta, error) {
+	return projectservice.Meta{ContainerName: p.container}, p.err
 }
 
 func TestDeliveryClassifiesOnlyRejectionsBeforeWork(t *testing.T) {

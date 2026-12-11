@@ -3,6 +3,7 @@ package transport
 import (
 	"context"
 	"encoding/json"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,15 +15,13 @@ import (
 	"time"
 
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 	usertransport "github.com/futrx-com/remote.futrx.com/internal/features/user/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -69,17 +68,17 @@ func TestAdminUsersRoutes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	authStore := fileauth.New(t.TempDir())
-	if err := authStore.CreateLocalAdmin(ctx, serviceauth.LocalAdminCredential{
+	authStore := authstorage.New(t.TempDir())
+	if err := authStore.CreateLocalAdmin(ctx, authservice.LocalAdminCredential{
 		Email: "local@example.com", PasswordHash: "unused",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	twoFactor, err := filetwofactor.New(t.TempDir())
+	twoFactor, err := authstorage.NewTwoFactorStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessions, err := filesessions.New(t.TempDir())
+	sessions, err := authstorage.NewSessionStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +100,7 @@ func TestAdminUsersRoutes(t *testing.T) {
 	usertransport.New(users).RegisterRoutes(mux)
 	server := httpmiddleware.NewAuth(auth).Wrap(mux)
 
-	signIn := func(user serviceauth.User, method serviceauth.SignInMethod) string {
+	signIn := func(user authservice.User, method authservice.SignInMethod) string {
 		t.Helper()
 		cookie, err := auth.IssueSession(ctx, user, method, "", "")
 		if err != nil {
@@ -109,15 +108,15 @@ func TestAdminUsersRoutes(t *testing.T) {
 		}
 		return cookie
 	}
-	owner := signIn(serviceauth.User{Email: "Owner@Example.com"}, serviceauth.SignInMethodGoogle)
-	member := signIn(serviceauth.User{Email: "member@example.com"}, serviceauth.SignInMethodGoogle)
-	local := signIn(serviceauth.User{Email: "local@example.com", Sub: "local-admin"}, serviceauth.SignInMethodPassword)
+	owner := signIn(authservice.User{Email: "Owner@Example.com"}, authfeature.SignInMethodGoogle)
+	member := signIn(authservice.User{Email: "member@example.com"}, authfeature.SignInMethodGoogle)
+	local := signIn(authservice.User{Email: "local@example.com", Sub: "local-admin"}, authfeature.SignInMethodPassword)
 
 	send := func(cookie, method, path, body string) *httptest.ResponseRecorder {
 		t.Helper()
 		request := httptest.NewRequest(method, path, strings.NewReader(body))
 		if cookie != "" {
-			request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: cookie})
+			request.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: cookie})
 		}
 		recorder := httptest.NewRecorder()
 		server.ServeHTTP(recorder, request)
@@ -171,7 +170,7 @@ func TestAdminUsersRoutes(t *testing.T) {
 
 	// Nobody is invited until Google sign-in is configured, whatever the body.
 	expectError(owner, http.MethodPost, "/api/admin/users", "{", http.StatusConflict, "configure Google sign-in before adding users")
-	if err := auth.ConfigureGoogleOAuth(ctx, serviceauth.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}); err != nil {
+	if err := auth.ConfigureGoogleOAuth(ctx, authservice.OAuthConfig{GoogleClientID: "id", GoogleClientSecret: "secret"}); err != nil {
 		t.Fatal(err)
 	}
 	expectError(owner, http.MethodPost, "/api/admin/users", "{", http.StatusBadRequest, "invalid json")

@@ -6,8 +6,7 @@ import (
 	"testing"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 type permissionTestIdentity struct {
@@ -40,11 +39,11 @@ func newPermissions(
 	ctx context.Context,
 	repo servicepermission.Repository,
 	identity servicepermission.IdentityDirectory,
-	access serviceproject.AccessRepository,
+	access projectservice.AccessRepository,
 ) (*servicepermission.Service, error) {
 	registry, err := servicepermission.NewRegistry(
 		servicepermission.ManagementDefinitions(),
-		serviceproject.PermissionDefinitions(),
+		projectservice.PermissionDefinitions(),
 	)
 	if err != nil {
 		return nil, err
@@ -53,21 +52,21 @@ func newPermissions(
 }
 
 type testMembership struct {
-	access serviceproject.AccessRepository
+	access projectservice.AccessRepository
 }
 
 func (m testMembership) HasAccess(ctx context.Context, projectID string, email string) (bool, error) {
 	if m.access == nil {
 		return false, nil
 	}
-	return m.access.Has(ctx, serviceproject.ID(projectID), servicepermission.NormalizeEmail(email))
+	return m.access.Has(ctx, projectservice.ID(projectID), servicepermission.NormalizeEmail(email))
 }
 
 func TestPermissionPolicySurvivesRestartWithIdenticalDecisions(t *testing.T) {
 	dataDir := t.TempDir()
 	identity := newTestPermissionIdentity()
 	build := func() *servicepermission.Service {
-		store, err := filepermissions.New(dataDir)
+		store, err := servicepermission.NewFileStore(dataDir)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +108,7 @@ func TestPermissionPolicySurvivesRestartWithIdenticalDecisions(t *testing.T) {
 }
 
 func TestUserRemovalCleanupRemovesPermissionAssignmentsAndBindings(t *testing.T) {
-	store, err := filepermissions.New(t.TempDir())
+	store, err := servicepermission.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -99,14 +99,14 @@ project processes, and it does not fix the other host/network findings below.
 
 ### 11. Google OAuth authorizes on an unverified email — **High** (conditional) ✓ code-verified
 
-**Spoofing.** The Google userinfo response is decoded as `{id, email, name, picture}` — `verified_email` is never read ([`googleoauth/client.go`](../backend/internal/integration/googleoauth/client.go)) — and authorization is a bare normalized-email match against the invited-users list, never bound to the immutable Google `sub` or a hosted-domain (`hd`) ([`google_authenticator.go`](../backend/internal/service/auth/google_authenticator.go)). An attacker who can get Google to emit an invited user's email while unverified logs in as that user, inheriting their memberships (and admin role, if that invited user is a role-admin).
+**Spoofing.** The Google userinfo response is decoded as `{id, email, name, picture}` — `verified_email` is never read ([`googleoauth/client.go`](../backend/internal/features/auth/integration/googleoauth/client.go)) — and authorization is a bare normalized-email match against the invited-users list, never bound to the immutable Google `sub` or a hosted-domain (`hd`) ([`google_authenticator.go`](../backend/internal/features/auth/service/google_authenticator.go)). An attacker who can get Google to emit an invited user's email while unverified logs in as that user, inheriting their memberships (and admin role, if that invited user is a role-admin).
 
 - **Precondition:** Google OAuth must be admin-enabled (it is off until configured), and the target email must be on a domain where an attacker can create an account with that address unverified — realistic for custom/corporate domains, **not** for `@gmail.com` (Google won't present a gmail address unverified). The local bootstrap admin is immune (blocked from the Google path).
 - **Residual gap:** reject `verified_email == false`, bind to `sub` on first login, and/or enforce an `hd` allowlist. None of these exist.
 
 ### 14. Login rate limiter bypassed via `X-Forwarded-For` — **Medium** ✓ code-verified
 
-**Spoofing.** The 5-failures-per-5-minutes limiter on `/auth/local/login` and `/auth/local/claim` keys on the **leftmost** `X-Forwarded-For` value ([`auth_local_handler.go`](../backend/internal/transport/http/handlers/auth_local_handler.go) `localClientIP`), and Caddy is not configured with `trusted_proxies`, so it appends the real client IP rather than replacing the header. Rotating the spoofed value per request defeats the lockout entirely.
+**Spoofing.** The 5-failures-per-5-minutes limiter on `/auth/local/login` and `/auth/local/claim` keys on the **leftmost** `X-Forwarded-For` value ([`login_limiter.go`](../backend/internal/features/auth/transport/login_limiter.go) `localClientIP`), and Caddy is not configured with `trusted_proxies`, so it appends the real client IP rather than replacing the header. Rotating the spoofed value per request defeats the lockout entirely.
 
 - **Existing mitigations:** argon2id (m=19 MiB) makes each guess CPU-costly; uniform error responses resist enumeration; the admin password minimum is 12 chars.
 - **Residual gap:** key the limiter on the trusted rightmost hop / `RemoteAddr`, or configure `trusted_proxies`. There is no account-wide throttle to fall back on.
@@ -119,18 +119,18 @@ project processes, and it does not fix the other host/network findings below.
 
 ### 16. Stateless 30-day sessions, no revocation — **Medium** ✓ code-verified — partially resolved for opted-in accounts
 
-**Spoofing.** Sessions are stateless HMAC tokens with a hardcoded 30-day expiry ([`session_codec.go`](../backend/internal/service/auth/session_codec.go)); there is no server-side store by default. Logout clears the cookie and, for an account that has turned on "single active session" (see below), also revokes the server-side registry record. A captured token for an account that has not opted into single-session tracking is replayable for up to 30 days. The only kill switches for such an account remain deleting the user (a per-request `IsRegistered` check then rejects them) or rotating `session.key` (which logs everyone out).
+**Spoofing.** Sessions are stateless HMAC tokens with a hardcoded 30-day expiry ([`session_codec.go`](../backend/internal/features/auth/service/session_codec.go)); there is no server-side store by default. Logout clears the cookie and, for an account that has turned on "single active session" (see below), also revokes the server-side registry record. A captured token for an account that has not opted into single-session tracking is replayable for up to 30 days. The only kill switches for such an account remain deleting the user (a per-request `IsRegistered` check then rejects them) or rotating `session.key` (which logs everyone out).
 
-- **Resolved for accounts that turn on "single active session" (Settings → Security), independently of whether TOTP 2FA is also enabled.** Once on, a `SessionRegistry` record tracks one active session id per account (`backend/internal/service/auth/session_registry.go`); a new login immediately supersedes the previous session, and logout revokes it. TOTP-based 2FA is a separate, independently-toggleable control (`backend/internal/service/auth/twofactor.go`) that adds a second factor to login itself; it does not by itself change session revocability. See `docs/known-limitations.md` for the exact opt-in scoping.
+- **Resolved for accounts that turn on "single active session" (Settings → Security), independently of whether TOTP 2FA is also enabled.** Once on, a `SessionRegistry` record tracks one active session id per account (`backend/internal/features/auth/service/session_registry.go`); a new login immediately supersedes the previous session, and logout revokes it. TOTP-based 2FA is a separate, independently-toggleable control (`backend/internal/features/auth/service/twofactor.go`) that adds a second factor to login itself; it does not by itself change session revocability. See `docs/known-limitations.md` for the exact opt-in scoping.
 - **Residual gap, unchanged for every account that leaves "single active session" off (the default):** no per-session revocation, no idle timeout, no rotation-on-logout. Severity rises to High if any token-leak vector exists. Turning the preference on is a user choice, not an enforced policy, so this residual gap persists fleet-wide until an account opts in.
 
 ### 16b. Second-factor token and code handling — **code-verified**
 
-**Elevation of privilege.** The signed-payload envelope backing sessions, pending 2FA logins, and pending enrollments is one primitive keyed by the same `session.key` ([`signed_payload.go`](../backend/internal/service/auth/signed_payload.go)), and the three payload shapes overlap on `email`/`exp`. Each codec therefore binds a distinct domain string into the HMAC, so a token minted for one purpose cannot verify as another.
+**Elevation of privilege.** The signed-payload envelope backing sessions, pending 2FA logins, and pending enrollments is one primitive keyed by the same `session.key` ([`signed_payload.go`](../backend/internal/features/auth/service/signed_payload.go)), and the three payload shapes overlap on `email`/`exp`. Each codec therefore binds a distinct domain string into the HMAC, so a token minted for one purpose cannot verify as another.
 
 - **Why it matters:** without domain separation the half-authenticated pending-login token decodes as a fully valid `Session`. A caller who knows only the first factor could present it as `remote_session` and skip the second factor entirely. The session codec deliberately keeps the empty domain so cookies issued before this existed still verify.
 - **Replay.** A TOTP code is accepted for exactly one sign-in: `TwoFactorRecord.LastUsedTOTPCounter` records the matched time step and anything at or below it is refused (RFC 6238 §5.2). An observed code is otherwise usable for the rest of its ~90s window.
-- **Single use.** Recovery codes are consumed under a per-account lock ([`keyed_mutex.go`](../backend/internal/service/auth/keyed_mutex.go)), so two concurrent challenges cannot redeem the same code.
+- **Single use.** Recovery codes are consumed under a per-account lock ([`keyed_mutex.go`](../backend/internal/features/auth/service/keyed_mutex.go)), so two concurrent challenges cannot redeem the same code.
 - **Account binding.** Enrollment confirmation checks the token's account against the caller's session *before* persisting, so another account's enrollment token cannot install a secret.
 - **Rate limiting.** `/auth/2fa/verify` shares the per-IP limiter used by password login (5 failures / 5 minutes), bounding brute force against the 6-digit space.
 - **Residual gap:** the rate limiter is per-process and per-IP, so it neither survives a restart nor constrains a distributed attacker.
@@ -151,7 +151,7 @@ do not protect against scripts already executing on the platform's own origin.
 
 ### 19. `return_to` open redirect into preview subdomains — **Low**
 
-**Spoofing.** `isSafeReturnTo` ([`auth_redirect.go`](../backend/internal/transport/http/handlers/auth_redirect.go)) accepts any HTTPS URL on the base host **or any subdomain** — including `*.dev.<host>`, which serves untrusted container content. A crafted `?return_to=` can bounce a freshly authenticated user onto attacker-influenced content on a trusted-looking origin (e.g. a fake password prompt).
+**Spoofing.** `IsSafeReturnTo` ([`principal.go`](../backend/internal/transport/http/principal.go)) accepts any HTTPS URL on the base host **or any subdomain** — including `*.dev.<host>`, which serves untrusted container content. A crafted `?return_to=` can bounce a freshly authenticated user onto attacker-influenced content on a trusted-looking origin (e.g. a fake password prompt).
 
 - **Existing mitigations:** external domains are rejected (https + base-or-subdomain only, ≤2048 chars); the target subdomain is itself `forward_auth`-gated.
 - **Residual gap:** restrict post-login redirects to the main app origin.
@@ -171,7 +171,7 @@ The agent runs as root with approvals disabled and ingests untrusted content —
 
 ### 6. Injected agent exfiltrates secrets over unrestricted egress — **High**
 
-**Information disclosure.** Project secrets are injected into the agent's environment (`lxc exec --env KEY=VALUE`) and mirrored to `/workspace/.env` ([`env_writer.go`](../backend/internal/service/project/env_writer.go)), and the bundled `AGENTS.md` tells the agent the network is fully open and even how to enumerate tokens. There is no egress filtering ([`resources/manager.go`](../backend/internal/integration/containers/resources/manager.go) adds none) and no data-loss guardrail. Injected content (web page, project file, attachment) can steer the agent to read `GITHUB_SSH_KEY`, cloud tokens, etc. and POST them to an attacker endpoint.
+**Information disclosure.** Project secrets are injected into the agent's environment (`lxc exec --env KEY=VALUE`) and mirrored to `/workspace/.env` ([`secret_store.go`](../backend/internal/features/project/storage/secret_store.go)), and the bundled `AGENTS.md` tells the agent the network is fully open and even how to enumerate tokens. There is no egress filtering ([`resources/manager.go`](../backend/internal/integration/containers/resources/manager.go) adds none) and no data-loss guardrail. Injected content (web page, project file, attachment) can steer the agent to read `GITHUB_SSH_KEY`, cloud tokens, etc. and POST them to an attacker endpoint.
 
 - **Existing mitigations:** secret files are 0600 on the host; Codex drops `OPENAI_API_KEY` from container env; multiline values are kept out of persistent LXD env.
 - **Residual gap:** no outbound allowlist, no exfiltration guardrail. The only "policy" is prose in the `browser` skill, and it covers browser writes only.
@@ -241,7 +241,7 @@ Provider tokens, project secrets, the session key, the OAuth client secret, and 
 
 ### 10. Members read plaintext secrets and can re-share — **High** ✓ code-verified
 
-**Information disclosure.** Any project **member** — not just admins — can `GET /api/projects/{id}/secrets` and receive plaintext values, `PUT`/`DELETE` secrets, and add other registered users to the project ([`project_handler.go`](../backend/internal/transport/http/handlers/project_handler.go)). Only `limits` and project-delete are admin-gated. Sharing a project therefore shares its secrets and the ability to re-share.
+**Information disclosure.** Any project **member** — not just admins — can `GET /api/projects/{id}/secrets` and receive plaintext values, `PUT`/`DELETE` secrets, and add other registered users to the project ([`handler.go`](../backend/internal/features/project/transport/handler.go)). Only `limits` and project-delete are admin-gated. Sharing a project therefore shares its secrets and the ability to re-share.
 
 - **Existing mitigations:** members can only add already-registered users; a non-admin cannot remove the last member; keys are validated for shell safety.
 - **Residual gap:** this is the platform's flat admin/member model (no owner tier, no per-secret ACL) rather than a bypass — but it means one curious or compromised member account exfiltrates every project secret. Secrets are also plaintext at rest and mirrored to `.env` inside the workspace.

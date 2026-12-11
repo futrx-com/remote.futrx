@@ -2,6 +2,7 @@ package httpmiddleware
 
 import (
 	"context"
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,10 +12,8 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 )
 
 // actorTestDirectory registers only member@example.com, matching case- and
@@ -26,26 +25,22 @@ func (actorTestDirectory) IsRegistered(_ context.Context, email string) (bool, e
 	return strings.ToLower(strings.TrimSpace(email)) == "member@example.com", nil
 }
 
-func newActorTestAuth(t *testing.T) *serviceauth.Service {
+func newActorTestAuth(t *testing.T) *authservice.Service {
 	t.Helper()
-	twoFactorStore, err := filetwofactor.New(t.TempDir())
+	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessionRegistryStore, err := filesessions.New(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	auth, err := serviceauth.New(
+	auth, err := authservice.New(
 		context.Background(),
-		fileauth.New(t.TempDir()),
+		authStore,
 		actorTestDirectory{},
-		func(string, string, string) serviceauth.OAuthProvider { return authTestOAuth{} },
+		func(string, string, string) authservice.OAuthProvider { return authTestOAuth{} },
 		"https://remote.example.com",
 		[]byte("test-session-key"),
 		twoFactorStore,
 		sessionRegistryStore,
-		serviceauth.Options{
+		authservice.Options{
 			PendingLoginTTL:     5 * time.Minute,
 			EnrollmentTTL:       10 * time.Minute,
 			RecoveryCodeCount:   10,
@@ -68,8 +63,8 @@ func TestWrapAttachesTheAuthenticatedActorAfterRegistrationIsVerified(t *testing
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	session, err := auth.IssueSession(
-		context.Background(), serviceauth.User{Email: "Member@Example.com", Sub: "member"},
-		serviceauth.SignInMethodGoogle, "", "",
+		context.Background(), authservice.User{Email: "Member@Example.com", Sub: "member"},
+		authfeature.SignInMethodGoogle, "", "",
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +73,7 @@ func TestWrapAttachesTheAuthenticatedActorAfterRegistrationIsVerified(t *testing
 	for _, path := range []string{"/api/projects", "/ws/terminal"} {
 		found = false
 		request := httptest.NewRequest(http.MethodGet, path, nil)
-		request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+		request.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
 
@@ -101,8 +96,8 @@ func TestWrapNeverForwardsAnActorForRejectedOrUnauthenticatedRequests(t *testing
 		}
 	}))
 	unregistered, err := auth.IssueSession(
-		context.Background(), serviceauth.User{Email: "stranger@example.com", Sub: "stranger"},
-		serviceauth.SignInMethodGoogle, "", "",
+		context.Background(), authservice.User{Email: "stranger@example.com", Sub: "stranger"},
+		authfeature.SignInMethodGoogle, "", "",
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +110,7 @@ func TestWrapNeverForwardsAnActorForRejectedOrUnauthenticatedRequests(t *testing
 	}
 
 	request := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
-	request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: unregistered})
+	request.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: unregistered})
 	rejected := httptest.NewRecorder()
 	handler.ServeHTTP(rejected, request)
 	if rejected.Code != http.StatusUnauthorized || reached {
@@ -137,15 +132,15 @@ func TestWrapDoesNotTrustAnActorAlreadyInTheRequestContext(t *testing.T) {
 		got, _ = permission.ActorFromContext(r.Context())
 	}))
 	session, err := auth.IssueSession(
-		context.Background(), serviceauth.User{Email: "member@example.com", Sub: "member"},
-		serviceauth.SignInMethodGoogle, "", "",
+		context.Background(), authservice.User{Email: "member@example.com", Sub: "member"},
+		authfeature.SignInMethodGoogle, "", "",
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	request := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
 	request = request.WithContext(permission.ContextWithSystemActor(request.Context()))
-	request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	request.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 
 	handler.ServeHTTP(httptest.NewRecorder(), request)
 
@@ -163,15 +158,15 @@ func TestWrapAttachesTheCallerForFeatureHandlers(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	session, err := auth.IssueSession(
-		context.Background(), serviceauth.User{Email: " Member@Example.com ", Sub: "member"},
-		serviceauth.SignInMethodGoogle, "", "",
+		context.Background(), authservice.User{Email: " Member@Example.com ", Sub: "member"},
+		authfeature.SignInMethodGoogle, "", "",
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	request := httptest.NewRequest(http.MethodGet, "/api/me/settings", nil)
-	request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	request.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 

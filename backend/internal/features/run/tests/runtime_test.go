@@ -12,11 +12,12 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // runtimeAgent is a receiver whose every run follows script. Its call
@@ -248,7 +249,7 @@ func testRuntimeCancelInterruptsTheRun(t *testing.T, stopErr func(context.Contex
 		}
 	}
 	var cancels []any
-	for _, entry := range recorder.entries {
+	for _, entry := range recorder.snapshot() {
 		if entry.Action == audit.ActionAgentRunCancel {
 			cancels = append(cancels, entry.Meta["canceled"])
 		}
@@ -530,17 +531,17 @@ func (p noHistoryProvider) Run(ctx context.Context, req harnessservice.RunReques
 
 // rulesProjects resolves one project for its instructions.
 type rulesProjects struct {
-	meta serviceproject.Meta
+	meta projectservice.Meta
 	err  error
 }
 
-func (p rulesProjects) Get(context.Context, serviceproject.ID) (serviceproject.Meta, error) {
+func (p rulesProjects) Get(context.Context, projectservice.ID) (projectservice.Meta, error) {
 	return p.meta, p.err
 }
-func (p rulesProjects) Start(context.Context, serviceproject.ID) (serviceproject.Meta, error) {
+func (p rulesProjects) Start(context.Context, projectservice.ID) (projectservice.Meta, error) {
 	return p.meta, p.err
 }
-func (p rulesProjects) ListSecrets(context.Context, serviceproject.ID) ([]serviceproject.Secret, error) {
+func (p rulesProjects) ListSecrets(context.Context, projectservice.ID) ([]projectservice.Secret, error) {
 	return nil, nil
 }
 
@@ -551,7 +552,7 @@ func TestProjectRunsGetPlatformAndWorkspaceInstructions(t *testing.T) {
 		}
 		return "workspace rules", nil
 	}
-	projects := rulesProjects{meta: serviceproject.Meta{Cwd: "/srv/projects/my-project/workspace", Slug: "my-project"}}
+	projects := rulesProjects{meta: projectservice.Meta{Cwd: "/srv/projects/my-project/workspace", Slug: "my-project"}}
 	policy := testHarnessPolicy{"codex": {ID: harnessservice.ProviderCodex, Features: harnessmodule.Features{Sessions: harnessmodule.SessionSupport{Resume: true, Fork: true, BindsInstructions: true}}}}
 	chats := newRuntimeChats()
 	meta, _ := chats.Create(context.Background(), servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex, ProjectID: "p1", Cwd: "/srv/projects/my-project/workspace"})
@@ -577,8 +578,8 @@ func TestProjectRunsGetPlatformAndWorkspaceInstructions(t *testing.T) {
 	}
 
 	for name, projects := range map[string]rulesProjects{
-		"resolve project instructions": {err: serviceproject.ErrNotFound},
-		"read /workspace/AGENTS.md":    {meta: serviceproject.Meta{Cwd: "/elsewhere"}},
+		"resolve project instructions": {err: project.ErrNotFound},
+		"read /workspace/AGENTS.md":    {meta: projectservice.Meta{Cwd: "/elsewhere"}},
 	} {
 		var transient []servicechat.Event
 		handle, err := service.New(chats, projects, nil, registry, service.WithProjectInstructions("platform", readRules)).Start(service.StartInput{ChatID: meta.ID, Prompt: "go"}, func(ev servicechat.Event) { transient = append(transient, ev) })
@@ -661,7 +662,7 @@ func TestStartRefusesWhatItCannotAdmit(t *testing.T) {
 	if !svc.ProjectBusy("p1") || svc.ProjectBusy("p2") {
 		t.Fatal("project activity")
 	}
-	if _, err := svc.Start(service.StartInput{ChatID: projectRepair.ID}, nil); !errors.Is(err, serviceproject.ErrProjectBusy) {
+	if _, err := svc.Start(service.StartInput{ChatID: projectRepair.ID}, nil); !errors.Is(err, project.ErrProjectBusy) {
 		t.Fatalf("repair in a busy project: %v", err)
 	}
 	if _, err := svc.Start(input, nil); !errors.Is(err, run.ErrPromptAlreadyRunning) {
@@ -673,9 +674,10 @@ func TestStartRefusesWhatItCannotAdmit(t *testing.T) {
 		t.Fatal("a finished run kept its project busy")
 	}
 	var refused *audit.Entry
-	for i, entry := range recorder.entries {
+	entries := recorder.snapshot()
+	for i, entry := range entries {
 		if entry.Action == audit.ActionAgentRunStart && !entry.OK {
-			refused = &recorder.entries[i]
+			refused = &entries[i]
 		}
 	}
 	if refused == nil || refused.Actor.Email != "owner@example.com" || refused.Meta["projectId"] != "p1" || refused.Meta["provider"] != "codex" ||

@@ -9,7 +9,6 @@ import (
 	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 
 type deniedAccountSelection struct {
@@ -57,7 +56,7 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 	} {
 		for _, operation := range []string{"create", "fork", "account", "provider"} {
 			t.Run(string(tc.provider)+"/"+operation, func(t *testing.T) {
-				store, err := filepermissions.New(t.TempDir())
+				store, err := rbac.NewFileStore(t.TempDir())
 				if err != nil {
 					t.Fatal(err)
 				}

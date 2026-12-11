@@ -7,11 +7,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/app"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
+	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -22,19 +25,20 @@ import (
 func TestProjectCreateIsAudited(t *testing.T) {
 	mux, auth, auditLog := newAuditTestHandler(t)
 
-	repo, err := fileproject.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
+	projectStores, err := app.NewProjectRepositories(t.TempDir(), t.TempDir())
+	repo := projectStores.Projects
 	if err != nil {
 		t.Fatalf("project store: %v", err)
 	}
-	projects := serviceproject.New(
+	projects := projectservice.New(
 		repo,
-		serviceproject.ContainerDependencies{},
+		projectservice.ContainerDependencies{},
 		nil,
 		nil,
-		serviceproject.WithAudit(auditLog),
-		serviceproject.WithAuthorizer(newMembershipPermissions(t, t.TempDir(), auth, &memoryProjectAccess{members: map[serviceproject.ID][]string{}})),
+		projectservice.WithAudit(auditLog),
+		projectservice.WithAuthorizer(newMembershipPermissions(t, t.TempDir(), auth, &memoryProjectAccess{members: map[projectservice.ID][]string{}})),
 	)
-	NewProjectHandler(projects, nil, auth, "remote.futrx.com", nil).RegisterRoutes(mux)
+	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: "remote.futrx.com"}).RegisterRoutes(mux)
 
 	handler := httpmiddleware.NewAuth(auth).
 		RequireLocalAdminSetup(func() bool { return true }).
@@ -43,7 +47,7 @@ func TestProjectCreateIsAudited(t *testing.T) {
 
 	session := auditSession(t, auth, "admin@example.com", "local-admin")
 	createReq := httptest.NewRequest(http.MethodPost, "/api/projects", strings.NewReader(`{"name":"Audited Project"}`))
-	createReq.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	createReq.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	createReq.Header.Set("X-Forwarded-For", "203.0.113.11")
 	createReq.Header.Set("User-Agent", "integration-test/1.0")
 	createRec := httptest.NewRecorder()
@@ -51,13 +55,13 @@ func TestProjectCreateIsAudited(t *testing.T) {
 	if createRec.Code != http.StatusCreated {
 		t.Fatalf("create project = %d (%s)", createRec.Code, createRec.Body.String())
 	}
-	var created serviceproject.Meta
+	var created projectservice.Meta
 	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode project: %v", err)
 	}
 
 	queryReq := httptest.NewRequest(http.MethodGet, "/api/admin/audit?action=project.create", nil)
-	queryReq.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	queryReq.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	queryRec := httptest.NewRecorder()
 	handler.ServeHTTP(queryRec, queryReq)
 	if queryRec.Code != http.StatusOK {
@@ -107,20 +111,21 @@ func TestProjectCreateIsAudited(t *testing.T) {
 func TestProjectMemberRemovalIsAudited(t *testing.T) {
 	mux, auth, auditLog := newAuditTestHandler(t)
 
-	repo, err := fileproject.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
+	projectStores, err := app.NewProjectRepositories(t.TempDir(), t.TempDir())
+	repo := projectStores.Projects
 	if err != nil {
 		t.Fatalf("project store: %v", err)
 	}
-	access := &memoryProjectAccess{members: map[serviceproject.ID][]string{}}
-	projects := serviceproject.New(
+	access := &memoryProjectAccess{members: map[projectservice.ID][]string{}}
+	projects := projectservice.New(
 		repo,
-		serviceproject.ContainerDependencies{},
+		projectservice.ContainerDependencies{},
 		nil,
 		access,
-		serviceproject.WithAudit(auditLog),
-		serviceproject.WithAuthorizer(newMembershipPermissions(t, t.TempDir(), auth, &memoryProjectAccess{members: map[serviceproject.ID][]string{}})),
+		projectservice.WithAudit(auditLog),
+		projectservice.WithAuthorizer(newMembershipPermissions(t, t.TempDir(), auth, &memoryProjectAccess{members: map[projectservice.ID][]string{}})),
 	)
-	NewProjectHandler(projects, nil, auth, "remote.futrx.com", nil).RegisterRoutes(mux)
+	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: "remote.futrx.com"}).RegisterRoutes(mux)
 
 	handler := httpmiddleware.NewAuth(auth).
 		RequireLocalAdminSetup(func() bool { return true }).
@@ -129,13 +134,13 @@ func TestProjectMemberRemovalIsAudited(t *testing.T) {
 	session := auditSession(t, auth, "admin@example.com", "local-admin")
 
 	createReq := httptest.NewRequest(http.MethodPost, "/api/projects", strings.NewReader(`{"name":"Shared"}`))
-	createReq.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	createReq.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	createRec := httptest.NewRecorder()
 	handler.ServeHTTP(createRec, createReq)
 	if createRec.Code != http.StatusCreated {
 		t.Fatalf("create project = %d (%s)", createRec.Code, createRec.Body.String())
 	}
-	var created serviceproject.Meta
+	var created projectservice.Meta
 	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode project: %v", err)
 	}
@@ -145,7 +150,7 @@ func TestProjectMemberRemovalIsAudited(t *testing.T) {
 		"/api/projects/"+string(created.ID)+"/access/admin%40example.com",
 		nil,
 	)
-	removeReq.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	removeReq.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	removeRec := httptest.NewRecorder()
 	handler.ServeHTTP(removeRec, removeReq)
 	if removeRec.Code != http.StatusOK {
@@ -157,7 +162,7 @@ func TestProjectMemberRemovalIsAudited(t *testing.T) {
 		"/api/admin/audit?action=project.member.remove&target="+string(created.ID),
 		nil,
 	)
-	queryReq.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: session})
+	queryReq.AddCookie(&http.Cookie{Name: authfeature.SessionCookieName, Value: session})
 	queryRec := httptest.NewRecorder()
 	handler.ServeHTTP(queryRec, queryReq)
 
@@ -179,19 +184,19 @@ func TestProjectMemberRemovalIsAudited(t *testing.T) {
 // memoryProjectAccess is an in-test membership store; the file-backed one is
 // covered by its own package tests.
 type memoryProjectAccess struct {
-	members map[serviceproject.ID][]string
+	members map[projectservice.ID][]string
 }
 
-func (a *memoryProjectAccess) List(_ context.Context, id serviceproject.ID) ([]string, error) {
+func (a *memoryProjectAccess) List(_ context.Context, id projectservice.ID) ([]string, error) {
 	return append([]string(nil), a.members[id]...), nil
 }
 
-func (a *memoryProjectAccess) Add(_ context.Context, id serviceproject.ID, email string) error {
+func (a *memoryProjectAccess) Add(_ context.Context, id projectservice.ID, email string) error {
 	a.members[id] = append(a.members[id], email)
 	return nil
 }
 
-func (a *memoryProjectAccess) Remove(_ context.Context, id serviceproject.ID, email string) error {
+func (a *memoryProjectAccess) Remove(_ context.Context, id projectservice.ID, email string) error {
 	kept := make([]string, 0, len(a.members[id]))
 	for _, member := range a.members[id] {
 		if member != email {
@@ -202,12 +207,12 @@ func (a *memoryProjectAccess) Remove(_ context.Context, id serviceproject.ID, em
 	return nil
 }
 
-func (a *memoryProjectAccess) Set(_ context.Context, id serviceproject.ID, emails []string) error {
+func (a *memoryProjectAccess) Set(_ context.Context, id projectservice.ID, emails []string) error {
 	a.members[id] = append([]string(nil), emails...)
 	return nil
 }
 
-func (a *memoryProjectAccess) Has(_ context.Context, id serviceproject.ID, email string) (bool, error) {
+func (a *memoryProjectAccess) Has(_ context.Context, id projectservice.ID, email string) (bool, error) {
 	for _, member := range a.members[id] {
 		if member == email {
 			return true, nil
@@ -216,7 +221,84 @@ func (a *memoryProjectAccess) Has(_ context.Context, id serviceproject.ID, email
 	return false, nil
 }
 
-func (a *memoryProjectAccess) DeleteAll(_ context.Context, id serviceproject.ID) error {
+func (a *memoryProjectAccess) DeleteAll(_ context.Context, id projectservice.ID) error {
 	delete(a.members, id)
 	return nil
+}
+
+// The audit test fixture: an auth service over the legacy auth stores and
+// the audit admin routes over a log in a temporary folder.
+
+type auditTestDirectory struct {
+	admins map[string]bool
+}
+
+func (d auditTestDirectory) IsAdmin(_ context.Context, email string) (bool, error) {
+	return d.admins[email], nil
+}
+
+func (d auditTestDirectory) IsRegistered(_ context.Context, email string) (bool, error) {
+	_, ok := d.admins[email]
+	return ok, nil
+}
+
+func (auditTestDirectory) AddBootstrapAdmin(context.Context, string) error { return nil }
+
+func (auditTestDirectory) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry, error) {
+	return &authservice.UserDirectoryEntry{Email: "admin@example.com"}, nil
+}
+
+type auditTestOAuth struct{}
+
+func (auditTestOAuth) AuthCodeURL(string) string { return "https://accounts.example.com" }
+func (auditTestOAuth) ExchangeUser(context.Context, string) (authservice.User, error) {
+	return authservice.User{}, nil
+}
+
+func newAuditTestHandler(t *testing.T) (*http.ServeMux, *authservice.Service, *serviceaudit.Service) {
+	t.Helper()
+	authStore, twoFactorStore, sessionRegistryStore, err := stores.NewAuthStores(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth, err := authservice.New(
+		context.Background(),
+		authStore,
+		auditTestDirectory{admins: map[string]bool{
+			"admin@example.com":  true,
+			"member@example.com": false,
+		}},
+		func(string, string, string) authservice.OAuthProvider { return auditTestOAuth{} },
+		"https://remote.example.com",
+		[]byte("test-session-key"),
+		twoFactorStore,
+		sessionRegistryStore,
+		authservice.Options{
+			PendingLoginTTL:     5 * time.Minute,
+			EnrollmentTTL:       10 * time.Minute,
+			RecoveryCodeCount:   10,
+			SessionHistoryLimit: 20,
+			SetupTokenTTL:       30 * time.Minute,
+		},
+	)
+	if err != nil {
+		t.Fatalf("New auth service: %v", err)
+	}
+	store, err := serviceaudit.NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("New audit store: %v", err)
+	}
+	auditLog := serviceaudit.New(store)
+	mux := http.NewServeMux()
+	serviceaudit.NewHandler(auditLog, serviceaudit.HandlerConfig{}).RegisterRoutes(mux)
+	return mux, auth, auditLog
+}
+
+func auditSession(t *testing.T, auth *authservice.Service, email, sub string) string {
+	t.Helper()
+	cookie, err := auth.IssueSession(context.Background(), authservice.User{Email: email, Sub: sub}, authfeature.SignInMethodPassword, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cookie
 }

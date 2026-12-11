@@ -10,6 +10,8 @@ role.
   empty role gets their access from custom permission roles. The legacy
   `member` value is read and accepted as the empty role.
 - Emails are compared case-insensitively and stored lower-cased and trimmed.
+- The first administrator is the one added earliest; of administrators added
+  at the same moment, the first by email.
 - The directory never loses its last administrator: the last admin can be
   neither demoted nor removed.
 - The local administrator (the password account claimed at setup) can be
@@ -28,8 +30,8 @@ role.
   invitation without Google sign-in, and of the local administrator are not.
 
 Other features read the directory through the service: auth asks whether an
-address is registered or an administrator and adds the bootstrap
-administrator, email resolves user keys to addresses, and push lists who
+address is registered or an administrator, who the first administrator is,
+and adds the bootstrap administrator, email resolves user keys to addresses, and push lists who
 receives chat alerts.
 
 ## Storage

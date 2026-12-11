@@ -3,11 +3,11 @@ package service
 import (
 	"context"
 
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 type notifyingChatRepository struct {
@@ -145,11 +145,11 @@ func eventUpdatesWorkspace(eventType string) bool {
 }
 
 type notifyingProjectRepository struct {
-	serviceproject.Repository
+	projectservice.Repository
 	workspace *workspacehubservice.Hub
 }
 
-func (r notifyingProjectRepository) Create(ctx context.Context, meta serviceproject.Meta) (serviceproject.Meta, error) {
+func (r notifyingProjectRepository) Create(ctx context.Context, meta projectservice.Meta) (projectservice.Meta, error) {
 	next, err := r.Repository.Create(ctx, meta)
 	if err == nil {
 		r.workspace.PublishProjectUpsert(next)
@@ -159,9 +159,9 @@ func (r notifyingProjectRepository) Create(ctx context.Context, meta serviceproj
 
 func (r notifyingProjectRepository) Update(
 	ctx context.Context,
-	id serviceproject.ID,
-	fn func(*serviceproject.Meta),
-) (serviceproject.Meta, error) {
+	id projectservice.ID,
+	fn func(*projectservice.Meta),
+) (projectservice.Meta, error) {
 	next, err := r.Repository.Update(ctx, id, fn)
 	if err == nil {
 		r.workspace.PublishProjectUpsert(next)
@@ -171,10 +171,10 @@ func (r notifyingProjectRepository) Update(
 
 func (r notifyingProjectRepository) SetStatus(
 	ctx context.Context,
-	id serviceproject.ID,
-	status serviceproject.Status,
+	id projectservice.ID,
+	status projectservice.Status,
 	errMsg string,
-) (serviceproject.Meta, error) {
+) (projectservice.Meta, error) {
 	next, err := r.Repository.SetStatus(ctx, id, status, errMsg)
 	if err == nil {
 		r.workspace.PublishProjectUpsert(next)
@@ -182,7 +182,7 @@ func (r notifyingProjectRepository) SetStatus(
 	return next, err
 }
 
-func (r notifyingProjectRepository) Delete(ctx context.Context, id serviceproject.ID) error {
+func (r notifyingProjectRepository) Delete(ctx context.Context, id projectservice.ID) error {
 	err := r.Repository.Delete(ctx, id)
 	if err == nil {
 		r.workspace.PublishProjectDelete(id)

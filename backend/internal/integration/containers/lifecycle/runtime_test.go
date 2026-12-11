@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 type runnerResponse struct {
@@ -95,6 +96,50 @@ func TestInitUsesConfiguredTimeout(t *testing.T) {
 	}
 }
 
+func TestStartUsesLaunchTimeout(t *testing.T) {
+	runner := &deadlineRunner{}
+	const budget = 4 * time.Minute
+	before := time.Now()
+	if err := NewClient(runner, budget).Start(context.Background(), "project-1"); err != nil {
+		t.Fatal(err)
+	}
+	if runner.deadline.Before(before.Add(budget)) || runner.deadline.After(time.Now().Add(budget)) {
+		t.Fatalf("start deadline = %s, want configured %s", runner.deadline, budget)
+	}
+}
+
+type slowStartRunner struct{ recordingRunner }
+
+func (r *slowStartRunner) Run(ctx context.Context, args ...string) (string, error) {
+	if args[0] == "start" {
+		r.calls = append(r.calls, slices.Clone(args))
+		<-ctx.Done()
+		return "", errors.New("signal: killed")
+	}
+	return r.recordingRunner.Run(ctx, args...)
+}
+
+func TestTimedOutStartWaitsForDaemonWithoutStartingTwice(t *testing.T) {
+	runner := &slowStartRunner{recordingRunner{available: true, responses: []runnerResponse{
+		{}, {out: "Status: STOPPED"}, {out: "Status: RUNNING"},
+	}}}
+	if err := NewClient(runner, time.Millisecond).Start(context.Background(), "project-1"); err != nil {
+		t.Fatal(err)
+	}
+	assertArgv(t, runner.calls, [][]string{{"start", "project-1"}, {"info", "project-1"}, {"info", "project-1"}})
+}
+
+func TestCanceledStartPreservesCallerError(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	runner := &slowStartRunner{}
+	err := NewClient(runner, 0).Start(ctx, "project-1")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("start error = %v", err)
+	}
+	assertArgv(t, runner.calls, [][]string{{"start", "project-1"}})
+}
+
 func TestInitPreservesCallerDeadlineAndCancellation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -119,22 +164,22 @@ func TestClientStateMapsLXCOutput(t *testing.T) {
 		name      string
 		available bool
 		response  runnerResponse
-		want      serviceproject.ContainerState
+		want      projectservice.ContainerState
 		wantErr   string
 	}{
-		{name: "unavailable", want: serviceproject.ContainerStateUnknown},
-		{name: "running", available: true, response: runnerResponse{out: "Name: c1\nStatus: RUNNING\n"}, want: serviceproject.ContainerStateRunning},
-		{name: "stopped", available: true, response: runnerResponse{out: "Status: stopped"}, want: serviceproject.ContainerStateStopped},
-		{name: "frozen", available: true, response: runnerResponse{out: "Status: Frozen"}, want: serviceproject.ContainerStateFrozen},
-		{name: "unrecognized", available: true, response: runnerResponse{out: "Status: EVACUATED"}, want: serviceproject.ContainerStateUnknown},
-		{name: "missing status", available: true, response: runnerResponse{out: "Name: c1"}, want: serviceproject.ContainerStateUnknown},
-		{name: "not found", available: true, response: runnerResponse{out: "Error: Instance not found", err: errors.New("exit 1")}, want: serviceproject.ContainerStateMissing},
-		{name: "does not exist", available: true, response: runnerResponse{out: "Instance doesn't exist", err: errors.New("exit 1")}, want: serviceproject.ContainerStateMissing},
+		{name: "unavailable", want: project.ContainerStateUnknown},
+		{name: "running", available: true, response: runnerResponse{out: "Name: c1\nStatus: RUNNING\n"}, want: project.ContainerStateRunning},
+		{name: "stopped", available: true, response: runnerResponse{out: "Status: stopped"}, want: project.ContainerStateStopped},
+		{name: "frozen", available: true, response: runnerResponse{out: "Status: Frozen"}, want: project.ContainerStateFrozen},
+		{name: "unrecognized", available: true, response: runnerResponse{out: "Status: EVACUATED"}, want: project.ContainerStateUnknown},
+		{name: "missing status", available: true, response: runnerResponse{out: "Name: c1"}, want: project.ContainerStateUnknown},
+		{name: "not found", available: true, response: runnerResponse{out: "Error: Instance not found", err: errors.New("exit 1")}, want: project.ContainerStateMissing},
+		{name: "does not exist", available: true, response: runnerResponse{out: "Instance doesn't exist", err: errors.New("exit 1")}, want: project.ContainerStateMissing},
 		{
 			name:      "runtime error",
 			available: true,
 			response:  runnerResponse{out: "daemon unavailable", err: errors.New("exit 1")},
-			want:      serviceproject.ContainerStateUnknown,
+			want:      project.ContainerStateUnknown,
 			wantErr:   "lxc info: exit 1; output: daemon unavailable",
 		},
 	}

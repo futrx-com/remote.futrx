@@ -4,40 +4,36 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"mime"
 	"net/http"
 	"strconv"
 	"strings"
 
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
 type ChatHandler struct {
-	searchProjects *serviceproject.Service
-	chats          *servicechat.Service
-	access         *servicechat.AccessService
-	auth           *serviceauth.Service
-	files          *serviceworkspacefiles.Service
-	audit          serviceaudit.Recorder
+	searchProjects     *projectservice.Service
+	searchProjectError func(http.ResponseWriter, error)
+	chats              *servicechat.Service
+	access             *servicechat.AccessService
+	auth               *authservice.Service
+	audit              serviceaudit.Recorder
 }
 
 func NewChatHandler(
 	chats *servicechat.Service,
 	access *servicechat.AccessService,
-	auth *serviceauth.Service,
-	files *serviceworkspacefiles.Service,
+	auth *authservice.Service,
 ) *ChatHandler {
 	return &ChatHandler{
 		chats:  chats,
 		access: access,
 		auth:   auth,
-		files:  files,
 	}
 }
 
@@ -54,8 +50,9 @@ func auditWorkspaceTarget(meta servicechat.Meta) serviceaudit.Target {
 	return serviceaudit.Target{Type: serviceaudit.TargetChat, ID: string(meta.ID), Name: meta.Title}
 }
 
-func (h *ChatHandler) WithSearchProjects(projects *serviceproject.Service) *ChatHandler {
+func (h *ChatHandler) WithSearchProjects(projects *projectservice.Service, sendError func(http.ResponseWriter, error)) *ChatHandler {
 	h.searchProjects = projects
+	h.searchProjectError = sendError
 	return h
 }
 
@@ -137,10 +134,6 @@ func (h *ChatHandler) HandleResource(w http.ResponseWriter, r *http.Request) {
 			h.handleMarkRead(w, r, id)
 		case "unread":
 			h.handleMarkUnread(w, r, id)
-		case "media-open":
-			h.handleMediaOpen(w, r, meta)
-		case "files/download":
-			h.handleFilesDownload(w, r, meta)
 		default:
 			httptransport.SendErr(w, http.StatusNotFound, "not found")
 		}
@@ -316,38 +309,6 @@ func (h *ChatHandler) handleMarkUnread(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	httptransport.SendJSON(w, http.StatusOK, meta)
-}
-
-func (h *ChatHandler) handleMediaOpen(w http.ResponseWriter, r *http.Request, meta servicechat.Meta) {
-	if r.Method != http.MethodGet {
-		httptransport.SendErr(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	media, err := h.files.OpenMedia(meta.Cwd, r.URL.Query().Get("path"))
-	if err != nil {
-		sendMediaOpenError(w, err)
-		return
-	}
-	defer media.File.Close()
-
-	if media.ContentType != "" {
-		w.Header().Set("Content-Type", media.ContentType)
-	}
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": media.File.Name}))
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'unsafe-inline'")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeContent(w, r, media.File.Name, media.File.ModTime, media.File.Content())
-}
-
-func sendMediaOpenError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, serviceworkspacefiles.ErrUnsupportedMedia):
-		httptransport.SendErr(w, http.StatusUnsupportedMediaType, err.Error())
-	case errors.Is(err, serviceworkspacefiles.ErrFileNotFound):
-		httptransport.SendErr(w, http.StatusNotFound, err.Error())
-	default:
-		httptransport.SendErr(w, http.StatusBadRequest, err.Error())
-	}
 }
 
 func (h *ChatHandler) caller(r *http.Request) (string, bool, error) {

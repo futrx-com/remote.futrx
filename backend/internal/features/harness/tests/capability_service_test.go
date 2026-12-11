@@ -10,7 +10,8 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 // capabilityCatalogTestProvider reports a catalog and records each request.
@@ -110,7 +111,7 @@ func (r capabilityCatalogTestRegistry) CapabilityProviders() []service.Capabilit
 }
 
 type capabilityCatalogTestProjects struct {
-	project serviceproject.Meta
+	project projectservice.Meta
 }
 
 type capabilityCatalogTestScopes map[service.ProviderID]map[module.ExecutionScope]bool
@@ -139,11 +140,11 @@ func (m capabilityCatalogTestModules) SupportsScope(provider string, scope modul
 	return false
 }
 
-func (p capabilityCatalogTestProjects) Get(context.Context, serviceproject.ID) (serviceproject.Meta, error) {
+func (p capabilityCatalogTestProjects) Get(context.Context, projectservice.ID) (projectservice.Meta, error) {
 	return p.project, nil
 }
 
-func (capabilityCatalogTestProjects) HasAccess(context.Context, serviceproject.ID, string) (bool, error) {
+func (capabilityCatalogTestProjects) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
 	return true, nil
 }
 
@@ -151,8 +152,8 @@ func TestCapabilityListUsesRegistryOrderProjectContainerAndSharedCache(t *testin
 	claude := &capabilityCatalogTestProvider{id: service.ProviderClaude, label: "Claude"}
 	codex := &capabilityCatalogTestProvider{id: service.ProviderCodex, label: "Codex"}
 	registry := capabilityCatalogTestRegistry{providers: []service.CapabilityProvider{claude, codex}}
-	catalog := capability.New(registry, capabilityCatalogTestProjects{project: serviceproject.Meta{
-		ID: "abcd", ContainerName: "remote-abcd", Status: serviceproject.StatusRunning,
+	catalog := capability.New(registry, capabilityCatalogTestProjects{project: projectservice.Meta{
+		ID: "abcd", ContainerName: "remote-abcd", Status: project.StatusRunning,
 	}}, nil, capabilityTestSettings())
 
 	for call := 0; call < 2; call++ {
@@ -184,7 +185,7 @@ func TestCapabilityListOnlyDiscoversProvidersDeclaredForRequestedScope(t *testin
 	project := &capabilityCatalogTestProvider{id: "project-agent", label: "Project"}
 	catalog := capability.New(
 		capabilityCatalogTestRegistry{providers: []service.CapabilityProvider{host, project}},
-		capabilityCatalogTestProjects{project: serviceproject.Meta{ID: "abcd", ContainerName: "remote-abcd"}},
+		capabilityCatalogTestProjects{project: projectservice.Meta{ID: "abcd", ContainerName: "remote-abcd"}},
 		nil,
 		capabilityTestSettings(),
 		capability.WithScopePolicy(capabilityCatalogTestScopes{

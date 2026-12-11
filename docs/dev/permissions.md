@@ -46,8 +46,9 @@ A **Role** is a template; what a user holds comes from their **Bindings** and **
 ```
 core/access/policy       vocabulary and persisted records; imports no RBAC package
 core/access/evaluator    pure Decide(definition, policy, facts, check); imports only policy
-core/access              registry, ports, orchestration, mutations, audit; facade in vocabulary.go
-stores/filepermissions   permissions.json + audit log, depends on core/access contracts only
+core/access              registry, ports, orchestration, mutations, audit; facade in vocabulary.go;
+                         FileStore: permissions.json + audit log, imports only its subpackages and core/storage
+core/access/handler      the /api/admin/permissions routes (accounts stay with the harness)
 cmd/remote/main.go       the only place that knows every concrete type
 ```
 
@@ -81,7 +82,7 @@ The structured `Decision` is for logs and tests.
 ## Add a permission
 
 1. Declare it in the owning service's `permissions.go`
-   ([example](../../backend/internal/service/project/permissions.go)). Default to
+   ([example](../../backend/internal/features/project/service/permissions.go)). Default to
    `BaselineNone`; mark `Delegable` only if a holder may hand it on.
 2. Add the group to `permissionDefinitions()` in
    [`cmd/remote/main.go`](../../backend/cmd/remote/main.go).
@@ -110,8 +111,8 @@ Renaming a key needs a stored-record migration first.
 
 ## Testing
 
-See [`permissions_test.go`](../../backend/internal/service/project/permissions_test.go)
-and [`project_membership_routes_test.go`](../../backend/internal/transport/http/handlers/project_membership_routes_test.go)
+See [`permissions_test.go`](../../backend/internal/features/project/tests/permissions_test.go)
+and [`membership_routes_test.go`](../../backend/internal/features/project/tests/membership_routes_test.go)
 for working examples. Attach an actor with:
 
 ```go
@@ -149,7 +150,7 @@ refuses to start. Removing a user deletes their assignments and bindings.
 
 [`architecture_test.go`](../../backend/internal/core/access/architecture_test.go)
 asserts that policy imports no RBAC parent, the evaluator imports only policy,
-`filepermissions` imports only core/access contracts, the permission domain does not
+core/access, file store included, imports only its subpackages and core/storage, the permission domain does not
 import auth, user, project, chat, stores, or transport, enforcing services do
 not import concrete auth, transport, or stores, only allowlisted files mint
 actors, and nothing creates a permission definition at runtime.

@@ -5,9 +5,9 @@ import (
 	"errors"
 
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // providerAttempt contains the inputs for one provider invocation. The caller
@@ -25,7 +25,7 @@ type providerAttempt struct {
 // setupVerifier verifies a project's setup after a repair run. The project
 // service implements it.
 type setupVerifier interface {
-	VerifySetup(context.Context, serviceproject.ID) (serviceproject.Meta, error)
+	VerifySetup(context.Context, projectservice.ID) (projectservice.Meta, error)
 }
 
 // execute runs the provider once with the prepared history. It delivers the
@@ -136,7 +136,7 @@ func (attempt *providerAttempt) execute(
 		if !ok {
 			runErr = errors.New("project setup verifier unavailable")
 		} else {
-			_, runErr = verifier.VerifySetup(ctx, serviceproject.ID(meta.ProjectID))
+			_, runErr = verifier.VerifySetup(ctx, projectservice.ID(meta.ProjectID))
 		}
 	}
 	if completion != nil {

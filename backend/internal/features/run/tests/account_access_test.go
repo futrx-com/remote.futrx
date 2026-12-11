@@ -93,7 +93,7 @@ func TestPromptAccountChecksKeepScheduledActorAndPinResolvedAccount(t *testing.T
 				if len(provider.requests) != 1 || provider.requests[0].AccountID != tc.accountID || provider.requests[0].Provider != tc.provider || provider.actors[0] != "owner@example.com" {
 					t.Fatalf("provider request: %+v actors=%v", provider.requests, provider.actors)
 				}
-				for _, entry := range recorder.entries {
+				for _, entry := range recorder.snapshot() {
 					if entry.Actor.Email != "owner@example.com" || entry.Meta["accountId"] != tc.accountID {
 						t.Fatalf("audit correlation: %+v", entry)
 					}

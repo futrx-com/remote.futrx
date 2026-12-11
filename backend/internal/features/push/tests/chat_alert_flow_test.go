@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // ownerEmail is the administrator every chat alert fixture registers, with
@@ -39,8 +39,8 @@ func newChatAlertFixture(t *testing.T, chats ...servicechat.Meta) *chatAlertFixt
 		sender: sender,
 		chats:  newChatDirectory(chats...),
 		projects: &projectDirectory{
-			names:   map[serviceproject.ID]string{},
-			members: map[serviceproject.ID][]string{},
+			names:   map[projectservice.ID]string{},
+			members: map[projectservice.ID][]string{},
 		},
 		users:    &userDirectory{users: []userservice.User{{Email: ownerEmail, Role: user.RoleAdmin}}},
 		presence: service.NewPresence(time.Now),

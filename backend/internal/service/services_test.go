@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"strings"
 	"testing"
 	"time"
@@ -11,9 +12,6 @@ import (
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
 )
 
 type stubCLIProvisioner struct{}
@@ -35,17 +33,17 @@ func (p serviceTestProvider) Run(context.Context, harness.RunRequest, func(harne
 }
 
 func TestNewAuthAllowsLocalAdminWithoutGoogleOAuth(t *testing.T) {
-	twoFactorStore, err := filetwofactor.New(t.TempDir())
+	twoFactorStore, err := authstorage.NewTwoFactorStore(t.TempDir())
 	if err != nil {
 		t.Fatalf("init two-factor store: %v", err)
 	}
-	sessionRegistryStore, err := filesessions.New(t.TempDir())
+	sessionRegistryStore, err := authstorage.NewSessionStore(t.TempDir())
 	if err != nil {
 		t.Fatalf("init session registry store: %v", err)
 	}
 	auth, err := NewAuth(
 		context.Background(),
-		fileauth.New(t.TempDir()),
+		authstorage.New(t.TempDir()),
 		nil,
 		"https://remote.example.com",
 		twoFactorStore,
@@ -105,16 +103,16 @@ func TestNewRejectsAuthenticatedDeploymentWithoutAgentAccessGate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	twoFactorStore, err := filetwofactor.New(t.TempDir())
+	twoFactorStore, err := authstorage.NewTwoFactorStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessionRegistryStore, err := filesessions.New(t.TempDir())
+	sessionRegistryStore, err := authstorage.NewSessionStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	auth, err := NewAuth(
-		context.Background(), fileauth.New(t.TempDir()), nil, "https://remote.example.com",
+		context.Background(), authstorage.New(t.TempDir()), nil, "https://remote.example.com",
 		twoFactorStore, sessionRegistryStore, AuthOptions{
 			PendingLoginTTL: time.Minute, EnrollmentTTL: time.Minute, RecoveryCodeCount: 10,
 			SessionHistoryLimit: 20, SetupTokenTTL: time.Minute,

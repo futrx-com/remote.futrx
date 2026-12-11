@@ -6,13 +6,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/app"
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
 )
 
 // noChats is a chat directory with no chats, so a rebuild succeeds empty.
@@ -35,7 +35,7 @@ func TestUsageRoutesRegisterAlongsideProjectRoutes(t *testing.T) {
 	mux := http.NewServeMux()
 	usage := usagetransport.New(usageservice.New(store, nil, noChats{}))
 	usage.RegisterRoutes(mux)
-	httphandlers.NewProjectHandler(nil, nil, nil, "example.com", nil).WithUsage(usage).RegisterRoutes(mux)
+	app.NewProjectHandler(nil, app.ProjectHTTP{PublicHostname: "example.com", AuthenticationDisabled: true, Usage: usage}).RegisterRoutes(mux)
 
 	for _, route := range []struct {
 		method string

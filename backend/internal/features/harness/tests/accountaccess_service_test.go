@@ -37,7 +37,11 @@ func TestAccountaccessAccountPolicyUsesExistingRolesScopesAndPersistence(t *test
 	}
 }
 func accountaccessTestSavedAccountPolicy(t *testing.T, provider service.ProviderID) {
-	repo := &accountaccessMemoryPolicyRepository{}
+	dir := t.TempDir()
+	repo, err := rbac.NewFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	registry := rbac.MustRegistry(rbac.ManagementDefinitions(), auth.PermissionDefinitions())
 	policy, err := rbac.NewService(context.Background(), registry, repo, accountaccessIdentities{}, nil)
 	if err != nil {
@@ -85,7 +89,11 @@ func accountaccessTestSavedAccountPolicy(t *testing.T, provider service.Provider
 	if err := auth.RequireAccountUse(member, policy, other, "team"); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("provider scope isolation: %v", err)
 	}
-	reloaded, err := rbac.NewService(context.Background(), registry, repo, accountaccessIdentities{}, nil)
+	reopened, err := rbac.NewFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := rbac.NewService(context.Background(), registry, reopened, accountaccessIdentities{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

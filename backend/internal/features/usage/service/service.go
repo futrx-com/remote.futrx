@@ -19,9 +19,9 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // Service turns completed runs into ledger records and answers aggregation
@@ -54,8 +54,8 @@ type Repository interface {
 
 // ProjectDirectory resolves project names and per-caller visibility.
 type ProjectDirectory interface {
-	Get(ctx context.Context, id serviceproject.ID) (serviceproject.Meta, error)
-	ListVisible(ctx context.Context, email string, isAdmin bool) ([]serviceproject.Meta, error)
+	Get(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
+	ListVisible(ctx context.Context, email string, isAdmin bool) ([]projectservice.Meta, error)
 }
 
 // ChatDirectory is what a rebuild reads: every chat's metadata and its
@@ -431,7 +431,7 @@ func (s *Service) projectSlug(ctx context.Context, projectID string) string {
 	if projectID == "" || s.projects == nil {
 		return ""
 	}
-	meta, err := s.projects.Get(ctx, serviceproject.ID(projectID))
+	meta, err := s.projects.Get(ctx, projectservice.ID(projectID))
 	if err != nil {
 		return ""
 	}

@@ -8,7 +8,7 @@ import (
 
 	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 
@@ -38,7 +38,7 @@ func (h *AgentCapabilitiesHandler) HandleCollection(w http.ResponseWriter, r *ht
 		return
 	}
 	items, err := h.catalog.List(r.Context(), harnesscapability.ListQuery{
-		ProjectID:     serviceproject.ID(strings.TrimSpace(r.URL.Query().Get("projectId"))),
+		ProjectID:     projectservice.ID(strings.TrimSpace(r.URL.Query().Get("projectId"))),
 		SessionCookie: httptransport.SessionCookieValue(r),
 		Refresh:       r.URL.Query().Get("refresh") == "1",
 	})

@@ -2,6 +2,8 @@
 // orchestration without depending on LXD or host-filesystem details.
 package lifecycle
 
+import "github.com/futrx-com/remote.futrx.com/internal/features/project"
+
 import (
 	"context"
 	"errors"
@@ -12,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 const (
@@ -36,7 +38,7 @@ type Runtime interface {
 	Stop(ctx context.Context, containerName string) error
 	Restart(ctx context.Context, containerName string) error
 	Delete(ctx context.Context, containerName string) error
-	State(ctx context.Context, containerName string) (serviceproject.ContainerState, error)
+	State(ctx context.Context, containerName string) (projectservice.ContainerState, error)
 	// StorageSpace reports the pool new containers are created in, with its
 	// free and total bytes.
 	StorageSpace(ctx context.Context) (pool string, free, total uint64, err error)
@@ -110,26 +112,26 @@ type durableMount struct {
 // Ensure converges a project to one complete, running container. Project
 // creation, ordinary starts, recovery, and workspace upgrades all use this
 // single path.
-func (s *Service) Ensure(ctx context.Context, project serviceproject.Meta) error {
+func (s *Service) Ensure(ctx context.Context, meta projectservice.Meta) error {
 	if !s.runtime.Available() {
 		return errors.New("lxc CLI not found on PATH - install LXD on the host first")
 	}
 
-	mounts, agentRoot, err := persistentMounts(project, s.profileSnapshot())
+	mounts, agentRoot, err := persistentMounts(meta, s.profileSnapshot())
 	if err != nil {
 		return err
 	}
 
-	state, err := s.runtime.State(ctx, project.ContainerName)
+	state, err := s.runtime.State(ctx, meta.ContainerName)
 	if err != nil {
 		return err
 	}
-	if state == serviceproject.ContainerStateUnknown {
+	if state == project.ContainerStateUnknown {
 		return errors.New("container state is unknown")
 	}
-	created := state == serviceproject.ContainerStateMissing
+	created := state == project.ContainerStateMissing
 	if created {
-		if err := s.workspace.PrepareProject(project.Cwd); err != nil {
+		if err := s.workspace.PrepareProject(meta.Cwd); err != nil {
 			return err
 		}
 		if err := s.preparePrivateDirectory(agentRoot); err != nil {
@@ -143,19 +145,19 @@ func (s *Service) Ensure(ctx context.Context, project serviceproject.Meta) error
 				return fmt.Errorf("prepare %s: %w", mount.device, err)
 			}
 		}
-		if err := s.runtime.Init(ctx, s.image, project.ContainerName); err != nil {
+		if err := s.runtime.Init(ctx, s.image, meta.ContainerName); err != nil {
 			// A canceled or failed `lxc init` may still have created the instance.
-			return s.rollbackNewContainer(ctx, project.ContainerName, err)
+			return s.rollbackNewContainer(ctx, meta.ContainerName, err)
 		}
-		state = serviceproject.ContainerStateStopped
+		state = project.ContainerStateStopped
 	}
 
-	changes, err := s.mountChanges(ctx, project.ContainerName, mounts)
+	changes, err := s.mountChanges(ctx, meta.ContainerName, mounts)
 	if err != nil {
-		return s.launchError(ctx, project.ContainerName, created, err)
+		return s.launchError(ctx, meta.ContainerName, created, err)
 	}
 	if !created && len(changes) > 0 {
-		busy, err := s.runtime.Busy(ctx, project.ContainerName)
+		busy, err := s.runtime.Busy(ctx, meta.ContainerName)
 		if err != nil {
 			return err
 		}
@@ -177,81 +179,86 @@ func (s *Service) Ensure(ctx context.Context, project serviceproject.Meta) error
 				}
 			}
 		}
-		if state == serviceproject.ContainerStateFrozen {
-			if err := s.runtime.Restart(ctx, project.ContainerName); err != nil {
+		if state == project.ContainerStateFrozen {
+			if err := s.runtime.Restart(ctx, meta.ContainerName); err != nil {
 				return err
 			}
-			state = serviceproject.ContainerStateRunning
+			state = project.ContainerStateRunning
 		}
-		if state == serviceproject.ContainerStateStopped {
-			if err := s.runtime.Start(ctx, project.ContainerName); err != nil {
+		if state == project.ContainerStateStopped {
+			if err := s.runtime.Start(ctx, meta.ContainerName); err != nil {
 				return err
 			}
-			state = serviceproject.ContainerStateRunning
+			state = project.ContainerStateRunning
 		}
-		if err := s.migratePersistentState(ctx, project.ContainerName, changes); err != nil {
+		if err := s.migratePersistentState(ctx, meta.ContainerName, changes); err != nil {
 			return err
 		}
 	}
 
-	if len(changes) > 0 && state == serviceproject.ContainerStateRunning {
-		if err := s.runtime.Stop(ctx, project.ContainerName); err != nil {
-			return s.launchError(ctx, project.ContainerName, created, err)
+	if len(changes) > 0 && state == project.ContainerStateRunning {
+		if err := s.runtime.Stop(ctx, meta.ContainerName); err != nil {
+			return s.launchError(ctx, meta.ContainerName, created, err)
 		}
-		state = serviceproject.ContainerStateStopped
+		state = project.ContainerStateStopped
 	}
 	for _, mount := range changes {
-		_, _, exists, err := s.runtime.Disk(ctx, project.ContainerName, mount.device)
+		_, _, exists, err := s.runtime.Disk(ctx, meta.ContainerName, mount.device)
 		if err != nil {
-			return s.launchError(ctx, project.ContainerName, created, err)
+			return s.launchError(ctx, meta.ContainerName, created, err)
 		}
 		if exists {
-			if err := s.runtime.RemoveDevice(ctx, project.ContainerName, mount.device); err != nil {
-				return s.launchError(ctx, project.ContainerName, created, err)
+			if err := s.runtime.RemoveDevice(ctx, meta.ContainerName, mount.device); err != nil {
+				return s.launchError(ctx, meta.ContainerName, created, err)
 			}
 		}
 		if err := s.runtime.AttachDisk(
 			ctx,
-			project.ContainerName,
+			meta.ContainerName,
 			mount.device,
 			mount.hostPath,
 			mount.containerPath,
 			false,
 		); err != nil {
-			return s.launchError(ctx, project.ContainerName, created, fmt.Errorf("attach %s: %w", mount.device, err))
+			return s.launchError(ctx, meta.ContainerName, created, fmt.Errorf("attach %s: %w", mount.device, err))
 		}
 	}
 
-	_ = s.resources.Ensure(ctx, project.ContainerName)
-	if project.ResourceLimits != nil {
+	_ = s.resources.Ensure(ctx, meta.ContainerName)
+	if meta.ResourceLimits != nil {
 		if err := s.resources.SetLimits(
 			ctx,
-			project.ContainerName,
-			project.ResourceLimits.CPU,
-			project.ResourceLimits.Memory,
-			project.ResourceLimits.Disk,
+			meta.ContainerName,
+			meta.ResourceLimits.CPU,
+			meta.ResourceLimits.Memory,
+			meta.ResourceLimits.Disk,
 		); err != nil {
-			return s.launchError(ctx, project.ContainerName, created, fmt.Errorf("apply resource limits: %w", err))
+			return s.launchError(ctx, meta.ContainerName, created, fmt.Errorf("apply resource limits: %w", err))
 		}
 	}
 
-	_ = s.EnsureBootAutostart(ctx, project.ContainerName)
-	if state == serviceproject.ContainerStateFrozen {
-		if err := s.runtime.Restart(ctx, project.ContainerName); err != nil {
-			return s.launchError(ctx, project.ContainerName, created, err)
+	_ = s.EnsureBootAutostart(ctx, meta.ContainerName)
+	if state == project.ContainerStateFrozen {
+		if err := s.runtime.Restart(ctx, meta.ContainerName); err != nil {
+			return s.launchError(ctx, meta.ContainerName, created, err)
 		}
-		state = serviceproject.ContainerStateRunning
+		state = project.ContainerStateRunning
 	}
-	if state != serviceproject.ContainerStateRunning {
-		if err := s.runtime.Start(ctx, project.ContainerName); err != nil {
-			return s.launchError(ctx, project.ContainerName, created, err)
+	if state != project.ContainerStateRunning {
+		if err := s.runtime.Start(ctx, meta.ContainerName); err != nil {
+			// A start that outlives the CLI may still complete. Leave its
+			// configured instance intact so a retry can verify the mounts.
+			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+				return err
+			}
+			return s.launchError(ctx, meta.ContainerName, created, err)
 		}
 	}
-	if err := s.verifyMounts(ctx, project.ContainerName, mounts); err != nil {
+	if err := s.verifyMounts(ctx, meta.ContainerName, mounts); err != nil {
 		if created {
-			return s.rollbackNewContainer(ctx, project.ContainerName, err)
+			return s.rollbackNewContainer(ctx, meta.ContainerName, err)
 		}
-		busy, busyErr := s.runtime.Busy(ctx, project.ContainerName)
+		busy, busyErr := s.runtime.Busy(ctx, meta.ContainerName)
 		if busyErr != nil {
 			return errors.Join(err, busyErr)
 		}
@@ -260,15 +267,15 @@ func (s *Service) Ensure(ctx context.Context, project serviceproject.Meta) error
 		}
 		// Device configuration can be correct while a stale running instance
 		// has not activated it. One host-side restart converges that case.
-		if restartErr := s.runtime.Restart(ctx, project.ContainerName); restartErr != nil {
+		if restartErr := s.runtime.Restart(ctx, meta.ContainerName); restartErr != nil {
 			return errors.Join(err, restartErr)
 		}
-		if retryErr := s.verifyMounts(ctx, project.ContainerName, mounts); retryErr != nil {
+		if retryErr := s.verifyMounts(ctx, meta.ContainerName, mounts); retryErr != nil {
 			return retryErr
 		}
 	}
-	if created || len(changes) > 0 {
-		s.provisioner.Provision(ctx, project.ContainerName, project.Name)
+	if created || len(changes) > 0 || meta.Status == project.StatusError {
+		s.provisioner.Provision(ctx, meta.ContainerName, meta.Name)
 	}
 	return nil
 }
@@ -280,7 +287,7 @@ func (s *Service) profileSnapshot() []provisioning.Profile {
 	return s.profiles.Snapshot()
 }
 
-func persistentMounts(project serviceproject.Meta, profiles []provisioning.Profile) ([]durableMount, string, error) {
+func persistentMounts(project projectservice.Meta, profiles []provisioning.Profile) ([]durableMount, string, error) {
 	workspace := filepath.Clean(project.Cwd)
 	if !filepath.IsAbs(workspace) || filepath.Base(workspace) != "workspace" {
 		return nil, "", fmt.Errorf("invalid project workspace %q", project.Cwd)
@@ -444,7 +451,7 @@ func (s *Service) EnsureResources(ctx context.Context, containerName string) err
 func (s *Service) SetResourceLimits(
 	ctx context.Context,
 	containerName string,
-	limits serviceproject.ContainerLimits,
+	limits projectservice.ContainerLimits,
 ) error {
 	if !s.runtime.Available() {
 		return errors.New("lxc not available")
@@ -487,6 +494,6 @@ func (s *Service) Delete(ctx context.Context, containerName string) error {
 	return s.runtime.Delete(ctx, containerName)
 }
 
-func (s *Service) State(ctx context.Context, containerName string) (serviceproject.ContainerState, error) {
+func (s *Service) State(ctx context.Context, containerName string) (projectservice.ContainerState, error) {
 	return s.runtime.State(ctx, containerName)
 }

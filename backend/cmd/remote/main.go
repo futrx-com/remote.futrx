@@ -27,20 +27,19 @@ import (
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
-	service "github.com/futrx-com/remote.futrx.com/internal/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 	"github.com/futrx-com/remote.futrx.com/internal/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
@@ -98,6 +97,14 @@ func main() {
 		cfg.Applications.GoTool,
 		applicationEvents,
 	)
+	// Backends a previous server left running (it crashed or was killed before
+	// it could stop them) are unreachable now; stop them before any launches.
+	if stopped := appBackends.StopLeftovers(); stopped > 0 {
+		log.Printf("applications: stopped %d backend processes a previous server left running", stopped)
+	}
+	// systemd stops only this process (KillMode=process), so the backends are
+	// stopped here when the server is told to stop.
+	stopBackendsOnSignal(appBackends, applications.BackendShutdownTimeout)
 	// Service-owned workers are closed after construction below. These defers
 	// then cancel the shared lifecycle, wait for dynamic dispatch, and finally
 	// stop child backends. Defers run in last-in, first-out order.
@@ -203,7 +210,7 @@ func main() {
 		CurrentVersion:       version.Version,
 		InstallDir:           cfg.InstallDir,
 		DataDir:              cfg.DataDir,
-		WorkspaceRoot:        fileproject.WorkspaceRoot,
+		WorkspaceRoot:        project.WorkspaceRoot,
 		SelfUpdate:           storeSet.SelfUpdate,
 		VersionTelemetry:     storeSet.VersionTelemetry,
 		UpdateLifecycle:      updateLifecycle,
@@ -250,7 +257,6 @@ func main() {
 		Static:         static,
 		DataDir:        cfg.DataDir,
 		PublicHostname: publicHostname,
-		Files:          serviceworkspacefiles.New(hostfs.NewWorkspaceFileStore()),
 	})
 	if err != nil {
 		log.Fatalf("init http handler: %v", err)
@@ -292,7 +298,7 @@ const shutdownTimeout = 5 * time.Second
 // newAuthService composes the runtime auth service from the stores and the
 // deployment's account-security policy. It reads users through a view with no
 // removal cleanup; see the note where main calls it.
-func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stores) (*serviceauth.Service, error) {
+func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stores) (*authservice.Service, error) {
 	return service.NewAuth(
 		ctx,
 		storeSet.Auth,
@@ -316,7 +322,7 @@ func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stor
 func permissionDefinitions() [][]rbac.Definition {
 	return [][]rbac.Definition{
 		rbac.ManagementDefinitions(),
-		serviceproject.PermissionDefinitions(),
+		projectservice.PermissionDefinitions(),
 		workspaceaccessservice.PermissionDefinitions(),
 		servicechat.PermissionDefinitions(),
 		harnessauth.PermissionDefinitions(),
@@ -347,7 +353,7 @@ func newPermissionService(
 // layer's membership port, so the evaluator does not import the project
 // service.
 type projectMembership struct {
-	access serviceproject.AccessRepository
+	access projectservice.AccessRepository
 }
 
 func (m projectMembership) HasAccess(ctx context.Context, projectID string, email string) (bool, error) {
@@ -358,5 +364,5 @@ func (m projectMembership) HasAccess(ctx context.Context, projectID string, emai
 	if email == "" {
 		return false, nil
 	}
-	return m.access.Has(ctx, serviceproject.ID(projectID), email)
+	return m.access.Has(ctx, projectservice.ID(projectID), email)
 }

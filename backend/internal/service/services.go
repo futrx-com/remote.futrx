@@ -22,6 +22,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/marketplace"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
@@ -31,6 +32,9 @@ import (
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
+	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	pushwebpush "github.com/futrx-com/remote.futrx.com/internal/features/push/integration/webpush"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
@@ -46,14 +50,12 @@ import (
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 )
 
 type AuthStore interface {
-	serviceauth.Store
+	authservice.Store
 }
 
 // ChatStore is the complete persistence capability required at composition;
@@ -70,24 +72,24 @@ type Dependencies struct {
 	ReadWorkspaceInstructions func(string) (string, error)
 
 	Chats             ChatStore
-	Projects          serviceproject.Repository
-	ProjectSecrets    serviceproject.SecretsRepository
-	ProjectAccess     serviceproject.AccessRepository
+	Projects          projectservice.Repository
+	ProjectSecrets    projectservice.SecretsRepository
+	ProjectAccess     projectservice.AccessRepository
 	ProjectShares     projectshareservice.Repository
 	Permissions       *servicepermission.Service
-	Auth              *serviceauth.Service
+	Auth              *authservice.Service
 	Users             userservice.Repository
 	UserSettings      serviceusersettings.Repository
 	Audit             serviceaudit.Store
 	AuditRetention    int
-	TwoFactor         serviceauth.TwoFactorStore
-	SessionRegistry   serviceauth.SessionRegistryStore
+	TwoFactor         authservice.TwoFactorStore
+	SessionRegistry   authservice.SessionRegistryStore
 	Push              *pushstorage.Store
 	Usage             serviceusage.Repository
 	Email             serviceemail.ConfigurationStore
 	HarnessQuota      harnessquota.Repository
 	AuthBaseURL       string
-	ProjectContainers serviceproject.ContainerDependencies
+	ProjectContainers projectservice.ContainerDependencies
 	HarnessContainers provisioning.ContainerDependencies
 	HarnessModules    *harnessmodule.Catalog
 	HarnessAPIKeys    harnessauth.APIKeyStore
@@ -156,19 +158,19 @@ type Services struct {
 	SetupRepair         *runservice.Repairer
 	Chats               *servicechat.Service
 	ChatAccess          *servicechat.AccessService
-	Projects            *serviceproject.Service
+	Projects            *projectservice.Service
 	Shares              *projectshareservice.Service
 	Prompt              *runservice.Service
 	Harnesses           *harnessmodule.Runtime
 	HarnessCapabilities *harnesscapability.Service
 	Runs                *runservice.Hub
 	Workspace           *workspacehubservice.Service
-	Auth                *serviceauth.Service
+	Auth                *authservice.Service
 	Users               *userservice.Service
 	Permissions         *servicepermission.Service
 	UserSettings        *serviceusersettings.Service
 	Skills              *serviceskills.Catalog
-	Access              *serviceauth.AccessVerifier
+	PreviewAccess       *previewaccessservice.Service
 	Applications        *serviceapplications.Service
 	Push                *servicepush.Service
 	Presence            *servicepush.Presence
@@ -227,18 +229,18 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// Authentication and authorization are built by the composition root and
 	// injected, so this layer knows neither their stores nor their adapters.
 	authService := deps.Auth
-	serviceauth.WithAudit(auditLog)(authService)
+	authservice.WithAudit(auditLog)(authService)
 	permissionService := deps.Permissions
 	workspaceAccess := workspaceaccessservice.New(permissionService)
 	projects := notifyingProjectRepository{Repository: deps.Projects, workspace: workspace}
-	projectService := serviceproject.New(
+	projectService := projectservice.New(
 		projects,
 		deps.ProjectContainers,
 		deps.ProjectSecrets,
 		deps.ProjectAccess,
-		serviceproject.WithAuthorizer(permissionService),
-		serviceproject.WithAudit(auditLog),
-		serviceproject.WithChatCleanup(projectChatCleanup{
+		projectservice.WithAuthorizer(permissionService),
+		projectservice.WithAudit(auditLog),
+		projectservice.WithChatCleanup(projectChatCleanup{
 			chats: chats,
 			cancel: func(ctx context.Context, id servicechat.ID) error {
 				if runs == nil {
@@ -370,10 +372,6 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
 	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
 
-	var accessVerifier *serviceauth.AccessVerifier
-	if authService != nil {
-		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAccess(workspaceAccess)
-	}
 	var shareService *projectshareservice.Service
 	if deps.ProjectShares != nil {
 		shareService = projectshareservice.New(deps.ProjectShares, projectService,
@@ -390,6 +388,14 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 				return false
 			}),
 		)
+	}
+	var previewAccess *previewaccessservice.Service
+	if authService != nil {
+		previewOptions := []previewaccessservice.Option{previewaccessservice.WithWorkspaceAccess(workspaceAccess)}
+		if shareService != nil {
+			previewOptions = append(previewOptions, previewaccessservice.WithShares(shareService))
+		}
+		previewAccess = previewaccessservice.New(authService, projectService, previewOptions...)
 	}
 	var applicationsService *serviceapplications.Service
 	if deps.AppStore != nil && deps.AppRegistry != nil {
@@ -459,7 +465,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Permissions:         permissionService,
 		UserSettings:        userSettingsService,
 		Skills:              skillCatalog,
-		Access:              accessVerifier,
+		PreviewAccess:       previewAccess,
 		Applications:        applicationsService,
 		Push:                pushService,
 		Presence:            presenceService,
@@ -533,11 +539,11 @@ func NewWorkspaceApplications(dataDir string, runner containerinstall.Runner, st
 // projectContainersAdapter lets the applications service resolve and ready a
 // project's container without importing the project service's concrete types.
 type projectContainersAdapter struct {
-	projects *serviceproject.Service
+	projects *projectservice.Service
 }
 
 func (a projectContainersAdapter) ContainerName(ctx context.Context, projectID string) (string, error) {
-	meta, err := a.projects.Get(ctx, serviceproject.ID(projectID))
+	meta, err := a.projects.Get(ctx, projectservice.ID(projectID))
 	if err != nil {
 		return "", err
 	}
@@ -548,18 +554,18 @@ func (a projectContainersAdapter) ContainerName(ctx context.Context, projectID s
 // that a caller has already been admitted to use, so it is trusted internal
 // work rather than an explicit lifecycle action by that caller.
 func (a projectContainersAdapter) EnsureRunning(ctx context.Context, projectID string) error {
-	_, err := a.projects.Start(servicepermission.ContextWithSystemActor(ctx), serviceproject.ID(projectID))
+	_, err := a.projects.Start(servicepermission.ContextWithSystemActor(ctx), projectservice.ID(projectID))
 	return err
 }
 
 // Running reports whether the project's container is up, so that upgrading
 // application copies at startup never wakes an idle project.
 func (a projectContainersAdapter) Running(ctx context.Context, projectID string) (bool, error) {
-	meta, err := a.projects.Get(ctx, serviceproject.ID(projectID))
+	meta, err := a.projects.Get(ctx, projectservice.ID(projectID))
 	if err != nil {
 		return false, err
 	}
-	return meta.Status == serviceproject.StatusRunning, nil
+	return meta.Status == project.StatusRunning, nil
 }
 
 func (a projectContainersAdapter) ListProjectIDs(ctx context.Context) ([]string, error) {
@@ -580,7 +586,7 @@ func (a projectContainersAdapter) ListProjectIDs(ctx context.Context) ([]string,
 // cleanup first.
 func newUsers(
 	store userservice.Repository,
-	auth *serviceauth.Service,
+	auth *authservice.Service,
 	auditLog serviceaudit.Recorder,
 	cleanup userservice.RemovalCleanup,
 ) *userservice.Service {
@@ -634,15 +640,15 @@ func (s Services) Reconcile(ctx context.Context) error {
 }
 
 type chatProjectResolver struct {
-	projects *serviceproject.Service
+	projects *projectservice.Service
 }
 
 func (r chatProjectResolver) WorkspaceForProject(ctx context.Context, id servicechat.ProjectID) (string, error) {
-	cwd, err := r.projects.WorkspaceForProject(ctx, serviceproject.ID(id))
+	cwd, err := r.projects.WorkspaceForProject(ctx, projectservice.ID(id))
 	// The chat service has its own name for a project that is gone, so it can
 	// tell that apart from a workspace it failed to read without importing the
 	// project package.
-	if errors.Is(err, serviceproject.ErrNotFound) {
+	if errors.Is(err, project.ErrNotFound) {
 		return "", servicechat.ErrProjectNotFound
 	}
 	return cwd, err

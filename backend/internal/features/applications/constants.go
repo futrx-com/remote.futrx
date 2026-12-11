@@ -72,6 +72,14 @@ const (
 	// BackendHandshakeTimeout bounds a backend's startup. A backend that has
 	// not completed go-plugin's handshake by then is not going to.
 	BackendHandshakeTimeout = 30 * time.Second
+	// BackendShutdownTimeout bounds how long a stopping server waits for its
+	// backends to exit. One still running after it is stopped at the next
+	// startup instead, so a stuck backend never holds the server past its
+	// service manager's stop timeout.
+	BackendShutdownTimeout = 10 * time.Second
+	// LeftoverBackendGrace is how long a backend that a previous server left
+	// running has to exit after SIGTERM before it is killed.
+	LeftoverBackendGrace = 3 * time.Second
 )
 
 // Go modules a generated backend go.mod requires.

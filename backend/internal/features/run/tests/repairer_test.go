@@ -15,21 +15,22 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 type repairLifecycle struct {
-	serviceproject.ContainerLifecycle
+	projectservice.ContainerLifecycle
 }
 
-func (repairLifecycle) Ensure(context.Context, serviceproject.Meta) error { return nil }
-func (repairLifecycle) State(context.Context, string) (serviceproject.ContainerState, error) {
-	return serviceproject.ContainerStateRunning, nil
+func (repairLifecycle) Ensure(context.Context, projectservice.Meta) error { return nil }
+func (repairLifecycle) State(context.Context, string) (projectservice.ContainerState, error) {
+	return project.ContainerStateRunning, nil
 }
 func (repairLifecycle) Busy(context.Context, string) (bool, error) { return false, nil }
 
@@ -45,7 +46,7 @@ func (s *shellSetup) Ensure(ctx context.Context, _ string, _ map[string]string) 
 	cmd := exec.CommandContext(ctx, "bash", "-e", filepath.Join(s.workspace, "setup.sh"))
 	cmd.Dir = s.workspace
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("%w: %s", serviceproject.ErrSetupFailed, out)
+		return fmt.Errorf("%w: %s", project.ErrSetupFailed, out)
 	}
 	return nil
 }
@@ -65,7 +66,7 @@ type repairGate struct{ blocked bool }
 func (g *repairGate) Blocked() bool { return g.blocked }
 
 type repairAgent struct {
-	projects          *serviceproject.Service
+	projects          *projectservice.Service
 	workspace         string
 	requests          []harnessservice.RunRequest
 	fail, leaveBroken bool
@@ -84,7 +85,7 @@ func (*repairAgent) Capabilities(context.Context, harnessservice.CapabilityReque
 }
 func (p *repairAgent) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	p.requests = append(p.requests, req)
-	if _, err := p.projects.StartForHarness(ctx, serviceproject.ID(req.ProjectID)); err != nil {
+	if _, err := p.projects.StartForHarness(ctx, projectservice.ID(req.ProjectID)); err != nil {
 		return err
 	}
 	if p.entered != nil {
@@ -117,10 +118,10 @@ func (u *repairUsage) RecordRun(_ context.Context, event usageservice.RunEvent) 
 
 type repairFixture struct {
 	worker     *service.Repairer
-	projects   *serviceproject.Service
+	projects   *projectservice.Service
 	chats      *memoryChats
 	prompts    *service.Service
-	project    serviceproject.Meta
+	project    projectservice.Meta
 	source     servicechat.Meta
 	provider   *repairAgent
 	setup      *shellSetup
@@ -133,31 +134,31 @@ func newRepairFixture(t *testing.T) *repairFixture {
 	t.Helper()
 	ctx := context.Background()
 	repo := newMemoryProjects(t.TempDir())
-	project, err := repo.Create(ctx, serviceproject.Meta{Name: "repair", Slug: "repair", Status: serviceproject.StatusRunning})
+	meta, err := repo.Create(ctx, projectservice.Meta{Name: "repair", Slug: "repair", Status: project.StatusRunning})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(project.Cwd, 0700); err != nil {
+	if err := os.MkdirAll(meta.Cwd, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(project.Cwd, "setup.sh"), []byte("#!/bin/bash\nbash missing-installer.sh\n"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(meta.Cwd, "setup.sh"), []byte("#!/bin/bash\nbash missing-installer.sh\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	setup := &shellSetup{workspace: project.Cwd}
-	projects := serviceproject.New(repo, serviceproject.ContainerDependencies{Lifecycle: repairLifecycle{}, Setup: setup}, nil, nil)
-	project, err = projects.Start(coreaccess.ContextWithSystemActor(ctx), project.ID)
-	if !errors.Is(err, serviceproject.ErrSetupFailed) {
+	setup := &shellSetup{workspace: meta.Cwd}
+	projects := projectservice.New(repo, projectservice.ContainerDependencies{Lifecycle: repairLifecycle{}, Setup: setup}, nil, nil)
+	meta, err = projects.Start(coreaccess.ContextWithSystemActor(ctx), meta.ID)
+	if !errors.Is(err, project.ErrSetupFailed) {
 		t.Fatal(err)
 	}
 	chats := newMemoryChats()
-	source, err := chats.Create(ctx, servicechat.Meta{Title: "existing project chat", ProjectID: servicechat.ProjectID(project.ID), Provider: harnessservice.ProviderCodex, AccountID: "saved-account", Model: "chosen-model", Mode: "plan", ApprovalPolicy: "on-request", SandboxPolicy: "workspace-write", Cwd: project.Cwd})
+	source, err := chats.Create(ctx, servicechat.Meta{Title: "existing project chat", ProjectID: servicechat.ProjectID(meta.ID), Provider: harnessservice.ProviderCodex, AccountID: "saved-account", Model: "chosen-model", Mode: "plan", ApprovalPolicy: "on-request", SandboxPolicy: "workspace-write", Cwd: meta.Cwd})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := chats.AppendEvent(ctx, source.ID, servicechat.Event{Type: "user", UserEmail: "member@example.test", Text: "work on my project"}); err != nil {
 		t.Fatal(err)
 	}
-	provider := &repairAgent{projects: projects, workspace: project.Cwd}
+	provider := &repairAgent{projects: projects, workspace: meta.Cwd}
 	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
@@ -166,11 +167,11 @@ func newRepairFixture(t *testing.T) *repairFixture {
 	usage := &repairUsage{}
 	prompts := service.New(chats, projects, service.NewHub(chats), registry, service.WithStartGate(gate), service.WithUsageRecorder(usage))
 	identities := &repairIdentities{registered: true, admin: true}
-	f := &repairFixture{projects: projects, chats: chats, prompts: prompts, project: project, source: source, provider: provider, setup: setup, identities: identities, gate: gate, usage: usage}
+	f := &repairFixture{projects: projects, chats: chats, prompts: prompts, project: meta, source: source, provider: provider, setup: setup, identities: identities, gate: gate, usage: usage}
 	f.worker = service.NewRepairer(projects, chats, identities, prompts, gate)
 	return f
 }
-func (f *repairFixture) meta(t *testing.T) serviceproject.Meta {
+func (f *repairFixture) meta(t *testing.T) projectservice.Meta {
 	t.Helper()
 	m, err := f.projects.Get(context.Background(), f.project.ID)
 	if err != nil {
@@ -185,7 +186,7 @@ func TestAutomaticRepairRunsAgentAndVerifiesRealScript(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := f.meta(t)
-	if m.Status != serviceproject.StatusRunning || m.SetupFailed || m.SetupRepair.State != "succeeded" {
+	if m.Status != project.StatusRunning || m.SetupFailed || m.SetupRepair.State != "succeeded" {
 		t.Fatalf("repair result=%+v", m)
 	}
 	if f.setup.calls != 2 {
@@ -331,7 +332,7 @@ func TestRepairReservesProjectUntilVerificationCompletes(t *testing.T) {
 
 type hangingPrompts struct{}
 
-func (hangingPrompts) ProjectBusy(serviceproject.ID) bool { return false }
+func (hangingPrompts) ProjectBusy(projectservice.ID) bool { return false }
 func (hangingPrompts) Start(service.StartInput, func(servicechat.Event)) (service.RunHandle, error) {
 	return service.RunHandle{Done: make(chan service.RunResult)}, nil
 }
@@ -354,17 +355,17 @@ func TestRecoveryDeadlineBoundsAnUnresponsiveAgent(t *testing.T) {
 }
 
 type partiallyUnavailableProjects struct {
-	*serviceproject.Service
-	first serviceproject.Meta
+	*projectservice.Service
+	first projectservice.Meta
 	err   error
 }
 
-func (p partiallyUnavailableProjects) List(ctx context.Context) ([]serviceproject.Meta, error) {
+func (p partiallyUnavailableProjects) List(ctx context.Context) ([]projectservice.Meta, error) {
 	projects, err := p.Service.List(ctx)
-	return append([]serviceproject.Meta{p.first}, projects...), err
+	return append([]projectservice.Meta{p.first}, projects...), err
 }
 
-func (p partiallyUnavailableProjects) ClaimSetupRepair(ctx context.Context, id serviceproject.ID, chatID string) (bool, error) {
+func (p partiallyUnavailableProjects) ClaimSetupRepair(ctx context.Context, id projectservice.ID, chatID string) (bool, error) {
 	if id == p.first.ID {
 		return false, p.err
 	}

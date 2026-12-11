@@ -14,7 +14,11 @@ import (
 
 func accountaccessNewProviderPolicy(t *testing.T) *rbac.Service {
 	t.Helper()
-	policy, err := rbac.NewService(context.Background(), rbac.MustRegistry(rbac.ManagementDefinitions(), auth.PermissionDefinitions()), &accountaccessMemoryPolicyRepository{}, accountaccessIdentities{}, nil)
+	repo, err := rbac.NewFileStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy, err := rbac.NewService(context.Background(), rbac.MustRegistry(rbac.ManagementDefinitions(), auth.PermissionDefinitions()), repo, accountaccessIdentities{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

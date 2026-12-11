@@ -2,7 +2,6 @@ package transport
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,11 +9,10 @@ import (
 	"testing/fstest"
 
 	permission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
-	projectsharestorage "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
 )
 
 func TestIntegratedCompositionPreservesRoutesAndRemovesHostShell(t *testing.T) {
@@ -47,52 +45,14 @@ func TestIntegratedCompositionPreservesRoutesAndRemovesHostShell(t *testing.T) {
 	}
 }
 
-func TestProjectSharesLifecycle(t *testing.T) {
-	handler, project := newSharesProjectHandler(t)
-	base := "/api/projects/" + string(project.ID) + "/shares"
-
-	sharesRequest(t, handler, http.MethodGet, "/api/projects/ffffffff/shares", "", http.StatusNotFound)
-
-	created := decodeShare(t, sharesRequest(t, handler, http.MethodPost, base,
-		`{"port":3000,"ttlHours":168,"label":"client demo"}`, http.StatusCreated))
-
-	wantPrefix := "https://" + project.Slug + "--3000.dev." + sharesPublicHostname + "/?share="
-	if !strings.HasPrefix(created.URL, wantPrefix) {
-		t.Fatalf("url = %q, want prefix %q", created.URL, wantPrefix)
-	}
-	token := strings.TrimPrefix(created.URL, wantPrefix)
-	if len(token) < 43 {
-		t.Fatalf("token in url = %q, want a full-entropy token", token)
-	}
-	if created.ExpiresAt-created.CreatedAt != 168*60*60*1000 {
-		t.Fatalf("lifetime = %d ms, want 168h", created.ExpiresAt-created.CreatedAt)
-	}
-
-	listed := decodeShares(t, sharesRequest(t, handler, http.MethodGet, base, "", http.StatusOK))
-	if len(listed) != 1 || listed[0].ID != created.ID {
-		t.Fatalf("list = %#v, want the created link", listed)
-	}
-	if listed[0].URL != "" {
-		t.Fatalf("list exposed a url (%q); the token must be shown only once", listed[0].URL)
-	}
-
-	sharesRequest(t, handler, http.MethodDelete, base+"/"+created.ID, "", http.StatusOK)
-
-	listed = decodeShares(t, sharesRequest(t, handler, http.MethodGet, base, "", http.StatusOK))
-	if len(listed) != 0 {
-		t.Fatalf("list after revoke = %#v, want empty", listed)
-	}
-	sharesRequest(t, handler, http.MethodDelete, base+"/"+created.ID, "", http.StatusNotFound)
-}
-
 func TestProjectSharesReportUnavailableWithoutStore(t *testing.T) {
-	repo, err := fileproject.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
+	repo, err := projectstorage.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	projects := serviceproject.New(repo, serviceproject.ContainerDependencies{}, nil, nil)
+	projects := projectservice.New(repo, projectservice.ContainerDependencies{}, nil, nil)
 	project, err := projects.Create(
-		permission.ContextWithSystemActor(context.Background()), serviceproject.CreateInput{Name: "No Shares"}, "owner@example.com",
+		permission.ContextWithSystemActor(context.Background()), projectservice.CreateInput{Name: "No Shares"}, "owner@example.com",
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -123,56 +83,9 @@ func sharesRequest(
 	return rec
 }
 
-type shareResponse struct {
-	ID        string
-	URL       string
-	CreatedAt int64
-	ExpiresAt int64
-}
-
-func decodeShare(t *testing.T, rec *httptest.ResponseRecorder) shareResponse {
-	t.Helper()
-	var out shareResponse
-	if err := json.NewDecoder(rec.Body).Decode(&out); err != nil {
-		t.Fatalf("decode share: %v", err)
-	}
-	return out
-}
-
-func decodeShares(t *testing.T, rec *httptest.ResponseRecorder) []shareResponse {
-	t.Helper()
-	var out []shareResponse
-	if err := json.NewDecoder(rec.Body).Decode(&out); err != nil {
-		t.Fatalf("decode shares: %v", err)
-	}
-	return out
-}
-
 const sharesPublicHostname = "remote.example.test"
 
-func newSharesProjectHandler(t *testing.T) (http.Handler, serviceproject.Meta) {
-	t.Helper()
-	dataDir := t.TempDir()
-	repo, err := fileproject.NewWithWorkspaceRoot(dataDir, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	projects := serviceproject.New(repo, serviceproject.ContainerDependencies{}, nil, nil)
-	project, err := projects.Create(
-		permission.ContextWithSystemActor(context.Background()), serviceproject.CreateInput{Name: "Share Project"}, "owner@example.com",
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	shareStore, err := projectsharestorage.New(dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	handler := sharesRouter(t, projects, projectshareservice.New(shareStore, projects))
-	return handler, project
-}
-
-func sharesRouter(t *testing.T, projects *serviceproject.Service, shares *projectshareservice.Service) http.Handler {
+func sharesRouter(t *testing.T, projects *projectservice.Service, shares *projectshareservice.Service) http.Handler {
 	t.Helper()
 	h, err := NewHTTPHandler(Dependencies{
 		Services:       service.Services{Projects: projects, Shares: shares},

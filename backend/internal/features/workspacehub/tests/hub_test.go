@@ -5,10 +5,10 @@ import (
 	"sync"
 	"testing"
 
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 func TestHubPublishesEachEventKindToEverySubscriber(t *testing.T) {
@@ -120,7 +120,7 @@ func TestHubPublishesConcurrentlyWithSubscribing(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			sub := hub.Subscribe()
-			hub.PublishProjectUpsert(serviceproject.Meta{ID: "p1"})
+			hub.PublishProjectUpsert(projectservice.Meta{ID: "p1"})
 			sub.Close()
 		}()
 		go func() {

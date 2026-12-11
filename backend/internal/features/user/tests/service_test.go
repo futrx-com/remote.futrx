@@ -290,3 +290,37 @@ func TestAdminCountFailuresStopTheChange(t *testing.T) {
 		t.Fatalf("owner = %+v, want unchanged", found)
 	}
 }
+
+// FirstAdmin is the administrator added first, whatever the email order;
+// members never count, and a tie goes to the first listed.
+func TestFirstAdminIsTheOldestAdministrator(t *testing.T) {
+	ctx := context.Background()
+	users := service.New(newMemoryRepository(
+		service.User{Email: "zoe@example.com", Role: user.RoleAdmin, AddedAt: 5},
+		service.User{Email: "amy@example.com", Role: user.RoleAdmin, AddedAt: 9},
+		service.User{Email: "early@example.com", AddedAt: 1},
+		service.User{Email: "tie-b@example.com", Role: user.RoleAdmin, AddedAt: 7},
+	))
+	first, err := users.FirstAdmin(ctx)
+	if err != nil || first == nil || first.Email != "zoe@example.com" {
+		t.Fatalf("FirstAdmin() = %+v, %v; want zoe@example.com", first, err)
+	}
+
+	tied := service.New(newMemoryRepository(
+		service.User{Email: "tie-b@example.com", Role: user.RoleAdmin, AddedAt: 3},
+		service.User{Email: "tie-a@example.com", Role: user.RoleAdmin, AddedAt: 3},
+	))
+	if first, err := tied.FirstAdmin(ctx); err != nil || first == nil || first.Email != "tie-a@example.com" {
+		t.Fatalf("tied FirstAdmin() = %+v, %v; want the first listed, tie-a@example.com", first, err)
+	}
+
+	members := service.New(newMemoryRepository(service.User{Email: "member@example.com", AddedAt: 1}))
+	if first, err := members.FirstAdmin(ctx); err != nil || first != nil {
+		t.Fatalf("FirstAdmin() without administrators = %+v, %v; want nil", first, err)
+	}
+
+	broken := errors.New("disk on fire")
+	if first, err := service.New(failingRepository{err: broken}).FirstAdmin(ctx); !errors.Is(err, broken) || first != nil {
+		t.Fatalf("FirstAdmin() on a failing store = %+v, %v; want the store error", first, err)
+	}
+}
