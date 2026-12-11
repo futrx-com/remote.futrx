@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 var (
@@ -13,7 +13,7 @@ var (
 )
 
 type ProjectAccess interface {
-	HasAccess(ctx context.Context, id serviceproject.ID, email string) (bool, error)
+	HasAccess(ctx context.Context, id projectservice.ID, email string) (bool, error)
 }
 
 type AccessService struct {
@@ -39,7 +39,7 @@ func (s *AccessService) List(ctx context.Context, email string, isAdmin bool) ([
 			visible = append(visible, meta)
 			continue
 		}
-		hasAccess, err := s.projects.HasAccess(ctx, serviceproject.ID(meta.ProjectID), email)
+		hasAccess, err := s.projects.HasAccess(ctx, projectservice.ID(meta.ProjectID), email)
 		if err == nil && hasAccess {
 			visible = append(visible, meta)
 		}
@@ -49,7 +49,7 @@ func (s *AccessService) List(ctx context.Context, email string, isAdmin bool) ([
 
 func (s *AccessService) Create(ctx context.Context, input CreateInput, email string, isAdmin bool) (Meta, error) {
 	if input.ProjectID != "" {
-		hasAccess, err := s.canAccessProject(ctx, serviceproject.ID(input.ProjectID), email, isAdmin)
+		hasAccess, err := s.canAccessProject(ctx, projectservice.ID(input.ProjectID), email, isAdmin)
 		if err != nil {
 			return Meta{}, err
 		}
@@ -68,7 +68,7 @@ func (s *AccessService) Get(ctx context.Context, id ID, email string, isAdmin bo
 	if meta.ProjectID == "" {
 		return meta, nil
 	}
-	hasAccess, err := s.canAccessProject(ctx, serviceproject.ID(meta.ProjectID), email, isAdmin)
+	hasAccess, err := s.canAccessProject(ctx, projectservice.ID(meta.ProjectID), email, isAdmin)
 	if err != nil {
 		return Meta{}, err
 	}
@@ -80,7 +80,7 @@ func (s *AccessService) Get(ctx context.Context, id ID, email string, isAdmin bo
 
 func (s *AccessService) canAccessProject(
 	ctx context.Context,
-	id serviceproject.ID,
+	id projectservice.ID,
 	email string,
 	isAdmin bool,
 ) (bool, error) {

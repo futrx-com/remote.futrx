@@ -6,9 +6,9 @@ import (
 	"strings"
 	"sync"
 
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // chatAlerts turns stored chat events into push notifications. The chat
@@ -106,7 +106,7 @@ func (a *chatAlerts) alertFor(chatID servicechat.ID, event servicechat.Event) (a
 
 	projectName := "Remote"
 	if meta.ProjectID != "" && a.projects != nil {
-		if project, err := a.projects.Get(ctx, serviceproject.ID(meta.ProjectID)); err == nil {
+		if project, err := a.projects.Get(ctx, projectservice.ID(meta.ProjectID)); err == nil {
 			projectName = project.Name
 		}
 	}

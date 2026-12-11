@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // memberWorkspace is a workspace with two projects, where the member belongs
@@ -45,7 +45,7 @@ func TestSnapshotForMemberHoldsTheirProjectsAndLooseChats(t *testing.T) {
 	feed := w.open(t, member)
 
 	snapshot := feed.Snapshot()
-	if want := []serviceproject.Meta{project("proj1")}; !reflect.DeepEqual(snapshot.Projects, want) {
+	if want := []projectservice.Meta{project("proj1")}; !reflect.DeepEqual(snapshot.Projects, want) {
 		t.Fatalf("projects = %+v, want %+v", snapshot.Projects, want)
 	}
 	if want := []servicechat.Meta{chat("chat1", "proj1"), chat("loose_chat", "")}; !reflect.DeepEqual(snapshot.Chats, want) {

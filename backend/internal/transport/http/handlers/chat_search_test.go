@@ -34,7 +34,7 @@ func TestWorkspaceSearchRoutesScopeMetadataCountsAndMessages(t *testing.T) {
 	chats := servicechat.New(store, nil, nil, servicechat.WithTranscriptSearchSource(store))
 	mux := http.NewServeMux()
 	NewChatHandler(chats, servicechat.NewAccessService(chats, f.projects), f.auth, nil).
-		WithSearchProjects(f.projects).RegisterRoutes(mux)
+		WithSearchProjects(f.projects, func(w http.ResponseWriter, err error) { t.Fatalf("project search: %v", err) }).RegisterRoutes(mux)
 	f.handler = httpmiddleware.NewAuth(f.auth).Wrap(mux)
 
 	response := f.do(t, "outsider@example.com", "POST", "/api/chats/search-metadata", `{"withCounts":true}`)

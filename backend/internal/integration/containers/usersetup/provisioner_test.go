@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
-	"github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 // localRunner checks the LXD execution contract and runs the actual guest

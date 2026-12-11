@@ -58,7 +58,7 @@ under `applications/<first letter>/<id>/`, and an administrator adds one to a
 server from **Settings → Applications → Marketplace**. Releases land
 in the package store under `$DATA_DIR`, which has the same `applications/<id>/`
 shape.
-[`registry.go`](../../../backend/internal/integration/containers/applications/registry.go)
+[`catalog.go`](../../../backend/internal/features/applications/service/catalog.go)
 validates and serves that store, together with the `applications/` directory
 compiled into the binary with `//go:embed applications` in
 [`catalog.go`](../../../catalog.go). That embedded directory is intentionally
@@ -170,19 +170,19 @@ flowchart TB
         S_Packages["packages.go"]
     end
 
-    subgraph Integration["integration/containers/applications — the catalog and lxc"]
-        I_Registry["registry.go<br/>validates the catalog, serves ui/ assets and host backend source"]
-        I_RegParts["registry_ui.go / registry_backend.go<br/>registry_packages.go / registry_skills.go"]
-        I_Payload["infra_payload.go<br/>stages infra/payload.tar.gz into the install script"]
-        I_Installer["installer.go<br/>lxc launch, infra/install.sh, systemd, proxy device"]
-        I_Allocator["allocator.go — a free host port"]
-        I_Packages["packages.go — stored release packages"]
+    subgraph Integration["features/applications — the catalog and lxc"]
+        I_Registry["service/catalog.go<br/>validates the catalog, serves ui/ assets and host backend source"]
+        I_RegParts["service/ui_assets.go / backend_source.go<br/>skills.go / manifest.go"]
+        I_Payload["service/infra_payload.go<br/>stages infra/payload.tar.gz into the install script"]
+        I_Installer["integration/containerinstall<br/>lxc launch, infra/install.sh, systemd, proxy device"]
+        I_Allocator["integration/hostports — a free host port"]
+        I_Packages["storage/package_store.go — stored release packages"]
     end
 
     subgraph Support["Supporting packages"]
         P_ApplicationHost["integration/backendhost<br/>builds the backend root with child packages, runs it over go-plugin"]
         P_FileApps["features/applications/storage<br/>global.json, projects/{id}.json"]
-        P_HostTools["integration/containers/applications/hosttools<br/>checksum-pinned host binaries"]
+        P_HostTools["integration/hosttools<br/>checksum-pinned host binaries"]
     end
 
     subgraph Catalog["$DATA_DIR/app-packages/applications/ — marketplace releases"]
@@ -232,8 +232,8 @@ is what keeps the domain testable without LXD, a Go toolchain, or a disk.
 
 | Layer | File | Responsibility |
 |---|---|---|
-| integration | `containers/applications/registry.go` | loads and validates the embedded catalog; serves `ui/` assets and the host backend tree while excluding `backend/container/` |
-| integration | `containers/applications/installer.go` | everything `lxc`-facing: containers, install scripts, proxy devices |
+| service | `features/applications/service/catalog.go` | loads and validates the embedded catalog and the stored packages; serves `ui/` assets and the host backend tree while excluding `backend/container/` |
+| integration | `features/applications/integration/containerinstall/installer.go` | everything `lxc`-facing: containers, install scripts, proxy devices |
 | integration | `applications/` | everything toolchain- and process-facing: generating a module for the backend root and its child host packages, compiling `.`, running it, and forwarding calls |
 | contract | `pkg/applications` | the types and interface a backend is written against |
 | service | `features/applications/service/service.go` | policy: install, lifecycle, which extensions a caller may load |
@@ -381,5 +381,5 @@ that one extension its own UI. Everything else keeps working.
 
 **The catalog fails loudly.** A malformed `application.json`, a `ui` block naming a
 file that does not exist, or a port without infrastructure — all of
-these fail `NewRegistry()`, which means the build and the tests fail. A broken
+these fail `NewCatalog()`, which means the build and the tests fail. A broken
 application never reaches a browser as a 404.

@@ -8,18 +8,19 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 
 // membershipAccess answers Has from a fixed set of "<project>/<email>" pairs.
 type membershipAccess struct {
-	serviceproject.AccessRepository
+	projectservice.AccessRepository
 	members map[string]bool
 }
 
-func (a membershipAccess) Has(_ context.Context, id serviceproject.ID, email string) (bool, error) {
+func (a membershipAccess) Has(_ context.Context, id projectservice.ID, email string) (bool, error) {
 	return a.members[string(id)+"/"+email], nil
 }
 
@@ -56,7 +57,7 @@ func TestPermissionCatalogRegistersEveryProjectPermission(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, key := range []rbac.Key{
-		serviceproject.PermissionLifecycleManage, serviceproject.PermissionAccessManage,
+		project.PermissionLifecycleManage, project.PermissionAccessManage,
 		rbac.PermissionAssignmentsManage, rbac.PermissionRolesManage,
 		harnessauth.PermissionAccountUse, harnessauth.PermissionAccountsManage,
 	} {

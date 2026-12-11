@@ -81,7 +81,7 @@ The structured `Decision` is for logs and tests.
 ## Add a permission
 
 1. Declare it in the owning service's `permissions.go`
-   ([example](../../backend/internal/service/project/permissions.go)). Default to
+   ([example](../../backend/internal/features/project/service/permissions.go)). Default to
    `BaselineNone`; mark `Delegable` only if a holder may hand it on.
 2. Add the group to `permissionDefinitions()` in
    [`cmd/remote/main.go`](../../backend/cmd/remote/main.go).
@@ -110,7 +110,7 @@ Renaming a key needs a stored-record migration first.
 
 ## Testing
 
-See [`permissions_test.go`](../../backend/internal/service/project/permissions_test.go)
+See [`permissions_test.go`](../../backend/internal/features/project/tests/permissions_test.go)
 and [`project_membership_routes_test.go`](../../backend/internal/transport/http/handlers/project_membership_routes_test.go)
 for working examples. Attach an actor with:
 

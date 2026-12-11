@@ -64,7 +64,7 @@ Caddy ([`infra/templates/Caddyfile.tmpl`](infra/templates/Caddyfile.tmpl)) termi
 
 Two properties of this table are load-bearing and both are analyzed in the threat model:
 
-1. **Wildcard subdomains use on-demand TLS**, gated by the backend's `/internal/tls-ask` so only existing project previews and running web installations can mint certificates ([`project_handler.go` `HandleTLSAsk`](backend/internal/transport/http/handlers/project_handler.go)).
+1. **Wildcard subdomains use on-demand TLS**, gated by the backend's `/internal/tls-ask` so only existing project previews and running web installations can mint certificates ([`handler.go` `HandleTLSAsk`](backend/internal/features/project/transport/handler.go)).
 2. **Caddy strips the platform cookies** (`remote_session`, `remote_2fa_pending`, `remote_oauth_state`, `return_to`, `remote_share`) via `header_up` before proxying preview requests into a container. The backend's authenticated application web route separately strips cookies before forwarding to an installed application's declared port.
 
 ## Backend layering

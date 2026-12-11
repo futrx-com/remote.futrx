@@ -8,16 +8,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/app"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectaccess"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
 )
 
@@ -43,7 +43,7 @@ func (membershipUserDirectory) FirstAdmin(context.Context) (*serviceauth.UserDir
 type membershipRoutesFixture struct {
 	handler     http.Handler
 	auth        *serviceauth.Service
-	projects    *serviceproject.Service
+	projects    *projectservice.Service
 	permissions *servicepermission.Service
 	dataDir     string
 	projectID   string
@@ -52,11 +52,11 @@ type membershipRoutesFixture struct {
 // membershipAccess adapts the project access repository to the permission
 // layer's membership port, as the composition root does.
 type membershipAccess struct {
-	access serviceproject.AccessRepository
+	access projectservice.AccessRepository
 }
 
 func (m membershipAccess) HasAccess(ctx context.Context, projectID, email string) (bool, error) {
-	return m.access.Has(ctx, serviceproject.ID(projectID), servicepermission.NormalizeEmail(email))
+	return m.access.Has(ctx, projectservice.ID(projectID), servicepermission.NormalizeEmail(email))
 }
 
 // newMembershipRoutesFixture wires the project routes the way production
@@ -64,14 +64,12 @@ func (m membershipAccess) HasAccess(ctx context.Context, projectID, email string
 // authorizes through the real permission service over a file store.
 func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 	t.Helper()
-	repo, err := fileproject.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
+	projectStores, err := app.NewProjectRepositories(t.TempDir(), t.TempDir())
+	repo := projectStores.Projects
 	if err != nil {
 		t.Fatal(err)
 	}
-	access, err := fileprojectaccess.New(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
+	access := projectStores.Access
 	auth, err := serviceauth.New(
 		context.Background(),
 		fileauth.New(t.TempDir()),
@@ -92,18 +90,18 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 	}
 	dataDir := t.TempDir()
 	permissions := newMembershipPermissions(t, dataDir, auth, access)
-	projects := serviceproject.New(
-		repo, serviceproject.ContainerDependencies{}, nil, access,
-		serviceproject.WithAuthorizer(permissions),
+	projects := projectservice.New(
+		repo, projectservice.ContainerDependencies{}, nil, access,
+		projectservice.WithAuthorizer(permissions),
 	)
 	project, err := projects.Create(
-		adminContext(), serviceproject.CreateInput{Name: "Members Only"}, "member@example.com",
+		adminContext(), projectservice.CreateInput{Name: "Members Only"}, "member@example.com",
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	NewProjectHandler(projects, nil, auth, sharesPublicHostname, nil).RegisterRoutes(mux)
+	app.NewProjectHandler(projects, app.ProjectHTTP{PublicHostname: verifyBaseHost}).RegisterRoutes(mux)
 	return membershipRoutesFixture{
 		handler:     httpmiddleware.NewAuth(auth).Wrap(mux),
 		auth:        auth,
@@ -118,7 +116,7 @@ func newMembershipPermissions(
 	t *testing.T,
 	dataDir string,
 	auth *serviceauth.Service,
-	access serviceproject.AccessRepository,
+	access projectservice.AccessRepository,
 ) *servicepermission.Service {
 	t.Helper()
 	store, err := filepermissions.New(dataDir)
@@ -126,7 +124,7 @@ func newMembershipPermissions(
 		t.Fatal(err)
 	}
 	registry, err := servicepermission.NewRegistry(
-		servicepermission.ManagementDefinitions(), serviceproject.PermissionDefinitions(), servicechat.PermissionDefinitions(), workspaceaccessservice.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
+		servicepermission.ManagementDefinitions(), projectservice.PermissionDefinitions(), servicechat.PermissionDefinitions(), workspaceaccessservice.PermissionDefinitions(), harnessauth.PermissionDefinitions(),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -237,7 +235,7 @@ func TestProjectScopedDenyBlocksRoutesThatPassTheMembershipCheck(t *testing.T) {
 	fixture := newMembershipRoutesFixture(t)
 	base := "/api/projects/" + fixture.projectID
 	for _, key := range []servicepermission.Key{
-		serviceproject.PermissionLifecycleManage, serviceproject.PermissionAccessManage,
+		project.PermissionLifecycleManage, project.PermissionAccessManage,
 	} {
 		if _, err := fixture.permissions.SetAssignment(adminContext(), servicepermission.AssignmentInput{
 			UserEmail: "member@example.com", Permission: key, Effect: servicepermission.Deny,
@@ -266,7 +264,7 @@ func TestProjectScopedDenyBlocksRoutesThatPassTheMembershipCheck(t *testing.T) {
 	if added.Code == http.StatusOK {
 		t.Fatal("a denied member added access")
 	}
-	members, err := fixture.projects.ListAccess(adminContext(), serviceproject.ID(fixture.projectID))
+	members, err := fixture.projects.ListAccess(adminContext(), projectservice.ID(fixture.projectID))
 	if err != nil || len(members) != 1 {
 		t.Fatalf("members = %v, %v; want the list untouched", members, err)
 	}
@@ -282,7 +280,7 @@ func TestProjectScopedDenyBlocksRoutesThatPassTheMembershipCheck(t *testing.T) {
 // the same decision.
 func TestDirectServiceCallsReceiveTheSameDecision(t *testing.T) {
 	fixture := newMembershipRoutesFixture(t)
-	id := serviceproject.ID(fixture.projectID)
+	id := projectservice.ID(fixture.projectID)
 	memberContext := servicepermission.ContextWithActor(
 		context.Background(), servicepermission.UserActor("member@example.com"),
 	)
@@ -304,7 +302,7 @@ func TestDirectServiceCallsReceiveTheSameDecision(t *testing.T) {
 	}
 
 	if _, err := fixture.permissions.SetAssignment(adminContext(), servicepermission.AssignmentInput{
-		UserEmail: "member@example.com", Permission: serviceproject.PermissionLifecycleManage,
+		UserEmail: "member@example.com", Permission: project.PermissionLifecycleManage,
 		Effect: servicepermission.Deny, Scope: servicepermission.ProjectScope(fixture.projectID),
 	}); err != nil {
 		t.Fatal(err)
@@ -318,13 +316,14 @@ func TestDirectServiceCallsReceiveTheSameDecision(t *testing.T) {
 	}
 
 	// A restarted process reloads the same policy from disk.
-	access, err := fileprojectaccess.New(t.TempDir())
+	projectStores, err := app.NewProjectRepositories(t.TempDir(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	access := projectStores.Access
 	restarted := newMembershipPermissions(t, fixture.dataDir, fixture.auth, access)
 	if err := restarted.Require(memberContext, servicepermission.Check{
-		Permission: serviceproject.PermissionLifecycleManage,
+		Permission: project.PermissionLifecycleManage,
 		Scope:      servicepermission.ProjectScope(fixture.projectID),
 	}); !errors.Is(err, servicepermission.ErrDenied) {
 		t.Fatalf("after restart error = %v, want ErrDenied", err)
@@ -336,7 +335,7 @@ func TestDirectServiceCallsReceiveTheSameDecision(t *testing.T) {
 func TestExplicitAllowDoesNotBypassTheHandlersMembershipCheck(t *testing.T) {
 	fixture := newMembershipRoutesFixture(t)
 	if _, err := fixture.permissions.SetAssignment(adminContext(), servicepermission.AssignmentInput{
-		UserEmail: "outsider@example.com", Permission: serviceproject.PermissionLifecycleManage,
+		UserEmail: "outsider@example.com", Permission: project.PermissionLifecycleManage,
 		Effect: servicepermission.Allow, Scope: servicepermission.ProjectScope(fixture.projectID),
 	}); err != nil {
 		t.Fatal(err)
@@ -345,5 +344,23 @@ func TestExplicitAllowDoesNotBypassTheHandlersMembershipCheck(t *testing.T) {
 	response := fixture.do(t, "outsider@example.com", http.MethodPost, "/api/projects/"+fixture.projectID+"/start", "")
 	if response.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusForbidden)
+	}
+}
+
+func TestProjectShareManagementRequiresMembership(t *testing.T) {
+	fixture := newMembershipRoutesFixture(t)
+	path := "/api/projects/" + fixture.projectID + "/shares"
+	for _, tc := range []struct {
+		email  string
+		status int
+	}{
+		{"", http.StatusUnauthorized}, {"outsider@example.com", http.StatusForbidden},
+		{"member@example.com", http.StatusServiceUnavailable}, {"admin@example.com", http.StatusServiceUnavailable},
+	} {
+		// Only an authorized caller reaches the unavailable share handler in this fixture.
+		response := fixture.do(t, tc.email, http.MethodPost, path, `{"port":3000}`)
+		if response.Code != tc.status {
+			t.Errorf("%q: got %d, want %d", tc.email, response.Code, tc.status)
+		}
 	}
 }

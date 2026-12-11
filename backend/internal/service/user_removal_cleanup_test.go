@@ -6,38 +6,39 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 )
 
 type cleanupProjectRepository struct {
-	serviceproject.Repository
-	projects []serviceproject.Meta
+	projectservice.Repository
+	projects []projectservice.Meta
 }
 
-func (r cleanupProjectRepository) List(context.Context) ([]serviceproject.Meta, error) {
-	return append([]serviceproject.Meta(nil), r.projects...), nil
+func (r cleanupProjectRepository) List(context.Context) ([]projectservice.Meta, error) {
+	return append([]projectservice.Meta(nil), r.projects...), nil
 }
 
-func (r cleanupProjectRepository) Get(_ context.Context, id serviceproject.ID) (serviceproject.Meta, error) {
+func (r cleanupProjectRepository) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
 	for _, project := range r.projects {
 		if project.ID == id {
 			return project, nil
 		}
 	}
-	return serviceproject.Meta{}, serviceproject.ErrNotFound
+	return projectservice.Meta{}, project.ErrNotFound
 }
 
 type cleanupProjectAccess struct {
-	serviceproject.AccessRepository
-	members map[serviceproject.ID][]string
+	projectservice.AccessRepository
+	members map[projectservice.ID][]string
 }
 
-func (a *cleanupProjectAccess) List(_ context.Context, projectID serviceproject.ID) ([]string, error) {
+func (a *cleanupProjectAccess) List(_ context.Context, projectID projectservice.ID) ([]string, error) {
 	return append([]string(nil), a.members[projectID]...), nil
 }
 
-func (a *cleanupProjectAccess) Remove(_ context.Context, projectID serviceproject.ID, email string) error {
+func (a *cleanupProjectAccess) Remove(_ context.Context, projectID projectservice.ID, email string) error {
 	kept := a.members[projectID][:0]
 	for _, member := range a.members[projectID] {
 		if member != email {
@@ -49,14 +50,14 @@ func (a *cleanupProjectAccess) Remove(_ context.Context, projectID serviceprojec
 }
 
 func TestUserRemovalCleanupRevokesProjectAccessAndPushDevices(t *testing.T) {
-	projects := []serviceproject.Meta{{ID: "beefcafe"}, {ID: "deadbeef"}}
-	access := &cleanupProjectAccess{members: map[serviceproject.ID][]string{
+	projects := []projectservice.Meta{{ID: "beefcafe"}, {ID: "deadbeef"}}
+	access := &cleanupProjectAccess{members: map[projectservice.ID][]string{
 		"beefcafe": {"member@example.com", "other@example.com"},
 		"deadbeef": {"member@example.com"},
 	}}
-	projectService := serviceproject.New(
+	projectService := projectservice.New(
 		cleanupProjectRepository{projects: projects},
-		serviceproject.ContainerDependencies{},
+		projectservice.ContainerDependencies{},
 		nil,
 		access,
 	)

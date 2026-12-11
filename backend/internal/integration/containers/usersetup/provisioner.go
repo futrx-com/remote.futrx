@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
-	"github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
 

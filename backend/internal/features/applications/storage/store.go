@@ -8,7 +8,7 @@
 //
 // Records may contain generated secrets (DB passwords), so every file is mode
 // 0600 and written with temp-file + rename for atomic replacement, mirroring
-// fileprojectsecrets.
+// project/storage.SecretStore.
 package storage
 
 import (

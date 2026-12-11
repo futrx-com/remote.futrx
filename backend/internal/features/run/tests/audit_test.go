@@ -3,16 +3,33 @@ package tests
 import (
 	"context"
 	"encoding/json"
+	"reflect"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"reflect"
-	"strings"
-	"testing"
 )
 
-type runAuditRecorder struct{ entries []audit.Entry }
+type runAuditRecorder struct {
+	mu      sync.Mutex
+	entries []audit.Entry
+}
 
-func (r *runAuditRecorder) Record(_ context.Context, e audit.Entry) { r.entries = append(r.entries, e) }
+func (r *runAuditRecorder) Record(_ context.Context, e audit.Entry) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.entries = append(r.entries, e)
+}
+
+func (r *runAuditRecorder) snapshot() []audit.Entry {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.entries)
+}
+
 func TestAuditRunPreservesOwnerAndCorrelationWithoutPromptText(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		recorder := &runAuditRecorder{}
@@ -23,15 +40,16 @@ func TestAuditRunPreservesOwnerAndCorrelationWithoutPromptText(t *testing.T) {
 		}
 		for range handle.Done {
 		}
-		actions := make([]string, 0, len(recorder.entries))
-		for _, entry := range recorder.entries {
+		entries := recorder.snapshot()
+		actions := make([]string, 0, len(entries))
+		for _, entry := range entries {
 			actions = append(actions, entry.Action)
 		}
 		if want := []string{"agent.run.start", "prompt.submit", "agent.account.use", "agent.run.complete"}; !reflect.DeepEqual(actions, want) {
 			t.Fatalf("audit actions = %v, want %v", actions, want)
 		}
 		var runID any
-		for _, e := range recorder.entries {
+		for _, e := range entries {
 			if e.Actor.Email != "owner@example.com" {
 				t.Fatal(e)
 			}
@@ -46,7 +64,7 @@ func TestAuditRunPreservesOwnerAndCorrelationWithoutPromptText(t *testing.T) {
 				t.Fatal(string(data))
 			}
 		}
-		last := recorder.entries[len(recorder.entries)-1]
+		last := entries[len(entries)-1]
 		if last.Action != "agent.run.complete" || last.OK == fail {
 			t.Fatal(last)
 		}

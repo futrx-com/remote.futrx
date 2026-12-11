@@ -37,7 +37,7 @@ raw ZIP SHA-256 hashes after the Go checksum-database verification succeeds.
 
 ## The server will not start after I added an application
 
-`NewRegistry()` validates the whole catalog at startup and fails loudly. The
+`NewCatalog()` validates the whole catalog at startup and fails loudly. The
 log line names the application and the reason:
 
 ```
@@ -64,7 +64,7 @@ Common causes:
 Reproduce without running the server:
 
 ```bash
-cd backend && go test ./internal/integration/containers/applications/
+cd backend && go test ./internal/features/applications/...
 ```
 
 ## My application does not appear in the catalog

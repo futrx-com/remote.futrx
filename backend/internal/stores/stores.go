@@ -4,37 +4,37 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/futrx-com/remote.futrx.com/internal/app"
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
 	emailstorage "github.com/futrx-com/remote.futrx.com/internal/features/email/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
+	projectsharestorage "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
 	pushstorage "github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
 	serverservice "github.com/futrx-com/remote.futrx.com/internal/features/server/service"
 	serverstorage "github.com/futrx-com/remote.futrx.com/internal/features/server/storage"
 	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
+	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
+	userstorage "github.com/futrx-com/remote.futrx.com/internal/features/user/storage"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
-	serviceshare "github.com/futrx-com/remote.futrx.com/internal/service/share"
-	serviceuser "github.com/futrx-com/remote.futrx.com/internal/service/user"
+
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileaudit"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileproject"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectaccess"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectsecrets"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileprojectshares"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileusers"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 )
 
@@ -54,11 +54,11 @@ type Stores struct {
 	Audit            serviceaudit.Store
 	Chats            ChatStore
 	closeChats       func() error
-	Projects         serviceproject.Repository
-	ProjectSecrets   serviceproject.SecretsRepository
-	ProjectAccess    serviceproject.AccessRepository
+	Projects         projectservice.Repository
+	ProjectSecrets   projectservice.SecretsRepository
+	ProjectAccess    projectservice.AccessRepository
 	Auth             AuthStore
-	Users            serviceuser.Repository
+	Users            userservice.Repository
 	UserSettings     serviceusersettings.Repository
 	TwoFactor        serviceauth.TwoFactorStore
 	SessionRegistry  serviceauth.SessionRegistryStore
@@ -72,7 +72,7 @@ type Stores struct {
 	Email            serviceemail.ConfigurationStore
 	HarnessQuota     harnessquota.Repository
 	HarnessAccounts  harnessauth.AccountStore
-	ProjectShares    serviceshare.Repository
+	ProjectShares    projectshareservice.Repository
 	Permissions      servicepermission.Repository
 }
 
@@ -100,27 +100,16 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("conversation migration required: %w", err)
 	}
 
-	projects, err := fileproject.New(dataDir)
+	projectStores, err := app.NewProjectRepositories(dataDir, project.WorkspaceRoot)
 	if err != nil {
-		return Stores{}, fmt.Errorf("init project store: %w", err)
+		return Stores{}, err
 	}
-
-	projectSecrets, err := fileprojectsecrets.New(dataDir)
-	if err != nil {
-		return Stores{}, fmt.Errorf("init project secrets store: %w", err)
-	}
-
-	projectAccess, err := fileprojectaccess.New(dataDir)
-	if err != nil {
-		return Stores{}, fmt.Errorf("init project access store: %w", err)
-	}
-
-	projectShares, err := fileprojectshares.New(dataDir)
+	projectShares, err := projectsharestorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init project shares store: %w", err)
 	}
 
-	users, err := fileusers.New(dataDir)
+	users, err := userstorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init users store: %w", err)
 	}
@@ -176,9 +165,9 @@ func New(dataDir string) (Stores, error) {
 		Audit:            auditLog,
 		Chats:            chats,
 		closeChats:       chats.Close,
-		Projects:         projects,
-		ProjectSecrets:   projectSecrets,
-		ProjectAccess:    projectAccess,
+		Projects:         projectStores.Projects,
+		ProjectSecrets:   projectStores.Secrets,
+		ProjectAccess:    projectStores.Access,
 		Auth:             authStore,
 		Users:            users,
 		UserSettings:     userSettings,
@@ -204,6 +193,16 @@ func New(dataDir string) (Stores, error) {
 // state.
 func NewApplicationStore(dataDir string) (applicationsservice.Store, error) {
 	store, err := applicationsstorage.New(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	return store, nil
+}
+
+// NewUserStore opens only the user directory, for commands that read who is
+// registered without the rest of the server's state.
+func NewUserStore(dataDir string) (userservice.Repository, error) {
+	store, err := userstorage.New(dataDir)
 	if err != nil {
 		return nil, err
 	}

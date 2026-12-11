@@ -10,8 +10,8 @@ import (
 	"strings"
 	"syscall"
 
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/containers/command"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/version"
 )
 
@@ -43,7 +43,7 @@ func newRunner(container command.Runner, targetVersion, dataDir string) (*Runner
 // starts with that release's layout. Older records have no creation release and
 // rely on the scripts' handling of already-clean installations.
 func (r *Runner) Apply(ctx context.Context, projectID, containerName, createdVersion string) error {
-	if !serviceproject.ValidID(serviceproject.ID(projectID)) {
+	if !projectservice.ValidID(projectservice.ID(projectID)) {
 		return fmt.Errorf("invalid migration project ID %q", projectID)
 	}
 	pending := r.migrations

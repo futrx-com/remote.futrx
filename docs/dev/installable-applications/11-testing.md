@@ -11,7 +11,7 @@ git clone https://github.com/futrx-com/remote.futrx .core
 tools/marketplace check <id>
 ```
 
-The check first loads the application through Remote's own `NewRegistry()`, the
+The check first loads the application through Remote's own `NewCatalog()`, the
 validator every marketplace release passes when it is stored. This catches: a mismatched `id`, a missing `name`, an invalid capability layout or
 `scopes`, a `service` application with no port or no install script, a `ui` or
 `backend` application declaring a port, a `ui` block naming a file that does not
@@ -40,14 +40,14 @@ release, so a malformed application never reaches a browser as a 404. The
 loader itself is tested in Remote:
 
 ```bash
-cd backend && go test ./internal/integration/containers/applications/
+cd backend && go test ./internal/features/applications/...
 ```
 
 ## Backend tests
 
 ```bash
 cd backend
-go test ./internal/integration/containers/applications/   # catalog + installer
+go test ./internal/features/applications/tests/ -run 'Registry|Catalog|LoadApplication|Validate|Package|Install|Uninstall|Ensure' # catalog + installer
 go test ./internal/features/applications/tests/ -run 'Install|Scope|Upgrade|Package' # scoping + policy
 go test ./internal/features/applications/tests/ -run 'Host|Builder|Backend' # compiling and running backends
 go test -race ./internal/core/events/                         # typed publishers + dynamic event bus/bridge
@@ -72,7 +72,7 @@ go build ./... && go vet ./...
 | `features/applications/tests/backendhost_host_test.go` | compiling, launching, one process per instance, restart, timeout, panic isolation, data retention |
 | `features/applications/tests/backendhost_events_test.go` | publication authorization, host-stamped identity, payload limits, runtime binding, and delivery |
 | `features/applications/tests/backendhost_builder_test.go` | fingerprinting and the generated module files |
-| `integration/containers/applications/backend_catalog_test.go` | an API importing a sibling lifecycle package, with container source excluded, compiled and called end to end |
+| `features/applications/tests/catalog_build_test.go` | an API importing a sibling lifecycle package, with container source excluded, compiled and called end to end |
 | `pkg/applications/mux_test.go` | route matching, method fallbacks, request helpers |
 | `pkg/applications/rpc/events_test.go` | core-owned emitter binding and subscriber delivery across the backend RPC boundary |
 | `pkg/applications/rpc/agent_turns_test.go` | start/read/forget calls, typed error identity, and panic recovery across RPC |

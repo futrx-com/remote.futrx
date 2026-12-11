@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 	"github.com/gorilla/websocket"
 )
@@ -21,7 +21,7 @@ type attributionAccess struct{}
 func (attributionAccess) CallerAndAdmin(context.Context, *http.Request) (string, bool, error) {
 	return "authenticated@example.com", false, nil
 }
-func (attributionAccess) HasAccess(context.Context, serviceproject.ID, string) (bool, error) {
+func (attributionAccess) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
 	return true, nil
 }
 
