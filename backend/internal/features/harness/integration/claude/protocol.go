@@ -47,6 +47,10 @@ type streamMsg struct {
 	Usage           json.RawMessage `json:"usage,omitempty"`
 	ParentToolUseID string          `json:"parent_tool_use_id,omitempty"`
 	Error           string          `json:"error,omitempty"`
+	// CompactResult and CompactError are how a system status line reports a
+	// compaction that failed.
+	CompactResult string `json:"compact_result,omitempty"`
+	CompactError  string `json:"compact_error,omitempty"`
 	// RateLimitInfo rides on a top-level "rate_limit_event" line and carries
 	// one subscription window.
 	RateLimitInfo json.RawMessage `json:"rate_limit_info,omitempty"`

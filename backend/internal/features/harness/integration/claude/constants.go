@@ -114,6 +114,7 @@ const (
 	unsupportedCheckpoint   = "unknown option '--resume-session-at"
 	notSignedInPrefix       = "Not logged in"
 	compactionErrorPrefix   = "Error during compaction:"
+	compactFailed           = "failed"
 	genericFailureMessage   = "Claude returned an error"
 )
 

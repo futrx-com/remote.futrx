@@ -26,9 +26,11 @@ type compactRun struct {
 	// usage is the compaction's spend, from its result.
 	usage *service.Usage
 	// result is the text of a successful result, where claude reports a
-	// failed slash command, and failure a failed result.
-	result  string
-	failure *adapter.Event
+	// failed slash command; compactError the reason a status line gave for
+	// a failed compaction; and failure a failed result.
+	result       string
+	compactError string
+	failure      *adapter.Event
 	// quotaBlocked reports a usage limit stopping the compaction.
 	quotaBlocked bool
 }
@@ -169,15 +171,18 @@ func (c *compactRun) Send(adapter.Input) (adapter.Output, error) {
 	return adapter.Output{}, adapter.ErrInputUnsupported
 }
 
-// content keeps a plan limit, noting a rejected one, and the fork's compact
-// boundary.
+// content keeps a plan limit, noting a rejected one, the fork's compact
+// boundary, and the reason the fork's compaction failed.
 func (c *compactRun) content(event service.Event, frame streamMsg) {
 	switch {
 	case event.Type == service.EventQuotaUpdated && event.Quota != nil:
 		c.quotas = append(c.quotas, *event.Quota)
 		c.quotaBlocked = c.quotaBlocked || event.Quota.Status == "rejected"
-	case event.Type == service.EventSystem && event.Subtype == "compact_boundary" && frame.SessionID == c.fork:
+	case event.Type != service.EventSystem || frame.SessionID != c.fork:
+	case event.Subtype == "compact_boundary":
 		c.boundary = frame.UUID
+	case frame.CompactResult == compactFailed:
+		c.compactError = strings.TrimSpace(frame.CompactError)
 	}
 }
 
@@ -198,14 +203,19 @@ func (c *compactRun) outcome(converseErr error) error {
 	case c.boundary != "":
 		return nil
 	}
-	// Claude can report a failed slash command in a successful result.
-	if detail, ok := strings.CutPrefix(c.result, compactionErrorPrefix); ok {
-		if usageLimitMessage(detail) {
-			return fmt.Errorf("%w: %s", service.ErrCompactionQuota, c.result)
-		}
-		return errors.New(c.result)
+	// Claude reports a failed compaction in a status line, and older CLIs a
+	// failed slash command in a successful result.
+	detail, ok := strings.CutPrefix(c.result, compactionErrorPrefix)
+	if c.compactError != "" {
+		detail, ok = " "+c.compactError, true
 	}
-	return ErrNoCompactBoundary
+	if !ok {
+		return ErrNoCompactBoundary
+	}
+	if usageLimitMessage(detail) {
+		return fmt.Errorf("%w: %s%s", service.ErrCompactionQuota, compactionErrorPrefix, detail)
+	}
+	return errors.New(compactionErrorPrefix + detail)
 }
 
 // removeFork deletes the fork's transcripts, even when ctx was cancelled.
