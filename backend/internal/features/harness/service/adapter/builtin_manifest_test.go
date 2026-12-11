@@ -20,6 +20,8 @@ func builtinManifests() map[string]Manifest {
 			Install: provisioning.CLISpec{
 				Binary: "claude", PackageName: "@anthropic-ai/claude-code",
 				Version: provisioning.MustCLIVersion("CLAUDE_CODE_VERSION"), InstallMode: provisioning.InstallWithNPM,
+				VersionArgs: []string{"--version"}, CheckVersion: true, ReportVersion: true,
+				InstallTimeout: 5 * time.Minute, WaitTimeout: 2 * time.Minute,
 			},
 			Features: Features{
 				Sessions: SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
@@ -112,6 +114,8 @@ func builtinManifests() map[string]Manifest {
 			Install: provisioning.CLISpec{
 				Binary: "codex", PackageName: "@openai/codex",
 				Version: provisioning.MustCLIVersion("CODEX_CLI_VERSION"), InstallMode: provisioning.InstallWithNPM,
+				VersionArgs: []string{"--version"}, CheckVersion: true, ReportVersion: true,
+				InstallTimeout: 5 * time.Minute, WaitTimeout: 2 * time.Minute,
 			},
 			Features: Features{
 				Sessions: SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
@@ -159,6 +163,8 @@ func builtinManifests() map[string]Manifest {
 			Install: provisioning.CLISpec{
 				Binary: "codex", PackageName: "@openai/codex",
 				Version: provisioning.MustCLIVersion("CODEX_CLI_VERSION"), InstallMode: provisioning.InstallWithNPM,
+				VersionArgs: []string{"--version"}, CheckVersion: true, ReportVersion: true,
+				InstallTimeout: 5 * time.Minute, WaitTimeout: 2 * time.Minute,
 			},
 			Features: Features{
 				Sessions: SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
@@ -193,6 +199,8 @@ func builtinManifests() map[string]Manifest {
 			Install: provisioning.CLISpec{
 				Binary: "kimi", PackageName: "@moonshot-ai/kimi-code",
 				Version: provisioning.MustCLIVersion("KIMI_CODE_VERSION"), InstallMode: provisioning.InstallWithImageRepair,
+				VersionArgs: []string{"--version"}, CheckVersion: true, ReportVersion: true,
+				InstallTimeout: 8 * time.Minute, WaitTimeout: 5 * time.Minute,
 			},
 			Features: Features{
 				Sessions: SessionFeatures{Resume: true, BindsInstructions: true},
@@ -224,6 +232,11 @@ func builtinManifests() map[string]Manifest {
 			Scopes: []Scope{ScopeHost, ScopeProject},
 			Install: provisioning.CLISpec{
 				Binary: "agy", Version: provisioning.MustCLIVersion("ANTIGRAVITY_CLI_VERSION"), InstallMode: provisioning.InstallWithScript,
+				// The real script downloads the pinned release and checks its
+				// SHA-512; any non-empty script satisfies the manifest here.
+				InstallScript: "install the pinned agy release",
+				VersionArgs:   []string{"--version"}, CheckVersion: true, ReportVersion: true,
+				InstallTimeout: 8 * time.Minute, WaitTimeout: 5 * time.Minute,
 			},
 			Features: Features{
 				Sessions: SessionFeatures{Resume: true},

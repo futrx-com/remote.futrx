@@ -12,3 +12,9 @@ const stderrTailBytes = 16 << 10
 // converseGrace is how long a Machine lets a CLI exit by itself after its
 // input closes before stopping it.
 const converseGrace = 2 * time.Second
+
+// containerUserHome is HOME inside a project container.
+const containerUserHome = "/root"
+
+// runTempPrefix starts the name of a run's private folder under /tmp.
+const runTempPrefix = "/tmp/remote-run-"

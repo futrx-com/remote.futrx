@@ -13,8 +13,10 @@ five shipped harnesses as a manifest to prove they fit. The process runner and
 the `Machine` implementation are in `integration/runner/`, because they start
 processes; the platform packages for options, MCP servers, extensions, and
 input are `service/options/`, `service/mcp/`, `service/extensions/`, and
-`service/input/`. What is still missing is the bridge that turns an adapter
-into the `module.Factory` the platform registers today.
+`service/input/`. `runner.NewFactory` is the bridge that turns an adapter
+into the `module.Factory` the platform registers; it runs harnesses that sign
+in externally or not at all, and refuses the other sign-in kinds until the
+harnesses that use them move over.
 
 ## Required
 
@@ -227,7 +229,10 @@ func (Adapter) Manifest() adapter.Manifest {
 	return adapter.Manifest{
 		ID: "acme", Label: "Acme",
 		Scopes:   []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
-		Install:  provisioning.CLISpec{Binary: "acme", PackageName: "@acme/cli", Version: "1.2.3", InstallMode: provisioning.InstallWithNPM},
+		Install: provisioning.CLISpec{
+			Binary: "acme", PackageName: "@acme/cli", Version: "1.2.3", InstallMode: provisioning.InstallWithNPM,
+			InstallTimeout: 5 * time.Minute, WaitTimeout: 2 * time.Minute,
+		},
 		Features: adapter.Features{Sessions: adapter.SessionFeatures{Resume: true}},
 		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
 			ID: "subscription", Label: "Acme subscription", Kind: adapter.AuthDeviceCode,
@@ -277,7 +282,7 @@ steering, or interrupting a turn.
 ## How the platform drives it
 
 ```text
-register   Validate(a)
+register   runner.NewFactory(a, host): Validate(a), then the descriptor and profile from the manifest
 options    opts := manifest.Options.Resolve(chosen values); servers.Validate(manifest.MCP.Transports)
            message.Validate(manifest.Input)
            run := Run{Request: req, Message: message, Options: opts, MCPServers: servers}

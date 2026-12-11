@@ -18,7 +18,10 @@ func deviceCodeManifest() Manifest {
 		Label:             "Acme",
 		Scopes:            []Scope{ScopeHost, ScopeProject},
 		UnlocksOnboarding: true,
-		Install:           provisioning.CLISpec{Binary: "acme", Version: "1.2.3", InstallMode: provisioning.InstallWithNPM},
+		Install: provisioning.CLISpec{
+			Binary: "acme", PackageName: "@acme/cli", Version: "1.2.3", InstallMode: provisioning.InstallWithNPM,
+			InstallTimeout: 5 * time.Minute, WaitTimeout: 2 * time.Minute,
+		},
 		Features: Features{
 			Sessions: SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
 			Turns:    TurnFeatures{PlanMode: true, Steering: true, BackgroundJobs: true, Interactions: true},
@@ -125,12 +128,22 @@ func TestManifestValidateReportsEveryProblem(t *testing.T) {
 		edit func(*Manifest)
 		want string
 	}{
-		"bad id":                  {func(m *Manifest) { m.ID = "Acme CLI" }, `ID "Acme CLI"`},
-		"no label":                {func(m *Manifest) { m.Label = " " }, "Label is required"},
-		"no scope":                {func(m *Manifest) { m.Scopes = nil }, "at least one scope"},
-		"unknown scope":           {func(m *Manifest) { m.Scopes = []Scope{"cloud"} }, `unknown scope "cloud"`},
-		"binary path":             {func(m *Manifest) { m.Install.Binary = "/usr/bin/acme" }, "plain command name"},
-		"unpinned":                {func(m *Manifest) { m.Install.Version = "" }, "pin the CLI version"},
+		"bad id":             {func(m *Manifest) { m.ID = "Acme CLI" }, `ID "Acme CLI"`},
+		"no label":           {func(m *Manifest) { m.Label = " " }, "Label is required"},
+		"no scope":           {func(m *Manifest) { m.Scopes = nil }, "at least one scope"},
+		"unknown scope":      {func(m *Manifest) { m.Scopes = []Scope{"cloud"} }, `unknown scope "cloud"`},
+		"binary path":        {func(m *Manifest) { m.Install.Binary = "/usr/bin/acme" }, "plain command name"},
+		"unpinned":           {func(m *Manifest) { m.Install.Version = "" }, "pin the CLI version"},
+		"loose version":      {func(m *Manifest) { m.Install.Version = "latest" }, "as a semantic version"},
+		"no install timeout": {func(m *Manifest) { m.Install.InstallTimeout = 0 }, "must be positive"},
+		"no version args": {func(m *Manifest) {
+			m.Install.CheckVersion, m.Install.VersionArgs = true, nil
+		}, "VersionArgs are needed"},
+		"npm without package": {func(m *Manifest) { m.Install.PackageName = "" }, "PackageName is needed"},
+		"script without script": {func(m *Manifest) {
+			m.Install.InstallMode = provisioning.InstallWithScript
+		}, "InstallScript is needed"},
+		"unknown install mode":    {func(m *Manifest) { m.Install.InstallMode = "brew" }, `unknown Install.InstallMode "brew"`},
 		"fork without resume":     {func(m *Manifest) { m.Features.Sessions.Resume = false }, "Fork needs Sessions.Resume"},
 		"checkpoint without fork": {func(m *Manifest) { m.Features.Sessions.Fork = false }, "ForkAtCheckpoint needs Sessions.Fork"},
 		"probe without compaction": {func(m *Manifest) {

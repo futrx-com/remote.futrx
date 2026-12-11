@@ -16,7 +16,7 @@ and errors) stays in its folder here.
 | [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
 | [`codexharness/`](codexharness/) | The Codex app-server protocol, shared by `codex/` and `minimax/` |
 | [`runtime/`](runtime/) | The shared turn runner, access strategies, credential copy-back, and process and container commands |
-| [`runner/`](runner/) | Runs a CLI through its `service/adapter` contract: a `Session` per process and a `Machine` for work outside a run. Not used by any harness yet |
+| [`runner/`](runner/) | Runs a CLI through its `service/adapter` contract: `NewFactory`, the bridge to a `module.Factory`; a `Session` per process; and a `Machine` for work outside a run. Not used by any harness yet |
 | [`process/`](process/) | Starts the CLIs' login commands on the host, on a pseudo-terminal when needed |
 
 ## How a harness works

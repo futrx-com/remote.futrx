@@ -160,15 +160,35 @@ func (m Manifest) platformEnvironment() map[string]bool {
 	return reserved
 }
 
-// installProblems returns what spec is missing: a plain binary name and a
-// pinned version.
+// installProblems returns what spec breaks of the rules the platform applies
+// when it registers a CLI: a plain binary name, a pinned semantic version,
+// positive install and wait timeouts, version arguments when the version is
+// checked or reported, and an install method with its package or script.
 func installProblems(spec provisioning.CLISpec) []string {
 	var problems []string
 	if spec.Binary == "" || strings.ContainsAny(spec.Binary, " \t/") {
 		problems = append(problems, fmt.Sprintf("Install.Binary %q must be a plain command name", spec.Binary))
 	}
-	if strings.TrimSpace(spec.Version) == "" {
-		problems = append(problems, "Install.Version must pin the CLI version")
+	if !provisioning.ValidCLIVersion(spec.Version) {
+		problems = append(problems, fmt.Sprintf("Install.Version %q must pin the CLI version as a semantic version", spec.Version))
+	}
+	if spec.InstallTimeout <= 0 || spec.WaitTimeout <= 0 {
+		problems = append(problems, "Install.InstallTimeout and Install.WaitTimeout must be positive")
+	}
+	if (spec.CheckVersion || spec.ReportVersion) && len(spec.VersionArgs) == 0 {
+		problems = append(problems, "Install.VersionArgs are needed to check or report the version")
+	}
+	switch spec.InstallMode {
+	case provisioning.InstallWithNPM, provisioning.InstallWithImageRepair:
+		if strings.TrimSpace(spec.PackageName) == "" {
+			problems = append(problems, "Install.PackageName is needed to install with npm")
+		}
+	case provisioning.InstallWithScript:
+		if strings.TrimSpace(spec.InstallScript) == "" {
+			problems = append(problems, "Install.InstallScript is needed to install with a script")
+		}
+	default:
+		problems = append(problems, fmt.Sprintf("unknown Install.InstallMode %q", spec.InstallMode))
 	}
 	return problems
 }
