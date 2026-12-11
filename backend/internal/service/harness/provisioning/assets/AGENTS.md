@@ -43,5 +43,3 @@ Read only the references that match the task.
 
 - When a task invovles a project/workspace/container secret, read [Secrets](https://{{PUBLIC_HOSTNAME}}/agent-references/secrets.md).
 - When a task invovles the creation of a site, webpage, a dev server, or a preview URL, read [Dev servers](https://{{PUBLIC_HOSTNAME}}/agent-references/dev-servers.md). Serve from `/workspace` and use a Remote preview by default.
-- When a task involves browser access or a screenshot, read [Browser](https://{{PUBLIC_HOSTNAME}}/agent-references/browser.md).
-- When a task involves a scripted or recorded sequence of browser actions, read [Browser recipes](https://{{PUBLIC_HOSTNAME}}/agent-references/browser-recipes.md).

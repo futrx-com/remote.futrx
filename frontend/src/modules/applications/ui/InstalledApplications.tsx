@@ -1,5 +1,5 @@
 import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
-import { useMemo, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type {
   AppCredentials,
   AppApplication,
@@ -14,44 +14,8 @@ import { Check, Eye, Play, Square, Trash, X } from "@/core/ui/icons.tsx";
 import { AppIcon } from "@/modules/applications/ui/AppIcon.tsx";
 
 import { IconButton } from "@/core/ui/IconButton.tsx";
-import { EmptyState } from "@/core/ui/EmptyState.tsx";
 
-export function InstalledList({
-  controller,
-}: {
-  controller: ApplicationsController;
-}) {
-  const { instances, loading } = controller;
-  const applicationsById = useMemo(
-    () =>
-      new Map(
-        controller.catalog.map((application) => [application.id, application]),
-      ),
-    [controller.catalog],
-  );
-  if (loading && instances.length === 0) {
-    return <EmptyState variant="dashed" text="Loading applications…" />;
-  }
-  if (instances.length === 0) {
-    return (
-      <EmptyState variant="dashed" text="No applications installed yet." />
-    );
-  }
-  return (
-    <div class="space-y-2">
-      {instances.map((instance) => (
-        <InstalledRow
-          key={instance.id}
-          instance={instance}
-          application={applicationsById.get(instance.applicationId)}
-          controller={controller}
-        />
-      ))}
-    </div>
-  );
-}
-
-function InstalledRow({
+export function InstalledRow({
   instance,
   application,
   controller,
@@ -125,20 +89,20 @@ function InstalledRow({
   };
 
   return (
-    <article class="rounded-xl border border-line bg-surface p-4 space-y-3 transition-colors hover:border-line-strong">
-      <div class="flex flex-wrap items-center gap-3 min-w-0">
-        <span class="grid h-10 w-10 flex-none place-items-center rounded-lg border border-line bg-tint text-ink-100">
+    <div class="rounded-md border border-line bg-tint px-3 py-2.5 space-y-1.5">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <span class="flex-none text-ink-300">
           <AppIcon
             application={
               application ?? { id: instance.applicationId, name: instance.name }
             }
-            class="w-5 h-5"
+            class="w-4 h-4"
           />
         </span>
-        <span class="text-[14px] font-semibold text-ink-50 truncate">
+        <span class="text-[13px] font-medium text-ink-50 truncate">
           {instance.name}
         </span>
-        <span class="rounded border border-line px-1.5 py-0.5 text-[10.5px] text-ink-400 font-mono">
+        <span class="text-[11px] text-ink-400 font-mono">
           {instance.applicationId}
         </span>
         <StatusBadge status={instance.status} />
@@ -148,12 +112,12 @@ function InstalledRow({
         {pendingUpgrade && (
           <span
             title={`Installed at ${instance.applicationVersion || "an unknown version"}. Starting it re-runs the install script at ${pendingUpgrade}.`}
-            class="rounded-full border border-accent-yellow/30 bg-accent-yellow/[0.08] px-2 py-1 text-[10.5px] text-accent-yellow whitespace-nowrap"
+            class="text-[10.5px] px-1.5 py-0.5 rounded border border-accent-yellow/30 text-accent-yellow whitespace-nowrap"
           >
             {pendingUpgrade} on start
           </span>
         )}
-        <div class="ml-auto flex items-center gap-1">
+        <div class="ml-auto flex flex-wrap items-center gap-1">
           <ExtensionSlot
             name={EXTENSION_SLOTS.applicationCardActions}
             scope={controller.scope}
@@ -192,7 +156,7 @@ function InstalledRow({
       </div>
 
       {connectionAssigned ? (
-        <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-[12px] text-ink-300">
+        <div class="flex items-center gap-2 text-[12px] text-ink-300 flex-wrap">
           <span class="text-ink-400">host</span>
           {editingPort ? (
             <span class="inline-flex items-center gap-1">
@@ -244,11 +208,11 @@ function InstalledRow({
             ))}
         </div>
       ) : applicationHasPort ? (
-        <div class="border-t border-line pt-3 text-[12px] text-ink-400">
+        <div class="text-[12px] text-ink-400">
           Connection details were not assigned before this attempt failed.
         </div>
       ) : (
-        <div class="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-[12px] text-ink-400">
+        <div class="text-[12px] text-ink-400 flex items-center gap-2 flex-wrap">
           <span>{instanceSummary(application, running)}</span>
           {instance.envPublic &&
             Object.entries(instance.envPublic).map(([key, value]) => (
@@ -269,7 +233,7 @@ function InstalledRow({
       {err && (
         <div class="text-[11.5px] text-accent-red break-words">{err}</div>
       )}
-    </article>
+    </div>
   );
 }
 
@@ -280,8 +244,8 @@ function InstanceError({ message }: { message: string }) {
       class="rounded-md border border-accent-red/25 bg-accent-red/[0.06] px-2.5 py-2 text-[11.5px] text-accent-red"
     >
       <div>
-        This attempt failed. Use Retry on its catalog card below, or uninstall
-        the failed attempt.
+        This attempt failed. Retry the installation or uninstall the failed
+        attempt.
       </div>
       <details class="mt-1.5">
         <summary class="w-fit cursor-pointer select-none text-ink-300 hover:text-ink-100">
@@ -429,7 +393,7 @@ function StatusBadge({ status }: { status: AppInstanceStatus }) {
   };
   return (
     <span
-      class={`inline-flex items-center rounded-full border px-2 py-1 text-[10.5px] font-medium capitalize ${styles[status]}`}
+      class={`text-[10.5px] px-1.5 py-0.5 rounded border ${styles[status]}`}
     >
       {status}
     </span>

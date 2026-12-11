@@ -12,6 +12,7 @@ import { usePeriodicUpdateCheck } from "@/modules/server/hooks/usePeriodicUpdate
 
 function useDiscovery(enabled: boolean) {
   const [apps, setApps] = useState<MarketplaceListing[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const request = useRef(0);
   const lastAttempt = useRef<number | null>(null);
@@ -27,12 +28,15 @@ function useDiscovery(enabled: boolean) {
       }
     } catch (cause) {
       if (sequence === request.current) setError((cause as Error).message);
+    } finally {
+      if (sequence === request.current) setLoaded(true);
     }
   }, [enabled]);
   useEffect(() => {
     if (enabled) void refresh();
     else {
       setApps([]);
+      setLoaded(false);
       setError("");
     }
     return () => {
@@ -40,7 +44,7 @@ function useDiscovery(enabled: boolean) {
     };
   }, [enabled, refresh]);
   usePeriodicUpdateCheck(enabled, lastAttempt, refresh);
-  return { apps, error, refresh };
+  return { apps, loaded, error, refresh };
 }
 
 const Marketplace = createContext<ReturnType<typeof useDiscovery> | null>(null);

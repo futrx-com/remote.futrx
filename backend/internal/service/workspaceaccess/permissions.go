@@ -13,6 +13,9 @@ type Authorizer interface {
 
 func PermissionDefinitions() []rbac.Definition {
 	var out []rbac.Definition
+	// "git" guards nothing since Git History became an application, whose
+	// backend answers project members. It stays registered because stored
+	// policy that names an unregistered permission fails startup.
 	for _, capability := range []string{"terminal", "files", "git", "browser"} {
 		out = append(out,
 			rbac.Definition{Key: rbac.Key("workspace." + capability + ".use"), Description: "Use project " + capability + " controls.", Scopes: []rbac.ScopeKind{rbac.ScopeProject}, Baseline: rbac.BaselineProjectMember, Delegable: true},

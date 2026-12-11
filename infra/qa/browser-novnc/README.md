@@ -4,7 +4,7 @@ The drawer enables the Remote tab strip over a shared 1440 × 900 Chrome desktop
 
 ## Reproduce the QA workspace setup
 
-Deploy the application build from this branch and install Browser in the test project. Copy this directory and the matching Browser service source into the test container. Run the following as root from this directory, setting `browser_source` to the absolute path of the copied `applications/browser/infra` directory. Restarting Chrome disconnects open viewers.
+Deploy the application build from this branch and install Browser in the test project. Copy this directory and the matching Browser service source into the test container. Run the following as root from this directory, setting `browser_source` to the absolute path of the copied `applications/b/browser/infra` directory from [futrx-com/remote-applications](https://github.com/futrx-com/remote-applications). Restarting Chrome disconnects open viewers.
 
 ```sh
 set -eu

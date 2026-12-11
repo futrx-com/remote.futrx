@@ -1,7 +1,7 @@
 # Workspace tools
 
-The chat header opens Git History, Browser, and installed application actions
-and drawers, including File Manager, Terminal, and Scheduled Tasks. Most are views over the same project workspace; Schedules is a
+The chat header opens Browser and installed application actions and drawers,
+including File Manager, Terminal, Git History, and Scheduled Tasks. Most are views over the same project workspace; Schedules is a
 host-control-plane view whose runs return to the same chat.
 
 ## Tool map
@@ -10,7 +10,7 @@ host-control-plane view whose runs return to the same chat.
 flowchart TD
     Chat["Project chat"] --> Terminal["Terminal application drawer"]
     Chat --> Files["File manager"]
-    Chat --> History["Git history"]
+    Chat --> History["Git History application drawer"]
     Chat --> Browser["Browser application drawer"]
     Chat --> Apps["Installed application actions"]
     Chat --> Schedules["Scheduled tasks drawer"]
@@ -61,42 +61,22 @@ Important behavior:
 
 ## File manager
 
-See the [File Manager architecture](../../applications/file-manager/docs/architecture.md).
+See the [File Manager architecture](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/docs/architecture.md).
 
 ## Terminal
 
-See the [Terminal architecture](../../applications/terminal/docs/architecture.md).
+See the [Terminal architecture](https://github.com/futrx-com/remote-applications/blob/main/applications/t/terminal/docs/architecture.md).
 
 ## Git history
 
-The History drawer discovers Git repositories at the workspace root and up to a bounded depth, excluding heavy or generated directories.
-
-```mermaid
-flowchart TD
-    Open["Open History drawer"] --> Discover["Discover repositories"]
-    Discover --> Select["Select repository"]
-    Select --> Log["Load commits from all refs"]
-    Log --> Diff["Inspect commit patch"]
-    Diff --> Restore["Restore selected commit"]
-    Restore --> Dirty{"Working tree dirty?"}
-    Dirty -->|"No"| Checkout["Detached checkout"]
-    Dirty -->|"Yes, no checkpoint requested"| Stop["Return conflict and dirty files"]
-    Dirty -->|"Yes, checkpoint requested"| Commit["Stage all and create checkpoint commit"]
-    Commit --> Checkout
-```
-
-Restore resolves the commit, optionally creates a safety checkpoint using the `remote.futrx` identity, and checks out the target in detached HEAD state. Git commands use an explicit safe directory and bounded timeouts.
-
-The frontend checks for repositories when a ready chat opens and after each
-run; **History** stays hidden until at least one exists. Commit patches render
-as collapsible per-file cards with line numbers, hunks, change counts, and file
-status badges, with raw-text fallback.
-
-The checkout API supports the checkpoint message, but the current History drawer does not render the dirty-tree checkpoint form even though its component state is present. In the visible UI, commit or stash dirty work through Terminal or an installed editor, refresh History, and then switch. Clean-tree switching works directly.
+See the [Git History application](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md).
+Its drawer appears in a project chat once the workspace holds a repository,
+and is checked again after each agent run through the `chat.run.finished`
+extension event and `remote.ui.refreshVisibility()`.
 
 ## Scheduled tasks
 
-See the [Scheduled Tasks workspace integration](../../applications/scheduled-tasks/docs/architecture.md).
+See the [Scheduled Tasks workspace integration](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/docs/architecture.md).
 
 ## Application web routes and workspace links
 
@@ -115,10 +95,10 @@ line and column. Without one, the file downloads.
 ## Code map
 
 - Upload handler: [`backend/internal/transport/http/upload_tus.go`](../../backend/internal/transport/http/upload_tus.go)
-- File Manager application: [`applications/file-manager/`](../../applications/file-manager/)
+- File Manager application: [`applications/file-manager/`](https://github.com/futrx-com/remote-applications/tree/main/applications/f/file-manager/)
 - Shared chat file retrieval: [`backend/internal/service/workspacefiles/service.go`](../../backend/internal/service/workspacefiles/service.go)
-- Terminal application: [`applications/terminal/`](../../applications/terminal/)
+- Terminal application: [`applications/terminal/`](https://github.com/futrx-com/remote-applications/tree/main/applications/t/terminal/)
 - Extension drawer host: [`frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx`](../../frontend/src/modules/chat/ui/extensions/ExtensionDrawer.tsx)
-- Git history: [`backend/internal/service/githistory/service.go`](../../backend/internal/service/githistory/service.go)
+- Git History application: [`applications/git-history/`](https://github.com/futrx-com/remote-applications/tree/main/applications/g/git-history/)
 - Application web routes: [`backend/internal/transport/http/handlers/applications_web_handler.go`](../../backend/internal/transport/http/handlers/applications_web_handler.go)
-- Schedules UI: [`applications/scheduled-tasks/ui/`](../../applications/scheduled-tasks/ui/)
+- Schedules UI: [`applications/scheduled-tasks/ui/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/ui/)

@@ -8,11 +8,12 @@ import (
 	"io/fs"
 	"net/http"
 
+	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
+	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
 	service "github.com/futrx-com/remote.futrx.com/internal/service"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	servicegithistory "github.com/futrx-com/remote.futrx.com/internal/service/githistory"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceselfupdate "github.com/futrx-com/remote.futrx.com/internal/service/selfupdate"
 	serviceserverinfo "github.com/futrx-com/remote.futrx.com/internal/service/serverinfo"
@@ -31,7 +32,6 @@ type Dependencies struct {
 	ServerInfo     *serviceserverinfo.Service
 	SelfUpdate     *serviceselfupdate.Service
 	Files          *serviceworkspacefiles.Service
-	GitHistory     *servicegithistory.Service
 }
 
 func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
@@ -85,14 +85,13 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 		agentApplications = deps.Services.Applications
 	}
 	agentApplicationsHandler := httphandlers.NewAgentApplicationsHandler(agentApplications)
-	usageHandler := httphandlers.NewUsageHandler(deps.Services.Usage, deps.Services.Auth)
+	usageHandler := usagetransport.New(deps.Services.Usage)
 	agentQuotaHandler := httphandlers.NewAgentQuotaHandler(deps.Services.HarnessQuota, deps.Services.Auth).WithAccountAccess(deps.Services.AccountAccess)
 	chatHandler := httphandlers.NewChatHandler(
 		deps.Services.Chats,
 		deps.Services.ChatAccess,
 		deps.Services.Auth,
 		deps.Files,
-		deps.GitHistory,
 	).WithAudit(auditLog).WithSearchProjects(deps.Services.Projects)
 
 	applicationsHandler := httphandlers.NewApplicationsHandler(
@@ -118,12 +117,9 @@ func NewHTTPHandler(deps Dependencies) (http.Handler, error) {
 			deps.Services.Harnesses,
 		).WithAccountAccess(deps.Services.AccountAccess).WithAudit(auditLog),
 		HarnessCapabilities: httphandlers.NewAgentCapabilitiesHandler(deps.Services.HarnessCapabilities),
-		UserSettings: httphandlers.NewUserSettingsHandler(
-			deps.Services.UserSettings,
-			deps.Services.Auth,
-		),
-		Audit:    httphandlers.NewAuditHandler(deps.Services.Audit, deps.Services.Auth),
-		Security: httphandlers.NewSecurityHandler(deps.Services.Auth),
+		UserSettings:        usersettingstransport.New(deps.Services.UserSettings),
+		Audit:               httphandlers.NewAuditHandler(deps.Services.Audit, deps.Services.Auth),
+		Security:            httphandlers.NewSecurityHandler(deps.Services.Auth),
 		Push: httphandlers.NewPushHandler(
 			deps.Services.Push,
 			deps.Services.Auth,

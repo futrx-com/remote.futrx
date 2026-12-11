@@ -1,0 +1,62 @@
+package transport
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
+	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
+	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
+	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
+	httphandlers "github.com/futrx-com/remote.futrx.com/internal/transport/http/handlers"
+)
+
+// noChats is a chat directory with no chats, so a rebuild succeeds empty.
+type noChats struct{}
+
+func (noChats) List(context.Context) ([]servicechat.Meta, error) { return nil, nil }
+
+func (noChats) ReadEvents(context.Context, servicechat.ID) ([]servicechat.Event, error) {
+	return nil, nil
+}
+
+// The ledger routes share the /api/admin prefix with users and updates, so
+// this pins that they register on one mux without a pattern conflict and that
+// each path resolves to the intended handler.
+func TestUsageRoutesRegisterAlongsideProjectRoutes(t *testing.T) {
+	store, err := usagestorage.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	usage := usagetransport.New(usageservice.New(store, nil, noChats{}))
+	usage.RegisterRoutes(mux)
+	httphandlers.NewProjectHandler(nil, nil, nil, "example.com", nil).WithUsage(usage).RegisterRoutes(mux)
+
+	for _, route := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodGet, "/api/usage/summary"},
+		{http.MethodGet, "/api/usage/records"},
+		{http.MethodGet, "/api/admin/usage/prices"},
+		{http.MethodPost, "/api/admin/usage/rebuild"},
+	} {
+		request := httptest.NewRequest(route.method, route.path, nil)
+		request = request.WithContext(coretransport.WithCaller(request.Context(), coretransport.Caller{
+			Email: "admin@example.com", IsAdmin: true,
+		}))
+		handler, pattern := mux.Handler(request)
+		if pattern != route.path {
+			t.Fatalf("%s resolved to pattern %q", route.path, pattern)
+		}
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s status = %d: %s", route.path, recorder.Code, recorder.Body)
+		}
+	}
+}

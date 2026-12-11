@@ -9,6 +9,10 @@ entry module, a view, styling, an icon, and the install-and-test loop.
 
 ## 1. Create the directory
 
+Build it inside a local Remote checkout. The `applications/` directory there is
+compiled into the binary, which gives the shortest edit loop. It stays out of
+Remote's history: [section 10](#10-ship-it) moves it to the marketplace.
+
 From the repository root:
 
 ```bash
@@ -215,17 +219,26 @@ If that is not what you see, [14 — Troubleshooting](14-troubleshooting.md).
 
 ## 10. Ship it
 
+Remote ships no applications. Publish it from
+[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
+instead, and remove it from your Remote checkout:
+
 ```bash
-git add applications/open-in-cursor
-git commit -s -m "feat(applications): add open-in-cursor UI application"
+# in a fork of remote-applications, with a Remote checkout in .core
+mv /path/to/remote.futrx/applications/open-in-cursor applications/o/open-in-cursor
+tools/marketplace check open-in-cursor
+git add applications/o/open-in-cursor
+git commit -m "Add Open in Cursor v1 to the application catalog"
 ```
 
-Follow the repository's [CONTRIBUTING](../../../CONTRIBUTING.md)
-conventions: Conventional Commits with an area scope, DCO sign-off.
+Open a pull request that changes this one application. After it is merged and
+released, an administrator adds it from **Settings → Applications →
+Marketplace**. Until then, try it the way sections 6–9 do, in a local
+checkout, or deploy that working tree to QA with `npm run qa:deploy-local`.
 
 Remember that a `ui/` directory is frontend code running on the main origin
 with the SPA's privileges — it gets the same review as any other frontend
-change here. See [13 — Security model](13-security-model.md).
+change. See [13 — Security model](13-security-model.md).
 
 ## Where to go next
 

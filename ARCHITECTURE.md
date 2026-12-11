@@ -324,7 +324,7 @@ Project containers expose these capabilities ([deep dive](docs/03-platform/06-pr
 
 - **App previews:** the backend runs `ss` inside the container to discover listening ports ([`listeners/scanner.go`](backend/internal/integration/containers/listeners/scanner.go), loopback binds excluded), and each becomes a `<slug>--<port>.dev.<host>` URL. No per-app proxy config is written — DNS + Caddy regex do the routing.
 - **Installed application web services:** an application can declare a project port and a required `web.subdomain` label. The backend checks membership and installation status on every `<label>--<project-slug>.<host>` request. `/apps/<slug>/<application-id>/` only redirects to that isolated origin. No editor is installed by core.
-- **Browser application:** an installable application ([`applications/browser`](applications/browser/)) that runs one shared Chromium per project as an unprivileged user with its sandbox on, shown in a drawer and driven by agents over loopback CDP (`127.0.0.1:9222`). Core has no browser-specific code; the application owns its install, launcher, idle shutdown, and `browser` skill.
+- **Browser application:** an installable application ([`applications/browser`](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser/)) that runs one shared Chromium per project as an unprivileged user with its sandbox on, shown in a drawer and driven by agents over loopback CDP (`127.0.0.1:9222`). Core has no browser-specific code; the application owns its install, launcher, idle shutdown, and `browser` skill.
 
 ## Frontend
 
@@ -481,12 +481,16 @@ someone else had to write. The contract a backend implements is
 [`pkg/applications`](backend/pkg/applications/), a dependency-free package of wire
 types; the transport that carries it is `pkg/applications/rpc`, deliberately
 go-plugin's net/rpc mode rather than gRPC, since backends are Go programs
-compiled from a catalog embedded in this same binary and a language-neutral
-protocol would buy nothing but protobuf codegen.
+built on this server against its own SDK and a language-neutral protocol would
+buy nothing but protobuf codegen.
 
-The catalog ships **source, not binaries**, because it is embedded in a server
-that runs on whatever architecture it runs on, and because source is reviewable
-as a diff. [`internal/integration/applications`](backend/internal/integration/applications/)
+Applications ship **source, not binaries**, because a server runs on whatever
+architecture it runs on, and because source is reviewable as a diff. Remote
+builds none in: they are published from
+[futrx-com/remote-applications](https://github.com/futrx-com/remote-applications)
+and reach a server only as signed marketplace releases an administrator adds,
+stored under `DATA_DIR/app-packages`
+([application packages](docs/dev/installable-applications/16-uploaded-packages.md)). [`internal/integration/applications`](backend/internal/integration/applications/)
 materializes an application's `backend/` beside a copy of the SDK into a generated
 module whose dependency versions are read from the running binary's own build
 info — so `go build` resolves entirely from the module cache the server's build
@@ -498,12 +502,12 @@ installations into startup and periodic recovery; stopped installations stay
 stopped. The per-instance `DataDir` retains application state. Generic agent
 execution receipts also survive separately under `DATA_DIR/application-turns`.
 
-The trust boundary here is **the build, not the request** — for both halves,
-and it has to carry more weight for the backend one. `ui/` assets are embedded
-by `//go:embed` next to the SPA and served from
+The trust boundary here is **admission to the catalog, not the request** —
+marketplace review plus an administrator adding the release — for both halves, and it has to carry more weight for
+the backend one. `ui/` assets are served from
 `/api/applications/catalog/<application>/ui/<path>` to signed-in users only, so
 extension code carries exactly the privileges of first-party frontend code and
-is reviewed as such. `backend/` source is embedded the same way and then *runs
+is reviewed as such. `backend/` source comes from the same package and then *runs
 as a child of the server process*, with the server's privileges and the
 install's secrets, so it is reviewed as backend code. There is no sandbox for
 either and none is implied; the server-side guarantees are narrower and
@@ -547,7 +551,7 @@ Deployment is a single-box, root-driven, idempotent-converge model ([deep dive](
   creates a GitHub Release for a semantic-version tag after classifying it.
   Production changes are applied separately by an operator through Remote's
   updater or `infra/update.sh`.
-- **Version pinning:** core pins for agent CLIs, the host toolchain, and Playwright/Chrome-for-Testing live in one manifest ([`versions.env`](backend/internal/service/harness/provisioning/versions.env), symlinked at [`infra/versions.env`](infra/versions.env)), embedded by the backend and sourced by the infra scripts. Applications pin their own dependencies. The Playwright browser archives additionally have sha256 pins backing a vendored fallback ([`vendors/`](vendors/README.md)) for servers geo-blocked by Google's CDN; the remaining upstream fetches (NodeSource, the Go tarball, the Ubuntu base image) are version-pinned but not checksum- or signature-verified.
+- The backend embeds the [core version manifest](backend/internal/service/harness/provisioning/versions.env) for agent CLIs and the host toolchain. Infrastructure scripts source the same file through [infra/versions.env](infra/versions.env). Each marketplace application owns its dependencies. The [Browser package](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser) pins Chrome for Testing and verifies downloads from both upstream and the fallback mirror.
 
 The security consequences of applying unsigned update refs as root and of
 unverified upstream fetches are covered in the

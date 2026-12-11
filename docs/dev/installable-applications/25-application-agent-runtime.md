@@ -199,4 +199,4 @@ See [13 — Security model](13-security-model.md).
 
 For the route and response codes, see [12 — HTTP API](12-http-api.md#agent-to-application-routes).
 For an implementation that owns its workflow, see
-[Scheduled Tasks](../../../applications/scheduled-tasks/README.md).
+[Scheduled Tasks](https://github.com/futrx-com/remote-applications/blob/main/applications/s/scheduled-tasks/README.md).

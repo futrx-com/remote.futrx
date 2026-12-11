@@ -5,7 +5,6 @@ import type {
   AppPackage,
   AppPackageInstall,
   AppScope,
-  AppUpgradeOutcome,
 } from "@/modules/applications/models/application.ts";
 import { formatBytesShort } from "@/core/services/bytes.ts";
 
@@ -182,24 +181,6 @@ export function packageScopes(pkg: AppPackage, viewing: AppScope): string {
     : "Installs inside a project only — from that project's Containers → Applications.";
 }
 
-/**
- * Where to go next after an upload that installed nothing yet. Saying "install
- * it below" for a project-only app would point at a grid that deliberately
- * does not list it.
- */
-export function whereToInstall(pkg: AppPackage, viewing: AppScope): string {
-  const scopes = pkg.scopes ?? [];
-  // An app declaring nothing installs nowhere, so it is answered before either
-  // "somewhere else" branch — otherwise it would be sent to a page that cannot
-  // install it either.
-  if (scopes.length === 0)
-    return "It declares no scope, so nothing can install it.";
-  if (scopes.includes(viewing)) return "Install it below.";
-  return viewing === "project"
-    ? "It installs globally only — open Settings → Applications."
-    : "It installs inside a project — open that project's Containers → Applications.";
-}
-
 /** Where this package is installed right now, in the operator's words. */
 export function describeInstalls(pkg: AppPackage): string {
   const installs = pkg.installs ?? [];
@@ -209,13 +190,6 @@ export function describeInstalls(pkg: AppPackage): string {
   return `Installed ${where.join(", ")}.`;
 }
 
-/** One upgraded copy, named the way the operator would look for it. */
-export function describeOutcome(outcome: AppUpgradeOutcome): string {
-  return outcome.scope === "project"
-    ? `${outcome.name} in project ${outcome.projectId}`
-    : outcome.name;
-}
-
 /**
  * What removing a package costs, in one line under the dialog title. Removing
  * one that is still installed has to uninstall those copies first — otherwise
@@ -223,8 +197,7 @@ export function describeOutcome(outcome: AppUpgradeOutcome): string {
  * destruction, so it is said before the operator agrees rather than after.
  */
 export function packageRemovalSummary(installs: AppPackageInstall[]): string {
-  if (installs.length === 0)
-    return "The uploaded package is deleted from this server.";
+  if (installs.length === 0) return "The package is deleted from this server.";
   return `${installs.length} installed ${textFormatService.plural(
     installs.length,
     "copy",
@@ -257,10 +230,10 @@ export function describeRemovedInstall(install: AppPackageInstall): string {
 }
 
 /**
- * How many uploaded apps the catalog holds, beside the heading. A listing that
+ * How many packages the server holds, beside the heading. A listing that
  * failed is counted as neither: "none yet" would state the one thing the
  * request never established, and it is the answer an operator is most likely
- * to act on by uploading a package they already uploaded.
+ * to act on by adding a release that is already there.
  */
 export function packageCountLabel(count: number, failed: boolean): string {
   if (failed) return "could not be listed";
@@ -268,11 +241,11 @@ export function packageCountLabel(count: number, failed: boolean): string {
   return `${count} ${textFormatService.plural(count, "package")}`;
 }
 
-/** Enough provenance to tell two uploads of the same app apart. */
+/** Enough provenance to tell two additions of the same app apart. */
 export function packageSummary(pkg: AppPackage): string {
   const parts: string[] = [];
   if (pkg.uploadedAt) {
-    parts.push(`uploaded ${new Date(pkg.uploadedAt * 1000).toLocaleString()}`);
+    parts.push(`added ${new Date(pkg.uploadedAt * 1000).toLocaleString()}`);
   }
   if (pkg.uploadedBy) parts.push(`by ${pkg.uploadedBy}`);
   if (pkg.size) parts.push(formatBytesShort(pkg.size));

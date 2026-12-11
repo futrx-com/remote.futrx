@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	permission "github.com/futrx-com/remote.futrx.com/internal/rbac"
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
@@ -80,6 +81,13 @@ func (m *Auth) Wrap(next http.Handler) http.Handler {
 			IsAdmin: isAdmin,
 		}
 		r = httptransport.WithAuditCaller(r, caller)
+		// Feature handlers read who is calling from the context instead of
+		// looking the session up again.
+		r = r.WithContext(coretransport.WithCaller(r.Context(), coretransport.Caller{
+			Email:   strings.ToLower(strings.TrimSpace(session.Email)),
+			Sub:     session.Sub,
+			IsAdmin: isAdmin,
+		}))
 		if m.localAdminConfigured != nil && !m.localAdminConfigured() {
 			http.Error(w, "local administrator setup required", http.StatusPreconditionRequired)
 			return

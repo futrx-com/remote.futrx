@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"time"
 
+	serviceusage "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
 	"github.com/futrx-com/remote.futrx.com/internal/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	serviceusage "github.com/futrx-com/remote.futrx.com/internal/service/usage"
 )
 
 func (rnr *Service) emitAgentEvent(

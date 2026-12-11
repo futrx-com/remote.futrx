@@ -1,0 +1,200 @@
+package transport
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
+	usagestorage "github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
+	usagetransport "github.com/futrx-com/remote.futrx.com/internal/features/usage/transport"
+	usersettingsservice "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
+	usersettingsstorage "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/storage"
+	usersettingstransport "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/transport"
+	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/filesessions"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/filetwofactor"
+	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
+)
+
+// callerDirectory registers admin@example.com as an administrator and
+// member@example.com as a member.
+type callerDirectory struct{}
+
+func (callerDirectory) IsAdmin(_ context.Context, email string) (bool, error) {
+	return strings.EqualFold(strings.TrimSpace(email), "admin@example.com"), nil
+}
+
+func (callerDirectory) IsRegistered(_ context.Context, email string) (bool, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	return email == "admin@example.com" || email == "member@example.com", nil
+}
+
+func (callerDirectory) AddBootstrapAdmin(context.Context, string) error { return nil }
+
+func (callerDirectory) FirstAdmin(context.Context) (*serviceauth.UserDirectoryEntry, error) {
+	return &serviceauth.UserDirectoryEntry{Email: "admin@example.com"}, nil
+}
+
+// callerOAuth is an OAuth provider that is never used to sign in.
+type callerOAuth struct{}
+
+func (callerOAuth) AuthCodeURL(string) string { return "https://accounts.example.com" }
+
+func (callerOAuth) ExchangeUser(context.Context, string) (serviceauth.User, error) {
+	return serviceauth.User{}, nil
+}
+
+// anyProvider is a provider catalog where every provider is installed.
+type anyProvider struct{}
+
+func (anyProvider) HasProvider(string) bool                                 { return true }
+func (anyProvider) SupportsScope(string, harnessmodule.ExecutionScope) bool { return true }
+func (anyProvider) DefaultProvider(harnessmodule.ExecutionScope) harness.ProviderID {
+	return ""
+}
+
+// The auth middleware records the caller and the migrated features read it.
+// This drives real session cookies through the real middleware into both
+// features' real handlers, services, and file stores.
+func TestFeaturesReadTheCallerTheAuthMiddlewareRecords(t *testing.T) {
+	ctx := context.Background()
+	dataDir := t.TempDir()
+	twoFactor, err := filetwofactor.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions, err := filesessions.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth, err := serviceauth.New(
+		ctx, fileauth.New(t.TempDir()), callerDirectory{},
+		func(string, string, string) serviceauth.OAuthProvider { return callerOAuth{} },
+		"https://remote.example.com", []byte("test-session-key"), twoFactor, sessions,
+		serviceauth.Options{
+			PendingLoginTTL: 5 * time.Minute, EnrollmentTTL: 10 * time.Minute, RecoveryCodeCount: 10,
+			SessionHistoryLimit: 20, SetupTokenTTL: 30 * time.Minute,
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	settingsStore, err := usersettingsstorage.New(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ledger, err := usagestorage.New(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	usersettingstransport.New(usersettingsservice.New(settingsStore, anyProvider{})).RegisterRoutes(mux)
+	usagetransport.New(usageservice.New(ledger, nil, nil)).RegisterRoutes(mux)
+	server := httpmiddleware.NewAuth(auth).Wrap(mux)
+
+	signIn := func(email, sub string) string {
+		t.Helper()
+		cookie, err := auth.IssueSession(ctx, serviceauth.User{Email: email, Sub: sub}, serviceauth.SignInMethodGoogle, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cookie
+	}
+	member := signIn("Member@Example.com", "member-sub")
+	admin := signIn("admin@example.com", "admin-sub")
+
+	send := func(cookie, method, path, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		request := httptest.NewRequest(method, path, strings.NewReader(body))
+		if cookie != "" {
+			request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: cookie})
+		}
+		recorder := httptest.NewRecorder()
+		server.ServeHTTP(recorder, request)
+		return recorder
+	}
+	theme := func(recorder *httptest.ResponseRecorder) string {
+		t.Helper()
+		var settings usersettingsservice.Settings
+		if err := json.Unmarshal(recorder.Body.Bytes(), &settings); err != nil {
+			t.Fatalf("decode %s: %v", recorder.Body, err)
+		}
+		return string(settings.Appearance.Theme)
+	}
+
+	// Settings are keyed by the session subject the middleware recorded, and
+	// each user only ever sees their own.
+	if got := send(member, http.MethodPatch, "/api/me/settings", `{"appearance":{"theme":"dark"}}`); got.Code != http.StatusOK {
+		t.Fatalf("member PATCH = %d %s", got.Code, got.Body)
+	}
+	if got := send(admin, http.MethodPatch, "/api/me/settings", `{"appearance":{"theme":"light"}}`); got.Code != http.StatusOK {
+		t.Fatalf("admin PATCH = %d %s", got.Code, got.Body)
+	}
+	if got := send(member, http.MethodGet, "/api/me/settings", ""); got.Code != http.StatusOK || theme(got) != "dark" {
+		t.Fatalf("member GET = %d %s, want dark", got.Code, got.Body)
+	}
+	if got := send(admin, http.MethodGet, "/api/me/settings", ""); got.Code != http.StatusOK || theme(got) != "light" {
+		t.Fatalf("admin GET = %d %s, want light", got.Code, got.Body)
+	}
+	sum := sha256.Sum256([]byte("sub:member-sub"))
+	if _, err := os.Stat(filepath.Join(dataDir, "user-settings", "sha256-"+hex.EncodeToString(sum[:])+".json")); err != nil {
+		t.Fatalf("member settings file is not keyed by the session subject: %v", err)
+	}
+
+	// The usage service sees the administrator flag the middleware recorded.
+	if got := send(member, http.MethodGet, "/api/admin/usage/prices", ""); got.Code != http.StatusForbidden ||
+		!strings.Contains(got.Body.String(), "administrator access required") {
+		t.Fatalf("member prices = %d %s, want 403", got.Code, got.Body)
+	}
+	if got := send(admin, http.MethodGet, "/api/admin/usage/prices", ""); got.Code != http.StatusOK {
+		t.Fatalf("admin prices = %d %s", got.Code, got.Body)
+	}
+	if got := send(admin, http.MethodPut, "/api/admin/usage/prices",
+		`{"currency":"USD","models":[{"match":"x","inputPerMTok":1,"outputPerMTok":2}]}`); got.Code != http.StatusOK {
+		t.Fatalf("admin PUT prices = %d %s", got.Code, got.Body)
+	}
+	if got := send(member, http.MethodGet, "/api/usage/summary", ""); got.Code != http.StatusOK {
+		t.Fatalf("member summary = %d %s", got.Code, got.Body)
+	}
+
+	// Without a session the middleware refuses before any feature runs.
+	for _, path := range []string{"/api/me/settings", "/api/usage/summary", "/api/admin/usage/prices"} {
+		if got := send("", http.MethodGet, path, ""); got.Code != http.StatusUnauthorized {
+			t.Fatalf("%s without a session = %d, want 401", path, got.Code)
+		}
+	}
+
+	// Files were replaced through core/storage without leaving temporaries.
+	for _, dir := range []string{"user-settings", "usage"} {
+		entries, err := os.ReadDir(filepath.Join(dataDir, dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			if strings.HasSuffix(entry.Name(), ".tmp") {
+				t.Fatalf("temporary file left behind: %s/%s", dir, entry.Name())
+			}
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(dataDir, "usage", "prices.json"))
+	if err != nil || !strings.Contains(string(data), `"match": "x"`) || !strings.HasSuffix(string(data), "}\n") {
+		t.Fatalf("prices.json = %q, %v", data, err)
+	}
+	info, err := os.Stat(filepath.Join(dataDir, "usage", "prices.json"))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("prices.json mode = %v, %v; want 0600", info.Mode().Perm(), err)
+	}
+}

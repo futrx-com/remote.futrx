@@ -103,16 +103,16 @@ value. Keep this table updated whenever that state list changes.
 ### Application catalog events
 
 `ApplicationCatalogEvent` contains `State` and `ApplicationID`. It deliberately
-does not carry an uploaded archive, manifest configuration, or installed-copy
+does not carry a release archive, manifest configuration, or installed-copy
 details.
 
 | State | Publish method | Production emission point |
 | --- | --- | --- |
-| `ApplicationAdded` (`added`) | `PublishApplicationAdded` | A first uploaded package has been stored, validated, and loaded into the live catalog |
-| `ApplicationUpdated` (`updated`) | `PublishApplicationUpdated` | An existing uploaded package has been atomically replaced and loaded |
-| `ApplicationDeleted` (`deleted`) | `PublishApplicationDeleted` | Installed copies selected for cascade removal are gone and the uploaded package has left the live catalog |
+| `ApplicationAdded` (`added`) | `PublishApplicationAdded` | A marketplace release of a new application has been stored, validated, and loaded into the live catalog |
+| `ApplicationUpdated` (`updated`) | `PublishApplicationUpdated` | An existing stored package has been atomically replaced by a release and loaded |
+| `ApplicationDeleted` (`deleted`) | `PublishApplicationDeleted` | Installed copies selected for cascade removal are gone and the stored package has left the live catalog |
 
-Built-in applications discovered at process start do not emit `added`; these
+Applications discovered at process start do not emit `added`; these
 states describe runtime catalog mutations, not catalog enumeration.
 
 ### Installed-application events

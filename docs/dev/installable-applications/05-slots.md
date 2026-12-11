@@ -135,3 +135,6 @@ more.
 
 The slot re-reads its contributions whenever the registry changes, so an
 extension that loads after the surface has already rendered still appears.
+When a `when` predicate reads state your application changes later, call
+[`remote.ui.refreshVisibility()`](06-extension-api.md#remoteuirefreshvisibility)
+to have it asked again.

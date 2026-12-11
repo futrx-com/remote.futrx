@@ -64,14 +64,6 @@ export const API_ROUTES = {
     transcriptContent: (id: string, query: string) =>
       `/api/chats/${encodeURIComponent(id)}/transcript/content?${query}`,
     rewind: (id: string) => `/api/chats/${encodeURIComponent(id)}/rewind`,
-    historyRepos: (id: string) =>
-      `/api/chats/${encodeURIComponent(id)}/history/repos`,
-    historyCommits: (id: string, query: string) =>
-      `/api/chats/${encodeURIComponent(id)}/history/commits?${query}`,
-    historyDiff: (id: string, query: string) =>
-      `/api/chats/${encodeURIComponent(id)}/history/diff?${query}`,
-    historyCheckout: (id: string) =>
-      `/api/chats/${encodeURIComponent(id)}/history/checkout`,
   },
   agentAuth: {
     catalog: "/api/agent-auth",

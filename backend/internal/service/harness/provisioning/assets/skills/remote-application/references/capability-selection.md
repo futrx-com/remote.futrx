@@ -72,7 +72,6 @@ Multiple manifest publishers are multiple lifecycle owners, even when every conc
 Ask the user only when the answer cannot be inferred and changes the product substantially, for example:
 
 - global, project, or both scopes;
-- built-in catalog entry versus distributable uploaded package;
 - whether a process is one-shot or supervised;
 - whether data must survive stop, uninstall, or project deletion;
 - whether a UI action needs privileged server work;

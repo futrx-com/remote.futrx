@@ -1,111 +1,264 @@
-import { MarketplaceApplications } from "./MarketplaceApplications.tsx";
+import type { ApplicationDirectoryCard } from "@/modules/applications/models/application.ts";
+import { useState } from "preact/hooks";
 import { useApplicationPresentation } from "@/modules/applications/hooks/useApplicationPresentation.ts";
-import { useMemo } from "preact/hooks";
+import { useMarketplaceActions } from "@/modules/applications/hooks/useMarketplaceActions.ts";
 import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
 import type { ApplicationsController } from "@/modules/applications/hooks/useApplications.ts";
-import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
-import { AlertCircle } from "@/core/ui/icons.tsx";
-import { ApplicationPackages } from "@/modules/applications/ui/ApplicationPackages.tsx";
-import { CatalogGrid } from "@/modules/applications/ui/ApplicationCatalog.tsx";
-import { InstalledList } from "@/modules/applications/ui/InstalledApplications.tsx";
+import { EmptyState } from "@/core/ui/EmptyState.tsx";
+import { ExtensionSlot } from "./ExtensionSlot.tsx";
+import { InstallControl } from "./ApplicationCatalog.tsx";
+import { InstalledRow } from "./InstalledApplications.tsx";
+import { ReleaseButton } from "./MarketplaceApplications.tsx";
+import { ChevronDown, ChevronRight } from "@/core/ui/icons.tsx";
+import { IconButton } from "@/core/ui/IconButton.tsx";
+import {
+  InstallLocations,
+  RemovePackageButton,
+} from "./ApplicationPackages.tsx";
+import { AppIcon } from "./AppIcon.tsx";
 
 export function ApplicationsSection({
   controller,
+  projectNames,
 }: {
   controller: ApplicationsController;
+  projectNames?: ReadonlyMap<string, string>;
 }) {
-  const { catalogInstallationState } = useApplicationPresentation();
-
-  const { scope, catalog, instances } = controller;
-
-  // Only applications that support this scope are installable here.
-  const installable = useMemo(
-    () => catalog.filter((application) => application.scopes.includes(scope)),
-    [catalog, scope],
+  const [view, setView] = useState<"installed" | "marketplace">("installed");
+  const { applicationDirectory } = useApplicationPresentation();
+  const actions = useMarketplaceActions(controller);
+  const { marketplace } = actions;
+  const server = controller.scope === "global";
+  const entries = applicationDirectory(
+    controller.scope,
+    controller.catalog,
+    controller.instances,
+    controller.packages,
+    marketplace?.apps ?? [],
   );
-
-  // One instance per application per scope. A failed install is not an installation:
-  // it is an attempt that left an error to read, so its card offers a retry
-  // rather than claiming the application is installed.
-  const { installedApplicationIds, failedApplicationIds } = useMemo(
-    () => catalogInstallationState(instances),
-    [instances],
+  const installed = view === "installed";
+  const visible = entries.filter((app) =>
+    installed ? app.installed : app.listed,
   );
-
+  const loading =
+    controller.loading ||
+    controller.catalogLoading ||
+    (!installed && marketplace && !marketplace.loaded);
+  const errors = [
+    controller.error,
+    server && controller.packagesError,
+    marketplace?.error,
+  ].filter(Boolean);
   return (
-    <div class="space-y-5">
-      {controller.error && (
-        <div class="flex items-start gap-2.5 rounded-lg border border-accent-red/30 bg-accent-red/[0.08] px-3 py-2.5 text-[13px]">
-          <AlertCircle class="w-4 h-4 mt-0.5 flex-none text-accent-red" />
-          <div class="text-accent-red break-words">{controller.error}</div>
+    <div class="space-y-3">
+      <div
+        role="group"
+        aria-label="Application lists"
+        class="inline-flex gap-1 rounded-lg bg-tint p-1"
+      >
+        {(["installed", "marketplace"] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={key === view}
+            onClick={() => setView(key)}
+            class={`rounded-md px-3 py-1.5 text-[13px] font-medium ${key === view ? "bg-tint-strong text-ink-50" : "text-ink-300 hover:text-ink-100"}`}
+          >
+            {key === "installed"
+              ? "Installed"
+              : server
+                ? "Marketplace"
+                : "Available"}
+          </button>
+        ))}
+      </div>
+      {errors.length > 0 && (
+        <div role="alert" class="space-y-1 text-xs text-accent-red">
+          {errors.map((error, i) => (
+            <p key={i}>{error}</p>
+          ))}
+          {marketplace?.error && (
+            <button type="button" onClick={actions.refresh}>
+              Retry marketplace
+            </button>
+          )}
         </div>
       )}
-
-      {scope === "global" && controller.managesPackages && (
-        <MarketplaceApplications controller={controller} />
+      {actions.feedback && (
+        <p role="status" class="text-xs text-ink-200">
+          {actions.feedback}
+        </p>
       )}
-      <section class="space-y-3">
-        <div class="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 class="text-[15px] font-semibold text-ink-50">
-              Installed applications
-            </h2>
-            <p class="mt-0.5 text-[12px] text-ink-400">
-              Running services and their connection details
-            </p>
-          </div>
-          <span class="rounded-full border border-line bg-surface px-2.5 py-1 text-[11.5px] text-ink-300 tabular-nums">
-            {instances.length} {instances.length === 1 ? "app" : "apps"}
-          </span>
-        </div>
-        <InstalledList controller={controller} />
-      </section>
-
-      {/* Uploading extends the server-wide catalog, so it sits above the grid
-          it feeds rather than inside it. It is shown wherever an admin manages
-          applications — Settings and every project — because the catalog they
-          are looking at is the same one either way. */}
-      {controller.managesPackages && (
-        <ApplicationPackages controller={controller} />
-      )}
-
-      <section class="space-y-3">
-        <div class="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 class="text-[15px] font-semibold text-ink-50">
-              Application catalog
-            </h2>
-            <p class="mt-0.5 text-[12px] text-ink-400">
-              Add services to this {scope === "global" ? "server" : "project"}
-            </p>
-          </div>
-          <span class="rounded-full border border-line bg-surface px-2.5 py-1 text-[11.5px] text-ink-300 tabular-nums">
-            {installable.length} available
-          </span>
-        </div>
-        <CatalogGrid
-          applications={installable}
-          installedIds={installedApplicationIds}
-          failedIds={failedApplicationIds}
-          controller={controller}
-        />
-      </section>
-
+      <div class="space-y-2">
+        {visible.map((app) => (
+          <ApplicationCard
+            key={view + app.id}
+            app={app}
+            controller={controller}
+            actions={actions}
+            projectNames={projectNames}
+            installedView={installed}
+          />
+        ))}
+        {!visible.length && !errors.length && (
+          <EmptyState
+            variant="dashed"
+            text={
+              loading
+                ? "Loading applications…"
+                : installed
+                  ? server
+                    ? "No apps installed on this server."
+                    : "No apps installed in this project."
+                  : "No apps available."
+            }
+          />
+        )}
+      </div>
       <ExtensionSlot
         name={EXTENSION_SLOTS.applicationsPanel}
-        scope={scope}
+        scope={controller.scope}
         projectId={controller.projectId}
         class="block"
       />
-
-      <p class="text-[11.5px] text-ink-400 leading-relaxed">
-        {scope === "global"
-          ? "Global applications run in their own container and are shared across the whole server."
-          : "Project applications run inside this project's container. They are reachable on the host port below and, inside the project, on the LXD bridge."}{" "}
-        Each app is exposed on a host port chosen to avoid conflicts (e.g.
-        PostgreSQL <span class="font-mono">5432</span> inside →{" "}
-        <span class="font-mono">5433</span> outside).
-      </p>
     </div>
+  );
+}
+
+function ApplicationCard({
+  app,
+  controller,
+  actions,
+  installedView,
+  projectNames,
+}: {
+  app: ApplicationDirectoryCard;
+  controller: ApplicationsController;
+  actions: ReturnType<typeof useMarketplaceActions>;
+  installedView: boolean;
+  projectNames?: ReadonlyMap<string, string>;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  const { application, pkg, release, instances } = app;
+  const { scope } = controller;
+  const run = controller.installRuns.find(
+    (item) => item.applicationId === app.id,
+  );
+  const failed = instances.some((copy) => copy.status === "error");
+  const installedHere = instances.some((copy) => copy.status !== "error");
+  const installControl = application?.scopes.includes(scope) && (
+    <InstallControl
+      application={application}
+      controller={controller}
+      installed={installedHere}
+      failed={failed}
+      run={run}
+    />
+  );
+  const version = installedView
+    ? app.version
+    : release?.version || application?.version;
+  const description = release?.description || application?.description;
+  return (
+    <article class="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <AppIcon
+          application={application ?? app}
+          class="h-5 w-5 shrink-0 text-ink-300"
+        />
+        <div class="min-w-0 flex-1">
+          <h3 class="break-words text-[13px] font-medium text-ink-50">
+            {app.name}
+          </h3>
+          <p class="text-xs text-ink-400">
+            {version ? "Version " + version : "Version unknown"}
+            {pkg?.error || failed || run?.state === "failed"
+              ? " · Needs attention"
+              : run?.state === "running"
+                ? " · Installing"
+                : ""}
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          {release && (release.update || release.available) && (
+            <ReleaseButton release={release} actions={actions} />
+          )}
+          {installedView ? (
+            <IconButton
+              size="lg"
+              aria-expanded={expanded}
+              label={`${expanded ? "Hide" : "Show"} details for ${app.name}`}
+              title={expanded ? "Hide details" : "Show details"}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? (
+                <ChevronDown class="w-4 h-4" />
+              ) : (
+                <ChevronRight class="w-4 h-4" />
+              )}
+            </IconButton>
+          ) : scope === "project" && !installedHere ? (
+            installControl
+          ) : app.installed && !release?.update && !release?.available ? (
+            <span class="text-xs text-ink-400">
+              {scope === "global" ? "On server" : "Installed"}
+            </span>
+          ) : null}
+        </div>
+      </div>
+      {actions.busy === app.id && (
+        <div
+          role="progressbar"
+          aria-label={`Updating ${app.name}`}
+          aria-valuetext="Update in progress"
+          class="mt-2 h-1.5 overflow-hidden rounded-full bg-tint-strong"
+        >
+          <div class="marketplace-update-progress h-full w-2/5 rounded-full bg-accent-blue" />
+        </div>
+      )}
+      {!installedView && description && (
+        <p class="mt-1.5 text-xs text-ink-300">{description}</p>
+      )}
+      {installedView && expanded && (
+        <div class="mt-3 space-y-3 border-t border-line pt-3">
+          {description && <p class="text-xs text-ink-300">{description}</p>}
+          {pkg?.error && (
+            <p role="alert" class="text-xs text-accent-red">
+              {pkg.error}
+            </p>
+          )}
+          {scope === "global" && pkg && (
+            <div class="space-y-1.5">
+              <h4 class="text-xs font-medium text-ink-300">Installations</h4>
+              {pkg.installs?.length ? (
+                <InstallLocations
+                  installs={pkg.installs}
+                  projectNames={projectNames}
+                />
+              ) : (
+                <p class="text-xs text-ink-400">No installations yet.</p>
+              )}
+            </div>
+          )}
+          {installControl}
+          {instances.map((instance) => (
+            <InstalledRow
+              key={instance.id}
+              instance={instance}
+              application={application}
+              controller={controller}
+            />
+          ))}
+          {scope === "global" && controller.managesPackages && pkg && (
+            <RemovePackageButton
+              pkg={pkg}
+              controller={controller}
+              projectNames={projectNames}
+            />
+          )}
+        </div>
+      )}
+    </article>
   );
 }

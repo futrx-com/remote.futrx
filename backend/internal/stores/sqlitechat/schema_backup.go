@@ -22,35 +22,39 @@ func backupSchemaDatabase(ctx context.Context, root string, db *sql.DB) (string,
 	if err = backup.Close(); err != nil {
 		return path, err
 	}
-	if _, err = db.ExecContext(ctx, "VACUUM INTO ?", path); err != nil {
+	if err := writeVerifiedCopy(ctx, db, path, ""); err != nil {
 		return path, fmt.Errorf("back up conversations: %w", err)
 	}
-	backupDB, err := openSchemaDatabase(path, true)
-	if err != nil {
-		return path, err
+	return path, syncPath(root)
+}
+
+// The caller supplies a private empty file. Verification uses SQLite to read
+// the copy, including committed WAL contents. Sync it before publishing it.
+func writeVerifiedCopy(ctx context.Context, db *sql.DB, path, receipt string) error {
+	if _, err := db.ExecContext(ctx, "VACUUM INTO ?", path); err != nil {
+		return err
 	}
-	err = verifySchemaDatabase(ctx, backupDB)
-	err = errors.Join(err, backupDB.Close())
+	dest, err := openSchemaDatabase(path, receipt == "")
 	if err != nil {
-		return path, fmt.Errorf("verify conversation backup: %w", err)
+		return err
 	}
-	// VACUUM INTO does not sync the destination on every SQLite version. Sync
-	// the verified backup and its directory before changing the source database.
-	backup, err = os.Open(path)
+	if receipt != "" {
+		// Publish a single main file, with the receipt committed into it.
+		_, err = dest.ExecContext(ctx, "PRAGMA journal_mode=DELETE;"+receipt)
+	}
+	if err == nil {
+		err = verifySchemaDatabase(ctx, dest)
+	}
+	if err = errors.Join(err, dest.Close()); err != nil {
+		return err
+	}
+	return syncPath(path)
+}
+
+func syncPath(path string) error {
+	f, err := os.Open(path)
 	if err != nil {
-		return path, err
+		return err
 	}
-	err = errors.Join(backup.Sync(), backup.Close())
-	if err != nil {
-		return path, err
-	}
-	dir, err := os.Open(root)
-	if err != nil {
-		return path, err
-	}
-	err = errors.Join(dir.Sync(), dir.Close())
-	if err != nil {
-		return path, err
-	}
-	return path, nil
+	return errors.Join(f.Sync(), f.Close())
 }

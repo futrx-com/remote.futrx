@@ -154,15 +154,14 @@ Every `{id}` project route first requires admin status or project membership. Re
 | GET | `/api/chats/{id}/ide-open?path=...` | Validate path and redirect to the correct IDE URL |
 | GET | `/api/chats/{id}/media-open?path=...` | Serve supported workspace media inline |
 | GET | `/api/chats/{id}/files/download?path=...` | Download one file |
-| GET | `/api/chats/{id}/history/repos` | Discover workspace Git repositories |
-| GET | `/api/chats/{id}/history/commits?repo=&limit=` | List commits |
-| GET | `/api/chats/{id}/history/diff?repo=&sha=` | Read one commit patch |
-| POST | `/api/chats/{id}/history/checkout` | Optional checkpoint and detached checkout |
 
 Directory browsing, filename search, and folder ZIPs belong to the optional
-[File Manager application](../../applications/file-manager/README.md), reached
+[File Manager application](https://github.com/futrx-com/remote-applications/blob/main/applications/f/file-manager/README.md), reached
 through its project application backend routes. Shared single-file
-downloads and media remain core chat capabilities.
+downloads and media remain core chat capabilities. Repository discovery,
+commits, patches, and checkout belong to the optional
+[Git History application](https://github.com/futrx-com/remote-applications/blob/main/applications/g/git-history/README.md)
+in the same way.
 
 All chat routes resolve the caller and enforce the chat's project membership. Loose chats have no project membership check.
 

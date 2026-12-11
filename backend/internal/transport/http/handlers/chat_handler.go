@@ -13,7 +13,6 @@ import (
 	serviceaudit "github.com/futrx-com/remote.futrx.com/internal/service/audit"
 	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	servicegithistory "github.com/futrx-com/remote.futrx.com/internal/service/githistory"
 	serviceproject "github.com/futrx-com/remote.futrx.com/internal/service/project"
 	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
@@ -25,7 +24,6 @@ type ChatHandler struct {
 	access         *servicechat.AccessService
 	auth           *serviceauth.Service
 	files          *serviceworkspacefiles.Service
-	history        *servicegithistory.Service
 	audit          serviceaudit.Recorder
 }
 
@@ -34,19 +32,17 @@ func NewChatHandler(
 	access *servicechat.AccessService,
 	auth *serviceauth.Service,
 	files *serviceworkspacefiles.Service,
-	history *servicegithistory.Service,
 ) *ChatHandler {
 	return &ChatHandler{
-		chats:   chats,
-		access:  access,
-		auth:    auth,
-		files:   files,
-		history: history,
+		chats:  chats,
+		access: access,
+		auth:   auth,
+		files:  files,
 	}
 }
 
 // WithAudit records the workspace actions this handler owns directly: file
-// downloads, archive downloads, and git checkouts.
+// downloads and archive downloads.
 func (h *ChatHandler) WithAudit(recorder serviceaudit.Recorder) *ChatHandler {
 	h.audit = recorder
 	return h
@@ -145,14 +141,6 @@ func (h *ChatHandler) HandleResource(w http.ResponseWriter, r *http.Request) {
 			h.handleMediaOpen(w, r, meta)
 		case "files/download":
 			h.handleFilesDownload(w, r, meta)
-		case "history/repos":
-			h.handleHistoryRepos(w, r, meta)
-		case "history/commits":
-			h.handleHistoryCommits(w, r, meta)
-		case "history/diff":
-			h.handleHistoryDiff(w, r, meta)
-		case "history/checkout":
-			h.handleHistoryCheckout(w, r, meta)
 		default:
 			httptransport.SendErr(w, http.StatusNotFound, "not found")
 		}

@@ -47,6 +47,8 @@ function createRegistry() {
     removeApplication: store.getState().removeApplication,
     subscribe: store.subscribe,
     registerDrawer: store.getState().registerDrawer,
+    refreshVisibility: store.getState().refreshVisibility,
+    visibilityRevision: () => store.getState().visibilityRevision,
     drawers(target?: ExtensionDrawerTarget) {
       const state = store.getState();
       return target
@@ -572,5 +574,51 @@ test("removing an application removes its drawers and leaves the others", () => 
   assert.deepEqual(
     registry.drawers().map((entry) => entry.id),
     ["other-pane"],
+  );
+});
+
+test("refreshVisibility coalesces a burst into one store change after the current task", async () => {
+  const registry = createRegistry();
+  let changes = 0;
+  registry.subscribe(() => {
+    changes += 1;
+  });
+
+  registry.refreshVisibility();
+  registry.refreshVisibility();
+  assert.equal(changes, 0, "nothing changes while the caller is still running");
+  assert.equal(registry.visibilityRevision(), 0);
+
+  await Promise.resolve();
+  assert.equal(changes, 1, "a burst is one change");
+  assert.equal(registry.visibilityRevision(), 1);
+
+  registry.refreshVisibility();
+  await Promise.resolve();
+  assert.equal(
+    registry.visibilityRevision(),
+    2,
+    "a later call is a new change",
+  );
+});
+
+test("a drawer's `when` reads application state that refreshVisibility asks it about again", async () => {
+  const registry = createRegistry();
+  const repositories = new Set<string>();
+  registry.registerDrawer(
+    "git-history",
+    drawer("history", { when: (target) => repositories.has(target.chatId) }),
+  );
+  const target = { chatId: "c1", projectId: "p1" };
+  assert.deepEqual(registry.drawers(target), []);
+
+  repositories.add("c1");
+  registry.refreshVisibility();
+  await Promise.resolve();
+
+  assert.equal(registry.visibilityRevision(), 1);
+  assert.deepEqual(
+    registry.drawers(target).map((entry) => entry.id),
+    ["git-history-history"],
   );
 });

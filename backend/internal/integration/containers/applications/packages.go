@@ -1,8 +1,6 @@
 package applications
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -76,9 +74,7 @@ func (s *PackageStore) FS() fs.FS { return os.DirFS(s.root) }
 // add validates an uploaded archive and publishes it, replacing any earlier
 // upload with the same id.
 //
-// reserve is consulted as soon as the id is known and before anything is
-// written, so an id the catalog refuses cannot displace a package already
-// stored under that name.
+// reserve checks the ID in the staged manifest before the package is published.
 //
 // Nothing reaches the live catalog until the archive has been unpacked into a
 // staging directory *and* loaded by the same validator the built-in catalog
@@ -88,11 +84,23 @@ func (s *PackageStore) add(
 	upload svc.PackageUpload,
 	reserve func(string) error,
 ) (svc.PackageMutation, error) {
-	files, err := readPackageArchive(upload.Data)
+
+	staged, err := os.MkdirTemp(filepath.Join(s.root, packageStagingDir), "upload-")
+	if err != nil {
+		return svc.PackageMutation{}, fmt.Errorf("stage package: %w", err)
+	}
+	defer os.RemoveAll(staged)
+
+	contents := filepath.Join(staged, "contents")
+	size, checksum, err := stagePackageArchive(upload, staged, contents)
 	if err != nil {
 		return svc.PackageMutation{}, err
 	}
-	id, err := packageID(files)
+	raw, err := readApplicationManifest(os.DirFS(contents), "application.json")
+	if err != nil {
+		return svc.PackageMutation{}, fmt.Errorf("%w: %w", svc.ErrPackageInvalid, err)
+	}
+	id, err := packageID(raw)
 	if err != nil {
 		return svc.PackageMutation{}, err
 	}
@@ -102,18 +110,12 @@ func (s *PackageStore) add(
 	if err := reserve(id); err != nil {
 		return svc.PackageMutation{}, err
 	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	staged, err := os.MkdirTemp(filepath.Join(s.root, packageStagingDir), "upload-")
-	if err != nil {
-		return svc.PackageMutation{}, fmt.Errorf("stage package: %w", err)
+	parent := filepath.Join(staged, packageApplicationsDir)
+	if err := os.Mkdir(parent, 0700); err != nil {
+		return svc.PackageMutation{}, err
 	}
-	defer os.RemoveAll(staged)
-
-	stagedDir := filepath.Join(staged, packageApplicationsDir, id)
-	if err := writePackageFiles(stagedDir, files); err != nil {
+	stagedDir := filepath.Join(parent, id)
+	if err := os.Rename(contents, stagedDir); err != nil {
 		return svc.PackageMutation{}, err
 	}
 	// The staged tree is laid out as a catalog of one, so the package is
@@ -138,24 +140,29 @@ func (s *PackageStore) add(
 			return svc.PackageMutation{}, err
 		}
 	}
-	replaced, err := s.publish(id, stagedDir)
-	if err != nil {
-		return svc.PackageMutation{}, err
-	}
-
-	digest := sha256.Sum256(upload.Data)
 	pkg := svc.Package{
 		ID:         id,
 		Name:       application.Name,
 		Version:    application.Version,
 		Scopes:     application.Scopes,
 		Filename:   filepath.Base(filepath.Clean(upload.Filename)),
-		Size:       int64(len(upload.Data)),
-		SHA256:     hex.EncodeToString(digest[:]),
+		Size:       size,
+		SHA256:     checksum,
 		UploadedAt: s.now().Unix(),
 		UploadedBy: upload.Actor,
 	}
-	if err := s.writeMeta(pkg); err != nil {
+	meta, err := json.MarshalIndent(pkg, "", "  ")
+	if err != nil {
+		return svc.PackageMutation{}, err
+	}
+	stagedMeta := filepath.Join(staged, "meta.json")
+	if err := os.WriteFile(stagedMeta, meta, 0600); err != nil {
+		return svc.PackageMutation{}, fmt.Errorf("stage package metadata: %w", err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	replaced, err := s.publish(id, stagedDir, stagedMeta)
+	if err != nil {
 		return svc.PackageMutation{}, err
 	}
 	return svc.PackageMutation{Package: pkg, Replaced: replaced}, nil
@@ -165,7 +172,7 @@ func (s *PackageStore) add(
 // previous copy is moved aside first and only deleted once the new one is in
 // place, so a failure mid-swap restores what was there rather than leaving the
 // id with no directory at all.
-func (s *PackageStore) publish(id, stagedDir string) (bool, error) {
+func (s *PackageStore) publish(id, stagedDir, stagedMeta string) (bool, error) {
 	live := filepath.Join(s.root, packageApplicationsDir, id)
 	previous := live + ".replaced"
 	_ = os.RemoveAll(previous)
@@ -182,6 +189,13 @@ func (s *PackageStore) publish(id, stagedDir string) (bool, error) {
 			_ = os.Rename(previous, live)
 		}
 		return false, fmt.Errorf("publish package: %w", err)
+	}
+	if err := os.Rename(stagedMeta, s.metaPath(id)); err != nil {
+		rollback := os.Rename(live, stagedDir)
+		if hadPrevious && rollback == nil {
+			rollback = os.Rename(previous, live)
+		}
+		return false, errors.Join(fmt.Errorf("publish package metadata: %w", err), rollback)
 	}
 	if hadPrevious {
 		_ = os.RemoveAll(previous)
@@ -240,17 +254,6 @@ func (s *PackageStore) metaPath(id string) string {
 	return filepath.Join(s.root, packageMetaDir, id+".json")
 }
 
-func (s *PackageStore) writeMeta(pkg svc.Package) error {
-	raw, err := json.MarshalIndent(pkg, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode package metadata: %w", err)
-	}
-	if err := os.WriteFile(s.metaPath(pkg.ID), raw, 0o600); err != nil {
-		return fmt.Errorf("write package metadata: %w", err)
-	}
-	return nil
-}
-
 func (s *PackageStore) readMeta(id string) (svc.Package, error) {
 	raw, err := os.ReadFile(s.metaPath(id))
 	if err != nil {
@@ -273,24 +276,4 @@ func (s *PackageStore) clearStaging() {
 	for _, entry := range entries {
 		_ = os.RemoveAll(filepath.Join(staging, entry.Name()))
 	}
-}
-
-// writePackageFiles materializes the package under dir. Nothing is written
-// executable: an install script is piped into bash by the installer and a
-// application is compiled from source, so no file in a package is ever run
-// directly, and granting the bit would only widen what an upload can do.
-func writePackageFiles(dir string, files map[string][]byte) error {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("stage package: %w", err)
-	}
-	for name, content := range files {
-		target := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-			return fmt.Errorf("stage package: %w", err)
-		}
-		if err := os.WriteFile(target, content, 0o600); err != nil {
-			return fmt.Errorf("stage package: %w", err)
-		}
-	}
-	return nil
 }

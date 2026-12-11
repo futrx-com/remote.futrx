@@ -357,12 +357,6 @@ html[data-theme="light"] {
     .workspace-pane {
       padding-bottom: 0;
     }
-    /* Sized from the space beside the sidebar, so the chat keeps a width its
-       composer fits in. */
-    .workspace-history-pane[aria-hidden="false"] {
-      width: min(820px, max(360px, calc(100% - 480px)));
-      max-width: none;
-    }
     .workspace-extension-pane[aria-hidden="false"] {
       width: var(--workspace-extension-width, 560px);
       max-width: var(

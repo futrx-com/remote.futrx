@@ -41,7 +41,25 @@ jobs:
 
       - name: Go test (backend coverage)
         run: |
-          go test -coverprofile=coverage-backend.out -covermode=atomic ./...
+          # Features are measured in the next step.
+          go test -coverprofile=coverage-backend.out -covermode=atomic \
+            $(go list ./... | grep -v '/internal/features/')
+
+      - name: Go test (feature coverage)
+        run: |
+          # A feature's tests live in its own tests/ package. -coverpkg credits
+          # the feature's code, and only that feature's code, to those tests.
+          shopt -s nullglob
+          : > coverage-features.out
+          for feature in internal/features/*/; do
+            if [ ! -d "${feature}tests" ]; then
+              echo "::warning::${feature} has no tests/ folder"
+              continue
+            fi
+            go test -coverprofile=coverage-feature.out -covermode=atomic \
+              -coverpkg="./${feature}..." "./${feature}tests"
+            tail -n +2 coverage-feature.out >> coverage-features.out
+          done
 
       - name: Go test (application catalog coverage)
         working-directory: .
@@ -52,6 +70,7 @@ jobs:
         run: |
           head -n 1 coverage-backend.out > coverage.out
           tail -n +2 coverage-backend.out >> coverage.out
+          cat coverage-features.out >> coverage.out
           if [ -f ../coverage-catalog.out ]; then
             tail -n +2 ../coverage-catalog.out >> coverage.out
           fi

@@ -37,27 +37,16 @@ export const applicationsApi = {
   uiExtensions: () =>
     requestJson<AppUIExtension[]>("GET", API_ROUTES.applications.ui),
 
-  /** Uploaded packages, including ones that no longer load. Admin only. */
+  /**
+   * Stored packages — the marketplace releases added to this server, plus any
+   * uploaded before uploads were removed — including ones that no longer
+   * load. Admin only.
+   */
   packages: () =>
     requestJson<AppPackage[]>("GET", API_ROUTES.applications.packages),
 
   /**
-   * Upload a .zip as a new application, or as a new version of one already
-   * uploaded. Sent as multipart so the archive streams rather than being
-   * base64-inflated into a JSON body.
-   */
-  uploadPackage: (file: File) => {
-    const form = new FormData();
-    form.append("package", file, file.name);
-    return requestJson<AppPackage>(
-      "POST",
-      API_ROUTES.applications.packages,
-      form,
-    );
-  },
-
-  /**
-   * Delete an uploaded package. `uninstallInstalled` uninstalls every copy
+   * Delete a stored package. `uninstallInstalled` uninstalls every copy
    * first; without it a package that is still installed is refused, so a plain
    * delete can never destroy a database's container as a side effect.
    */
