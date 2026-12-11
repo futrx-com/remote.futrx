@@ -1,0 +1,79 @@
+package claude
+
+import (
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+)
+
+// manifest describes Claude Code to the platform: it runs on the host and in
+// project containers; resumes and forks sessions, also at a completed turn;
+// runs plan mode natively; reads or compacts its own session for a handoff;
+// reports plan limits; and signs in with a Claude subscription through
+// Remote, which runs `claude auth login --claudeai` and passes it the
+// pasted code. Users may keep several saved accounts, each run in its own
+// copy of the CLI home with the user's settings, commands, skills, and
+// plugins linked in. The login, .credentials.json in the home and
+// .claude.json beside it, is refreshed by runs: it is copied into project
+// containers, also when they start, and back after each run. Variables that
+// would replace the subscription login, such as ANTHROPIC_API_KEY, are
+// removed from everything that uses it. Skills are slash commands.
+//
+// Not claimed, and why:
+//   - Steering, background jobs, and interactions: print mode takes one
+//     prompt, and Remote approves every tool.
+//   - Native history import and probing incoming history: handoffs into
+//     Claude quote the history in the prompt.
+//   - Input beyond text, MCP servers, extensions, and options: Remote sends
+//     Claude text alone and gives it no MCP servers or controls yet.
+//   - An API key or a cloud provider: Remote offers only the subscription.
+func manifest() adapter.Manifest {
+	return adapter.Manifest{
+		ID:                service.ProviderClaude,
+		Label:             "Claude",
+		Scopes:            []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
+		UnlocksOnboarding: true,
+		Install:           cliSpec(),
+		Features: adapter.Features{
+			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
+			Turns:    adapter.TurnFeatures{PlanMode: true},
+			Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
+			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
+		},
+		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
+			ID:           signInMethod,
+			Label:        signInLabel,
+			Kind:         adapter.AuthPastedCode,
+			Instructions: signInInstructions,
+			Login: adapter.LoginCommand{
+				Args:         []string{"auth", "login", "--claudeai"},
+				Env:          []string{fullSignInLinkEnv},
+				URLPattern:   loginURLPattern,
+				ReadyTimeout: loginReadyTimeout,
+				Timeout:      loginTimeout,
+			},
+			Credentials: adapter.Credentials{
+				Files:     []string{credentialsFile, globalConfigFile},
+				Refreshed: true,
+				// The CLI keeps a login's tokens under
+				// CLAUDE_SECURESTORAGE_CONFIG_DIR when set, outside the home.
+				StripEnv:      []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
+				SeedOnLaunch:  true,
+				LegacyDevices: []string{"claude-auth"},
+			},
+			SavedAccounts: true,
+		}}},
+		Home: adapter.Home{
+			Dir:    homeDir,
+			EnvVar: homeVariable,
+			Shared: []string{"CLAUDE.md", "settings.json", "settings.local.json", "commands", "skills", "plugins"},
+			Beside: []string{globalConfigFile},
+		},
+		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, WorkspaceDir: homeDir, LegacyRoots: []string{containerHome + "/skills"}},
+		PersistentState: []provisioning.PersistentDirectory{{
+			Device:        "claude-home",
+			HostDirectory: "claude",
+			ContainerPath: containerHome,
+		}},
+	}
+}

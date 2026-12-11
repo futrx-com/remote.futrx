@@ -2,13 +2,13 @@ package httphandlers
 
 import (
 	"context"
-	"net/http"
-
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
+	accesshandler "github.com/futrx-com/remote.futrx.com/internal/core/access/handler"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
+	"net/http"
 )
 
 // HarnessQuotaService reports each provider account's plan windows, asking the
@@ -22,7 +22,7 @@ type AgentQuotaService interface {
 type AgentQuotaHandler struct {
 	accountAccess *harnessaccountaccess.Service
 	quota         AgentQuotaService
-	auth          *serviceauth.Service
+	auth          *authservice.Service
 }
 
 // harnessQuotaResponse lists readings by provider account. Account IDs are the
@@ -31,7 +31,7 @@ type agentQuotaResponse struct {
 	Accounts []harnessquota.AccountView `json:"accounts"`
 }
 
-func NewAgentQuotaHandler(quota AgentQuotaService, auth *serviceauth.Service) *AgentQuotaHandler {
+func NewAgentQuotaHandler(quota AgentQuotaService, auth *authservice.Service) *AgentQuotaHandler {
 	return &AgentQuotaHandler{quota: quota, auth: auth}
 }
 
@@ -75,7 +75,7 @@ func (h *AgentQuotaHandler) handle(w http.ResponseWriter, r *http.Request) {
 		for _, a := range accounts {
 			allowed, err := h.accountAccess.CanViewAccount(r.Context(), harness.ProviderID(a.Provider), a.AccountID)
 			if err != nil {
-				sendPermissionsError(w, err)
+				accesshandler.SendError(w, err)
 				return
 			}
 			if allowed {

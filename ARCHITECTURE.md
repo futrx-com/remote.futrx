@@ -122,7 +122,7 @@ Three **separate** concerns, deliberately not conflated ([deep dive](docs/02-wor
    users** on the box. Claude and Codex can each retain multiple named
    subscription credentials but expose one validated active host identity at
    a time. The saved-account vault (`agent-accounts.json`) and its activation
-   rules belong to [`service/harness/auth`](backend/internal/service/harness/auth);
+   rules belong to [`harness/service/auth`](backend/internal/features/harness/service/auth);
    provider adapters supply only credential placement, validation, identity,
    and isolated login. MiniMax instead reads `MINIMAX_API_KEY` from each
    project's secret store, while Antigravity authenticates through `agy`
@@ -130,9 +130,9 @@ Three **separate** concerns, deliberately not conflated ([deep dive](docs/02-wor
    provider mount.
 3. **Per-project membership.** A flat email access-list per project (`projectaccess/<id>.json`). Any member — not only admins — can read/write that project's secrets and edit its member list.
 
-**Sessions** are stateless HMAC-SHA256 tokens (`{email, sub, iat, exp, sid}`, 30-day expiry) signed by a random key at `DATA_DIR/session.key` ([`session_codec.go`](backend/internal/service/auth/session_codec.go)). The cookie is `HttpOnly; Secure; SameSite=Lax` and **domain-scoped to the base host** so it reaches preview subdomains for `forward_auth`. By default there is still no server-side session store: logout only clears the cookie, and per-request `IsRegistered` checks are the only way a session is invalidated early.
+**Sessions** are stateless HMAC-SHA256 tokens (`{email, sub, iat, exp, sid}`, 30-day expiry) signed by a random key at `DATA_DIR/session.key` ([`session_codec.go`](backend/internal/features/auth/service/session_codec.go)). The cookie is `HttpOnly; Secure; SameSite=Lax` and **domain-scoped to the base host** so it reaches preview subdomains for `forward_auth`. By default there is still no server-side session store: logout only clears the cookie, and per-request `IsRegistered` checks are the only way a session is invalidated early.
 
-An account can opt in, from Settings → Security, to a small tracked-session model layered on top of the same stateless cookie, via three independent per-account toggles held in `SessionRegistry` ([`session_registry.go`](backend/internal/service/auth/session_registry.go)): **single active session** (a new login supersedes the account's previous session id, checked inside `CurrentSession` alongside the existing local-admin-vs-Google rule), **sign-in history** (a bounded, newest-first record of past logins), and **recovery-code alert** (settable only while TOTP 2FA is also enabled; flags a login that used a recovery code instead of the authenticator app, surfaced on `/auth/me`). TOTP 2FA itself is a fourth, independent toggle (`twofactor.go`) that adds a second factor to the login flow (`/auth/2fa/verify`) without requiring any of the other three. None of the four toggles affects an account that has not turned it on: `CurrentSession`'s registry lookup, the history write, and the alert check are all short-circuited by the account's cached `SecurityPreferences`/2FA-enrollment state, so the stateless, zero-lookup path described above is exactly what unopted accounts still get.
+An account can opt in, from Settings → Security, to a small tracked-session model layered on top of the same stateless cookie, via three independent per-account toggles held in `SessionRegistry` ([`session_registry.go`](backend/internal/features/auth/service/session_registry.go)): **single active session** (a new login supersedes the account's previous session id, checked inside `CurrentSession` alongside the existing local-admin-vs-Google rule), **sign-in history** (a bounded, newest-first record of past logins), and **recovery-code alert** (settable only while TOTP 2FA is also enabled; flags a login that used a recovery code instead of the authenticator app, surfaced on `/auth/me`). TOTP 2FA itself is a fourth, independent toggle (`twofactor.go`) that adds a second factor to the login flow (`/auth/2fa/verify`) without requiring any of the other three. None of the four toggles affects an account that has not turned it on: `CurrentSession`'s registry lookup, the history write, and the alert check are all short-circuited by the account's cached `SecurityPreferences`/2FA-enrollment state, so the stateless, zero-lookup path described above is exactly what unopted accounts still get.
 
 **Request gating** ([`middleware/auth.go`](backend/internal/transport/http/middleware/auth.go)): the middleware covers `/api/*` and `/ws*` only. It requires a valid session for a registered user, then two setup preconditions: local admin claimed, and at least one module marked `SatisfiesAccessGate` ready. A no-auth gate module is ready immediately; managed code/device modules require an authenticated binding; external auth cannot be a gate because Remote has no authoritative status signal for it. The module-driven auth catalog and streams remain reachable while this gate is closed. Admin-only routes and project-membership routes re-check authorization per handler.
 
@@ -147,7 +147,7 @@ sequenceDiagram
     participant Runtime as module.Runtime
     participant Provider as harness.Provider
     participant Prep as execution.Preparer
-    participant Cmd as integration/harnesses/runtime
+    participant Cmd as features/harness/integration/runtime
     participant Projects as harness.ProjectResolver
     participant LXD as LXD container
     participant CLI as Agent CLI
@@ -179,16 +179,16 @@ sequenceDiagram
 The run hub ([`features/run/service/hub.go`](backend/internal/features/run/service/hub.go))
 enforces **one run per chat**, persists every event through the chat repository,
 and replays history to reconnecting subscribers by sequence number. Provider
-adapters ([`integration/harnesses/claude`](backend/internal/integration/harnesses/claude),
-[`integration/harnesses/codex`](backend/internal/integration/harnesses/codex),
-[`integration/harnesses/minimax`](backend/internal/integration/harnesses/minimax),
-[`integration/harnesses/kimi`](backend/internal/integration/harnesses/kimi), and
-[`integration/harnesses/antigravity`](backend/internal/integration/harnesses/antigravity)) normalize each
+adapters ([`features/harness/integration/claude`](backend/internal/features/harness/integration/claude),
+[`features/harness/integration/codex`](backend/internal/features/harness/integration/codex),
+[`features/harness/integration/minimax`](backend/internal/features/harness/integration/minimax),
+[`features/harness/integration/kimi`](backend/internal/features/harness/integration/kimi), and
+[`features/harness/integration/antigravity`](backend/internal/features/harness/integration/antigravity)) normalize each
 provider's available output into a shared event stream. Antigravity print mode
 provides plain streamed text rather than structured tool/usage events.
 
 Harness composition uses the validated provider-owned factory contract in
-[`service/harness/module`](backend/internal/service/harness/module). Each adapter
+[`harness/service/module`](backend/internal/features/harness/service/module). Each adapter
 package exposes one `NewFactory()` from its local `factory.go` and is
 compile-time checked against `module.FactoryBuilder`. The factory keeps public
 descriptor metadata separate from its private provisioning profile and
@@ -207,22 +207,23 @@ execution.
 
 Provider-specific commands, protocols, parsers, credentials, capability
 probes, and profiles live in the concrete
-[`integration/harnesses`](backend/internal/integration/harnesses) adapters. Neutral
+[`features/harness/integration`](backend/internal/features/harness/integration) adapters. Neutral
 provider contracts belong to the services layer in
-[`service/harness`](backend/internal/service/harness), and shared project
+[`features/harness/service`](backend/internal/features/harness/service), and shared project
 start/provision/secret orchestration lives in
-[`service/harness/execution`](backend/internal/service/harness/execution), while
-[`integration/harnesses/runtime`](backend/internal/integration/harnesses/runtime)
+[`harness/service/execution`](backend/internal/features/harness/service/execution), while
+[`features/harness/integration/runtime`](backend/internal/features/harness/integration/runtime)
 assembles the common process and `lxc exec` command shapes used by those
 adapters. Each provider factory declares its small preparation policy and
 retains native CLI argument and transport ownership.
 
-The explicit composition root in
-[`config/harnesses.go`](backend/internal/config/harnesses.go) only lists provider
-`NewFactory` functions in deterministic order. There is no backend discovery or
+The harness feature's
+[`integration/builtin`](backend/internal/features/harness/integration/builtin/builtin.go)
+only lists provider `NewFactory` functions in deterministic order, and
+`cmd/remote` builds the catalog from it. There is no backend discovery or
 package `init` registration. `service.New` passes application-facing
 `module.BuildDependencies`—the narrow
-[`ProjectResolver`](backend/internal/service/harness/project.go), full container ports,
+[`ProjectResolver`](backend/internal/features/harness/service/project.go), full container ports,
 and global credential-sync timeout—to `Catalog.Build`. For every project-scoped
 module, `module.Factory` constructs `execution.Preparer` from a deep clone of
 the validated profile and the provider's `ProjectPreparationPolicy`. It then
@@ -311,7 +312,7 @@ Core provides a generic installation-scoped `Runtime.AgentTurns` capability for
 starting and reading ordinary agent turns, durable execution receipts, scoped
 application tool calls and opt-in background backend recovery. The applications
 service owns policy; the SDK and application process host provide the contract
-and RPC transport; provider integration stays in `internal/integration/harnesses`.
+and RPC transport; provider integration stays in `internal/features/harness/integration`.
 Other applications use these same capabilities without scheduler dependencies.
 
 See [Application agent runtime](docs/dev/installable-applications/25-application-agent-runtime.md)
@@ -551,7 +552,7 @@ Deployment is a single-box, root-driven, idempotent-converge model ([deep dive](
   creates a GitHub Release for a semantic-version tag after classifying it.
   Production changes are applied separately by an operator through Remote's
   updater or `infra/update.sh`.
-- The backend embeds the [core version manifest](backend/internal/service/harness/provisioning/versions.env) for agent CLIs and the host toolchain. Infrastructure scripts source the same file through [infra/versions.env](infra/versions.env). Each marketplace application owns its dependencies. The [Browser package](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser) pins Chrome for Testing and verifies downloads from both upstream and the fallback mirror.
+- The backend embeds the [core version manifest](backend/internal/features/harness/service/provisioning/versions.env) for agent CLIs and the host toolchain. Infrastructure scripts source the same file through [infra/versions.env](infra/versions.env). Each marketplace application owns its dependencies. The [Browser package](https://github.com/futrx-com/remote-applications/tree/main/applications/b/browser) pins Chrome for Testing and verifies downloads from both upstream and the fallback mirror.
 
 The security consequences of applying unsigned update refs as root and of
 unverified upstream fetches are covered in the

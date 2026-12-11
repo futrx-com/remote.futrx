@@ -5,14 +5,14 @@ import (
 	"slices"
 	"strings"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // unseenNativeContext removes an embedded Remote handoff only when its branch,
 // exact receiver bookmark, original provider and actual next user input match.
 // Otherwise the complete native snapshot is delivered. Never strip compacted context.
-func unseenNativeContext(items json.RawMessage, h conversation.History, recipient harness.ProviderID, account, first string) json.RawMessage {
+func unseenNativeContext(items json.RawMessage, h conversation.History, recipient harnessservice.ProviderID, account, first string) json.RawMessage {
 	if h.AfterSeq == 0 || first == "" {
 		return items
 	}
@@ -44,7 +44,7 @@ func unseenNativeContext(items json.RawMessage, h conversation.History, recipien
 				continue
 			}
 		}
-		staged := strings.HasPrefix(text, harness.StagedHistoryPreamble)
+		staged := strings.HasPrefix(text, harnessservice.StagedHistoryPreamble)
 		if staged && !scalar {
 			var joined strings.Builder
 			valid := true
@@ -61,7 +61,7 @@ func unseenNativeContext(items json.RawMessage, h conversation.History, recipien
 			}
 			text = joined.String()
 		}
-		prior, request, ok := harness.SplitHistoryInput(strings.TrimPrefix(text, harness.StagedHistoryPreamble))
+		prior, request, ok := harnessservice.SplitHistoryInput(strings.TrimPrefix(text, harnessservice.StagedHistoryPreamble))
 		if !ok || prior.BranchID != h.BranchID || prior.ThroughSeq != h.AfterSeq || len(prior.Records) != 1 {
 			continue
 		}

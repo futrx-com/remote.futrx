@@ -7,9 +7,9 @@ import (
 	"errors"
 	"fmt"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // One entry per provider/account describes only the current branch's resumable

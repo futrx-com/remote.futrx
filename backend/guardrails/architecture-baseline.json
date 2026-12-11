@@ -13,23 +13,7 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/config/constants/codex_harness.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/config/constants/email.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/constants/harness_execution.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/constants/minimax.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/constants/plan_usage.go"
   },
   {
     "rule": "legacy-freeze",
@@ -42,10 +26,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/config/containers.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/config/harnesses.go"
   },
   {
     "rule": "legacy-freeze",
@@ -141,387 +121,11 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/integration/googleoauth/client.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/capabilities.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/capability_parser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/command.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/compaction.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/factory.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/history.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/parser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/print_stream.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/profile.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/provider.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/session.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/stream_parser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/antigravity/utf8_stream.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/account_run.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/account_validation.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/accounts.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/auth.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/capabilities.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/capability_parser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/command.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/compaction.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/effort_catalog.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/factory.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/history.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/model_catalog.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/native_context.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/parser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/plan_usage.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/profile.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/provider.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/quota.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/claude/transcript.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/account_run.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/account_validation.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/accounts.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/auth.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/capabilities.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/capability_app_server.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/capability_debug.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/command.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/compaction.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/credentials.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/factory.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/history.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/parser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/plan_usage.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/profile.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codex/provider.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/app_server_checkpoint.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/app_server_events.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/app_server_process.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/app_server_protocol.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/app_server_quota.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/app_server_request_builder.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/app_server_requests.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/app_server_run.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/app_server_subagents.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/compact.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/configuration.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/history.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/codexharness/rollout.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/acp.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/auth.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/capabilities.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/capability_parser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/command.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/compaction.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/factory.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/history.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/model_context.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/native_context.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/parser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/profile.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/kimi/provider.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/minimax/api_key_validator.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/minimax/capabilities.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/minimax/command.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/minimax/compaction.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/minimax/factory.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/minimax/history.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/minimax/model_catalog.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/minimax/plan_usage.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/minimax/profile.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/minimax/provider.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/minimax/runtime_catalog.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/runtime/account_scope.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/runtime/account_session.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/runtime/capability_command.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/runtime/container_command.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/runtime/converse.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/runtime/process.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/harnesses/runtime/target.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/integration/hostcli/runtime.go"
   },
   {
     "rule": "legacy-freeze",
     "path": "internal/integration/hostfs/workspace.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/integration/hostfs/workspace_files.go"
   },
   {
     "rule": "legacy-freeze",
@@ -534,74 +138,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/model/conversation/history.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/access.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/google_authenticator.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/keyed_mutex.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/local_admin_authenticator.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/password.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/ports.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/recovery_codes.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/security.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/session_codec.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/session_registry.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/setup_token.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/share_codec.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/signed_payload.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/totp.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/auth/twofactor.go"
   },
   {
     "rule": "legacy-freeze",
@@ -713,166 +249,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/harness/accountaccess/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/auth/account_service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/auth/accounts.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/auth/api_key.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/auth/binding.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/auth/code.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/auth/device.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/auth/output.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/auth/permissions.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/auth/registry.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/capabilities.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/capability/cache.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/capability/flight.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/capability/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/capability_model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/execution/preparer.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/execution_policy.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/history.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/hostcli/installer.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/identity.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/module/catalog.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/module/factory.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/parser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/preference_value.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/project.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/project_instructions.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/provisioning/container_dependencies.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/provisioning/default_skills.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/provisioning/instructions.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/provisioning/profile.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/provisioning/versions.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/quota.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/quota/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/quota/readings.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/quota/refresh.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/quota/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/registry.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/runtime_environment.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/harness/usage.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/service/harness_project_resolver.go"
   },
   {
@@ -905,23 +281,7 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/service/workspacefiles/model.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/service/workspacefiles/service.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/shared/output/truncate.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/shared/workspacepath/path.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/accountrecords/store.go"
   },
   {
     "rule": "legacy-freeze",
@@ -949,27 +309,7 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/stores/fileaudit/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/stores/fileauth/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filepermissions/records.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filepermissions/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filesessions/store.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/stores/filetwofactor/store.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1077,10 +417,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/audit.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/agent_auth_handler.go"
   },
   {
@@ -1097,47 +433,7 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/audit_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/auth_cookie.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_google_config_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_google_login_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_local_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_redirect.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_session_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_twofactor_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_verify_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/auth_verify_share.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1153,15 +449,7 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/security_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/handlers/skill_handler.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/handlers/workspace_download_handler.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1170,10 +458,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/middleware/browser.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/middleware/workspace.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1190,14 +474,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/http/static.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/upload.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/transport/http/upload_tus.go"
   },
   {
     "rule": "legacy-freeze",
@@ -1218,10 +494,6 @@
   {
     "rule": "legacy-freeze",
     "path": "internal/transport/ws/chat_socket.go"
-  },
-  {
-    "rule": "legacy-freeze",
-    "path": "internal/version/release.go"
   },
   {
     "rule": "legacy-freeze",

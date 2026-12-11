@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 // incomingHistory belongs to one handoff. Retain the reduced rows across native
@@ -28,7 +28,7 @@ type renderHistory func(json.RawMessage) (string, string, error)
 // handoffTooLarge reports whether err means a candidate does not fit the
 // receiver.
 func handoffTooLarge(err error) bool {
-	return errors.Is(err, harness.ErrContextLimit) || errors.Is(err, harness.ErrPromptTransportLimit)
+	return errors.Is(err, harnessservice.ErrContextLimit) || errors.Is(err, harnessservice.ErrPromptTransportLimit)
 }
 
 // newIncomingHistory reads native rows, omits tool output, and groups each

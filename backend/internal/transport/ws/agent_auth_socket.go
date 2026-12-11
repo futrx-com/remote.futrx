@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/gorilla/websocket"
 )
 

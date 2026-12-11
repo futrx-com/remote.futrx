@@ -9,12 +9,11 @@ package service
 import (
 	"context"
 	"errors"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
 	"strings"
 	"time"
-
-	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 // Service reads and changes users' settings. Callers such as the HTTP handler
@@ -36,7 +35,7 @@ type Repository interface {
 type ProviderCatalog interface {
 	HasProvider(provider string) bool
 	SupportsScope(provider string, scope harnessmodule.ExecutionScope) bool
-	DefaultProvider(scope harnessmodule.ExecutionScope) harness.ProviderID
+	DefaultProvider(scope harnessmodule.ExecutionScope) harnessservice.ProviderID
 }
 
 // New returns a Service that keeps settings in repo and checks chat providers
@@ -86,7 +85,7 @@ func (s *Service) repair(settings Settings) Settings {
 
 	// Settings written before projectChat existed used chat for both scopes.
 	// Keep that choice when its provider can also run in a project.
-	if harness.NormalizeProviderID(string(settings.ProjectChat.Provider)) == "" &&
+	if harnessservice.NormalizeProviderID(string(settings.ProjectChat.Provider)) == "" &&
 		s.providerAllowed(settings.Chat.Provider, harnessmodule.ScopeProject) {
 		settings.ProjectChat = settings.Chat
 	}
@@ -100,7 +99,7 @@ func (s *Service) repair(settings Settings) Settings {
 // repairChat is Chat.repaired plus the provider: one that is no longer
 // installed or cannot run in scope falls back to the default, with no account.
 func (s *Service) repairChat(chat, defaults Chat, scope harnessmodule.ExecutionScope) Chat {
-	chat.Provider = harness.NormalizeProviderID(string(chat.Provider))
+	chat.Provider = harnessservice.NormalizeProviderID(string(chat.Provider))
 	if !s.providerAllowed(chat.Provider, scope) {
 		chat.Provider = defaults.Provider
 		chat.AccountID = defaults.AccountID
@@ -134,7 +133,7 @@ func (s *Service) apply(settings Settings, input UpdateInput) (Settings, error) 
 // able to run in scope.
 func (s *Service) applyChat(chat Chat, update ChatUpdate, scope harnessmodule.ExecutionScope) (Chat, error) {
 	if update.Provider != nil {
-		provider := harness.NormalizeProviderID(string(*update.Provider))
+		provider := harnessservice.NormalizeProviderID(string(*update.Provider))
 		if !s.providerAllowed(provider, scope) {
 			return chat, usersettings.ErrInvalidChatProvider
 		}
@@ -164,7 +163,7 @@ func (s *Service) defaults() Settings {
 // providerAllowed reports whether a provider is installed and can run chats
 // in scope.
 func (s *Service) providerAllowed(provider ChatProvider, scope harnessmodule.ExecutionScope) bool {
-	return harness.ValidProviderID(provider) &&
+	return harnessservice.ValidProviderID(provider) &&
 		s.providers.HasProvider(string(provider)) &&
 		s.providers.SupportsScope(string(provider), scope)
 }

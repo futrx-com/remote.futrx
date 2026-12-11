@@ -118,7 +118,13 @@ export type ChatEvent = ChatEventBase &
     | { type: "turn_status"; data?: Record<string, unknown> }
     | { type: "provider_event"; name?: string; data?: unknown }
     | { type: "usage_update"; usage?: ChatUsagePayload }
-    | { type: "system"; subtype: string; data?: Record<string, unknown> }
+    | {
+        type: "system";
+        subtype: string;
+        data?: Record<string, unknown>;
+        /** The prompt a run stopped before it reached the chat (prompt_canceled). */
+        text?: string;
+      }
     | {
         type: "session";
         sessionId?: string;

@@ -7,17 +7,17 @@ normalizes those answers, and exposes one catalog to every client.
 
 The main contracts are:
 
-- [`harness.CapabilityProvider`](../../../backend/internal/service/harness/model.go) and the
+- [`harness.CapabilityProvider`](../../../backend/internal/features/harness/service/provider.go) and the
   normalized models in
-  [`capability_model.go`](../../../backend/internal/service/harness/capability_model.go);
+  [`capability_model.go`](../../../backend/internal/features/harness/service/capability_model.go);
 - the host/container command boundary in
-  [`integration/harnesses/runtime/capability_command.go`](../../../backend/internal/integration/harnesses/runtime/capability_command.go);
+  [`features/harness/integration/runtime/capability_command.go`](../../../backend/internal/features/harness/integration/runtime/capability_command.go);
 - aggregation, authorization, deadlines, and descriptor decoration in
-  [`service/harness/capability/service.go`](../../../backend/internal/service/harness/capability/service.go);
+  [`harness/service/capability/service.go`](../../../backend/internal/features/harness/service/capability/service.go);
 - completed-result caching in
-  [`cache.go`](../../../backend/internal/service/harness/capability/cache.go) and
+  [`cache.go`](../../../backend/internal/features/harness/service/capability/cache.go) and
   in-flight request coalescing in
-  [`flight.go`](../../../backend/internal/service/harness/capability/flight.go).
+  [`flight.go`](../../../backend/internal/features/harness/service/capability/flight.go).
 
 ## Request and discovery flow
 
@@ -65,7 +65,7 @@ Capability discovery deliberately bypasses `harness.ProjectPreparer` and
 `runtime.BuildContainerCommand`: it does not reconcile lifecycle, provision
 CLIs or credentials, publish workspace assets, or load project secrets.
 Provider probes use
-[`runtime.NewCapabilityCommand`](../../../backend/internal/integration/harnesses/runtime/capability_command.go)
+[`runtime.NewCapabilityCommand`](../../../backend/internal/features/harness/integration/runtime/capability_command.go)
 to run directly on the host or in the already-running selected container.
 
 The cache key is `host` or
@@ -88,14 +88,16 @@ never parses a provider protocol.
 
 | Provider | Primary discovery | Fallback and partial behavior |
 | --- | --- | --- |
-| Claude | Runs local `/model`, parses its available selection aliases, and resolves each alias to a versioned display label with up to four workers. It runs `/effort` in parallel. | `--help` can supply effort choices. Failure to read `/model` uses the conservative built-in selection catalog; unresolved aliases keep fallback labels and a warning. Fast mode is exposed only on eligible Auto/Opus choices. |
+| Claude | Runs local `/model` through the adapter's `Machine`, parses its available selection aliases, and resolves each alias to a versioned display label with up to four workers. It runs `/effort` in parallel. | `--help` can supply effort choices. Failure to read `/model` uses the conservative built-in selection catalog; unresolved aliases keep fallback labels and a warning. Fast mode is exposed only on eligible Auto/Opus choices. |
 | Codex | Starts `codex app-server`, initializes the experimental API, reads every paginated `model/list` page, and requests `collaborationMode/list`. Model records retain per-model efforts, service tiers, and defaults. | `codex debug models` is the structured model fallback when app-server discovery fails. It cannot supply collaboration modes, so the result carries a warning. Total failure returns an Auto-only fallback. Capability probes explicitly clear `OPENAI_API_KEY`. |
 | MiniMax | Returns the provider-owned `MiniMax-M3` catalog with Think-Off/Adaptive reasoning and Default/Plan modes. It is project-scoped and performs no credential-bearing discovery probe. | The backend may cache the same static catalog before setup, but the frontend presents MiniMax as locked and withholds its model UI until managed auth reports a key; launch performs the authoritative key check. |
-| Kimi | Reads `kimi provider list --json`; the plain `provider list` supplies the configured default, and `kimi --help` supplies the Plan hint. Aliases and their overrides are normalized into model records. | Failure of the JSON catalog returns an Auto-only fallback. Failure of only the plain/help commands preserves models and adds a warning. |
-| Antigravity | Parses model display names from `agy models` and effort/mode choices from `agy --help`. | When the model command fails, the adapter returns fallback controls plus an `unavailableReason` explaining where to sign in. Project sign-in happens in the project terminal. |
+| Kimi | Reads `kimi provider list --json` through the adapter's `Machine`; the plain `provider list` supplies the configured default. Aliases and their overrides are normalized into model records. Only Default mode is offered: kimi refuses `--plan` with `--prompt`. | Failure of the JSON catalog returns an Auto-only fallback. Failure of only the plain command preserves models and adds a warning. |
+| Antigravity | Parses model display names from `agy models` and effort/mode choices from `agy --help`. | When the model command fails, the adapter returns fallback controls plus an `unavailableReason` pointing to sign-in in Remote's harness settings. |
 
 Host probes execute the provider binary directly and inherit the backend
-environment plus provider overrides. Project probes use `lxc exec --cwd
+environment plus provider overrides; an adapter's probe runs through the
+`Machine` the bridge gives it, with the sign-in method's variables removed or
+set, in the server's own home. Project probes use `lxc exec --cwd
 /workspace`, passing only explicitly declared environment overrides to that
 invocation. See each provider's `capabilities.go` and `capability_parser.go`;
 Claude also uses `model_catalog.go` and `effort_catalog.go`, while Codex uses
@@ -197,9 +199,9 @@ the probe sees the container's new state.
 When changing discovery or cache behavior, keep tests close to the owning
 layer:
 
-- provider probe/parser tests under `backend/internal/integration/harnesses/<provider>/`;
+- provider probe/parser tests under `backend/internal/features/harness/integration/<provider>/`;
 - aggregation, timeout, fallback, cache, authorization, and flight tests under
-  `backend/internal/service/harness/capability/`;
+  `backend/internal/features/harness/service/capability/`;
 - HTTP query/error mapping in
   `backend/internal/transport/http/handlers/agent_capabilities_handler_test.go`;
 - page-memory coalescing and invalidation in

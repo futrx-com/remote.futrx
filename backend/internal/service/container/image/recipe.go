@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 // baseImageInstallPreamble is the provider-neutral part of the shell recipe.

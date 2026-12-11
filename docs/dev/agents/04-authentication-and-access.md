@@ -13,9 +13,9 @@ the application may open.
 ## Auth contract
 
 The descriptor contract is in
-[`module/factory.go`](../../../backend/internal/service/harness/module/factory.go), and
+[`module/factory.go`](../../../backend/internal/features/harness/service/module/factory.go), and
 the runtime binding is in
-[`auth/binding.go`](../../../backend/internal/service/harness/auth/binding.go).
+[`auth/binding.go`](../../../backend/internal/features/harness/service/auth/binding.go).
 
 | Descriptor mode | Binding | Behavior | May satisfy onboarding gate? |
 | --- | --- | --- | --- |
@@ -126,21 +126,29 @@ WebSocket implementation, frontend card, or route constant.
 
 | Provider | Mode | Host login and readiness | Project behavior |
 | --- | --- | --- | --- |
-| Claude | `managed-code` | Runs `claude auth login --claudeai` in a PTY, reads the Anthropic URL, and accepts the pasted authorization code. Each login is a [saved-account](#saved-accounts) login in a private `CLAUDE_CONFIG_DIR`. A credential file under `~/.claude` holding a subscription login with a refresh token or an unexpired access token marks it authenticated. | A saved account is materialized into a stable `CLAUDE_CONFIG_DIR` for the native session's original chat. Only that private credential bundle is seeded and pulled for the run; refreshed credentials enter the matching vault record only after validation and an identity match. |
+| Claude | `managed-code` | Runs `claude auth login --claudeai` in a PTY with `CLAUDE_CODE_FULL_SIGN_IN_LINK=1` (the adapter bridge's code sign-in, from Claude's manifest), reads the Anthropic URL, and accepts the pasted authorization code. Each login is a [saved-account](#saved-accounts) login in a private `CLAUDE_CONFIG_DIR`. A credential file under the CLI home (`.credentials.json`, or the older `credentials.json`) holding a subscription login with a refresh token or an unexpired access token marks it authenticated (the adapter's `CredentialChecker`). `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, and `CLAUDE_SECURESTORAGE_CONFIG_DIR` are removed from every login, run, and probe. | A saved account is materialized into a stable `CLAUDE_CONFIG_DIR` for the native session's original chat. Only that private credential bundle is seeded and pulled for the run; refreshed credentials enter the matching vault record only after validation and an identity match. Without a saved account, the host's `.credentials.json` and `.claude.json` are copied in when newer, also when the container starts, and back after each run. |
 | Codex | `managed-device` | Runs `codex login --device-auth` with `OPENAI_API_KEY` removed. Each login is a [saved-account](#saved-accounts) login in an isolated `CODEX_HOME`. A non-empty auth mode other than `apikey` is considered authenticated; a missing, malformed, or mode-less `auth.json` is not. API-key auth produces a warning and is not considered authenticated. | A saved account is materialized into a stable `CODEX_HOME` for the native session's original chat, with API-key environment variables cleared. Only that private `auth.json` is seeded and pulled; refreshed credentials enter the matching vault record only after validation and an identity match. |
 | MiniMax | `managed-api-key` | An admin saves one or more named, write-only Token Plan subscription keys in Settings. Remote rejects keys without the documented `sk-cp-…` prefix, then verifies each key with the non-generation `GET /v1/token_plan/remains` endpoint before saving it. Standard pay-as-you-go API keys are unsupported. | Project-only. The account selected on the chat resolves to one key, which is injected as an environment variable into that run's isolated Codex process and is not written into its generated model catalog. |
-| Kimi | `managed-device` | Runs `kimi login`; any regular file under `~/.kimi-code/credentials` marks it authenticated. | The persistent project home can retain project-only credentials. Host credentials are synchronized according to the profile's directory policy. |
-| Antigravity | `external` | Remote has no managed host login/status UI. An operator-prepared host login may support loose chats, but is outside the normal product flow. | Run `agy` in the project terminal and complete its URL/code flow. State survives replacement in the project's persistent Antigravity directory; refresh models afterward. |
+| Kimi | `managed-device` | Runs `kimi login` (the adapter bridge's device sign-in, from Kimi's manifest), in `$KIMI_CODE_HOME` when the server sets it and `~/.kimi-code` otherwise; any regular file under its `credentials` folder marks it authenticated. No saved accounts. | The persistent project home can retain project-only credentials. Before each run the host login's files are copied in when newer than the container's; after each successful project run the container's are copied back, one run at a time, while the host has a login. With no login on the host or in the container, the run fails before kimi starts. |
+| Antigravity | `managed-code` | Runs `agy login --no-browser` in a PTY with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, reads the Google sign-in link, and accepts the code Google's Antigravity page shows (or the whole return address). The login file `~/.gemini/antigravity-cli/antigravity-oauth-token` marks it authenticated. No saved accounts. | The host login file is copied into the project's persistent Antigravity directory before every run, replacing any login made in the project terminal. Without a host login, a login made with `agy` in the project terminal keeps working. Nothing is copied back. |
 
 Claude, Codex, Kimi, and MiniMax host identities are not per Remote user.
 Claude, Codex, and MiniMax can keep several saved accounts and a chat can pin
 one account ID. Claude and Codex materialize that selection in a private home
 scoped to the account, project, and chat, so concurrent chats can run different
-accounts without changing the canonical host login. MiniMax resolves the
+accounts without changing the canonical host login. The one exception is the
+active account: the canonical host login is that account's login, so when a
+run or a plan-usage read refreshes it in a private home, the validated refresh
+is also written to the host (or, while a legacy run or a host-writing login is
+in progress, the host is marked stale and receives it before the next run).
+Refresh tokens rotate, so a host copy left behind would be signed out by the
+host CLI's next refresh. MiniMax resolves the
 selected key directly and likewise supports concurrent account use. Inactive
 credentials stay in `agent-accounts.json` and are never
-returned by the API. Kimi still has one managed host login. Antigravity's supported login is
-project-local and shared with everyone who can access that project.
+returned by the API. Kimi and Antigravity each have one managed host login.
+Antigravity's host login is copied into every project, where anyone with the
+project's terminal can read it; a login made in a project terminal stays
+project-local and is shared with everyone who can access that project.
 
 ## Saved accounts
 
@@ -152,7 +160,7 @@ credential mechanics:
 
 | Owner | Responsibility |
 | --- | --- |
-| `AccountVault` and `AccountService` in [`service/harness/auth`](../../../backend/internal/service/harness/auth/account_service.go) | The account set and default account, label and activation rules, account logins, isolated run snapshots and capture, legacy run leases, startup reconciliation, and every write to the store |
+| `AccountVault` and `AccountService` in [`harness/service/auth`](../../../backend/internal/features/harness/service/auth/account_service.go) | The account set and default account, label and activation rules, account logins, isolated run snapshots and capture, legacy run leases, startup reconciliation, and every write to the store |
 | `AccountStore` in [`stores/fileauth`](../../../backend/internal/stores/fileauth/store.go) | `agent-accounts.json` in `DATA_DIR`: one account set per provider, mode `0600` |
 | Provider `AccountCredentials` | Reading and writing the host login, provider validation, and the stable account identity a credential records |
 | Provider `AccountLoginFlow` and `AccountLogin` | Running the CLI login in an isolated location and collecting what it wrote |
@@ -168,7 +176,7 @@ resolve the selected opaque key directly instead of materializing a file.
 
 | Provider | Saved credential and identity | Validation | Login policy |
 | --- | --- | --- | --- |
-| Claude | The subscription entries of `.credentials.json` and the `oauthAccount` profile from the CLI's global config; other entries, such as MCP server tokens, stay on the host. Identity is the profile's `accountUuid`; its email, which can change, stands in only for a profile without one. | `claude auth status` in a private `CLAUDE_CONFIG_DIR`, plus an expiry check. Local only; Anthropic is not asked. | A new account login replaces a pending one, because an abandoned code login never finishes on its own. |
+| Claude | The subscription entries of `.credentials.json` and the `oauthAccount` profile from the CLI's global config; other entries, such as MCP server tokens, stay on the host. Identity is the profile's `accountUuid`; its email, which can change, stands in only for a profile without one. The adapter's `AccountKeeper` says this; the `runner` bridge reads and writes the files. | `claude auth status` in a private `CLAUDE_CONFIG_DIR`, plus an expiry check. Local only; Anthropic is not asked. | A new account login replaces a pending one, because an abandoned code login never finishes on its own. |
 | Codex | `auth.json`. Identity is the ChatGPT account (`tokens.account_id`, else the ID token's `chatgpt_account_id` claim) and user (`chatgpt_user_id`, else `user_id`); the email claim stands in only for a token without a user ID. | The Codex app server refreshes and reads the account through OpenAI. | While an account login is pending, canonical-host imports, activations, and legacy runs are refused, because some builds, such as the Snap package, ignore the isolated `CODEX_HOME` and write the host `auth.json`, which the login then restores (`LoginMayWriteHost`). Saved-account runs use their private home and do not depend on the canonical file. |
 | MiniMax | One opaque Token Plan key per record; only its label and validation timestamp are exposed. | The non-generation Token Plan quota endpoint. | The API-key form creates a named account or reconnects an existing one. No credential file or provider login subprocess is involved. |
 
@@ -237,9 +245,10 @@ pending.
 
 For a saved Claude or Codex account, `CredentialForRun` returns an immutable
 credential snapshot without changing the active account or canonical host
-login. The provider derives a filesystem-safe scope from the account, project,
-and original native conversation IDs, writes the snapshot into that stable
-private home, and overrides the run's credential spec and CLI home. Independent
+login. The provider (for Claude, the `runner` bridge) derives a
+filesystem-safe scope from the account, project, and original native
+conversation IDs, writes the snapshot into that stable private home, and
+overrides the run's credential spec and CLI home. Independent
 chats have separate credential and provider-session files and may run different
 accounts concurrently. A native fork retains the source conversation's home
 scope across future resumes; its new native session ID remains distinct from
@@ -305,7 +314,7 @@ capability-discovery deadline:
 
 | Provider | Relevant current limits |
 | --- | --- |
-| Claude | 15 seconds to observe the URL, 10 minutes for the login process, 30 seconds to exit after code submission |
+| Claude | 15 seconds to observe the URL, 10 minutes for the login process, a minute to exit after code submission (the bridge's limit) |
 | Codex | 8 seconds to observe device-login details, 16-minute process limit, 15-minute displayed login TTL |
 | Kimi | 8 seconds to observe device-login details, 30-minute process limit, 29-minute displayed login TTL |
 
@@ -316,7 +325,17 @@ The shared `CodeService` owns PTY/session lifecycle, state subscriptions,
 cancellation, and sanitized/truncated provider-facing errors. The shared
 generic `DeviceService` owns device process lifecycle and subscriptions;
 provider config supplies command syntax, URL/code patterns, authentication
-detection, and completion wording.
+detection, and completion wording. For a harness on the adapter contract, such
+as Kimi, Antigravity, and Claude, the `runner` bridge builds that config from
+the sign-in method's `Login` and `Credentials`: the command and its
+arguments, the URL and code patterns, `ReadyTimeout`, `Timeout`, and
+`CodeTTL` (the platform's defaults when unset), and "signed in" as the
+adapter's `CredentialChecker` accepting the login, or else the method's
+credential files or folder being present. The device status is
+`{"authenticated", "deviceLogin"}`, the shape the device routes have always
+sent. With `SavedAccounts`, the bridge opens the account service with an
+account login flow writing to a private home and the adapter's
+`AccountKeeper` for what one account's login is.
 
 `AGENT_CAPABILITY_TIMEOUT` does not alter login duration, credential transfer,
 CLI installation, or normal agent runs.
@@ -355,7 +374,14 @@ When an existing mode fits:
 6. To offer saved accounts, implement `AccountCredentials` and
    `AccountLoginFlow`, open an `AccountService` from
    `module.Dependencies.Accounts`, and attach it with `WithAccounts`. Keep
-   account persistence and selection out of the provider package.
+   account persistence and selection out of the provider package. A harness
+   on the adapter contract with a pasted-code login kept in files instead
+   sets `SavedAccounts` and implements `adapter.AccountKeeper`; the `runner`
+   bridge does the rest.
+
+A harness on the adapter contract declares its sign-in methods in its
+manifest instead of steps 1 to 3 and 6, and the `runner` bridge builds the
+binding.
 
 A fundamentally different login protocol is a contract change. Add a new
 module auth mode, binding operations and normalized snapshot semantics, generic
@@ -366,16 +392,19 @@ the existing mode names.
 Relevant code:
 
 - provider-neutral binding and registry:
-  `backend/internal/service/harness/auth/{binding,registry}.go`;
+  `backend/internal/features/harness/service/auth/{binding,registry}.go`;
 - shared code/device services:
-  `backend/internal/service/harness/auth/{code,device}.go`;
+  `backend/internal/features/harness/service/auth/{code,device}.go`;
 - saved-account lifecycle and model:
-  `backend/internal/service/harness/auth/{account_service,accounts}.go`;
+  `backend/internal/features/harness/service/auth/{account_service,accounts}.go`;
 - saved-account persistence (`agent-accounts.json`):
   `backend/internal/stores/fileauth/store.go`;
-- provider configurations: `backend/internal/integration/harnesses/<provider>/auth.go`,
-  with Claude's and Codex's account credentials and isolated logins in the
-  same packages;
+- provider configurations: `backend/internal/features/harness/integration/<provider>/auth.go`,
+  with Codex's account credentials and isolated logins in the same package;
+  for harnesses on the adapter contract, the sign-in methods in their
+  `manifest.go` and the bridge's sign-in and accounts in
+  `backend/internal/features/harness/integration/runner/{signin,accounts,logins,access}.go`,
+  with Claude's account logins in `integration/claude/{accounts,account_validation}.go`;
 - host-authoritative credential push:
   `backend/internal/integration/containers/credentials/files.go`;
 - HTTP catalog/actions:

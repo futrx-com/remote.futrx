@@ -11,9 +11,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
 const skillFileName = "SKILL.md"

@@ -58,17 +58,18 @@ if [ -n "$previous" ] && [ "${previous%.*}" = "$current_train" ]; then
         infra/templates \
         infra/launcher \
 		infra/versions.env \
-		backend/internal/service/harness/provisioning \
-		':(glob)backend/internal/integration/harnesses/*/assets/**' \
-		':(glob)backend/internal/integration/harnesses/*/factory*.go' \
-		':(glob)backend/internal/integration/harnesses/*/profile*.go' \
-		':(glob)backend/internal/integration/harnesses/*/install*.go' \
-		':(glob)backend/internal/integration/harnesses/*/provisioning*.go' \
-        backend/internal/config/harnesses.go \
-        backend/internal/service/harness/module \
+		backend/internal/features/harness/service/provisioning \
+		':(glob)backend/internal/features/harness/integration/*/assets/**' \
+		':(glob)backend/internal/features/harness/integration/*/factory*.go' \
+		':(glob)backend/internal/features/harness/integration/*/profile*.go' \
+		':(glob)backend/internal/features/harness/integration/*/install*.go' \
+		':(glob)backend/internal/features/harness/integration/*/provisioning*.go' \
+		':(glob)backend/internal/features/harness/integration/*/constants.go' \
+        backend/internal/features/harness/integration/builtin \
+        backend/internal/features/harness/service/module \
         backend/cmd/install-host-agents \
         backend/internal/integration/hostcli \
-        backend/internal/service/harness/hostcli \
+        backend/internal/features/harness/service/hostcli \
         backend/internal/service/container/image)"
     blocked_changes=""
     while IFS= read -r path; do

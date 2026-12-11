@@ -18,10 +18,10 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // Service turns completed runs into ledger records and answers aggregation
@@ -368,7 +368,7 @@ func (s *Service) recordFromRun(ctx context.Context, event RunEvent) (Record, bo
 	if at <= 0 {
 		at = time.Now().UnixMilli()
 	}
-	parsed, _ := harness.ParseUsage(event.Usage)
+	parsed, _ := harnessservice.ParseUsage(event.Usage)
 
 	model := strings.TrimSpace(parsed.Model)
 	if model == "" {

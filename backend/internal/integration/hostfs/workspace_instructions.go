@@ -8,9 +8,21 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 const workspaceInstructionsFile = "AGENTS.md"
+
+var errNotRegularFile = errors.New("not a regular file")
+
+// secureWorkspace owns the workspace containment boundary for one read. The
+// os.Root handle makes the final filesystem operation relative to an opened
+// directory, so a concurrent symlink swap cannot redirect it outside the
+// workspace.
+type secureWorkspace struct {
+	root     *os.Root
+	realRoot string
+}
 
 // PrepareProject seeds the project root before Prepare assigns container
 // ownership. Provider homes use Prepare directly.
@@ -53,4 +65,50 @@ func ReadWorkspaceInstructions(path string) (string, error) {
 		return "", err
 	}
 	return contents.String(), nil
+}
+
+func newSecureWorkspace(root string) (secureWorkspace, error) {
+	cleanRoot := filepath.Clean(root)
+	realRoot, err := filepath.EvalSymlinks(cleanRoot)
+	if err != nil {
+		return secureWorkspace{}, err
+	}
+	rootHandle, err := os.OpenRoot(realRoot)
+	if err != nil {
+		return secureWorkspace{}, err
+	}
+	return secureWorkspace{root: rootHandle, realRoot: realRoot}, nil
+}
+
+func (w secureWorkspace) close() {
+	_ = w.root.Close()
+}
+
+// openRegular checks before opening to avoid touching known special files, then
+// opens nonblocking and verifies the resulting descriptor. The second check
+// closes the race where a regular path is swapped for a FIFO or device between
+// Stat and OpenFile.
+func (w secureWorkspace) openRegular(name string) (*os.File, os.FileInfo, error) {
+	info, err := w.root.Stat(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, nil, errNotRegularFile
+	}
+
+	file, err := w.root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	openedInfo, err := file.Stat()
+	if err != nil {
+		_ = file.Close()
+		return nil, nil, err
+	}
+	if !openedInfo.Mode().IsRegular() {
+		_ = file.Close()
+		return nil, nil, errNotRegularFile
+	}
+	return file, openedInfo, nil
 }

@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
 

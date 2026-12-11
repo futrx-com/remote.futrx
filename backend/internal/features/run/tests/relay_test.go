@@ -6,32 +6,36 @@ import (
 	"strings"
 	"testing"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 type collaborationPromptProvider struct {
-	events []harness.Event
+	events []harnessservice.Event
 }
 
 func (*collaborationPromptProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
+	return harnessservice.PromptWithHistory(history, prompt)
 }
 
-func (p *collaborationPromptProvider) ID() harness.ProviderID { return harness.ProviderCodex }
+func (p *collaborationPromptProvider) ID() harnessservice.ProviderID {
+	return harnessservice.ProviderCodex
+}
 
-func (p *collaborationPromptProvider) Parser(harness.RunRequest) harness.LineParser { return nil }
+func (p *collaborationPromptProvider) Parser(harnessservice.RunRequest) harnessservice.LineParser {
+	return nil
+}
 
-func (p *collaborationPromptProvider) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
-	return harness.Capabilities{Provider: harness.ProviderCodex}, nil
+func (p *collaborationPromptProvider) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
+	return harnessservice.Capabilities{Provider: harnessservice.ProviderCodex}, nil
 }
 
 func (p *collaborationPromptProvider) Run(
 	_ context.Context,
-	_ harness.RunRequest,
-	emit func(harness.Event),
+	_ harnessservice.RunRequest,
+	emit func(harnessservice.Event),
 ) error {
 	for _, ev := range p.events {
 		emit(ev)
@@ -62,8 +66,8 @@ func stripSubagentNotificationSummaries(t *testing.T, data json.RawMessage) json
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider := &collaborationPromptProvider{events: []harness.Event{{Type: harness.EventCollaboration, Data: data}, {Type: harness.EventRunCompleted}}}
-	registry := harness.NewRegistry()
+	provider := &collaborationPromptProvider{events: []harnessservice.Event{{Type: harnessservice.EventCollaboration, Data: data}, {Type: harnessservice.EventRunCompleted}}}
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -196,18 +200,18 @@ func TestRelayStripsNotificationSummaryFromSubagentMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider := &collaborationPromptProvider{events: []harness.Event{
+	provider := &collaborationPromptProvider{events: []harnessservice.Event{
 		{
-			Type:     harness.EventCollaboration,
+			Type:     harnessservice.EventCollaboration,
 			ItemID:   "subagent:child-1",
-			ItemKind: harness.ItemToolCall,
+			ItemKind: harnessservice.ItemToolCall,
 			ToolName: "Researcher",
 			Status:   "completed",
 			Data:     marshalSubagentThread(t),
 		},
-		{Type: harness.EventRunCompleted},
+		{Type: harnessservice.EventRunCompleted},
 	}}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}

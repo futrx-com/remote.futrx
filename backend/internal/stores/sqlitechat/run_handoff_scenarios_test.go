@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 func TestHandoffRouting(t *testing.T) {

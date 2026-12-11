@@ -141,6 +141,26 @@ func (s *Service) IsAdmin(ctx context.Context, email string) (bool, error) {
 	return u != nil && u.Role == user.RoleAdmin, nil
 }
 
+// FirstAdmin returns the administrator added first, or nil when the directory
+// has none. Of administrators added at the same moment, the first listed wins.
+func (s *Service) FirstAdmin(ctx context.Context) (*User, error) {
+	list, err := s.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var oldest *User
+	for i := range list {
+		candidate := &list[i]
+		if candidate.Role != user.RoleAdmin {
+			continue
+		}
+		if oldest == nil || candidate.AddedAt < oldest.AddedAt {
+			oldest = candidate
+		}
+	}
+	return oldest, nil
+}
+
 // AuthorizeAdmin returns ErrAdminRequired unless caller is an administrator.
 // Only administrators read or change the directory.
 func (s *Service) AuthorizeAdmin(caller coreaccess.Caller) error {

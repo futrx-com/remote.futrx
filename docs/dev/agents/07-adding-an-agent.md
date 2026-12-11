@@ -26,17 +26,50 @@ Choose one stable ID matching `[a-z][a-z0-9-]*`. Provider IDs appear in chats,
 sessions, skills, settings, routes, and capability results, so changing one is
 a data migration, not a cosmetic rename. A built-in may add a named
 `harness.ProviderID` constant in
-[`model.go`](../../../backend/internal/service/harness/model.go), but the catalog—not the
+[`model.go`](../../../backend/internal/features/harness/service/provider.go), but the catalog—not the
 constant—registers it.
+
+## Prefer the adapter contract
+
+A new harness should implement the harness adapter
+([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md))
+and register `runner.NewFactory(Adapter{}, host)` as its `NewFactory`, as
+Antigravity, Claude, and Kimi do. The bridge in
+[`integration/runner`](../../../backend/internal/features/harness/integration/runner/bridge.go)
+then derives the descriptor and profile from the manifest and supplies the
+provider, its `Run`, and the sign-in binding. It runs external, pasted-code,
+and device-code sign-in, or none, with the login in files or a folder,
+copied into projects before each run and, when runs refresh it, back after
+each one. A pasted-code login kept in files may keep saved accounts: the
+adapter implements `AccountKeeper`, and the bridge runs each account in its
+own isolated home, checks permissions before and after preparation, leases
+the login, and offers a refreshed login back to its account. With
+`Platform.Quota`, the adapter's `QuotaReader` reads each login's plan
+limits. API keys, and saved accounts of a device-code login or a login
+kept in a folder, still need a hand-written provider, described in the rest
+of this page.
+
+[`kimi/`](../../../backend/internal/features/harness/integration/kimi/) shows
+the adapter's harder parts: a device-code login kept in a folder that runs
+refresh, a prompt too large for one argument (`LaunchSpec.Program`), failures
+classified from stderr, and a context export that holds a JSON-RPC
+conversation with its CLI (`adapter.Pusher`) and reads a local server the CLI
+starts (`Machine.Fetch`).
+[`claude/`](../../../backend/internal/features/harness/integration/claude/)
+shows saved accounts (`AccountKeeper`), a login file kept beside the CLI
+home (`Home.Beside`), plan limits read over a two-way exchange, forks at a
+completed turn (`ForkAtCheckpoint`, with `Failure.Run` telling the
+checkpoint the run named from another), and a compaction run through the
+`Machine` with instructions in a private file (`Machine.WriteFile`).
 
 ## Create the provider package
 
 Use the existing packages under
-[`backend/internal/integration/harnesses`](../../../backend/internal/integration/harnesses) as examples. A
+[`backend/internal/features/harness/integration`](../../../backend/internal/features/harness/integration) as examples. A
 typical integration looks like:
 
 ```text
-backend/internal/integration/harnesses/acme/
+backend/internal/features/harness/integration/acme/
 ├── factory.go              complete module declaration and construction
 ├── provider.go             Provider implementation and dependencies
 ├── command.go              provider-native launch arguments and environment
@@ -65,6 +98,26 @@ Implement `harness.Provider`:
    output or credentials into it.
 3. `Run` translates `harness.RunRequest` into the native CLI/protocol, honors
    context cancellation, and emits normalized `harness.Event` values.
+
+`Run` is a call to the shared turn runner,
+[`runtime.RunTurn`](../../../backend/internal/features/harness/integration/runtime/turn.go),
+with a `runtime.TurnSpec`. The runner does what every CLI shares: it grants
+access and reserves the account, calls your `Prepare`, checks access again
+(preparation can take long), verifies a resume that must stay in the account's
+isolated home, calls your `Execute`, and copies a refreshed login back. You
+supply only what is native to the CLI:
+
+| `TurnSpec` field | What you supply |
+| --- | --- |
+| `Access` | One of the three strategies in [`access.go`](../../../backend/internal/features/harness/integration/runtime/access.go): `DefaultLoginAccess` (the host login only), `SavedAccountAccess` (saved accounts, each in its own isolated home), or `APIKeyAccess` (API keys). A new strategy is a shared-contract change |
+| `Prepare` | Request rules the CLI needs (such as refusing a mode it lacks), the isolated account home when `Turn.Account` is set, and the host or project `runtime.Target` with the binary |
+| `Execute` | The native run: build the command with `turn.Target.Command`, run it with your parser or protocol, and map native failures to shared errors such as `ErrSessionNotFound` or `ErrContextLimit` |
+| `WriteBack` | A `runtime.CredentialWriteBack` when runs refresh a login that must be copied back; nil otherwise |
+
+See the Codex integration for a complete example. A CLI the adapter bridge
+can run implements the harness adapter instead (see
+[Prefer the adapter contract](#prefer-the-adapter-contract)); the bridge then
+supplies `Run` and the rest of the provider.
 
 Use the injected `harness.ProjectPreparer` rather than importing project-service
 models or copying the start/provision/secret sequence. The generic module
@@ -98,7 +151,7 @@ CLI also needs one so the updater can converge the host binary. Declare:
   templates as needed.
 
 Add the version to
-[`provisioning/versions.env`](../../../backend/internal/service/harness/provisioning/versions.env)
+[`provisioning/versions.env`](../../../backend/internal/features/harness/service/provisioning/versions.env)
 and read it through `provisioning.MustCLIVersion`; use `MustPin` for associated
 checksums. Do not duplicate literal pins in provider code, tests, or docs.
 
@@ -226,19 +279,21 @@ the module supports `host`, because defaults must be usable for loose chats.
 
 ## Register it
 
-Add only the factory constructor to the ordered builder list in
-[`config/harnesses.go`](../../../backend/internal/config/harnesses.go):
+Add the package folder and its factory constructor to the ordered list in
+[`builtin.CLIs`](../../../backend/internal/features/harness/integration/builtin/builtin.go):
 
 ```go
-builders := []module.FactoryBuilder{
-    claude.NewFactory,
-    codex.NewFactory,
-    minimax.NewFactory,
-    kimi.NewFactory,
-    antigravity.NewFactory,
-    acme.NewFactory,
+return []CLI{
+    {Package: "claude", NewFactory: claude.NewFactory},
+    // ...
+    {Package: "antigravity", NewFactory: antigravity.NewFactory},
+    {Package: "acme", NewFactory: acme.NewFactory},
 }
 ```
+
+The [conformance suite](../../../backend/internal/features/harness/tests/conformance_test.go)
+runs every CLI in that list, and fails while a CLI package with a `factory.go`
+is missing from it.
 
 The selected position controls presentation and fallback-default order. Do not
 add a package `init`, a global mutable registry, a hard-coded auth card, a
@@ -254,7 +309,22 @@ providers use the shared provider-keyed session map. Do not add another legacy
 
 ## Test the complete module
 
-Add focused tests for every provider-owned boundary:
+Every CLI first passes the conformance suite in
+[`internal/features/harness/tests/conformance_test.go`](../../../backend/internal/features/harness/tests/conformance_test.go),
+which runs all of them through the same contract: descriptor and profile
+rules, host paths that follow the host environment, a provider built from its
+factory, history input, compaction, a fallback catalog when the CLI is
+missing, refusing a host or project run before anything starts when the caller
+may not use the account, reporting a missing CLI, and stopping when the request
+is cancelled. A check a CLI cannot meet yet goes in `knownDivergences` with the
+reason; never weaken the check. The suite fails when a listed divergence no
+longer applies, so remove the entry when you fix it.
+
+Then add focused tests for every provider-owned boundary. They live in
+`internal/features/harness/tests/` with the suite, test the provider through
+its exported API, and carry its name: `tests/<provider>_*_test.go`, with
+`Test<Provider>…` tests and `<provider>…` helpers.
+
 
 - command arguments, environment, cancellation, resume, and session behavior;
 - factory wiring for the provider's project-preparation options;
@@ -266,11 +336,10 @@ Add focused tests for every provider-owned boundary:
 - factory identity, scope, auth flow, features, and fresh component builds;
 - configuration catalog order, default, project profiles, and host profiles.
 
-Extend `internal/service/harness/execution` tests for changes to common project
-lifecycle, ordering, error, or best-effort semantics. Extend
-`internal/integration/harnesses/runtime` tests for changes to common
-container-command and environment precedence. Keep native arguments and
-protocol assertions in the provider package.
+Extend the `execution_*` tests for changes to common project lifecycle,
+ordering, error, or best-effort semantics, and the `runtime_*` tests for
+changes to common container-command and environment precedence. Keep native
+arguments and protocol assertions in the provider's own test files.
 
 Extend transport/frontend tests only when the shared contract changes. Add an
 infrastructure or release-classifier regression whenever a new profile path,
@@ -310,7 +379,7 @@ network powers change.
 
 When a local/project provider adds a preinstalled CLI or durable provider home,
 also update the embedded
-[`provisioning/assets/AGENTS.md`](../../../backend/internal/service/harness/provisioning/assets/AGENTS.md)
+[`provisioning/assets/AGENTS.md`](../../../backend/internal/features/harness/service/provisioning/assets/AGENTS.md)
 workspace instructions. That template currently enumerates the installed CLIs,
 provider-home paths, and durable-mount count; those human-facing details are not
 generated from the module catalog.
@@ -326,7 +395,8 @@ full path in QA before publishing the release. See
 
 - The provider owns its factory, runtime translation, parsers, auth adapter,
   capability discovery, and provisioning policy.
-- `config.NewHarnessModules` is the only registration edit.
+- `builtin.CLIs` is the only registration edit, and the conformance suite
+  passes without a new `knownDivergences` entry.
 - Factory and catalog validation pass without weakening an invariant.
 - Host/project scopes and all feature declarations match demonstrated behavior.
 - Generic APIs and frontend surfaces show the provider without a special-case

@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // usageProvider emits one turn's worth of events, ending in the completion
@@ -21,32 +21,32 @@ type usageProvider struct {
 }
 
 func (*usageProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
+	return harnessservice.PromptWithHistory(history, prompt)
 }
 
-func (p *usageProvider) ID() harness.ProviderID                       { return harness.ProviderClaude }
-func (p *usageProvider) Parser(harness.RunRequest) harness.LineParser { return nil }
+func (p *usageProvider) ID() harnessservice.ProviderID                              { return harnessservice.ProviderClaude }
+func (p *usageProvider) Parser(harnessservice.RunRequest) harnessservice.LineParser { return nil }
 
 // Capabilities satisfies the interface qa added to harness.Provider. This double
 // exists to record usage events, so it reports nothing rather than pretending
 // to have a capability set.
-func (p *usageProvider) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
-	return harness.Capabilities{}, nil
+func (p *usageProvider) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
+	return harnessservice.Capabilities{}, nil
 }
 
 func (p *usageProvider) Run(
-	_ context.Context, _ harness.RunRequest, emit func(harness.Event)) error {
+	_ context.Context, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	now := time.Now().UnixMilli()
-	emit(harness.Event{T: now, Type: harness.EventAssistantTextDelta, Text: "done"})
+	emit(harnessservice.Event{T: now, Type: harnessservice.EventAssistantTextDelta, Text: "done"})
 	if p.fail {
-		emit(harness.Event{
-			T: now, Type: harness.EventRunFailed, Provider: harness.ProviderClaude,
+		emit(harnessservice.Event{
+			T: now, Type: harnessservice.EventRunFailed, Provider: harnessservice.ProviderClaude,
 			Message: "boom", Usage: p.usage,
 		})
-		return harness.ErrRunFailed
+		return harnessservice.ErrRunFailed
 	}
-	emit(harness.Event{
-		T: now, Type: harness.EventRunCompleted, Provider: harness.ProviderClaude, Usage: p.usage,
+	emit(harnessservice.Event{
+		T: now, Type: harnessservice.EventRunCompleted, Provider: harnessservice.ProviderClaude, Usage: p.usage,
 	})
 	return nil
 }
@@ -72,7 +72,7 @@ func (stubApplicationTools) IssueApplicationTools(
 
 func newUsagePromptService(
 	t *testing.T,
-	provider harness.Provider,
+	provider harnessservice.Provider,
 	ledger service.UsageRecorder,
 	options ...service.Option,
 ) (*service.Service, *memoryChats, servicechat.Meta) {
@@ -89,7 +89,7 @@ func newUsagePromptService(
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestStartRecordsOneLedgerEntryPerCompletedRun(t *testing.T) {
 	if event.ChatID != string(meta.ID) || event.ProjectID != "aaaa1111" {
 		t.Fatalf("unexpected identity: %+v", event)
 	}
-	if event.UserEmail != "member@example.com" || event.Provider != string(harness.ProviderClaude) {
+	if event.UserEmail != "member@example.com" || event.Provider != string(harnessservice.ProviderClaude) {
 		t.Fatalf("unexpected attribution: %+v", event)
 	}
 	if event.Scheduled {
@@ -137,7 +137,7 @@ func TestStartRecordsOneLedgerEntryPerCompletedRun(t *testing.T) {
 	if event.At == 0 {
 		t.Fatal("run must be timestamped")
 	}
-	usage, ok := harness.ParseUsage(event.Usage)
+	usage, ok := harnessservice.ParseUsage(event.Usage)
 	if !ok || usage.InputTokens != 120 || usage.CostUSD == nil || *usage.CostUSD != 0.11 {
 		t.Fatalf("usage payload lost: %s", event.Usage)
 	}

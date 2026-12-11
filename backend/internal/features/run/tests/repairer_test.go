@@ -14,6 +14,7 @@ import (
 	"time"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
@@ -21,7 +22,6 @@ import (
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 type repairLifecycle struct {
@@ -68,22 +68,22 @@ func (g *repairGate) Blocked() bool { return g.blocked }
 type repairAgent struct {
 	projects          *projectservice.Service
 	workspace         string
-	requests          []harness.RunRequest
+	requests          []harnessservice.RunRequest
 	fail, leaveBroken bool
 	entered           chan struct{}
 	resume            <-chan struct{}
 }
 
 func (*repairAgent) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
+	return harnessservice.PromptWithHistory(history, prompt)
 }
 
-func (*repairAgent) ID() harness.ProviderID                       { return harness.ProviderCodex }
-func (*repairAgent) Parser(harness.RunRequest) harness.LineParser { return nil }
-func (*repairAgent) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
-	return harness.Capabilities{}, nil
+func (*repairAgent) ID() harnessservice.ProviderID                              { return harnessservice.ProviderCodex }
+func (*repairAgent) Parser(harnessservice.RunRequest) harnessservice.LineParser { return nil }
+func (*repairAgent) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
+	return harnessservice.Capabilities{}, nil
 }
-func (p *repairAgent) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+func (p *repairAgent) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	p.requests = append(p.requests, req)
 	if _, err := p.projects.StartForHarness(ctx, projectservice.ID(req.ProjectID)); err != nil {
 		return err
@@ -106,7 +106,7 @@ func (p *repairAgent) Run(ctx context.Context, req harness.RunRequest, emit func
 			return err
 		}
 	}
-	emit(harness.Event{Type: harness.EventRunCompleted, T: time.Now().UnixMilli(), Usage: json.RawMessage(`{"input_tokens":25,"output_tokens":10}`)})
+	emit(harnessservice.Event{Type: harnessservice.EventRunCompleted, T: time.Now().UnixMilli(), Usage: json.RawMessage(`{"input_tokens":25,"output_tokens":10}`)})
 	return nil
 }
 
@@ -151,7 +151,7 @@ func newRepairFixture(t *testing.T) *repairFixture {
 		t.Fatal(err)
 	}
 	chats := newMemoryChats()
-	source, err := chats.Create(ctx, servicechat.Meta{Title: "existing project chat", ProjectID: servicechat.ProjectID(meta.ID), Provider: harness.ProviderCodex, AccountID: "saved-account", Model: "chosen-model", Mode: "plan", ApprovalPolicy: "on-request", SandboxPolicy: "workspace-write", Cwd: meta.Cwd})
+	source, err := chats.Create(ctx, servicechat.Meta{Title: "existing project chat", ProjectID: servicechat.ProjectID(meta.ID), Provider: harnessservice.ProviderCodex, AccountID: "saved-account", Model: "chosen-model", Mode: "plan", ApprovalPolicy: "on-request", SandboxPolicy: "workspace-write", Cwd: meta.Cwd})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func newRepairFixture(t *testing.T) *repairFixture {
 		t.Fatal(err)
 	}
 	provider := &repairAgent{projects: projects, workspace: meta.Cwd}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +376,7 @@ func TestOneUnavailableContainerDoesNotBlockFleetRecovery(t *testing.T) {
 	f := newRepairFixture(t)
 	unavailable := f.project
 	unavailable.ID = "deadbeef"
-	source, err := f.chats.Create(context.Background(), servicechat.Meta{ProjectID: servicechat.ProjectID(unavailable.ID), Provider: harness.ProviderCodex})
+	source, err := f.chats.Create(context.Background(), servicechat.Meta{ProjectID: servicechat.ProjectID(unavailable.ID), Provider: harnessservice.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
 	}

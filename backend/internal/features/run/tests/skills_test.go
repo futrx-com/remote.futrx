@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 type testHarnessPolicy map[string]harnessmodule.Descriptor
@@ -36,7 +36,7 @@ func (p testHarnessPolicy) SupportsScope(provider string, scope harnessmodule.Ex
 
 func codexTestHarnessPolicy() testHarnessPolicy {
 	return testHarnessPolicy{"codex": {
-		ID:    harness.ProviderCodex,
+		ID:    harnessservice.ProviderCodex,
 		Label: "Codex",
 		Features: harnessmodule.Features{
 			Skills:           harnessmodule.SkillsDollarMention,
@@ -52,7 +52,7 @@ func promptWithSelectedSkills(
 	t *testing.T,
 	strategy harnessmodule.SkillStrategy,
 	label string,
-	provider harness.ProviderID,
+	provider harnessservice.ProviderID,
 	skills []servicechat.SkillRef,
 	projectScoped bool,
 	prompt string,
@@ -66,8 +66,8 @@ func promptWithSelectedSkills(
 	if _, err := store.Create(context.Background(), meta); err != nil {
 		t.Fatal(err)
 	}
-	agent := &scriptedProvider{id: provider, events: []harness.Event{{Type: harness.EventRunCompleted}}}
-	registry := harness.NewRegistry()
+	agent := &scriptedProvider{id: provider, events: []harnessservice.Event{{Type: harnessservice.EventRunCompleted}}}
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(agent); err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func promptWithSelectedSkills(
 }
 
 func TestPromptWithSelectedSkillsPrefixesClaudeSlashCommands(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsSlashCommand, "Claude", harness.ProviderClaude, []servicechat.SkillRef{
+	got := promptWithSelectedSkills(t, harnessmodule.SkillsSlashCommand, "Claude", harnessservice.ProviderClaude, []servicechat.SkillRef{
 		{Name: "Frontend Design", Command: "frontend-design", Provider: servicechat.ProviderClaude},
 	}, true, "build the UI")
 
@@ -94,7 +94,7 @@ func TestPromptWithSelectedSkillsPrefixesClaudeSlashCommands(t *testing.T) {
 }
 
 func TestPromptWithSelectedSkillsPrefixesCodexDollarTriggers(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harness.ProviderCodex, []servicechat.SkillRef{
+	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harnessservice.ProviderCodex, []servicechat.SkillRef{
 		{Name: "Frontend Design", Command: "frontend-design", Provider: servicechat.ProviderCodex},
 		{Name: "Review", Command: "review", Provider: servicechat.ProviderCodex},
 	}, true, "build the UI")
@@ -108,7 +108,7 @@ func TestPromptWithSelectedSkillsPrefixesCodexDollarTriggers(t *testing.T) {
 }
 
 func TestPromptWithSelectedSkillsFiltersOtherProviders(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harness.ProviderCodex, []servicechat.SkillRef{
+	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harnessservice.ProviderCodex, []servicechat.SkillRef{
 		{Name: "Claude Only", Command: "claude-only", Provider: servicechat.ProviderClaude},
 	}, true, "ship it")
 
@@ -118,7 +118,7 @@ func TestPromptWithSelectedSkillsFiltersOtherProviders(t *testing.T) {
 }
 
 func TestPromptWithSelectedSkillsLoadsScheduledTasksForKimi(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsInstructions, "Kimi", harness.ProviderKimi, []servicechat.SkillRef{{
+	got := promptWithSelectedSkills(t, harnessmodule.SkillsInstructions, "Kimi", harnessservice.ProviderKimi, []servicechat.SkillRef{{
 		Name:     "Scheduled Tasks",
 		Command:  "scheduled-tasks",
 		Provider: servicechat.ProviderKimi,
@@ -133,7 +133,7 @@ func TestPromptWithSelectedSkillsLoadsScheduledTasksForKimi(t *testing.T) {
 }
 
 func TestSkillTriggerNameFallsBackToSingleToken(t *testing.T) {
-	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harness.ProviderCodex, []servicechat.SkillRef{
+	got := promptWithSelectedSkills(t, harnessmodule.SkillsDollarMention, "Codex", harnessservice.ProviderCodex, []servicechat.SkillRef{
 		{Name: "Frontend Design", Provider: servicechat.ProviderCodex},
 	}, true, "ship it")
 

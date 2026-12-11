@@ -1,0 +1,537 @@
+package runner
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
+)
+
+// provider is the service.Provider the bridge builds for one adapter. A
+// turn is granted a login (access), prepared on the host or in a project
+// container, in the default CLI home or a saved account's isolated one, and
+// run through a Session; a login it refreshed is copied back afterwards.
+// Capabilities, history, and compaction come from the adapter.
+type provider struct {
+	harness  adapter.RemoteHarnessAdapter
+	manifest adapter.Manifest
+	// method is the first sign-in method, the one runs use, or none.
+	method   adapter.SignInMethod
+	host     service.HostEnvironment
+	projects service.ProjectPreparer
+	assets   provisioning.RuntimeAssetProvisioner
+	access   access
+	// store keeps the saved accounts' logins, or is nil without them.
+	store *accountStore
+	// binary is the CLI command inside a project container.
+	binary string
+	// collector copies credentials out of project containers; credentials
+	// is the default login it copies back, when runs refresh it.
+	collector   provisioning.CredentialCollector
+	credentials provisioning.CredentialSpec
+	syncTimeout time.Duration
+	// writing lets one run at a time copy a login back.
+	writing sync.Mutex
+}
+
+// turn is one run from its grant to its copy-back.
+type turn struct {
+	req   service.RunRequest
+	emit  func(service.Event)
+	grant grant
+	// home is the saved account's isolated CLI home, or nil on the default
+	// login.
+	home    *accountHome
+	target  harnessruntime.Target
+	binary  string
+	run     adapter.Run
+	spec    adapter.LaunchSpec
+	login   adapter.Login
+	tempDir string
+}
+
+var (
+	_ service.Provider            = (*provider)(nil)
+	_ service.HistoryInputAdapter = (*provider)(nil)
+	_ compaction.Integration      = (*provider)(nil)
+)
+
+// sessionIDPattern is the shape of a native session ID the bridge looks for
+// in an account home.
+var sessionIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+// newProvider returns the provider of harness, whose manifest is manifest,
+// built from deps and the validated profile: its CLI command runs in
+// project containers, and its credentials are what a project run copies
+// back when the sign-in method's runs refresh the login. store keeps the
+// saved accounts' logins, or is nil without them.
+func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, deps module.Dependencies, profile provisioning.Profile, store *accountStore) *provider {
+	p := &provider{
+		harness:     harness,
+		manifest:    manifest,
+		host:        host,
+		projects:    deps.ProjectPreparer,
+		assets:      deps.RuntimeAssets,
+		access:      access{provider: manifest.ID, authorizer: deps.AccountAuthorizer},
+		store:       store,
+		binary:      profile.CLI.Binary,
+		collector:   deps.CredentialCollector,
+		credentials: profile.Credentials.Clone(),
+		syncTimeout: deps.CredentialSyncTimeout,
+	}
+	if len(manifest.Auth.Methods) > 0 {
+		p.method = manifest.Auth.Methods[0]
+	}
+	if store != nil {
+		p.access.accounts = store.accounts
+	}
+	return p
+}
+
+// ID returns the harness's ID.
+func (p *provider) ID() service.ProviderID {
+	return p.manifest.ID
+}
+
+// Run runs one turn of req and reports its events to emit, each stamped
+// with the saved account the turn runs on. A context operation calls the
+// adapter's ContextExporter instead of a turn. The caller must be allowed
+// to use the login, before and again after the turn is prepared; a resume
+// that may only continue in its account's isolated home must find its
+// session there. After a successful run, a login the run refreshed is
+// copied back; a failure there is only logged.
+func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
+	if emit == nil {
+		emit = func(service.Event) {}
+	}
+	if req.Provider == "" {
+		req.Provider = p.manifest.ID
+	}
+	granted, err := p.access.acquire(ctx, &req)
+	if err != nil {
+		return err
+	}
+	defer granted.release()
+	t := &turn{req: req, emit: harnessruntime.EmitForAccount(emit, granted.accountID), grant: granted}
+	defer t.removeTempDir(ctx)
+	if err := p.prepare(ctx, t); err != nil {
+		return err
+	}
+	if err := granted.recheck(ctx); err != nil {
+		return err
+	}
+	if t.req.RequireAccountHome {
+		if err := p.verifySession(ctx, t); err != nil {
+			return err
+		}
+	}
+	err = p.execute(ctx, t)
+	if err == nil {
+		p.copyBack(t)
+	}
+	return err
+}
+
+// Capabilities asks the adapter for the catalog of the host or the container
+// req names, giving it a Machine there.
+func (p *provider) Capabilities(ctx context.Context, req service.CapabilityRequest) (service.Capabilities, error) {
+	var machine *Machine
+	if strings.TrimSpace(req.ContainerName) == "" {
+		// Probes start in the user's home: the CLI home may not exist yet.
+		machine = hostMachine(p.manifest, p.method, p.host, p.host.Home)
+	} else {
+		target := harnessruntime.Target{Container: &harnessruntime.ContainerCommandSpec{
+			ContainerName: req.ContainerName, PrefixEnvironment: p.containerPrefix(containerHome(p.manifest), false),
+		}}
+		machine = p.machine(target, p.binary, containerHome(p.manifest), service.ProjectWorkspacePath)
+	}
+	caps, err := p.harness.Capabilities(ctx, adapter.Login{Method: p.method.ID, Machine: machine})
+	if caps.Provider == "" {
+		caps.Provider = p.manifest.ID
+	}
+	return caps, err
+}
+
+// HistoryInput uses the adapter's HistoryImporter, or quotes the history in
+// the prompt.
+func (p *provider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+	if importer, ok := p.harness.(adapter.HistoryImporter); ok {
+		return importer.HistoryInput(history, prompt)
+	}
+	return service.PromptWithHistory(history, prompt)
+}
+
+// CompactionConfig returns the handoff settings the manifest claims.
+func (p *provider) CompactionConfig() compaction.Config {
+	handoff := p.manifest.Features.Handoff
+	config := compaction.Config{IsContextLimit: compaction.NativeLimit, NativeHistoryImport: handoff.NativeHistoryImport}
+	if handoff.NativeCompaction {
+		config.NewCompactor = compaction.NativeSession(p.Run)
+	}
+	if handoff.ProbeIncoming {
+		config.ProbeIncoming = p.Run
+	}
+	if source, ok := p.harness.(adapter.TokenizerSource); ok {
+		config.Tokenizer = source.Tokenizer
+	}
+	return config
+}
+
+// prepare adapts the request to what the manifest claims, places a saved
+// account's login in its isolated home, prepares the host or project
+// target, and asks the adapter for the launch: the Preparer first, then
+// Launch, whose assets and temporary files it places.
+func (p *provider) prepare(ctx context.Context, t *turn) error {
+	req := &t.req
+	features := p.manifest.Features
+	if req.Mode == service.RunModePlan && !features.Turns.PlanMode {
+		return fmt.Errorf("%w: %s", ErrPlanModeUnsupported, p.manifest.ID)
+	}
+	if req.Fork && !features.Sessions.Fork && !req.ExportsContext() {
+		// Without native forks, a forked chat starts a fresh session.
+		req.ResumeID = ""
+	}
+	options, err := p.manifest.Options.Resolve(nil)
+	if err != nil {
+		return err
+	}
+	t.run = adapter.Run{Request: *req, Options: options}
+	if req.Prompt != "" {
+		t.run.Message = adapter.TextMessage(req.Prompt)
+	}
+	if t.grant.account != nil {
+		if t.home, err = p.store.homeFor(*req, *t.grant.account); err != nil {
+			return err
+		}
+	}
+
+	at := adapter.LaunchContext{Method: p.method.ID, AccountID: t.grant.accountID, TempDir: runTempPrefix + randomSuffix()}
+	if req.ProjectID != "" && p.projects != nil {
+		if err := p.prepareProject(ctx, t, &at); err != nil {
+			return err
+		}
+	} else {
+		p.prepareHost(t, &at)
+	}
+	if req.ExportsContext() {
+		// The CLI records the folder it ran in with its links resolved, so
+		// an export looking a session up by folder needs the same path.
+		if resolved, err := t.target.Resolve(ctx, at.WorkDir); err == nil {
+			at.WorkDir = resolved
+		}
+	}
+	t.login = adapter.Login{Method: at.Method, AccountID: at.AccountID, Machine: p.machine(t.target, t.binary, at.Home, at.WorkDir)}
+	if req.ExportsContext() {
+		return nil
+	}
+
+	var assets []provisioning.RuntimeAsset
+	if preparer, ok := p.harness.(adapter.Preparer); ok {
+		prepared, err := preparer.Prepare(ctx, t.run, t.login)
+		if err != nil {
+			return err
+		}
+		t.run, assets = prepared.Run, prepared.Assets
+	}
+	spec, err := p.harness.Launch(t.run, at)
+	if err != nil {
+		return err
+	}
+	if err := spec.Validate(p.manifest, t.run); err != nil {
+		return err
+	}
+	assets = append(assets, spec.Assets...)
+	if len(assets) > 0 {
+		if t.target.Container == nil || p.assets == nil {
+			return ErrAssetsNeedProject
+		}
+		if err := p.assets.Ensure(ctx, t.target.Container.ContainerName, assets); err != nil {
+			return err
+		}
+	}
+	if t.target.Container != nil {
+		t.target.Container.SuffixEnvironment = append(t.target.Container.SuffixEnvironment, spec.Env...)
+	} else {
+		t.target.Env = append(t.target.Env, spec.Env...)
+	}
+	if len(spec.TempFiles) > 0 {
+		// Set before writing, so a folder left half written is removed too.
+		t.tempDir = at.TempDir
+		if err := writeTempFiles(ctx, t.target, at.TempDir, spec.TempFiles); err != nil {
+			return err
+		}
+	}
+	t.spec = spec
+	return nil
+}
+
+// prepareProject prepares t's project container, copying in the saved
+// account's login when t runs on one, and targets the CLI there.
+func (p *provider) prepareProject(ctx context.Context, t *turn, at *adapter.LaunchContext) error {
+	request := service.ProjectPreparationRequest{ProjectID: service.ProjectID(t.req.ProjectID), ConversationID: t.req.ConversationID}
+	home := containerHome(p.manifest)
+	if t.home != nil {
+		credentials := t.home.credentials.Clone()
+		request.Credentials = &credentials
+		home = t.home.container
+	}
+	prepared, err := p.projects.Prepare(ctx, request, t.emit)
+	if err != nil {
+		return err
+	}
+	t.target = harnessruntime.Target{Container: &harnessruntime.ContainerCommandSpec{
+		ContainerName:      prepared.ContainerName,
+		PrefixEnvironment:  p.containerPrefix(home, t.home != nil),
+		Secrets:            prepared.Secrets,
+		ExcludedSecrets:    reservedVariables(p.manifest, p.method),
+		RuntimeEnvironment: t.req.RuntimeEnv,
+	}}
+	if t.home != nil && len(p.manifest.Home.Shared) > 0 {
+		accountHome, sharedHome, shared := t.home.container, containerHome(p.manifest), p.manifest.Home.Shared
+		t.target.Wrap = func(name string, args []string) (string, []string) {
+			return linkSharedInContainer(p.manifest.ID, accountHome, sharedHome, shared, name, args)
+		}
+	}
+	t.binary = p.binary
+	at.Scope, at.WorkDir, at.Home = adapter.ScopeProject, service.ProjectWorkspacePath, home
+	return nil
+}
+
+// prepareHost targets the CLI on the host, in the request's folder, in the
+// default home or t's isolated account home.
+func (p *provider) prepareHost(t *turn, at *adapter.LaunchContext) {
+	cwd := t.req.Cwd
+	if cwd == "" {
+		cwd = p.host.Home
+	}
+	if cwd == "" {
+		cwd = containerUserHome
+	}
+	environment := cliEnvironment(p.host.Variables(), p.manifest, p.method, p.host)
+	home := hostCLIHome(p.manifest, p.host)
+	if t.home != nil {
+		environment = homeEnvironment(p.host.Variables(), p.manifest, p.method, t.home.host)
+		home = t.home.host
+	}
+	t.target = harnessruntime.Target{Dir: cwd, Env: service.WithRuntimeEnvironment(environment, t.req.RuntimeEnv)}
+	t.binary = p.manifest.Install.Binary
+	at.Scope, at.WorkDir, at.Home = adapter.ScopeHost, cwd, home
+}
+
+// verifySession returns service.ErrUnverifiedSession unless the session t
+// resumes is in t's isolated account home, where the CLI will run: no other
+// home is searched.
+func (p *provider) verifySession(ctx context.Context, t *turn) error {
+	if t.home == nil || p.store == nil || !sessionIDPattern.MatchString(t.req.ResumeID) {
+		return service.ErrUnverifiedSession
+	}
+	for _, pattern := range p.store.keeper.SessionFiles(t.req.ResumeID) {
+		matches, err := t.login.Machine.Glob(ctx, pattern)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return fmt.Errorf("check saved conversation: %w", err)
+		}
+		if len(matches) > 0 {
+			return nil
+		}
+	}
+	return service.ErrUnverifiedSession
+}
+
+// execute runs the prepared turn: a context export through the adapter's
+// ContextExporter, or the CLI through a Session whose events reach the chat.
+// A cancelled request returns nil, as a stopped run is not a failure.
+func (p *provider) execute(ctx context.Context, t *turn) error {
+	if t.req.ExportsContext() {
+		return p.export(ctx, t)
+	}
+	events := newTranslator(t.emit, p.manifest.ID, t.req.ConversationID, p.method.Instructions)
+	program := t.binary
+	if t.spec.Program != "" {
+		program = t.spec.Program
+	}
+	session, err := Start(ctx, t.target.Command(ctx, program, t.spec.Args...), p.harness, t.run, events.update)
+	if err != nil {
+		return err
+	}
+	outcome, runErr := session.Wait()
+	if ctx.Err() != nil {
+		return nil
+	}
+	return events.finish(outcome, runErr)
+}
+
+// export runs t's context operation through the adapter's ContextExporter
+// and reports what it produced: its plan-limit readings, even when it
+// failed, then the native items and a completion with its usage.
+func (p *provider) export(ctx context.Context, t *turn) error {
+	exporter, ok := p.harness.(adapter.ContextExporter)
+	if !ok {
+		return service.ErrCompactionUnavailable
+	}
+	exported, err := exporter.ExportContext(ctx, t.req, t.login)
+	stamp := func(event service.Event) service.Event {
+		event.T, event.Provider, event.ConversationID = time.Now().UnixMilli(), p.manifest.ID, t.req.ConversationID
+		return event
+	}
+	for _, quota := range exported.Quotas {
+		t.emit(stamp(service.Event{Type: service.EventQuotaUpdated, Quota: &quota}))
+	}
+	if err != nil {
+		return err
+	}
+	t.emit(stamp(service.Event{Type: service.EventNativeContext, Data: exported.Items}))
+	completion := service.Event{Type: service.EventRunCompleted}
+	if exported.Usage != nil {
+		completion.Usage = exported.Usage.Raw()
+	}
+	t.emit(stamp(completion))
+	return nil
+}
+
+// copyBack keeps a login a successful turn refreshed. A turn on a saved
+// account copies its isolated home's login back from the project container
+// and offers it to that account, which keeps it once the adapter validates
+// it as the same account. A turn on the default login copies a refreshed
+// login back from the project container to the host, and lets the account
+// service capture the host login. Copies run one at a time; failures are
+// logged.
+func (p *provider) copyBack(t *turn) {
+	container := t.target.ContainerName()
+	if t.home != nil {
+		if container != "" && p.collector != nil {
+			p.withTimeout(func(ctx context.Context) {
+				if err := p.copyFromContainer(ctx, container, t.home.credentials); err != nil {
+					log.Printf("%s[%s] copy the account login back from %s: %v", p.manifest.ID, t.req.ConversationID, container, err)
+				}
+			})
+		}
+		login, err := p.store.readLogin(t.home.files)
+		if err != nil {
+			log.Printf("%s[%s] read the account login after the run: %v", p.manifest.ID, t.req.ConversationID, err)
+			return
+		}
+		p.withTimeout(func(ctx context.Context) {
+			if err := p.store.accounts.CaptureRunCredential(ctx, *t.grant.account, login); err != nil {
+				log.Printf("%s[%s] keep the account login after the run: %v", p.manifest.ID, t.req.ConversationID, err)
+			}
+		})
+		return
+	}
+	if container != "" && p.method.Credentials.Refreshed && p.collector != nil && !p.credentials.Empty() {
+		p.withTimeout(func(ctx context.Context) {
+			if err := p.copyFromContainer(ctx, container, p.credentials); err != nil {
+				log.Printf("%s[%s] copy the login back from %s: %v", p.manifest.ID, t.req.ConversationID, container, err)
+			}
+		})
+	}
+	// A login copied back from a project container is untrusted: the account
+	// service saves it only once it validates as the active account.
+	if p.store != nil {
+		p.withTimeout(func(ctx context.Context) {
+			if err := p.store.accounts.CaptureAfterRun(ctx); err != nil {
+				log.Printf("%s[%s] keep the account login after the run: %v", p.manifest.ID, t.req.ConversationID, err)
+			}
+		})
+	}
+}
+
+// copyFromContainer copies the login credentials describe back from
+// container to the host, one run at a time, so two runs ending together
+// never mix their files.
+func (p *provider) copyFromContainer(ctx context.Context, container string, credentials provisioning.CredentialSpec) error {
+	p.writing.Lock()
+	defer p.writing.Unlock()
+	return p.collector.SyncFromContainer(ctx, container, credentials)
+}
+
+// withTimeout runs do with a fresh context bounded by the sync timeout, so
+// a cancelled run still finishes its copy-back.
+func (p *provider) withTimeout(do func(context.Context)) {
+	ctx, cancel := context.WithTimeout(context.Background(), p.syncTimeout)
+	defer cancel()
+	do(ctx)
+}
+
+// machine returns the Machine of target running binary with the CLI home
+// home, starting in workDir, which refuses the variables the platform owns.
+func (p *provider) machine(target harnessruntime.Target, binary, home, workDir string) *Machine {
+	machine := NewMachine(target, binary, home, workDir)
+	machine.reserve(p.manifest, p.method)
+	return machine
+}
+
+// containerPrefix returns the variables every container command in the CLI
+// home home starts with: HOME; the home variable, unless the CLI keeps
+// files beside its home and home is the default one; the variables that
+// would override the login, emptied in case the container sets them; and
+// the sign-in method's credential variables.
+func (p *provider) containerPrefix(home string, isolated bool) []string {
+	prefix := []string{"HOME=" + containerUserHome}
+	if p.manifest.Home.EnvVar != "" && (isolated || len(p.manifest.Home.Beside) == 0) {
+		prefix = append(prefix, p.manifest.Home.EnvVar+"="+home)
+	}
+	for _, name := range p.method.Credentials.StripEnv {
+		prefix = append(prefix, name+"=")
+	}
+	return append(prefix, p.method.Credentials.Env...)
+}
+
+// writeTempFiles creates dir, readable only by its owner, on target and
+// writes files into it.
+func writeTempFiles(ctx context.Context, target harnessruntime.Target, dir string, files []adapter.TempFile) error {
+	if target.Container == nil {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
+		for _, file := range files {
+			if err := os.WriteFile(filepath.Join(dir, file.Name), file.Content, 0o600); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := target.Command(ctx, "sh", "-c", `umask 077 && mkdir -p -- "$1"`, "mkdir-run", dir).Run(); err != nil {
+		return fmt.Errorf("create run folder: %w", err)
+	}
+	for _, file := range files {
+		write := target.Command(ctx, "sh", "-c", `umask 077 && cat > "$1"`, "write-run-file", filepath.Join(dir, file.Name))
+		write.Stdin = strings.NewReader(string(file.Content))
+		if err := write.Run(); err != nil {
+			return fmt.Errorf("write run file %s: %w", file.Name, err)
+		}
+	}
+	return nil
+}
+
+// randomSuffix returns 16 random hex characters for a run folder's name.
+func randomSuffix() string {
+	var buffer [8]byte
+	_, _ = rand.Read(buffer[:])
+	return hex.EncodeToString(buffer[:])
+}
+
+// removeTempDir removes the turn's temporary folder, if it has one, even
+// when ctx was cancelled.
+func (t *turn) removeTempDir(ctx context.Context) {
+	if t.tempDir != "" {
+		_ = t.target.RemovePrivateDir(ctx, t.tempDir)
+	}
+}

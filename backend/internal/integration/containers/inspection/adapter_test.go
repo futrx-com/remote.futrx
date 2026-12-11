@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	serviceprofiles "github.com/futrx-com/remote.futrx.com/internal/service/container/profiles"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 func TestAdapterLXDProbesPopulateProviderNeutralSnapshot(t *testing.T) {

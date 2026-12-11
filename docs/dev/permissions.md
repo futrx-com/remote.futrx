@@ -46,8 +46,9 @@ A **Role** is a template; what a user holds comes from their **Bindings** and **
 ```
 core/access/policy       vocabulary and persisted records; imports no RBAC package
 core/access/evaluator    pure Decide(definition, policy, facts, check); imports only policy
-core/access              registry, ports, orchestration, mutations, audit; facade in vocabulary.go
-stores/filepermissions   permissions.json + audit log, depends on core/access contracts only
+core/access              registry, ports, orchestration, mutations, audit; facade in vocabulary.go;
+                         FileStore: permissions.json + audit log, imports only its subpackages and core/storage
+core/access/handler      the /api/admin/permissions routes (accounts stay with the harness)
 cmd/remote/main.go       the only place that knows every concrete type
 ```
 
@@ -111,7 +112,7 @@ Renaming a key needs a stored-record migration first.
 ## Testing
 
 See [`permissions_test.go`](../../backend/internal/features/project/tests/permissions_test.go)
-and [`project_membership_routes_test.go`](../../backend/internal/transport/http/handlers/project_membership_routes_test.go)
+and [`membership_routes_test.go`](../../backend/internal/features/project/tests/membership_routes_test.go)
 for working examples. Attach an actor with:
 
 ```go
@@ -149,7 +150,7 @@ refuses to start. Removing a user deletes their assignments and bindings.
 
 [`architecture_test.go`](../../backend/internal/core/access/architecture_test.go)
 asserts that policy imports no RBAC parent, the evaluator imports only policy,
-`filepermissions` imports only core/access contracts, the permission domain does not
+core/access, file store included, imports only its subpackages and core/storage, the permission domain does not
 import auth, user, project, chat, stores, or transport, enforcing services do
 not import concrete auth, transport, or stores, only allowlisted files mint
 actors, and nothing creates a permission definition at runtime.
@@ -185,7 +186,7 @@ recovery access. Every registered
 provider follows the same account policy, independently of its harness.
 Claude, Codex, and MiniMax support saved accounts; Kimi and Antigravity use
 their default login. `default` means the provider's existing login when no
-saved default exists; Antigravity's login remains external to Remote.
+saved default exists; Antigravity's default is the Google login made in Remote's harness settings.
 When a saved active account exists, an empty account selection resolves to that
 account's ID and requires its grant; granting `default` does not grant every
 account. A denied explicit account never falls back to another login. Denies

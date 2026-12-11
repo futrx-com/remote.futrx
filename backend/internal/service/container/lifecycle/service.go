@@ -13,8 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 const (

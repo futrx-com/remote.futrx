@@ -1,0 +1,912 @@
+[
+  {
+    "name": "status before claim",
+    "request": "GET /auth/me",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "authenticated": false,
+      "claimed": false,
+      "googleOAuthEnabled": false,
+      "localAdminConfigured": false
+    }
+  },
+  {
+    "name": "security before claim",
+    "request": "GET /api/me/security",
+    "status": 401,
+    "headers": {
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "authentication required\n"
+  },
+  {
+    "name": "login before claim",
+    "request": "POST /auth/local/login",
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "invalid email or password"
+    },
+    "audit": [
+      "auth.login.failure target=session: ok=false actor=owner@example.com admin=false error=invalid email or password method=local"
+    ]
+  },
+  {
+    "name": "claim with a wrong token",
+    "request": "POST /auth/local/claim",
+    "status": 403,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "a valid setup token is required; run: sudo remote setup-token"
+    },
+    "audit": [
+      "auth.admin.claim target=user:owner@example.com ok=false actor=owner@example.com admin=false error=a valid setup token is required; run: sudo remote setup-token"
+    ]
+  },
+  {
+    "name": "claim with a short password",
+    "request": "POST /auth/local/claim",
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "password must be at least 12 characters"
+    },
+    "audit": [
+      "auth.admin.claim target=user:owner@example.com ok=false actor=owner@example.com admin=false error=password must be at least 12 characters"
+    ]
+  },
+  {
+    "name": "claim with GET",
+    "request": "GET /auth/local/claim",
+    "status": 405,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "method not allowed"
+    }
+  },
+  {
+    "name": "claim",
+    "request": "POST /auth/local/claim",
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cookies": [
+      "remote_session=\u003cdyn2\u003e; Path=/; Domain=remote.example.com; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": {
+      "adminEmail": "owner@example.com",
+      "authenticated": true,
+      "claimed": true,
+      "email": "owner@example.com",
+      "googleOAuthEnabled": false,
+      "isAdmin": true,
+      "isRegistered": true,
+      "localAdminConfigured": true,
+      "sub": "local-admin"
+    },
+    "audit": [
+      "auth.admin.claim target=user:owner@example.com ok=true actor=owner@example.com admin=true",
+      "auth.login.success target=session: ok=true actor=owner@example.com admin=false method=password"
+    ]
+  },
+  {
+    "name": "status after claim",
+    "request": "GET /auth/me",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "adminEmail": "owner@example.com",
+      "authenticated": true,
+      "claimed": true,
+      "email": "owner@example.com",
+      "googleOAuthEnabled": false,
+      "isAdmin": true,
+      "isRegistered": true,
+      "localAdminConfigured": true,
+      "sub": "local-admin"
+    }
+  },
+  {
+    "name": "claim again",
+    "request": "POST /auth/local/claim",
+    "status": 409,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "local admin is already configured"
+    },
+    "audit": [
+      "auth.admin.claim target=user:other@example.com ok=false actor=other@example.com admin=false error=local admin is already configured"
+    ]
+  },
+  {
+    "name": "logout",
+    "request": "POST /auth/logout",
+    "status": 302,
+    "cookies": [
+      "remote_session=; Path=/; Domain=remote.example.com; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+      "remote_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "audit": [
+      "auth.logout target=session: ok=true actor=owner@example.com admin=false"
+    ],
+    "location": "/"
+  },
+  {
+    "name": "status after logout",
+    "request": "GET /auth/me",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "adminEmail": "owner@example.com",
+      "authenticated": false,
+      "claimed": true,
+      "googleOAuthEnabled": false,
+      "localAdminConfigured": true
+    }
+  },
+  {
+    "name": "login with a wrong password",
+    "request": "POST /auth/local/login",
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "invalid email or password"
+    },
+    "audit": [
+      "auth.login.failure target=session: ok=false actor=owner@example.com admin=false error=invalid email or password method=local"
+    ]
+  },
+  {
+    "name": "login with bad json",
+    "request": "POST /auth/local/login",
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "invalid request"
+    }
+  },
+  {
+    "name": "login",
+    "request": "POST /auth/local/login",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cookies": [
+      "remote_session=\u003cdyn3\u003e; Path=/; Domain=remote.example.com; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": {
+      "adminEmail": "owner@example.com",
+      "authenticated": true,
+      "claimed": true,
+      "email": "owner@example.com",
+      "googleOAuthEnabled": false,
+      "isAdmin": true,
+      "isRegistered": true,
+      "localAdminConfigured": true,
+      "sub": "local-admin"
+    },
+    "audit": [
+      "auth.login.success target=session: ok=true actor=owner@example.com admin=false method=password"
+    ]
+  },
+  {
+    "name": "login with GET",
+    "request": "GET /auth/local/login",
+    "status": 405,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "method not allowed"
+    }
+  },
+  {
+    "name": "security summary",
+    "request": "GET /api/me/security",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "historyEnabled": false,
+      "recoveryCodeAlertEnabled": false,
+      "recoveryCodesRemaining": 0,
+      "sessions": null,
+      "singleSessionEnabled": false,
+      "twoFactorEnabled": false
+    }
+  },
+  {
+    "name": "enroll",
+    "request": "POST /api/me/security/2fa/enroll",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "enrollmentToken": "\u003cdyn4\u003e",
+      "otpauthUrl": "otpauth://totp/remote.futrx:owner@example.com?algorithm=SHA1\u0026digits=6\u0026issuer=remote.futrx\u0026period=30\u0026secret=\u003cdyn5\u003e",
+      "secret": "\u003cdyn6\u003e"
+    }
+  },
+  {
+    "name": "confirm with a wrong code",
+    "request": "POST /api/me/security/2fa/confirm",
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "invalid two-factor code"
+    }
+  },
+  {
+    "name": "confirm",
+    "request": "POST /api/me/security/2fa/confirm",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "recoveryCodes": [
+        "\u003cdyn7\u003e",
+        "\u003cdyn8\u003e",
+        "\u003cdyn9\u003e",
+        "\u003cdyn10\u003e"
+      ]
+    }
+  },
+  {
+    "name": "enroll again",
+    "request": "POST /api/me/security/2fa/enroll",
+    "status": 409,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "two-factor authentication is already enabled"
+    }
+  },
+  {
+    "name": "preferences with bad json",
+    "request": "POST /api/me/security/preferences",
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "invalid request"
+    }
+  },
+  {
+    "name": "preferences",
+    "request": "POST /api/me/security/preferences",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cookies": [
+      "remote_session=\u003cdyn11\u003e; Path=/; Domain=remote.example.com; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": {
+      "historyEnabled": true,
+      "recoveryCodeAlertEnabled": true,
+      "recoveryCodesRemaining": 4,
+      "sessions": [
+        {
+          "ip": "192.0.2.10",
+          "issuedAt": "\u003ctime\u003e",
+          "method": "password",
+          "sid": "\u003cdyn12\u003e",
+          "userAgent": ""
+        }
+      ],
+      "singleSessionEnabled": true,
+      "twoFactorEnabled": true
+    },
+    "audit": [
+      "auth.login.success target=session: ok=true actor=owner@example.com admin=false method=password"
+    ]
+  },
+  {
+    "name": "security summary with preferences",
+    "request": "GET /api/me/security",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "historyEnabled": true,
+      "recoveryCodeAlertEnabled": true,
+      "recoveryCodesRemaining": 4,
+      "sessions": [
+        {
+          "ip": "192.0.2.10",
+          "issuedAt": "\u003ctime\u003e",
+          "method": "password",
+          "sid": "\u003cdyn13\u003e",
+          "userAgent": ""
+        }
+      ],
+      "singleSessionEnabled": true,
+      "twoFactorEnabled": true
+    }
+  },
+  {
+    "name": "preferences with GET",
+    "request": "GET /api/me/security/preferences",
+    "status": 405,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "method not allowed"
+    }
+  },
+  {
+    "name": "logout before two-factor sign-in",
+    "request": "POST /auth/logout",
+    "status": 302,
+    "cookies": [
+      "remote_session=; Path=/; Domain=remote.example.com; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+      "remote_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "audit": [
+      "auth.logout target=session: ok=true actor=owner@example.com admin=false"
+    ],
+    "location": "/"
+  },
+  {
+    "name": "login needing two-factor",
+    "request": "POST /auth/local/login",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cookies": [
+      "remote_2fa_pending=\u003cdyn14\u003e; Path=/; Domain=remote.example.com; Max-Age=300; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": {
+      "twoFactorRequired": true
+    }
+  },
+  {
+    "name": "two-factor with a wrong code",
+    "request": "POST /auth/2fa/verify",
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "invalid or expired code"
+    },
+    "audit": [
+      "auth.login.failure target=session: ok=false actor=owner@example.com admin=false error=invalid two-factor code method=password+two-factor"
+    ]
+  },
+  {
+    "name": "two-factor with a recovery code",
+    "request": "POST /auth/2fa/verify",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "cookies": [
+      "remote_2fa_pending=; Path=/; Domain=remote.example.com; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+      "remote_session=\u003cdyn15\u003e; Path=/; Domain=remote.example.com; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": {
+      "adminEmail": "owner@example.com",
+      "authenticated": true,
+      "claimed": true,
+      "email": "owner@example.com",
+      "googleOAuthEnabled": false,
+      "isAdmin": true,
+      "isRegistered": true,
+      "localAdminConfigured": true,
+      "securityAlert": {
+        "acknowledged": false,
+        "ip": "192.0.2.10",
+        "method": "password+recovery-code",
+        "occurredAt": "\u003ctime\u003e",
+        "userAgent": ""
+      },
+      "sub": "local-admin"
+    },
+    "audit": [
+      "auth.login.success target=session: ok=true actor=owner@example.com admin=false method=password+recovery-code"
+    ]
+  },
+  {
+    "name": "status with an alert",
+    "request": "GET /auth/me",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "adminEmail": "owner@example.com",
+      "authenticated": true,
+      "claimed": true,
+      "email": "owner@example.com",
+      "googleOAuthEnabled": false,
+      "isAdmin": true,
+      "isRegistered": true,
+      "localAdminConfigured": true,
+      "securityAlert": {
+        "acknowledged": false,
+        "ip": "192.0.2.10",
+        "method": "password+recovery-code",
+        "occurredAt": "\u003ctime\u003e",
+        "userAgent": ""
+      },
+      "sub": "local-admin"
+    }
+  },
+  {
+    "name": "acknowledge the alert",
+    "request": "POST /api/me/security/alerts/ack",
+    "status": 204
+  },
+  {
+    "name": "status after acknowledging",
+    "request": "GET /auth/me",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "adminEmail": "owner@example.com",
+      "authenticated": true,
+      "claimed": true,
+      "email": "owner@example.com",
+      "googleOAuthEnabled": false,
+      "isAdmin": true,
+      "isRegistered": true,
+      "localAdminConfigured": true,
+      "sub": "local-admin"
+    }
+  },
+  {
+    "name": "regenerate with a wrong code",
+    "request": "POST /api/me/security/2fa/recovery-codes/regenerate",
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "invalid two-factor code"
+    }
+  },
+  {
+    "name": "regenerate",
+    "request": "POST /api/me/security/2fa/recovery-codes/regenerate",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "recoveryCodes": [
+        "\u003cdyn16\u003e",
+        "\u003cdyn17\u003e",
+        "\u003cdyn18\u003e",
+        "\u003cdyn19\u003e"
+      ]
+    }
+  },
+  {
+    "name": "two-factor cancel",
+    "request": "POST /auth/2fa/cancel",
+    "status": 204,
+    "cookies": [
+      "remote_2fa_pending=; Path=/; Domain=remote.example.com; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
+    ]
+  },
+  {
+    "name": "two-factor without a pending login",
+    "request": "POST /auth/2fa/verify",
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "no pending two-factor challenge"
+    }
+  },
+  {
+    "name": "disable with a wrong code",
+    "request": "POST /api/me/security/2fa/disable",
+    "status": 401,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "invalid two-factor code"
+    }
+  },
+  {
+    "name": "disable",
+    "request": "POST /api/me/security/2fa/disable",
+    "status": 204
+  },
+  {
+    "name": "security summary after disabling",
+    "request": "GET /api/me/security",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "historyEnabled": true,
+      "recoveryCodeAlertEnabled": false,
+      "recoveryCodesRemaining": 0,
+      "sessions": [
+        {
+          "ip": "192.0.2.10",
+          "issuedAt": "\u003ctime\u003e",
+          "method": "password+recovery-code",
+          "sid": "\u003cdyn20\u003e",
+          "userAgent": ""
+        },
+        {
+          "ip": "192.0.2.10",
+          "issuedAt": "\u003ctime\u003e",
+          "method": "password",
+          "sid": "\u003cdyn21\u003e",
+          "userAgent": ""
+        }
+      ],
+      "singleSessionEnabled": true,
+      "twoFactorEnabled": false
+    }
+  },
+  {
+    "name": "google config",
+    "request": "GET /api/admin/auth/google",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "clientId": "",
+      "configured": false,
+      "redirectUrl": "https://remote.example.com/auth/google/callback"
+    }
+  },
+  {
+    "name": "google config with a bad body",
+    "request": "PUT /api/admin/auth/google",
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "Google OAuth client ID and client secret are required"
+    },
+    "audit": [
+      "settings.google-oauth.configure target=server:google-oauth ok=false actor= admin=false error=Google OAuth client ID and client secret are required clientId="
+    ]
+  },
+  {
+    "name": "google config save",
+    "request": "PUT /api/admin/auth/google",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "clientId": "client-id.example",
+      "configured": true,
+      "redirectUrl": "https://remote.example.com/auth/google/callback"
+    },
+    "audit": [
+      "settings.google-oauth.configure target=server:google-oauth ok=true actor= admin=false clientId=client-id.example"
+    ]
+  },
+  {
+    "name": "google config after saving",
+    "request": "GET /api/admin/auth/google",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "clientId": "client-id.example",
+      "configured": true,
+      "redirectUrl": "https://remote.example.com/auth/google/callback"
+    }
+  },
+  {
+    "name": "google config with DELETE",
+    "request": "DELETE /api/admin/auth/google",
+    "status": 405,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "method not allowed"
+    }
+  },
+  {
+    "name": "logout before google",
+    "request": "POST /auth/logout",
+    "status": 302,
+    "cookies": [
+      "remote_session=; Path=/; Domain=remote.example.com; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+      "remote_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "audit": [
+      "auth.logout target=session: ok=true actor=owner@example.com admin=false"
+    ],
+    "location": "/"
+  },
+  {
+    "name": "google config signed out",
+    "request": "GET /api/admin/auth/google",
+    "status": 401,
+    "headers": {
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "authentication required\n"
+  },
+  {
+    "name": "google login",
+    "request": "GET /auth/google/login?return_to=https://remote.example.com/projects/demo",
+    "status": 302,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "cookies": [
+      "remote_oauth_state=\u003cdyn22\u003e; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax",
+      "return_to=https://remote.example.com/projects/demo; Path=/; Domain=remote.example.com; Max-Age=600; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://accounts.example.com/consent?state=\u003cdyn23\u003e\"\u003eFound\u003c/a\u003e.\n\n",
+    "location": "https://accounts.example.com/consent?state=\u003cdyn23\u003e"
+  },
+  {
+    "name": "google callback with a wrong state",
+    "request": "GET /auth/google/callback?state=wrong\u0026code=ok",
+    "status": 400,
+    "headers": {
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "bad oauth state - try logging in again\n"
+  },
+  {
+    "name": "google login again",
+    "request": "GET /auth/google/login",
+    "status": 302,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "cookies": [
+      "remote_oauth_state=\u003cdyn24\u003e; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://accounts.example.com/consent?state=\u003cdyn25\u003e\"\u003eFound\u003c/a\u003e.\n\n",
+    "location": "https://accounts.example.com/consent?state=\u003cdyn25\u003e"
+  },
+  {
+    "name": "google callback refused exchange",
+    "request": "GET /auth/google/callback?state=\u003cdyn25\u003e\u0026code=bad",
+    "status": 500,
+    "headers": {
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "cookies": [
+      "remote_oauth_state=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "exchange refused\n",
+    "audit": [
+      "auth.login.failure target=session: ok=false actor= admin=false error=exchange refused method=google"
+    ]
+  },
+  {
+    "name": "google login for a stranger",
+    "request": "GET /auth/google/login",
+    "status": 302,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "cookies": [
+      "remote_oauth_state=\u003cdyn26\u003e; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://accounts.example.com/consent?state=\u003cdyn27\u003e\"\u003eFound\u003c/a\u003e.\n\n",
+    "location": "https://accounts.example.com/consent?state=\u003cdyn27\u003e"
+  },
+  {
+    "name": "google callback for a stranger",
+    "request": "GET /auth/google/callback?state=\u003cdyn27\u003e\u0026code=ok",
+    "status": 302,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "cookies": [
+      "remote_oauth_state=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://remote.example.com/?error=not-invited\u0026amp;email=stranger%40example.com\"\u003eFound\u003c/a\u003e.\n\n",
+    "audit": [
+      "auth.login.failure target=session: ok=false actor=stranger@example.com admin=false error=not invited - ask an admin to add your email (stranger@example.com) method=google"
+    ],
+    "location": "https://remote.example.com/?error=not-invited\u0026email=stranger%40example.com"
+  },
+  {
+    "name": "google login for the local administrator",
+    "request": "GET /auth/google/login",
+    "status": 302,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "cookies": [
+      "remote_oauth_state=\u003cdyn28\u003e; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://accounts.example.com/consent?state=\u003cdyn29\u003e\"\u003eFound\u003c/a\u003e.\n\n",
+    "location": "https://accounts.example.com/consent?state=\u003cdyn29\u003e"
+  },
+  {
+    "name": "google callback for the local administrator",
+    "request": "GET /auth/google/callback?state=\u003cdyn29\u003e\u0026code=ok",
+    "status": 302,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "cookies": [
+      "remote_oauth_state=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://remote.example.com/?error=admin-password\"\u003eFound\u003c/a\u003e.\n\n",
+    "audit": [
+      "auth.login.failure target=session: ok=false actor= admin=false error=the local administrator must sign in with a password method=google"
+    ],
+    "location": "https://remote.example.com/?error=admin-password"
+  },
+  {
+    "name": "google login for a member",
+    "request": "GET /auth/google/login?return_to=https://remote.example.com/projects/demo",
+    "status": 302,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "cookies": [
+      "remote_oauth_state=\u003cdyn30\u003e; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax",
+      "return_to=https://remote.example.com/projects/demo; Path=/; Domain=remote.example.com; Max-Age=600; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://accounts.example.com/consent?state=\u003cdyn31\u003e\"\u003eFound\u003c/a\u003e.\n\n",
+    "location": "https://accounts.example.com/consent?state=\u003cdyn31\u003e"
+  },
+  {
+    "name": "google callback for a member",
+    "request": "GET /auth/google/callback?state=\u003cdyn31\u003e\u0026code=ok",
+    "status": 302,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "cookies": [
+      "remote_oauth_state=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+      "remote_session=\u003cdyn32\u003e; Path=/; Domain=remote.example.com; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax",
+      "return_to=; Path=/; Domain=remote.example.com; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://remote.example.com/projects/demo\"\u003eFound\u003c/a\u003e.\n\n",
+    "audit": [
+      "auth.login.success target=session: ok=true actor=member@example.com admin=false method=google"
+    ],
+    "location": "https://remote.example.com/projects/demo"
+  },
+  {
+    "name": "status as a member",
+    "request": "GET /auth/me",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "adminEmail": "owner@example.com",
+      "authenticated": true,
+      "claimed": true,
+      "email": "member@example.com",
+      "googleClientId": "client-id.example",
+      "googleOAuthEnabled": true,
+      "isRegistered": true,
+      "localAdminConfigured": true,
+      "sub": "member-sub"
+    }
+  },
+  {
+    "name": "google config as a member",
+    "request": "GET /api/admin/auth/google",
+    "status": 403,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": "admin only"
+    }
+  },
+  {
+    "name": "security summary as a member",
+    "request": "GET /api/me/security",
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "historyEnabled": false,
+      "recoveryCodeAlertEnabled": false,
+      "recoveryCodesRemaining": 0,
+      "sessions": null,
+      "singleSessionEnabled": false,
+      "twoFactorEnabled": false
+    }
+  },
+  {
+    "name": "google login with an unsafe return",
+    "request": "GET /auth/google/login?return_to=https://evil.example.net/",
+    "status": 302,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "cookies": [
+      "remote_oauth_state=\u003cdyn33\u003e; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "body": "\u003ca href=\"https://accounts.example.com/consent?state=\u003cdyn34\u003e\"\u003eFound\u003c/a\u003e.\n\n",
+    "location": "https://accounts.example.com/consent?state=\u003cdyn34\u003e"
+  },
+  {
+    "name": "verify signed in",
+    "request": "GET /auth/verify",
+    "status": 200
+  },
+  {
+    "name": "logout before verify",
+    "request": "POST /auth/logout",
+    "status": 302,
+    "cookies": [
+      "remote_session=; Path=/; Domain=remote.example.com; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+      "remote_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
+    ],
+    "audit": [
+      "auth.logout target=session: ok=true actor=member@example.com admin=false"
+    ],
+    "location": "/"
+  },
+  {
+    "name": "verify signed out",
+    "request": "GET /auth/verify",
+    "status": 302,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "body": "\u003ca href=\"https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2Fx\"\u003eFound\u003c/a\u003e.\n\n",
+    "location": "https://remote.example.com/?return_to=https%3A%2F%2Fremote.example.com%2Fx"
+  },
+  {
+    "name": "security signed out",
+    "request": "GET /api/me/security",
+    "status": 401,
+    "headers": {
+      "Content-Type": "text/plain; charset=utf-8"
+    },
+    "body": "authentication required\n"
+  }
+]

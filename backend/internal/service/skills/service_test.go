@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
 type skillTestProviderCatalog map[string]harnessmodule.Descriptor

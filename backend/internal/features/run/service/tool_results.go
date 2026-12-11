@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // toolLinks collects the tool call and result ids a row holds.
@@ -79,7 +79,7 @@ func omitToolOutput(row map[string]json.RawMessage, links *toolLinks) bool {
 		blocks = nil
 	}
 	// A staged Codex import can span several adjacent text fields.
-	if len(blocks) > 1 && bytes.Contains(blocks[0]["text"], []byte(strings.TrimSpace(harness.StagedHistoryPreamble))) {
+	if len(blocks) > 1 && bytes.Contains(blocks[0]["text"], []byte(strings.TrimSpace(harnessservice.StagedHistoryPreamble))) {
 		var joined strings.Builder
 		allText := true
 		for _, block := range blocks {
@@ -152,8 +152,8 @@ func rewriteHistoryText(message map[string]json.RawMessage, key string) bool {
 // reducedHistoryText omits tool output inside a Remote history envelope and
 // reports whether it changed.
 func reducedHistoryText(text string) (string, bool) {
-	body, staged := strings.CutPrefix(text, harness.StagedHistoryPreamble)
-	history, prompt, ok := harness.SplitHistoryInput(body)
+	body, staged := strings.CutPrefix(text, harnessservice.StagedHistoryPreamble)
+	history, prompt, ok := harnessservice.SplitHistoryInput(body)
 	if !ok {
 		return "", false
 	}
@@ -182,9 +182,9 @@ func reducedHistoryText(text string) (string, bool) {
 		}
 	}
 	if changed {
-		text, _, _ = harness.PromptWithHistory(history, prompt)
+		text, _, _ = harnessservice.PromptWithHistory(history, prompt)
 		if staged {
-			text = harness.StagedHistoryPreamble + text
+			text = harnessservice.StagedHistoryPreamble + text
 		}
 	}
 	return text, changed

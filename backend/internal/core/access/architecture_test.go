@@ -128,24 +128,25 @@ func TestEvaluatorImportsOnlyPolicy(t *testing.T) {
 	}
 }
 
-// The file store implements the rbac contracts and nothing else from the
-// application. It may use core/storage, the file plumbing every store shares,
-// which holds no application rules.
-func TestFilePermissionsDependOnRBACContractsOnly(t *testing.T) {
+// The permission package, file store included, implements the rbac contracts
+// and nothing else from the application. It may use its own subpackages and
+// core/storage, the file plumbing every store shares, which holds no
+// application rules.
+func TestPermissionPackageImportsOnlyItsSubpackagesAndStorage(t *testing.T) {
 	seen := false
 	for _, source := range productionSources(t) {
-		if source.dir != "internal/stores/filepermissions" {
+		if source.dir != "internal/core/access" {
 			continue
 		}
 		seen = true
 		for _, imported := range source.imports {
-			if imported != "core/access" && imported != "core/access/policy" && imported != "core/storage" {
-				t.Errorf("%s imports %s; the store may import only rbac contracts and core/storage", source.path, imported)
+			if imported != "core/access/policy" && imported != "core/access/evaluator" && imported != "core/storage" {
+				t.Errorf("%s imports %s; core/access may import only its subpackages and core/storage", source.path, imported)
 			}
 		}
 	}
 	if !seen {
-		t.Fatal("filepermissions package not found; the scan is not seeing the sources")
+		t.Fatal("core/access package not found; the scan is not seeing the sources")
 	}
 }
 
@@ -182,22 +183,22 @@ func TestEnforcingServicesDoNotDependOnAuthTransportOrStores(t *testing.T) {
 func TestActorConstructorsAreCalledOnlyFromReviewedEntryPoints(t *testing.T) {
 	allowed := map[string][]string{
 		"ContextWithSystemActor": {
-			"cmd/upgrade-workspaces/main.go",                      // root-run fleet maintenance has no user actor
-			"internal/features/push/service/audience.go",          // notification fan-out reads members
-			"internal/integration/harnesses/claude/plan_usage.go", // internal quota sampling, outward reads are filtered
-			"internal/integration/harnesses/codex/plan_usage.go",  // internal quota sampling, outward reads are filtered
-			"internal/service/harness_project_resolver.go",        // agent runs start containers from background contexts
-			"internal/service/services.go",                        // application container readiness
-			"internal/service/user_removal_cleanup.go",            // removing a user revokes their access
-			"internal/core/access/service.go",                     // RemoveUserPolicy cleanup
+			"cmd/upgrade-workspaces/main.go",                            // root-run fleet maintenance has no user actor
+			"internal/features/push/service/audience.go",                // notification fan-out reads members
+			"internal/features/harness/integration/runner/quota.go",     // internal quota sampling, outward reads are filtered
+			"internal/features/harness/integration/codex/plan_usage.go", // internal quota sampling, outward reads are filtered
+			"internal/service/harness_project_resolver.go",              // agent runs start containers from background contexts
+			"internal/service/services.go",                              // application container readiness
+			"internal/service/user_removal_cleanup.go",                  // removing a user revokes their access
+			"internal/core/access/service.go",                           // RemoveUserPolicy cleanup
 		},
 		"SystemActor": {
 			"internal/core/access/actor.go",
 		},
 		"ContextWithActor": {
-			"internal/features/run/service/run.go",       // authenticated transport or persisted application owner
-			"internal/service/auth/access.go",            // validates the forward-auth session
-			"internal/transport/http/middleware/auth.go", // attaches the authenticated session's actor, also on application origins
+			"internal/features/run/service/run.go",               // authenticated transport or persisted application owner
+			"internal/features/previewaccess/service/service.go", // validates the forward-auth session
+			"internal/transport/http/middleware/auth.go",         // attaches the authenticated session's actor, also on application origins
 			"internal/core/access/actor.go",
 		},
 	}

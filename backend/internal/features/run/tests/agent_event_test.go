@@ -5,28 +5,28 @@ import (
 	"encoding/json"
 	"testing"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // scriptedProvider emits a fixed list of events for every run.
 type scriptedProvider struct {
-	id       harness.ProviderID
-	events   []harness.Event
+	id       harnessservice.ProviderID
+	events   []harnessservice.Event
 	err      error
-	requests []harness.RunRequest
+	requests []harnessservice.RunRequest
 }
 
-func (p *scriptedProvider) ID() harness.ProviderID { return p.id }
-func (p *scriptedProvider) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
-	return harness.Capabilities{Provider: p.id}, nil
+func (p *scriptedProvider) ID() harnessservice.ProviderID { return p.id }
+func (p *scriptedProvider) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
+	return harnessservice.Capabilities{Provider: p.id}, nil
 }
 func (p *scriptedProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
+	return harnessservice.PromptWithHistory(history, prompt)
 }
-func (p *scriptedProvider) Run(_ context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+func (p *scriptedProvider) Run(_ context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	p.requests = append(p.requests, req)
 	for _, ev := range p.events {
 		emit(ev)
@@ -43,7 +43,7 @@ func runScripted(t *testing.T, provider *scriptedProvider) ([]servicechat.Event,
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -66,8 +66,8 @@ func runScripted(t *testing.T, provider *scriptedProvider) ([]servicechat.Event,
 func TestChatEventFromAgentEventKeepsProviderlessSessionGeneric(t *testing.T) {
 	// The relay attributes a session to the selected provider; a provider
 	// without legacy session fields keeps the session generic.
-	provider := &scriptedProvider{id: "future-agent", events: []harness.Event{
-		{T: 123, Type: harness.EventSessionUpdated, SessionID: "claude-session"},
+	provider := &scriptedProvider{id: "future-agent", events: []harnessservice.Event{
+		{T: 123, Type: harnessservice.EventSessionUpdated, SessionID: "claude-session"},
 	}}
 	events, _, _ := runScripted(t, provider)
 	if ev := events[0]; ev.Type != "session" || ev.SessionID != "claude-session" || ev.ClaudeSessionID != "" || ev.CodexSessionID != "" || ev.T != 123 {
@@ -76,8 +76,8 @@ func TestChatEventFromAgentEventKeepsProviderlessSessionGeneric(t *testing.T) {
 }
 
 func TestEmitAgentEventUsesSelectedProviderWhenAdapterOmitsIt(t *testing.T) {
-	provider := &scriptedProvider{id: "future-agent", events: []harness.Event{
-		{Type: harness.EventSessionUpdated, SessionID: "future-session"},
+	provider := &scriptedProvider{id: "future-agent", events: []harnessservice.Event{
+		{Type: harnessservice.EventSessionUpdated, SessionID: "future-session"},
 	}}
 	events, store, meta := runScripted(t, provider)
 	stored, err := store.Get(context.Background(), meta.ID)
@@ -93,8 +93,8 @@ func TestEmitAgentEventUsesSelectedProviderWhenAdapterOmitsIt(t *testing.T) {
 }
 
 func TestChatEventFromAgentEventMapsCodexSession(t *testing.T) {
-	provider := &scriptedProvider{id: harness.ProviderCodex, events: []harness.Event{
-		{T: 123, Type: harness.EventSessionUpdated, Provider: harness.ProviderCodex, SessionID: "codex-thread", Model: "gpt-5"},
+	provider := &scriptedProvider{id: harnessservice.ProviderCodex, events: []harnessservice.Event{
+		{T: 123, Type: harnessservice.EventSessionUpdated, Provider: harnessservice.ProviderCodex, SessionID: "codex-thread", Model: "gpt-5"},
 	}}
 	events, store, meta := runScripted(t, provider)
 	if ev := events[0]; ev.Type != "session" || ev.SessionID != "codex-thread" || ev.CodexSessionID != "codex-thread" || ev.Provider != servicechat.ProviderCodex {
@@ -107,8 +107,8 @@ func TestChatEventFromAgentEventMapsCodexSession(t *testing.T) {
 }
 
 func TestChatEventFromAgentEventPersistsCompletionProvider(t *testing.T) {
-	provider := &scriptedProvider{id: "future-agent", events: []harness.Event{
-		{T: 123, Type: harness.EventRunCompleted, Usage: json.RawMessage(`{"schema_version":1,"input_tokens":7}`)},
+	provider := &scriptedProvider{id: "future-agent", events: []harnessservice.Event{
+		{T: 123, Type: harnessservice.EventRunCompleted, Usage: json.RawMessage(`{"schema_version":1,"input_tokens":7}`)},
 	}}
 	events, _, _ := runScripted(t, provider)
 	if ev := events[0]; ev.Type != "complete" || ev.Provider != "future-agent" || string(ev.Usage) != `{"schema_version":1,"input_tokens":7}` {
@@ -116,20 +116,39 @@ func TestChatEventFromAgentEventPersistsCompletionProvider(t *testing.T) {
 	}
 }
 
-func TestChatEventFromAgentEventPersistsTurnStatusProvider(t *testing.T) {
-	provider := &scriptedProvider{id: harness.ProviderMiniMax, events: []harness.Event{
-		{T: 123, Type: harness.EventTurnStatus, Status: "inProgress"},
+// A provider that already reported its final error ends the turn with a
+// failure without a message, which adds no second error to the chat.
+func TestChatEventFromAgentEventSkipsAFailureWithoutMessage(t *testing.T) {
+	provider := &scriptedProvider{id: harnessservice.ProviderCodex, events: []harnessservice.Event{
+		{T: 123, Type: harnessservice.EventError, Message: "usage limit", IsError: true},
+		{T: 124, Type: harnessservice.EventRunFailed, IsError: true},
 	}}
 	events, _, _ := runScripted(t, provider)
-	if ev := events[0]; ev.Type != "turn_status" || ev.Provider != servicechat.Provider(harness.ProviderMiniMax) || ev.Status != "inProgress" {
+	var errorsSeen []string
+	for _, ev := range events {
+		if ev.Type == "error" {
+			errorsSeen = append(errorsSeen, ev.Message)
+		}
+	}
+	if len(errorsSeen) != 1 || errorsSeen[0] != "usage limit" {
+		t.Fatalf("stored errors = %q, want only the reported one", errorsSeen)
+	}
+}
+
+func TestChatEventFromAgentEventPersistsTurnStatusProvider(t *testing.T) {
+	provider := &scriptedProvider{id: harnessservice.ProviderMiniMax, events: []harnessservice.Event{
+		{T: 123, Type: harnessservice.EventTurnStatus, Status: "inProgress"},
+	}}
+	events, _, _ := runScripted(t, provider)
+	if ev := events[0]; ev.Type != "turn_status" || ev.Provider != servicechat.Provider(harnessservice.ProviderMiniMax) || ev.Status != "inProgress" {
 		t.Fatalf("unexpected turn status event: %#v", ev)
 	}
 }
 
 func TestChatEventFromAgentEventPreservesMessageIdentity(t *testing.T) {
-	provider := &scriptedProvider{id: harness.ProviderCodex, events: []harness.Event{
-		{T: 123, Type: harness.EventAssistantTextDelta, ItemID: "message-1", Text: "hello"},
-		{T: 124, Type: harness.EventReasoningDelta, ItemID: "item", MessageID: "reasoning-1", Text: "thinking"},
+	provider := &scriptedProvider{id: harnessservice.ProviderCodex, events: []harnessservice.Event{
+		{T: 123, Type: harnessservice.EventAssistantTextDelta, ItemID: "message-1", Text: "hello"},
+		{T: 124, Type: harnessservice.EventReasoningDelta, ItemID: "item", MessageID: "reasoning-1", Text: "thinking"},
 	}}
 	events, _, _ := runScripted(t, provider)
 	if ev := events[0]; ev.Type != "assistant_text" || ev.MessageID != "message-1" || ev.Text != "hello" {
@@ -142,9 +161,9 @@ func TestChatEventFromAgentEventPreservesMessageIdentity(t *testing.T) {
 
 func TestChatEventFromAgentEventMapsToolLifecycle(t *testing.T) {
 	input := json.RawMessage(`{"cmd":"go test ./..."}`)
-	provider := &scriptedProvider{id: harness.ProviderCodex, events: []harness.Event{
-		{T: 456, Type: harness.EventToolStarted, ItemID: "tool-1", ToolName: "Bash", Input: input},
-		{T: 789, Type: harness.EventToolCompleted, ItemID: "tool-1", Output: "ok"},
+	provider := &scriptedProvider{id: harnessservice.ProviderCodex, events: []harnessservice.Event{
+		{T: 456, Type: harnessservice.EventToolStarted, ItemID: "tool-1", ToolName: "Bash", Input: input},
+		{T: 789, Type: harnessservice.EventToolCompleted, ItemID: "tool-1", Output: "ok"},
 	}}
 	events, _, _ := runScripted(t, provider)
 	if start := events[0]; start.Type != "tool_use_start" || start.ID != "tool-1" || start.Name != "Bash" || string(start.Input) != string(input) {
@@ -157,8 +176,8 @@ func TestChatEventFromAgentEventMapsToolLifecycle(t *testing.T) {
 
 func TestChatEventFromAgentEventKeepsRecordedInteractionAnswers(t *testing.T) {
 	data := json.RawMessage(`{"answers":{"env":["staging"]}}`)
-	provider := &scriptedProvider{id: harness.ProviderCodex, events: []harness.Event{
-		{T: 900, Type: harness.EventInteractionDone, InteractionID: "9", ToolName: "item/tool/requestUserInput", Status: "answered", Data: data},
+	provider := &scriptedProvider{id: harnessservice.ProviderCodex, events: []harnessservice.Event{
+		{T: 900, Type: harnessservice.EventInteractionDone, InteractionID: "9", ToolName: "item/tool/requestUserInput", Status: "answered", Data: data},
 	}}
 	events, _, _ := runScripted(t, provider)
 	if ev := events[0]; ev.Type != "interaction_resolved" || ev.ID != "9" || ev.Status != "answered" || string(ev.Data) != string(data) {
@@ -168,16 +187,16 @@ func TestChatEventFromAgentEventKeepsRecordedInteractionAnswers(t *testing.T) {
 
 func TestChatEventFromAgentEventMapsEveryAgentEvent(t *testing.T) {
 	input := json.RawMessage(`{"question":"which env?"}`)
-	provider := &scriptedProvider{id: harness.ProviderMiniMax, events: []harness.Event{
-		{T: 1, Type: harness.EventInputAccepted, Status: "ack"},
-		{T: 2, Type: harness.EventSystem, Subtype: "init", Data: json.RawMessage(`{"a":1}`)},
-		{T: 7, Type: harness.EventInteractionRequest, InteractionID: "9", ToolName: "question", Input: input},
-		{T: 10, Type: harness.EventCollaboration, ItemID: "subagent", ToolName: "Researcher", Data: json.RawMessage(`{"plain":true}`)},
-		{T: 11, Type: harness.EventProviderNative, Native: &harness.NativeEnvelope{Method: "thread/started"}},
-		{T: 12, Type: harness.EventUsageUpdated, Usage: json.RawMessage(`{"input_tokens":1}`)},
-		{T: 13, Type: harness.EventQuotaUpdated, Quota: &harness.Quota{Window: harness.QuotaWindowWeekly}},
-		{T: 14, Type: harness.EventRunInterrupted},
-		{T: 15, Type: harness.EventError, Message: "transient"},
+	provider := &scriptedProvider{id: harnessservice.ProviderMiniMax, events: []harnessservice.Event{
+		{T: 1, Type: harnessservice.EventInputAccepted, Status: "ack"},
+		{T: 2, Type: harnessservice.EventSystem, Subtype: "init", Data: json.RawMessage(`{"a":1}`)},
+		{T: 7, Type: harnessservice.EventInteractionRequest, InteractionID: "9", ToolName: "question", Input: input},
+		{T: 10, Type: harnessservice.EventCollaboration, ItemID: "subagent", ToolName: "Researcher", Data: json.RawMessage(`{"plain":true}`)},
+		{T: 11, Type: harnessservice.EventProviderNative, Native: &harnessservice.NativeEnvelope{Method: "thread/started"}},
+		{T: 12, Type: harnessservice.EventUsageUpdated, Usage: json.RawMessage(`{"input_tokens":1}`)},
+		{T: 13, Type: harnessservice.EventQuotaUpdated, Quota: &harnessservice.Quota{Window: harnessservice.QuotaWindowWeekly}},
+		{T: 14, Type: harnessservice.EventRunInterrupted},
+		{T: 15, Type: harnessservice.EventError, Message: "transient"},
 	}}
 	events, _, _ := runScripted(t, provider)
 	byTime := map[int64]servicechat.Event{}
@@ -191,7 +210,7 @@ func TestChatEventFromAgentEventMapsEveryAgentEvent(t *testing.T) {
 		}
 	}
 	check(1, func(e servicechat.Event) bool {
-		return e.Type == "provider_event" && e.Name == string(harness.EventInputAccepted)
+		return e.Type == "provider_event" && e.Name == string(harnessservice.EventInputAccepted)
 	})
 	check(2, func(e servicechat.Event) bool {
 		return e.Type == "system" && e.Subtype == "init" && string(e.Data) == `{"a":1}`

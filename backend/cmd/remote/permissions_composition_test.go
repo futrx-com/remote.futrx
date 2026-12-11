@@ -8,10 +8,9 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 
 // membershipAccess answers Has from a fixed set of "<project>/<email>" pairs.
@@ -83,7 +82,7 @@ func TestPermissionServiceStartupValidatesThePolicy(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		store, err := filepermissions.New(dir)
+		store, err := rbac.NewFileStore(dir)
 		if err != nil {
 			return err
 		}

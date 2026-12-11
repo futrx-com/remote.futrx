@@ -18,12 +18,12 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 // Service runs agent turns: one at a time per chat, admitted against the
@@ -66,7 +66,7 @@ type ProjectResolver interface {
 
 // HarnessRegistry finds the provider that runs a chat's agent.
 type HarnessRegistry interface {
-	Lookup(harness.ProviderID) harness.Provider
+	Lookup(harnessservice.ProviderID) harnessservice.Provider
 }
 
 // HarnessPolicy describes what each agent module supports.
@@ -78,7 +78,7 @@ type HarnessPolicy interface {
 // AccountAccess resolves the provider account a caller may run with. The
 // caller is the actor on the context.
 type AccountAccess interface {
-	Resolve(context.Context, harness.ProviderID, string) (string, error)
+	Resolve(context.Context, harnessservice.ProviderID, string) (string, error)
 }
 
 // UsageRecorder receives one entry per completed agent run. It is the only
@@ -94,7 +94,7 @@ type UsageRecorder interface {
 // host login. It is optional: without one the readings are dropped and the
 // dashboard has no plan card, which is the behaviour before this existed.
 type QuotaRecorder interface {
-	Record(ctx context.Context, provider harness.ProviderID, accountID string, quota harness.Quota)
+	Record(ctx context.Context, provider harnessservice.ProviderID, accountID string, quota harnessservice.Quota)
 }
 
 // StartGate blocks new agent runs while an external host job owns the
@@ -275,7 +275,7 @@ func (s *Service) Start(input StartInput, emitTransient func(ChatEvent)) (RunHan
 		parentCtx = accountActorContext(parentCtx, input)
 		meta, err := s.store.Get(parentCtx, input.ChatID)
 		if err == nil {
-			_, err = s.accountAccess.Resolve(parentCtx, harness.ProviderID(meta.Provider), meta.AccountID)
+			_, err = s.accountAccess.Resolve(parentCtx, harnessservice.ProviderID(meta.Provider), meta.AccountID)
 		}
 		if err != nil {
 			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
@@ -343,7 +343,7 @@ func (s *Service) CancelPrompt(ctx context.Context, id servicechat.ID) bool {
 
 // RespondInteraction hands the browser's answer to the agent's question to
 // the chat's active run.
-func (s *Service) RespondInteraction(id servicechat.ID, response harness.InteractionResponse) error {
+func (s *Service) RespondInteraction(id servicechat.ID, response harnessservice.InteractionResponse) error {
 	return s.interactions.respond(id, response)
 }
 
@@ -369,7 +369,7 @@ func (s *Service) runPromptAs(
 	ctx context.Context,
 	input StartInput,
 	ledgerRunID string,
-	interactionResponses <-chan harness.InteractionResponse,
+	interactionResponses <-chan harnessservice.InteractionResponse,
 	emit func(ChatEvent),
 	emitTransient func(ChatEvent),
 ) (resultErr error) {
@@ -381,6 +381,22 @@ func (s *Service) runPromptAs(
 		event.UserEmail = input.Actor.Email
 		emitUnattributed(event)
 	}
+	// A stop the user asked for is not an error. Stopped before the prompt
+	// reached the chat, the run gives the prompt back instead, so the client
+	// can restore it to the composer.
+	promptStored := false
+	reportTransient := emitTransient
+	emitTransient = func(event ChatEvent) {
+		if event.Type == "error" && ctx.Err() != nil {
+			return
+		}
+		reportTransient(event)
+	}
+	defer func() {
+		if resultErr != nil && ctx.Err() != nil && !promptStored {
+			reportTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "system", Subtype: run.PromptCanceledSubtype, Text: input.Prompt})
+		}
+	}()
 	id := input.ChatID
 	prompt := input.Prompt
 	meta, err := s.store.Get(ctx, id)
@@ -391,7 +407,7 @@ func (s *Service) runPromptAs(
 
 	if s.accountAccess != nil {
 		ctx = accountActorContext(ctx, input)
-		selected, err := s.accountAccess.Resolve(ctx, harness.ProviderID(meta.Provider), meta.AccountID)
+		selected, err := s.accountAccess.Resolve(ctx, harnessservice.ProviderID(meta.Provider), meta.AccountID)
 		if err != nil {
 			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
 			return err
@@ -418,9 +434,9 @@ func (s *Service) runPromptAs(
 	// mounted at /workspace. Never pass the host path into an in-container CLI:
 	// Codex-harness tools and MCP servers use this request cwd when they spawn.
 	cwd := meta.Cwd
-	var rules harness.ProjectInstructions
+	var rules harnessservice.ProjectInstructions
 	if meta.ProjectID != "" {
-		cwd = harness.ProjectWorkspacePath
+		cwd = harnessservice.ProjectWorkspacePath
 		rules, err = s.instructions.forProject(ctx, s.projects, projectservice.ID(meta.ProjectID))
 		if err != nil {
 			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
@@ -534,6 +550,7 @@ func (s *Service) runPromptAs(
 	// The handoff range was captured before this append, so the current user
 	// request is delivered exactly once and never inserted into history twice.
 	emit(ChatEvent{T: time.Now().UnixMilli(), Type: "user", Text: prompt, Provider: providerID, Model: meta.Model, AccountID: meta.AccountID})
+	promptStored = true
 
 	ledger := ledgerRun{
 		runID:                ledgerRunID,
@@ -552,23 +569,23 @@ func (s *Service) runPromptAs(
 		input:    input,
 		meta:     meta,
 		ledger:   ledger,
-		request: harness.RunRequest{
+		request: harnessservice.RunRequest{
 			Provider:             providerID,
 			AccountID:            meta.AccountID,
 			ConversationID:       string(id),
 			Prompt:               effectivePrompt,
 			Cwd:                  cwd,
 			Model:                meta.Model,
-			Mode:                 harness.RunMode(meta.Mode),
+			Mode:                 harnessservice.RunMode(meta.Mode),
 			ResumeID:             resumeID,
 			ProjectID:            string(meta.ProjectID),
 			Instructions:         rules,
 			Fork:                 forkSession,
 			NativeCheckpoint:     prepared.NativeCheckpoint,
 			NativeConversationID: prepared.NativeConversationID,
-			Preferences: harness.RunPreferences{
-				ReasoningEffort: harness.ReasoningEffort(meta.ReasoningEffort),
-				ServiceTier:     harness.ServiceTier(meta.ServiceTier),
+			Preferences: harnessservice.RunPreferences{
+				ReasoningEffort: harnessservice.ReasoningEffort(meta.ReasoningEffort),
+				ServiceTier:     harnessservice.ServiceTier(meta.ServiceTier),
 				ApprovalPolicy:  servicechat.NormalizeApprovalPolicy(meta.ApprovalPolicy),
 				SandboxPolicy:   servicechat.NormalizeSandboxPolicy(meta.SandboxPolicy),
 			},
@@ -580,9 +597,9 @@ func (s *Service) runPromptAs(
 	err = attempt.execute(ctx, prepared, emit)
 	var useFreshReceiver bool
 	for {
-		missing := errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)
+		missing := errors.Is(err, harnessservice.ErrSessionNotFound) || errors.Is(err, harnessservice.ErrNativeCheckpointUnavailable)
 		if missing && prepared.ImportedTurn != nil {
-			err = harness.ErrUnverifiedSession
+			err = harnessservice.ErrUnverifiedSession
 			break
 		}
 		missing = missing && attempt.request.ResumeID != ""
@@ -632,7 +649,10 @@ func (s *Service) runPromptAs(
 		}
 		err = attempt.execute(ctx, prepared, emit)
 	}
-	if err != nil && !errors.Is(err, harness.ErrRunFailed) {
+	// Once the run is stopped, whatever its provider reports is the stop's
+	// doing: a cancellation, or a command the stop killed.
+	stopped := ctx.Err() != nil
+	if err != nil && !errors.Is(err, harnessservice.ErrRunFailed) && !stopped {
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: string(providerID) + " exit: " + err.Error()})
 	}
 	return err

@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 	"github.com/futrx-com/remote.futrx.com/internal/stores/sqlitechat"
 	"github.com/gorilla/websocket"
 )

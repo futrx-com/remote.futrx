@@ -8,7 +8,7 @@ declare their small policy differences and still construct native host/project
 CLI arguments, prompt transport, and run/probe protocols.
 
 The contract is defined in
-[`provisioning/profile.go`](../../../backend/internal/service/harness/provisioning/profile.go).
+[`provisioning/profile.go`](../../../backend/internal/features/harness/service/provisioning/profile.go).
 Each provider passes its profile separately from its public descriptor to
 `module.NewFactory` in `factory.go`. The factory validates and retains a
 defensive snapshot; consumers that only need metadata never receive
@@ -81,7 +81,7 @@ parallel provider list in infrastructure shell.
 ## Version pins and host convergence
 
 All external pins live in
-[`backend/internal/service/harness/provisioning/versions.env`](../../../backend/internal/service/harness/provisioning/versions.env).
+[`backend/internal/features/harness/service/provisioning/versions.env`](../../../backend/internal/features/harness/service/provisioning/versions.env).
 `infra/versions.env` is a symlink to it, while the backend embeds the same file
 through `versions.go`. `MustCLIVersion` fails fast on a missing or malformed
 strict semver pin.
@@ -141,7 +141,7 @@ provider state are added through project-specific mounts and provisioning.
 
 The base image is an optimization, not the only readiness check. Before a
 project run, each provider delegates to
-[`service/harness/execution.Preparer`](../../../backend/internal/service/harness/execution/preparer.go),
+[`harness/service/execution.Preparer`](../../../backend/internal/features/harness/service/execution/preparer.go),
 constructed by the generic module factory with the validated profile and its
 declared `ProjectPreparationPolicy`. Provider callbacks receive the resulting
 `ProjectPreparer`; they do not receive `ProjectResolver` or full container
@@ -246,13 +246,13 @@ already exists.
 
 | Provider | Current credential policy |
 | --- | --- |
-| Claude | Seeds `/root/.claude.json` (required) and optional `/root/.claude/.credentials.json` from the resolved host paths (`CLAUDE_CONFIG_DIR` when set); both relevant credential forms can be pulled back, and a pulled login reaches the [saved-account vault](04-authentication-and-access.md#saved-accounts) only after validation. Launch seeding is enabled. |
+| Claude | Seeds `/root/.claude/.credentials.json` and `/root/.claude.json` from the resolved host paths (`CLAUDE_CONFIG_DIR/.credentials.json` and `CLAUDE_CONFIG_DIR/.claude.json` when the server sets it, `~/.claude/.credentials.json` and `~/.claude.json` otherwise) when the host's copy is newer, each optional: a project with no Remote login keeps any login made inside it. Both are pulled back when present, and a pulled login reaches the [saved-account vault](04-authentication-and-access.md#saved-accounts) only after validation. Launch seeding is enabled, after the `claude-auth` device an earlier Remote shared the login with is removed. A run on a saved account seeds and pulls its isolated home instead. The adapter bridge builds this policy from the manifest's `Credentials` (`Files`, `Refreshed`, `SeedOnLaunch`, `LegacyDevices`) and `Home.Beside`. |
 | Codex | Seeds and pulls `auth.json` from the resolved host Codex home (`CODEX_HOME`, the Snap data directory, or `~/.codex`); explicitly detected API-key mode in the host record is rejected, and subscription auth is the intended flow. The file is host-authoritative, so the selected [saved account](04-authentication-and-access.md#saved-accounts) replaces the project copy before every run. Launch seeding is enabled. |
-| Kimi | Synchronizes regular files under `.kimi-code/credentials`; container-only login is allowed, launch seeding is disabled, and host-empty state remains project-local. |
-| Antigravity | Declares no credential transfer because the CLI has no stable documented token subpath. Its project-local login/state survives through the persistent directory. |
+| Kimi | Synchronizes regular files under `.kimi-code/credentials` (`$KIMI_CODE_HOME/credentials` on a server that sets it), newer copy winning; container-only login is allowed, launch seeding is disabled, and host-empty state remains project-local. The adapter bridge builds this policy from the manifest's `Credentials.Directory` and `Refreshed`. |
+| Antigravity | Pushes the host's `~/.gemini/antigravity-cli/antigravity-oauth-token` (optional, host-authoritative) into `/root/.gemini/antigravity-cli/` before every run, so Remote's login replaces a project-terminal login; with no host login the project's own login/state survives through the persistent directory. Nothing is pulled back: Google refresh tokens do not rotate, and a pull would let a project replace the host login. |
 
 Claude, Codex, and Kimi attempt a bounded pull after a **successful** project
-run. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
+run; for Claude and Kimi the adapter bridge does it, one run at a time. The shared `config.HarnessOptions.CredentialSyncTimeout` currently defaults
 to 30 seconds. `service.New` passes it through application-facing
 `module.BuildDependencies`; each module factory then projects the collector and
 timeout through provider-facing `module.Dependencies`. Providers that support
@@ -348,11 +348,11 @@ not sufficient for a profile/toolchain change.
 Release classification rejects an application-only patch when changes touch
 protected infrastructure paths, including:
 
-- `backend/internal/service/harness/provisioning`;
+- `backend/internal/features/harness/service/provisioning`;
 - provider `assets/`, `factory*.go`, `profile*.go`, `install*.go`, and
-  `provisioning*.go` under `backend/internal/integration/harnesses`;
-- `backend/internal/config/harnesses.go` and
-  `backend/internal/service/harness/module`;
+  `provisioning*.go` under `backend/internal/features/harness/integration`;
+- `backend/internal/features/harness/integration/builtin` and
+  `backend/internal/features/harness/service/module`;
 - host-agent installer/runtime and container-image services;
 - the relevant `infra/` installer/updater paths.
 

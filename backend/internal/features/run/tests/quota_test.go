@@ -5,23 +5,23 @@ import (
 	"testing"
 	"time"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 type recordedQuota struct {
 	ctx       context.Context
-	provider  harness.ProviderID
+	provider  harnessservice.ProviderID
 	accountID string
-	quota     harness.Quota
+	quota     harnessservice.Quota
 }
 
 type recordingQuota struct {
 	readings []recordedQuota
 }
 
-func (r *recordingQuota) Record(ctx context.Context, provider harness.ProviderID, accountID string, quota harness.Quota) {
+func (r *recordingQuota) Record(ctx context.Context, provider harnessservice.ProviderID, accountID string, quota harnessservice.Quota) {
 	r.readings = append(r.readings, recordedQuota{ctx: ctx, provider: provider, accountID: accountID, quota: quota})
 }
 
@@ -30,18 +30,18 @@ func (r *recordingQuota) Record(ctx context.Context, provider harness.ProviderID
 type quotaProvider struct {
 	usageProvider
 	accountID string
-	reading   harness.Quota
+	reading   harnessservice.Quota
 }
 
-func (p *quotaProvider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+func (p *quotaProvider) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	reading := p.reading
-	emit(harness.Event{T: time.Now().UnixMilli(), Type: harness.EventQuotaUpdated, AccountID: p.accountID, Quota: &reading})
+	emit(harnessservice.Event{T: time.Now().UnixMilli(), Type: harnessservice.EventQuotaUpdated, AccountID: p.accountID, Quota: &reading})
 	return p.usageProvider.Run(ctx, req, emit)
 }
 
 func TestStartFilesPlanLimitsUnderTheAccountThatRan(t *testing.T) {
 	recorder := &recordingQuota{}
-	reading := harness.Quota{Window: harness.QuotaWindowSession, Status: "allowed", MeasuredAt: 123}
+	reading := harnessservice.Quota{Window: harnessservice.QuotaWindowSession, Status: "allowed", MeasuredAt: 123}
 	provider := &quotaProvider{accountID: "work", reading: reading}
 	svc, _, meta := newUsagePromptService(t, provider, &recordingLedger{}, service.WithQuotaRecorder(recorder))
 
@@ -60,7 +60,7 @@ func TestStartFilesPlanLimitsUnderTheAccountThatRan(t *testing.T) {
 		t.Fatalf("recorded = %+v", recorder.readings)
 	}
 	got := recorder.readings[0]
-	if got.provider != harness.ProviderClaude || got.accountID != "work" || got.quota != reading {
+	if got.provider != harnessservice.ProviderClaude || got.accountID != "work" || got.quota != reading {
 		t.Fatalf("recorded = %+v; want claude/work %+v", got, reading)
 	}
 }
@@ -71,16 +71,16 @@ type waitingQuotaProvider struct {
 	scriptedProvider
 	live    bool
 	started chan struct{}
-	reading harness.Quota
+	reading harnessservice.Quota
 }
 
-func (p *waitingQuotaProvider) Run(ctx context.Context, _ harness.RunRequest, emit func(harness.Event)) error {
+func (p *waitingQuotaProvider) Run(ctx context.Context, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	close(p.started)
 	if !p.live {
 		<-ctx.Done()
 	}
 	reading := p.reading
-	emit(harness.Event{Type: harness.EventQuotaUpdated, Provider: harness.ProviderCodex, AccountID: "work", Quota: &reading})
+	emit(harnessservice.Event{Type: harnessservice.EventQuotaUpdated, Provider: harnessservice.ProviderCodex, AccountID: "work", Quota: &reading})
 	return ctx.Err()
 }
 
@@ -89,14 +89,14 @@ func TestRecordQuotaPreservesValuesWithoutCancellation(t *testing.T) {
 	for _, live := range []bool{true, false} {
 		parent, cancel := context.WithCancel(context.WithValue(context.Background(), contextKey{}, "run"))
 		recorder := &recordingQuota{}
-		reading := harness.Quota{Window: harness.QuotaWindowSession, MeasuredAt: 123}
-		provider := &waitingQuotaProvider{scriptedProvider: scriptedProvider{id: harness.ProviderCodex}, live: live, started: make(chan struct{}), reading: reading}
+		reading := harnessservice.Quota{Window: harnessservice.QuotaWindowSession, MeasuredAt: 123}
+		provider := &waitingQuotaProvider{scriptedProvider: scriptedProvider{id: harnessservice.ProviderCodex}, live: live, started: make(chan struct{}), reading: reading}
 		store := newMemoryChats()
 		meta, err := store.Create(context.Background(), servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex})
 		if err != nil {
 			t.Fatal(err)
 		}
-		registry := harness.NewRegistry()
+		registry := harnessservice.NewRegistry()
 		if err := registry.Register(provider); err != nil {
 			t.Fatal(err)
 		}
@@ -114,7 +114,7 @@ func TestRecordQuotaPreservesValuesWithoutCancellation(t *testing.T) {
 			t.Fatalf("recorded = %+v", recorder.readings)
 		}
 		got := recorder.readings[0]
-		if got.quota != reading || got.provider != harness.ProviderCodex || got.accountID != "work" {
+		if got.quota != reading || got.provider != harnessservice.ProviderCodex || got.accountID != "work" {
 			t.Fatalf("recorded = %+v", got)
 		}
 		if got.ctx.Err() != nil {
@@ -130,24 +130,24 @@ func TestRecordQuotaPreservesValuesWithoutCancellation(t *testing.T) {
 }
 
 func TestRecordQuotaDropsOtherEventsAndMissingReadings(t *testing.T) {
-	reading := &harness.Quota{Window: harness.QuotaWindowWeekly}
+	reading := &harnessservice.Quota{Window: harnessservice.QuotaWindowWeekly}
 	for _, withRecorder := range []bool{true, false} {
 		recorder := &recordingQuota{}
 		// A recorder ignores a window on another event and an empty reading;
 		// without a recorder, a reading is dropped.
-		provider := &scriptedProvider{id: harness.ProviderCodex, events: []harness.Event{
-			{Type: harness.EventQuotaUpdated},
-			{Type: harness.EventRunCompleted, Quota: reading},
+		provider := &scriptedProvider{id: harnessservice.ProviderCodex, events: []harnessservice.Event{
+			{Type: harnessservice.EventQuotaUpdated},
+			{Type: harnessservice.EventRunCompleted, Quota: reading},
 		}}
 		if !withRecorder {
-			provider.events = append(provider.events, harness.Event{Type: harness.EventQuotaUpdated, Quota: reading})
+			provider.events = append(provider.events, harnessservice.Event{Type: harnessservice.EventQuotaUpdated, Quota: reading})
 		}
 		store := newMemoryChats()
 		meta, err := store.Create(context.Background(), servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex})
 		if err != nil {
 			t.Fatal(err)
 		}
-		registry := harness.NewRegistry()
+		registry := harnessservice.NewRegistry()
 		if err := registry.Register(provider); err != nil {
 			t.Fatal(err)
 		}

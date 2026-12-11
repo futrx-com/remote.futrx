@@ -22,8 +22,17 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/integration/marketplace"
 	serviceapplications "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	emailsmtp "github.com/futrx-com/remote.futrx.com/internal/features/email/integration/smtp"
 	serviceemail "github.com/futrx-com/remote.futrx.com/internal/features/email/service"
+	harnessprocess "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/process"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
+	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
@@ -41,19 +50,12 @@ import (
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 )
 
 type AuthStore interface {
-	serviceauth.Store
+	authservice.Store
 }
 
 // ChatStore is the complete persistence capability required at composition;
@@ -75,13 +77,13 @@ type Dependencies struct {
 	ProjectAccess     projectservice.AccessRepository
 	ProjectShares     projectshareservice.Repository
 	Permissions       *servicepermission.Service
-	Auth              *serviceauth.Service
+	Auth              *authservice.Service
 	Users             userservice.Repository
 	UserSettings      serviceusersettings.Repository
 	Audit             serviceaudit.Store
 	AuditRetention    int
-	TwoFactor         serviceauth.TwoFactorStore
-	SessionRegistry   serviceauth.SessionRegistryStore
+	TwoFactor         authservice.TwoFactorStore
+	SessionRegistry   authservice.SessionRegistryStore
 	Push              *pushstorage.Store
 	Usage             serviceusage.Repository
 	Email             serviceemail.ConfigurationStore
@@ -137,6 +139,8 @@ type HarnessOptions struct {
 	CapabilityCacheTTL         time.Duration
 	DegradedCapabilityCacheTTL time.Duration
 	CredentialSyncTimeout      time.Duration
+	// Environ is the server's environment, which login commands start from.
+	Environ []string
 }
 
 // AuthOptions mirrors application-wide account security policy without
@@ -161,12 +165,12 @@ type Services struct {
 	HarnessCapabilities *harnesscapability.Service
 	Runs                *runservice.Hub
 	Workspace           *workspacehubservice.Service
-	Auth                *serviceauth.Service
+	Auth                *authservice.Service
 	Users               *userservice.Service
 	Permissions         *servicepermission.Service
 	UserSettings        *serviceusersettings.Service
 	Skills              *serviceskills.Catalog
-	Access              *serviceauth.AccessVerifier
+	PreviewAccess       *previewaccessservice.Service
 	Applications        *serviceapplications.Service
 	Push                *servicepush.Service
 	Presence            *servicepush.Presence
@@ -225,7 +229,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// Authentication and authorization are built by the composition root and
 	// injected, so this layer knows neither their stores nor their adapters.
 	authService := deps.Auth
-	serviceauth.WithAudit(auditLog)(authService)
+	authservice.WithAudit(auditLog)(authService)
 	permissionService := deps.Permissions
 	workspaceAccess := workspaceaccessservice.New(permissionService)
 	projects := notifyingProjectRepository{Repository: deps.Projects, workspace: workspace}
@@ -253,6 +257,9 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Accounts:              harnessauth.NewAccountVault(deps.HarnessAccounts, permissionService).WithAudit(auditLog),
 		AccountAuthorizer:     permissionService,
 		CredentialSyncTimeout: deps.HarnessOptions.CredentialSyncTimeout,
+		Launcher: harnessprocess.New(func() []string {
+			return deps.HarnessOptions.Environ
+		}),
 	})
 	if err != nil {
 		return Services{}, fmt.Errorf("build agent modules: %w", err)
@@ -365,10 +372,6 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	skillService := serviceskills.New(serviceskills.WithProviderCatalog(harnessRuntime))
 	skillCatalog := serviceskills.NewCatalog(skillService, projectService, authService)
 
-	var accessVerifier *serviceauth.AccessVerifier
-	if authService != nil {
-		accessVerifier = serviceauth.NewAccessVerifier(authService, projectService).WithWorkspaceAccess(workspaceAccess)
-	}
 	var shareService *projectshareservice.Service
 	if deps.ProjectShares != nil {
 		shareService = projectshareservice.New(deps.ProjectShares, projectService,
@@ -385,6 +388,14 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 				return false
 			}),
 		)
+	}
+	var previewAccess *previewaccessservice.Service
+	if authService != nil {
+		previewOptions := []previewaccessservice.Option{previewaccessservice.WithWorkspaceAccess(workspaceAccess)}
+		if shareService != nil {
+			previewOptions = append(previewOptions, previewaccessservice.WithShares(shareService))
+		}
+		previewAccess = previewaccessservice.New(authService, projectService, previewOptions...)
 	}
 	var applicationsService *serviceapplications.Service
 	if deps.AppStore != nil && deps.AppRegistry != nil {
@@ -454,7 +465,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		Permissions:         permissionService,
 		UserSettings:        userSettingsService,
 		Skills:              skillCatalog,
-		Access:              accessVerifier,
+		PreviewAccess:       previewAccess,
 		Applications:        applicationsService,
 		Push:                pushService,
 		Presence:            presenceService,
@@ -575,7 +586,7 @@ func (a projectContainersAdapter) ListProjectIDs(ctx context.Context) ([]string,
 // cleanup first.
 func newUsers(
 	store userservice.Repository,
-	auth *serviceauth.Service,
+	auth *authservice.Service,
 	auditLog serviceaudit.Recorder,
 	cleanup userservice.RemovalCleanup,
 ) *userservice.Service {

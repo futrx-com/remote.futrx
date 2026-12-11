@@ -68,15 +68,17 @@ the feature through the `Hub` and the `Service`.
 
 ## Integrations
 
-None of its own. Each harness in `internal/integration/harnesses` that takes
-part in native handoffs implements `CompactionIntegration`, built from
-`NativeSession`, `NativeLimit`, and `LimitDiagnostic`.
+None of its own. Each harness CLI in `features/harness/integration` that takes
+part in native handoffs implements the harness feature's
+`harnesscompaction.Integration`, built from `NativeSession`, `NativeLimit`, and
+`LimitDiagnostic`. `Compaction` reads it through `harnesscompaction.ConfigFor`.
 
 ## Depends on
 
-- The chat, project, harness, and audit services, and the usage feature's
-  `service/`, through the interfaces `service.go`, `compaction.go`, and
-  `repairer.go` declare.
+- The chat, project, and audit services, the harness feature's `service/`
+  and its `service/compaction` contract, and the usage feature's `service/`,
+  through the interfaces `service.go`, `compaction.go`, and `repairer.go`
+  declare.
 - `core/access`: the actor an account check is made for.
 - The wiring (`internal/service/services.go`) builds the `Hub` over the
   notifying chat repository, `Compaction` with the model windows from the

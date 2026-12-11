@@ -3,7 +3,7 @@ package chat
 import (
 	"context"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
 // AccountAccess is implemented by the existing-policy adapter. No account ACL

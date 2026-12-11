@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"time"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // meter forwards what runs spend to the usage ledger and the provider plan
@@ -46,8 +46,8 @@ func newLedgerRunID() string {
 // It is separate from recordRunUsage because the two measure different things:
 // the ledger counts what this platform spent, and this is the vendor saying
 // how much of the account's plan is left across everywhere it is used.
-func (m meter) recordQuota(ctx context.Context, ev harness.Event) {
-	if m.quota == nil || ev.Type != harness.EventQuotaUpdated || ev.Quota == nil {
+func (m meter) recordQuota(ctx context.Context, ev harnessservice.Event) {
+	if m.quota == nil || ev.Type != harnessservice.EventQuotaUpdated || ev.Quota == nil {
 		return
 	}
 	// A cancelled prompt must not throw away a reading that arrived before the
@@ -59,8 +59,8 @@ func (m meter) recordQuota(ctx context.Context, ev harness.Event) {
 // runs are recorded: a failed turn's token counts are not persisted in the
 // chat event log, so counting them here would make the ledger impossible to
 // rebuild from disk.
-func (m meter) recordRunUsage(ctx context.Context, ledger ledgerRun, ev harness.Event) {
-	if m.usage == nil || ev.Type != harness.EventRunCompleted {
+func (m meter) recordRunUsage(ctx context.Context, ledger ledgerRun, ev harnessservice.Event) {
+	if m.usage == nil || ev.Type != harnessservice.EventRunCompleted {
 		return
 	}
 	at := ev.T
@@ -86,8 +86,8 @@ func (m meter) recordRunUsage(ctx context.Context, ledger ledgerRun, ev harness.
 // handoffUsage accounts a native compaction's inference as its own run of
 // the same turn, with the giver's model.
 func (m meter) handoffUsage(ledger ledgerRun) HandoffUsage {
-	return func(ctx context.Context, src servicechat.NativeSource) func(harness.Event) {
+	return func(ctx context.Context, src servicechat.NativeSource) func(harnessservice.Event) {
 		ledger.runID, ledger.model = newLedgerRunID(), src.Model
-		return func(event harness.Event) { m.recordQuota(ctx, event); m.recordRunUsage(ctx, ledger, event) }
+		return func(event harnessservice.Event) { m.recordQuota(ctx, event); m.recordRunUsage(ctx, ledger, event) }
 	}
 }

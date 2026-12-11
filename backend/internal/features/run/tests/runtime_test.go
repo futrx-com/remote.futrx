@@ -4,51 +4,53 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 // runtimeAgent is a receiver whose every run follows script. Its call
 // argument counts runs from 1.
 type runtimeAgent struct {
-	id       harness.ProviderID
-	cfg      service.CompactionConfig
-	script   func(ctx context.Context, call int, req harness.RunRequest, emit func(harness.Event)) error
-	requests []harness.RunRequest
+	id       harnessservice.ProviderID
+	cfg      harnesscompaction.Config
+	script   func(ctx context.Context, call int, req harnessservice.RunRequest, emit func(harnessservice.Event)) error
+	requests []harnessservice.RunRequest
 }
 
-func (p *runtimeAgent) ID() harness.ProviderID { return p.id }
-func (p *runtimeAgent) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
-	return harness.Capabilities{Provider: p.id}, nil
+func (p *runtimeAgent) ID() harnessservice.ProviderID { return p.id }
+func (p *runtimeAgent) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
+	return harnessservice.Capabilities{Provider: p.id}, nil
 }
 func (p *runtimeAgent) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
+	return harnessservice.PromptWithHistory(history, prompt)
 }
-func (p *runtimeAgent) CompactionConfig() service.CompactionConfig { return p.cfg }
-func (p *runtimeAgent) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+func (p *runtimeAgent) CompactionConfig() harnesscompaction.Config { return p.cfg }
+func (p *runtimeAgent) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	p.requests = append(p.requests, req)
 	if p.script == nil {
-		emit(harness.Event{Type: harness.EventInputAccepted, Status: "ack"})
-		emit(harness.Event{Type: harness.EventRunCompleted})
+		emit(harnessservice.Event{Type: harnessservice.EventInputAccepted, Status: "ack"})
+		emit(harnessservice.Event{Type: harnessservice.EventRunCompleted})
 		return nil
 	}
 	return p.script(ctx, len(p.requests), req, emit)
 }
 
 // completes is a script whose runs are accepted and complete.
-func completes(_ context.Context, _ int, _ harness.RunRequest, emit func(harness.Event)) error {
-	emit(harness.Event{Type: harness.EventInputAccepted, Status: "ack"})
-	emit(harness.Event{Type: harness.EventRunCompleted})
+func completes(_ context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+	emit(harnessservice.Event{Type: harnessservice.EventInputAccepted, Status: "ack"})
+	emit(harnessservice.Event{Type: harnessservice.EventRunCompleted})
 	return nil
 }
 
@@ -57,7 +59,7 @@ func completes(_ context.Context, _ int, _ harness.RunRequest, emit func(harness
 type runtimeRig struct {
 	t         *testing.T
 	chats     *runtimeChats
-	registry  *harness.Registry
+	registry  *harnessservice.Registry
 	agent     *runtimeAgent
 	meta      servicechat.Meta
 	transient []servicechat.Event
@@ -76,8 +78,8 @@ func newRuntimeRig(t *testing.T, meta servicechat.Meta, queue ...servicechat.Pre
 	if err != nil {
 		t.Fatal(err)
 	}
-	agent := &runtimeAgent{id: harness.ProviderCodex}
-	registry := harness.NewRegistry()
+	agent := &runtimeAgent{id: harnessservice.ProviderCodex}
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(agent); err != nil {
 		t.Fatal(err)
 	}
@@ -108,11 +110,11 @@ func TestRuntimeRunRecordsAcceptanceAndOutcome(t *testing.T) {
 	rig := newRuntimeRig(t, servicechat.Meta{AccountID: "acct"}, servicechat.PreparedRun{
 		ResumeID: "native-0", NativeCheckpoint: "cp-0", NativeConversationID: "conv", History: conversation.History{ThroughSeq: 3},
 	})
-	rig.agent.script = func(_ context.Context, _ int, _ harness.RunRequest, emit func(harness.Event)) error {
-		emit(harness.Event{Type: harness.EventSessionUpdated, SessionID: "native-1"})
-		emit(harness.Event{Type: harness.EventInputAccepted, SessionID: "native-1", Status: "ack"})
-		emit(harness.Event{Type: harness.EventAssistantTextDelta, Text: "hi"})
-		emit(harness.Event{Type: harness.EventRunCompleted, ContextTokens: 42, NativeCheckpoint: "turn-1"})
+	rig.agent.script = func(_ context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+		emit(harnessservice.Event{Type: harnessservice.EventSessionUpdated, SessionID: "native-1"})
+		emit(harnessservice.Event{Type: harnessservice.EventInputAccepted, SessionID: "native-1", Status: "ack"})
+		emit(harnessservice.Event{Type: harnessservice.EventAssistantTextDelta, Text: "hi"})
+		emit(harnessservice.Event{Type: harnessservice.EventRunCompleted, ContextTokens: 42, NativeCheckpoint: "turn-1"})
 		return nil
 	}
 	handle, result := rig.run()
@@ -124,10 +126,10 @@ func TestRuntimeRunRecordsAcceptanceAndOutcome(t *testing.T) {
 		t.Fatalf("request = %+v", req)
 	}
 	prep := rig.chats.preparations[0]
-	if prep.ChatID != rig.meta.ID || prep.RunID != handle.TurnID || prep.Provider != harness.ProviderCodex || prep.AccountID != "acct" || prep.ForceFresh || !prep.AllowNativeFork || prep.BoundInstructionsKey != "" {
+	if prep.ChatID != rig.meta.ID || prep.RunID != handle.TurnID || prep.Provider != harnessservice.ProviderCodex || prep.AccountID != "acct" || prep.ForceFresh || !prep.AllowNativeFork || prep.BoundInstructionsKey != "" {
 		t.Fatalf("preparation = %+v", prep)
 	}
-	if len(rig.chats.methods) != 1 || rig.chats.methods[0] != harness.PromptContextDelivery {
+	if len(rig.chats.methods) != 1 || rig.chats.methods[0] != harnessservice.PromptContextDelivery {
 		t.Fatalf("methods = %v", rig.chats.methods)
 	}
 	if len(rig.chats.acceptances) != 1 || rig.chats.acceptances[0] != (servicechat.InputAcceptance{NativeSessionID: "native-1", Evidence: "ack"}) {
@@ -143,41 +145,41 @@ func TestRuntimeRunReportsEachOutcome(t *testing.T) {
 	problem := errors.New("socket closed")
 	for _, tc := range []struct {
 		name   string
-		script func(context.Context, int, harness.RunRequest, func(harness.Event)) error
+		script func(context.Context, int, harnessservice.RunRequest, func(harnessservice.Event)) error
 		setup  func(*runtimeChats)
 		status string
 		err    error
 		calls  int
 	}{
-		{name: "failed", status: "failed", err: harness.ErrRunFailed, script: func(_ context.Context, _ int, _ harness.RunRequest, emit func(harness.Event)) error {
-			emit(harness.Event{Type: harness.EventInputAccepted})
-			emit(harness.Event{Type: harness.EventRunFailed, Message: "boom"})
-			return harness.ErrRunFailed
+		{name: "failed", status: "failed", err: harnessservice.ErrRunFailed, script: func(_ context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+			emit(harnessservice.Event{Type: harnessservice.EventInputAccepted})
+			emit(harnessservice.Event{Type: harnessservice.EventRunFailed, Message: "boom"})
+			return harnessservice.ErrRunFailed
 		}},
-		{name: "interrupted", status: "interrupted", script: func(_ context.Context, _ int, _ harness.RunRequest, emit func(harness.Event)) error {
-			emit(harness.Event{Type: harness.EventInputAccepted})
-			emit(harness.Event{Type: harness.EventRunInterrupted})
+		{name: "interrupted", status: "interrupted", script: func(_ context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+			emit(harnessservice.Event{Type: harnessservice.EventInputAccepted})
+			emit(harnessservice.Event{Type: harnessservice.EventRunInterrupted})
 			return nil
 		}},
-		{name: "unverified", status: "unverified", err: harness.ErrUnverifiedSession, script: func(context.Context, int, harness.RunRequest, func(harness.Event)) error {
-			return harness.ErrUnverifiedSession
+		{name: "unverified", status: "unverified", err: harnessservice.ErrUnverifiedSession, script: func(context.Context, int, harnessservice.RunRequest, func(harnessservice.Event)) error {
+			return harnessservice.ErrUnverifiedSession
 		}},
-		{name: "uncertain", status: "uncertain", script: func(_ context.Context, _ int, _ harness.RunRequest, emit func(harness.Event)) error {
-			emit(harness.Event{Type: harness.EventInputAccepted})
-			emit(harness.Event{Type: harness.EventAssistantTextDelta, Text: "partial"})
+		{name: "uncertain", status: "uncertain", script: func(_ context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+			emit(harnessservice.Event{Type: harnessservice.EventInputAccepted})
+			emit(harnessservice.Event{Type: harnessservice.EventAssistantTextDelta, Text: "partial"})
 			return nil
 		}},
-		{name: "missing after acceptance is not retried", status: "failed", calls: 1, script: func(_ context.Context, _ int, _ harness.RunRequest, emit func(harness.Event)) error {
-			emit(harness.Event{Type: harness.EventInputAccepted})
-			return harness.ErrSessionNotFound
+		{name: "missing after acceptance is not retried", status: "failed", calls: 1, script: func(_ context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+			emit(harnessservice.Event{Type: harnessservice.EventInputAccepted})
+			return harnessservice.ErrSessionNotFound
 		}},
-		{name: "acceptance not recorded", status: "failed", err: problem, setup: func(c *runtimeChats) { c.acceptErr = problem }, script: func(ctx context.Context, _ int, _ harness.RunRequest, emit func(harness.Event)) error {
-			emit(harness.Event{Type: harness.EventInputAccepted})
+		{name: "acceptance not recorded", status: "failed", err: problem, setup: func(c *runtimeChats) { c.acceptErr = problem }, script: func(ctx context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+			emit(harnessservice.Event{Type: harnessservice.EventInputAccepted})
 			return ctx.Err()
 		}},
 		{name: "outcome not recorded", status: "completed", err: problem, setup: func(c *runtimeChats) { c.finishErr = problem }, script: completes},
-		{name: "transport failure", status: "failed", err: problem, script: func(_ context.Context, _ int, _ harness.RunRequest, emit func(harness.Event)) error {
-			emit(harness.Event{Type: harness.EventInputAccepted})
+		{name: "transport failure", status: "failed", err: problem, script: func(_ context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+			emit(harnessservice.Event{Type: harnessservice.EventInputAccepted})
 			return problem
 		}},
 	} {
@@ -194,7 +196,7 @@ func TestRuntimeRunReportsEachOutcome(t *testing.T) {
 			if tc.err != nil && !errors.Is(result.Err, tc.err) {
 				t.Fatalf("result error = %v, want %v", result.Err, tc.err)
 			}
-			if tc.calls != 0 && (len(rig.agent.requests) != tc.calls || errors.Is(result.Err, harness.ErrSessionNotFound)) {
+			if tc.calls != 0 && (len(rig.agent.requests) != tc.calls || errors.Is(result.Err, harnessservice.ErrSessionNotFound)) {
 				t.Fatalf("calls = %d, err = %v", len(rig.agent.requests), result.Err)
 			}
 		})
@@ -202,13 +204,24 @@ func TestRuntimeRunReportsEachOutcome(t *testing.T) {
 }
 
 func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
+	// A stopped provider returns the cancellation, or the error of a command
+	// the stop killed, such as a container check.
+	for name, stopErr := range map[string]func(context.Context) error{
+		"cancellation":   func(ctx context.Context) error { return ctx.Err() },
+		"killed command": func(context.Context) error { return errors.New("start container: lxc info: signal: killed") },
+	} {
+		t.Run(name, func(t *testing.T) { testRuntimeCancelInterruptsTheRun(t, stopErr) })
+	}
+}
+
+func testRuntimeCancelInterruptsTheRun(t *testing.T, stopErr func(context.Context) error) {
 	rig := newRuntimeRig(t, servicechat.Meta{})
 	started := make(chan struct{})
-	rig.agent.script = func(ctx context.Context, _ int, _ harness.RunRequest, emit func(harness.Event)) error {
-		emit(harness.Event{Type: harness.EventInputAccepted})
+	rig.agent.script = func(ctx context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+		emit(harnessservice.Event{Type: harnessservice.EventInputAccepted})
 		close(started)
 		<-ctx.Done()
-		return ctx.Err()
+		return stopErr(ctx)
 	}
 	recorder := &runAuditRecorder{}
 	svc := service.New(rig.chats, nil, nil, rig.registry, service.WithAudit(recorder))
@@ -220,14 +233,20 @@ func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
 	if !svc.CancelPrompt(context.Background(), rig.meta.ID) {
 		t.Fatal("active run was not cancelled")
 	}
-	if result := awaitIdle(t, handle); !errors.Is(result.Err, context.Canceled) {
-		t.Fatalf("result = %v", result.Err)
+	if result := awaitIdle(t, handle); result.Err == nil {
+		t.Fatal("a stopped run reported success")
 	}
 	if svc.CancelPrompt(context.Background(), rig.meta.ID) {
 		t.Fatal("an idle chat reported a cancelled run")
 	}
 	if len(rig.chats.outcomes) != 1 || rig.chats.outcomes[0].Status != "interrupted" {
 		t.Fatalf("outcomes = %+v", rig.chats.outcomes)
+	}
+	// A stop the user asked for is not stored as an error.
+	for _, event := range rig.events() {
+		if event.Type == "error" {
+			t.Fatalf("stored error after a stop: %q", event.Message)
+		}
 	}
 	var cancels []any
 	for _, entry := range recorder.snapshot() {
@@ -240,14 +259,52 @@ func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
 	}
 }
 
+// A stop before the prompt reached the chat stores nothing and reports no
+// error; the run gives the prompt back so the composer can restore it.
+func TestRuntimeStopBeforeThePromptIsStoredGivesThePromptBack(t *testing.T) {
+	rig := newRuntimeRig(t, servicechat.Meta{})
+	preparing := make(chan struct{})
+	rig.chats.prepareHook = func(ctx context.Context) error {
+		close(preparing)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	var mu sync.Mutex
+	var transient []servicechat.Event
+	svc := service.New(rig.chats, nil, nil, rig.registry)
+	handle, err := svc.Start(service.StartInput{ChatID: rig.meta.ID, Prompt: "long task"}, func(event servicechat.Event) {
+		mu.Lock()
+		defer mu.Unlock()
+		transient = append(transient, event)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-preparing
+	if !svc.CancelPrompt(context.Background(), rig.meta.ID) {
+		t.Fatal("active run was not cancelled")
+	}
+	if result := awaitIdle(t, handle); !errors.Is(result.Err, context.Canceled) {
+		t.Fatalf("result = %v", result.Err)
+	}
+	if events := rig.events(); len(events) != 0 {
+		t.Fatalf("stored events = %+v, want none", events)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(transient) != 1 || transient[0].Type != "system" || transient[0].Subtype != run.PromptCanceledSubtype || transient[0].Text != "long task" {
+		t.Fatalf("transient events = %+v, want only the canceled prompt", transient)
+	}
+}
+
 func TestRuntimeMissingSessionRetriesFromTheSameHistory(t *testing.T) {
-	for _, missing := range []error{harness.ErrSessionNotFound, harness.ErrNativeCheckpointUnavailable} {
+	for _, missing := range []error{harnessservice.ErrSessionNotFound, harnessservice.ErrNativeCheckpointUnavailable} {
 		t.Run(missing.Error(), func(t *testing.T) {
 			rig := newRuntimeRig(t, servicechat.Meta{CodexSessionID: "gone", ForkPending: true},
 				servicechat.PreparedRun{ResumeID: "gone", NativeCheckpoint: "cp", History: conversation.History{ThroughSeq: 7}},
 				servicechat.PreparedRun{History: conversation.History{Records: []conversation.Record{{Kind: "user", Text: "earlier"}}}},
 			)
-			rig.agent.script = func(ctx context.Context, call int, req harness.RunRequest, emit func(harness.Event)) error {
+			rig.agent.script = func(ctx context.Context, call int, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 				if call == 1 {
 					return missing
 				}
@@ -279,9 +336,9 @@ func TestRuntimeMissingSessionRetriesFromTheSameHistory(t *testing.T) {
 	}
 
 	rig := newRuntimeRig(t, servicechat.Meta{}, servicechat.PreparedRun{ResumeID: "gone"})
-	rig.agent.script = func(context.Context, int, harness.RunRequest, func(harness.Event)) error {
+	rig.agent.script = func(context.Context, int, harnessservice.RunRequest, func(harnessservice.Event)) error {
 		rig.chats.prepareErr = errors.New("history unreadable")
-		return harness.ErrSessionNotFound
+		return harnessservice.ErrSessionNotFound
 	}
 	if _, result := rig.run(); result.Err == nil || !strings.Contains(result.Err.Error(), "history unreadable") {
 		t.Fatalf("retry preparation failure: %v", result.Err)
@@ -323,7 +380,7 @@ func TestRuntimeImportedTurnsRunOnlyOnTheirOwnersAccount(t *testing.T) {
 		name        string
 		prepared    []servicechat.PreparedRun
 		audit       audit.Recorder
-		script      func(context.Context, int, harness.RunRequest, func(harness.Event)) error
+		script      func(context.Context, int, harnessservice.RunRequest, func(harnessservice.Event)) error
 		err         error
 		calls       int
 		accountHome bool
@@ -331,13 +388,13 @@ func TestRuntimeImportedTurnsRunOnlyOnTheirOwnersAccount(t *testing.T) {
 		{name: "recorded owner", prepared: []servicechat.PreparedRun{imported(servicechat.ImportedTurn{AccountID: "acct"})}, calls: 1},
 		{name: "owner proven by audit", prepared: []servicechat.PreparedRun{imported(turn)}, audit: importAudit{owners: []string{"acct"}}, calls: 1},
 		{name: "owner unknown", prepared: []servicechat.PreparedRun{imported(turn)}, calls: 1, accountHome: true},
-		{name: "another owner", prepared: []servicechat.PreparedRun{imported(turn)}, audit: importAudit{owners: []string{"other"}}, err: harness.ErrUnverifiedSession},
-		{name: "conflicting owners", prepared: []servicechat.PreparedRun{imported(turn)}, audit: importAudit{owners: []string{"acct", "other"}}, err: harness.ErrUnverifiedSession},
+		{name: "another owner", prepared: []servicechat.PreparedRun{imported(turn)}, audit: importAudit{owners: []string{"other"}}, err: harnessservice.ErrUnverifiedSession},
+		{name: "conflicting owners", prepared: []servicechat.PreparedRun{imported(turn)}, audit: importAudit{owners: []string{"acct", "other"}}, err: harnessservice.ErrUnverifiedSession},
 		{name: "audit unreadable", prepared: []servicechat.PreparedRun{imported(turn)}, audit: importAudit{err: errors.New("audit read failed")}, err: errors.New("audit read failed")},
-		{name: "cannot fork", prepared: []servicechat.PreparedRun{imported(servicechat.ImportedTurn{AccountID: "acct", CannotFork: true})}, err: harness.ErrUnverifiedSession},
-		{name: "missing imported session", prepared: []servicechat.PreparedRun{imported(servicechat.ImportedTurn{AccountID: "acct"})}, calls: 1, err: harness.ErrUnverifiedSession,
-			script: func(context.Context, int, harness.RunRequest, func(harness.Event)) error {
-				return harness.ErrSessionNotFound
+		{name: "cannot fork", prepared: []servicechat.PreparedRun{imported(servicechat.ImportedTurn{AccountID: "acct", CannotFork: true})}, err: harnessservice.ErrUnverifiedSession},
+		{name: "missing imported session", prepared: []servicechat.PreparedRun{imported(servicechat.ImportedTurn{AccountID: "acct"})}, calls: 1, err: harnessservice.ErrUnverifiedSession,
+			script: func(context.Context, int, harnessservice.RunRequest, func(harnessservice.Event)) error {
+				return harnessservice.ErrSessionNotFound
 			}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -365,7 +422,7 @@ func TestRuntimeImportedTurnsRunOnlyOnTheirOwnersAccount(t *testing.T) {
 	// When the giver owns the imported session, the receiver starts fresh
 	// from the owner's retained history.
 	giver := servicechat.PreparedRun{ResumeID: "original", ImportedTurn: &turn, History: conversation.History{AfterSeq: 2, ThroughSeq: 9},
-		Source: &servicechat.NativeSource{Provider: harness.ProviderCodex, AccountID: "owner", EvidenceSeq: 5}}
+		Source: &servicechat.NativeSource{Provider: harnessservice.ProviderCodex, AccountID: "owner", EvidenceSeq: 5}}
 	rig := newRuntimeRig(t, servicechat.Meta{AccountID: "acct"}, giver, servicechat.PreparedRun{})
 	if _, result := rig.run(service.WithAudit(importAudit{owners: []string{"owner"}})); result.Err != nil {
 		t.Fatal(result.Err)
@@ -376,8 +433,8 @@ func TestRuntimeImportedTurnsRunOnlyOnTheirOwnersAccount(t *testing.T) {
 }
 
 func TestRuntimeNativeOverflowRestoresTheCheckpointOnce(t *testing.T) {
-	giver := &giverAgent{id: harness.ProviderClaude, rows: json.RawMessage(`[{"role":"user","content":"long giver history"}]`), compacted: json.RawMessage(`[{"type":"compaction","summary":"short"}]`)}
-	source := &servicechat.NativeSource{Provider: harness.ProviderClaude, AccountID: "giver", SessionID: "giver-session", Model: "giver-model"}
+	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: json.RawMessage(`[{"role":"user","content":"long giver history"}]`), compacted: json.RawMessage(`[{"type":"compaction","summary":"short"}]`)}
+	source := &servicechat.NativeSource{Provider: harnessservice.ProviderClaude, AccountID: "giver", SessionID: "giver-session", Model: "giver-model"}
 	rig := newRuntimeRig(t, servicechat.Meta{AccountID: "acct", ForkPending: true},
 		servicechat.PreparedRun{ResumeID: "receiver", Source: source, History: conversation.History{ThroughSeq: 6}},
 		servicechat.PreparedRun{ResumeID: "receiver", NativeCheckpoint: "cp", NativeConversationID: "conv", Source: source, History: conversation.History{ThroughSeq: 6}},
@@ -385,14 +442,14 @@ func TestRuntimeNativeOverflowRestoresTheCheckpointOnce(t *testing.T) {
 	if err := rig.registry.Register(giver); err != nil {
 		t.Fatal(err)
 	}
-	rig.agent.cfg = service.CompactionConfig{IsContextLimit: service.NativeLimit}
-	rig.agent.script = func(ctx context.Context, call int, req harness.RunRequest, emit func(harness.Event)) error {
+	rig.agent.cfg = harnesscompaction.Config{IsContextLimit: harnesscompaction.NativeLimit}
+	rig.agent.script = func(ctx context.Context, call int, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 		if call == 1 {
-			emit(harness.Event{Type: harness.EventRunFailed, Message: "prompt is too long: 9 > 8"})
-			return harness.ErrRunFailed
+			emit(harnessservice.Event{Type: harnessservice.EventRunFailed, Message: "prompt is too long: 9 > 8"})
+			return harnessservice.ErrRunFailed
 		}
-		emit(harness.Event{Type: harness.EventInputAccepted})
-		emit(harness.Event{Type: harness.EventRunCompleted, Usage: json.RawMessage(`{"input_tokens":2}`)})
+		emit(harnessservice.Event{Type: harnessservice.EventInputAccepted})
+		emit(harnessservice.Event{Type: harnessservice.EventRunCompleted, Usage: json.RawMessage(`{"input_tokens":2}`)})
 		return nil
 	}
 	ledger := &recordingLedger{}
@@ -440,7 +497,7 @@ func TestRuntimeRefusesWhatItCannotDeliver(t *testing.T) {
 	plain := newMemoryChats()
 	meta, _ := plain.Create(context.Background(), servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex})
 	provider := &usageProvider{}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(noHistoryProvider{provider}); err != nil {
 		t.Fatal(err)
 	}
@@ -464,11 +521,11 @@ func TestRuntimeRefusesWhatItCannotDeliver(t *testing.T) {
 // noHistoryProvider is a provider that cannot deliver conversation history.
 type noHistoryProvider struct{ inner *usageProvider }
 
-func (p noHistoryProvider) ID() harness.ProviderID { return harness.ProviderCodex }
-func (p noHistoryProvider) Capabilities(ctx context.Context, req harness.CapabilityRequest) (harness.Capabilities, error) {
+func (p noHistoryProvider) ID() harnessservice.ProviderID { return harnessservice.ProviderCodex }
+func (p noHistoryProvider) Capabilities(ctx context.Context, req harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
 	return p.inner.Capabilities(ctx, req)
 }
-func (p noHistoryProvider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+func (p noHistoryProvider) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	return p.inner.Run(ctx, req, emit)
 }
 
@@ -496,11 +553,11 @@ func TestProjectRunsGetPlatformAndWorkspaceInstructions(t *testing.T) {
 		return "workspace rules", nil
 	}
 	projects := rulesProjects{meta: projectservice.Meta{Cwd: "/srv/projects/my-project/workspace", Slug: "my-project"}}
-	policy := testHarnessPolicy{"codex": {ID: harness.ProviderCodex, Features: harnessmodule.Features{Sessions: harnessmodule.SessionSupport{Resume: true, Fork: true, BindsInstructions: true}}}}
+	policy := testHarnessPolicy{"codex": {ID: harnessservice.ProviderCodex, Features: harnessmodule.Features{Sessions: harnessmodule.SessionSupport{Resume: true, Fork: true, BindsInstructions: true}}}}
 	chats := newRuntimeChats()
 	meta, _ := chats.Create(context.Background(), servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex, ProjectID: "p1", Cwd: "/srv/projects/my-project/workspace"})
-	agent := &runtimeAgent{id: harness.ProviderCodex}
-	registry := harness.NewRegistry()
+	agent := &runtimeAgent{id: harnessservice.ProviderCodex}
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(agent); err != nil {
 		t.Fatal(err)
 	}
@@ -513,7 +570,7 @@ func TestProjectRunsGetPlatformAndWorkspaceInstructions(t *testing.T) {
 		t.Fatal(result.Err)
 	}
 	req := agent.requests[0]
-	if req.Cwd != harness.ProjectWorkspacePath || req.Instructions.Platform != "platform\nProject slug: my-project" || req.Instructions.Workspace != "workspace rules" {
+	if req.Cwd != harnessservice.ProjectWorkspacePath || req.Instructions.Platform != "platform\nProject slug: my-project" || req.Instructions.Workspace != "workspace rules" {
 		t.Fatalf("request = %+v", req)
 	}
 	if key := chats.preparations[0].BoundInstructionsKey; len(key) != 64 {
@@ -559,8 +616,8 @@ func TestHostChatsRunInTheirFolderOrTheHomeFolder(t *testing.T) {
 	} {
 		chats := newMemoryChats()
 		meta, _ := chats.Create(context.Background(), servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex, Cwd: tc.cwd})
-		agent := &scriptedProvider{id: harness.ProviderCodex, events: []harness.Event{{Type: harness.EventRunCompleted}}}
-		registry := harness.NewRegistry()
+		agent := &scriptedProvider{id: harnessservice.ProviderCodex, events: []harnessservice.Event{{Type: harnessservice.EventRunCompleted}}}
+		registry := harnessservice.NewRegistry()
 		if err := registry.Register(agent); err != nil {
 			t.Fatal(err)
 		}
@@ -577,7 +634,7 @@ func TestHostChatsRunInTheirFolderOrTheHomeFolder(t *testing.T) {
 
 func TestStartRefusesWhatItCannotAdmit(t *testing.T) {
 	chats := newMemoryChats()
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	release := make(chan struct{})
 	provider := &applicationPromptProvider{started: make(chan struct{}), release: release}
 	if err := registry.Register(provider); err != nil {

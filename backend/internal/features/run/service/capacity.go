@@ -2,16 +2,17 @@ package service
 
 import (
 	"fmt"
+	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // receiverCapacity is the receiver's context window and its model's token
 // counter. Either may be missing, in which case nothing can be measured.
 type receiverCapacity struct {
 	window int64
-	codec  TokenCounter
+	codec  harnesscompaction.TokenCounter
 }
 
 // check reports harness.ErrContextLimit when the fields do not fit in what
@@ -37,7 +38,7 @@ func (c receiverCapacity) check(occupied int64, fields ...string) error {
 		available -= int64(count)
 	}
 	if available < 0 {
-		return harness.ErrContextLimit
+		return harnessservice.ErrContextLimit
 	}
 	return nil
 }

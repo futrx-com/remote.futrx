@@ -8,22 +8,22 @@ import (
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/accountaccess"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/service/harness/accountaccess"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 )
 
 type promptAccountCheck struct {
 	mu         sync.Mutex
 	actors     []string
-	providers  []harness.ProviderID
+	providers  []harnessservice.ProviderID
 	ids        []string
 	resolvedID string
 	denyAt     int
 }
 
-func (a *promptAccountCheck) Resolve(ctx context.Context, provider harness.ProviderID, id string) (string, error) {
+func (a *promptAccountCheck) Resolve(ctx context.Context, provider harnessservice.ProviderID, id string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	actor, ok := rbac.ActorFromContext(ctx)
@@ -41,32 +41,32 @@ func (a *promptAccountCheck) Resolve(ctx context.Context, provider harness.Provi
 
 type accountRecordingProvider struct {
 	usageProvider
-	provider harness.ProviderID
-	requests []harness.RunRequest
+	provider harnessservice.ProviderID
+	requests []harnessservice.RunRequest
 	actors   []string
 }
 
-func (p *accountRecordingProvider) ID() harness.ProviderID { return p.provider }
+func (p *accountRecordingProvider) ID() harnessservice.ProviderID { return p.provider }
 
-func (p *accountRecordingProvider) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
+func (p *accountRecordingProvider) Run(ctx context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 	p.requests = append(p.requests, req)
 	actor, _ := rbac.ActorFromContext(ctx)
 	p.actors = append(p.actors, actor.Email)
-	return p.usageProvider.Run(ctx, req, func(event harness.Event) {
+	return p.usageProvider.Run(ctx, req, func(event harnessservice.Event) {
 		event.Provider = p.ID()
 		emit(event)
 	})
 }
 
 var promptAccountProviders = []struct {
-	provider  harness.ProviderID
+	provider  harnessservice.ProviderID
 	accountID string
 }{
-	{harness.ProviderClaude, "team"},
-	{harness.ProviderCodex, "team"},
-	{harness.ProviderMiniMax, "team"},
-	{harness.ProviderKimi, ""},
-	{harness.ProviderAntigravity, ""},
+	{harnessservice.ProviderClaude, "team"},
+	{harnessservice.ProviderCodex, "team"},
+	{harnessservice.ProviderMiniMax, "team"},
+	{harnessservice.ProviderKimi, ""},
+	{harnessservice.ProviderAntigravity, ""},
 }
 
 func TestPromptAccountChecksKeepScheduledActorAndPinResolvedAccount(t *testing.T) {

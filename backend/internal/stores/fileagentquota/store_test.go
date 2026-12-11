@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessquota "github.com/futrx-com/remote.futrx.com/internal/service/harness/quota"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessquota "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/quota"
 )
 
 func TestLoadFallbacks(t *testing.T) {

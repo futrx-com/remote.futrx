@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	chat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // runDelivery separates protocol acceptance from UI completion. A completed
@@ -25,12 +25,12 @@ type runDelivery struct {
 }
 
 // observe records acceptance, the native session, and how the run ended.
-func (d *runDelivery) observe(ctx context.Context, event harness.Event) {
+func (d *runDelivery) observe(ctx context.Context, event harnessservice.Event) {
 	if event.SessionID != "" {
 		d.nativeID = event.SessionID
 	}
 	switch event.Type {
-	case harness.EventInputAccepted:
+	case harnessservice.EventInputAccepted:
 		d.inputObserved = true
 		if d.accepted || d.acceptanceErr != nil {
 			return
@@ -38,13 +38,13 @@ func (d *runDelivery) observe(ctx context.Context, event harness.Event) {
 		evidence := chat.InputAcceptance{NativeSessionID: d.nativeID, Evidence: event.Status}
 		d.acceptanceErr = d.store.AcceptRunInput(ctx, d.run, evidence)
 		d.accepted = d.acceptanceErr == nil
-	case harness.EventRunCompleted:
+	case harnessservice.EventRunCompleted:
 		d.completed = true
 		d.contextTokens = event.ContextTokens
 		d.nativeCheckpoint = event.NativeCheckpoint
-	case harness.EventRunFailed:
+	case harnessservice.EventRunFailed:
 		d.failed = true
-	case harness.EventRunInterrupted:
+	case harnessservice.EventRunInterrupted:
 		d.interrupted = true
 	}
 }
@@ -55,14 +55,14 @@ func (d *runDelivery) finish(ctx context.Context, cancellation, errorFromRun err
 	err := errors.Join(errorFromRun, d.acceptanceErr)
 	// Recovery errors are replay-safe only before input reached the harness.
 	// Never retry a provider that reports one after accepting the current turn.
-	if d.inputObserved && (errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)) {
+	if d.inputObserved && (errors.Is(err, harnessservice.ErrSessionNotFound) || errors.Is(err, harnessservice.ErrNativeCheckpointUnavailable)) {
 		err = errors.New(err.Error())
 	}
 	status := "uncertain"
 	switch {
 	case cancellation != nil || d.interrupted:
 		status = "interrupted"
-	case !d.inputObserved && (errors.Is(err, harness.ErrUnverifiedSession) || errors.Is(err, harness.ErrSessionNotFound) || errors.Is(err, harness.ErrNativeCheckpointUnavailable)):
+	case !d.inputObserved && (errors.Is(err, harnessservice.ErrUnverifiedSession) || errors.Is(err, harnessservice.ErrSessionNotFound) || errors.Is(err, harnessservice.ErrNativeCheckpointUnavailable)):
 		status = "unverified"
 	case err != nil || d.failed:
 		status = "failed"

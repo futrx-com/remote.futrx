@@ -150,11 +150,18 @@ func TestWiringRules(t *testing.T) {
 		"internal/core/storage/files.go":      "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing/service\"\n",
 		"internal/core/storage/names.go":      "package storage\n\nimport _ \"" + fixtureModule + "/internal/features/thing\"\n",
 		"internal/core/helpers/x.go":          "package helpers\n",
+		// Commands are composition roots, and a legacy test may assemble
+		// real implementations; legacy code outside the wiring may not.
+		"cmd/serve/main.go":                       "package main\n\nimport _ \"" + fixtureModule + "/internal/features/thing/integration/acme\"\n",
+		"internal/stores/filething/store_test.go": "package filething\n\nimport _ \"" + fixtureModule + "/internal/features/thing/integration/acme\"\n",
+		"internal/stores/filething/store.go":      "package filething\n\nimport _ \"" + fixtureModule + "/internal/features/thing/integration/acme\"\n",
 	})
 	got := checkModule(t, files)
 	expect(t, got,
 		Violation{Rule: ruleLegacyFreeze, Path: "internal/service/billing/billing.go"},
 		Violation{Rule: ruleWiring, Path: "internal/service/billing/billing.go", Detail: "internal/features/thing/storage"},
+		Violation{Rule: ruleLegacyFreeze, Path: "internal/stores/filething/store.go"},
+		Violation{Rule: ruleWiring, Path: "internal/stores/filething/store.go", Detail: "internal/features/thing/integration/acme"},
 		Violation{Rule: ruleAppWiring, Path: "internal/app/other_extra.go", Detail: "internal/features/thing/transport"},
 		Violation{Rule: ruleImports, Path: "internal/core/storage/files.go", Detail: "internal/features/thing/service"},
 		Violation{Rule: ruleImports, Path: "internal/core/storage/names.go", Detail: "internal/features/thing"},
@@ -496,5 +503,119 @@ func TestServiceLayerRules(t *testing.T) {
 		case v.Rule == ruleImports && strings.HasSuffix(v.Path, "peer.go"):
 			t.Errorf("a service may use another feature's constants, errors, and service: %+v", v)
 		}
+	}
+}
+
+// A feature may split service/ into subpackages. Each keeps its own constants
+// and errors, is imported under its folder name inside the feature and as
+// <feature><folder> outside it, and declares Service and New only where it
+// has a service.go. Its tests live in tests/ like any feature's: one beside
+// the code is reported.
+func TestSplitServiceRules(t *testing.T) {
+	const h = "internal/features/harness/"
+	harness := fixtureModule + "/internal/features/harness"
+	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
+		"internal/stores/filething/store.go": "package filething\n",
+		h + "README.md":                      goodReadme,
+		h + "service/registry.go":            "package service\n\n// Registry lists providers.\ntype Registry struct{}\n",
+		h + "service/constants.go":           "package service\n\nconst Limit = 3\n",
+		h + "service/errors.go":              "package service\n\nimport \"errors\"\n\nvar ErrMissing = errors.New(\"missing\")\n",
+		h + "service/auth/constants.go":      "package auth\n\nconst Timeout = 1\n",
+		h + "service/auth/vault.go": "package auth\n\nimport \"" + harness + "/service\"\n\n" +
+			"const Retries = 2\n\n// Vault keeps accounts.\ntype Vault struct{ registry *service.Registry }\n",
+		h + "service/auth/service.go":     "package auth\n\n// Engine signs in.\ntype Engine struct{}\n",
+		h + "service/auth/vault_test.go":  "package auth\n\nimport _ \"" + fixtureModule + "/internal/stores/filething\"\n",
+		h + "tests/auth_test.go":          "package tests\n",
+		h + "service/auth/deep/nested.go": "package deep\n",
+		h + "service/quota/service.go": "package quota\n\n// Service keeps readings.\ntype Service struct{}\n\n" +
+			"// New returns a Service.\nfunc New() *Service { return &Service{} }\n",
+		h + "service/quota/renamed.go":                 "package quota\n\nimport harnessauth \"" + harness + "/service/auth\"\n\nvar _ harnessauth.Vault\n",
+		h + "service/quota/sibling.go":                 "package quota\n\nimport \"" + harness + "/service/auth\"\n\nvar _ auth.Vault\n",
+		"internal/features/other/service/wrong.go":     "package service\n\nimport \"" + harness + "/service/auth\"\n\nvar _ auth.Vault\n",
+		"internal/features/other/service/right.go":     "package service\n\nimport harnessauth \"" + harness + "/service/auth\"\n\nvar _ harnessauth.Vault\n",
+		"internal/features/thing/service/constants.go": "package service\n\nconst Extra = 1\n",
+	})
+	got := checkModule(t, files)
+	expect(t, got,
+		Violation{Rule: ruleConstPlacement, Path: h + "service/auth/vault.go", Detail: "Retries"},
+		Violation{Rule: ruleServiceEntry, Path: h + "service/auth/service.go", Detail: "type Service"},
+		Violation{Rule: ruleServiceEntry, Path: h + "service/auth/service.go", Detail: "func New"},
+		Violation{Rule: ruleImports, Path: h + "service/auth/vault_test.go", Detail: "internal/stores/filething"},
+		Violation{Rule: ruleTestPlacement, Path: h + "service/auth/vault_test.go"},
+		Violation{Rule: ruleFeatureLayout, Path: h + "service/auth/deep"},
+		Violation{Rule: ruleImportName, Path: h + "service/quota/renamed.go", Detail: "internal/features/harness/service/auth"},
+		Violation{Rule: ruleImportName, Path: "internal/features/other/service/wrong.go", Detail: "internal/features/harness/service/auth"},
+		Violation{Rule: ruleConstPlacement, Path: "internal/features/thing/service/constants.go", Detail: "Extra"},
+	)
+	for _, v := range got {
+		switch {
+		case v.Rule == ruleFeatureTests && v.Path == "internal/features/harness":
+			t.Errorf("the feature's tests/ holds a test: %+v", v)
+		case v.Rule == ruleServiceEntry && v.Path == h+"service/service.go":
+			t.Errorf("a split service/ needs no root service.go: %+v", v)
+		case v.Rule == ruleServiceEntry && strings.HasPrefix(v.Path, h+"service/quota/"):
+			t.Errorf("quota declares Service and New: %+v", v)
+		case (v.Rule == ruleConstPlacement || v.Rule == ruleErrorPlacement) && strings.HasSuffix(v.Path, "s.go") &&
+			strings.HasPrefix(v.Path, h) && !strings.HasSuffix(v.Path, "vault.go"):
+			t.Errorf("a split service keeps constants and errors per package: %+v", v)
+		case v.Rule == ruleImports && strings.HasPrefix(v.Path, h+"service/") && !strings.HasSuffix(v.Path, "_test.go"):
+			t.Errorf("service packages may import each other: %+v", v)
+		case v.Rule == ruleImportName && (strings.HasSuffix(v.Path, "vault.go") || strings.HasSuffix(v.Path, "sibling.go") || strings.HasSuffix(v.Path, "right.go")):
+			t.Errorf("import named as the rule wants: %+v", v)
+		}
+	}
+}
+
+// An integration package may build on another integration package of its own
+// feature, such as a shared CLI runtime, but never on another feature's.
+func TestIntegrationSharesWithinItsFeature(t *testing.T) {
+	const f = "internal/features/thing/"
+	thing := fixtureModule + "/internal/features/thing"
+	files := merge(goodFeature("thing"), goodFeature("other"), map[string]string{
+		f + "integration/runtime/process.go": "package runtime\n\n// Process runs a command.\ntype Process struct{}\n",
+		f + "integration/cli/cli.go": "package cli\n\nimport \"" + thing + "/integration/runtime\"\n\n" +
+			"// CLI wraps a process.\ntype CLI struct{ process runtime.Process }\n",
+		"internal/features/other/integration/peer/peer.go": "package peer\n\nimport _ \"" + thing + "/integration/runtime\"\n",
+	})
+	got := checkModule(t, files)
+	expect(t, got, Violation{Rule: ruleImports, Path: "internal/features/other/integration/peer/peer.go", Detail: "internal/features/thing/integration/runtime"})
+	for _, v := range got {
+		if v.Rule == ruleImports && v.Path == f+"integration/cli/cli.go" {
+			t.Errorf("an integration may import its own feature's integration packages: %+v", v)
+		}
+	}
+}
+
+// core/version is a core area, and a feature's service/ may import it like
+// core/access, core/audit, and core/events. The widening is for service/
+// only: storage/ still reaches core through core/storage alone.
+func TestCoreVersionIsSharedWithServices(t *testing.T) {
+	const f = "internal/features/thing/"
+	coreVersion := "\"" + fixtureModule + "/internal/core/version\""
+	files := merge(goodFeature("thing"), map[string]string{
+		"internal/core/version/release.go": "// Package version orders release tags.\npackage version\n\n" +
+			"// Release is a parsed release tag.\ntype Release []int\n",
+		f + "service/release.go": "package service\n\nimport coreversion " + coreVersion + "\n\n" +
+			"// Latest is the newest release this service knows.\nvar Latest coreversion.Release\n",
+		f + "storage/release.go": "package storage\n\nimport coreversion " + coreVersion + "\n\n" +
+			"// Stored is the release the store last wrote.\nvar Stored coreversion.Release\n",
+	})
+	got := checkModule(t, files)
+	for _, v := range got {
+		if v.Rule == ruleCoreLayout {
+			t.Errorf("core/version is a core area, got %+v", v)
+		}
+		if v.Path == f+"service/release.go" && v.Rule == ruleImports {
+			t.Errorf("service/ may import core/version, got %+v", v)
+		}
+	}
+	found := false
+	for _, v := range got {
+		if v.Rule == ruleImports && v.Path == f+"storage/release.go" && v.Detail == "internal/core/version" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("storage/ importing core/version was not reported: %+v", got)
 	}
 }

@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // runAudit records the start, completion, cancellation, and account use of
@@ -81,7 +81,7 @@ func (a runAudit) recordCompletedRun(ctx context.Context, started audit.Entry, e
 }
 
 // recordAccountUse records the provider account each attempt runs with.
-func (a runAudit) recordAccountUse(ctx context.Context, input StartInput, meta ChatMeta, providerID harness.ProviderID, runID string) {
+func (a runAudit) recordAccountUse(ctx context.Context, input StartInput, meta ChatMeta, providerID harnessservice.ProviderID, runID string) {
 	if a.recorder != nil {
 		entry := audit.Success(audit.ActionAgentAccountUse, audit.Target{Type: audit.TargetChat, ID: string(input.ChatID)}, audit.Meta{"runId": runID, "projectId": string(meta.ProjectID), "provider": string(providerID), "accountId": meta.AccountID, "applicationInstanceId": input.ApplicationInstanceID, "applicationRequestId": input.ApplicationRequestID})
 		entry.Actor = audit.Actor{Email: input.Actor.Email, IsAdmin: input.Actor.IsAdmin}
@@ -127,7 +127,7 @@ func (a runAudit) importedAccount(ctx context.Context, prepared servicechat.Prep
 			return nil
 		}
 		if owner != "" && owner != account {
-			return harness.ErrUnverifiedSession
+			return harnessservice.ErrUnverifiedSession
 		}
 		owner = account
 		return nil

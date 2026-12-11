@@ -4,42 +4,42 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
-	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // fitIncoming offers rows, reduced, to a receiver that rejected them whole,
 // and returns the candidate render accepted.
 func fitIncoming(t *testing.T, rows json.RawMessage, render func(json.RawMessage) (string, string, error)) (string, string, error) {
 	t.Helper()
-	return newReduction(t, rows, service.CompactionConfig{}, render).prepare()
+	return newReduction(t, rows, harnesscompaction.Config{}, render).prepare()
 }
 
 // compactLargest offers rows to a receiver that compacts them itself, and
 // returns the compacted session it resumes. probe sees each candidate.
 func compactLargest(t *testing.T, rows json.RawMessage, probe func(json.RawMessage) (string, error)) (string, error) {
 	t.Helper()
-	cfg := service.CompactionConfig{ProbeIncoming: func(_ context.Context, req harness.RunRequest, emit func(harness.Event)) error {
-		history, _, ok := harness.SplitHistoryInput(req.HistoryPrefix)
-		if !ok || len(history.Records) != 1 || req.ContextOperation != harness.CompactIncomingContext {
+	cfg := harnesscompaction.Config{ProbeIncoming: func(_ context.Context, req harnessservice.RunRequest, emit func(harnessservice.Event)) error {
+		history, _, ok := harnessservice.SplitHistoryInput(req.HistoryPrefix)
+		if !ok || len(history.Records) != 1 || req.ContextOperation != harnessservice.CompactIncomingContext {
 			t.Fatalf("probe without staged history: %+v", req)
 		}
 		session, err := probe(history.Records[0].Data)
 		if err != nil {
 			return err
 		}
-		emit(harness.Event{Type: harness.EventNativeContext, SessionID: session, Data: json.RawMessage(`[{"type":"compaction"}]`)})
-		emit(harness.Event{Type: harness.EventRunCompleted})
+		emit(harnessservice.Event{Type: harnessservice.EventNativeContext, SessionID: session, Data: json.RawMessage(`[{"type":"compaction"}]`)})
+		emit(harnessservice.Event{Type: harnessservice.EventRunCompleted})
 		return nil
 	}}
-	r := newReduction(t, rows, cfg, func(json.RawMessage) (string, string, error) { return "", "", harness.ErrContextLimit })
+	r := newReduction(t, rows, cfg, func(json.RawMessage) (string, string, error) { return "", "", harnessservice.ErrContextLimit })
 	_, _, err := r.prepare()
 	return r.dst.ResumeID, err
 }
@@ -73,7 +73,7 @@ func TestFitIncomingKeepsLargestNewestSuffixOfWholeToolGroups(t *testing.T) {
 				}
 			}
 			if len(delivered) > tc.max {
-				return "", "", harness.ErrContextLimit
+				return "", "", harnessservice.ErrContextLimit
 			}
 			return "", "", nil
 		})
@@ -121,12 +121,12 @@ func TestLargeHandoffSelectsNewestHistory(t *testing.T) {
 				t.Fatal(err)
 			}
 			var candidate []record
-			history := newReduction(t, raw, service.CompactionConfig{}, func(raw json.RawMessage) (string, string, error) {
+			history := newReduction(t, raw, harnesscompaction.Config{}, func(raw json.RawMessage) (string, string, error) {
 				if err := json.Unmarshal(raw, &candidate); err != nil {
 					return "", "", err
 				}
 				if tc.canMeasure && len(candidate) > tc.fits {
-					return "", "", harness.ErrContextLimit
+					return "", "", harnessservice.ErrContextLimit
 				}
 				return "", "", nil
 			})
@@ -168,7 +168,7 @@ func TestIncomingOmitsResultsInsidePriorHandoff(t *testing.T) {
 		{Kind: "tool_result", ToolCallID: "old-call", Output: "inner secret"},
 		{Kind: "handoff_context", Data: json.RawMessage(`[{"type":"function_call_output","call_id":"nested","output":"old output"}]`)},
 	}}
-	text, _, err := harness.PromptWithHistory(prior, "continue")
+	text, _, err := harnessservice.PromptWithHistory(prior, "continue")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestUnansweredToolCallDoesNotConsumeLaterHistory(t *testing.T) {
 	rows := json.RawMessage(`[{"type":"function_call","call_id":"interrupted"},{"type":"message","role":"user","content":"latest user request"},{"type":"attachment","uuid":"tail"}]`)
 	got, _, err := fitIncoming(t, rows, func(raw json.RawMessage) (string, string, error) {
 		if strings.Contains(string(raw), "interrupted") {
-			return "", "", harness.ErrContextLimit
+			return "", "", harnessservice.ErrContextLimit
 		}
 		return string(raw), "", nil
 	})
@@ -194,11 +194,11 @@ func TestUnansweredToolCallDoesNotConsumeLaterHistory(t *testing.T) {
 
 func TestSplitStagedHistoryKeepsCurrentRequestAndAttachments(t *testing.T) {
 	history := conversation.History{Records: []conversation.Record{{Kind: "tool_result", Output: "remove-this-result"}}}
-	wrapped, _, err := harness.PromptWithHistory(history, "keep this request")
+	wrapped, _, err := harnessservice.PromptWithHistory(history, "keep this request")
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := harness.StagedHistoryPreamble + wrapped
+	text := harnessservice.StagedHistoryPreamble + wrapped
 	split := strings.Index(text, "remove-this-result") + 3
 	for _, mixed := range []bool{false, true} {
 		blocks := []map[string]string{{"type": "input_text", "text": text[:split]}, {"type": "input_text", "text": text[split:]}}
@@ -214,7 +214,7 @@ func TestSplitStagedHistoryKeepsCurrentRequestAndAttachments(t *testing.T) {
 }
 
 func TestNativeOverflowShrinksTheLastUnicodeExcerptAndTerminates(t *testing.T) {
-	history := newReduction(t, json.RawMessage(`[{"role":"user","content":"你好🙂界"}]`), service.CompactionConfig{}, func(raw json.RawMessage) (string, string, error) { return string(raw), "", nil })
+	history := newReduction(t, json.RawMessage(`[{"role":"user","content":"你好🙂界"}]`), harnesscompaction.Config{}, func(raw json.RawMessage) (string, string, error) { return string(raw), "", nil })
 	for _, want := range []string{"你好🙂界", "🙂界", "界"} {
 		got, _, err := history.prepare()
 		if err != nil || !strings.Contains(got, `"text":"`+want+`"`) {
@@ -255,7 +255,7 @@ func TestNativeCompactionFindsLargestSuccessfulSuffix(t *testing.T) {
 			}
 			tested = append(tested, n)
 			if n > limit {
-				return "", harness.ErrContextLimit
+				return "", harnessservice.ErrContextLimit
 			}
 			return strconv.Itoa(n), nil
 		})
@@ -284,7 +284,7 @@ func TestNativeCompactionExcerptAndFatalError(t *testing.T) {
 		if strings.Contains(string(candidate), `"text":"界🙂"`) || strings.Contains(string(candidate), `"text":"🙂"`) {
 			return string(candidate), nil
 		}
-		return "", harness.ErrContextLimit
+		return "", harnessservice.ErrContextLimit
 	})
 	if err != nil || !strings.Contains(winner, `"text":"界🙂"`) {
 		t.Fatalf("winner %q err=%v", winner, err)
@@ -296,20 +296,20 @@ func TestNativeCompactionExcerptAndFatalError(t *testing.T) {
 		eight = append(eight, map[string]string{"role": "user", "content": "message"})
 	}
 	rows, _ := json.Marshal(eight)
-	for _, fatal := range []error{harness.ErrCompactionQuota, context.Canceled, errors.New("connection closed")} {
+	for _, fatal := range []error{harnessservice.ErrCompactionQuota, context.Canceled, errors.New("connection closed")} {
 		probes := 0
 		winner, err = compactLargest(t, rows, func(json.RawMessage) (string, error) {
 			probes++
 			switch probes {
 			case 1:
-				return "", harness.ErrContextLimit
+				return "", harnessservice.ErrContextLimit
 			case 2:
 				return "first success", nil
 			}
 			return "", fatal
 		})
 		if winner != "" || err == nil || !strings.Contains(err.Error(), fatal.Error()) || probes != 3 ||
-			errors.Is(fatal, harness.ErrCompactionQuota) && !errors.Is(err, fatal) {
+			errors.Is(fatal, harnessservice.ErrCompactionQuota) && !errors.Is(err, fatal) {
 			t.Fatalf("masked failure: winner=%q probes=%d err=%v", winner, probes, err)
 		}
 	}

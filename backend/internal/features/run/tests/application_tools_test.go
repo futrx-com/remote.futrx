@@ -10,16 +10,16 @@ import (
 	"testing"
 	"time"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 type applicationPromptProvider struct {
 	mu       sync.Mutex
-	requests []harness.RunRequest
+	requests []harnessservice.RunRequest
 	started  chan struct{}
 	release  <-chan struct{}
 	once     sync.Once
@@ -27,21 +27,25 @@ type applicationPromptProvider struct {
 }
 
 func (*applicationPromptProvider) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return harness.PromptWithHistory(history, prompt)
+	return harnessservice.PromptWithHistory(history, prompt)
 }
 
-func (p *applicationPromptProvider) ID() harness.ProviderID { return harness.ProviderCodex }
+func (p *applicationPromptProvider) ID() harnessservice.ProviderID {
+	return harnessservice.ProviderCodex
+}
 
-func (p *applicationPromptProvider) Parser(harness.RunRequest) harness.LineParser { return nil }
+func (p *applicationPromptProvider) Parser(harnessservice.RunRequest) harnessservice.LineParser {
+	return nil
+}
 
-func (p *applicationPromptProvider) Capabilities(context.Context, harness.CapabilityRequest) (harness.Capabilities, error) {
-	return harness.Capabilities{Provider: harness.ProviderCodex}, nil
+func (p *applicationPromptProvider) Capabilities(context.Context, harnessservice.CapabilityRequest) (harnessservice.Capabilities, error) {
+	return harnessservice.Capabilities{Provider: harnessservice.ProviderCodex}, nil
 }
 
 func (p *applicationPromptProvider) Run(
 	ctx context.Context,
-	req harness.RunRequest,
-	emit func(harness.Event),
+	req harnessservice.RunRequest,
+	emit func(harnessservice.Event),
 ) error {
 	p.mu.Lock()
 	p.requests = append(p.requests, req)
@@ -57,13 +61,13 @@ func (p *applicationPromptProvider) Run(
 		}
 	}
 	for _, text := range p.output {
-		emit(harness.Event{Type: harness.EventAssistantTextDelta, Text: text})
+		emit(harnessservice.Event{Type: harnessservice.EventAssistantTextDelta, Text: text})
 	}
-	emit(harness.Event{Type: harness.EventRunCompleted})
+	emit(harnessservice.Event{Type: harnessservice.EventRunCompleted})
 	return nil
 }
 
-func (p *applicationPromptProvider) request(t *testing.T, index int) harness.RunRequest {
+func (p *applicationPromptProvider) request(t *testing.T, index int) harnessservice.RunRequest {
 	t.Helper()
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -120,7 +124,7 @@ func TestStartWithScheduledTasksSkillIssuesManageCapabilityAndReturnsOutput(t *t
 	}
 
 	provider := &applicationPromptProvider{output: []string{"deployment healthy\n", "TASK_COMPLETE"}}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +203,7 @@ func TestStartScheduledTaskRequestsCompletionOnlyCapability(t *testing.T) {
 	}
 
 	provider := &applicationPromptProvider{}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +273,7 @@ func TestStartReturnsBusyWhilePriorRunIsActive(t *testing.T) {
 		started: make(chan struct{}),
 		release: release,
 	}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +316,7 @@ func TestStartCancelsRunWithParentContext(t *testing.T) {
 		started: make(chan struct{}),
 		release: make(chan struct{}),
 	}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +365,7 @@ func TestInstalledSchedulerGrantsAccessWithoutAddingSkills(t *testing.T) {
 				t.Fatal(err)
 			}
 			provider := &applicationPromptProvider{}
-			registry := harness.NewRegistry()
+			registry := harnessservice.NewRegistry()
 			if err := registry.Register(provider); err != nil {
 				t.Fatal(err)
 			}

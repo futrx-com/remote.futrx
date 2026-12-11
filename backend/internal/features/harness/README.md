@@ -1,0 +1,115 @@
+# Harness
+
+## Owns
+
+The agent CLIs Remote runs prompts through (Claude Code, Codex, MiniMax, Kimi,
+and Antigravity) behind one provider-neutral contract: what a run request
+and its events look like, which providers are configured and in what order,
+what each provider can do (models, efforts, features), how a project is
+prepared for a run, how provider accounts and API keys sign in and who may use
+them, the last subscription-quota reading per account, and how each CLI takes part
+in handing a conversation's history to another harness (the run feature runs
+the handoff itself).
+
+Each CLI has its own package in `integration/`. The CLIs compiled into Remote,
+and their order, are listed in `integration/builtin`, which the commands that
+start Remote call. How a CLI
+integration works, and how to add one, is in
+[`integration/README.md`](integration/README.md).
+
+## Packages
+
+`service/` is split into subpackages, one level deep, so each part keeps its
+own entry point. A package with a `service.go` declares `Service` and `New`
+there.
+
+| Package | Entry point | Holds |
+| --- | --- | --- |
+| `service/` | `Registry`, `Provider` (`provider.go`) | The shared vocabulary: `ProviderID`, `RunRequest`, `Event`, capabilities, history, usage, and the interfaces providers implement |
+| `service/module/` | `Catalog`, `Factory` | The contract every provider implements, and the catalog that builds the configured providers into one `Runtime` |
+| `service/auth/` | `Registry`, `AccountVault`, `CodeService`, `DeviceService`, `APIKeyService` | Provider sign-in (authorization code, device code, API key), saved accounts, and their permissions. Login commands run through a `Launcher` |
+| `service/accountaccess/` | `Service` | Applies the permission policy to provider accounts |
+| `service/capability/` | `Service` | Aggregates and caches each provider's capability catalog |
+| `service/adapter/` | `RemoteHarnessAdapter`, `Lifecycle` | The single contract a new harness CLI implements: a `Manifest` (identity, install, features, sign-in methods, the inputs it takes such as images and files, home folder, skills, and the options users can set over the CLI), `Launch` arguments, a `Protocol` that turns CLI output into `Event`s and Remote's input into stdin bytes, failure classification, capability discovery, the MCP servers Remote gives each run, and optional interfaces for preparation, context export, quota, login checks, saved accounts' logins, and extensions such as plugins. The platform reaches the CLI outside a run through a `Machine`. Also the platform's `Lifecycle` of one process: its turns, the background jobs that outlive them, the agent turns those start, and how it ended. Performs no I/O. Antigravity, Claude, and Kimi run on it; see its [README](service/adapter/README.md) |
+| `service/options/` | `Service` | Stores the option values users choose for a harness at three levels (user, project, chat), keeps secret options in a secret store, and resolves them for a run. Not used yet |
+| `service/mcp/` | `Service` | Stores Remote's MCP servers per user or project, with secret settings in a secret store, and builds a run's servers with each secret behind a variable. Not used yet |
+| `service/extensions/` | `Service` | Checks the kind and asks an authorizer before installing, removing, or toggling an extension through a harness's adapter. Not used yet |
+| `service/input/` | `Service` | Turns what a user sends (text, uploads, skills, mentions, or a command) into a harness's checked message, naming attachment files for CLIs that read them from disk. Not used yet |
+| `service/compaction/` | `Integration`, `Config` | The contract a CLI implements to take part in native handoffs: recognizing a full context window (`NativeLimit`), reading or compacting a source session (`NativeSession`), and counting tokens. The run feature runs the handoffs |
+| `service/execution/` | `Preparer` | Prepares a project's container for a run |
+| `service/provisioning/` | `Profile` | What each CLI needs installed and mounted: specs, credentials, runtime assets, and the default skills |
+| `service/quota/` | `Service` | Remembers the last subscription-quota reading per provider account |
+| `service/hostcli/` | `Installer` | Converges the CLIs installed on the host |
+| `integration/process/` | `Launcher` | Starts the CLIs' login commands on this host, on a pseudo-terminal when needed |
+| `integration/codex/`, `minimax/` | `NewFactory`, `Provider` | One CLI each: its module definition, runs, event parsing, capabilities, sign-in, saved accounts, and plan usage |
+| `integration/claude/` | `NewFactory`, `Adapter` | Claude Code's adapter: its manifest with the pasted-code sign-in and saved accounts, stream-json launch arguments, protocol, failure classification, capabilities, plan usage, login check, saved accounts' logins, and context export (a transcript read, or `/compact` in a fork). `NewFactory` hands it to `runner.NewFactory` |
+| `integration/antigravity/` | `NewFactory`, `Adapter` | Antigravity's adapter: its manifest, launch arguments, stream-json protocol, failure classification, capabilities, and plugins. `NewFactory` hands it to `runner.NewFactory` |
+| `integration/kimi/` | `NewFactory`, `Adapter` | Kimi Code's adapter: its manifest with the device-code sign-in, print-mode launch arguments and project agent, stream-json protocol, failure classification, capabilities, and context export over ACP and `kimi vis`. `NewFactory` hands it to `runner.NewFactory` |
+| `integration/builtin/` | `NewCatalog`, `CLIs` | The CLIs compiled into Remote, in registration order, and the catalog built from them. Only the commands under `cmd/` and tests import it |
+| `integration/codexharness/` | `Run`, `AppServerArgs`, `NewCLISpec` | The Codex app-server protocol, shared by `codex/` and `minimax/` |
+| `integration/runner/` | `NewFactory`, `Start`, `Session`, `NewMachine` | Runs a CLI through its adapter. `NewFactory` is the bridge to the platform: it turns an adapter into the `module.Factory` the catalog registers, with the descriptor and profile from its manifest and a provider that grants each turn a login, prepares it, and runs it through a `Session`, which drives one process with the adapter's `Protocol` and `Lifecycle`. A `Machine` lets adapters run their CLI and read its files inside its home. The bridge runs external, pasted-code, and device-code sign-in, or none, so far: a managed login runs on the server through `service/auth`'s code or device sign-in, its files or folder are copied into project containers, and a login that runs refresh is copied back after each project run. A pasted-code login kept in files may keep saved accounts through `service/auth`'s account service, each run in its own isolated home, and a harness with plan limits has each login's read. Antigravity, Claude, and Kimi run through it |
+| `integration/runtime/` | `RunTurn`, `TurnSpec`, `Target` | The shared turn runner the hand-written providers (Codex and MiniMax) run through, its three access strategies and credential copy-back, and the process and container command mechanics, which the bridge uses too |
+| `tests/` | | Every test of the feature, through its exported API. Each package's tests carry its name (`claude_protocol_test.go`, `TestClaude…`, `claude…` helpers). Also the conformance suite every CLI passes (`conformance_test.go`, with the checks a CLI does not meet yet in `knownDivergences`), and other cross-CLI tests, such as every receiver keeping native context in a handoff. `TestMain` (`environment_test.go`) starts them with a scratch `HOME` and without the CLIs' home and API-key variables, so no test touches a login on the machine running it |
+
+### Adapter parts and the packages that run them
+
+Each part of the adapter has one platform package that runs it, named after
+it:
+
+| Adapter part | Platform package |
+| --- | --- |
+| `Auth` (sign-in methods, saved accounts), `CredentialChecker`, `AccountKeeper` | `service/auth/`, with `service/accountaccess/` for who may use which account |
+| `Capabilities` | `service/capability/` |
+| `QuotaReader` | `service/quota/` |
+| `Handoff`, `ContextExporter`, `TokenizerSource` | `service/compaction/` |
+| `Install`, `Home`, `PersistentState`, `Skills` folders | `service/provisioning/`, `service/hostcli/`, `service/execution/` |
+| `Options` | `service/options/` |
+| `MCP` | `service/mcp/` |
+| `Extensions` | `service/extensions/` |
+| `Input` | `service/input/` |
+| `Launch`, `Protocol`, `Lifecycle`, `Machine` | `integration/runner/` |
+| The list of harnesses | `service/module/` (`Catalog`) |
+
+Each package keeps its own constants in `constants.go` and its sentinel
+errors in `errors.go`. Integration packages may import each other. Outside
+the feature, only the commands under `cmd/` import `integration/builtin`, and
+nothing else imports an integration package except tests.
+
+## Storage
+
+The harness stores are still legacy stores, wired by `internal/stores`:
+
+- `DATA_DIR/agent-api-keys.json` and `DATA_DIR/agent-accounts.json`
+  (`stores/fileauth`): saved API keys and provider accounts (mode 0600).
+- `DATA_DIR/agent-quota.json` (`stores/fileagentquota`): the last quota
+  reading per account (mode 0600).
+
+## Routes
+
+Still served by legacy handlers:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/agent-auth` | Every provider's sign-in state |
+| `GET`, `POST` | `/api/<provider>/auth-status`, `/login/*`, `/accounts/*` | One provider's sign-in, logins, and saved accounts |
+| `GET` | `/api/agent-capabilities` | The capability catalogs |
+| `GET` | `/api/agent-quota` | The quota readings the caller may see |
+| WebSocket | `/ws/<provider>/auth-status`, `/ws/agent-auth/<provider>` | Live sign-in state |
+
+## Configuration
+
+The feature reads no environment variables. `core/config` reads `HOME`,
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_CODE_HOME`, and the whole environment
+once at startup; `integration/builtin` passes them to every `NewFactory` as a
+`service.HostEnvironment`, and the login launcher starts commands from the same
+environment.
+
+## Depends on
+
+- `core/access`: who is calling and the permission policy for accounts.
+- `core/audit`: recording each use of a provider account.
+- `core/storage`: writing CLI credential files through a temporary copy.
+- `service/project` and `service/auth` (legacy services): projects and the
+  signed-in user.
+- `model/conversation`: the history records handed between harnesses.
+- `shared/output`: trimming CLI output kept in install errors.

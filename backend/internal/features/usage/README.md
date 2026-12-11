@@ -46,7 +46,7 @@ Everything is under `DATA_DIR/usage/` (mode 0700):
 
 - `service/chat`: the chat list and event logs a rebuild reads.
 - `features/project/service`: project slugs and which projects a caller can see.
-- `service/harness`: parsing the provider usage blob of a run.
+- `features/harness/service`: parsing the provider usage blob of a run.
 - `features/run` records each completed run through `RecordRun`.
 - `core/access` and `core/transport`: the signed-in caller, and the JSON
   request and response helpers.

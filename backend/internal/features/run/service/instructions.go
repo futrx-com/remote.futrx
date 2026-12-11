@@ -6,9 +6,9 @@ import (
 	"encoding/hex"
 	"fmt"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 // instructions are the rules every project run is given: the platform's,
@@ -20,8 +20,8 @@ type instructions struct {
 
 // forProject returns the rules for a run in the project. Without projects
 // or a workspace reader, only the platform rules apply.
-func (i instructions) forProject(ctx context.Context, projects ProjectResolver, id projectservice.ID) (harness.ProjectInstructions, error) {
-	rules := harness.ProjectInstructions{Platform: i.platform}
+func (i instructions) forProject(ctx context.Context, projects ProjectResolver, id projectservice.ID) (harnessservice.ProjectInstructions, error) {
+	rules := harnessservice.ProjectInstructions{Platform: i.platform}
 	if projects == nil || i.readWorkspace == nil {
 		return rules, nil
 	}
@@ -42,8 +42,8 @@ func (i instructions) forProject(ctx context.Context, projects ProjectResolver, 
 // boundInstructionsKey identifies the rules a session was started with, for
 // providers whose sessions keep their first instructions. It is empty when
 // the provider does not bind them or there are none.
-func boundInstructionsKey(descriptor module.Descriptor, rules harness.ProjectInstructions) string {
-	if !descriptor.Features.Sessions.BindsInstructions || rules == (harness.ProjectInstructions{}) {
+func boundInstructionsKey(descriptor harnessmodule.Descriptor, rules harnessservice.ProjectInstructions) string {
+	if !descriptor.Features.Sessions.BindsInstructions || rules == (harnessservice.ProjectInstructions{}) {
 		return ""
 	}
 	sum := sha256.Sum256([]byte(rules.Text()))

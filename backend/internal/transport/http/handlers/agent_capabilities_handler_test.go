@@ -3,13 +3,12 @@ package httphandlers
 import (
 	"context"
 	"encoding/json"
+	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnesscapability "github.com/futrx-com/remote.futrx.com/internal/service/harness/capability"
 )
 
 type stubAgentCapabilitiesService struct {
@@ -38,7 +37,7 @@ func TestAgentCapabilitiesHandlerReturnsProjectCatalog(t *testing.T) {
 		"/api/agent-capabilities?projectId=project-1&refresh=1",
 		nil,
 	)
-	request.AddCookie(&http.Cookie{Name: serviceauth.SessionCookieName, Value: "session-token"})
+	request.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: "session-token"})
 	response := httptest.NewRecorder()
 
 	handler.HandleCollection(response, request)

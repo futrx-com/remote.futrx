@@ -8,9 +8,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
 )
 
 type testDisk struct{ source, path string }

@@ -4,15 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
 
 type allowAgentAccountPolicy struct{}
@@ -363,6 +364,7 @@ func TestAgentAuthOperationalErrorsAndCancelShape(t *testing.T) {
 func newTestAgentAuthHandler() *AgentAuthHandler {
 	code := harnessauth.NewCodeService(harnessauth.CodeConfig{
 		Command:       missingAgentCLI,
+		Launcher:      missingCLILauncher{},
 		Authenticated: func() bool { return false },
 		NotFound:      errors.New("claude CLI not found on PATH - install it first"),
 		CodeRequired:  testCodeRequired,
@@ -371,6 +373,7 @@ func newTestAgentAuthHandler() *AgentAuthHandler {
 	device := func(notFound string) *harnessauth.DeviceService[agentAuthDeviceStatus] {
 		return harnessauth.NewDeviceService(harnessauth.DeviceConfig[agentAuthDeviceStatus]{
 			Command:  missingAgentCLI,
+			Launcher: missingCLILauncher{},
 			NotFound: errors.New(notFound),
 			BuildStatus: func() harnessauth.DeviceStatusBuilder[agentAuthDeviceStatus] {
 				return func(state harnessauth.DeviceState) agentAuthDeviceStatus {
@@ -437,4 +440,18 @@ func (s *agentAuthMemoryKeyStore) SaveHarnessAPIKey(_ context.Context, id harnes
 func (s *agentAuthMemoryKeyStore) DeleteHarnessAPIKey(_ context.Context, id harness.ProviderID) error {
 	delete(s.keys, id)
 	return nil
+}
+
+// missingCLILauncher is a login launcher on a host without the agent CLIs:
+// nothing is installed, so no login command ever starts.
+type missingCLILauncher struct{}
+
+func (missingCLILauncher) Installed(string) bool { return false }
+
+func (missingCLILauncher) StartTerminal(context.Context, harnessauth.Command) (harnessauth.Terminal, error) {
+	return nil, errors.New("agent CLI is not installed")
+}
+
+func (missingCLILauncher) Start(context.Context, harnessauth.Command, io.Writer) (harnessauth.Process, error) {
+	return nil, errors.New("agent CLI is not installed")
 }

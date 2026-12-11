@@ -15,14 +15,22 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
+	"time"
 
 	remote "github.com/futrx-com/remote.futrx.com"
 	"github.com/futrx-com/remote.futrx.com/internal/config"
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	coreevents "github.com/futrx-com/remote.futrx.com/internal/core/events"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	harnessbuiltin "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
+	harnessauth "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	harnessprovisioning "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
@@ -30,12 +38,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/lxc"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
-
-	serviceworkspacefiles "github.com/futrx-com/remote.futrx.com/internal/service/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"github.com/futrx-com/remote.futrx.com/internal/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/version"
@@ -68,7 +71,8 @@ func main() {
 	////////////////////////////////////////
 	// Container and workspace capabilities
 	////////////////////////////////////////
-	harnessModules, err := config.NewHarnessModules()
+	host := coreconfig.LoadHost()
+	harnessModules, err := harnessbuiltin.NewCatalog(host)
 	if err != nil {
 		log.Fatalf("configure agent modules: %v", err)
 	}
@@ -161,7 +165,7 @@ func main() {
 	}
 
 	serviceSet, err := service.New(ctx, service.Dependencies{
-		PlatformInstructions:      string(provisioning.InstructionsTemplate(publicHostname)),
+		PlatformInstructions:      string(harnessprovisioning.InstructionsTemplate(publicHostname)),
 		ReadWorkspaceInstructions: hostfs.ReadWorkspaceInstructions,
 
 		Chats:             storeSet.Chats,
@@ -192,6 +196,7 @@ func main() {
 			CapabilityCacheTTL:         cfg.Harness.CapabilityCacheTTL,
 			DegradedCapabilityCacheTTL: cfg.Harness.DegradedCapabilityCacheTTL,
 			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
+			Environ:                    host.Environ,
 		},
 		AppStore:             storeSet.Applications,
 		AppTurns:             storeSet.ApplicationTurns,
@@ -252,7 +257,6 @@ func main() {
 		Static:         static,
 		DataDir:        cfg.DataDir,
 		PublicHostname: publicHostname,
-		Files:          serviceworkspacefiles.New(hostfs.NewWorkspaceFileStore()),
 	})
 	if err != nil {
 		log.Fatalf("init http handler: %v", err)
@@ -264,16 +268,37 @@ func main() {
 	address := cfg.Addr()
 	server := transport.NewHTTPServer(address, handler)
 
+	// systemd stops the service with SIGTERM and, with KillMode=process,
+	// signals only this process. Shutting down lets main return so its
+	// deferred cleanup runs; exiting on the signal instead left every
+	// application backend running after each restart.
+	stopping := make(chan os.Signal, 1)
+	signal.Notify(stopping, syscall.SIGTERM, os.Interrupt)
+	go func() {
+		<-stopping
+		log.Printf("remote.futrx shutting down")
+		shutdownCtx, release := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer release()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			log.Printf("http shutdown: %v", err)
+		}
+	}()
+
 	log.Printf("remote.futrx listening on %s", address)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 }
 
+// shutdownTimeout bounds how long a stopping server waits for in-flight HTTP
+// requests before its cleanup runs. Hijacked WebSocket connections are not
+// waited for.
+const shutdownTimeout = 5 * time.Second
+
 // newAuthService composes the runtime auth service from the stores and the
 // deployment's account-security policy. It reads users through a view with no
 // removal cleanup; see the note where main calls it.
-func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stores) (*serviceauth.Service, error) {
+func newAuthService(ctx context.Context, cfg config.Config, storeSet stores.Stores) (*authservice.Service, error) {
 	return service.NewAuth(
 		ctx,
 		storeSet.Auth,

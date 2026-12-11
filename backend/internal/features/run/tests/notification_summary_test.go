@@ -7,10 +7,10 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	service "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // streamAnswer runs a provider that streams chunks and, unless open is set,
@@ -18,20 +18,20 @@ import (
 // notification summary its live completion carried.
 func streamAnswer(t *testing.T, chunks []string, open bool) (string, string, []servicechat.Event) {
 	t.Helper()
-	events := make([]harness.Event, 0, len(chunks)+1)
+	events := make([]harnessservice.Event, 0, len(chunks)+1)
 	for _, chunk := range chunks {
-		events = append(events, harness.Event{Type: harness.EventAssistantTextDelta, Text: chunk})
+		events = append(events, harnessservice.Event{Type: harnessservice.EventAssistantTextDelta, Text: chunk})
 	}
 	if !open {
-		events = append(events, harness.Event{Type: harness.EventRunCompleted})
+		events = append(events, harnessservice.Event{Type: harnessservice.EventRunCompleted})
 	}
-	provider := &scriptedProvider{id: harness.ProviderCodex, events: events}
+	provider := &scriptedProvider{id: harnessservice.ProviderCodex, events: events}
 	store := newMemoryChats()
 	meta, err := store.Create(context.Background(), servicechat.Meta{ID: "abcdef12", Provider: servicechat.ProviderCodex})
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry := harness.NewRegistry()
+	registry := harnessservice.NewRegistry()
 	if err := registry.Register(provider); err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestStripNotificationSummaryFromCompleteMessage(t *testing.T) {
 	}
 	for _, tc := range cases {
 		data, _ := json.Marshal(map[string]any{"agentsStates": map[string]any{"child": map[string]any{"message": tc.in}}})
-		provider := &scriptedProvider{id: harness.ProviderCodex, events: []harness.Event{{Type: harness.EventCollaboration, Data: data}, {Type: harness.EventRunCompleted}}}
+		provider := &scriptedProvider{id: harnessservice.ProviderCodex, events: []harnessservice.Event{{Type: harnessservice.EventCollaboration, Data: data}, {Type: harnessservice.EventRunCompleted}}}
 		events, _, _ := runScripted(t, provider)
 		var payload struct {
 			AgentsStates map[string]struct{ Message string } `json:"agentsStates"`

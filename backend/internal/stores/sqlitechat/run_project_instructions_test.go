@@ -7,12 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
-	"github.com/futrx-com/remote.futrx.com/internal/integration/harnesses/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/integration/hostfs"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 type rulesProject struct {
@@ -30,14 +29,10 @@ func TestKimiProjectRulesRefreshOldConversationsAndResumeUnchangedOnes(t *testin
 	if err := f.harnesses.Register(provider); err != nil {
 		t.Fatal(err)
 	}
-	factory, err := kimi.NewFactory()
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.policy = testHarnessPolicy{"kimi": factory.Descriptor()}
+	f.policy = testHarnessPolicy{"kimi": harnessDescriptor(t, harness.ProviderKimi)}
 	workspace := t.TempDir()
 	f.projects = rulesProject{workspace: workspace}
-	_, err = f.store.Update(context.Background(), f.id, func(m *chat.Meta) { m.ProjectID = "project-id" })
+	_, err := f.store.Update(context.Background(), f.id, func(m *chat.Meta) { m.ProjectID = "project-id" })
 	if err != nil {
 		t.Fatal(err)
 	}

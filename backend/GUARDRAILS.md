@@ -18,11 +18,11 @@
 ```
 internal/
   app/        wiring: builds each feature and connects them
-  core/       shared mechanisms: access, audit, config, events, storage, transport
+  core/       shared mechanisms: access, audit, config, events, storage, transport, version
   features/   one folder per feature
 ```
 
-Every other folder under `internal/` predates this layout. Those folders are frozen: no new Go files go there, and each migration moves files out (`legacy-freeze` in the baseline counts what is left). Until `internal/app` exists, `internal/service/services.go`, `internal/stores/stores.go`, and `internal/transport/transport.go` do the wiring (as does `cmd/usage-rebuild`, the offline ledger rebuild, which builds its own usage service).
+Every other folder under `internal/` predates this layout. Those folders are frozen: no new Go files go there, and each migration moves files out (`legacy-freeze` in the baseline counts what is left). `internal/app` is empty so far. Until it does the wiring, `internal/service/services.go`, `internal/stores/stores.go`, and `internal/transport/transport.go` do it. The commands under `cmd/` are composition roots of their own: `cmd/remote` builds the harness CLIs with the harness feature's `integration/builtin`, and `cmd/usage-rebuild`, the offline ledger rebuild, builds its own usage service. Tests outside the features may also assemble a feature's real implementations.
 
 ## Core
 
@@ -32,12 +32,13 @@ Every other folder under `internal/` predates this layout. Those folders are fro
 | ---------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | `core/transport` | `RequireCaller` (the signed-in caller the auth middleware recorded, or 401), `DecodeJSON` with a size limit, `SendJSON`, and `SendErr` | Everything else in `internal/transport/http` |
 | `core/storage`   | `ReplaceFile` and `ReplaceFileWith`, which replace a file through a temporary copy flushed to disk, `SyncDir`, and the private `DirMode` and `FileMode` | (none)                       |
-| `core/access`    | `Caller`: who is calling (email, session subject, administrator flag). The permission mechanism moved from `internal/rbac`: the `Actor` a check is made for, the permission `Registry`, the `Evaluator`, and the `Service` that manages roles, assignments, and bindings under the delegation rules and audits every change, with the vocabulary and persisted records in `policy/` and the pure decision in `evaluator/`. See [Permissions](../docs/dev/permissions.md) | (none; `internal/rbac` is gone) |
-| `core/audit`     | The audit log of who did what: the `Entry` services record through a `Recorder` (or `Nop`), the request `Caller` and project ID carried on the context, the action and target-type names, and the `Service` that records entries and queries, exports, and prunes the log, whose file store is `internal/stores/fileaudit` | (none; `internal/service/audit` is gone) |
+| `core/access`    | `Caller`: who is calling (email, session subject, administrator flag). The permission mechanism moved from `internal/rbac`: the `Actor` a check is made for, the permission `Registry`, the `Evaluator`, and the `Service` that manages roles, assignments, and bindings under the delegation rules and audits every change, with the vocabulary and persisted records in `policy/` and the pure decision in `evaluator/`; its `FileStore` (`permissions.json` and the permission audit log); and in `handler/` the `/api/admin/permissions` routes, a subpackage because `core/transport` depends on `core/access`. See [Permissions](../docs/dev/permissions.md) | `/api/admin/permissions/accounts`, which lists harness accounts, in `internal/transport/http/handlers` (`internal/rbac` and `internal/stores/filepermissions` are gone) |
+| `core/audit`     | The audit log of who did what: the `Entry` services record through a `Recorder` (or `Nop`), the request `Caller` and project ID carried on the context, the action and target-type names, the `Service` that records entries and queries, exports, and prunes the log, its `FileStore` (one JSONL file per month), the admin `Handler` for `/api/admin/audit` and its export, and `RequestCaller`, which reads the client IP and user agent off a request | (none; `internal/service/audit` and `internal/stores/fileaudit` are gone) |
 | `core/events`    | The in-process event streams services publish to and subscribe through: the generic `Dispatcher` (synchronous) and `Bus` (asynchronous, bounded, ordered, panic-safe), and the streams built on them (application catalog and installed-copy events, self-update events, and the `ApplicationBus` of public application events with its bridge). See [Lifecycle publishers and subscribers](../docs/dev/lifecycle-events.md) | (none; `internal/lifecycle` is gone) |
-| `core/config`    | Not created yet                                                                                           | `internal/config`            |
+| `core/config`    | `Host` and `LoadHost`: the server's environment and the folders the agent CLIs keep their state in, read once at startup | Everything else: `internal/config` |
+| `core/version`   | `Release` and `ParseRelease`: release tags (`MAJOR.MINOR.PATCH`, an optional `v` prefix, legacy fourth components) parsed and ordered for self-update, project creation, and the data migrations | The build-stamped `Version` in `internal/version`, which the release builds set with `-ldflags` |
 
-A feature's handler gets who is calling with `coretransport.RequireCaller(w, r)`, which answers 401 when nobody is signed in; it never looks the session up itself. It passes the caller to its service unchanged, and the service decides what that caller may do. The caller's type lives in `core/access`, so a service can name it (`coreaccess.Caller`) while the handler, which may not import `core/access`, only passes it along. A store writes files with `corestorage.ReplaceFile` and `corestorage.FileMode`, creates folders with `corestorage.DirMode`, and calls `corestorage.SyncDir` on the folder when a new file must survive a power cut. A feature that publishes events declares the event type and its subscriber interface in `service/`, holds a `coreevents.Dispatcher[E]` or `coreevents.Bus[E]`, and wraps it in typed `Publish...` and `Subscribe` methods; the wiring connects publishers to subscribers. Inside a feature, import core packages as `coreaccess`, `coreaudit`, `coreevents`, `coretransport`, and `corestorage`, because the feature's own layers share their names. When a legacy helper moves into core, keep the legacy function as a one-line call to core, as `httptransport.SendJSON` does, until nothing uses it.
+A feature's handler gets who is calling with `coretransport.RequireCaller(w, r)`, which answers 401 when nobody is signed in; it never looks the session up itself. It passes the caller to its service unchanged, and the service decides what that caller may do. The caller's type lives in `core/access`, so a service can name it (`coreaccess.Caller`) while the handler, which may not import `core/access`, only passes it along. A store writes files with `corestorage.ReplaceFile` and `corestorage.FileMode`, creates folders with `corestorage.DirMode`, and calls `corestorage.SyncDir` on the folder when a new file must survive a power cut. A feature that publishes events declares the event type and its subscriber interface in `service/`, holds a `coreevents.Dispatcher[E]` or `coreevents.Bus[E]`, and wraps it in typed `Publish...` and `Subscribe` methods; the wiring connects publishers to subscribers. Inside a feature, import core packages as `coreaccess`, `coreaudit`, `coreevents`, `coretransport`, `corestorage`, and `coreversion`, because the feature's own layers share their names. When a legacy helper moves into core, keep the legacy function as a one-line call to core, as `httptransport.SendJSON` does, until nothing uses it.
 
 ## Features
 
@@ -56,8 +57,10 @@ A feature's handler gets who is calling with `coretransport.RequireCaller(w, r)`
 | `README.md`                | What the feature owns, where it keeps data, its routes, and what it depends on. Leave out what doesn't apply. |
 
 - Every feature has `service/`; create the other folders only when the feature uses them. Don't add code, files, options, or branches that nothing uses yet. Features do not nest; make a sub-feature a sibling feature.
+- A large feature may split `service/` into subpackages, one level deep, such as `harness/service/auth/`, when its parts depend on each other in one direction and would form an import cycle as one package. Every subpackage is part of the service layer and follows its rules. In a split feature, each `service/` and `integration/<system>/` package keeps its own `constants.go` and `errors.go`, and the README names each package's entry point instead of `service/service.go`.
 - `constants.go` and `errors.go` are package `<name>`, and every layer imports it under that name. Inside the feature, `service/` keeps its
-  own name; outside the feature it is imported as `<name>service`:
+  own name; outside the feature it is imported as `<name>service`. A `service/` subpackage keeps its folder name inside the feature and
+  is imported as `<name><folder>` outside it, such as `harnessauth`:
 
   ```go
   import (
@@ -83,7 +86,7 @@ A feature's handler gets who is calling with `coretransport.RequireCaller(w, r)`
   (`doc-comment`). In a `type ( ... )` group, each type needs its own. Test files are exempt.
 - Each layer starts from one file named after its main type: `Store` in `store.go`, `Handler` in `handler.go`. Every feature has
   `service/service.go` with the `Service` struct, the interfaces it needs, and `New` (`service-entry`); open it first to see what a
-  feature depends on and what it does.
+  feature depends on and what it does. In a split `service/`, any `service.go` still declares `Service` and `New`.
 - The service's data gets one file per noun, with the rules as methods of that data: `settings.go` holds `Settings`, and `chat.go`
   holds `Chat` with `repaired` and `applied` and the values it uses, such as `ChatMode` and its `valid` method. `service.go` then only
   orchestrates: load, repair or apply, save. Add a file for a new noun, never one per small type.
@@ -106,10 +109,10 @@ Imports point inward, toward `service/` and the feature root. Every layer of a f
 | From            | May import                                                                                     | Never                                                                                    |
 | --------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | feature root    | Shared packages                                                                                | Its own layers, other features, `net/http`, `database/sql`, `os/exec`                    |
-| `service/`      | Other features' root and `service/`, legacy services, `core/access`, `core/audit`, `core/events`, shared packages | Its own `storage/`, `transport/`, `integration/`; `net/http`, `database/sql`, `os/exec`  |
+| `service/`      | Its own other `service/` packages, other features' root and `service/`, legacy services, `core/access`, `core/audit`, `core/events`, `core/version`, shared packages | Its own `storage/`, `transport/`, `integration/`; `net/http`, `database/sql`, `os/exec`  |
 | `storage/`      | Its own `service/`, `core/storage`, shared packages                                            | Other features, legacy services or stores, `net/http`, `os/exec`                         |
 | `transport/`    | Its own `service/`, `core/transport`, shared packages                                          | Other features, legacy services, `core/access`, `database/sql`, `os/exec`               |
-| `integration/x` | Its own `service/`, core, legacy integrations, shared packages                                 | Other features, its own `storage/` or `transport/`                                       |
+| `integration/x` | Its own `service/` and other `integration/` packages, core, legacy integrations, shared packages | Other features, its own `storage/` or `transport/`                                       |
 | `tests/`        | Anything of its own feature, other features' root and `service/`, core, shared packages        | Other features' subfolders, legacy stores, transport, and integrations                  |
 | `core/`         | Core, shared packages                                                                          | Features, legacy services, stores, transport, and integrations                          |
 | `app/`          | Everything; `app/<feature>.go` imports only that feature's subfolders                          |                                                                                          |
@@ -131,7 +134,7 @@ Each violation names its rule. The checker's [rule list](cmd/check-architecture/
 | `imports`, `wiring`, `app-wiring`, `import-name`                                                      | The import table and import naming above                     |
 | `feature-layout`, `feature-name`, `feature-readme`, `feature-tests`, `test-placement`                 | Feature folder shape, README, and `tests/`                   |
 | `service-io`, `env-access`, `process-exit`, `init-func`, `package-state`                              | Pure business logic                                          |
-| `const-placement`, `error-placement`                                                                  | The feature's constants and errors are in its root files     |
+| `const-placement`, `error-placement`                                                                  | The feature's constants and errors are in its root files, or in each package's own in a split feature |
 | `type-file`, `types-first`, `service-entry`, `doc-comment`                                            | Every method is in its type's file; types come before functions; `service/service.go` declares `Service` and `New`; every function and type has a doc comment |
 | `file-name`, `banned-name`, `package-name`, `core-layout`                                             | Naming and the core areas                                    |
 | `legacy-freeze`                                                                                       | No new Go files in legacy folders                            |

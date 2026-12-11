@@ -52,10 +52,6 @@ jobs:
           shopt -s nullglob
           : > coverage-features.out
           for feature in internal/features/*/; do
-            if [ ! -d "${feature}tests" ]; then
-              echo "::warning::${feature} has no tests/ folder"
-              continue
-            fi
             go test -coverprofile=coverage-feature.out -covermode=atomic \
               -coverpkg="./${feature}..." "./${feature}tests"
             tail -n +2 coverage-feature.out >> coverage-features.out

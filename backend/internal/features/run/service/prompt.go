@@ -4,9 +4,9 @@ import (
 	"path"
 	"strings"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 // promptWithVisibleHistory puts the chat's visible transcript before the
@@ -27,7 +27,7 @@ func promptWithVisibleHistory(events []ChatEvent, prompt string) string {
 func promptWithSelectedSkills(
 	strategy harnessmodule.SkillStrategy,
 	providerLabel string,
-	provider harness.ProviderID,
+	provider harnessservice.ProviderID,
 	skills []servicechat.SkillRef,
 	projectScoped bool,
 	prompt string,

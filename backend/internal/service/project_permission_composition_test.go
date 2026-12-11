@@ -6,14 +6,12 @@ import (
 	"testing"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	harness "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	servicechat "github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-
-	"github.com/futrx-com/remote.futrx.com/internal/stores/filepermissions"
 )
 
 const systemCallerProjectID = projectservice.ID("beefcafe")
@@ -56,7 +54,7 @@ func (r *systemCallerRepository) Update(
 // lifecycle and access management with explicit assignments.
 func realAuthorizerProjects(t *testing.T) (*projectservice.Service, *systemCallerRepository) {
 	t.Helper()
-	store, err := filepermissions.New(t.TempDir())
+	store, err := servicepermission.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}

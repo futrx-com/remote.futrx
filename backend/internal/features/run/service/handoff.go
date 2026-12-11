@@ -5,22 +5,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 	"github.com/futrx-com/remote.futrx.com/internal/service/chat"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
 // Handoff prepares one user send for its receiver, across every retry of
 // that send. It keeps the giver's source snapshot and how far history has
 // been reduced, so a retry continues from the last rejected candidate.
 type Handoff struct {
-	receiver          CompactionConfig
+	receiver          harnesscompaction.Config
 	compaction        *Compaction
 	usage             HandoffUsage
 	source            chat.NativeSource
-	child             Compactor
+	child             harnesscompaction.Compactor
 	direct, compacted json.RawMessage
 	retryCompacted    bool
 	retryableDelivery bool
@@ -33,9 +34,9 @@ type Handoff struct {
 
 // Prepare reads before compacting. The only reasons to compact are a measured
 // overflow on the actual outgoing prompt or a safe native rejection on delivery.
-func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *harness.RunRequest, adapter harness.HistoryInputAdapter) (string, string, error) {
+func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *harnessservice.RunRequest, adapter harnessservice.HistoryInputAdapter) (string, string, error) {
 	h.retryableDelivery = false
-	h.receiver = configFor(adapter)
+	h.receiver = harnesscompaction.ConfigFor(adapter)
 	recovering := prepared.Source == nil
 	if recovering && (len(prepared.History.Records) == 0 || dst.RequireAccountHome) {
 		return adapter.HistoryInput(prepared.History, dst.Prompt)
@@ -64,10 +65,10 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 		dst.HistoryPrefix = ""
 		input, _, err := adapter.HistoryInput(history, dst.Prompt)
 		var staged string
-		if len(history.Records) > 0 && h.receiver.NativeHistoryImport && errors.Is(err, harness.ErrPromptTransportLimit) {
-			dst.HistoryPrefix, _, err = harness.PromptWithHistory(history, "")
-			input, method = dst.Prompt, harness.StagedContextDelivery
-			staged = harness.StagedHistoryPreamble + dst.HistoryPrefix
+		if len(history.Records) > 0 && h.receiver.NativeHistoryImport && errors.Is(err, harnessservice.ErrPromptTransportLimit) {
+			dst.HistoryPrefix, _, err = harnessservice.PromptWithHistory(history, "")
+			input, method = dst.Prompt, harnessservice.StagedContextDelivery
+			staged = harnessservice.StagedHistoryPreamble + dst.HistoryPrefix
 		}
 		if err != nil {
 			return "", "", err
@@ -98,7 +99,7 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 		return "", "", fmt.Errorf("current request does not fit the receiver: %w", err)
 	}
 	if !h.retryCompacted {
-		history, method := prepared.History, harness.PromptContextDelivery
+		history, method := prepared.History, harnessservice.PromptContextDelivery
 		if !recovering {
 			history, method = historyFor(incoming), run.DirectContextDelivery
 		}
@@ -113,7 +114,7 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 	}
 	h.retryCompacted = true
 	if dst.RequireAccountHome {
-		return "", "", harness.ErrUnverifiedSession
+		return "", "", harnessservice.ErrUnverifiedSession
 	}
 	if progress := h.compaction.deps.Progress; progress != nil {
 		defer progress.BeginHandoffCompaction(prepared.ChatID, giver, dst.Provider)()
@@ -158,7 +159,7 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 		}
 		dst.ResumeID, dst.NativeCheckpoint, dst.HistoryPrefix = winner, "", ""
 		dst.RestoreCompactedSession, dst.Fork = true, false
-		return dst.Prompt, harness.StagedContextDelivery, nil
+		return dst.Prompt, harnessservice.StagedContextDelivery, nil
 	}
 	if needRows {
 		items, err := newIncomingHistory(ctx, incoming)
@@ -186,7 +187,7 @@ func (h *Handoff) NewDelivery() Delivery {
 // advance to the next candidate. A native rejection advances the candidate
 // only before any receiver work.
 func (h *Handoff) RetryAfterOverflow(err error) bool {
-	if !h.retryableDelivery || !errors.Is(err, harness.ErrContextLimit) {
+	if !h.retryableDelivery || !errors.Is(err, harnessservice.ErrContextLimit) {
 		return false
 	}
 	h.retryableDelivery = false
@@ -200,7 +201,7 @@ func (h *Handoff) RetryAfterOverflow(err error) bool {
 // giverHistory reads the giver's native context and the retained turns after
 // it. A completed checkpoint covers only a prefix when the giver accepted or
 // produced more data before an interruption. Read the remainder on demand.
-func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, dst harness.RunRequest) (json.RawMessage, error) {
+func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, dst harnessservice.RunRequest) (json.RawMessage, error) {
 	src := *prepared.Source
 	if h.compaction.deps.Accounts != nil {
 		account, err := h.compaction.deps.Accounts.Resolve(ctx, src.Provider, src.AccountID)
@@ -232,7 +233,7 @@ func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, d
 	after := max(src.NativeThroughSeq, prepared.History.AfterSeq)
 	if h.direct == nil {
 		if dst.RequireAccountHome {
-			return nil, harness.ErrUnverifiedSession
+			return nil, harnessservice.ErrUnverifiedSession
 		}
 		after = prepared.History.AfterSeq
 	} else if prefix == nil {
@@ -246,7 +247,7 @@ func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, d
 		return prefix, nil
 	}
 	if dst.RequireAccountHome {
-		return nil, harness.ErrUnverifiedSession
+		return nil, harnessservice.ErrUnverifiedSession
 	}
 	if h.tail == nil || h.tailAfterSeq != after {
 		if prepared.ReadRetained == nil {
@@ -266,8 +267,8 @@ func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, d
 
 // export runs a native export, accounting for its inference when the
 // handoff has a usage stream.
-func (h *Handoff) export(ctx context.Context, src chat.NativeSource, compact func(context.Context, func(harness.Event)) error) (harness.Event, error) {
-	var observe func(harness.Event)
+func (h *Handoff) export(ctx context.Context, src chat.NativeSource, compact func(context.Context, func(harnessservice.Event)) error) (harnessservice.Event, error) {
+	var observe func(harnessservice.Event)
 	if h.usage != nil {
 		observe = h.usage(ctx, src)
 	}
@@ -276,7 +277,7 @@ func (h *Handoff) export(ctx context.Context, src chat.NativeSource, compact fun
 
 // compactOnReceiver returns the archived receiver session that compacted the
 // largest newest part of original, or "" when nothing fits.
-func (h *Handoff) compactOnReceiver(ctx context.Context, dst harness.RunRequest, original json.RawMessage, historyFor func(json.RawMessage) conversation.History) (string, error) {
+func (h *Handoff) compactOnReceiver(ctx context.Context, dst harnessservice.RunRequest, original json.RawMessage, historyFor func(json.RawMessage) conversation.History) (string, error) {
 	history, err := newIncomingHistory(ctx, original)
 	if err != nil {
 		return "", err
@@ -284,14 +285,14 @@ func (h *Handoff) compactOnReceiver(ctx context.Context, dst harness.RunRequest,
 	src := chat.NativeSource{Provider: dst.Provider, AccountID: dst.AccountID, Model: dst.Model}
 	compact := func(items json.RawMessage) (string, error) {
 		req := dst
-		prefix, _, err := harness.PromptWithHistory(historyFor(items), "")
+		prefix, _, err := harnessservice.PromptWithHistory(historyFor(items), "")
 		if err != nil {
 			return "", err
 		}
-		req.ContextOperation, req.HistoryPrefix, req.Prompt = harness.CompactIncomingContext, prefix, ""
+		req.ContextOperation, req.HistoryPrefix, req.Prompt = harnessservice.CompactIncomingContext, prefix, ""
 		req.Fork = req.ResumeID != ""
 		req.InteractionResponses = nil
-		receipt, err := h.export(ctx, src, func(ctx context.Context, emit func(harness.Event)) error {
+		receipt, err := h.export(ctx, src, func(ctx context.Context, emit func(harnessservice.Event)) error {
 			return h.receiver.ProbeIncoming(ctx, req, emit)
 		})
 		if err != nil {

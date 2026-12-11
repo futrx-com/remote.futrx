@@ -2,11 +2,10 @@ package tests
 
 import (
 	"context"
-
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
-	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
-	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
 // memoryRepo keeps one user's settings in memory, so tests exercise the real
@@ -37,6 +36,6 @@ type everyProvider struct{}
 
 func (everyProvider) HasProvider(string) bool                                 { return true }
 func (everyProvider) SupportsScope(string, harnessmodule.ExecutionScope) bool { return true }
-func (everyProvider) DefaultProvider(harnessmodule.ExecutionScope) harness.ProviderID {
+func (everyProvider) DefaultProvider(harnessmodule.ExecutionScope) harnessservice.ProviderID {
 	return ""
 }

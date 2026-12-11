@@ -4,14 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
+	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-
-	serviceauth "github.com/futrx-com/remote.futrx.com/internal/service/auth"
-	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 )
 
 const testSetupTokenTTL = 30 * time.Minute
@@ -29,7 +28,7 @@ func TestSetupTokenCommandPrintsAQueryURLAndStoresOnlyTheHash(t *testing.T) {
 		t.Fatalf("printed output did not carry a query token URL:\n%s", printed)
 	}
 
-	record, err := fileauth.New(dir).SetupToken(context.Background())
+	record, err := stores.NewAuthStore(dir).SetupToken(context.Background())
 	if err != nil || record == nil {
 		t.Fatalf("SetupToken record = %#v, %v", record, err)
 	}
@@ -49,7 +48,7 @@ func TestSetupTokenCommandPrintsAQueryURLAndStoresOnlyTheHash(t *testing.T) {
 // work, since the claim is refused as already-claimed regardless.
 func TestSetupTokenCommandRefusesOnceClaimed(t *testing.T) {
 	dir := t.TempDir()
-	credential, err := json.Marshal(serviceauth.LocalAdminCredential{
+	credential, err := json.Marshal(authservice.LocalAdminCredential{
 		Email: "admin@example.com", PasswordHash: "$argon2id$hash",
 	})
 	if err != nil {
