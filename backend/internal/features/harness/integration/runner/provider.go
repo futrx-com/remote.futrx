@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -30,6 +31,14 @@ type provider struct {
 	access   harnessruntime.Access
 	// binary is the CLI command inside a project container.
 	binary string
+	// writeBack copies a login runs refresh back from a project container,
+	// or is nil when runs refresh none.
+	writeBack *harnessruntime.CredentialWriteBack
+	// collector and credentials are what writeBack copies with, and writing
+	// lets one run at a time copy the login back.
+	collector   provisioning.CredentialCollector
+	credentials provisioning.CredentialSpec
+	writing     sync.Mutex
 }
 
 // turnState carries one turn from preparation to execution.
@@ -47,17 +56,30 @@ var (
 )
 
 // newProvider returns the provider of harness, whose manifest is manifest,
-// built from deps. binary is the validated profile's CLI command.
-func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, deps module.Dependencies, binary string) *provider {
-	return &provider{
-		harness:  harness,
-		manifest: manifest,
-		host:     host,
-		projects: deps.ProjectPreparer,
-		assets:   deps.RuntimeAssets,
-		access:   harnessruntime.DefaultLoginAccess(manifest.ID, deps.AccountAuthorizer),
-		binary:   binary,
+// built from deps and the validated profile: its CLI command runs in
+// project containers, and its credentials are what a project run copies
+// back when the sign-in method's runs refresh the login.
+func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, deps module.Dependencies, profile provisioning.Profile) *provider {
+	p := &provider{
+		harness:     harness,
+		manifest:    manifest,
+		host:        host,
+		projects:    deps.ProjectPreparer,
+		assets:      deps.RuntimeAssets,
+		access:      harnessruntime.DefaultLoginAccess(manifest.ID, deps.AccountAuthorizer),
+		binary:      profile.CLI.Binary,
+		collector:   deps.CredentialCollector,
+		credentials: profile.Credentials.Clone(),
 	}
+	if p.method().Credentials.Refreshed && !p.credentials.Empty() {
+		p.writeBack = &harnessruntime.CredentialWriteBack{
+			Collector:       deps.CredentialCollector,
+			Timeout:         deps.CredentialSyncTimeout,
+			HostCredentials: p.credentials,
+			SyncHost:        p.copyLoginBack,
+		}
+	}
+	return p
 }
 
 // ID returns the harness's ID.
@@ -66,7 +88,9 @@ func (p *provider) ID() service.ProviderID {
 }
 
 // Run runs one turn of req and reports its events to emit. A context
-// operation calls the adapter's ContextExporter instead of a turn.
+// operation calls the adapter's ContextExporter instead of a turn. After a
+// successful project run, a login runs refresh is copied back to the host;
+// a failure there is only logged.
 func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(service.Event)) error {
 	state := &turnState{}
 	return harnessruntime.RunTurn(ctx, harnessruntime.TurnSpec{
@@ -78,6 +102,7 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 		Execute: func(ctx context.Context, turn *harnessruntime.Turn) error {
 			return p.execute(ctx, turn, state)
 		},
+		WriteBack: p.writeBack,
 	}, req, emit)
 }
 
@@ -88,12 +113,12 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 	if strings.TrimSpace(req.ContainerName) == "" {
 		// Probes start in the user's home: the CLI home may not exist yet.
 		target := harnessruntime.Target{Dir: p.host.Home, Env: p.hostEnvironment(nil)}
-		machine = NewMachine(target, p.manifest.Install.Binary, p.hostHome(), p.host.Home)
+		machine = p.machine(target, p.manifest.Install.Binary, p.hostHome(), p.host.Home)
 	} else {
 		target := harnessruntime.Target{Container: &harnessruntime.ContainerCommandSpec{
 			ContainerName: req.ContainerName, PrefixEnvironment: p.containerPrefix(),
 		}}
-		machine = NewMachine(target, p.binary, containerHome(p.manifest), service.ProjectWorkspacePath)
+		machine = p.machine(target, p.binary, containerHome(p.manifest), service.ProjectWorkspacePath)
 	}
 	caps, err := p.harness.Capabilities(ctx, adapter.Login{Method: p.method().ID, Machine: machine})
 	if caps.Provider == "" {
@@ -179,10 +204,16 @@ func (p *provider) prepare(ctx context.Context, turn *harnessruntime.Turn, state
 		turn.Binary = p.manifest.Install.Binary
 		at.Scope, at.WorkDir, at.Home = adapter.ScopeHost, cwd, p.hostHome()
 	}
-	state.login = adapter.Login{Method: at.Method, Machine: NewMachine(turn.Target, turn.Binary, at.Home, at.WorkDir)}
 	if req.ExportsContext() {
+		// The CLI records the folder it ran in with its links resolved, so
+		// an export looking a session up by folder needs the same path.
+		if resolved, err := turn.Target.Resolve(ctx, at.WorkDir); err == nil {
+			at.WorkDir = resolved
+		}
+		state.login = adapter.Login{Method: at.Method, Machine: p.machine(turn.Target, turn.Binary, at.Home, at.WorkDir)}
 		return nil
 	}
+	state.login = adapter.Login{Method: at.Method, Machine: p.machine(turn.Target, turn.Binary, at.Home, at.WorkDir)}
 
 	var assets []provisioning.RuntimeAsset
 	if preparer, ok := p.harness.(adapter.Preparer); ok {
@@ -244,7 +275,11 @@ func (p *provider) execute(ctx context.Context, turn *harnessruntime.Turn, state
 		return nil
 	}
 	events := newTranslator(turn.Emit, p.manifest.ID, turn.Request.ConversationID, p.method().Instructions)
-	session, err := Start(ctx, turn.Target.Command(ctx, turn.Binary, state.spec.Args...), p.harness, state.run, events.update)
+	program := turn.Binary
+	if state.spec.Program != "" {
+		program = state.spec.Program
+	}
+	session, err := Start(ctx, turn.Target.Command(ctx, program, state.spec.Args...), p.harness, state.run, events.update)
 	if err != nil {
 		return err
 	}
@@ -253,6 +288,23 @@ func (p *provider) execute(ctx context.Context, turn *harnessruntime.Turn, state
 		return nil
 	}
 	return events.finish(outcome, runErr)
+}
+
+// copyLoginBack copies the login a project run in container refreshed back
+// to the host, one run at a time, so two runs ending together never mix
+// their files.
+func (p *provider) copyLoginBack(ctx context.Context, container string) error {
+	p.writing.Lock()
+	defer p.writing.Unlock()
+	return p.collector.SyncFromContainer(ctx, container, p.credentials)
+}
+
+// machine returns the Machine of target running binary with the CLI home
+// home, starting in workDir, which refuses the variables the platform owns.
+func (p *provider) machine(target harnessruntime.Target, binary, home, workDir string) *Machine {
+	machine := NewMachine(target, binary, home, workDir)
+	machine.reserved = p.reservedVariables()
+	return machine
 }
 
 // method returns the first sign-in method, the one runs use, or none.

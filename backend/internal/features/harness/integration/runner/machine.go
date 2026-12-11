@@ -7,12 +7,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
+	"time"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
@@ -28,6 +34,9 @@ type Machine struct {
 	binary  string
 	home    string
 	workDir string
+	// reserved are the variables only the platform sets, which a
+	// conversation may not add; HOME always is.
+	reserved []string
 
 	mu      sync.Mutex
 	private []string
@@ -69,34 +78,71 @@ func (m *Machine) CombinedOutput(ctx context.Context, args ...string) ([]byte, e
 }
 
 // Converse runs the CLI with args and drives protocol until the CLI's output
-// ends: Start, then Decode for every line, writing what each returns and
-// closing the input when one asks. After the output ends the CLI gets a
-// short grace to exit before its process group is stopped.
+// ends: Start, then Decode for every line and, for an adapter.Pusher, every
+// pushed Output, writing what each returns and closing the input when one
+// asks. An adapter.ProtocolEnvironment's variables are added to the
+// command's; one the platform owns is refused. When ctx ends, the CLI is
+// asked to stop with SIGTERM, which lxc forwards into a container, and its
+// process group is killed after a short grace; Converse then returns ctx's
+// error. After the output ends the CLI gets a short grace to exit before
+// its process group is stopped.
 func (m *Machine) Converse(ctx context.Context, protocol adapter.Protocol, args ...string) error {
-	cmd := m.target.Command(ctx, m.binary, args...)
-	stderr, err := harnessruntime.Converse(ctx, cmd, converseGrace, func(stdin io.Writer, stdout io.Reader) error {
+	target := m.target
+	if environmental, ok := protocol.(adapter.ProtocolEnvironment); ok {
+		extra := environmental.Environment()
+		if err := m.checkEnvironment(extra); err != nil {
+			return err
+		}
+		target = withEnvironment(target, extra)
+	}
+	// The command outlives ctx by the grace, so the CLI can stop cleanly.
+	running, kill := context.WithCancel(context.WithoutCancel(ctx))
+	defer kill()
+	cmd := target.Command(running, m.binary, args...)
+	started := make(chan int, 1)
+	stopWatching := context.AfterFunc(ctx, func() {
+		select {
+		case pid := <-started:
+			_ = syscall.Kill(-pid, syscall.SIGTERM)
+			time.AfterFunc(converseGrace, kill)
+		default:
+			kill()
+		}
+	})
+	defer stopWatching()
+	stderr, err := harnessruntime.Converse(running, cmd, converseGrace, func(stdin io.Writer, stdout io.Reader) error {
+		started <- cmd.Process.Pid
 		return converse(protocol, stdin, stdout)
 	})
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if err != nil && stderr != "" {
 		return fmt.Errorf("%w: %s", err, tail([]byte(stderr)))
 	}
 	return err
 }
 
-// ReadFile returns the file at name from byte offset on.
+// ReadFile returns the file at name from byte offset on, reading only that
+// part of it.
 func (m *Machine) ReadFile(ctx context.Context, name string, offset int64) ([]byte, error) {
 	resolved, err := m.locate(ctx, name, false)
 	if err != nil {
 		return nil, err
 	}
-	content, err := m.target.Read(ctx, resolved)
-	if err != nil {
+	if offset <= 0 {
+		return m.target.Read(ctx, resolved)
+	}
+	var content []byte
+	if m.target.Container == nil {
+		content, err = readFrom(resolved, offset)
+	} else {
+		content, err = m.target.Command(ctx, "tail", "-c", "+"+strconv.FormatInt(offset+1, 10), "--", resolved).Output()
+	}
+	if err != nil || len(content) == 0 {
 		return nil, err
 	}
-	if offset >= int64(len(content)) {
-		return nil, nil
-	}
-	return content[max(offset, 0):], nil
+	return content, nil
 }
 
 // Glob returns the files under the CLI home matching pattern, relative to
@@ -173,6 +219,45 @@ func (m *Machine) PrivateDir(ctx context.Context) (string, func(), error) {
 	return dir, remove, nil
 }
 
+// Fetch GETs rawURL from inside the machine with curl, which reads headers
+// from its input so they never reach a command line, and returns the body.
+// The URL must be http on the machine's loopback; a response other than 2xx
+// fails with the tail of curl's message.
+func (m *Machine) Fetch(ctx context.Context, rawURL string, headers map[string]string) ([]byte, error) {
+	if !loopbackHTTP(rawURL) {
+		return nil, fmt.Errorf("%w: %s", adapter.ErrFetchNotLocal, rawURL)
+	}
+	var lines strings.Builder
+	for _, name := range slices.Sorted(maps.Keys(headers)) {
+		value := headers[name]
+		if name == "" || strings.ContainsAny(name, ": \r\n") || strings.ContainsAny(value, "\r\n") {
+			return nil, fmt.Errorf("%w: %q", ErrInvalidHeader, name)
+		}
+		lines.WriteString(name + ": " + value + "\n")
+	}
+	cmd := m.target.Command(ctx, "curl", "--disable", "--noproxy", "*", "--proto", "=http",
+		"--fail", "--silent", "--show-error", "--header", "@-", rawURL)
+	cmd.Stdin = strings.NewReader(lines.String())
+	output, err := cmd.Output()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && len(exit.Stderr) > 0 {
+		return nil, fmt.Errorf("%w: %s", err, tail(exit.Stderr))
+	}
+	return output, err
+}
+
+// checkEnvironment returns adapter.ErrInvalidManifest when entries hold one
+// that is not NAME=value or sets a variable the platform owns.
+func (m *Machine) checkEnvironment(entries []string) error {
+	for _, entry := range entries {
+		name, _, ok := strings.Cut(entry, "=")
+		if !ok || name == "" || strings.ContainsAny(name, " \t\x00") || name == "HOME" || slices.Contains(m.reserved, name) {
+			return fmt.Errorf("%w: a conversation may not set %q", adapter.ErrInvalidManifest, name)
+		}
+	}
+	return nil
+}
+
 // locate resolves name, which must exist, and returns it when it lies inside
 // the home or a private folder; with allowRoot, the root itself counts.
 func (m *Machine) locate(ctx context.Context, name string, allowRoot bool) (string, error) {
@@ -239,10 +324,51 @@ func (m *Machine) roots() []string {
 	return append([]string{m.home}, m.private...)
 }
 
+// withEnvironment returns target with extra added to the environment of
+// every command it builds.
+func withEnvironment(target harnessruntime.Target, extra []string) harnessruntime.Target {
+	if target.Container != nil {
+		spec := *target.Container
+		spec.SuffixEnvironment = append(slices.Clone(spec.SuffixEnvironment), extra...)
+		target.Container = &spec
+		return target
+	}
+	target.Env = append(slices.Clone(target.Env), extra...)
+	return target
+}
+
+// readFrom returns the host file at path from byte offset on.
+func readFrom(path string, offset int64) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	if _, err := file.Seek(offset, io.SeekStart); err != nil {
+		return nil, err
+	}
+	return io.ReadAll(file)
+}
+
+// loopbackHTTP reports whether rawURL is an http URL, without credentials,
+// on a loopback address or localhost.
+func loopbackHTTP(rawURL string) bool {
+	parsed, err := url.Parse(rawURL)
+	if err != nil || parsed.Scheme != "http" || parsed.User != nil {
+		return false
+	}
+	host := parsed.Hostname()
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
 // converse drives protocol over one CLI's stdin and stdout until the output
-// ends: Start, then Decode for every line, writing what each returns and
-// closing the input when one asks. Lines the protocol cannot decode are
-// skipped.
+// ends: Start, then Decode for every line and, for an adapter.Pusher, every
+// pushed Output, writing what each returns and closing the input when one
+// asks. Lines the protocol cannot decode are skipped.
 func converse(protocol adapter.Protocol, stdin io.Writer, stdout io.Reader) error {
 	closed := false
 	write := func(output adapter.Output) error {
@@ -269,21 +395,52 @@ func converse(protocol adapter.Protocol, stdin io.Writer, stdout io.Reader) erro
 	if err := write(output); err != nil {
 		return err
 	}
-	reader := bufio.NewReader(stdout)
+	var pushes <-chan adapter.Output
+	if pusher, ok := protocol.(adapter.Pusher); ok {
+		pushes = pusher.Pushes()
+	}
+	lines, done := make(chan []byte), make(chan struct{})
+	defer close(done)
+	var readErr error
+	go func() {
+		defer close(lines)
+		reader := bufio.NewReader(stdout)
+		for {
+			line, err := reader.ReadBytes('\n')
+			if len(line) > 0 && len(line) <= maxLineBytes {
+				select {
+				case lines <- trimNewline(line):
+				case <-done:
+					return
+				}
+			}
+			if err != nil {
+				if !errors.Is(err, io.EOF) {
+					readErr = err
+				}
+				return
+			}
+		}
+	}()
 	for {
-		line, readErr := reader.ReadBytes('\n')
-		if len(line) > 0 && len(line) <= maxLineBytes {
-			if output, err := protocol.Decode(trimNewline(line)); err == nil {
+		select {
+		case line, ok := <-lines:
+			if !ok {
+				return readErr
+			}
+			if output, err := protocol.Decode(line); err == nil {
 				if err := write(output); err != nil {
 					return err
 				}
 			}
-		}
-		if errors.Is(readErr, io.EOF) {
-			return nil
-		}
-		if readErr != nil {
-			return readErr
+		case output, ok := <-pushes:
+			if !ok {
+				pushes = nil
+				continue
+			}
+			if err := write(output); err != nil {
+				return err
+			}
 		}
 	}
 }

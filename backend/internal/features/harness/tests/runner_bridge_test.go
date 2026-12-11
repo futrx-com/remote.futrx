@@ -26,11 +26,6 @@ type runnerBridgeAdapter struct {
 	runnerLineAdapter
 }
 
-// runnerDeviceAdapter signs in with a device code, which the bridge cannot run yet.
-type runnerDeviceAdapter struct {
-	runnerBridgeAdapter
-}
-
 // runnerPolicy allows or denies every check.
 type runnerPolicy struct{ allow bool }
 
@@ -85,17 +80,6 @@ func (runnerBridgeAdapter) Capabilities(ctx context.Context, login adapter.Login
 		caps.Models = append(caps.Models, service.ModelCapability{ID: id, Label: id})
 	}
 	return caps, nil
-}
-
-// Manifest signs in with a device code.
-func (runnerDeviceAdapter) Manifest() adapter.Manifest {
-	manifest := runnerBridgeAdapter{}.Manifest()
-	manifest.Auth.Methods = []adapter.SignInMethod{{
-		ID: "subscription", Label: "Acme", Kind: adapter.AuthDeviceCode, Instructions: "Sign in.",
-		Login:       adapter.LoginCommand{Args: []string{"login"}, URLPattern: `https://acme\.example`, CodePattern: `[A-Z]{4}`},
-		Credentials: adapter.Credentials{Files: []string{"auth.json"}},
-	}}
-	return manifest
 }
 
 // Require allows or denies.
@@ -186,14 +170,6 @@ func TestRunnerNewFactoryMapsTheManifest(t *testing.T) {
 	if profile.ID != "acme" || profile.CLI.Binary != runnerFakeCLI || profile.CLI.Name != "acme" || profile.Credentials.Name != "acme" ||
 		len(profile.PersistentState) != 1 || profile.WorkspaceSkills == nil || profile.WorkspaceSkills.WorkspaceHome != "/workspace/.acme" {
 		t.Fatalf("profile = %+v", profile)
-	}
-}
-
-// TestNewFactoryRefusesSignInItCannotRun checks that a device-code harness
-// is refused rather than half wired.
-func TestRunnerNewFactoryRefusesSignInItCannotRun(t *testing.T) {
-	if _, err := runner.NewFactory(runnerDeviceAdapter{}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
-		t.Fatalf("runner.NewFactory(device code) = %v, want runner.ErrUnsupportedSignIn", err)
 	}
 }
 
@@ -369,5 +345,104 @@ func TestRunnerBridgedProviderRefusesHostAssets(t *testing.T) {
 	}
 	if _, err := os.Stat(started); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("the CLI started despite the refused assets")
+	}
+}
+
+// runnerProgramAdapter starts its CLI through `sh`, as a CLI that takes its
+// prompt only as an argument does for one too large for exec; with
+// badProgram it names a path instead of a command.
+type runnerProgramAdapter struct {
+	runnerBridgeAdapter
+	badProgram bool
+}
+
+// runnerLimitAdapter recognizes a full context window on stderr.
+type runnerLimitAdapter struct {
+	runnerBridgeAdapter
+}
+
+// runnerWorkDirAdapter exports the folder its export Machine starts in.
+type runnerWorkDirAdapter struct {
+	runnerExportingAdapter
+}
+
+// Launch runs the binary through sh with an extra argument.
+func (a runnerProgramAdapter) Launch(adapter.Run, adapter.LaunchContext) (adapter.LaunchSpec, error) {
+	program := "sh"
+	if a.badProgram {
+		program = "/bin/sh"
+	}
+	return adapter.LaunchSpec{Program: program, Args: []string{"-c", `exec "$0" "$@"`, runnerFakeCLI, "through-sh"}}, nil
+}
+
+// ClassifyFailure maps a full context window to service.ErrContextLimit.
+func (runnerLimitAdapter) ClassifyFailure(failure adapter.Failure) error {
+	if strings.Contains(failure.Stderr, "context window exceeded") {
+		return service.ErrContextLimit
+	}
+	return nil
+}
+
+// ExportContext returns the Machine's work folder.
+func (runnerWorkDirAdapter) ExportContext(_ context.Context, _ service.RunRequest, login adapter.Login) (json.RawMessage, error) {
+	return json.Marshal([]string{login.Machine.WorkDir()})
+}
+
+// TestRunnerBridgedProviderRunsTheLaunchProgram checks that a launch
+// program starts in place of the binary, and that it must be a plain
+// command name.
+func TestRunnerBridgedProviderRunsTheLaunchProgram(t *testing.T) {
+	runnerInstallFakeCLI(t, `read prompt; echo "text:$1 $prompt"; echo done`)
+	provider, _ := runnerBridgedProvider(t, runnerProgramAdapter{}, true)
+	events, err := runnerRun(t, provider, service.RunRequest{Prompt: "hello"})
+	if err != nil || len(events) == 0 || events[0].Text != "through-sh hello" {
+		t.Fatalf("Run() = %+v, %v", events, err)
+	}
+	provider, _ = runnerBridgedProvider(t, runnerProgramAdapter{badProgram: true}, true)
+	if _, err := runnerRun(t, provider, service.RunRequest{Prompt: "hello"}); !errors.Is(err, adapter.ErrInvalidManifest) {
+		t.Fatalf("Run(program path) = %v, want ErrInvalidManifest", err)
+	}
+}
+
+// TestRunnerBridgedProviderMarksAFullContext checks that a failure because
+// the context window is full is marked as one, so a handoff can retry with
+// less history.
+func TestRunnerBridgedProviderMarksAFullContext(t *testing.T) {
+	runnerInstallFakeCLI(t, `read prompt; echo "error: context window exceeded" >&2; exit 1`)
+	provider, _ := runnerBridgedProvider(t, runnerLimitAdapter{}, true)
+	events, err := runnerRun(t, provider, service.RunRequest{Prompt: "hello"})
+	if !errors.Is(err, service.ErrContextLimit) || !errors.Is(err, service.ErrRunFailed) {
+		t.Fatalf("Run() = %v, want ErrContextLimit and ErrRunFailed", err)
+	}
+	last := events[len(events)-1]
+	if last.Type != service.EventRunFailed || last.Subtype != "context_limit" || !compaction.NativeLimit(last) {
+		t.Fatalf("last event = %+v, want a context-limit failure", last)
+	}
+}
+
+// TestRunnerBridgedProviderExportsFromTheResolvedFolder checks that an
+// export's Machine starts in the run's folder with its links resolved, as
+// the CLI recorded it.
+func TestRunnerBridgedProviderExportsFromTheResolvedFolder(t *testing.T) {
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := filepath.EvalSymlinks(real)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, _ := runnerBridgedProvider(t, runnerWorkDirAdapter{}, true)
+	var exported json.RawMessage
+	err = provider.Run(rbac.ContextWithActor(context.Background(), rbac.UserActor("ana@example.com")), service.RunRequest{
+		Provider: "acme", ConversationID: "chat", Cwd: link, ContextOperation: service.ReadContext, ResumeID: "s1", Fork: true,
+	}, func(event service.Event) {
+		if event.Type == service.EventNativeContext {
+			exported = event.Data
+		}
+	})
+	if err != nil || string(exported) != `["`+resolved+`"]` {
+		t.Fatalf("exported %s, %v; want the folder %s", exported, err, resolved)
 	}
 }

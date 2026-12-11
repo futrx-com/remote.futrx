@@ -14,7 +14,15 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/shared/output"
 )
+
+// DeviceStatus is a device-code sign-in's status as its status routes send
+// it: whether the host is signed in, and the login in progress.
+type DeviceStatus struct {
+	Authenticated bool             `json:"authenticated"`
+	DeviceLogin   auth.DeviceState `json:"deviceLogin,omitempty"`
+}
 
 // noLauncher stands in when the platform gave the bridge no way to start
 // login commands: the CLI counts as not installed, so a sign-in reports that
@@ -35,23 +43,28 @@ func (noLauncher) Start(context.Context, auth.Command, io.Writer) (auth.Process,
 }
 
 // signInBinding returns the auth binding of the manifest's first sign-in
-// method: external for AuthExternal, and a managed code sign-in for
-// AuthPastedCode. ok is false when the manifest has no sign-in.
+// method: a managed code sign-in for AuthPastedCode, a managed device-code
+// sign-in for AuthDeviceCode, and external otherwise. ok is false when the
+// manifest has no sign-in.
 func signInBinding(manifest adapter.Manifest, host service.HostEnvironment, launcher auth.Launcher) (binding auth.Binding, ok bool) {
 	if len(manifest.Auth.Methods) == 0 {
 		return auth.Binding{}, false
 	}
 	method := manifest.Auth.Methods[0]
-	if method.Kind != adapter.AuthPastedCode {
+	switch method.Kind {
+	case adapter.AuthPastedCode:
+		return auth.NewCodeBinding(manifest.ID, codeService(manifest, method, host, launcher)), true
+	case adapter.AuthDeviceCode:
+		return auth.NewDeviceBinding(manifest.ID, deviceService(manifest, method, host, launcher)), true
+	default:
 		return auth.NewExternalBinding(manifest.ID), true
 	}
-	return auth.NewCodeBinding(manifest.ID, codeService(manifest, method, host, launcher)), true
 }
 
 // codeService returns the sign-in service of a pasted-code method. It runs
 // the method's login command on the host on a pseudo-terminal, shows the
 // sign-in link it prints, and types the code the user pastes. The host is
-// signed in while every credential file exists in the host CLI home.
+// signed in while its login is in the host CLI home (loginPresent).
 func codeService(manifest adapter.Manifest, method adapter.SignInMethod, host service.HostEnvironment, launcher auth.Launcher) *auth.CodeService {
 	if launcher == nil {
 		launcher = noLauncher{}
@@ -68,7 +81,7 @@ func codeService(manifest adapter.Manifest, method adapter.SignInMethod, host se
 		LoginTimeout:   orDefault(method.Login.Timeout, defaultLoginTimeout),
 		URLReadTimeout: orDefault(method.Login.ReadyTimeout, defaultLoginReadyTimeout),
 		ExitTimeout:    loginExitTimeout,
-		Authenticated:  func() bool { return loginFilesPresent(home, method.Credentials.Files) },
+		Authenticated:  func() bool { return loginPresent(home, method.Credentials) },
 		NotFound:       fmt.Errorf("%w: %s", ErrCLINotInstalled, manifest.Install.Binary),
 		CodeRequired:   ErrCodeRequired,
 		NoSession:      ErrNoSignIn,
@@ -88,6 +101,53 @@ func codeService(manifest adapter.Manifest, method adapter.SignInMethod, host se
 			MissingCredentials: func(string) error {
 				return fmt.Errorf("%s finished without saving a login. Start sign-in again", label)
 			},
+		},
+	})
+}
+
+// deviceService returns the sign-in service of a device-code method. It
+// runs the method's login command on the host, shows the link and code it
+// prints until the code expires, and reports the login complete once it is
+// in the host CLI home (loginPresent). Durations the method leaves unset
+// use the platform's defaults; the code lives as long as the login.
+func deviceService(manifest adapter.Manifest, method adapter.SignInMethod, host service.HostEnvironment, launcher auth.Launcher) *auth.DeviceService[DeviceStatus] {
+	if launcher == nil {
+		launcher = noLauncher{}
+	}
+	home := hostCLIHome(manifest, host)
+	signedIn := func() bool { return loginPresent(home, method.Credentials) }
+	command := strings.Join(append([]string{manifest.Install.Binary}, method.Login.Args...), " ")
+	timeout := orDefault(method.Login.Timeout, defaultLoginTimeout)
+	label := manifest.Label
+	return auth.NewDeviceService(auth.DeviceConfig[DeviceStatus]{
+		Command:         manifest.Install.Binary,
+		Args:            slices.Clone(method.Login.Args),
+		Env:             func(base []string) []string { return loginEnvironment(base, manifest, method, host) },
+		Launcher:        launcher,
+		NotFound:        fmt.Errorf("%w: %s", ErrCLINotInstalled, manifest.Install.Binary),
+		StartErrorLabel: command,
+		ReadyTimeout:    orDefault(method.Login.ReadyTimeout, defaultLoginReadyTimeout),
+		LoginTimeout:    timeout,
+		LoginTTL:        orDefault(method.Login.CodeTTL, timeout),
+		// The manifest is validated, so the patterns compile.
+		URLPattern:    regexp.MustCompile(method.Login.URLPattern),
+		CodePattern:   regexp.MustCompile(method.Login.CodePattern),
+		Authenticated: signedIn,
+		BuildStatus: func() auth.DeviceStatusBuilder[DeviceStatus] {
+			authenticated := signedIn()
+			return func(state auth.DeviceState) DeviceStatus {
+				return DeviceStatus{Authenticated: authenticated, DeviceLogin: state}
+			}
+		},
+		ResolveCompletion: func(err error, _ string) auth.DeviceCompletion {
+			switch {
+			case signedIn():
+				return auth.DeviceCompletion{Completed: true}
+			case err != nil:
+				return auth.DeviceCompletion{Error: fmt.Sprintf("%s failed: %s", command, output.TruncateHead(err.Error(), loginErrorBytes))}
+			default:
+				return auth.DeviceCompletion{Error: fmt.Sprintf("%s login ended before authentication completed.", label)}
+			}
 		},
 	})
 }
@@ -143,28 +203,55 @@ func setVariable(environment []string, entry string) []string {
 	return append(out, entry)
 }
 
-// loginFilesPresent reports whether every file, relative to home, is a
-// non-empty regular file.
-func loginFilesPresent(home string, files []string) bool {
-	if len(files) == 0 {
+// loginPresent reports whether the login credentials describe is in home:
+// every credential file is a non-empty regular file, and the credential
+// folder holds at least one regular file. A login kept nowhere is never
+// present.
+func loginPresent(home string, credentials adapter.Credentials) bool {
+	if len(credentials.Files) == 0 && credentials.Directory == "" {
 		return false
 	}
-	for _, file := range files {
+	for _, file := range credentials.Files {
 		info, err := os.Stat(filepath.Join(home, file))
 		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
 			return false
 		}
 	}
-	return true
+	if credentials.Directory == "" {
+		return true
+	}
+	entries, err := os.ReadDir(filepath.Join(home, credentials.Directory))
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(entries, func(entry os.DirEntry) bool { return entry.Type().IsRegular() })
 }
 
-// hostCLIHome returns the CLI home on the host.
+// hostCLIHome returns the CLI home on the host: the server's own value of
+// the manifest's home variable when it sets one, as the CLI itself would
+// use, and otherwise Home.Dir in the server user's home.
 func hostCLIHome(manifest adapter.Manifest, host service.HostEnvironment) string {
+	if manifest.Home.EnvVar != "" {
+		if home := lookupVariable(host.Variables(), manifest.Home.EnvVar); home != "" {
+			return home
+		}
+	}
 	home := host.Home
 	if home == "" {
 		home = containerUserHome
 	}
 	return filepath.Join(home, manifest.Home.Dir)
+}
+
+// lookupVariable returns the last value environment gives name, or empty.
+func lookupVariable(environment []string, name string) string {
+	value := ""
+	for _, entry := range environment {
+		if found, ok := strings.CutPrefix(entry, name+"="); ok {
+			value = found
+		}
+	}
+	return value
 }
 
 // orDefault returns value, or fallback when value is zero.

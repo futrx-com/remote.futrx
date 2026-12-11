@@ -29,9 +29,15 @@ type Run struct {
 // secrets arrive in (secret options and MCP settings), the run's
 // RuntimeEnv, and the removal of StripEnv. A spec may not set those.
 type LaunchSpec struct {
-	// Args follow Manifest().Install.Binary. A prompt passed here must fit
-	// one argument; a larger one goes through the Protocol on stdin.
+	// Args follow Manifest().Install.Binary, or Program when set. A prompt
+	// passed here must fit one argument; a larger one goes through the
+	// Protocol on stdin.
 	Args []string
+	// Program, when set, starts in place of the binary, with Args, for a
+	// CLI that must be started through a helper: such as `sh` with a script
+	// that hands the binary, named in Args, a prompt it reads only from its
+	// arguments but which is too large for one. It is a plain command name.
+	Program string
 	// Env adds NAME=value pairs.
 	Env []string
 	// Assets are files kept in place across runs, such as an instruction or
@@ -81,8 +87,8 @@ type Preparation struct {
 
 // Validate returns service.ErrPromptTransportLimit when an argument is too
 // large for one exec argument, ErrInvalidManifest when s sets a variable the
-// platform owns for run or holds a malformed entry, asset, or temporary
-// file, and nil otherwise.
+// platform owns for run or holds a malformed program, entry, asset, or
+// temporary file, and nil otherwise.
 func (s LaunchSpec) Validate(manifest Manifest, run Run) error {
 	for index, arg := range s.Args {
 		if len(arg) > maxArgumentBytes {
@@ -90,6 +96,9 @@ func (s LaunchSpec) Validate(manifest Manifest, run Run) error {
 		}
 	}
 	var problems []string
+	if s.Program != "" && (strings.ContainsAny(s.Program, " \t/") || strings.IndexByte(s.Program, 0) >= 0) {
+		problems = append(problems, fmt.Sprintf("Program %q must be a plain command name", s.Program))
+	}
 	for index, arg := range s.Args {
 		if strings.IndexByte(arg, 0) >= 0 {
 			problems = append(problems, fmt.Sprintf("argument %d holds a NUL byte", index))

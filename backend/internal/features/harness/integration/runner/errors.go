@@ -7,8 +7,9 @@ import "errors"
 var ErrLineTooLong = errors.New("harness output line is too long")
 
 // ErrUnsupportedSignIn means the bridge cannot yet run the harness's first
-// sign-in method: it runs external and pasted-code sign-in, or none, so far,
-// without saved accounts or copying a refreshed login back.
+// sign-in method: it runs external, pasted-code, and device-code sign-in,
+// or none, so far, without API keys, saved accounts, or a login kept in
+// both files and a folder.
 var ErrUnsupportedSignIn = errors.New("the adapter bridge does not run this sign-in method yet")
 
 // ErrPlanModeUnsupported means a plan-mode run reached a harness whose
@@ -32,3 +33,7 @@ var ErrCodeRequired = errors.New("paste the code the sign-in page shows")
 
 // ErrNoSignIn means a code arrived while no sign-in was running.
 var ErrNoSignIn = errors.New("no sign-in is running; start sign-in again")
+
+// ErrInvalidHeader means a Machine fetch was given a header that is empty or
+// would split into several.
+var ErrInvalidHeader = errors.New("invalid fetch header")

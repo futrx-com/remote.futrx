@@ -25,6 +25,28 @@ type Protocol interface {
 	Send(input Input) (Output, error)
 }
 
+// Pusher is a Protocol, used with Machine.Converse, that also writes
+// between stdout lines: a JSON-RPC client whose caller sends its next
+// request after work of its own, such as reading a file the CLI wrote, or
+// closes the input when it is done. Converse writes every Output received
+// from Pushes in order with Decode's, until the conversation ends; their
+// events are ignored. A sender must stop sending once Converse returned.
+type Pusher interface {
+	Protocol
+	Pushes() <-chan Output
+}
+
+// ProtocolEnvironment is a Protocol, used with Machine.Converse, whose
+// process needs variables of its own, such as a token a local server the
+// CLI starts checks. Converse adds Environment's NAME=value pairs to the
+// platform's; a variable the platform owns is refused with
+// ErrInvalidManifest. A run takes its variables from LaunchSpec.Env
+// instead.
+type ProtocolEnvironment interface {
+	Protocol
+	Environment() []string
+}
+
 // Output is what one Protocol call produced: events for the Lifecycle and
 // the chat, bytes for stdin, and whether to close stdin after them.
 type Output struct {

@@ -32,3 +32,11 @@ const loginExitTimeout = time.Minute
 
 // credentialFileMode is the mode of a login file copied into a container.
 const credentialFileMode = "600"
+
+// loginErrorBytes is how much of a failed device-code login's error the
+// sign-in status shows.
+const loginErrorBytes = 300
+
+// contextLimitSubtype marks a failure because the context window is full,
+// so the platform can tell it from other failures.
+const contextLimitSubtype = "context_limit"

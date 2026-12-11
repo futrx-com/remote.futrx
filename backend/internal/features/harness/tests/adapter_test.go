@@ -464,6 +464,11 @@ func (m *adapterFakeMachine) PrivateDir(context.Context) (string, func(), error)
 	return "/tmp/acme-private", func() {}, nil
 }
 
+// Fetch is not used.
+func (m *adapterFakeMachine) Fetch(context.Context, string, map[string]string) ([]byte, error) {
+	return nil, errors.New("adapterFakeMachine.Fetch is not scripted")
+}
+
 // Manifest returns the manifest.
 func (a adapterBareAdapter) Manifest() adapter.Manifest { return a.manifest }
 

@@ -67,6 +67,8 @@ func (a runnerCodeAdapter) Manifest() adapter.Manifest {
 		manifest.Home.EnvVar = "ACME_HOME"
 	case "refreshed":
 		method.Credentials.Refreshed = true
+	case "files-and-folder":
+		method.Credentials.Directory = "state/more"
 	}
 	manifest.Auth.Methods = []adapter.SignInMethod{method}
 	return manifest
@@ -308,12 +310,56 @@ func TestRunnerPastedCodeHostRunsKeepTheLogin(t *testing.T) {
 	}
 }
 
-// TestRunnerRefusesSignInItCannotRunYet checks that saved accounts and a
-// login that runs refresh are refused rather than half wired.
+// TestRunnerRefusesSignInItCannotRunYet checks that saved accounts, a
+// login kept in both files and a folder, and API keys are refused rather
+// than half wired.
 func TestRunnerRefusesSignInItCannotRunYet(t *testing.T) {
-	for _, variant := range []string{"saved-accounts", "refreshed"} {
+	for _, variant := range []string{"saved-accounts", "files-and-folder"} {
 		if _, err := runner.NewFactory(runnerCodeAdapter{variant: variant}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
 			t.Errorf("NewFactory(%s) = %v, want ErrUnsupportedSignIn", variant, err)
 		}
+	}
+	if _, err := runner.NewFactory(runnerKeyAdapter{}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
+		t.Errorf("NewFactory(api key) = %v, want ErrUnsupportedSignIn", err)
+	}
+}
+
+// runnerKeyAdapter signs in with an API key, which the bridge cannot run
+// yet.
+type runnerKeyAdapter struct {
+	runnerBridgeAdapter
+}
+
+// Manifest replaces the external sign-in with an API key.
+func (runnerKeyAdapter) Manifest() adapter.Manifest {
+	manifest := runnerBridgeAdapter{}.Manifest()
+	manifest.Auth.Methods = []adapter.SignInMethod{{
+		ID: "api-key", Label: "Acme API key", Kind: adapter.AuthAPIKey, Instructions: "Paste a key.",
+		Key: adapter.KeyForm{Fields: []adapter.KeyField{{Label: "Key", EnvVar: "ACME_API_KEY", Secret: true}}},
+	}}
+	return manifest
+}
+
+// ValidateKeyFormat accepts every key.
+func (runnerKeyAdapter) ValidateKeyFormat(string, map[string]string) error { return nil }
+
+// ValidateKey accepts every key.
+func (runnerKeyAdapter) ValidateKey(context.Context, string, map[string]string) error { return nil }
+
+// TestRunnerRefreshedFilesKeepTheNewerCopy checks that the files of a login
+// runs refresh are copied into projects only when the host's copy is newer,
+// since a run may have refreshed the container's.
+func TestRunnerRefreshedFilesKeepTheNewerCopy(t *testing.T) {
+	factory, err := runner.NewFactory(runnerCodeAdapter{variant: "refreshed"}, service.HostEnvironment{Home: t.TempDir()})
+	if err != nil {
+		t.Fatalf("NewFactory(refreshed) = %v", err)
+	}
+	catalog, err := module.NewCatalog(factory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := catalog.Profiles()[0].Credentials.Files
+	if len(files) != 1 || files[0].HostAuthoritative || files[0].ContainerPath != "/root/.acme/state/token" {
+		t.Fatalf("credential files = %+v", files)
 	}
 }

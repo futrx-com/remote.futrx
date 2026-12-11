@@ -60,7 +60,8 @@ func (t *translator) update(update Update) {
 // the last turn's usage and checkpoint, an interruption, or a failure whose
 // error joins service.ErrRunFailed with the adapter's reason. A failure shows
 // the CLI's own message when it reported one; one for want of a login tells
-// the user how to sign in.
+// the user how to sign in; and one because the context window is full is
+// marked so, as a handoff retries those with less history.
 func (t *translator) finish(outcome adapter.Outcome, err error) error {
 	switch outcome.Result {
 	case adapter.ResultCompleted:
@@ -84,7 +85,11 @@ func (t *translator) finish(outcome adapter.Outcome, err error) error {
 		if errors.Is(err, adapter.ErrNotSignedIn) && t.signIn != "" {
 			message = fmt.Sprintf("%s is not signed in: %s", t.provider, t.signIn)
 		}
-		t.send(service.Event{Type: service.EventRunFailed, Message: message})
+		failure := service.Event{Type: service.EventRunFailed, Message: message}
+		if errors.Is(err, service.ErrContextLimit) {
+			failure.Subtype = contextLimitSubtype
+		}
+		t.send(failure)
 		return errors.Join(service.ErrRunFailed, err)
 	}
 }

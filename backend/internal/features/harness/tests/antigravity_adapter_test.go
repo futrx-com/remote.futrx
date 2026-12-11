@@ -92,6 +92,11 @@ func (m *antigravityScriptedMachine) PrivateDir(context.Context) (string, func()
 	return "", nil, errors.New("not scripted")
 }
 
+// Fetch is not used.
+func (m *antigravityScriptedMachine) Fetch(context.Context, string, map[string]string) ([]byte, error) {
+	return nil, errors.New("not scripted")
+}
+
 // Output switches the plugin list once `plugin install` ran.
 func (m *antigravityInstallOnce) Output(ctx context.Context, args ...string) ([]byte, error) {
 	if strings.Join(args, " ") == "plugin list --json" && *m.done {

@@ -55,6 +55,10 @@ var ErrNotSignedIn = errors.New("harness is not signed in")
 // ErrRateLimited means the CLI reported a usage or rate limit.
 var ErrRateLimited = errors.New("harness usage limit reached")
 
+// ErrFetchNotLocal means a Machine fetch named a URL that is not http on
+// the machine's own loopback.
+var ErrFetchNotLocal = errors.New("fetch takes an http URL on the machine's loopback")
+
 // ErrOutsideHome means a Machine file path resolves outside the CLI home and
 // the run's temporary folder.
 var ErrOutsideHome = errors.New("path is outside the harness home")

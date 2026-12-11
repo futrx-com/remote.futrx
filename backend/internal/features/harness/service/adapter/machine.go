@@ -41,6 +41,12 @@ type Machine interface {
 	// PrivateDir creates a folder for the caller alone and returns its path
 	// as the CLI sees it, and a function that removes it.
 	PrivateDir(ctx context.Context) (string, func(), error)
+	// Fetch GETs url from inside the machine and returns the body, for a
+	// CLI that serves what an adapter needs from a local server it started
+	// with Converse. The URL must be http on the machine's loopback
+	// (ErrFetchNotLocal), and headers, such as a token, never reach a
+	// command line. A response other than 2xx is an error.
+	Fetch(ctx context.Context, url string, headers map[string]string) ([]byte, error)
 }
 
 // Login is one sign-in a platform call is made for: the sign-in method,

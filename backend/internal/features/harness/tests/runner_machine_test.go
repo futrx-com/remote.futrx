@@ -3,12 +3,18 @@ package tests
 import (
 	"context"
 	"errors"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runner"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runner"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
@@ -148,5 +154,154 @@ func TestRunnerMachineRunsTheCLI(t *testing.T) {
 	}
 	if protocol.answer != "got:ping" {
 		t.Fatalf("answer = %q", protocol.answer)
+	}
+}
+
+// runnerPushProtocol is a two-way protocol whose caller writes on its own
+// through Pushes: it reports every line on lines and asks for a token in
+// its process's environment.
+type runnerPushProtocol struct {
+	pushes chan adapter.Output
+	lines  chan string
+	env    []string
+}
+
+// Start writes nothing; the caller pushes the first line.
+func (p *runnerPushProtocol) Start() (adapter.Output, error) { return adapter.Output{}, nil }
+
+// Decode reports the line.
+func (p *runnerPushProtocol) Decode(line []byte) (adapter.Output, error) {
+	p.lines <- string(line)
+	return adapter.Output{}, nil
+}
+
+// Send takes no input.
+func (p *runnerPushProtocol) Send(adapter.Input) (adapter.Output, error) {
+	return adapter.Output{}, adapter.ErrInputUnsupported
+}
+
+// Pushes returns what the caller writes.
+func (p *runnerPushProtocol) Pushes() <-chan adapter.Output { return p.pushes }
+
+// Environment returns the variables the process needs.
+func (p *runnerPushProtocol) Environment() []string { return p.env }
+
+// runnerNextLine returns the next line protocol reported.
+func runnerNextLine(t *testing.T, protocol *runnerPushProtocol) string {
+	t.Helper()
+	select {
+	case line := <-protocol.lines:
+		return line
+	case <-time.After(5 * time.Second):
+		t.Fatal("the CLI said nothing")
+		return ""
+	}
+}
+
+// TestRunnerMachineConversePushes checks a conversation whose caller writes
+// between lines, with a variable of its own, and closes the input to end
+// it; and that a variable the platform owns is refused.
+func TestRunnerMachineConversePushes(t *testing.T) {
+	home := t.TempDir()
+	machine := runner.NewMachine(harnessruntime.Target{Dir: home, Env: []string{"PATH=" + os.Getenv("PATH")}}, "sh", home, home)
+	protocol := &runnerPushProtocol{pushes: make(chan adapter.Output), lines: make(chan string, 8), env: []string{"ACME_TOKEN=t0k"}}
+	done := make(chan error, 1)
+	go func() {
+		done <- machine.Converse(context.Background(), protocol, "-c", `echo "token:$ACME_TOKEN"; while read line; do echo "got:$line"; done`)
+	}()
+	if line := runnerNextLine(t, protocol); line != "token:t0k" {
+		t.Fatalf("first line = %q", line)
+	}
+	protocol.pushes <- adapter.Output{Writes: [][]byte{[]byte("ping\n")}}
+	if line := runnerNextLine(t, protocol); line != "got:ping" {
+		t.Fatalf("answer = %q", line)
+	}
+	protocol.pushes <- adapter.Output{CloseInput: true}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Converse() = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Converse kept going after the input closed")
+	}
+
+	refused := &runnerPushProtocol{lines: make(chan string, 1), env: []string{"HOME=/elsewhere"}}
+	if err := machine.Converse(context.Background(), refused, "-c", "true"); !errors.Is(err, adapter.ErrInvalidManifest) {
+		t.Fatalf("Converse(HOME) = %v, want ErrInvalidManifest", err)
+	}
+}
+
+// TestRunnerMachineConverseStopsGently checks that ending the context asks
+// the CLI to stop with SIGTERM before it is killed.
+func TestRunnerMachineConverseStopsGently(t *testing.T) {
+	home := t.TempDir()
+	stopped := filepath.Join(home, "stopped")
+	machine := runner.NewMachine(harnessruntime.Target{Dir: home}, "sh", home, home)
+	protocol := &runnerPushProtocol{lines: make(chan string, 8)}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- machine.Converse(ctx, protocol, "-c", `trap 'echo bye > "$0"; exit 0' TERM; echo ready; while :; do sleep 0.05; done`, stopped)
+	}()
+	if line := runnerNextLine(t, protocol); line != "ready" {
+		t.Fatalf("first line = %q", line)
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Converse() = %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Converse kept going after its context ended")
+	}
+	if content, err := os.ReadFile(stopped); err != nil || string(content) != "bye\n" {
+		t.Fatalf("the CLI was not asked to stop: %q, %v", content, err)
+	}
+}
+
+// TestRunnerMachineFetch checks a GET from a local server with a header,
+// a failing response, and the URLs and headers it refuses.
+func TestRunnerMachineFetch(t *testing.T) {
+	if _, err := exec.LookPath("curl"); err != nil {
+		t.Skip("curl unavailable")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer t0k" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		_, _ = io.WriteString(w, `{"path":"`+r.URL.RequestURI()+`"}`)
+	}))
+	defer server.Close()
+	machine, _, _ := runnerNewHostMachine(t)
+	ctx := context.Background()
+	body, err := machine.Fetch(ctx, server.URL+"/api/view?agent=main", map[string]string{"Authorization": "Bearer t0k"})
+	if err != nil || string(body) != `{"path":"/api/view?agent=main"}` {
+		t.Fatalf("Fetch() = %q, %v", body, err)
+	}
+	if _, err := machine.Fetch(ctx, server.URL+"/api/view", nil); err == nil || !strings.Contains(err.Error(), "401") {
+		t.Fatalf("Fetch(no token) = %v, want the server's refusal", err)
+	}
+	for _, url := range []string{"http://example.com/", "https://127.0.0.1/", "http://user:pass@127.0.0.1/", "file:///etc/passwd"} {
+		if _, err := machine.Fetch(ctx, url, nil); !errors.Is(err, adapter.ErrFetchNotLocal) {
+			t.Errorf("Fetch(%s) = %v, want ErrFetchNotLocal", url, err)
+		}
+	}
+	if _, err := machine.Fetch(ctx, server.URL, map[string]string{"Authorization": "Bearer x\r\nHost: evil"}); !errors.Is(err, runner.ErrInvalidHeader) {
+		t.Fatalf("Fetch(split header) = %v, want ErrInvalidHeader", err)
+	}
+}
+
+// TestRunnerMachineReadsFromAnOffset checks reading the end of a file.
+func TestRunnerMachineReadsFromAnOffset(t *testing.T) {
+	machine, _, _ := runnerNewHostMachine(t)
+	ctx := context.Background()
+	if content, err := machine.ReadFile(ctx, "sessions/a/s1.jsonl", 6); err != nil || string(content) != "second\n" {
+		t.Fatalf("ReadFile(offset 6) = %q, %v", content, err)
+	}
+	if content, err := machine.ReadFile(ctx, "sessions/a/s1.jsonl", 100); err != nil || content != nil {
+		t.Fatalf("ReadFile(past the end) = %q, %v", content, err)
 	}
 }
