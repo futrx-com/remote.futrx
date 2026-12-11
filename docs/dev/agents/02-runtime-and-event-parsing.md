@@ -163,7 +163,7 @@ Factories express only real policy differences:
 | Codex | Reject host API-key auth, then seed | Fatal | Best effort | Required when Browser is enabled |
 | MiniMax | Require the host-managed Token Plan subscription key before preparation | Fatal | Best effort | Required when Browser is enabled |
 | Kimi | Seed/synchronize its dynamic directory | Best effort | Best effort | Not used |
-| Antigravity | None | Best effort | Not used | Not used |
+| Antigravity | Copy the host login file, host-authoritative, when there is one | Best effort | Not used | Not used |
 
 Failures to list project secrets are currently ignored and the run continues
 without them. Backend-issued runtime variables win over project secrets with

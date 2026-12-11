@@ -49,7 +49,7 @@ does not change the catalog.
 | Codex | Yes | host, project | managed device | resume, fork | dollar mention | Yes | Yes | Yes |
 | MiniMax | No | project | managed API key | resume, fork | dollar mention | Yes | Yes | Yes |
 | Kimi | No | host, project | managed device | resume | instructions | No | Yes | No |
-| Antigravity | No | host, project | external | resume | instructions | No | Yes | No |
+| Antigravity | No | host, project | managed code | resume | instructions | No | Yes | No |
 
 All five current modules run local CLIs and attach provisioning profiles. MiniMax
 reuses Codex's app-server harness with a separate home and provider config. The

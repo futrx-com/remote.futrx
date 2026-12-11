@@ -185,7 +185,7 @@ recovery access. Every registered
 provider follows the same account policy, independently of its harness.
 Claude, Codex, and MiniMax support saved accounts; Kimi and Antigravity use
 their default login. `default` means the provider's existing login when no
-saved default exists; Antigravity's login remains external to Remote.
+saved default exists; Antigravity's default is the Google login made in Remote's harness settings.
 When a saved active account exists, an empty account selection resolves to that
 account's ID and requires its grant; granting `default` does not grant every
 account. A denied explicit account never falls back to another login. Denies

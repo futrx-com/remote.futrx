@@ -16,7 +16,8 @@ processes; the platform packages for options, MCP servers, extensions, and
 input are `service/options/`, `service/mcp/`, `service/extensions/`, and
 `service/input/`. `runner.NewFactory` is the bridge that turns an adapter
 into the `module.Factory` the platform registers; it runs harnesses that sign
-in externally or not at all, and refuses the other sign-in kinds until the
+in externally, with a pasted code, or not at all, and refuses the other
+sign-in kinds, saved accounts, and logins that runs refresh until the
 harnesses that use them move over.
 
 ## Required
@@ -100,8 +101,12 @@ instructions, and a kind:
 | `AuthAPIKey` | Shows `Key`: one or more fields, such as a key and a region | Each field in its own variable for every run, plus fixed `Key.Env` variables |
 | `AuthExternal` | Shows the instructions; the user signs in inside the CLI | Wherever the CLI keeps it |
 
-Each method also says which variables would override it (`StripEnv`) and
-whether users can keep several logins (`SavedAccounts`). A run uses one
+Each method also says which variables would override it (`StripEnv`), which
+variables every command using it needs (`Credentials.Env`, such as one that
+keeps the login in a file rather than the system keyring), and whether users
+can keep several logins (`SavedAccounts`). The bridge runs a pasted-code login
+on the server and copies its files into each project container before every
+run, replacing the container's own. A run uses one
 method, named in `LaunchContext.Method` and `Login.Method`.
 
 ## Input

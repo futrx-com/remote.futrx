@@ -130,7 +130,7 @@ WebSocket implementation, frontend card, or route constant.
 | Codex | `managed-device` | Runs `codex login --device-auth` with `OPENAI_API_KEY` removed. Each login is a [saved-account](#saved-accounts) login in an isolated `CODEX_HOME`. A non-empty auth mode other than `apikey` is considered authenticated; a missing, malformed, or mode-less `auth.json` is not. API-key auth produces a warning and is not considered authenticated. | A saved account is materialized into a stable `CODEX_HOME` for the native session's original chat, with API-key environment variables cleared. Only that private `auth.json` is seeded and pulled; refreshed credentials enter the matching vault record only after validation and an identity match. |
 | MiniMax | `managed-api-key` | An admin saves one or more named, write-only Token Plan subscription keys in Settings. Remote rejects keys without the documented `sk-cp-…` prefix, then verifies each key with the non-generation `GET /v1/token_plan/remains` endpoint before saving it. Standard pay-as-you-go API keys are unsupported. | Project-only. The account selected on the chat resolves to one key, which is injected as an environment variable into that run's isolated Codex process and is not written into its generated model catalog. |
 | Kimi | `managed-device` | Runs `kimi login`; any regular file under `~/.kimi-code/credentials` marks it authenticated. | The persistent project home can retain project-only credentials. Host credentials are synchronized according to the profile's directory policy. |
-| Antigravity | `external` | Remote has no managed host login/status UI. An operator-prepared host login may support loose chats, but is outside the normal product flow. | Run `agy` in the project terminal and complete its URL/code flow. State survives replacement in the project's persistent Antigravity directory; refresh models afterward. |
+| Antigravity | `managed-code` | Runs `agy login --no-browser` in a PTY with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, reads the Google sign-in link, and accepts the code Google's Antigravity page shows (or the whole return address). The login file `~/.gemini/antigravity-cli/antigravity-oauth-token` marks it authenticated. No saved accounts. | The host login file is copied into the project's persistent Antigravity directory before every run, replacing any login made in the project terminal. Without a host login, a login made with `agy` in the project terminal keeps working. Nothing is copied back. |
 
 Claude, Codex, Kimi, and MiniMax host identities are not per Remote user.
 Claude, Codex, and MiniMax can keep several saved accounts and a chat can pin
@@ -145,8 +145,10 @@ Refresh tokens rotate, so a host copy left behind would be signed out by the
 host CLI's next refresh. MiniMax resolves the
 selected key directly and likewise supports concurrent account use. Inactive
 credentials stay in `agent-accounts.json` and are never
-returned by the API. Kimi still has one managed host login. Antigravity's supported login is
-project-local and shared with everyone who can access that project.
+returned by the API. Kimi and Antigravity each have one managed host login.
+Antigravity's host login is copied into every project, where anyone with the
+project's terminal can read it; a login made in a project terminal stays
+project-local and is shared with everyone who can access that project.
 
 ## Saved accounts
 

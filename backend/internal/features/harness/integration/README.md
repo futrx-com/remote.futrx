@@ -12,7 +12,7 @@ and errors) stays in its folder here.
 | [`codex/`](codex/) | Codex: app-server runs, saved accounts, plan usage |
 | [`minimax/`](minimax/) | MiniMax: the Codex app-server with a MiniMax endpoint and API keys |
 | [`kimi/`](kimi/) | Kimi Code: print-mode runs, context export over ACP |
-| [`antigravity/`](antigravity/) | Antigravity (`agy`): the first harness on the adapter contract. Stream-json runs through the `runner` bridge, external sign-in, plugins |
+| [`antigravity/`](antigravity/) | Antigravity (`agy`): the first harness on the adapter contract. Stream-json runs through the `runner` bridge, Google sign-in from the browser, plugins |
 | [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
 | [`codexharness/`](codexharness/) | The Codex app-server protocol, shared by `codex/` and `minimax/` |
 | [`runtime/`](runtime/) | The shared turn runner, access strategies, credential copy-back, and process and container commands |
@@ -90,10 +90,10 @@ returns the matching binding from `service/auth`:
 
 | Auth mode | Binding | Used by |
 | --- | --- | --- |
-| `managed-code` | `NewCodeBinding` (paste an authorization code) | claude |
+| `managed-code` | `NewCodeBinding` (paste an authorization code) | claude, antigravity (built by the `runner` bridge) |
 | `managed-device` | `NewDeviceBinding` (enter a device code) | codex, kimi |
 | `managed-api-key` | `NewAPIKeyBinding` | minimax |
-| `external` | `NewExternalBinding` (the user signs in inside the CLI) | antigravity |
+| `external` | `NewExternalBinding` (the user signs in inside the CLI) | none of the built-in CLIs; the `runner` bridge builds it for an adapter's external method |
 
 Login commands start through the injected `auth.Launcher`
 ([`process/`](process/)), never `os/exec` in the service. Saved accounts and
@@ -116,7 +116,7 @@ contract. A provider with subscription limits implements `ReadPlanUsage`
 | codex | host, project | managed-device | saved accounts | `codexharness` app-server | yes | yes |
 | minimax | project | managed-api-key | API keys | `codexharness` app-server | yes | no |
 | kimi | host, project | managed-device | default login | `RunProcess` + print parser; ACP for export | no | yes |
-| antigravity | host, project | external | default login | the `runner` bridge with its adapter's stream-json `Protocol` | no | no |
+| antigravity | host, project | managed-code | default login | the `runner` bridge with its adapter's stream-json `Protocol` | no | no |
 
 ## Adding a harness
 
@@ -125,9 +125,10 @@ A new harness should implement the adapter contract in
 `runner.NewFactory(Adapter{}, host)`. Start from [`antigravity/`](antigravity/):
 `manifest.go` describes the CLI, `adapter.go` builds its arguments and reads
 its capabilities, `protocol.go` turns its output into events, and
-`factory.go` is one line. The bridge runs harnesses that sign in externally
-or not at all so far; until it runs the other sign-in kinds, a harness that
-needs them is written by hand as below. Start that kind from [`kimi/`](kimi/).
+`factory.go` is one line. The bridge runs harnesses that sign in externally,
+with a pasted code, or not at all so far; until it runs device codes, API
+keys, and saved accounts, a harness that needs them is written by hand as
+below. Start that kind from [`kimi/`](kimi/).
 
 1. **Decide the contract.** Pick a stable ID (`[a-z][a-z0-9-]*`; it is stored
    in chats and settings, so changing it later is a data migration), the
