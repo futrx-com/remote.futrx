@@ -49,9 +49,12 @@ the provider session are related but not identical.
 
 - A normal continuation sends the current prompt with the stored provider
   session identifier.
-- Switching provider or account asks the previous provider to compact a fork
-  of its session. Remote sends the retained native items in order along with
-  your new request. The receiver resumes its own session when possible.
+- Switching provider or account sends the previous provider's retained
+  native items in order along with your new request. When they do not fit the
+  new model's context window, the previous provider first compacts a fork of
+  its session; history that still does not fit is trimmed from the oldest
+  turn. Your request is always sent whole. The receiver resumes its own
+  session when possible.
 - Rewind and fork prefer a native fork at a saved checkpoint within the
   retained history, then supply any missing history after it. If the provider
   cannot fork safely, Remote starts fresh with the retained history.
@@ -60,8 +63,8 @@ the provider session are related but not identical.
 Codex, MiniMax, Claude Code and Kimi can provide post-compaction context.
 All five providers can receive it. Source instructions, messages, attachments
 and tool records travel as historical context under their original provider.
-The receiver uses its own tools and permissions. A provider input limit or
-an unavailable source export can stop a handoff.
+The receiver uses its own tools and permissions. A request too large for the
+new provider on its own, or an unavailable source export, can stop a handoff.
 
 ## Attachments
 

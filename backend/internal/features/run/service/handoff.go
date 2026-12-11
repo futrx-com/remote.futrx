@@ -120,13 +120,23 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 	if progress := h.compaction.deps.Progress; progress != nil {
 		defer progress.BeginHandoffCompaction(prepared.ChatID, giver, dst.Provider)()
 	}
-	if !recovering && h.child != nil && !h.triedGiver {
-		h.triedGiver = true
-		snapshot, err := h.export(ctx, h.source, h.child.Compact)
-		if err != nil && !compactionUnavailable(err) {
-			return "", "", err
-		}
-		if err == nil {
+	// The receiver's rules order what is done with history that does not
+	// fit; each fallback applies only where the CLIs can take it.
+	rules := h.receiver.Rules.Handoff
+	for _, fallback := range rules.Fallbacks {
+		switch fallback {
+		case harnesscompaction.FallbackCompactGiver:
+			if recovering || h.child == nil || h.triedGiver {
+				continue
+			}
+			h.triedGiver = true
+			snapshot, err := h.export(ctx, h.source, h.child.Compact)
+			if err != nil && !compactionUnavailable(err) {
+				return "", "", err
+			}
+			if err != nil {
+				continue
+			}
 			h.compacted = snapshot.Data
 			incoming, err = appendRetained(h.compacted, h.tail)
 			if err != nil {
@@ -137,46 +147,58 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 				h.retryableDelivery = err == nil
 				return input, method, err
 			}
+		case harnesscompaction.FallbackCompactReceiver:
+			if h.receiver.ProbeIncoming == nil {
+				continue
+			}
+			rows, err := h.incomingRows(prepared, recovering, incoming)
+			if err != nil {
+				return "", "", err
+			}
+			winner, err := h.compactOnReceiver(ctx, *dst, rows, historyFor)
+			if err != nil {
+				return "", "", err
+			}
+			if winner == "" {
+				continue
+			}
+			dst.ResumeID, dst.NativeCheckpoint, dst.HistoryPrefix = winner, "", ""
+			dst.RestoreCompactedSession, dst.Fork = true, false
+			return dst.Prompt, harnessservice.StagedContextDelivery, nil
+		case harnesscompaction.FallbackTrim:
+			if h.incoming == nil || h.incomingAfterSeq != prepared.History.AfterSeq {
+				rows, err := h.incomingRows(prepared, recovering, incoming)
+				if err != nil {
+					return "", "", err
+				}
+				items, err := newIncomingHistory(ctx, rows, rules)
+				if err != nil {
+					return "", "", err
+				}
+				h.incoming, h.incomingAfterSeq = items, prepared.History.AfterSeq
+			}
+			input, method, err := h.incoming.fit(ctx, func(items json.RawMessage) (string, string, error) {
+				return render(historyFor(items), "native_context_reduced")
+			})
+			if err == nil && !h.incoming.hasHistory() {
+				return "", "", run.ErrNoHistoryFits
+			}
+			h.retryableDelivery = err == nil
+			return input, method, err
 		}
 	}
+	return "", "", run.ErrNoHistoryFits
+}
 
-	// Recovery uses the retained branch range. It starts after a verified
-	// checkpoint when one exists, or at the beginning of the branch otherwise.
-	needRows := h.incoming == nil || h.incomingAfterSeq != prepared.History.AfterSeq
-	if recovering && (needRows || h.receiver.ProbeIncoming != nil) {
-		var err error
-		incoming, err = json.Marshal(prepared.History.Records)
-		if err != nil {
-			return "", "", err
-		}
+// incomingRows returns the history rows a fallback works on: for a recovery,
+// the retained branch range, which starts after a verified checkpoint when
+// one exists, or at the beginning of the branch otherwise; for a handoff,
+// incoming, the giver's.
+func (h *Handoff) incomingRows(prepared chat.PreparedRun, recovering bool, incoming json.RawMessage) (json.RawMessage, error) {
+	if !recovering {
+		return incoming, nil
 	}
-	if h.receiver.ProbeIncoming != nil {
-		winner, err := h.compactOnReceiver(ctx, *dst, incoming, historyFor)
-		if err != nil {
-			return "", "", err
-		}
-		if winner == "" {
-			return "", "", run.ErrNoHistoryFits
-		}
-		dst.ResumeID, dst.NativeCheckpoint, dst.HistoryPrefix = winner, "", ""
-		dst.RestoreCompactedSession, dst.Fork = true, false
-		return dst.Prompt, harnessservice.StagedContextDelivery, nil
-	}
-	if needRows {
-		items, err := newIncomingHistory(ctx, incoming)
-		if err != nil {
-			return "", "", err
-		}
-		h.incoming, h.incomingAfterSeq = items, prepared.History.AfterSeq
-	}
-	input, method, err := h.incoming.fit(ctx, func(items json.RawMessage) (string, string, error) {
-		return render(historyFor(items), "native_context_reduced")
-	})
-	if err == nil && !h.incoming.hasHistory() {
-		return "", "", run.ErrNoHistoryFits
-	}
-	h.retryableDelivery = err == nil
-	return input, method, err
+	return json.Marshal(prepared.History.Records)
 }
 
 // NewDelivery starts observing one receiver attempt.
@@ -287,7 +309,7 @@ func (h *Handoff) export(ctx context.Context, src chat.NativeSource, compact fun
 // compactOnReceiver returns the archived receiver session that compacted the
 // largest newest part of original, or "" when nothing fits.
 func (h *Handoff) compactOnReceiver(ctx context.Context, dst harnessservice.RunRequest, original json.RawMessage, historyFor func(json.RawMessage) conversation.History) (string, error) {
-	history, err := newIncomingHistory(ctx, original)
+	history, err := newIncomingHistory(ctx, original, h.receiver.Rules.Handoff)
 	if err != nil {
 		return "", err
 	}

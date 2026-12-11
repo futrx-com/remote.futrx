@@ -3,6 +3,7 @@ package tests
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -94,7 +95,7 @@ func TestKimiAdapterClaimsWhatKimiDoes(t *testing.T) {
 	// Kimi reads its compaction threshold only from config.toml and cannot
 	// turn its compaction off, so it takes no auto rules and follows the
 	// defaults; it takes any message size.
-	if manifest.Compaction != (adapter.Compaction{Rules: compaction.DefaultRules()}) {
+	if !reflect.DeepEqual(manifest.Compaction, adapter.Compaction{Rules: compaction.DefaultRules()}) {
 		t.Fatalf("compaction = %+v", manifest.Compaction)
 	}
 	for _, flag := range []string{"-p, --prompt", "--output-format", `"stream-json"`, "-m, --model", "-S, --session", "--agent-file"} {

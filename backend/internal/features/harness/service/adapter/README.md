@@ -251,6 +251,9 @@ own in `Manifest.Compaction`. They have two parts:
 | `Handoff.BudgetPercent` | `100` | The share of the receiver's window a handoff may fill: history, request, and a new session's instructions |
 | `Handoff.BytesPerToken` | `3` | How tokens are estimated for a receiver whose tokenizer Remote does not have; `0` sends such a handoff unmeasured |
 | `Handoff.RetryOnOverflow` | `true` | A handoff the receiver rejects as too long, before any work, is sent again with less history |
+| `Handoff.Fallbacks` | `compact-giver`, `compact-receiver`, `trim` | What is done, in order, with history over the budget; with none, a handoff whose history does not fit whole fails |
+| `Handoff.OmitToolOutput` | `true` | Trimmed history keeps each tool call but drops its result, so more turns fit |
+| `Handoff.ExcerptNewest` | `true` | When not even the newest turn fits, its newest message's end is handed over |
 
 Beside the rules, the section states two facts about the CLI:
 `MaxMessageBytes`, the most one message may hold (agy cuts a longer one), and
@@ -264,11 +267,17 @@ Everyone applies them:
   message larger than `MaxMessageBytes` with `service.ErrPromptTransportLimit`
   before the CLI starts.
 - The run service applies the handoff rules to every receiver (`compaction.Config`
-  carries them, with the message limit). A handoff over the budget or the
-  message limit is compacted by the giver's CLI when it can, and otherwise
-  trimmed from the oldest turn; the request is always sent whole. A receiver
-  whose CLI compacts itself (`Auto.Enabled`) is measured only on what is
-  handed over; otherwise what its session already holds counts too.
+  carries them, with the message limit). History over the budget or the
+  message limit goes through the receiver's `Handoff.Fallbacks` in order,
+  each only where the CLIs can: `compact-giver` has the giver's CLI compact a
+  fork of its session (`Features.Handoff.NativeCompaction`),
+  `compact-receiver` compacts it on a trial session of the receiver
+  (`Features.Handoff.ProbeIncoming`), and `trim` drops the oldest turns,
+  whole. The request is always sent whole, and one that does not fit alone
+  is refused; history still too large after the fallbacks fails the run with
+  `run.ErrNoHistoryFits`. A receiver whose CLI compacts itself
+  (`Auto.Enabled`) is measured only on what is handed over; otherwise what
+  its session already holds counts too.
 - The adapter passes the auto rules to its CLI in `Launch`. Claude Code takes
   `DISABLE_AUTO_COMPACT` and `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`; Kimi reads
   its threshold only from `config.toml` and agy has no setting, so they

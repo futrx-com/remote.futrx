@@ -110,9 +110,11 @@ These are the constraints worth understanding before you deploy or rely on remot
   prefer native forks at saved checkpoints. Missing or unsupported checkpoints,
   including older history without them, and missing-session recovery start
   fresh with retained user and assistant messages, tool calls/results and
-  attachments. A harness switch delivers the native context exposed after the
-  giver compacts a fork. Antigravity currently supports receiving only.
-  A receiver can reject an export that exceeds its input capacity.
+  attachments. A harness switch delivers the giver's native context, which
+  the giver compacts on a fork when it does not fit the receiver. Antigravity
+  cannot compact as a giver, so its history is trimmed from the oldest turn
+  instead, losing early details. A receiver can reject an export that exceeds
+  its input capacity.
 - **Provider Plan modes differ.** Remote forwards provider-native Default and
   Plan modes instead of adding workflow prompts. Claude Plan is read-only;
   Codex and MiniMax Plan use a Codex-harness collaboration-instruction preset

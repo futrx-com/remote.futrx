@@ -127,9 +127,11 @@ open, use [Scheduled tasks](09-scheduled-tasks.md).
 
 Rewinds and forks prefer a native fork at a saved checkpoint. Missing or
 unsupported checkpoints and missing sessions use a fresh provider session.
-A provider or account switch uses a native compacted fork and passes its
-retained context to the receiver. Check the error for an unavailable giver
-export or a receiver input limit. Restate crucial
+A provider or account switch passes the previous provider's retained context
+to the receiver. Context larger than the receiver's window is compacted by the
+previous provider, or trimmed from the oldest turn when it cannot compact
+(Antigravity), so early details can be lost. Check the error for an
+unavailable giver export or a receiver input limit. Restate crucial
 requirements when needed, or keep them in project files such as `README.md`
 or `AGENTS.md`.
 
@@ -140,9 +142,8 @@ Runs execute under the current backend process and cannot be reattached after it
 ### Kimi behaves differently from Claude, Codex, or MiniMax
 
 Kimi currently has no usage telemetry, its fork starts fresh, and it does not
-receive the equivalent Browser MCP plumbing. Selected skills are injected as
-instructions to read their canonical `SKILL.md` paths rather than as native
-provider triggers.
+receive the equivalent Browser MCP plumbing. Selected skills are invoked
+natively with `/skill:name`.
 
 ### MiniMax says its Token Plan subscription key is not configured
 

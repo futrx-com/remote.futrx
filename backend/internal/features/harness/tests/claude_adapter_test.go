@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -143,7 +144,7 @@ func TestClaudeClassifyFailureNeedsTheRunsOwnSessionBeforeItStarted(t *testing.T
 func TestClaudeLaunchPassesTheAutoCompactionRules(t *testing.T) {
 	manifest := claude.Adapter{}.Manifest()
 	if manifest.Compaction.Auto != (compaction.AutoSupport{Disable: true, Threshold: true, MinPercent: 1, MaxPercent: 100}) ||
-		manifest.Compaction.Rules != compaction.DefaultRules() || manifest.Compaction.MaxMessageBytes != 0 {
+		!reflect.DeepEqual(manifest.Compaction.Rules, compaction.DefaultRules()) || manifest.Compaction.MaxMessageBytes != 0 {
 		t.Fatalf("compaction = %+v", manifest.Compaction)
 	}
 	custom := compaction.DefaultRules()

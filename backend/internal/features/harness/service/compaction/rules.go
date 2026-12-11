@@ -1,6 +1,10 @@
 package compaction
 
-import "fmt"
+import (
+	"fmt"
+	"reflect"
+	"slices"
+)
 
 // Rules are when a chat's context is compacted for one harness: by the
 // harness's CLI during a session (Auto), and by Remote when a chat moves to
@@ -25,10 +29,10 @@ type AutoRules struct {
 	ThresholdPercent int `json:"thresholdPercent,omitempty"`
 }
 
-// HandoffRules are how much history Remote hands to the harness when a chat
-// moves to it. History that does not fit is first compacted by the giver's
-// CLI, when it can, and otherwise trimmed from the oldest turn; the user's
-// request is always sent whole.
+// HandoffRules are how Remote hands a chat's history to the harness when the
+// chat moves to it: how much may be handed over, and what is done, in order
+// (Fallbacks), with history that does not fit. The user's request is always
+// sent whole; a request that does not fit on its own is refused.
 type HandoffRules struct {
 	// BudgetPercent is the share of the receiver's context window that a
 	// handoff may fill: the history, the request, and, for a new session,
@@ -41,7 +45,22 @@ type HandoffRules struct {
 	// RetryOnOverflow sends a handoff again, with less history, when the
 	// receiver rejects it as too long before doing any work.
 	RetryOnOverflow bool `json:"retryOnOverflow"`
+	// Fallbacks are tried in order when the history does not fit, each only
+	// where the CLIs can: FallbackCompactGiver, FallbackCompactReceiver, and
+	// FallbackTrim. History still too large after them is not handed over,
+	// and the run fails with run.ErrNoHistoryFits.
+	Fallbacks []HandoffFallback `json:"fallbacks"`
+	// OmitToolOutput drops tool results from trimmed history, keeping each
+	// call, so a trim keeps more turns.
+	OmitToolOutput bool `json:"omitToolOutput"`
+	// ExcerptNewest hands over the end of the newest message when not even
+	// the newest turn fits whole.
+	ExcerptNewest bool `json:"excerptNewest"`
 }
+
+// HandoffFallback names what a handoff does with history that does not fit,
+// such as FallbackTrim.
+type HandoffFallback string
 
 // AutoSupport is what a CLI lets Remote set about its own compaction.
 type AutoSupport struct {
@@ -54,21 +73,26 @@ type AutoSupport struct {
 }
 
 // DefaultRules returns the rules every harness starts from: the CLI keeps
-// its own compaction and threshold, a handoff may fill the receiver's whole
+// its own compaction and threshold; a handoff may fill the receiver's whole
 // window, a receiver without a known tokenizer is measured at
-// defaultBytesPerToken, and a rejected handoff is retried once with less
-// history.
+// defaultBytesPerToken, and a rejected handoff is retried with less history;
+// history that does not fit is compacted by the giver, then on the receiver,
+// then trimmed without tool output, down to the end of the newest message.
 func DefaultRules() Rules {
 	return Rules{
-		Auto:    AutoRules{Enabled: true},
-		Handoff: HandoffRules{BudgetPercent: 100, BytesPerToken: defaultBytesPerToken, RetryOnOverflow: true},
+		Auto: AutoRules{Enabled: true},
+		Handoff: HandoffRules{
+			BudgetPercent: 100, BytesPerToken: defaultBytesPerToken, RetryOnOverflow: true,
+			Fallbacks:      []HandoffFallback{FallbackCompactGiver, FallbackCompactReceiver, FallbackTrim},
+			OmitToolOutput: true, ExcerptNewest: true,
+		},
 	}
 }
 
 // OrDefault returns r, or DefaultRules when r is the zero Rules, which no
 // harness can follow (a handoff budget of 0).
 func (r Rules) OrDefault() Rules {
-	if r == (Rules{}) {
+	if reflect.DeepEqual(r, Rules{}) {
 		return DefaultRules()
 	}
 	return r
@@ -84,6 +108,14 @@ func (r Rules) Problems(support AutoSupport) []string {
 	}
 	if r.Handoff.BytesPerToken < 0 {
 		problems = append(problems, fmt.Sprintf("Handoff.BytesPerToken %d must not be negative", r.Handoff.BytesPerToken))
+	}
+	for index, fallback := range r.Handoff.Fallbacks {
+		switch {
+		case fallback != FallbackCompactGiver && fallback != FallbackCompactReceiver && fallback != FallbackTrim:
+			problems = append(problems, fmt.Sprintf("unknown Handoff.Fallbacks entry %q", fallback))
+		case slices.Contains(r.Handoff.Fallbacks[:index], fallback):
+			problems = append(problems, fmt.Sprintf("Handoff.Fallbacks repeats %q", fallback))
+		}
 	}
 	if !r.Auto.Enabled && !support.Disable {
 		problems = append(problems, "Auto.Enabled cannot be turned off: the CLI's own compaction cannot be disabled")

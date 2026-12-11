@@ -237,6 +237,19 @@ and Remote applies the receiver's rules to every handoff:
 - The input never exceeds the most the receiver's CLI takes in one message
   (`MaxMessageBytes`: 192,000 bytes for agy, which silently cuts a longer one),
   even when nothing else is measured.
+- History that does not fit goes through the receiver's `Handoff.Fallbacks`
+  in order (by default `compact-giver`, `compact-receiver`, `trim`), each
+  only where the CLIs can. `compact-giver` has the giver compact a fork, as
+  below. `compact-receiver` compacts the history on a trial session of a
+  receiver that declares `Features.Handoff.ProbeIncoming` (Codex), and
+  restores the largest compacted suffix that fits. `trim` keeps the newest
+  whole turns that fit, dropping tool results but keeping each call
+  (`Handoff.OmitToolOutput`); when not even the newest turn fits, it hands
+  over the end of the newest message (`Handoff.ExcerptNewest`). A fallback
+  that finds nothing that fits passes to the next. The current request is
+  always sent whole, and one that does not fit alone is refused; history
+  still too large after every fallback fails the run with
+  `run.ErrNoHistoryFits`.
 - A terminal native context-limit rejection before assistant output or tool
   work permits one retry from a safe checkpoint or a fresh receiver, when the
   receiver's rules allow it (`Handoff.RetryOnOverflow`, on by default). Other

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -167,7 +168,7 @@ func TestAntigravityRunChecksAccountUse(t *testing.T) {
 // It follows the default compaction rules and takes no auto rules.
 func TestAntigravityRefusesAMessageLargerThanAgyTakes(t *testing.T) {
 	section := antigravity.Adapter{}.Manifest().Compaction
-	if section != (adapter.Compaction{MaxMessageBytes: 192_000, Rules: compaction.DefaultRules()}) {
+	if !reflect.DeepEqual(section, adapter.Compaction{MaxMessageBytes: 192_000, Rules: compaction.DefaultRules()}) {
 		t.Fatalf("compaction = %+v", section)
 	}
 	bin := t.TempDir()
