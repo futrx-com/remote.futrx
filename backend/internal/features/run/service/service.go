@@ -649,7 +649,9 @@ func (s *Service) runPromptAs(
 		}
 		err = attempt.execute(ctx, prepared, emit)
 	}
-	stopped := ctx.Err() != nil && errors.Is(err, context.Canceled)
+	// Once the run is stopped, whatever its provider reports is the stop's
+	// doing: a cancellation, or a command the stop killed.
+	stopped := ctx.Err() != nil
 	if err != nil && !errors.Is(err, harnessservice.ErrRunFailed) && !stopped {
 		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: string(providerID) + " exit: " + err.Error()})
 	}

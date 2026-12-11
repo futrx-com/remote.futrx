@@ -203,13 +203,24 @@ func TestRuntimeRunReportsEachOutcome(t *testing.T) {
 }
 
 func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
+	// A stopped provider returns the cancellation, or the error of a command
+	// the stop killed, such as a container check.
+	for name, stopErr := range map[string]func(context.Context) error{
+		"cancellation":   func(ctx context.Context) error { return ctx.Err() },
+		"killed command": func(context.Context) error { return errors.New("start container: lxc info: signal: killed") },
+	} {
+		t.Run(name, func(t *testing.T) { testRuntimeCancelInterruptsTheRun(t, stopErr) })
+	}
+}
+
+func testRuntimeCancelInterruptsTheRun(t *testing.T, stopErr func(context.Context) error) {
 	rig := newRuntimeRig(t, servicechat.Meta{})
 	started := make(chan struct{})
 	rig.agent.script = func(ctx context.Context, _ int, _ harnessservice.RunRequest, emit func(harnessservice.Event)) error {
 		emit(harnessservice.Event{Type: harnessservice.EventInputAccepted})
 		close(started)
 		<-ctx.Done()
-		return ctx.Err()
+		return stopErr(ctx)
 	}
 	recorder := &runAuditRecorder{}
 	svc := service.New(rig.chats, nil, nil, rig.registry, service.WithAudit(recorder))
@@ -221,8 +232,8 @@ func TestRuntimeCancelInterruptsTheRun(t *testing.T) {
 	if !svc.CancelPrompt(context.Background(), rig.meta.ID) {
 		t.Fatal("active run was not cancelled")
 	}
-	if result := awaitIdle(t, handle); !errors.Is(result.Err, context.Canceled) {
-		t.Fatalf("result = %v", result.Err)
+	if result := awaitIdle(t, handle); result.Err == nil {
+		t.Fatal("a stopped run reported success")
 	}
 	if svc.CancelPrompt(context.Background(), rig.meta.ID) {
 		t.Fatal("an idle chat reported a cancelled run")
