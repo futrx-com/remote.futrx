@@ -12,7 +12,7 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/transport"
@@ -85,7 +85,7 @@ func wire(t *testing.T, value any) string {
 	return mustJSON(t, value) + "\n"
 }
 
-func snapshotWire(t *testing.T, chats []chatservice.Meta, projects []projectservice.Meta) string {
+func snapshotWire(t *testing.T, chats []chatservice.Meta, projects []project.Meta) string {
 	return wire(t, service.Snapshot{Type: workspacehub.MessageSnapshot, Chats: chats, Projects: projects})
 }
 
@@ -138,12 +138,12 @@ func TestSocketSendsSnapshotThenLiveEvents(t *testing.T) {
 
 	w.hub.PublishChatUpsert(chat("chat_secret", "proj_secret"))
 	w.hub.PublishChatDelete("chat1")
-	w.hub.PublishProjectUpsert(project("proj_new"))
+	w.hub.PublishProjectUpsert(testProject("proj_new"))
 	w.hub.PublishProjectDelete("proj_secret")
 	for _, want := range []string{
 		`{"type":"chat.upsert","chat":` + mustJSON(t, chat("chat_secret", "proj_secret")) + "}\n",
 		`{"type":"chat.delete","id":"chat1"}` + "\n",
-		`{"type":"project.upsert","project":` + mustJSON(t, project("proj_new")) + "}\n",
+		`{"type":"project.upsert","project":` + mustJSON(t, testProject("proj_new")) + "}\n",
 		`{"type":"project.delete","id":"proj_secret"}` + "\n",
 	} {
 		if got := readMessage(t, conn); got != want {
@@ -158,17 +158,17 @@ func TestSocketShowsMemberOnlyWhatTheyMayReach(t *testing.T) {
 
 	want := snapshotWire(t,
 		[]chatservice.Meta{chat("chat1", "proj1"), chat("loose_chat", "")},
-		[]projectservice.Meta{project("proj1")},
+		[]project.Meta{testProject("proj1")},
 	)
 	if got := readMessage(t, conn); got != want {
 		t.Fatalf("snapshot = %s, want %s", got, want)
 	}
 
-	w.hub.PublishProjectUpsert(project("proj_secret"))
+	w.hub.PublishProjectUpsert(testProject("proj_secret"))
 	w.hub.PublishChatUpsert(chat("chat_secret", "proj_secret"))
 	w.hub.PublishChatUpsert(chat("chat1", "proj1"))
 	w.projects.revoke("proj1", member.Email)
-	w.hub.PublishProjectUpsert(project("proj1"))
+	w.hub.PublishProjectUpsert(testProject("proj1"))
 	w.hub.PublishChatDelete("marker")
 
 	for _, want := range []string{
@@ -209,7 +209,7 @@ func TestSocketClosesWhenTheBrowserFallsTooFarBehind(t *testing.T) {
 	// than its buffer holds.
 	entered, release := w.projects.holdChecks()
 	defer release()
-	w.hub.PublishProjectUpsert(project("proj1"))
+	w.hub.PublishProjectUpsert(testProject("proj1"))
 	<-entered
 	for i := 0; i <= workspacehub.SubscriptionBuffer; i++ {
 		w.hub.PublishChatDelete("c")

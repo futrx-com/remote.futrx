@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/transport"
@@ -33,7 +32,7 @@ func TestProjectSharesLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	projects := &fakeProjects{metas: []projectservice.Meta{{ID: projectOne, Slug: slugOne}}}
+	projects := &fakeProjects{metas: []project.Meta{{ID: projectOne, Slug: slugOne}}}
 	handler := transport.New(service.New(store, projects), sharesPublicHostname)
 
 	// An unknown project is reported to the project router, which answers

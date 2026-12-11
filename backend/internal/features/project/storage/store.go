@@ -16,7 +16,6 @@ import (
 
 	corestorage "github.com/futrx-com/remote.futrx.com/internal/core/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 // Store persists project metadata and maintains a slug index.
@@ -24,12 +23,10 @@ type Store struct {
 	root          string
 	workspaceRoot string
 	mu            sync.Mutex
-	locks         map[service.ID]*sync.Mutex
+	locks         map[project.ID]*sync.Mutex
 	indexMu       sync.RWMutex
-	bySlug        map[string]service.ID
+	bySlug        map[string]project.ID
 }
-
-var _ service.Repository = (*Store)(nil)
 
 // New opens project metadata with the default workspace root.
 func New(dataDir string) (*Store, error) {
@@ -48,8 +45,8 @@ func NewWithWorkspaceRoot(dataDir, workspaceRoot string) (*Store, error) {
 	s := &Store{
 		root:          dir,
 		workspaceRoot: workspaceRoot,
-		locks:         map[service.ID]*sync.Mutex{},
-		bySlug:        map[string]service.ID{},
+		locks:         map[project.ID]*sync.Mutex{},
+		bySlug:        map[string]project.ID{},
 	}
 	if err := s.loadSlugIndex(); err != nil {
 		return nil, err
@@ -58,7 +55,7 @@ func NewWithWorkspaceRoot(dataDir, workspaceRoot string) (*Store, error) {
 }
 
 // projectDir returns the project's metadata directory.
-func (s *Store) projectDir(id service.ID) string {
+func (s *Store) projectDir(id project.ID) string {
 	return filepath.Join(s.root, string(id))
 }
 
@@ -68,7 +65,7 @@ func (s *Store) WorkspaceDir(slug string) string {
 }
 
 // lock returns the mutex for one project's records.
-func (s *Store) lock(id service.ID) *sync.Mutex {
+func (s *Store) lock(id project.ID) *sync.Mutex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if m, ok := s.locks[id]; ok {
@@ -80,23 +77,23 @@ func (s *Store) lock(id service.ID) *sync.Mutex {
 }
 
 // newProjectID generates a random hexadecimal project identifier.
-func newProjectID() service.ID {
+func newProjectID() project.ID {
 	var b [6]byte
 	_, _ = crand.Read(b[:])
-	return service.ID(hex.EncodeToString(b[:]))
+	return project.ID(hex.EncodeToString(b[:]))
 }
 
 // Create reserves a unique name and slug and creates the project workspace.
-func (s *Store) Create(ctx context.Context, m service.Meta) (service.Meta, error) {
+func (s *Store) Create(ctx context.Context, m project.Meta) (project.Meta, error) {
 	if strings.TrimSpace(m.Name) == "" {
-		return service.Meta{}, project.ErrNameRequired
+		return project.Meta{}, project.ErrNameRequired
 	}
 	base := m.Slug
 	if base == "" {
-		base = service.Slugify(m.Name)
+		base = project.Slugify(m.Name)
 	}
-	if !service.ValidSlug(base) {
-		base = service.Slugify(m.Name)
+	if !project.ValidSlug(base) {
+		base = project.Slugify(m.Name)
 	}
 
 	s.indexMu.Lock()
@@ -104,15 +101,15 @@ func (s *Store) Create(ctx context.Context, m service.Meta) (service.Meta, error
 
 	taken, err := s.nameTakenLocked(m.Name, "")
 	if err != nil {
-		return service.Meta{}, err
+		return project.Meta{}, err
 	}
 	if taken {
-		return service.Meta{}, project.ErrNameAlreadyExists
+		return project.Meta{}, project.ErrNameAlreadyExists
 	}
 
 	slug, err := s.resolveSlugLocked(base)
 	if err != nil {
-		return service.Meta{}, err
+		return project.Meta{}, err
 	}
 	now := time.Now().UnixMilli()
 	m.ID = newProjectID()
@@ -131,40 +128,40 @@ func (s *Store) Create(ctx context.Context, m service.Meta) (service.Meta, error
 	}
 
 	if err := s.writeMeta(m); err != nil {
-		return service.Meta{}, err
+		return project.Meta{}, err
 	}
 	s.bySlug[slug] = m.ID
 	return m, nil
 }
 
 // Get loads a project by ID.
-func (s *Store) Get(ctx context.Context, id service.ID) (service.Meta, error) {
+func (s *Store) Get(ctx context.Context, id project.ID) (project.Meta, error) {
 	return s.readMeta(id)
 }
 
 // GetBySlug resolves the indexed slug and reads its record.
-func (s *Store) GetBySlug(ctx context.Context, slug string) (service.Meta, error) {
+func (s *Store) GetBySlug(ctx context.Context, slug string) (project.Meta, error) {
 	s.indexMu.RLock()
 	id, ok := s.bySlug[slug]
 	s.indexMu.RUnlock()
 	if !ok {
-		return service.Meta{}, project.ErrNotFound
+		return project.Meta{}, project.ErrNotFound
 	}
 	return s.Get(ctx, id)
 }
 
 // List loads project metadata in display order.
-func (s *Store) List(ctx context.Context) ([]service.Meta, error) {
+func (s *Store) List(ctx context.Context) ([]project.Meta, error) {
 	entries, err := os.ReadDir(s.root)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]service.Meta, 0, len(entries))
+	out := make([]project.Meta, 0, len(entries))
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
-		m, err := s.readMeta(service.ID(e.Name()))
+		m, err := s.readMeta(project.ID(e.Name()))
 		if err != nil {
 			continue
 		}
@@ -182,7 +179,7 @@ func (s *Store) List(ctx context.Context) ([]service.Meta, error) {
 }
 
 // projectOrder returns the stored display order or the legacy creation-time fallback.
-func projectOrder(m service.Meta) int64 {
+func projectOrder(m project.Meta) int64 {
 	if m.Order != 0 {
 		return m.Order
 	}
@@ -192,9 +189,9 @@ func projectOrder(m service.Meta) int64 {
 // Update applies a metadata mutation under the project lock.
 func (s *Store) Update(
 	ctx context.Context,
-	id service.ID,
-	fn func(*service.Meta),
-) (service.Meta, error) {
+	id project.ID,
+	fn func(*project.Meta),
+) (project.Meta, error) {
 	lk := s.lock(id)
 	lk.Lock()
 	defer lk.Unlock()
@@ -203,22 +200,22 @@ func (s *Store) Update(
 
 	m, err := s.readMeta(id)
 	if err != nil {
-		return service.Meta{}, err
+		return project.Meta{}, err
 	}
 	previousName := m.Name
 	fn(&m)
 	if !sameProjectName(previousName, m.Name) {
 		taken, err := s.nameTakenLocked(m.Name, id)
 		if err != nil {
-			return service.Meta{}, err
+			return project.Meta{}, err
 		}
 		if taken {
-			return service.Meta{}, project.ErrNameAlreadyExists
+			return project.Meta{}, project.ErrNameAlreadyExists
 		}
 	}
 	m.UpdatedAt = time.Now().UnixMilli()
 	if err := s.writeMeta(m); err != nil {
-		return service.Meta{}, err
+		return project.Meta{}, err
 	}
 	return m, nil
 }
@@ -226,18 +223,18 @@ func (s *Store) Update(
 // SetStatus records the project's runtime state and error message.
 func (s *Store) SetStatus(
 	ctx context.Context,
-	id service.ID,
-	status service.Status,
+	id project.ID,
+	status project.Status,
 	errMsg string,
-) (service.Meta, error) {
-	return s.Update(ctx, id, func(m *service.Meta) {
+) (project.Meta, error) {
+	return s.Update(ctx, id, func(m *project.Meta) {
 		m.Status = status
 		m.ErrorMsg = errMsg
 	})
 }
 
 // Delete removes the project and releases its slug.
-func (s *Store) Delete(ctx context.Context, id service.ID) error {
+func (s *Store) Delete(ctx context.Context, id project.ID) error {
 	lk := s.lock(id)
 	lk.Lock()
 	defer lk.Unlock()
@@ -262,26 +259,26 @@ func (s *Store) Delete(ctx context.Context, id service.ID) error {
 }
 
 // readMeta decodes metadata for a validated project ID.
-func (s *Store) readMeta(id service.ID) (service.Meta, error) {
-	if !service.ValidID(id) {
-		return service.Meta{}, project.ErrInvalidID
+func (s *Store) readMeta(id project.ID) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
 	}
 	data, err := os.ReadFile(filepath.Join(s.projectDir(id), "meta.json"))
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return service.Meta{}, project.ErrNotFound
+			return project.Meta{}, project.ErrNotFound
 		}
-		return service.Meta{}, err
+		return project.Meta{}, err
 	}
-	var m service.Meta
+	var m project.Meta
 	if err := json.Unmarshal(data, &m); err != nil {
-		return service.Meta{}, fmt.Errorf("parse meta for %s: %w", id, err)
+		return project.Meta{}, fmt.Errorf("parse meta for %s: %w", id, err)
 	}
 	return m, nil
 }
 
 // writeMeta atomically replaces the persisted metadata.
-func (s *Store) writeMeta(m service.Meta) error {
+func (s *Store) writeMeta(m project.Meta) error {
 	dir := s.projectDir(m.ID)
 	if err := os.MkdirAll(dir, corestorage.DirMode); err != nil {
 		return err
@@ -303,7 +300,7 @@ func (s *Store) loadSlugIndex() error {
 		if !e.IsDir() {
 			continue
 		}
-		m, err := s.readMeta(service.ID(e.Name()))
+		m, err := s.readMeta(project.ID(e.Name()))
 		if err != nil {
 			continue
 		}
@@ -332,7 +329,7 @@ func (s *Store) resolveSlugLocked(base string) (string, error) {
 }
 
 // nameTakenLocked checks for another project with the same normalized name.
-func (s *Store) nameTakenLocked(name string, except service.ID) (bool, error) {
+func (s *Store) nameTakenLocked(name string, except project.ID) (bool, error) {
 	for _, id := range s.bySlug {
 		if id == except {
 			continue

@@ -19,7 +19,7 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
@@ -82,13 +82,13 @@ type ChatReader interface {
 // ProjectReader reads a project's metadata for the project name a chat
 // alert's title starts with. The project repository implements it.
 type ProjectReader interface {
-	Get(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
 }
 
 // MemberLister lists the emails with access to a project. The project service
 // implements it; chat alerts call it as the system actor.
 type MemberLister interface {
-	ListAccess(ctx context.Context, id projectservice.ID) ([]string, error)
+	ListAccess(ctx context.Context, id project.ID) ([]string, error)
 }
 
 // UserLister lists the registered users, the only people a chat alert

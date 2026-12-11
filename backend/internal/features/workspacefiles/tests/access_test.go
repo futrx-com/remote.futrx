@@ -57,7 +57,7 @@ func TestCanUpload(t *testing.T) {
 		wantCheck *coreaccess.Check
 	}{
 		{name: "member in their project", caller: member, chat: projectChat, want: true,
-			wantCheck: &coreaccess.Check{Permission: workspaceaccess.FilesPermission, Scope: coreaccess.ProjectScope(project)}},
+			wantCheck: &coreaccess.Check{Permission: workspaceaccess.FilesPermission, Scope: coreaccess.ProjectScope(projectID)}},
 		{name: "anyone outside a project", caller: outsider, chat: hostChat, want: true,
 			wantCheck: &coreaccess.Check{Permission: workspaceaccess.HostFilesPermission, Scope: coreaccess.PlatformScope()}},
 		{name: "administrator in any project", caller: admin, chat: projectChat, want: true},
@@ -122,7 +122,7 @@ func TestAuthorizeFiles(t *testing.T) {
 	checks := f.policy.recorded()
 	if len(checks) != 2 ||
 		checks[0] != (coreaccess.Check{Permission: workspaceaccess.HostFilesPermission, Scope: coreaccess.PlatformScope()}) ||
-		checks[1] != (coreaccess.Check{Permission: workspaceaccess.FilesPermission, Scope: coreaccess.ProjectScope(project)}) {
+		checks[1] != (coreaccess.Check{Permission: workspaceaccess.FilesPermission, Scope: coreaccess.ProjectScope(projectID)}) {
 		t.Fatalf("checks = %+v", checks)
 	}
 

@@ -21,7 +21,7 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
@@ -208,7 +208,7 @@ type Accounts interface {
 // ProjectDirectory lists the projects a user can see. *projectservice.Service
 // implements it.
 type ProjectDirectory interface {
-	ListVisible(ctx context.Context, email string, isAdmin bool) ([]projectservice.Meta, error)
+	ListVisible(ctx context.Context, email string, isAdmin bool) ([]project.Meta, error)
 }
 
 // Clock returns the current unix time; injectable for tests.

@@ -17,7 +17,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
 )
 
@@ -286,19 +286,19 @@ func (a *httpAccounts) IsAdmin(_ context.Context, email string) (bool, error) {
 // listed, and nothing to anyone else.
 type httpProjects struct {
 	mu       sync.Mutex
-	projects []projectservice.Meta
+	projects []project.Meta
 	members  map[string]bool
 	err      error
 }
 
-func (p *httpProjects) ListVisible(_ context.Context, email string, isAdmin bool) ([]projectservice.Meta, error) {
+func (p *httpProjects) ListVisible(_ context.Context, email string, isAdmin bool) ([]project.Meta, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.err != nil {
 		return nil, p.err
 	}
 	if isAdmin || p.members[email] {
-		return append([]projectservice.Meta(nil), p.projects...), nil
+		return append([]project.Meta(nil), p.projects...), nil
 	}
 	return nil, nil
 }

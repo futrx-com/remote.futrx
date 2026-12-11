@@ -9,22 +9,21 @@ import (
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 )
 
-// membershipAccess answers Has from a fixed set of "<project>/<email>" pairs.
+// membershipAccess answers HasAccess from a fixed set of "<project>/<email>"
+// pairs.
 type membershipAccess struct {
-	projectservice.AccessRepository
 	members map[string]bool
 }
 
-func (a membershipAccess) Has(_ context.Context, id projectservice.ID, email string) (bool, error) {
+func (a membershipAccess) HasAccess(_ context.Context, id project.ID, email string) (bool, error) {
 	return a.members[string(id)+"/"+email], nil
 }
 
-func TestProjectMembershipAdaptsTheAccessRepository(t *testing.T) {
-	membership := projectMembership{access: membershipAccess{members: map[string]bool{"beefcafe/member@example.com": true}}}
+func TestProjectMembershipAdaptsTheProjectService(t *testing.T) {
+	membership := projectMembership{projects: membershipAccess{members: map[string]bool{"beefcafe/member@example.com": true}}}
 
 	for name, test := range map[string]struct {
 		project, email string
@@ -46,7 +45,7 @@ func TestProjectMembershipAdaptsTheAccessRepository(t *testing.T) {
 
 	got, err := (projectMembership{}).HasAccess(context.Background(), "beefcafe", "member@example.com")
 	if err != nil || got {
-		t.Fatalf("HasAccess() without a repository = %v, %v; want false", got, err)
+		t.Fatalf("HasAccess() without a project service = %v, %v; want false", got, err)
 	}
 }
 

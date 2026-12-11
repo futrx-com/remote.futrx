@@ -1,12 +1,16 @@
 package service
 
-import "context"
+import (
+	"context"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+)
 
 // ChatCleanup removes the conversations owned by a project before the project
 // itself is destroyed. Keeping this as a narrow port avoids coupling project
 // policy to chat persistence details.
 type ChatCleanup interface {
-	DeleteProjectChats(ctx context.Context, projectID ID) error
+	DeleteProjectChats(ctx context.Context, projectID project.ID) error
 }
 
 // ContainerLifecycle is the project service's container state-transition port.
@@ -16,7 +20,7 @@ type ContainerLifecycle interface {
 	Available() bool
 	// Ensure converges a project to one complete, running container with all
 	// durable mounts attached.
-	Ensure(ctx context.Context, p Meta) error
+	Ensure(ctx context.Context, p project.Meta) error
 	// CheckCapacity reports ErrInsufficientStorage when the host cannot hold
 	// one more project container.
 	CheckCapacity(ctx context.Context) error
@@ -33,7 +37,7 @@ type ContainerLifecycle interface {
 	EnsureResources(ctx context.Context, containerName string) error
 	// SetResourceLimits applies container-local overrides. Empty values remove
 	// overrides so the managed fleet profile becomes effective again.
-	SetResourceLimits(ctx context.Context, containerName string, limits ContainerLimits) error
+	SetResourceLimits(ctx context.Context, containerName string, limits project.ContainerLimits) error
 }
 
 // ContainerEnvironment applies project secrets to future container sessions.

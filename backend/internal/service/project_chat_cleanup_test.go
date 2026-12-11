@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 type cleanupChatRepository struct {
@@ -51,7 +51,7 @@ func TestProjectChatCleanupCancelsThenDeletesOnlyMatchingChats(t *testing.T) {
 		},
 	}
 
-	if err := cleanup.DeleteProjectChats(context.Background(), projectservice.ID("deadbeef")); err != nil {
+	if err := cleanup.DeleteProjectChats(context.Background(), project.ID("deadbeef")); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(repository.deleted, []chatservice.ID{"aaaaaaaa", "cccccccc"}) {

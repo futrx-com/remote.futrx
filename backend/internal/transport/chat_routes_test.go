@@ -66,7 +66,7 @@ type chatRouteProjects struct{ projects *projectservice.Service }
 
 // WorkspaceForProject returns the project's workspace folder.
 func (p chatRouteProjects) WorkspaceForProject(ctx context.Context, id chatservice.ProjectID) (string, error) {
-	cwd, err := p.projects.WorkspaceForProject(ctx, projectservice.ID(id))
+	cwd, err := p.projects.WorkspaceForProject(ctx, project.ID(id))
 	if errors.Is(err, project.ErrNotFound) {
 		return "", chat.ErrProjectNotFound
 	}

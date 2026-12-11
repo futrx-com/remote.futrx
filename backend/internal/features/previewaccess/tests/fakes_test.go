@@ -13,7 +13,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 )
 
@@ -250,21 +249,21 @@ func (oauthProvider) ExchangeUser(context.Context, string) (authservice.User, er
 }
 
 // GetBySlug returns alpha, or project.ErrNotFound for any other slug.
-func (d projectDirectory) GetBySlug(_ context.Context, slug string) (projectservice.Meta, error) {
+func (d projectDirectory) GetBySlug(_ context.Context, slug string) (project.Meta, error) {
 	if slug != verifyProjectSlug {
-		return projectservice.Meta{}, project.ErrNotFound
+		return project.Meta{}, project.ErrNotFound
 	}
-	return projectservice.Meta{ID: projectID, Slug: slug}, nil
+	return project.Meta{ID: projectID, Slug: slug}, nil
 }
 
 // HasAccess reports whether email is a member of alpha.
-func (d projectDirectory) HasAccess(_ context.Context, id projectservice.ID, email string) (bool, error) {
+func (d projectDirectory) HasAccess(_ context.Context, id project.ID, email string) (bool, error) {
 	return id == projectID && d.members[coreaccess.NormalizeEmail(email)], nil
 }
 
 // HasAccess reports whether email is a member of projectID.
 func (m projectMembership) HasAccess(ctx context.Context, projectID, email string) (bool, error) {
-	return m.projects.HasAccess(ctx, projectservice.ID(projectID), email)
+	return m.projects.HasAccess(ctx, project.ID(projectID), email)
 }
 
 // Load returns the policy.

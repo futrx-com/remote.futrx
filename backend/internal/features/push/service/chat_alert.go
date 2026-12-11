@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 )
 
@@ -106,7 +106,7 @@ func (a *chatAlerts) alertFor(chatID chatservice.ID, event chatservice.Event) (a
 
 	projectName := "Remote"
 	if meta.ProjectID != "" && a.projects != nil {
-		if project, err := a.projects.Get(ctx, projectservice.ID(meta.ProjectID)); err == nil {
+		if project, err := a.projects.Get(ctx, project.ID(meta.ProjectID)); err == nil {
 			projectName = project.Name
 		}
 	}

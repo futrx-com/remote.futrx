@@ -5,7 +5,7 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
 )
 
@@ -33,7 +33,7 @@ func (a audience) recipients(
 	// Notification fan-out runs from background work with no authenticated
 	// actor; it reads the member list on the system's behalf.
 	members, err := a.members.ListAccess(
-		coreaccess.ContextWithSystemActor(ctx), projectservice.ID(meta.ProjectID),
+		coreaccess.ContextWithSystemActor(ctx), project.ID(meta.ProjectID),
 	)
 	if err != nil {
 		return nil, err

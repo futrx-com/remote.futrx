@@ -14,35 +14,35 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
 )
 
-const systemCallerProjectID = projectservice.ID("beefcafe")
+const systemCallerProjectID = project.ID("beefcafe")
 
 // systemCallerRepository is a one-project repository that records status
 // transitions, so a test can see whether Start ran.
 type systemCallerRepository struct {
 	projectservice.Repository
-	status projectservice.Status
+	status project.Status
 }
 
-func (r *systemCallerRepository) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
+func (r *systemCallerRepository) Get(_ context.Context, id project.ID) (project.Meta, error) {
 	if id != systemCallerProjectID {
-		return projectservice.Meta{}, project.ErrNotFound
+		return project.Meta{}, project.ErrNotFound
 	}
-	return projectservice.Meta{ID: id, Slug: "alpha", Status: r.status}, nil
+	return project.Meta{ID: id, Slug: "alpha", Status: r.status}, nil
 }
 
 func (r *systemCallerRepository) SetStatus(
-	_ context.Context, id projectservice.ID, status projectservice.Status, _ string,
-) (projectservice.Meta, error) {
+	_ context.Context, id project.ID, status project.Status, _ string,
+) (project.Meta, error) {
 	r.status = status
-	return projectservice.Meta{ID: id, Slug: "alpha", Status: status}, nil
+	return project.Meta{ID: id, Slug: "alpha", Status: status}, nil
 }
 
 func (r *systemCallerRepository) Update(
-	ctx context.Context, id projectservice.ID, mutate func(*projectservice.Meta),
-) (projectservice.Meta, error) {
+	ctx context.Context, id project.ID, mutate func(*project.Meta),
+) (project.Meta, error) {
 	m, err := r.Get(ctx, id)
 	if err != nil {
-		return projectservice.Meta{}, err
+		return project.Meta{}, err
 	}
 	mutate(&m)
 	r.status = m.Status
@@ -58,7 +58,7 @@ func realAuthorizerProjects(t *testing.T) (*projectservice.Service, *systemCalle
 	if err != nil {
 		t.Fatal(err)
 	}
-	access := &cleanupProjectAccess{members: map[projectservice.ID][]string{
+	access := &cleanupProjectAccess{members: map[project.ID][]string{
 		systemCallerProjectID: {"member@example.com"},
 	}}
 	permissions, err := newPermissions(context.Background(), store, newTestPermissionIdentity(), access)
@@ -145,10 +145,10 @@ func (u registeredUsers) List(context.Context) ([]user.User, error) { return u, 
 // Removing a user must revoke their project access even when the removing
 // context carries no actor or an actor without access-management rights.
 func TestUserRemovalRevokesProjectAccessRegardlessOfTheCallersPermissions(t *testing.T) {
-	access := &cleanupProjectAccess{members: map[projectservice.ID][]string{
+	access := &cleanupProjectAccess{members: map[project.ID][]string{
 		systemCallerProjectID: {"member@example.com", "other@example.com"},
 	}}
-	repo := cleanupProjectRepository{projects: []projectservice.Meta{{ID: systemCallerProjectID}}}
+	repo := cleanupProjectRepository{projects: []project.Meta{{ID: systemCallerProjectID}}}
 	projects := projectservice.New(
 		repo, projectservice.ContainerDependencies{}, nil, access,
 		projectservice.WithAuthorizer(denyEverythingAuthorizer{}),

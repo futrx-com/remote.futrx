@@ -4,7 +4,7 @@ import (
 	"slices"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 // workspaceChatFacets holds a chat's values for each facet, in the order
@@ -18,8 +18,8 @@ func workspaceFacets() [chat.WorkspaceFacetCount]string {
 }
 
 // workspaceProjectsByID indexes projects by ID.
-func workspaceProjectsByID(projects []projectservice.Meta) map[ProjectID]*projectservice.Meta {
-	index := make(map[ProjectID]*projectservice.Meta, len(projects))
+func workspaceProjectsByID(projects []project.Meta) map[ProjectID]*project.Meta {
+	index := make(map[ProjectID]*project.Meta, len(projects))
 	for i := range projects {
 		index[ProjectID(projects[i].ID)] = &projects[i]
 	}
@@ -28,7 +28,7 @@ func workspaceProjectsByID(projects []projectservice.Meta) map[ProjectID]*projec
 
 // workspaceFacetValues returns the chat's value for each facet. A chat
 // outside a project is in the project " unassigned".
-func workspaceFacetValues(meta Meta, p *projectservice.Meta, skills []string) workspaceChatFacets {
+func workspaceFacetValues(meta Meta, p *project.Meta, skills []string) workspaceChatFacets {
 	projectID := " unassigned"
 	if p != nil {
 		projectID = string(p.ID)
@@ -73,7 +73,7 @@ func (values workspaceChatFacets) matchMask(selection WorkspaceSearchSelection) 
 
 // WorkspaceMessageChatIDs applies chat facets and dates to the authorized
 // chats. The message query itself is evaluated only against transcripts.
-func WorkspaceMessageChatIDs(metas []Meta, projects []projectservice.Meta, selection WorkspaceSearchSelection) []ID {
+func WorkspaceMessageChatIDs(metas []Meta, projects []project.Meta, selection WorkspaceSearchSelection) []ID {
 	index := workspaceProjectsByID(projects)
 	ids := make([]ID, 0, len(metas))
 	for _, meta := range metas {

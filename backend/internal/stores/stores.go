@@ -10,9 +10,6 @@ import (
 	applicationsstorage "github.com/futrx-com/remote.futrx.com/internal/features/applications/storage"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	projectsharestorage "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
@@ -34,9 +31,6 @@ type Stores struct {
 	Audit            serviceaudit.Store
 	Chats            ChatStore
 	closeChats       func() error
-	Projects         projectservice.Repository
-	ProjectSecrets   projectservice.SecretsRepository
-	ProjectAccess    projectservice.AccessRepository
 	Applications     applicationsservice.Store
 	ApplicationTurns applicationsservice.AgentTurnRepository
 	HarnessAPIKeys   harnessauth.APIKeyStore
@@ -70,10 +64,6 @@ func New(dataDir string) (Stores, error) {
 		return Stores{}, fmt.Errorf("conversation migration required: %w", err)
 	}
 
-	projectStores, err := projectstorage.OpenRepositories(dataDir, project.WorkspaceRoot)
-	if err != nil {
-		return Stores{}, err
-	}
 	projectShares, err := projectsharestorage.New(dataDir)
 	if err != nil {
 		return Stores{}, fmt.Errorf("init project shares store: %w", err)
@@ -105,9 +95,6 @@ func New(dataDir string) (Stores, error) {
 		Audit:            auditLog,
 		Chats:            chats,
 		closeChats:       chats.Close,
-		Projects:         projectStores.Projects,
-		ProjectSecrets:   projectStores.Secrets,
-		ProjectAccess:    projectStores.Access,
 		Applications:     applications,
 		ApplicationTurns: applicationsstorage.NewTurnStore(dataDir),
 		HarnessAPIKeys:   harnessCredentials,
@@ -116,13 +103,6 @@ func New(dataDir string) (Stores, error) {
 		ProjectShares:    projectShares,
 		Permissions:      permissions,
 	}, nil
-}
-
-// NewProjectStores opens only the project's metadata, secret, and membership
-// stores, for commands that rebuild project containers without the rest of
-// the server's state.
-func NewProjectStores(dataDir, workspaceRoot string) (projectstorage.Repositories, error) {
-	return projectstorage.OpenRepositories(dataDir, workspaceRoot)
 }
 
 // NewApplicationStore opens only the installed-applications store, for

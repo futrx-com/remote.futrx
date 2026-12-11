@@ -10,11 +10,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 )
 
-const secretProjectID = service.ID("abcd1234")
+const secretProjectID = project.ID("abcd1234")
 
 func newSecretStore(t *testing.T, dataDir string) *storage.SecretStore {
 	t.Helper()
@@ -25,7 +25,7 @@ func newSecretStore(t *testing.T, dataDir string) *storage.SecretStore {
 	return store
 }
 
-func listSecret(t *testing.T, store *storage.SecretStore, id service.ID) []service.Secret {
+func listSecret(t *testing.T, store *storage.SecretStore, id project.ID) []project.Secret {
 	t.Helper()
 	secrets, err := store.List(context.Background(), id)
 	if err != nil {
@@ -115,7 +115,7 @@ func TestSecretsFileIsPrivate(t *testing.T) {
 func TestSecretStoresAreIndependentAndDeleteAllIsIdempotent(t *testing.T) {
 	store := newSecretStore(t, t.TempDir())
 	ctx := context.Background()
-	other := service.ID("ffff0000")
+	other := project.ID("ffff0000")
 	if _, err := store.Set(ctx, secretProjectID, "TOKEN", "a"); err != nil {
 		t.Fatal(err)
 	}

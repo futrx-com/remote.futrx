@@ -14,7 +14,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 )
 
@@ -43,7 +43,7 @@ func webNewSocketSetup(t *testing.T, upstream *httptest.Server, options ...servi
 		service.Instance{ID: "term", ApplicationID: "terminal", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
 		service.Instance{ID: "plain", ApplicationID: "plain", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
 	)
-	projects := &httpProjects{projects: []projectservice.Meta{{ID: "p", Slug: "proj"}}, members: map[string]bool{httpMember: true}}
+	projects := &httpProjects{projects: []project.Meta{{ID: "p", Slug: "proj"}}, members: map[string]bool{httpMember: true}}
 	policy := &httpPolicy{}
 	options = append([]service.Option{
 		service.WithProjectVisibility(&httpAccounts{}, projects),

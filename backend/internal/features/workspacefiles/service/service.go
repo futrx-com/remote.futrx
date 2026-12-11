@@ -22,7 +22,7 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/storage"
@@ -84,7 +84,7 @@ type ChatAccess interface {
 
 // Projects answers project membership. *projectservice.Service implements it.
 type Projects interface {
-	HasAccess(ctx context.Context, id projectservice.ID, email string) (bool, error)
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 // WorkspaceAccess decides whether the actor in the context may use a
@@ -240,7 +240,7 @@ func (s *Service) CanUpload(ctx context.Context, caller Caller, chatID string) (
 		return false, err
 	}
 	if !caller.IsAdmin && meta.ProjectID != "" {
-		allowed, err := s.hasProjectAccess(ctx, projectservice.ID(meta.ProjectID), caller.Email)
+		allowed, err := s.hasProjectAccess(ctx, project.ID(meta.ProjectID), caller.Email)
 		if err != nil || !allowed {
 			return false, err
 		}
@@ -306,7 +306,7 @@ func (s *Service) finishUpload(ctx context.Context, upload Upload) (string, erro
 
 // hasProjectAccess reports whether email is a member of project id. Without
 // Projects nobody is.
-func (s *Service) hasProjectAccess(ctx context.Context, id projectservice.ID, email string) (bool, error) {
+func (s *Service) hasProjectAccess(ctx context.Context, id project.ID, email string) (bool, error) {
 	if s.projects == nil {
 		return false, nil
 	}

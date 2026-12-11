@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 // projectChatCleanup adapts the chat service's persistence and run controls to
@@ -18,7 +18,7 @@ type projectChatCleanup struct {
 
 func (cleanup projectChatCleanup) DeleteProjectChats(
 	ctx context.Context,
-	projectID projectservice.ID,
+	projectID project.ID,
 ) error {
 	chats, err := cleanup.chats.List(ctx)
 	if err != nil {

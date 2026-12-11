@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/previewaccess"
 	previewaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/previewaccess/service"
@@ -54,14 +54,14 @@ type previewGoldenStep struct {
 }
 
 // previewMembership answers project membership for the permission service
-// from the project access store.
+// from the project service.
 type previewMembership struct {
-	access projectservice.AccessRepository
+	projects *projectservice.Service
 }
 
 // HasAccess reports whether email belongs to projectID.
 func (m previewMembership) HasAccess(ctx context.Context, projectID, email string) (bool, error) {
-	return m.access.Has(ctx, projectservice.ID(projectID), coreaccess.NormalizeEmail(email))
+	return m.projects.HasAccess(ctx, project.ID(projectID), coreaccess.NormalizeEmail(email))
 }
 
 // previewMaxAge matches the Max-Age attribute of a Set-Cookie header.
@@ -112,7 +112,7 @@ func TestPreviewAccessRoutesMatchTheGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	repos, err := projectstorage.OpenRepositories(dataDir, t.TempDir())
+	opened, err := projectservice.Open(dataDir, t.TempDir(), projectservice.ContainerDependencies{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,15 +126,12 @@ func TestPreviewAccessRoutesMatchTheGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	permissions, err := coreaccess.NewService(ctx, registry, permissionStore, auth, previewMembership{access: repos.Access})
+	permissions, err := coreaccess.NewService(ctx, registry, permissionStore, auth, previewMembership{projects: opened})
 	if err != nil {
 		t.Fatal(err)
 	}
 	adminCtx := coreaccess.ContextWithActor(ctx, coreaccess.UserActor("admin@example.com"))
-	projects := projectservice.New(
-		repos.Projects, projectservice.ContainerDependencies{}, nil, repos.Access,
-		projectservice.WithAuthorizer(permissions),
-	)
+	projects := opened.With(projectservice.WithAuthorizer(permissions))
 	project, err := projects.Create(adminCtx, projectservice.CreateInput{Name: "Members Only"}, "member@example.com")
 	if err != nil {
 		t.Fatal(err)

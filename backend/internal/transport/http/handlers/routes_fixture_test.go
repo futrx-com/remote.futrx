@@ -13,12 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
-
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
@@ -51,14 +50,14 @@ type membershipRoutesFixture struct {
 	projectID   string
 }
 
-// membershipAccess adapts the project access repository to the permission
-// layer's membership port, as the composition root does.
+// membershipAccess adapts the project service's membership read to the
+// permission service's membership port.
 type membershipAccess struct {
-	access projectservice.AccessRepository
+	projects *projectservice.Service
 }
 
 func (m membershipAccess) HasAccess(ctx context.Context, projectID, email string) (bool, error) {
-	return m.access.Has(ctx, projectservice.ID(projectID), servicepermission.NormalizeEmail(email))
+	return m.projects.HasAccess(ctx, project.ID(projectID), servicepermission.NormalizeEmail(email))
 }
 
 // newMembershipRoutesFixture builds the auth service, the real permission
@@ -67,12 +66,10 @@ func (m membershipAccess) HasAccess(ctx context.Context, projectID, email string
 // mounts its own routes behind the auth middleware in handler.
 func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 	t.Helper()
-	projectStores, err := stores.NewProjectStores(t.TempDir(), t.TempDir())
-	repo := projectStores.Projects
+	opened, err := projectservice.Open(t.TempDir(), t.TempDir(), projectservice.ContainerDependencies{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	access := projectStores.Access
 	auth, err := authservice.Open(
 		context.Background(),
 		t.TempDir(),
@@ -88,11 +85,8 @@ func newMembershipRoutesFixture(t *testing.T) membershipRoutesFixture {
 	if err != nil {
 		t.Fatalf("New auth service: %v", err)
 	}
-	permissions := newMembershipPermissions(t, t.TempDir(), auth, access)
-	projects := projectservice.New(
-		repo, projectservice.ContainerDependencies{}, nil, access,
-		projectservice.WithAuthorizer(permissions),
-	)
+	permissions := newMembershipPermissions(t, t.TempDir(), auth, opened)
+	projects := opened.With(projectservice.WithAuthorizer(permissions))
 	project, err := projects.Create(
 		adminContext(), projectservice.CreateInput{Name: "Members Only"}, "member@example.com",
 	)
@@ -111,7 +105,7 @@ func newMembershipPermissions(
 	t *testing.T,
 	dataDir string,
 	auth *authservice.Service,
-	access projectservice.AccessRepository,
+	projects *projectservice.Service,
 ) *servicepermission.Service {
 	t.Helper()
 	store, err := servicepermission.NewFileStore(dataDir)
@@ -125,7 +119,7 @@ func newMembershipPermissions(
 		t.Fatal(err)
 	}
 	service, err := servicepermission.NewService(
-		context.Background(), registry, store, auth, membershipAccess{access: access},
+		context.Background(), registry, store, auth, membershipAccess{projects: projects},
 	)
 	if err != nil {
 		t.Fatal(err)

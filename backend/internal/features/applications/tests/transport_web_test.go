@@ -15,7 +15,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 )
 
@@ -64,7 +64,7 @@ func webNewSetup(t *testing.T, upstream *httptest.Server) *webSetup {
 			service.Instance{ID: "c1", ApplicationID: "code-server", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
 		),
 		accounts: &httpAccounts{},
-		projects: &httpProjects{projects: []projectservice.Meta{{ID: "p", Slug: "project"}}, members: map[string]bool{httpMember: true}},
+		projects: &httpProjects{projects: []project.Meta{{ID: "p", Slug: "project"}}, members: map[string]bool{httpMember: true}},
 		policy:   &httpPolicy{},
 		dialed:   make(chan string, 64),
 		config:   transport.WebConfig{PublicHost: "remote.test", BaseURL: "https://remote.test", Identify: webIdentify},

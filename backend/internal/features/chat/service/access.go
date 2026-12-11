@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 // AccessService is the caller's view of the chats: administrators see every
@@ -18,13 +18,13 @@ type AccessService struct {
 // ProjectAccess says whether a user is a member of a project. The project
 // service implements it.
 type ProjectAccess interface {
-	HasAccess(ctx context.Context, id projectservice.ID, email string) (bool, error)
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 // ProjectLister lists the projects a caller may see. The project service
 // implements it beside ProjectAccess.
 type ProjectLister interface {
-	ListVisible(ctx context.Context, email string, isAdmin bool) ([]projectservice.Meta, error)
+	ListVisible(ctx context.Context, email string, isAdmin bool) ([]project.Meta, error)
 }
 
 // NewAccessService returns the callers' view of chats, deciding project
@@ -49,7 +49,7 @@ func (s *AccessService) List(ctx context.Context, email string, isAdmin bool) ([
 			visible = append(visible, meta)
 			continue
 		}
-		hasAccess, err := s.projects.HasAccess(ctx, projectservice.ID(meta.ProjectID), email)
+		hasAccess, err := s.projects.HasAccess(ctx, project.ID(meta.ProjectID), email)
 		if err == nil && hasAccess {
 			visible = append(visible, meta)
 		}
@@ -61,7 +61,7 @@ func (s *AccessService) List(ctx context.Context, email string, isAdmin bool) ([
 // administrators.
 func (s *AccessService) Create(ctx context.Context, input CreateInput, email string, isAdmin bool) (Meta, error) {
 	if input.ProjectID != "" {
-		hasAccess, err := s.canAccessProject(ctx, projectservice.ID(input.ProjectID), email, isAdmin)
+		hasAccess, err := s.canAccessProject(ctx, project.ID(input.ProjectID), email, isAdmin)
 		if err != nil {
 			return Meta{}, err
 		}
@@ -81,7 +81,7 @@ func (s *AccessService) Get(ctx context.Context, id ID, email string, isAdmin bo
 	if meta.ProjectID == "" {
 		return meta, nil
 	}
-	hasAccess, err := s.canAccessProject(ctx, projectservice.ID(meta.ProjectID), email, isAdmin)
+	hasAccess, err := s.canAccessProject(ctx, project.ID(meta.ProjectID), email, isAdmin)
 	if err != nil {
 		return Meta{}, err
 	}
@@ -93,7 +93,7 @@ func (s *AccessService) Get(ctx context.Context, id ID, email string, isAdmin bo
 
 // VisibleProjects returns the projects the caller may see, which a search
 // narrowed by project needs; nil when the project service cannot list them.
-func (s *AccessService) VisibleProjects(ctx context.Context, email string, isAdmin bool) ([]projectservice.Meta, error) {
+func (s *AccessService) VisibleProjects(ctx context.Context, email string, isAdmin bool) ([]project.Meta, error) {
 	lister, ok := s.projects.(ProjectLister)
 	if !ok {
 		return nil, nil
@@ -107,14 +107,14 @@ func (s *AccessService) HasProjectAccess(ctx context.Context, id ProjectID, emai
 	if s.projects == nil {
 		return false, nil
 	}
-	return s.projects.HasAccess(ctx, projectservice.ID(id), email)
+	return s.projects.HasAccess(ctx, project.ID(id), email)
 }
 
 // canAccessProject reports whether the caller may reach the project:
 // administrators always, anyone else when they are a member.
 func (s *AccessService) canAccessProject(
 	ctx context.Context,
-	id projectservice.ID,
+	id project.ID,
 	email string,
 	isAdmin bool,
 ) (bool, error) {

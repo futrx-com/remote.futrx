@@ -17,7 +17,7 @@ import (
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/storage"
@@ -27,7 +27,7 @@ import (
 const (
 	hostChat    = "c0ffee01"
 	projectChat = "c0ffee02"
-	project     = "beef1234"
+	projectID   = "beef1234"
 )
 
 var (
@@ -114,12 +114,12 @@ type fakeProjects struct {
 }
 
 // HasAccess reports membership, or err.
-func (p *fakeProjects) HasAccess(_ context.Context, id projectservice.ID, email string) (bool, error) {
+func (p *fakeProjects) HasAccess(_ context.Context, id project.ID, email string) (bool, error) {
 	p.asked = append(p.asked, email)
 	if p.err != nil {
 		return false, p.err
 	}
-	return id == project && email == member.Email, nil
+	return id == projectID && email == member.Email, nil
 }
 
 // fakePolicy decides permission checks: without an actor it answers
@@ -239,7 +239,7 @@ func newFixture(t *testing.T) *fixture {
 	f.chats = &fakeChats{
 		metas: map[chatservice.ID]chatservice.Meta{
 			hostChat:    {ID: hostChat, Cwd: f.hostWS},
-			projectChat: {ID: projectChat, Cwd: filepath.Join(f.projectWS, "src"), ProjectID: project},
+			projectChat: {ID: projectChat, Cwd: filepath.Join(f.projectWS, "src"), ProjectID: projectID},
 		},
 		targets: map[chatservice.ID]string{
 			hostChat:    filepath.Join(f.hostWS, ".uploads"),

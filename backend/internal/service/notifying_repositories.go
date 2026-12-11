@@ -4,6 +4,7 @@ import (
 	"context"
 
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	servicepush "github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
@@ -149,7 +150,7 @@ type notifyingProjectRepository struct {
 	workspace *workspacehubservice.Hub
 }
 
-func (r notifyingProjectRepository) Create(ctx context.Context, meta projectservice.Meta) (projectservice.Meta, error) {
+func (r notifyingProjectRepository) Create(ctx context.Context, meta project.Meta) (project.Meta, error) {
 	next, err := r.Repository.Create(ctx, meta)
 	if err == nil {
 		r.workspace.PublishProjectUpsert(next)
@@ -159,9 +160,9 @@ func (r notifyingProjectRepository) Create(ctx context.Context, meta projectserv
 
 func (r notifyingProjectRepository) Update(
 	ctx context.Context,
-	id projectservice.ID,
-	fn func(*projectservice.Meta),
-) (projectservice.Meta, error) {
+	id project.ID,
+	fn func(*project.Meta),
+) (project.Meta, error) {
 	next, err := r.Repository.Update(ctx, id, fn)
 	if err == nil {
 		r.workspace.PublishProjectUpsert(next)
@@ -171,10 +172,10 @@ func (r notifyingProjectRepository) Update(
 
 func (r notifyingProjectRepository) SetStatus(
 	ctx context.Context,
-	id projectservice.ID,
-	status projectservice.Status,
+	id project.ID,
+	status project.Status,
 	errMsg string,
-) (projectservice.Meta, error) {
+) (project.Meta, error) {
 	next, err := r.Repository.SetStatus(ctx, id, status, errMsg)
 	if err == nil {
 		r.workspace.PublishProjectUpsert(next)
@@ -182,7 +183,7 @@ func (r notifyingProjectRepository) SetStatus(
 	return next, err
 }
 
-func (r notifyingProjectRepository) Delete(ctx context.Context, id projectservice.ID) error {
+func (r notifyingProjectRepository) Delete(ctx context.Context, id project.ID) error {
 	err := r.Repository.Delete(ctx, id)
 	if err == nil {
 		r.workspace.PublishProjectDelete(id)

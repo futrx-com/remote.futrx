@@ -28,7 +28,7 @@ type repairLifecycle struct {
 	projectservice.ContainerLifecycle
 }
 
-func (repairLifecycle) Ensure(context.Context, projectservice.Meta) error { return nil }
+func (repairLifecycle) Ensure(context.Context, project.Meta) error { return nil }
 func (repairLifecycle) State(context.Context, string) (projectservice.ContainerState, error) {
 	return project.ContainerStateRunning, nil
 }
@@ -85,7 +85,7 @@ func (*repairAgent) Capabilities(context.Context, harness.CapabilityRequest) (ha
 }
 func (p *repairAgent) Run(ctx context.Context, req harness.RunRequest, emit func(harness.Event)) error {
 	p.requests = append(p.requests, req)
-	if _, err := p.projects.StartForHarness(ctx, projectservice.ID(req.ProjectID)); err != nil {
+	if _, err := p.projects.StartForHarness(ctx, project.ID(req.ProjectID)); err != nil {
 		return err
 	}
 	if p.entered != nil {
@@ -121,7 +121,7 @@ type repairFixture struct {
 	projects   *projectservice.Service
 	chats      *memoryChats
 	prompts    *service.Service
-	project    projectservice.Meta
+	project    project.Meta
 	source     chatservice.Meta
 	provider   *repairAgent
 	setup      *shellSetup
@@ -134,7 +134,7 @@ func newRepairFixture(t *testing.T) *repairFixture {
 	t.Helper()
 	ctx := context.Background()
 	repo := newMemoryProjects(t.TempDir())
-	meta, err := repo.Create(ctx, projectservice.Meta{Name: "repair", Slug: "repair", Status: project.StatusRunning})
+	meta, err := repo.Create(ctx, project.Meta{Name: "repair", Slug: "repair", Status: project.StatusRunning})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func newRepairFixture(t *testing.T) *repairFixture {
 	f.worker = service.NewRepairer(projects, chats, identities, prompts, gate)
 	return f
 }
-func (f *repairFixture) meta(t *testing.T) projectservice.Meta {
+func (f *repairFixture) meta(t *testing.T) project.Meta {
 	t.Helper()
 	m, err := f.projects.Get(context.Background(), f.project.ID)
 	if err != nil {
@@ -332,7 +332,7 @@ func TestRepairReservesProjectUntilVerificationCompletes(t *testing.T) {
 
 type hangingPrompts struct{}
 
-func (hangingPrompts) ProjectBusy(projectservice.ID) bool { return false }
+func (hangingPrompts) ProjectBusy(project.ID) bool { return false }
 func (hangingPrompts) Start(service.StartInput, func(chatservice.Event)) (service.RunHandle, error) {
 	return service.RunHandle{Done: make(chan service.RunResult)}, nil
 }
@@ -356,16 +356,16 @@ func TestRecoveryDeadlineBoundsAnUnresponsiveAgent(t *testing.T) {
 
 type partiallyUnavailableProjects struct {
 	*projectservice.Service
-	first projectservice.Meta
+	first project.Meta
 	err   error
 }
 
-func (p partiallyUnavailableProjects) List(ctx context.Context) ([]projectservice.Meta, error) {
+func (p partiallyUnavailableProjects) List(ctx context.Context) ([]project.Meta, error) {
 	projects, err := p.Service.List(ctx)
-	return append([]projectservice.Meta{p.first}, projects...), err
+	return append([]project.Meta{p.first}, projects...), err
 }
 
-func (p partiallyUnavailableProjects) ClaimSetupRepair(ctx context.Context, id projectservice.ID, chatID string) (bool, error) {
+func (p partiallyUnavailableProjects) ClaimSetupRepair(ctx context.Context, id project.ID, chatID string) (bool, error) {
 	if id == p.first.ID {
 		return false, p.err
 	}

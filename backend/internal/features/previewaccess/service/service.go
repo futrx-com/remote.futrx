@@ -15,7 +15,7 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/previewaccess"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 	projectshareservice "github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
@@ -48,8 +48,8 @@ type Sessions interface {
 // slug and checking whether an email has access to the project. The project
 // service implements it.
 type Projects interface {
-	GetBySlug(ctx context.Context, slug string) (projectservice.Meta, error)
-	HasAccess(ctx context.Context, id projectservice.ID, email string) (bool, error)
+	GetBySlug(ctx context.Context, slug string) (project.Meta, error)
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 // Shares is the slice of the share link service the check needs. The

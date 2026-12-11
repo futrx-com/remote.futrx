@@ -22,7 +22,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service"
 	httpmiddleware "github.com/futrx-com/remote.futrx.com/internal/transport/http/middleware"
@@ -614,7 +614,7 @@ func (filesIdentities) IsRegistered(context.Context, string) (bool, error) { ret
 type filesMembers struct{}
 
 // HasAccess reports project membership.
-func (filesMembers) HasAccess(_ context.Context, id projectservice.ID, email string) (bool, error) {
+func (filesMembers) HasAccess(_ context.Context, id project.ID, email string) (bool, error) {
 	return id == filesProject && email == "member@example.com", nil
 }
 

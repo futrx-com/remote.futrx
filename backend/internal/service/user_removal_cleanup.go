@@ -6,12 +6,12 @@ import (
 	"fmt"
 
 	servicepermission "github.com/futrx-com/remote.futrx.com/internal/core/access"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 type removedUserProjectAccess interface {
-	List(ctx context.Context) ([]projectservice.Meta, error)
-	RemoveAccess(ctx context.Context, projectID projectservice.ID, email string) error
+	List(ctx context.Context) ([]project.Meta, error)
+	RemoveAccess(ctx context.Context, projectID project.ID, email string) error
 }
 
 type removedUserPermissions interface {

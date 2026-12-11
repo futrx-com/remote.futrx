@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +12,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	authstorage "github.com/futrx-com/remote.futrx.com/internal/features/auth/storage"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
@@ -65,11 +67,11 @@ func (webTestUsers) FirstAdmin(context.Context) (*authservice.UserDirectoryEntry
 }
 
 // webTestProjects shows its one project to members and administrators.
-type webTestProjects struct{ project projectservice.Meta }
+type webTestProjects struct{ project project.Meta }
 
-func (p webTestProjects) ListVisible(_ context.Context, email string, isAdmin bool) ([]projectservice.Meta, error) {
+func (p webTestProjects) ListVisible(_ context.Context, email string, isAdmin bool) ([]project.Meta, error) {
 	if isAdmin || email == "member@example.test" {
-		return []projectservice.Meta{p.project}, nil
+		return []project.Meta{p.project}, nil
 	}
 	return nil, nil
 }
@@ -120,7 +122,7 @@ func newWebFixture(t *testing.T, baseURL string) *webFixture {
 		t.Fatal(err)
 	}
 	return &webFixture{auth: auth, store: store, registry: registry, instance: instance,
-		projects: webTestProjects{project: projectservice.Meta{ID: "aaaa1111", Slug: "project"}}, base: base}
+		projects: webTestProjects{project: project.Meta{ID: "aaaa1111", Slug: "project"}}, base: base}
 }
 
 // service builds the applications service the way services.go does for the
@@ -159,7 +161,7 @@ func (f *webFixture) handler() http.Handler {
 
 // newTLSAskProjectHandler is a project handler with one project, answering
 // certificate requests for the applications of service.
-func newTLSAskProjectHandler(t *testing.T, publicHostname string, service *applicationsservice.Service) (*projecttransport.Handler, projectservice.Meta) {
+func newTLSAskProjectHandler(t *testing.T, publicHostname string, service *applicationsservice.Service) (*projecttransport.Handler, project.Meta) {
 	t.Helper()
 	repo, err := projectstorage.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
 	if err != nil {

@@ -1,7 +1,5 @@
 package service
 
-import "github.com/futrx-com/remote.futrx.com/internal/features/project"
-
 import (
 	"context"
 	"errors"
@@ -10,8 +8,9 @@ import (
 	"sort"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 )
 
@@ -28,11 +27,11 @@ type Repairer struct {
 // RepairProjects finds projects whose setup failed and records each repair.
 // The project service implements it.
 type RepairProjects interface {
-	List(context.Context) ([]projectservice.Meta, error)
-	Get(context.Context, projectservice.ID) (projectservice.Meta, error)
-	HasAccess(context.Context, projectservice.ID, string) (bool, error)
-	ClaimSetupRepair(context.Context, projectservice.ID, string) (bool, error)
-	SetSetupRepair(context.Context, projectservice.ID, *projectservice.SetupRepair) error
+	List(context.Context) ([]project.Meta, error)
+	Get(context.Context, project.ID) (project.Meta, error)
+	HasAccess(context.Context, project.ID, string) (bool, error)
+	ClaimSetupRepair(context.Context, project.ID, string) (bool, error)
+	SetSetupRepair(context.Context, project.ID, *project.SetupRepair) error
 }
 
 // RepairIdentities says whether a user who prompted in a project still
@@ -46,7 +45,7 @@ type RepairIdentities interface {
 // runs. The Service implements it.
 type RunStarter interface {
 	Start(StartInput, func(chatservice.Event)) (RunHandle, error)
-	ProjectBusy(projectservice.ID) bool
+	ProjectBusy(project.ID) bool
 }
 
 // NewRepairer returns a Repairer that repairs projects through runs, in a
@@ -88,22 +87,22 @@ func (s *Repairer) Reconcile(ctx context.Context) error {
 		return err
 	}
 	var failures []error
-	for _, project := range projects {
+	for _, meta := range projects {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if s.gate != nil && s.gate.Blocked() {
 			return nil
 		}
-		if !project.NeedsSetupRepair() || s.runs.ProjectBusy(project.ID) {
+		if !meta.NeedsSetupRepair() || s.runs.ProjectBusy(meta.ID) {
 			continue
 		}
-		if repair := project.SetupRepair; repair != nil {
+		if repair := meta.SetupRepair; repair != nil {
 			if repair.State == "running" {
 				// A durable claim from an interrupted backend must not spend another
 				// agent run automatically. The existing chat remains usable.
-				if err := s.projects.SetSetupRepair(ctx, project.ID, &projectservice.SetupRepair{ChatID: repair.ChatID, State: "failed", Message: "Automatic repair was interrupted. Continue in the repair chat."}); err != nil {
-					failures = append(failures, fmt.Errorf("project %s: %w", project.ID, err))
+				if err := s.projects.SetSetupRepair(ctx, meta.ID, &project.SetupRepair{ChatID: repair.ChatID, State: "failed", Message: "Automatic repair was interrupted. Continue in the repair chat."}); err != nil {
+					failures = append(failures, fmt.Errorf("project %s: %w", meta.ID, err))
 				}
 				continue
 			}
@@ -111,8 +110,8 @@ func (s *Repairer) Reconcile(ctx context.Context) error {
 				continue
 			}
 		}
-		if err := s.repair(ctx, project); err != nil {
-			failures = append(failures, fmt.Errorf("project %s: %w", project.ID, err))
+		if err := s.repair(ctx, meta); err != nil {
+			failures = append(failures, fmt.Errorf("project %s: %w", meta.ID, err))
 		}
 	}
 	return errors.Join(failures...)
@@ -120,14 +119,14 @@ func (s *Repairer) Reconcile(ctx context.Context) error {
 
 // repair runs one agent repair of the project in a new chat, configured like
 // the project's most recent eligible chat.
-func (s *Repairer) repair(ctx context.Context, meta projectservice.Meta) error {
+func (s *Repairer) repair(ctx context.Context, meta project.Meta) error {
 	source, actor, err := s.selectChat(ctx, meta.ID)
 	if err != nil {
 		message := "Automatic repair needs a project chat from a current member with a configured agent. Agents remain available in this project."
 		if meta.SetupRepair != nil && meta.SetupRepair.Message == message {
 			return nil
 		}
-		return s.projects.SetSetupRepair(ctx, meta.ID, &projectservice.SetupRepair{State: "blocked", Message: message})
+		return s.projects.SetSetupRepair(ctx, meta.ID, &project.SetupRepair{State: "blocked", Message: message})
 	}
 	chat, err := s.chats.Create(ctx, chatservice.Meta{
 		Title: "Automatic setup repair", ProjectID: chatservice.ProjectID(meta.ID), Cwd: source.Cwd,
@@ -171,8 +170,8 @@ func (s *Repairer) repair(ctx context.Context, meta projectservice.Meta) error {
 
 // finish records how the repair ended on the project and, unless a newer
 // repair superseded it, in the repair chat.
-func (s *Repairer) finish(ctx context.Context, projectID projectservice.ID, chatID chatservice.ID, runErr error) error {
-	repair := &projectservice.SetupRepair{ChatID: string(chatID), State: "succeeded", Message: "Project setup was repaired and verified."}
+func (s *Repairer) finish(ctx context.Context, projectID project.ID, chatID chatservice.ID, runErr error) error {
+	repair := &project.SetupRepair{ChatID: string(chatID), State: "succeeded", Message: "Project setup was repaired and verified."}
 	if runErr != nil {
 		// Detailed setup output is already redacted and recorded by the project
 		// service. Do not copy arbitrary provider errors into project metadata.
@@ -195,7 +194,7 @@ func (s *Repairer) finish(ctx context.Context, projectID projectservice.ID, chat
 
 // selectChat finds the newest project chat whose most recent prompting user
 // is still registered and may use the project, and returns it with that user.
-func (s *Repairer) selectChat(ctx context.Context, id projectservice.ID) (chatservice.Meta, Actor, error) {
+func (s *Repairer) selectChat(ctx context.Context, id project.ID) (chatservice.Meta, Actor, error) {
 	chats, err := s.chats.List(ctx)
 	if err != nil {
 		return chatservice.Meta{}, Actor{}, err

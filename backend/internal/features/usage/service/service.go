@@ -19,7 +19,7 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
@@ -55,8 +55,8 @@ type Repository interface {
 
 // ProjectDirectory resolves project names and per-caller visibility.
 type ProjectDirectory interface {
-	Get(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
-	ListVisible(ctx context.Context, email string, isAdmin bool) ([]projectservice.Meta, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
+	ListVisible(ctx context.Context, email string, isAdmin bool) ([]project.Meta, error)
 }
 
 // ChatDirectory is what a rebuild reads: every chat's metadata and its
@@ -453,7 +453,7 @@ func (s *Service) projectSlug(ctx context.Context, projectID string) string {
 	if projectID == "" || s.projects == nil {
 		return ""
 	}
-	meta, err := s.projects.Get(ctx, projectservice.ID(projectID))
+	meta, err := s.projects.Get(ctx, project.ID(projectID))
 	if err != nil {
 		return ""
 	}

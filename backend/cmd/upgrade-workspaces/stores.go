@@ -9,16 +9,14 @@ import (
 )
 
 type workspaceStores struct {
-	Projects       projectservice.Repository
-	ProjectSecrets projectservice.SecretsRepository
-	ProjectAccess  projectservice.AccessRepository
-	Applications   applicationsservice.Store
+	Projects     *projectservice.Service
+	Applications applicationsservice.Store
 }
 
 // Workspace recycling runs while the backend owns conversation storage. Open
 // only the project and application files required to rebuild its containers.
-func newWorkspaceStores(dataDir, workspaceRoot string) (workspaceStores, error) {
-	projectStores, err := stores.NewProjectStores(dataDir, workspaceRoot)
+func newWorkspaceStores(dataDir, workspaceRoot string, containers projectservice.ContainerDependencies) (workspaceStores, error) {
+	projects, err := projectservice.Open(dataDir, workspaceRoot, containers)
 	if err != nil {
 		return workspaceStores{}, err
 	}
@@ -26,8 +24,5 @@ func newWorkspaceStores(dataDir, workspaceRoot string) (workspaceStores, error) 
 	if err != nil {
 		return workspaceStores{}, fmt.Errorf("init applications store: %w", err)
 	}
-	return workspaceStores{
-		Projects: projectStores.Projects, ProjectSecrets: projectStores.Secrets,
-		ProjectAccess: projectStores.Access, Applications: applications,
-	}, nil
+	return workspaceStores{Projects: projects, Applications: applications}, nil
 }

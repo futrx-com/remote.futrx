@@ -9,7 +9,7 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 )
 
@@ -51,10 +51,10 @@ func (f *fakeChats) listed() int {
 // every check signals entered and then waits for gate to be closed.
 type fakeProjects struct {
 	mu       sync.Mutex
-	projects []projectservice.Meta
+	projects []project.Meta
 	listErr  error
 	members  map[string]bool
-	failing  map[projectservice.ID]bool
+	failing  map[project.ID]bool
 	checks   []accessCheck
 	gate     chan struct{}
 	entered  chan struct{}
@@ -63,27 +63,27 @@ type fakeProjects struct {
 
 // accessCheck is one HasAccess call as the fake saw it.
 type accessCheck struct {
-	id          projectservice.ID
+	id          project.ID
 	email       string
 	hasDeadline bool
 	ctxErr      error
 }
 
-func newFakeProjects(projects ...projectservice.Meta) *fakeProjects {
-	return &fakeProjects{projects: projects, members: map[string]bool{}, failing: map[projectservice.ID]bool{}}
+func newFakeProjects(projects ...project.Meta) *fakeProjects {
+	return &fakeProjects{projects: projects, members: map[string]bool{}, failing: map[project.ID]bool{}}
 }
 
-func (f *fakeProjects) List(context.Context) ([]projectservice.Meta, error) {
+func (f *fakeProjects) List(context.Context) ([]project.Meta, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.listings++
 	if f.listErr != nil {
 		return nil, f.listErr
 	}
-	return append([]projectservice.Meta(nil), f.projects...), nil
+	return append([]project.Meta(nil), f.projects...), nil
 }
 
-func (f *fakeProjects) HasAccess(ctx context.Context, id projectservice.ID, email string) (bool, error) {
+func (f *fakeProjects) HasAccess(ctx context.Context, id project.ID, email string) (bool, error) {
 	f.mu.Lock()
 	gate, entered := f.gate, f.entered
 	f.mu.Unlock()
@@ -121,7 +121,7 @@ func (f *fakeProjects) revoke(id, email string) {
 func (f *fakeProjects) fail(id string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.failing[projectservice.ID(id)] = true
+	f.failing[project.ID(id)] = true
 }
 
 // holdChecks makes membership checks wait until release is called. Each
@@ -147,8 +147,8 @@ func (f *fakeProjects) listed() int {
 	return f.listings
 }
 
-func project(id string) projectservice.Meta {
-	return projectservice.Meta{ID: projectservice.ID(id), Name: "Project " + id}
+func testProject(id string) project.Meta {
+	return project.Meta{ID: project.ID(id), Name: "Project " + id}
 }
 
 func chat(id, projectID string) chatservice.Meta {
@@ -163,7 +163,7 @@ type workspace struct {
 	service  *service.Service
 }
 
-func newWorkspace(chats []chatservice.Meta, projects ...projectservice.Meta) *workspace {
+func newWorkspace(chats []chatservice.Meta, projects ...project.Meta) *workspace {
 	w := &workspace{
 		hub:      service.NewHub(),
 		chats:    &fakeChats{chats: chats},

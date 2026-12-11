@@ -12,6 +12,7 @@ import (
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	coreversion "github.com/futrx-com/remote.futrx.com/internal/core/version"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
 )
@@ -29,17 +30,59 @@ type Service struct {
 	// buildVersion is the release the server was built as, recorded on every
 	// new project as its CreatedRelease. Empty or unparsable means none.
 	buildVersion string
+	// built is what New was given, so With can build a sibling over the same
+	// repositories and containers.
+	built builtFrom
 }
+
+// builtFrom is the repositories and container capabilities a Service was
+// built from, before any option wrapped them.
+type builtFrom struct {
+	repo       Repository
+	containers ContainerDependencies
+	secrets    SecretsRepository
+	access     AccessRepository
+}
+
+// StoreWrapper decorates the project metadata repository, for example to
+// publish every change. WithStoreWrapper applies it.
+type StoreWrapper func(Repository) Repository
 
 // Repository persists project metadata and indexes it by ID and slug.
 type Repository interface {
-	List(ctx context.Context) ([]Meta, error)
-	Create(ctx context.Context, meta Meta) (Meta, error)
-	Get(ctx context.Context, id ID) (Meta, error)
-	GetBySlug(ctx context.Context, slug string) (Meta, error)
-	Update(ctx context.Context, id ID, fn func(*Meta)) (Meta, error)
-	SetStatus(ctx context.Context, id ID, status Status, errMsg string) (Meta, error)
-	Delete(ctx context.Context, id ID) error
+	List(ctx context.Context) ([]project.Meta, error)
+	Create(ctx context.Context, meta project.Meta) (project.Meta, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
+	GetBySlug(ctx context.Context, slug string) (project.Meta, error)
+	Update(ctx context.Context, id project.ID, fn func(*project.Meta)) (project.Meta, error)
+	SetStatus(ctx context.Context, id project.ID, status project.Status, errMsg string) (project.Meta, error)
+	Delete(ctx context.Context, id project.ID) error
+}
+
+var (
+	_ Repository        = (*storage.Store)(nil)
+	_ AccessRepository  = (*storage.AccessStore)(nil)
+	_ SecretsRepository = (*storage.SecretStore)(nil)
+)
+
+// Open opens the project's metadata, secret, and membership files in dataDir,
+// with project workspaces under workspaceRoot, and returns a Service over
+// them. The wiring opens them once and configures siblings with With; tests
+// may use New.
+func Open(dataDir, workspaceRoot string, containers ContainerDependencies, options ...Option) (*Service, error) {
+	projects, err := storage.NewWithWorkspaceRoot(dataDir, workspaceRoot)
+	if err != nil {
+		return nil, fmt.Errorf("init project store: %w", err)
+	}
+	secrets, err := storage.NewSecretStore(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("init project secrets store: %w", err)
+	}
+	access, err := storage.NewAccessStore(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("init project access store: %w", err)
+	}
+	return New(projects, containers, secrets, access, options...), nil
 }
 
 // New connects project management to its repositories, container capabilities, and authorization policy.
@@ -63,6 +106,7 @@ func New(
 		authorizer: coreaccess.SystemOnlyAuthorizer{},
 		access:     newAccessList(access),
 		audit:      coreaudit.Nop{},
+		built:      builtFrom{repo: repo, containers: containers, secrets: secrets, access: access},
 	}
 	for _, option := range options {
 		if option != nil {
@@ -75,23 +119,29 @@ func New(
 	return service
 }
 
+// With returns a Service over the same repositories and containers as s,
+// configured with options in place of s's own.
+func (s *Service) With(options ...Option) *Service {
+	return New(s.built.repo, s.built.containers, s.built.secrets, s.built.access, options...)
+}
+
 // StartForHarness keeps a failed project script from blocking the agent needed
 // to repair it. Infrastructure errors still stop preparation, and bypass is
 // permitted only after checking that the container is actually running.
-func (s *Service) StartForHarness(ctx context.Context, id ID) (Meta, error) {
-	if !ValidID(id) {
-		return Meta{}, project.ErrInvalidID
+func (s *Service) StartForHarness(ctx context.Context, id project.ID) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
 	}
 	unlock := s.runState.lock(id)
 	defer unlock()
 	m, err := s.repo.Get(ctx, id)
 	if err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	if m.NeedsSetupRepair() && s.containerLifecycle != nil {
 		state, err := s.containerLifecycle.State(ctx, m.ContainerName)
 		if err != nil {
-			return Meta{}, err
+			return project.Meta{}, err
 		}
 		if state == project.ContainerStateRunning {
 			if err := s.containerLifecycle.Ensure(ctx, m); err != nil {
@@ -134,10 +184,20 @@ func WithBuildVersion(release string) Option {
 	return func(service *Service) { service.buildVersion = release }
 }
 
+// WithStoreWrapper makes the Service read and write project metadata through
+// wrap applied to its repository.
+func WithStoreWrapper(wrap StoreWrapper) Option {
+	return func(service *Service) {
+		if wrap != nil {
+			service.repo = wrap(service.repo)
+		}
+	}
+}
+
 // ListSecrets returns every secret with its plaintext value, so a call is a
 // secret read and is audited as one. The internal env-sync paths talk to the
 // repository directly and stay out of the trail.
-func (s *Service) ListSecrets(ctx context.Context, id ID) ([]Secret, error) {
+func (s *Service) ListSecrets(ctx context.Context, id project.ID) ([]project.Secret, error) {
 	if err := bind(s.authorizer, project.PermissionSecretsManage)(ctx, id); err != nil {
 		return nil, err
 	}
@@ -147,7 +207,7 @@ func (s *Service) ListSecrets(ctx context.Context, id ID) ([]Secret, error) {
 }
 
 // listSecrets validates the project and reads its stored environment variables.
-func (s *Service) listSecrets(ctx context.Context, id ID) ([]Secret, error) {
+func (s *Service) listSecrets(ctx context.Context, id project.ID) ([]project.Secret, error) {
 	if _, err := s.Get(ctx, id); err != nil {
 		return nil, err
 	}
@@ -155,9 +215,9 @@ func (s *Service) listSecrets(ctx context.Context, id ID) ([]Secret, error) {
 }
 
 // SetSecret authorizes and audits a project environment variable update.
-func (s *Service) SetSecret(ctx context.Context, id ID, key, value string) (Secret, error) {
+func (s *Service) SetSecret(ctx context.Context, id project.ID, key, value string) (project.Secret, error) {
 	if err := bind(s.authorizer, project.PermissionSecretsManage)(ctx, id); err != nil {
-		return Secret{}, err
+		return project.Secret{}, err
 	}
 	secret, err := s.setSecret(ctx, id, key, value)
 	s.record(ctx, coreaudit.ActionProjectSecretSet, auditTargetID(id), coreaudit.Meta{"key": key}, err)
@@ -165,22 +225,22 @@ func (s *Service) SetSecret(ctx context.Context, id ID, key, value string) (Secr
 }
 
 // setSecret validates the key and propagates the updated project secret.
-func (s *Service) setSecret(ctx context.Context, id ID, key, value string) (Secret, error) {
-	if !ValidID(id) {
-		return Secret{}, project.ErrInvalidID
+func (s *Service) setSecret(ctx context.Context, id project.ID, key, value string) (project.Secret, error) {
+	if !project.ValidID(id) {
+		return project.Secret{}, project.ErrInvalidID
 	}
 	if !ValidSecretKey(key) {
-		return Secret{}, project.ErrInvalidSecretKey
+		return project.Secret{}, project.ErrInvalidSecretKey
 	}
 	m, err := s.repo.Get(ctx, id)
 	if err != nil {
-		return Secret{}, err
+		return project.Secret{}, err
 	}
 	return s.secrets.set(ctx, m, key, value)
 }
 
 // DeleteSecret authorizes and audits deletion of a project environment variable.
-func (s *Service) DeleteSecret(ctx context.Context, id ID, key string) error {
+func (s *Service) DeleteSecret(ctx context.Context, id project.ID, key string) error {
 	if err := bind(s.authorizer, project.PermissionSecretsManage)(ctx, id); err != nil {
 		return err
 	}
@@ -190,8 +250,8 @@ func (s *Service) DeleteSecret(ctx context.Context, id ID, key string) error {
 }
 
 // deleteSecret validates the key and removes it from the project's environment.
-func (s *Service) deleteSecret(ctx context.Context, id ID, key string) error {
-	if !ValidID(id) {
+func (s *Service) deleteSecret(ctx context.Context, id project.ID, key string) error {
+	if !project.ValidID(id) {
 		return project.ErrInvalidID
 	}
 	if !ValidSecretKey(key) {
@@ -205,14 +265,14 @@ func (s *Service) deleteSecret(ctx context.Context, id ID, key string) error {
 }
 
 // List returns every project. Use ListVisible to apply per-caller filtering.
-func (s *Service) List(ctx context.Context) ([]Meta, error) {
+func (s *Service) List(ctx context.Context) ([]project.Meta, error) {
 	return s.repo.List(ctx)
 }
 
 // ListVisible returns projects the caller can see. Admins see everything;
 // non-admins only see projects where they're a member. callerEmail is
 // already normalized when this is called from the handler.
-func (s *Service) ListVisible(ctx context.Context, callerEmail string, isAdmin bool) ([]Meta, error) {
+func (s *Service) ListVisible(ctx context.Context, callerEmail string, isAdmin bool) ([]project.Meta, error) {
 	all, err := s.repo.List(ctx)
 	if err != nil {
 		return nil, err
@@ -224,23 +284,23 @@ func (s *Service) ListVisible(ctx context.Context, callerEmail string, isAdmin b
 }
 
 // Get returns project metadata for a validated identifier.
-func (s *Service) Get(ctx context.Context, id ID) (Meta, error) {
-	if !ValidID(id) {
-		return Meta{}, project.ErrInvalidID
+func (s *Service) Get(ctx context.Context, id project.ID) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
 	}
 	return s.repo.Get(ctx, id)
 }
 
 // GetBySlug finds a project by its preview hostname slug.
-func (s *Service) GetBySlug(ctx context.Context, slug string) (Meta, error) {
-	if !ValidSlug(slug) {
-		return Meta{}, project.ErrNotFound
+func (s *Service) GetBySlug(ctx context.Context, slug string) (project.Meta, error) {
+	if !project.ValidSlug(slug) {
+		return project.Meta{}, project.ErrNotFound
 	}
 	return s.repo.GetBySlug(ctx, slug)
 }
 
 // WorkspaceForProject resolves the host workspace directory for a project.
-func (s *Service) WorkspaceForProject(ctx context.Context, id ID) (string, error) {
+func (s *Service) WorkspaceForProject(ctx context.Context, id project.ID) (string, error) {
 	p, err := s.Get(ctx, id)
 	if err != nil {
 		return "", err
@@ -250,9 +310,9 @@ func (s *Service) WorkspaceForProject(ctx context.Context, id ID) (string, error
 
 // Create provisions a new project. callerEmail (if non-empty) is added to
 // the project's access list so the creator immediately has access.
-func (s *Service) Create(ctx context.Context, in CreateInput, callerEmail string) (Meta, error) {
+func (s *Service) Create(ctx context.Context, in CreateInput, callerEmail string) (project.Meta, error) {
 	if err := s.authorizer.Require(ctx, coreaccess.Check{Permission: project.PermissionCreate, Scope: coreaccess.PlatformScope()}); err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	m, err := s.create(ctx, in, callerEmail)
 	target := auditProjectTarget(m.ID, m)
@@ -265,32 +325,32 @@ func (s *Service) Create(ctx context.Context, in CreateInput, callerEmail string
 }
 
 // create provisions and records a project and seeds its creator's access.
-func (s *Service) create(ctx context.Context, in CreateInput, callerEmail string) (Meta, error) {
+func (s *Service) create(ctx context.Context, in CreateInput, callerEmail string) (project.Meta, error) {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
-		return Meta{}, project.ErrNameRequired
+		return project.Meta{}, project.ErrNameRequired
 	}
 	if strings.Contains(name, "--") {
-		return Meta{}, project.ErrReservedNameSeparator
+		return project.Meta{}, project.ErrReservedNameSeparator
 	}
 	// Refuse before anything is recorded, so a full disk surfaces as a clear
 	// error on the create request rather than a project stuck in an error
 	// state carrying the transcript of a failed image unpack.
 	if s.containerLifecycle != nil {
 		if err := s.containerLifecycle.CheckCapacity(ctx); err != nil {
-			return Meta{}, err
+			return project.Meta{}, err
 		}
 	}
 
 	release, _ := coreversion.ParseRelease(s.buildVersion)
-	m, err := s.repo.Create(ctx, Meta{
+	m, err := s.repo.Create(ctx, project.Meta{
 		CreatedRelease: release.String(),
 		Name:           name,
-		Slug:           Slugify(name),
+		Slug:           project.Slugify(name),
 		Status:         project.StatusProvisioning,
 	})
 	if err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 
 	s.access.seed(ctx, m.ID, callerEmail)
@@ -314,18 +374,18 @@ func (s *Service) create(ctx context.Context, in CreateInput, callerEmail string
 }
 
 // Update validates and applies a project rename.
-func (s *Service) Update(ctx context.Context, id ID, in UpdateInput) (Meta, error) {
+func (s *Service) Update(ctx context.Context, id project.ID, in UpdateInput) (project.Meta, error) {
 	if err := bind(s.authorizer, project.PermissionControlsManage)(ctx, id); err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
-	if !ValidID(id) {
-		return Meta{}, project.ErrInvalidID
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
 	}
 	if in.Name != nil && strings.Contains(*in.Name, "--") {
-		return Meta{}, project.ErrReservedNameSeparator
+		return project.Meta{}, project.ErrReservedNameSeparator
 	}
 	previous, _ := s.repo.Get(ctx, id)
-	m, err := s.repo.Update(ctx, id, func(m *Meta) {
+	m, err := s.repo.Update(ctx, id, func(m *project.Meta) {
 		if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
 			m.Name = strings.TrimSpace(*in.Name)
 		}
@@ -347,7 +407,7 @@ func (s *Service) Update(ctx context.Context, id ID, in UpdateInput) (Meta, erro
 // SetContainerLimits validates and persists project-level LXD overrides. The
 // running or stopped container is updated immediately; a missing container
 // retains the desired values in metadata for its next launch.
-func (s *Service) SetContainerLimits(ctx context.Context, id ID, limits ContainerLimits) (ContainerInspect, error) {
+func (s *Service) SetContainerLimits(ctx context.Context, id project.ID, limits project.ContainerLimits) (ContainerInspect, error) {
 	if err := bind(s.authorizer, project.PermissionControlsManage)(ctx, id); err != nil {
 		return ContainerInspect{}, err
 	}
@@ -363,7 +423,7 @@ func (s *Service) SetContainerLimits(ctx context.Context, id ID, limits Containe
 }
 
 // Reorder persists the requested ordering after checking each project's permissions.
-func (s *Service) Reorder(ctx context.Context, ids []ID) ([]Meta, error) {
+func (s *Service) Reorder(ctx context.Context, ids []project.ID) ([]project.Meta, error) {
 	for _, id := range ids {
 		if err := bind(s.authorizer, project.PermissionControlsManage)(ctx, id); err != nil {
 			return nil, err
@@ -374,10 +434,10 @@ func (s *Service) Reorder(ctx context.Context, ids []ID) ([]Meta, error) {
 	}
 
 	base := time.Now().UnixMilli()
-	seen := map[ID]bool{}
-	out := make([]Meta, 0, len(ids))
+	seen := map[project.ID]bool{}
+	out := make([]project.Meta, 0, len(ids))
 	for i, id := range ids {
-		if !ValidID(id) {
+		if !project.ValidID(id) {
 			return nil, project.ErrInvalidID
 		}
 		if seen[id] {
@@ -385,7 +445,7 @@ func (s *Service) Reorder(ctx context.Context, ids []ID) ([]Meta, error) {
 		}
 		seen[id] = true
 		order := base - int64(i)
-		m, err := s.repo.Update(ctx, id, func(m *Meta) {
+		m, err := s.repo.Update(ctx, id, func(m *project.Meta) {
 			m.Order = order
 		})
 		if err != nil {
@@ -397,7 +457,7 @@ func (s *Service) Reorder(ctx context.Context, ids []ID) ([]Meta, error) {
 }
 
 // Delete authorizes and audits project removal.
-func (s *Service) Delete(ctx context.Context, id ID) error {
+func (s *Service) Delete(ctx context.Context, id project.ID) error {
 	if err := bind(s.authorizer, project.PermissionControlsManage)(ctx, id); err != nil {
 		return err
 	}
@@ -407,15 +467,15 @@ func (s *Service) Delete(ctx context.Context, id ID) error {
 }
 
 // delete removes the project's chats, runtime, and durable records.
-func (s *Service) delete(ctx context.Context, id ID) (Meta, error) {
-	if !ValidID(id) {
-		return Meta{}, project.ErrInvalidID
+func (s *Service) delete(ctx context.Context, id project.ID) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
 	}
 	unlock := s.runState.lock(id)
 	defer unlock()
 	m, err := s.repo.Get(ctx, id)
 	if err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	if s.chats != nil {
 		if err := s.chats.DeleteProjectChats(ctx, id); err != nil {
@@ -440,18 +500,18 @@ func (s *Service) delete(ctx context.Context, id ID) (Meta, error) {
 // must hold projects.lifecycle.manage for it. Trusted internal callers that
 // need the container running use an explicit system context or the
 // unexported start.
-func (s *Service) Start(ctx context.Context, id ID) (Meta, error) {
+func (s *Service) Start(ctx context.Context, id project.ID) (project.Meta, error) {
 	if err := s.requireLifecycle(ctx, id); err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	return s.start(ctx, id)
 }
 
 // start is Start without authorization, for callers inside this package that
 // are already acting under another permission.
-func (s *Service) start(ctx context.Context, id ID) (Meta, error) {
-	if !ValidID(id) {
-		return Meta{}, project.ErrInvalidID
+func (s *Service) start(ctx context.Context, id project.ID) (project.Meta, error) {
+	if !project.ValidID(id) {
+		return project.Meta{}, project.ErrInvalidID
 	}
 	unlock := s.runState.lock(id)
 	defer unlock()
@@ -466,9 +526,9 @@ func (s *Service) start(ctx context.Context, id ID) (Meta, error) {
 
 // Upgrade replaces one project container through the same convergence path
 // used by normal starts. Legacy agent homes are migrated before deletion.
-func (s *Service) Upgrade(ctx context.Context, id ID, includeBusy bool) (Meta, error) {
+func (s *Service) Upgrade(ctx context.Context, id project.ID, includeBusy bool) (project.Meta, error) {
 	if err := bind(s.authorizer, project.PermissionControlsManage)(ctx, id); err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	m, err := s.upgrade(ctx, id, includeBusy)
 	s.record(
@@ -482,9 +542,9 @@ func (s *Service) Upgrade(ctx context.Context, id ID, includeBusy bool) (Meta, e
 }
 
 // Stop authorizes, serializes, and audits stopping the project's container.
-func (s *Service) Stop(ctx context.Context, id ID) (Meta, error) {
+func (s *Service) Stop(ctx context.Context, id project.ID) (project.Meta, error) {
 	if err := s.requireLifecycle(ctx, id); err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	m, err := s.stop(ctx, id)
 	s.record(ctx, coreaudit.ActionProjectContainerStop, auditProjectTarget(id, m), nil, err)
@@ -496,9 +556,9 @@ func (s *Service) Stop(ctx context.Context, id ID) (Meta, error) {
 // from the host kernel and needs no cooperation from processes inside. A
 // missing container is launched instead, so Restart always converges on a
 // running workspace.
-func (s *Service) Restart(ctx context.Context, id ID) (Meta, error) {
+func (s *Service) Restart(ctx context.Context, id project.ID) (project.Meta, error) {
 	if err := s.requireLifecycle(ctx, id); err != nil {
-		return Meta{}, err
+		return project.Meta{}, err
 	}
 	m, err := s.restart(ctx, id)
 	s.record(ctx, coreaudit.ActionProjectContainerRestart, auditProjectTarget(id, m), nil, err)
@@ -509,7 +569,7 @@ func (s *Service) Restart(ctx context.Context, id ID) (Meta, error) {
 // and returns a fresh inspection once an IPv4 address is back (or after a
 // short grace period if DHCP is slow). Manual recovery for the
 // networkd-dropped-lease failure mode.
-func (s *Service) RepairNetwork(ctx context.Context, id ID) (ContainerInspect, error) {
+func (s *Service) RepairNetwork(ctx context.Context, id project.ID) (ContainerInspect, error) {
 	if err := s.requireLifecycle(ctx, id); err != nil {
 		return ContainerInspect{}, err
 	}
@@ -519,11 +579,11 @@ func (s *Service) RepairNetwork(ctx context.Context, id ID) (ContainerInspect, e
 }
 
 // ListContainerApps returns the guest listeners visible to the caller.
-func (s *Service) ListContainerApps(ctx context.Context, id ID) ([]ContainerApp, error) {
+func (s *Service) ListContainerApps(ctx context.Context, id project.ID) ([]ContainerApp, error) {
 	if err := s.workspace.RequireTool(ctx, workspaceaccess.Browser, string(id)); err != nil {
 		return nil, err
 	}
-	if !ValidID(id) {
+	if !project.ValidID(id) {
 		return nil, project.ErrInvalidID
 	}
 	m, err := s.repo.Get(ctx, id)
@@ -539,15 +599,15 @@ func (s *Service) ListContainerApps(ctx context.Context, id ID) ([]ContainerApp,
 // HasAccess returns true if email is in the project's membership list.
 // Empty / unknown email always returns false. Admin checks live in the
 // caller; this method only looks at the access list.
-func (s *Service) HasAccess(ctx context.Context, id ID, email string) (bool, error) {
-	if !ValidID(id) {
+func (s *Service) HasAccess(ctx context.Context, id project.ID, email string) (bool, error) {
+	if !project.ValidID(id) {
 		return false, project.ErrInvalidID
 	}
 	return s.access.has(ctx, id, email)
 }
 
 // ListAccess returns the sorted, normalized membership list for a project.
-func (s *Service) ListAccess(ctx context.Context, id ID) ([]string, error) {
+func (s *Service) ListAccess(ctx context.Context, id project.ID) ([]string, error) {
 	if err := s.requireAccess(ctx, id); err != nil {
 		return nil, err
 	}
@@ -559,7 +619,7 @@ func (s *Service) ListAccess(ctx context.Context, id ID) ([]string, error) {
 
 // AddAccess adds email to the project's membership list. Caller is
 // responsible for verifying the email belongs to a registered user.
-func (s *Service) AddAccess(ctx context.Context, id ID, email string) error {
+func (s *Service) AddAccess(ctx context.Context, id project.ID, email string) error {
 	if err := s.requireAccess(ctx, id); err != nil {
 		return err
 	}
@@ -569,7 +629,7 @@ func (s *Service) AddAccess(ctx context.Context, id ID, email string) error {
 }
 
 // addAccess verifies the project exists and adds its member.
-func (s *Service) addAccess(ctx context.Context, id ID, email string) error {
+func (s *Service) addAccess(ctx context.Context, id project.ID, email string) error {
 	if _, err := s.Get(ctx, id); err != nil {
 		return err
 	}
@@ -577,7 +637,7 @@ func (s *Service) addAccess(ctx context.Context, id ID, email string) error {
 }
 
 // RemoveAccess deletes email from the project's membership list.
-func (s *Service) RemoveAccess(ctx context.Context, id ID, email string) error {
+func (s *Service) RemoveAccess(ctx context.Context, id project.ID, email string) error {
 	if err := s.requireAccess(ctx, id); err != nil {
 		return err
 	}
@@ -587,7 +647,7 @@ func (s *Service) RemoveAccess(ctx context.Context, id ID, email string) error {
 }
 
 // removeAccess verifies the project exists and removes its member.
-func (s *Service) removeAccess(ctx context.Context, id ID, email string) error {
+func (s *Service) removeAccess(ctx context.Context, id project.ID, email string) error {
 	if _, err := s.Get(ctx, id); err != nil {
 		return err
 	}
@@ -595,15 +655,15 @@ func (s *Service) removeAccess(ctx context.Context, id ID, email string) error {
 }
 
 // CountAccess returns how many members the project has.
-func (s *Service) CountAccess(ctx context.Context, id ID) (int, error) {
-	if !ValidID(id) {
+func (s *Service) CountAccess(ctx context.Context, id project.ID) (int, error) {
+	if !project.ValidID(id) {
 		return 0, project.ErrInvalidID
 	}
 	return s.access.count(ctx, id)
 }
 
 // AuthorizeResource enforces the membership gate shared by native and delegated project routes.
-func (s *Service) AuthorizeResource(ctx context.Context, id ID, caller Caller) error {
+func (s *Service) AuthorizeResource(ctx context.Context, id project.ID, caller Caller) error {
 	if caller.IsAdmin {
 		return nil
 	}
@@ -623,7 +683,7 @@ func (s *Service) AuthorizeResource(ctx context.Context, id ID, caller Caller) e
 }
 
 // AddMember verifies account registration before applying the audited membership change.
-func (s *Service) AddMember(ctx context.Context, id ID, email string, users RegisteredUsers) error {
+func (s *Service) AddMember(ctx context.Context, id project.ID, email string, users RegisteredUsers) error {
 	if users != nil {
 		registered, err := users.IsRegistered(ctx, email)
 		if err != nil {
@@ -637,7 +697,7 @@ func (s *Service) AddMember(ctx context.Context, id ID, email string, users Regi
 }
 
 // RemoveMember keeps a nonadministrator from removing the last member.
-func (s *Service) RemoveMember(ctx context.Context, id ID, email string, caller Caller) error {
+func (s *Service) RemoveMember(ctx context.Context, id project.ID, email string, caller Caller) error {
 	if !caller.IsAdmin {
 		members, err := s.ListAccess(ctx, id)
 		if err != nil {

@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare"
 )
 
@@ -27,7 +26,7 @@ type Service struct {
 }
 
 // ProjectID identifies a project in the project directory and share store.
-type ProjectID = projectservice.ID
+type ProjectID = project.ID
 
 // Repository is the storage port for per-project share links. Implementations
 // persist atomically and serialize concurrent callers per project.
@@ -47,8 +46,8 @@ type Repository interface {
 // creation resolves an ID to its slug, and edge authorization resolves a
 // preview hostname's slug back to the project holding the links.
 type Projects interface {
-	Get(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
-	GetBySlug(ctx context.Context, slug string) (projectservice.Meta, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
+	GetBySlug(ctx context.Context, slug string) (project.Meta, error)
 }
 
 // Option customizes a Service at construction.
@@ -101,7 +100,7 @@ func (s *Service) Create(
 	if s == nil || s.repo == nil {
 		return Created{}, projectshare.ErrUnavailable
 	}
-	if !projectservice.ValidID(projectID) {
+	if !project.ValidID(projectID) {
 		return Created{}, project.ErrInvalidID
 	}
 	if err := s.ShareablePort(input.Port); err != nil {
@@ -155,7 +154,7 @@ func (s *Service) List(ctx context.Context, projectID ProjectID) ([]Metadata, er
 	if s == nil || s.repo == nil {
 		return nil, projectshare.ErrUnavailable
 	}
-	if !projectservice.ValidID(projectID) {
+	if !project.ValidID(projectID) {
 		return nil, project.ErrInvalidID
 	}
 	if _, err := s.projects.Get(ctx, projectID); err != nil {
@@ -182,7 +181,7 @@ func (s *Service) Revoke(ctx context.Context, projectID ProjectID, id ID) error 
 	if s == nil || s.repo == nil {
 		return projectshare.ErrUnavailable
 	}
-	if !projectservice.ValidID(projectID) {
+	if !project.ValidID(projectID) {
 		return project.ErrInvalidID
 	}
 	if id == "" {

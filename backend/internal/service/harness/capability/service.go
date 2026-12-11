@@ -10,8 +10,6 @@
 // whose result replaces it. A backend restart clears every entry.
 package capability
 
-import "github.com/futrx-com/remote.futrx.com/internal/features/project"
-
 import (
 	"context"
 	"errors"
@@ -19,9 +17,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness"
+
 	harnessmodule "github.com/futrx-com/remote.futrx.com/internal/service/harness/module"
 )
 
@@ -33,8 +33,8 @@ var (
 )
 
 type ProjectCatalog interface {
-	Get(ctx context.Context, id projectservice.ID) (projectservice.Meta, error)
-	HasAccess(ctx context.Context, id projectservice.ID, email string) (bool, error)
+	Get(ctx context.Context, id project.ID) (project.Meta, error)
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 type Authorizer interface {
@@ -55,7 +55,7 @@ type DescriptorPolicy interface {
 }
 
 type ListQuery struct {
-	ProjectID     projectservice.ID
+	ProjectID     project.ID
 	SessionCookie string
 	Refresh       bool
 }
@@ -289,7 +289,7 @@ func (c *Service) capabilityProviders(scope harnessmodule.ExecutionScope) []harn
 	return filtered
 }
 
-func (c *Service) authorize(ctx context.Context, projectID projectservice.ID, cookie string) error {
+func (c *Service) authorize(ctx context.Context, projectID project.ID, cookie string) error {
 	if c.auth == nil {
 		return nil
 	}

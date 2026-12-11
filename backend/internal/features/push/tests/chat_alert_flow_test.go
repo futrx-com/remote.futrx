@@ -9,7 +9,7 @@ import (
 	"time"
 
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
@@ -38,8 +38,8 @@ func newChatAlertFixture(t *testing.T, chats ...chatservice.Meta) *chatAlertFixt
 		sender: sender,
 		chats:  newChatDirectory(chats...),
 		projects: &projectDirectory{
-			names:   map[projectservice.ID]string{},
-			members: map[projectservice.ID][]string{},
+			names:   map[project.ID]string{},
+			members: map[project.ID][]string{},
 		},
 		users:    &userDirectory{users: []user.User{{Email: ownerEmail, Role: user.RoleAdmin}}},
 		presence: service.NewPresence(time.Now),

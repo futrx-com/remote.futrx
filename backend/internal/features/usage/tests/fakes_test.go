@@ -8,7 +8,6 @@ import (
 
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 )
 
@@ -73,29 +72,29 @@ func (r *fakeRepository) SetPrices(_ context.Context, table usage.PriceTable) (u
 }
 
 type fakeProjects struct {
-	metas   []projectservice.Meta
+	metas   []project.Meta
 	visible map[string][]string
 }
 
-func (p fakeProjects) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
+func (p fakeProjects) Get(_ context.Context, id project.ID) (project.Meta, error) {
 	for _, meta := range p.metas {
 		if meta.ID == id {
 			return meta, nil
 		}
 	}
-	return projectservice.Meta{}, project.ErrNotFound
+	return project.Meta{}, project.ErrNotFound
 }
 
 func (p fakeProjects) ListVisible(
 	_ context.Context,
 	email string,
 	isAdmin bool,
-) ([]projectservice.Meta, error) {
+) ([]project.Meta, error) {
 	if isAdmin {
 		return p.metas, nil
 	}
 	allowed := p.visible[email]
-	out := make([]projectservice.Meta, 0, len(allowed))
+	out := make([]project.Meta, 0, len(allowed))
 	for _, meta := range p.metas {
 		for _, id := range allowed {
 			if string(meta.ID) == id {
@@ -128,7 +127,7 @@ func cost(value float64) *float64 { return &value }
 
 func testProjects() fakeProjects {
 	return fakeProjects{
-		metas: []projectservice.Meta{
+		metas: []project.Meta{
 			{ID: "aaaa1111", Name: "Alpha", Slug: "alpha"},
 			{ID: "bbbb2222", Name: "Beta", Slug: "beta"},
 		},

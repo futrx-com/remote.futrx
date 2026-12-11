@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	backendstores "github.com/futrx-com/remote.futrx.com/internal/stores"
 )
 
@@ -23,18 +24,15 @@ func TestWorkspaceStoresWorkWhileBackendOwnsConversationStorage(t *testing.T) {
 		t.Fatal("fixture did not hold the backend's conversation lock")
 	}
 
-	stores, err := newWorkspaceStores(root, t.TempDir())
+	stores, err := newWorkspaceStores(root, t.TempDir(), projectservice.ContainerDependencies{})
 	if err != nil {
 		t.Fatalf("workspace maintenance conflicted with active backend: %v", err)
 	}
 	ctx := context.Background()
-	if _, err := stores.Projects.List(ctx); err != nil {
+	if _, err := stores.Projects.ListVisible(ctx, "", true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := stores.ProjectSecrets.List(ctx, "abcdef"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := stores.ProjectAccess.List(ctx, "abcdef"); err != nil {
+	if _, err := stores.Projects.HasAccess(ctx, "abcdef01", "member@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := stores.Applications.ListProject(ctx, "abcdef"); err != nil {
@@ -47,7 +45,7 @@ func TestWorkspaceStoresWorkWhileBackendOwnsConversationStorage(t *testing.T) {
 
 func TestWorkspaceStoresDoNotCreateConversationStorage(t *testing.T) {
 	root := t.TempDir()
-	if _, err := newWorkspaceStores(root, t.TempDir()); err != nil {
+	if _, err := newWorkspaceStores(root, t.TempDir(), projectservice.ContainerDependencies{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{chat.DatabaseFile, ".conversations.lock", "transcript-index.sqlite", "chats"} {

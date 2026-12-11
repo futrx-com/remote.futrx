@@ -14,6 +14,7 @@ import (
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	projecttransport "github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
@@ -29,19 +30,16 @@ import (
 func TestProjectCreateIsAudited(t *testing.T) {
 	mux, auth, auditLog := newAuditTestHandler(t)
 
-	projectStores, err := projectstorage.OpenRepositories(t.TempDir(), t.TempDir())
-	repo := projectStores.Projects
-	if err != nil {
-		t.Fatalf("project store: %v", err)
-	}
-	projects := projectservice.New(
-		repo,
+	projects, err := projectservice.Open(
+		t.TempDir(),
+		t.TempDir(),
 		projectservice.ContainerDependencies{},
-		nil,
-		nil,
 		projectservice.WithAudit(auditLog),
-		projectservice.WithAuthorizer(auditPermissions(t, auth, &memoryProjectAccess{members: map[projectservice.ID][]string{}})),
+		projectservice.WithAuthorizer(auditPermissions(t, auth, &memoryProjectAccess{members: map[project.ID][]string{}})),
 	)
+	if err != nil {
+		t.Fatalf("project service: %v", err)
+	}
 	projecttransport.New(projects, projecttransport.Config{PublicHostname: "remote.futrx.com"}).RegisterRoutes(mux)
 
 	handler := httpmiddleware.NewAuth(auth).
@@ -59,7 +57,7 @@ func TestProjectCreateIsAudited(t *testing.T) {
 	if createRec.Code != http.StatusCreated {
 		t.Fatalf("create project = %d (%s)", createRec.Code, createRec.Body.String())
 	}
-	var created projectservice.Meta
+	var created project.Meta
 	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode project: %v", err)
 	}
@@ -115,19 +113,18 @@ func TestProjectCreateIsAudited(t *testing.T) {
 func TestProjectMemberRemovalIsAudited(t *testing.T) {
 	mux, auth, auditLog := newAuditTestHandler(t)
 
-	projectStores, err := projectstorage.OpenRepositories(t.TempDir(), t.TempDir())
-	repo := projectStores.Projects
+	repo, err := projectstorage.NewWithWorkspaceRoot(t.TempDir(), t.TempDir())
 	if err != nil {
 		t.Fatalf("project store: %v", err)
 	}
-	access := &memoryProjectAccess{members: map[projectservice.ID][]string{}}
+	access := &memoryProjectAccess{members: map[project.ID][]string{}}
 	projects := projectservice.New(
 		repo,
 		projectservice.ContainerDependencies{},
 		nil,
 		access,
 		projectservice.WithAudit(auditLog),
-		projectservice.WithAuthorizer(auditPermissions(t, auth, &memoryProjectAccess{members: map[projectservice.ID][]string{}})),
+		projectservice.WithAuthorizer(auditPermissions(t, auth, &memoryProjectAccess{members: map[project.ID][]string{}})),
 	)
 	projecttransport.New(projects, projecttransport.Config{PublicHostname: "remote.futrx.com"}).RegisterRoutes(mux)
 
@@ -144,7 +141,7 @@ func TestProjectMemberRemovalIsAudited(t *testing.T) {
 	if createRec.Code != http.StatusCreated {
 		t.Fatalf("create project = %d (%s)", createRec.Code, createRec.Body.String())
 	}
-	var created projectservice.Meta
+	var created project.Meta
 	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode project: %v", err)
 	}
@@ -188,19 +185,19 @@ func TestProjectMemberRemovalIsAudited(t *testing.T) {
 // memoryProjectAccess is an in-test membership store; the file-backed one is
 // covered by its own package tests.
 type memoryProjectAccess struct {
-	members map[projectservice.ID][]string
+	members map[project.ID][]string
 }
 
-func (a *memoryProjectAccess) List(_ context.Context, id projectservice.ID) ([]string, error) {
+func (a *memoryProjectAccess) List(_ context.Context, id project.ID) ([]string, error) {
 	return append([]string(nil), a.members[id]...), nil
 }
 
-func (a *memoryProjectAccess) Add(_ context.Context, id projectservice.ID, email string) error {
+func (a *memoryProjectAccess) Add(_ context.Context, id project.ID, email string) error {
 	a.members[id] = append(a.members[id], email)
 	return nil
 }
 
-func (a *memoryProjectAccess) Remove(_ context.Context, id projectservice.ID, email string) error {
+func (a *memoryProjectAccess) Remove(_ context.Context, id project.ID, email string) error {
 	kept := make([]string, 0, len(a.members[id]))
 	for _, member := range a.members[id] {
 		if member != email {
@@ -211,12 +208,12 @@ func (a *memoryProjectAccess) Remove(_ context.Context, id projectservice.ID, em
 	return nil
 }
 
-func (a *memoryProjectAccess) Set(_ context.Context, id projectservice.ID, emails []string) error {
+func (a *memoryProjectAccess) Set(_ context.Context, id project.ID, emails []string) error {
 	a.members[id] = append([]string(nil), emails...)
 	return nil
 }
 
-func (a *memoryProjectAccess) Has(_ context.Context, id projectservice.ID, email string) (bool, error) {
+func (a *memoryProjectAccess) Has(_ context.Context, id project.ID, email string) (bool, error) {
 	for _, member := range a.members[id] {
 		if member == email {
 			return true, nil
@@ -225,7 +222,7 @@ func (a *memoryProjectAccess) Has(_ context.Context, id projectservice.ID, email
 	return false, nil
 }
 
-func (a *memoryProjectAccess) DeleteAll(_ context.Context, id projectservice.ID) error {
+func (a *memoryProjectAccess) DeleteAll(_ context.Context, id project.ID) error {
 	delete(a.members, id)
 	return nil
 }

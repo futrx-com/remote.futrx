@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 )
@@ -19,14 +19,14 @@ func TestHubPublishesEachEventKindToEverySubscriber(t *testing.T) {
 
 	hub.PublishChatUpsert(chat("c1", "p1"))
 	hub.PublishChatDelete("c2")
-	hub.PublishProjectUpsert(project("p1"))
+	hub.PublishProjectUpsert(testProject("p1"))
 	hub.PublishProjectDelete("p2")
 
 	// The JSON is what the socket sends, so its shape is part of the API.
 	want := []string{
 		`{"type":"chat.upsert","chat":` + mustJSON(t, chat("c1", "p1")) + `}`,
 		`{"type":"chat.delete","id":"c2"}`,
-		`{"type":"project.upsert","project":` + mustJSON(t, project("p1")) + `}`,
+		`{"type":"project.upsert","project":` + mustJSON(t, testProject("p1")) + `}`,
 		`{"type":"project.delete","id":"p2"}`,
 	}
 	for name, sub := range map[string]*service.Subscription{"first": first, "second": second} {
@@ -120,7 +120,7 @@ func TestHubPublishesConcurrentlyWithSubscribing(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			sub := hub.Subscribe()
-			hub.PublishProjectUpsert(projectservice.Meta{ID: "p1"})
+			hub.PublishProjectUpsert(project.Meta{ID: "p1"})
 			sub.Close()
 		}()
 		go func() {

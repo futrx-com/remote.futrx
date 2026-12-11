@@ -9,7 +9,6 @@ import (
 
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
@@ -577,8 +576,8 @@ type projectReader struct {
 	err       error
 }
 
-func (p projectReader) Get(context.Context, projectservice.ID) (projectservice.Meta, error) {
-	return projectservice.Meta{ContainerName: p.container}, p.err
+func (p projectReader) Get(context.Context, project.ID) (project.Meta, error) {
+	return project.Meta{ContainerName: p.container}, p.err
 }
 
 func TestDeliveryClassifiesOnlyRejectionsBeforeWork(t *testing.T) {

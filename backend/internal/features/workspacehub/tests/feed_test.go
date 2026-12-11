@@ -8,7 +8,7 @@ import (
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 )
@@ -18,7 +18,7 @@ import (
 func memberWorkspace() *workspace {
 	w := newWorkspace(
 		[]chatservice.Meta{chat("chat1", "proj1"), chat("chat_secret", "proj_secret"), chat("loose_chat", "")},
-		project("proj1"), project("proj_secret"),
+		testProject("proj1"), testProject("proj_secret"),
 	)
 	w.projects.grant("proj1", member.Email)
 	return w
@@ -45,7 +45,7 @@ func TestSnapshotForMemberHoldsTheirProjectsAndLooseChats(t *testing.T) {
 	feed := w.open(t, member)
 
 	snapshot := feed.Snapshot()
-	if want := []projectservice.Meta{project("proj1")}; !reflect.DeepEqual(snapshot.Projects, want) {
+	if want := []project.Meta{testProject("proj1")}; !reflect.DeepEqual(snapshot.Projects, want) {
 		t.Fatalf("projects = %+v, want %+v", snapshot.Projects, want)
 	}
 	if want := []chatservice.Meta{chat("chat1", "proj1"), chat("loose_chat", "")}; !reflect.DeepEqual(snapshot.Chats, want) {
@@ -113,7 +113,7 @@ func TestFeedAdministratorSeesEveryEventUnchecked(t *testing.T) {
 	feed := w.open(t, admin)
 
 	for _, ev := range []service.Event{
-		{Type: workspacehub.EventProjectUpsert, Project: ptr(project("proj_secret"))},
+		{Type: workspacehub.EventProjectUpsert, Project: ptr(testProject("proj_secret"))},
 		{Type: workspacehub.EventChatUpsert, Chat: ptr(chat("chat_secret", "proj_secret"))},
 		{Type: workspacehub.EventProjectUpsert},
 		{Type: workspacehub.EventChatUpsert},
@@ -132,7 +132,7 @@ func TestFeedMemberReceivesUpsertOfProjectTheyBelongTo(t *testing.T) {
 	w := memberWorkspace()
 	feed := w.open(t, member)
 
-	ev := service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(project("proj1"))}
+	ev := service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(testProject("proj1"))}
 	got, ok := w.deliver(t, feed, ev)
 	if !ok || got.Type != workspacehub.EventProjectUpsert {
 		t.Fatalf("Visible = %+v, %t; want the project.upsert", got, ok)
@@ -148,7 +148,7 @@ func TestFeedMemberAddedToProjectStartsSeeingItsChats(t *testing.T) {
 		t.Fatal("chat in a project the member cannot reach was forwarded")
 	}
 	w.projects.grant("proj_secret", member.Email)
-	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(project("proj_secret"))}); !ok {
+	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(testProject("proj_secret"))}); !ok {
 		t.Fatal("upsert of a project the member just joined was suppressed")
 	}
 	if _, ok := w.deliver(t, feed, secretChat); !ok {
@@ -160,7 +160,7 @@ func TestFeedMemberBlockedFromUpsertOfOtherProject(t *testing.T) {
 	w := memberWorkspace()
 	feed := w.open(t, member)
 
-	ev := service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(project("proj_secret"))}
+	ev := service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(testProject("proj_secret"))}
 	if got, ok := w.deliver(t, feed, ev); ok {
 		t.Fatalf("Visible = %+v, want the upsert suppressed", got)
 	}
@@ -172,7 +172,7 @@ func TestFeedMemberBlockedWhenTheCheckFails(t *testing.T) {
 	w.projects.grant("proj_new", member.Email)
 	feed := w.open(t, member)
 
-	ev := service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(project("proj_new"))}
+	ev := service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(testProject("proj_new"))}
 	if got, ok := w.deliver(t, feed, ev); ok {
 		t.Fatalf("Visible = %+v, want the upsert suppressed when the check fails", got)
 	}
@@ -183,7 +183,7 @@ func TestFeedRevokedAccessSendsDelete(t *testing.T) {
 	feed := w.open(t, member)
 
 	w.projects.revoke("proj1", member.Email)
-	got, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(project("proj1"))})
+	got, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(testProject("proj1"))})
 	if want := (service.Event{Type: workspacehub.EventProjectDelete, ID: "proj1"}); !ok || !reflect.DeepEqual(got, want) {
 		t.Fatalf("Visible = %+v, %t; want the synthetic %+v", got, ok, want)
 	}
@@ -192,7 +192,7 @@ func TestFeedRevokedAccessSendsDelete(t *testing.T) {
 	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventChatUpsert, Chat: ptr(chat("chat1", "proj1"))}); ok {
 		t.Fatal("chat in a revoked project was forwarded")
 	}
-	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(project("proj1"))}); ok {
+	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(testProject("proj1"))}); ok {
 		t.Fatal("second upsert of a revoked project was forwarded")
 	}
 }
@@ -202,7 +202,7 @@ func TestFeedFailedCheckOfKnownProjectSendsDelete(t *testing.T) {
 	feed := w.open(t, member)
 
 	w.projects.fail("proj1")
-	got, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(project("proj1"))})
+	got, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(testProject("proj1"))})
 	if !ok || got.Type != workspacehub.EventProjectDelete || got.ID != "proj1" {
 		t.Fatalf("Visible = %+v, %t; want a synthetic project.delete for proj1", got, ok)
 	}
@@ -219,7 +219,7 @@ func TestFeedLiveCheckUsesItsOwnBoundedContext(t *testing.T) {
 	// The socket's request context can end long before the socket does.
 	cancel()
 
-	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(project("proj1"))}); !ok {
+	if _, ok := w.deliver(t, feed, service.Event{Type: workspacehub.EventProjectUpsert, Project: ptr(testProject("proj1"))}); !ok {
 		t.Fatal("upsert was suppressed after the opening context ended")
 	}
 	checks := w.projects.accessChecks()

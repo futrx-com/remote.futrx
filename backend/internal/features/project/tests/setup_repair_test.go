@@ -12,7 +12,7 @@ import (
 
 func TestAgentStartBypassesOnlyConfirmedSetupFailure(t *testing.T) {
 	for _, legacy := range []bool{false, true} {
-		repo := &startTestRepository{meta: service.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: !legacy, ErrorMsg: "project setup failed: missing dependency"}}
+		repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: !legacy, ErrorMsg: "project setup failed: missing dependency"}}
 		lifecycle := &startTestLifecycle{state: project.ContainerStateRunning}
 		setup := setupFunc(func(context.Context, string, map[string]string) error {
 			t.Fatal("agent launch reran broken setup")
@@ -32,7 +32,7 @@ func TestAgentStartBypassesOnlyConfirmedSetupFailure(t *testing.T) {
 
 func TestAgentStartAllowsFirstSetupFailureButNotStoppedContainer(t *testing.T) {
 	for _, stop := range []bool{false, true} {
-		repo := &startTestRepository{meta: service.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusRunning}}
+		repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusRunning}}
 		lifecycle := &startTestLifecycle{state: project.ContainerStateRunning}
 		svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle, Setup: setupFunc(func(context.Context, string, map[string]string) error {
 			if stop {
@@ -56,7 +56,7 @@ func (v verifyingSetup) Ensure(context.Context, string, map[string]string) error
 func (v verifyingSetup) Verify(context.Context, string, map[string]string) error { return v.verify() }
 
 func TestSetupRepairIsClaimedOnceAndVerifiedBeforeClearingError(t *testing.T) {
-	repo := &startTestRepository{meta: service.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: true, ErrorMsg: "broken"}}
+	repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: true, ErrorMsg: "broken"}}
 	lifecycle := &startTestLifecycle{state: project.ContainerStateRunning}
 	verified := false
 	svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle, Setup: verifyingSetup{func() error { verified = true; return nil }}}, nil, nil)
@@ -85,7 +85,7 @@ func TestSetupRepairIsClaimedOnceAndVerifiedBeforeClearingError(t *testing.T) {
 
 func TestRepairDoesNotClaimBusyOrStoppedProjects(t *testing.T) {
 	for _, state := range []service.ContainerState{project.ContainerStateRunning, project.ContainerStateStopped} {
-		repo := &startTestRepository{meta: service.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: true}}
+		repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: true}}
 		svc := service.New(repo, service.ContainerDependencies{Lifecycle: &startTestLifecycle{state: state, busy: true}}, nil, nil)
 		claimed, err := svc.ClaimSetupRepair(context.Background(), "abcd", "cafe")
 		if err != nil || claimed || repo.meta.SetupRepair != nil {
@@ -95,7 +95,7 @@ func TestRepairDoesNotClaimBusyOrStoppedProjects(t *testing.T) {
 }
 
 func TestFailedVerificationRetainsError(t *testing.T) {
-	repo := &startTestRepository{meta: service.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: true}}
+	repo := &startTestRepository{meta: project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: true}}
 	svc := service.New(repo, service.ContainerDependencies{Lifecycle: &startTestLifecycle{state: project.ContainerStateRunning}, Setup: verifyingSetup{func() error { return project.ErrSetupFailed }}}, nil, nil)
 	svc.SetContainerRestorer(func(context.Context, string) error { t.Fatal("restored despite failed verification"); return nil })
 	got, err := svc.VerifySetup(context.Background(), "abcd")
@@ -107,7 +107,7 @@ func TestFailedVerificationRetainsError(t *testing.T) {
 func TestCanceledVerificationPreservesFailure(t *testing.T) {
 	for _, phase := range []string{"before", "setup error", "setup success", "restore error", "restore success"} {
 		t.Run(phase, func(t *testing.T) {
-			original := service.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: true, ErrorMsg: "missing dependency", SetupRepair: &service.SetupRepair{ChatID: "cafe", State: "running"}}
+			original := project.Meta{ID: "abcd", ContainerName: "project", Status: project.StatusError, SetupFailed: true, ErrorMsg: "missing dependency", SetupRepair: &project.SetupRepair{ChatID: "cafe", State: "running"}}
 			repo := &startTestRepository{meta: original}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
@@ -149,14 +149,14 @@ func TestCanceledVerificationPreservesFailure(t *testing.T) {
 func TestStaleRepairProgressPreservesCurrentState(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		current service.Meta
-		next    *service.SetupRepair
+		current project.Meta
+		next    *project.SetupRepair
 	}{
-		{"blocked after recovery", service.Meta{Status: project.StatusRunning}, &service.SetupRepair{State: "blocked"}},
-		{"blocked after claim", service.Meta{Status: project.StatusError, SetupFailed: true, SetupRepair: &service.SetupRepair{ChatID: "cafe", State: "running"}}, &service.SetupRepair{State: "blocked"}},
-		{"old claim completed", service.Meta{Status: project.StatusError, SetupFailed: true, SetupRepair: &service.SetupRepair{ChatID: "beef", State: "running"}}, &service.SetupRepair{ChatID: "cafe", State: "failed"}},
-		{"failure after recovery", service.Meta{Status: project.StatusRunning, SetupRepair: &service.SetupRepair{ChatID: "cafe", State: "succeeded"}}, &service.SetupRepair{ChatID: "cafe", State: "failed"}},
-		{"released after recovery", service.Meta{Status: project.StatusRunning, SetupRepair: &service.SetupRepair{ChatID: "cafe", State: "succeeded"}}, nil},
+		{"blocked after recovery", project.Meta{Status: project.StatusRunning}, &project.SetupRepair{State: "blocked"}},
+		{"blocked after claim", project.Meta{Status: project.StatusError, SetupFailed: true, SetupRepair: &project.SetupRepair{ChatID: "cafe", State: "running"}}, &project.SetupRepair{State: "blocked"}},
+		{"old claim completed", project.Meta{Status: project.StatusError, SetupFailed: true, SetupRepair: &project.SetupRepair{ChatID: "beef", State: "running"}}, &project.SetupRepair{ChatID: "cafe", State: "failed"}},
+		{"failure after recovery", project.Meta{Status: project.StatusRunning, SetupRepair: &project.SetupRepair{ChatID: "cafe", State: "succeeded"}}, &project.SetupRepair{ChatID: "cafe", State: "failed"}},
+		{"released after recovery", project.Meta{Status: project.StatusRunning, SetupRepair: &project.SetupRepair{ChatID: "cafe", State: "succeeded"}}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &startTestRepository{meta: tc.current}

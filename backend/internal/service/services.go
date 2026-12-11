@@ -65,10 +65,12 @@ type Dependencies struct {
 	PlatformInstructions      string
 	ReadWorkspaceInstructions func(string) (string, error)
 
-	Chats             ChatStore
-	Projects          projectservice.Repository
-	ProjectSecrets    projectservice.SecretsRepository
-	ProjectAccess     projectservice.AccessRepository
+	Chats ChatStore
+	// Projects is the project service over its open files. The composition
+	// root opens it before the permission service, which reads project
+	// membership; New configures a sibling over the same files. Without it New
+	// opens the files in DataDir with no container capabilities.
+	Projects          *projectservice.Service
 	ProjectShares     projectshareservice.Repository
 	Permissions       *servicepermission.Service
 	Auth              *authservice.Service
@@ -77,7 +79,6 @@ type Dependencies struct {
 	AuditRetention    int
 	HarnessQuota      harnessquota.Repository
 	AuthBaseURL       string
-	ProjectContainers projectservice.ContainerDependencies
 	HarnessContainers provisioning.ContainerDependencies
 	HarnessModules    *harnessmodule.Catalog
 	HarnessAPIKeys    harnessauth.APIKeyStore
@@ -220,12 +221,17 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	authservice.WithAudit(auditLog)(authService)
 	permissionService := deps.Permissions
 	workspaceAccess := workspaceaccessservice.New(permissionService)
-	projects := notifyingProjectRepository{Repository: deps.Projects, workspace: workspace}
-	projectService := projectservice.New(
-		projects,
-		deps.ProjectContainers,
-		deps.ProjectSecrets,
-		deps.ProjectAccess,
+	openProjects := deps.Projects
+	if openProjects == nil {
+		openProjects, err = projectservice.Open(deps.DataDir, project.WorkspaceRoot, projectservice.ContainerDependencies{})
+		if err != nil {
+			return Services{}, err
+		}
+	}
+	projectService := openProjects.With(
+		projectservice.WithStoreWrapper(func(repo projectservice.Repository) projectservice.Repository {
+			return notifyingProjectRepository{Repository: repo, workspace: workspace}
+		}),
 		projectservice.WithAuthorizer(permissionService),
 		projectservice.WithAudit(auditLog),
 		projectservice.WithBuildVersion(deps.CurrentVersion),
@@ -294,7 +300,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// newPush.
 	pushService.SetChatSources(servicepush.ChatSources{
 		Chats:    deps.Chats,
-		Projects: deps.Projects,
+		Projects: projectService,
 		Members:  projectService,
 		Users:    userService,
 		Presence: presenceService,
@@ -531,7 +537,7 @@ type projectContainersAdapter struct {
 }
 
 func (a projectContainersAdapter) ContainerName(ctx context.Context, projectID string) (string, error) {
-	meta, err := a.projects.Get(ctx, projectservice.ID(projectID))
+	meta, err := a.projects.Get(ctx, project.ID(projectID))
 	if err != nil {
 		return "", err
 	}
@@ -542,14 +548,14 @@ func (a projectContainersAdapter) ContainerName(ctx context.Context, projectID s
 // that a caller has already been admitted to use, so it is trusted internal
 // work rather than an explicit lifecycle action by that caller.
 func (a projectContainersAdapter) EnsureRunning(ctx context.Context, projectID string) error {
-	_, err := a.projects.Start(servicepermission.ContextWithSystemActor(ctx), projectservice.ID(projectID))
+	_, err := a.projects.Start(servicepermission.ContextWithSystemActor(ctx), project.ID(projectID))
 	return err
 }
 
 // Running reports whether the project's container is up, so that upgrading
 // application copies at startup never wakes an idle project.
 func (a projectContainersAdapter) Running(ctx context.Context, projectID string) (bool, error) {
-	meta, err := a.projects.Get(ctx, projectservice.ID(projectID))
+	meta, err := a.projects.Get(ctx, project.ID(projectID))
 	if err != nil {
 		return false, err
 	}
@@ -628,7 +634,7 @@ type chatProjectResolver struct {
 }
 
 func (r chatProjectResolver) WorkspaceForProject(ctx context.Context, id chatservice.ProjectID) (string, error) {
-	cwd, err := r.projects.WorkspaceForProject(ctx, projectservice.ID(id))
+	cwd, err := r.projects.WorkspaceForProject(ctx, project.ID(id))
 	// The chat service has its own name for a project that is gone, so it can
 	// tell that apart from a workspace it failed to read without importing the
 	// project package.

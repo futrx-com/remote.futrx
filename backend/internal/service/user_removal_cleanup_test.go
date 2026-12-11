@@ -14,32 +14,32 @@ import (
 
 type cleanupProjectRepository struct {
 	projectservice.Repository
-	projects []projectservice.Meta
+	projects []project.Meta
 }
 
-func (r cleanupProjectRepository) List(context.Context) ([]projectservice.Meta, error) {
-	return append([]projectservice.Meta(nil), r.projects...), nil
+func (r cleanupProjectRepository) List(context.Context) ([]project.Meta, error) {
+	return append([]project.Meta(nil), r.projects...), nil
 }
 
-func (r cleanupProjectRepository) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
+func (r cleanupProjectRepository) Get(_ context.Context, id project.ID) (project.Meta, error) {
 	for _, project := range r.projects {
 		if project.ID == id {
 			return project, nil
 		}
 	}
-	return projectservice.Meta{}, project.ErrNotFound
+	return project.Meta{}, project.ErrNotFound
 }
 
 type cleanupProjectAccess struct {
 	projectservice.AccessRepository
-	members map[projectservice.ID][]string
+	members map[project.ID][]string
 }
 
-func (a *cleanupProjectAccess) List(_ context.Context, projectID projectservice.ID) ([]string, error) {
+func (a *cleanupProjectAccess) List(_ context.Context, projectID project.ID) ([]string, error) {
 	return append([]string(nil), a.members[projectID]...), nil
 }
 
-func (a *cleanupProjectAccess) Remove(_ context.Context, projectID projectservice.ID, email string) error {
+func (a *cleanupProjectAccess) Remove(_ context.Context, projectID project.ID, email string) error {
 	kept := a.members[projectID][:0]
 	for _, member := range a.members[projectID] {
 		if member != email {
@@ -51,8 +51,8 @@ func (a *cleanupProjectAccess) Remove(_ context.Context, projectID projectservic
 }
 
 func TestUserRemovalCleanupRevokesProjectAccessAndPushDevices(t *testing.T) {
-	projects := []projectservice.Meta{{ID: "beefcafe"}, {ID: "deadbeef"}}
-	access := &cleanupProjectAccess{members: map[projectservice.ID][]string{
+	projects := []project.Meta{{ID: "beefcafe"}, {ID: "deadbeef"}}
+	access := &cleanupProjectAccess{members: map[project.ID][]string{
 		"beefcafe": {"member@example.com", "other@example.com"},
 		"deadbeef": {"member@example.com"},
 	}}

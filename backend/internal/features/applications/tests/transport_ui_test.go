@@ -10,7 +10,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications/transport"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 // httpUIMux serves the catalog of one application, "plug", whose ui/ holds
@@ -172,7 +172,7 @@ func TestHTTPCatalogAndExtensionRoutes(t *testing.T) {
 		service.Instance{ID: "c1", ApplicationID: "clock", Scope: applications.ScopeGlobal, Status: applications.StatusRunning},
 		service.Instance{ID: "b1", ApplicationID: "board", Scope: applications.ScopeProject, ProjectID: "p", Status: applications.StatusRunning},
 	)
-	projects := &httpProjects{projects: []projectservice.Meta{{ID: "p", Slug: "proj"}}, members: map[string]bool{httpMember: true}}
+	projects := &httpProjects{projects: []project.Meta{{ID: "p", Slug: "proj"}}, members: map[string]bool{httpMember: true}}
 	mux := httpMux(transport.New(service.New(registry, store, nil, nil, nil, service.WithProjectVisibility(&httpAccounts{}, projects))))
 
 	catalog := httpServe(mux, httpRequest(http.MethodGet, "/api/applications/catalog", "", httpMember))

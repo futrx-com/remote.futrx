@@ -144,6 +144,14 @@ func main() {
 	// cleanup needs the project service, which needs authorization, which
 	// needs auth. Only removal differs between the two views, and auth never
 	// removes users; the user service that service.New builds keeps cleanup.
+	// The project service opens its files here because the permission service
+	// reads project membership through it, and every project-scoped check in
+	// the project service then goes through the permission service: service.New
+	// configures a sibling over the same files with that authorizer.
+	projects, err := projectservice.Open(cfg.DataDir, project.WorkspaceRoot, containerStack.ProjectDependencies())
+	if err != nil {
+		log.Fatalf("init projects: %v", err)
+	}
 	users, err := userservice.Open(cfg.DataDir)
 	if err != nil {
 		log.Fatalf("init users: %v", err)
@@ -156,7 +164,7 @@ func main() {
 		ctx,
 		storeSet.Permissions,
 		authService,
-		projectMembership{access: storeSet.ProjectAccess},
+		projectMembership{projects: projects},
 	)
 	if err != nil {
 		log.Fatalf("init permissions: %v", err)
@@ -167,9 +175,7 @@ func main() {
 		ReadWorkspaceInstructions: hostfs.ReadWorkspaceInstructions,
 
 		Chats:             storeSet.Chats,
-		Projects:          storeSet.Projects,
-		ProjectSecrets:    storeSet.ProjectSecrets,
-		ProjectAccess:     storeSet.ProjectAccess,
+		Projects:          projects,
 		ProjectShares:     storeSet.ProjectShares,
 		Permissions:       permissionService,
 		Auth:              authService,
@@ -178,7 +184,6 @@ func main() {
 		AuditRetention:    cfg.Audit.RetentionMonths,
 		HarnessQuota:      storeSet.HarnessQuota,
 		AuthBaseURL:       cfg.BaseURL,
-		ProjectContainers: containerStack.ProjectDependencies(),
 		HarnessContainers: containerStack.HarnessDependencies(),
 		HarnessModules:    harnessModules,
 		HarnessAPIKeys:    storeSet.HarnessAPIKeys,
@@ -315,20 +320,26 @@ func newPermissionService(
 	)
 }
 
-// projectMembership adapts the project access repository to the permission
-// layer's membership port, so the evaluator does not import the project
-// service.
+// projectMembership adapts the project service's membership read to the
+// permission layer's membership port, so the evaluator does not import the
+// project service.
 type projectMembership struct {
-	access projectservice.AccessRepository
+	projects projectMembers
+}
+
+// projectMembers says whether an email is on a project's membership list. The
+// project service implements it without an authorization check.
+type projectMembers interface {
+	HasAccess(ctx context.Context, id project.ID, email string) (bool, error)
 }
 
 func (m projectMembership) HasAccess(ctx context.Context, projectID string, email string) (bool, error) {
-	if m.access == nil {
+	if m.projects == nil {
 		return false, nil
 	}
 	email = rbac.NormalizeEmail(email)
 	if email == "" {
 		return false, nil
 	}
-	return m.access.Has(ctx, projectservice.ID(projectID), email)
+	return m.projects.HasAccess(ctx, project.ID(projectID), email)
 }

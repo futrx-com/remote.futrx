@@ -15,7 +15,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat/transport"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 )
 
 // The route fixture's callers. Only chatRoutesMember belongs to
@@ -111,16 +111,16 @@ func adminContext() context.Context {
 }
 
 // HasAccess reports whether email is a member of the project.
-func (chatRoutesProjects) HasAccess(_ context.Context, id projectservice.ID, email string) (bool, error) {
+func (chatRoutesProjects) HasAccess(_ context.Context, id project.ID, email string) (bool, error) {
 	return id == chatRoutesProject && email == chatRoutesMember, nil
 }
 
 // ListVisible returns the project to its member and the administrator.
-func (chatRoutesProjects) ListVisible(_ context.Context, email string, isAdmin bool) ([]projectservice.Meta, error) {
+func (chatRoutesProjects) ListVisible(_ context.Context, email string, isAdmin bool) ([]project.Meta, error) {
 	if !isAdmin && email != chatRoutesMember {
-		return []projectservice.Meta{}, nil
+		return []project.Meta{}, nil
 	}
-	return []projectservice.Meta{{ID: chatRoutesProject, Name: "Members Only", Slug: "members-only"}}, nil
+	return []project.Meta{{ID: chatRoutesProject, Name: "Members Only", Slug: "members-only"}}, nil
 }
 
 // WorkspaceForProject returns the project's workspace folder.
@@ -423,7 +423,7 @@ type failingProjects struct {
 }
 
 // ListVisible fails with the fixture's error.
-func (p failingProjects) ListVisible(context.Context, string, bool) ([]projectservice.Meta, error) {
+func (p failingProjects) ListVisible(context.Context, string, bool) ([]project.Meta, error) {
 	return nil, p.err
 }
 
@@ -440,7 +440,7 @@ func (runningChats) Cancel(context.Context, service.ID) error { return nil }
 type brokenMembership struct{ chatRoutesProjects }
 
 // HasAccess fails.
-func (brokenMembership) HasAccess(context.Context, projectservice.ID, string) (bool, error) {
+func (brokenMembership) HasAccess(context.Context, project.ID, string) (bool, error) {
 	return false, errors.New("membership unavailable")
 }
 

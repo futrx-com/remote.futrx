@@ -12,7 +12,7 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/applications"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	runservice "github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	api "github.com/futrx-com/remote.futrx.com/pkg/applications"
@@ -41,7 +41,7 @@ type AgentChats interface {
 
 // AgentProjects reports whether a user is a member of a project.
 type AgentProjects interface {
-	HasAccess(context.Context, projectservice.ID, string) (bool, error)
+	HasAccess(context.Context, project.ID, string) (bool, error)
 }
 
 // AgentIdentities answers who is registered and who administers the server.
@@ -146,7 +146,7 @@ func (r *agentRuntime) authorize(ctx context.Context, i Instance, chatID, email 
 		if r.Projects == nil {
 			return runservice.Actor{}, api.ErrAgentAccess
 		}
-		allowed, err := r.Projects.HasAccess(ctx, projectservice.ID(meta.ProjectID), email)
+		allowed, err := r.Projects.HasAccess(ctx, project.ID(meta.ProjectID), email)
 		if err != nil {
 			return runservice.Actor{}, err
 		}

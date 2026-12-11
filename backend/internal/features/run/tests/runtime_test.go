@@ -11,7 +11,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
@@ -475,17 +474,17 @@ func (p noHistoryProvider) Run(ctx context.Context, req harness.RunRequest, emit
 
 // rulesProjects resolves one project for its instructions.
 type rulesProjects struct {
-	meta projectservice.Meta
+	meta project.Meta
 	err  error
 }
 
-func (p rulesProjects) Get(context.Context, projectservice.ID) (projectservice.Meta, error) {
+func (p rulesProjects) Get(context.Context, project.ID) (project.Meta, error) {
 	return p.meta, p.err
 }
-func (p rulesProjects) Start(context.Context, projectservice.ID) (projectservice.Meta, error) {
+func (p rulesProjects) Start(context.Context, project.ID) (project.Meta, error) {
 	return p.meta, p.err
 }
-func (p rulesProjects) ListSecrets(context.Context, projectservice.ID) ([]projectservice.Secret, error) {
+func (p rulesProjects) ListSecrets(context.Context, project.ID) ([]project.Secret, error) {
 	return nil, nil
 }
 
@@ -496,7 +495,7 @@ func TestProjectRunsGetPlatformAndWorkspaceInstructions(t *testing.T) {
 		}
 		return "workspace rules", nil
 	}
-	projects := rulesProjects{meta: projectservice.Meta{Cwd: "/srv/projects/my-project/workspace", Slug: "my-project"}}
+	projects := rulesProjects{meta: project.Meta{Cwd: "/srv/projects/my-project/workspace", Slug: "my-project"}}
 	policy := testHarnessPolicy{"codex": {ID: harness.ProviderCodex, Features: harnessmodule.Features{Sessions: harnessmodule.SessionSupport{Resume: true, Fork: true, BindsInstructions: true}}}}
 	chats := newRuntimeChats()
 	meta, _ := chats.Create(context.Background(), chatservice.Meta{ID: "abcdef12", Provider: chat.ProviderCodex, ProjectID: "p1", Cwd: "/srv/projects/my-project/workspace"})
@@ -523,7 +522,7 @@ func TestProjectRunsGetPlatformAndWorkspaceInstructions(t *testing.T) {
 
 	for name, projects := range map[string]rulesProjects{
 		"resolve project instructions": {err: project.ErrNotFound},
-		"read /workspace/AGENTS.md":    {meta: projectservice.Meta{Cwd: "/elsewhere"}},
+		"read /workspace/AGENTS.md":    {meta: project.Meta{Cwd: "/elsewhere"}},
 	} {
 		var transient []chatservice.Event
 		handle, err := service.New(chats, projects, nil, registry, service.WithProjectInstructions("platform", readRules)).Start(service.StartInput{ChatID: meta.ID, Prompt: "go"}, func(ev chatservice.Event) { transient = append(transient, ev) })

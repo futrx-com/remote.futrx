@@ -7,14 +7,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
 
 // Project is a project as the searches see it: its chats are narrowed by it,
 // and a workspace search hit shows it.
-type Project = projectservice.Meta
+type Project = project.Meta
 
 // WorkspaceSearchSelection narrows a search to chats whose facets have a
 // selected value and whose last message (or creation, by DateField) falls
@@ -38,11 +38,11 @@ type WorkspaceSearchQuery struct {
 // WorkspaceSearchHit is a chat that matches, with its project, score, and
 // the matched spans of its title.
 type WorkspaceSearchHit struct {
-	Chat         Meta                 `json:"chat"`
-	Project      *projectservice.Meta `json:"project"`
-	Score        float64              `json:"score"`
-	TitleSpans   []TextSpan           `json:"titleSpans"`
-	MatchedField string               `json:"matchedField"`
+	Chat         Meta          `json:"chat"`
+	Project      *project.Meta `json:"project"`
+	Score        float64       `json:"score"`
+	TitleSpans   []TextSpan    `json:"titleSpans"`
+	MatchedField string        `json:"matchedField"`
 }
 
 // WorkspaceSearchResult is the matching chats, the count of each facet's
@@ -70,7 +70,7 @@ func (q WorkspaceSearchQuery) Validate() error {
 }
 
 // SearchWorkspace matches and sorts the caller's visible chats.
-func SearchWorkspace(metas []Meta, projects []projectservice.Meta, q WorkspaceSearchQuery, now time.Time) WorkspaceSearchResult {
+func SearchWorkspace(metas []Meta, projects []project.Meta, q WorkspaceSearchQuery, now time.Time) WorkspaceSearchResult {
 	result := WorkspaceSearchResult{
 		Hits: []WorkspaceSearchHit{}, Counts: newWorkspaceFacetCounts(),
 		Counted: q.WithCounts, Total: len(metas),

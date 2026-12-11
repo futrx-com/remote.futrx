@@ -8,7 +8,7 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push"
 	"github.com/futrx-com/remote.futrx.com/internal/features/push/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
@@ -222,20 +222,20 @@ func (d *chatDirectory) markRead(id chatservice.ID, at int64) {
 // actor, so a read without the system actor fails. getErr fails reading a
 // project and listErr listing its members.
 type projectDirectory struct {
-	names   map[projectservice.ID]string
-	members map[projectservice.ID][]string
+	names   map[project.ID]string
+	members map[project.ID][]string
 	getErr  error
 	listErr error
 }
 
-func (d *projectDirectory) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
+func (d *projectDirectory) Get(_ context.Context, id project.ID) (project.Meta, error) {
 	if d.getErr != nil {
-		return projectservice.Meta{}, d.getErr
+		return project.Meta{}, d.getErr
 	}
-	return projectservice.Meta{ID: id, Name: d.names[id]}, nil
+	return project.Meta{ID: id, Name: d.names[id]}, nil
 }
 
-func (d *projectDirectory) ListAccess(ctx context.Context, id projectservice.ID) ([]string, error) {
+func (d *projectDirectory) ListAccess(ctx context.Context, id project.ID) ([]string, error) {
 	if actor, ok := coreaccess.ActorFromContext(ctx); !ok || !actor.IsSystem() {
 		return nil, errors.New("listing project members needs an actor")
 	}

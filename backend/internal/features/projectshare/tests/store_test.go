@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/projectshare/storage"
 )
 
-const projectID = projectservice.ID("aaaa1111")
+const projectID = project.ID("aaaa1111")
 
 func TestListOnMissingProjectFileIsEmpty(t *testing.T) {
 	store, _ := newStore(t)

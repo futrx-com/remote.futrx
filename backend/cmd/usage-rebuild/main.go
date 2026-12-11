@@ -25,7 +25,6 @@ import (
 	chatstorage "github.com/futrx-com/remote.futrx.com/internal/features/chat/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/usage"
 	usageservice "github.com/futrx-com/remote.futrx.com/internal/features/usage/service"
 )
@@ -53,7 +52,7 @@ func run(ctx context.Context, dataDir, workspaceRoot string, dryRun bool) error 
 	if err := chats.EnsureRuntimeReady(ctx, dataDir); err != nil {
 		return fmt.Errorf("conversation migration required before usage rebuild: %w", err)
 	}
-	projects, err := projectstorage.NewWithWorkspaceRoot(dataDir, workspaceRoot)
+	projects, err := projectservice.Open(dataDir, workspaceRoot, projectservice.ContainerDependencies{})
 	if err != nil {
 		return fmt.Errorf("open project store: %w", err)
 	}
@@ -63,7 +62,7 @@ func run(ctx context.Context, dataDir, workspaceRoot string, dryRun bool) error 
 			return readOnlyRepository{Repository: ledger}
 		})
 	}
-	service, err := usageservice.Open(dataDir, projectDirectory{store: projects}, chats, wrappers...)
+	service, err := usageservice.Open(dataDir, projects, chats, wrappers...)
 	if err != nil {
 		return fmt.Errorf("open usage store: %w", err)
 	}
@@ -95,27 +94,6 @@ func formatMonths(months []string) string {
 		return ""
 	}
 	return " (" + strings.Join(months, ", ") + ")"
-}
-
-// projectDirectory adapts the plain project store to the ledger's directory
-// port. Offline there is no caller, so every project is visible.
-type projectDirectory struct {
-	store projectservice.Repository
-}
-
-func (d projectDirectory) Get(
-	ctx context.Context,
-	id projectservice.ID,
-) (projectservice.Meta, error) {
-	return d.store.Get(ctx, id)
-}
-
-func (d projectDirectory) ListVisible(
-	ctx context.Context,
-	_ string,
-	_ bool,
-) ([]projectservice.Meta, error) {
-	return d.store.List(ctx)
 }
 
 // readOnlyRepository makes -dry-run genuinely read-only: the rebuild still

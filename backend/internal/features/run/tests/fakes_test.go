@@ -15,7 +15,6 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run/service"
 )
 
@@ -233,49 +232,49 @@ type memoryProjects struct {
 	mu            sync.Mutex
 	workspaceRoot string
 	next          int
-	projects      map[projectservice.ID]projectservice.Meta
+	projects      map[project.ID]project.Meta
 }
 
 func newMemoryProjects(workspaceRoot string) *memoryProjects {
-	return &memoryProjects{workspaceRoot: workspaceRoot, projects: map[projectservice.ID]projectservice.Meta{}}
+	return &memoryProjects{workspaceRoot: workspaceRoot, projects: map[project.ID]project.Meta{}}
 }
 
-func (r *memoryProjects) List(context.Context) ([]projectservice.Meta, error) {
+func (r *memoryProjects) List(context.Context) ([]project.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := make([]projectservice.Meta, 0, len(r.projects))
+	out := make([]project.Meta, 0, len(r.projects))
 	for _, meta := range r.projects {
 		out = append(out, meta)
 	}
-	slices.SortFunc(out, func(a, b projectservice.Meta) int { return int(a.CreatedAt - b.CreatedAt) })
+	slices.SortFunc(out, func(a, b project.Meta) int { return int(a.CreatedAt - b.CreatedAt) })
 	return out, nil
 }
 
-func (r *memoryProjects) Create(_ context.Context, meta projectservice.Meta) (projectservice.Meta, error) {
+func (r *memoryProjects) Create(_ context.Context, meta project.Meta) (project.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if meta.Slug == "" {
-		meta.Slug = projectservice.Slugify(meta.Name)
+		meta.Slug = project.Slugify(meta.Name)
 	}
 	r.next++
-	meta.ID = projectservice.ID(fmt.Sprintf("a1b2c3%02x", r.next))
+	meta.ID = project.ID(fmt.Sprintf("a1b2c3%02x", r.next))
 	meta.Cwd = filepath.Join(r.workspaceRoot, meta.Slug, "workspace")
 	meta.CreatedAt = int64(r.next)
 	r.projects[meta.ID] = meta
 	return meta, nil
 }
 
-func (r *memoryProjects) Get(_ context.Context, id projectservice.ID) (projectservice.Meta, error) {
+func (r *memoryProjects) Get(_ context.Context, id project.ID) (project.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	meta, ok := r.projects[id]
 	if !ok {
-		return projectservice.Meta{}, project.ErrNotFound
+		return project.Meta{}, project.ErrNotFound
 	}
 	return meta, nil
 }
 
-func (r *memoryProjects) GetBySlug(_ context.Context, slug string) (projectservice.Meta, error) {
+func (r *memoryProjects) GetBySlug(_ context.Context, slug string) (project.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, meta := range r.projects {
@@ -283,29 +282,29 @@ func (r *memoryProjects) GetBySlug(_ context.Context, slug string) (projectservi
 			return meta, nil
 		}
 	}
-	return projectservice.Meta{}, project.ErrNotFound
+	return project.Meta{}, project.ErrNotFound
 }
 
-func (r *memoryProjects) Update(_ context.Context, id projectservice.ID, fn func(*projectservice.Meta)) (projectservice.Meta, error) {
+func (r *memoryProjects) Update(_ context.Context, id project.ID, fn func(*project.Meta)) (project.Meta, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	meta, ok := r.projects[id]
 	if !ok {
-		return projectservice.Meta{}, project.ErrNotFound
+		return project.Meta{}, project.ErrNotFound
 	}
 	fn(&meta)
 	r.projects[id] = meta
 	return meta, nil
 }
 
-func (r *memoryProjects) SetStatus(ctx context.Context, id projectservice.ID, status projectservice.Status, errMsg string) (projectservice.Meta, error) {
-	return r.Update(ctx, id, func(m *projectservice.Meta) {
+func (r *memoryProjects) SetStatus(ctx context.Context, id project.ID, status project.Status, errMsg string) (project.Meta, error) {
+	return r.Update(ctx, id, func(m *project.Meta) {
 		m.Status = status
 		m.ErrorMsg = errMsg
 	})
 }
 
-func (r *memoryProjects) Delete(_ context.Context, id projectservice.ID) error {
+func (r *memoryProjects) Delete(_ context.Context, id project.ID) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.projects, id)

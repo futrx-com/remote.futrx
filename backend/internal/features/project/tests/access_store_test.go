@@ -10,11 +10,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 )
 
-const accessProjectID = service.ID("abcd1234")
+const accessProjectID = project.ID("abcd1234")
 
 func newAccessStore(t *testing.T, dataDir string) *storage.AccessStore {
 	t.Helper()
@@ -25,7 +25,7 @@ func newAccessStore(t *testing.T, dataDir string) *storage.AccessStore {
 	return store
 }
 
-func listAccess(t *testing.T, store *storage.AccessStore, id service.ID) []string {
+func listAccess(t *testing.T, store *storage.AccessStore, id project.ID) []string {
 	t.Helper()
 	members, err := store.List(context.Background(), id)
 	if err != nil {
@@ -114,7 +114,7 @@ func TestSetReplacesTheListAndSurvivesANewStore(t *testing.T) {
 func TestProjectsAreIndependentAndDeleteAllIsIdempotent(t *testing.T) {
 	store := newAccessStore(t, t.TempDir())
 	ctx := context.Background()
-	other := service.ID("ffff0000")
+	other := project.ID("ffff0000")
 	if err := store.Add(ctx, accessProjectID, "alice@example.com"); err != nil {
 		t.Fatal(err)
 	}

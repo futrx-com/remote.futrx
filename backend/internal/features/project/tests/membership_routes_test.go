@@ -129,7 +129,7 @@ func (d membershipDirectory) IsRegistered(_ context.Context, email string) (bool
 
 // HasAccess reports whether email is a member of projectID.
 func (m membershipAccess) HasAccess(ctx context.Context, projectID, email string) (bool, error) {
-	return m.access.Has(ctx, service.ID(projectID), coreaccess.NormalizeEmail(email))
+	return m.access.Has(ctx, project.ID(projectID), coreaccess.NormalizeEmail(email))
 }
 
 // Load returns the policy.
@@ -254,7 +254,7 @@ func TestProjectScopedDenyBlocksRoutesThatPassTheMembershipCheck(t *testing.T) {
 	if added.Code == http.StatusOK {
 		t.Fatal("a denied member added access")
 	}
-	members, err := fixture.projects.ListAccess(adminContext(), service.ID(fixture.projectID))
+	members, err := fixture.projects.ListAccess(adminContext(), project.ID(fixture.projectID))
 	if err != nil || len(members) != 1 {
 		t.Fatalf("members = %v, %v; want the list untouched", members, err)
 	}
@@ -270,7 +270,7 @@ func TestProjectScopedDenyBlocksRoutesThatPassTheMembershipCheck(t *testing.T) {
 // the same decision.
 func TestDirectServiceCallsReceiveTheSameDecision(t *testing.T) {
 	fixture := newMembershipRoutesFixture(t)
-	id := service.ID(fixture.projectID)
+	id := project.ID(fixture.projectID)
 	memberContext := coreaccess.ContextWithActor(
 		context.Background(), coreaccess.UserActor("member@example.com"),
 	)

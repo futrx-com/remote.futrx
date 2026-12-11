@@ -14,7 +14,6 @@ import (
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project/transport"
 )
 
@@ -32,7 +31,7 @@ func (applicationRoute) HandleProject(w http.ResponseWriter, _ *http.Request, id
 
 type shareRoute struct{}
 
-func (shareRoute) HandleProject(w http.ResponseWriter, _ *http.Request, id service.ID, email string, parts []string) error {
+func (shareRoute) HandleProject(w http.ResponseWriter, _ *http.Request, id project.ID, email string, parts []string) error {
 	if len(parts) == 0 {
 		return project.ErrNotFound
 	}
@@ -44,11 +43,10 @@ func (shareRoute) HandleProject(w http.ResponseWriter, _ *http.Request, id servi
 // to the routes it is given, after checking project access, and answers 503
 // for any it was not given.
 func TestProjectSubroutes(t *testing.T) {
-	stores, err := storage.OpenRepositories(t.TempDir(), t.TempDir())
+	svc, err := service.Open(t.TempDir(), t.TempDir(), service.ContainerDependencies{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := service.New(stores.Projects, service.ContainerDependencies{}, stores.Secrets, stores.Access)
 	member := coreaccess.Caller{Email: "member@example.com"}
 	outsider := coreaccess.Caller{Email: "other@example.com"}
 	m, err := svc.Create(coreaccess.ContextWithSystemActor(context.Background()), service.CreateInput{Name: "Project routes"}, member.Email)
@@ -93,9 +91,9 @@ func TestProjectRepositoryInitializationFailure(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(data, dir), []byte("occupied"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			stores, err := storage.OpenRepositories(data, t.TempDir())
-			if err == nil || !strings.Contains(err.Error(), dir) || stores != (storage.Repositories{}) {
-				t.Fatalf("opening with blocked %s returned %+v, %v", dir, stores, err)
+			svc, err := service.Open(data, t.TempDir(), service.ContainerDependencies{})
+			if err == nil || !strings.Contains(err.Error(), dir) || svc != nil {
+				t.Fatalf("opening with blocked %s returned %v, %v", dir, svc, err)
 			}
 		})
 	}

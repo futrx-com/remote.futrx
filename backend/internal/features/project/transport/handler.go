@@ -57,11 +57,11 @@ type ApplicationsRoute interface {
 
 // SharesRoute serves a project's public preview links.
 type SharesRoute interface {
-	HandleProject(w http.ResponseWriter, r *http.Request, id service.ID, email string, parts []string) error
+	HandleProject(w http.ResponseWriter, r *http.Request, id project.ID, email string, parts []string) error
 }
 
 // subroute serves a child resource after the parent has checked project access.
-type subroute func(w http.ResponseWriter, r *http.Request, id service.ID, email string, parts []string) error
+type subroute func(w http.ResponseWriter, r *http.Request, id project.ID, email string, parts []string) error
 
 // New binds project management to its public domain and child resources.
 func New(projects *service.Service, config Config) *Handler {
@@ -103,7 +103,7 @@ func (h *Handler) HandleCollection(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if metas == nil {
-			metas = []service.Meta{}
+			metas = []project.Meta{}
 		}
 		coretransport.SendJSON(w, http.StatusOK, metas)
 
@@ -142,10 +142,10 @@ func (h *Handler) HandleReorder(w http.ResponseWriter, r *http.Request) {
 		coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	ids := make([]service.ID, 0, len(body.IDs))
+	ids := make([]project.ID, 0, len(body.IDs))
 	for _, rawID := range body.IDs {
-		id := service.ID(strings.TrimSpace(rawID))
-		if !service.ValidID(id) {
+		id := project.ID(strings.TrimSpace(rawID))
+		if !project.ValidID(id) {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid project id")
 			return
 		}
@@ -161,7 +161,7 @@ func (h *Handler) HandleReorder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if metas == nil {
-		metas = []service.Meta{}
+		metas = []project.Meta{}
 	}
 	coretransport.SendJSON(w, http.StatusOK, metas)
 }
@@ -170,7 +170,7 @@ func (h *Handler) HandleReorder(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) HandleResource(w http.ResponseWriter, r *http.Request) {
 	rest := strings.TrimPrefix(r.URL.Path, project.ResourceRoute)
 	parts := strings.SplitN(rest, "/", 3)
-	id := service.ID(parts[0])
+	id := project.ID(parts[0])
 	if id == "" {
 		coretransport.SendErr(w, http.StatusBadRequest, "missing id")
 		return
@@ -273,7 +273,7 @@ func (h *Handler) HandleResource(w http.ResponseWriter, r *http.Request) {
 				SendError(w, err)
 				return
 			}
-			var body service.ContainerLimits
+			var body project.ContainerLimits
 			if err := coretransport.DecodeJSON(r, project.RequestBodyLimit, &body); err != nil {
 				coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 				return
@@ -400,7 +400,7 @@ func (h *Handler) HandleTLSAsk(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleSecrets lists, sets, or deletes environment variables for an authorized project.
-func (h *Handler) handleSecrets(w http.ResponseWriter, r *http.Request, id service.ID, parts []string) {
+func (h *Handler) handleSecrets(w http.ResponseWriter, r *http.Request, id project.ID, parts []string) {
 	// /api/projects/{id}/secrets[/{key}]
 	if len(parts) == 2 {
 		if r.Method != http.MethodGet {
@@ -413,7 +413,7 @@ func (h *Handler) handleSecrets(w http.ResponseWriter, r *http.Request, id servi
 			return
 		}
 		if secrets == nil {
-			secrets = []service.Secret{}
+			secrets = []project.Secret{}
 		}
 		coretransport.SendJSON(w, http.StatusOK, secrets)
 		return
@@ -462,7 +462,7 @@ func (h *Handler) handleSecrets(w http.ResponseWriter, r *http.Request, id servi
 func (h *Handler) handleAccess(
 	w http.ResponseWriter,
 	r *http.Request,
-	id service.ID,
+	id project.ID,
 	parts []string,
 	caller service.Caller,
 ) {
@@ -568,7 +568,7 @@ func SendError(w http.ResponseWriter, err error) {
 }
 
 // usage serves the project's usage ledger.
-func (h *Handler) usage(w http.ResponseWriter, r *http.Request, id service.ID, _ string, _ []string) error {
+func (h *Handler) usage(w http.ResponseWriter, r *http.Request, id project.ID, _ string, _ []string) error {
 	if h.config.Usage == nil {
 		coretransport.SendErr(w, http.StatusServiceUnavailable, "usage ledger unavailable")
 		return nil
@@ -578,7 +578,7 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request, id service.ID, _
 }
 
 // applications delegates project application management.
-func (h *Handler) applications(w http.ResponseWriter, r *http.Request, id service.ID, _ string, parts []string) error {
+func (h *Handler) applications(w http.ResponseWriter, r *http.Request, id project.ID, _ string, parts []string) error {
 	if h.config.Applications == nil {
 		coretransport.SendErr(w, http.StatusServiceUnavailable, "applications unavailable")
 		return nil
@@ -588,7 +588,7 @@ func (h *Handler) applications(w http.ResponseWriter, r *http.Request, id servic
 }
 
 // shares delegates public preview link management.
-func (h *Handler) shares(w http.ResponseWriter, r *http.Request, id service.ID, email string, parts []string) error {
+func (h *Handler) shares(w http.ResponseWriter, r *http.Request, id project.ID, email string, parts []string) error {
 	if h.config.Shares == nil {
 		coretransport.SendErr(w, http.StatusServiceUnavailable, project.ErrSharesUnavailable.Error())
 		return nil

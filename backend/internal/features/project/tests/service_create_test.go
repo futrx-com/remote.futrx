@@ -40,7 +40,7 @@ func TestCreateValidatesTheNameBeforeCheckingCapacity(t *testing.T) {
 
 func TestProjectNameRejectsReservedSeparator(t *testing.T) {
 	for _, name := range []string{"game--head", "--start", "end--", "a---b"} {
-		repo := &startTestRepository{meta: service.Meta{ID: "abcd", Name: "original"}}
+		repo := &startTestRepository{meta: project.Meta{ID: "abcd", Name: "original"}}
 		lifecycle := &startTestLifecycle{capacityErr: project.ErrInsufficientStorage}
 		svc := service.New(repo, service.ContainerDependencies{Lifecycle: lifecycle}, nil, nil)
 		if _, err := svc.Create(coreaccess.ContextWithSystemActor(context.Background()), service.CreateInput{Name: name}, ""); !errors.Is(err, project.ErrReservedNameSeparator) {

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	serviceskills "github.com/futrx-com/remote.futrx.com/internal/service/skills"
 	httptransport "github.com/futrx-com/remote.futrx.com/internal/transport/http"
 )
@@ -34,7 +34,7 @@ func (h *SkillHandler) HandleCollection(w http.ResponseWriter, r *http.Request) 
 
 	items, err := h.skills.List(r.Context(), serviceskills.ListQuery{
 		Provider:      serviceskills.Provider(strings.TrimSpace(r.URL.Query().Get("provider"))),
-		ProjectID:     projectservice.ID(strings.TrimSpace(r.URL.Query().Get("projectId"))),
+		ProjectID:     project.ID(strings.TrimSpace(r.URL.Query().Get("projectId"))),
 		SessionCookie: httptransport.SessionCookieValue(r),
 	})
 	if err != nil {

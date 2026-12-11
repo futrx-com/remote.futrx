@@ -18,6 +18,7 @@ import (
 	authfeature "github.com/futrx-com/remote.futrx.com/internal/features/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/features/chat/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/features/project/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/features/user"
@@ -55,7 +56,7 @@ type adminMembership struct {
 
 // HasAccess reports whether email is a member of projectID.
 func (m adminMembership) HasAccess(ctx context.Context, projectID, email string) (bool, error) {
-	return m.access.Has(ctx, projectservice.ID(projectID), coreaccess.NormalizeEmail(email))
+	return m.access.Has(ctx, project.ID(projectID), coreaccess.NormalizeEmail(email))
 }
 
 // TestAdminRoutesMatchTheGolden pins the audit log and permission policy

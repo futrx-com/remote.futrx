@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf16"
 
-	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -247,7 +247,7 @@ func workspaceAcronym(field, token []uint16) []TextSpan {
 
 // scoreWorkspaceChat scores a chat against tokens by its best field, plus a
 // share of the others; every chat matches no tokens.
-func scoreWorkspaceChat(meta Meta, p *projectservice.Meta, skills []string, tokens [][]uint16) (WorkspaceSearchHit, bool) {
+func scoreWorkspaceChat(meta Meta, p *project.Meta, skills []string, tokens [][]uint16) (WorkspaceSearchHit, bool) {
 	hit := WorkspaceSearchHit{Chat: meta, Project: p, TitleSpans: []TextSpan{}, MatchedField: "none"}
 	if len(tokens) == 0 {
 		return hit, true
