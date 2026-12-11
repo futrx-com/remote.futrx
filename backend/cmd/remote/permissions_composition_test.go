@@ -81,11 +81,7 @@ func TestPermissionServiceStartupValidatesThePolicy(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		store, err := rbac.NewFileStore(dir)
-		if err != nil {
-			return err
-		}
-		_, err = newPermissionService(context.Background(), store, testIdentity{}, nil)
+		_, err := newPermissionService(context.Background(), dir, testIdentity{}, nil)
 		return err
 	}
 

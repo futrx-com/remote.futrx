@@ -34,8 +34,9 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/service/harness/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/service/harness/provisioning"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/fileagentquota"
+	"github.com/futrx-com/remote.futrx.com/internal/stores/fileauth"
 
-	"github.com/futrx-com/remote.futrx.com/internal/stores"
 	"github.com/futrx-com/remote.futrx.com/internal/transport"
 )
 
@@ -120,15 +121,20 @@ func main() {
 	////////////////////////////////////////
 	// Persistence
 	////////////////////////////////////////
+	// Each service opens its own files below. The conversation database is
+	// opened first and held here because run, usage, and push still read and
+	// write chats through it. The harness's credential and quota files stay
+	// in internal/stores until the harness is a feature that opens them.
 	chats, err := chatservice.OpenDatabase(ctx, cfg.DataDir)
 	if err != nil {
 		log.Fatalf("init stores: %v", err)
 	}
 	defer chats.Close()
-	storeSet, err := stores.New(cfg.DataDir)
+	harnessQuota, err := fileagentquota.New(cfg.DataDir)
 	if err != nil {
-		log.Fatalf("init stores: %v", err)
+		log.Fatalf("init stores: init agent quota store: %v", err)
 	}
+	harnessCredentials := fileauth.New(cfg.DataDir)
 
 	////////////////////////////////////////
 	// Application services
@@ -166,7 +172,7 @@ func main() {
 	}
 	permissionService, err := newPermissionService(
 		ctx,
-		storeSet.Permissions,
+		cfg.DataDir,
 		authService,
 		projectMembership{projects: projects},
 	)
@@ -183,14 +189,13 @@ func main() {
 		Permissions:       permissionService,
 		Auth:              authService,
 		Users:             users,
-		Audit:             storeSet.Audit,
 		AuditRetention:    cfg.Audit.RetentionMonths,
-		HarnessQuota:      storeSet.HarnessQuota,
+		HarnessQuota:      harnessQuota,
 		AuthBaseURL:       cfg.BaseURL,
 		HarnessContainers: containerStack.HarnessDependencies(),
 		HarnessModules:    harnessModules,
-		HarnessAPIKeys:    storeSet.HarnessAPIKeys,
-		HarnessAccounts:   storeSet.HarnessAccounts,
+		HarnessAPIKeys:    harnessCredentials,
+		HarnessAccounts:   harnessCredentials,
 		HarnessOptions: service.HarnessOptions{
 			CapabilityTimeout:          cfg.Harness.CapabilityTimeout,
 			CapabilityCacheTTL:         cfg.Harness.CapabilityCacheTTL,
@@ -306,7 +311,7 @@ func permissionDefinitions() [][]rbac.Definition {
 // fails on a policy that is unreadable or names an unregistered permission.
 func newPermissionService(
 	ctx context.Context,
-	policy rbac.Repository,
+	dataDir string,
 	identity rbac.IdentityDirectory,
 	members rbac.ProjectMembership,
 ) (*rbac.Service, error) {
@@ -314,8 +319,8 @@ func newPermissionService(
 	if err != nil {
 		return nil, err
 	}
-	return rbac.NewService(
-		ctx, registry, policy, identity, members,
+	return rbac.OpenService(
+		ctx, dataDir, registry, identity, members,
 		rbac.WithBuiltinAdminRole(),
 		rbac.WithBuiltinMemberRole(harnessauth.PermissionAccountUse),
 	)

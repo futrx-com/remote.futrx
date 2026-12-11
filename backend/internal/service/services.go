@@ -71,7 +71,6 @@ type Dependencies struct {
 	Permissions       *servicepermission.Service
 	Auth              *authservice.Service
 	Users             *userservice.Service
-	Audit             serviceaudit.Store
 	AuditRetention    int
 	HarnessQuota      harnessquota.Repository
 	AuthBaseURL       string
@@ -188,7 +187,10 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 	// The audit recorder is built first so every other service can take it.
 	// The configured retention already defaults to 12 months; a value below 1
 	// is the documented way to keep every audit file.
-	auditLog := serviceaudit.New(deps.Audit, serviceaudit.WithRetentionMonths(deps.AuditRetention))
+	auditLog, err := serviceaudit.Open(deps.DataDir, serviceaudit.WithRetentionMonths(deps.AuditRetention))
+	if err != nil {
+		return Services{}, err
+	}
 	auditLog.StartJanitor(ctx, 24*time.Hour)
 
 	workspace := workspacehubservice.NewHub()

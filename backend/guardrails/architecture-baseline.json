@@ -781,10 +781,6 @@
   },
   {
     "rule": "legacy-freeze",
-    "path": "internal/stores/stores.go"
-  },
-  {
-    "rule": "legacy-freeze",
     "path": "internal/transport/http/application_host.go"
   },
   {
