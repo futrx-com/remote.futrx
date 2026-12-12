@@ -56,6 +56,8 @@ func manifest() adapter.Manifest {
 			{Root: adapter.SkillRootCLIHome, Path: "config/" + skillsDir},
 		}},
 		Extensions: adapter.ExtensionSupport{Kinds: []adapter.ExtensionKind{adapter.ExtensionPlugin}},
+		// No Tokenizer: Google's local tokenizer stops at Gemini 3, and
+		// Gemini 4's tokens are counted only by its API.
 		Compaction: adapter.Compaction{MaxMessageBytes: maxMessageBytes, Rules: compaction.DefaultRules()},
 		Options: adapter.OptionSet{
 			{

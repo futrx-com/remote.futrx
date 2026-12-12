@@ -18,6 +18,7 @@ import (
 	"time"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runtime"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/tiktoken"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
@@ -51,6 +52,10 @@ type provider struct {
 	syncTimeout time.Duration
 	// writing lets one run at a time copy a login back.
 	writing sync.Mutex
+	// tokens counts the manifest tokenizer's tokens once loading has run,
+	// or is nil when it has none or loading failed.
+	loadTokens sync.Once
+	tokens     compaction.TokenCounter
 }
 
 // turn is one run from its grant to its copy-back.
@@ -313,10 +318,25 @@ func (p *provider) CompactionConfig() compaction.Config {
 	if handoff.ProbeIncoming {
 		config.ProbeIncoming = p.Run
 	}
-	if source, ok := p.harness.(adapter.TokenizerSource); ok {
-		config.Tokenizer = source.Tokenizer
+	if p.manifest.Compaction.Tokenizer != "" {
+		config.Tokenizer = p.tokenizer
 	}
 	return config
+}
+
+// tokenizer returns the counter of the manifest's tokenizer for any of the
+// CLI's models, loading it the first time, or nil when it cannot be loaded,
+// which leaves a handoff estimated.
+func (p *provider) tokenizer(string) compaction.TokenCounter {
+	p.loadTokens.Do(func() {
+		counter, err := tiktoken.Load(p.manifest.Compaction.Tokenizer)
+		if err != nil {
+			log.Printf("%s tokenizer: %v; handoffs are estimated", p.manifest.Label, err)
+			return
+		}
+		p.tokens = counter
+	})
+	return p.tokens
 }
 
 // prepare adapts the request to what the manifest claims, places a saved

@@ -231,8 +231,10 @@ and Remote applies the receiver's rules to every handoff:
 
 - The input must fit the receiver's handoff budget, a share of its model's
   context window (`Handoff.BudgetPercent`, 100 by default). Tokens are counted
-  with the model's tokenizer where Remote has one (Codex), and otherwise
-  estimated at `Handoff.BytesPerToken` (3 by default); an estimate of 0, or a
+  with the official tokenizer the receiver's manifest declares (`Tokenizer`:
+  Kimi's; Codex counts GPT models with tiktoken), which Remote ships, and
+  otherwise estimated at `Handoff.BytesPerToken` (3 by default; Claude and
+  Gemini 4 publish no offline tokenizer); an estimate of 0, or a
   model without a reported window, leaves the input unmeasured and it is
   delivered directly.
 - What the receiver's session already holds counts only for a CLI that does

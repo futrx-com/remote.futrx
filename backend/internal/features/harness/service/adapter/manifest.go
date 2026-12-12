@@ -132,6 +132,11 @@ type Compaction struct {
 	// Rules are the harness's compaction rules; the zero Rules mean
 	// compaction.DefaultRules.
 	Rules compaction.Rules
+	// Tokenizer names the official tokenizer of the CLI's models, which
+	// Remote ships and a handoff counts tokens with. Empty when the model
+	// maker publishes none, and handoffs to the harness are estimated at
+	// Rules.Handoff.BytesPerToken.
+	Tokenizer compaction.Tokenizer
 }
 
 // providerIDPattern is the shape of a stable harness ID.
@@ -244,6 +249,9 @@ func (c Compaction) problems() []string {
 	var problems []string
 	if c.MaxMessageBytes < 0 {
 		problems = append(problems, fmt.Sprintf("Compaction.MaxMessageBytes %d must not be negative", c.MaxMessageBytes))
+	}
+	if c.Tokenizer != "" && !c.Tokenizer.Known() {
+		problems = append(problems, fmt.Sprintf("Compaction.Tokenizer %q is not one Remote ships", c.Tokenizer))
 	}
 	for _, problem := range append(c.Auto.Problems(), c.Rules.OrDefault().Problems(c.Auto)...) {
 		problems = append(problems, "Compaction."+problem)

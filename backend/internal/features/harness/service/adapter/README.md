@@ -49,7 +49,6 @@ of a login kept in a folder, and a login kept in both files and a folder
 | `KeyValidator` | A sign-in method is an API key (required) | The keys' format offline, and the keys with the vendor before saving them |
 | `ExtensionManager` | `Extensions.Kinds` lists kinds (required) | Listing, installing, removing, and turning on or off what is installed in a login's CLI home |
 | `HistoryImporter` | Another harness's history needs a custom format | Otherwise `service.PromptWithHistory` |
-| `TokenizerSource` | The CLI's tokens can be counted | Measuring what fits in a handoff |
 
 `Validate(a)` checks the manifest, and that claimed features and implemented
 interfaces agree both ways (`ErrFeatureMismatch`).
@@ -255,11 +254,23 @@ own in `Manifest.Compaction`. They have two parts:
 | `Handoff.OmitToolOutput` | `true` | Trimmed history keeps each tool call but drops its result, so more turns fit |
 | `Handoff.ExcerptNewest` | `true` | When not even the newest turn fits, its newest message's end is handed over |
 
-Beside the rules, the section states two facts about the CLI:
-`MaxMessageBytes`, the most one message may hold (agy cuts a longer one), and
+Beside the rules, the section states three facts about the CLI:
+`MaxMessageBytes`, the most one message may hold (agy cuts a longer one);
 `Auto` (`compaction.AutoSupport`), whether its own compaction can be turned off
-and which thresholds it takes. `Validate` refuses rules the CLI cannot follow.
-A manifest that sets no rules follows `DefaultRules`.
+and which thresholds it takes; and `Tokenizer`, the official tokenizer of its
+models, which Remote ships in `integration/tiktoken` so a handoff to it is
+counted exactly. `Validate` refuses rules the CLI cannot follow and a
+tokenizer Remote does not ship. A manifest that sets no rules follows
+`DefaultRules`.
+
+| CLI | `Tokenizer` | Source |
+| --- | --- | --- |
+| Kimi Code | `kimi` | Moonshot's `tiktoken.model`, shared by Kimi K2 through K3.1 |
+| Claude Code | none | Anthropic publishes no tokenizer for its current models, only a counting API that needs an API key |
+| agy | none | Google's local tokenizer stops at Gemini 3; Gemini 4 is counted only by its API |
+| Codex (not yet on the adapter) | the encoding tiktoken lists, else `o200k_base` for a GPT model | OpenAI's tiktoken encodings |
+
+A harness without a tokenizer is estimated at `Rules.Handoff.BytesPerToken`.
 
 Everyone applies them:
 

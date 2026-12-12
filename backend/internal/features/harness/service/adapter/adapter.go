@@ -21,7 +21,6 @@ import (
 	"fmt"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
@@ -162,12 +161,6 @@ type AccountKeeper interface {
 // service.PromptWithHistory.
 type HistoryImporter interface {
 	HistoryInput(history conversation.History, prompt string) (string, string, error)
-}
-
-// TokenizerSource is implemented by an adapter that can count tokens for its
-// models, so a handoff can measure what fits.
-type TokenizerSource interface {
-	Tokenizer(model string) compaction.TokenCounter
 }
 
 // ContextExport is what a context export produced: the JSON array of native

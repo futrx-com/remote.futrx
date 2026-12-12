@@ -83,6 +83,9 @@ func manifest() adapter.Manifest {
 			{Root: adapter.SkillRootCLIHome, Path: skillsDir},
 			{Root: adapter.SkillRootCLIHome, Path: syncedSkillsDir, Portable: true},
 		}},
+		// No Tokenizer: Anthropic publishes none for its current models,
+		// only a token-counting API that needs an API key, which Remote
+		// does not have for a Claude subscription.
 		Compaction: adapter.Compaction{
 			Auto:  compaction.AutoSupport{Disable: true, Threshold: true, MinPercent: 1, MaxPercent: 100},
 			Rules: compaction.DefaultRules(),

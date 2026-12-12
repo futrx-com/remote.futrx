@@ -61,7 +61,7 @@ it:
 | `Auth` (sign-in methods, saved accounts), `CredentialChecker`, `AccountKeeper` | `service/auth/`, with `service/accountaccess/` for who may use which account |
 | `Capabilities` | `service/capability/` |
 | `QuotaReader` | `service/quota/` |
-| `Handoff`, `Compaction`, `ContextExporter`, `TokenizerSource` | `service/compaction/`, whose rules the run feature's handoffs apply |
+| `Handoff`, `Compaction` (with its `Tokenizer`), `ContextExporter` | `service/compaction/`, whose rules the run feature's handoffs apply; the tokenizers in `integration/tiktoken/` |
 | `Install`, `Home`, `PersistentState`, the `Skills` link | `service/provisioning/`, `service/hostcli/`, `service/execution/` |
 | `Skills` (which skills a chat can select) | `service/skills/`, reading folders through `integration/skillfolders/` |
 | `Options` | `service/options/` |

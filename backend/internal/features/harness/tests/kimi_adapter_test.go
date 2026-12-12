@@ -94,8 +94,9 @@ func TestKimiAdapterClaimsWhatKimiDoes(t *testing.T) {
 	}
 	// Kimi reads its compaction threshold only from config.toml and cannot
 	// turn its compaction off, so it takes no auto rules and follows the
-	// defaults; it takes any message size.
-	if !reflect.DeepEqual(manifest.Compaction, adapter.Compaction{Rules: compaction.DefaultRules()}) {
+	// defaults; it takes any message size; and its tokens are counted with
+	// Moonshot's tokenizer.
+	if !reflect.DeepEqual(manifest.Compaction, adapter.Compaction{Rules: compaction.DefaultRules(), Tokenizer: compaction.TokenizerKimi}) {
 		t.Fatalf("compaction = %+v", manifest.Compaction)
 	}
 	for _, flag := range []string{"-p, --prompt", "--output-format", `"stream-json"`, "-m, --model", "-S, --session", "--agent-file"} {

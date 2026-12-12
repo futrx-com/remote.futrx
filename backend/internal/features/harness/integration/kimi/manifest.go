@@ -66,7 +66,9 @@ func manifest() adapter.Manifest {
 			{Root: adapter.SkillRootCLIHome, Path: skillsDir},
 			{Root: adapter.SkillRootUserHome, Path: adapter.ProjectSkillsFolder},
 		}},
-		Compaction: adapter.Compaction{Rules: compaction.DefaultRules()},
+		// Every model Kimi Code offers (K3, K3-256k, K3.1 Pro) shares
+		// Moonshot's published tokenizer.
+		Compaction: adapter.Compaction{Rules: compaction.DefaultRules(), Tokenizer: compaction.TokenizerKimi},
 		PersistentState: []provisioning.PersistentDirectory{{
 			Device:        "kimi-home",
 			HostDirectory: "kimi",

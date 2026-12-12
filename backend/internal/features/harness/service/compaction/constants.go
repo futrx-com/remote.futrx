@@ -17,3 +17,14 @@ const (
 	// FallbackTrim drops the oldest history, whole turns at a time.
 	FallbackTrim HandoffFallback = "trim"
 )
+
+// The official tokenizers Remote ships, which a manifest's
+// Compaction.Tokenizer names.
+const (
+	// TokenizerO200kBase is OpenAI's o200k_base encoding, used by GPT-4o and
+	// later GPT models.
+	TokenizerO200kBase Tokenizer = "o200k_base"
+	// TokenizerKimi is Moonshot's tokenizer, which Kimi K2 through K3.1
+	// share.
+	TokenizerKimi Tokenizer = "kimi"
+)

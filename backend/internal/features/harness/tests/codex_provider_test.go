@@ -712,3 +712,22 @@ func codexRequireCodexArgPair(t *testing.T, args []string, first, second string)
 	}
 	t.Fatalf("command args missing pair %q %q: %#v", first, second, args)
 }
+
+// Codex counts a model's tokens with the encoding tiktoken lists for it, and
+// a newer GPT model tiktoken does not list yet with o200k_base; any other
+// model is left to the estimate.
+func TestCodexCountsGPTModelsWithTheirEncoding(t *testing.T) {
+	config := codexNewTestProvider(t, nil, provisioning.ContainerDependencies{}).CompactionConfig()
+	for model, want := range map[string]int{"gpt-4o": 16, "openai/gpt-6-luna": 16, "gpt-4": 31} {
+		counter := config.Tokenizer(model)
+		if counter == nil {
+			t.Fatalf("%s has no tokenizer", model)
+		}
+		if n, err := counter.Count("안녕하세요, 오늘 날씨가 좋네요. 코드를 리뷰해 주세요."); err != nil || n != want {
+			t.Errorf("%s counts %d tokens (%v), want %d", model, n, err, want)
+		}
+	}
+	if config.Tokenizer("MiniMax-M3") != nil {
+		t.Fatal("a model of another maker was counted with OpenAI's tokenizer")
+	}
+}
