@@ -34,8 +34,7 @@ clone into the provider build callback.
 Where a provider's CLI reads skills is not descriptor metadata either: the
 provider implements `service.SkillSource`, whose `SkillFolders` returns the
 folders on the server for a host or project chat. The adapter bridge derives
-them from the manifest's `Skills.Folders`; Codex and MiniMax declare theirs
-in their providers.
+them from the manifest's `Skills.Folders`, for every built-in harness.
 
 All descriptor and profile snapshots are defensive copies. Mutating a value
 returned by `Descriptor()`, `Descriptors()`, `Profiles()`, or `HostProfiles()`
@@ -47,13 +46,18 @@ does not change the catalog.
 | --- | ---: | --- | --- | --- | --- | ---: | ---: | ---: |
 | Claude | No | host, project | managed code | resume, fork | slash-style skill trigger | Yes | Yes | No |
 | Codex | Yes | host, project | managed device | resume, fork | dollar mention | Yes | Yes | Yes |
-| MiniMax | No | project | managed API key | resume, fork | dollar mention | Yes | Yes | Yes |
+| `withclaude-*` (one per vendor) | No | project | managed API key | resume, fork | slash-style skill trigger | No | Yes | No |
+| `withcodex-*` (one per vendor) | No | project | managed API key | resume, fork | dollar mention | No | Yes | Yes |
 | Kimi | No | host, project | managed device | resume | instructions | No | Yes | No |
 | Antigravity | No | host, project | managed code | resume | instructions | No | Yes | No |
 
-All five current modules run local CLIs and attach provisioning profiles. MiniMax
-reuses Codex's app-server harness with a separate home and provider config.
-Antigravity, Claude, and Kimi declare these in their adapter manifests, from
+All current modules run local CLIs and attach provisioning profiles. The
+`withclaude-*` and `withcodex-*` modules, one per vendor in the shared
+[`vendors/`](../../../backend/internal/features/harness/integration/vendors/)
+catalog (such as `withclaude-minimax` and `withcodex-minimax`), reuse Claude
+Code's and Codex's launch and protocol with the vendor's endpoint, key, and
+fixed models, each in its own home under `/root/.withclaude` or
+`/root/.withcodex`. Every module declares these in its adapter manifest, from
 which the `runner` bridge derives the descriptor and profile. The
 contract also permits a host-only remote integration with no profile and a
 no-auth module with no binding.
@@ -308,11 +312,12 @@ skills to runs. Otherwise the run service passes the selected skills as
 `RunRequest.Skills`, and the harness invokes them as its CLI documents:
 Claude starts the message with the first as `/name` and names the others,
 Kimi names each as `/skill:name`, Antigravity starts the message with `/name`
-for each, and Codex and MiniMax mention each as `$name`.
+for each, and Codex mentions each as `$name`. The `withclaude-*` and
+`withcodex-*` harnesses invoke skills as Claude and Codex do.
 
 These are selected-skill invocations, not a general-purpose user command
 parser. A project's skills reach a CLI that does not read `.agents/skills`
-itself (Claude, Codex, MiniMax) through a link the profile declares, which
+itself (Claude, Codex, and the `withclaude-*` harnesses) through a link the profile declares, which
 project preparation makes before such a run, failing it when it cannot.
 
 With `ApplicationTools=true`, eligible running applications supply their own
@@ -397,7 +402,8 @@ Use this sequence:
    orchestration, persistence, cancellation, and errors. Add behavior to the
    prompt service only when it is genuinely part of assembling or supervising
    every agent run; otherwise give the capability its own service. Shared
-   services must not import or switch on Claude, Codex, MiniMax, Kimi, or Antigravity.
+   services must not import or switch on Claude, Codex, Kimi, Antigravity, or a
+   `withclaude-*`/`withcodex-*` vendor.
 5. **Implement provider adapters.** Translate the neutral operation into each
    native CLI/protocol, and translate native results back into neutral types.
    Keep provider command builders and protocol deadlines local. Change an

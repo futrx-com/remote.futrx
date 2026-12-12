@@ -13,8 +13,9 @@ harness adapter contract
 ([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md)),
 run through the `runner` bridge: the bridge owns processes, logins, saved
 accounts, and containers, and the adapter only describes Codex and translates
-its protocol. MiniMax's adapter runs the same protocol with MiniMax's
-endpoint and keys.
+its protocol. The `withcodex-*` adapters, one per vendor such as
+`withcodex-minimax` ("MiniMax (Codex)"), run the same protocol with the
+vendor's Responses endpoint and keys.
 
 ## Components and ownership
 
@@ -56,8 +57,8 @@ flowchart LR
 | [`runservice.Hub`](../../../backend/internal/features/run/service/hub.go) | Append-before-broadcast ordering, event sequence numbers, subscriptions, and cancellation handle | Provider protocol state |
 | Browser chat state | Rendering known parts, generic fallbacks, and collecting explicit user decisions | Inventing provider responses or native IDs |
 
-The `codexharness` package is shared by Codex and MiniMax because both speak
-the Codex App Server protocol. Each provider still owns its provider ID, label,
+The `codexharness` package is shared by Codex and the `withcodex-*` harnesses
+because they all speak the Codex App Server protocol. Each provider still owns its provider ID, label,
 credentials, endpoint configuration, model catalog, and `CODEX_HOME`. Shared
 harness code must therefore emit `RunRequest.Provider`, not a hard-coded Codex
 identity.
@@ -130,7 +131,7 @@ to native input limits; see the
 [conversation storage guide](../conversation-storage.md#existing-native-sessions).
 
 For rewind and fork, preparation can select a retained successful native turn
-checkpoint. The shared Codex/MiniMax harness passes it as `lastTurnId` to
+checkpoint. The shared Codex/`withcodex-*` harness passes it as `lastTurnId` to
 `thread/fork`, requires a new thread ID, then calls `thread/turns/list` to verify
 that the fork ends at that completed turn. Verification precedes `turn/start`,
 so a CLI that ignores the requested cutoff cannot receive the new prompt with
@@ -394,7 +395,8 @@ for cache keys, timeouts, fallback TTLs, and UI refresh behavior.
 - Treat `turn/completed` as the terminal authority; an interrupt response is
   only an acknowledgement.
 - Keep process cancellation distinct from native turn interruption.
-- Keep `codexharness` provider-neutral because MiniMax also uses it.
+- Keep `codexharness` provider-neutral because the `withcodex-*` harnesses
+  also use it.
 - Never persist secret interaction response values.
 - Add production App Server tests when changing JSON-RPC framing or lifecycle:
   the adapter tests run the protocol through the bridge against a scripted app

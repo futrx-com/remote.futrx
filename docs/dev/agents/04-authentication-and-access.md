@@ -102,12 +102,14 @@ POST /api/<provider>/login/cancel   # managed-code
 POST /api/<provider>/login/device   # managed-device
 ```
 
-Providers with saved accounts (Claude, Codex, and MiniMax) also register the account
+Providers with saved accounts (Claude, Codex, and the `withclaude-*` and
+`withcodex-*` harnesses) also register the account
 routes in [Saved accounts](#saved-accounts). For them, `login/start` and
 `login/device` return `400` because every login must name the account it
 creates or reconnects; Claude's pasted code and cancellation still use
-`login/code` and `login/cancel`. MiniMax creates and reconnects named accounts
-through its API-key route instead of an interactive login. Their normalized `Snapshot` carries a
+`login/code` and `login/cancel`. The `withclaude-*` and `withcodex-*`
+harnesses create and reconnect named accounts
+through their API-key route instead of an interactive login. Their normalized `Snapshot` carries a
 redacted `accounts` list (ID, label, email, plan, validation time, active
 flag). Credentials are never returned.
 
@@ -128,13 +130,13 @@ WebSocket implementation, frontend card, or route constant.
 | --- | --- | --- | --- |
 | Claude | `managed-code` | Runs `claude auth login --claudeai` in a PTY with `CLAUDE_CODE_FULL_SIGN_IN_LINK=1` (the adapter bridge's code sign-in, from Claude's manifest), reads the Anthropic URL, and accepts the pasted authorization code. Each login is a [saved-account](#saved-accounts) login in a private `CLAUDE_CONFIG_DIR`. A credential file under the CLI home (`.credentials.json`, or the older `credentials.json`) holding a subscription login with a refresh token or an unexpired access token marks it authenticated (the adapter's `CredentialChecker`). `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, and `CLAUDE_SECURESTORAGE_CONFIG_DIR` are removed from every login, run, and probe. | A saved account is materialized into a stable `CLAUDE_CONFIG_DIR` for the native session's original chat. Only that private credential bundle is seeded and pulled for the run; refreshed credentials enter the matching vault record only after validation and an identity match. Without a saved account, the host's `.credentials.json` and `.claude.json` are copied in when newer, also when the container starts, and back after each run. |
 | Codex | `managed-device` | Runs `codex login --device-auth` with `OPENAI_API_KEY` removed. Each login is a [saved-account](#saved-accounts) login in an isolated `CODEX_HOME`. A non-empty auth mode other than `apikey` is considered authenticated; a missing, malformed, or mode-less `auth.json` is not. API-key auth produces a warning and is not considered authenticated. | A saved account is materialized into a stable `CODEX_HOME` for the native session's original chat, with API-key environment variables cleared. Only that private `auth.json` is seeded and pulled; refreshed credentials enter the matching vault record only after validation and an identity match. |
-| MiniMax | `managed-api-key` | An admin saves one or more named, write-only Token Plan subscription keys in Settings. Remote rejects keys without the documented `sk-cp-…` prefix, then verifies each key with the non-generation `GET /v1/token_plan/remains` endpoint before saving it. Standard pay-as-you-go API keys are unsupported. | Project-only. The account selected on the chat resolves to one key, which is injected as an environment variable into that run's isolated Codex process and is not written into its generated model catalog. |
+| Claude Code or Codex with another vendor's models (`withclaude-*`, `withcodex-*`) | `managed-api-key` | An admin saves one or more named, write-only API keys per vendor in Settings → Harnesses → **Other models with your API key**. Remote rejects an empty key or one with spaces or control characters, then asks the vendor whether it takes the key before saving it (for MiniMax, a `GET /v1/models` with the key; MiniMax pay-as-you-go and Token Plan keys are both accepted). | Project-only. The account selected on the chat resolves to one key, which is injected as an environment variable into that run (`ANTHROPIC_AUTH_TOKEN` for `withclaude-*`, the vendor's key variable for `withcodex-*`), never on its command line. |
 | Kimi | `managed-device` | Runs `kimi login` (the adapter bridge's device sign-in, from Kimi's manifest), in `$KIMI_CODE_HOME` when the server sets it and `~/.kimi-code` otherwise; any regular file under its `credentials` folder marks it authenticated. No saved accounts. Every Kimi command, sign-in and runs on the host and in containers, gets `KIMI_CODE_OAUTH_HOST=https://auth.kimi.ai` and `KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1` (the manifest's `Credentials.Env`), so Kimi uses its global region: sign-in on kimi.ai and the API at api.kimi.ai. Without them a server falls back to the mainland-China region (kimi.com), which asks for a Chinese phone number. | The persistent project home can retain project-only credentials. Before each run the host login's files are copied in when newer than the container's; after each successful project run the container's are copied back, one run at a time, while the host has a login. With no login on the host or in the container, the run fails before kimi starts. |
 | Antigravity | `managed-code` | Runs `agy login --no-browser` in a PTY with `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`, reads the Google sign-in link, and accepts the code Google's Antigravity page shows (or the whole return address). The login file `~/.gemini/antigravity-cli/antigravity-oauth-token` marks it authenticated. No saved accounts. | The host login file is copied into the project's persistent Antigravity directory before every run, replacing any login made in the project terminal. Without a host login, a login made with `agy` in the project terminal keeps working. Nothing is copied back. |
 
-Claude, Codex, Kimi, and MiniMax host identities are not per Remote user.
-Claude, Codex, and MiniMax can keep several saved accounts and a chat can pin
-one account ID. Claude and Codex materialize that selection in a private home
+Claude, Codex, Kimi, and `withclaude-*`/`withcodex-*` identities are not per
+Remote user. Claude, Codex, and the `withclaude-*`/`withcodex-*` harnesses can
+keep several saved accounts and a chat can pin one account ID. Claude and Codex materialize that selection in a private home
 scoped to the account, project, and chat, so concurrent chats can run different
 accounts without changing the canonical host login. The one exception is the
 active account: the canonical host login is that account's login, so when a
@@ -142,8 +144,8 @@ run or a plan-usage read refreshes it in a private home, the validated refresh
 is also written to the host (or, while a legacy run or a host-writing login is
 in progress, the host is marked stale and receives it before the next run).
 Refresh tokens rotate, so a host copy left behind would be signed out by the
-host CLI's next refresh. MiniMax resolves the
-selected key directly and likewise supports concurrent account use. Inactive
+host CLI's next refresh. The `withclaude-*` and `withcodex-*` harnesses
+resolve the selected key directly and likewise support concurrent account use. Inactive
 credentials stay in `agent-accounts.json` and are never
 returned by the API. Kimi and Antigravity each have one managed host login.
 Antigravity's host login is copied into every project, where anyone with the
@@ -152,7 +154,8 @@ project-local and is shared with everyone who can access that project.
 
 ## Saved accounts
 
-Claude, Codex, and MiniMax keep named credentials in a saved-account vault.
+Claude, Codex, and the `withclaude-*` and `withcodex-*` harnesses keep named
+credentials in a saved-account vault.
 The composer stores an optional `accountId` on the chat, and the provider
 adapter resolves it at run time. The account lifecycle
 belongs to the service layer; the provider packages supply only the
@@ -178,7 +181,7 @@ resolve the selected opaque key directly instead of materializing a file.
 | --- | --- | --- | --- |
 | Claude | The subscription entries of `.credentials.json` and the `oauthAccount` profile from the CLI's global config; other entries, such as MCP server tokens, stay on the host. Identity is the profile's `accountUuid`; its email, which can change, stands in only for a profile without one. The adapter's `AccountKeeper` says this; the `runner` bridge reads and writes the files. | `claude auth status` in a private `CLAUDE_CONFIG_DIR`, plus an expiry check. Local only; Anthropic is not asked. | A new account login replaces a pending one, because an abandoned code login never finishes on its own. |
 | Codex | `auth.json`. Identity is the ChatGPT account (`tokens.account_id`, else the ID token's `chatgpt_account_id` claim) and user (`chatgpt_user_id`, else `user_id`); the email claim stands in only for a token without a user ID. | The Codex app server refreshes and reads the account through OpenAI. | While an account login is pending, canonical-host imports, activations, and legacy runs are refused, because some builds, such as the Snap package, ignore the isolated `CODEX_HOME` and write the host `auth.json`, which the login then restores (`LoginMayWriteHost`). Saved-account runs use their private home and do not depend on the canonical file. |
-| MiniMax | One opaque Token Plan key per record; only its label and validation timestamp are exposed. | The non-generation Token Plan quota endpoint. | The API-key form creates a named account or reconnects an existing one. No credential file or provider login subprocess is involved. |
+| `withclaude-*`, `withcodex-*` | One opaque vendor API key per record; only its label and validation timestamp are exposed. | The vendor's key check from [`vendors/`](../../../backend/internal/features/harness/integration/vendors/), which generates nothing. | The API-key form creates a named account or reconnects an existing one. No credential file or provider login subprocess is involved. |
 
 Two identities name the same account when they share at least one identifier
 and agree on every identifier both record. A validated login that records no
@@ -258,8 +261,9 @@ private home rather than duplicated.
 After a successful run, only its private credential files are pulled back.
 `CaptureRunCredential` validates the result and requires it to identify the
 same saved account. If that account was reconnected after the run began, the
-newer vault value wins and the stale result is ignored. MiniMax needs no files:
-its account ID resolves directly to one validated key. Changing a chat from one
+newer vault value wins and the stale result is ignored. The `withclaude-*` and
+`withcodex-*` harnesses need no files: their account ID resolves directly to
+one validated key. Changing a chat from one
 explicit account ID to another clears that provider's resumable session while
 keeping the visible Remote transcript.
 
@@ -273,8 +277,10 @@ account, such as its plan limits, is filed under it. Events from a legacy
 host-login run carry no account ID. The Usage tab's plan-limit reads use the
 same credential snapshots: each saved Claude or Codex account is read in a
 private temporary home without a prompt, and a login the CLI refreshed there
-goes through `CaptureRunCredential` like a run's. MiniMax reads the Token Plan
-API once per saved key and uses its reported remaining percentages. See
+goes through `CaptureRunCredential` like a run's. MiniMax (Claude) and
+MiniMax (Codex) read the Token Plan API once per saved Token Plan key
+(`sk-cp-…`), through `vendors.TokenPlanQuota`, and use its reported remaining
+percentages; a pay-as-you-go key has no plan limits to read. See
 [Agent quota snapshots](../../03-platform/07-data-and-frontend-state.md#agent-quota-snapshots).
 
 ### Capture after runs

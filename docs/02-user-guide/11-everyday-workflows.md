@@ -38,7 +38,8 @@ Concurrent chats in one project share the same files, processes, ports, browser 
 
 1. Open the existing project chat.
 2. Wait for any active run to finish or cancel it.
-3. Choose **Codex**, **MiniMax**, **Claude**, **Kimi**, or **Antigravity** in the composer.
+3. Choose **Codex**, **Claude**, **Kimi**, **Antigravity**, or a provider you
+   added for Claude Code or Codex, such as **MiniMax (Claude)**, in the composer.
 4. Recheck the model, thinking level, speed, and selected skills.
 5. State what the new provider should continue or verify.
 6. Send the prompt.

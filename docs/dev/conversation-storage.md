@@ -280,7 +280,7 @@ and Remote applies the receiver's rules to every handoff:
   it needs it: Claude Code's Read, Kimi Code's ReadMediaFile, Codex's
   view_image, or agy's file reading, the way each documents for images in
   headless runs (agy takes only text there). A receiving model that cannot
-  view images, such as a text-only MiniMax-M2 model
+  view images, such as GLM-5.3 in GLM (Codex)
   (`compaction.Config.ViewsImages`), gets no file, only a note of what was
   left out.
 - Claude's models are measured against the windows Anthropic publishes for
@@ -288,8 +288,9 @@ and Remote applies the receiver's rules to every handoff:
   longer name a window.
 
 Only an oversized handoff triggers native compaction on a fork.
-Codex and MiniMax use the app-server's `thread/compact/start` and copy the
-new checkpoint's ordered `replacement_history`. Claude Code runs `/compact`
+Codex and the `withcodex-*` harnesses use the app-server's `thread/compact/start` and copy the
+new checkpoint's ordered `replacement_history`. Claude Code, also in the
+`withclaude-*` harnesses, runs `/compact`
 on a fork, verifies its manual `PostCompact` receipt and follows the active
 fork transcript chain, including explicitly retained messages and attachments.
 Kimi forks through ACP, waits for the new compaction to finish, then exports
@@ -331,8 +332,8 @@ session instead of destructively truncating it.
 
 | Harness | Native boundary operation |
 | --- | --- |
-| Claude | Resume the source with `--fork-session` and `--resume-session-at=<assistant UUID>`. Only a completed main-thread assistant boundary is saved. |
-| Codex / MiniMax | Call `thread/fork` with `lastTurnId`, then verify the fork's latest completed turn before sending `turn/start`. |
+| Claude / `withclaude-*` | Resume the source with `--fork-session` and `--resume-session-at=<assistant UUID>`. Only a completed main-thread assistant boundary is saved. |
+| Codex / `withcodex-*` | Call `thread/fork` with `lastTurnId`, then verify the fork's latest completed turn before sending `turn/start`. |
 | Kimi / Antigravity | Use same-provider recovery for a historical branch. Neither adapter supports forking at a specific past turn. |
 
 For a same-provider continuation, Remote transfers the retained events after the

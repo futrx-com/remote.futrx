@@ -181,10 +181,11 @@ The removed core host shell and core scheduler are not restored.
 built-in `member` role (below); users with another platform role, and every
 user once that rule is removed, need explicit assignments or role bindings for
 exact `provider-account` scopes such as `claude:work`, `codex:team`,
-`minimax:team`, `kimi:default`, or `antigravity:default`. Administrators retain
+`withclaude-minimax:team`, `kimi:default`, or `antigravity:default`. Administrators retain
 recovery access. Every registered
 provider follows the same account policy, independently of its harness.
-Claude, Codex, and MiniMax support saved accounts; Kimi and Antigravity use
+Claude, Codex, and the `withclaude-*` and `withcodex-*` harnesses support
+saved accounts; Kimi and Antigravity use
 their default login. `default` means the provider's existing login when no
 saved default exists; Antigravity's default is the Google login made in Remote's harness settings.
 When a saved active account exists, an empty account selection resolves to that
@@ -195,8 +196,9 @@ administrator recovery rule. The administration form lists available account
 scopes and accepts validated scope identifiers.
 
 Account checks apply to chat selection, prompt admission, each run/retry, and
-credential acquisition or provider launch. MiniMax resolves and authorizes
-the active saved account under the credential lock before releasing its key.
+credential acquisition or provider launch. The `withclaude-*` and
+`withcodex-*` harnesses resolve and authorize the active saved account under
+the credential lock before releasing its key.
 Raw login status requires account-management permission; normalized HTTP and
 WebSocket snapshots and quota responses expose only authorized accounts.
 

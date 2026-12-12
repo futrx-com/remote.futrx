@@ -38,10 +38,11 @@ harness state live in separate persistent host trees.
 │   └── ...                              user source and generated files
 └── agent-home/                         durable provider-owned state
     ├── codex/                           mounted at /root/.codex
-    ├── minimax/                         mounted at /root/.minimax
     ├── claude/                          mounted at /root/.claude
     ├── kimi/                            mounted at /root/.kimi-code
-    └── antigravity/                     mounted at /root/.gemini/antigravity-cli
+    ├── antigravity/                     mounted at /root/.gemini/antigravity-cli
+    ├── withclaude/                      mounted at /root/.withclaude; a home per provider, such as minimax/
+    └── withcodex/                       mounted at /root/.withcodex; a home per provider, such as minimax/
 ```
 
 Application `DataDir` holds workflow state: Scheduled Tasks stores its own
@@ -197,8 +198,11 @@ read in a private CLI home made from its vault credential, one account at a
 time, and a login the CLI refreshed is offered back through
 `CaptureRunCredential`. The host login is read in place, and only while the
 provider has no active saved account. No prompt or turn is sent.
-MiniMax's reader calls `/v1/token_plan/remains` once for each saved Token Plan
-key and uses the coding bucket's explicit remaining percentages. It does not
+MiniMax (Claude) and MiniMax (Codex) share one reader,
+`vendors.TokenPlanQuota` in `vendors/minimax_token_plan.go`, which calls
+`/v1/token_plan/remains` once for each saved Token Plan (`sk-cp-…`) key and
+uses the coding bucket's explicit remaining percentages; a pay-as-you-go key
+has no plan limits to read. It does not
 infer a percentage from the API's ambiguous count fields.
 
 A plan belongs to one provider account. For a saved-account run, the Claude
@@ -245,8 +249,8 @@ active status. The provider's current login appears while no saved account is
 active. When it appears beside saved accounts, Usage labels it **Current
 login**. Removing an account also removes it from the view.
 
-Claude displays the percentage used, rounded down. Codex and MiniMax display
-the percentage left, rounded to the nearest whole number. A window with no
+Claude displays the percentage used, rounded down. Codex, MiniMax (Claude),
+and MiniMax (Codex) display the percentage left, rounded to the nearest whole number. A window with no
 percentage has no bar. A reported zero has an empty bar, and anything over
 100 fills the bar. Reset times use the viewer's time zone, with the date added
 for resets outside today. After the reset time passes, Usage waits for a new
@@ -260,9 +264,11 @@ Project metadata and workspaces are separate:
 - `data/projects/<id>/meta.json` stores identity, slug, container name, status, order, resource overrides, and timestamps.
 - `/var/lib/remote/projects/<slug>/workspace` stores durable project content.
 - `/var/lib/remote/projects/<slug>/agent-home/*` stores durable provider configuration, authentication, and session state.
-- `/var/lib/remote/projects/<slug>/agent-home/minimax` stores the isolated
-  Codex-harness catalog and MiniMax sessions; the host injects the managed key
-  only when starting MiniMax.
+- `/var/lib/remote/projects/<slug>/agent-home/withclaude` and
+  `agent-home/withcodex` store a home per provider used through Claude Code or
+  Codex, such as `withclaude/minimax`, with its sessions and, for Codex, its
+  model catalog; the host injects the chat's managed API key only when
+  starting that provider's run.
 - `/var/lib/remote/projects/<slug>/agent-home/antigravity` stores durable
   Antigravity state and is mounted at `/root/.gemini/antigravity-cli`.
 - Access and secrets use separate mode-`0600` files.
@@ -275,8 +281,8 @@ Project metadata and workspaces are separate:
 | `local-admin.json` | Local administrator email and password hash |
 | `oauth.json` | Google OAuth client ID and secret |
 | `smtp.json` | Provider-neutral SMTP configuration (host/port/TLS/auth, sender address); mode `0600` |
-| `agent-api-keys.json` | Legacy singleton provider API keys; MiniMax entries are migrated into named accounts; mode `0600` |
-| `agent-accounts.json` | Saved Claude/Codex subscription credentials and MiniMax Token Plan keys, grouped by provider with an active/default account ID; mode `0600`; credentials are never returned by the API |
+| `agent-api-keys.json` | Legacy singleton provider API keys; an API-key provider migrates its entry into a named account on first use; mode `0600` |
+| `agent-accounts.json` | Saved Claude/Codex subscription credentials and named API keys for other providers' models, such as MiniMax's, grouped by provider with an active/default account ID; mode `0600`; credentials are never returned by the API |
 | `session.key` | Random key used to sign platform sessions |
 | `users.json` | Registered emails, roles, inviter, and timestamps |
 | `user-settings/sha256-*.json` | Theme and default chat provider/model/mode/reasoning/tier |

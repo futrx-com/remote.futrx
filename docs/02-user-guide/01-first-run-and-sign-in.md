@@ -41,11 +41,13 @@ enter the workspace; the others can be connected later.
 A future module may declare that no authentication is required. Such a module
 is ready immediately and opens the gate without presenting a sign-in action.
 
-MiniMax and Antigravity are also available in project chats, but neither
-satisfies the initial provider gate. First connect Claude, Codex, or Kimi.
-You can then save one or more named MiniMax Token Plan subscription keys in **Settings →
-Harnesses**, or sign in to Antigravity from a project's Terminal and choose
-**Refresh models** in the chat picker.
+Claude Code or Codex with other providers' models, such as MiniMax (Claude)
+and MiniMax (Codex), and Antigravity are also available in project chats, but
+none of them satisfies the initial provider gate. First connect Claude, Codex,
+or Kimi. You can then
+[add another provider's API key](10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex)
+in **Settings → Harnesses**, or sign in to Antigravity from a project's
+Terminal and choose **Refresh models** in the chat picker.
 
 ![Harness authentication cards for Claude, Codex, and Kimi](/assets/docs/screenshots/03-agent-authentication-01m05s.webp)
 

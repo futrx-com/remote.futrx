@@ -4,7 +4,8 @@ The application separates three concerns:
 
 1. Platform identity: who may open `remote.futrx`.
 2. Agent credentials: whether a provider can run, with host-wide onboarding
-   for Claude, Codex, Kimi, and MiniMax, plus a supported project-local sign-in
+   for Claude, Codex, Kimi, and Claude Code or Codex with other providers'
+   models (such as MiniMax), plus a supported project-local sign-in
    flow for Antigravity.
 3. Project membership: which registered users may access a project.
 
@@ -138,15 +139,18 @@ flowchart TD
 
 Claude uses an interactive authorization URL plus a pasted code. Codex and Kimi use device-code flows. Credential files are later synchronized into project containers before agent execution.
 
-MiniMax is project-only but uses a host-managed API-key binding for named Token Plan
-subscription keys only. Its global card opens write-only label and key fields, states
-that pay-as-you-go keys are unsupported, and links only to MiniMax's Token Plan
-subscription page. The backend requires the documented `sk-cp-…` prefix and
-validates each submitted key against MiniMax's non-generation Token Plan quota
-endpoint before storing it; rejected keys remain unconfigured. The status
-stream publishes account metadata but never the stored keys. Before setup, the project
-picker lists MiniMax as locked under **Sign in to use** and does not expose its
-models. MiniMax does not satisfy the initial provider gate.
+[Claude Code or Codex with other providers' models](../02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
+such as MiniMax (Claude) and MiniMax (Codex), is project-only but uses a
+host-managed API-key binding for named keys. In **Settings → Harnesses →
+Other models with your API key**, an administrator picks Claude Code or
+Codex, then a provider, and enters a write-only label and key; the form links
+to the provider's key page. MiniMax takes a pay-as-you-go or a Token Plan
+(`sk-cp-…`) key. The backend rejects an empty key or one with spaces or
+control characters, then asks the provider whether it takes the key, with a request that generates
+nothing, before storing it; rejected keys remain unconfigured. The status
+stream publishes account metadata but never the stored keys. Until a provider
+has a saved key, the project picker does not list it. These harnesses do not
+satisfy the initial provider gate.
 
 Antigravity is deliberately outside this host-wide flow. Its global card shows
 the module's provider-managed instructions but has no managed login action or

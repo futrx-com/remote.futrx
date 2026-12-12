@@ -104,8 +104,8 @@ them by; the prompt is left alone. Each harness invokes them its CLI's way,
 ahead of any history a handoff put in the prompt: the adapter bridge hands an
 adapter's run its skills as `PartSkill` parts of the message
 (`Message.Skills`), and Claude, Kimi, and Antigravity write them as their
-CLIs document (see the adapter README's Skills section); Codex and MiniMax
-mention them with `codexharness.PromptWithSkills`. A module whose strategy is
+CLIs document (see the adapter README's Skills section); Codex and the
+`withcodex-*` harnesses mention them with `codexharness.PromptWithSkills`. A module whose strategy is
 `none` gets none.
 
 ## Host and project execution
@@ -165,7 +165,7 @@ Factories express only real policy differences:
 | --- | --- | --- | --- | --- |
 | Claude | Seed `.credentials.json` and `.claude.json` from the host, also when the container starts, newer copy winning, after removing the old `claude-auth` device; a saved account's isolated home instead (built by the adapter bridge from `Credentials.Files`, `SeedOnLaunch`, and `LegacyDevices`) | Best effort | Not used | Not used |
 | Codex | Reject host API-key auth, then seed | Fatal | Best effort | Required when Browser is enabled |
-| MiniMax | Require the host-managed Token Plan subscription key before preparation | Fatal | Best effort | Required when Browser is enabled |
+| Claude Code or Codex with another vendor's models (`withclaude-*`, `withcodex-*`) | No login files; the chat's saved API key reaches the run in a variable (`ANTHROPIC_AUTH_TOKEN` for `withclaude-*`, the vendor's key variable for `withcodex-*`) | Fatal for `withclaude-*`; best effort for `withcodex-*` | Not used | Not used |
 | Kimi | Seed/synchronize its login folder, newer copy winning (built by the adapter bridge from `Credentials.Directory`) | Best effort | Best effort | Not used |
 | Antigravity | Copy the host login file, host-authoritative, when there is one | Best effort | Not used | Not used |
 
@@ -182,7 +182,7 @@ The provider-specific implementations are in:
 
 - [`claude/adapter.go`](../../../backend/internal/features/harness/integration/claude/adapter.go) (`Launch`) and [`claude/command.go`](../../../backend/internal/features/harness/integration/claude/command.go)
 - [`codex/adapter.go`](../../../backend/internal/features/harness/integration/codex/adapter.go) (`Launch`) and [`codexharness/configuration.go`](../../../backend/internal/features/harness/integration/codexharness/configuration.go)
-- [`minimax/adapter.go`](../../../backend/internal/features/harness/integration/minimax/adapter.go) (`Launch`) and [`minimax/command.go`](../../../backend/internal/features/harness/integration/minimax/command.go)
+- [`withclaude/adapter.go`](../../../backend/internal/features/harness/integration/withclaude/adapter.go) (`Launch`) and [`withcodex/adapter.go`](../../../backend/internal/features/harness/integration/withcodex/adapter.go) (`Launch`), with each vendor's endpoint and models in [`vendors/`](../../../backend/internal/features/harness/integration/vendors/)
 - [`kimi/adapter.go`](../../../backend/internal/features/harness/integration/kimi/adapter.go) (`Launch`)
 - [`antigravity/adapter.go`](../../../backend/internal/features/harness/integration/antigravity/adapter.go) (`Launch`)
 
@@ -308,15 +308,17 @@ the export returns.
 Malformed top-level JSON is logged and skipped. Malformed nested messages
 are ignored after any session event already derived from that line.
 
-### Codex and MiniMax: production app-server path
+### Codex and `withcodex-*`: production app-server path
 
-Codex and MiniMax run through their adapters on the `runner` bridge: the
-bridge starts one fresh `codex app-server` process per turn and drives it
-with
+Codex and the `withcodex-*` harnesses run through their adapters on the
+`runner` bridge: the bridge starts one fresh `codex app-server` process per
+turn and drives it with
 [`codexharness.NewProtocol`](../../../backend/internal/features/harness/integration/codexharness/protocol.go),
-which does no I/O. MiniMax's adapter adds its endpoint, key variable, model
-catalog, and isolated `CODEX_HOME`, and resolves the model against the run's
-key before the launch.
+which does no I/O. A `withcodex-*` adapter adds the vendor's Responses
+endpoint as a model provider, its key variable, a published model catalog of
+the vendor's fixed models, and the vendor's `CODEX_HOME` under
+`/root/.withcodex`, and picks the run's model among the vendor's before the
+launch.
 The process is ephemeral, while a persisted thread can still be resumed or
 forked.
 

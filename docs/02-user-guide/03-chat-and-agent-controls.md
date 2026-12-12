@@ -38,7 +38,7 @@ session. The last provider, account, and model selection becomes that user's
 starting preference for new chats in the same host or project scope. If the
 remembered account has since been removed, a new chat falls back to the
 provider's current default account. A running chat does not block another chat that selects a
-different saved Codex, Claude, or MiniMax account; their credential and session
+different saved Codex or Claude account, or another provider's API key; their credential and session
 state is isolated per chat. Account, provider, model, thinking, and speed
 cannot be changed while that chat is streaming. See the Kimi exception under
 [Thinking and speed](#thinking-and-speed).
@@ -52,10 +52,11 @@ native-mode metadata into one catalog. Loose chats use the host CLIs instead.
 The composer therefore follows the installed CLI version and the connected
 account rather than a model list compiled into the frontend.
 
-MiniMax appears only for project chats. Before an administrator saves its API
-key under **Settings → Harnesses**, the project picker shows it as locked under
-**Sign in to use** without exposing its models. It remains absent from
-loose-chat capability catalogs.
+[Claude Code or Codex with another provider's models](10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
+such as **MiniMax (Claude)** or **MiniMax (Codex)**, appears only for project
+chats, and only once an administrator saves an API key for that provider under
+**Settings → Harnesses**. It remains absent from loose-chat capability
+catalogs.
 
 On a successful live probe, the model picker uses the catalog published through
 the selected CLI's discovery surface and shows its versioned display names.
@@ -65,8 +66,9 @@ such as `opus` is displayed as the concrete Opus version selected for the
 connected account. Kimi shows configured aliases with their provider
 model/display name and per-model effort metadata. Antigravity preserves the
 full display names returned by `agy models`, including thinking variants.
-MiniMax uses Remote's provider-owned catalog for `MiniMax-M3`; the Codex
-harness consumes the same catalog when it starts the model.
+Claude Code or Codex with another provider's models shows a fixed list of
+that provider's models from Remote's catalog, such as `MiniMax-M4`,
+`MiniMax-M3.1-Flash`, and `MiniMax-M3` for MiniMax.
 
 Remote still submits the provider's required selection value. For example, a
 Claude row labeled **Opus 5** can carry the dynamic `opus` alias underneath;
@@ -112,9 +114,10 @@ after changing a provider's configuration in the terminal.
 
 **Thinking** contains the reasoning efforts reported for the selected model.
 It is hidden when that provider/model does not advertise an effort control.
-Claude, Codex, MiniMax, and Antigravity forward supported selections. MiniMax
-uses a binary thinking switch: **Think-Off** sends `none`, while **Adaptive**
-and Auto enable Adaptive Thinking at the documented `high` setting. Kimi currently
+Claude, Codex, and Antigravity forward supported selections. Claude Code and
+Codex with another provider's models, such as MiniMax (Claude) and MiniMax
+(Codex), offer no Thinking or Speed control: each provider decides how much
+its models reason. Kimi currently
 shows and stores its per-model effort metadata but does not forward the chosen
 Thinking value when launching a run; Kimi uses its configured model/default
 effort instead.
@@ -143,8 +146,9 @@ their CLI surfaces.
 Remote does not prepend custom Chat, Code, Review, Debug, or Full auto prompts.
 Default project runs remain approval-free inside the isolated project
 container. Plan-mode enforcement belongs to the provider and can differ: for
-example, Claude applies its read-only Plan permission mode while Codex and
-MiniMax apply native Codex-harness Plan collaboration instructions.
+example, Claude applies its read-only Plan permission mode while Codex,
+also with another provider's models, applies native Codex-harness Plan
+collaboration instructions.
 
 Changing **Mode** while a run is already active affects a later prompt, not the
 provider process that is currently producing output.
@@ -183,7 +187,9 @@ Each agent invokes the selected skills the way its CLI documents:
   message.
 - Kimi names each as `/skill:name`.
 - Antigravity starts the message with `/name` for each.
-- Codex and MiniMax mention each as `$name`.
+- Codex mentions each as `$name`.
+- Claude Code and Codex with another provider's models, such as MiniMax
+  (Claude) and MiniMax (Codex), invoke skills as Claude and Codex do.
 - The `browser` skill comes from the Browser application and works with every
   agent that can read skills; it drives Chromium through the `browser` command.
 

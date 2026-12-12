@@ -30,7 +30,7 @@ sequenceDiagram
     participant Hub as Run hub
     participant Prompt as Prompt service
     participant Provider as Agent provider
-    participant CLI as Claude, Codex/MiniMax, Kimi, or Antigravity CLI
+    participant CLI as Claude, Codex, Kimi, or Antigravity CLI
     participant Store as Chat store
 
     User->>UI: Send prompt
@@ -135,9 +135,11 @@ or omit one when it calls a remote integration. Codex is the current explicit
 built-in default; if no default is declared, the catalog chooses the first
 compatible module in stable registration order.
 
-Each provider has its own command builder and parser. Claude, Codex, MiniMax,
-and Kimi produce structured streams; MiniMax shares Codex's app-server
-transport while retaining its own provider identity and isolated home.
+Each provider has its own command builder and parser. Claude, Codex,
+and Kimi produce structured streams. Claude Code and Codex with other
+providers' models, such as MiniMax (Claude) and MiniMax (Codex), share Claude's
+stream-json and Codex's app-server transport while retaining their own
+provider identity and isolated home.
 Tracked Antigravity runs send structured input through stdin and consume
 newline-delimited JSON events. Its init event supplies the native conversation
 ID, and a completed `user_input` step acknowledges input acceptance. Legacy
@@ -149,8 +151,9 @@ usage, and error events that provider can supply.
 
 Remote does not define workflow prompts. The mode selector contains the
 provider-native modes reported by the selected provider adapter. Codex, Kimi,
-and Antigravity derive availability from CLI output; Claude and MiniMax declare
-their known native Default and Plan modes:
+and Antigravity derive availability from CLI output; Claude and Claude Code or
+Codex with other providers' models declare their known native Default and
+Plan modes:
 
 | Mode | Behavior |
 | --- | --- |
@@ -158,7 +161,8 @@ their known native Default and Plan modes:
 | Plan | Use the provider's native planning mode; shown when the adapter reports it |
 
 The selector is hidden when Default is the provider's only available mode.
-Codex and MiniMax modes are sent through app-server collaboration modes. Claude and
+Codex modes, also with other providers' models, are sent through app-server
+collaboration modes. Claude, also with other providers' models, and
 Antigravity receive their native Plan CLI flag. Kimi currently advertises Plan
 from CLI help, but the currently pinned Kimi CLI rejects `--plan` together with
 the prompt mode Remote requires; Kimi runs must use Default until that
@@ -198,7 +202,7 @@ or partially resolved labels and controls.
 | Provider | Discovery source |
 | --- | --- |
 | Codex | Every page of app-server `model/list` plus `collaborationMode/list`, with `codex debug models` as a structured fallback |
-| MiniMax | Remote's provider-owned `MiniMax-M3` catalog, consumed by the Codex app-server harness at launch |
+| Claude Code or Codex with other providers' models | A fixed model list per provider from Remote's vendor catalog, such as `MiniMax-M4`, `MiniMax-M3.1-Flash`, and `MiniMax-M3` for MiniMax; Codex also receives it as a published model catalog at launch |
 | Claude | The `/model` selection list, with each alias resolved through the CLI to a versioned label; `/effort` is queried in parallel, with `--help` as its fallback; native Default/Plan and eligible Auto/Opus Fast controls are declared by the adapter |
 | Kimi | Configured aliases, display/provider models, and effort metadata from `kimi provider list --json`; the plain listing supplies the active default and CLI help supplies the Plan-mode hint |
 | Antigravity | Display names from `agy models`; effort and mode choices from `agy --help` |
@@ -309,7 +313,7 @@ flowchart LR
     Catalog --> Selected["Selected skill refs in chat metadata"]
     Selected --> Trigger["Provider-specific prompt trigger"]
     Trigger --> Claude["Claude: /skill-name"]
-    Trigger --> Codex["Codex/MiniMax: $skill-name instruction"]
+    Trigger --> Codex["Codex: $skill-name instruction"]
     Trigger --> Other["Kimi/Antigravity: SKILL.md instruction paths"]
     Selected --> Browser{"browser selected?"}
     Browser -->|"Yes"| MCP["Enable browser MCP and activity keepalive"]
@@ -321,11 +325,12 @@ server for a host chat, and in the project, with Remote's own skills, for a
 project chat. Provider changes clear incompatible selected skills. Each
 harness invokes the selected skills as its CLI documents: Claude starts the
 message with `/name`, Kimi names each as `/skill:name`, Antigravity starts
-the message with `/name` for each, and Codex and MiniMax mention each as
-`$name`. The
+the message with `/name` for each, and Codex mentions each as
+`$name`; Claude Code and Codex with other providers' models do as Claude and
+Codex do. The
 **Scheduled Tasks** skill also receives a scoped schedule capability. Browser
 MCP preparation is a separate feature flag and is currently declared only by
-Claude, Codex, and MiniMax.
+Claude and Codex.
 
 ## Conversation controls
 
@@ -378,7 +383,8 @@ Rewind and fork create new branches and clear current mappings. Their next run
 prefers the selected harness/account's latest successful checkpoint within the
 retained history. The adapter creates a native fork at that boundary, preserving
 the source session, and Remote supplies only the retained suffix after it.
-Claude uses an assistant UUID; Codex and MiniMax use a verified completed turn.
+Claude uses an assistant UUID; Codex uses a verified completed turn. Claude
+Code and Codex with other providers' models fork the same way.
 Missing or unsupported checkpoints use a fresh session with retained history.
 Workspace files and earlier tool effects are unchanged.
 

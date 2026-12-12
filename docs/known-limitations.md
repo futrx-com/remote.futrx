@@ -80,10 +80,14 @@ These are the constraints worth understanding before you deploy or rely on remot
   but swaps the tokens it syncs back (see
   [threat model](threat-model.md) finding 8). Kimi still retains only one host
   login.
-- **MiniMax identities are installation-wide named Token Plan subscription keys.** Each key is stored in a
+- **Keys for other providers' models are installation-wide named API keys.**
+  [Claude Code or Codex with another provider's models](02-user-guide/10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex),
+  such as MiniMax (Claude) or MiniMax (Codex), use administrator-managed keys.
+  Each key is stored in a
   mode-`0600` control-plane file without application-level encryption, and only
-  the chat's selected key is injected into that MiniMax run. MiniMax uses a separate `/root/.minimax`
-  runtime home, but container root can also read the other mounted provider
+  the chat's selected key is injected into that run. Each provider uses a
+  separate runtime home under `/root/.withclaude` or `/root/.withcodex`, but
+  container root can also read the other mounted provider
   homes; that separation is not a security boundary.
 - **Codex's API-key guard inspects only the host record.** Remote rejects a
   host `auth.json` explicitly marked `apikey`, clears `OPENAI_API_KEY`, and
@@ -116,7 +120,8 @@ These are the constraints worth understanding before you deploy or rely on remot
   its input capacity.
 - **Provider Plan modes differ.** Remote forwards provider-native Default and
   Plan modes instead of adding workflow prompts. Claude Plan is read-only;
-  Codex and MiniMax Plan use a Codex-harness collaboration-instruction preset
+  Codex Plan, also in Codex with other providers' models, uses a Codex-harness
+  collaboration-instruction preset
   rather than an OS-level read-only sandbox. Default project runs bypass provider approvals,
   and Remote has no human-confirmation gate for irreversible or external
   actions.

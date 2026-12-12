@@ -208,7 +208,9 @@ verifies the mount is active. This is why provider sessions and project-local
 login can survive container replacement and workspace image upgrades.
 
 The module catalog rejects duplicate device names or host directories and
-equal/nested container mount paths across providers. The lifecycle service
+equal/nested container mount paths across providers, except that harnesses
+of one CLI family, such as every `withclaude-*` vendor, may share a folder by
+declaring it identically; it is mounted once. The lifecycle service
 validates the same safety boundary again before touching LXD.
 
 Current durable paths are:
@@ -217,7 +219,8 @@ Current durable paths are:
 | --- | --- | --- | --- |
 | Claude | `claude-home` | `claude` | `/root/.claude` |
 | Codex | `codex-home` | `codex` | `/root/.codex` |
-| MiniMax | `minimax-home` | `minimax` | `/root/.minimax` |
+| Every `withclaude-*` harness | `withclaude-home` | `withclaude` | `/root/.withclaude` (each vendor's home is `/root/.withclaude/<vendor-id>`) |
+| Every `withcodex-*` harness | `withcodex-home` | `withcodex` | `/root/.withcodex` (each vendor's home is `/root/.withcodex/<vendor-id>`) |
 | Kimi | `kimi-home` | `kimi` | `/root/.kimi-code` |
 | Antigravity | `antigravity-home` | `antigravity` | `/root/.gemini/antigravity-cli` |
 
@@ -270,8 +273,8 @@ files stay in place. Project conventions take precedence over Remote defaults.
 
 | Harness | Project instruction delivery |
 | --- | --- |
-| Claude | Appends the platform text followed by the workspace rules on each run, with system prompt snapshots disabled so resumed turns pick up edits. Uses the native prompt-file flag when the text cannot travel in one argument. |
-| Codex and MiniMax | Send the same combined text as `developerInstructions` on thread start, resume and fork. |
+| Claude and `withclaude-*` | Appends the platform text followed by the workspace rules on each run, with system prompt snapshots disabled so resumed turns pick up edits. Uses the native prompt-file flag when the text cannot travel in one argument. |
+| Codex and `withcodex-*` | Send the same combined text as `developerInstructions` on thread start, resume and fork. |
 | Kimi | Selects a Remote agent file when creating a native session. The template retains Kimi's base prompt and expands its native workspace instruction variable after the platform rules. Kimi binds that prompt to the session. When either layer changes, Remote starts a fresh native session in the same chat with its retained history. |
 | Antigravity | Publishes the platform text as a global `always_on` rule. The CLI loads the workspace file itself on every turn, subject to its native rule budgets (24,000 bytes per rule file). |
 
@@ -292,10 +295,10 @@ current, because both files live in a root-writable provider home.
 The canonical project skill directory is `/workspace/.agents/skills`. Kimi
 and Antigravity read it themselves. For a CLI that does not, the profile's
 `WorkspaceSkills` creates a compatibility link (`/workspace/.claude/skills`,
-`/workspace/.codex/skills`, `/workspace/.minimax/skills`), migrates legacy
+`/workspace/.codex/skills`), migrates legacy
 children into the canonical directory when safe, and can mirror canonical
 skills into a provider-home directory (currently Codex's
-`/root/.codex/skills` and MiniMax's `/root/.minimax/skills`); project
+`/root/.codex/skills`); project
 preparation fails a run of such a CLI when the link cannot be made. An
 adapter's link comes from its manifest's `Skills.Folders`. Each harness
 invokes a selected skill as its CLI documents.
@@ -317,7 +320,8 @@ would make that selected run unusable.
 | --- | --- | --- | ---: |
 | Claude | npm `@anthropic-ai/claude-code` | `claude --version` | 5m / 2m |
 | Codex | npm `@openai/codex` | `codex --version` | 5m / 2m |
-| MiniMax | npm `@openai/codex` (shared harness) | `codex --version` | 5m / 2m |
+| `withclaude-*` | npm `@anthropic-ai/claude-code` (Claude's CLI) | `claude --version` | 5m / 2m |
+| `withcodex-*` | npm `@openai/codex` (Codex's CLI) | `codex --version` | 5m / 2m |
 | Kimi | image repair using `@moonshot-ai/kimi-code` | `kimi --version` | 8m / 5m |
 | Antigravity | pinned release archive script with per-architecture SHA-512 verification | `agy --version` | 8m / 5m |
 

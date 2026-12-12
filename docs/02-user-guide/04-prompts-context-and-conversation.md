@@ -41,7 +41,7 @@ flowchart LR
     Files["Uploaded absolute paths"] --> Request
     Session["Provider session ID, when valid"] --> Request
     History["Retained history needed by the selected session"] --> Request
-    Request --> Agent["Claude, Codex/MiniMax, Kimi, or Antigravity CLI"]
+    Request --> Agent["Claude, Codex, Kimi, or Antigravity CLI"]
 ```
 
 Remote normally resumes the provider's own session. The visible event log and
@@ -60,8 +60,9 @@ the provider session are related but not identical.
   cannot fork safely, Remote starts fresh with the retained history.
 - Missing-session recovery uses the same retained-history path.
 
-Codex, MiniMax, Claude Code and Kimi can provide post-compaction context.
-All five providers can receive it. Source instructions, messages, attachments
+Codex, Claude Code and Kimi can provide post-compaction context, including
+Claude Code and Codex with other providers' models such as MiniMax (Claude)
+and MiniMax (Codex). Every provider can receive it. Source instructions, messages, attachments
 and tool records travel as historical context under their original provider.
 The receiver uses its own tools and permissions. A request too large for the
 new provider on its own, or an unavailable source export, can stop a handoff.

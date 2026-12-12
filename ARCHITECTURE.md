@@ -5,7 +5,8 @@ This document describes how remote.futrx is put together: its runtime topology, 
 ## What it is
 
 remote.futrx is a **single-server, self-hosted** workspace for Claude Code,
-Codex, MiniMax through the Codex harness, Kimi Code, and Antigravity. A user creates a project,
+Codex, Kimi Code, and Antigravity, and for Claude Code or Codex with other
+providers' models, such as MiniMax, through an API key. A user creates a project,
 the platform gives that project an isolated Linux container, and the user
 drives interactive or scheduled agent turns against the project's files from
 the browser—with chat, terminal, code editor, file manager, Git history, task
@@ -124,8 +125,10 @@ Three **separate** concerns, deliberately not conflated ([deep dive](docs/02-wor
    a time. The saved-account vault (`agent-accounts.json`) and its activation
    rules belong to [`harness/service/auth`](backend/internal/features/harness/service/auth);
    provider adapters supply only credential placement, validation, identity,
-   and isolated login. MiniMax instead reads `MINIMAX_API_KEY` from each
-   project's secret store, while Antigravity authenticates through `agy`
+   and isolated login. Claude Code and Codex with other providers' models
+   (`withclaude-*`, `withcodex-*`) instead use named, write-only API keys an
+   admin saves in Settings, kept in the same vault and injected only into the
+   run that selects one, while Antigravity authenticates through `agy`
    inside one project and stores that state in its project-specific durable
    provider mount.
 3. **Per-project membership.** A flat email access-list per project (`projectaccess/<id>.json`). Any member — not only admins — can read/write that project's secrets and edit its member list.
@@ -181,9 +184,11 @@ enforces **one run per chat**, persists every event through the chat repository,
 and replays history to reconnecting subscribers by sequence number. Provider
 adapters ([`features/harness/integration/claude`](backend/internal/features/harness/integration/claude),
 [`features/harness/integration/codex`](backend/internal/features/harness/integration/codex),
-[`features/harness/integration/minimax`](backend/internal/features/harness/integration/minimax),
-[`features/harness/integration/kimi`](backend/internal/features/harness/integration/kimi), and
-[`features/harness/integration/antigravity`](backend/internal/features/harness/integration/antigravity)) normalize each
+[`features/harness/integration/kimi`](backend/internal/features/harness/integration/kimi),
+[`features/harness/integration/antigravity`](backend/internal/features/harness/integration/antigravity),
+[`features/harness/integration/withclaude`](backend/internal/features/harness/integration/withclaude), and
+[`features/harness/integration/withcodex`](backend/internal/features/harness/integration/withcodex), one per vendor in
+[`features/harness/integration/vendors`](backend/internal/features/harness/integration/vendors)) normalize each
 provider's available output into a shared event stream. Antigravity print mode
 provides plain streamed text rather than structured tool/usage events.
 
@@ -268,7 +273,7 @@ A chat with **no project** ("loose chat") runs the CLI directly on the host inst
 | Google OAuth secret | `DATA_DIR/oauth.json` | JSON | plaintext, mode 0600 |
 | SMTP credentials | `DATA_DIR/smtp.json` | JSON | Gmail address + app password, plaintext, mode 0600 |
 | Provider tokens | `/root/.claude*`, `/root/.codex`, `/root/.kimi-code` | provider files | copied into every container |
-| MiniMax project state | `/var/lib/remote/projects/<slug>/agent-home/minimax` | Codex-harness files | bind-mounted to `/root/.minimax`; its API key remains in the project secret store |
+| Other providers' project state | `/var/lib/remote/projects/<slug>/agent-home/withclaude`, `agent-home/withcodex` | Claude Code or Codex files, one home per provider (such as `minimax/`) | bind-mounted to `/root/.withclaude` and `/root/.withcodex`; API keys stay in the host's `agent-accounts.json` and reach only the run that uses them |
 | Antigravity project auth/session | `/var/lib/remote/projects/<slug>/agent-home/antigravity` | provider files | bind-mounted to `/root/.gemini/antigravity-cli`; survives container replacement |
 | Workspace files | `/var/lib/remote/projects/<slug>/workspace` | on-disk tree | bind-mounted to `/workspace` |
 | Agent homes | `/var/lib/remote/projects/<slug>/agent-home/*` | on-disk tree | bind-mounted to `/root/.claude` etc. |
@@ -289,9 +294,11 @@ for cutover, recovery and supported backup procedures.
 
 Containers are **cattle**; durable state lives on the host and is bind-mounted in ([deep dive](docs/02-workspaces/03-projects-and-containers.md), [`lifecycle/service.go`](backend/internal/service/container/lifecycle/service.go)):
 
-- **Six bind mounts per project:** `workspace` → `/workspace`, plus the
-  provider-declared persistent directories for Claude, Codex, MiniMax, Kimi,
-  and Antigravity. Antigravity mounts only `/root/.gemini/antigravity-cli`, not the
+- **Seven bind mounts per project:** `workspace` → `/workspace`, plus the
+  provider-declared persistent directories for Claude, Codex, Kimi,
+  and Antigravity, and the shared `/root/.withclaude` and `/root/.withcodex`
+  folders that hold a home per provider for Claude Code and Codex with other
+  providers' models. Antigravity mounts only `/root/.gemini/antigravity-cli`, not the
   whole `.gemini` tree. Host dirs are chowned to uid/gid `1000000` (the
   unprivileged-root idmap) via `os.OpenRoot`+`Lchown` to defeat symlink-swap
   races.

@@ -52,14 +52,26 @@ handling, wire protocols, and output parsing stay inside the concrete adapter.
 lists the compiled-in integrations, in order:
 
 ```go
-return []CLI{
+clis := []CLI{
     {Package: "claude", NewFactory: claude.NewFactory},
     {Package: "codex", NewFactory: codex.NewFactory},
-    {Package: "minimax", NewFactory: minimax.NewFactory},
     {Package: "kimi", NewFactory: kimi.NewFactory},
     {Package: "antigravity", NewFactory: antigravity.NewFactory},
 }
+for _, vendor := range withclaude.Vendors() {
+    clis = append(clis, CLI{Package: "withclaude", NewFactory: withclaude.NewFactory(vendor)})
+}
+for _, vendor := range withcodex.Vendors() {
+    clis = append(clis, CLI{Package: "withcodex", NewFactory: withcodex.NewFactory(vendor)})
+}
+return clis
 ```
+
+The `withclaude` and `withcodex` loops register one paired harness per
+vendor in the shared catalog under
+[`vendors/`](../../../backend/internal/features/harness/integration/vendors/),
+such as `withclaude-minimax` ("MiniMax (Claude)") and `withcodex-minimax`
+("MiniMax (Codex)").
 
 `builtin.NewCatalog`, which `cmd/remote` calls, builds every factory in order
 and passes them to `module.NewCatalog`. There is deliberately no automatic package discovery.

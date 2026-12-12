@@ -92,8 +92,9 @@ flowchart LR
 The durable center is the project, not one chat or one container generation.
 
 - `/workspace` survives normal stop, restart, and container replacement.
-- Claude, Codex, MiniMax, Kimi, and Antigravity provider homes are separate durable
-  mounts. Antigravity persists only `/root/.gemini/antigravity-cli`, not the
+- Claude, Codex, Kimi, and Antigravity provider homes are separate durable
+  mounts, as are the shared `/root/.withclaude` and `/root/.withcodex` folders
+  that hold a home for each provider you use through Claude Code or Codex. Antigravity persists only `/root/.gemini/antigravity-cli`, not the
   entire `.gemini` tree.
 - The Browser application profile lives in the workspace, so site sessions can survive container replacement.
 - Chat metadata and event history live in the host control plane.

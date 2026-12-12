@@ -30,8 +30,9 @@ flowchart TD
 
 What is read from the giver:
 
-- A giver that exports its own session (Claude, Codex, MiniMax, Kimi) gives
-  its native context, read from a fork so the source stays untouched.
+- A giver that exports its own session (Claude, Codex, Kimi, and Claude Code
+  or Codex with another vendor's models) gives its native context, read from
+  a fork so the source stays untouched.
 - Antigravity, and any history the giver itself only received from a third
   agent (Claude → Antigravity → Kimi → Claude), comes from Remote's own
   retained records of those turns.
@@ -59,15 +60,15 @@ Each step runs only where the agents support it (table below).
 
 ## What each agent supports
 
-| | Claude | Codex | MiniMax | Kimi | Antigravity |
-| --- | --- | --- | --- | --- | --- |
-| Exports its own session as giver | yes | yes | yes | yes | no, Remote's records |
-| Compacts its session as giver | `/compact` on a fork | `thread/compact/start` on a fork | same as Codex | ACP fork + `kimi vis` | no |
-| Receives history | in the prompt | imported into a fork | in the prompt | in the prompt (stdin when large) | in the prompt, ≤ 192,000 bytes |
-| Trial compaction as receiver | no | yes | no | no | no |
-| Forks at a checkpoint | yes | yes | yes | no | no |
-| Token counting | estimate, published windows | o200k_base | estimate | Kimi tokenizer | estimate |
-| Views handed-over images | Read tool | `view_image` | M3 and later only | ReadMediaFile | file reading |
+| | Claude | Codex | withclaude-\* | withcodex-\* | Kimi | Antigravity |
+| --- | --- | --- | --- | --- | --- | --- |
+| Exports its own session as giver | yes | yes | yes | yes | yes | no, Remote's records |
+| Compacts its session as giver | `/compact` on a fork | `thread/compact/start` on a fork | same as Claude | same as Codex | ACP fork + `kimi vis` | no |
+| Receives history | in the prompt | imported into a fork | in the prompt | in the prompt | in the prompt (stdin when large) | in the prompt, ≤ 192,000 bytes |
+| Trial compaction as receiver | no | yes | no | no | no | no |
+| Forks at a checkpoint | yes | yes | yes | yes | no | no |
+| Token counting | estimate, published windows | o200k_base | estimate | estimate | Kimi tokenizer | estimate |
+| Views handed-over images | Read tool | `view_image` | Read tool | `view_image`, for the vendor's models that take images | ReadMediaFile | file reading |
 
 ## Scenarios
 
@@ -90,7 +91,7 @@ Each step runs only where the agents support it (table below).
 | 15 | A run fails or is stopped mid-turn | Next send forks at the last checkpoint and resends what came after |
 | 16 | Fork or rewind a chat | Each agent forks its native session at the matching checkpoint, where it can |
 | 17 | History holds images | Saved to `/workspace/.uploads/handoff-<hash>.<ext>`; the note names the file |
-| 18 | Receiver model cannot view images (MiniMax-M2) | A note of what was left out, no file |
+| 18 | Receiver model cannot view images (such as GLM-5.3 in GLM (Codex)) | A note of what was left out, no file |
 | 19 | Kimi's view server dies while exporting | Started once more; if it dies again, the error says why |
 | 20 | Receiver session is missing | Retried on a fresh session with the same verified export |
 
@@ -99,4 +100,4 @@ Each step runs only where the agents support it (table below).
 - Policy: `backend/internal/features/run/tests/handoff_*_test.go`
 - Per-agent exports and imports: `backend/internal/features/harness/tests/`
   (`claude_*`, `codex_export_test.go`, `codex_adapter_test.go`, `kimi_acp_test.go`,
-  `minimax_*`)
+  `withclaude_test.go`, `withcodex_test.go`)
