@@ -45,7 +45,6 @@ type socketMessage struct {
 	Type          string          `json:"type"`
 	Text          string          `json:"text,omitempty"`
 	ClientID      string          `json:"clientId,omitempty"`
-	BrowserDevice string          `json:"browserDevice,omitempty"`
 	InteractionID string          `json:"interactionId,omitempty"`
 	Result        json.RawMessage `json:"result,omitempty"`
 	Error         json.RawMessage `json:"error,omitempty"`
@@ -144,7 +143,6 @@ func (s *Socket) handle(upgrader websocket.Upgrader, w http.ResponseWriter, r *h
 				Email:         email,
 				IsAdmin:       isAdmin,
 				ParentContext: runCtx,
-				BrowserDevice: msg.BrowserDevice,
 			}, feed.SendTransient)
 			if msg.ClientID != "" {
 				feed.SendTransient(service.PromptAckEvent(msg.ClientID, err == nil))

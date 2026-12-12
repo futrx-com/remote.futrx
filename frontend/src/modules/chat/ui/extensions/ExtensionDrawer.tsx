@@ -42,8 +42,7 @@ export function ExtensionDrawer({
   );
   const [status, setStatus] = useState<ExtensionDrawerStatus | null>(null);
   const [actions, setActions] = useState<ExtensionDrawerAction[]>([]);
-  const { browserDeviceId, projectPreviewUrl } =
-    useExtensionDrawerContext(projectSlug);
+  const { projectPreviewUrl } = useExtensionDrawerContext(projectSlug);
   const [width, setWidth] = useExtensionDrawerWidth(drawer.id, (stored) =>
     extensionDrawerState.storedWidth(stored, drawer),
   );
@@ -72,7 +71,6 @@ export function ExtensionDrawer({
         chatId,
         projectId,
         cwd,
-        browserDeviceId: browserDeviceId() ?? "",
         projectPreviewUrl,
         setStatus: (next) => {
           if (!disposed)
