@@ -36,6 +36,24 @@ type claudeChain struct {
 	boundaries map[string]claudeRecord
 }
 
+// sessionAttachment reports whether kind is an attachment Claude Code
+// records about its own session rather than the conversation: the working
+// directory and git status, the model, the date, the tools, subagents,
+// skills, and MCP instructions it offers, and its remote session. The
+// harness that takes over has its own, so the context a handoff exports
+// leaves them out; a skill listing alone is about 15 KB. Attachments of the
+// conversation, such as a file the user mentioned or a skill a turn
+// invoked, stay.
+func sessionAttachment(kind string) bool {
+	switch kind {
+	case "environment", "session_context", "model", "date", "date_change",
+		"deferred_tools_delta", "agent_listing_delta", "skill_listing",
+		"mcp_instructions_delta", "remote_session_change":
+		return true
+	}
+	return false
+}
+
 // extraSummaryNewlines matches the blank lines Claude Code collapses when it
 // saves a compact summary.
 var extraSummaryNewlines = regexp.MustCompile(`\n{3,}`)
@@ -227,13 +245,16 @@ func activeContext(transcript []byte, through, boundary, summary string) ([]byte
 			IsCompactSummary  bool
 			IsAPIErrorMessage bool `json:"isApiErrorMessage"`
 			Message           struct{ Content json.RawMessage }
+			Attachment        struct{ Type string }
 		}
 		if err := json.Unmarshal(c.rows[k], &r); err != nil {
 			return nil, err
 		}
 		// Claude records synthetic API failures in the transcript even though
-		// they aren't model replies. Their UUIDs still bound the retained input.
-		if r.Type == "progress" || (r.Type == "assistant" && r.IsAPIErrorMessage) {
+		// they aren't model replies. Their UUIDs still bound the retained input,
+		// as those of the session's attachments do.
+		if r.Type == "progress" || (r.Type == "assistant" && r.IsAPIErrorMessage) ||
+			(r.Type == "attachment" && sessionAttachment(r.Attachment.Type)) {
 			continue
 		}
 		rows = append(rows, c.rows[k])

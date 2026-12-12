@@ -237,6 +237,50 @@ func TestClaudeReadClaudeContextAtCheckpointWithoutStartingCLI(t *testing.T) {
 	}
 }
 
+func TestClaudeReadContextLeavesOutSessionAttachments(t *testing.T) {
+	root := t.TempDir()
+	id := "5c7d3a0e-3f4b-4f43-9a52-5b0e0f1d2c3a"
+	dir := filepath.Join(root, "projects", "workspace")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	content := `{"type":"user","uuid":"input","parentUuid":null,"message":{"content":"look at notes.md"}}
+{"type":"attachment","uuid":"environment","parentUuid":"input","attachment":{"type":"environment","snapshot":{"workingDirectory":"/workspace"}}}
+{"type":"attachment","uuid":"model","parentUuid":"environment","attachment":{"type":"model","identity":{"modelId":"deepseek-flash"}}}
+{"type":"attachment","uuid":"tools","parentUuid":"model","attachment":{"type":"deferred_tools_delta","addedNames":["CronCreate"]}}
+{"type":"attachment","uuid":"agents","parentUuid":"tools","attachment":{"type":"agent_listing_delta","addedTypes":["Explore"]}}
+{"type":"attachment","uuid":"skills","parentUuid":"agents","attachment":{"type":"skill_listing","content":"- a skill"}}
+{"type":"attachment","uuid":"mcp","parentUuid":"skills","attachment":{"type":"mcp_instructions_delta","addedNames":["docs"]}}
+{"type":"attachment","uuid":"git","parentUuid":"mcp","attachment":{"type":"session_context","context":{"gitStatus":"clean"}}}
+{"type":"attachment","uuid":"date","parentUuid":"git","attachment":{"type":"date","date":"2026-12-12"}}
+{"type":"attachment","uuid":"remote","parentUuid":"date","attachment":{"type":"remote_session_change","url":null}}
+{"type":"attachment","uuid":"file","parentUuid":"remote","attachment":{"type":"file","filename":"notes.md","content":"kept"}}
+{"type":"assistant","uuid":"reply","parentUuid":"file","message":{"content":"read it"}}
+`
+	if err := os.WriteFile(filepath.Join(dir, id+".jsonl"), []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", root)
+	claudeInstallFakeClaude(t, "exit 1\n")
+	var out []byte
+	err := claudeRunContext(t, service.ReadContext, id, "", func(e service.Event) {
+		if e.Type == service.EventNativeContext {
+			out = e.Data
+		}
+	})
+	var rows []struct{ UUID string }
+	if err != nil || json.Unmarshal(out, &rows) != nil {
+		t.Fatalf("native read: %v: %s", err, out)
+	}
+	var got []string
+	for _, row := range rows {
+		got = append(got, row.UUID)
+	}
+	if want := []string{"input", "file", "reply"}; !slices.Equal(got, want) {
+		t.Fatalf("native read = %v, want %v", got, want)
+	}
+}
+
 func TestClaudeMissingAndAmbiguousGiverTranscript(t *testing.T) {
 	root := t.TempDir()
 	projects := filepath.Join(root, "projects")
