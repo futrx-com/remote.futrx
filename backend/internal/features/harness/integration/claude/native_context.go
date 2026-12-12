@@ -188,16 +188,20 @@ func (c *compactRun) content(event service.Event, frame streamMsg) {
 
 // outcome returns why the compaction failed, given how the conversation
 // with claude ended, or nil when it wrote a fresh compact boundary: a usage
-// limit stopping it before the boundary, its failed result, or the
-// conversation's error.
+// limit stopping it before the boundary, a missing login, its failed
+// result, or the conversation's error.
 func (c *compactRun) outcome(converseErr error) error {
 	switch {
 	case c.boundary == "" && c.quotaBlocked:
 		return service.ErrCompactionQuota
 	case c.failure != nil && c.failure.Err != nil:
 		return fmt.Errorf("%w: %s", c.failure.Err, c.failure.Message)
+	case c.failure != nil && strings.HasPrefix(strings.TrimSpace(c.failure.Message), notSignedInPrefix):
+		return fmt.Errorf("%w: %s", adapter.ErrNotSignedIn, c.failure.Message)
 	case c.failure != nil:
 		return fmt.Errorf("%w: %s", service.ErrRunFailed, c.failure.Message)
+	case converseErr != nil && strings.Contains(converseErr.Error(), notSignedInPrefix):
+		return fmt.Errorf("%w: %w", adapter.ErrNotSignedIn, converseErr)
 	case converseErr != nil:
 		return converseErr
 	case c.boundary != "":

@@ -364,6 +364,28 @@ cat <<EOF
 	}
 }
 
+// A compaction a signed-out CLI cannot run reports the missing login, so a
+// handoff passes the history to its next fallback instead of failing.
+func TestClaudeCompactionReportsAMissingLogin(t *testing.T) {
+	for name, script := range map[string]string{
+		"failed result": `cat <<'EOF'
+{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}
+EOF`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(dir, "projects", "scope"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("CLAUDE_CONFIG_DIR", dir)
+			claudeInstallFakeClaude(t, script)
+			if err := claudeRunContext(t, service.CompactContext, "source", "", nil); !errors.Is(err, adapter.ErrNotSignedIn) {
+				t.Fatalf("compaction = %v, want ErrNotSignedIn", err)
+			}
+		})
+	}
+}
+
 // A compaction passes project instructions too large for one argument in a
 // private file, removed afterwards.
 func TestClaudeCompactionPassesLargeInstructionsInAPrivateFile(t *testing.T) {
