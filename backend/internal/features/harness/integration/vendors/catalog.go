@@ -4,9 +4,18 @@ import "github.com/futrx-com/remote.futrx.com/internal/features/harness/integrat
 
 // Catalog returns every vendor Remote knows, in the order clients list
 // them. Each one's endpoints, models, and settings follow its own guides to
-// using Claude Code and Codex.
+// using Claude Code and Codex. A Responses endpoint is listed only where
+// the vendor documents the Responses API and the fields Codex sends;
+// subscription plans whose terms allow only interactive use are left out,
+// since Remote runs the CLIs unattended.
 func Catalog() []Vendor {
-	return []Vendor{miniMax(), glm(), deepSeek(), kimi()}
+	return []Vendor{
+		openRouter(), anthropicAPI(), openAIAPI(), xAI(),
+		miniMax(), glm(), deepSeek(), kimi(),
+		vercel(), together(), fireworks(), deepInfra(), novita(), huggingFace(), ollama(),
+		stepFun(), miMo(), longCat(), siliconFlow(),
+		miniMaxChina(), glmChina(), kimiChina(),
+	}
 }
 
 // miniMax runs MiniMax's models in Claude Code with a pay-as-you-go or a

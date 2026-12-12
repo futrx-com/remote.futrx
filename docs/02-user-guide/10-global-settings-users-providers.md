@@ -67,8 +67,15 @@ or **MiniMax (Codex)**. Until a provider has a key, chats do not list it.
 
 | CLI | Providers |
 | --- | --- |
-| Claude Code | MiniMax, GLM (Z.ai), DeepSeek, Kimi (Kimi platform) |
-| Codex | MiniMax (Token Plan), GLM (Z.ai), DeepSeek, Kimi (Kimi platform) |
+| Claude Code | OpenRouter, Anthropic API, MiniMax, GLM (Z.ai), DeepSeek, Kimi (Kimi platform), Vercel AI Gateway, Together AI, Fireworks AI, DeepInfra, Novita AI, Hugging Face, Ollama Cloud, StepFun, Xiaomi MiMo, LongCat, SiliconFlow, MiniMax China, GLM China, Kimi China |
+| Codex | OpenRouter, OpenAI API, xAI, MiniMax (Token Plan), GLM (Z.ai), DeepSeek, Kimi (Kimi platform), Vercel AI Gateway, Together AI, DeepInfra, Novita AI, StepFun, Xiaomi MiMo, LongCat, MiniMax China, GLM China, Kimi China |
+
+Codex offers only providers that document OpenAI's Responses API, which it
+needs. Subscription plans whose terms allow only interactive use, such as
+Kimi Code, Alibaba's Coding and Token Plans, and Volcengine's Coding Plan, are
+not offered, since Remote runs these CLIs unattended. The Anthropic API and
+OpenAI API entries bill your API key by the token, apart from the Claude and
+Codex subscriptions.
 
 To add one:
 
