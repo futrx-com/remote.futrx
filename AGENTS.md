@@ -2,7 +2,7 @@
 
 ## Development guidelines
 
-Before changing code, read [`.development/README.md`](.development/README.md). It lists the guardrails for each part of the codebase and the check to run before handing off. The frontend guardrails live in [`.development/guardrails/frontend/`](.development/guardrails/frontend/README.md).
+Before changing code, read [`.development/README.md`](.development/README.md). It lists the guardrails for each part of the codebase and the check to run before handing off. The guardrails live in [`.development/guardrails/frontend/`](.development/guardrails/frontend/README.md) and [`.development/guardrails/backend/`](.development/guardrails/backend/README.md).
 
 ## QA workflows
 

@@ -6,7 +6,7 @@
 //     report lists no problems. clearReadyLabel takes it off when a new run
 //     starts, so it never stays on a commit that has not been checked.
 //   - one review comment per problem, on its line: what is wrong, why, how to
-//     fix it, and the frontend guardrails guideline it breaks. Later runs comment
+//     fix it, and the guardrails guideline it breaks. Later runs comment
 //     only on new problems, and mark the comments of fixed problems as fixed
 //     and resolve their threads.
 //   - only for problems no line comment can hold (outside the diff, or with no
@@ -25,7 +25,13 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const MARKER = "<!-- frontend-architecture-check -->";
+const MARKER = "<!-- architecture-check -->";
+// The checks that report, each as <area>.json in the report folder. A path
+// belongs to an area by its prefix: its code or its guardrails.
+const AREAS = {
+  frontend: ["frontend/", ".development/guardrails/frontend/"],
+  backend: ["backend/", ".development/guardrails/backend/"],
+};
 // Starts every line comment, followed by the problem's key and " -->", or
 // " done -->" once the problem is fixed or the comment was replaced.
 const LINE_MARKER = "<!-- architecture-problem:";
@@ -42,7 +48,7 @@ const LABELS = {
     name: "architecture violation",
     color: "d93f0b",
     description:
-      "The frontend architecture check failed. See the bot comment for where.",
+      "The frontend or backend architecture check failed. See the bot comments for where.",
   },
   ready: {
     name: "ready to merge",
@@ -74,17 +80,26 @@ async function reportCiResult({
     return;
   }
 
-  // Without a report (the check never ran, e.g. npm ci failed) nothing is
-  // known about the architecture, so its label and comment stay as they are.
-  const problems = readProblems(reportDir);
-  if (!problems) core.info("No architecture report: the check did not run.");
+  // An area without a report (its check never ran, e.g. npm ci failed) is
+  // unknown: its comments stay as they are, and the labels only change on
+  // what the reports that exist show.
+  const { problems, checked } = readReports(reportDir);
+  const complete = Object.keys(AREAS).every((area) => checked.has(area));
+  for (const area of Object.keys(AREAS)) {
+    if (!checked.has(area))
+      core.info(`No ${area} architecture report: its check did not run.`);
+  }
 
   await syncLabels(github, core, owner, repo, number, {
     rejected,
-    architecture: problems ? problems.length > 0 : undefined,
-    ready: rejected ? false : problems ? problems.length === 0 : undefined,
+    architecture: problems.length > 0 ? true : complete ? false : undefined,
+    ready: rejected
+      ? false
+      : complete && problems.length === 0
+        ? true
+        : undefined,
   });
-  if (problems) {
+  if (checked.size > 0) {
     // If the line comments fail (for example when a newer push changed the
     // diff mid-run), every problem goes in the comment instead.
     let unplaced = problems;
@@ -95,6 +110,7 @@ async function reportCiResult({
         number,
         headSha,
         problems,
+        checked,
       });
     } catch (error) {
       core.warning(`Could not update the line comments: ${error.message}`);
@@ -125,7 +141,7 @@ async function reportCiResult({
 async function syncLineComments(
   github,
   core,
-  { owner, repo, number, headSha, problems },
+  { owner, repo, number, headSha, problems, checked },
 ) {
   const shortSha = String(headSha).slice(0, 7);
   const blob = `https://github.com/${owner}/${repo}/blob/${headSha}`;
@@ -139,7 +155,9 @@ async function syncLineComments(
     })
   ).filter(
     (comment) =>
-      comment.user?.type === "Bot" && comment.body?.startsWith(LINE_MARKER),
+      comment.user?.type === "Bot" &&
+      comment.body?.startsWith(LINE_MARKER) &&
+      checked.has(areaOf(comment.path)),
   );
   const isDone = (comment) => comment.body.includes(" done -->");
   const outdated = (comment) => comment.line == null;
@@ -207,7 +225,7 @@ async function syncLineComments(
       pull_number: number,
       commit_id: headSha,
       event: "COMMENT",
-      body: `Frontend architecture: ${count} marked on the lines below. Each comment says why and how to fix it.`,
+      body: `Architecture: ${count} marked on the lines below. Each comment says why and how to fix it.`,
       comments,
     });
     core.info(`Commented on ${comments.length} line(s) of #${number}`);
@@ -299,7 +317,7 @@ function lineCommentBody(key, problem, blob) {
     ...explanation(problem, blob),
   ];
   lines.push(
-    "<sub>Frontend architecture check. This comment is marked fixed and resolved automatically once the problem is gone; resolved while the problem remains, it is reopened on the next push.</sub>",
+    "<sub>Architecture check. This comment is marked fixed and resolved automatically once the problem is gone; resolved while the problem remains, it is reopened on the next push.</sub>",
   );
   return lines.join("\n");
 }
@@ -359,11 +377,25 @@ async function syncThreads(
   }
 }
 
-function readProblems(reportDir) {
-  const reportPath = path.join(reportDir, "report.json");
-  if (!fs.existsSync(reportPath)) return null;
-  const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
-  return Array.isArray(report?.problems) ? report.problems : [];
+/** Every area's problems, and which areas reported at all. */
+function readReports(reportDir) {
+  const problems = [];
+  const checked = new Set();
+  for (const area of Object.keys(AREAS)) {
+    const reportPath = path.join(reportDir, `${area}.json`);
+    if (!fs.existsSync(reportPath)) continue;
+    const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+    if (Array.isArray(report?.problems)) problems.push(...report.problems);
+    checked.add(area);
+  }
+  return { problems, checked };
+}
+
+/** The area a repository path belongs to, or undefined. */
+function areaOf(filePath) {
+  return Object.keys(AREAS).find((area) =>
+    AREAS[area].some((prefix) => String(filePath ?? "").startsWith(prefix)),
+  );
 }
 
 /**
@@ -506,7 +538,7 @@ function render(problems, { owner, repo, headSha, shortSha }) {
       : [];
   return [
     MARKER,
-    `## ❌ Frontend architecture: ${count} outside the diff`,
+    `## ❌ Architecture: ${count} outside the diff`,
     "",
     "Problems on lines this pull request changes each get a comment on their line. " +
       `These ${problems.length === 1 ? "is" : "are"} on lines it does not show, so ${problems.length === 1 ? "it is" : "they are"} listed here. ` +
@@ -516,7 +548,7 @@ function render(problems, { owner, repo, headSha, shortSha }) {
     ...more,
     "---",
     `<sub>Rules: [Frontend guardrails](${blob}/.development/guardrails/frontend/README.md) · ` +
-      "Reproduce: `npm run check:architecture` in `frontend/` · " +
+      `[Backend guardrails](${blob}/.development/guardrails/backend/README.md) · ` +
       `Checked ${shortSha}, updated on every push.</sub>`,
   ].join("\n");
 }
@@ -544,10 +576,20 @@ function explanation(problem, blob) {
     typeof guardrail.section === "string" &&
     /^[\w-]+$/.test(guardrail.anchor ?? "")
   ) {
+    // Older reports name no guide; they all came from the frontend.
+    const guide = /^\.development\/guardrails\/[a-z]+\/README\.md$/.test(
+      guardrail.path ?? "",
+    )
+      ? guardrail.path
+      : ".development/guardrails/frontend/README.md";
+    const name =
+      typeof guardrail.guide === "string"
+        ? guardrail.guide
+        : "Frontend guardrails";
     lines.push(
       `> ${text(guardrail.quote)}`,
       ">",
-      `> — [Frontend guardrails › ${text(guardrail.section)}](${blob}/.development/guardrails/frontend/README.md#${guardrail.anchor})`,
+      `> — [${text(name)} › ${text(guardrail.section)}](${blob}/${guide}#${guardrail.anchor})`,
       "",
     );
   }
@@ -573,7 +615,8 @@ function codeBlock(code, file) {
     ...(clean.match(/`+/g) ?? []).map((run) => run.length),
   );
   const fence = "`".repeat(Math.max(3, longestRun + 1));
-  const language = /\.tsx$/.test(file ?? "") ? "tsx" : "ts";
+  const language =
+    { ".tsx": "tsx", ".ts": "ts", ".go": "go" }[path.extname(file ?? "")] ?? "";
   return [`${fence}${language}`, clean, fence];
 }
 

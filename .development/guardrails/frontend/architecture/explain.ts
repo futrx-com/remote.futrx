@@ -14,6 +14,9 @@ import { fileURLToPath } from "node:url";
 const GUARDRAILS_PATH = fileURLToPath(new URL("../README.md", import.meta.url));
 
 export interface Guardrail {
+  /** The guide's name, and its path from the repository root. */
+  guide: string;
+  path: string;
   /** A `##` heading in the guardrails README. */
   section: string;
   /** Its anchor, as GitHub builds it from the heading. */
@@ -270,7 +273,13 @@ export function explain(message: string): Explanation {
     if (match)
       return {
         ...explain(match),
-        guardrail: { section, anchor: anchorOf(section), quote },
+        guardrail: {
+          guide: "Frontend guardrails",
+          path: ".development/guardrails/frontend/README.md",
+          section,
+          anchor: anchorOf(section),
+          quote,
+        },
       };
   }
   return { title: message, why: "", fix: "", guardrail: null };
