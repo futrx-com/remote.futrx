@@ -82,9 +82,7 @@ function AccountPlan({
             </span>
           )}
           {account.detail && (
-            <span class="break-all text-xs text-ink-300">
-              {account.detail}
-            </span>
+            <span class="break-all text-xs text-ink-300">{account.detail}</span>
           )}
         </div>
       )}

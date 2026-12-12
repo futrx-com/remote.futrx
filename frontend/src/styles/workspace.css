@@ -19,7 +19,9 @@
   .sidebar-nav-item.sidebar-create {
     @apply font-semibold text-ink-50;
   }
-  .sidebar-create .sidebar-nav-icon { color: inherit; }
+  .sidebar-create .sidebar-nav-icon {
+    color: inherit;
+  }
   .sidebar-nav-item[aria-current="page"] {
     background: var(--tint-strong);
     color: rgb(var(--fg-bright));

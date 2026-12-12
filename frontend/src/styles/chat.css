@@ -29,7 +29,9 @@
   }
   .codex-composer-card:focus-within {
     border-color: rgb(var(--accent-blue) / 0.55);
-    box-shadow: 0 0 0 3px rgb(var(--accent-blue) / .08), var(--shadow-composer);
+    box-shadow:
+      0 0 0 3px rgb(var(--accent-blue) / 0.08),
+      var(--shadow-composer);
   }
   /* While the agent works, the signal circles the composer's edge. */
   .codex-composer-card[data-working="true"]::after {
@@ -203,14 +205,25 @@
   .starter-icon {
     @apply flex-none text-ink-300;
   }
-  .starter-prompt:hover, .starter-prompt:focus-visible {
+  .starter-prompt:hover,
+  .starter-prompt:focus-visible {
     background: var(--tint);
   }
-  .starter-prompt:hover .starter-icon { color: rgb(var(--brand-text)); }
+  .starter-prompt:hover .starter-icon {
+    color: rgb(var(--brand-text));
+  }
   @container (width < 590px) {
-    .starter-grid { grid-template-columns: 1fr; max-width: 26rem; }
-    .starter-prompt { min-height: 3rem; padding-block: .625rem; }
-    .starter-hint { display: none; }
+    .starter-grid {
+      grid-template-columns: 1fr;
+      max-width: 26rem;
+    }
+    .starter-prompt {
+      min-height: 3rem;
+      padding-block: 0.625rem;
+    }
+    .starter-hint {
+      display: none;
+    }
   }
 
   .turn-step {

@@ -452,23 +452,6 @@ export const Clock = (props: P) => (
   </svg>
 );
 
-export const CalendarClock = (props: P) => (
-  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
-    <g
-      fill="none"
-      stroke="currentColor"
-      stroke-linecap="round"
-      stroke-width="1.5"
-    >
-      <path stroke-linejoin="round" d="M9 14.25L10.5 12.75V16.75" />
-      <path d="M13 13.75V15.75C13 16.3023 13.4477 16.75 14 16.75C14.5523 16.75 15 16.3023 15 15.75V13.75C15 13.1977 14.5523 12.75 14 12.75C13.4477 12.75 13 13.1977 13 13.75Z" />
-      <path d="M10 21.75H14C17.7712 21.75 19.6569 21.75 20.8284 20.5784C22 19.4069 22 17.5212 22 13.75V11.75C22 7.97876 22 6.09315 20.8284 4.92157C19.6569 3.75 17.7712 3.75 14 3.75H10C6.22876 3.75 4.34315 3.75 3.17157 4.92157C2 6.09315 2 7.97876 2 11.75V13.75C2 17.5212 2 19.4069 3.17157 20.5784C4.34315 21.75 6.22876 21.75 10 21.75Z" />
-      <path d="M2.03516 8.75H21.965" opacity=".75" />
-      <path d="M7 3.78496V2.25M17 3.78496V2.25" opacity=".75" />
-    </g>
-  </svg>
-);
-
 export const Play = (props: P) => (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
     <g

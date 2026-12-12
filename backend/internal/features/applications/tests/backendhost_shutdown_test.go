@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -44,16 +45,28 @@ func hostCopySleep(t *testing.T, path string) {
 	}
 }
 
-// hostStartDetached runs path as a process this test does not parent: a shell
-// starts it in the background and exits, so it is re-parented the way a dead
-// server's backends are. It returns the pid once the process runs path.
-func hostStartDetached(t *testing.T, path string) int {
+// hostStartGrandchild runs path under a separate parent. Keep the shell alive
+// so the process stays in the test's process tree on runners that restrict
+// access to /proc entries for orphaned processes.
+func hostStartGrandchild(t *testing.T, path string) int {
 	t.Helper()
-	out, err := exec.Command("sh", "-c", `"$0" 300 >/dev/null 2>&1 & echo $!`, path).Output()
+	parent := exec.Command("sh", "-c", `"$0" 300 >/dev/null 2>&1 & child=$!; echo "$child"; wait "$child"`, path)
+	stdout, err := parent.StdoutPipe()
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parent.Start(); err != nil {
 		t.Fatalf("start %s: %v", path, err)
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	t.Cleanup(func() {
+		_ = parent.Process.Kill()
+		_ = parent.Wait()
+	})
+	out, err := bufio.NewReader(stdout).ReadString('\n')
+	if err != nil {
+		t.Fatalf("read pid of %s: %v", path, err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(out))
 	if err != nil {
 		t.Fatalf("read pid of %s from %q: %v", path, out, err)
 	}
@@ -115,12 +128,12 @@ func TestStopLeftoversStopsOnlyBackendsAPreviousServerLeft(t *testing.T) {
 	// this process is not its parent.
 	leftoverPath := filepath.Join(root, "bin", "leftover-0123456789ab")
 	hostCopySleep(t, leftoverPath)
-	leftover := hostStartDetached(t, leftoverPath)
+	leftover := hostStartGrandchild(t, leftoverPath)
 
 	// The same kind of process outside the bin folder is not a backend.
 	outsiderPath := filepath.Join(t.TempDir(), "outsider")
 	hostCopySleep(t, outsiderPath)
-	outsider := hostStartDetached(t, outsiderPath)
+	outsider := hostStartGrandchild(t, outsiderPath)
 
 	// A backend this process started itself is its own, not a leftover.
 	own := exec.Command(leftoverPath, "300")
@@ -158,7 +171,7 @@ func TestStopLeftoversStopsBackendsWhoseBinaryWasDeleted(t *testing.T) {
 	host := backendhost.New(root, hostCatalogOf(nil), backendhost.Options{})
 	path := filepath.Join(root, "bin", "replaced-0123456789ab")
 	hostCopySleep(t, path)
-	leftover := hostStartDetached(t, path)
+	leftover := hostStartGrandchild(t, path)
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}

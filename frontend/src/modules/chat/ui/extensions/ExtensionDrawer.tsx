@@ -228,7 +228,7 @@ export function ExtensionDrawer({
         {/* An <iframe> in the body would swallow the drag's pointer events. */}
         <div
           ref={bodyRef}
-        class={`workspace-extension-body relative flex-1 min-h-0 ${resizing ? "pointer-events-none" : ""}`}
+          class={`workspace-extension-body relative flex-1 min-h-0 ${resizing ? "pointer-events-none" : ""}`}
         />
       </div>
     </aside>

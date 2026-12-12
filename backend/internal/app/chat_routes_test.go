@@ -151,6 +151,14 @@ func newChatRouteServices(t *testing.T, f *chatRouteFixture) {
 			t.Fatal(err)
 		}
 	}
+	f.setLastMessageAt = func(id string, at int64) {
+		t.Helper()
+		if _, err := store.Update(ctx, chat.ID(id), func(meta *chat.Meta) {
+			meta.LastMessageAt = at
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	f.startRun = func(id string) func() {
 		runID, ok := runs.StartRun(chat.ID(id), func() {})
 		if !ok {
@@ -177,9 +185,10 @@ type chatRouteFixture struct {
 	auditLog *coreaudit.Service
 	agent    *chatRouteAgent
 
-	createChat  func(id, title, provider, projectID string, at int64)
-	appendEvent func(id string, at int64, eventType, turn, text string)
-	startRun    func(id string) (finish func())
+	createChat       func(id, title, provider, projectID string, at int64)
+	appendEvent      func(id string, at int64, eventType, turn, text string)
+	setLastMessageAt func(id string, at int64)
+	startRun         func(id string) (finish func())
 }
 
 // chatRoutePolicy refuses chat creation to denied@example.com and to requests
@@ -559,6 +568,11 @@ func TestChatRoutesMatchTheGolden(t *testing.T) {
 	send("create in unknown project", member, http.MethodPost, "/api/chats", `{"projectId":"deadbeef"}`)
 	send("create in unknown project with cwd", member, http.MethodPost, "/api/chats", `{"projectId":"deadbeef","cwd":"/srv/elsewhere"}`)
 	orphanChat := r.createdID()
+	// Requests can finish in the same millisecond. Give the fixture distinct
+	// activity times to keep the expected newest-first order deterministic.
+	for i, id := range []string{emptyChat, hostChat, projectChat, orphanChat} {
+		f.setLastMessageAt(id, r.start+int64(i))
+	}
 	send("list after creating", member, http.MethodGet, "/api/chats", "")
 
 	// One chat.
