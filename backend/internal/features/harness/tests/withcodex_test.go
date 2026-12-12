@@ -119,7 +119,8 @@ func (env *withCodexEnv) launch() (map[string]string, []string) {
 // TestWithCodexVendorsArePairedHarnesses checks every vendor's module: a
 // project-only harness named after the vendor and Codex, paired under
 // Codex, signing in with the vendor's key in its own variable, installing
-// Codex as the Codex harness does, and keeping its own home.
+// Codex as the Codex harness does, and sharing the family's persistent
+// folder.
 func TestWithCodexVendorsArePairedHarnesses(t *testing.T) {
 	for _, vendor := range withcodex.Vendors() {
 		factory, err := withcodex.NewFactory(vendor)(minimaxTestHost())
@@ -144,7 +145,7 @@ func TestWithCodexVendorsArePairedHarnesses(t *testing.T) {
 		}
 		profile := catalog.Profiles()[0]
 		if profile.CLI.Binary != "codex" || profile.CLI.ImageLabel != "codex" || profile.CLI.Name != vendor.Label+" (Codex)" ||
-			len(profile.PersistentState) != 1 || profile.PersistentState[0].ContainerPath != "/root/.withcodex-"+vendor.ID {
+			!slices.Equal(profile.PersistentState, []provisioning.PersistentDirectory{{Device: "withcodex-home", HostDirectory: "withcodex", ContainerPath: "/root/.withcodex"}}) {
 			t.Fatalf("%s: profile = %+v", vendor.ID, profile)
 		}
 		if vendor.KeyVariable == "" || !strings.HasPrefix(vendor.BaseURL, "https://") || len(vendor.Models) == 0 || vendor.CheckKey == nil {
@@ -184,7 +185,7 @@ func TestWithCodexRunsCodexAgainstTheVendor(t *testing.T) {
 	}
 	model := env.vendor.Models[0]
 	variables, args := env.launch()
-	if variables[env.vendor.KeyVariable] != "vendor-key" || variables["CODEX_HOME"] != "/root/.withcodex-"+env.vendor.ID || variables["OTHER"] != "kept" {
+	if variables[env.vendor.KeyVariable] != "vendor-key" || variables["CODEX_HOME"] != "/root/.withcodex/"+env.vendor.ID || variables["OTHER"] != "kept" {
 		t.Fatalf("variables = %v", variables)
 	}
 	if _, ok := variables["OPENAI_API_KEY"]; ok {
@@ -195,7 +196,7 @@ func TestWithCodexRunsCodexAgainstTheVendor(t *testing.T) {
 		`model="` + model.ID + `"`,
 		`model_provider="` + providerName + `"`,
 		`model_context_window=1000000`,
-		`model_catalog_json="/root/.withcodex-` + env.vendor.ID + `/model-catalog.json"`,
+		`model_catalog_json="/root/.withcodex/` + env.vendor.ID + `/model-catalog.json"`,
 		`model_providers.` + providerName + `.base_url="` + env.vendor.BaseURL + `"`,
 		`model_providers.` + providerName + `.env_key="` + env.vendor.KeyVariable + `"`,
 		`model_providers.` + providerName + `.wire_api="responses"`,
@@ -214,7 +215,7 @@ func TestWithCodexRunsCodexAgainstTheVendor(t *testing.T) {
 	var catalog []byte
 	for _, set := range published {
 		for _, asset := range set.assets {
-			if asset.Path == "/root/.withcodex-"+env.vendor.ID+"/model-catalog.json" {
+			if asset.Path == "/root/.withcodex/"+env.vendor.ID+"/model-catalog.json" {
 				catalog = asset.Content
 			}
 		}

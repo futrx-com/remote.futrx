@@ -86,7 +86,7 @@ other saved accounts. The trash button on a provider's card removes it with
 all its keys; chats stop listing it, and chats that used it keep their history.
 
 These harnesses run in project chats only. Each keeps its own CLI home, such
-as `/root/.withclaude-minimax`, `/root/.withcodex-deepseek`, or
+as `/root/.withclaude/minimax`, `/root/.withcodex/deepseek`, or
 `/root/.minimax`, so its sessions and
 settings never mix with your Claude or Codex login. This is runtime
 separation, not a security boundary: container root can read every provider

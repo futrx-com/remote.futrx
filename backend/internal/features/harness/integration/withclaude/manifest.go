@@ -15,8 +15,9 @@ import (
 // some Remote reads. It signs in with the vendor's API key, or several
 // named ones, which reach each run in ANTHROPIC_AUTH_TOKEN; variables that
 // would send another login, or send the key elsewhere, are removed. Its
-// home, apart from Claude's and every other vendor's, keeps its sessions
-// across container replacement. It reads skills from the workspace's
+// home, .withclaude/<vendor>, apart from Claude's and every other vendor's,
+// keeps its sessions across container replacement in the folder all these
+// harnesses share. It reads skills from the workspace's
 // .claude/skills and its home; a selected skill is a slash command.
 //
 // Not claimed, and why:
@@ -29,7 +30,6 @@ import (
 func manifest(vendor Vendor) adapter.Manifest {
 	install := claude.CLISpec()
 	install.Name = vendor.harnessLabel()
-	home := "." + vendor.stateName()
 	return adapter.Manifest{
 		ID:      vendor.providerID(),
 		Label:   vendor.harnessLabel(),
@@ -61,7 +61,7 @@ func manifest(vendor Vendor) adapter.Manifest {
 			}},
 			SavedAccounts: true,
 		}}},
-		Home:  adapter.Home{Dir: home, EnvVar: homeVariable},
+		Home:  adapter.Home{Dir: vendor.homeDir(), EnvVar: homeVariable},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsSlashCommand, Folders: []adapter.SkillFolder{
 			{Root: adapter.SkillRootWorkspace, Path: workspaceSkillsDir},
@@ -72,9 +72,9 @@ func manifest(vendor Vendor) adapter.Manifest {
 			Rules: compaction.DefaultRules(),
 		},
 		PersistentState: []provisioning.PersistentDirectory{{
-			Device:        vendor.stateName() + "-home",
-			HostDirectory: vendor.stateName(),
-			ContainerPath: containerUserHome + "/" + home,
+			Device:        stateDevice,
+			HostDirectory: stateHostDirectory,
+			ContainerPath: containerUserHome + "/" + stateDir,
 		}},
 		Pairing: &adapter.Pairing{Family: family, FamilyLabel: familyLabel, Vendor: vendor.Label},
 	}

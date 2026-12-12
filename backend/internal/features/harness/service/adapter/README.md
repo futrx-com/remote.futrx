@@ -87,7 +87,7 @@ A `Login` names the sign-in a call is for: its sign-in `Method`, `AccountID`,
 | `Extensions` | Which kinds of extension the adapter can install and manage in the CLI's home (`Kinds`: plugins, CLI-managed MCP servers) |
 | `Options` | Every control users can set over the CLI, see below |
 | `Compaction` | When the chat's context is compacted for this harness: the CLI's message limit, what it lets Remote set about its own compaction, and the rules, see below |
-| `PersistentState` | Folders that survive container replacement |
+| `PersistentState` | Folders that survive container replacement. Every project container mounts every harness's folders, and a new one stops a running container once to attach it; harnesses of one family share a folder by declaring it alike, so it is mounted once |
 | `Pairing` | Set on a harness that runs another harness's CLI against a third-party vendor's models, such as Claude Code with MiniMax's: the CLI's family (`withclaude`, `withcodex`), its label, and the vendor. It signs in with a key first; clients group paired harnesses by family in settings and list each in chats only once it has a saved key |
 
 `Input`, `Skills`, `MCP`, and `Extensions` describe what the CLI supports,

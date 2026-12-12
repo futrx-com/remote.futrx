@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
@@ -303,6 +304,14 @@ func persistentMounts(project project.Meta, profiles []provisioning.Profile) ([]
 		for _, state := range profile.PersistentState {
 			if err := state.Validate(); err != nil {
 				return nil, "", fmt.Errorf("invalid persistent state for agent %q: %w", profile.ID, err)
+			}
+			// Agents of one CLI family share a folder by declaring it
+			// identically; it is mounted once.
+			if slices.ContainsFunc(mounts, func(mount durableMount) bool {
+				return mount.device == state.Device && mount.hostPath == filepath.Join(agentRoot, state.HostDirectory) &&
+					mount.containerPath == state.ContainerPath
+			}) {
+				continue
 			}
 			for _, mount := range mounts {
 				if mount.device == state.Device || mount.hostPath == filepath.Join(agentRoot, state.HostDirectory) ||

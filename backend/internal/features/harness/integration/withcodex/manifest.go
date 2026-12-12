@@ -14,9 +14,10 @@ import (
 // and sandbox policies and asks the user for approvals and answers during
 // a turn; and compacts its own threads for a handoff. It signs in with the
 // vendor's API key, or several named ones, which reach each run in the
-// vendor's variable; OPENAI_API_KEY is removed. Its home, apart from
-// Codex's and every other vendor's, keeps its threads across container
-// replacement and holds each run's model catalog. A selected skill is a
+// vendor's variable; OPENAI_API_KEY is removed. Its home,
+// .withcodex/<vendor>, apart from Codex's and every other vendor's, keeps
+// its threads across container replacement in the folder all these
+// harnesses share, and holds each run's model catalog. A selected skill is a
 // $name mention, as for Codex.
 //
 // Not claimed, and why:
@@ -27,7 +28,6 @@ import (
 //   - Efforts and plan limits: Remote leaves reasoning to the vendor and
 //     reads no vendor's limits here.
 func manifest(vendor Vendor) adapter.Manifest {
-	home := "." + vendor.stateName()
 	return adapter.Manifest{
 		ID:      vendor.providerID(),
 		Label:   vendor.harnessLabel(),
@@ -52,7 +52,7 @@ func manifest(vendor Vendor) adapter.Manifest {
 			Credentials:   adapter.Credentials{StripEnv: []string{openAIKeyVariable}},
 			SavedAccounts: true,
 		}}},
-		Home:  adapter.Home{Dir: home, EnvVar: homeVariable},
+		Home:  adapter.Home{Dir: vendor.homeDir(), EnvVar: homeVariable},
 		Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartSkill}},
 		Skills: adapter.Skills{Invocation: adapter.SkillsDollarMention, Folders: []adapter.SkillFolder{
 			{Root: adapter.SkillRootWorkspace, Path: adapter.ProjectSkillsFolder},
@@ -60,9 +60,9 @@ func manifest(vendor Vendor) adapter.Manifest {
 		}},
 		Compaction: adapter.Compaction{Rules: compaction.DefaultRules()},
 		PersistentState: []provisioning.PersistentDirectory{{
-			Device:        vendor.stateName() + "-home",
-			HostDirectory: vendor.stateName(),
-			ContainerPath: vendor.home(),
+			Device:        stateDevice,
+			HostDirectory: stateHostDirectory,
+			ContainerPath: containerUserHome + "/" + stateDir,
 		}},
 		Pairing: &adapter.Pairing{Family: family, FamilyLabel: familyLabel, Vendor: vendor.Label},
 	}

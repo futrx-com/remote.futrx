@@ -247,6 +247,34 @@ func TestPersistentMountsIncludeFutureProfileStateWithoutLifecycleChanges(t *tes
 	}
 }
 
+func TestPersistentMountsShareAFolderDeclaredAlike(t *testing.T) {
+	project := testProject(t)
+	shared := provisioning.PersistentDirectory{Device: "family-home", HostDirectory: "family", ContainerPath: "/root/.family"}
+	profiles := append(testProfileSource{}.Snapshot(),
+		provisioning.Profile{ID: "family-one", PersistentState: []provisioning.PersistentDirectory{shared}},
+		provisioning.Profile{ID: "family-two", PersistentState: []provisioning.PersistentDirectory{shared}},
+	)
+	mounts, _, err := persistentMounts(project, profiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, mount := range mounts {
+		if mount.device == "family-home" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("the shared folder is mounted %d times: %#v", count, mounts)
+	}
+	profiles = append(profiles, provisioning.Profile{ID: "family-three", PersistentState: []provisioning.PersistentDirectory{{
+		Device: "family-home", HostDirectory: "family", ContainerPath: "/root/.elsewhere",
+	}}})
+	if _, _, err := persistentMounts(project, profiles); err == nil {
+		t.Fatal("persistentMounts accepted a device declared differently")
+	}
+}
+
 func TestPersistentMountsRejectInvalidAndOverlappingProfileState(t *testing.T) {
 	project := testProject(t)
 	for name, profiles := range map[string][]provisioning.Profile{

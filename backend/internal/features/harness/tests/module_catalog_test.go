@@ -324,6 +324,30 @@ func TestModuleCatalogRejectsPersistentStateCollisions(t *testing.T) {
 	}
 }
 
+// Harnesses of one CLI family share a persistent folder by declaring it
+// alike; one declared differently still collides.
+func TestModuleCatalogSharesAFolderDeclaredAlike(t *testing.T) {
+	shared := provisioning.PersistentDirectory{Device: "family-home", HostDirectory: "family", ContainerPath: "/root/.family"}
+	factory := func(id string, state provisioning.PersistentDirectory) module.Factory {
+		descriptor := moduleTestDescriptor(service.ProviderID(id))
+		profile := moduleTestProfile(descriptor.ID)
+		profile.PersistentState = []provisioning.PersistentDirectory{state}
+		built, err := module.NewFactory(descriptor, &profile, moduleTestBuild(descriptor.ID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return built
+	}
+	if _, err := module.NewCatalog(factory("first-agent", shared), factory("second-agent", shared)); err != nil {
+		t.Fatalf("NewCatalog(shared folder) = %v", err)
+	}
+	moved := shared
+	moved.ContainerPath = "/root/.elsewhere"
+	if _, err := module.NewCatalog(factory("first-agent", shared), factory("second-agent", moved)); !errors.Is(err, module.ErrInvalidCatalog) {
+		t.Fatalf("NewCatalog(device declared differently) = %v, want ErrInvalidCatalog", err)
+	}
+}
+
 func TestModuleCatalogRejectsDuplicateFactories(t *testing.T) {
 	factory := moduleNewTestFactory(t, "future-agent")
 	if _, err := module.NewCatalog(factory, factory); !errors.Is(err, module.ErrInvalidCatalog) {

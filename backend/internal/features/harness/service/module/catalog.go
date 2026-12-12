@@ -42,6 +42,9 @@ func NewCatalog(factories ...Factory) (*Catalog, error) {
 	stateDevices := make(map[string]service.ProviderID)
 	stateHosts := make(map[string]service.ProviderID)
 	stateTargets := make(map[string]service.ProviderID)
+	// Harnesses of one CLI family, such as Claude Code with each vendor's
+	// models, may share a folder by declaring it identically.
+	shared := make(map[provisioning.PersistentDirectory]bool)
 	var defaultProvider service.ProviderID
 	for index, factory := range catalog.factories {
 		descriptor := factory.Descriptor()
@@ -67,6 +70,9 @@ func NewCatalog(factories ...Factory) (*Catalog, error) {
 		}
 		if factory.profile != nil {
 			for _, state := range factory.profile.PersistentState {
+				if shared[state] {
+					continue
+				}
 				if owner, exists := stateDevices[state.Device]; exists {
 					return nil, duplicateStateMountError(descriptor.ID, owner, "device", state.Device)
 				}
@@ -81,6 +87,7 @@ func NewCatalog(factories ...Factory) (*Catalog, error) {
 				stateDevices[state.Device] = descriptor.ID
 				stateHosts[state.HostDirectory] = descriptor.ID
 				stateTargets[state.ContainerPath] = descriptor.ID
+				shared[state] = true
 			}
 		}
 		catalog.byID[descriptor.ID] = index

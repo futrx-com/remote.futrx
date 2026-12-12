@@ -12,9 +12,8 @@ import (
 // Code can use, and what Remote knows about it: where to get a key and how
 // to check one, its models, and how to read its plan limits.
 type Vendor struct {
-	// ID names the vendor in its harness's ID, "withclaude-<ID>", and in
-	// the harness's home and persistent state. Changing it is a data
-	// migration.
+	// ID names the vendor in its harness's ID, "withclaude-<ID>", and its
+	// home, .withclaude/<ID>. Changing it is a data migration.
 	ID string
 	// Label names the vendor, as in "MiniMax (Claude)".
 	Label string
@@ -57,10 +56,10 @@ func (v Vendor) harnessLabel() string {
 	return v.Label + " (" + shortLabel + ")"
 }
 
-// stateName returns the name of the vendor harness's home, persistent
-// device, and host folder.
-func (v Vendor) stateName() string {
-	return statePrefix + v.ID
+// homeDir returns the vendor harness's home relative to the user's home:
+// a folder named after the vendor in the family's persistent folder.
+func (v Vendor) homeDir() string {
+	return stateDir + "/" + v.ID
 }
 
 // model returns the model a run asking for requested uses: that one when

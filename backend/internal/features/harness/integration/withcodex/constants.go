@@ -33,6 +33,12 @@ const (
 	skillsDir         = "skills"
 )
 
-// statePrefix starts the names of a harness's home, persistent device, and
-// host folder, which end with the vendor's ID.
-const statePrefix = "withcodex-"
+// The family's persistent folder, which every vendor's harness declares
+// alike so it is mounted once: its device, its host folder, and its path
+// in the container, under which each vendor's home is a folder named after
+// the vendor. Adding a vendor adds no mount.
+const (
+	stateDevice        = "withcodex-home"
+	stateHostDirectory = "withcodex"
+	stateDir           = ".withcodex"
+)

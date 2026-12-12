@@ -120,7 +120,7 @@ func (env *withClaudeEnv) launch() (map[string]string, []string) {
 // TestWithClaudeVendorsArePairedHarnesses checks every vendor's module: a
 // project-only harness named after the vendor and Claude, paired under
 // Claude Code, signing in with the vendor's key, installing Claude Code as
-// the Claude harness does, and keeping its own home.
+// the Claude harness does, and sharing the family's persistent folder.
 func TestWithClaudeVendorsArePairedHarnesses(t *testing.T) {
 	homes := map[string]bool{}
 	for _, vendor := range withclaude.Vendors() {
@@ -149,11 +149,14 @@ func TestWithClaudeVendorsArePairedHarnesses(t *testing.T) {
 			profile.CLI.Name != vendor.Label+" (Claude)" {
 			t.Fatalf("%s: CLI = %+v", vendor.ID, profile.CLI)
 		}
-		if len(profile.PersistentState) != 1 || homes[profile.PersistentState[0].ContainerPath] ||
-			profile.PersistentState[0].ContainerPath != "/root/.withclaude-"+vendor.ID {
+		// Every vendor shares one folder, so adding one adds no mount.
+		if !slices.Equal(profile.PersistentState, []provisioning.PersistentDirectory{{Device: "withclaude-home", HostDirectory: "withclaude", ContainerPath: "/root/.withclaude"}}) {
 			t.Fatalf("%s: persistent state = %+v", vendor.ID, profile.PersistentState)
 		}
-		homes[profile.PersistentState[0].ContainerPath] = true
+		if homes[vendor.ID] {
+			t.Fatalf("%s: two vendors share an ID", vendor.ID)
+		}
+		homes[vendor.ID] = true
 		if len(vendor.Models) == 0 || !strings.HasPrefix(vendor.BaseURL, "https://") || vendor.CheckKey == nil {
 			t.Fatalf("%s: vendor = %+v", vendor.ID, vendor)
 		}
@@ -163,7 +166,8 @@ func TestWithClaudeVendorsArePairedHarnesses(t *testing.T) {
 // TestWithClaudeRunsClaudeCodeAgainstTheVendor checks a run: Claude Code
 // starts in the project with the vendor's endpoint, the saved key as a
 // bearer token, the vendor's first model when the chat names none of its
-// models, that model's context window, and its own home; without an effort;
+// models, that model's context window, and its own home in the family's
+// folder; without an effort;
 // and without the project's Anthropic login variables.
 func TestWithClaudeRunsClaudeCodeAgainstTheVendor(t *testing.T) {
 	env := withClaudeNewEnv(t)
@@ -206,7 +210,7 @@ func TestWithClaudeRunsClaudeCodeAgainstTheVendor(t *testing.T) {
 			"ANTHROPIC_BASE_URL": env.vendor.BaseURL, "ANTHROPIC_AUTH_TOKEN": "vendor-key",
 			"ANTHROPIC_MODEL": model.ID, "ANTHROPIC_DEFAULT_SONNET_MODEL": model.ID, "ANTHROPIC_DEFAULT_OPUS_MODEL": model.ID,
 			"CLAUDE_CODE_SUBAGENT_MODEL": model.ID, "ANTHROPIC_DEFAULT_HAIKU_MODEL": env.vendor.FastModel,
-			"CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1000000", "CLAUDE_CONFIG_DIR": "/root/.withclaude-" + env.vendor.ID,
+			"CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1000000", "CLAUDE_CONFIG_DIR": "/root/.withclaude/" + env.vendor.ID,
 			"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "OTHER": "kept",
 		}
 		for name, value := range want {

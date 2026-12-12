@@ -13,8 +13,8 @@ import (
 // and how to check one, and its models.
 type Vendor struct {
 	// ID names the vendor in its harness's ID, "withcodex-<ID>", which is
-	// also its model provider's name in Codex, and in the harness's home
-	// and persistent state. Changing it is a data migration.
+	// also its model provider's name in Codex, and its home,
+	// .withcodex/<ID>. Changing it is a data migration.
 	ID string
 	// Label names the vendor, as in "DeepSeek (Codex)".
 	Label string
@@ -55,15 +55,15 @@ func (v Vendor) harnessLabel() string {
 	return v.Label + " (" + shortLabel + ")"
 }
 
-// stateName returns the name of the vendor harness's home, persistent
-// device, and host folder.
-func (v Vendor) stateName() string {
-	return statePrefix + v.ID
+// homeDir returns the vendor harness's home relative to the user's home:
+// a folder named after the vendor in the family's persistent folder.
+func (v Vendor) homeDir() string {
+	return stateDir + "/" + v.ID
 }
 
 // home returns the harness's Codex home in a project container.
 func (v Vendor) home() string {
-	return containerUserHome + "/." + v.stateName()
+	return containerUserHome + "/" + v.homeDir()
 }
 
 // model returns the model a run asking for requested uses: that one when
