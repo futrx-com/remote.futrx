@@ -294,6 +294,11 @@ test("a paired harness is listed for chats only once it has a saved key", () => 
     [...harnessAuthRegistryService.listedProviders(providers)],
     ["codex", "withclaude-minimax", "minimax"],
   );
+  assert.deepEqual(harnessAuthRegistryService.watchedProviders(providers), [
+    "codex",
+    "withclaude-minimax",
+    "minimax",
+  ]);
   assert.deepEqual(
     harnessAuthRegistryService
       .unpairedProviders(providers)

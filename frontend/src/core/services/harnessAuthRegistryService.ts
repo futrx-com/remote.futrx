@@ -34,6 +34,21 @@ class AgentAuthRegistryService {
     );
   }
 
+  /** The providers whose login status is watched live: every managed one,
+   *  except a paired harness without a saved key, which has nothing to watch
+   *  until a key is added. */
+  watchedProviders(providers: AgentAuthProvider[]): string[] {
+    return providers
+      .filter(
+        (entry) =>
+          (entry.authentication.mode === "managed-code" ||
+            entry.authentication.mode === "managed-device" ||
+            entry.authentication.mode === "managed-api-key") &&
+          (!entry.pairing || this.hasSavedLogin(entry)),
+      )
+      .map((entry) => entry.provider);
+  }
+
   /** The providers without a pairing, as the settings list draws them. */
   unpairedProviders(providers: AgentAuthProvider[]): AgentAuthProvider[] {
     return providers.filter((entry) => !entry.pairing);
