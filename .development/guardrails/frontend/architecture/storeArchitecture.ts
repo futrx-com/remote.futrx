@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import ts from "./typescript.ts";
 
-const SOURCE_ROOT = fileURLToPath(new URL("../../src/", import.meta.url));
+const SOURCE_ROOT = fileURLToPath(
+  new URL("../../../../frontend/src/", import.meta.url),
+);
 // Each module keeps its stores (`*Store.ts`) in its own `state/` folder.
 const STORES_DIRECTORY = SOURCE_ROOT;
 

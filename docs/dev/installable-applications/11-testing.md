@@ -236,9 +236,9 @@ Be aware of the gaps rather than assuming coverage:
   installation and LXD routing still need an integration environment.
 - **Rendering is not unit-tested.** `ExtensionSlot.tsx` has no test; the
   registry it reads from does. Rendering is verified in a browser.
-- **Run `go test` locally before pushing.** CI runs `go vet`, `go test` and
-  `go build` for both modules, but a local run catches failures before review
-  — see [CONTRIBUTING](../../../CONTRIBUTING.md).
+- **Run `go test` locally before pushing.** CI does not run `go vet`,
+  `go test` or `go build` for the backend, so a local run is the only check
+  before review — see [local development](../../../.development/setup/README.md).
 
 ## Before opening a pull request
 
