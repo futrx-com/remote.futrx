@@ -21,7 +21,7 @@ func TestRecipeUsesConfiguredProfiles(t *testing.T) {
 			t.Fatalf("base image install script is missing %q", want)
 		}
 	}
-	if got, want := description(profiles), "futrx remote dev base: ubuntu 24.04 + node 22 + alpha-cli + beta-cli"; got != want {
+	if got, want := description(profiles), "futrx remote dev base: ubuntu 24.04 + node "+provisioning.MustPin("NODE_MAJOR")+" + alpha-cli + beta-cli"; got != want {
 		t.Fatalf("description = %q, want %q", got, want)
 	}
 }

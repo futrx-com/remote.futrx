@@ -109,7 +109,7 @@ key is injected only into that run and is never written into the catalog.
 
 The reusable Ubuntu 24.04 base image contains:
 
-- Node.js 22, Git, SSH client, `jq`, build tools, Python, and GitHub CLI.
+- Node.js 24, Git, SSH client, `jq`, build tools, Python, and GitHub CLI.
 - Claude Code, Codex, Kimi Code, and Antigravity at pinned versions. Claude
   Code and Codex with other providers' models, such as MiniMax (Claude) and
   MiniMax (Codex), reuse the pinned Claude Code and Codex CLIs with an

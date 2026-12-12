@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host-level system dependencies: apt base, Node 22, Go, Caddy, and LXD.
+# Host-level system dependencies: apt base, Node (NODE_MAJOR), Go, Caddy, and LXD.
 # Idempotent — re-runs are fast no-ops when everything's already installed.
 #
 # Expects from caller:

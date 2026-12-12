@@ -244,7 +244,7 @@ The capability envelope should be complete enough that the agent can move from i
 | Working directory | `/workspace` for every project-bound agent run |
 | Filesystem | Read and write the complete project workspace and all provider homes mounted in that project container |
 | Package installation | `apt`, `npm`, `pip`, and project-local package managers may install what the work requires |
-| Core toolchain | Git, SSH client, `gh`, `jq`, build tools, Python, Node.js 22, npm, and npx |
+| Core toolchain | Git, SSH client, `gh`, `jq`, build tools, Python, Node.js 24, npm, and npx |
 | Agent choice | Claude Code, Codex, Kimi Code, and Antigravity at pinned versions, and Claude Code or Codex with other providers' models, such as MiniMax, behind one provider-neutral run model |
 | Skills | Project-authored procedures under `/workspace/.agents/skills`, including skills the agent creates for future work. Claude receives slash triggers, Codex receives dollar mentions (both also with other providers' models), and Kimi/Antigravity receive explicit `SKILL.md` instruction paths; Scheduled Tasks additionally receives a scoped capability |
 | Processes | Foreground and background processes; background work may continue between prompts while the container stays running |
