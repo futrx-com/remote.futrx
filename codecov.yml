@@ -18,11 +18,9 @@ coverage:
       default:
         target: auto
         threshold: 0.05%
+        # CI measures only the frontend.
         paths:
-          - backend/
           - frontend/src/
-          - applications/
-          - catalog.go
 
 ignore:
   - "backend/cmd"

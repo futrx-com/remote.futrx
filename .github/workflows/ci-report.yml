@@ -1,0 +1,61 @@
+# Labels and comments on pull requests from forks once CI finishes.
+#
+# A fork's pull_request run gets a read-only token, so ci.yml cannot label or
+# comment for it. This workflow starts when CI finishes, runs with this
+# repository's token, and never checks out or runs the pull request's code: it
+# reads the run's result and the report artifact as data, and uses the script
+# from the default branch.
+#
+# GitHub only starts workflow_run workflows that exist on the default branch,
+# so this takes effect once it is merged into main.
+name: CI report
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  report:
+    name: label and comment on the PR (forks)
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name != github.repository &&
+      contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: architecture-report
+          path: ${{ runner.temp }}/architecture
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Label and comment on the pull request
+        uses: actions/github-script@v9
+        env:
+          REPORT_DIR: ${{ runner.temp }}/architecture
+        with:
+          script: |
+            const { reportCiResult } = require("./.github/scripts/ci-report.cjs");
+            const run = context.payload.workflow_run;
+            await reportCiResult({
+              github,
+              context,
+              core,
+              reportDir: process.env.REPORT_DIR,
+              headSha: run.head_sha,
+              headRepo: run.head_repository.full_name,
+              rejected: run.conclusion === "failure",
+            });

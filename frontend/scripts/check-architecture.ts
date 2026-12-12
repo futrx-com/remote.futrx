@@ -7,9 +7,14 @@
 //   npm run check:architecture -- --all             also list every remaining violation
 //   npm run check:architecture -- --all --module chat   only that module (or app, core)
 //   npm run check:architecture -- --prune           drop fixed entries from both baselines
+//   npm run check:architecture -- --report out.json also write every failure as JSON
 //
 // --prune only ever removes entries. New violations cannot be added to the
 // baseline from here; fix them instead.
+//
+// In GitHub Actions every failure is also printed as an error annotation, so it
+// shows on the file in the pull request. CI posts the --report file as a PR
+// comment (.github/scripts/ci-report.cjs).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,6 +33,28 @@ const listAll = args.includes("--all");
 const prune = args.includes("--prune");
 const moduleIndex = args.indexOf("--module");
 const onlyModule = moduleIndex >= 0 ? args[moduleIndex + 1] : null;
+const reportIndex = args.indexOf("--report");
+const reportPath = reportIndex >= 0 ? args[reportIndex + 1] : null;
+
+/** One failure: where it is (repository-relative) and what is wrong. */
+interface Problem {
+  file: string | null;
+  line: number | null;
+  rule: string;
+}
+const problems: Problem[] = [];
+const inSource = (path: string) => `frontend/src/${path}`;
+
+/** Escapes a value for a GitHub workflow command (property or message). */
+function escapeCommand(value: string, property = false): string {
+  const escaped = value
+    .replaceAll("%", "%25")
+    .replaceAll("\r", "%0D")
+    .replaceAll("\n", "%0A");
+  return property
+    ? escaped.replaceAll(":", "%3A").replaceAll(",", "%2C")
+    : escaped;
+}
 
 const color = process.stdout.isTTY
   ? {
@@ -99,6 +126,11 @@ try {
     );
     eslintOutput = "[]";
     process.exitCode = 1;
+    problems.push({
+      file: "frontend/eslint-suppressions.json",
+      line: null,
+      rule: "ESLint refused to run, usually because suppressions list violations that are gone. Run `npm run check:architecture -- --prune`.",
+    });
   }
 }
 const eslintNew = (JSON.parse(eslintOutput) as EslintResult[])
@@ -125,6 +157,33 @@ for (const [file, rules] of Object.entries(suppressions)) {
 const layout = await layoutProblems();
 let { added, fixed, remaining } = await compareWithBaseline();
 let failed = false;
+
+for (const message of eslintNew)
+  problems.push({
+    file: inSource(message.file),
+    line: message.line,
+    rule: message.message,
+  });
+for (const problem of layout) {
+  // "modules/chat/ui is missing" → the path, then what is wrong with it.
+  const at = problem.indexOf(" ");
+  problems.push({
+    file: inSource(problem.slice(0, at)),
+    line: null,
+    rule: `module layout: ${problem.slice(at + 1)}`,
+  });
+}
+for (const entry of added) {
+  const { file, rule } = split(entry);
+  problems.push({ file: inSource(file), line: null, rule });
+}
+if (!prune)
+  for (const entry of fixed)
+    problems.push({
+      file: relative("..", BASELINE_PATH),
+      line: null,
+      rule: `lists a violation that is fixed (${entry}). Run \`npm run check:architecture -- --prune\`.`,
+    });
 
 if (eslintNew.length > 0) {
   failed = true;
@@ -288,12 +347,34 @@ for (const check of [checkModuleNames, checkStoreArchitecture]) {
     await check();
   } catch (error) {
     failed = true;
-    console.log(
-      color.red(
-        `\n✗ ${error instanceof Error ? error.message : String(error)}`,
-      ),
+    const message = error instanceof Error ? error.message : String(error);
+    console.log(color.red(`\n✗ ${message}`));
+    // "modules/chat/state/chatStore.ts:12 must …" names the file it is about.
+    const located = /^(\S+\.[cm]?[jt]sx?)(?::(\d+))? (.+)$/s.exec(message);
+    problems.push(
+      located
+        ? {
+            file: inSource(located[1]),
+            line: located[2] ? Number(located[2]) : null,
+            rule: located[3],
+          }
+        : { file: null, line: null, rule: message },
     );
   }
+}
+
+if (process.env.GITHUB_ACTIONS === "true") {
+  for (const { file, line, rule } of problems) {
+    const where = [
+      file && `file=${escapeCommand(file, true)}`,
+      line && `line=${line}`,
+      "title=Frontend architecture",
+    ].filter(Boolean);
+    console.log(`::error ${where.join(",")}::${escapeCommand(rule)}`);
+  }
+}
+if (reportPath) {
+  writeFileSync(reportPath, `${JSON.stringify({ problems }, null, 2)}\n`);
 }
 
 const ok = !failed && process.exitCode !== 1;
