@@ -19,12 +19,15 @@ import (
 const featuresDir = "internal/features"
 
 // Violation is one broken rule. Rule, Path, and Detail identify it in the
-// baseline, so none of them may contain line numbers.
+// baseline, so none of them may contain line numbers. Line is where it is,
+// for reports and pull request comments only; 0 when it concerns a whole
+// file or folder.
 type Violation struct {
 	Rule    string `json:"rule"`
 	Path    string `json:"path"`
 	Detail  string `json:"detail,omitempty"`
 	Message string `json:"-"`
+	Line    int    `json:"-"`
 }
 
 func (v Violation) key() string { return v.Rule + "\x00" + v.Path + "\x00" + v.Detail }
@@ -125,6 +128,7 @@ type checker struct {
 // method is a method declaration in a file that type-file checks.
 type method struct {
 	dir, file, recv, name string
+	pos                   token.Pos
 }
 
 // check returns every violation in the backend module at root, sorted.
@@ -164,7 +168,7 @@ func check(root string) ([]Violation, error) {
 func modulePath(root string) (string, error) {
 	file, err := os.Open(filepath.Join(root, "go.mod"))
 	if err != nil {
-		return "", fmt.Errorf("read go.mod (run from backend/ or pass --root): %w", err)
+		return "", fmt.Errorf("read go.mod (pass --root with the backend folder): %w", err)
 	}
 	defer file.Close()
 	scanner := bufio.NewScanner(file)
@@ -222,7 +226,15 @@ func (c *checker) load() error {
 }
 
 func (c *checker) add(ruleID, filePath, detail, message string) {
+	c.addAt(token.NoPos, ruleID, filePath, detail, message)
+}
+
+// addAt records a violation at pos, the code it concerns.
+func (c *checker) addAt(pos token.Pos, ruleID, filePath, detail, message string) {
 	v := Violation{Rule: ruleID, Path: filePath, Detail: detail, Message: message}
+	if pos.IsValid() {
+		v.Line = c.fset.Position(pos).Line
+	}
 	if _, seen := c.violations[v.key()]; !seen {
 		c.violations[v.key()] = v
 	}
@@ -363,11 +375,11 @@ func (c *checker) checkImports(f *sourceFile) {
 		switch f.loc.zone {
 		case zoneFeature:
 			if problem := featureImportProblem(f.loc.layer, class, target); problem != "" {
-				c.add(ruleImports, f.path, target, problem)
+				c.addAt(spec.Pos(), ruleImports, f.path, target, problem)
 			}
 		case zoneCore:
 			if coreForbidden[class] {
-				c.add(ruleImports, f.path, target,
+				c.addAt(spec.Pos(), ruleImports, f.path, target,
 					fmt.Sprintf("core may not import %s (%s)", target, describe(class)))
 			}
 		case zoneApp:
@@ -376,11 +388,11 @@ func (c *checker) checkImports(f *sourceFile) {
 			if class == classOtherSub && !f.test {
 				owner := locate(target).feature
 				if locate(target).layer == layerStorage {
-					c.add(ruleWiring, f.path, target,
+					c.addAt(spec.Pos(), ruleWiring, f.path, target,
 						fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, owner))
 				}
 				if f.name != owner+".go" && f.name != owner+"_test.go" {
-					c.add(ruleAppWiring, f.path, target,
+					c.addAt(spec.Pos(), ruleAppWiring, f.path, target,
 						fmt.Sprintf("only internal/app/%s.go may import %s", owner, target))
 				}
 			}
@@ -391,10 +403,10 @@ func (c *checker) checkImports(f *sourceFile) {
 			t := locate(target)
 			switch {
 			case t.layer == layerStorage && !f.test:
-				c.add(ruleWiring, f.path, target,
+				c.addAt(spec.Pos(), ruleWiring, f.path, target,
 					fmt.Sprintf("imports %s; only %s's service/ opens its storage", target, t.feature))
 			case t.layer != layerStorage && !legacyWiring[f.loc.dir]:
-				c.add(ruleWiring, f.path, target,
+				c.addAt(spec.Pos(), ruleWiring, f.path, target,
 					fmt.Sprintf("imports %s; call the feature's service/ instead", target))
 			}
 		}
@@ -426,7 +438,7 @@ func (c *checker) checkImportName(f *sourceFile, spec *ast.ImportSpec, target st
 		name = spec.Name.Name
 	}
 	if name != want && name != "_" {
-		c.add(ruleImportName, f.path, target, fmt.Sprintf("import %s as %s, not %s", target, want, name))
+		c.addAt(spec.Pos(), ruleImportName, f.path, target, fmt.Sprintf("import %s as %s, not %s", target, want, name))
 	}
 }
 
@@ -510,13 +522,13 @@ func (c *checker) checkNames(f *sourceFile) {
 	switch {
 	case f.loc.zone == zoneFeature && f.loc.layer == layerTests:
 		if got != "tests" {
-			c.add(rulePackageName, f.path, got, fmt.Sprintf("package %s, want package tests", got))
+			c.addAt(f.ast.Name.Pos(), rulePackageName, f.path, got, fmt.Sprintf("package %s, want package tests", got))
 		}
 	case f.test && f.loc.zone == zoneFeature:
 		// test-placement reports tests outside tests/.
 	case f.test && got == base+"_test":
 	case got != base:
-		c.add(rulePackageName, f.path, got, fmt.Sprintf("package %s, want package %s", got, base))
+		c.addAt(f.ast.Name.Pos(), rulePackageName, f.path, got, fmt.Sprintf("package %s, want package %s", got, base))
 	}
 }
 
@@ -549,11 +561,11 @@ func (c *checker) checkCalls(f *sourceFile) {
 		pkg, fn := qualified(names, call.Fun)
 		switch {
 		case pkg == "os" && envFuncs[fn] && !envAllowed:
-			c.add(ruleEnvAccess, f.path, "os."+fn, "")
+			c.addAt(call.Pos(), ruleEnvAccess, f.path, "os."+fn, "")
 		case (pkg == "os" && fn == "Exit") || (pkg == "log" && strings.HasPrefix(fn, "Fatal")):
-			c.add(ruleProcessExit, f.path, pkg+"."+fn, "")
+			c.addAt(call.Pos(), ruleProcessExit, f.path, pkg+"."+fn, "")
 		case pkg == "os" && fileFuncs[fn] && ioLayer:
-			c.add(ruleServiceIO, f.path, "os."+fn, "")
+			c.addAt(call.Pos(), ruleServiceIO, f.path, "os."+fn, "")
 		}
 		return true
 	})
@@ -574,14 +586,14 @@ func (c *checker) checkDecls(f *sourceFile) {
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
 			if d.Recv == nil && d.Name.Name == "init" {
-				c.add(ruleInitFunc, f.path, "init", "")
+				c.addAt(d.Pos(), ruleInitFunc, f.path, "init", "")
 			}
 			if d.Recv != nil && len(d.Recv.List) == 1 {
 				if recv := typeName(d.Recv.List[0].Type); recv != "" {
-					c.methods = append(c.methods, method{f.loc.dir, f.path, recv, d.Name.Name})
+					c.methods = append(c.methods, method{f.loc.dir, f.path, recv, d.Name.Name, d.Pos()})
 				}
 			}
-			c.addRootContent(f, root, d.Name.Name)
+			c.addRootContent(f, root, d.Name.Name, d.Pos())
 		case *ast.GenDecl:
 			if d.Tok == token.TYPE {
 				for _, spec := range d.Specs {
@@ -594,7 +606,7 @@ func (c *checker) checkDecls(f *sourceFile) {
 			for _, spec := range d.Specs {
 				switch spec := spec.(type) {
 				case *ast.TypeSpec:
-					c.addRootContent(f, root, spec.Name.Name)
+					c.addRootContent(f, root, spec.Name.Name, spec.Pos())
 				case *ast.ValueSpec:
 					c.checkValueNames(f, d.Tok, spec, root)
 				}
@@ -623,23 +635,23 @@ func (c *checker) checkValueNames(f *sourceFile, tok token.Token, spec *ast.Valu
 		case name.Name == "_":
 		case tok == token.CONST:
 			if root.rule != ruleConstPlacement {
-				c.add(ruleConstPlacement, f.path, name.Name, "")
+				c.addAt(name.Pos(), ruleConstPlacement, f.path, name.Name, "")
 			}
 		case isErrName(name.Name):
 			if root.rule != ruleErrorPlacement {
-				c.add(ruleErrorPlacement, f.path, name.Name, "")
+				c.addAt(name.Pos(), ruleErrorPlacement, f.path, name.Name, "")
 			}
 		default:
-			c.addRootContent(f, root, name.Name)
+			c.addRootContent(f, root, name.Name, name.Pos())
 		}
 	}
 }
 
 // addRootContent reports a declaration that does not belong in constants.go
 // or errors.go.
-func (c *checker) addRootContent(f *sourceFile, root rootFile, name string) {
+func (c *checker) addRootContent(f *sourceFile, root rootFile, name string, pos token.Pos) {
 	if root.rule != "" {
-		c.add(root.rule, f.path, name, fmt.Sprintf("%s holds only %s", f.name, root.holds))
+		c.addAt(pos, root.rule, f.path, name, fmt.Sprintf("%s holds only %s", f.name, root.holds))
 	}
 }
 
@@ -652,7 +664,7 @@ func (c *checker) checkPackageVars(f *sourceFile, d *ast.GenDecl, names map[stri
 		}
 		for _, name := range vs.Names {
 			if name.Name != "_" {
-				c.add(rulePackageState, f.path, name.Name, "")
+				c.addAt(name.Pos(), rulePackageState, f.path, name.Name, "")
 			}
 		}
 	}
@@ -754,7 +766,7 @@ func (c *checker) checkTypeFiles() {
 	for _, m := range c.methods {
 		typeFile, ok := c.typeFiles[m.dir+"."+m.recv]
 		if ok && m.file != typeFile {
-			c.add(ruleTypeFile, m.file, m.recv+"."+m.name, fmt.Sprintf("declare it in %s, with %s", path.Base(typeFile), m.recv))
+			c.addAt(m.pos, ruleTypeFile, m.file, m.recv+"."+m.name, fmt.Sprintf("declare it in %s, with %s", path.Base(typeFile), m.recv))
 		}
 	}
 }
@@ -791,7 +803,7 @@ func (c *checker) checkTypesFirst(f *sourceFile) {
 			}
 			for _, spec := range d.Specs {
 				name := spec.(*ast.TypeSpec).Name.Name
-				c.add(ruleTypesFirst, f.path, name, fmt.Sprintf("move %s above the first function", name))
+				c.addAt(spec.Pos(), ruleTypesFirst, f.path, name, fmt.Sprintf("move %s above the first function", name))
 			}
 		}
 	}
@@ -813,7 +825,7 @@ func (c *checker) checkDocComments(f *sourceFile) {
 				if d.Recv != nil && len(d.Recv.List) == 1 {
 					name = typeName(d.Recv.List[0].Type) + "." + name
 				}
-				c.add(ruleDocComment, f.path, name, fmt.Sprintf("add a comment above %s saying what it does", name))
+				c.addAt(d.Pos(), ruleDocComment, f.path, name, fmt.Sprintf("add a comment above %s saying what it does", name))
 			}
 		case *ast.GenDecl:
 			if d.Tok != token.TYPE {
@@ -826,7 +838,7 @@ func (c *checker) checkDocComments(f *sourceFile) {
 				if hasDoc(ts.Doc) || (len(d.Specs) == 1 && hasDoc(d.Doc)) {
 					continue
 				}
-				c.add(ruleDocComment, f.path, ts.Name.Name, fmt.Sprintf("add a comment above %s saying what it is", ts.Name.Name))
+				c.addAt(ts.Pos(), ruleDocComment, f.path, ts.Name.Name, fmt.Sprintf("add a comment above %s saying what it is", ts.Name.Name))
 			}
 		}
 	}

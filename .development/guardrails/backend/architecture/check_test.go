@@ -9,11 +9,12 @@ import (
 	"testing"
 )
 
-// TestArchitecture runs the check on this repository, so `go test ./...`
-// fails on any new violation or on a baseline entry that is already fixed.
+// TestArchitecture runs the check on this repository's backend, so this
+// module's `go test ./...` fails on any new violation, on a baseline entry
+// that is already fixed, or on a guideline quote the README no longer has.
 func TestArchitecture(t *testing.T) {
 	var out bytes.Buffer
-	if code := run([]string{"--root", "../.."}, &out, &out); code != 0 {
+	if code := run(nil, &out, &out); code != 0 {
 		t.Fatalf("architecture check failed (exit %d):\n%s", code, out.String())
 	}
 }
@@ -431,7 +432,7 @@ func TestBaselineOnlyShrinks(t *testing.T) {
 	if err := saveBaseline(filepath.Join(root, baselineFile), current); err != nil {
 		t.Fatal(err)
 	}
-	if code := run([]string{"--root", root}, &out, &out); code != 0 {
+	if code := run([]string{"--root", root, "--baseline", filepath.Join(root, baselineFile)}, &out, &out); code != 0 {
 		t.Fatalf("check with a matching baseline failed: %s", out.String())
 	}
 
@@ -444,11 +445,11 @@ func TestBaselineOnlyShrinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := run([]string{"--root", root}, &out, &out); code != 1 || !strings.Contains(out.String(), "internal/service/c/c.go") {
+	if code := run([]string{"--root", root, "--baseline", filepath.Join(root, baselineFile)}, &out, &out); code != 1 || !strings.Contains(out.String(), "internal/service/c/c.go") {
 		t.Fatalf("new legacy file should fail the check, got:\n%s", out.String())
 	}
 	out.Reset()
-	if code := run([]string{"--root", root, "--prune"}, &out, &out); code != 1 {
+	if code := run([]string{"--root", root, "--baseline", filepath.Join(root, baselineFile), "--prune"}, &out, &out); code != 1 {
 		t.Fatalf("--prune must not accept new violations, got:\n%s", out.String())
 	}
 	if err := os.Remove(newFile); err != nil {
@@ -460,11 +461,11 @@ func TestBaselineOnlyShrinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := run([]string{"--root", root}, &out, &out); code != 1 || !strings.Contains(out.String(), "--prune") {
+	if code := run([]string{"--root", root, "--baseline", filepath.Join(root, baselineFile)}, &out, &out); code != 1 || !strings.Contains(out.String(), "--prune") {
 		t.Fatalf("a fixed entry should ask for --prune, got:\n%s", out.String())
 	}
 	out.Reset()
-	if code := run([]string{"--root", root, "--prune"}, &out, &out); code != 0 {
+	if code := run([]string{"--root", root, "--baseline", filepath.Join(root, baselineFile), "--prune"}, &out, &out); code != 0 {
 		t.Fatalf("--prune failed: %s", out.String())
 	}
 	entries, _, err := loadBaseline(filepath.Join(root, baselineFile))

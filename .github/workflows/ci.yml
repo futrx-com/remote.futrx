@@ -1,6 +1,7 @@
-# Validates pull requests and pushes to main/qa. Frontend only: the backend and
-# infra are not checked here. Every step runs from frontend/ the same way
-# locally (see CONTRIBUTING.md and .development/guardrails/frontend/README.md).
+# Validates pull requests and pushes to main/qa: the frontend (tests, lint,
+# build, architecture) and the backend's architecture. Backend tests and
+# builds and infra are not checked here. Every step runs the same way locally
+# (see CONTRIBUTING.md and .development/README.md).
 name: CI
 
 on:
@@ -54,7 +55,7 @@ jobs:
   # Its own job so it reports even when lint (which shares the import rules)
   # fails first. For pull requests, the report job turns its report into a
   # review comment on each problem's line.
-  architecture:
+  frontend-architecture:
     name: frontend architecture
     runs-on: ubuntu-latest
     defaults:
@@ -73,21 +74,57 @@ jobs:
       - name: Run frontend architecture guardrails
         run: |
           mkdir -p "$RUNNER_TEMP/architecture"
-          npm run check:architecture -- --report "$RUNNER_TEMP/architecture/report.json"
+          npm run check:architecture -- --report "$RUNNER_TEMP/architecture/frontend.json"
       - name: Save the report for the PR comments
         if: always() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: architecture-report
-          path: ${{ runner.temp }}/architecture/report.json
+          name: architecture-report-frontend
+          path: ${{ runner.temp }}/architecture/frontend.json
           if-no-files-found: ignore
           retention-days: 7
 
-  # Labels the pull request (`rejected` while any job fails, `architecture
-  # violation` while the architecture report lists problems, `ready to merge`
-  # when neither) and comments on the line of each problem. Pull requests from forks get a read-only token,
-  # so this job skips them and ci-report.yml reports for them after CI
-  # finishes.
+  # The backend's architecture check (.development/guardrails/backend), which
+  # reports the same way as the frontend's. It reads the backend's source and
+  # builds nothing, so it needs no frontend bundle.
+  backend-architecture:
+    name: backend architecture
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .development/guardrails/backend/architecture
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .development/guardrails/backend/architecture/go.mod
+          # The checker uses only the standard library: no go.sum to cache.
+          cache: false
+      - name: Check the checker's formatting, vet, and tests
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "unformatted Go files:"
+            echo "$unformatted"
+            exit 1
+          fi
+          go vet ./...
+          # TestArchitecture runs the check itself; the next step reports it.
+          go test -skip TestArchitecture ./...
+      - name: Run backend architecture guardrails
+        run: |
+          mkdir -p "$RUNNER_TEMP/architecture"
+          go run . --report "$RUNNER_TEMP/architecture/backend.json"
+      - name: Save the report for the PR comments
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: architecture-report-backend
+          path: ${{ runner.temp }}/architecture/backend.json
+          if-no-files-found: ignore
+          retention-days: 7
+
   # `ready to merge` must not stay on a commit that has not been checked, so
   # it comes off as soon as CI starts; the report job puts it back if this
   # commit passes. Forks: ci-report.yml does this when the run is requested.
@@ -118,9 +155,14 @@ jobs:
               prNumber: context.payload.pull_request.number,
             });
 
+  # Labels the pull request (`rejected` while any job fails, `architecture
+  # violation` while either architecture report lists problems, `ready to
+  # merge` when neither) and comments on the line of each problem. Pull
+  # requests from forks get a read-only token, so this job skips them and
+  # ci-report.yml reports for them after CI finishes.
   report:
     name: label and comment on the PR
-    needs: [frontend, architecture, clear-ready]
+    needs: [frontend, frontend-architecture, backend-architecture, clear-ready]
     if: >-
       !cancelled() &&
       github.event_name == 'pull_request' &&
@@ -140,13 +182,14 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: architecture-report
+          pattern: architecture-report-*
+          merge-multiple: true
           path: ${{ runner.temp }}/architecture
       - name: Label and comment on the pull request
         uses: actions/github-script@v9
         env:
           REPORT_DIR: ${{ runner.temp }}/architecture
-          REJECTED: ${{ needs.frontend.result == 'failure' || needs.architecture.result == 'failure' }}
+          REJECTED: ${{ needs.frontend.result == 'failure' || needs.frontend-architecture.result == 'failure' || needs.backend-architecture.result == 'failure' }}
         with:
           script: |
             const { reportCiResult } = require("./.github/scripts/ci-report.cjs");
