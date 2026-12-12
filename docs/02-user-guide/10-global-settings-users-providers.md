@@ -26,8 +26,9 @@ without login controls.
 
 Claude, Codex, and Kimi authentication is host-wide and administrator-managed.
 Sign in once on the parent host; Remote then seeds those provider credentials
-into project containers. MiniMax uses a host-managed Token Plan subscription
-key. Antigravity uses a project-local sign-in flow; both are described below.
+into project containers. Claude Code and Codex with other providers' models
+use API keys you save in Remote. Antigravity uses a project-local sign-in
+flow; both are described below.
 
 ![Administrator view of Claude, Codex, and Kimi authentication](/assets/docs/screenshots/03-agent-authentication-01m05s.webp)
 
@@ -57,35 +58,46 @@ credentials, choose **Refresh models** again afterward.
 
 Remote may also detect a configured API key, but subscription/device authentication is the intended shared-host flow.
 
-### Use MiniMax
+### Use other models with Claude Code or Codex
 
-MiniMax is project-only and runs `MiniMax-M3` through Remote's pinned Codex
-app-server harness. It deliberately uses an isolated `/root/.minimax` home, so
-its model catalog, sessions, and provider settings do not replace the normal
-Codex account or `/root/.codex` state. This is runtime separation, not a
-security boundary: container root can read every provider home mounted in that
-project.
+Remote can run Claude Code or Codex against another provider's models with
+your own API key. Each provider you add becomes its own entry in the chat's
+agent list, named after the provider and the CLI, such as **MiniMax (Claude)**
+or **MiniMax (Codex)**. Until a provider has a key, chats do not list it.
 
-Configure one or more MiniMax accounts for the Remote installation:
+| CLI | Providers |
+| --- | --- |
+| Claude Code | MiniMax, GLM (Z.ai), DeepSeek, Kimi (Kimi platform) |
+| Codex | MiniMax (Token Plan) |
 
-1. Open **Settings → Harnesses**, expand **MiniMax Saved accounts**, and choose
-   **Add account** (or **Reconnect** when replacing one account's key).
-2. Follow the **Get a MiniMax Token Plan subscription key** link to subscribe,
-   create, or retrieve the supported key from MiniMax. Remote does not link to
-   the pay-as-you-go key console because standard API keys are not supported.
-3. Give the account a recognizable label, paste the `sk-cp-…` key into the
-   masked field, and choose **Save API key**.
-   Remote checks that it is a Token Plan key and validates it with MiniMax's
-   subscription quota endpoint before storing it.
-4. Return to a project chat and select the account, **MiniMax**, and
-   **MiniMax-M3** in the composer.
+To add one:
 
-Remote passes only the chat's selected key to the Codex process as an environment variable and
-configures Codex to read that variable. It does not embed the key in the
-generated model catalog or command-line configuration. The key is never
-returned to the browser after saving. MiniMax is not offered for loose chats.
-In project chats it stays visible as a locked **Sign in to use** provider, but
-its model list remains unavailable until a validated key exists.
+1. Open **Settings → Harnesses** and find **Claude Code with other models** or
+   **Codex with other models**.
+2. Choose a provider under **Choose a model provider…**, then **Add provider**.
+3. Follow the link to get a key from the provider, give the key a label, paste
+   it, and choose **Save API key**. Remote asks the provider whether it takes
+   the key before saving it.
+4. In a project chat, pick the new entry, such as **MiniMax (Claude)**, and one
+   of its models.
+
+You can save several keys for one provider and pick one per chat, as with
+other saved accounts. The trash button on a provider's card removes it with
+all its keys; chats stop listing it, and chats that used it keep their history.
+
+These harnesses run in project chats only. Each keeps its own CLI home, such
+as `/root/.withclaude-minimax` or `/root/.minimax`, so its sessions and
+settings never mix with your Claude or Codex login. This is runtime
+separation, not a security boundary: container root can read every provider
+home mounted in that project. Remote passes the chat's key to the CLI in an
+environment variable, never on its command line, and never shows it again
+after saving. Claude Code with another provider's models has no effort or Fast
+settings, which belong to Claude's models.
+
+**MiniMax (Codex)** takes only a Token Plan subscription key (`sk-cp-…`), and
+Remote validates it with MiniMax's Token Plan endpoint. **MiniMax (Claude)**
+takes a Token Plan or a pay-as-you-go key; for a Token Plan key, Remote shows
+the plan's limits.
 
 ### Connect Kimi
 

@@ -6,9 +6,11 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
 
-// cliSpec returns how Claude Code is installed: the pinned npm package, with
+// CLISpec returns how Claude Code is installed: the pinned npm package, with
 // its version checked and reported, and verified after each install.
-func cliSpec() provisioning.CLISpec {
+// Harnesses that run Claude Code against other vendors install it the same
+// way.
+func CLISpec() provisioning.CLISpec {
 	return provisioning.CLISpec{
 		Name:               "Claude Code",
 		ImageLabel:         "claude-code",

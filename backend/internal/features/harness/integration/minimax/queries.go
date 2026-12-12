@@ -3,6 +3,7 @@ package minimax
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -76,6 +77,16 @@ func readQuota(ctx context.Context, endpoints APIEndpoints, key string) ([]servi
 		return nil, err
 	}
 	return miniMaxPlanWindows(rows, time.Now())
+}
+
+// TokenPlanQuota reads the coding Token Plan's limits of key from
+// MiniMax, for other harnesses that use MiniMax's models. A key that is
+// not a Token Plan key has none.
+func TokenPlanQuota(ctx context.Context, key string) ([]service.Quota, error) {
+	if !strings.HasPrefix(key, MiniMaxTokenPlanKeyPrefix) {
+		return nil, nil
+	}
+	return readQuota(ctx, APIEndpoints{}, key)
 }
 
 // validator returns the Token Plan client of endpoints.

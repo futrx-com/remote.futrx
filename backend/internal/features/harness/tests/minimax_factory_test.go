@@ -15,7 +15,10 @@ func TestMinimaxFactoryDeclaresProjectCodexHarnessFeatures(t *testing.T) {
 		t.Fatal(err)
 	}
 	descriptor := factory.Descriptor()
-	if descriptor.ID != service.ProviderMiniMax || descriptor.Label != "MiniMax" || descriptor.Default {
+	if descriptor.ID != service.ProviderMiniMax || descriptor.Label != "MiniMax (Codex)" || descriptor.Default {
+		t.Fatalf("descriptor = %#v", descriptor)
+	}
+	if pairing := descriptor.Pairing; pairing == nil || *pairing != (module.Pairing{Family: "withcodex", FamilyLabel: "Codex", Vendor: "MiniMax"}) {
 		t.Fatalf("descriptor = %#v", descriptor)
 	}
 	if len(descriptor.ExecutionScopes) != 1 || descriptor.ExecutionScopes[0] != module.ScopeProject {

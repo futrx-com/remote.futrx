@@ -30,7 +30,7 @@ If this is your first session:
 | --- | --- |
 | Claim a new server or sign in | [First run and sign-in](01-first-run-and-sign-in.md) |
 | Connect Claude, Codex, or Kimi | [Global settings, users, and providers](10-global-settings-users-providers.md) |
-| Configure MiniMax for one project | [Global settings, users, and providers](10-global-settings-users-providers.md#use-minimax) |
+| Use other models with Claude Code or Codex | [Global settings, users, and providers](10-global-settings-users-providers.md#use-other-models-with-claude-code-or-codex) |
 | Sign in to Antigravity for one project | [Global settings, users, and providers](10-global-settings-users-providers.md#use-antigravity) |
 | Create, search, reorder, start, or stop projects | [Projects and sidebar](02-projects-and-sidebar.md) |
 | Pick a provider, model, thinking level, speed, mode, or skill | [Chat and agent controls](03-chat-and-agent-controls.md) |

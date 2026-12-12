@@ -46,6 +46,15 @@ const (
 	miniMaxFirstImageGeneration = 3
 )
 
+// MiniMaxHarnessLabel names the harness: Codex with MiniMax's models. The
+// pairing groups it with the other harnesses that run Codex against another
+// vendor's models, under pairingFamily, labelled pairingFamilyLabel.
+const (
+	MiniMaxHarnessLabel = "MiniMax (Codex)"
+	pairingFamily       = "withcodex"
+	pairingFamilyLabel  = "Codex"
+)
+
 // MiniMax's sign-in and home, as the manifest declares them.
 const (
 	signInMethod = "token-plan"

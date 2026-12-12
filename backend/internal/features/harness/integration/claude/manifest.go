@@ -41,7 +41,7 @@ func manifest() adapter.Manifest {
 		Label:             "Claude",
 		Scopes:            []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
 		UnlocksOnboarding: true,
-		Install:           cliSpec(),
+		Install:           CLISpec(),
 		Features: adapter.Features{
 			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
 			Turns:    adapter.TurnFeatures{PlanMode: true},

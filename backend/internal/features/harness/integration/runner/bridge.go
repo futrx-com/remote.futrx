@@ -133,6 +133,9 @@ func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 			StreamingPresentation: module.StreamingPresentation(manifest.Features.Platform.Streaming),
 		},
 	}
+	if pairing := manifest.Pairing; pairing != nil {
+		descriptor.Pairing = &module.Pairing{Family: pairing.Family, FamilyLabel: pairing.FamilyLabel, Vendor: pairing.Vendor}
+	}
 	for _, scope := range manifest.Scopes {
 		if scope == adapter.ScopeHost {
 			descriptor.ExecutionScopes = append(descriptor.ExecutionScopes, module.ScopeHost)

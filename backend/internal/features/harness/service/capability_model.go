@@ -55,6 +55,15 @@ type CapabilityAuthentication struct {
 	APIKey              *CapabilityAPIKeyAuthentication `json:"apiKey,omitempty"`
 }
 
+// CapabilityPairing names the CLI family and the model vendor of a
+// provider that runs one harness's CLI against a third-party vendor's
+// models, such as Claude Code with MiniMax's.
+type CapabilityPairing struct {
+	Family      string `json:"family"`
+	FamilyLabel string `json:"familyLabel"`
+	Vendor      string `json:"vendor"`
+}
+
 // CapabilityAPIKeyAuthentication tells clients where to create an API key for
 // a provider (URL and link label) and how to label the credential input.
 type CapabilityAPIKeyAuthentication struct {
@@ -90,6 +99,7 @@ type Capabilities struct {
 	ExecutionScopes   []string                 `json:"executionScopes,omitempty"`
 	Authentication    CapabilityAuthentication `json:"authentication"`
 	Features          CapabilityFeatures       `json:"features"`
+	Pairing           *CapabilityPairing       `json:"pairing,omitempty"`
 	Version           string                   `json:"version,omitempty"`
 	Source            CapabilitySource         `json:"source"`
 	Warning           string                   `json:"warning,omitempty"`

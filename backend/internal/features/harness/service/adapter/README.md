@@ -8,23 +8,21 @@ credentials, containers, and timeouts are written once for every CLI.
 Nothing here performs I/O. When an adapter needs its CLI or the CLI's files
 outside a run, the platform hands it a `Machine`.
 
-Status: Antigravity, Claude, and Kimi run on it (`integration/antigravity/`,
-`integration/claude/`, `integration/kimi/`). Codex and MiniMax still have
-hand-written providers;
-[`tests/adapter_builtin_manifest_test.go`](../../tests/adapter_builtin_manifest_test.go)
-writes each shipped harness as a manifest to prove they fit. The process
-runner and the `Machine` implementation are in `integration/runner/`, because
-they start processes; the platform packages for options, MCP servers,
-extensions, and input are `service/options/`, `service/mcp/`,
-`service/extensions/`, and `service/input/`. `runner.NewFactory` is the bridge that turns an adapter
-into the `module.Factory` the platform registers; it runs harnesses that sign
-in externally, with a pasted code, with a device code, or not at all, with
-the login in files or in a folder, refreshed by runs or not, and saved
-accounts of a pasted-code login kept in files, each run in its own
-isolated home, with every login's plan limits read for a harness that has
-them. It refuses API-key methods, saved accounts of a device-code login or
-of a login kept in a folder, and a login kept in both files and a folder
-(`ErrUnsupportedSignIn`) until the harnesses that use them move over.
+Status: every built-in harness runs on it: Antigravity, Claude, Codex, Kimi,
+MiniMax, and Claude Code with other vendors' models (`integration/withclaude/`).
+The process runner and the `Machine` implementation are in
+`integration/runner/`, because they start processes; the platform packages
+for options, MCP servers, extensions, and input are `service/options/`,
+`service/mcp/`, `service/extensions/`, and `service/input/`.
+`runner.NewFactory` is the bridge that turns an adapter into the
+`module.Factory` the platform registers; it runs harnesses that sign in
+externally, with a pasted code, with a device code, with an API key, or not at
+all, with the login in files or in a folder, refreshed by runs or not; saved
+accounts of a pasted-code or device-code login kept in files, each run in its
+own isolated home, and named API keys; with every login's plan limits read for
+a harness that has them. It refuses saved accounts of a login kept in a
+folder, a login kept in both files and a folder, and a key form other than
+one secret field (`ErrUnsupportedSignIn`).
 
 ## Required
 
@@ -89,6 +87,7 @@ A `Login` names the sign-in a call is for: its sign-in `Method`, `AccountID`,
 | `Options` | Every control users can set over the CLI, see below |
 | `Compaction` | When the chat's context is compacted for this harness: the CLI's message limit, what it lets Remote set about its own compaction, and the rules, see below |
 | `PersistentState` | Folders that survive container replacement |
+| `Pairing` | Set on a harness that runs another harness's CLI against a third-party vendor's models, such as Claude Code with MiniMax's: the CLI's family (`withclaude`, `withcodex`), its label, and the vendor. It signs in with a key first; clients group paired harnesses by family in settings and list each in chats only once it has a saved key |
 
 `Input`, `Skills`, `MCP`, and `Extensions` describe what the CLI supports,
 never the items themselves. Which skills and MCP servers a run gets is

@@ -9,7 +9,10 @@ import (
 )
 
 // manifest describes MiniMax to the platform: the Codex CLI's app server
-// pointed at MiniMax's Responses endpoint, in project chats only. It
+// pointed at MiniMax's Responses endpoint, in project chats only, paired
+// as "MiniMax (Codex)" with the other harnesses that run Codex against
+// another vendor's models. Its ID stays "minimax", which chats and saved
+// keys hold. It
 // resumes and forks threads, also at a completed turn; runs plan mode;
 // applies the user's approval and sandbox policies and asks the user for
 // approvals and answers during a turn; compacts its own threads for a
@@ -29,7 +32,7 @@ import (
 func manifest() adapter.Manifest {
 	return adapter.Manifest{
 		ID:      service.ProviderMiniMax,
-		Label:   MiniMaxLabel,
+		Label:   MiniMaxHarnessLabel,
 		Scopes:  []adapter.Scope{adapter.ScopeProject},
 		Install: codexharness.NewCLISpec(MiniMaxCLIName, MiniMaxImageLabel),
 		Features: adapter.Features{
@@ -64,5 +67,6 @@ func manifest() adapter.Manifest {
 			HostDirectory: MiniMaxHostDirectory,
 			ContainerPath: MiniMaxContainerHome,
 		}},
+		Pairing: &adapter.Pairing{Family: pairingFamily, FamilyLabel: pairingFamilyLabel, Vendor: MiniMaxLabel},
 	}
 }

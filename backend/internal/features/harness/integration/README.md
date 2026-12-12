@@ -10,7 +10,8 @@ and errors) stays in its folder here.
 | --- | --- |
 | [`claude/`](claude/) | Claude Code, on the adapter contract: stream-json runs through the `runner` bridge, pasted-code sign-in with saved accounts, plan usage, native compaction |
 | [`codex/`](codex/) | Codex, on the adapter contract: app-server runs through the `runner` bridge, device-code sign-in with saved accounts, plan usage, approvals and questions during a turn, and handoffs (fork reads, native compaction, incoming history compacted on an isolated thread) |
-| [`minimax/`](minimax/) | MiniMax, on the adapter contract: the Codex app server with MiniMax's endpoint through the `runner` bridge, Token Plan keys (one or several named), per-key model discovery, plan usage, and native compaction for handoffs |
+| [`minimax/`](minimax/) | MiniMax (Codex), the Codex CLI with MiniMax's models, on the adapter contract and paired under `withcodex`: the Codex app server with MiniMax's endpoint through the `runner` bridge, Token Plan keys (one or several named), per-key model discovery, plan usage, and native compaction for handoffs |
+| [`withclaude/`](withclaude/) | Claude Code with other vendors' models (MiniMax, GLM, DeepSeek, Kimi), on the adapter contract: one paired harness per vendor, such as "MiniMax (Claude)", running Claude Code's stream-json protocol from `claude/` against the vendor's Anthropic-compatible endpoint with the vendor's key, models, and a home of its own |
 | [`kimi/`](kimi/) | Kimi Code, on the adapter contract: print-mode runs through the `runner` bridge, device-code sign-in, context export over ACP and `kimi vis` |
 | [`antigravity/`](antigravity/) | Antigravity (`agy`), the first harness on the adapter contract: stream-json runs through the `runner` bridge, Google sign-in from the browser, plugins |
 | [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
@@ -115,13 +116,14 @@ contract. A provider with subscription limits implements `ReadPlanUsage`
 (minimax, and claude and codex, whose adapters' `QuotaReader` the bridge
 calls for each saved account in a private home and for the host login).
 
-### How the five compare
+### How they compare
 
 | | Scopes | Auth | Access | Runs through | Plan usage | Copies a login back |
 | --- | --- | --- | --- | --- | --- | --- |
 | claude | host, project | managed-code | saved accounts | the `runner` bridge with its adapter's stream-json `Protocol`; get_usage, `claude auth status`, and `/compact` in a fork through a `Machine` | yes | yes, per account |
 | codex | host, project | managed-device | saved accounts | the `runner` bridge with the app-server `Protocol` from `codexharness`; its queries and handoffs over the app server through a `Machine` | yes | yes, per account |
 | minimax | project | managed-api-key | API keys | the `runner` bridge with the app-server `Protocol` from `codexharness`; its model list and Token Plan over HTTP with the key | yes | no |
+| withclaude-* | project | managed-api-key | API keys | the `runner` bridge with Claude's stream-json `Protocol`; the vendor's endpoint, key, and models in Claude Code's variables | MiniMax's Token Plan | no |
 | kimi | host, project | managed-device | default login | the `runner` bridge with its adapter's print-mode `Protocol`; ACP and `kimi vis` through a `Machine` for export | no | yes |
 | antigravity | host, project | managed-code | default login | the `runner` bridge with its adapter's stream-json `Protocol` | no | no |
 
@@ -145,7 +147,9 @@ Claude shows saved accounts (`AccountKeeper`, in `accounts.go` and
 JSON-RPC protocol with interactions and interrupts, device-code saved
 accounts, and handoff exports that read the CLI's files between requests
 (`codexharness`); MiniMax shows API keys and a `Preparer` that resolves the
-model with the vendor before each launch.
+model with the vendor before each launch; `withclaude/` shows one package
+registering a harness per vendor, each paired (`Manifest.Pairing`) and
+reusing another adapter's launch, protocol, and export.
 
 1. **Decide the contract.** Pick a stable ID (`[a-z][a-z0-9-]*`; it is stored
    in chats and settings, so changing it later is a data migration), the

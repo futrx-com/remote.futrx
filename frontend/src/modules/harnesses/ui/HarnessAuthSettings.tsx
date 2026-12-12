@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   AgentAuthAccountsSnapshot,
   AgentAuthProvider,
+  PairedHarnessFamily,
 } from "@/core/models/auth.ts";
 
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
@@ -24,11 +25,15 @@ export function HarnessAuthSettingsList({
   gateOnly?: boolean;
 }) {
   const { agentAuth } = useAuthContext();
+  const { harnessAuthRegistryService } = useHarnessAuthRegistry();
   const providers = gateOnly
     ? agentAuth.providers.filter(
         (entry) => entry.authentication.satisfiesAccessGate,
       )
     : agentAuth.providers;
+  const families = gateOnly
+    ? []
+    : harnessAuthRegistryService.pairedFamilies(providers);
 
   if (agentAuth.loading && providers.length === 0) {
     return (
@@ -48,15 +53,104 @@ export function HarnessAuthSettingsList({
 
   return (
     <div class="space-y-3">
-      {providers.map((entry) => (
+      {harnessAuthRegistryService.unpairedProviders(providers).map((entry) => (
         <AgentAuthSettings key={entry.provider} entry={entry} />
+      ))}
+      {families.map((family) => (
+        <PairedFamilySettings key={family.family} family={family} />
       ))}
     </div>
   );
 }
 
-function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
+// One CLI run against other vendors' models, such as Claude Code with
+// MiniMax's: a card for each vendor with a saved key, which chats list as
+// "MiniMax (Claude)", and a picker to add another vendor's key.
+function PairedFamilySettings({ family }: { family: PairedHarnessFamily }) {
   const { harnessAuthRegistryService } = useHarnessAuthRegistry();
+  const [choice, setChoice] = useState("");
+  const [adding, setAdding] = useState("");
+  const saved = family.providers.filter((entry) =>
+    harnessAuthRegistryService.hasSavedLogin(entry),
+  );
+  const available = family.providers.filter(
+    (entry) => !harnessAuthRegistryService.hasSavedLogin(entry),
+  );
+  const addingEntry = available.find((entry) => entry.provider === adding);
+
+  useEffect(() => {
+    if (adding && !addingEntry) setAdding("");
+  }, [adding, addingEntry]);
+
+  return (
+    <section class="space-y-3 rounded-md border border-line bg-tint p-3">
+      <div>
+        <div class="text-[14px] font-semibold leading-5 text-ink-100">
+          {family.familyLabel} with other models
+        </div>
+        <div class="mt-1 text-[12px] leading-relaxed text-ink-300">
+          Run {family.familyLabel} with another provider's models and your own
+          API key. Each provider you add appears in the chat's agent list.
+        </div>
+      </div>
+      {saved.map((entry) => (
+        <AgentAuthSettings key={entry.provider} entry={entry} paired />
+      ))}
+      {addingEntry && (
+        <AgentAuthSettings
+          key={addingEntry.provider}
+          entry={addingEntry}
+          paired
+          onAddCancelled={() => setAdding("")}
+        />
+      )}
+      {available.length > 0 && !addingEntry && (
+        <div class="flex flex-wrap items-center gap-2">
+          <select
+            value={choice}
+            onChange={(event) => setChoice(event.currentTarget.value)}
+            aria-label={`Model provider for ${family.familyLabel}`}
+            class="h-9 rounded border border-line bg-inset px-2 text-[13px] text-ink-50 focus:border-accent-blue/50 focus:outline-none"
+          >
+            <option value="">Choose a model provider…</option>
+            {available.map((entry) => (
+              <option key={entry.provider} value={entry.provider}>
+                {entry.pairing?.vendor ?? entry.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => {
+              setAdding(choice);
+              setChoice("");
+            }}
+            disabled={!choice}
+            class="inline-flex h-9 items-center gap-1 rounded px-3 text-[12px] font-medium text-accent-blue hover:bg-tint-strong disabled:opacity-50"
+          >
+            <Plus class="h-3.5 w-3.5" /> Add provider
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AgentAuthSettings({
+  entry,
+  paired = false,
+  onAddCancelled,
+}: {
+  entry: AgentAuthProvider;
+  /** A paired harness, such as "MiniMax (Claude)": named by its label and
+   *  removable with all its keys. */
+  paired?: boolean;
+  /** Set while a paired harness is being added: its key form starts open,
+   *  and closing it without a key calls this. */
+  onAddCancelled?: () => void;
+}) {
+  const { harnessAuthRegistryService } = useHarnessAuthRegistry();
+  const confirm = useConfirm();
 
   const { agentAuth } = useAuthContext();
   const [code, setCode] = useState("");
@@ -144,6 +238,27 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
     }
   }
 
+  function removePaired() {
+    void confirm({
+      title: `Remove ${entry.label}?`,
+      description: `Every saved ${entry.pairing?.vendor ?? entry.label} key for ${entry.label} will be deleted from Remote.`,
+      message: (
+        <>
+          Chats stop listing {entry.label} until you add a key again. Chats that
+          used it keep their history.
+        </>
+      ),
+      confirmLabel: "Remove",
+      pendingLabel: "Removing...",
+      tone: "danger",
+      action: async () => {
+        const removed = await agentAuth.deleteAPIKey(entry.provider);
+        if (!removed)
+          throw new Error(`Remote could not remove ${entry.label}.`);
+      },
+    });
+  }
+
   return (
     <section class="space-y-3 rounded-md border border-line bg-tint p-3">
       <div class="flex items-start gap-3">
@@ -153,7 +268,7 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <div class="text-[14px] font-semibold leading-5 text-ink-100">
-              {entry.label} authentication
+              {paired ? entry.label : `${entry.label} authentication`}
             </div>
             {statusKind === "no-auth" ? (
               <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-accent-green/10 px-2 py-0.5 text-[11px] font-medium leading-4 text-accent-green">
@@ -181,6 +296,18 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
             </div>
           )}
         </div>
+        {paired && !onAddCancelled && (
+          <button
+            type="button"
+            aria-label={`Remove ${entry.label}`}
+            title={`Remove ${entry.label}`}
+            onClick={removePaired}
+            disabled={busy || loginActive}
+            class="grid h-8 w-8 flex-none place-items-center rounded text-ink-400 hover:bg-accent-red/[0.08] hover:text-accent-red disabled:opacity-50"
+          >
+            <Trash class="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
 
       {managed && !accountSwitching && (
@@ -219,6 +346,8 @@ function AgentAuthSettings({ entry }: { entry: AgentAuthProvider }) {
           apiKeyCredentialLabel={apiKeyCredentialLabel}
           apiKeyCreateURL={entry.authentication.apiKey?.createUrl}
           apiKeyCreateLabel={entry.authentication.apiKey?.createLabel}
+          initialLabel={onAddCancelled ? entry.pairing?.vendor : undefined}
+          onCancel={onAddCancelled}
         />
       )}
 
@@ -400,6 +529,8 @@ function AgentAccounts({
   apiKeyCredentialLabel,
   apiKeyCreateURL,
   apiKeyCreateLabel,
+  initialLabel,
+  onCancel,
 }: {
   provider: string;
   providerLabel: string;
@@ -411,11 +542,15 @@ function AgentAccounts({
   apiKeyCredentialLabel: string;
   apiKeyCreateURL?: string;
   apiKeyCreateLabel?: string;
+  /** Opens the form to add the first account under this label. */
+  initialLabel?: string;
+  /** Called when the form closes without saving. */
+  onCancel?: () => void;
 }) {
   const { agentAuth } = useAuthContext();
   const confirm = useConfirm();
-  const [formOpen, setFormOpen] = useState(false);
-  const [label, setLabel] = useState("");
+  const [formOpen, setFormOpen] = useState(initialLabel !== undefined);
+  const [label, setLabel] = useState(initialLabel ?? "");
   const [apiKey, setAPIKey] = useState("");
   const [editingAccountId, setEditingAccountId] = useState("");
   const previousCount = useRef(accounts.items.length);
@@ -497,7 +632,8 @@ function AgentAccounts({
         <button
           type="button"
           onClick={() => {
-            setFormOpen((open) => !open);
+            if (formOpen) onCancel?.();
+            setFormOpen(!formOpen);
             setLabel("");
             setAPIKey("");
             setEditingAccountId("");
@@ -638,6 +774,7 @@ function AgentAccounts({
                 setLabel("");
                 setAPIKey("");
                 setEditingAccountId("");
+                onCancel?.();
               }}
               disabled={busy || loginActive}
               class="h-9 rounded px-3 text-[12px] text-ink-300 hover:bg-tint-strong disabled:opacity-50"

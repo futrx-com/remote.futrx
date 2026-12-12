@@ -6,6 +6,10 @@ The agent harnesses Remote runs (Claude Code, Codex, and others): signing in to 
 
 [`useHarnessAuthRegistry`](hooks/useHarnessAuthRegistry.ts) maintains provider snapshots and login action state. The auth provider mounts it and shares its result through the auth context. The shared capability catalog is consumed by the workspace and chat modules.
 
+## Paired harnesses
+
+A paired harness runs one CLI against another vendor's models, such as "MiniMax (Claude)" (Claude Code with MiniMax's models) or "MiniMax (Codex)". The catalog marks it with `pairing` (its CLI family and the vendor). Settings → Harnesses groups paired harnesses by family: a card for each vendor with a saved key, and a picker to add another vendor's key. The chat's agent picker lists a paired harness only once it has a saved key, and keeps the one a chat already uses ([`harnessAuthRegistryService.listedProviders`](../../core/services/harnessAuthRegistryService.ts)).
+
 ## Interfaces
 
 The registry exposes managed login and account commands. [`harnessAuthApi.ts`](transport/http/harnessAuthApi.ts) implements server requests. Consumers read the mounted registry through the auth context.

@@ -293,6 +293,10 @@ func (c *Service) decorate(capabilities *service.Capabilities) {
 		SatisfiesAccessGate: descriptor.SatisfiesAccessGate,
 		APIKey:              apiKey,
 	}
+	capabilities.Pairing = nil
+	if pairing := descriptor.Pairing; pairing != nil {
+		capabilities.Pairing = &service.CapabilityPairing{Family: pairing.Family, FamilyLabel: pairing.FamilyLabel, Vendor: pairing.Vendor}
+	}
 	capabilities.Features = service.CapabilityFeatures{
 		Sessions: service.CapabilitySessionSupport{
 			Resume: descriptor.Features.Sessions.Resume,

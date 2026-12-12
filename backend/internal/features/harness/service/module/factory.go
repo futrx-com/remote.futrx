@@ -61,6 +61,14 @@ type APIKeyAuth struct {
 	CredentialLabel string
 }
 
+// Pairing names the CLI family and the model vendor of a module that runs
+// one harness's CLI against a third-party vendor's models.
+type Pairing struct {
+	Family      string
+	FamilyLabel string
+	Vendor      string
+}
+
 // Descriptor is the stable, provider-neutral declaration consumed by runtime
 // policy and presentation. Installation and filesystem policy is deliberately
 // kept in the factory's separate provisioning profile.
@@ -74,6 +82,9 @@ type Descriptor struct {
 	APIKeyAuth          *APIKeyAuth
 	SatisfiesAccessGate bool
 	Features            Features
+	// Pairing is set for a module that runs one harness's CLI against a
+	// third-party vendor's models.
+	Pairing *Pairing
 }
 
 // BuildDependencies are application-owned collaborators supplied once when a
@@ -511,6 +522,10 @@ func cloneDescriptor(descriptor Descriptor) Descriptor {
 	if descriptor.APIKeyAuth != nil {
 		apiKeyAuth := *descriptor.APIKeyAuth
 		descriptor.APIKeyAuth = &apiKeyAuth
+	}
+	if descriptor.Pairing != nil {
+		pairing := *descriptor.Pairing
+		descriptor.Pairing = &pairing
 	}
 	return descriptor
 }

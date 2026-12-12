@@ -53,6 +53,21 @@ type Manifest struct {
 	// PersistentState lists folders, such as native sessions, that must
 	// survive container replacement.
 	PersistentState []provisioning.PersistentDirectory
+	// Pairing is set when the harness runs another harness's CLI against a
+	// third-party vendor's models, such as Claude Code with MiniMax's.
+	Pairing *Pairing
+}
+
+// Pairing names the CLI family and the model vendor of a harness that runs
+// one CLI against a third-party vendor's models. Clients group such
+// harnesses by family and list each one once it has a key.
+type Pairing struct {
+	// Family identifies the CLI family, such as "withclaude".
+	Family string
+	// FamilyLabel names the CLI, such as "Claude Code".
+	FamilyLabel string
+	// Vendor names the model vendor, such as "MiniMax".
+	Vendor string
 }
 
 // Scope names where a harness may run a chat: on the host or in a project
@@ -175,6 +190,7 @@ func (m Manifest) Validate() error {
 	problems = append(problems, m.Extensions.problems()...)
 	problems = append(problems, m.Options.problems(string(m.ID), m.platformEnvironment())...)
 	problems = append(problems, m.Compaction.problems()...)
+	problems = append(problems, m.Pairing.problems(m.Auth)...)
 	for _, directory := range m.PersistentState {
 		if err := directory.Validate(); err != nil {
 			problems = append(problems, fmt.Sprintf("persistent state: %v", err))
@@ -184,6 +200,23 @@ func (m Manifest) Validate() error {
 		return nil
 	}
 	return fmt.Errorf("%w: %s", ErrInvalidManifest, strings.Join(problems, "; "))
+}
+
+// problems returns what a pairing breaks: it needs its family, the
+// family's label, and the vendor, and a key to sign in with, since clients
+// list a paired harness once it has one. A nil pairing has none.
+func (p *Pairing) problems(auth Auth) []string {
+	if p == nil {
+		return nil
+	}
+	var problems []string
+	if strings.TrimSpace(p.Family) == "" || strings.TrimSpace(p.FamilyLabel) == "" || strings.TrimSpace(p.Vendor) == "" {
+		problems = append(problems, "Pairing needs its Family, FamilyLabel, and Vendor")
+	}
+	if len(auth.Methods) == 0 || auth.Methods[0].Kind != AuthAPIKey {
+		problems = append(problems, "a paired harness signs in with a key first")
+	}
+	return problems
 }
 
 // reservedEnvironment returns the variables only the platform may set for

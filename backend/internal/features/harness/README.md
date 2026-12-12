@@ -2,8 +2,9 @@
 
 ## Owns
 
-The agent CLIs Remote runs prompts through (Claude Code, Codex, MiniMax, Kimi,
-and Antigravity) behind one provider-neutral contract: what a run request
+The agent CLIs Remote runs prompts through (Claude Code, Codex, Kimi, and
+Antigravity, and Claude Code or Codex with other vendors' models, such as
+"MiniMax (Claude)" and "MiniMax (Codex)") behind one provider-neutral contract: what a run request
 and its events look like, which providers are configured and in what order,
 what each provider can do (models, efforts, features), how a project is
 prepared for a run, how provider accounts and API keys sign in and who may use
@@ -43,6 +44,7 @@ there.
 | `integration/process/` | `Launcher` | Starts the CLIs' login commands on this host, on a pseudo-terminal when needed |
 | `integration/codex/` | `NewFactory`, `Adapter` | Codex's adapter: its manifest with the device-code sign-in and saved accounts, the app-server launch, protocol, and failure classification from `codexharness`, capabilities, plan usage, account descriptions, a login check that refuses API keys, and handoff exports. `NewFactory` hands it to `runner.NewFactory` |
 | `integration/minimax/` | `NewFactory`, `Adapter` | MiniMax's adapter: its manifest with the Token Plan key sign-in and named keys, the app-server launch with MiniMax's endpoint, model discovery and resolution per key, the published model catalog, key validation, plan usage, and handoff compaction. `NewFactory` hands it to `runner.NewFactory` |
+| `integration/withclaude/` | `NewFactory`, `Vendors`, `Adapter` | Claude Code with other vendors' models: one paired harness per vendor (MiniMax, GLM, DeepSeek, Kimi), each with the vendor's Anthropic-compatible endpoint, key check, models, and home, running Claude's launch, protocol, and context export. `NewFactory` hands each to `runner.NewFactory` |
 | `integration/claude/` | `NewFactory`, `Adapter` | Claude Code's adapter: its manifest with the pasted-code sign-in and saved accounts, stream-json launch arguments, protocol, failure classification, capabilities, plan usage, login check, saved accounts' logins, and context export (a transcript read, or `/compact` in a fork). `NewFactory` hands it to `runner.NewFactory` |
 | `integration/antigravity/` | `NewFactory`, `Adapter` | Antigravity's adapter: its manifest, launch arguments, stream-json protocol, failure classification, capabilities, and plugins. `NewFactory` hands it to `runner.NewFactory` |
 | `integration/kimi/` | `NewFactory`, `Adapter` | Kimi Code's adapter: its manifest with the device-code sign-in, print-mode launch arguments and project agent, stream-json protocol, failure classification, capabilities, and context export over ACP and `kimi vis`. `NewFactory` hands it to `runner.NewFactory` |

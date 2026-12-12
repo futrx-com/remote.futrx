@@ -11,6 +11,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/minimax"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/withclaude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 )
@@ -23,15 +24,21 @@ type CLI struct {
 }
 
 // CLIs returns the compiled-in CLIs in their reviewed registration order,
-// which is the order the catalog, the agent picker, and host installs use.
+// which is the order the catalog, the agent picker, and host installs use:
+// the harnesses of their own CLIs, then Claude Code with each other
+// vendor's models.
 func CLIs() []CLI {
-	return []CLI{
+	clis := []CLI{
 		{Package: "claude", NewFactory: claude.NewFactory},
 		{Package: "codex", NewFactory: codex.NewFactory},
 		{Package: "minimax", NewFactory: minimax.NewFactory},
 		{Package: "kimi", NewFactory: kimi.NewFactory},
 		{Package: "antigravity", NewFactory: antigravity.NewFactory},
 	}
+	for _, vendor := range withclaude.Vendors() {
+		clis = append(clis, CLI{Package: "withclaude", NewFactory: withclaude.NewFactory(vendor)})
+	}
+	return clis
 }
 
 // NewCatalog returns the catalog of the compiled-in CLIs for the host

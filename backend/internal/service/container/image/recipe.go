@@ -3,6 +3,7 @@ package image
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
@@ -191,7 +192,9 @@ func shellWord(value string) string {
 func description(profiles []provisioning.Profile) string {
 	labels := make([]string, 0, len(profiles))
 	for _, profile := range profiles {
-		if profile.CLI.ImageLabel != "" {
+		// Harnesses that share a CLI, such as Claude Code with another
+		// vendor's models, share its label too.
+		if profile.CLI.ImageLabel != "" && !slices.Contains(labels, profile.CLI.ImageLabel) {
 			labels = append(labels, profile.CLI.ImageLabel)
 		}
 	}

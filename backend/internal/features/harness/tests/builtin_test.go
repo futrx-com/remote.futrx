@@ -7,6 +7,7 @@ import (
 
 	coreconfig "github.com/futrx-com/remote.futrx.com/internal/core/config"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/builtin"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/withclaude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
@@ -35,6 +36,10 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 		service.ProviderMiniMax,
 		service.ProviderKimi,
 		service.ProviderAntigravity,
+		"withclaude-minimax",
+		"withclaude-glm",
+		"withclaude-deepseek",
+		"withclaude-kimi",
 	}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("agent order = %v, want %v", ids, want)
@@ -80,15 +85,20 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 		}
 	}
 	// Only a CLI that does not read the project's .agents/skills gets its
-	// own workspace folder linked to it.
+	// own workspace folder linked to it: Claude Code's, which every harness
+	// running it shares.
 	homes := map[string]string{}
 	for _, profile := range catalog.Profiles() {
 		if profile.WorkspaceSkills != nil {
 			homes[profile.ID] = profile.WorkspaceSkills.WorkspaceHome
 		}
 	}
-	if want := map[string]string{"claude": "/workspace/.claude"}; !maps.Equal(homes, want) {
-		t.Fatalf("linked workspace skill homes = %v, want %v", homes, want)
+	wantHomes := map[string]string{"claude": "/workspace/.claude"}
+	for _, vendor := range withclaude.Vendors() {
+		wantHomes["withclaude-"+vendor.ID] = "/workspace/.claude"
+	}
+	if !maps.Equal(homes, wantHomes) {
+		t.Fatalf("linked workspace skill homes = %v, want %v", homes, wantHomes)
 	}
 	if runtime.AnyAuthenticated() != runtime.AccessReady() {
 		t.Fatal("built-in access gate drifted from managed auth readiness")

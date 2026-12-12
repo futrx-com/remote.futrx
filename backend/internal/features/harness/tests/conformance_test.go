@@ -97,6 +97,8 @@ func TestEveryCLIPackageIsInTheConformanceSuite(t *testing.T) {
 	}
 	slices.Sort(withFactory)
 	slices.Sort(listed)
+	// A package may register several harnesses, such as one per vendor.
+	listed = slices.Compact(listed)
 	if !slices.Equal(withFactory, listed) {
 		t.Fatalf("CLI packages with a factory = %v, conformance suite lists %v", withFactory, listed)
 	}
