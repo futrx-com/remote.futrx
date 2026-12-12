@@ -100,10 +100,17 @@ async function reportCiResult({
 }
 
 /**
- * Keeps one review comment on the line of each problem the diff shows:
- * posts comments for new problems in one review, and closes the comments of
- * problems that are gone (or that GitHub marked outdated, which get a fresh
- * comment on the new line). Returns the problems no line comment holds.
+ * Keeps one review comment on the line of each problem the diff shows, and
+ * keeps its thread in step with the code:
+ *   - a new problem gets a comment (all new ones in one review)
+ *   - a problem that is still there keeps its comment open: a thread someone
+ *     resolved is reopened with a reply saying why, and a comment marked
+ *     fixed whose problem came back is restored
+ *   - a problem that is gone has its comment marked fixed and its thread
+ *     resolved. A comment GitHub marked outdated is marked moved instead, and
+ *     the problem gets a fresh comment on its new line.
+ * Only threads the bot started are touched. Returns the problems no line
+ * comment holds.
  */
 async function syncLineComments(
   github,
@@ -124,22 +131,29 @@ async function syncLineComments(
     (comment) =>
       comment.user?.type === "Bot" && comment.body?.startsWith(LINE_MARKER),
   );
-  const open = ours.filter((comment) => !comment.body.includes(" done -->"));
+  const isDone = (comment) => comment.body.includes(" done -->");
+  const outdated = (comment) => comment.line == null;
   const current = new Map(
     problems.map((problem) => [problemKey(problem), problem]),
   );
-  const outdated = (comment) => comment.line == null;
-  const covered = new Set(
-    open.filter((comment) => !outdated(comment)).map(keyOf),
-  );
 
-  // Open comments whose explanation has changed since they were posted (for
-  // example after explain.ts was reworded) are edited to the current text.
-  // The commit in links changes on every push, so it is not compared.
-  const withoutCommit = (body) => body.replace(/\/blob\/[^/]+\//g, "/blob/-/");
-  for (const comment of open) {
+  // The comment that holds each problem still in the code: one on the
+  // problem's line that GitHub has not marked outdated, preferring one that
+  // is not marked fixed.
+  const live = new Map();
+  for (const comment of ours) {
     const key = keyOf(comment);
     if (outdated(comment) || !current.has(key)) continue;
+    const held = live.get(key);
+    if (!held || (isDone(held) && !isDone(comment))) live.set(key, comment);
+  }
+
+  // Bring each live comment to the current text. This restores a comment
+  // marked fixed whose problem came back, and applies rewording of
+  // explain.ts. The commit in links changes on every push, so it is not
+  // compared.
+  const withoutCommit = (body) => body.replace(/\/blob\/[^/]+\//g, "/blob/-/");
+  for (const [key, comment] of live) {
     const body = lineCommentBody(key, current.get(key), blob);
     if (withoutCommit(body) === withoutCommit(comment.body)) continue;
     await github.rest.pulls.updateReviewComment({
@@ -148,13 +162,17 @@ async function syncLineComments(
       comment_id: comment.id,
       body,
     });
-    core.info(`Updated the wording of line comment ${comment.id}`);
+    core.info(
+      isDone(comment)
+        ? `Restored line comment ${comment.id}: its problem came back`
+        : `Updated the wording of line comment ${comment.id}`,
+    );
   }
 
   const comments = [];
   const unplaced = [];
   for (const [key, problem] of current) {
-    if (covered.has(key)) continue;
+    if (live.has(key)) continue;
     const line = problem.line ?? 1;
     if (
       typeof problem.file !== "string" ||
@@ -185,8 +203,9 @@ async function syncLineComments(
     core.info(`Commented on ${comments.length} line(s) of #${number}`);
   }
 
-  const closing = open.filter(
-    (comment) => !current.has(keyOf(comment)) || outdated(comment),
+  const held = new Set([...live.values()].map((comment) => comment.id));
+  const closing = ours.filter(
+    (comment) => !isDone(comment) && !held.has(comment.id),
   );
   for (const comment of closing) {
     const key = keyOf(comment);
@@ -206,22 +225,17 @@ async function syncLineComments(
   if (closing.length > 0) {
     core.info(`Closed ${closing.length} line comment(s) on #${number}`);
   }
-  // Resolve the thread of every comment marked fixed or moved, including
-  // ones an earlier run could not resolve.
-  const done = [
-    ...ours.filter((comment) => comment.body.includes(" done -->")),
-    ...closing,
-  ];
-  if (done.length > 0) {
-    await resolveThreads(
-      github,
-      core,
-      owner,
-      repo,
-      number,
-      new Set(done.map((comment) => comment.node_id)),
-    );
-  }
+
+  // Threads of live comments stay open; every other thread the bot started
+  // is resolved (including ones an earlier run could not resolve).
+  await syncThreads(github, core, {
+    owner,
+    repo,
+    number,
+    shortSha,
+    open: [...live.values()],
+    resolved: ours.filter((comment) => !held.has(comment.id)),
+  });
   return unplaced;
 }
 
@@ -275,13 +289,25 @@ function lineCommentBody(key, problem, blob) {
     ...explanation(problem, blob),
   ];
   lines.push(
-    "<sub>Frontend architecture check. This comment is marked fixed and resolved automatically once the problem is gone.</sub>",
+    "<sub>Frontend architecture check. This comment is marked fixed and resolved automatically once the problem is gone; resolved while the problem remains, it is reopened on the next push.</sub>",
   );
   return lines.join("\n");
 }
 
-/** Best effort: a failure here leaves the threads open but changes nothing else. */
-async function resolveThreads(github, core, owner, repo, number, commentIds) {
+/**
+ * Reopens the resolved threads of comments in `open`, with a reply saying the
+ * problem is still there, and resolves the open threads of comments in
+ * `resolved`. Threads are matched by their first comment. Best effort: a
+ * failure is a warning and changes nothing else.
+ */
+async function syncThreads(
+  github,
+  core,
+  { owner, repo, number, shortSha, open, resolved },
+) {
+  if (open.length === 0 && resolved.length === 0) return;
+  const keepOpen = new Map(open.map((comment) => [comment.node_id, comment]));
+  const keepResolved = new Set(resolved.map((comment) => comment.node_id));
   try {
     const { repository } = await github.graphql(
       `query($owner: String!, $repo: String!, $number: Int!) {
@@ -296,16 +322,30 @@ async function resolveThreads(github, core, owner, repo, number, commentIds) {
       { owner, repo, number },
     );
     for (const thread of repository.pullRequest.reviewThreads.nodes) {
-      if (thread.isResolved) continue;
-      if (!commentIds.has(thread.comments.nodes[0]?.id)) continue;
-      await github.graphql(
-        `mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { id } } }`,
-        { id: thread.id },
-      );
-      core.info(`Resolved thread ${thread.id}`);
+      const first = thread.comments.nodes[0]?.id;
+      if (thread.isResolved && keepOpen.has(first)) {
+        await github.graphql(
+          `mutation($id: ID!) { unresolveReviewThread(input: { threadId: $id }) { thread { id } } }`,
+          { id: thread.id },
+        );
+        await github.rest.pulls.createReplyForReviewComment({
+          owner,
+          repo,
+          pull_number: number,
+          comment_id: keepOpen.get(first).id,
+          body: `🔁 **Reopened.** This problem is still here as of ${shortSha}. The thread is resolved automatically once it is fixed.`,
+        });
+        core.info(`Reopened thread ${thread.id}: its problem is still there`);
+      } else if (!thread.isResolved && keepResolved.has(first)) {
+        await github.graphql(
+          `mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { id } } }`,
+          { id: thread.id },
+        );
+        core.info(`Resolved thread ${thread.id}`);
+      }
     }
   } catch (error) {
-    core.warning(`Could not resolve fixed comment threads: ${error.message}`);
+    core.warning(`Could not update the comment threads: ${error.message}`);
   }
 }
 

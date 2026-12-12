@@ -15,7 +15,7 @@ The UI and hook import rules apply to type imports as well.
 
 The [checker](scripts/check-architecture.ts) combines [ESLint import rules](eslint.config.js) with [architecture guardrails](guardrails/architecture/) for module layout, state placement, store structure, and case-insensitive file names.
 
-CI runs the same check on every pull request and comments on the line of each problem: what is wrong, why, how to fix it, and the guideline on this page that it breaks. A comment is marked fixed and resolved once its problem is gone. Problems on lines the pull request does not change are listed in one comment instead, which goes away once none are left. The quoted guidelines live in [explain.ts](guardrails/architecture/explain.ts); the check fails if a quoted sentence here changes, so update the quote with it. While problems remain, the pull request carries the `architecture violation` label, and `rejected` while any CI check fails. Both labels come off once the checks pass.
+CI runs the same check on every pull request and comments on the line of each problem: what is wrong, why, how to fix it, and the guideline on this page that it breaks. The bot resolves its own comments once their problem is gone, and reopens any it finds resolved while the problem is still there. Problems on lines the pull request does not change are listed in one comment instead, which goes away once none are left. The quoted guidelines live in [explain.ts](guardrails/architecture/explain.ts); the check fails if a quoted sentence here changes, so update the quote with it. While problems remain, the pull request carries the `architecture violation` label, and `rejected` while any CI check fails. Both labels come off once the checks pass.
 
 ## Entry points and pages
 
