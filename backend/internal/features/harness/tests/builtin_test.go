@@ -40,6 +40,9 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 		"withclaude-glm",
 		"withclaude-deepseek",
 		"withclaude-kimi",
+		"withcodex-glm",
+		"withcodex-deepseek",
+		"withcodex-kimi",
 	}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("agent order = %v, want %v", ids, want)

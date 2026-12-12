@@ -68,7 +68,7 @@ or **MiniMax (Codex)**. Until a provider has a key, chats do not list it.
 | CLI | Providers |
 | --- | --- |
 | Claude Code | MiniMax, GLM (Z.ai), DeepSeek, Kimi (Kimi platform) |
-| Codex | MiniMax (Token Plan) |
+| Codex | MiniMax (Token Plan), GLM (Z.ai), DeepSeek, Kimi (Kimi platform) |
 
 To add one:
 
@@ -86,13 +86,14 @@ other saved accounts. The trash button on a provider's card removes it with
 all its keys; chats stop listing it, and chats that used it keep their history.
 
 These harnesses run in project chats only. Each keeps its own CLI home, such
-as `/root/.withclaude-minimax` or `/root/.minimax`, so its sessions and
+as `/root/.withclaude-minimax`, `/root/.withcodex-deepseek`, or
+`/root/.minimax`, so its sessions and
 settings never mix with your Claude or Codex login. This is runtime
 separation, not a security boundary: container root can read every provider
 home mounted in that project. Remote passes the chat's key to the CLI in an
 environment variable, never on its command line, and never shows it again
-after saving. Claude Code with another provider's models has no effort or Fast
-settings, which belong to Claude's models.
+after saving. Apart from MiniMax (Codex), these harnesses offer no effort or
+Fast settings: each provider decides how much its models reason.
 
 **MiniMax (Codex)** takes only a Token Plan subscription key (`sk-cp-…`), and
 Remote validates it with MiniMax's Token Plan endpoint. **MiniMax (Claude)**

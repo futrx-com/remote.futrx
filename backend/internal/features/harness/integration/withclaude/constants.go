@@ -1,7 +1,5 @@
 package withclaude
 
-import "time"
-
 // family identifies the harnesses that run Claude Code against another
 // vendor's models, familyLabel names their CLI, and shortLabel follows the
 // vendor in each harness's label, as in "MiniMax (Claude)".
@@ -53,18 +51,3 @@ const (
 // statePrefix starts the names of a harness's home, persistent device, and
 // host folder, which end with the vendor's ID.
 const statePrefix = "withclaude-"
-
-// A key check is one request to the vendor, given keyCheckTimeout, whose
-// reply is read up to maxKeyCheckBytes.
-const (
-	keyCheckTimeout  = 10 * time.Second
-	maxKeyCheckBytes = 64 << 10
-)
-
-// A MessagesCheck posts to messagesPath under the vendor's endpoint, with
-// the Anthropic API version Claude Code sends in anthropicVersionHeader.
-const (
-	messagesPath           = "/v1/messages"
-	anthropicVersionHeader = "anthropic-version"
-	anthropicVersion       = "2023-06-01"
-)

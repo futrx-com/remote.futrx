@@ -9,7 +9,8 @@ Nothing here performs I/O. When an adapter needs its CLI or the CLI's files
 outside a run, the platform hands it a `Machine`.
 
 Status: every built-in harness runs on it: Antigravity, Claude, Codex, Kimi,
-MiniMax, and Claude Code with other vendors' models (`integration/withclaude/`).
+MiniMax, and Claude Code and Codex with other vendors' models
+(`integration/withclaude/`, `integration/withcodex/`).
 The process runner and the `Machine` implementation are in
 `integration/runner/`, because they start processes; the platform packages
 for options, MCP servers, extensions, and input are `service/options/`,

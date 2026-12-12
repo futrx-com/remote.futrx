@@ -2,6 +2,7 @@ package withclaude
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/minimax"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendorkey"
 )
 
 // Vendors returns the vendors whose models Remote runs in Claude Code, in
@@ -23,7 +24,7 @@ func miniMax() Vendor {
 		KeyLabel:    "MiniMax API key",
 		KeyURL:      "https://platform.minimax.io/user-center/basic-information/interface-key",
 		KeyURLLabel: "Get a MiniMax API key",
-		CheckKey:    BearerCheck("https://api.minimax.io/v1/models"),
+		CheckKey:    vendorkey.Bearer("https://api.minimax.io/v1/models"),
 		Models: []Model{
 			{ID: "MiniMax-M4", ContextWindow: 1_000_000},
 			{ID: "MiniMax-M3.1-Flash", ContextWindow: 1_000_000},
@@ -47,7 +48,7 @@ func glm() Vendor {
 		KeyLabel:    "Z.ai API key",
 		KeyURL:      "https://z.ai/manage-apikey/apikey-list",
 		KeyURLLabel: "Get a Z.ai API key",
-		CheckKey:    MessagesCheck(baseURL, "glm-5.3-flash"),
+		CheckKey:    vendorkey.Messages(baseURL, "glm-5.3-flash"),
 		Models: []Model{
 			{ID: "glm-5.4", Label: "GLM-5.4", ContextWindow: 1_000_000},
 			{ID: "glm-5.3", Label: "GLM-5.3", ContextWindow: 1_000_000},
@@ -68,7 +69,7 @@ func deepSeek() Vendor {
 		KeyLabel:    "DeepSeek API key",
 		KeyURL:      "https://platform.deepseek.com/api_keys",
 		KeyURLLabel: "Get a DeepSeek API key",
-		CheckKey:    BearerCheck("https://api.deepseek.com/models"),
+		CheckKey:    vendorkey.Bearer("https://api.deepseek.com/models"),
 		Models: []Model{
 			{ID: "deepseek-flash", Label: "DeepSeek Flash", ContextWindow: 1_000_000},
 			{ID: "deepseek-v4-pro", Label: "DeepSeek V4 Pro", ContextWindow: 1_000_000},
@@ -89,7 +90,7 @@ func kimi() Vendor {
 		KeyLabel:    "Kimi platform API key",
 		KeyURL:      "https://platform.kimi.ai/console/api-keys",
 		KeyURLLabel: "Get a Kimi platform API key",
-		CheckKey:    BearerCheck("https://api.moonshot.ai/v1/models"),
+		CheckKey:    vendorkey.Bearer("https://api.moonshot.ai/v1/models"),
 		Models: []Model{
 			{ID: "kimi-k3.1-pro", Label: "Kimi K3.1 Pro", ContextWindow: 1_000_000},
 			{ID: "kimi-k3.1-pro-highspeed", Label: "Kimi K3.1 Pro Highspeed", ContextWindow: 1_000_000},

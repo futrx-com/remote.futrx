@@ -14,6 +14,7 @@ import (
 	"time"
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendorkey"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/withclaude"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
@@ -57,7 +58,7 @@ func withClaudeNewEnv(t *testing.T) *withClaudeEnv {
 	}))
 	t.Cleanup(server.Close)
 	env.vendor = withclaude.Vendors()[0]
-	env.vendor.CheckKey = withclaude.BearerCheck(server.URL + "/v1/models")
+	env.vendor.CheckKey = vendorkey.Bearer(server.URL + "/v1/models")
 	env.vendor.Quota = nil
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "lxc"), []byte(strings.ReplaceAll(withClaudeFakeLXC, "@DIR@", env.lxc)), 0o755); err != nil {
@@ -245,7 +246,7 @@ func TestWithClaudeRefusesHostChats(t *testing.T) {
 // TestWithClaudeKeyChecks checks how a vendor's answer to a key reads: a
 // model list read takes 2xx, a message probe also 400, and both reject 401
 // and 403; anything else, a redirect included, cannot say.
-func TestWithClaudeKeyChecks(t *testing.T) {
+func TestVendorKeyChecks(t *testing.T) {
 	var status int
 	var request *http.Request
 	var body string
@@ -258,22 +259,22 @@ func TestWithClaudeKeyChecks(t *testing.T) {
 		w.WriteHeader(status)
 	}))
 	defer server.Close()
-	bearer := withclaude.BearerCheck(server.URL + "/models")
-	probe := withclaude.MessagesCheck(server.URL+"/anthropic/", "fast-model")
+	bearer := vendorkey.Bearer(server.URL + "/models")
+	probe := vendorkey.Messages(server.URL+"/anthropic/", "fast-model")
 	for _, test := range []struct {
 		name   string
-		check  withclaude.KeyCheck
+		check  vendorkey.Check
 		status int
 		want   error
 	}{
 		{"read taken", bearer, http.StatusOK, nil},
 		{"read rejected", bearer, http.StatusUnauthorized, auth.ErrAPIKeyRejected},
 		{"read forbidden", bearer, http.StatusForbidden, auth.ErrAPIKeyRejected},
-		{"read failed", bearer, http.StatusBadRequest, withclaude.ErrKeyCheckUnavailable},
-		{"read redirected", bearer, http.StatusFound, withclaude.ErrKeyCheckUnavailable},
+		{"read failed", bearer, http.StatusBadRequest, vendorkey.ErrUnavailable},
+		{"read redirected", bearer, http.StatusFound, vendorkey.ErrUnavailable},
 		{"probe refused", probe, http.StatusBadRequest, nil},
 		{"probe rejected", probe, http.StatusUnauthorized, auth.ErrAPIKeyRejected},
-		{"probe failed", probe, http.StatusInternalServerError, withclaude.ErrKeyCheckUnavailable},
+		{"probe failed", probe, http.StatusInternalServerError, vendorkey.ErrUnavailable},
 	} {
 		status = test.status
 		err := test.check(context.Background(), nil, "the-key")

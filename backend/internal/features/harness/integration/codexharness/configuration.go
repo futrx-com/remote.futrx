@@ -63,11 +63,12 @@ func AppServerArgs(providerConfig []string, req service.RunRequest) []string {
 }
 
 // compactModelProvider returns the model provider a compaction fork uses:
-// MiniMax keeps its own, and every other provider uses the local OpenAI
-// provider that AppServerArgs configures for compaction.
+// Codex's own runs use the local OpenAI provider that AppServerArgs
+// configures for compaction, and a harness that runs Codex against another
+// vendor, such as MiniMax, keeps its own, which it names after its ID.
 func compactModelProvider(id service.ProviderID) string {
-	if id == service.ProviderMiniMax {
-		return string(id)
+	if id == "" || id == service.ProviderCodex {
+		return localOpenAIProvider
 	}
-	return localOpenAIProvider
+	return string(id)
 }

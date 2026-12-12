@@ -2,9 +2,9 @@ package withclaude
 
 import (
 	"context"
-	"net/http"
 	"strconv"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendorkey"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
@@ -26,7 +26,7 @@ type Vendor struct {
 	KeyURL      string
 	KeyURLLabel string
 	// CheckKey asks the vendor whether it takes a key.
-	CheckKey KeyCheck
+	CheckKey vendorkey.Check
 	// Models are the models offered, the first by default.
 	Models []Model
 	// FastModel runs Claude Code's background tasks, such as titles.
@@ -37,11 +37,6 @@ type Vendor struct {
 	// none for the vendor.
 	Quota func(ctx context.Context, key string) ([]service.Quota, error)
 }
-
-// KeyCheck asks a vendor, with client, whether it takes key: nil when it
-// does, auth.ErrAPIKeyRejected when it does not, and another error when it
-// could not say. BearerCheck and MessagesCheck return the usual ones.
-type KeyCheck func(ctx context.Context, client *http.Client, key string) error
 
 // Model is one of a vendor's models: its ID at the vendor, its label, and
 // its context window in tokens.

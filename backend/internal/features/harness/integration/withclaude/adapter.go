@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendorkey"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
@@ -107,14 +108,14 @@ func (a Adapter) Prepare(_ context.Context, run adapter.Run, _ adapter.Login) (a
 
 // ValidateKeyFormat rejects a key that cannot be one.
 func (Adapter) ValidateKeyFormat(_ string, keys map[string]string) error {
-	return checkKeyFormat(keys[tokenVariable])
+	return vendorkey.CheckFormat(keys[tokenVariable])
 }
 
 // ValidateKey checks the key's format, then asks the vendor whether it
 // takes it.
 func (a Adapter) ValidateKey(ctx context.Context, _ string, keys map[string]string) error {
 	key := keys[tokenVariable]
-	if err := checkKeyFormat(key); err != nil {
+	if err := vendorkey.CheckFormat(key); err != nil {
 		return err
 	}
 	return a.vendor.CheckKey(ctx, a.client, key)
