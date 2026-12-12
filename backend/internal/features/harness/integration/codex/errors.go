@@ -18,3 +18,7 @@ var ErrNotASubscription = errors.New("saved Codex account is not a ChatGPT subsc
 // ErrNoChatGPTAccount means the app server did not recognize the login as
 // a ChatGPT account.
 var ErrNoChatGPTAccount = errors.New("Codex did not recognize a ChatGPT account")
+
+// ErrExchangeUnanswered means the app server ended an Exchange without
+// answering one of its calls.
+var ErrExchangeUnanswered = errors.New("Codex app-server closed before answering")

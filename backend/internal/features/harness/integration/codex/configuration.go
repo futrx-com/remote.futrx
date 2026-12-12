@@ -1,7 +1,4 @@
-// Package codexharness owns the shared Codex CLI and app-server mechanics used
-// by provider adapters that supply their own identity, configuration, and
-// execution environment.
-package codexharness
+package codex
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"

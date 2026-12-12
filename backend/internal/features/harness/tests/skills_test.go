@@ -13,7 +13,7 @@ import (
 	authservice "github.com/futrx-com/remote.futrx.com/internal/features/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/antigravity"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/claude"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/kimi"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/skillfolders"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -263,7 +263,7 @@ func TestEachHarnessInvokesSkillsItsCLIsWay(t *testing.T) {
 		t.Errorf("agy's input = %q, %v", output.Writes, err)
 	}
 
-	if got := codexharness.PromptWithSkills([]string{"a", "b"}, "ship it"); got != "Use these skills for this request: $a $b\n\nship it" {
+	if got := codex.PromptWithSkills([]string{"a", "b"}, "ship it"); got != "Use these skills for this request: $a $b\n\nship it" {
 		t.Errorf("Codex prompt = %q", got)
 	}
 	for name, render := range map[string]func() (adapter.Output, error){

@@ -1,10 +1,15 @@
+// Package codex connects Remote to OpenAI's Codex CLI through the harness
+// adapter contract: Adapter describes Codex's own harness, signed in with a
+// ChatGPT subscription, and translates between it and Remote; the adapter
+// bridge in integration/runner runs it. The app-server protocol, queries,
+// handoff exports, and runtime model catalog here are shared with the
+// harnesses that run Codex against other vendors' models (withcodex).
 package codex
 
 import (
 	"context"
 	"encoding/json"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
@@ -36,7 +41,7 @@ func (Adapter) Manifest() adapter.Manifest {
 // Launch starts the app server for run. The turn, its model, effort,
 // policies, and instructions travel in the protocol's requests.
 func (Adapter) Launch(run adapter.Run, _ adapter.LaunchContext) (adapter.LaunchSpec, error) {
-	args, err := codexharness.LaunchArgs(nil, run)
+	args, err := LaunchArgs(nil, run)
 	if err != nil {
 		return adapter.LaunchSpec{}, err
 	}
@@ -45,7 +50,7 @@ func (Adapter) Launch(run adapter.Run, _ adapter.LaunchContext) (adapter.LaunchS
 
 // NewProtocol returns the app-server protocol of one run.
 func (Adapter) NewProtocol(run adapter.Run) adapter.Protocol {
-	return codexharness.NewProtocol(run, label)
+	return NewProtocol(run, label)
 }
 
 // ClassifyFailure recognizes a missing or rejected login in what the app
@@ -67,12 +72,12 @@ func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.C
 
 // ExportContext reads or compacts a Codex thread for a handoff, or compacts
 // incoming history on an isolated receiver thread, through the app server;
-// see codexharness.Export.
+// see Export.
 func (Adapter) ExportContext(ctx context.Context, req service.RunRequest, login adapter.Login) (adapter.ContextExport, error) {
 	if login.Machine == nil {
 		return adapter.ContextExport{}, ErrNoMachine
 	}
-	return codexharness.Export(ctx, login.Machine, req, label, nil)
+	return Export(ctx, login.Machine, req, label, nil)
 }
 
 // Prepare refuses a run whose login is an API key, which would bill the
@@ -147,5 +152,5 @@ func (Adapter) SessionFiles(id string) []string {
 // HistoryInput quotes another harness's history ahead of prompt, within
 // the app server's limit for one turn.
 func (Adapter) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return codexharness.HistoryInput(history, prompt)
+	return HistoryInput(history, prompt)
 }

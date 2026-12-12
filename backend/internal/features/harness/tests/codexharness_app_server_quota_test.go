@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
@@ -61,7 +61,7 @@ func TestCodexharnessCodexQuotaReadingsSelectProductAndWindowDuration(t *testing
 		{name: "wrong number type", raw: `{"rateLimits":{"primary":{"usedPercent":"20","windowDurationMins":300}}}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := codexharness.RateLimitQuotas(json.RawMessage(test.raw), now); !reflect.DeepEqual(got, test.want) {
+			if got := codex.RateLimitQuotas(json.RawMessage(test.raw), now); !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("readings = %#v; want %#v", got, test.want)
 			}
 		})

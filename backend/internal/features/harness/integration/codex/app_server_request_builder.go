@@ -1,4 +1,4 @@
-package codexharness
+package codex
 
 import (
 	"strings"

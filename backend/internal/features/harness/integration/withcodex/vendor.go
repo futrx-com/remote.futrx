@@ -3,7 +3,7 @@ package withcodex
 import (
 	"strconv"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendors"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
@@ -17,13 +17,13 @@ type vendor struct {
 // Vendors returns the catalog's vendors with a Responses API endpoint, in
 // catalog order: one harness each.
 func Vendors() []vendors.Vendor {
-	var codex []vendors.Vendor
+	var paired []vendors.Vendor
 	for _, v := range vendors.Catalog() {
 		if v.Responses != nil {
-			codex = append(codex, v)
+			paired = append(paired, v)
 		}
 	}
-	return codex
+	return paired
 }
 
 // providerID returns the ID of the vendor's harness, which is also its
@@ -64,14 +64,14 @@ func (v vendor) model(requested string) vendors.Model {
 // They name no reasoning levels, so Codex leaves reasoning to the vendor.
 func (v vendor) catalog() ([]byte, error) {
 	offered := v.models()
-	models := make([]codexharness.CatalogModel, len(offered))
+	models := make([]codex.CatalogModel, len(offered))
 	for index, model := range offered {
-		models[index] = codexharness.CatalogModel{
+		models[index] = codex.CatalogModel{
 			ID: model.ID, Description: v.Label, Images: model.Images,
 			BaseInstructions: "You are a coding agent based on " + model.ID + ", running in Codex.",
 		}
 	}
-	return codexharness.ModelCatalog(models)
+	return codex.ModelCatalog(models)
 }
 
 // configArgs returns the Codex -c overrides that run model through the
@@ -83,7 +83,7 @@ func (v vendor) configArgs(model vendors.Model) []string {
 		"-c", `model="` + model.ID + `"`,
 		"-c", `model_provider="` + provider + `"`,
 		"-c", `model_context_window=` + strconv.Itoa(model.ContextWindow),
-		"-c", `model_catalog_json="` + codexharness.CatalogPath(v.home()) + `"`,
+		"-c", `model_catalog_json="` + codex.CatalogPath(v.home()) + `"`,
 		"-c", `model_providers.` + provider + `.name="` + v.Label + `"`,
 		"-c", `model_providers.` + provider + `.base_url="` + v.Responses.BaseURL + `"`,
 		"-c", `model_providers.` + provider + `.env_key="` + v.KeyVariable + `"`,

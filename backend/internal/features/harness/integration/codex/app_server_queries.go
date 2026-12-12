@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
@@ -51,15 +50,15 @@ func machineCapabilities(ctx context.Context, machine adapter.Machine) (service.
 // listModels asks the app server for every page of model/list and for
 // collaborationMode/list. Modes the server cannot list are left empty.
 func listModels(ctx context.Context, machine adapter.Machine) (modelListResponse, collaborationModeListResponse, error) {
-	exchange := codexharness.NewExchange(
-		codexharness.Call{Method: "model/list", Params: modelListParams(""), Next: func(result json.RawMessage) any {
+	exchange := NewExchange(
+		Call{Method: "model/list", Params: modelListParams(""), Next: func(result json.RawMessage) any {
 			var page modelListResponse
 			if json.Unmarshal(result, &page) != nil || page.NextCursor == "" {
 				return nil
 			}
 			return modelListParams(page.NextCursor)
 		}},
-		codexharness.Call{Method: "collaborationMode/list", Params: map[string]any{}},
+		Call{Method: "collaborationMode/list", Params: map[string]any{}},
 	)
 	converseErr := machine.Converse(ctx, exchange, appServerCommand)
 	pages, err := exchange.Results("model/list")
@@ -133,7 +132,7 @@ func fillWindows(models *modelListResponse, details modelListResponse) {
 
 // readQuota asks the app server on machine for its login's rate limits.
 func readQuota(ctx context.Context, machine adapter.Machine) ([]service.Quota, error) {
-	exchange := codexharness.NewExchange(codexharness.Call{
+	exchange := NewExchange(Call{
 		Method: "account/rateLimits/read", Params: map[string]bool{"excludeResetCreditDetails": true},
 	})
 	converseErr := machine.Converse(ctx, exchange, appServerCommand)
@@ -142,12 +141,12 @@ func readQuota(ctx context.Context, machine adapter.Machine) ([]service.Quota, e
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("Codex usage read timed out: %w", ctx.Err())
 		}
-		if errors.Is(err, codexharness.ErrExchangeUnanswered) {
+		if errors.Is(err, ErrExchangeUnanswered) {
 			return nil, errors.Join(errors.New("Codex app-server closed before reporting usage"), converseErr)
 		}
 		return nil, errors.Join(fmt.Errorf("Codex could not report usage: %w", err), converseErr)
 	}
-	return codexharness.RateLimitQuotas(results[0], time.Now().UnixMilli()), nil
+	return RateLimitQuotas(results[0], time.Now().UnixMilli()), nil
 }
 
 // describeAccount checks that the login in machine's home is a ChatGPT
@@ -164,7 +163,7 @@ func describeAccount(ctx context.Context, machine adapter.Machine) (adapter.Acco
 	if mode, apiKey := codexAuthModeFromRaw(raw); apiKey || mode != "chatgpt" {
 		return adapter.AccountProfile{}, ErrNotASubscription
 	}
-	exchange := codexharness.NewExchange(codexharness.Call{Method: "account/read", Params: map[string]bool{"refreshToken": true}})
+	exchange := NewExchange(Call{Method: "account/read", Params: map[string]bool{"refreshToken": true}})
 	converseErr := machine.Converse(ctx, exchange, appServerCommand)
 	results, err := exchange.Results("account/read")
 	if err != nil {

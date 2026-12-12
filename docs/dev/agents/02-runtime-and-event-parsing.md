@@ -105,7 +105,7 @@ ahead of any history a handoff put in the prompt: the adapter bridge hands an
 adapter's run its skills as `PartSkill` parts of the message
 (`Message.Skills`), and Claude, Kimi, and Antigravity write them as their
 CLIs document (see the adapter README's Skills section); Codex and the
-`withcodex-*` harnesses mention them with `codexharness.PromptWithSkills`. A module whose strategy is
+`withcodex-*` harnesses mention them with `codex.PromptWithSkills`. A module whose strategy is
 `none` gets none.
 
 ## Host and project execution
@@ -181,7 +181,7 @@ for the current readiness-check limitation.
 The provider-specific implementations are in:
 
 - [`claude/adapter.go`](../../../backend/internal/features/harness/integration/claude/adapter.go) (`Launch`) and [`claude/command.go`](../../../backend/internal/features/harness/integration/claude/command.go)
-- [`codex/adapter.go`](../../../backend/internal/features/harness/integration/codex/adapter.go) (`Launch`) and [`codexharness/configuration.go`](../../../backend/internal/features/harness/integration/codexharness/configuration.go)
+- [`codex/adapter.go`](../../../backend/internal/features/harness/integration/codex/adapter.go) (`Launch`) and [`codex/configuration.go`](../../../backend/internal/features/harness/integration/codex/configuration.go)
 - [`withclaude/adapter.go`](../../../backend/internal/features/harness/integration/withclaude/adapter.go) (`Launch`) and [`withcodex/adapter.go`](../../../backend/internal/features/harness/integration/withcodex/adapter.go) (`Launch`), with each vendor's endpoint and models in [`vendors/`](../../../backend/internal/features/harness/integration/vendors/)
 - [`kimi/adapter.go`](../../../backend/internal/features/harness/integration/kimi/adapter.go) (`Launch`)
 - [`antigravity/adapter.go`](../../../backend/internal/features/harness/integration/antigravity/adapter.go) (`Launch`)
@@ -313,7 +313,7 @@ are ignored after any session event already derived from that line.
 Codex and the `withcodex-*` harnesses run through their adapters on the
 `runner` bridge: the bridge starts one fresh `codex app-server` process per
 turn and drives it with
-[`codexharness.NewProtocol`](../../../backend/internal/features/harness/integration/codexharness/protocol.go),
+[`codex.NewProtocol`](../../../backend/internal/features/harness/integration/codex/protocol.go),
 which does no I/O. A `withcodex-*` adapter adds the vendor's Responses
 endpoint as a model provider, its key variable, a published model catalog of
 the vendor's fixed models, and the vendor's `CODEX_HOME` under
@@ -337,7 +337,7 @@ The normal JSON-RPC sequence is:
    `run.failed`, or `run.interrupted`; close stdin after that authoritative
    terminal notification.
 
-[`appServerEventParser`](../../../backend/internal/features/harness/integration/codexharness/app_server_events.go)
+[`appServerEventParser`](../../../backend/internal/features/harness/integration/codex/app_server_events.go)
 maps agent/plan deltas, reasoning deltas, command execution, file changes, MCP
 and dynamic tools, collaboration tools, web search, last-turn token usage, and
 terminal turn state. It retains a versioned native envelope on typed events and
@@ -345,7 +345,7 @@ emits `provider.native` for unknown valid methods or item types. It tracks text
 already emitted for each item so completed whole-text snapshots contribute
 only the missing suffix.
 
-[`appServerRequestHandler`](../../../backend/internal/features/harness/integration/codexharness/app_server_requests.go)
+[`appServerRequestHandler`](../../../backend/internal/features/harness/integration/codex/app_server_requests.go)
 keeps every server-to-client request pending by its original string or numeric
 JSON-RPC ID. The request is persisted and rendered as an interaction card.
 The browser sends an explicit `interaction_response` WebSocket message, the

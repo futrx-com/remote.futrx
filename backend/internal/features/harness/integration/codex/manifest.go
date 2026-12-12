@@ -1,7 +1,6 @@
 package codex
 
 import (
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
@@ -39,7 +38,7 @@ func manifest() adapter.Manifest {
 		Default:           true,
 		Scopes:            []adapter.Scope{adapter.ScopeHost, adapter.ScopeProject},
 		UnlocksOnboarding: true,
-		Install:           codexharness.NewCLISpec(label, string(service.ProviderCodex)),
+		Install:           NewCLISpec(label, string(service.ProviderCodex)),
 		Features: adapter.Features{
 			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
 			Turns:    adapter.TurnFeatures{PlanMode: true, ExecutionPolicies: true, Interactions: true},

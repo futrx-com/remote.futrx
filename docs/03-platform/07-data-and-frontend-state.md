@@ -180,7 +180,7 @@ records; historical branches required by another fork must remain reachable.
 
 Subscription windows follow a separate path from the usage ledger. Claude's
 adapter owns its stream normalization in `claude/quota.go`. Live Codex runs
-use `codexharness/app_server_quota.go` for the `account/rateLimits/updated`
+use `codex/app_server_quota.go` for the `account/rateLimits/updated`
 notifications the app server sends with every token count that carries rate
 limits. Only the Codex product's recognized five-hour and seven-day durations
 become plan windows; other products and durations are ignored, and a window

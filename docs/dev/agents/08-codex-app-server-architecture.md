@@ -26,7 +26,7 @@ flowchart LR
     Prompt["runservice.Service<br/>run and interaction routing"]
     Hub["runservice.Hub<br/>persist, sequence, broadcast"]
     Provider["runner bridge + codex.Adapter<br/>login, preparation, Session"]
-    Harness["codexharness.NewProtocol<br/>JSON-RPC state machine, no I/O"]
+    Harness["codex.NewProtocol<br/>JSON-RPC state machine, no I/O"]
     AppServer["codex app-server<br/>authoritative agent harness"]
     Store["Chat repository<br/>event log"]
 
@@ -52,13 +52,13 @@ flowchart LR
 | Codex App Server | Native threads, turns, tools, approvals, questions, subagents, and terminal status | Remote chat persistence or UI rendering |
 | [`codex.Adapter`](../../../backend/internal/features/harness/integration/codex/adapter.go) | Codex's manifest (identity, device-code sign-in, saved accounts, home, skills, features), launch arguments, login check that refuses API keys, capabilities, plan limits, account descriptions, and handoff exports | Processes, files outside a `Machine`, or frontend state |
 | [`runner` bridge](../../../backend/internal/features/harness/integration/runner) | The login a turn runs on, host or project preparation, the process and its `Session`, the `Lifecycle`, interaction answers, interrupting a stopped turn, and credential copy-back | Codex's JSON-RPC rules |
-| [`codexharness`](../../../backend/internal/features/harness/integration/codexharness) | JSON-RPC framing, run state, pending requests, native interruption, event parsing (`NewProtocol`), the app server's queries (`Exchange`), and handoff exports (`Export`) | User policy decisions, processes, or chat storage |
+| [`codex` app-server protocol](../../../backend/internal/features/harness/integration/codex/protocol.go) | JSON-RPC framing, run state, pending requests, native interruption, event parsing (`NewProtocol`), the app server's queries (`Exchange`), and handoff exports (`Export`) | User policy decisions, processes, or chat storage |
 | [`runservice.Service`](../../../backend/internal/features/run/service/service.go) | One active run per chat, `RunRequest` construction, run-scoped interaction routing, and agent-to-chat projection | Provider-native JSON-RPC rules |
 | [`runservice.Hub`](../../../backend/internal/features/run/service/hub.go) | Append-before-broadcast ordering, event sequence numbers, subscriptions, and cancellation handle | Provider protocol state |
 | Browser chat state | Rendering known parts, generic fallbacks, and collecting explicit user decisions | Inventing provider responses or native IDs |
 
-The `codexharness` package is shared by Codex and the `withcodex-*` harnesses
-because they all speak the Codex App Server protocol. Each provider still owns its provider ID, label,
+The app-server protocol in the `codex` package is shared by Codex and the
+`withcodex-*` harnesses because they all speak the Codex App Server protocol. Each provider still owns its provider ID, label,
 credentials, endpoint configuration, model catalog, and `CODEX_HOME`. Shared
 harness code must therefore emit `RunRequest.Provider`, not a hard-coded Codex
 identity.
@@ -73,7 +73,7 @@ sequenceDiagram
     participant Prompt as runservice.Service
     participant Hub as runservice.Hub
     participant Provider as runner bridge
-    participant Harness as codexharness protocol
+    participant Harness as codex protocol
     participant Server as codex app-server
 
     User->>Browser: Send prompt
@@ -362,7 +362,7 @@ projection.
 
 Capability discovery does not reuse a chat turn or its harness state. The
 adapter runs a separate App Server conversation through the bridge's
-`Machine` with a `codexharness.Exchange`
+`Machine` with a `codex.Exchange`
 ([`app_server_queries.go`](../../../backend/internal/features/harness/integration/codex/app_server_queries.go)):
 
 1. send `initialize` and wait for success;
@@ -384,8 +384,8 @@ for cache keys, timeouts, fallback TTLs, and UI refresh behavior.
 
 ## Invariants for future changes
 
-- Keep provider-owned JSON and lifecycle semantics inside `codexharness` or
-  the concrete provider adapter; do not teach generic services Codex methods.
+- Keep provider-owned JSON and lifecycle semantics inside the `codex`
+  app-server protocol or the concrete provider adapter; do not teach generic services Codex methods.
 - Never answer a server request without an explicit browser response or an
   authoritative server resolution.
 - Preserve the original JSON-RPC ID and native thread, turn, and item IDs.
@@ -395,8 +395,8 @@ for cache keys, timeouts, fallback TTLs, and UI refresh behavior.
 - Treat `turn/completed` as the terminal authority; an interrupt response is
   only an acknowledgement.
 - Keep process cancellation distinct from native turn interruption.
-- Keep `codexharness` provider-neutral because the `withcodex-*` harnesses
-  also use it.
+- Keep the `codex` app-server protocol provider-neutral because the
+  `withcodex-*` harnesses also use it.
 - Never persist secret interaction response values.
 - Add production App Server tests when changing JSON-RPC framing or lifecycle:
   the adapter tests run the protocol through the bridge against a scripted app

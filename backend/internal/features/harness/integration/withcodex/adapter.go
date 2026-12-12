@@ -8,7 +8,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/vendors"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
@@ -65,7 +65,7 @@ func (a Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Laun
 	if at.Scope != adapter.ScopeProject {
 		return adapter.LaunchSpec{}, ErrProjectRequired
 	}
-	args, err := codexharness.LaunchArgs(a.vendor.configArgs(a.vendor.model(run.Request.Model)), run)
+	args, err := codex.LaunchArgs(a.vendor.configArgs(a.vendor.model(run.Request.Model)), run)
 	if err != nil {
 		return adapter.LaunchSpec{}, err
 	}
@@ -74,7 +74,7 @@ func (a Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Laun
 
 // NewProtocol returns the app-server protocol of one run.
 func (a Adapter) NewProtocol(run adapter.Run) adapter.Protocol {
-	return codexharness.NewProtocol(run, a.vendor.harnessLabel())
+	return codex.NewProtocol(run, a.vendor.harnessLabel())
 }
 
 // ClassifyFailure adds nothing: the protocol types the failures the app
@@ -113,7 +113,7 @@ func (a Adapter) Prepare(_ context.Context, run adapter.Run, _ adapter.Login) (a
 		return adapter.Preparation{}, err
 	}
 	run.Request = a.resolve(run.Request)
-	return adapter.Preparation{Run: run, Assets: []provisioning.RuntimeAsset{codexharness.CatalogAsset(catalog, a.vendor.home())}}, nil
+	return adapter.Preparation{Run: run, Assets: []provisioning.RuntimeAsset{codex.CatalogAsset(catalog, a.vendor.home())}}, nil
 }
 
 // ValidateKeyFormat rejects a key that cannot be one.
@@ -134,13 +134,13 @@ func (a Adapter) ValidateKey(ctx context.Context, _ string, keys map[string]stri
 // ExportContext compacts a thread for a handoff through the app server in
 // the run's container, with the request's model picked among the vendor's
 // and the model catalog the thread's runs published; see
-// codexharness.Export.
+// codex.Export.
 func (a Adapter) ExportContext(ctx context.Context, req service.RunRequest, login adapter.Login) (adapter.ContextExport, error) {
 	if login.Machine == nil {
 		return adapter.ContextExport{}, ErrProjectRequired
 	}
 	req = a.resolve(req)
-	return codexharness.Export(ctx, login.Machine, req, a.vendor.harnessLabel(), a.vendor.configArgs(a.vendor.model(req.Model)))
+	return codex.Export(ctx, login.Machine, req, a.vendor.harnessLabel(), a.vendor.configArgs(a.vendor.model(req.Model)))
 }
 
 // ViewsImages reports whether the vendor's model takes images.
@@ -151,7 +151,7 @@ func (a Adapter) ViewsImages(model string) bool {
 // HistoryInput quotes another harness's history ahead of prompt, within
 // the app server's limit for one turn.
 func (Adapter) HistoryInput(history conversation.History, prompt string) (string, string, error) {
-	return codexharness.HistoryInput(history, prompt)
+	return codex.HistoryInput(history, prompt)
 }
 
 // resolve returns req running the vendor's model it names, or the

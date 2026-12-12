@@ -13,7 +13,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
@@ -204,7 +203,7 @@ done`
 // codexharnessMaxTurnInputChars is the character limit the pinned app server
 // enforces across the text of one turn/start, and so the size of each staged
 // history block. TestCodexharnessStagedHistoryUsesBoundedUTF8Fields checks it
-// against codexharness.HistoryInput.
+// against codex.HistoryInput.
 const codexharnessMaxTurnInputChars = 1 << 20
 
 // codexharnessThreadParams is the part of a thread/start, thread/resume, or
@@ -246,10 +245,10 @@ type codexharnessTurnParams struct {
 
 func TestCodexharnessStagedHistoryUsesBoundedUTF8Fields(t *testing.T) {
 	// The test's limit is the one HistoryInput enforces.
-	if _, _, err := codexharness.HistoryInput(conversation.History{}, strings.Repeat("x", codexharnessMaxTurnInputChars)); err != nil {
+	if _, _, err := codex.HistoryInput(conversation.History{}, strings.Repeat("x", codexharnessMaxTurnInputChars)); err != nil {
 		t.Fatalf("input at the limit: %v", err)
 	}
-	if _, _, err := codexharness.HistoryInput(conversation.History{}, strings.Repeat("x", codexharnessMaxTurnInputChars+1)); !errors.Is(err, service.ErrPromptTransportLimit) {
+	if _, _, err := codex.HistoryInput(conversation.History{}, strings.Repeat("x", codexharnessMaxTurnInputChars+1)); !errors.Is(err, service.ErrPromptTransportLimit) {
 		t.Fatalf("input over the limit: %v", err)
 	}
 

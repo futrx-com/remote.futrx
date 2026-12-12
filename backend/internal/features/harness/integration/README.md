@@ -9,14 +9,13 @@ and errors) stays in its folder here.
 | Folder | What it is |
 | --- | --- |
 | [`claude/`](claude/) | Claude Code, on the adapter contract: stream-json runs through the `runner` bridge, pasted-code sign-in with saved accounts, plan usage, native compaction |
-| [`codex/`](codex/) | Codex, on the adapter contract: app-server runs through the `runner` bridge, device-code sign-in with saved accounts, plan usage, approvals and questions during a turn, and handoffs (fork reads, native compaction, incoming history compacted on an isolated thread) |
+| [`codex/`](codex/) | Codex, on the adapter contract: app-server runs through the `runner` bridge, device-code sign-in with saved accounts, plan usage, approvals and questions during a turn, and handoffs (fork reads, native compaction, incoming history compacted on an isolated thread). Its app-server protocol, shared with `withcodex/`, is `NewProtocol` (a run), `Exchange` (queries), `Export` (handoffs), and `ModelCatalog` (the runtime model catalog of another vendor's models), none of which does I/O itself |
 | [`withclaude/`](withclaude/) | Claude Code with other vendors' models, on the adapter contract: one paired harness per vendor, such as "MiniMax (Claude)", each vendor in `vendors/` with an Anthropic-compatible endpoint, running Claude Code's stream-json protocol from `claude/` against it with the vendor's key and models, in a home of its own inside the family's one persistent folder, `/root/.withclaude`, so adding a vendor adds no container mount |
-| [`withcodex/`](withcodex/) | Codex with other vendors' models, on the adapter contract: one paired harness per vendor, such as "DeepSeek (Codex)", running the app-server protocol from `codexharness` against the vendor's Responses endpoint with the vendor's key, a published model catalog that leaves reasoning to the vendor, and a home of its own inside the family's one persistent folder, `/root/.withcodex`. |
+| [`withcodex/`](withcodex/) | Codex with other vendors' models, on the adapter contract: one paired harness per vendor, such as "DeepSeek (Codex)", running the app-server protocol from `codex/` against the vendor's Responses endpoint with the vendor's key, a published model catalog that leaves reasoning to the vendor, and a home of its own inside the family's one persistent folder, `/root/.withcodex`. |
 | [`vendors/`](vendors/) | The catalog of model vendors users run with their own API key: each vendor's key page and check, its Anthropic-compatible endpoint for `withclaude/`, its Responses endpoint for `withcodex/`, and the models at each. Adding a vendor here adds its harnesses |
 | [`kimi/`](kimi/) | Kimi Code, on the adapter contract: print-mode runs through the `runner` bridge, device-code sign-in, context export over ACP and `kimi vis` |
 | [`antigravity/`](antigravity/) | Antigravity (`agy`), the first harness on the adapter contract: stream-json runs through the `runner` bridge, Google sign-in from the browser, plugins |
 | [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
-| [`codexharness/`](codexharness/) | The Codex app-server protocol, shared by `codex/` and `withcodex/`: `NewProtocol` (a run), `Exchange` (queries), `Export` (handoffs), and `ModelCatalog` (the runtime model catalog of another vendor's models), none of which does I/O itself |
 | [`runtime/`](runtime/) | The process and container command mechanics the bridge uses: `Target`, container commands, `Converse`, and account home scopes |
 | [`runner/`](runner/) | Runs a CLI through its `service/adapter` contract: `NewFactory`, the bridge to a `module.Factory`; a `Session` per process; and a `Machine` for work outside a run. Antigravity, Claude, and Kimi run through it |
 | [`process/`](process/) | Starts the CLIs' login commands on the host, on a pseudo-terminal when needed |
@@ -123,8 +122,8 @@ calls for each saved account in a private home and for the host login).
 | | Scopes | Auth | Access | Runs through | Plan usage | Copies a login back |
 | --- | --- | --- | --- | --- | --- | --- |
 | claude | host, project | managed-code | saved accounts | the `runner` bridge with its adapter's stream-json `Protocol`; get_usage, `claude auth status`, and `/compact` in a fork through a `Machine` | yes | yes, per account |
-| codex | host, project | managed-device | saved accounts | the `runner` bridge with the app-server `Protocol` from `codexharness`; its queries and handoffs over the app server through a `Machine` | yes | yes, per account |
-| withcodex-* | project | managed-api-key | API keys | the `runner` bridge with the app-server `Protocol` from `codexharness`; the vendor's model provider and published catalog | MiniMax's Token Plan | no |
+| codex | host, project | managed-device | saved accounts | the `runner` bridge with its app-server `Protocol`; its queries and handoffs over the app server through a `Machine` | yes | yes, per account |
+| withcodex-* | project | managed-api-key | API keys | the `runner` bridge with the app-server `Protocol` from `codex/`; the vendor's model provider and published catalog | MiniMax's Token Plan | no |
 | withclaude-* | project | managed-api-key | API keys | the `runner` bridge with Claude's stream-json `Protocol`; the vendor's endpoint, key, and models in Claude Code's variables | MiniMax's Token Plan | no |
 | kimi | host, project | managed-device | default login | the `runner` bridge with its adapter's print-mode `Protocol`; ACP and `kimi vis` through a `Machine` for export | no | yes |
 | antigravity | host, project | managed-code | default login | the `runner` bridge with its adapter's stream-json `Protocol` | no | no |
@@ -148,7 +147,7 @@ Claude shows saved accounts (`AccountKeeper`, in `accounts.go` and
 `Machine` with a private file (`native_context.go`). Codex shows a two-way
 JSON-RPC protocol with interactions and interrupts, device-code saved
 accounts, and handoff exports that read the CLI's files between requests
-(`codexharness`); `withclaude/` and `withcodex/` show API keys, a
+(`codex/`); `withclaude/` and `withcodex/` show API keys, a
 `Preparer` that picks the model and publishes a catalog before each launch,
 and one package
 registering a harness per vendor, each paired (`Manifest.Pairing`) and
@@ -189,7 +188,8 @@ reusing another adapter's launch, protocol, and export.
 From [Backend guardrails](../../../../GUARDRAILS.md):
 
 - An integration package may import its own feature's `service/` packages,
-  other integration packages here (such as `runtime` and `codexharness`), core,
+  other integration packages here (such as `runtime`, or `codex` from
+  `withcodex`), core,
   and shared packages, never another feature.
 - No environment reads: values come in through `NewFactory(host)` and the
   injected dependencies.

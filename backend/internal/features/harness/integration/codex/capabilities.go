@@ -223,9 +223,3 @@ func firstNonEmpty(values ...string) string {
 	}
 	return ""
 }
-
-// cloneRaw returns a copy of raw that does not share its backing array, or nil
-// when raw is empty.
-func cloneRaw(raw json.RawMessage) json.RawMessage {
-	return append(json.RawMessage(nil), raw...)
-}
