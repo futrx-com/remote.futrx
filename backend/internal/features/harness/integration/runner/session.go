@@ -36,6 +36,11 @@ type Session struct {
 
 	mu          sync.Mutex
 	inputClosed bool
+	// exitTimer stops a CLI that has not exited exitGrace after its run
+	// settled with its input closed; settledKill records that it did.
+	exitTimer   *time.Timer
+	settledKill bool
+	exitGrace   time.Duration
 	failure     *adapter.Event
 	failed      *adapter.Failure
 	outcome     adapter.Outcome
@@ -51,6 +56,9 @@ type Update struct {
 	Transition adapter.Transition
 	Err        error
 }
+
+// StartOption changes how Start runs a session.
+type StartOption func(*Session)
 
 // stdinWriter writes to the CLI's stdin from its own goroutine, in order,
 // so a CLI that stops reading never blocks the loop reading its output.
@@ -78,8 +86,9 @@ type tailBuffer struct {
 // sends interrupts gets one and interruptGrace to end the turn and exit,
 // as cmd must not be bound to ctx itself; then, or at once for any other,
 // the process group is stopped.
-func Start(ctx context.Context, cmd *exec.Cmd, harness adapter.RemoteHarnessAdapter, run adapter.Run, report func(Update)) (*Session, error) {
+func Start(ctx context.Context, cmd *exec.Cmd, harness adapter.RemoteHarnessAdapter, run adapter.Run, report func(Update), options ...StartOption) (*Session, error) {
 	s := &Session{
+		exitGrace: exitGrace,
 		harness:   harness,
 		run:       run,
 		protocol:  harness.NewProtocol(run),
@@ -88,6 +97,9 @@ func Start(ctx context.Context, cmd *exec.Cmd, harness adapter.RemoteHarnessAdap
 		report:    report,
 		stderr:    &tailBuffer{limit: stderrTailBytes},
 		done:      make(chan struct{}),
+	}
+	for _, option := range options {
+		option(s)
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if cmd.WaitDelay == 0 {
@@ -134,6 +146,12 @@ func Start(ctx context.Context, cmd *exec.Cmd, harness adapter.RemoteHarnessAdap
 		}
 	}()
 	return s, nil
+}
+
+// WithExitGrace gives a CLI grace, in place of exitGrace, to exit after its
+// run settled with its input closed.
+func WithExitGrace(grace time.Duration) StartOption {
+	return func(s *Session) { s.exitGrace = grace }
 }
 
 // Done is closed once the process has exited and the outcome is known.
@@ -275,6 +293,22 @@ func (s *Session) decode(line []byte) {
 		s.inputClosed = true
 		s.input.push(nil, true)
 	}
+	s.awaitExit()
+}
+
+// awaitExit gives a CLI whose run settled and whose input is closed
+// exitGrace to exit by itself, then stops it: the run is over, and its
+// completion waits for the process. The caller holds s.mu.
+func (s *Session) awaitExit() {
+	if s.exitTimer != nil || !s.inputClosed || !s.lifecycle.Settled() {
+		return
+	}
+	s.exitTimer = time.AfterFunc(s.exitGrace, func() {
+		s.mu.Lock()
+		s.settledKill = true
+		s.mu.Unlock()
+		s.Stop()
+	})
 }
 
 // apply queues output's writes, closes the input when it asks, and applies
@@ -305,12 +339,20 @@ func (s *Session) signalInterrupt(input adapter.Input) error {
 
 // finish records how the process ended: it stops the writer and any
 // descendant left in the group, closes the Lifecycle, and for a failed run
-// asks the adapter to classify the failure.
+// asks the adapter to classify the failure. A CLI stopped for lingering
+// after its run settled exited cleanly as far as the run is concerned.
 func (s *Session) finish(waitErr error) {
 	s.input.stop()
 	s.Stop()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.exitTimer != nil {
+		s.exitTimer.Stop()
+	}
+	if s.settledKill {
+		// The run had settled; stopping a CLI that lingered is no failure.
+		waitErr = nil
+	}
 	outcome := s.lifecycle.Exited(waitErr)
 	err := outcome.Err
 	if outcome.Result == adapter.ResultFailed {

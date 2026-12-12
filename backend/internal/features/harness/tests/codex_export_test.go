@@ -233,3 +233,25 @@ func TestCodexAdapterHandsOffThroughTheBridge(t *testing.T) {
 		t.Fatal("a run resumed a thread the server did not restore")
 	}
 }
+
+// TestCodexAdapterArchivesAFailedExport checks that an export fork is
+// archived even when the export fails after the fork opened.
+func TestCodexAdapterArchivesAFailedExport(t *testing.T) {
+	const fork = "00000000-0000-4000-8000-000000000004"
+	thread, err := json.Marshal(map[string]any{"id": 2, "result": map[string]any{"thread": map[string]string{"id": fork, "path": "/elsewhere/not-a-rollout.jsonl"}, "model": "gpt-test"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := codexharnessNewAppServer(t).reply("thread/fork", string(thread)).reply("thread/archive", `{"id":3,"result":{}}`)
+	codexServe(t, server)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if _, err := (codex.Adapter{}).ExportContext(ctx, service.RunRequest{Provider: service.ProviderCodex, ContextOperation: service.ReadContext, ResumeID: "source", Fork: true},
+		adapter.Login{Machine: codexMachine(t, t.TempDir())}); err == nil {
+		t.Fatal("an export with a malformed rollout succeeded")
+	}
+	var archived struct{ ThreadID string }
+	if err := json.Unmarshal(server.params(t, "thread/archive"), &archived); err != nil || archived.ThreadID != fork {
+		t.Fatalf("thread/archive = %s", server.params(t, "thread/archive"))
+	}
+}

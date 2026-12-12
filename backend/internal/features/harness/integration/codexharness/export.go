@@ -86,8 +86,10 @@ func checkExport(req service.RunRequest) error {
 }
 
 // run opens the export thread, imports staged history into it, and reads
-// or compacts it.
-func (e *export) run(ctx context.Context, c *client) (adapter.ContextExport, error) {
+// or compacts it. The thread is archived on every path once it is open.
+func (e *export) run(ctx context.Context, c *client) (exported adapter.ContextExport, err error) {
+	// archived is set once the rest of the export archives the thread itself.
+	archived := false
 	if err := c.call(ctx, "initialize", initializeParams(), nil); err != nil {
 		return adapter.ContextExport{}, err
 	}
@@ -100,6 +102,14 @@ func (e *export) run(ctx context.Context, c *client) (adapter.ContextExport, err
 		return adapter.ContextExport{}, e.threadError(err)
 	}
 	thread := opened.Thread.ID
+	if thread != "" && thread != e.req.ResumeID {
+		// Whatever happens next, the export thread leaves the thread list.
+		defer func() {
+			if !archived {
+				_ = e.archive(ctx, c, thread)
+			}
+		}()
+	}
 	switch {
 	case thread == "" || opened.Model == "":
 		return adapter.ContextExport{}, errors.New(e.label + " app-server returned an incomplete thread")
@@ -123,8 +133,10 @@ func (e *export) run(ctx context.Context, c *client) (adapter.ContextExport, err
 		if err != nil {
 			return adapter.ContextExport{}, err
 		}
+		archived = true
 		return adapter.ContextExport{Items: items, SessionID: thread}, e.archive(ctx, c, thread)
 	}
+	archived = true
 	return e.compact(ctx, c, thread, opened.Thread.Path)
 }
 

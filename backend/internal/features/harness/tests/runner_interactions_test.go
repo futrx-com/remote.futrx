@@ -202,7 +202,9 @@ func TestRunnerStoppedRunInterruptsTheTurn(t *testing.T) {
 	ctx, cancel := context.WithCancel(rbac.ContextWithActor(context.Background(), rbac.UserActor("ana@example.com")))
 	defer cancel()
 	started := time.Now()
+	var events []service.Event
 	err := provider.Run(ctx, service.RunRequest{Provider: "acme", ConversationID: "chat", Cwd: t.TempDir(), Prompt: "hello"}, func(event service.Event) {
+		events = append(events, event)
 		if event.Type == service.EventAssistantTextDelta && strings.Contains(event.Text, "working") {
 			cancel()
 		}
@@ -213,7 +215,54 @@ func TestRunnerStoppedRunInterruptsTheTurn(t *testing.T) {
 	if command, _ := os.ReadFile(filepath.Join(record, "command")); string(command) != "interrupt" {
 		t.Fatalf("the CLI got %q, want an interrupt", command)
 	}
+	if last := events[len(events)-1]; last.Type != service.EventRunInterrupted {
+		t.Fatalf("last event = %+v, want the interrupted turn", last)
+	}
 	if elapsed := time.Since(started); elapsed > 5*time.Second {
 		t.Fatalf("the stopped run took %v: the CLI was killed after the grace, not interrupted", elapsed)
+	}
+}
+
+// TestRunnerStoppedRunThatDiesReportsNothing checks that a stopped run whose
+// CLI took the interrupt but died without ending its turn is not reported
+// as a turn the CLI interrupted.
+func TestRunnerStoppedRunThatDiesReportsNothing(t *testing.T) {
+	runnerInstallFakeCLI(t, `read prompt; echo '{"text":"working"}'; read command; exit 3`)
+	provider, _ := runnerBridgedProvider(t, runnerAskAdapter{}, true)
+	ctx, cancel := context.WithCancel(rbac.ContextWithActor(context.Background(), rbac.UserActor("ana@example.com")))
+	defer cancel()
+	var events []service.Event
+	err := provider.Run(ctx, service.RunRequest{Provider: "acme", ConversationID: "chat", Cwd: t.TempDir(), Prompt: "hello"}, func(event service.Event) {
+		events = append(events, event)
+		if event.Type == service.EventAssistantTextDelta {
+			cancel()
+		}
+	})
+	if err != nil || runnerFirstEvent(events, service.EventRunInterrupted) != nil {
+		t.Fatalf("Run() = %v, events %+v", err, events)
+	}
+}
+
+// TestRunnerSessionStopsALingeringCLI checks that a CLI that does not exit
+// once its run settled and its input closed is stopped after the grace, and
+// the run still completes.
+func TestRunnerSessionStopsALingeringCLI(t *testing.T) {
+	record := runnerNewRecorder()
+	script := `read prompt; echo '{"done":true}'; exec sleep 60`
+	session, err := runner.Start(context.Background(), exec.Command("sh", "-c", script), runnerAskAdapter{},
+		adapter.Run{Message: adapter.TextMessage("hi")}, record.record, runner.WithExitGrace(200*time.Millisecond))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() { _, _ = session.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		session.Stop()
+		t.Fatal("the lingering CLI was not stopped")
+	}
+	if outcome, err := session.Wait(); err != nil || outcome.Result != adapter.ResultCompleted {
+		t.Fatalf("Wait() = %+v, %v; want the completed run", outcome, err)
 	}
 }

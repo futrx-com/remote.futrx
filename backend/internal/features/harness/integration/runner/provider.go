@@ -579,9 +579,9 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 	}
 	outcome, runErr := session.Wait()
 	if ctx.Err() != nil {
-		if outcome.Result == adapter.ResultInterrupted {
+		if outcome.Result == adapter.ResultInterrupted && outcome.Last.Interrupted {
 			// The CLI ended the stopped turn itself: report it, with what
-			// it spent.
+			// it spent. A CLI killed before it did reports nothing.
 			_ = events.finish(outcome, nil)
 		}
 		return nil

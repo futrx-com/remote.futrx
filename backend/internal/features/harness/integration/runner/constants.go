@@ -17,6 +17,11 @@ const converseGrace = 2 * time.Second
 // to end its turn and exit before its process group is killed.
 const interruptGrace = 10 * time.Second
 
+// exitGrace is how long a CLI may linger after its run settled and its
+// input closed before its process group is stopped. CLIs exit at once;
+// this bounds one that hangs, without cutting short a slow shutdown.
+const exitGrace = 30 * time.Second
+
 // containerUserHome is HOME inside a project container.
 const containerUserHome = "/root"
 
