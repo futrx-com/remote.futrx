@@ -18,6 +18,8 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
     "mermaid": "^12.2.0",
     "preact": "^10.23.0",
     "preact-iso": "^2.12.2",

@@ -1,4 +1,4 @@
-type ProjectStatus =
+export type ProjectStatus =
   "" | "provisioning" | "running" | "stopped" | "error" | "missing";
 
 type ContainerState = "RUNNING" | "STOPPED" | "FROZEN" | "MISSING" | "UNKNOWN";

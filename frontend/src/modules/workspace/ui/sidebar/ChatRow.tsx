@@ -1,22 +1,12 @@
+import { ChatStatusIndicators } from "@/modules/workspace/ui/ChatStatusIndicators.tsx";
 import { useShortcutRules } from "@/core/hooks/useShortcutRules.ts";
 import { useRelativeTimeFormat } from "@/modules/workspace/hooks/useRelativeTimeFormat.ts";
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/constants/chat.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
-
-import {
-  Edit,
-  Eye,
-  EyeOff,
-  GitFork,
-  Loader,
-  MessageSquare,
-  X,
-} from "@/core/ui/icons.tsx";
-
-const rowActionClass =
-  "w-7 grid place-items-center rounded-control text-ink-400 transition-colors " +
-  "hover:bg-tint-strong hover:text-ink-50";
+import { Edit, Eye, EyeOff, GitFork, Trash } from "@/core/ui/icons.tsx";
+import { RowMenu } from "@/modules/workspace/ui/sidebar/RowMenu.tsx";
 
 export function ChatRow({
   chat,
@@ -26,6 +16,7 @@ export function ChatRow({
   onToggleUnread,
   onFork,
   onRename,
+  leading,
 }: {
   chat: ChatMeta;
   active: boolean;
@@ -34,12 +25,14 @@ export function ChatRow({
   onToggleUnread: (event: Event) => void;
   onFork: (event: Event) => void;
   onRename: (title: string) => void;
+  /** Extra context ahead of the status marker, such as a project badge. */
+  leading?: ComponentChildren;
 }) {
   const { shortcutService } = useShortcutRules();
   const { relativeTimeService } = useRelativeTimeFormat();
 
   const rawUnread = (chat.lastMessageAt || 0) > (chat.lastReadAt || 0);
-  const unread = !active && !chat.running && rawUnread;
+  const unread = !active && rawUnread;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -83,16 +76,16 @@ export function ChatRow({
     }
   }
 
+  const title = chat.title || "chat";
+
   return (
     <div
-      class={`group flex items-center rounded-control transition-colors
-              ${active ? "bg-tint-active" : "hover:bg-tint"}`}
+      class="group sidebar-row min-h-8"
+      data-active={active ? "true" : "false"}
+      data-unread={unread ? "true" : "false"}
     >
       {editing ? (
-        <div class="flex min-w-0 flex-1 items-center gap-2 py-1 pl-2 pr-1">
-          <span class="grid h-4 w-4 flex-none place-items-center">
-            <Edit class="h-3.5 w-3.5 text-ink-400" />
-          </span>
+        <div class="sidebar-chat-edit flex min-w-0 flex-1 items-center gap-2 py-3 pl-2 pr-1">
           <input
             ref={inputRef}
             value={draft}
@@ -103,100 +96,72 @@ export function ChatRow({
             }
             onKeyDown={onEditKeyDown}
             onBlur={() => finishEditing(true)}
-            class="h-6 min-w-0 flex-1 rounded-control border border-accent-blue/60 bg-inset px-1.5
-                   text-[13px] leading-5 text-ink-50 focus:outline-none"
+            class="h-6 min-w-0 flex-1 rounded-md border border-accent-blue/60 bg-inset px-1.5
+                   text-sm leading-5 text-ink-50 focus:outline-none"
           />
         </div>
       ) : (
         <button
           type="button"
           onClick={onSelect}
-          class="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2 pr-2 text-left"
+          onDblClick={startEditing}
+          aria-current={active ? "page" : undefined}
+          class="sidebar-chat-select flex min-w-0 flex-1 items-center gap-2 self-stretch py-1 ps-2.5 pe-1.5 text-start"
         >
-          <span class="grid h-4 w-4 flex-none place-items-center">
-            {chat.running ? (
-              <Loader class="h-3.5 w-3.5 animate-spin text-accent-blue" />
-            ) : unread ? (
-              <span
-                class="h-2 w-2 rounded-full bg-accent-green"
-                title="Unread"
-              />
-            ) : (
-              <MessageSquare
-                class={`h-3.5 w-3.5 ${active ? "text-ink-100" : "text-ink-400"}`}
-              />
-            )}
-          </span>
           <span
-            class={`min-w-0 flex-1 truncate text-[13px] leading-5
-                    ${active ? "font-medium text-ink-50" : unread ? "text-ink-100" : "text-ink-200"}`}
+            dir="auto"
+            class={`min-w-0 flex-1 truncate text-sm leading-5
+                    ${active ? "font-medium text-ink-50" : unread ? "font-medium text-ink-50" : "text-ink-200"}`}
           >
             {chat.title || "Untitled"}
           </span>
+          {leading}
+          <ChatStatusIndicators chat={chat} unread={unread} />
         </button>
       )}
 
-      {/* Age hands its slot to the row actions on hover — same pattern the row
-          uses on touch, where the actions are simply always present. The
-          rename field takes the whole row while it is open. */}
+      {/* Age and the row menu wait for hover; touch screens, with no hover,
+          always show the menu. */}
       {!editing && (
         <>
           <span
-            class="pointer-events-none hidden flex-none pr-2.5 text-[11px] tabular-nums text-ink-400
-                   md:block md:group-hover:hidden md:group-focus-within:hidden"
+            class="sidebar-chat-age pointer-events-none hidden flex-none pr-2.5 text-xs tabular-nums text-ink-400
+                   md:group-hover:block md:group-focus-within:block"
             title={relativeTimeService.ago(chat.lastMessageAt)}
           >
             {relativeTimeService.shortAgo(chat.lastMessageAt)}
           </span>
-
-          <div
-            class="flex flex-none items-stretch gap-0.5 pr-1
-                   md:hidden md:group-hover:flex md:group-focus-within:flex"
-          >
-            <button
-              type="button"
-              onClick={onToggleUnread}
-              class={rowActionClass}
-              aria-label={
-                rawUnread
-                  ? `Mark ${chat.title || "chat"} read`
-                  : `Mark ${chat.title || "chat"} unread`
-              }
-              title={rawUnread ? "Mark read" : "Mark unread"}
-            >
-              {rawUnread ? (
-                <Eye class="h-3.5 w-3.5" />
-              ) : (
-                <EyeOff class="h-3.5 w-3.5" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={startEditing}
-              class={rowActionClass}
-              aria-label={`Rename ${chat.title || "chat"}`}
-              title="Rename chat"
-            >
-              <Edit class="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={onFork}
-              class={rowActionClass}
-              aria-label={`Fork ${chat.title || "chat"}`}
-              title="Fork from last message"
-            >
-              <GitFork class="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={onDelete}
-              class={`${rowActionClass} hover:bg-accent-red/10 hover:text-accent-red`}
-              aria-label={`Delete ${chat.title || "chat"}`}
-              title="Delete chat"
-            >
-              <X class="h-3.5 w-3.5" />
-            </button>
+          <div class="sidebar-chat-actions flex flex-none pr-0.5 md:hidden md:group-hover:flex md:group-focus-within:flex md:has-[[aria-expanded=true]]:flex">
+            <RowMenu
+              label={`Actions for ${title}`}
+              items={[
+                {
+                  label: "Rename",
+                  icon: <Edit class="h-3.5 w-3.5" />,
+                  onSelect: startEditing,
+                },
+                {
+                  label: rawUnread ? "Mark as read" : "Mark as unread",
+                  icon: rawUnread ? (
+                    <Eye class="h-3.5 w-3.5" />
+                  ) : (
+                    <EyeOff class="h-3.5 w-3.5" />
+                  ),
+                  onSelect: onToggleUnread,
+                },
+                {
+                  label: "Fork chat",
+                  icon: <GitFork class="h-3.5 w-3.5" />,
+                  onSelect: onFork,
+                },
+                {
+                  label: "Delete",
+                  icon: <Trash class="h-3.5 w-3.5" />,
+                  danger: true,
+                  onSelect: onDelete,
+                },
+              ]}
+            />
           </div>
         </>
       )}

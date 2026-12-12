@@ -1,16 +1,16 @@
-import { ArrowDown } from "@/core/ui/icons.tsx";
+import { ChevronDown } from "@/core/ui/icons.tsx";
 
 export function JumpToLatestButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      class="absolute bottom-4 right-4 grid h-9 w-9 place-items-center rounded-full border border-line
-             bg-raised text-ink-200 shadow-pop transition hover:text-ink-50 active:scale-[0.97]"
+      class="menu-pop pressable absolute bottom-3 left-1/2 z-10 -ml-[4.25rem] inline-flex h-8 w-[8.5rem] items-center justify-center gap-1.5 rounded-full
+             border border-line-strong bg-raised text-[12.5px] font-medium text-ink-100 shadow-pop hover:text-ink-50"
       aria-label="Jump to latest message"
-      title="Jump to latest"
     >
-      <ArrowDown class="w-4 h-4" />
+      <ChevronDown class="h-3.5 w-3.5" aria-hidden="true" />
+      Scroll to end
     </button>
   );
 }

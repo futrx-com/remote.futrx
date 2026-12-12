@@ -100,6 +100,7 @@ export function createExtensionStore() {
       const drawer: ExtensionDrawerContribution = {
         id,
         applicationId,
+        surfaceOnly: options.surfaceOnly,
         title: options.title,
         label: options.label ?? options.title,
         icon: options.icon,

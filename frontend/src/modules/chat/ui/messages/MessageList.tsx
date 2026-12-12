@@ -16,8 +16,7 @@ import type {
   HydratedTextPart,
 } from "@/modules/chat/models/chatMessage.ts";
 import { MessageBlock } from "@/modules/chat/ui/messages/MessageBlock.tsx";
-import { MessageSkeleton } from "@/modules/chat/ui/messages/MessageSkeleton.tsx";
-import { ThreadEmptyState } from "@/modules/chat/ui/messages/ThreadEmptyState.tsx";
+import { Loader } from "@/core/ui/icons.tsx";
 import { TurnActivity } from "@/modules/chat/ui/messages/TurnActivity.tsx";
 
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
@@ -46,6 +45,8 @@ export function MessageList({
   loadingNewer = false,
   onLoadNewer,
   revealT = null,
+  expandWork = false,
+  onToggleWork,
 }: {
   status: ChatStatus;
   locallyStartedTurn: boolean;
@@ -72,9 +73,12 @@ export function MessageList({
   onLoadNewer?: () => Promise<void>;
   /** Keep the block containing this event time rendered, for find's jumps. */
   revealT?: number | null;
+  /** Open every work log, so find-in-chat can search inside them. */
+  expandWork?: boolean;
+  onToggleWork?: () => void;
 }) {
   const { plural } = useTextFormat();
-  const { showTurnActivity } = useTurnVisibility();
+  const { hasVisibleAssistantContent, showTurnActivity } = useTurnVisibility();
 
   const [visibleBlockCount, setVisibleBlockCount] = useState(
     INITIAL_VISIBLE_BLOCKS,
@@ -118,31 +122,44 @@ export function MessageList({
     });
   }
 
+  // A turn's duration runs from the prompt it answers.
+  const lastBlock = blocks.at(-1);
+  const promptAt = (index: number): number | undefined => {
+    const previous = blocks[index - 1];
+    return previous?.type === "user" ? previous.t : undefined;
+  };
+  const liveTurnShown =
+    lastBlock?.type === "assistant" &&
+    !lastBlock.isComplete &&
+    hasVisibleAssistantContent(lastBlock);
+
   return (
     <div
       ref={scrollRef}
       onScroll={onScroll}
-      class="codex-message-scroll h-full overflow-y-auto overflow-x-hidden touch-scroll scrollbar-thin px-3 pb-6 pt-4 sm:px-5 md:px-8 md:pt-7"
+      aria-busy={status === "loading"}
+      class="codex-message-scroll h-full overflow-y-auto overflow-x-hidden touch-scroll scrollbar-thin px-4 pb-10 pt-5 sm:px-6 md:px-8 md:pt-8"
     >
-      {/* A measured column: long assistant prose stays readable on wide panes. */}
+      {/* Position the reading column so WebKit paints selection gaps inside it. */}
       <div
         ref={contentRef}
-        class="mx-auto w-full min-w-0 max-w-[54rem] space-y-5 md:space-y-6"
+        class="relative mx-auto w-full min-w-0 max-w-[48rem] space-y-6 md:space-y-8"
       >
-        {status === "loading" && <MessageSkeleton />}
-
-        {status !== "loading" &&
-          status !== "streaming" &&
-          blocks.length === 0 && <ThreadEmptyState cwd={cwd} />}
-
         {(hiddenCount > 0 || hasOlder) && (
           <div class="flex justify-center">
             <button
               type="button"
               onClick={showOlder}
               disabled={loadingOlder}
-              class="h-8 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
+              aria-busy={loadingOlder}
+              class="inline-flex h-8 max-md:h-11 items-center gap-2 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
             >
+              {loadingOlder && (
+                <Loader
+                  aria-hidden="true"
+                  class="size-3.5 motion-safe:animate-spin"
+                />
+              )}
               {hiddenCount > 0
                 ? `Show ${Math.min(hiddenCount, LOAD_MORE_BLOCKS)} older ${plural(Math.min(hiddenCount, LOAD_MORE_BLOCKS), "message")}`
                 : loadingOlder
@@ -154,6 +171,11 @@ export function MessageList({
 
         {visibleBlocks.map((block, index) => {
           const blockIndex = firstVisibleIndex + index;
+          const holdsReveal =
+            revealT !== null &&
+            block.type === "assistant" &&
+            revealT >= block.t &&
+            revealT <= (block.endedAt ?? block.t);
           return (
             <div
               key={`${block.type}-${block.t}-${blockIndex}`}
@@ -161,6 +183,9 @@ export function MessageList({
             >
               <MessageBlock
                 block={block}
+                startedAt={promptAt(blockIndex)}
+                expandWork={expandWork || holdsReveal}
+                onToggleWork={onToggleWork}
                 hydratedPartIndex={
                   block.type === "assistant" &&
                   block.t === hydratedTextPart?.assistantT
@@ -189,23 +214,36 @@ export function MessageList({
               type="button"
               onClick={() => void onLoadNewer?.()}
               disabled={loadingNewer}
-              class="h-8 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
+              aria-busy={loadingNewer}
+              class="inline-flex h-8 max-md:h-11 items-center gap-2 rounded-control px-3 text-[12px] text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100"
             >
+              {loadingNewer && (
+                <Loader
+                  aria-hidden="true"
+                  class="size-3.5 motion-safe:animate-spin"
+                />
+              )}
               {loadingNewer ? "Loading newer messages" : "Load newer messages"}
             </button>
           </div>
         )}
 
+        {/* A turn already on screen carries its own run card. */}
         {!hasNewer &&
+          (!liveTurnShown || handoff) &&
           showTurnActivity(status, blocks, locallyStartedTurn, handoff) && (
-            <TurnActivity handoff={handoff} />
+            <TurnActivity
+              handoff={handoff}
+              startedAt={lastBlock?.type === "user" ? lastBlock.t : undefined}
+            />
           )}
 
-        {error && (
-          <div class="rounded-card border border-accent-red/25 bg-accent-red/[0.08] p-3 text-[13px] text-accent-red [overflow-wrap:anywhere]">
-            {error}
-          </div>
-        )}
+        {error &&
+          !(lastBlock?.type === "error" && lastBlock.message === error) && (
+            <div class="rounded-card border border-accent-red/25 bg-accent-red/[0.08] p-3 text-[13px] text-accent-red [overflow-wrap:anywhere]">
+              {error}
+            </div>
+          )}
 
         <div ref={bottomRef} class="h-px" aria-hidden="true" />
       </div>

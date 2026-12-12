@@ -8,8 +8,7 @@ import { useShortcut } from "@/core/hooks/useShortcut.ts";
  *
  * Call this once, from whatever renders the palette: the shortcut is bound per
  * call, so a second caller would toggle the same flag twice per press and leave
- * it exactly where it was. Surfaces that only need to open it take
- * `useOpenCommandPalette` instead.
+ * it exactly where it was.
  */
 export function useCommandPalette(): { open: boolean; close: () => void } {
   const open = useStore(commandPaletteStore, (state) => state.open);
@@ -23,12 +22,4 @@ export function useCommandPalette(): { open: boolean; close: () => void } {
   });
 
   return { open, close };
-}
-
-/**
- * Opening the palette, without subscribing to whether it is open. The action is
- * created once with the store, so a holder never re-renders for it.
- */
-export function useOpenCommandPalette(): () => void {
-  return useStore(commandPaletteStore, (state) => state.openPalette);
 }

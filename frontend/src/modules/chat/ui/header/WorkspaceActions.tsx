@@ -1,8 +1,11 @@
+import { ShortcutButton } from "./ShortcutButton.tsx";
+import type { ChatFind } from "@/modules/chat/hooks/useChatFind.ts";
 import { useExtensionDrawerState } from "@/modules/chat/hooks/useExtensionDrawerState.ts";
 import { useWorkspaceActionTooltip } from "@/core/hooks/useWorkspaceActionTooltip.ts";
 import type { ComponentChildren } from "preact";
 import { useId, useState } from "preact/hooks";
 import { useDismissKeyDown } from "@/core/hooks/useDismissKeyDown.ts";
+import { PanelRight } from "@/core/ui/icons.tsx";
 import { ExtensionSlot } from "@/modules/applications/ui/ExtensionSlot.tsx";
 
 import { EXTENSION_SLOTS } from "@/modules/applications/constants/extensions.ts";
@@ -23,6 +26,7 @@ export interface ExtensionDrawerAction {
   label: string;
   /** Inline SVG supplied by the application. */
   icon: string;
+  surfaceOnly?: boolean;
   open: boolean;
   onToggle: () => void;
 }
@@ -30,16 +34,22 @@ export interface ExtensionDrawerAction {
 const actionExpanded = `${actionBase} bg-accent-blue/[0.14] text-accent-blue hover:bg-accent-blue/20`;
 
 export function WorkspaceActions({
+  find,
   cwd,
   chatId,
   projectId,
   extensionDrawers,
+  surfacesOpen,
+  onToggleSurfaces,
   orientation,
 }: {
+  find: Pick<ChatFind, "open" | "show" | "close">;
   cwd: string;
   chatId?: string;
   projectId?: string;
   extensionDrawers: ExtensionDrawerAction[];
+  surfacesOpen: boolean;
+  onToggleSurfaces: () => void;
   orientation: "horizontal" | "vertical";
 }) {
   const { extensionDrawerState } = useExtensionDrawerState();
@@ -58,27 +68,52 @@ export function WorkspaceActions({
         cwd={workspacePath}
         tooltipPlacement={tooltipPlacement}
       />
-      {extensionDrawers.map((drawer) => (
+      {extensionDrawers
+        .filter((drawer) => !drawer.surfaceOnly)
+        .map((drawer) => (
+          <WorkspaceAction
+            key={drawer.id}
+            icon={
+              <span
+                aria-hidden="true"
+                class={`grid place-items-center ${actionIcon} [&>svg]:h-full [&>svg]:w-full`}
+                dangerouslySetInnerHTML={{ __html: drawer.icon }}
+              />
+            }
+            onClick={drawer.onToggle}
+            label={drawer.open ? `Close ${drawer.label}` : drawer.label}
+            tooltip={
+              drawer.open ? `Close ${drawer.label}` : `Open ${drawer.label}`
+            }
+            expanded={drawer.open}
+            controls={extensionDrawerState.paneElementId(drawer.id)}
+            action={extensionDrawerState.paneName(drawer.id)}
+            tooltipPlacement={tooltipPlacement}
+          />
+        ))}
+      <span
+        class="mx-1 h-4 w-px bg-line-strong first:hidden"
+        aria-hidden="true"
+      />
+      <ShortcutButton find={find} />
+      {extensionDrawers.length > 0 && (
         <WorkspaceAction
-          key={drawer.id}
           icon={
-            <span
+            <PanelRight
               aria-hidden="true"
-              class={`grid place-items-center ${actionIcon} [&>svg]:h-full [&>svg]:w-full`}
-              dangerouslySetInnerHTML={{ __html: drawer.icon }}
+              focusable="false"
+              class={actionIcon}
             />
           }
-          onClick={drawer.onToggle}
-          label={drawer.open ? `Close ${drawer.label}` : drawer.label}
-          tooltip={
-            drawer.open ? `Close ${drawer.label}` : `Open ${drawer.label}`
-          }
-          expanded={drawer.open}
-          controls={extensionDrawerState.paneElementId(drawer.id)}
-          action={extensionDrawerState.paneName(drawer.id)}
+          onClick={onToggleSurfaces}
+          label={surfacesOpen ? "Close surfaces" : "Open a surface"}
+          tooltip={surfacesOpen ? "Close surfaces" : "Open a surface"}
+          expanded={surfacesOpen}
+          controls="workspace-surfaces-pane"
+          action="surfaces"
           tooltipPlacement={tooltipPlacement}
         />
-      ))}
+      )}
     </div>
   );
 }

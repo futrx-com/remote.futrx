@@ -100,22 +100,19 @@ export function SkillPicker({
   }
 
   return (
-    <div
-      ref={rootRef}
-      class="codex-skill-control-root relative w-[130px] flex-none sm:w-[148px]"
-    >
+    <div ref={rootRef} class="codex-skill-control-root relative flex-none">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        class={`codex-skill-control flex h-7 w-full items-center justify-between gap-1.5 rounded-md px-2 text-left transition
-                ${open ? "bg-accent-blue/[0.14] text-accent-blue" : "bg-accent-blue/[0.08] text-ink-100 hover:bg-accent-blue/[0.12]"}`}
+        class={`codex-skill-control flex h-8 w-full items-center justify-between gap-1.5 rounded-lg px-2 text-left transition
+                ${open ? "bg-accent-blue/[0.14] text-accent-blue" : "text-ink-300 hover:bg-tint-strong hover:text-ink-100"}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         title={`${providerLabel} skills`}
       >
         <span class="flex min-w-0 items-center gap-1.5">
           <Code class="h-3 w-3 flex-none" />
-          <span class="truncate text-[11.5px] font-semibold">Skills</span>
+          <span class="truncate text-[12.5px] font-medium">Skills</span>
         </span>
         <span class="inline-flex flex-none items-center gap-1">
           <span class="rounded bg-tint-strong px-1 py-0.5 text-[10px] leading-none text-ink-300">
@@ -131,7 +128,7 @@ export function SkillPicker({
 
       {open && (
         <div
-          class="theme-menu-surface fixed z-40 flex flex-col rounded-lg border border-line bg-raised shadow-2xl overflow-hidden"
+          class="theme-menu-surface fixed z-40 flex flex-col rounded-xl border border-line bg-raised shadow-pop overflow-hidden"
           style={{
             left: `${menuStyle?.left ?? 0}px`,
             bottom: `${menuStyle?.bottom ?? 0}px`,
@@ -140,8 +137,8 @@ export function SkillPicker({
             visibility: menuStyle ? "visible" : "hidden",
           }}
         >
-          <div class="flex-none p-2 border-b border-line bg-surface">
-            <div class="h-9 rounded-md bg-inset border border-line px-2.5 flex items-center gap-2">
+          <div class="flex-none border-b border-line p-2">
+            <div class="flex h-10 items-center gap-2 rounded-lg border border-line bg-inset px-2.5 focus-within:border-line-strong">
               <Search class="w-3.5 h-3.5 text-ink-400 flex-none" />
               <input
                 ref={searchRef}
@@ -150,12 +147,13 @@ export function SkillPicker({
                   setQuery((event.currentTarget as HTMLInputElement).value)
                 }
                 class="min-w-0 flex-1 bg-transparent text-[13px] text-ink-100 placeholder:text-ink-500 focus:outline-none"
+                aria-label={`Search ${providerLabel} skills`}
                 placeholder={`Search ${providerLabel} skills`}
               />
             </div>
           </div>
 
-          <div class="min-h-0 flex-1 overflow-y-auto py-1">
+          <div class="min-h-0 space-y-0.5 overflow-y-auto p-1.5 scrollbar-thin">
             {error ? (
               <div class="px-3 py-3 text-[12px] text-accent-red">{error}</div>
             ) : loading ? (
@@ -174,7 +172,7 @@ export function SkillPicker({
                   key={`${skill.source || "skill"}:${skill.name}`}
                   type="button"
                   onClick={() => choose(skill)}
-                  class="w-full text-left px-3 py-2.5 hover:bg-tint-strong focus:bg-tint-strong focus:outline-none"
+                  class="block w-full rounded-lg px-2.5 py-2 text-start hover:bg-tint-strong focus-visible:bg-tint-strong"
                   role="option"
                 >
                   <div class="flex items-center gap-2 min-w-0">
@@ -188,7 +186,7 @@ export function SkillPicker({
                     )}
                   </div>
                   {skill.description && (
-                    <div class="mt-1 max-h-8 overflow-hidden text-[12px] leading-4 text-ink-400">
+                    <div class="mt-0.5 line-clamp-2 text-xs leading-4 text-ink-300">
                       {skill.description}
                     </div>
                   )}

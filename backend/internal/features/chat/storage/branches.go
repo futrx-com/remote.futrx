@@ -136,6 +136,7 @@ func (s branchStore) RewindBranch(ctx context.Context, id chat.ID, before int64)
 		lastT = meta.CreatedAt
 	}
 	meta.LastMessageAt = lastT
+	meta.LastRunOutcome = ""
 	if err = writeMetaTx(ctx, tx, meta, raw); err != nil {
 		return err
 	}

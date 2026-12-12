@@ -139,7 +139,7 @@ export function createInlineRenderer({
                   rel="noopener noreferrer"
                   dir={isLtr ? "ltr" : undefined}
                   style={isLtr ? { unicodeBidi: "isolate" } : undefined}
-                  class="text-accent-blue hover:underline break-all [overflow-wrap:anywhere]"
+                  class="text-[var(--link)] underline-offset-2 hover:underline break-all [overflow-wrap:anywhere]"
                   onClick={(event) => maybeOpenMediaViewer(event, href)}
                 >
                   {renderInline(
@@ -168,7 +168,7 @@ export function createInlineRenderer({
             rel="noopener noreferrer"
             dir="ltr"
             style={{ unicodeBidi: "isolate" }}
-            class="text-accent-blue hover:underline break-all [overflow-wrap:anywhere]"
+            class="text-[var(--link)] underline-offset-2 hover:underline break-all [overflow-wrap:anywhere]"
           >
             {href}
           </a>,

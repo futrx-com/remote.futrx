@@ -1,0 +1,229 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@property --stream-reveal-feather {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* ---------------------------------------------------------------------------
+   Design tokens
+
+   One block per theme, and nothing below this point hard-codes a colour. The
+   elevation scale runs app -> canvas -> surface -> raised, with `inset` for
+   nested surfaces such as inputs and code bodies. `line` and
+   `tint` are polarity-flipping translucents: white-on-dark, ink-on-light.
+--------------------------------------------------------------------------- */
+:root,
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Keep the application mark blue. Use muted teal for interactive accents. */
+  --brand-text: 142 204 187;
+
+  --bg-app-rgb: 12 13 15;
+  --bg-sidebar-rgb: 12 13 15;
+  --bg-canvas-rgb: 16 17 20;
+  --bg-surface-rgb: 23 24 28;
+  --bg-raised-rgb: 34 36 41;
+  --bg-inset-rgb: 13 14 17;
+
+  --fg-bright: 241 243 246;
+  --fg: 222 225 230;
+  --fg-dim: 197 202 209;
+  --fg-muted: 169 175 185;
+  --fg-subtle: 149 156 168;
+  --fg-faint: 68 73 82;
+
+  --line: rgba(255, 255, 255, 0.065);
+  --line-strong: rgba(255, 255, 255, 0.11);
+  --tint: rgba(255, 255, 255, 0.03);
+  --tint-strong: rgba(255, 255, 255, 0.06);
+  --tint-active: rgba(255, 255, 255, 0.09);
+
+  /* Placeholder material. The base is the resting fill; the sheen is the light
+     that crosses it, bright in the core and falling off wide so it reads as a
+     glow behind the surface rather than a stripe on top of it. */
+  --skeleton-base: rgba(255, 255, 255, 0.06);
+  --skeleton-crest: rgba(255, 255, 255, 0.05);
+  --skeleton-sheen: rgba(255, 255, 255, 0.3);
+  --skeleton-sheen-soft: rgba(255, 255, 255, 0.09);
+
+  --accent-blue: 32 112 94;
+  --accent-green: 123 216 143;
+  --accent-red: 255 128 120;
+  --accent-yellow: 232 192 118;
+  --accent-orange: 240 164 93;
+  --accent-purple: 184 168 255;
+  /* Text/iconography that sits on top of a filled accent. */
+  --on-accent: 255 255 255;
+
+  /* Translucent material for chrome that content scrolls beneath. */
+  --material: rgb(var(--bg-canvas-rgb) / 0.85);
+  --material-solid: rgb(var(--bg-canvas-rgb));
+  --bubble: #25272c;
+  --link: #8eccbb;
+  --composer-bg: #1b1d21;
+  --composer-edge: rgba(255, 255, 255, 0.1);
+  --composer-highlight: rgba(255, 255, 255, 0);
+
+  --shadow-pop:
+    0 12px 32px -8px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-composer: 0 12px 32px -18px rgba(0, 0, 0, 0.9);
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.24);
+  --selection-bg: rgba(58, 143, 121, 0.4);
+
+  --code-plain: #e4e4e7;
+  --code-comment: #8e8f99;
+  --code-keyword: #ff9b96;
+  --code-string: #a7c7ff;
+  --code-number: #8ab4ff;
+  --code-added: #b7f7c2;
+  --code-removed: #ffc4bf;
+  --code-meta: #c8bbff;
+
+  /* The moving signal runs between the logo's two blues. It marks work in
+     progress, and nothing else. */
+  --signal-from: #20705e;
+  --signal-to: #8eccbb;
+  --signal: linear-gradient(100deg, var(--signal-from), var(--signal-to));
+  --ambient: transparent;
+  --stage-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08), 0 18px 50px -26px rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --brand-text: 30 99 84;
+
+  --bg-app-rgb: 223 227 230;
+  --bg-sidebar-rgb: var(--bg-app-rgb);
+  --bg-canvas-rgb: 233 235 237;
+  --bg-surface-rgb: 238 240 242;
+  --bg-raised-rgb: 243 245 246;
+  --bg-inset-rgb: 226 229 232;
+
+  --fg-bright: 40 45 51;
+  --fg: 51 57 64;
+  --fg-dim: 65 72 80;
+  --fg-muted: 79 87 96;
+  --fg-subtle: 87 95 105;
+  --fg-faint: 163 170 178;
+
+  --line: rgba(0, 0, 0, 0.075);
+  --line-strong: rgba(0, 0, 0, 0.13);
+  --tint: rgba(0, 0, 0, 0.025);
+  --tint-strong: rgba(0, 0, 0, 0.045);
+  --tint-active: rgba(0, 0, 0, 0.075);
+
+  /* Same idea inverted: the fill darkens the page, the sheen lifts back toward
+     white, so the light still travels in the same direction. */
+  --skeleton-base: rgba(15, 20, 28, 0.09);
+  --skeleton-crest: rgba(255, 255, 255, 0.45);
+  --skeleton-sheen: rgba(255, 255, 255, 0.6);
+  --skeleton-sheen-soft: rgba(255, 255, 255, 0.18);
+
+  --accent-blue: 32 112 94;
+  --accent-green: 23 116 52;
+  --accent-red: 194 30 42;
+  --accent-yellow: 138 90 0;
+  --accent-orange: 188 76 0;
+  --accent-purple: 102 57 186;
+  --on-accent: 255 255 255;
+
+  --material: rgb(var(--bg-canvas-rgb) / 0.84);
+  --material-solid: rgb(var(--bg-canvas-rgb));
+  --bubble: #dce1e5;
+  --link: #1e6354;
+  --composer-bg: rgb(var(--bg-raised-rgb));
+  --composer-edge: rgba(0, 0, 0, 0.11);
+  --composer-highlight: rgba(255, 255, 255, 0.45);
+
+  --shadow-pop:
+    0 8px 24px rgba(15, 20, 28, 0.12), 0 1px 2px rgba(15, 20, 28, 0.08);
+  --shadow-modal:
+    0 24px 64px rgba(15, 20, 28, 0.18), 0 2px 8px rgba(15, 20, 28, 0.08);
+  --shadow-card: 0 1px 2px rgba(15, 20, 28, 0.05);
+  --shadow-composer: 0 10px 28px -18px rgba(0, 0, 0, 0.22);
+
+  --scrollbar-thumb: rgba(15, 20, 28, 0.18);
+  --scrollbar-thumb-hover: rgba(15, 20, 28, 0.3);
+  --selection-bg: rgba(58, 143, 121, 0.2);
+
+  --code-plain: #1f242c;
+  --code-comment: #5e646e;
+  --code-keyword: #cf222e;
+  --code-string: #116329;
+  --code-number: #0550ae;
+  --code-added: #116329;
+  --code-removed: #cf222e;
+  --code-meta: #8250df;
+
+  --signal-from: #20705e;
+  --signal-to: #1e6354;
+  --ambient: transparent;
+  --stage-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.08), 0 14px 38px -24px rgba(0, 0, 0, 0.22);
+}
+
+/* ---------------------------------------------------------------------------
+   Motion
+
+   Critically damped springs sampled into `linear()`, so CSS transitions settle
+   the way a physical spring does. `--ease-spring` has no overshoot and is the
+   default; `--ease-spring-bounce` is reserved for small selection thumbs.
+--------------------------------------------------------------------------- */
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring-bounce: cubic-bezier(0.32, 1.25, 0.5, 1);
+  --spring-duration: 380ms;
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0,
+      0.054,
+      0.177,
+      0.33,
+      0.482,
+      0.62,
+      0.732,
+      0.818,
+      0.88,
+      0.923,
+      0.952,
+      0.971,
+      0.983,
+      0.99,
+      0.995,
+      0.997,
+      1
+    );
+    --ease-spring-bounce: linear(
+      0,
+      0.069,
+      0.231,
+      0.433,
+      0.629,
+      0.793,
+      0.913,
+      0.989,
+      1.027,
+      1.039,
+      1.035,
+      1.024,
+      1.014,
+      1.006,
+      1.001,
+      0.999,
+      1
+    );
+  }
+}

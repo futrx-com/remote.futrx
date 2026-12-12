@@ -20,23 +20,23 @@ export function UsageBarChart({ daily }: { daily: UsageDayPoint[] }) {
   const barWidth = Math.max(1, slot * 0.62);
 
   return (
-    <section class="rounded-card border border-line bg-surface overflow-hidden">
-      <header class="px-4 py-3 border-b border-line flex items-center gap-3">
+    <section class="overflow-hidden">
+      <header class="px-5 pt-4 flex items-center gap-3">
         <div class="flex-1 min-w-0">
-          <div class="text-[14.5px] font-semibold text-ink-50">Daily usage</div>
-          <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
+          <h3 class="text-[15px] font-semibold text-ink-50">Daily usage</h3>
+          <p class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
             {chart.isEmpty
               ? "No runs recorded in this range."
               : `Peak day ${chart.peakLabel} tokens · UTC days`}
-          </div>
+          </p>
         </div>
       </header>
 
-      <div class="p-3">
+      <div class="px-5 py-4">
         <svg
           viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
           preserveAspectRatio="none"
-          class="w-full h-[120px] text-ink-400"
+          class="w-full h-[160px] text-ink-400"
           role="img"
           aria-label="Tokens per day"
         >
@@ -76,7 +76,7 @@ export function UsageBarChart({ daily }: { daily: UsageDayPoint[] }) {
           })}
         </svg>
         {chart.bars.length > 0 && (
-          <div class="mt-1.5 flex justify-between text-[11px] text-ink-400 font-mono">
+          <div class="mt-2 flex justify-between text-[11px] text-ink-400 font-mono">
             <span>{chart.bars[0].day}</span>
             <span>{chart.bars[chart.bars.length - 1].day}</span>
           </div>

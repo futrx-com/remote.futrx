@@ -20,9 +20,29 @@ type AssistantInteractionPart = Extract<
 class ChatMessageBlockBuilder {
   fromEvents(events: ChatEvent[]): ChatMessageBlock[] {
     return events.reduce<ChatMessageBlock[]>(
-      (blocks, event) => this.append(blocks, event),
+      (blocks, event) =>
+        this.stamp(blocks, this.append(blocks, event), event.t),
       [],
     );
+  }
+
+  /** Records when a turn last moved, which is what its duration is read from.
+   *  Only the turn this event changed is stamped. */
+  private stamp(
+    before: ChatMessageBlock[],
+    after: ChatMessageBlock[],
+    t: number,
+  ): ChatMessageBlock[] {
+    if (after === before || !t) return after;
+    for (let index = after.length - 1; index >= 0; index--) {
+      const block = after[index];
+      if (block.type !== "assistant") continue;
+      if (block !== before[index] && t > (block.endedAt ?? 0)) {
+        after[index] = { ...block, endedAt: t };
+      }
+      break;
+    }
+    return after;
   }
 
   private append(
@@ -186,6 +206,9 @@ class ChatMessageBlockBuilder {
             ? this.updateTrailingTurnStatus(blocks, "failed", event.provider)
             : blocks;
         const next = this.endTrailingAssistant(withStatus, "failed");
+        const previous = next.at(-1);
+        if (previous?.type === "error" && previous.message === event.message)
+          return next;
         return [...next, { type: "error", message: event.message, t: event.t }];
       }
       default:

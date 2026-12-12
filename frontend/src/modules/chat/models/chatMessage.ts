@@ -44,6 +44,8 @@ export type AssistantMessageBlock = {
   type: "assistant";
   parts: AssistantMessagePart[];
   t: number;
+  /** Time of the latest event folded into this turn. */
+  endedAt?: number;
   isComplete: boolean;
 };
 

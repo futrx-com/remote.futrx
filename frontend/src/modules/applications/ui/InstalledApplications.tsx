@@ -89,7 +89,7 @@ export function InstalledRow({
   };
 
   return (
-    <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 space-y-1.5">
+    <div class="rounded-md border border-line bg-tint px-3 py-2.5 space-y-1.5">
       <div class="flex flex-wrap items-center gap-2 min-w-0">
         <span class="flex-none text-ink-300">
           <AppIcon
@@ -166,7 +166,7 @@ export function InstalledRow({
                 onInput={(event) =>
                   setPortDraft((event.target as HTMLInputElement).value)
                 }
-                class="h-7 w-20 px-2 rounded border border-white/10 bg-black/30 text-[12px] font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50"
+                class="h-7 w-20 px-2 rounded border border-line bg-inset text-[12px] font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50"
               />
               <IconButton
                 label="Save port"
@@ -251,7 +251,7 @@ function InstanceError({ message }: { message: string }) {
         <summary class="w-fit cursor-pointer select-none text-ink-300 hover:text-ink-100">
           Technical details
         </summary>
-        <pre class="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-black/25 p-2 font-mono text-[11px] text-accent-red">
+        <pre class="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-inset p-2 font-mono text-[11px] text-accent-red">
           {message}
         </pre>
       </details>
@@ -306,7 +306,7 @@ function ConnectionDetails({
       </button>
 
       {open && (
-        <div class="rounded-md border border-white/[0.08] bg-black/20 p-2.5 space-y-1.5 text-[12px]">
+        <div class="rounded-md border border-line bg-inset p-2.5 space-y-1.5 text-[12px]">
           <CopyLine label="Host (containers)" value={fromContainers} />
           <CopyLine label="Host (host)" value={fromHost} />
           <CopyLine
@@ -387,7 +387,7 @@ function SecretLine({ label, value }: { label: string; value: string }) {
 function StatusBadge({ status }: { status: AppInstanceStatus }) {
   const styles: Record<AppInstanceStatus, string> = {
     running: "text-accent-green border-accent-green/30 bg-accent-green/[0.08]",
-    stopped: "text-ink-300 border-white/15 bg-white/[0.04]",
+    stopped: "text-ink-300 border-line bg-tint",
     installing: "text-accent-blue border-accent-blue/30 bg-accent-blue/[0.08]",
     error: "text-accent-red border-accent-red/30 bg-accent-red/[0.08]",
   };

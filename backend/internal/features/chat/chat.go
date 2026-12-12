@@ -36,6 +36,7 @@ type Meta struct {
 	LastMessageAt        int64      `json:"lastMessageAt"`
 	LastReadAt           int64      `json:"lastReadAt,omitempty"`
 	Running              bool       `json:"running,omitempty"`
+	LastRunOutcome       string     `json:"lastRunOutcome,omitempty"`
 	Model                string     `json:"model"`
 	Mode                 string     `json:"mode"`
 	ReasoningEffort      string     `json:"reasoningEffort"`
@@ -127,6 +128,21 @@ type EventPage struct {
 	NextBefore int64   `json:"nextBefore,omitempty"`
 	LastSeq    int64   `json:"lastSeq"`
 	HasMore    bool    `json:"hasMore"`
+}
+
+// SummaryRunOutcome reports the chat summary outcome for a live event.
+// Events without an outcome do not update the chat's activity timestamp.
+func (e Event) SummaryRunOutcome() string {
+	switch e.Type {
+	case "user":
+		return "interrupted"
+	case "complete":
+		return "completed"
+	case "error":
+		return "failed"
+	default:
+		return ""
+	}
 }
 
 // NormalizeSessions makes the provider-keyed session map authoritative while

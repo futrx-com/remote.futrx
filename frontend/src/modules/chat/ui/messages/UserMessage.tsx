@@ -1,9 +1,39 @@
 import { useChatAttachment } from "@/modules/chat/hooks/useChatAttachment.ts";
 import { useBidi } from "@/modules/chat/hooks/useBidi.ts";
 import { useMemo } from "preact/hooks";
-import { RotateCcw } from "@/core/ui/icons.tsx";
+import { Code, RotateCcw } from "@/core/ui/icons.tsx";
 
 import { AttachmentPreviews } from "@/modules/chat/ui/messages/AttachmentPreviews.tsx";
+import { CopyButton } from "@/modules/chat/ui/messages/CopyButton.tsx";
+
+// Recognize only the opening run of slash names. Keep whitespace and the
+// rest of the message verbatim, including paths such as /user/documents.
+function messageWithSkills(text: string) {
+  const skill =
+    /\s*(\/[\p{L}\p{N}_-][\p{L}\p{M}\p{N}_-]*(?::[\p{L}\p{M}\p{N}_-]+)*)(?=\s|$|[,!?;:]|\.(?:\s|$))/uy;
+  const parts = [];
+  let end = 0;
+  for (let match = skill.exec(text); match; match = skill.exec(text)) {
+    const name = match[1];
+    const start = skill.lastIndex - name.length;
+    parts.push(text.slice(end, start));
+    parts.push(
+      <mark
+        key={start}
+        dir="ltr"
+        class="chat-skill-mention"
+        title={`Skill ${name}`}
+      >
+        <Code class="me-1 inline-block size-3.5 align-[-0.125em]" />
+        {name}
+      </mark>,
+    );
+    end = skill.lastIndex;
+  }
+  if (!end) return text;
+  parts.push(text.slice(end));
+  return parts;
+}
 
 export function UserMessage({
   text,
@@ -37,35 +67,41 @@ export function UserMessage({
 
   return (
     <div class="group flex min-w-0 justify-end">
-      <div class="max-w-[92%] sm:max-w-[78%] min-w-0 flex flex-col items-end gap-1.5">
-        <div
-          dir={dir}
-          class={`codex-user-bubble max-w-full rounded-panel rounded-br-control border border-line
-                    bg-tint-strong px-3.5 py-2.5 text-[14px] leading-relaxed text-ink-100
-                    whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${align}`}
-          style={{ unicodeBidi: "plaintext" }}
-        >
-          {displayText}
-        </div>
-        <div class="max-w-full break-all text-xs text-ink-400">
-          {userEmail || "Unknown user"}
-        </div>
+      <div class="flex min-w-0 max-w-[92%] flex-col items-end gap-1.5 sm:max-w-[78%]">
         {hasAttachments && (
           <AttachmentPreviews paths={paths} chatId={chatId} cwd={cwd} />
         )}
-        {onRewind && (
-          <button
-            type="button"
-            onClick={() => onRewind(t, text)}
-            class="inline-flex h-7 items-center gap-1.5 rounded-control px-2 text-[12px]
-                   text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100
-                   md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
-            title="Rewind and edit from here"
-          >
-            <RotateCcw class="w-3.5 h-3.5" />
-            Rewind
-          </button>
-        )}
+        <div
+          dir={dir}
+          class={`codex-user-bubble max-w-full rounded-2xl bg-[var(--bubble)] px-4 py-2.5
+                    text-[15px] leading-relaxed text-ink-100
+                    whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${align}`}
+          style={{ unicodeBidi: "plaintext" }}
+        >
+          {messageWithSkills(displayText)}
+        </div>
+        {/* Who sent it and what can be done with it stay quiet until asked
+            for; touch screens, with no hover, always show them. */}
+        <div
+          data-find-skip
+          class="flex max-w-full items-center gap-1 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+        >
+          <span class="min-w-0 break-all pr-1 text-xs text-ink-400">
+            {userEmail || "Unknown user"}
+          </span>
+          <CopyButton text={() => displayText} label="Copy message" />
+          {onRewind && (
+            <button
+              type="button"
+              onClick={() => onRewind(t, text)}
+              class="pressable inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] text-ink-400 hover:bg-tint-strong hover:text-ink-100"
+              title="Rewind and edit from here"
+            >
+              <RotateCcw class="w-3.5 h-3.5" />
+              Rewind
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

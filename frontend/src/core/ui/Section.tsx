@@ -7,6 +7,7 @@ export function Section({
   description,
   Icon,
   loading,
+  action,
   compact = false,
   padded = false,
   children,
@@ -15,6 +16,7 @@ export function Section({
   description?: string;
   Icon?: ComponentType<{ class?: string }>;
   loading?: boolean;
+  action?: ComponentChildren;
   /** The small, tinted style for dense stacks of boxes. */
   compact?: boolean;
   /** Space and pad the children; otherwise they sit flush with the border. */
@@ -52,6 +54,7 @@ export function Section({
             </div>
           )}
         </div>
+        {action}
         {loading && <Loader class="w-4 h-4 mt-2 text-ink-300 animate-spin" />}
       </header>
       {padded ? <div class="p-3 space-y-3">{children}</div> : children}

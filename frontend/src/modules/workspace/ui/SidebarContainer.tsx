@@ -1,38 +1,49 @@
+import { useWorkspaceChatGroups } from "@/modules/workspace/hooks/useWorkspaceChatGroups.ts";
 import { useMarketplace } from "@/modules/applications/hooks/useMarketplace.ts";
 import { useWorkspaceSidebar } from "@/modules/workspace/hooks/useWorkspaceSidebar.ts";
 import { useCallback, useMemo } from "preact/hooks";
 import { useChatJumpNavigation } from "@/modules/workspace/hooks/useChatJumpNavigation.ts";
 import { useMessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
+import type { SidebarDestination } from "@/modules/workspace/ui/sidebar/SidebarNav.tsx";
+import {
+  Activity,
+  Bell,
+  Download,
+  InstallPackage,
+  LogOut,
+  Monitor,
+  Settings,
+  ShieldCheck,
+} from "@/core/ui/icons.tsx";
+import type { SettingsTab } from "@/core/models/routes.ts";
+import type { RowMenuItem } from "@/modules/workspace/ui/sidebar/RowMenu.tsx";
 import { Sidebar } from "@/modules/workspace/ui/sidebar/Sidebar.tsx";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { useSidebarState } from "@/modules/workspace/hooks/useSidebarState.ts";
-import { useOpenCommandPalette } from "@/modules/workspace/hooks/useCommandPalette.ts";
 import { useSidebarSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { useWorkspaceCommands } from "@/modules/workspace/hooks/useWorkspaceCommands.ts";
 
 import { useAccountSignOut } from "@/modules/auth/hooks/useAccountSignOut.ts";
 
 export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
+  const { workspaceNavigationService } = useWorkspaceChatGroups();
   const { workspaceSidebarService } = useWorkspaceSidebar();
 
   const { auth } = useAuthContext();
   const marketplace = useMarketplace();
-  const appUpdates = auth.isAdmin
-    ? (marketplace?.apps.filter((app) => app.installed && app.update).length ??
-      0)
-    : 0;
+  const outdatedApps = auth.isAdmin
+    ? (marketplace?.apps.filter((app) => app.installed && app.update) ?? [])
+    : [];
+  const appUpdates = outdatedApps.length;
   const workspace = useWorkspaceContext();
   const sidebar = useSidebarState(
     workspace.ui.sidebarOpen,
     workspace.closeSidebar,
-    workspace.projects,
-    workspace.chats,
   );
   const commands = useWorkspaceCommands();
   const signOut = useAccountSignOut(auth.email || auth.adminEmail);
   const search = useSidebarSearch();
-  const openPalette = useOpenCommandPalette();
   const messageSearch = useMessageSearch(search.query, search.selection);
   const titles = useMemo(
     () => new Map(workspace.chats.map((chat) => [chat.id, chat.title])),
@@ -48,8 +59,64 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
     [workspace.chats, workspace.projects],
   );
 
+  const newChat = () =>
+    commands.newChatInProject(
+      workspaceNavigationService.newChatProjectId(
+        workspace.chats,
+        workspace.projects,
+        workspace.ui.activeChatId,
+      ),
+    );
+
+  const settingsTab =
+    workspace.ui.view === "settings" ? workspace.ui.settingsTab : undefined;
+  // Every destination also dismisses the phone drawer it was picked from.
+  const go = (open: () => void) => () => {
+    open();
+    workspace.closeSidebar();
+  };
+  const destinations: SidebarDestination[] = [
+    {
+      id: "applications",
+      label: "Applications",
+      Icon: InstallPackage,
+      onClick: go(() => workspace.showSettings("applications")),
+      active: settingsTab === "applications",
+      badge: appUpdates ? String(appUpdates) : undefined,
+    },
+  ];
+
+  const settingsItem = (
+    label: string,
+    Icon: typeof Settings,
+    tab?: SettingsTab,
+    badge?: string,
+  ): RowMenuItem => ({
+    label,
+    icon: <Icon class="h-3.5 w-3.5" />,
+    badge,
+    onSelect: go(() => workspace.showSettings(tab)),
+  });
+  const accountItems: RowMenuItem[] = [
+    settingsItem("Settings", Settings),
+    settingsItem("Appearance", Monitor, "appearance"),
+    settingsItem("Notifications", Bell, "notifications"),
+    ...(auth.isAdmin ? [settingsItem("Usage", Activity, "usage")] : []),
+    settingsItem("Security", ShieldCheck, "security"),
+    settingsItem("Updates", Download, "updates", updateTag ?? undefined),
+    {
+      label: "Log out",
+      icon: <LogOut class="h-3.5 w-3.5" />,
+      separated: true,
+      onSelect: signOut,
+    },
+  ];
+
   return (
     <Sidebar
+      destinations={destinations}
+      onToggleSidebar={sidebar.toggleSidebarCollapsed}
+      onNewChat={() => void newChat()}
       open={workspace.ui.sidebarOpen}
       model={model}
       search={search}
@@ -62,8 +129,6 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
         authenticated: auth.authenticated,
       }}
       onClose={workspace.closeSidebar}
-      onOpenPalette={openPalette}
-      onToggleSidebar={sidebar.toggleSidebarCollapsed}
       onNewProject={commands.newProject}
       onNewChatInProject={commands.newChatInProject}
       onToggleProject={sidebar.toggleCollapsed}
@@ -78,11 +143,15 @@ export function SidebarContainer({ updateTag }: { updateTag: string | null }) {
       onReorderProjects={commands.reorderProjects}
       onOpenProjectContainers={workspace.showProjectSettings}
       appUpdates={appUpdates}
+      appUpdatesKey={outdatedApps
+        .map((app) => `${app.id}@${app.version}`)
+        .join()}
+      dismissedNotice={sidebar.dismissedNotice}
+      onDismissNotice={sidebar.dismissNotice}
       onOpenApplications={() => workspace.showSettings("applications")}
       updateTag={updateTag}
       onOpenUpdates={() => workspace.showSettings("updates")}
-      onOpenSettings={() => workspace.showSettings()}
-      onSignOut={signOut}
+      accountItems={accountItems}
     />
   );
 }

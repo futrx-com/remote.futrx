@@ -1,6 +1,9 @@
 import { render } from "preact";
 import { App } from "@/App.tsx";
-import "./index.css";
+// Geist ships with the app, so no request leaves the server for a font.
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "@/index.css";
 
 const root = document.getElementById("root")!;
 render(<App />, root);

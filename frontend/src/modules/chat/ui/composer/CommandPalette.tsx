@@ -39,9 +39,11 @@ export const CommandPalette = forwardRef<
     [palette.handleKeyDown],
   );
 
+  if (query && !palette.loading && !palette.error && !palette.items.length)
+    return null;
+
   return (
     <CommandPaletteView
-      query={query}
       items={palette.items}
       registeredCount={palette.registeredCount}
       highlighted={palette.highlighted}

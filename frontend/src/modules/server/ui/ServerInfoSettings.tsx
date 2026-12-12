@@ -99,6 +99,7 @@ export function ServerInfoSettings({
           <button
             type="button"
             onClick={() => void onRefresh()}
+            aria-label="Refresh server information"
             disabled={refreshing}
             class="h-9 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200 hover:text-ink-50 hover:bg-tint-strong disabled:opacity-60"
           >

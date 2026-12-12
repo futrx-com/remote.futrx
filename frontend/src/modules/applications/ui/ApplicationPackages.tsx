@@ -118,7 +118,7 @@ export function InstallLocations({
         return (
           <li
             key={copy.instanceId}
-            class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-white/[0.035] px-2.5 py-2 text-xs"
+            class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-tint px-2.5 py-2 text-xs"
           >
             <Icon class="h-3.5 w-3.5 shrink-0 text-ink-400" />
             <span

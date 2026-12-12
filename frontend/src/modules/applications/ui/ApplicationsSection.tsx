@@ -54,7 +54,7 @@ export function ApplicationsSection({
       <div
         role="group"
         aria-label="Application lists"
-        class="inline-flex gap-1 rounded-lg bg-white/[0.04] p-1"
+        class="inline-flex gap-1 rounded-lg bg-tint p-1"
       >
         {(["installed", "marketplace"] as const).map((key) => (
           <button
@@ -62,7 +62,7 @@ export function ApplicationsSection({
             type="button"
             aria-pressed={key === view}
             onClick={() => setView(key)}
-            class={`rounded-md px-3 py-1.5 text-[13px] font-medium ${key === view ? "bg-white/10 text-ink-50" : "text-ink-300 hover:text-ink-100"}`}
+            class={`rounded-md px-3 py-1.5 text-[13px] font-medium ${key === view ? "bg-tint-strong text-ink-50" : "text-ink-300 hover:text-ink-100"}`}
           >
             {key === "installed"
               ? "Installed"
@@ -161,7 +161,7 @@ function ApplicationCard({
     : release?.version || application?.version;
   const description = release?.description || application?.description;
   return (
-    <article class="rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2.5">
+    <article class="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-strong">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <AppIcon
           application={application ?? app}
@@ -207,11 +207,21 @@ function ApplicationCard({
           ) : null}
         </div>
       </div>
+      {actions.busy === app.id && (
+        <div
+          role="progressbar"
+          aria-label={`Updating ${app.name}`}
+          aria-valuetext="Update in progress"
+          class="mt-2 h-1.5 overflow-hidden rounded-full bg-tint-strong"
+        >
+          <div class="marketplace-update-progress h-full w-2/5 rounded-full bg-accent-blue" />
+        </div>
+      )}
       {!installedView && description && (
         <p class="mt-1.5 text-xs text-ink-300">{description}</p>
       )}
       {installedView && expanded && (
-        <div class="mt-3 space-y-3 border-t border-white/10 pt-3">
+        <div class="mt-3 space-y-3 border-t border-line pt-3">
           {description && <p class="text-xs text-ink-300">{description}</p>}
           {pkg?.error && (
             <p role="alert" class="text-xs text-accent-red">

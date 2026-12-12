@@ -36,7 +36,7 @@ export function TwoFactorDisableForm({
         <button
           type="submit"
           disabled={busy || !code}
-          class="h-9 px-2.5 rounded bg-accent-red/80 hover:bg-accent-red text-on-accent text-[12.5px] font-medium disabled:opacity-50"
+          class="h-9 px-2.5 rounded bg-accent-red/80 hover:bg-accent-red text-ink-900 text-[12.5px] font-medium disabled:opacity-50"
         >
           Disable
         </button>

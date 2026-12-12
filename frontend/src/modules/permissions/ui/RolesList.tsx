@@ -16,6 +16,7 @@ import { RoleFormModal } from "@/modules/permissions/ui/RoleFormModal.tsx";
 import { RemoveButton } from "@/core/ui/RemoveButton.tsx";
 import { Section } from "@/core/ui/Section.tsx";
 import { EmptyState } from "@/core/ui/EmptyState.tsx";
+import { Plus } from "@/core/ui/icons.tsx";
 
 type RoleModal =
   | { kind: "create" }
@@ -52,16 +53,18 @@ export function RolesList({
       title="Roles"
       description="Named sets of allow and deny rules that can be bound to users."
       loading={loading}
-    >
-      <div class="flex justify-end">
+      action={
         <button
           type="button"
           onClick={() => setModal({ kind: "create" })}
-          class="btn btn-primary btn-sm"
+          class="grid h-9 w-9 flex-none place-items-center rounded-control text-ink-300 transition-colors hover:bg-tint-strong hover:text-ink-50"
+          aria-label="Create role"
+          title="Create role"
         >
-          Create role
+          <Plus class="h-4 w-4" aria-hidden="true" />
         </button>
-      </div>
+      }
+    >
       {roles.length === 0 ? (
         <EmptyState text={PERMISSIONS_EMPTY_COPY.roles} compact />
       ) : (

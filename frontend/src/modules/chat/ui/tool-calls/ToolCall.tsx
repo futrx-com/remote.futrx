@@ -8,6 +8,7 @@ import { useTranscriptContent } from "@/modules/chat/hooks/useTranscriptContent.
 import { BashCall } from "@/modules/chat/ui/tool-calls/renderers/BashCall.tsx";
 import { EditCall } from "@/modules/chat/ui/tool-calls/renderers/EditCall.tsx";
 import { GenericCall } from "@/modules/chat/ui/tool-calls/renderers/GenericCall.tsx";
+import { PatchCall } from "@/modules/chat/ui/tool-calls/renderers/PatchCall.tsx";
 import { ReadCall } from "@/modules/chat/ui/tool-calls/renderers/ReadCall.tsx";
 import { SearchCall } from "@/modules/chat/ui/tool-calls/renderers/SearchCall.tsx";
 import { WriteCall } from "@/modules/chat/ui/tool-calls/renderers/WriteCall.tsx";
@@ -64,6 +65,9 @@ export function ToolCall(props: ToolCallProps) {
     case "Edit":
     case "MultiEdit":
       rendered = <EditCall {...rendererProps} />;
+      break;
+    case "Patch":
+      rendered = <PatchCall {...rendererProps} />;
       break;
     case "Write":
       rendered = <WriteCall {...rendererProps} />;

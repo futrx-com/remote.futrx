@@ -233,17 +233,17 @@ function UsagePanel({
   children: ComponentChildren;
 }) {
   return (
-    <section class="rounded-card border border-line bg-surface overflow-hidden">
-      <header class="px-4 py-3 border-b border-line flex items-start gap-3">
+    <section class="min-w-0 border-t border-line">
+      <header class="px-5 pt-4 flex items-start gap-3">
         <div class="flex-1 min-w-0">
-          <div class="text-[14.5px] font-semibold text-ink-50">{title}</div>
-          <div class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
+          <h3 class="text-[15px] font-semibold text-ink-50">{title}</h3>
+          <p class="text-[12.5px] text-ink-300 mt-0.5 leading-snug">
             {description}
-          </div>
+          </p>
         </div>
         {action}
       </header>
-      <div class="p-3">{children}</div>
+      <div class="px-5 py-4">{children}</div>
     </section>
   );
 }

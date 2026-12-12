@@ -13,7 +13,10 @@ import type { Attachment } from "@/modules/chat/models/upload.ts";
 import { useCommandQuery } from "@/modules/chat/hooks/useCommandPalette.ts";
 import { useComposerAgentCapabilities } from "@/modules/chat/hooks/useComposerAgentCapabilities.ts";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
-import { ChevronDown, Settings } from "@/core/ui/icons.tsx";
+import { useIsNarrow } from "@/core/hooks/useIsNarrow.ts";
+import { COMPOSER_NARROW_WIDTH } from "@/core/constants/viewport.ts";
+import { ChevronDown } from "@/core/ui/icons.tsx";
+import { ProviderIcon } from "@/core/ui/ProviderIcon.tsx";
 import { AttachmentTray } from "@/modules/chat/ui/composer/AttachmentTray.tsx";
 import { AttachButton } from "@/modules/chat/ui/composer/AttachButton.tsx";
 import {
@@ -106,9 +109,15 @@ export function ChatComposer({
     refresh: refreshCapabilities,
   } = capabilityState;
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const narrow = useIsNarrow(cardRef, COMPOSER_NARROW_WIDTH);
   const commandPaletteRef = useRef<CommandPaletteHandle | null>(null);
-  const commandQueryText = useCommandQuery(text);
-  const showCommandPalette = commandQueryText !== null;
+  const command = useCommandQuery(
+    text,
+    textareaRef,
+    onTextChange,
+    onSelectSkill,
+  );
   const disconnected = !canSendPrompt && !streaming;
   const hasContent =
     text.trim().length > 0 ||
@@ -161,77 +170,160 @@ export function ChatComposer({
   }
 
   function handleCommandKeyDown(event: KeyboardEvent): boolean {
-    if (!showCommandPalette) return false;
+    if (command.query === null) return false;
+    if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+      command.dismiss();
+      return false;
+    }
     return commandPaletteRef.current?.handleKeyDown(event) ?? false;
-  }
-
-  function dismissCommandPalette() {
-    onTextChange("");
   }
 
   return (
     <div class="codex-composer-shell relative z-20 flex-none bg-canvas">
-      {dragging && <ComposerDropOverlay />}
+      <div class="mx-auto w-full max-w-[54rem]">
+        {dragging && <ComposerDropOverlay />}
 
-      {showCommandPalette && commandQueryText !== null && (
-        <CommandPalette
-          ref={commandPaletteRef}
-          provider={preferences.provider}
-          projectId={projectId}
-          query={commandQueryText}
-          onSelect={onSelectSkill}
-          onDismiss={dismissCommandPalette}
-        />
-      )}
-
-      <SelectedSkillChips
-        skills={selectedSkills}
-        onRemove={onRemoveSelectedSkill}
-      />
-      <QueuedPromptList
-        queuedPrompts={queuedPrompts}
-        onRemove={onRemoveQueued}
-      />
-      <AttachmentTray attachments={attachments} onRemove={onRemoveAttachment} />
-
-      {/* One card: the prompt gets the full width, controls sit beneath it. */}
-      <div class="codex-composer-card mx-3 mb-3 overflow-visible rounded-panel border border-line bg-surface shadow-pop">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSend();
-          }}
-          class="codex-composer-form composer-form flex flex-col px-2.5 pt-2"
-        >
-          <PromptTextarea
-            textareaRef={textareaRef}
-            text={text}
-            uploading={uploading}
-            streaming={streaming}
-            disconnected={disconnected}
-            onTextChange={onTextChange}
-            onPaste={onPaste}
-            onSend={onSend}
-            onKeyDown={handleCommandKeyDown}
+        {skillsEnabled && command.query !== null && (
+          <CommandPalette
+            ref={commandPaletteRef}
+            provider={preferences.provider}
+            projectId={projectId}
+            query={command.query}
+            onSelect={command.choose}
+            onDismiss={command.dismiss}
           />
+        )}
 
-          <div class="codex-composer-control-deck flex min-w-0 items-center gap-1.5 pt-1.5">
-            <AttachButton
-              fileInputRef={fileInputRef}
+        <SelectedSkillChips
+          skills={selectedSkills}
+          onRemove={onRemoveSelectedSkill}
+        />
+        <QueuedPromptList
+          queuedPrompts={queuedPrompts}
+          onRemove={onRemoveQueued}
+        />
+        <AttachmentTray
+          attachments={attachments}
+          onRemove={onRemoveAttachment}
+        />
+
+        {/* One card: the prompt gets the full width, controls sit beneath it. */}
+        <div
+          ref={cardRef}
+          data-narrow={narrow ? "true" : "false"}
+          class="codex-composer-card mx-3 mb-3 overflow-visible"
+          data-working={streaming ? "true" : "false"}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              onSend();
+            }}
+            class="codex-composer-form composer-form flex flex-col px-3 pt-2.5"
+          >
+            <PromptTextarea
+              textareaRef={textareaRef}
+              text={text}
               uploading={uploading}
+              streaming={streaming}
               disconnected={disconnected}
-              unsupported={attachmentsUnsupported}
-              onFilesSelected={onFilesSelected}
+              onTextChange={command.edit}
+              onDismissSuggestions={command.dismiss}
+              onPaste={onPaste}
+              onSend={onSend}
+              onKeyDown={handleCommandKeyDown}
             />
 
-            {/* Outside the md-only wrapper below, so a contributed action is
+            <div class="codex-composer-control-deck flex min-w-0 items-center gap-1.5 pt-1.5">
+              {/* Outside the md-only wrapper below, so a contributed action is
                 reachable on a phone too. */}
-            <ExtensionSlot
-              name={EXTENSION_SLOTS.composerActions}
-              projectId={projectId}
-            />
+              <ExtensionSlot
+                name={EXTENSION_SLOTS.composerActions}
+                projectId={projectId}
+              />
 
-            <div class="hidden min-w-0 flex-1 items-center gap-1.5 md:flex">
+              {/* Beside an open pane this wraps as two whole groups, agent then
+                execution, never control by control. */}
+              <div class="hidden min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 md:flex">
+                <ComposerAgentControls
+                  projectId={projectId}
+                  model={preferences.model}
+                  provider={preferences.provider}
+                  accountId={preferences.accountId}
+                  authProviders={agentAuth.providers}
+                  streaming={streaming}
+                  providerOptions={providerOptions}
+                  modelOptions={modelOptions}
+                  modelsLoading={modelsLoading}
+                  modelsRefreshing={refreshing}
+                  modelError={capabilityNotice}
+                  selectedSkills={selectedSkills}
+                  providerLabel={providerLabel}
+                  skillsEnabled={skillsEnabled}
+                  onSelectSkill={onSelectSkill}
+                  onAgentChange={preferenceActions.changeAgent}
+                  onRefreshModels={refreshCapabilities}
+                />
+                {hasExecutionControls && (
+                  <ComposerExecutionControls
+                    preferences={preferences}
+                    preferenceActions={preferenceActions}
+                    streaming={streaming}
+                    reasoningEffortOptions={reasoningEffortOptions}
+                    serviceTierOptions={serviceTierOptions}
+                    modeOptions={modeOptions}
+                    supportsExecutionPolicies={supportsExecutionPolicies}
+                  />
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleMobileSettings}
+                class={`codex-mobile-settings-trigger flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-control px-2 text-left transition md:hidden
+                      ${mobileSettingsOpen ? "bg-accent-blue/[0.14] text-accent-blue" : "text-ink-300 hover:bg-tint-strong"}`}
+                aria-label={`${mobileSettingsOpen ? "Hide" : "Show"} composer settings. ${settingsSummary}`}
+                aria-controls="mobile-composer-settings"
+                aria-expanded={mobileSettingsOpen}
+              >
+                <ProviderIcon provider={preferences.provider} />
+                <span class="min-w-0 flex-1 truncate text-[12px] font-medium">
+                  {settingsSummary}
+                </span>
+                <ChevronDown
+                  class={`h-3 w-3 flex-none transition-transform ${mobileSettingsOpen ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <AttachButton
+                fileInputRef={fileInputRef}
+                uploading={uploading}
+                disconnected={disconnected}
+                unsupported={attachmentsUnsupported}
+                onFilesSelected={onFilesSelected}
+              />
+
+              <SendControls
+                streaming={streaming}
+                hasContent={hasContent}
+                canSend={canSend}
+                disconnected={disconnected}
+                onCancel={onCancel}
+              />
+            </div>
+          </form>
+
+          {mobileSettingsOpen && (
+            <div
+              id="mobile-composer-settings"
+              class="codex-mobile-settings-panel border-t border-line px-2.5 pb-2.5 pt-2 md:hidden"
+              role="group"
+              aria-label="Composer settings"
+            >
+              <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                Provider, account, and model
+              </div>
               <ComposerAgentControls
                 projectId={projectId}
                 model={preferences.model}
@@ -251,12 +343,12 @@ export function ChatComposer({
                 onAgentChange={preferenceActions.changeAgent}
                 onRefreshModels={refreshCapabilities}
               />
+
               {hasExecutionControls && (
                 <>
-                  <span
-                    class="h-4 w-px flex-none bg-line-strong"
-                    aria-hidden="true"
-                  />
+                  <div class="mb-1.5 mt-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                    Execution
+                  </div>
                   <ComposerExecutionControls
                     preferences={preferences}
                     preferenceActions={preferenceActions}
@@ -269,83 +361,8 @@ export function ChatComposer({
                 </>
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={toggleMobileSettings}
-              class={`codex-mobile-settings-trigger flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-control px-2 text-left transition md:hidden
-                      ${mobileSettingsOpen ? "bg-accent-blue/[0.14] text-accent-blue" : "text-ink-300 hover:bg-tint-strong"}`}
-              aria-label={`${mobileSettingsOpen ? "Hide" : "Show"} composer settings. ${settingsSummary}`}
-              aria-controls="mobile-composer-settings"
-              aria-expanded={mobileSettingsOpen}
-            >
-              <Settings class="h-3.5 w-3.5 flex-none" aria-hidden="true" />
-              <span class="min-w-0 flex-1 truncate text-[12px] font-medium">
-                {settingsSummary}
-              </span>
-              <ChevronDown
-                class={`h-3 w-3 flex-none transition-transform ${mobileSettingsOpen ? "rotate-180" : ""}`}
-                aria-hidden="true"
-              />
-            </button>
-
-            <SendControls
-              streaming={streaming}
-              canSend={canSend}
-              disconnected={disconnected}
-              onCancel={onCancel}
-            />
-          </div>
-        </form>
-
-        {mobileSettingsOpen && (
-          <div
-            id="mobile-composer-settings"
-            class="codex-mobile-settings-panel border-t border-line px-2.5 pb-2.5 pt-2 md:hidden"
-            role="group"
-            aria-label="Composer settings"
-          >
-            <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
-              Provider, account, and model
-            </div>
-            <ComposerAgentControls
-              projectId={projectId}
-              model={preferences.model}
-              provider={preferences.provider}
-              accountId={preferences.accountId}
-              authProviders={agentAuth.providers}
-              streaming={streaming}
-              providerOptions={providerOptions}
-              modelOptions={modelOptions}
-              modelsLoading={modelsLoading}
-              modelsRefreshing={refreshing}
-              modelError={capabilityNotice}
-              selectedSkills={selectedSkills}
-              providerLabel={providerLabel}
-              skillsEnabled={skillsEnabled}
-              onSelectSkill={onSelectSkill}
-              onAgentChange={preferenceActions.changeAgent}
-              onRefreshModels={refreshCapabilities}
-            />
-
-            {hasExecutionControls && (
-              <>
-                <div class="mb-1.5 mt-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
-                  Execution
-                </div>
-                <ComposerExecutionControls
-                  preferences={preferences}
-                  preferenceActions={preferenceActions}
-                  streaming={streaming}
-                  reasoningEffortOptions={reasoningEffortOptions}
-                  serviceTierOptions={serviceTierOptions}
-                  modeOptions={modeOptions}
-                  supportsExecutionPolicies={supportsExecutionPolicies}
-                />
-              </>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
