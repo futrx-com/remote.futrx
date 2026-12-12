@@ -35,7 +35,7 @@ func TestUpdatePersistsProjectOnlyProviderAsProjectPreference(t *testing.T) {
 		"codex":   {harnessmodule.ScopeHost: true, harnessmodule.ScopeProject: true},
 		"minimax": {harnessmodule.ScopeProject: true},
 	})
-	provider := harnessservice.ProviderMiniMax
+	provider := harnessservice.ProviderID("minimax")
 	accountID := "minimax-work"
 	model := "MiniMax-M3"
 	approvalPolicy := usersettings.ApprovalPolicy("never")
@@ -53,7 +53,7 @@ func TestUpdatePersistsProjectOnlyProviderAsProjectPreference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.ProjectChat.Provider != harnessservice.ProviderMiniMax ||
+	if settings.ProjectChat.Provider != harnessservice.ProviderID("minimax") ||
 		settings.ProjectChat.AccountID != accountID || settings.ProjectChat.Model != model {
 		t.Fatalf("unexpected project chat settings: %+v", settings.ProjectChat)
 	}

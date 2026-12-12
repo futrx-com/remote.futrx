@@ -23,14 +23,14 @@ func (f authAPIKeyAccountAuthorizer) Require(ctx context.Context, check rbac.Che
 // accounts "work" (active, "work-key") and "home" ("home-key").
 func authNewAuthorizedAPIKeyService(t *testing.T, authorizer auth.AccountAuthorizer, validator auth.APIKeyValidator, named bool) *auth.APIKeyService {
 	t.Helper()
-	store := &authAPIKeyTestStore{keys: map[service.ProviderID]string{service.ProviderMiniMax: "legacy-key"}}
-	svc, err := auth.NewAPIKeyService(context.Background(), service.ProviderMiniMax, store, validator, authorizer)
+	store := &authAPIKeyTestStore{keys: map[service.ProviderID]string{service.ProviderID("minimax"): "legacy-key"}}
+	svc, err := auth.NewAPIKeyService(context.Background(), service.ProviderID("minimax"), store, validator, authorizer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if named {
 		accounts := &authFakeAccountStore{sets: map[service.ProviderID]auth.AccountSet{
-			service.ProviderMiniMax: {
+			service.ProviderID("minimax"): {
 				ActiveAccountID: "work",
 				Accounts: []auth.AccountRecord{
 					{ID: "work", Label: "Work", Credential: []byte(`"work-key"`)},
@@ -108,7 +108,7 @@ func TestAuthAPIKeyRunAccessKeepsAcquiredDefaultScopeAfterAccountMigration(t *te
 	// A named default is configured during run setup. Its grant cannot
 	// authorize the previously acquired key's now-denied default scope.
 	accounts := &authFakeAccountStore{sets: map[service.ProviderID]auth.AccountSet{
-		service.ProviderMiniMax: {
+		service.ProviderID("minimax"): {
 			ActiveAccountID: "work",
 			Accounts:        []auth.AccountRecord{{ID: "work", Label: "Work", Credential: []byte(`"work-key"`)}},
 		},

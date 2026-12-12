@@ -27,7 +27,7 @@ func accountaccessNewProviderPolicy(t *testing.T) *rbac.Service {
 
 func TestAccountaccessEveryRegisteredProviderRequiresItsOwnDefaultGrant(t *testing.T) {
 	// Include a catalog extension so a new provider cannot silently bypass RBAC.
-	for _, provider := range []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderMiniMax, service.ProviderKimi, service.ProviderAntigravity, "future-agent"} {
+	for _, provider := range []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderID("minimax"), service.ProviderKimi, service.ProviderAntigravity, "future-agent"} {
 		t.Run(string(provider), func(t *testing.T) {
 			policy := accountaccessNewProviderPolicy(t)
 			binding := auth.NewExternalBinding(provider)
@@ -81,13 +81,13 @@ func TestAccountaccessEveryRegisteredProviderRequiresItsOwnDefaultGrant(t *testi
 }
 
 func TestAccountaccessTargetsFollowRegisteredProvidersAndIncludeSavedAccounts(t *testing.T) {
-	providers := []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderMiniMax, service.ProviderKimi, service.ProviderAntigravity, "future-agent"}
+	providers := []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderID("minimax"), service.ProviderKimi, service.ProviderAntigravity, "future-agent"}
 	bindings := make([]auth.Binding, 0, len(providers))
 	want := make([]string, 0, len(providers)+1)
 	for _, provider := range providers {
 		binding := auth.NewExternalBinding(provider)
 		want = append(want, string(provider)+":default")
-		if provider == service.ProviderMiniMax {
+		if provider == service.ProviderID("minimax") {
 			binding = binding.WithAccounts(&accountaccessAccountSource{snapshot: auth.AccountsSnapshot{Items: []auth.Account{{ID: "team", Label: "Team"}}}})
 			want = append(want, "minimax:team")
 		}

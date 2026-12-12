@@ -32,7 +32,7 @@ func accountaccessActor(email string) context.Context {
 	return rbac.ContextWithActor(context.Background(), rbac.UserActor(email))
 }
 func TestAccountaccessAccountPolicyUsesExistingRolesScopesAndPersistence(t *testing.T) {
-	for _, provider := range []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderMiniMax} {
+	for _, provider := range []service.ProviderID{service.ProviderClaude, service.ProviderCodex, service.ProviderID("minimax")} {
 		t.Run(string(provider), func(t *testing.T) { accountaccessTestSavedAccountPolicy(t, provider) })
 	}
 }
@@ -84,7 +84,7 @@ func accountaccessTestSavedAccountPolicy(t *testing.T, provider service.Provider
 	// Sharing an account ID or harness must never share the grant.
 	other := service.ProviderCodex
 	if provider == other {
-		other = service.ProviderMiniMax
+		other = service.ProviderID("minimax")
 	}
 	if err := auth.RequireAccountUse(member, policy, other, "team"); !errors.Is(err, rbac.ErrDenied) {
 		t.Fatalf("provider scope isolation: %v", err)

@@ -170,18 +170,18 @@ func TestDeletedImportedAccountKeepsOriginalSession(t *testing.T) {
 }
 
 func TestImportedMiniMaxNeedsAccountEvidence(t *testing.T) {
-	f := importedChat(t, harnessservice.ProviderMiniMax, "")
-	mini := &switchingProvider{id: harnessservice.ProviderMiniMax}
+	f := importedChat(t, harnessservice.ProviderID("minimax"), "")
+	mini := &switchingProvider{id: harnessservice.ProviderID("minimax")}
 	registry := harnessservice.NewRegistry()
 	f.harnesses = registry
 	if err := registry.Register(mini); err != nil {
 		t.Fatal(err)
 	}
 	f.audit = recoveryAudit{account: "owner", provider: "minimax"}
-	if err := f.run(t, harnessservice.ProviderMiniMax, "other", "hi"); !errors.Is(err, harness.ErrUnverifiedSession) || len(mini.requests) != 0 {
+	if err := f.run(t, harnessservice.ProviderID("minimax"), "other", "hi"); !errors.Is(err, harness.ErrUnverifiedSession) || len(mini.requests) != 0 {
 		t.Fatalf("shared MiniMax home accepted mismatched account: %v", err)
 	}
-	if err := f.run(t, harnessservice.ProviderMiniMax, "owner", "hi"); err != nil {
+	if err := f.run(t, harnessservice.ProviderID("minimax"), "owner", "hi"); err != nil {
 		t.Fatal(err)
 	}
 	if r := mini.requests[0]; r.RequireAccountHome || r.ResumeID != "original" {

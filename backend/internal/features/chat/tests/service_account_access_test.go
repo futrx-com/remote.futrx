@@ -53,7 +53,7 @@ func TestChatProviderAccountPolicyEnforcesSelectionGrantsAndRevocation(t *testin
 		provider  harnessservice.ProviderID
 		accountID string
 	}{
-		{harnessservice.ProviderMiniMax, "team"},
+		{harnessservice.ProviderID("minimax"), "team"},
 		{harnessservice.ProviderKimi, ""},
 		{harnessservice.ProviderAntigravity, ""},
 	} {

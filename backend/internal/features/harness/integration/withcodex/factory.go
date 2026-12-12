@@ -21,6 +21,6 @@ func NewFactory(vendor vendors.Vendor) module.FactoryBuilder {
 // times out and does not follow redirects.
 func NewFactoryWithClient(v vendors.Vendor, client *http.Client) module.FactoryBuilder {
 	return func(host service.HostEnvironment) (module.Factory, error) {
-		return runner.NewFactory(Adapter{vendor: vendor{v}, client: client}, host)
+		return runner.NewFactory(newAdapter(v, client), host)
 	}
 }

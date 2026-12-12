@@ -39,7 +39,7 @@ func (streamAccounts) AccountsSnapshot() harnessauth.AccountsSnapshot {
 	return harnessauth.AccountsSnapshot{ActiveAccountID: "private", Items: []harnessauth.Account{{ID: "private", Label: "Private label"}, {ID: "team", Label: "Team"}}}
 }
 func TestAccountStatusStreamsFilterAndRefreshRevocationWithoutProviderEvents(t *testing.T) {
-	for _, provider := range []harnessservice.ProviderID{harnessservice.ProviderClaude, harnessservice.ProviderCodex, harnessservice.ProviderMiniMax, harnessservice.ProviderKimi} {
+	for _, provider := range []harnessservice.ProviderID{harnessservice.ProviderClaude, harnessservice.ProviderCodex, harnessservice.ProviderID("minimax"), harnessservice.ProviderKimi} {
 		t.Run(string(provider), func(t *testing.T) {
 			t.Parallel()
 			testAccountStatusStream(t, provider)

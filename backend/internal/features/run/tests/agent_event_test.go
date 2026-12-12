@@ -136,11 +136,11 @@ func TestChatEventFromAgentEventSkipsAFailureWithoutMessage(t *testing.T) {
 }
 
 func TestChatEventFromAgentEventPersistsTurnStatusProvider(t *testing.T) {
-	provider := &scriptedProvider{id: harnessservice.ProviderMiniMax, events: []harnessservice.Event{
+	provider := &scriptedProvider{id: harnessservice.ProviderID("minimax"), events: []harnessservice.Event{
 		{T: 123, Type: harnessservice.EventTurnStatus, Status: "inProgress"},
 	}}
 	events, _, _ := runScripted(t, provider)
-	if ev := events[0]; ev.Type != "turn_status" || ev.Provider != chat.Provider(harnessservice.ProviderMiniMax) || ev.Status != "inProgress" {
+	if ev := events[0]; ev.Type != "turn_status" || ev.Provider != chat.Provider(harnessservice.ProviderID("minimax")) || ev.Status != "inProgress" {
 		t.Fatalf("unexpected turn status event: %#v", ev)
 	}
 }
@@ -187,7 +187,7 @@ func TestChatEventFromAgentEventKeepsRecordedInteractionAnswers(t *testing.T) {
 
 func TestChatEventFromAgentEventMapsEveryAgentEvent(t *testing.T) {
 	input := json.RawMessage(`{"question":"which env?"}`)
-	provider := &scriptedProvider{id: harnessservice.ProviderMiniMax, events: []harnessservice.Event{
+	provider := &scriptedProvider{id: harnessservice.ProviderID("minimax"), events: []harnessservice.Event{
 		{T: 1, Type: harnessservice.EventInputAccepted, Status: "ack"},
 		{T: 2, Type: harnessservice.EventSystem, Subtype: "init", Data: json.RawMessage(`{"a":1}`)},
 		{T: 7, Type: harnessservice.EventInteractionRequest, InteractionID: "9", ToolName: "question", Input: input},

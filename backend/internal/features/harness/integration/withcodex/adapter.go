@@ -2,8 +2,6 @@
 // through their Responses API endpoints: one harness per vendor, such as
 // "DeepSeek (Codex)". Each Adapter drives Codex's app server as the codex
 // package does, with the vendor's model provider, key, and model catalog.
-// MiniMax's, which reads its models and plan limits from MiniMax, is the
-// minimax package.
 package withcodex
 
 import (
@@ -22,10 +20,17 @@ import (
 // its Preparer, which picks the run's model among the vendor's and
 // publishes their catalog; its KeyValidator; its ContextExporter for
 // handoffs; its ImageViewer; and its HistoryImporter. It checks keys with
-// client, or a default one when nil.
+// client, or a default one when nil. A vendor with plan limits Remote reads
+// gets a quotaAdapter.
 type Adapter struct {
 	vendor vendor
 	client *http.Client
+}
+
+// quotaAdapter is the Adapter of a vendor with plan limits Remote reads,
+// with its QuotaReader.
+type quotaAdapter struct {
+	Adapter
 }
 
 var (
@@ -35,7 +40,18 @@ var (
 	_ adapter.ContextExporter      = Adapter{}
 	_ adapter.ImageViewer          = Adapter{}
 	_ adapter.HistoryImporter      = Adapter{}
+	_ adapter.QuotaReader          = quotaAdapter{}
 )
+
+// newAdapter returns v's adapter, checking keys with client: with a
+// QuotaReader when the vendor has plan limits Remote reads.
+func newAdapter(v vendors.Vendor, client *http.Client) adapter.RemoteHarnessAdapter {
+	base := Adapter{vendor: vendor{v}, client: client}
+	if v.Quota != nil {
+		return quotaAdapter{base}
+	}
+	return base
+}
 
 // Manifest returns the vendor harness's manifest.
 func (a Adapter) Manifest() adapter.Manifest {
@@ -145,4 +161,13 @@ func (a Adapter) resolve(req service.RunRequest) service.RunRequest {
 	req.Preferences.ReasoningEffort = ""
 	req.Preferences.ServiceTier = ""
 	return req
+}
+
+// ReadQuota reads the plan limits of the login's key from the vendor.
+func (a quotaAdapter) ReadQuota(ctx context.Context, login adapter.Login) ([]service.Quota, error) {
+	key := login.Keys[a.vendor.KeyVariable]
+	if key == "" {
+		return nil, ErrNoKey
+	}
+	return a.vendor.Quota(ctx, key)
 }

@@ -53,7 +53,7 @@ func TestAgentAuthCatalogPublishesOrderedFactoryMetadata(t *testing.T) {
 			SatisfiesAccessGate: true,
 		},
 		{
-			ID: harnessservice.ProviderMiniMax, Label: "MiniMax",
+			ID: harnessservice.ProviderID("minimax"), Label: "MiniMax",
 			ExecutionScopes: []harnessmodule.ExecutionScope{harnessmodule.ScopeProject},
 			Auth:            harnessmodule.AuthManagedAPIKey, AuthInstructions: "Add an API key.",
 			APIKeyAuth: &harnessmodule.APIKeyAuth{
@@ -225,7 +225,7 @@ func TestAgentAuthAPIKeyRouteValidatesMethodAndKey(t *testing.T) {
 func TestAgentAuthAPIKeyRouteMapsProviderRejectionToCallerError(t *testing.T) {
 	apiKeys, err := harnessauth.NewAPIKeyService(
 		context.Background(),
-		harnessservice.ProviderMiniMax,
+		harnessservice.ProviderID("minimax"),
 		&agentAuthMemoryKeyStore{keys: map[harnessservice.ProviderID]string{}},
 		harnessauth.APIKeyValidatorFunc(func(context.Context, string) error {
 			return harnessauth.ErrAPIKeyRejected
@@ -236,7 +236,7 @@ func TestAgentAuthAPIKeyRouteMapsProviderRejectionToCallerError(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := NewAgentAuthHandler([]harnessauth.Binding{
-		harnessauth.NewAPIKeyBinding(harnessservice.ProviderMiniMax, apiKeys),
+		harnessauth.NewAPIKeyBinding(harnessservice.ProviderID("minimax"), apiKeys),
 	}, nil)
 	mux := http.NewServeMux()
 	handler.RegisterRoutes(mux)
@@ -254,20 +254,20 @@ func TestAgentAuthAPIKeyRouteMapsProviderRejectionToCallerError(t *testing.T) {
 }
 
 func TestAgentAuthAPIKeyRoutesFailClosedWithoutPolicy(t *testing.T) {
-	store := &agentAuthMemoryKeyStore{keys: map[harnessservice.ProviderID]string{harnessservice.ProviderMiniMax: "existing-key"}}
-	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harnessservice.ProviderMiniMax, store, nil, nil)
+	store := &agentAuthMemoryKeyStore{keys: map[harnessservice.ProviderID]string{harnessservice.ProviderID("minimax"): "existing-key"}}
+	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harnessservice.ProviderID("minimax"), store, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	NewAgentAuthHandler([]harnessauth.Binding{harnessauth.NewAPIKeyBinding(harnessservice.ProviderMiniMax, apiKeys)}, nil).RegisterRoutes(mux)
+	NewAgentAuthHandler([]harnessauth.Binding{harnessauth.NewAPIKeyBinding(harnessservice.ProviderID("minimax"), apiKeys)}, nil).RegisterRoutes(mux)
 	for _, method := range []string{http.MethodPost, http.MethodDelete} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(method, "/api/minimax/login/api-key", strings.NewReader(`{"apiKey":"replacement-key"}`)))
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("%s: %d %s", method, rec.Code, rec.Body)
 		}
-		if store.keys[harnessservice.ProviderMiniMax] != "existing-key" {
+		if store.keys[harnessservice.ProviderID("minimax")] != "existing-key" {
 			t.Fatalf("%s changed denied credential", method)
 		}
 	}
@@ -383,7 +383,7 @@ func newTestAgentAuthHandler() *AgentAuthHandler {
 		})
 	}
 
-	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harnessservice.ProviderMiniMax, &agentAuthMemoryKeyStore{
+	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harnessservice.ProviderID("minimax"), &agentAuthMemoryKeyStore{
 		keys: map[harnessservice.ProviderID]string{},
 	}, nil, allowAgentAccountPolicy{})
 	if err != nil {
@@ -404,7 +404,7 @@ func newTestAgentAuthHandler() *AgentAuthHandler {
 		claudeBinding,
 		codexBinding,
 		harnessauth.NewDeviceBinding(harnessservice.ProviderKimi, device("kimi CLI not found on PATH - install it first")),
-		harnessauth.NewAPIKeyBinding(harnessservice.ProviderMiniMax, apiKeys),
+		harnessauth.NewAPIKeyBinding(harnessservice.ProviderID("minimax"), apiKeys),
 	}, nil)
 }
 

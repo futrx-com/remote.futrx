@@ -39,8 +39,8 @@ printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"num_turns"
 type withClaudeEnv struct {
 	t        *testing.T
 	vendor   vendors.Vendor
-	accounts *minimaxAccountStore
-	projects *minimaxProjects
+	accounts *pairedAccountStore
+	projects *pairedProjects
 	lxc      string
 	checks   []string
 }
@@ -49,7 +49,7 @@ type withClaudeEnv struct {
 // its key check at a test server.
 func withClaudeNewEnv(t *testing.T) *withClaudeEnv {
 	t.Helper()
-	env := &withClaudeEnv{t: t, accounts: &minimaxAccountStore{}, projects: &minimaxProjects{}, lxc: t.TempDir()}
+	env := &withClaudeEnv{t: t, accounts: &pairedAccountStore{}, projects: &pairedProjects{}, lxc: t.TempDir()}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		env.checks = append(env.checks, r.Header.Get("Authorization"))
 		if r.Header.Get("Authorization") == "Bearer bad-key" {
@@ -71,7 +71,7 @@ func withClaudeNewEnv(t *testing.T) *withClaudeEnv {
 // runtime builds the vendor's module around the environment's fakes.
 func (env *withClaudeEnv) runtime() *module.Runtime {
 	env.t.Helper()
-	factory, err := withclaude.NewFactoryWithClient(env.vendor, nil)(minimaxTestHost())
+	factory, err := withclaude.NewFactoryWithClient(env.vendor, nil)(pairedTestHost())
 	if err != nil {
 		env.t.Fatal(err)
 	}
@@ -79,13 +79,13 @@ func (env *withClaudeEnv) runtime() *module.Runtime {
 	if err != nil {
 		env.t.Fatal(err)
 	}
-	authorizer := &minimaxAuthorizer{}
+	authorizer := &pairedAuthorizer{}
 	runtime, err := catalog.Build(module.BuildDependencies{
-		Projects: env.projects, AccountAuthorizer: authorizer, APIKeys: &minimaxKeyStore{},
+		Projects: env.projects, AccountAuthorizer: authorizer, APIKeys: &pairedKeyStore{},
 		Accounts: auth.NewAccountVault(env.accounts, authorizer),
 		Containers: provisioning.ContainerDependencies{
-			CLI: minimaxCLIPort{}, Credentials: minimaxCredentialPort{}, Workspace: minimaxContainerPorts{},
-			RuntimeAssets: &minimaxRuntimeAssets{}, Lifecycle: minimaxContainerPorts{},
+			CLI: pairedCLIPort{}, Credentials: pairedCredentialPort{}, Workspace: pairedContainerPorts{},
+			RuntimeAssets: &pairedRuntimeAssets{}, Lifecycle: pairedContainerPorts{},
 		},
 	})
 	if err != nil {
@@ -124,7 +124,7 @@ func (env *withClaudeEnv) launch() (map[string]string, []string) {
 func TestWithClaudeVendorsArePairedHarnesses(t *testing.T) {
 	homes := map[string]bool{}
 	for _, vendor := range withclaude.Vendors() {
-		factory, err := withclaude.NewFactory(vendor)(minimaxTestHost())
+		factory, err := withclaude.NewFactory(vendor)(pairedTestHost())
 		if err != nil {
 			t.Fatalf("%s: %v", vendor.ID, err)
 		}

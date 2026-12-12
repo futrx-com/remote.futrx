@@ -35,7 +35,6 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 	for _, vendor := range withclaude.Vendors() {
 		want = append(want, service.ProviderID("withclaude-"+vendor.ID))
 	}
-	want = append(want, service.ProviderMiniMax)
 	for _, vendor := range withcodex.Vendors() {
 		want = append(want, service.ProviderID("withcodex-"+vendor.ID))
 	}
@@ -50,7 +49,7 @@ func TestBuiltinCatalogBuildsEveryDeclaredHarnessInStableOrder(t *testing.T) {
 	}
 	if !catalog.SupportsNativeFork(string(service.ProviderClaude)) ||
 		!catalog.SupportsNativeFork(string(service.ProviderCodex)) ||
-		!catalog.SupportsNativeFork(string(service.ProviderMiniMax)) ||
+		!catalog.SupportsNativeFork("withcodex-minimax") ||
 		catalog.SupportsNativeFork(string(service.ProviderKimi)) ||
 		catalog.SupportsNativeFork(string(service.ProviderAntigravity)) {
 		t.Fatal("catalog native-fork policies do not match provider behavior")

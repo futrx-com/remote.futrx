@@ -140,7 +140,7 @@ func newSocketTestBindings() ([]harnessauth.Binding, *harnessauth.CodeService) {
 			NotFound: errors.New("not found"),
 		})
 	}
-	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harnessservice.ProviderMiniMax, socketAPIKeyStore{}, nil, nil)
+	apiKeys, err := harnessauth.NewAPIKeyService(context.Background(), harnessservice.ProviderID("minimax"), socketAPIKeyStore{}, nil, nil)
 	if err != nil {
 		panic(err)
 	}
@@ -148,7 +148,7 @@ func newSocketTestBindings() ([]harnessauth.Binding, *harnessauth.CodeService) {
 		harnessauth.NewCodeBinding(harnessservice.ProviderClaude, code),
 		harnessauth.NewDeviceBinding(harnessservice.ProviderCodex, device()),
 		harnessauth.NewDeviceBinding(harnessservice.ProviderKimi, device()),
-		harnessauth.NewAPIKeyBinding(harnessservice.ProviderMiniMax, apiKeys),
+		harnessauth.NewAPIKeyBinding(harnessservice.ProviderID("minimax"), apiKeys),
 	}, code
 }
 

@@ -75,41 +75,6 @@ func adapterBuiltinManifests() map[string]adapter.Manifest {
 				{Device: "codex-home", HostDirectory: "codex", ContainerPath: "/root/.codex"},
 			},
 		},
-		"minimax": {
-			ID: service.ProviderMiniMax, Label: "MiniMax",
-			Scopes: []adapter.Scope{adapter.ScopeProject},
-			Install: provisioning.CLISpec{
-				Binary: "codex", PackageName: "@openai/codex",
-				Version: provisioning.MustCLIVersion("CODEX_CLI_VERSION"), InstallMode: provisioning.InstallWithNPM,
-				VersionArgs: []string{"--version"}, CheckVersion: true, ReportVersion: true,
-				InstallTimeout: 5 * time.Minute, WaitTimeout: 2 * time.Minute,
-			},
-			Features: adapter.Features{
-				Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
-				Turns:    adapter.TurnFeatures{PlanMode: true, ExecutionPolicies: true, Steering: true, BackgroundJobs: true, Interactions: true},
-				Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
-				Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
-			},
-			Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
-				ID: "token-plan", Label: "MiniMax Token Plan", Kind: adapter.AuthAPIKey,
-				Instructions: "MiniMax is available only with a Token Plan subscription. Add a Token Plan subscription key to use it in project chats; pay-as-you-go API keys are not supported.",
-				Key: adapter.KeyForm{
-					CreateURL:   "https://platform.minimax.io/subscribe/token-plan",
-					CreateLabel: "Get a MiniMax Token Plan subscription key",
-					Fields:      []adapter.KeyField{{Label: "MiniMax Token Plan subscription key", EnvVar: "MINIMAX_API_KEY", Secret: true}},
-				},
-				Credentials:   adapter.Credentials{StripEnv: []string{"OPENAI_API_KEY"}},
-				SavedAccounts: true,
-			}}},
-			// The Codex app-server, with models that read images.
-			Input: adapter.InputSupport{Parts: []adapter.PartKind{adapter.PartImage, adapter.PartSkill, adapter.PartMention}, FilesOnDisk: true},
-			// MiniMax runs the Codex CLI with its own CODEX_HOME.
-			Home:   adapter.Home{Dir: ".minimax", EnvVar: "CODEX_HOME"},
-			Skills: adapter.Skills{Invocation: adapter.SkillsDollarMention, Folders: []adapter.SkillFolder{{Root: adapter.SkillRootWorkspace, Path: adapter.ProjectSkillsFolder}}},
-			PersistentState: []provisioning.PersistentDirectory{
-				{Device: "minimax-home", HostDirectory: "minimax", ContainerPath: "/root/.minimax"},
-			},
-		},
 		// Kimi runs on the adapter; this is its own manifest.
 		"kimi": kimi.Adapter{}.Manifest(),
 		"antigravity": {

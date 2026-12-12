@@ -199,7 +199,7 @@ func TestSkillCatalogChecksTheCallerAndTheHarness(t *testing.T) {
 	}{
 		{skills.ListQuery{Provider: service.ProviderKimi, ProjectID: "missing"}, skills.ErrProjectNotFound},
 		{skills.ListQuery{Provider: "future-agent"}, skills.ErrInvalidProvider},
-		{skills.ListQuery{Provider: service.ProviderMiniMax, ProjectID: "p"}, skills.ErrInvalidProvider},
+		{skills.ListQuery{Provider: "withcodex-minimax", ProjectID: "p"}, skills.ErrInvalidProvider},
 	} {
 		if _, err := catalog.List(context.Background(), c.query); !errors.Is(err, c.want) {
 			t.Errorf("List(%+v) = %v, want %v", c.query, err, c.want)

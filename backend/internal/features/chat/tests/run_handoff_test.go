@@ -57,7 +57,7 @@ func (p *switchingProvider) Capabilities(context.Context, harnessservice.Capabil
 }
 func (p *switchingProvider) HistoryInput(h conversation.History, input string) (string, string, error) {
 	p.histories = append(p.histories, h)
-	if p.id == harnessservice.ProviderCodex || p.id == harnessservice.ProviderMiniMax {
+	if p.id == harnessservice.ProviderCodex || p.id == harnessservice.ProviderID("minimax") {
 		return codexHistoryInput(h, input)
 	}
 	return harnessservice.PromptWithHistory(h, input)
@@ -573,7 +573,7 @@ func TestInterruptedGiverExportsCheckpointAndRetainedTail(t *testing.T) {
 	for _, tc := range []struct {
 		id           harnessservice.ProviderID
 		acceptedOnly bool
-	}{{harnessservice.ProviderClaude, false}, {harnessservice.ProviderCodex, true}, {harnessservice.ProviderMiniMax, false}, {harnessservice.ProviderKimi, true}, {harnessservice.ProviderAntigravity, false}} {
+	}{{harnessservice.ProviderClaude, false}, {harnessservice.ProviderCodex, true}, {harnessservice.ProviderID("minimax"), false}, {harnessservice.ProviderKimi, true}, {harnessservice.ProviderAntigravity, false}} {
 		t.Run(string(tc.id), func(t *testing.T) {
 			f := newHandoffFixture(t)
 			giver, receiver := f.claude, f.codex
@@ -903,7 +903,7 @@ func TestQuotaBlockedGiverReducesBeforeOpeningReceiver(t *testing.T) {
 }
 
 func TestAllReceiversRetryConfirmedOverflowWithoutATokenizer(t *testing.T) {
-	for _, id := range []harnessservice.ProviderID{harnessservice.ProviderCodex, harnessservice.ProviderClaude, harnessservice.ProviderKimi, harnessservice.ProviderMiniMax, harnessservice.ProviderAntigravity} {
+	for _, id := range []harnessservice.ProviderID{harnessservice.ProviderCodex, harnessservice.ProviderClaude, harnessservice.ProviderKimi, harnessservice.ProviderID("minimax"), harnessservice.ProviderAntigravity} {
 		t.Run(string(id), func(t *testing.T) {
 			f := newHandoffFixture(t)
 			giver, receiver := f.claude, f.codex

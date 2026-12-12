@@ -25,13 +25,13 @@ import (
 // withCodexEnv is one vendor's Codex harness wired to fakes: saved keys, a
 // project with a running container and secrets, recorded runtime assets,
 // the vendor's key check pointed at a test server that takes every key but
-// "bad-key", and the fake app server of minimaxFakeLXC on PATH.
+// "bad-key", and the fake app server of pairedFakeAppServer on PATH.
 type withCodexEnv struct {
 	t        *testing.T
 	vendor   vendors.Vendor
-	accounts *minimaxAccountStore
-	projects *minimaxProjects
-	assets   *minimaxRuntimeAssets
+	accounts *pairedAccountStore
+	projects *pairedProjects
+	assets   *pairedRuntimeAssets
 	lxc      string
 }
 
@@ -40,7 +40,7 @@ type withCodexEnv struct {
 func withCodexNewEnv(t *testing.T) *withCodexEnv {
 	t.Helper()
 	env := &withCodexEnv{
-		t: t, accounts: &minimaxAccountStore{}, projects: &minimaxProjects{}, assets: &minimaxRuntimeAssets{}, lxc: t.TempDir(),
+		t: t, accounts: &pairedAccountStore{}, projects: &pairedProjects{}, assets: &pairedRuntimeAssets{}, lxc: t.TempDir(),
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") == "Bearer bad-key" {
@@ -55,7 +55,7 @@ func withCodexNewEnv(t *testing.T) *withCodexEnv {
 	}
 	env.vendor.CheckKey = vendors.Bearer(server.URL + "/models")
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "lxc"), []byte(strings.ReplaceAll(minimaxFakeLXC, "@DIR@", env.lxc)), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "lxc"), []byte(strings.ReplaceAll(pairedFakeAppServer, "@DIR@", env.lxc)), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -70,7 +70,7 @@ func (env *withCodexEnv) id() service.ProviderID {
 // runtime builds the vendor's module around the environment's fakes.
 func (env *withCodexEnv) runtime() *module.Runtime {
 	env.t.Helper()
-	factory, err := withcodex.NewFactoryWithClient(env.vendor, nil)(minimaxTestHost())
+	factory, err := withcodex.NewFactoryWithClient(env.vendor, nil)(pairedTestHost())
 	if err != nil {
 		env.t.Fatal(err)
 	}
@@ -78,13 +78,13 @@ func (env *withCodexEnv) runtime() *module.Runtime {
 	if err != nil {
 		env.t.Fatal(err)
 	}
-	authorizer := &minimaxAuthorizer{}
+	authorizer := &pairedAuthorizer{}
 	runtime, err := catalog.Build(module.BuildDependencies{
-		Projects: env.projects, AccountAuthorizer: authorizer, APIKeys: &minimaxKeyStore{},
+		Projects: env.projects, AccountAuthorizer: authorizer, APIKeys: &pairedKeyStore{},
 		Accounts: auth.NewAccountVault(env.accounts, authorizer),
 		Containers: provisioning.ContainerDependencies{
-			CLI: minimaxCLIPort{}, Credentials: minimaxCredentialPort{}, Workspace: minimaxContainerPorts{},
-			RuntimeAssets: env.assets, Lifecycle: minimaxContainerPorts{},
+			CLI: pairedCLIPort{}, Credentials: pairedCredentialPort{}, Workspace: pairedContainerPorts{},
+			RuntimeAssets: env.assets, Lifecycle: pairedContainerPorts{},
 		},
 	})
 	if err != nil {
@@ -123,7 +123,7 @@ func (env *withCodexEnv) launch() (map[string]string, []string) {
 // folder.
 func TestWithCodexVendorsArePairedHarnesses(t *testing.T) {
 	for _, vendor := range withcodex.Vendors() {
-		factory, err := withcodex.NewFactory(vendor)(minimaxTestHost())
+		factory, err := withcodex.NewFactory(vendor)(pairedTestHost())
 		if err != nil {
 			t.Fatalf("%s: %v", vendor.ID, err)
 		}

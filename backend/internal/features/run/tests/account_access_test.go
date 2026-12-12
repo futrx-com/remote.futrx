@@ -64,7 +64,7 @@ var promptAccountProviders = []struct {
 }{
 	{harnessservice.ProviderClaude, "team"},
 	{harnessservice.ProviderCodex, "team"},
-	{harnessservice.ProviderMiniMax, "team"},
+	{harnessservice.ProviderID("minimax"), "team"},
 	{harnessservice.ProviderKimi, ""},
 	{harnessservice.ProviderAntigravity, ""},
 }

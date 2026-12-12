@@ -1,7 +1,5 @@
 package vendors
 
-import "github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/minimax"
-
 // Catalog returns every vendor Remote knows, in the order clients list
 // them. Each one's endpoints, models, and settings follow its own guides to
 // using Claude Code and Codex. A Responses endpoint is listed only where
@@ -18,11 +16,12 @@ func Catalog() []Vendor {
 	}
 }
 
-// miniMax runs MiniMax's models in Claude Code with a pay-as-you-go or a
-// Token Plan key, and reads a Token Plan key's limits
-// (https://platform.minimax.io/docs/m-plan/claude-code). MiniMax compacts
-// at half the window. Its Codex harness, with a Token Plan key and the
-// models that key may use, is the minimax package.
+// miniMax runs MiniMax's models with a pay-as-you-go or a Token Plan key,
+// and reads a Token Plan key's limits
+// (https://platform.minimax.io/docs/m-plan/claude-code,
+// https://platform.minimax.io/docs/m-plan/codex). MiniMax compacts at half
+// the window in Claude Code. Its Responses API takes no "none" effort, and
+// Codex sends none.
 func miniMax() Vendor {
 	return Vendor{
 		ID:          "minimax",
@@ -42,7 +41,8 @@ func miniMax() Vendor {
 			FastModel: "MiniMax-M4",
 			Env:       []string{"CLAUDE_CODE_AUTO_COMPACT_WINDOW=524288", "CLAUDE_CODE_EFFORT_LEVEL=max"},
 		},
-		Quota: minimax.TokenPlanQuota,
+		Responses: &Responses{BaseURL: "https://api.minimax.io/v1"},
+		Quota:     TokenPlanQuota(miniMaxTokenPlanURL),
 	}
 }
 

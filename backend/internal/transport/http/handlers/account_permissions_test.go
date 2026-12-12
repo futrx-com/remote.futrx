@@ -29,7 +29,7 @@ func (q permissionQuota) View() []harnessquota.AccountView {
 	return []harnessquota.AccountView{{AccountQuota: harnessquota.AccountQuota{Provider: string(q.provider), AccountID: "private"}}, {AccountQuota: harnessquota.AccountQuota{Provider: string(q.provider), AccountID: "team"}}}
 }
 func TestAccountMetadataRoutesFilterWithRealMiddlewareAndPolicy(t *testing.T) {
-	for _, provider := range []harnessservice.ProviderID{harnessservice.ProviderClaude, harnessservice.ProviderCodex, harnessservice.ProviderMiniMax, harnessservice.ProviderKimi, harnessservice.ProviderAntigravity} {
+	for _, provider := range []harnessservice.ProviderID{harnessservice.ProviderClaude, harnessservice.ProviderCodex, harnessservice.ProviderID("minimax"), harnessservice.ProviderKimi, harnessservice.ProviderAntigravity} {
 		t.Run(string(provider), func(t *testing.T) { testAccountMetadataRoutes(t, provider) })
 	}
 }

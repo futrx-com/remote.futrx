@@ -80,7 +80,6 @@ export function providerDisplayLabel(provider?: string): string {
     claude: "Claude",
     codex: "Codex",
     kimi: "Kimi",
-    minimax: "MiniMax (Codex)",
   };
   if (knownLabels[provider]) return knownLabels[provider];
   // A paired harness's ID names its CLI family and vendor, such as

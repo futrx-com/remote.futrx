@@ -51,8 +51,8 @@ func (s *authAPIKeyTestStore) DeleteHarnessAPIKey(_ context.Context, id service.
 }
 
 func TestAuthAPIKeyServiceLoadsMutatesAndPublishesOnlyStatus(t *testing.T) {
-	store := &authAPIKeyTestStore{keys: map[service.ProviderID]string{service.ProviderMiniMax: "stored-key"}}
-	svc, err := auth.NewAPIKeyService(context.Background(), service.ProviderMiniMax, store, nil, authAllowAccountUse{})
+	store := &authAPIKeyTestStore{keys: map[service.ProviderID]string{service.ProviderID("minimax"): "stored-key"}}
+	svc, err := auth.NewAPIKeyService(context.Background(), service.ProviderID("minimax"), store, nil, authAllowAccountUse{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,11 +87,11 @@ func TestAuthAPIKeyServiceLoadsMutatesAndPublishesOnlyStatus(t *testing.T) {
 
 func TestAuthAPIKeyServiceDoesNotActivateAStoredUnsupportedCredentialClass(t *testing.T) {
 	store := &authAPIKeyTestStore{keys: map[service.ProviderID]string{
-		service.ProviderMiniMax: "legacy-key",
+		service.ProviderID("minimax"): "legacy-key",
 	}}
 	svc, err := auth.NewAPIKeyService(
 		context.Background(),
-		service.ProviderMiniMax,
+		service.ProviderID("minimax"),
 		store,
 		authRejectingStoredKeyValidator{},
 		authAllowAccountUse{},
@@ -105,16 +105,16 @@ func TestAuthAPIKeyServiceDoesNotActivateAStoredUnsupportedCredentialClass(t *te
 	if _, ok := svc.APIKey(); ok {
 		t.Fatal("unsupported stored credential remains available to runs")
 	}
-	if got := store.keys[service.ProviderMiniMax]; got != "legacy-key" {
+	if got := store.keys[service.ProviderID("minimax")]; got != "legacy-key" {
 		t.Fatalf("stored credential was unexpectedly mutated: %q", got)
 	}
 }
 
 func TestAuthAPIKeyServiceMigratesAndSelectsNamedAccounts(t *testing.T) {
 	ctx := context.Background()
-	legacy := &authAPIKeyTestStore{keys: map[service.ProviderID]string{service.ProviderMiniMax: "legacy-key"}}
-	accounts := &authFakeAccountStore{sets: map[service.ProviderID]auth.AccountSet{service.ProviderMiniMax: {}}}
-	svc, err := auth.NewAPIKeyService(ctx, service.ProviderMiniMax, legacy, nil, authAllowAccountUse{})
+	legacy := &authAPIKeyTestStore{keys: map[service.ProviderID]string{service.ProviderID("minimax"): "legacy-key"}}
+	accounts := &authFakeAccountStore{sets: map[service.ProviderID]auth.AccountSet{service.ProviderID("minimax"): {}}}
+	svc, err := auth.NewAPIKeyService(ctx, service.ProviderID("minimax"), legacy, nil, authAllowAccountUse{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,10 +129,10 @@ func TestAuthAPIKeyServiceMigratesAndSelectsNamedAccounts(t *testing.T) {
 	if key, ok := svc.APIKeyFor(defaultID); !ok || key != "legacy-key" {
 		t.Fatalf("migrated key = (%q, %t)", key, ok)
 	}
-	if _, remains := legacy.keys[service.ProviderMiniMax]; remains {
+	if _, remains := legacy.keys[service.ProviderID("minimax")]; remains {
 		t.Fatal("legacy key remains after successful migration")
 	}
-	binding := auth.NewAPIKeyBinding(service.ProviderMiniMax, svc)
+	binding := auth.NewAPIKeyBinding(service.ProviderID("minimax"), svc)
 	if !binding.AccountsAvailable() || binding.Snapshot().Accounts == nil {
 		t.Fatalf("named API-key accounts were not attached to the auth binding: %#v", binding.Snapshot())
 	}
@@ -172,7 +172,7 @@ func TestAuthAPIKeyServiceMigratesAndSelectsNamedAccounts(t *testing.T) {
 }
 
 func TestAuthAPIKeyServiceRejectsBlankAndUnavailableStorage(t *testing.T) {
-	svc, err := auth.NewAPIKeyService(context.Background(), service.ProviderMiniMax, nil, nil, authAllowAccountUse{})
+	svc, err := auth.NewAPIKeyService(context.Background(), service.ProviderID("minimax"), nil, nil, authAllowAccountUse{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,13 +189,13 @@ func TestAuthAPIKeyServiceRejectsBlankAndUnavailableStorage(t *testing.T) {
 
 func TestAuthAPIKeyServiceValidatesBeforeReplacingStoredKey(t *testing.T) {
 	store := &authAPIKeyTestStore{keys: map[service.ProviderID]string{
-		service.ProviderMiniMax: "working-key",
+		service.ProviderID("minimax"): "working-key",
 	}}
 	validationErr := auth.ErrAPIKeyRejected
 	validatedKey := ""
 	svc, err := auth.NewAPIKeyService(
 		context.Background(),
-		service.ProviderMiniMax,
+		service.ProviderID("minimax"),
 		store,
 		auth.APIKeyValidatorFunc(func(_ context.Context, key string) error {
 			validatedKey = key
@@ -219,7 +219,7 @@ func TestAuthAPIKeyServiceValidatesBeforeReplacingStoredKey(t *testing.T) {
 	if key, _ := svc.APIKey(); key != "working-key" {
 		t.Fatalf("active key changed after rejection: %q", key)
 	}
-	if key := store.keys[service.ProviderMiniMax]; key != "working-key" {
+	if key := store.keys[service.ProviderID("minimax")]; key != "working-key" {
 		t.Fatalf("stored key changed after rejection: %q", key)
 	}
 	select {
@@ -242,7 +242,7 @@ func TestAuthAPIKeyServiceValidatesBeforeReplacingStoredKey(t *testing.T) {
 
 func TestAuthNewAPIKeyServiceReturnsStorageErrors(t *testing.T) {
 	want := errors.New("read failed")
-	_, err := auth.NewAPIKeyService(context.Background(), service.ProviderMiniMax, &authAPIKeyTestStore{
+	_, err := auth.NewAPIKeyService(context.Background(), service.ProviderID("minimax"), &authAPIKeyTestStore{
 		keys: map[service.ProviderID]string{},
 		err:  want,
 	}, nil, authAllowAccountUse{})

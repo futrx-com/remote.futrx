@@ -13,3 +13,7 @@ var ErrMalformed = fmt.Errorf("the key is not a valid API key: %w", auth.ErrAPIK
 
 // ErrUnavailable means the vendor could not say whether it takes a key.
 var ErrUnavailable = errors.New("the key could not be checked with the vendor")
+
+// ErrTokenPlanUnavailable means MiniMax gave no usable answer about a
+// Token Plan key's limits.
+var ErrTokenPlanUnavailable = errors.New("MiniMax Token Plan limits are temporarily unavailable")

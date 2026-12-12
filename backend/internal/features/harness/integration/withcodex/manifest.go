@@ -12,7 +12,8 @@ import (
 // Responses endpoint, in project chats only. It resumes and forks threads,
 // also at a completed turn; runs plan mode; applies the user's approval
 // and sandbox policies and asks the user for approvals and answers during
-// a turn; and compacts its own threads for a handoff. It signs in with the
+// a turn; compacts its own threads for a handoff; and reports plan limits
+// when the vendor has some Remote reads. It signs in with the
 // vendor's API key, or several named ones, which reach each run in the
 // vendor's variable; OPENAI_API_KEY is removed. Its home,
 // .withcodex/<vendor>, apart from Codex's and every other vendor's, keeps
@@ -25,8 +26,7 @@ import (
 //   - Steering and background jobs: Remote sends one turn per run.
 //   - Importing or probing incoming history: handoffs into these harnesses
 //     quote the history in the prompt.
-//   - Efforts and plan limits: Remote leaves reasoning to the vendor and
-//     reads no vendor's limits here.
+//   - Efforts: Remote leaves reasoning to the vendor.
 func manifest(vendor vendor) adapter.Manifest {
 	return adapter.Manifest{
 		ID:      vendor.providerID(),
@@ -37,7 +37,7 @@ func manifest(vendor vendor) adapter.Manifest {
 			Sessions: adapter.SessionFeatures{Resume: true, Fork: true, ForkAtCheckpoint: true},
 			Turns:    adapter.TurnFeatures{PlanMode: true, ExecutionPolicies: true, Interactions: true},
 			Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
-			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks},
+			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: vendor.Quota != nil},
 		},
 		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
 			ID:           signInMethod,

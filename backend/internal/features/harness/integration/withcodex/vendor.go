@@ -15,8 +15,7 @@ type vendor struct {
 }
 
 // Vendors returns the catalog's vendors with a Responses API endpoint, in
-// catalog order: one harness each. MiniMax's Codex harness is the minimax
-// package.
+// catalog order: one harness each.
 func Vendors() []vendors.Vendor {
 	var codex []vendors.Vendor
 	for _, v := range vendors.Catalog() {

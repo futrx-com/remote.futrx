@@ -16,3 +16,11 @@ const (
 	anthropicVersionHeader = "anthropic-version"
 	anthropicVersion       = "2023-06-01"
 )
+
+// MiniMax's Token Plan: the prefix of its keys, the endpoint that reports
+// a key's remaining limits, and the most of that reply read.
+const (
+	tokenPlanKeyPrefix  = "sk-cp-"
+	miniMaxTokenPlanURL = "https://api.minimax.io/v1/token_plan/remains"
+	maxTokenPlanBytes   = 1 << 20
+)

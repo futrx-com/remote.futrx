@@ -153,11 +153,11 @@ func TestAuthExternalBindingDeclaresProviderOwnedAuthentication(t *testing.T) {
 
 func TestAuthAPIKeyBindingExposesManagedStatusWithoutCredential(t *testing.T) {
 	store := &authAPIKeyTestStore{keys: map[service.ProviderID]string{}}
-	svc, err := auth.NewAPIKeyService(context.Background(), service.ProviderMiniMax, store, nil, authAllowAccountUse{})
+	svc, err := auth.NewAPIKeyService(context.Background(), service.ProviderID("minimax"), store, nil, authAllowAccountUse{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	binding := auth.NewAPIKeyBinding(service.ProviderMiniMax, svc)
+	binding := auth.NewAPIKeyBinding(service.ProviderID("minimax"), svc)
 	if binding.Flow() != auth.FlowAPIKey || !binding.Available() || binding.Authenticated() {
 		t.Fatalf("binding = %#v", binding)
 	}

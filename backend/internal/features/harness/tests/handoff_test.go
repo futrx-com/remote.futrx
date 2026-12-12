@@ -32,11 +32,11 @@ func TestAllReceiversPreserveNativeContext(t *testing.T) {
 	if !ok {
 		t.Fatal("codex takes no history")
 	}
-	minimaxReceiver, ok := runtime.Lookup(service.ProviderMiniMax).(service.HistoryInputAdapter)
+	withCodexReceiver, ok := runtime.Lookup("withcodex-minimax").(service.HistoryInputAdapter)
 	if !ok {
-		t.Fatal("minimax takes no history")
+		t.Fatal("withcodex-minimax takes no history")
 	}
-	receivers := map[string]service.HistoryInputAdapter{"codex": codexReceiver, "claude": claudeReceiver, "kimi": kimi, "minimax": minimaxReceiver, "antigravity": antigravity}
+	receivers := map[string]service.HistoryInputAdapter{"codex": codexReceiver, "claude": claudeReceiver, "kimi": kimi, "withcodex-minimax": withCodexReceiver, "antigravity": antigravity}
 	for name, receiver := range receivers {
 		t.Run(name, func(t *testing.T) {
 			input, _, err := receiver.HistoryInput(history, "new question")
