@@ -97,7 +97,9 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # Resolving the review threads of fixed problems (a GraphQL mutation) is
+      # refused with only pull-requests: write.
+      contents: write
       issues: write
       pull-requests: write
     steps:

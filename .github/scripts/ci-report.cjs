@@ -205,13 +205,21 @@ async function syncLineComments(
   }
   if (closing.length > 0) {
     core.info(`Closed ${closing.length} line comment(s) on #${number}`);
+  }
+  // Resolve the thread of every comment marked fixed or moved, including
+  // ones an earlier run could not resolve.
+  const done = [
+    ...ours.filter((comment) => comment.body.includes(" done -->")),
+    ...closing,
+  ];
+  if (done.length > 0) {
     await resolveThreads(
       github,
       core,
       owner,
       repo,
       number,
-      new Set(closing.map((comment) => comment.node_id)),
+      new Set(done.map((comment) => comment.node_id)),
     );
   }
   return unplaced;
@@ -294,6 +302,7 @@ async function resolveThreads(github, core, owner, repo, number, commentIds) {
         `mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { id } } }`,
         { id: thread.id },
       );
+      core.info(`Resolved thread ${thread.id}`);
     }
   } catch (error) {
     core.warning(`Could not resolve fixed comment threads: ${error.message}`);
