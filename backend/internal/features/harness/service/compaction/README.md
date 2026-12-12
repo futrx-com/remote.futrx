@@ -3,10 +3,11 @@
 A handoff moves a chat's history to another agent (harness) or account when
 the user switches mid-chat. This page lists what Remote supports and what each
 case should do. The full rules are in
-[Conversation storage](../conversation-storage.md#existing-native-sessions);
-the policy lives in `backend/internal/features/run/service` (`Handoff`), and
-each harness declares its part in its adapter manifest
-(`Features.Handoff`, `Compaction`).
+[Conversation storage](../../../../../../docs/dev/conversation-storage.md#existing-native-sessions).
+This package is the contract each harness takes part through: its rules
+(`Rules`, declared in each adapter manifest's `Compaction`), its tokenizer,
+and how it recognizes a full context window; the policy itself lives in
+`backend/internal/features/run/service` (`Handoff`).
 
 ## When a send hands off
 

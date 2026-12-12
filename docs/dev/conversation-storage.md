@@ -175,7 +175,7 @@ Handoffs read the prepared event fields directly.
 ## Existing native sessions
 
 For a short list of the supported handoff cases, with diagrams, see
-[Handoff scenarios](handoffs/README.md).
+[Handoff scenarios](../../backend/internal/features/harness/service/compaction/README.md).
 
 The migration keeps the native session of the chat's last selected provider
 and marks its bookmark at the imported history tail as `legacy_assumed`.
