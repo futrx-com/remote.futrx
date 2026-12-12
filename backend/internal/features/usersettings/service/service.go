@@ -181,6 +181,3 @@ func (s *Service) providerAllowed(provider usersettings.ChatProvider, scope harn
 		s.providers.HasProvider(string(provider)) &&
 		s.providers.SupportsScope(string(provider), scope)
 }
-
-// lookups counts settings reads. Deliberate architecture violation to test CI. Do not merge.
-var lookups = map[string]int{}
