@@ -31,7 +31,7 @@ export function InstallControl({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          class="h-8 px-2.5 flex-none rounded border border-white/10 text-ink-200 text-[12px] font-medium inline-flex items-center gap-1"
+          class="h-8 px-2.5 flex-none rounded border border-line text-ink-200 text-[12px] font-medium inline-flex items-center gap-1"
         >
           {run.state === "running" ? (
             <Loader class="w-3.5 h-3.5 animate-spin" />
@@ -50,7 +50,7 @@ export function InstallControl({
               ? "The last install failed. Retrying removes that attempt and installs again."
               : undefined
           }
-          class="h-8 px-2.5 flex-none rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[12px] font-medium inline-flex items-center gap-1"
+          class="h-8 px-2.5 flex-none rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium inline-flex items-center gap-1"
         >
           {failed || run?.state === "failed" ? (
             <RotateCcw class="w-3.5 h-3.5" />
@@ -127,7 +127,7 @@ function InstallDialog({
           else void submit(event);
         }}
         onClick={(event) => event.stopPropagation()}
-        class={`${application.env?.some((variable) => variable.format === "json") ? "max-w-2xl" : "max-w-md"} w-full min-w-0 max-h-[calc(100dvh-2rem)] flex flex-col rounded-lg border border-white/10 bg-[#0f1217] shadow-xl`}
+        class={`${application.env?.some((variable) => variable.format === "json") ? "max-w-2xl" : "max-w-md"} w-full min-w-0 max-h-[calc(100dvh-2rem)] flex flex-col rounded-lg border border-line bg-surface shadow-xl`}
       >
         <div class="flex-none flex items-center gap-2 px-4 pt-4 pb-3">
           <Server class="w-4 h-4 text-ink-200" />
@@ -147,7 +147,7 @@ function InstallDialog({
                   onInput={(event) =>
                     setName((event.target as HTMLInputElement).value)
                   }
-                  class="w-full h-9 px-2.5 rounded border border-white/10 bg-black/30 text-[13px] text-ink-50 focus:outline-none focus:border-accent-blue/50"
+                  class="w-full h-9 px-2.5 rounded border border-line bg-inset text-[13px] text-ink-50 focus:outline-none focus:border-accent-blue/50"
                 />
               </label>
 
@@ -179,7 +179,7 @@ function InstallDialog({
                             ).value,
                           }))
                         }
-                        class="w-full min-h-48 px-2.5 py-2 rounded border border-white/10 bg-black/30 text-[12px] leading-relaxed font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50 resize-y"
+                        class="w-full min-h-48 px-2.5 py-2 rounded border border-line bg-inset text-[12px] leading-relaxed font-mono text-ink-50 focus:outline-none focus:border-accent-blue/50 resize-y"
                       />
                       <span class="block text-[11px] text-ink-400">
                         Edit the complete JSON object before installing.
@@ -203,7 +203,7 @@ function InstallDialog({
                             .value,
                         }))
                       }
-                      class="w-full h-9 px-2.5 rounded border border-white/10 bg-black/30 text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
+                      class="w-full h-9 px-2.5 rounded border border-line bg-inset text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
                     />
                   )}
                 </label>
@@ -228,7 +228,7 @@ function InstallDialog({
                     onInput={(event) =>
                       setExternalPort((event.target as HTMLInputElement).value)
                     }
-                    class="w-full h-9 px-2.5 rounded border border-white/10 bg-black/30 text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
+                    class="w-full h-9 px-2.5 rounded border border-line bg-inset text-[13px] font-mono text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50"
                   />
                 </label>
               )}
@@ -250,7 +250,7 @@ function InstallDialog({
           )}
         </div>
 
-        <div class="flex-none px-4 pt-3 pb-4 space-y-2 border-t border-white/[0.06]">
+        <div class="flex-none px-4 pt-3 pb-4 space-y-2 border-t border-line">
           {busy && (
             <p class="text-[12px] text-ink-300">
               You can close this dialog and return using View progress.
@@ -276,7 +276,7 @@ function InstallDialog({
             <button
               type="button"
               onClick={onClose}
-              class="h-9 px-3 rounded text-[13px] text-ink-300 hover:text-ink-100 hover:bg-white/[0.08]"
+              class="h-9 px-3 rounded text-[13px] text-ink-300 hover:text-ink-100 hover:bg-tint-strong"
             >
               {busy || succeeded ? "Close" : "Cancel"}
             </button>
@@ -284,7 +284,7 @@ function InstallDialog({
               <button
                 type="submit"
                 disabled={busy}
-                class="h-9 px-3.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[13px] font-medium disabled:opacity-50 inline-flex items-center gap-1.5"
+                class="h-9 px-3.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[13px] font-medium disabled:opacity-50 inline-flex items-center gap-1.5"
               >
                 {busy && <Loader class="w-3.5 h-3.5 animate-spin" />}
                 {!busy && run?.state === "failed" && (

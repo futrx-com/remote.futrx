@@ -1,8 +1,9 @@
+import { ChatStatusIndicators } from "@/modules/workspace/ui/ChatStatusIndicators.tsx";
 import type { SearchHit } from "@/modules/workspace/models/search.ts";
 import { modelShortLabel } from "@/modules/chat/constants/chat.ts";
 import { useRelativeTime } from "@/modules/workspace/hooks/useRelativeTime.ts";
 import { HighlightedText } from "@/core/ui/HighlightedText.tsx";
-import { Clock, Folder, Loader, MessageSquare } from "@/core/ui/icons.tsx";
+import { Clock, Folder } from "@/core/ui/icons.tsx";
 
 /**
  * One ranked search result. Unlike `ChatRow` it always names the chat's project
@@ -22,7 +23,7 @@ export function SearchResultRow({
   onSelect: () => void;
 }) {
   const chat = hit.doc.chat;
-  const unread = !active && !chat.running && hit.doc.unread;
+  const unread = !active && hit.doc.unread;
   const activityAge = useRelativeTime(chat.lastMessageAt);
 
   return (
@@ -32,20 +33,7 @@ export function SearchResultRow({
       class={`flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-left transition-colors
               ${active ? "bg-tint-active" : "hover:bg-tint"}`}
     >
-      {chat.running ? (
-        <Loader class="mt-0.5 h-3.5 w-3.5 flex-none animate-spin text-accent-blue" />
-      ) : unread ? (
-        <span
-          class="mt-0.5 grid h-3.5 w-3.5 flex-none place-items-center"
-          title="Unread"
-        >
-          <span class="h-2.5 w-2.5 rounded-full bg-accent-green shadow-[0_0_0_3px_rgba(43,213,118,0.12)]" />
-        </span>
-      ) : (
-        <MessageSquare
-          class={`mt-0.5 h-3.5 w-3.5 flex-none ${active ? "text-ink-100" : "text-ink-400"}`}
-        />
-      )}
+      <ChatStatusIndicators chat={chat} unread={unread} class="mt-0.5" />
 
       <span class="min-w-0 flex-1">
         <HighlightedText

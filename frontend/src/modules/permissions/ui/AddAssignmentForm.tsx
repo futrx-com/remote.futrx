@@ -7,6 +7,7 @@ import type {
   RbacScopeKind,
 } from "@/modules/permissions/models/rbac.ts";
 import { usePermissionEditor } from "@/modules/permissions/hooks/usePermissionEditor.ts";
+import { Select } from "@/core/ui/Select.tsx";
 import {
   INPUT_CLASS,
   SELECT_CLASS,
@@ -75,30 +76,27 @@ export function AddAssignmentForm({
           autoComplete="off"
           class={INPUT_CLASS}
         />
-        <select
+        <Select
           value={permission}
-          onChange={(e) => setPermission((e.target as HTMLSelectElement).value)}
+          onChange={setPermission}
           class={`${SELECT_CLASS} font-mono`}
-          aria-label="Permission"
-        >
-          <option value="">Choose permission…</option>
-          {definitions.map((definition) => (
-            <option key={definition.key} value={definition.key}>
-              {definition.key}
-            </option>
-          ))}
-        </select>
-        <select
+          ariaLabel="Permission"
+          placeholder="Choose permission…"
+          options={definitions.map((definition) => ({
+            value: definition.key,
+            label: definition.key,
+          }))}
+        />
+        <Select
           value={effect}
-          onChange={(e) =>
-            setEffect((e.target as HTMLSelectElement).value as RbacEffect)
-          }
+          onChange={(value) => setEffect(value as RbacEffect)}
           class={SELECT_CLASS}
-          aria-label="Effect"
-        >
-          <option value="allow">allow</option>
-          <option value="deny">deny</option>
-        </select>
+          ariaLabel="Effect"
+          options={[
+            { value: "allow", label: "allow" },
+            { value: "deny", label: "deny" },
+          ]}
+        />
         <ScopeFields
           offered={offered}
           kind={kind}

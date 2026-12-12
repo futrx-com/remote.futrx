@@ -2,8 +2,8 @@ import { Skeleton } from "@/core/ui/Skeleton.tsx";
 
 // Fixed widths, not random ones: a placeholder that reshuffles between renders
 // reads as content changing rather than content arriving. The shape traces
-// ProjectGroup and ChatRow — chevron, name, then indented rows carrying an
-// icon, a title and an age — so the real list lands on top of the placeholder
+// ProjectGroup and ChatRow — badge, name, then indented rows carrying a
+// title and an age — so the real list lands on top of the placeholder
 // instead of replacing a different layout.
 const PLACEHOLDER_GROUPS = [
   {
@@ -32,7 +32,6 @@ export function SidebarSkeleton() {
                 key={chatIndex}
                 class="flex h-8 items-center gap-2 rounded-control pl-2 pr-2.5"
               >
-                <Skeleton class="h-3.5 w-3.5 flex-none rounded" />
                 <Skeleton class={`h-2.5 ${width}`} />
                 <div class="flex-1" />
                 <Skeleton

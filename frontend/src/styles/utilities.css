@@ -1,0 +1,15 @@
+@layer utilities {
+  .top-chrome {
+    padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
+  }
+  /* Keep top spacing here at every width; env() is zero when no inset exists. */
+  .workspace-pane-header {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .safe-bottom-control {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
+  .composer-form {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
+}

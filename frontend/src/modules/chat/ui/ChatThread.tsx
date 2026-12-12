@@ -1,9 +1,11 @@
+import { ComposerSkeleton } from "@/modules/chat/ui/composer/ComposerSkeleton.tsx";
+import { MessageSkeleton } from "@/modules/chat/ui/messages/MessageSkeleton.tsx";
+import type { HandoffCompaction } from "@/modules/chat/models/chat.ts";
+import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
 import type { ComponentChildren, RefObject } from "preact";
-import type {
-  ChatMeta,
-  ChatStatus,
-  HandoffCompaction,
-} from "@/modules/chat/models/chat.ts";
+import { useMemo } from "preact/hooks";
+import { THREAD_STARTER_SETS } from "@/modules/chat/constants/chat.ts";
+import type { ChatMeta, ChatStatus } from "@/modules/chat/models/chat.ts";
 import type {
   ChatMessageBlock,
   HydratedTextPart,
@@ -17,7 +19,9 @@ import { ChatFindBar } from "@/modules/chat/ui/find/ChatFindBar.tsx";
 import { JumpToLatestButton } from "@/modules/chat/ui/messages/JumpToLatestButton.tsx";
 import { MessageList } from "@/modules/chat/ui/messages/MessageList.tsx";
 import { ThreadHeader } from "@/modules/chat/ui/header/ThreadHeader.tsx";
-import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
+import { ThreadEmptyState } from "@/modules/chat/ui/messages/ThreadEmptyState.tsx";
+import { StarterPrompts } from "@/modules/chat/ui/messages/StarterPrompts.tsx";
+import type { ProjectStatus } from "@/modules/projects/models/project.ts";
 
 export function ChatThread({
   chat,
@@ -48,7 +52,10 @@ export function ChatThread({
   onRewind,
   actions,
   projectName,
+  projectStatus,
   streamingPresentation,
+  onToggleWork,
+  onPickStarter,
 }: {
   chat: ChatMeta;
   find: ChatFind;
@@ -82,24 +89,45 @@ export function ChatThread({
    *  strip below it on mobile — only ever one of the two is visible. */
   actions: ComponentChildren;
   projectName?: string;
+  projectStatus?: ProjectStatus;
   streamingPresentation: "blocks" | "tokens";
+  /** Holds the thread's scroll position while a work log opens or closes. */
+  onToggleWork: () => void;
+  onPickStarter: (prompt: string) => void;
 }) {
+  const empty =
+    status === "ready" &&
+    blocks.length === 0 &&
+    !hasOlder &&
+    !hasNewer &&
+    !error;
+
+  const starters = useMemo(() => {
+    const sets = THREAD_STARTER_SETS;
+    return sets[Math.floor(Math.random() * sets.length)];
+  }, [chat.id]);
+
   return (
-    <div class="codex-thread flex-1 h-full flex min-h-0 overflow-hidden bg-canvas">
+    <div
+      class="codex-thread flex-1 h-full flex min-h-0 overflow-hidden bg-canvas"
+      data-empty={empty ? "true" : "false"}
+    >
       <div class="flex min-w-0 flex-1 flex-col">
         <ThreadHeader
-          chat={chat}
           find={find}
-          streaming={composer.streaming}
+          chat={chat}
           projectName={projectName}
+          projectStatus={projectStatus}
           actions={actions}
           onHamburger={onHamburger}
         />
-        <div class="workspace-action-toolbar relative z-30 flex flex-none justify-end border-b border-line px-2.5 py-1.5 md:hidden">
-          {actions}
-        </div>
+        {actions && (
+          <div class="workspace-action-toolbar relative z-30 flex flex-none justify-end border-b border-line px-2.5 py-1.5 md:hidden">
+            {actions}
+          </div>
+        )}
 
-        <div class="relative flex-1 min-h-0">
+        <div class="thread-stage-body relative">
           <MessageList
             status={status}
             locallyStartedTurn={locallyStartedTurn}
@@ -124,12 +152,31 @@ export function ChatThread({
             onLoadNewer={onLoadNewer}
             revealT={revealT}
             onRewind={onRewind}
+            expandWork={find.open}
+            onToggleWork={onToggleWork}
           />
+          {status === "loading" && blocks.length === 0 && <MessageSkeleton />}
+          {empty && (
+            <div class="absolute inset-0 flex flex-col overflow-y-auto py-4">
+              <div class="my-auto w-full flex-none">
+                <ThreadEmptyState />
+                {!composer.text && (
+                  <StarterPrompts starters={starters} onPick={onPickStarter} />
+                )}
+              </div>
+            </div>
+          )}
+          {!empty && <div class="scroll-edge-top" aria-hidden="true" />}
+          {!empty && <div class="scroll-edge-bottom" aria-hidden="true" />}
           <ChatFindBar find={find} />
           {showJump && <JumpToLatestButton onClick={onJumpToBottom} />}
         </div>
 
-        <ChatComposer {...composer} />
+        {status === "loading" ? (
+          <ComposerSkeleton />
+        ) : (
+          <ChatComposer {...composer} />
+        )}
       </div>
     </div>
   );

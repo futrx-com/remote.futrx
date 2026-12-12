@@ -1,6 +1,6 @@
 import { useLocalAuthController } from "@/modules/auth/hooks/useLocalAuthController.ts";
 import type { LoginMode } from "@/modules/auth/models/auth.ts";
-import { Key, Loader, MessageSquare } from "@/core/ui/icons.tsx";
+import { Key, Loader } from "@/core/ui/icons.tsx";
 import { TwoFactorChallengeStep } from "@/modules/auth/ui/TwoFactorChallengeStep.tsx";
 
 export function LoginScreen({
@@ -43,7 +43,7 @@ export function LoginScreen({
       ? "Create your admin account"
       : mode === "legacy-setup"
         ? "Secure your admin account"
-        : "Sign in";
+        : "Sign in to Remote";
   const description = awaitingSetupToken
     ? "No one has set up this server yet. Find the person who installed it and ask them to look at the server\u2019s terminal window for a one-time setup link \u2014 if they don\u2019t see one, they can type \u0060sudo remote setup-token\u0060 there to get a new one."
     : mode === "claim"
@@ -73,16 +73,14 @@ export function LoginScreen({
     <div class="app-shell overflow-y-auto grid place-items-center bg-app text-ink-100 p-5">
       <div class="w-full max-w-sm space-y-5 py-6">
         <div class="flex flex-col items-center gap-3 text-center">
-          <div class="w-14 h-14 rounded-lg bg-accent-blue/[0.14] border border-accent-blue/25 grid place-items-center">
-            {setup ? (
-              <Key class="w-6 h-6 text-accent-blue" />
-            ) : (
-              <MessageSquare class="w-7 h-7 text-accent-blue" />
-            )}
-          </div>
+          {setup ? (
+            <Key class="w-8 h-8 text-accent-blue" />
+          ) : (
+            <img src="/brand-mark.png" alt="" class="mx-auto size-10" />
+          )}
           <div>
-            <div class="text-xl font-semibold">{title}</div>
-            <div class="text-xs text-ink-300 mt-1.5 leading-relaxed">
+            <div class="text-2xl tracking-tight font-semibold">{title}</div>
+            <div class="text-sm text-ink-300 mt-1.5 leading-relaxed">
               {description}
             </div>
           </div>

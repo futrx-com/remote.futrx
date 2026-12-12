@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
-import { Code } from "@/core/ui/icons.tsx";
 
-const PALETTE_MAX_HEIGHT = 360;
+const PALETTE_MAX_HEIGHT = 308;
 const PALETTE_GAP = 8;
 
 interface PalettePosition {
@@ -13,7 +12,6 @@ interface PalettePosition {
 }
 
 export function CommandPaletteView({
-  query,
   items,
   registeredCount,
   highlighted,
@@ -22,7 +20,6 @@ export function CommandPaletteView({
   onChoose,
   onHighlight,
 }: {
-  query: string;
   items: RegisteredSkill[];
   registeredCount: number;
   highlighted: number;
@@ -36,9 +33,18 @@ export function CommandPaletteView({
 
   useEffect(() => {
     if (items.length === 0) return;
-    listRef.current
-      ?.querySelector<HTMLElement>(`[data-index="${highlighted}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    const list = listRef.current;
+    const row = list?.querySelector<HTMLElement>(
+      `[data-index="${highlighted}"]`,
+    );
+    if (!list || !row) return;
+    // Scroll only the suggestions. Moving the page can displace the caret
+    // while a mobile keyboard is open.
+    const bounds = list.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom)
+      list.scrollTop += item.bottom - bounds.bottom;
   }, [highlighted, items.length]);
 
   // Pin to the viewport and keep it above the composer card, mirroring SkillPicker
@@ -53,7 +59,7 @@ export function CommandPaletteView({
       setPosition({
         left: bounds.left,
         bottom: window.innerHeight - bounds.top + PALETTE_GAP,
-        width: bounds.width,
+        width: Math.min(bounds.width, 540),
         // Never taller than the space above the card: on a short viewport a
         // floor here would push the header off the top of the screen, while a
         // shorter palette still scrolls.
@@ -83,7 +89,7 @@ export function CommandPaletteView({
 
   return (
     <div
-      class="theme-menu-surface codex-command-palette fixed z-40 flex flex-col overflow-hidden rounded-lg border border-line bg-raised shadow-2xl"
+      class="theme-menu-surface codex-command-palette fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-line-strong bg-raised shadow-pop"
       style={{
         left: `${left}px`,
         bottom: `${bottom}px`,
@@ -92,34 +98,30 @@ export function CommandPaletteView({
         visibility: position ? "visible" : "hidden",
       }}
       role="listbox"
-      aria-label="Commands"
+      aria-label="Skills"
       data-testid="command-palette"
     >
-      <div class="flex flex-none items-center gap-2 border-b border-line bg-surface px-2.5 py-2">
-        <Code
-          class="h-3.5 w-3.5 flex-none text-accent-blue"
-          aria-hidden="true"
-        />
-        <span class="min-w-0 flex-1 truncate text-[12.5px] text-ink-300">
-          {query ? `Commands for "/${query}"` : "Commands (type to filter)"}
-        </span>
-        <span class="flex-none rounded bg-tint-strong px-1.5 py-0.5 text-[10px] text-ink-400">
-          {loading ? "…" : items.length}
+      <div class="flex flex-none items-center gap-2 border-b border-line px-4 py-2.5 text-xs text-ink-300">
+        <span class="font-semibold text-ink-100">Skills</span>
+        {!loading && <span class="tabular-nums">{items.length}</span>}
+        <span class="ms-auto hidden md:inline">
+          Tab to insert · Esc to dismiss
         </span>
       </div>
 
-      <div ref={listRef} class="min-h-0 flex-1 overflow-y-auto py-1">
+      <div
+        ref={listRef}
+        class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5"
+      >
         {error ? (
           <div class="px-3 py-3 text-[12px] text-accent-red">{error}</div>
         ) : loading ? (
-          <div class="px-3 py-3 text-[12px] text-ink-400">
-            Loading commands...
-          </div>
+          <div class="px-3 py-3 text-[12px] text-ink-400">Loading skills…</div>
         ) : items.length === 0 ? (
           <div class="px-3 py-3 text-[12px] text-ink-400">
             {registeredCount === 0
-              ? "No commands registered"
-              : "No matching commands"}
+              ? "No skills available"
+              : "No matching skills"}
           </div>
         ) : (
           items.map((skill, index) => (
@@ -127,28 +129,30 @@ export function CommandPaletteView({
               key={`${skill.source || "skill"}:${skill.command || skill.name}`}
               type="button"
               data-index={index}
+              tabIndex={-1}
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => onChoose(skill)}
               onMouseEnter={() => onHighlight(index)}
               role="option"
               aria-selected={highlighted === index}
-              class={`block w-full px-3 py-2 text-left focus:outline-none ${
+              class={`block w-full min-h-11 rounded-xl px-2.5 py-2 text-start ${
                 highlighted === index
-                  ? "bg-accent-blue/[0.12] text-ink-100"
+                  ? "bg-tint-active text-ink-100"
                   : "text-ink-200 hover:bg-tint-strong"
               }`}
             >
               <div class="flex items-center gap-2 min-w-0">
                 <span class="truncate text-[13px] font-medium">
-                  {skill.command || skill.name}
+                  /{(skill.command || skill.name).replace(/^[/$]+/, "")}
                 </span>
                 {skill.source && (
-                  <span class="flex-none rounded bg-tint-strong px-1.5 py-0.5 text-[10px] uppercase text-ink-400">
+                  <span class="ms-auto flex-none text-xs capitalize text-ink-300">
                     {skill.source}
                   </span>
                 )}
               </div>
               {skill.description && (
-                <div class="mt-0.5 max-h-8 overflow-hidden text-[12px] leading-4 text-ink-400">
+                <div class="mt-0.5 truncate text-xs leading-4 text-ink-300">
                   {skill.description}
                 </div>
               )}

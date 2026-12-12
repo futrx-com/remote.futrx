@@ -30,7 +30,7 @@ export function OtherAnswerOption({
                      border ${active ? "bg-accent-blue border-accent-blue" : "border-ink-300"}
                      grid place-items-center`}
         >
-          {active && <Check class="w-3 h-3 text-white" />}
+          {active && <Check class="w-3 h-3 text-on-accent" />}
         </div>
         <div class="flex-1 min-w-0">
           <div
