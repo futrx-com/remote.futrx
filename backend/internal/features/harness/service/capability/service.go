@@ -21,6 +21,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 // ProjectCatalog looks up a project and checks whether a user's email has
@@ -55,6 +56,15 @@ type DescriptorPolicy interface {
 	Descriptor(provider string) (module.Descriptor, bool)
 }
 
+// ContainerStates reports a project container's runtime state. With it, a
+// project's catalogs discovered while its container was not running, such
+// as while an update replaces it, are kept only for the unavailable
+// container TTL, not the degraded one, so the next look reads the CLIs
+// again.
+type ContainerStates interface {
+	State(ctx context.Context, containerName string) (projectservice.ContainerState, error)
+}
+
 // ListQuery selects the catalogs to list: the host when ProjectID is empty,
 // otherwise that project's container. SessionCookie identifies the caller for
 // project authorization, and Refresh bypasses a cached result.
@@ -74,6 +84,8 @@ type Service struct {
 	capabilityTimeout time.Duration
 	scopes            ScopePolicy
 	descriptors       DescriptorPolicy
+	states            ContainerStates
+	unavailableTTL    time.Duration
 	cache             *catalogCache
 	flights           *catalogFlights
 }
@@ -84,6 +96,9 @@ type Settings struct {
 	CapabilityTimeout          time.Duration
 	CapabilityCacheTTL         time.Duration
 	DegradedCapabilityCacheTTL time.Duration
+	// UnavailableContainerCacheTTL keeps a project's catalogs discovered
+	// while its container was not running; see ContainerStates.
+	UnavailableContainerCacheTTL time.Duration
 }
 
 // ModulePolicy provides both scope filtering and provider descriptors from one
@@ -113,6 +128,15 @@ func WithModulePolicy(policy ModulePolicy) Option {
 	}
 }
 
+// WithContainerStates keeps a project's catalogs discovered while its
+// container was not running, as states reports it, only for the
+// unavailable container TTL.
+func WithContainerStates(states ContainerStates) Option {
+	return func(target *Service) {
+		target.states = states
+	}
+}
+
 // New returns a Service that discovers catalogs through agents, resolves and
 // authorizes projects through projects and auth, and applies the timeout and
 // cache TTLs in settings. Nil options are skipped. A nil auth disables project
@@ -129,6 +153,7 @@ func New(
 		projects:          projects,
 		auth:              auth,
 		capabilityTimeout: settings.CapabilityTimeout,
+		unavailableTTL:    settings.UnavailableContainerCacheTTL,
 		cache: newCatalogCache(
 			settings.CapabilityCacheTTL,
 			settings.DegradedCapabilityCacheTTL,
@@ -204,9 +229,11 @@ func (c *Service) ContextWindow(ctx context.Context, projectID, container string
 
 // listScope returns the catalogs cached under flightKey, or (always when
 // refresh is set) probes every provider allowed in scope in parallel, each
-// bounded by the capability timeout, normalizes and caches the results.
-// Concurrent calls for one key share a discovery. Provider failures become
-// warnings; only an ended ctx makes it return an error.
+// bounded by the capability timeout, normalizes and caches the results:
+// for the unavailable container TTL when the project's container was not
+// running before or after the probes. Concurrent calls for one key share a
+// discovery. Provider failures become warnings; only an ended ctx makes it
+// return an error.
 func (c *Service) listScope(ctx context.Context, containerName, flightKey string, scope module.ExecutionScope, refresh bool) ([]service.Capabilities, error) {
 	if !refresh {
 		if cached, ok := c.cache.load(flightKey); ok {
@@ -222,6 +249,7 @@ func (c *Service) listScope(ctx context.Context, containerName, flightKey string
 				return cached, nil
 			}
 		}
+		running := c.containerRunning(discoveryCtx, scope, containerName)
 		providers := c.capabilityProviders(scope)
 		result := make([]service.Capabilities, len(providers))
 		var wait sync.WaitGroup
@@ -257,9 +285,25 @@ func (c *Service) listScope(ctx context.Context, containerName, flightKey string
 			}()
 		}
 		wait.Wait()
-		c.cache.store(flightKey, result)
+		if running && c.containerRunning(discoveryCtx, scope, containerName) {
+			c.cache.store(flightKey, result)
+		} else {
+			c.cache.storeFor(flightKey, result, c.unavailableTTL)
+		}
 		return result, nil
 	})
+}
+
+// containerRunning reports whether the catalogs of scope can be read from
+// containerName: always for the host or without ContainerStates, and for a
+// project only while its container runs. A state that cannot be read counts
+// as not running.
+func (c *Service) containerRunning(ctx context.Context, scope module.ExecutionScope, containerName string) bool {
+	if scope != module.ScopeProject || c.states == nil || containerName == "" {
+		return true
+	}
+	state, err := c.states.State(ctx, containerName)
+	return err == nil && state == project.ContainerStateRunning
 }
 
 // decorate copies the provider's declared label, default flag, execution

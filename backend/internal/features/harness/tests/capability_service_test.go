@@ -11,6 +11,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/capability"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
+	projectservice "github.com/futrx-com/remote.futrx.com/internal/features/project/service"
 )
 
 // capabilityCatalogTestProvider reports a catalog and records each request.
@@ -405,5 +406,63 @@ func capabilityTestSettings() capability.Settings {
 		CapabilityTimeout:          30 * time.Second,
 		CapabilityCacheTTL:         24 * time.Hour,
 		DegradedCapabilityCacheTTL: 2 * time.Hour,
+	}
+}
+
+// capabilityTestContainerStates answers each State call with the next state,
+// repeating the last.
+type capabilityTestContainerStates struct {
+	mu     sync.Mutex
+	states []projectservice.ContainerState
+}
+
+func (s *capabilityTestContainerStates) State(context.Context, string) (projectservice.ContainerState, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	state := s.states[0]
+	if len(s.states) > 1 {
+		s.states = s.states[1:]
+	}
+	return state, nil
+}
+
+func TestCapabilityCatalogOfAStoppedContainerIsKeptOnlyBriefly(t *testing.T) {
+	for name, testCase := range map[string]struct {
+		states    []projectservice.ContainerState
+		wantCalls int
+	}{
+		// The fallback of a CLI that fails in a running container keeps the
+		// degraded TTL.
+		"running":           {states: []projectservice.ContainerState{project.ContainerStateRunning}, wantCalls: 1},
+		"stopped":           {states: []projectservice.ContainerState{project.ContainerStateStopped}, wantCalls: 2},
+		"missing":           {states: []projectservice.ContainerState{project.ContainerStateMissing}, wantCalls: 2},
+		"stopped meanwhile": {states: []projectservice.ContainerState{project.ContainerStateRunning, project.ContainerStateStopped, project.ContainerStateRunning}, wantCalls: 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			provider := &capabilityCatalogTestProvider{
+				id: service.ProviderClaude, label: "Claude", source: service.CapabilitySourceFallback, warning: "could not be read",
+			}
+			catalog := capability.New(
+				capabilityCatalogTestRegistry{providers: []service.CapabilityProvider{provider}},
+				capabilityCatalogTestProjects{project: project.Meta{ID: "p1", ContainerName: "remote-p1"}},
+				nil,
+				capability.Settings{
+					CapabilityTimeout:            30 * time.Second,
+					CapabilityCacheTTL:           24 * time.Hour,
+					DegradedCapabilityCacheTTL:   2 * time.Hour,
+					UnavailableContainerCacheTTL: time.Millisecond,
+				},
+				capability.WithContainerStates(&capabilityTestContainerStates{states: testCase.states}),
+			)
+			for range 2 {
+				if _, err := catalog.List(context.Background(), capability.ListQuery{ProjectID: "p1"}); err != nil {
+					t.Fatal(err)
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+			if calls := provider.callCount(); calls != testCase.wantCalls {
+				t.Fatalf("probes = %d, want %d", calls, testCase.wantCalls)
+			}
+		})
 	}
 }

@@ -80,10 +80,13 @@ type Dependencies struct {
 	HarnessQuota      harnessquota.Repository
 	AuthBaseURL       string
 	HarnessContainers provisioning.ContainerDependencies
-	HarnessModules    *harnessmodule.Catalog
-	HarnessAPIKeys    harnessauth.APIKeyStore
-	HarnessAccounts   harnessauth.AccountStore
-	HarnessOptions    HarnessOptions
+	// ContainerStates reports project containers' runtime state, so model
+	// catalogs read while a container is down are not kept for long.
+	ContainerStates harnesscapability.ContainerStates
+	HarnessModules  *harnessmodule.Catalog
+	HarnessAPIKeys  harnessauth.APIKeyStore
+	HarnessAccounts harnessauth.AccountStore
+	HarnessOptions  HarnessOptions
 
 	// Installable-application capabilities. When AppRegistry is set the
 	// Applications service is enabled over the files in DataDir.
@@ -125,6 +128,9 @@ type HarnessOptions struct {
 	CapabilityCacheTTL         time.Duration
 	DegradedCapabilityCacheTTL time.Duration
 	CredentialSyncTimeout      time.Duration
+	// UnavailableContainerCapabilityCacheTTL keeps a project's catalogs read
+	// while its container was not running; see ContainerStates.
+	UnavailableContainerCapabilityCacheTTL time.Duration
 	// Environ is the server's environment, which login commands start from.
 	Environ []string
 }
@@ -361,8 +367,11 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			CapabilityTimeout:          deps.HarnessOptions.CapabilityTimeout,
 			CapabilityCacheTTL:         deps.HarnessOptions.CapabilityCacheTTL,
 			DegradedCapabilityCacheTTL: deps.HarnessOptions.DegradedCapabilityCacheTTL,
+
+			UnavailableContainerCacheTTL: deps.HarnessOptions.UnavailableContainerCapabilityCacheTTL,
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
+		harnesscapability.WithContainerStates(deps.ContainerStates),
 	)
 	// Handoffs save the images they take out of history in the chat's
 	// uploads folder, the way the workspace files feature saves uploads.

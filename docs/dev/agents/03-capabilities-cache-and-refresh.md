@@ -59,7 +59,8 @@ The endpoint is `GET /api/agent-capabilities`:
 
 A project capability request does **not** start a stopped or missing container.
 The adapters still run their `lxc exec` probes, which normally produce
-fallback/degraded results. Start the project first, then refresh.
+fallback/degraded results. Those results are kept for only 30 seconds (see
+below), so the catalog reads the CLIs again once the container runs.
 
 Capability discovery deliberately bypasses `harness.ProjectPreparer` and
 `runtime.BuildContainerCommand`: it does not reconcile lifecycle, provision
@@ -158,6 +159,14 @@ in the database, on disk, or in Redis.
 | --- | ---: |
 | Every provider is `live` and warning-free | 24 hours |
 | Any provider is fallback or has a warning | 2 hours |
+| A project whose container was not running before or after the probes | 30 seconds |
+
+The last row keeps an update from leaving fallback catalogs: while an update
+replaces project containers, a request for a project whose container is down
+reads nothing from its CLIs, and without it that fallback would be served for
+the 2-hour degraded TTL. The capability service asks the container lifecycle
+(LXD) for the state, not the saved project status, which another process may
+be changing.
 
 These TTL defaults live in `config.HarnessOptions` and are injected into the
 capability service at startup. The shorter TTL applies to the **whole scope

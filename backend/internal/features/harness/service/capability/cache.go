@@ -53,10 +53,16 @@ func (c *catalogCache) load(key string) ([]service.Capabilities, bool) {
 // store saves a copy of result under key, replacing any previous entry, with an
 // expiry chosen by ttl.
 func (c *catalogCache) store(key string, result []service.Capabilities) {
+	c.storeFor(key, result, c.ttl(result))
+}
+
+// storeFor saves a copy of result under key, replacing any previous entry,
+// for ttl.
+func (c *catalogCache) storeFor(key string, result []service.Capabilities, ttl time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.entries[key] = catalogCacheEntry{
-		expiresAt: c.now().Add(c.ttl(result)),
+		expiresAt: c.now().Add(ttl),
 		result:    cloneCapabilities(result),
 	}
 }
