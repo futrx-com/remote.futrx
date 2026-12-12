@@ -14,7 +14,6 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -45,7 +44,6 @@ type Service struct {
 	harnesses           HarnessRegistry
 	harnessPolicy       HarnessPolicy
 	applicationTools    ApplicationToolIssuer
-	browserViewers      BrowserViewerResolver
 	meter               meter
 	startGate           StartGate
 	interactions        interactionResponseRouter
@@ -128,12 +126,6 @@ type ApplicationToolRequest struct {
 type ApplicationToolAccess struct {
 	Env    map[string]string
 	Revoke func()
-}
-
-// BrowserViewerResolver finds the Browser viewer of the device a prompt was
-// sent from.
-type BrowserViewerResolver interface {
-	BrowserViewer(ctx context.Context, projectID, email, device string) (string, error)
 }
 
 // Option configures a Service.
@@ -245,12 +237,6 @@ func WithProjectInstructions(platform string, readWorkspace func(string) (string
 // Without it, or when it is empty, such a chat runs in /root.
 func WithHomeDir(dir string) Option {
 	return func(service *Service) { service.homeDir = dir }
-}
-
-// SetBrowserViewerResolver installs resolver once the applications service
-// that implements it exists.
-func (s *Service) SetBrowserViewerResolver(resolver BrowserViewerResolver) {
-	s.browserViewers = resolver
 }
 
 // SetApplicationToolIssuer installs issuer once the applications service
@@ -480,18 +466,6 @@ func (s *Service) runPromptAs(
 			defer access.Revoke()
 		}
 		runtimeEnv = access.Env
-	}
-	if s.browserViewers != nil && input.BrowserDevice != "" && meta.ProjectID != "" {
-		browserViewer, err := s.browserViewers.BrowserViewer(ctx, string(meta.ProjectID), input.Actor.Email, input.BrowserDevice)
-		if err != nil {
-			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: "Could not resolve the Browser viewer for this message."})
-			return err
-		}
-		if browserViewer != "" {
-			env := map[string]string{"REMOTE_BROWSER_VIEWER_ID": browserViewer, "REMOTE_BROWSER_CONTEXT": browserViewer}
-			maps.Copy(env, runtimeEnv)
-			runtimeEnv = env
-		}
 	}
 	resumeID := sessionIDForProvider(meta, providerID)
 	if s.harnessPolicy != nil && !descriptor.Features.Sessions.Resume {

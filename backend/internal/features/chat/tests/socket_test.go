@@ -182,14 +182,11 @@ func TestChatPromptCannotSpoofItsRemoteAuthor(t *testing.T) {
 	runs := newRecordingRuns(f.store)
 	server := newChatSocketServer(t, f, runs, transport.SocketConfig{})
 	conn := dialChatSocket(t, server, "authenticated@example.com", "/ws/chat/"+string(meta.ID))
-	if err := conn.conn.WriteJSON(map[string]any{"type": "prompt", "text": "hello", "browserDevice": "9f821c91-9bb0-4c6d-be77-c60e3f89591e", "userEmail": "spoofed@example.com", "actor": map[string]string{"email": "spoofed@example.com"}}); err != nil {
+	if err := conn.conn.WriteJSON(map[string]any{"type": "prompt", "text": "hello", "userEmail": "spoofed@example.com", "actor": map[string]string{"email": "spoofed@example.com"}}); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case input := <-runs.prompts:
-		if input.BrowserDevice != "9f821c91-9bb0-4c6d-be77-c60e3f89591e" {
-			t.Fatalf("Browser device missing from prompt: %q", input.BrowserDevice)
-		}
 		if input.Email != "authenticated@example.com" {
 			t.Fatalf("client-controlled author: %#v", input)
 		}
