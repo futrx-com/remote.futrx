@@ -684,3 +684,21 @@ func minimaxDecodeCatalog(t *testing.T, content []byte) minimaxRuntimeCatalog {
 	}
 	return catalog
 }
+
+// A handoff gives MiniMax image files only for a model that takes images:
+// MiniMax-M3 and later do, the text-only M2 and older do not, and a model
+// whose generation cannot be read is assumed to.
+func TestMinimaxHandoffsKnowWhichModelsViewImages(t *testing.T) {
+	views := minimaxNewEnv(t).provider().CompactionConfig().ViewsImages
+	if views == nil {
+		t.Fatal("MiniMax declares no image support")
+	}
+	for model, want := range map[string]bool{
+		"MiniMax-M2": false, "MiniMax-M2.7": false, "minimax-m1": false,
+		"MiniMax-M3": true, "MiniMax-M3.1-Flash": true, "MiniMax-M4": true, "MiniMax-M": true, "other": true,
+	} {
+		if got := views(model); got != want {
+			t.Errorf("ViewsImages(%q) = %v, want %v", model, got, want)
+		}
+	}
+}

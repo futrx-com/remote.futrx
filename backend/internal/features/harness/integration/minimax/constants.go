@@ -40,3 +40,11 @@ const (
 	MiniMaxContainerSkills      = MiniMaxContainerHome + "/skills"
 	MiniMaxWorkspaceHome        = "/workspace/.minimax"
 )
+
+// miniMaxModelPrefix starts every MiniMax-M model ID, lowercased, and
+// miniMaxFirstImageGeneration is the first generation that takes images:
+// MiniMax-M3.
+const (
+	miniMaxModelPrefix          = "minimax-m"
+	miniMaxFirstImageGeneration = 3
+)

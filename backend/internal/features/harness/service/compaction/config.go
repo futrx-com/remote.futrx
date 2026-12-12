@@ -22,6 +22,11 @@ type Config struct {
 	// MaxMessageBytes is the most one message to the CLI may hold, which a
 	// handoff must fit; 0 is no limit.
 	MaxMessageBytes int
+	// ViewsImages reports whether model can view an image file that
+	// handed-over history points to; nil means every model can. A handoff to
+	// a model that cannot is given no image files, only a note of what was
+	// left out.
+	ViewsImages func(model string) bool
 
 	// NativeHistoryImport supports injecting context into an isolated thread.
 	NativeHistoryImport bool

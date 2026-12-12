@@ -283,13 +283,14 @@ func (p *Provider) SkillFolders(workspace string) []service.SkillFolder {
 }
 
 // CompactionConfig returns MiniMax's compaction settings: native context-limit
-// detection, native session compaction through Run, and the default
-// compaction rules.
+// detection, native session compaction through Run, the default compaction
+// rules, and which models can view the images a handoff saves.
 func (p *Provider) CompactionConfig() compaction.Config {
 	return compaction.Config{
 		IsContextLimit: compaction.NativeLimit,
 		NewCompactor:   compaction.NativeSession(p.Run),
 		Rules:          compaction.DefaultRules(),
+		ViewsImages:    miniMaxViewsImages,
 	}
 }
 

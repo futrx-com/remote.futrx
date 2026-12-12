@@ -40,3 +40,7 @@ var ErrGiverAccountUnavailable = errors.New("the original handoff account is una
 // ErrHandoffKeptOverflowing is returned when a receiver rejected a handoff
 // as too long until no history was left to leave out.
 var ErrHandoffKeptOverflowing = errors.New("the receiver kept rejecting this message as too long, even with less history; shorten the message, attach long text as a file, or start a new chat")
+
+// ErrReceiverViewsNoImages is returned when a handoff's receiving model
+// cannot view images, so an image in history is left out rather than saved.
+var ErrReceiverViewsNoImages = errors.New("the receiving model cannot view images")

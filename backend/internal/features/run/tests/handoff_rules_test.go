@@ -305,3 +305,24 @@ func TestHandoffSavesInlineMediaWhereTheReceiverOpensIt(t *testing.T) {
 		}
 	}
 }
+
+// A receiving model that cannot view images, such as a text-only MiniMax
+// model, is given no image files: the note says the image was left out and
+// why.
+func TestHandoffGivesNoImageFilesToAModelThatCannotViewThem(t *testing.T) {
+	encoded := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1, 2, 3}, 1000))
+	rows, err := json.Marshal([]any{map[string]any{"role": "user", "content": []any{map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": encoded}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	media := &recordedMedia{saved: map[string][]byte{}}
+	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: rows}
+	handoff := newGiverCompaction(t, giver, service.CompactionDependencies{Media: media}).NewHandoff(nil)
+	dst := toReceiver()
+	dst.Model = "MiniMax-M2.7"
+	receiver := &receiverAgent{cfg: harnesscompaction.Config{ViewsImages: func(model string) bool { return model != "MiniMax-M2.7" }}}
+	input, _, err := handoff.Prepare(context.Background(), fromGiver(giver), &dst, receiver)
+	if err != nil || len(media.saved) != 0 || !strings.Contains(input, "[image/png omitted from the handoff: 2 KB; the receiving model cannot view images]") {
+		t.Fatalf("handoff to a text-only model = %v, saved %d: %q", err, len(media.saved), input)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -96,8 +97,9 @@ func dataURLNote(s string, save saveMedia) (string, bool) {
 	return mediaNote(strings.TrimSuffix(strings.TrimPrefix(header, "data:"), ";base64"), data, save), true
 }
 
-// mediaNote describes base64 media of mediaType: where save stored it, or,
-// when it cannot be decoded or stored, only its type and size.
+// mediaNote describes base64 media of mediaType: where save stored it; for
+// a receiving model that cannot view images, that it was left out; or, when
+// it cannot be decoded or stored, only its type and size.
 func mediaNote(mediaType, encoded string, save saveMedia) string {
 	if mediaType == "" {
 		mediaType = "media"
@@ -105,8 +107,12 @@ func mediaNote(mediaType, encoded string, save saveMedia) string {
 	size := len(encoded) * 3 / 4 / 1024
 	if save != nil {
 		if data, err := decodeBase64(encoded); err == nil {
-			if saved, err := save(mediaType, data); err == nil {
+			saved, err := save(mediaType, data)
+			switch {
+			case err == nil:
 				return fmt.Sprintf("[%s, %d KB, moved out of the handoff to %s; open that file to see it]", mediaType, size, saved)
+			case errors.Is(err, run.ErrReceiverViewsNoImages):
+				return fmt.Sprintf("[%s omitted from the handoff: %d KB; %v]", mediaType, size, err)
 			}
 		}
 	}

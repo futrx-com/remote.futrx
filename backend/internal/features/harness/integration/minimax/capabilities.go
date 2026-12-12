@@ -1,6 +1,7 @@
 package minimax
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
@@ -57,4 +58,20 @@ func miniMaxReasoningEffort(model string, effort service.ReasoningEffort) servic
 // which can run with thinking turned off.
 func miniMaxSupportsThinkingToggle(model string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "minimax-m3")
+}
+
+// miniMaxViewsImages reports whether model takes image input: MiniMax-M3 and
+// later models do (text, image, and video), and the text-only M2 and older
+// ones do not. A model whose generation cannot be read is assumed to.
+func miniMaxViewsImages(model string) bool {
+	rest, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(model)), miniMaxModelPrefix)
+	if !ok {
+		return true
+	}
+	digits := rest
+	if end := strings.IndexFunc(rest, func(r rune) bool { return r < '0' || r > '9' }); end >= 0 {
+		digits = rest[:end]
+	}
+	generation, err := strconv.Atoi(digits)
+	return err != nil || generation >= miniMaxFirstImageGeneration
 }

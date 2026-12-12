@@ -56,7 +56,7 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 		var err error
 		incoming, err = h.giverHistory(ctx, prepared, *dst)
 		if err == nil {
-			incoming, err = withoutInlineMedia(incoming, h.mediaSaver(ctx, prepared.ChatID))
+			incoming, err = withoutInlineMedia(incoming, h.mediaSaver(ctx, prepared.ChatID, dst.Model))
 		}
 		if err != nil {
 			return "", "", err
@@ -152,7 +152,7 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 			h.compacted = compacted
 			incoming, err = appendRetained(h.compacted, h.tail)
 			if err == nil {
-				incoming, err = withoutInlineMedia(incoming, h.mediaSaver(ctx, prepared.ChatID))
+				incoming, err = withoutInlineMedia(incoming, h.mediaSaver(ctx, prepared.ChatID, dst.Model))
 			}
 			if err != nil {
 				return "", "", err
@@ -166,7 +166,7 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 			if h.receiver.ProbeIncoming == nil {
 				continue
 			}
-			rows, err := h.incomingRows(ctx, prepared, recovering, incoming)
+			rows, err := h.incomingRows(ctx, prepared, dst.Model, recovering, incoming)
 			if err != nil {
 				return "", "", err
 			}
@@ -182,7 +182,7 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 			return dst.Prompt, harnessservice.StagedContextDelivery, nil
 		case harnesscompaction.FallbackTrim:
 			if h.incoming == nil || h.incomingAfterSeq != prepared.History.AfterSeq {
-				rows, err := h.incomingRows(ctx, prepared, recovering, incoming)
+				rows, err := h.incomingRows(ctx, prepared, dst.Model, recovering, incoming)
 				if err != nil {
 					return "", "", err
 				}
@@ -210,9 +210,13 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 	return "", "", run.ErrNoHistoryFits
 }
 
-// mediaSaver returns how the chat id saves media taken out of handed-over
-// history, or nil without a media store, which leaves it only noted.
-func (h *Handoff) mediaSaver(ctx context.Context, id chat.ID) saveMedia {
+// mediaSaver returns how the chat id saves media taken out of history
+// handed to model, or nil without a media store, which leaves it only noted.
+// A model that cannot view images is given no files.
+func (h *Handoff) mediaSaver(ctx context.Context, id chat.ID, model string) saveMedia {
+	if views := h.receiver.ViewsImages; views != nil && !views(model) {
+		return func(string, []byte) (string, error) { return "", run.ErrReceiverViewsNoImages }
+	}
 	media := h.compaction.deps.Media
 	if media == nil {
 		return nil
@@ -224,9 +228,9 @@ func (h *Handoff) mediaSaver(ctx context.Context, id chat.ID) saveMedia {
 
 // incomingRows returns the history rows a fallback works on: for a recovery,
 // the retained branch range, which starts after a verified checkpoint when
-// one exists, or at the beginning of the branch otherwise; for a handoff,
-// incoming, the giver's.
-func (h *Handoff) incomingRows(ctx context.Context, prepared chat.PreparedRun, recovering bool, incoming json.RawMessage) (json.RawMessage, error) {
+// one exists, or at the beginning of the branch otherwise, with its media
+// taken out for model; for a handoff, incoming, the giver's.
+func (h *Handoff) incomingRows(ctx context.Context, prepared chat.PreparedRun, model string, recovering bool, incoming json.RawMessage) (json.RawMessage, error) {
 	if !recovering {
 		return incoming, nil
 	}
@@ -234,7 +238,7 @@ func (h *Handoff) incomingRows(ctx context.Context, prepared chat.PreparedRun, r
 	if err != nil {
 		return nil, err
 	}
-	return withoutInlineMedia(rows, h.mediaSaver(ctx, prepared.ChatID))
+	return withoutInlineMedia(rows, h.mediaSaver(ctx, prepared.ChatID, model))
 }
 
 // NewDelivery starts observing one receiver attempt.

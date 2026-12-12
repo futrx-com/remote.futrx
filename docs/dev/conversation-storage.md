@@ -270,8 +270,16 @@ and Remote applies the receiver's rules to every handoff:
   A later send from that same state reuses it, so a send retried after the
   receiver failed, for example out of quota, does not compact the giver again.
 - Encoded media in handed-over history (Anthropic base64 sources, data URLs,
-  Google inline data) is replaced by a note of its type and size, since a
-  receiver gets history as text and cannot see it.
+  Google inline data) is taken out, since a receiver gets history as text
+  and cannot see it there. Each image is saved in the chat's uploads folder
+  (`/workspace/.uploads/handoff-<content hash>.<ext>` in a project), and the
+  note names the file, which the receiver opens with its own tool only when
+  it needs it: Claude Code's Read, Kimi Code's ReadMediaFile, Codex's
+  view_image, or agy's file reading, the way each documents for images in
+  headless runs (agy takes only text there). A receiving model that cannot
+  view images, such as a text-only MiniMax-M2 model
+  (`compaction.Config.ViewsImages`), gets no file, only a note of what was
+  left out.
 - Claude's models are measured against the windows Anthropic publishes for
   them (1M tokens for current models), because Claude Code's model labels no
   longer name a window.
