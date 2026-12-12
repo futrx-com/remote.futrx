@@ -1,20 +1,16 @@
 import { useEffectivePermissions } from "@/modules/permissions/hooks/useEffectivePermissions.ts";
 import type { ChatSearchHit } from "@/core/models/conversationSearch.ts";
 import type { MessageSearch } from "@/modules/chat/hooks/useMessageSearch.ts";
-import { SidebarMessageResults } from "@/modules/workspace/ui/sidebar/SidebarMessageResults.tsx";
+import { SidebarSearchResults } from "@/modules/workspace/ui/sidebar/SidebarSearchResults.tsx";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { WorkspaceSidebarModel } from "@/modules/workspace/models/workspace.ts";
 import { useId, useState } from "preact/hooks";
 import type { WorkspaceSearch } from "@/modules/workspace/hooks/useWorkspaceSearch.ts";
 import { useProjectDragReorder } from "@/modules/workspace/hooks/useProjectDragReorder.ts";
 import { ProjectGroup } from "@/modules/workspace/ui/sidebar/ProjectGroup.tsx";
-import {
-  SidebarEmptyState,
-  SidebarNoMatches,
-} from "@/modules/workspace/ui/sidebar/SidebarEmptyState.tsx";
+import { SidebarEmptyState } from "@/modules/workspace/ui/sidebar/SidebarEmptyState.tsx";
 import { SidebarSkeleton } from "@/modules/workspace/ui/sidebar/SidebarSkeleton.tsx";
 import { SearchBar } from "@/modules/workspace/ui/search/SearchBar.tsx";
-import { SearchResultRow } from "@/modules/workspace/ui/search/SearchResultRow.tsx";
 import { UpdateNotice } from "@/modules/workspace/ui/sidebar/UpdateNotice.tsx";
 import { AccountMenu } from "@/modules/workspace/ui/sidebar/AccountMenu.tsx";
 import type { RowMenuItem } from "@/modules/workspace/ui/sidebar/RowMenu.tsx";
@@ -273,39 +269,14 @@ export function Sidebar({
               <SidebarEmptyState onNewProject={onNewProject} />
             )}
 
-          {searching && search.loading && (
-            <p role="status" class="px-2 py-2 text-xs text-ink-400">
-              Searching chats…
-            </p>
-          )}
-          {searching && search.error && (
-            <p role="alert" class="px-2 py-2 text-xs text-accent-red">
-              {search.error}
-            </p>
-          )}
-          {searching &&
-            !search.loading &&
-            !search.error &&
-            results.length === 0 &&
-            !messageSearch.loading &&
-            messageSearch.hits.length === 0 && <SidebarNoMatches />}
-
-          {searching &&
-            results.map((hit) => (
-              <SearchResultRow
-                key={hit.doc.chat.id}
-                hit={hit}
-                active={hit.doc.chat.id === activeChatId}
-                reason={search.describeMatch(hit)}
-                onSelect={() => onSelectChat(hit.doc.chat.id)}
-              />
-            ))}
-
           {searching && (
-            <SidebarMessageResults
-              messages={messageSearch}
+            <SidebarSearchResults
+              search={search}
+              activeChatId={activeChatId}
+              onSelectChat={onSelectChat}
+              messageSearch={messageSearch}
               chatTitle={chatTitle}
-              onOpen={onOpenMessage}
+              onOpenMessage={onOpenMessage}
             />
           )}
 
