@@ -21,6 +21,9 @@ type providerAttempt struct {
 	ledger   ledgerRun
 	request  harnessservice.RunRequest
 	handoff  *Handoff
+	// started is set once the attempt starts the provider's CLI; an error
+	// before then is Remote refusing the message, not the CLI exiting.
+	started bool
 }
 
 // setupVerifier verifies a project's setup after a repair run. The project
@@ -37,6 +40,7 @@ func (attempt *providerAttempt) execute(
 	prepared chat.PreparedRun,
 	emit func(ChatEvent),
 ) (runErr error) {
+	attempt.started = false
 	rnr := attempt.service
 	id, meta := attempt.input.ChatID, attempt.meta
 	request := attempt.request
@@ -108,6 +112,7 @@ func (attempt *providerAttempt) execute(
 	var completion *harnessservice.Event
 	delivery := attempt.handoff.NewDelivery()
 	request.TrackInputAcceptance = tracking != nil
+	attempt.started = true
 	runErr = attempt.provider.Run(runCtx, request, func(event harnessservice.Event) {
 		event = withDefaultProvider(event, providerID)
 		if event.AccountID == "" {

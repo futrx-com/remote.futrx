@@ -1221,3 +1221,42 @@ func harnessDescriptor(t *testing.T, id harnessservice.ProviderID) harnessmodule
 	t.Fatalf("no harness %q is compiled in", id)
 	return harnessmodule.Descriptor{}
 }
+
+// lastErrorMessage returns the newest error the chat shows, or "".
+func lastErrorMessage(t *testing.T, f *handoffFixture) string {
+	t.Helper()
+	events, err := f.store.ReadEvents(context.Background(), f.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := len(events) - 1; i >= 0; i-- {
+		if events[i].Type == "error" {
+			return events[i].Message
+		}
+	}
+	return ""
+}
+
+// An error from before the CLI starts is Remote refusing the message, and
+// says so; only an error from the CLI's run says the CLI exited.
+func TestRunErrorsSayWhetherTheCLIStarted(t *testing.T) {
+	f := newHandoffFixture(t)
+	if err := f.run(t, f.claude.id, "", "previous turn"); err != nil {
+		t.Fatal(err)
+	}
+	f.compaction = runservice.NewCompaction(runservice.CompactionDependencies{Providers: f.harnesses, Windows: handoffWindow(20)})
+	if err := f.run(t, f.codex.id, "", "a handoff that cannot fit"); err == nil {
+		t.Fatal("the handoff was sent")
+	}
+	if got := lastErrorMessage(t, f); !strings.HasPrefix(got, "could not start codex: ") {
+		t.Fatalf("refusal before the CLI started = %q", got)
+	}
+	f.compaction = runservice.NewCompaction(runservice.CompactionDependencies{Providers: f.harnesses})
+	f.codex.errorAfterInput = errors.New("socket closed")
+	if err := f.run(t, f.codex.id, "", "a run that fails"); err == nil {
+		t.Fatal("the failing run succeeded")
+	}
+	if got := lastErrorMessage(t, f); got != "codex exit: socket closed" {
+		t.Fatalf("failure of the CLI's run = %q", got)
+	}
+}

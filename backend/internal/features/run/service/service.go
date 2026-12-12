@@ -655,7 +655,13 @@ func (s *Service) runPromptAs(
 	// doing: a cancellation, or a command the stop killed.
 	stopped := ctx.Err() != nil
 	if err != nil && !errors.Is(err, harnessservice.ErrRunFailed) && !stopped {
-		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: string(providerID) + " exit: " + err.Error()})
+		message := string(providerID) + " exit: " + err.Error()
+		if !attempt.started {
+			// Remote refused the message before the CLI started, so nothing
+			// exited: a handoff that does not fit, an unusable account.
+			message = "could not start " + string(providerID) + ": " + err.Error()
+		}
+		emit(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: message})
 	}
 	return err
 }
