@@ -14,16 +14,16 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
-func TestMigrationMovesMiniMaxToCodexPairing(t *testing.T) {
+func TestMiniMaxMigrationMovesItToTheCodexPairing(t *testing.T) {
 	dataDir, projectsRoot := t.TempDir(), t.TempDir()
-	writeFixtures(t, dataDir, projectsRoot)
-	before := snapshot(t, dataDir, projectsRoot)
+	writeMiniMaxFixtures(t, dataDir, projectsRoot)
+	before := miniMaxSnapshot(t, dataDir, projectsRoot)
 
 	var out bytes.Buffer
-	if err := run(dataDir, projectsRoot, true, &out); err != nil {
+	if err := runMiniMaxMigration(dataDir, projectsRoot, true, &out); err != nil {
 		t.Fatalf("dry run: %v", err)
 	}
-	if after := snapshot(t, dataDir, projectsRoot); after != before {
+	if after := miniMaxSnapshot(t, dataDir, projectsRoot); after != before {
 		t.Fatalf("dry run changed files:\n%s", out.String())
 	}
 	for _, want := range []string{"would be moved", "would be renamed", "would be updated", "would be copied"} {
@@ -33,7 +33,7 @@ func TestMigrationMovesMiniMaxToCodexPairing(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := run(dataDir, projectsRoot, false, &out); err != nil {
+	if err := runMiniMaxMigration(dataDir, projectsRoot, false, &out); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 	report := out.String()
@@ -52,7 +52,7 @@ func TestMigrationMovesMiniMaxToCodexPairing(t *testing.T) {
 		}
 	}
 
-	accounts := readFile(t, filepath.Join(dataDir, accountsFile))
+	accounts := readMiniMaxFile(t, filepath.Join(dataDir, miniMaxAccountsFile))
 	var document struct {
 		Providers map[string]struct {
 			ActiveAccountID string `json:"activeAccountId"`
@@ -65,10 +65,10 @@ func TestMigrationMovesMiniMaxToCodexPairing(t *testing.T) {
 	if err := json.Unmarshal([]byte(accounts), &document); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := document.Providers[oldProvider]; ok {
+	if _, ok := document.Providers[miniMaxOldProvider]; ok {
 		t.Fatalf("retired accounts kept: %s", accounts)
 	}
-	merged := document.Providers[newProvider]
+	merged := document.Providers[miniMaxNewProvider]
 	if merged.ActiveAccountID != "codex-1" || len(merged.Accounts) != 3 {
 		t.Fatalf("merged accounts = %+v", merged)
 	}
@@ -82,8 +82,8 @@ func TestMigrationMovesMiniMaxToCodexPairing(t *testing.T) {
 		t.Fatalf("other provider changed: %s", accounts)
 	}
 
-	assertJSON(t, filepath.Join(dataDir, apiKeysFile), `{"codex":"sk-codex","withcodex-minimax":"sk-cp-legacy"}`)
-	permissions := readFile(t, filepath.Join(dataDir, permissionsFile))
+	assertMiniMaxJSON(t, filepath.Join(dataDir, miniMaxAPIKeysFile), `{"codex":"sk-codex","withcodex-minimax":"sk-cp-legacy"}`)
+	permissions := readMiniMaxFile(t, filepath.Join(dataDir, miniMaxPermissionsFile))
 	for _, want := range []string{`"withcodex-minimax:mm-1"`, `"withcodex-minimax:default"`, `"claude:minimax"`, `"minimax"`} {
 		if !strings.Contains(permissions, want) {
 			t.Errorf("permissions lack %s:\n%s", want, permissions)
@@ -92,32 +92,32 @@ func TestMigrationMovesMiniMaxToCodexPairing(t *testing.T) {
 	if strings.Contains(permissions, `"minimax:`) {
 		t.Errorf("permissions keep a retired scope:\n%s", permissions)
 	}
-	if settings := readFile(t, filepath.Join(dataDir, "user-settings", "sub_a.json")); !strings.Contains(settings, `"provider": "withcodex-minimax"`) {
+	if settings := readMiniMaxFile(t, filepath.Join(dataDir, "user-settings", "sub_a.json")); !strings.Contains(settings, `"provider": "withcodex-minimax"`) {
 		t.Errorf("settings = %s", settings)
 	}
-	if quota := readFile(t, filepath.Join(dataDir, quotaFile)); !strings.Contains(quota, `"provider": "withcodex-minimax"`) || !strings.Contains(quota, `"provider": "codex"`) {
+	if quota := readMiniMaxFile(t, filepath.Join(dataDir, miniMaxQuotaFile)); !strings.Contains(quota, `"provider": "withcodex-minimax"`) || !strings.Contains(quota, `"provider": "codex"`) {
 		t.Errorf("quota = %s", quota)
 	}
-	ledger := readFile(t, filepath.Join(dataDir, "usage", "usage-2026-11.jsonl"))
+	ledger := readMiniMaxFile(t, filepath.Join(dataDir, "usage", "usage-2026-11.jsonl"))
 	if want := `{"at":1,"chatId":"c","provider":"codex","costUsd":0.1234567890123}` + "\n" +
 		`{"at":2,"chatId":"c","costUsd":1e-7,"provider":"withcodex-minimax"}` + "\n"; ledger != want {
 		t.Errorf("ledger =\n%s\nwant\n%s", ledger, want)
 	}
 
-	db := openTestDatabase(t, dataDir)
+	db := openMiniMaxTestDatabase(t, dataDir)
 	var meta, sessions string
 	if err := db.QueryRow(`SELECT CAST(meta_json AS TEXT), CAST(sessions_json AS TEXT) FROM chats WHERE id='chat-1'`).Scan(&meta, &sessions); err != nil {
 		t.Fatal(err)
 	}
-	assertJSONText(t, "meta", meta, `{"id":"chat-1","model":"MiniMax-M3","provider":"withcodex-minimax","accountId":"mm-1",
+	assertMiniMaxJSONText(t, "meta", meta, `{"id":"chat-1","model":"MiniMax-M3","provider":"withcodex-minimax","accountId":"mm-1",
  "sessions":{"withcodex-minimax":"thread-1","codex":"thread-2"},
  "selectedSkills":[{"name":"s","provider":"withcodex-minimax"}]}`)
-	assertJSONText(t, "sessions", sessions, `{"[\"withcodex-minimax\",\"mm-1\"]":"thread-1","[\"codex\",\"\"]":"thread-2"}`)
+	assertMiniMaxJSONText(t, "sessions", sessions, `{"[\"withcodex-minimax\",\"mm-1\"]":"thread-1","[\"codex\",\"\"]":"thread-2"}`)
 	var other string
 	if err := db.QueryRow(`SELECT CAST(meta_json AS TEXT) FROM chats WHERE id='chat-2'`).Scan(&other); err != nil {
 		t.Fatal(err)
 	}
-	assertJSONText(t, "other chat", other, `{"id":"chat-2","provider":"codex","model":"gpt"}`)
+	assertMiniMaxJSONText(t, "other chat", other, `{"id":"chat-2","provider":"codex","model":"gpt"}`)
 	rows, err := db.Query(`SELECT seq, CAST(payload_json AS TEXT), coalesce(sender_fields,'') FROM events ORDER BY seq`)
 	if err != nil {
 		t.Fatal(err)
@@ -133,20 +133,20 @@ func TestMigrationMovesMiniMaxToCodexPairing(t *testing.T) {
 		if err := rows.Scan(&seq, &payload, &sender); err != nil {
 			t.Fatal(err)
 		}
-		assertJSONText(t, "payload", payload, want[seq][0])
+		assertMiniMaxJSONText(t, "payload", payload, want[seq][0])
 		if want[seq][1] == "" {
 			if sender != "" {
 				t.Errorf("event %d sender = %s", seq, sender)
 			}
 		} else {
-			assertJSONText(t, "sender", sender, want[seq][1])
+			assertMiniMaxJSONText(t, "sender", sender, want[seq][1])
 		}
 	}
 	rows.Close()
 	db.Close()
 
 	copied := filepath.Join(projectsRoot, "one", "agent-home", "withcodex", "minimax", "sessions", "rollout.jsonl")
-	if got := readFile(t, copied); got != "thread" {
+	if got := readMiniMaxFile(t, copied); got != "thread" {
 		t.Errorf("copied thread = %q", got)
 	}
 	if info, err := os.Stat(filepath.Join(projectsRoot, "one", "agent-home", "withcodex")); err != nil || info.Mode().Perm() != 0o700 {
@@ -155,16 +155,16 @@ func TestMigrationMovesMiniMaxToCodexPairing(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(projectsRoot, "one", "agent-home", "minimax", "sessions", "rollout.jsonl")); err != nil {
 		t.Errorf("retired home was not kept: %v", err)
 	}
-	if got := readFile(t, filepath.Join(projectsRoot, "two", "agent-home", "withcodex", "minimax", "own")); got != "kept" {
+	if got := readMiniMaxFile(t, filepath.Join(projectsRoot, "two", "agent-home", "withcodex", "minimax", "own")); got != "kept" {
 		t.Errorf("existing home = %q", got)
 	}
 
-	migrated := snapshot(t, dataDir, projectsRoot)
+	migrated := miniMaxSnapshot(t, dataDir, projectsRoot)
 	out.Reset()
-	if err := run(dataDir, projectsRoot, false, &out); err != nil {
+	if err := runMiniMaxMigration(dataDir, projectsRoot, false, &out); err != nil {
 		t.Fatalf("second run: %v", err)
 	}
-	if again := snapshot(t, dataDir, projectsRoot); again != migrated {
+	if again := miniMaxSnapshot(t, dataDir, projectsRoot); again != migrated {
 		t.Errorf("second run changed files:\n%s", out.String())
 	}
 	if strings.Contains(out.String(), " moved") || strings.Contains(out.String(), "renamed") || strings.Contains(out.String(), "copied") {
@@ -172,10 +172,10 @@ func TestMigrationMovesMiniMaxToCodexPairing(t *testing.T) {
 	}
 }
 
-func TestMigrationRefusesWhileTheBackendRuns(t *testing.T) {
+func TestMiniMaxMigrationRefusesWhileTheServerRuns(t *testing.T) {
 	dataDir, projectsRoot := t.TempDir(), t.TempDir()
-	writeFixtures(t, dataDir, projectsRoot)
-	lock, err := os.OpenFile(filepath.Join(dataDir, conversationsLock), os.O_CREATE|os.O_RDWR, 0o600)
+	writeMiniMaxFixtures(t, dataDir, projectsRoot)
+	lock, err := os.OpenFile(filepath.Join(dataDir, miniMaxConversationsLock), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,37 +183,79 @@ func TestMigrationRefusesWhileTheBackendRuns(t *testing.T) {
 	if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		t.Fatal(err)
 	}
-	before := snapshot(t, dataDir, projectsRoot)
-	err = run(dataDir, projectsRoot, false, &bytes.Buffer{})
+	before := miniMaxSnapshot(t, dataDir, projectsRoot)
+	err = runMiniMaxMigration(dataDir, projectsRoot, false, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "stop the backend") {
 		t.Fatalf("run = %v", err)
 	}
-	if after := snapshot(t, dataDir, projectsRoot); after != before {
+	if after := miniMaxSnapshot(t, dataDir, projectsRoot); after != before {
 		t.Fatal("a refused run changed files")
 	}
 }
 
-func TestUniqueLabelStaysWithinTheLimit(t *testing.T) {
+func TestMiniMaxMovedLabelStaysWithinTheLimit(t *testing.T) {
 	long := strings.Repeat("a", 64)
 	taken := map[string]bool{long: true, long[:54] + " (minimax)": true}
-	got := uniqueLabel(long, taken)
+	got := uniqueMiniMaxLabel(long, taken)
 	if got != long[:52]+" (MiniMax 2)" {
 		t.Fatalf("label = %q", got)
 	}
 }
 
-func writeFixtures(t *testing.T, dataDir, projectsRoot string) {
+func TestMiniMaxMigrationRunsOnceOnStart(t *testing.T) {
+	dataDir, projectsRoot := t.TempDir(), t.TempDir()
+	writeMiniMaxFixtures(t, dataDir, projectsRoot)
+
+	migrateLegacyMiniMaxOnStart(dataDir, projectsRoot)
+	if keys := readMiniMaxFile(t, filepath.Join(dataDir, miniMaxAPIKeysFile)); strings.Contains(keys, `"minimax"`) {
+		t.Fatalf("the start did not move the key: %s", keys)
+	}
+	receipt := readMiniMaxFile(t, filepath.Join(dataDir, miniMaxReceipt))
+	if !strings.Contains(receipt, "saved accounts: 2 account(s) moved") {
+		t.Fatalf("receipt = %q", receipt)
+	}
+
+	// Once done, a later start leaves even new data alone.
+	if err := os.WriteFile(filepath.Join(dataDir, miniMaxAPIKeysFile), []byte(`{"minimax":"sk-again"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	migrateLegacyMiniMaxOnStart(dataDir, projectsRoot)
+	if keys := readMiniMaxFile(t, filepath.Join(dataDir, miniMaxAPIKeysFile)); keys != `{"minimax":"sk-again"}` {
+		t.Fatalf("a later start moved data again: %s", keys)
+	}
+}
+
+func TestMiniMaxCommandDryRunWritesNothing(t *testing.T) {
+	dataDir, projectsRoot := t.TempDir(), t.TempDir()
+	writeMiniMaxFixtures(t, dataDir, projectsRoot)
+	before := miniMaxSnapshot(t, dataDir, projectsRoot)
+	var out bytes.Buffer
+	if err := runMiniMaxCommand(dataDir, projectsRoot, []string{"-dry-run"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out.String(), "dry run: nothing is written\n") || !strings.Contains(out.String(), "would be moved") {
+		t.Fatalf("report = %s", out.String())
+	}
+	if miniMaxSnapshot(t, dataDir, projectsRoot) != before {
+		t.Fatal("a dry run changed files")
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, miniMaxReceipt)); err == nil {
+		t.Fatal("a dry run recorded the move as done")
+	}
+}
+
+func writeMiniMaxFixtures(t *testing.T, dataDir, projectsRoot string) {
 	t.Helper()
 	files := map[string]string{
-		accountsFile: `{"version":1,"providers":{
+		miniMaxAccountsFile: `{"version":1,"providers":{
  "minimax":{"activeAccountId":"mm-1","accounts":[
   {"id":"mm-1","label":"Default","validatedAt":"2026-11-01T00:00:00Z","credential":"sk-cp-one"},
   {"id":"mm-2","label":"Work","validatedAt":"2026-11-01T00:00:00Z","credential":"sk-cp-two"}]},
  "withcodex-minimax":{"activeAccountId":"codex-1","accounts":[
   {"id":"codex-1","label":"default","validatedAt":"2026-12-01T00:00:00Z","credential":"sk-new"}]},
  "claude":{"activeAccountId":"c-1","accounts":[{"id":"c-1","label":"Default","validatedAt":"2026-12-01T00:00:00Z","credential":{"token":"x"}}]}}}`,
-		apiKeysFile: `{"minimax":"sk-cp-legacy","codex":"sk-codex"}`,
-		permissionsFile: `{"version":1,
+		miniMaxAPIKeysFile: `{"minimax":"sk-cp-legacy","codex":"sk-codex"}`,
+		miniMaxPermissionsFile: `{"version":1,
  "assignments":[{"id":"a1","userEmail":"u@example.com","permission":"harness.account.use","effect":"allow","scope":{"kind":"provider-account","id":"minimax:mm-1"},"createdBy":"x","createdAt":1}],
  "roles":[{"id":"minimax","name":"minimax","rules":[],"createdBy":"x","createdAt":1,"updatedAt":1}],
  "bindings":[
@@ -221,7 +263,7 @@ func writeFixtures(t *testing.T, dataDir, projectsRoot string) {
   {"id":"b2","roleId":"r","userEmail":"u@example.com","scope":{"kind":"provider-account","id":"claude:minimax"},"createdBy":"x","createdAt":1}]}`,
 		filepath.Join("user-settings", "sub_a.json"): `{"chat":{"provider":"minimax","model":"MiniMax-M3"}}`,
 		filepath.Join("user-settings", "sub_b.json"): `{"chat":{"provider":"codex"}}`,
-		quotaFile: `{"accounts":[{"provider":"minimax","accountId":"mm-1","percent":12.5},{"provider":"codex","accountId":""}]}`,
+		miniMaxQuotaFile: `{"accounts":[{"provider":"minimax","accountId":"mm-1","percent":12.5},{"provider":"codex","accountId":""}]}`,
 		filepath.Join("usage", "usage-2026-11.jsonl"): `{"at":1,"chatId":"c","provider":"codex","costUsd":0.1234567890123}` + "\n" +
 			`{"at":2,"chatId":"c","provider":"minimax","costUsd":1e-7}` + "\n",
 	}
@@ -299,9 +341,9 @@ func writeFixtures(t *testing.T, dataDir, projectsRoot string) {
 	}
 }
 
-// snapshot returns the files under the roots and the chats' rows, so a run
+// miniMaxSnapshot returns the files under the roots and the chats' rows, so a run
 // that changes nothing can be told from one that does.
-func snapshot(t *testing.T, dataDir, projectsRoot string) string {
+func miniMaxSnapshot(t *testing.T, dataDir, projectsRoot string) string {
 	t.Helper()
 	var b strings.Builder
 	for _, root := range []string{dataDir, projectsRoot} {
@@ -309,12 +351,12 @@ func snapshot(t *testing.T, dataDir, projectsRoot string) string {
 			if err != nil {
 				return err
 			}
-			if strings.Contains(path, chat.DatabaseFile) || strings.HasSuffix(path, conversationsLock) {
+			if strings.Contains(path, chat.DatabaseFile) || strings.HasSuffix(path, miniMaxConversationsLock) {
 				return nil
 			}
 			b.WriteString(path)
 			if !info.IsDir() {
-				b.WriteString("=" + readFile(t, path))
+				b.WriteString("=" + readMiniMaxFile(t, path))
 			}
 			b.WriteString("\n")
 			return nil
@@ -323,7 +365,7 @@ func snapshot(t *testing.T, dataDir, projectsRoot string) string {
 			t.Fatal(err)
 		}
 	}
-	db := openTestDatabase(t, dataDir)
+	db := openMiniMaxTestDatabase(t, dataDir)
 	defer db.Close()
 	for _, query := range []string{
 		`SELECT id || CAST(meta_json AS TEXT) || CAST(sessions_json AS TEXT) FROM chats ORDER BY id`,
@@ -345,7 +387,7 @@ func snapshot(t *testing.T, dataDir, projectsRoot string) string {
 	return b.String()
 }
 
-func openTestDatabase(t *testing.T, dataDir string) *sql.DB {
+func openMiniMaxTestDatabase(t *testing.T, dataDir string) *sql.DB {
 	t.Helper()
 	db, err := sql.Open("sqlite", filepath.Join(dataDir, chat.DatabaseFile))
 	if err != nil {
@@ -354,7 +396,7 @@ func openTestDatabase(t *testing.T, dataDir string) *sql.DB {
 	return db
 }
 
-func readFile(t *testing.T, path string) string {
+func readMiniMaxFile(t *testing.T, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -363,12 +405,12 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-func assertJSON(t *testing.T, path, want string) {
+func assertMiniMaxJSON(t *testing.T, path, want string) {
 	t.Helper()
-	assertJSONText(t, path, readFile(t, path), want)
+	assertMiniMaxJSONText(t, path, readMiniMaxFile(t, path), want)
 }
 
-func assertJSONText(t *testing.T, name, got, want string) {
+func assertMiniMaxJSONText(t *testing.T, name, got, want string) {
 	t.Helper()
 	var gotValue, wantValue any
 	if err := json.Unmarshal([]byte(got), &gotValue); err != nil {

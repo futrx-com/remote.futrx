@@ -21,56 +21,56 @@ import (
 // The data files this command rewrites, as the stores that own them name
 // them.
 const (
-	accountsFile    = "agent-accounts.json"
-	apiKeysFile     = "agent-api-keys.json"
-	permissionsFile = "permissions.json"
-	quotaFile       = "agent-quota.json"
+	miniMaxAccountsFile    = "agent-accounts.json"
+	miniMaxAPIKeysFile     = "agent-api-keys.json"
+	miniMaxPermissionsFile = "permissions.json"
+	miniMaxQuotaFile       = "agent-quota.json"
 )
 
-// providerAccountScope is the kind of a permission scope on one provider
+// miniMaxScopeKind is the kind of a permission scope on one provider
 // account, whose ID is provider:account.
-const providerAccountScope = "provider-account"
+const miniMaxScopeKind = "provider-account"
 
 // accounts moves the retired harness's saved accounts to its replacement.
 // When the replacement has accounts already, the moved ones join them, a
-// label that is taken there gaining movedLabelNote, and its active account
+// label that is taken there gaining miniMaxMovedLabelNote, and its active account
 // stays active.
-func (m migration) accounts() (string, error) {
-	path := filepath.Join(m.dataDir, accountsFile)
-	document, found, err := readJSON(path)
+func (m miniMaxMigration) accounts() (string, error) {
+	path := filepath.Join(m.dataDir, miniMaxAccountsFile)
+	document, found, err := readMiniMaxJSON(path)
 	if err != nil || !found {
 		return "", err
 	}
 	root, _ := document.(map[string]any)
 	providers, _ := root["providers"].(map[string]any)
-	retired, ok := providers[oldProvider].(map[string]any)
+	retired, ok := providers[miniMaxOldProvider].(map[string]any)
 	if !ok {
 		return "", nil
 	}
-	moved := accountList(retired)
-	if existing, ok := providers[newProvider].(map[string]any); ok {
-		moved = mergeAccounts(existing, retired)
+	moved := miniMaxAccountList(retired)
+	if existing, ok := providers[miniMaxNewProvider].(map[string]any); ok {
+		moved = mergeMiniMaxAccounts(existing, retired)
 	} else {
-		providers[newProvider] = retired
+		providers[miniMaxNewProvider] = retired
 	}
-	delete(providers, oldProvider)
-	if err := m.writeJSON(path, root); err != nil {
+	delete(providers, miniMaxOldProvider)
+	if err := m.writeMiniMaxJSON(path, root); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%d account(s) %s", len(moved), m.verb("moved to "+newProvider)), nil
+	return fmt.Sprintf("%d account(s) %s", len(moved), m.verb("moved to "+miniMaxNewProvider)), nil
 }
 
-// accountList returns set's accounts.
-func accountList(set map[string]any) []any {
+// miniMaxAccountList returns set's accounts.
+func miniMaxAccountList(set map[string]any) []any {
 	accounts, _ := set["accounts"].([]any)
 	return accounts
 }
 
-// mergeAccounts adds retired's accounts to existing, except those whose ID
+// mergeMiniMaxAccounts adds retired's accounts to existing, except those whose ID
 // existing has, and returns the ones added. An existing set without an
 // active account takes retired's.
-func mergeAccounts(existing, retired map[string]any) []any {
-	accounts := accountList(existing)
+func mergeMiniMaxAccounts(existing, retired map[string]any) []any {
+	accounts := miniMaxAccountList(existing)
 	ids := map[string]bool{}
 	labels := map[string]bool{}
 	for _, account := range accounts {
@@ -81,14 +81,14 @@ func mergeAccounts(existing, retired map[string]any) []any {
 		labels[strings.ToLower(label)] = true
 	}
 	var added []any
-	for _, account := range accountList(retired) {
+	for _, account := range miniMaxAccountList(retired) {
 		record, _ := account.(map[string]any)
 		id, _ := record["id"].(string)
 		if ids[id] {
 			continue
 		}
 		label, _ := record["label"].(string)
-		record["label"] = uniqueLabel(label, labels)
+		record["label"] = uniqueMiniMaxLabel(label, labels)
 		labels[strings.ToLower(record["label"].(string))] = true
 		ids[id] = true
 		added = append(added, record)
@@ -102,13 +102,13 @@ func mergeAccounts(existing, retired map[string]any) []any {
 	return added
 }
 
-// uniqueLabel returns label, or label with movedLabelNote and then a number
+// uniqueMiniMaxLabel returns label, or label with miniMaxMovedLabelNote and then a number
 // when taken already names an account, within the 64 characters a label may
 // have.
-func uniqueLabel(label string, taken map[string]bool) string {
+func uniqueMiniMaxLabel(label string, taken map[string]bool) string {
 	candidate := label
 	for n := 1; taken[strings.ToLower(candidate)]; n++ {
-		note := movedLabelNote
+		note := miniMaxMovedLabelNote
 		if n > 1 {
 			note = fmt.Sprintf(" (MiniMax %d)", n)
 		}
@@ -125,8 +125,8 @@ func uniqueLabel(label string, taken map[string]bool) string {
 // into a saved account when it starts. A key the replacement has already
 // is kept, and the retired one is left for the operator unless the two are
 // the same.
-func (m migration) apiKey() (string, error) {
-	path := filepath.Join(m.dataDir, apiKeysFile)
+func (m miniMaxMigration) apiKey() (string, error) {
+	path := filepath.Join(m.dataDir, miniMaxAPIKeysFile)
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
@@ -138,43 +138,43 @@ func (m migration) apiKey() (string, error) {
 	if err := json.Unmarshal(data, &keys); err != nil {
 		return "", fmt.Errorf("parse %s: %w", path, err)
 	}
-	retired, ok := keys[oldProvider]
+	retired, ok := keys[miniMaxOldProvider]
 	if !ok {
 		return "", nil
 	}
-	summary := "1 key " + m.verb("moved to "+newProvider)
-	if current, taken := keys[newProvider]; taken {
+	summary := "1 key " + m.verb("moved to "+miniMaxNewProvider)
+	if current, taken := keys[miniMaxNewProvider]; taken {
 		if current != retired {
-			return "kept: " + newProvider + " has its own key; remove the " + oldProvider + " entry by hand once you no longer need it", nil
+			return "kept: " + miniMaxNewProvider + " has its own key; remove the " + miniMaxOldProvider + " entry by hand once you no longer need it", nil
 		}
 		summary = "1 duplicate key " + m.verb("removed")
 	} else {
-		keys[newProvider] = retired
+		keys[miniMaxNewProvider] = retired
 	}
-	delete(keys, oldProvider)
-	return summary, m.writeJSON(path, keys)
+	delete(keys, miniMaxOldProvider)
+	return summary, m.writeMiniMaxJSON(path, keys)
 }
 
 // permissions renames the scopes of permissions on the retired harness's
 // accounts.
-func (m migration) permissions() (string, error) {
-	return m.renameInFile(filepath.Join(m.dataDir, permissionsFile), "scope(s)")
+func (m miniMaxMigration) permissions() (string, error) {
+	return m.renameMiniMaxInFile(filepath.Join(m.dataDir, miniMaxPermissionsFile), "scope(s)")
 }
 
 // quota renames the accounts of the last plan-limit readings.
-func (m migration) quota() (string, error) {
-	return m.renameInFile(filepath.Join(m.dataDir, quotaFile), "reading(s)")
+func (m miniMaxMigration) quota() (string, error) {
+	return m.renameMiniMaxInFile(filepath.Join(m.dataDir, miniMaxQuotaFile), "reading(s)")
 }
 
 // userSettings renames each user's default chat agent.
-func (m migration) userSettings() (string, error) {
+func (m miniMaxMigration) userSettings() (string, error) {
 	paths, err := filepath.Glob(filepath.Join(m.dataDir, usersettings.StorageDir, "*.json"))
 	if err != nil {
 		return "", err
 	}
 	changed := 0
 	for _, path := range paths {
-		summary, err := m.renameInFile(path, "")
+		summary, err := m.renameMiniMaxInFile(path, "")
 		if err != nil {
 			return "", err
 		}
@@ -188,15 +188,15 @@ func (m migration) userSettings() (string, error) {
 	return fmt.Sprintf("%d user(s) %s", changed, m.verb("updated")), nil
 }
 
-// renameInFile renames the provider throughout the JSON file at path,
+// renameMiniMaxInFile renames the provider throughout the JSON file at path,
 // counting what it renamed as unit.
-func (m migration) renameInFile(path, unit string) (string, error) {
-	document, found, err := readJSON(path)
+func (m miniMaxMigration) renameMiniMaxInFile(path, unit string) (string, error) {
+	document, found, err := readMiniMaxJSON(path)
 	if err != nil || !found {
 		return "", err
 	}
-	if renamed := renameProvider(document); renamed > 0 {
-		if err := m.writeJSON(path, document); err != nil {
+	if renamed := renameMiniMaxProvider(document); renamed > 0 {
+		if err := m.writeMiniMaxJSON(path, document); err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("%d %s %s", renamed, unit, m.verb("renamed")), nil
@@ -206,7 +206,7 @@ func (m migration) renameInFile(path, unit string) (string, error) {
 
 // usage renames the provider of the ledger's records, line by line,
 // leaving every other line as it was.
-func (m migration) usage() (string, error) {
+func (m miniMaxMigration) usage() (string, error) {
 	pattern := filepath.Join(m.dataDir, usage.StorageDir, usage.MonthFilePrefix+"*"+usage.MonthFileSuffix)
 	paths, err := filepath.Glob(pattern)
 	if err != nil {
@@ -215,7 +215,7 @@ func (m migration) usage() (string, error) {
 	sort.Strings(paths)
 	records := 0
 	for _, path := range paths {
-		renamed, err := m.renameLedger(path)
+		renamed, err := m.renameMiniMaxLedger(path)
 		if err != nil {
 			return "", err
 		}
@@ -227,9 +227,9 @@ func (m migration) usage() (string, error) {
 	return fmt.Sprintf("%d record(s) %s", records, m.verb("renamed")), nil
 }
 
-// renameLedger renames the provider of the records in the ledger file at
+// renameMiniMaxLedger renames the provider of the records in the ledger file at
 // path and returns how many it renamed.
-func (m migration) renameLedger(path string) (int, error) {
+func (m miniMaxMigration) renameMiniMaxLedger(path string) (int, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return 0, err
@@ -240,9 +240,9 @@ func (m migration) renameLedger(path string) (int, error) {
 	scanner.Buffer(make([]byte, 0, 64<<10), 64<<20)
 	for scanner.Scan() {
 		line := scanner.Bytes()
-		if bytes.Contains(line, []byte(`"`+oldProvider+`"`)) {
-			record, err := decodeJSON(line)
-			if err == nil && renameProvider(record) > 0 {
+		if bytes.Contains(line, []byte(`"`+miniMaxOldProvider+`"`)) {
+			record, err := decodeMiniMaxJSON(line)
+			if err == nil && renameMiniMaxProvider(record) > 0 {
 				if line, err = json.Marshal(record); err != nil {
 					return 0, err
 				}
@@ -258,61 +258,61 @@ func (m migration) renameLedger(path string) (int, error) {
 	if renamed == 0 || m.dryRun {
 		return renamed, nil
 	}
-	return renamed, replaceFile(path, func(w io.Writer) error {
+	return renamed, replaceMiniMaxFile(path, func(w io.Writer) error {
 		_, err := w.Write(out.Bytes())
 		return err
 	})
 }
 
-// renameProvider renames the retired provider in value, a decoded JSON
+// renameMiniMaxProvider renames the retired provider in value, a decoded JSON
 // document, and returns how many places it renamed: the values of the keys
 // that name an agent, the keys of a chat's native sessions, and the IDs of
 // provider-account permission scopes. A native event, under raw or native,
 // is the CLI's own and is left as it was.
-func renameProvider(value any) int {
+func renameMiniMaxProvider(value any) int {
 	renamed := 0
 	switch node := value.(type) {
 	case map[string]any:
-		if kind, _ := node["kind"].(string); kind == providerAccountScope {
-			if id, _ := node["id"].(string); strings.HasPrefix(id, oldProvider+":") {
-				node["id"] = newProvider + strings.TrimPrefix(id, oldProvider)
+		if kind, _ := node["kind"].(string); kind == miniMaxScopeKind {
+			if id, _ := node["id"].(string); strings.HasPrefix(id, miniMaxOldProvider+":") {
+				node["id"] = miniMaxNewProvider + strings.TrimPrefix(id, miniMaxOldProvider)
 				renamed++
 			}
 		}
 		for key, child := range node {
 			switch key {
 			case "provider", "from", "to":
-				if child == oldProvider {
-					node[key] = newProvider
+				if child == miniMaxOldProvider {
+					node[key] = miniMaxNewProvider
 					renamed++
 					continue
 				}
 			case "sessions":
 				if sessions, ok := child.(map[string]any); ok {
-					if session, ok := sessions[oldProvider]; ok {
-						if _, taken := sessions[newProvider]; !taken {
-							sessions[newProvider] = session
+					if session, ok := sessions[miniMaxOldProvider]; ok {
+						if _, taken := sessions[miniMaxNewProvider]; !taken {
+							sessions[miniMaxNewProvider] = session
 						}
-						delete(sessions, oldProvider)
+						delete(sessions, miniMaxOldProvider)
 						renamed++
 					}
 				}
 			case "raw", "native":
 				continue
 			}
-			renamed += renameProvider(child)
+			renamed += renameMiniMaxProvider(child)
 		}
 	case []any:
 		for _, child := range node {
-			renamed += renameProvider(child)
+			renamed += renameMiniMaxProvider(child)
 		}
 	}
 	return renamed
 }
 
-// readJSON decodes the JSON file at path, keeping its numbers as written;
+// readMiniMaxJSON decodes the JSON file at path, keeping its numbers as written;
 // found is false when there is no such file.
-func readJSON(path string) (document any, found bool, err error) {
+func readMiniMaxJSON(path string) (document any, found bool, err error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, false, nil
@@ -320,15 +320,15 @@ func readJSON(path string) (document any, found bool, err error) {
 	if err != nil {
 		return nil, false, err
 	}
-	document, err = decodeJSON(data)
+	document, err = decodeMiniMaxJSON(data)
 	if err != nil {
 		return nil, false, fmt.Errorf("parse %s: %w", path, err)
 	}
 	return document, true, nil
 }
 
-// decodeJSON decodes data, keeping its numbers as written.
-func decodeJSON(data []byte) (any, error) {
+// decodeMiniMaxJSON decodes data, keeping its numbers as written.
+func decodeMiniMaxJSON(data []byte) (any, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	var document any
@@ -338,13 +338,13 @@ func decodeJSON(data []byte) (any, error) {
 	return document, nil
 }
 
-// writeJSON replaces the file at path with value, indented as the stores
+// writeMiniMaxJSON replaces the file at path with value, indented as the stores
 // write it, unless the migration is a dry run.
-func (m migration) writeJSON(path string, value any) error {
+func (m miniMaxMigration) writeMiniMaxJSON(path string, value any) error {
 	if m.dryRun {
 		return nil
 	}
-	return replaceFile(path, func(w io.Writer) error {
+	return replaceMiniMaxFile(path, func(w io.Writer) error {
 		encoder := json.NewEncoder(w)
 		encoder.SetIndent("", "  ")
 		return encoder.Encode(value)
@@ -353,7 +353,7 @@ func (m migration) writeJSON(path string, value any) error {
 
 // replaceFile atomically replaces the file at path with what write writes,
 // keeping its mode.
-func replaceFile(path string, write func(io.Writer) error) error {
+func replaceMiniMaxFile(path string, write func(io.Writer) error) error {
 	mode := os.FileMode(corestorage.FileMode)
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()

@@ -18,24 +18,29 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 )
 
-// conversationsLock is the file the chat store locks while the backend
+// miniMaxConversationsLock is the file the chat store locks while the backend
 // runs.
-const conversationsLock = ".conversations.lock"
+const miniMaxConversationsLock = ".conversations.lock"
 
-// mentionsOld is the SQL condition, on a column, that finds the rows that
-// may name the retired provider; renameProvider decides.
-const mentionsOld = ` LIKE '%"` + oldProvider + `"%'`
+// mentionsMiniMax is the SQL condition, on a column, that finds the rows that
+// may name the retired provider; renameMiniMaxProvider decides.
+const mentionsMiniMax = ` LIKE '%"` + miniMaxOldProvider + `"%'`
+
+// miniMaxBranches is the SQL query of the branches of the chats whose
+// settings or native sessions may name the retired provider.
+const miniMaxBranches = `SELECT b.id FROM branches b JOIN chats c ON c.id=b.chat_id
+ WHERE CAST(c.meta_json AS TEXT)` + mentionsMiniMax + ` OR CAST(c.sessions_json AS TEXT)` + mentionsMiniMax
 
 // lockConversations takes the chat store's lock, which fails while the
 // backend runs, and returns its release. A dry run reads without it.
-func (m migration) lockConversations() (func(), error) {
+func (m miniMaxMigration) lockConversations() (func(), error) {
 	if m.dryRun {
 		return func() {}, nil
 	}
 	if _, err := os.Stat(filepath.Join(m.dataDir, chat.DatabaseFile)); errors.Is(err, fs.ErrNotExist) {
 		return func() {}, nil
 	}
-	file, err := os.OpenFile(filepath.Join(m.dataDir, conversationsLock), os.O_CREATE|os.O_RDWR, corestorage.FileMode)
+	file, err := os.OpenFile(filepath.Join(m.dataDir, miniMaxConversationsLock), os.O_CREATE|os.O_RDWR, corestorage.FileMode)
 	if err != nil {
 		return nil, err
 	}
@@ -47,15 +52,17 @@ func (m migration) lockConversations() (func(), error) {
 }
 
 // conversations renames the retired provider in the chats' settings and
-// native sessions and in their events, in one transaction.
-func (m migration) conversations() (string, error) {
+// native sessions and in their events, in one transaction. Only the events
+// of chats that name the provider are read, so it stays quick on a large
+// database; the events go first, while the chats still name it.
+func (m miniMaxMigration) conversations() (string, error) {
 	path := filepath.Join(m.dataDir, chat.DatabaseFile)
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	} else if err != nil {
 		return "", err
 	}
-	db, err := openConversations(path, m.dryRun)
+	db, err := openMiniMaxConversations(path, m.dryRun)
 	if err != nil {
 		return "", err
 	}
@@ -67,11 +74,11 @@ func (m migration) conversations() (string, error) {
 		return "", err
 	}
 	defer func() { _ = tx.Rollback() }()
-	chats, err := renameChats(ctx, tx, !m.dryRun)
+	events, err := renameMiniMaxEvents(ctx, tx, !m.dryRun)
 	if err != nil {
 		return "", err
 	}
-	events, err := renameEvents(ctx, tx, !m.dryRun)
+	chats, err := renameMiniMaxChats(ctx, tx, !m.dryRun)
 	if err != nil {
 		return "", err
 	}
@@ -86,9 +93,9 @@ func (m migration) conversations() (string, error) {
 	return fmt.Sprintf("%d chat(s) and %d event(s) %s", chats, events, m.verb("updated")), nil
 }
 
-// openConversations opens the conversation database at path on one
+// openMiniMaxConversations opens the conversation database at path on one
 // connection, read-only when readOnly.
-func openConversations(path string, readOnly bool) (*sql.DB, error) {
+func openMiniMaxConversations(path string, readOnly bool) (*sql.DB, error) {
 	u := url.URL{Scheme: "file", Path: path}
 	q := u.Query()
 	q.Set("mode", "rw")
@@ -111,13 +118,13 @@ func openConversations(path string, readOnly bool) (*sql.DB, error) {
 	return db, err
 }
 
-// renameChats renames the provider in each chat's settings, and the
+// renameMiniMaxChats renames the provider in each chat's settings, and the
 // provider of its native sessions, whose keys are ["provider","account"],
 // and returns how many chats it renamed it in; without write it only
 // counts them.
-func renameChats(ctx context.Context, tx *sql.Tx, write bool) (int, error) {
+func renameMiniMaxChats(ctx context.Context, tx *sql.Tx, write bool) (int, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, meta_json, sessions_json FROM chats
- WHERE CAST(meta_json AS TEXT)`+mentionsOld+` OR CAST(sessions_json AS TEXT)`+mentionsOld)
+ WHERE CAST(meta_json AS TEXT)`+mentionsMiniMax+` OR CAST(sessions_json AS TEXT)`+mentionsMiniMax)
 	if err != nil {
 		return 0, err
 	}
@@ -133,12 +140,12 @@ func renameChats(ctx context.Context, tx *sql.Tx, write bool) (int, error) {
 			rows.Close()
 			return 0, err
 		}
-		newMeta, metaChanged, err := renameDocument(meta)
+		newMeta, metaChanged, err := renameMiniMaxDocument(meta)
 		if err != nil {
 			rows.Close()
 			return 0, fmt.Errorf("chat %s settings: %w", id, err)
 		}
-		newSessions, sessionsChanged, err := renameSessionKeys(sessions)
+		newSessions, sessionsChanged, err := renameMiniMaxSessionKeys(sessions)
 		if err != nil {
 			rows.Close()
 			return 0, fmt.Errorf("chat %s sessions: %w", id, err)
@@ -164,18 +171,20 @@ func renameChats(ctx context.Context, tx *sql.Tx, write bool) (int, error) {
 	return len(changes), nil
 }
 
-// renameEvents renames the provider in the events' payloads and in the
-// sender fields that override them, and returns how many events it renamed
-// it in; without write it only counts them.
-func renameEvents(ctx context.Context, tx *sql.Tx, write bool) (int, error) {
-	senderColumn, err := hasSenderFields(ctx, tx)
+// renameMiniMaxEvents renames the provider in the payloads, and in the
+// sender fields that override them, of the events of chats whose settings
+// or native sessions name it, and returns how many events it renamed it
+// in; without write it only counts them.
+func renameMiniMaxEvents(ctx context.Context, tx *sql.Tx, write bool) (int, error) {
+	senderColumn, err := hasMiniMaxSenderFields(ctx, tx)
 	if err != nil {
 		return 0, err
 	}
-	query := `SELECT branch_id, seq, payload_json, NULL FROM events WHERE CAST(payload_json AS TEXT)` + mentionsOld
+	query := `SELECT branch_id, seq, payload_json, NULL FROM events WHERE branch_id IN (` + miniMaxBranches + `)
+ AND CAST(payload_json AS TEXT)` + mentionsMiniMax
 	if senderColumn {
-		query = `SELECT branch_id, seq, payload_json, sender_fields FROM events
- WHERE CAST(payload_json AS TEXT)` + mentionsOld + ` OR sender_fields` + mentionsOld
+		query = `SELECT branch_id, seq, payload_json, sender_fields FROM events WHERE branch_id IN (` + miniMaxBranches + `)
+ AND (CAST(payload_json AS TEXT)` + mentionsMiniMax + ` OR sender_fields` + mentionsMiniMax + `)`
 	}
 	rows, err := tx.QueryContext(ctx, query)
 	if err != nil {
@@ -199,14 +208,14 @@ func renameEvents(ctx context.Context, tx *sql.Tx, write bool) (int, error) {
 			rows.Close()
 			return 0, err
 		}
-		newPayload, payloadChanged, err := renameDocument(payload)
+		newPayload, payloadChanged, err := renameMiniMaxDocument(payload)
 		if err != nil {
 			// A payload that does not parse is left as it was.
 			newPayload, payloadChanged = payload, false
 		}
 		c := change{branch: branch, seq: seq, payload: newPayload}
 		if sender.Valid && sender.String != "" {
-			newSender, changed, err := renameDocument([]byte(sender.String))
+			newSender, changed, err := renameMiniMaxDocument([]byte(sender.String))
 			if err == nil && changed {
 				c.sender, c.senderChanged = newSender, true
 			}
@@ -237,33 +246,33 @@ func renameEvents(ctx context.Context, tx *sql.Tx, write bool) (int, error) {
 	return len(changes), nil
 }
 
-// hasSenderFields reports whether the events table has the sender_fields
+// hasMiniMaxSenderFields reports whether the events table has the sender_fields
 // column, which a database from before it lacks.
-func hasSenderFields(ctx context.Context, tx *sql.Tx) (bool, error) {
+func hasMiniMaxSenderFields(ctx context.Context, tx *sql.Tx) (bool, error) {
 	var present bool
 	err := tx.QueryRowContext(ctx, chat.SenderFieldsPresentSQL).Scan(&present)
 	return present, err
 }
 
-// renameDocument renames the provider in the JSON document data and
+// renameMiniMaxDocument renames the provider in the JSON document data and
 // returns it re-encoded, and whether anything changed; unchanged, data is
 // returned as it was.
-func renameDocument(data []byte) ([]byte, bool, error) {
-	document, err := decodeJSON(data)
+func renameMiniMaxDocument(data []byte) ([]byte, bool, error) {
+	document, err := decodeMiniMaxJSON(data)
 	if err != nil {
 		return data, false, err
 	}
-	if renameProvider(document) == 0 {
+	if renameMiniMaxProvider(document) == 0 {
 		return data, false, nil
 	}
 	encoded, err := json.Marshal(document)
 	return encoded, err == nil, err
 }
 
-// renameSessionKeys renames the provider in the keys of a chat's native
+// renameMiniMaxSessionKeys renames the provider in the keys of a chat's native
 // sessions, each the JSON array ["provider","account"]. A session the
 // replacement has already for the account is kept.
-func renameSessionKeys(data []byte) ([]byte, bool, error) {
+func renameMiniMaxSessionKeys(data []byte) ([]byte, bool, error) {
 	sessions := map[string]json.RawMessage{}
 	if err := json.Unmarshal(data, &sessions); err != nil {
 		return data, false, err
@@ -271,10 +280,10 @@ func renameSessionKeys(data []byte) ([]byte, bool, error) {
 	changed := false
 	for key, session := range sessions {
 		var parts [2]string
-		if json.Unmarshal([]byte(key), &parts) != nil || parts[0] != oldProvider {
+		if json.Unmarshal([]byte(key), &parts) != nil || parts[0] != miniMaxOldProvider {
 			continue
 		}
-		renamed, err := json.Marshal([2]string{newProvider, parts[1]})
+		renamed, err := json.Marshal([2]string{miniMaxNewProvider, parts[1]})
 		if err != nil {
 			return data, false, err
 		}

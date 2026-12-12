@@ -133,6 +133,9 @@ func main() {
 	// opened first and held here because run, usage, and push still read and
 	// write chats through it. The harness's credential and quota files stay
 	// in internal/stores until the harness is a feature that opens them.
+	// The retired MiniMax harness's accounts and chats move to MiniMax
+	// (Codex) once, before anything opens them.
+	migrateLegacyMiniMaxOnStart(cfg.DataDir, project.WorkspaceRoot)
 	chats, err := chatservice.OpenDatabase(ctx, cfg.DataDir)
 	if err != nil {
 		log.Fatalf("init stores: %v", err)
@@ -201,6 +204,7 @@ func main() {
 		HarnessQuota:      harnessQuota,
 		AuthBaseURL:       cfg.BaseURL,
 		HarnessContainers: containerStack.HarnessDependencies(),
+		ContainerStates:   containerStack.Lifecycle,
 		HarnessModules:    harnessModules,
 		HarnessAPIKeys:    harnessCredentials,
 		HarnessAccounts:   harnessCredentials,
@@ -209,7 +213,9 @@ func main() {
 			CapabilityCacheTTL:         cfg.Harness.CapabilityCacheTTL,
 			DegradedCapabilityCacheTTL: cfg.Harness.DegradedCapabilityCacheTTL,
 			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
-			Environ:                    host.Environ,
+
+			UnavailableContainerCapabilityCacheTTL: cfg.Harness.UnavailableContainerCapabilityCacheTTL,
+			Environ:                                host.Environ,
 		},
 		AppRegistry:          appRegistry,
 		AppInstaller:         appContainers.Installer,

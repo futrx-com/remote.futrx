@@ -16,17 +16,17 @@ import (
 // of the harnesses that run Codex against another vendor's models, with
 // MiniMax's home in it.
 const (
-	agentHomeDir   = "agent-home"
-	oldHomeDir     = "minimax"
-	familyHomeDir  = "withcodex"
-	vendorHomeDir  = "minimax"
-	familyHomeMode = 0o700
+	miniMaxAgentHomeDir   = "agent-home"
+	miniMaxOldHomeDir     = "minimax"
+	miniMaxFamilyHomeDir  = "withcodex"
+	miniMaxVendorHomeDir  = "minimax"
+	miniMaxFamilyHomeMode = 0o700
 )
 
 // agentHomes copies each project's MiniMax home to MiniMax (Codex)'s, with
 // its owner and modes, unless MiniMax (Codex) has a home there already.
-func (m migration) agentHomes() (string, error) {
-	homes, err := filepath.Glob(filepath.Join(m.projectsRoot, "*", agentHomeDir, oldHomeDir))
+func (m miniMaxMigration) agentHomes() (string, error) {
+	homes, err := filepath.Glob(filepath.Join(m.projectsRoot, "*", miniMaxAgentHomeDir, miniMaxOldHomeDir))
 	if err != nil {
 		return "", err
 	}
@@ -36,9 +36,9 @@ func (m migration) agentHomes() (string, error) {
 		if err != nil || !info.IsDir() {
 			continue
 		}
-		family := filepath.Join(filepath.Dir(home), familyHomeDir)
-		target := filepath.Join(family, vendorHomeDir)
-		empty, err := emptyOrMissing(target)
+		family := filepath.Join(filepath.Dir(home), miniMaxFamilyHomeDir)
+		target := filepath.Join(family, miniMaxVendorHomeDir)
+		empty, err := miniMaxHomeEmpty(target)
 		if err != nil {
 			return "", err
 		}
@@ -50,7 +50,7 @@ func (m migration) agentHomes() (string, error) {
 		if m.dryRun {
 			continue
 		}
-		if err := copyHome(home, family, target, info); err != nil {
+		if err := copyMiniMaxHome(home, family, target, info); err != nil {
 			return "", err
 		}
 	}
@@ -67,11 +67,11 @@ func (m migration) agentHomes() (string, error) {
 	return strings.Join(parts, ", "), nil
 }
 
-// copyHome copies home, described by info, to target in family, creating
+// copyMiniMaxHome copies home, described by info, to target in family, creating
 // family with home's owner when it is missing.
-func copyHome(home, family, target string, info fs.FileInfo) error {
+func copyMiniMaxHome(home, family, target string, info fs.FileInfo) error {
 	if _, err := os.Stat(family); errors.Is(err, fs.ErrNotExist) {
-		if err := os.Mkdir(family, familyHomeMode); err != nil {
+		if err := os.Mkdir(family, miniMaxFamilyHomeMode); err != nil {
 			return err
 		}
 		if owner, ok := info.Sys().(*syscall.Stat_t); ok {
@@ -96,8 +96,8 @@ func copyHome(home, family, target string, info fs.FileInfo) error {
 	return os.Rename(staging, target)
 }
 
-// emptyOrMissing reports whether the folder at path is empty or missing.
-func emptyOrMissing(path string) (bool, error) {
+// miniMaxHomeEmpty reports whether the folder at path is empty or missing.
+func miniMaxHomeEmpty(path string) (bool, error) {
 	entries, err := os.ReadDir(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return true, nil
