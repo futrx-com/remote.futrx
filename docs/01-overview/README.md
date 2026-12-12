@@ -36,7 +36,6 @@ This documentation maps the complete `remote.futrx` application: how to use ever
 
 | Document | Covers |
 | --- | --- |
-| [../../ARCHITECTURE.md](../../ARCHITECTURE.md) | Top-level architecture: topology, layers, data flow, and trust boundaries |
 | [../threat-model.md](../threat-model.md) | STRIDE threat model per trust boundary, with mitigations and residual gaps |
 | [../known-limitations.md](../known-limitations.md) | Current scaling, operational, and functional constraints |
 | [../dev/agents/README.md](../dev/agents/README.md) | Complete contributor guide for registering and implementing agent integrations |

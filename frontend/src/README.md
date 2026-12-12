@@ -2,11 +2,11 @@
 
 The workspace UI uses Preact and TypeScript. Go serves the app and its HTTP API, and WebSockets carry live updates.
 
-Read [Frontend guardrails](../GUARDRAILS.md) before changing frontend code. It covers the entry flow, file placement, layer dependencies, and the required architecture check.
+Read [Frontend guardrails](../../.development/guardrails/frontend/README.md) before changing frontend code. It covers the entry flow, file placement, layer dependencies, and the required architecture check.
 
 ## Run locally
 
-Start the [Go backend](../../CONTRIBUTING.md#backend) on port 7682. From the repository root, run:
+Start the [Go backend](../../.development/setup/README.md#backend) on port 7682. From the repository root, run:
 
 ```sh
 cd frontend
