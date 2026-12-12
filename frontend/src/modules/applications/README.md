@@ -24,4 +24,4 @@ Use `useGlobalApplications` for platform administration or `useProjectApplicatio
 
 For users, see [Files, terminal, and application editors](../../../../docs/02-user-guide/05-files-terminal-and-application-editors.md). For application authors, see the [extension API reference](../../../../docs/dev/installable-applications/06-extension-api.md) and [scoping and visibility](../../../../docs/dev/installable-applications/08-scoping-and-visibility.md).
 
-See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.
+See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

@@ -16,4 +16,4 @@ standard library, third-party modules, and other core packages.
 
 `config` is created when a feature first needs it.
 Move something into core once two features need it, not before. The rules are
-in [Backend guardrails](../../GUARDRAILS.md#core).
+in [Backend guardrails](../../../.development/guardrails/backend/README.md#core).

@@ -1,4 +1,10 @@
-# QA workflows
+# Agent instructions
+
+## Development guidelines
+
+Before changing code, read [`.development/README.md`](.development/README.md). It lists the guardrails for each part of the codebase and the check to run before handing off. The guardrails live in [`.development/guardrails/frontend/`](.development/guardrails/frontend/README.md) and [`.development/guardrails/backend/`](.development/guardrails/backend/README.md).
+
+## QA workflows
 
 Run commands from the repository root. QA settings come from `.qa.env`; never commit credentials or disable strict SSH host checks.
 
@@ -6,7 +12,7 @@ Before deploying a ref, ensure it is pushed, checked out locally, and the
 tracked working tree is clean. Scripts resolve branches, tags, and commits to an
 immutable SHA.
 
-## Test a fresh installation
+### Test a fresh installation
 
 Use a rebuilt Ubuntu QA VM. Deleting `/opt/remote.futrx` is not a clean reset
 because packages, services, Caddy, and LXD may remain.
@@ -23,7 +29,7 @@ The script refuses an existing installation and verifies the deployed SHA,
 service, and public URL. After rebuilding the VM, verify its provider identity
 before replacing its stale `known_hosts` entry.
 
-## Test a new update
+### Test a new update
 
 Run against an existing installation:
 
@@ -36,7 +42,7 @@ base image, and idle workspace recycling. It takes several minutes. Use it
 before releases and for changes to `infra/`, versions, Caddy, systemd, LXD, or
 workspace images. Do not clear the server first.
 
-## Test a deployment
+### Test a deployment
 
 Use for normal frontend/backend development:
 
@@ -49,7 +55,7 @@ health, and restores the previous binary on failure. It does not update host
 dependencies, infrastructure, the base image, or project containers, so it is
 not a substitute for testing the complete updater.
 
-## Suggested cycle
+### Suggested cycle
 
 1. Commit and push the candidate.
 2. Iterate with `deploy-app.sh`.

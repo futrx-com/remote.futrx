@@ -12,4 +12,4 @@ Use [`useWorkspaceContext`](hooks/useWorkspaceContext.ts) for navigation and wor
 
 [User documentation](../../../../docs/02-user-guide/02-projects-and-sidebar.md).
 
-See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.
+See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

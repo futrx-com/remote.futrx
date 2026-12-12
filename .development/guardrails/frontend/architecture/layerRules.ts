@@ -18,10 +18,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import ts from "./typescript.ts";
 
 export const SOURCE_ROOT = fileURLToPath(
-  new URL("../../src/", import.meta.url),
+  new URL("../../../../frontend/src/", import.meta.url),
 );
 export const BASELINE_PATH = fileURLToPath(
   new URL("./architecture-baseline.json", import.meta.url),
@@ -63,6 +63,7 @@ interface Source {
 interface Import {
   specifier: string;
   typeOnly: boolean;
+  node: ts.Statement;
 }
 
 /** Missing or unexpected folders in a module. */
@@ -107,33 +108,50 @@ export async function compareWithBaseline(): Promise<{
 }
 
 export async function violations(): Promise<string[]> {
-  const out: string[] = [];
+  return [
+    ...new Set((await locatedViolations()).map(({ entry }) => entry)),
+  ].sort();
+}
+
+/**
+ * Every violation with the line it is on, or null when it is about the whole
+ * file. The entry text is what the baseline stores, so it carries no line.
+ */
+export async function locatedViolations(): Promise<
+  { entry: string; line: number | null }[]
+> {
+  const out: { entry: string; line: number | null }[] = [];
   for (const file of await sources()) {
     const layer = layerOf(file);
+    const add = (rule: string, node?: ts.Node) =>
+      out.push({
+        entry: `${file.path}: ${rule}`,
+        line: node ? lineOf(file.module, node) : null,
+      });
 
     if (layer === "ui" && !file.path.endsWith(".tsx"))
-      out.push(`${file.path}: ui/ holds only .tsx`);
+      add("ui/ holds only .tsx");
     if (layer === "hooks" && !basename(file.path).startsWith("use"))
-      out.push(`${file.path}: hooks/ holds only use* hooks`);
+      add("hooks/ holds only use* hooks");
 
     // Which layer may import which is checked by ESLint (eslint.config.js).
     // Here: only what an import rule cannot express.
-    for (const { specifier, typeOnly } of imports(file.module)) {
+    for (const { specifier, typeOnly, node } of imports(file.module)) {
       if (typeOnly) continue;
       if (layer === "services" && /^(preact|zustand)(\/|$)/.test(specifier)) {
-        out.push(`${file.path}: services stay free of ${specifier}`);
+        add(`services stay free of ${specifier}`, node);
       }
     }
 
     if (layer === "services") {
-      for (const name of serviceState(file.module))
-        out.push(`${file.path}: services hold no state (${name})`);
+      for (const { name, node } of serviceState(file.module))
+        add(`services hold no state (${name})`, node);
     }
 
     const inState = layer === "state";
     const visit = (node: ts.Node): void => {
       if (ts.isIdentifier(node) && BROWSER_STORAGE.has(node.text) && !inState) {
-        out.push(`${file.path}: ${node.text} belongs in state/`);
+        add(`${node.text} belongs in state/`, node);
       }
       if (
         ts.isCallExpression(node) &&
@@ -141,21 +159,27 @@ export async function violations(): Promise<string[]> {
         node.expression.text === "createContext" &&
         !inState
       ) {
-        out.push(`${file.path}: contexts belong in state/`);
+        add("contexts belong in state/", node);
       }
       ts.forEachChild(node, visit);
     };
     visit(file.module);
   }
-  return [...new Set(out)].sort();
+  return out;
+}
+
+function lineOf(module: ts.SourceFile, node: ts.Node): number {
+  return module.getLineAndCharacterOfPosition(node.getStart(module)).line + 1;
 }
 
 /**
  * State a service keeps between calls: module-level `let`, writable class
  * fields, and collections the class mutates. Constant lookup tables are fine.
  */
-function serviceState(module: ts.SourceFile): string[] {
-  const found: string[] = [];
+function serviceState(
+  module: ts.SourceFile,
+): { name: string; node: ts.Node }[] {
+  const found: { name: string; node: ts.Node }[] = [];
   const mutated = new Set<string>();
   const findMutations = (node: ts.Node): void => {
     if (
@@ -176,7 +200,10 @@ function serviceState(module: ts.SourceFile): string[] {
       !(statement.declarationList.flags & ts.NodeFlags.Const)
     ) {
       for (const declaration of statement.declarationList.declarations)
-        found.push(`let ${declaration.name.getText(module)}`);
+        found.push({
+          name: `let ${declaration.name.getText(module)}`,
+          node: declaration,
+        });
     }
     if (!ts.isClassDeclaration(statement)) continue;
     for (const member of statement.members) {
@@ -191,7 +218,7 @@ function serviceState(module: ts.SourceFile): string[] {
       const readonly = member.modifiers?.some(
         (modifier) => modifier.kind === ts.SyntaxKind.ReadonlyKeyword,
       );
-      if (!readonly || mutated.has(name)) found.push(name);
+      if (!readonly || mutated.has(name)) found.push({ name, node: member });
     }
   }
   return found;
@@ -222,7 +249,13 @@ function imports(module: ts.SourceFile): Import[] {
             clause.namedBindings.elements.every(
               (element) => element.isTypeOnly,
             )));
-      return [{ specifier: statement.moduleSpecifier.text, typeOnly }];
+      return [
+        {
+          specifier: statement.moduleSpecifier.text,
+          typeOnly,
+          node: statement,
+        },
+      ];
     }
     if (
       ts.isExportDeclaration(statement) &&
@@ -233,6 +266,7 @@ function imports(module: ts.SourceFile): Import[] {
         {
           specifier: statement.moduleSpecifier.text,
           typeOnly: statement.isTypeOnly,
+          node: statement,
         },
       ];
     }

@@ -1,6 +1,7 @@
-# Validates pull requests and pushes to main/qa without needing LXD or a server.
-# Backend and frontend unit tests, builds, and infra shell tests only.
-# See CONTRIBUTING.md for the local equivalents of every step below.
+# Validates pull requests and pushes to main/qa: the frontend (tests, lint,
+# build, architecture) and the backend's architecture. Backend tests and
+# builds and infra are not checked here. Every step runs the same way locally
+# (see CONTRIBUTING.md and .development/README.md).
 name: CI
 
 on:
@@ -11,65 +12,13 @@ on:
 permissions:
   contents: read
 
-jobs:
-  backend:
-    name: backend + application catalog (go vet/test/build)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: |
-            backend/go.sum
-            go.sum
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Build frontend bundle for go:embed
-        # backend/static.go embeds backend/public, which only exists after the
-        # Vite build. Without it go vet/test/build fail with
-        # "pattern public: no matching files found".
-        working-directory: frontend
-        run: |
-          npm ci
-          npm run build
-      - name: Check gofmt
-        working-directory: .
-        run: |
-          set -euo pipefail
-          unformatted="$(gofmt -l backend catalog.go applications)"
-          if [ -n "$unformatted" ]; then
-            echo "unformatted Go files:"
-            echo "$unformatted"
-            exit 1
-          fi
-      - name: Go vet
-        run: go vet ./...
-      - name: Go test
-        run: go test ./...
-      - name: Go build
-        run: go build ./...
-      # The catalog module at the repository root embeds applications/, which
-      # backend's ./... never reaches. Applications are published from
-      # futrx-com/remote-applications, whose checks vet and test each one inside
-      # this module, so it has to keep building on its own.
-      - name: Go vet (application catalog)
-        working-directory: .
-        run: go vet ./...
-      - name: Go test (application catalog)
-        working-directory: .
-        run: go test ./...
-      - name: Go build (application catalog)
-        working-directory: .
-        run: go build ./...
+# A new push to a pull request cancels its older run, so a slower stale run
+# cannot overwrite the labels and comment of the newer one.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+jobs:
   frontend:
     name: frontend (npm test/build)
     runs-on: ubuntu-latest
@@ -91,38 +40,165 @@ jobs:
       - name: Run frontend tests
         run: npm test
       - name: Lint frontend
-        run: npm run lint
-      - name: Run frontend architecture guardrails
-        run: npm run check:architecture
+        # ESLint's rules are all architecture rules, which the architecture job
+        # marks on the files with an explanation. Drop setup-node's ESLint
+        # matchers so the same problem is not marked twice.
+        run: |
+          echo "::remove-matcher owner=eslint-stylish::"
+          echo "::remove-matcher owner=eslint-compact::"
+          npm run lint
       - name: Check unused frontend code with Knip
         run: npm run knip
       - name: Build frontend
         run: npm run build
 
-  shell:
-    name: infra shell tests
+  # Its own job so it reports even when lint (which shares the import rules)
+  # fails first. For pull requests, the report job turns its report into a
+  # review comment on each problem's line.
+  frontend-architecture:
+    name: frontend architecture
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: Run infra and release classifier tests
-        shell: bash
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run frontend architecture guardrails
         run: |
-          set -euo pipefail
-          bash infra/tests/health-check-test.sh
-          bash infra/tests/go-toolchain-test.sh
-          bash infra/tests/host-agent-install-test.sh
-          bash infra/tests/host-apt-test.sh
-          bash infra/tests/caddy-package-test.sh
-          bash infra/tests/remote-cli-test.sh
-          bash infra/tests/root-linger-test.sh
-          bash infra/tests/dns-resolve-test.sh
-          bash infra/tests/container-api-dns-test.sh
-          bash infra/tests/container-forwarding-test.sh
-          bash infra/tests/caddy-template-test.sh
-          bash infra/tests/swap-provision-test.sh
-          bash infra/tests/release-version-test.sh
-          bash infra/tests/deploy-app-script-test.sh
-          bash infra/tests/release-entrypoints-test.sh
-          bash infra/tests/host-migration-test.sh
-          bash infra/tests/qa-scripts-test.sh
-          bash .github/scripts/classify-release-test.sh
+          mkdir -p "$RUNNER_TEMP/architecture"
+          npm run check:architecture -- --report "$RUNNER_TEMP/architecture/frontend.json"
+      - name: Save the report for the PR comments
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: architecture-report-frontend
+          path: ${{ runner.temp }}/architecture/frontend.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The backend's architecture check (.development/guardrails/backend), which
+  # reports the same way as the frontend's. It reads the backend's source and
+  # builds nothing, so it needs no frontend bundle.
+  backend-architecture:
+    name: backend architecture
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .development/guardrails/backend/architecture
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .development/guardrails/backend/architecture/go.mod
+          # The checker uses only the standard library: no go.sum to cache.
+          cache: false
+      - name: Check the checker's formatting, vet, and tests
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "unformatted Go files:"
+            echo "$unformatted"
+            exit 1
+          fi
+          go vet ./...
+          # TestArchitecture runs the check itself; the next step reports it.
+          go test -skip TestArchitecture ./...
+      - name: Run backend architecture guardrails
+        run: |
+          mkdir -p "$RUNNER_TEMP/architecture"
+          go run . --report "$RUNNER_TEMP/architecture/backend.json"
+      - name: Save the report for the PR comments
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: architecture-report-backend
+          path: ${{ runner.temp }}/architecture/backend.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # `ready to merge` must not stay on a commit that has not been checked, so
+  # it comes off as soon as CI starts; the report job puts it back if this
+  # commit passes. Forks: ci-report.yml does this when the run is requested.
+  clear-ready:
+    name: clear ready to merge
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Remove ready to merge until this commit passes
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { clearReadyLabel } = require("./.github/scripts/ci-report.cjs");
+            await clearReadyLabel({
+              github,
+              context,
+              core,
+              prNumber: context.payload.pull_request.number,
+            });
+
+  # Labels the pull request (`rejected` while any job fails, `architecture
+  # violation` while either architecture report lists problems, `ready to
+  # merge` when neither) and comments on the line of each problem. Pull
+  # requests from forks get a read-only token, so this job skips them and
+  # ci-report.yml reports for them after CI finishes.
+  report:
+    name: label and comment on the PR
+    needs: [frontend, frontend-architecture, backend-architecture, clear-ready]
+    if: >-
+      !cancelled() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      # Resolving the review threads of fixed problems (a GraphQL mutation) is
+      # refused with only pull-requests: write.
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: architecture-report-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/architecture
+      - name: Label and comment on the pull request
+        uses: actions/github-script@v9
+        env:
+          REPORT_DIR: ${{ runner.temp }}/architecture
+          REJECTED: ${{ needs.frontend.result == 'failure' || needs.frontend-architecture.result == 'failure' || needs.backend-architecture.result == 'failure' }}
+        with:
+          script: |
+            const { reportCiResult } = require("./.github/scripts/ci-report.cjs");
+            await reportCiResult({
+              github,
+              context,
+              core,
+              reportDir: process.env.REPORT_DIR,
+              headSha: context.payload.pull_request.head.sha,
+              prNumber: context.payload.pull_request.number,
+              rejected: process.env.REJECTED === "true",
+            });

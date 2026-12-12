@@ -387,7 +387,7 @@ The initial snapshot is filtered to permitted projects for members. Current live
 
 ## Code map
 
-- Store composition: each feature's service opens its own storage (`Open`); see [`backend/GUARDRAILS.md`](../../backend/GUARDRAILS.md)
+- Store composition: each feature's service opens its own storage (`Open`); see [Backend guardrails](../../.development/guardrails/backend/README.md)
 - Chat store: [`backend/internal/features/chat/storage/store.go`](../../backend/internal/features/chat/storage/store.go)
 - Project store: [`backend/internal/features/project/storage/store.go`](../../backend/internal/features/project/storage/store.go)
 - Scheduled-task persistence and clock: [`applications/scheduled-tasks/backend/api/`](https://github.com/futrx-com/remote-applications/tree/main/applications/s/scheduled-tasks/backend/api/)

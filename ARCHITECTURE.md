@@ -54,13 +54,13 @@ flowchart TB
 
 ## Public host classes
 
-Caddy ([`infra/templates/Caddyfile.tmpl`](infra/templates/Caddyfile.tmpl)) terminates HTTPS for the main host, project preview hosts, and installation app hosts. This routing table *is* the external attack surface:
+Caddy ([`infra/templates/Caddyfile.tmpl`](infra/templates/Caddyfile.tmpl)) terminates HTTPS for the main host, project preview hosts, and installation app hosts. This routing table _is_ the external attack surface:
 
-| Host pattern | Routes to | Auth at the edge |
-| --- | --- | --- |
-| `remote.example.com` (main) | Go backend on loopback | App session middleware; `/internal/*` blocked externally |
-| `<slug>--<port>.dev.<host>` | Project dev server on `<slug>.lxd:<port>` | `forward_auth` → `/auth/verify` (**project membership enforced**, or a valid public share link for that exact slug+port) |
-| `<label>--<project-slug>.<host>` | Go application gateway → declared project app port | Session, registered account, project membership and running installation |
+| Host pattern                     | Routes to                                          | Auth at the edge                                                                                                         |
+| -------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `remote.example.com` (main)      | Go backend on loopback                             | App session middleware; `/internal/*` blocked externally                                                                 |
+| `<slug>--<port>.dev.<host>`      | Project dev server on `<slug>.lxd:<port>`          | `forward_auth` → `/auth/verify` (**project membership enforced**, or a valid public share link for that exact slug+port) |
+| `<label>--<project-slug>.<host>` | Go application gateway → declared project app port | Session, registered account, project membership and running installation                                                 |
 
 Two properties of this table are load-bearing and both are analyzed in the threat model:
 
@@ -79,12 +79,12 @@ service/    ── business logic: chat, prompt, project, user, auth, container/
 integration/ & stores/  ── the outside world: lxc CLI, git CLI, host fs, Google OAuth; file-backed stores
 ```
 
-| Layer | Responsibility | Entry points |
-| --- | --- | --- |
-| **transport** | Route parsing, session/membership gates, JSON encoding, WS upgrades | [`app/app.go`](backend/internal/app/app.go), [`core/transport/middleware/auth.go`](backend/internal/core/transport/middleware/auth.go), each feature's `transport/` |
-| **service** | All policy: what a request is allowed to do and what it means | [`service/services.go`](backend/internal/service/services.go) |
-| **integration** | Typed wrappers over host tools (`lxc`, `git`, `/proc`, Google) | [`integration/`](backend/internal/integration/) |
-| **stores** | File-backed persistence with in-process mutexes | [`stores/`](backend/internal/stores/) |
+| Layer           | Responsibility                                                      | Entry points                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **transport**   | Route parsing, session/membership gates, JSON encoding, WS upgrades | [`app/app.go`](backend/internal/app/app.go), [`core/transport/middleware/auth.go`](backend/internal/core/transport/middleware/auth.go), each feature's `transport/` |
+| **service**     | All policy: what a request is allowed to do and what it means       | [`service/services.go`](backend/internal/service/services.go)                                                                                                       |
+| **integration** | Typed wrappers over host tools (`lxc`, `git`, `/proc`, Google)      | [`integration/`](backend/internal/integration/)                                                                                                                     |
+| **stores**      | File-backed persistence with in-process mutexes                     | [`stores/`](backend/internal/stores/)                                                                                                                               |
 
 Composition roots: [`backend/cmd/remote/main.go`](backend/cmd/remote/main.go) (server), [`backend/internal/service/services.go`](backend/internal/service/services.go) (services), [`backend/internal/config/containers.go`](backend/internal/config/containers.go) (the container-capability stack).
 
@@ -248,29 +248,29 @@ A chat with **no project** ("loose chat") runs the CLI directly on the host inst
 
 ## Data and persistence model
 
-| Data | Location | Format | Notes |
-| --- | --- | --- | --- |
-| Local admin | `DATA_DIR/local-admin.json` | JSON | argon2id hash, mode 0600 |
-| Users / roles | `DATA_DIR/users.json` | JSON | admin/member rows |
-| Project metadata | `DATA_DIR/projects/<id>/meta.json` | JSON | slug is the container name |
-| Project membership | `DATA_DIR/projectaccess/<id>.json` | JSON | flat email list |
-| Project secrets | `DATA_DIR/projectsecrets/<id>.json` | JSON | **plaintext**, mode 0600, not encrypted at rest |
-| Public preview links | `DATA_DIR/projectshares/<id>.json` | JSON | SHA-256 token digests only, mode 0600 |
-| Conversations | `DATA_DIR/conversations.sqlite` | SQLite | authoritative metadata, events, branches and current native-session state; WAL transactions |
-| Agent quota snapshots | `DATA_DIR/agent-quota.json` | JSON | latest provider-reported plan windows per provider account, mode 0600 |
-| Legacy chat backup | `DATA_DIR/chats/<id>/` after migration | JSON/JSONL | inactive pre-cutover backup; never receives new writes |
-| Application agent receipts | `DATA_DIR/application-turns/<instance-hash>/<request-hash>.json` | JSON | accepted input, turn identity and execution results |
-| Application workflow state | each backend instance's `DataDir` | application-owned | Scheduled Tasks stores definitions, deadlines and claims in `tasks.json` |
-| Push subscriptions | `DATA_DIR/push-subscriptions/sha256-<hash>.json` | JSON | one file per user, filename hashes the email |
-| Web Push signing key | `DATA_DIR/webpush-vapid.json` | JSON | VAPID P-256 pair, mode 0600; rotating it invalidates every browser subscription |
-| Session key | `DATA_DIR/session.key` | 32 random bytes | mode 0600 |
-| Google OAuth secret | `DATA_DIR/oauth.json` | JSON | plaintext, mode 0600 |
-| SMTP credentials | `DATA_DIR/smtp.json` | JSON | Gmail address + app password, plaintext, mode 0600 |
-| Provider tokens | `/root/.claude*`, `/root/.codex`, `/root/.kimi-code` | provider files | copied into every container |
-| MiniMax project state | `/var/lib/remote/projects/<slug>/agent-home/minimax` | Codex-harness files | bind-mounted to `/root/.minimax`; its API key remains in the project secret store |
-| Antigravity project auth/session | `/var/lib/remote/projects/<slug>/agent-home/antigravity` | provider files | bind-mounted to `/root/.gemini/antigravity-cli`; survives container replacement |
-| Workspace files | `/var/lib/remote/projects/<slug>/workspace` | on-disk tree | bind-mounted to `/workspace` |
-| Agent homes | `/var/lib/remote/projects/<slug>/agent-home/*` | on-disk tree | bind-mounted to `/root/.claude` etc. |
+| Data                             | Location                                                         | Format              | Notes                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------- |
+| Local admin                      | `DATA_DIR/local-admin.json`                                      | JSON                | argon2id hash, mode 0600                                                                    |
+| Users / roles                    | `DATA_DIR/users.json`                                            | JSON                | admin/member rows                                                                           |
+| Project metadata                 | `DATA_DIR/projects/<id>/meta.json`                               | JSON                | slug is the container name                                                                  |
+| Project membership               | `DATA_DIR/projectaccess/<id>.json`                               | JSON                | flat email list                                                                             |
+| Project secrets                  | `DATA_DIR/projectsecrets/<id>.json`                              | JSON                | **plaintext**, mode 0600, not encrypted at rest                                             |
+| Public preview links             | `DATA_DIR/projectshares/<id>.json`                               | JSON                | SHA-256 token digests only, mode 0600                                                       |
+| Conversations                    | `DATA_DIR/conversations.sqlite`                                  | SQLite              | authoritative metadata, events, branches and current native-session state; WAL transactions |
+| Agent quota snapshots            | `DATA_DIR/agent-quota.json`                                      | JSON                | latest provider-reported plan windows per provider account, mode 0600                       |
+| Legacy chat backup               | `DATA_DIR/chats/<id>/` after migration                           | JSON/JSONL          | inactive pre-cutover backup; never receives new writes                                      |
+| Application agent receipts       | `DATA_DIR/application-turns/<instance-hash>/<request-hash>.json` | JSON                | accepted input, turn identity and execution results                                         |
+| Application workflow state       | each backend instance's `DataDir`                                | application-owned   | Scheduled Tasks stores definitions, deadlines and claims in `tasks.json`                    |
+| Push subscriptions               | `DATA_DIR/push-subscriptions/sha256-<hash>.json`                 | JSON                | one file per user, filename hashes the email                                                |
+| Web Push signing key             | `DATA_DIR/webpush-vapid.json`                                    | JSON                | VAPID P-256 pair, mode 0600; rotating it invalidates every browser subscription             |
+| Session key                      | `DATA_DIR/session.key`                                           | 32 random bytes     | mode 0600                                                                                   |
+| Google OAuth secret              | `DATA_DIR/oauth.json`                                            | JSON                | plaintext, mode 0600                                                                        |
+| SMTP credentials                 | `DATA_DIR/smtp.json`                                             | JSON                | Gmail address + app password, plaintext, mode 0600                                          |
+| Provider tokens                  | `/root/.claude*`, `/root/.codex`, `/root/.kimi-code`             | provider files      | copied into every container                                                                 |
+| MiniMax project state            | `/var/lib/remote/projects/<slug>/agent-home/minimax`             | Codex-harness files | bind-mounted to `/root/.minimax`; its API key remains in the project secret store           |
+| Antigravity project auth/session | `/var/lib/remote/projects/<slug>/agent-home/antigravity`         | provider files      | bind-mounted to `/root/.gemini/antigravity-cli`; survives container replacement             |
+| Workspace files                  | `/var/lib/remote/projects/<slug>/workspace`                      | on-disk tree        | bind-mounted to `/workspace`                                                                |
+| Agent homes                      | `/var/lib/remote/projects/<slug>/agent-home/*`                   | on-disk tree        | bind-mounted to `/root/.claude` etc.                                                        |
 
 Conversations use transactional SQLite with WAL, full synchronous durability,
 foreign keys and an exclusive store lease. Event payloads, indexed grouping
@@ -373,9 +373,9 @@ flowchart LR
 
 ### Inside a module
 
-Modules use the same folder structure. The architecture guardrails in
-[`frontend/guardrails/architecture/`](frontend/guardrails/architecture/) check the
-boundaries. `ui/` holds Preact views, and `hooks/` connects them to services
+Modules use the same folder structure. The
+[frontend guardrails](.development/guardrails/frontend/README.md) describe the
+boundaries, and `npm run check:architecture` checks them. `ui/` holds Preact views, and `hooks/` connects them to services
 and state. `services/` holds business logic. Backend requests live in
 `transport/`, while `state/` holds in-memory state and browser storage.
 Modules can organize files directly in `state/` or use subfolders such as
@@ -476,7 +476,7 @@ The server compiles it and runs it as a child process over
 **hashicorp/go-plugin**, one process per installed instance, and forwards HTTP
 calls to it at `/api/applications/<instance>/backend/<path>` — which the
 application's own `ui/` reaches through `remote.backend.call(...)`. So an application can
-add a *server-side* feature rather than only a button that calls an endpoint
+add a _server-side_ feature rather than only a button that calls an endpoint
 someone else had to write. The contract a backend implements is
 [`pkg/applications`](backend/pkg/applications/), a dependency-free package of wire
 types; the transport that carries it is `pkg/applications/rpc`, deliberately
@@ -507,8 +507,8 @@ marketplace review plus an administrator adding the release — for both halves,
 the backend one. `ui/` assets are served from
 `/api/applications/catalog/<application>/ui/<path>` to signed-in users only, so
 extension code carries exactly the privileges of first-party frontend code and
-is reviewed as such. `backend/` source comes from the same package and then *runs
-as a child of the server process*, with the server's privileges and the
+is reviewed as such. `backend/` source comes from the same package and then _runs
+as a child of the server process_, with the server's privileges and the
 install's secrets, so it is reviewed as backend code. There is no sandbox for
 either and none is implied; the server-side guarantees are narrower and
 specific — the registry resolves asset paths inside one application's `ui/` and

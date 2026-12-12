@@ -1,9 +1,4 @@
 {
-  "entry": [
-    "public/sw.js!",
-    "scripts/check-architecture.ts",
-    "scripts/new-module.ts",
-    "guardrails/architecture/*.ts"
-  ],
+  "entry": ["public/sw.js!", "scripts/new-module.ts"],
   "ignoreExportsUsedInFile": true
 }
