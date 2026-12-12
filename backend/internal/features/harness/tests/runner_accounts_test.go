@@ -66,7 +66,9 @@ type runnerAccounts struct {
 
 // runnerAccountsCLI is the fake CLI of runnerAccountsAdapter. `login`
 // prints a link and saves the pasted code as both token and account, or
-// $ACME_ACCOUNT's account. `whoami` describes the login: a "rejected"
+// $ACME_ACCOUNT's account; `login --device` prints a link and a code and
+// saves, the same way, what is written to $ACME_RECORD/approved, failing
+// for "denied". `whoami` describes the login: a "rejected"
 // token is not signed in, and a "stale" one is refreshed to "fresh".
 // `usage` prints the account's used percent, $ACME_USAGE_<account>, or
 // fails without one, and refreshes a "stale" token too. A run records its
@@ -79,9 +81,18 @@ config=${config:-$HOME/.acme.json}
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" "$2" 2>/dev/null; }
 case "$1" in
 login)
-  printf 'Open this URL in a browser to sign in:\n\n  https://acme.example/auth?state=abc\n\nPaste the code and press Enter: '
-  read code
-  env > "$ACME_RECORD/login-env"
+  if [ "$2" = --device ]; then
+    printf 'Open https://acme.example/device and enter the code ABCD-EFGH\n'
+    env > "$ACME_RECORD/login-env"
+    while [ ! -f "$ACME_RECORD/approved" ]; do sleep 0.02; done
+    code=$(cat "$ACME_RECORD/approved")
+    rm -f "$ACME_RECORD/approved"
+    [ "$code" = denied ] && { echo "the code was denied" >&2; exit 4; }
+  else
+    printf 'Open this URL in a browser to sign in:\n\n  https://acme.example/auth?state=abc\n\nPaste the code and press Enter: '
+    read code
+    env > "$ACME_RECORD/login-env"
+  fi
   mkdir -p "$home"
   printf '{"token":"%s"}' "$code" > "$home/auth.json"
   printf '{"account":"%s"}' "${ACME_ACCOUNT:-$code}" > "$config"
@@ -244,6 +255,13 @@ func (p *runnerAccountPolicy) Require(_ context.Context, check rbac.Check) error
 // record.
 func runnerNewAccounts(t *testing.T, set auth.AccountSet, policy *runnerAccountPolicy) *runnerAccounts {
 	t.Helper()
+	return runnerNewAccountsOf(t, runnerAccountsAdapter{}, set, policy)
+}
+
+// runnerNewAccountsOf builds harness, a variant of the accounts harness,
+// as runnerNewAccounts does.
+func runnerNewAccountsOf(t *testing.T, harness adapter.RemoteHarnessAdapter, set auth.AccountSet, policy *runnerAccountPolicy) *runnerAccounts {
+	t.Helper()
 	runnerInstallFakeCLI(t, runnerAccountsCLI)
 	home, record := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
@@ -254,7 +272,7 @@ func runnerNewAccounts(t *testing.T, set auth.AccountSet, policy *runnerAccountP
 		os.Unsetenv(name)
 	}
 	store := &memoryAccounts{sets: map[service.ProviderID]auth.AccountSet{"acme": set}}
-	factory, err := runner.NewFactory(runnerAccountsAdapter{}, service.HostEnvironment{Home: home, Environ: os.Environ})
+	factory, err := runner.NewFactory(harness, service.HostEnvironment{Home: home, Environ: os.Environ})
 	if err != nil {
 		t.Fatalf("NewFactory() = %v", err)
 	}
@@ -412,10 +430,14 @@ func TestRunnerSavedAccountsSignInImportActivateAndDelete(t *testing.T) {
 	if err := a.login(t, "Personal", "", "personal"); err != nil {
 		t.Fatalf("personal login: %v", err)
 	}
-	loginHome := a.recorded("login", "env")
-	if !strings.Contains(loginHome, "ACME_PRINT_LINK=1") || !strings.Contains(loginHome, "ACME_FILE_LOGIN=1") ||
-		strings.Contains(loginHome, "ACME_API_KEY") || !strings.Contains(loginHome, "ACME_HOME="+os.Getenv("TMPDIR")) {
-		t.Fatalf("account login environment = %s", loginHome)
+	printLink, _ := a.variable("login", "ACME_PRINT_LINK")
+	fileLogin, _ := a.variable("login", "ACME_FILE_LOGIN")
+	_, keyKept := a.variable("login", "ACME_API_KEY")
+	loginHome, _ := a.variable("login", "ACME_HOME")
+	// Name only these variables: the recorded environment holds the test
+	// process's own.
+	if printLink != "1" || fileLogin != "1" || keyKept || !strings.HasPrefix(loginHome, os.Getenv("TMPDIR")) {
+		t.Fatalf("account login: ACME_PRINT_LINK %q, ACME_FILE_LOGIN %q, ACME_API_KEY kept %v, ACME_HOME %q", printLink, fileLogin, keyKept, loginHome)
 	}
 	if err := a.login(t, "Work", "", "work"); err != nil {
 		t.Fatalf("work login: %v", err)

@@ -77,9 +77,9 @@ func newHostSignIn(harness adapter.RemoteHarnessAdapter, manifest adapter.Manife
 }
 
 // binding returns the auth binding of the first sign-in method: a managed
-// code sign-in for AuthPastedCode, with the saved accounts when they are
-// open, a managed device-code sign-in for AuthDeviceCode, and external
-// otherwise. ok is false when the manifest has no sign-in.
+// code sign-in for AuthPastedCode and a managed device-code sign-in for
+// AuthDeviceCode, either with the saved accounts when they are open, and
+// external otherwise. ok is false when the manifest has no sign-in.
 func (s *hostSignIn) binding() (binding auth.Binding, ok bool) {
 	switch {
 	case len(s.manifest.Auth.Methods) == 0:
@@ -91,7 +91,11 @@ func (s *hostSignIn) binding() (binding auth.Binding, ok bool) {
 		}
 		return binding, true
 	case s.device != nil:
-		return auth.NewDeviceBinding(s.manifest.ID, s.device), true
+		binding := auth.NewDeviceBinding(s.manifest.ID, s.device)
+		if s.accounts != nil {
+			binding = binding.WithAccounts(s.accounts)
+		}
+		return binding, true
 	default:
 		return auth.NewExternalBinding(s.manifest.ID), true
 	}
@@ -123,12 +127,65 @@ func (s *hostSignIn) environment(base []string) []string {
 }
 
 // resolve hands the outcome of a pending account login to the account
-// service; a host login keeps the code service's own check.
+// service; a host login keeps the sign-in service's own check.
 func (s *hostSignIn) resolve(exitErr error, loginOutput string) (bool, error) {
 	if s.accounts == nil {
 		return false, nil
 	}
 	return s.accounts.FinishLogin(exitErr, loginOutput)
+}
+
+// resetLogin makes way for an account login. A code login is stopped: it
+// never ends by itself once abandoned. A device-code login ends when its
+// code expires, so one still running, for the host or an account, keeps
+// the login command and the account login waits.
+func (s *hostSignIn) resetLogin(ctx context.Context) error {
+	if s.device != nil {
+		if s.device.LoginState().Active {
+			return fmt.Errorf("a %s %w", s.manifest.Label, auth.ErrAccountLoginInProgress)
+		}
+		return nil
+	}
+	return s.code.Cancel(ctx)
+}
+
+// replacesPendingLogin reports whether a new account login replaces a
+// pending one: a code login's, since stopping it reports no outcome, but
+// not a device-code login's, which always reports one.
+func (s *hostSignIn) replacesPendingLogin() bool {
+	return s.device == nil
+}
+
+// startLogin starts the method's login command, which takes its
+// environment from the pending account login, and returns its state: the
+// sign-in link and, for a device-code login, the code to enter there.
+func (s *hostSignIn) startLogin(ctx context.Context) (auth.LoginSnapshot, error) {
+	if s.device != nil {
+		state, err := s.device.StartDeviceLogin(ctx)
+		return auth.LoginSnapshot{
+			Active: state.Active, URL: state.VerificationURI, UserCode: state.UserCode,
+			StartedAt: state.StartedAt, ExpiresAt: state.ExpiresAt,
+			Completed: state.Completed, Error: state.Error,
+		}, err
+	}
+	if _, err := s.code.Start(ctx); err != nil {
+		return auth.LoginSnapshot{}, err
+	}
+	state := s.code.Status().Login
+	return auth.LoginSnapshot{
+		Active: state.Active, URL: state.AuthURL, AwaitingCode: state.AwaitingCode,
+		StartedAt: state.StartedAt, Completed: state.Completed, Error: state.Error,
+	}, nil
+}
+
+// broadcast sends the sign-in's status to its subscribers again, after the
+// saved accounts changed.
+func (s *hostSignIn) broadcast() {
+	if s.device != nil {
+		s.device.Broadcast()
+		return
+	}
+	s.code.Broadcast()
 }
 
 // codeService returns the sign-in service of s's pasted-code method. It
@@ -181,13 +238,15 @@ func codeService(s *hostSignIn, launcher auth.Launcher) *auth.CodeService {
 // deviceService returns the sign-in service of s's device-code method. It
 // runs the method's login command on the host, shows the link and code it
 // prints until the code expires, and reports the login complete once the
-// host holds it (hostSignIn.signedIn). Durations the method leaves unset
-// use the platform's defaults; the code lives as long as the login.
+// host holds it (hostSignIn.signedIn). A pending account login writes to
+// its own home instead, and its outcome goes to the account service.
+// Durations the method leaves unset use the platform's defaults; the code
+// lives as long as the login.
 func deviceService(s *hostSignIn, launcher auth.Launcher) *auth.DeviceService[DeviceStatus] {
 	if launcher == nil {
 		launcher = noLauncher{}
 	}
-	manifest, method, host := s.manifest, s.method, s.host
+	manifest, method := s.manifest, s.method
 	signedIn := s.signedIn
 	command := strings.Join(append([]string{manifest.Install.Binary}, method.Login.Args...), " ")
 	timeout := orDefault(method.Login.Timeout, defaultLoginTimeout)
@@ -195,7 +254,7 @@ func deviceService(s *hostSignIn, launcher auth.Launcher) *auth.DeviceService[De
 	return auth.NewDeviceService(auth.DeviceConfig[DeviceStatus]{
 		Command:         manifest.Install.Binary,
 		Args:            slices.Clone(method.Login.Args),
-		Env:             func(base []string) []string { return loginEnvironment(base, manifest, method, host) },
+		Env:             s.environment,
 		Launcher:        launcher,
 		NotFound:        fmt.Errorf("%w: %s", ErrCLINotInstalled, manifest.Install.Binary),
 		StartErrorLabel: command,
@@ -212,7 +271,13 @@ func deviceService(s *hostSignIn, launcher auth.Launcher) *auth.DeviceService[De
 				return DeviceStatus{Authenticated: authenticated, DeviceLogin: state}
 			}
 		},
-		ResolveCompletion: func(err error, _ string) auth.DeviceCompletion {
+		ResolveCompletion: func(err error, loginOutput string) auth.DeviceCompletion {
+			if handled, loginErr := s.resolve(err, loginOutput); handled {
+				if loginErr != nil {
+					return auth.DeviceCompletion{Error: loginErr.Error()}
+				}
+				return auth.DeviceCompletion{Completed: true}
+			}
 			switch {
 			case signedIn():
 				return auth.DeviceCompletion{Completed: true}

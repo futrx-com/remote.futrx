@@ -19,7 +19,7 @@ import (
 )
 
 // accountStore is the bridge's half of the saved accounts of a harness's
-// first sign-in method, a pasted-code login kept in files. Through the
+// first sign-in method, a pasted-code or device-code login kept in files. Through the
 // adapter's AccountKeeper it reads and writes one account's login in the
 // host CLI home, asks the CLI whether a login is usable in a private home,
 // and places a saved login in the isolated home a run, a login, or a
@@ -29,14 +29,15 @@ type accountStore struct {
 	manifest adapter.Manifest
 	method   adapter.SignInMethod
 	host     service.HostEnvironment
-	// code runs the method's sign-in, for the host and for account logins.
-	code *auth.CodeService
+	// signIn runs the method's login command, for the host and for account
+	// logins.
+	signIn *hostSignIn
 	// accounts is the service the store serves, set once it is open.
 	accounts *auth.AccountService
 }
 
-// accountLoginFlow runs an account login through the method's code
-// sign-in, writing to a private home; the code service hands its outcome to
+// accountLoginFlow runs an account login through the method's sign-in,
+// writing to a private home; the sign-in service hands its outcome to
 // AccountService.FinishLogin.
 type accountLoginFlow struct {
 	store *accountStore
@@ -67,9 +68,9 @@ var (
 )
 
 // newAccountStore returns the account store of manifest's first sign-in
-// method, whose logins code runs.
-func newAccountStore(keeper adapter.AccountKeeper, manifest adapter.Manifest, host service.HostEnvironment, code *auth.CodeService) *accountStore {
-	return &accountStore{keeper: keeper, manifest: manifest, method: manifest.Auth.Methods[0], host: host, code: code}
+// method, whose logins signIn runs.
+func newAccountStore(keeper adapter.AccountKeeper, manifest adapter.Manifest, host service.HostEnvironment, signIn *hostSignIn) *accountStore {
+	return &accountStore{keeper: keeper, manifest: manifest, method: manifest.Auth.Methods[0], host: host, signIn: signIn}
 }
 
 // ReadHost returns the login the host CLI home holds. The error wraps
@@ -208,10 +209,9 @@ func (s *accountStore) homeFor(req service.RunRequest, saved auth.RunCredential)
 	return home, nil
 }
 
-// Reset stops a code login that was abandoned or timed out, which never
-// resolves by itself, so a new account login replaces it.
+// Reset makes way for a new account login (hostSignIn.resetLogin).
 func (f accountLoginFlow) Reset(ctx context.Context) error {
-	return f.store.code.Cancel(ctx)
+	return f.store.signIn.resetLogin(ctx)
 }
 
 // Prepare creates the private home one account login writes to.
@@ -223,17 +223,10 @@ func (f accountLoginFlow) Prepare() (auth.AccountLogin, error) {
 	return &accountLogin{store: f.store, root: root, home: home}, nil
 }
 
-// Start starts the method's login through the code service and returns its
-// state, with the sign-in link to show.
+// Start starts the method's login and returns its state, with the sign-in
+// link, and the code, to show.
 func (f accountLoginFlow) Start(ctx context.Context) (auth.LoginSnapshot, error) {
-	if _, err := f.store.code.Start(ctx); err != nil {
-		return auth.LoginSnapshot{}, err
-	}
-	state := f.store.code.Status().Login
-	return auth.LoginSnapshot{
-		Active: state.Active, URL: state.AuthURL, AwaitingCode: state.AwaitingCode,
-		StartedAt: state.StartedAt, Completed: state.Completed, Error: state.Error,
-	}, nil
+	return f.store.signIn.startLogin(ctx)
 }
 
 // Env returns base for the login command: pointed at the private home,

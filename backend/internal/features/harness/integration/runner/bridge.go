@@ -58,19 +58,17 @@ func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host
 	signIn := newHostSignIn(harness, manifest, host, deps.Launcher)
 	var store *accountStore
 	if signIn.method.SavedAccounts && deps.Accounts != nil {
-		store = newAccountStore(harness.(adapter.AccountKeeper), manifest, host, signIn.code)
+		store = newAccountStore(harness.(adapter.AccountKeeper), manifest, host, signIn)
 		accounts, err := deps.Accounts.Open(context.Background(), auth.AccountConfig{
-			Provider:    manifest.ID,
-			Label:       manifest.Label,
-			Credentials: store,
-			Login:       accountLoginFlow{store: store},
-			// Cancelling a code login stops it without reporting an
-			// outcome, so an abandoned account login must be replaceable.
-			ReplacePendingLogin: true,
+			Provider:            manifest.ID,
+			Label:               manifest.Label,
+			Credentials:         store,
+			Login:               accountLoginFlow{store: store},
+			ReplacePendingLogin: signIn.replacesPendingLogin(),
 			// Account logins write to a private home, so runs may continue
 			// during one.
 			LoginMayWriteHost: false,
-			Changed:           signIn.code.Broadcast,
+			Changed:           signIn.broadcast,
 		})
 		if err != nil {
 			return module.Components{}, fmt.Errorf("open saved %s accounts: %w", manifest.Label, err)
@@ -121,7 +119,7 @@ func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 	if len(manifest.Auth.Methods) > 0 {
 		method := manifest.Auth.Methods[0]
 		switch {
-		case method.SavedAccounts && (method.Kind != adapter.AuthPastedCode || method.Credentials.Directory != ""):
+		case method.SavedAccounts && (!managedLogin(method.Kind) || method.Credentials.Directory != ""):
 			return module.Descriptor{}, fmt.Errorf("%w: %s keeps saved accounts of a %s login", ErrUnsupportedSignIn, manifest.ID, method.Kind)
 		case len(method.Credentials.Files) > 0 && method.Credentials.Directory != "":
 			// Containers take a login's files or its folder, not both.
@@ -191,7 +189,7 @@ func credentialsOf(manifest adapter.Manifest, host service.HostEnvironment) prov
 		return spec
 	}
 	method := manifest.Auth.Methods[0]
-	if method.Kind != adapter.AuthPastedCode && method.Kind != adapter.AuthDeviceCode {
+	if !managedLogin(method.Kind) {
 		return spec
 	}
 	hostHome, home := hostCLIHome(manifest, host), containerHome(manifest)
@@ -259,6 +257,12 @@ func missingLoginFormat(manifest adapter.Manifest, method adapter.SignInMethod) 
 	command := strings.Join(append([]string{manifest.Install.Binary}, method.Login.Args...), " ")
 	message := fmt.Sprintf("%s not authenticated — run `%s` on the host or in container ", manifest.Install.Binary, command)
 	return strings.ReplaceAll(message, "%", "%%") + "%s"
+}
+
+// managedLogin reports whether a login of kind runs on the host through
+// Remote, with a pasted or a device code, and is kept in the CLI home.
+func managedLogin(kind adapter.AuthKind) bool {
+	return kind == adapter.AuthPastedCode || kind == adapter.AuthDeviceCode
 }
 
 // skillStrategy returns the module's name for invocation.
