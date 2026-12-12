@@ -569,6 +569,11 @@ func (p *provider) export(ctx context.Context, t *turn) error {
 	for _, quota := range exported.Quotas {
 		t.emit(stamp(service.Event{Type: service.EventQuotaUpdated, Quota: &quota}))
 	}
+	if errors.Is(err, adapter.ErrNotSignedIn) || errors.Is(err, adapter.ErrRateLimited) {
+		// A signed-out or rate-limited CLI cannot export now; the handoff
+		// takes its next fallback, as for an exhausted quota.
+		return fmt.Errorf("%w: %w", service.ErrCompactionUnavailable, err)
+	}
 	if err != nil {
 		return err
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -106,12 +107,20 @@ func (p *runnerJSONProtocol) Send(adapter.Input) (adapter.Output, error) {
 }
 
 // ExportContext reports a plan limit and the compaction's usage, and fails
-// for a "limited" session after reporting the limit.
+// for a "limited" session after reporting the limit, for a "signed-out" or
+// "rate-limited" one as its CLI would, and for a "broken" one.
 func (runnerQuotaExportAdapter) ExportContext(_ context.Context, req service.RunRequest, _ adapter.Login) (adapter.ContextExport, error) {
 	used := 99.0
 	quotas := []service.Quota{{Window: service.QuotaWindowSession, UsedPercent: &used, Status: "rejected"}}
-	if req.ResumeID == "limited" {
+	switch req.ResumeID {
+	case "limited":
 		return adapter.ContextExport{Quotas: quotas}, service.ErrCompactionQuota
+	case "signed-out":
+		return adapter.ContextExport{}, fmt.Errorf("%w: run /login", adapter.ErrNotSignedIn)
+	case "rate-limited":
+		return adapter.ContextExport{}, fmt.Errorf("%w: try again later", adapter.ErrRateLimited)
+	case "broken":
+		return adapter.ContextExport{}, errors.New("compact receipt mismatch")
 	}
 	return adapter.ContextExport{Items: json.RawMessage(`[{"kept":true}]`), Usage: &service.Usage{OutputTokens: 12}, Quotas: quotas}, nil
 }
@@ -188,6 +197,17 @@ func TestRunnerExportReportsPlanLimitsAndUsage(t *testing.T) {
 	events, err = runnerRun(t, provider, service.RunRequest{ContextOperation: service.CompactContext, ResumeID: "limited", Fork: true})
 	if !errors.Is(err, service.ErrCompactionQuota) || len(events) != 1 || events[0].Type != service.EventQuotaUpdated {
 		t.Fatalf("Run(limited compact) = %+v, %v", events, err)
+	}
+	// A CLI that is signed out or rate-limited cannot export now, which a
+	// handoff takes as compaction being unavailable, and falls back; any
+	// other failure stays what it is and stops the handoff.
+	for _, session := range []string{"signed-out", "rate-limited"} {
+		if _, err := runnerRun(t, provider, service.RunRequest{ContextOperation: service.CompactContext, ResumeID: session, Fork: true}); !errors.Is(err, service.ErrCompactionUnavailable) {
+			t.Fatalf("Run(%s compact) = %v, want ErrCompactionUnavailable", session, err)
+		}
+	}
+	if _, err := runnerRun(t, provider, service.RunRequest{ContextOperation: service.CompactContext, ResumeID: "broken", Fork: true}); err == nil || errors.Is(err, service.ErrCompactionUnavailable) {
+		t.Fatalf("Run(broken compact) = %v, want the failure itself", err)
 	}
 }
 

@@ -361,8 +361,8 @@ func TestGiverHistoryNeedsAVerifiedSource(t *testing.T) {
 		want     string
 		wantErr  error
 	}{
-		{name: "account check fails", accounts: fixedAccount{err: errors.New("revoked")}, want: "revoked"},
-		{name: "account changed", accounts: fixedAccount{account: "other"}, want: "original handoff account is unavailable"},
+		{name: "account check fails", accounts: fixedAccount{err: errors.New("revoked")}, want: "revoked", wantErr: run.ErrGiverAccountUnavailable},
+		{name: "account changed", accounts: fixedAccount{account: "other"}, want: "original handoff account is unavailable", wantErr: run.ErrGiverAccountUnavailable},
 		{name: "no export and no retained turns", giver: giverAgent{noExport: true}, want: "no verified conversation history"},
 		{name: "no export for the account home", giver: giverAgent{noExport: true}, mutate: func(_ *chat.PreparedRun, dst *harnessservice.RunRequest) { dst.RequireAccountHome = true }, wantErr: harness.ErrUnverifiedSession},
 		{name: "tail for the account home", mutate: func(p *chat.PreparedRun, dst *harnessservice.RunRequest) {

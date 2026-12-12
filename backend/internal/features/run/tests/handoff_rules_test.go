@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
 	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	harnesscompaction "github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/run"
@@ -148,5 +149,75 @@ func TestHandoffOverTheReceiversMessageLimitIsTrimmed(t *testing.T) {
 	input, method, err := handoff.Prepare(context.Background(), fromGiver(giver), &dst, &receiverAgent{cfg: harnesscompaction.Config{MaxMessageBytes: 2000}})
 	if err != nil || method != "native_context_reduced" || len(input) > 2000 || !strings.Contains(input, "newest turn") || strings.Contains(input, "CRIMSON") {
 		t.Fatalf("handoff = %q, %v: %d bytes", method, err, len(input))
+	}
+}
+
+// A send retried after its receiver failed (out of quota, signed out) reuses
+// the giver's compaction of the same state instead of compacting, and
+// spending the giver's quota, again; a giver whose state changed, or
+// another chat, is compacted anew.
+func TestHandoffReusesTheGiversCompactionOnTheNextSend(t *testing.T) {
+	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: rulesHistory(t), compacted: json.RawMessage(`[{"type":"compaction","summary":"codeword CRIMSON"}]`)}
+	compaction := newGiverCompaction(t, giver, service.CompactionDependencies{Windows: testModelWindow(200)})
+	send := func(prepared chat.PreparedRun) {
+		t.Helper()
+		dst := toReceiver()
+		dst.ProjectID = ""
+		receiver := &receiverAgent{cfg: harnesscompaction.Config{Tokenizer: func(string) harnesscompaction.TokenCounter { return wordCounter{} }}}
+		input, method, err := compaction.NewHandoff(nil).Prepare(context.Background(), prepared, &dst, receiver)
+		if err != nil || method != "native_context_v2" || !strings.Contains(input, "codeword CRIMSON") {
+			t.Fatalf("handoff = %q, %v", method, err)
+		}
+	}
+	first := fromGiver(giver)
+	send(first)
+	send(first)
+	if len(giver.compacts) != 1 {
+		t.Fatalf("the same giver state was compacted %d times", len(giver.compacts))
+	}
+	later := fromGiver(giver)
+	later.Source.Checkpoint = "after another turn"
+	send(later)
+	other := fromGiver(giver)
+	other.ChatID = "other-chat"
+	send(other)
+	if len(giver.compacts) != 3 {
+		t.Fatalf("a changed giver or another chat reused a compaction: %d compactions", len(giver.compacts))
+	}
+}
+
+// Encoded media in a giver's history reaches the receiver as a note of its
+// type and size, not as base64 text that would fill its window: Anthropic
+// image blocks, OpenAI data URLs, and Google inline data. Short data and
+// everything else are left as they are.
+func TestHandoffReplacesInlineMediaWithANote(t *testing.T) {
+	image := strings.Repeat("iVBORw0KGgo", 30000)
+	rows, err := json.Marshal([]any{
+		map[string]any{"role": "user", "content": []any{
+			map[string]any{"type": "text", "text": "look at this screenshot"},
+			map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": image}},
+		}},
+		map[string]any{"type": "function_call_output", "call_id": "c1", "output": []any{map[string]any{"type": "input_image", "image_url": "data:image/jpeg;base64," + image}}},
+		map[string]any{"role": "user", "parts": []any{map[string]any{"inlineData": map[string]any{"mimeType": "application/pdf", "data": image}}}},
+		map[string]any{"role": "assistant", "content": "a short one stays: data:image/png;base64,AAAA", "seq": 9007199254740993},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	giver := &giverAgent{id: harnessservice.ProviderClaude, rows: rows}
+	handoff := newGiverCompaction(t, giver, service.CompactionDependencies{}).NewHandoff(nil)
+	dst := toReceiver()
+	input, _, err := handoff.Prepare(context.Background(), fromGiver(giver), &dst, &receiverAgent{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"look at this screenshot", "[image/png omitted from the handoff: 241 KB]", "[image/jpeg omitted from the handoff: 241 KB]",
+		"[application/pdf omitted from the handoff: 241 KB]", "a short one stays: data:image/png;base64,AAAA", "9007199254740993"} {
+		if !strings.Contains(input, want) {
+			t.Errorf("the handoff lacks %q", want)
+		}
+	}
+	if strings.Contains(input, "iVBORw0KGgo") || len(input) > 10_000 {
+		t.Fatalf("encoded media reached the receiver: %d bytes", len(input))
 	}
 }

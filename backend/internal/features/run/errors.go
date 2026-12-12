@@ -31,3 +31,8 @@ var (
 	// measured, so the receiver decides whether a candidate fits.
 	ErrUnmeasuredHandoff = errors.New("exact handoff token budget unavailable")
 )
+
+// ErrGiverAccountUnavailable is returned when the account that holds a
+// chat's history is gone or no longer usable by the sender, so the history
+// cannot be handed to another harness or account.
+var ErrGiverAccountUnavailable = errors.New("the original handoff account is unavailable: this chat's history belongs to an account you can no longer use; restore access to it, or start a new chat")

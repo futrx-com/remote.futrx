@@ -53,6 +53,9 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 		giver, giverAccount = src.Provider, src.AccountID
 		var err error
 		incoming, err = h.giverHistory(ctx, prepared, *dst)
+		if err == nil {
+			incoming, err = withoutInlineMedia(incoming)
+		}
 		if err != nil {
 			return "", "", err
 		}
@@ -135,15 +138,20 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 				continue
 			}
 			h.triedGiver = true
-			snapshot, err := h.export(ctx, h.source, h.child.Compact)
+			compacted, err := h.compactGiver(ctx, prepared.ChatID)
 			if err != nil && !compactionUnavailable(err) {
 				return "", "", err
 			}
 			if err != nil {
+				// The giver cannot compact now (out of quota or signed
+				// out); the history is left to the next fallback.
 				continue
 			}
-			h.compacted = snapshot.Data
+			h.compacted = compacted
 			incoming, err = appendRetained(h.compacted, h.tail)
+			if err == nil {
+				incoming, err = withoutInlineMedia(incoming)
+			}
 			if err != nil {
 				return "", "", err
 			}
@@ -203,7 +211,11 @@ func (h *Handoff) incomingRows(prepared chat.PreparedRun, recovering bool, incom
 	if !recovering {
 		return incoming, nil
 	}
-	return json.Marshal(prepared.History.Records)
+	rows, err := json.Marshal(prepared.History.Records)
+	if err != nil {
+		return nil, err
+	}
+	return withoutInlineMedia(rows)
 }
 
 // NewDelivery starts observing one receiver attempt.
@@ -239,13 +251,15 @@ func (h *Handoff) RetryAfterOverflow(err error) bool {
 // produced more data before an interruption. Read the remainder on demand.
 func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, dst harnessservice.RunRequest) (json.RawMessage, error) {
 	src := *prepared.Source
+	// Conversation material belongs to the account that produced it: without
+	// access to the giver's account, none of its history is handed over.
 	if h.compaction.deps.Accounts != nil {
 		account, err := h.compaction.deps.Accounts.Resolve(ctx, src.Provider, src.AccountID)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%w: %w", run.ErrGiverAccountUnavailable, err)
 		}
 		if account != src.AccountID {
-			return nil, errors.New("the original handoff account is unavailable")
+			return nil, run.ErrGiverAccountUnavailable
 		}
 	}
 	if h.source != src {
@@ -338,6 +352,21 @@ func (h *Handoff) unseenRetained(ctx context.Context, prepared chat.PreparedRun)
 		return nil, nil
 	}
 	return appendRetained(nil, h.unseen)
+}
+
+// compactGiver returns the giver's compacted context: the one an earlier
+// send of the chat id made from the same giver state, or a new compaction,
+// kept for a later send.
+func (h *Handoff) compactGiver(ctx context.Context, id chat.ID) (json.RawMessage, error) {
+	if data := h.compaction.compacted.get(id, h.source); data != nil {
+		return data, nil
+	}
+	snapshot, err := h.export(ctx, h.source, h.child.Compact)
+	if err != nil {
+		return nil, err
+	}
+	h.compaction.compacted.put(id, h.source, snapshot.Data)
+	return snapshot.Data, nil
 }
 
 // export runs a native export, accounting for its inference when the

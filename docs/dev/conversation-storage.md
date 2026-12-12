@@ -260,6 +260,21 @@ and Remote applies the receiver's rules to every handoff:
   work permits one retry from a safe checkpoint or a fresh receiver, when the
   receiver's rules allow it (`Handoff.RetryOnOverflow`, on by default). Other
   failures do not trigger compaction.
+- A giver that cannot compact now, because it is out of quota, signed out or
+  rate-limited, passes its history to the next fallback. Any other failed
+  compaction, an incomplete or malformed export, or a giver account the
+  sender can no longer use stops the send (`run.ErrGiverAccountUnavailable`):
+  conversation material belongs to the account that produced it.
+- A giver compaction is kept for its chat (the latest
+  `run.CompactedExportsKept` chats) with the exact giver state it compacted.
+  A later send from that same state reuses it, so a send retried after the
+  receiver failed, for example out of quota, does not compact the giver again.
+- Encoded media in handed-over history (Anthropic base64 sources, data URLs,
+  Google inline data) is replaced by a note of its type and size, since a
+  receiver gets history as text and cannot see it.
+- Claude's models are measured against the windows Anthropic publishes for
+  them (1M tokens for current models), because Claude Code's model labels no
+  longer name a window.
 
 Only an oversized handoff triggers native compaction on a fork.
 Codex and MiniMax use the app-server's `thread/compact/start` and copy the

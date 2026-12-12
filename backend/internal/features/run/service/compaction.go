@@ -13,7 +13,11 @@ import (
 // Handoff per user send, which reads the giver's native context, measures
 // the receiver's window, and compacts or reduces history only when it does
 // not fit.
-type Compaction struct{ deps CompactionDependencies }
+type Compaction struct {
+	deps CompactionDependencies
+	// compacted keeps recent giver compactions for sends retried later.
+	compacted *compactedExports
+}
 
 // CompactionDependencies are what Compaction reads. Only Providers is
 // required: without Windows and Projects the receiver's window is
@@ -47,7 +51,9 @@ type HandoffProgress interface {
 type HandoffUsage func(context.Context, chat.NativeSource) func(harnessservice.Event)
 
 // NewCompaction returns a Compaction that uses deps.
-func NewCompaction(deps CompactionDependencies) *Compaction { return &Compaction{deps: deps} }
+func NewCompaction(deps CompactionDependencies) *Compaction {
+	return &Compaction{deps: deps, compacted: &compactedExports{}}
+}
 
 // NewHandoff creates an independent operation for one user send. Retries reuse
 // its source snapshot; concurrent chats never share a child or a capacity decision.
