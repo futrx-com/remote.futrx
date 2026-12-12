@@ -2,6 +2,9 @@
 //   - `rejected` label while any CI job fails
 //   - `architecture violation` label while the architecture report lists
 //     problems
+//   - `ready to merge` label once every CI job passed and the architecture
+//     report lists no problems. clearReadyLabel takes it off when a new run
+//     starts, so it never stays on a commit that has not been checked.
 //   - one review comment per problem, on its line: what is wrong, why, how to
 //     fix it, and the GUARDRAILS.md guideline it breaks. Later runs comment
 //     only on new problems, and mark the comments of fixed problems as fixed
@@ -41,6 +44,12 @@ const LABELS = {
     description:
       "The frontend architecture check failed. See the bot comment for where.",
   },
+  ready: {
+    name: "ready to merge",
+    color: "0e8a16",
+    description:
+      "Every CI check passed with no architecture problems. Removed when a new push starts CI.",
+  },
 };
 
 /**
@@ -73,6 +82,7 @@ async function reportCiResult({
   await syncLabels(github, core, owner, repo, number, {
     rejected,
     architecture: problems ? problems.length > 0 : undefined,
+    ready: rejected ? false : problems ? problems.length === 0 : undefined,
   });
   if (problems) {
     // If the line comments fail (for example when a newer push changed the
@@ -587,4 +597,35 @@ function text(value) {
     .join("");
 }
 
-module.exports = { reportCiResult };
+/**
+ * Takes `ready to merge` off when CI starts on a new commit; reportCiResult
+ * puts it back if that commit passes. prNumber, or headSha and headRepo for
+ * fork runs, as for reportCiResult.
+ */
+async function clearReadyLabel({
+  github,
+  context,
+  core,
+  headSha,
+  headRepo,
+  prNumber,
+}) {
+  const { owner, repo } = context.repo;
+  const number =
+    prNumber ?? (await findPullRequest(github, owner, repo, headSha, headRepo));
+  if (!number) return;
+  try {
+    await github.rest.issues.removeLabel({
+      owner,
+      repo,
+      issue_number: number,
+      name: LABELS.ready.name,
+    });
+    core.info(`Removed "${LABELS.ready.name}" from #${number} while CI runs`);
+  } catch (error) {
+    // 404: the pull request did not have the label.
+    if (error.status !== 404) throw error;
+  }
+}
+
+module.exports = { reportCiResult, clearReadyLabel };

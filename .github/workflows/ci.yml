@@ -84,13 +84,43 @@ jobs:
           retention-days: 7
 
   # Labels the pull request (`rejected` while any job fails, `architecture
-  # violation` while the architecture report lists problems) and comments on
-  # the line of each problem. Pull requests from forks get a read-only token,
+  # violation` while the architecture report lists problems, `ready to merge`
+  # when neither) and comments on the line of each problem. Pull requests from forks get a read-only token,
   # so this job skips them and ci-report.yml reports for them after CI
   # finishes.
+  # `ready to merge` must not stay on a commit that has not been checked, so
+  # it comes off as soon as CI starts; the report job puts it back if this
+  # commit passes. Forks: ci-report.yml does this when the run is requested.
+  clear-ready:
+    name: clear ready to merge
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Remove ready to merge until this commit passes
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { clearReadyLabel } = require("./.github/scripts/ci-report.cjs");
+            await clearReadyLabel({
+              github,
+              context,
+              core,
+              prNumber: context.payload.pull_request.number,
+            });
+
   report:
     name: label and comment on the PR
-    needs: [frontend, architecture]
+    needs: [frontend, architecture, clear-ready]
     if: >-
       !cancelled() &&
       github.event_name == 'pull_request' &&
@@ -116,7 +146,7 @@ jobs:
         uses: actions/github-script@v9
         env:
           REPORT_DIR: ${{ runner.temp }}/architecture
-          REJECTED: ${{ contains(needs.*.result, 'failure') }}
+          REJECTED: ${{ needs.frontend.result == 'failure' || needs.architecture.result == 'failure' }}
         with:
           script: |
             const { reportCiResult } = require("./.github/scripts/ci-report.cjs");
