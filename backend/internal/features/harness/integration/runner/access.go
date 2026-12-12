@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 )
 
@@ -19,6 +20,11 @@ type access struct {
 	authorizer auth.AccountAuthorizer
 	// accounts is nil without saved accounts.
 	accounts *auth.AccountService
+	// keys are an api-key method's keys, or nil; method is that method,
+	// and noKey the error of a run without a key the caller may use.
+	keys   *auth.APIKeyService
+	method adapter.SignInMethod
+	noKey  error
 }
 
 // grant is the login a turn may run on, how to check that access again,
@@ -29,6 +35,8 @@ type grant struct {
 	account *auth.RunCredential
 	// accountID tags the run's events; empty for the default login.
 	accountID string
+	// keys are the api-key method's values the run uses, by variable.
+	keys map[string]string
 	// recheck repeats the access check after a long preparation.
 	recheck func(context.Context) error
 	// release gives the login back.
@@ -40,6 +48,9 @@ type grant struct {
 // its account's isolated home (RequireAccountHome) is refused with
 // harness.ErrUnverifiedSession when the run would not use that home.
 func (a access) acquire(ctx context.Context, req *service.RunRequest) (grant, error) {
+	if a.keys != nil {
+		return a.apiKey(ctx, req)
+	}
 	if a.accounts == nil {
 		return a.defaultLogin(ctx, req)
 	}
@@ -69,6 +80,31 @@ func (a access) acquire(ctx context.Context, req *service.RunRequest) (grant, er
 	return grant{
 		recheck: func(ctx context.Context) error { return a.accounts.RequireRunAccess(ctx, "") },
 		release: release,
+	}, nil
+}
+
+// apiKey grants the key the caller may use for the requested account, or
+// the active one, and pins the run to that account. Keys have no isolated
+// home, so a resume that requires one is refused.
+func (a access) apiKey(ctx context.Context, req *service.RunRequest) (grant, error) {
+	if req.RequireAccountHome {
+		return grant{}, harness.ErrUnverifiedSession
+	}
+	credential, ok, err := a.keys.APIKeyForRun(ctx, req.AccountID)
+	if err != nil {
+		return grant{}, err
+	}
+	if !ok {
+		return grant{}, a.noKey
+	}
+	req.AccountID = credential.AccountID
+	return grant{
+		accountID: credential.AccountID,
+		keys:      methodKeys(a.method, credential.Key),
+		recheck: func(ctx context.Context) error {
+			return a.keys.RequireRunAccess(ctx, credential.AccountID)
+		},
+		release: func() {},
 	}, nil
 }
 

@@ -21,6 +21,7 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/tiktoken"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
@@ -43,6 +44,8 @@ type provider struct {
 	access   access
 	// store keeps the saved accounts' logins, or is nil without them.
 	store *accountStore
+	// keys are an api-key method's keys, or nil.
+	keys *auth.APIKeyService
 	// binary is the CLI command inside a project container.
 	binary string
 	// collector copies credentials out of project containers; credentials
@@ -90,8 +93,9 @@ var sessionIDPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 // project containers, and its credentials are what a project run copies
 // back when the sign-in method's runs refresh the login. store keeps the
 // saved accounts' logins, or is nil without them.
-func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, deps module.Dependencies, profile provisioning.Profile, store *accountStore) *provider {
+func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, deps module.Dependencies, profile provisioning.Profile, store *accountStore, keys *auth.APIKeyService) *provider {
 	p := &provider{
+		keys:        keys,
 		harness:     harness,
 		manifest:    manifest,
 		host:        host,
@@ -109,6 +113,11 @@ func newProvider(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest
 	}
 	if store != nil {
 		p.access.accounts = store.accounts
+	}
+	if keys != nil {
+		p.access.keys, p.access.method = keys, p.method
+		label := p.method.Key.Fields[0].Label
+		p.access.noKey = fmt.Errorf("%w: %s is not configured; add it in Settings → Harnesses", ErrNoAPIKey, label)
 	}
 	return p
 }
@@ -171,7 +180,12 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 		}}
 		machine = p.machine(target, p.binary, containerHome(p.manifest), service.ProjectWorkspacePath)
 	}
-	caps, err := p.harness.Capabilities(ctx, adapter.Login{Method: p.method.ID, Machine: machine})
+	login := adapter.Login{Method: p.method.ID, Machine: machine}
+	if p.keys != nil {
+		key, _ := p.keys.APIKey()
+		login.Keys = methodKeys(p.method, key)
+	}
+	caps, err := p.harness.Capabilities(ctx, login)
 	if caps.Provider == "" {
 		caps.Provider = p.manifest.ID
 	}
@@ -321,6 +335,9 @@ func (p *provider) CompactionConfig() compaction.Config {
 	if p.manifest.Compaction.Tokenizer != "" {
 		config.Tokenizer = p.tokenizer
 	}
+	if viewer, ok := p.harness.(adapter.ImageViewer); ok {
+		config.ViewsImages = viewer.ViewsImages
+	}
 	return config
 }
 
@@ -376,6 +393,7 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 	} else {
 		p.prepareHost(t, &at)
 	}
+	p.giveKeys(t)
 	if req.ExportsContext() {
 		// The CLI records the folder it ran in with its links resolved, so
 		// an export looking a session up by folder needs the same path.
@@ -383,7 +401,7 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 			at.WorkDir = resolved
 		}
 	}
-	t.login = adapter.Login{Method: at.Method, AccountID: at.AccountID, Machine: p.machine(t.target, t.binary, at.Home, at.WorkDir)}
+	t.login = adapter.Login{Method: at.Method, AccountID: at.AccountID, Machine: p.machine(t.target, t.binary, at.Home, at.WorkDir), Keys: t.grant.keys}
 	if req.ExportsContext() {
 		return nil
 	}
@@ -433,6 +451,30 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 	}
 	t.spec = spec
 	return nil
+}
+
+// giveKeys puts the keys t was granted, with the method's fixed variables,
+// in the environment of t's commands: the run's own, and its Machine's. In
+// a project container they travel with the run's environment, which is not
+// kept in the container.
+func (p *provider) giveKeys(t *turn) {
+	environment := keyEnvironment(p.method, t.grant.keys)
+	if len(environment) == 0 {
+		return
+	}
+	if t.target.Container == nil {
+		t.target.Env = append(t.target.Env, environment...)
+		return
+	}
+	runtime := make(map[string]string, len(t.target.Container.RuntimeEnvironment)+len(environment))
+	for name, value := range t.target.Container.RuntimeEnvironment {
+		runtime[name] = value
+	}
+	for _, entry := range environment {
+		name, value, _ := strings.Cut(entry, "=")
+		runtime[name] = value
+	}
+	t.target.Container.RuntimeEnvironment = runtime
 }
 
 // prepareProject prepares t's project container, copying in the saved

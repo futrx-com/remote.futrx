@@ -7,10 +7,11 @@ import "errors"
 var ErrLineTooLong = errors.New("harness output line is too long")
 
 // ErrUnsupportedSignIn means the bridge cannot yet run the harness's first
-// sign-in method: it runs external, pasted-code, and device-code sign-in,
-// or none, and saved accounts of a pasted-code login kept in files, so far
-// without API keys, saved accounts of a device-code login or of a login
-// kept in a folder, or a login kept in both files and a folder.
+// sign-in method: it runs external, pasted-code, device-code, and api-key
+// sign-in, or none, and saved accounts of a file-based login kept in files
+// or of an api-key method, so far without a key form of several fields, saved
+// accounts of a login kept in a folder, or a login kept in both files and a
+// folder.
 var ErrUnsupportedSignIn = errors.New("the adapter bridge does not run this sign-in method yet")
 
 // ErrPlanModeUnsupported means a plan-mode run reached a harness whose
@@ -50,3 +51,7 @@ var ErrConversationEnded = errors.New("the CLI exited before the conversation fi
 // ErrUnusableSetting means a Credentials.Settings file on the host is too
 // large or not a regular file, so it is not published into containers.
 var ErrUnusableSetting = errors.New("the setting file cannot be published")
+
+// ErrNoAPIKey means a run of an api-key harness found no key the caller may
+// use.
+var ErrNoAPIKey = errors.New("no API key")

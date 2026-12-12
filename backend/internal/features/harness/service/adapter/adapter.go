@@ -156,6 +156,13 @@ type AccountKeeper interface {
 	SessionFiles(id string) []string
 }
 
+// ImageViewer is implemented by an adapter some of whose models cannot view
+// images. A handoff gives a model that cannot a note in place of image
+// files it could not open. Without it, every model views images.
+type ImageViewer interface {
+	ViewsImages(model string) bool
+}
+
 // HistoryImporter is implemented by an adapter that turns another harness's
 // history into its own input. Without it the platform uses
 // service.PromptWithHistory.

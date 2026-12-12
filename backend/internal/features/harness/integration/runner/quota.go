@@ -19,7 +19,8 @@ type quotaProvider struct {
 }
 
 // planUsage reads plan limits through an adapter's QuotaReader: each saved
-// account's in a private home, and the default login's on the host.
+// account's in a private home, and the default login's on the host; or, for
+// an api-key harness, each key's.
 type planUsage struct {
 	reader   adapter.QuotaReader
 	provider *provider
@@ -49,6 +50,9 @@ func (q *quotaProvider) ReadPlanUsage(ctx context.Context) []service.AccountPlan
 
 // read returns the readings ReadPlanUsage describes.
 func (r planUsage) read(ctx context.Context) []service.AccountPlanUsage {
+	if r.provider.keys != nil {
+		return r.readKeys(ctx)
+	}
 	var usages []service.AccountPlanUsage
 	readHost := true
 	if r.store != nil {
@@ -76,6 +80,32 @@ func (r planUsage) read(ctx context.Context) []service.AccountPlanUsage {
 		readHostLogin()
 	} else {
 		r.store.accounts.WithIdleHostLogin("", readHostLogin)
+	}
+	return usages
+}
+
+// readKeys reads the plan limits of an api-key harness: each saved key's,
+// or the one key's. A key needs no CLI home, so a read runs nowhere.
+func (r planUsage) readKeys(ctx context.Context) []service.AccountPlanUsage {
+	keys, method := r.provider.keys, r.provider.method
+	if !keys.AccountsEnabled() {
+		key, ok := keys.APIKey()
+		if !ok {
+			return nil
+		}
+		windows, err := r.readQuota(ctx, adapter.Login{Method: method.ID, Keys: methodKeys(method, key)})
+		return []service.AccountPlanUsage{{Windows: windows, Err: err}}
+	}
+	snapshot := keys.AccountsSnapshot()
+	usages := make([]service.AccountPlanUsage, 0, len(snapshot.Items))
+	for _, account := range snapshot.Items {
+		usage := service.AccountPlanUsage{AccountID: account.ID}
+		if key, ok := keys.APIKeyFor(account.ID); ok {
+			usage.Windows, usage.Err = r.readQuota(ctx, adapter.Login{Method: method.ID, AccountID: account.ID, Keys: methodKeys(method, key)})
+		} else {
+			usage.Err = r.provider.access.noKey
+		}
+		usages = append(usages, usage)
 	}
 	return usages
 }

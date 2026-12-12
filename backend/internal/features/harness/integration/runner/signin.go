@@ -39,10 +39,12 @@ type hostSignIn struct {
 	manifest adapter.Manifest
 	method   adapter.SignInMethod
 	host     service.HostEnvironment
-	// code and device are the managed login of a pasted-code or a
-	// device-code method; at most one is set.
+	// code, device, and keys are the managed login of a pasted-code, a
+	// device-code, or an api-key method; at most one is set. keys is set
+	// once the bridge is built, with the platform's key store.
 	code   *auth.CodeService
 	device *auth.DeviceService[DeviceStatus]
+	keys   *auth.APIKeyService
 	// accounts is set once the saved accounts are open, or nil.
 	accounts *auth.AccountService
 }
@@ -79,7 +81,8 @@ func newHostSignIn(harness adapter.RemoteHarnessAdapter, manifest adapter.Manife
 
 // binding returns the auth binding of the first sign-in method: a managed
 // code sign-in for AuthPastedCode and a managed device-code sign-in for
-// AuthDeviceCode (see managed), and external otherwise. ok is false when the manifest has no sign-in.
+// AuthDeviceCode (see managed), managed keys for AuthAPIKey, and external
+// otherwise. ok is false when the manifest has no sign-in.
 func (s *hostSignIn) binding() (binding auth.Binding, ok bool) {
 	switch {
 	case len(s.manifest.Auth.Methods) == 0:
@@ -88,6 +91,9 @@ func (s *hostSignIn) binding() (binding auth.Binding, ok bool) {
 		return s.managed(auth.NewCodeBinding(s.manifest.ID, s.code)), true
 	case s.device != nil:
 		return s.managed(auth.NewDeviceBinding(s.manifest.ID, s.device)), true
+	case s.keys != nil:
+		// The key service brings its named keys itself.
+		return auth.NewAPIKeyBinding(s.manifest.ID, s.keys), true
 	default:
 		return auth.NewExternalBinding(s.manifest.ID), true
 	}
@@ -371,15 +377,18 @@ func withoutVariables(base, names []string) []string {
 
 // reservedVariables returns the variables a project secret may not set for
 // method's runs, and a conversation may not add: HOME, the home variable,
-// and the method's stripped and credential variables.
+// and the method's stripped, credential, and key variables.
 func reservedVariables(manifest adapter.Manifest, method adapter.SignInMethod) []string {
 	reserved := append([]string{"HOME"}, method.Credentials.StripEnv...)
 	if manifest.Home.EnvVar != "" {
 		reserved = append(reserved, manifest.Home.EnvVar)
 	}
-	for _, entry := range method.Credentials.Env {
+	for _, entry := range append(slices.Clone(method.Credentials.Env), method.Key.Env...) {
 		name, _, _ := strings.Cut(entry, "=")
 		reserved = append(reserved, name)
+	}
+	for _, field := range method.Key.Fields {
+		reserved = append(reserved, field.EnvVar)
 	}
 	return reserved
 }

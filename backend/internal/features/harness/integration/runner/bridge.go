@@ -51,13 +51,20 @@ func NewFactory(harness adapter.RemoteHarnessAdapter, host service.HostEnvironme
 }
 
 // build returns the provider and sign-in binding of harness for deps: the
-// host sign-in of its first method and, when it keeps saved accounts and
-// the platform has an account vault, the account service its sign-in, runs,
-// and plan-limit reads share.
+// host sign-in of its first method and, when a file-based method keeps saved
+// accounts and the platform has an account vault, the account service its
+// sign-in, runs, and plan-limit reads share; an api-key method's keys.
 func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host service.HostEnvironment, deps module.Dependencies, profile provisioning.Profile) (module.Components, error) {
 	signIn := newHostSignIn(harness, manifest, host, deps.Launcher)
+	if signIn.method.Kind == adapter.AuthAPIKey {
+		keys, err := openKeys(harness, manifest, signIn.method, deps)
+		if err != nil {
+			return module.Components{}, err
+		}
+		signIn.keys = keys
+	}
 	var store *accountStore
-	if signIn.method.SavedAccounts && deps.Accounts != nil {
+	if signIn.method.SavedAccounts && managedLogin(signIn.method.Kind) && deps.Accounts != nil {
 		store = newAccountStore(harness.(adapter.AccountKeeper), manifest, host, signIn)
 		accounts, err := deps.Accounts.Open(context.Background(), auth.AccountConfig{
 			Provider:            manifest.ID,
@@ -76,7 +83,7 @@ func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host
 		signIn.accounts = accounts
 		store.accounts = accounts
 	}
-	p := newProvider(harness, manifest, host, deps, profile, store)
+	p := newProvider(harness, manifest, host, deps, profile, store, signIn.keys)
 	components := module.Components{Provider: p}
 	if reader, ok := harness.(adapter.QuotaReader); ok && manifest.Features.Platform.Quota {
 		components.Provider = &quotaProvider{provider: p, usage: newPlanUsage(reader, p, store)}
@@ -85,6 +92,23 @@ func build(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, host
 		components.Auth = &binding
 	}
 	return components, nil
+}
+
+// openKeys returns the keys of method, an api-key method: the one key the
+// platform stores for the harness, or, when the method keeps saved
+// accounts, its named keys. The adapter checks each key.
+func openKeys(harness adapter.RemoteHarnessAdapter, manifest adapter.Manifest, method adapter.SignInMethod, deps module.Dependencies) (*auth.APIKeyService, error) {
+	validator := keyValidator{validator: harness.(adapter.KeyValidator), method: method}
+	keys, err := auth.NewAPIKeyService(context.Background(), manifest.ID, deps.APIKeys, validator, deps.AccountAuthorizer)
+	if err != nil {
+		return nil, fmt.Errorf("open the %s key: %w", manifest.Label, err)
+	}
+	if method.SavedAccounts {
+		if err := keys.EnableAccounts(context.Background(), deps.Accounts, manifest.Label); err != nil {
+			return nil, fmt.Errorf("open saved %s keys: %w", manifest.Label, err)
+		}
+	}
+	return keys, nil
 }
 
 // descriptorOf returns the module descriptor manifest describes. Its sign-in
@@ -119,7 +143,7 @@ func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 	if len(manifest.Auth.Methods) > 0 {
 		method := manifest.Auth.Methods[0]
 		switch {
-		case method.SavedAccounts && (!managedLogin(method.Kind) || method.Credentials.Directory != ""):
+		case method.SavedAccounts && method.Kind != adapter.AuthAPIKey && (!managedLogin(method.Kind) || method.Credentials.Directory != ""):
 			return module.Descriptor{}, fmt.Errorf("%w: %s keeps saved accounts of a %s login", ErrUnsupportedSignIn, manifest.ID, method.Kind)
 		case len(method.Credentials.Files) > 0 && method.Credentials.Directory != "":
 			// Containers take a login's files or its folder, not both.
@@ -130,6 +154,15 @@ func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 			descriptor.Auth = module.AuthManagedCode
 		case method.Kind == adapter.AuthDeviceCode:
 			descriptor.Auth = module.AuthManagedDevice
+		case method.Kind == adapter.AuthAPIKey && (len(method.Key.Fields) != 1 || !method.Key.Fields[0].Secret || method.Key.CreateURL == ""):
+			// Remote stores one secret key per harness or saved account, and
+			// shows where to get it.
+			return module.Descriptor{}, fmt.Errorf("%w: %s asks for a key form other than one secret field with a link to get it", ErrUnsupportedSignIn, manifest.ID)
+		case method.Kind == adapter.AuthAPIKey:
+			descriptor.Auth = module.AuthManagedAPIKey
+			descriptor.APIKeyAuth = &module.APIKeyAuth{
+				CreateURL: method.Key.CreateURL, CreateLabel: method.Key.CreateLabel, CredentialLabel: method.Key.Fields[0].Label,
+			}
 		default:
 			return module.Descriptor{}, fmt.Errorf("%w: %s signs in with %s", ErrUnsupportedSignIn, manifest.ID, method.Kind)
 		}

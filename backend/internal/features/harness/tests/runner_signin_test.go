@@ -308,8 +308,9 @@ func TestRunnerPastedCodeHostRunsKeepTheLogin(t *testing.T) {
 }
 
 // TestRunnerRefusesSignInItCannotRunYet checks that saved accounts of a
-// login kept in a folder, a login kept in both files and a folder, and API
-// keys are refused rather than half wired.
+// login kept in a folder, a login kept in both files and a folder, and a key
+// form other than one secret field with a link to get it are refused rather
+// than half wired.
 func TestRunnerRefusesSignInItCannotRunYet(t *testing.T) {
 	if _, err := runner.NewFactory(runnerCodeAdapter{variant: "files-and-folder"}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
 		t.Errorf("NewFactory(files-and-folder) = %v, want ErrUnsupportedSignIn", err)
@@ -318,7 +319,7 @@ func TestRunnerRefusesSignInItCannotRunYet(t *testing.T) {
 		t.Errorf("NewFactory(saved accounts of a login kept in a folder) = %v, want ErrUnsupportedSignIn", err)
 	}
 	if _, err := runner.NewFactory(runnerKeyAdapter{}, service.HostEnvironment{}); !errors.Is(err, runner.ErrUnsupportedSignIn) {
-		t.Errorf("NewFactory(api key) = %v, want ErrUnsupportedSignIn", err)
+		t.Errorf("NewFactory(api key without a link) = %v, want ErrUnsupportedSignIn", err)
 	}
 }
 
@@ -337,8 +338,8 @@ func (a runnerFolderAccountsAdapter) Manifest() adapter.Manifest {
 	return manifest
 }
 
-// runnerKeyAdapter signs in with an API key, which the bridge cannot run
-// yet.
+// runnerKeyAdapter signs in with an API key whose form has no link to get
+// it, which the bridge cannot run yet.
 type runnerKeyAdapter struct {
 	runnerBridgeAdapter
 }
