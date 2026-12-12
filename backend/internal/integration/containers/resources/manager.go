@@ -1,9 +1,12 @@
 // Package resources owns the shared LXD profile that carries the default
-// resource envelope for every project container. Isolation in LXD is
-// namespace isolation only — without cgroup limits a single workspace can
-// starve the host (observed twice in 2026-07: an ffmpeg CPU peg and a node
-// OOM each took the box down). The profile puts a fleet-wide ceiling on
-// every container while leaving per-project overrides to the operator.
+// resource envelope and network isolation for every project container.
+// Isolation in LXD is namespace isolation only — without cgroup limits a
+// single workspace can starve the host (observed twice in 2026-07: an ffmpeg
+// CPU peg and a node OOM each took the box down), and without port isolation
+// any process in one project container can open the ports of every other on
+// the shared bridge. The profile puts a fleet-wide ceiling on every container
+// and isolates it from its siblings, while leaving per-project resource
+// overrides to the operator.
 package resources
 
 import (
@@ -24,6 +27,10 @@ const (
 	ProfileName = "futrx-workspace"
 
 	queryTimeout = 10 * time.Second
+
+	// nicDevice is the network device the managed profile defines. It has the
+	// name of the `default` profile's device, so it replaces that device.
+	nicDevice = "eth0"
 )
 
 // profileConfig is the desired state of the managed profile. The limits
@@ -42,6 +49,22 @@ var profileConfig = [...][2]string{
 	{"limits.processes", "2000"},
 	// Chrome's own sandbox (nested user namespaces) for the Browser application.
 	{"security.nesting", "true"},
+}
+
+// nicConfig is the managed profile's network device: the `default` profile's
+// eth0 on the same bridge, plus port isolation. Isolated bridge ports cannot
+// reach one another, so a process in one project container cannot connect to
+// another project container, while the host side of the bridge — Remote's
+// web proxy and socket relay, LXD's DNS and DHCP, the NAT to the internet —
+// stays reachable. Isolation only holds between isolated ports, which is why
+// it lives in the profile every project container gets.
+//
+// Adding the device to a profile replaces the NIC of running containers; the
+// container's DHCP client brings the same address back within seconds.
+var nicConfig = [...][2]string{
+	{"network", "lxdbr0"},
+	{"name", nicDevice},
+	{"security.port_isolation", "true"},
 }
 
 // Manager converges the managed profile definition and its attachment to
@@ -143,6 +166,38 @@ func (m *Manager) ensureProfile(ctx context.Context) error {
 		out, err := command.RunWithTimeout(ctx, m.runner, queryTimeout, "profile", "set", ProfileName, key, want)
 		if err != nil {
 			return fmt.Errorf("profile set %s %s: %w; output: %s", ProfileName, key, err, out)
+		}
+	}
+	return m.ensureNIC(ctx)
+}
+
+// ensureNIC converges the profile's isolated network device, adding it when
+// the profile has none.
+func (m *Manager) ensureNIC(ctx context.Context) error {
+	for _, kv := range nicConfig {
+		key, want := kv[0], kv[1]
+		current, err := command.RunWithTimeout(ctx, m.runner, queryTimeout, "profile", "device", "get", ProfileName, nicDevice, key)
+		if err != nil {
+			if !missingDeviceOutput(current + " " + err.Error()) {
+				return fmt.Errorf("profile device get %s %s %s: %w; output: %s", ProfileName, nicDevice, key, err, current)
+			}
+			args := []string{"profile", "device", "add", ProfileName, nicDevice, "nic"}
+			for _, kv := range nicConfig {
+				args = append(args, kv[0]+"="+kv[1])
+			}
+			out, err := command.RunWithTimeout(ctx, m.runner, queryTimeout, args...)
+			// A concurrent Launch may have added it between get and add.
+			if err != nil && !strings.Contains(out, "already exists") {
+				return fmt.Errorf("profile device add %s %s: %w; output: %s", ProfileName, nicDevice, err, out)
+			}
+			return nil
+		}
+		if strings.TrimSpace(current) == want {
+			continue
+		}
+		out, err := command.RunWithTimeout(ctx, m.runner, queryTimeout, "profile", "device", "set", ProfileName, nicDevice, key, want)
+		if err != nil {
+			return fmt.Errorf("profile device set %s %s %s: %w; output: %s", ProfileName, nicDevice, key, err, out)
 		}
 	}
 	return nil

@@ -335,8 +335,9 @@ The share service rejects ports declared by **any** catalog application's
 the current catalog during share creation and validation, so a newly reserved
 port also invalidates existing anonymous grants. This adds to the existing
 browser/IDE/DevTools reservations while the built-in IDE remains present.
-It does not block authenticated previews or direct container-to-container
-connections on the shared LXD bridge.
+It does not block authenticated previews. Direct container-to-container
+connections are blocked separately: project containers' ports on the shared
+LXD bridge are isolated from one another.
 
 An uninstall script runs as root in the project container and may remove
 persistent files; review its exact deletion scope and its use during failed
