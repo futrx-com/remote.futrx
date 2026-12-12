@@ -221,3 +221,29 @@ func TestHandoffReplacesInlineMediaWithANote(t *testing.T) {
 		t.Fatalf("encoded media reached the receiver: %d bytes", len(input))
 	}
 }
+
+// A receiver that rejects every smaller handoff as too long, down to none of
+// the history, is reported as such, since the message alone may be what
+// does not fit; history that only Remote's own count leaves out is not.
+func TestHandoffReportsAReceiverThatKeptRejectingIt(t *testing.T) {
+	rows, err := json.Marshal([]map[string]string{{"role": "user", "content": "first"}, {"role": "assistant", "content": "second"}, {"role": "user", "content": "third"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	history := newReduction(t, rows, harnesscompaction.Config{Rules: rulesWith(func(h *harnesscompaction.HandoffRules) { h.ExcerptNewest = false })},
+		func(json.RawMessage) (string, string, error) { return "", "", nil })
+	for range 10 {
+		if _, _, err = history.prepare(); err != nil {
+			break
+		}
+		history.reject()
+	}
+	if !errors.Is(err, run.ErrHandoffKeptOverflowing) || !errors.Is(err, run.ErrNoHistoryFits) {
+		t.Fatalf("after the receiver rejected every candidate: %v", err)
+	}
+	giver := &giverAgent{id: harnessservice.ProviderAntigravity, rows: rows, compactErr: harnessservice.ErrCompactionUnavailable}
+	tight := rulesWith(func(h *harnesscompaction.HandoffRules) { h.ExcerptNewest = false })
+	if _, _, err := rulesHandoff(t, giver, harnesscompaction.Config{Rules: tight, MaxMessageBytes: 1}); errors.Is(err, run.ErrHandoffKeptOverflowing) {
+		t.Fatalf("a locally measured overflow blamed the receiver: %v", err)
+	}
+}

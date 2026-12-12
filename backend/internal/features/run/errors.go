@@ -36,3 +36,7 @@ var (
 // chat's history is gone or no longer usable by the sender, so the history
 // cannot be handed to another harness or account.
 var ErrGiverAccountUnavailable = errors.New("the original handoff account is unavailable: this chat's history belongs to an account you can no longer use; restore access to it, or start a new chat")
+
+// ErrHandoffKeptOverflowing is returned when a receiver rejected a handoff
+// as too long until no history was left to leave out.
+var ErrHandoffKeptOverflowing = errors.New("the receiver kept rejecting this message as too long, even with less history; shorten the message, attach long text as a file, or start a new chat")

@@ -31,6 +31,8 @@ type Handoff struct {
 	triedGiver        bool
 	tailAfterSeq      int64
 	tail              []conversation.Record
+	// rejections counts the receiver's rejections of this send as too long.
+	rejections int
 	// unseen are the retained records after a returning receiver's
 	// bookmark, unseenAfterSeq.
 	unseenAfterSeq int64
@@ -194,6 +196,11 @@ func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *h
 				return render(historyFor(items), "native_context_reduced")
 			})
 			if err == nil && !h.incoming.hasHistory() {
+				if h.rejections > 0 {
+					// The receiver itself rejected every smaller candidate,
+					// so the message alone may be what does not fit.
+					return "", "", fmt.Errorf("%w: %w", run.ErrHandoffKeptOverflowing, run.ErrNoHistoryFits)
+				}
 				return "", "", run.ErrNoHistoryFits
 			}
 			h.retryableDelivery = err == nil
@@ -238,6 +245,7 @@ func (h *Handoff) RetryAfterOverflow(err error) bool {
 	if !h.mayRetry() || !errors.Is(err, harnessservice.ErrContextLimit) {
 		return false
 	}
+	h.rejections++
 	h.retryableDelivery = false
 	if h.incoming != nil {
 		h.incoming.reject()
