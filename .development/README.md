@@ -8,7 +8,7 @@ Everything for working on the code: setting it up, the rules it follows, and tes
 | Rules and checks for the frontend and backend | [Guardrails](#guardrails) below |
 | Deploy and verify a change on a QA server     | [qa/](qa/README.md)             |
 
-For how the system fits together, read the [architecture overview](../ARCHITECTURE.md) and the [development documentation](../docs/dev/).
+For how the system fits together, read the [development documentation](../docs/dev/).
 
 ## Guardrails
 
