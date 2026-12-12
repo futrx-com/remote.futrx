@@ -9,12 +9,12 @@ and errors) stays in its folder here.
 | Folder | What it is |
 | --- | --- |
 | [`claude/`](claude/) | Claude Code, on the adapter contract: stream-json runs through the `runner` bridge, pasted-code sign-in with saved accounts, plan usage, native compaction |
-| [`codex/`](codex/) | Codex: app-server runs, saved accounts, plan usage |
+| [`codex/`](codex/) | Codex: app-server runs, saved accounts, plan usage. Its adapter (`codex.Adapter`, through the `runner` bridge) is built and tested beside the hand-written provider, which still serves Codex until the switch |
 | [`minimax/`](minimax/) | MiniMax: the Codex app-server with a MiniMax endpoint and API keys |
 | [`kimi/`](kimi/) | Kimi Code, on the adapter contract: print-mode runs through the `runner` bridge, device-code sign-in, context export over ACP and `kimi vis` |
 | [`antigravity/`](antigravity/) | Antigravity (`agy`), the first harness on the adapter contract: stream-json runs through the `runner` bridge, Google sign-in from the browser, plugins |
 | [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
-| [`codexharness/`](codexharness/) | The Codex app-server protocol, shared by `codex/` and `minimax/` |
+| [`codexharness/`](codexharness/) | The Codex app-server protocol, shared by `codex/` and `minimax/`: the hand-written run loop, and `NewProtocol` and `Exchange`, the same protocol as adapter conversations that do no I/O |
 | [`runtime/`](runtime/) | The shared turn runner of the hand-written providers, its access strategies and credential copy-back, and the process and container commands the bridge uses too |
 | [`runner/`](runner/) | Runs a CLI through its `service/adapter` contract: `NewFactory`, the bridge to a `module.Factory`; a `Session` per process; and a `Machine` for work outside a run. Antigravity, Claude, and Kimi run through it |
 | [`process/`](process/) | Starts the CLIs' login commands on the host, on a pseudo-terminal when needed |

@@ -1,0 +1,139 @@
+package codex
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
+	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
+)
+
+// Adapter is Codex's RemoteHarnessAdapter, which runs turns through
+// `codex app-server`; its Preparer, which refuses a login that is an API
+// key; its QuotaReader for plan limits; its CredentialChecker for the
+// sign-in status; its AccountKeeper for saved accounts; and its
+// HistoryImporter.
+type Adapter struct{}
+
+var (
+	_ adapter.RemoteHarnessAdapter = Adapter{}
+	_ adapter.Preparer             = Adapter{}
+	_ adapter.QuotaReader          = Adapter{}
+	_ adapter.CredentialChecker    = Adapter{}
+	_ adapter.AccountKeeper        = Adapter{}
+	_ adapter.HistoryImporter      = Adapter{}
+)
+
+// Manifest returns Codex's manifest.
+func (Adapter) Manifest() adapter.Manifest {
+	return manifest()
+}
+
+// Launch starts the app server for run. The turn, its model, effort,
+// policies, and instructions travel in the protocol's requests.
+func (Adapter) Launch(run adapter.Run, _ adapter.LaunchContext) (adapter.LaunchSpec, error) {
+	args, err := codexharness.LaunchArgs(nil, run)
+	if err != nil {
+		return adapter.LaunchSpec{}, err
+	}
+	return adapter.LaunchSpec{Args: args}, nil
+}
+
+// NewProtocol returns the app-server protocol of one run.
+func (Adapter) NewProtocol(run adapter.Run) adapter.Protocol {
+	return codexharness.NewProtocol(run, label)
+}
+
+// ClassifyFailure recognizes a missing or rejected login in what the app
+// server said; the protocol types the other failures it reports.
+func (Adapter) ClassifyFailure(failure adapter.Failure) error {
+	return classifyFailure(failure)
+}
+
+// Capabilities lists Codex's models and collaboration modes through the
+// app server, filling missing context windows from `codex debug models`,
+// which stands in for the whole catalog, without modes, when the app
+// server cannot list them.
+func (Adapter) Capabilities(ctx context.Context, login adapter.Login) (service.Capabilities, error) {
+	if login.Machine == nil {
+		return fallbackCapabilities(), ErrNoMachine
+	}
+	return machineCapabilities(ctx, login.Machine)
+}
+
+// Prepare refuses a run whose login is an API key, which would bill the
+// key instead of the subscription.
+func (Adapter) Prepare(ctx context.Context, run adapter.Run, login adapter.Login) (adapter.Preparation, error) {
+	if login.Machine != nil {
+		if err := subscriptionLogin(ctx, login.Machine); err != nil {
+			return adapter.Preparation{}, err
+		}
+	}
+	return adapter.Preparation{Run: run}, nil
+}
+
+// ReadQuota asks the app server for the login's plan limits, as Codex's
+// /status does; no turn is started, so a read spends none of the plan.
+func (Adapter) ReadQuota(ctx context.Context, login adapter.Login) ([]service.Quota, error) {
+	if login.Machine == nil {
+		return nil, ErrNoMachine
+	}
+	return readQuota(ctx, login.Machine)
+}
+
+// CheckLogin reports whether the login's auth.json is a usable ChatGPT
+// login: ErrNotSignedIn without one, and ErrCodexAPIKeyAuth for an API
+// key.
+func (Adapter) CheckLogin(ctx context.Context, login adapter.Login) error {
+	if login.Machine == nil {
+		return ErrNoMachine
+	}
+	content, err := login.Machine.ReadFile(ctx, credentialFile, 0)
+	if err != nil {
+		return adapter.ErrNotSignedIn
+	}
+	return checkCredential(content)
+}
+
+// ReadLogin returns the account's login: the whole auth.json, which holds
+// one account's tokens and nothing else.
+func (Adapter) ReadLogin(_ string, files map[string][]byte) (json.RawMessage, error) {
+	return readLogin(files)
+}
+
+// WriteLogin returns auth.json holding login.
+func (Adapter) WriteLogin(_ string, _ map[string][]byte, login json.RawMessage) (map[string][]byte, error) {
+	if !jsonObject(login) {
+		return nil, ErrNotALogin
+	}
+	return map[string][]byte{credentialFile: append([]byte(nil), login...)}, nil
+}
+
+// AccountIdentity returns the ChatGPT account and user login signs in as;
+// see AccountIdentity.
+func (Adapter) AccountIdentity(_ string, login json.RawMessage) map[string]string {
+	return AccountIdentity(login)
+}
+
+// DescribeAccount asks the app server, refreshing the login, whether it is
+// a ChatGPT login, and returns its email and plan.
+func (Adapter) DescribeAccount(ctx context.Context, login adapter.Login) (adapter.AccountProfile, error) {
+	if login.Machine == nil {
+		return adapter.AccountProfile{}, ErrNoMachine
+	}
+	return describeAccount(ctx, login.Machine)
+}
+
+// SessionFiles returns where Codex keeps thread id's rollout: under
+// sessions by date, or archived.
+func (Adapter) SessionFiles(id string) []string {
+	return []string{"sessions/*/*/*/rollout-*-" + id + ".jsonl", "archived_sessions/rollout-*-" + id + ".jsonl"}
+}
+
+// HistoryInput quotes another harness's history ahead of prompt, within
+// the app server's limit for one turn.
+func (Adapter) HistoryInput(history conversation.History, prompt string) (string, string, error) {
+	return codexharness.HistoryInput(history, prompt)
+}

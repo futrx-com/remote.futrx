@@ -24,6 +24,9 @@ type translator struct {
 	// and failureUsage what that failed turn spent, when the CLI said.
 	failure      string
 	failureUsage *service.Usage
+	// reported holds the messages of the errors the CLI already showed in
+	// the chat, which the run's failure does not repeat.
+	reported map[string]bool
 }
 
 // newTranslator returns a translator emitting to emit for provider and
@@ -43,6 +46,12 @@ func (t *translator) update(update Update) {
 	event := update.Event
 	switch event.Kind {
 	case adapter.EventContent:
+		if content := event.Content; content.Type == service.EventError && content.Status != "retrying" && content.Message != "" {
+			if t.reported == nil {
+				t.reported = map[string]bool{}
+			}
+			t.reported[content.Message] = true
+		}
 		t.send(*event.Content)
 	case adapter.EventSessionIdentified:
 		t.send(service.Event{Type: service.EventSessionUpdated, SessionID: event.SessionID, Model: event.Model})
@@ -77,8 +86,9 @@ func (t *translator) update(update Update) {
 // finish emits how the run ended and returns its error: a completion with
 // the last turn's usage, checkpoint, and context size, an interruption, or
 // a failure whose error joins service.ErrRunFailed with the adapter's
-// reason. A failure shows the CLI's own message and what the failed turn
-// spent when the CLI reported them; one for want of a login tells the user
+// reason. A failure shows the CLI's own message, unless an error the CLI
+// reported already showed it, and what the failed turn spent when the CLI
+// reported them; one for want of a login tells the user
 // how to sign in; and one because the context window is full is marked so,
 // as a handoff retries those with less history.
 func (t *translator) finish(outcome adapter.Outcome, err error) error {
@@ -105,6 +115,10 @@ func (t *translator) finish(outcome adapter.Outcome, err error) error {
 		}
 		if errors.Is(err, adapter.ErrNotSignedIn) && t.signIn != "" {
 			message = fmt.Sprintf("%s is not signed in: %s", t.provider, t.signIn)
+		}
+		if t.reported[message] {
+			// The chat already shows it; the failure arrives without it.
+			message = ""
 		}
 		failure := service.Event{Type: service.EventRunFailed, Message: message, IsError: true}
 		if t.failureUsage != nil {

@@ -5,3 +5,16 @@ import "errors"
 var ErrCodexAPIKeyAuth = errors.New("Codex is logged in with an API key; run codex login with ChatGPT to use subscription limits")
 
 var ErrCodexNotFound = errors.New("codex CLI not found on PATH - install it first")
+
+// ErrNoMachine means the platform gave the adapter nowhere to run Codex.
+var ErrNoMachine = errors.New("codex: no machine to run the CLI on")
+
+// ErrNotALogin means a saved login is not a Codex auth.json.
+var ErrNotALogin = errors.New("saved Codex credential is not valid JSON")
+
+// ErrNotASubscription means a login is not a ChatGPT subscription login.
+var ErrNotASubscription = errors.New("saved Codex account is not a ChatGPT subscription login")
+
+// ErrNoChatGPTAccount means the app server did not recognize the login as
+// a ChatGPT account.
+var ErrNoChatGPTAccount = errors.New("Codex did not recognize a ChatGPT account")

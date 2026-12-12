@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -78,41 +79,65 @@ func newHostSignIn(harness adapter.RemoteHarnessAdapter, manifest adapter.Manife
 
 // binding returns the auth binding of the first sign-in method: a managed
 // code sign-in for AuthPastedCode and a managed device-code sign-in for
-// AuthDeviceCode, either with the saved accounts when they are open, and
-// external otherwise. ok is false when the manifest has no sign-in.
+// AuthDeviceCode (see managed), and external otherwise. ok is false when the manifest has no sign-in.
 func (s *hostSignIn) binding() (binding auth.Binding, ok bool) {
 	switch {
 	case len(s.manifest.Auth.Methods) == 0:
 		return auth.Binding{}, false
 	case s.code != nil:
-		binding := auth.NewCodeBinding(s.manifest.ID, s.code)
-		if s.accounts != nil {
-			binding = binding.WithAccounts(s.accounts)
-		}
-		return binding, true
+		return s.managed(auth.NewCodeBinding(s.manifest.ID, s.code)), true
 	case s.device != nil:
-		binding := auth.NewDeviceBinding(s.manifest.ID, s.device)
-		if s.accounts != nil {
-			binding = binding.WithAccounts(s.accounts)
-		}
-		return binding, true
+		return s.managed(auth.NewDeviceBinding(s.manifest.ID, s.device)), true
 	default:
 		return auth.NewExternalBinding(s.manifest.ID), true
 	}
+}
+
+// managed returns binding, a managed sign-in, with the saved accounts when
+// they are open, and with the warning of a login the CLI cannot use when
+// the adapter can tell.
+func (s *hostSignIn) managed(binding auth.Binding) auth.Binding {
+	if s.accounts != nil {
+		binding = binding.WithAccounts(s.accounts)
+	}
+	if _, ok := s.harness.(adapter.CredentialChecker); ok {
+		binding = binding.WithWarning(s.warning)
+	}
+	return binding
+}
+
+// warning returns why the host's login cannot be used when the adapter's
+// CredentialChecker says it holds one the CLI will not take, such as an
+// API key where a subscription is needed; empty when it is usable or
+// there is none.
+func (s *hostSignIn) warning() string {
+	err := s.checkLogin()
+	if err == nil || errors.Is(err, adapter.ErrNotSignedIn) {
+		return ""
+	}
+	return err.Error()
 }
 
 // signedIn reports whether the host CLI home holds a usable login: the
 // adapter's CredentialChecker decides when it has one, and otherwise the
 // login's files being there (loginPresent).
 func (s *hostSignIn) signedIn() bool {
+	if _, ok := s.harness.(adapter.CredentialChecker); !ok {
+		return loginPresent(s.manifest, s.method, s.host)
+	}
+	return s.checkLogin() == nil
+}
+
+// checkLogin asks the adapter's CredentialChecker about the host's login.
+func (s *hostSignIn) checkLogin() error {
 	checker, ok := s.harness.(adapter.CredentialChecker)
 	if !ok {
-		return loginPresent(s.manifest, s.method, s.host)
+		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), loginCheckTimeout)
 	defer cancel()
 	machine := hostMachine(s.manifest, s.method, s.host, s.host.Home)
-	return checker.CheckLogin(ctx, adapter.Login{Method: s.method.ID, Machine: machine}) == nil
+	return checker.CheckLogin(ctx, adapter.Login{Method: s.method.ID, Machine: machine})
 }
 
 // environment returns base for the method's login command: that of the

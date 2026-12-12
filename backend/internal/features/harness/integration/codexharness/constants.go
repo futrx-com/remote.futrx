@@ -14,6 +14,13 @@ const (
 	appServerUnarchiveRequestID
 )
 
+// An Exchange's handshake has the first request ID, and its calls the
+// ones after it.
+const (
+	exchangeInitializeID = 1
+	exchangeFirstCallID  = 2
+)
+
 const localOpenAIProvider = "openai_local_compact"
 
 // The pinned app-server enforces this character count across all text items

@@ -51,6 +51,12 @@ func queryDebugModels(ctx context.Context, req service.CapabilityRequest, host s
 	if err != nil {
 		return modelListResponse{}, err
 	}
+	return parseDebugModels(output)
+}
+
+// parseDebugModels reads the models `codex debug models` lists as model/list
+// items: the visible ones, in order, the first as the default.
+func parseDebugModels(output []byte) (modelListResponse, error) {
 	var debug debugCatalog
 	if err := json.Unmarshal(output, &debug); err != nil {
 		return modelListResponse{}, err
