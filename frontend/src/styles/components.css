@@ -1,0 +1,496 @@
+@layer components {
+  .app-shell {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--app-offset-top, 0px);
+    width: 100%;
+    height: var(--app-height, 100vh);
+    height: var(--app-height, 100dvh);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .touch-scroll {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    overscroll-behavior-y: contain;
+  }
+  /* Code blocks and tables scroll sideways only. Containing the y axis too
+     would swallow wheel events meant for the chat around them. */
+  .touch-scroll-x {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .mobile-sheet {
+    height: var(--app-height, 100vh);
+    height: var(--app-height, 100dvh);
+    max-height: var(--app-height, 100vh);
+    max-height: var(--app-height, 100dvh);
+  }
+  @media (max-width: 767px) {
+    .drawer-panel[data-open="false"] {
+      transform: translateX(-100%);
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .workspace-surfaces-launcher,
+    .workspace-pane.workspace-extension-pane {
+      width: 100%;
+    }
+    .workspace-surfaces-launcher[aria-hidden="true"],
+    .workspace-extension-pane[aria-hidden="true"] {
+      transform: translateX(24px);
+      opacity: 0;
+      visibility: hidden;
+    }
+    /* Keep the chat toolbar and popovers below the mobile panels, including
+       while the chat is still visible during their opening transition. */
+    .workspace-chat {
+      isolation: isolate;
+    }
+    .workspace-chat[data-pane-open="true"] {
+      visibility: hidden;
+    }
+  }
+  @media (min-width: 768px) {
+    .drawer-panel[data-collapsed="true"] {
+      margin-left: calc(2.75rem - 292px);
+    }
+    .drawer-panel[data-collapsed="true"] .sidebar-expanded,
+    .drawer-panel[data-collapsed="false"] .sidebar-rail {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .workspace-surfaces-launcher[aria-hidden="true"] {
+      visibility: hidden;
+      margin-right: -22rem;
+    }
+    [data-extension-open="true"] > .workspace-surfaces-launcher {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @media (max-width: 767px) {
+      .drawer-panel {
+        transition: transform 280ms var(--ease-spring), visibility 280ms;
+      }
+      .drawer-panel[data-open="false"] {
+        transition: transform 200ms cubic-bezier(0.4, 0, 1, 1), visibility 200ms;
+      }
+      .drawer-backdrop {
+        transition: opacity 240ms ease-out;
+      }
+      .drawer-backdrop[data-open="false"] {
+        transition-duration: 200ms;
+      }
+      .workspace-surfaces-launcher,
+      .workspace-extension-pane {
+        transition: transform 260ms var(--ease-spring), opacity 180ms ease-out,
+          visibility 260ms;
+      }
+      .workspace-surfaces-launcher[aria-hidden="true"],
+      .workspace-extension-pane[aria-hidden="true"] {
+        transition: transform 180ms ease-in, opacity 160ms ease-in,
+          visibility 180ms;
+      }
+      .workspace-chat[data-pane-open="true"] {
+        transition: visibility 0s 260ms;
+      }
+    }
+    @media (min-width: 768px) {
+      .drawer-panel,
+      .workspace-surfaces-launcher {
+        transition: margin-left 220ms cubic-bezier(0.2, 0, 0, 1),
+          margin-right 220ms cubic-bezier(0.2, 0, 0, 1), visibility 220ms;
+      }
+      .drawer-panel[data-collapsed="true"],
+      .workspace-surfaces-launcher[aria-hidden="true"] {
+        transition-duration: 170ms;
+      }
+      .sidebar-expanded,
+      .sidebar-rail {
+        transition: opacity 150ms ease, visibility 150ms;
+      }
+    }
+  }
+
+  @media (hover: none) {
+    .workspace-action-tooltip {
+      display: none;
+    }
+  }
+
+  .workspace-pane {
+    width: 0;
+    max-width: 100%;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  /* Keep mounted app content at its real size while the closed pane is
+     clipped to zero width. Terminal apps must not resize their PTY to the
+     transient zero-width state during the drawer animation. */
+  .workspace-extension-body {
+    flex: none;
+    width: var(--workspace-extension-content-width, 100%);
+  }
+  .workspace-pane[aria-hidden="false"] {
+    width: 100%;
+  }
+  @media (min-width: 768px) {
+    .workspace-pane {
+      padding-bottom: 0;
+    }
+    .workspace-extension-pane[aria-hidden="false"] {
+      width: var(--workspace-extension-width, 560px);
+    }
+    .workspace-extension-pane {
+      max-width: var(
+        --workspace-extension-max-width,
+        max(420px, calc(100% - 320px))
+      );
+    }
+  }
+  @media (max-width: 767px) {
+    .workspace-extension-body {
+      width: 100vw;
+    }
+  }
+  .safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+    background-clip: padding-box;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Reserve the layout immediately, but skip the flash on quick chat switches. */
+  .chat-opening-placeholder {
+    animation: show-chat-placeholder 160ms ease-out 180ms backwards;
+  }
+
+  @keyframes show-chat-placeholder {
+    from {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
+  /* One quiet pulse across the conversation instead of a sweep per line. */
+  .chat-opening-placeholder .skeleton {
+    background: rgb(var(--fg) / 0.1);
+  }
+  .chat-opening-placeholder .skeleton::after {
+    content: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .chat-preview {
+      animation: chat-preview-pulse 2.4s ease-in-out infinite;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chat-opening-placeholder {
+      animation-duration: 0s;
+    }
+  }
+
+  @media (max-height: 600px) {
+    .chat-preview > :nth-child(2) {
+      display: none;
+    }
+  }
+  @keyframes chat-preview-pulse {
+    50% { opacity: 0.65; }
+  }
+
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: 999px;
+    background:
+      linear-gradient(180deg, var(--skeleton-crest), transparent 60%),
+      var(--skeleton-base);
+  }
+
+  /* Off-vertical so tall placeholders catch the light across a diagonal, and
+     held wide — a narrow core inside a long falloff — so what travels reads as
+     a glow rather than a band. Transform-only, so it stays on the compositor. */
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      100deg,
+      transparent 0%,
+      var(--skeleton-sheen-soft) 35%,
+      var(--skeleton-sheen) 50%,
+      var(--skeleton-sheen-soft) 65%,
+      transparent 100%
+    );
+    animation: skeleton-sweep 1.9s cubic-bezier(0.45, 0.05, 0.35, 1) infinite;
+  }
+
+  /* Find-in-chat matches. The Custom Highlight API only honours a handful of
+     properties -- colour, background, text-decoration, text-shadow -- so the
+     current match is distinguished by weight of colour, not by a ring. */
+  ::highlight(chat-find) {
+    background-color: rgb(var(--accent-blue) / 0.28);
+    color: rgb(var(--fg-bright));
+  }
+
+  ::highlight(chat-find-current) {
+    background-color: rgb(var(--accent-blue));
+    color: rgb(var(--on-accent));
+  }
+
+  .codex-composer-card .codex-composer-form,
+  .codex-composer-card .codex-composer-textarea {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* Prose rhythm inside assistant replies: headings breathe, lists indent
+     predictably, and the measure stays readable on wide screens. */
+  /* Long unbroken runs — namespaced class names, deploy paths, bare URLs, a
+     pasted stack trace — carry no break opportunity, and `overflow-wrap:
+     break-word` does not shrink a box's min-content width. An auto-width or
+     flex-sized container therefore still grows to fit the longest run and
+     spills off the pane. `anywhere` is the one value that feeds back into
+     intrinsic sizing, so the box stays inside its column and the run wraps.
+     Fenced code opts back out: it scrolls inside its own frame instead. */
+  .codex-prose,
+  .codex-user-bubble {
+    overflow-wrap: anywhere;
+  }
+
+  .chat-skill-mention {
+    color: rgb(var(--brand-text));
+    background: rgb(var(--brand-text) / 0.08);
+    box-shadow: inset 0 0 0 1px rgb(var(--brand-text) / 0.2);
+    border-radius: 0.4rem;
+    padding: 0.125rem 0.375rem;
+    font-weight: 600;
+    font-size: 0.9375em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .codex-prose pre {
+    overflow-wrap: normal;
+  }
+
+  /* Tables keep words intact so columns retain their natural minimum width
+     and overflow scrolls inside the table frame. Inline code and links opt
+     out of their usual aggressive wrapping here as well. */
+  .md-table,
+  .md-table a,
+  .md-table code {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .codex-prose p {
+    line-height: 1.7;
+  }
+  .codex-prose li {
+    line-height: 1.68;
+  }
+  .codex-prose li + li {
+    margin-top: 0.35em;
+  }
+  .codex-prose li::marker {
+    color: rgb(var(--fg-subtle));
+  }
+  .codex-prose strong {
+    font-weight: 600;
+    color: rgb(var(--fg-bright));
+  }
+  .codex-prose > * + * {
+    margin-top: 0.85em;
+  }
+  .codex-prose h1,
+  .codex-prose h2,
+  .codex-prose h3 {
+    margin-top: 1.6em;
+    line-height: 1.3;
+    font-weight: 600;
+    color: rgb(var(--fg-bright));
+    letter-spacing: -0.01em;
+  }
+  .codex-prose h1 {
+    font-size: 1.3em;
+  }
+  .codex-prose h2 {
+    font-size: 1.15em;
+  }
+  .codex-prose h3 {
+    font-size: 1.02em;
+  }
+  .codex-prose > *:first-child {
+    margin-top: 0;
+  }
+
+  /* Keep new content legible while its box opens, then gently bring it to
+     full contrast. Mounted blocks retain their transition state. */
+  @media (prefers-reduced-motion: no-preference) {
+    .markdown-block-reveal {
+      transition:
+        height var(--stream-reveal-duration, 560ms) linear,
+        opacity 440ms ease-out,
+        --stream-reveal-feather var(--stream-reveal-duration, 560ms) linear;
+
+      @starting-style {
+        opacity: 0.55;
+      }
+    }
+  }
+
+  /* -------------------------------------------------------------------------
+     Buttons
+
+     One geometry and four intents. Every filled action in the app resolves to
+     these, so height, radius, and weight can never drift between screens.
+  ------------------------------------------------------------------------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    height: 2.25rem;
+    padding-inline: 0.875rem;
+    border-radius: 0.5rem;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      filter 120ms ease,
+      opacity 120ms ease;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn:not(:disabled):active {
+    transform: scale(0.985);
+  }
+  .btn-sm {
+    height: 2rem;
+    padding-inline: 0.625rem;
+    font-size: 12.5px;
+  }
+  .btn-lg {
+    height: 2.75rem;
+    padding-inline: 1.125rem;
+    font-size: 14px;
+  }
+  .btn-block {
+    width: 100%;
+  }
+
+  .btn-primary {
+    background: rgb(var(--accent-blue));
+    color: rgb(var(--on-accent));
+  }
+  .btn-primary:not(:disabled):hover {
+    filter: brightness(1.08);
+  }
+
+  .btn-secondary {
+    background: var(--tint-strong);
+    color: rgb(var(--fg));
+  }
+  .btn-secondary:not(:disabled):hover {
+    background: var(--tint-active);
+    color: rgb(var(--fg-bright));
+  }
+
+  .btn-ghost {
+    color: rgb(var(--fg-muted));
+  }
+  .btn-ghost:not(:disabled):hover {
+    background: var(--tint-strong);
+    color: rgb(var(--fg-bright));
+  }
+
+  .btn-danger {
+    background: rgb(var(--accent-red) / 0.14);
+    color: rgb(var(--accent-red));
+  }
+  .btn-danger:not(:disabled):hover {
+    background: rgb(var(--accent-red) / 0.22);
+  }
+
+  /* A segmented control: one row of mutually exclusive options. */
+  .segmented {
+    display: grid;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border-radius: 0.625rem;
+    background: var(--tint);
+  }
+  .segmented-option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    height: 2rem;
+    border-radius: 0.4375rem;
+    font-size: 13px;
+    color: rgb(var(--fg-dim));
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+  .segmented-option:not(:disabled):hover {
+    color: rgb(var(--fg-bright));
+  }
+  .segmented-option[aria-checked="true"] {
+    background: rgb(var(--bg-raised-rgb));
+    color: rgb(var(--fg-bright));
+    box-shadow: var(--shadow-card);
+  }
+
+  /* ---------------------------------------------------------------------------
+     Press feedback: respond on pointer-down, not on release.
+  --------------------------------------------------------------------------- */
+  .pressable {
+    transition:
+      transform 200ms var(--ease-spring),
+      background-color 120ms ease,
+      color 120ms ease,
+      opacity 120ms ease;
+  }
+  .pressable:not(:disabled):active {
+    transform: scale(0.965);
+    transition-duration: 60ms;
+  }
+}

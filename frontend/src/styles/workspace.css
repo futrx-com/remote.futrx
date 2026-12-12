@@ -1,0 +1,202 @@
+@layer components {
+  .sidebar-row {
+    display: flex;
+    align-items: center;
+    border-radius: 0.5rem;
+    transition: background-color 100ms ease;
+  }
+  .sidebar-row:hover {
+    background: var(--tint);
+  }
+  .sidebar-row[data-active="true"] {
+    background: var(--tint-strong);
+  }
+
+  /* One row shape for every sidebar destination: icon, label, pill. */
+  .sidebar-nav-item {
+    @apply flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-start text-sm font-medium text-ink-200 hover:bg-tint hover:text-ink-50 disabled:opacity-40;
+  }
+  .sidebar-nav-item.sidebar-create {
+    @apply font-semibold text-ink-50;
+  }
+  .sidebar-create .sidebar-nav-icon { color: inherit; }
+  .sidebar-nav-item[aria-current="page"] {
+    background: var(--tint-strong);
+    color: rgb(var(--fg-bright));
+  }
+  .sidebar-nav-icon {
+    @apply h-[18px] w-[18px] flex-none text-ink-300;
+  }
+
+  .sidebar-project .project-chats {
+    margin-inline-start: 1.15rem;
+    padding-inline-start: 0.4rem;
+    border-inline-start: 1px solid var(--line-strong);
+  }
+  .sidebar-project .sidebar-chat-select,
+  .sidebar-project .sidebar-chat-edit {
+    padding-inline-start: 0.9rem;
+  }
+  .project-chats .sidebar-row {
+    min-height: 2.125rem;
+    border-radius: 0.45rem;
+  }
+  .project-chats .sidebar-row[data-active="true"] {
+    background: var(--tint-active);
+  }
+  .project-chats .sidebar-row[data-active="true"] span[dir="auto"] {
+    font-weight: 600;
+  }
+  .project-chats .sidebar-row[data-active="true"] .sidebar-chat-age {
+    display: none;
+  }
+  .project-chats .sidebar-row[data-active="true"] .sidebar-chat-actions {
+    display: flex;
+  }
+  .project-chats .sidebar-row span[dir="auto"] {
+    color: rgb(var(--fg-muted));
+  }
+  .project-chats .sidebar-row[data-active="true"] span[dir="auto"],
+  .project-chats .sidebar-row:hover span[dir="auto"],
+  .project-chats .sidebar-row[data-unread="true"] span[dir="auto"] {
+    color: rgb(var(--fg-bright));
+  }
+  @media (pointer: coarse), (max-width: 767px) {
+    .sidebar-chat-actions button,
+    .sidebar-project-header > div > button {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+    .sidebar-nav-item,
+    .sidebar-project-header,
+    .project-chats .sidebar-row {
+      min-height: 2.75rem;
+    }
+  }
+
+  .sidebar-section-label {
+    letter-spacing: 0.025em;
+    padding: 1.125rem 0.5rem 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: rgb(var(--fg-muted));
+  }
+
+  /* Chrome that content scrolls under. */
+  .material-chrome {
+    background: var(--material);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+
+  /* Scroll edge: the transcript dissolves into the composer instead of being
+     cut by a rule. */
+  .scroll-edge-bottom {
+    pointer-events: none;
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 2rem;
+    background: linear-gradient(
+      to top,
+      rgb(var(--bg-canvas-rgb)),
+      rgb(var(--bg-canvas-rgb) / 0)
+    );
+  }
+
+  /* ---------------------------------------------------------------------------
+     Docked panes (terminal, browser, files, history)
+
+     One slim header for every pane, the height of the chat's: the surface as
+     a tab, its status beside it, and bare icon buttons.
+  --------------------------------------------------------------------------- */
+  .surface-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: calc(3.25rem + env(safe-area-inset-top, 0px));
+    padding-inline: 0.75rem 0.625rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .surface-tab {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2rem;
+    max-width: 60%;
+    padding-inline: 0.625rem;
+    border-radius: 0.5rem;
+    background: var(--tint-strong);
+    font-size: 13.5px;
+    font-weight: 500;
+    color: rgb(var(--fg-bright));
+  }
+  .surface-status {
+    min-width: 0;
+    flex: 1;
+    padding-inline-start: 0.375rem;
+    font-size: 12px;
+    color: rgb(var(--fg-subtle));
+  }
+  .surface-action {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.5rem;
+    color: rgb(var(--fg-muted));
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+  .surface-action:hover {
+    background: var(--tint-strong);
+    color: rgb(var(--fg-bright));
+  }
+  .surface-action:disabled,
+  .surface-action[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .surface-action[aria-pressed="true"] {
+    background: var(--tint-active);
+    color: rgb(var(--fg-bright));
+  }
+
+  /* A pane's drag edge draws nothing at rest. A hairline appears only once the
+     pointer lingers on it, so passing over the edge shows nothing either. */
+  .pane-resize-handle {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    z-index: 30;
+    width: 0.375rem;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .pane-resize-handle::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 2px;
+    background: var(--line-strong);
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .pane-resize-handle:hover::after {
+    opacity: 1;
+    transition-delay: 250ms;
+  }
+  .pane-resize-handle:focus-visible {
+    outline: none;
+  }
+  .pane-resize-handle:focus-visible::after,
+  .pane-resize-handle[data-resizing="true"]::after {
+    opacity: 1;
+    transition-delay: 0s;
+  }
+}
