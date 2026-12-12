@@ -84,13 +84,15 @@ func (t *translator) update(update Update) {
 }
 
 // finish emits how the run ended and returns its error: a completion with
-// the last turn's usage, checkpoint, and context size, an interruption, or
+// the last turn's usage, checkpoint, and context size, an interruption with
+// what the interrupted turn spent, or
 // a failure whose error joins service.ErrRunFailed with the adapter's
 // reason. A failure shows the CLI's own message, unless an error the CLI
 // reported already showed it, and what the failed turn spent when the CLI
 // reported them; one for want of a login tells the user
-// how to sign in; and one because the context window is full is marked so,
-// as a handoff retries those with less history.
+// how to sign in; and one because the context window is full, or a plan
+// limit was reached, is marked so: a handoff retries the first with less
+// history, and moves on from the second.
 func (t *translator) finish(outcome adapter.Outcome, err error) error {
 	switch outcome.Result {
 	case adapter.ResultCompleted:
@@ -103,7 +105,11 @@ func (t *translator) finish(outcome adapter.Outcome, err error) error {
 		t.send(completion)
 		return nil
 	case adapter.ResultInterrupted:
-		t.send(service.Event{Type: service.EventRunInterrupted})
+		interrupted := service.Event{Type: service.EventRunInterrupted}
+		if outcome.Last.Usage != nil {
+			interrupted.Usage = outcome.Last.Usage.Raw()
+		}
+		t.send(interrupted)
 		return nil
 	default:
 		message := "run failed"
@@ -124,8 +130,11 @@ func (t *translator) finish(outcome adapter.Outcome, err error) error {
 		if t.failureUsage != nil {
 			failure.Usage = t.failureUsage.Raw()
 		}
-		if errors.Is(err, service.ErrContextLimit) {
+		switch {
+		case errors.Is(err, service.ErrContextLimit):
 			failure.Subtype = contextLimitSubtype
+		case errors.Is(err, adapter.ErrRateLimited):
+			failure.Subtype = quotaLimitSubtype
 		}
 		t.send(failure)
 		return errors.Join(service.ErrRunFailed, err)

@@ -16,9 +16,8 @@ var (
 )
 
 var (
-	ErrProjectRequired           = errors.New("MiniMax is available in project chats")
-	ErrMiniMaxAPIKeyMissing      = errors.New("MiniMax Token Plan subscription key is not configured; add it in Settings → Harnesses")
-	ErrMiniMaxRuntimeUnavailable = errors.New("MiniMax runtime model catalog cannot be provisioned")
+	ErrProjectRequired      = errors.New("MiniMax is available in project chats")
+	ErrMiniMaxAPIKeyMissing = errors.New("MiniMax Token Plan subscription key is not configured; add it in Settings → Harnesses")
 )
 
 var (

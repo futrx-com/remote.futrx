@@ -62,6 +62,8 @@ if [ -n "$previous" ] && [ "${previous%.*}" = "$current_train" ]; then
 		':(glob)backend/internal/features/harness/integration/*/assets/**' \
 		':(glob)backend/internal/features/harness/integration/*/factory*.go' \
 		':(glob)backend/internal/features/harness/integration/*/profile*.go' \
+		':(glob)backend/internal/features/harness/integration/*/manifest*.go' \
+		backend/internal/features/harness/integration/runner/bridge.go \
 		':(glob)backend/internal/features/harness/integration/*/install*.go' \
 		':(glob)backend/internal/features/harness/integration/*/provisioning*.go' \
 		':(glob)backend/internal/features/harness/integration/*/constants.go' \

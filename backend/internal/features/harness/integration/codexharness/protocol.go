@@ -12,6 +12,11 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 )
 
+// appServerRequestID is the JSON-RPC ID of a request Remote sends to the app
+// server. Each request kind has a fixed ID (see constants.go), so a response is
+// dispatched by its ID alone.
+type appServerRequestID int
+
 // protocol is one app-server process's conversation for a run, as an
 // adapter.Protocol. It completes the handshake, opens, resumes, forks, or
 // restores the run's thread, verifies a checkpoint fork, imports staged
@@ -41,9 +46,12 @@ type protocol struct {
 	// openCollaborations are collaboration items started and not yet
 	// completed, by item ID.
 	openCollaborations map[string]service.Event
+	// rootStatus and collaborationStatus close, once the output ends, the
+	// subagents and collaborations still open when the turn ended.
+	rootStatus, collaborationStatus string
 }
 
-var _ adapter.Protocol = (*protocol)(nil)
+var _ adapter.Finisher = (*protocol)(nil)
 
 // NewProtocol returns the app-server protocol of one process of run, whose
 // CLI label names in messages. Its first turn is the run's message, with
@@ -200,26 +208,24 @@ func (p *protocol) lateNotification(envelope appServerEnvelope) {
 		if isTerminalEvent(event.Type) || opensTurn(event.Type) {
 			continue
 		}
+		p.trackCollaboration(event)
 		p.content(event)
 	}
 }
 
-// turnEnded finishes the run with the parent turn's end: unfinished
-// subagents, collaborations, and requests close with a status matching
-// how it ended, then the turn completes, is interrupted, or fails, and the
-// input closes so the server exits.
+// turnEnded finishes the run with the parent turn's end: unanswered
+// requests close, the turn completes, is interrupted, or fails, and the
+// input closes so the server exits. Subagents and collaborations still
+// open close when the output ends (Finish), with a status matching how the
+// turn ended, since the server may still complete them meanwhile.
 func (p *protocol) turnEnded(event service.Event) {
-	rootStatus, collaborationStatus := "completed", "turnEnded"
+	p.rootStatus, p.collaborationStatus = "completed", "turnEnded"
 	switch event.Type {
 	case service.EventRunInterrupted:
-		rootStatus, collaborationStatus = "interrupted", "interrupted"
+		p.rootStatus, p.collaborationStatus = "interrupted", "interrupted"
 	case service.EventRunFailed:
-		rootStatus, collaborationStatus = "failed", "failed"
+		p.rootStatus, p.collaborationStatus = "failed", "failed"
 	}
-	for _, update := range p.subagents.Finalize(rootStatus) {
-		p.content(update)
-	}
-	p.finalizeOpenCollaborations(collaborationStatus)
 	p.requests.ResolveAll("turn_ended")
 	usage := parsedUsage(event.Usage)
 	switch event.Type {
@@ -239,6 +245,20 @@ func (p *protocol) turnEnded(event service.Event) {
 		p.emit(adapter.Event{Kind: adapter.EventFailed, Err: turnFailure(event), Message: message, Usage: usage})
 	}
 	p.end()
+}
+
+// Finish closes the subagents and collaborations still open once the
+// server's output ended: as the turn ended, or as failed when it never did.
+func (p *protocol) Finish() adapter.Output {
+	rootStatus, collaborationStatus := p.rootStatus, p.collaborationStatus
+	if rootStatus == "" {
+		rootStatus, collaborationStatus = "failed", "failed"
+	}
+	for _, update := range p.subagents.Finalize(rootStatus) {
+		p.content(update)
+	}
+	p.finalizeOpenCollaborations(collaborationStatus)
+	return p.flush()
 }
 
 // response advances the conversation on the answer to one of Remote's
@@ -282,8 +302,8 @@ func (p *protocol) response(envelope appServerEnvelope) {
 	}
 }
 
-// threadOpened checks the thread the server opened, reports a new session,
-// and goes on to verify a checkpoint fork or to start the turn.
+// threadOpened checks the thread the server opened and goes on to verify a
+// checkpoint fork, import history, or start the turn.
 func (p *protocol) threadOpened(raw json.RawMessage) {
 	var result appServerThreadResult
 	if err := json.Unmarshal(raw, &result); err != nil {
@@ -306,9 +326,6 @@ func (p *protocol) threadOpened(raw json.RawMessage) {
 	// The server resolves aliases such as "auto" to the concrete model; the
 	// usage the turn reports names that model.
 	p.parser.req.Model = result.Model
-	if p.threadID != p.req.ResumeID || p.req.RestoreCompactedSession {
-		p.emit(adapter.Event{Kind: adapter.EventSessionIdentified, SessionID: p.threadID, Model: result.Model})
-	}
 	if p.req.NativeCheckpoint != "" {
 		p.verifyCheckpoint()
 		return
@@ -359,8 +376,12 @@ func (p *protocol) importHistory() {
 	p.request("thread/inject_items", appServerInjectRequestID, map[string]any{"threadId": p.threadID, "items": []any{item}})
 }
 
-// startTurn sends the user's turn.
+// startTurn reports a new or restored session, now that it is verified and
+// holds the imported history, and sends the user's turn.
 func (p *protocol) startTurn() {
+	if p.threadID != p.req.ResumeID || p.req.RestoreCompactedSession {
+		p.emit(adapter.Event{Kind: adapter.EventSessionIdentified, SessionID: p.threadID, Model: p.parser.req.Model})
+	}
 	p.turnRequested = true
 	p.request("turn/start", appServerTurnRequestID, buildAppServerTurnParams(p.req, p.threadID, p.parser.req.Model))
 }
@@ -423,15 +444,13 @@ func (p *protocol) responseError(id appServerRequestID, message string) error {
 	return fmt.Errorf("%s app-server request %d: %s", p.label, id, message)
 }
 
-// fail ends the run with err and message, closing what is still open.
+// fail ends the run with err and message; what is still open closes when
+// the output ends.
 func (p *protocol) fail(err error, message string) {
 	if p.ended {
 		return
 	}
-	for _, update := range p.subagents.Finalize("failed") {
-		p.content(update)
-	}
-	p.finalizeOpenCollaborations("failed")
+	p.rootStatus, p.collaborationStatus = "failed", "failed"
 	p.requests.ResolveAll("turn_ended")
 	if err != nil && message == err.Error() {
 		message = ""
@@ -581,4 +600,52 @@ func opensTurn(eventType service.EventType) bool {
 	default:
 		return false
 	}
+}
+
+// isTerminalEvent reports whether eventType ends the run: completed, failed, or
+// interrupted.
+func isTerminalEvent(eventType service.EventType) bool {
+	switch eventType {
+	case service.EventRunCompleted, service.EventRunFailed, service.EventRunInterrupted:
+		return true
+	default:
+		return false
+	}
+}
+
+// collaborationResolutionData returns raw with "status" set to status and
+// "remoteResolution" set to "missingItemCompletion", marking a collaboration
+// item that Remote closed because the app server never completed it.
+func collaborationResolutionData(raw json.RawMessage, status string) json.RawMessage {
+	data := make(map[string]any)
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &data)
+	}
+	data["status"] = status
+	data["remoteResolution"] = "missingItemCompletion"
+	encoded, err := json.Marshal(data)
+	if err != nil {
+		return cloneRaw(raw)
+	}
+	return encoded
+}
+
+// rpcResponseID decodes a response's ID as one of Remote's request IDs. It
+// reports false when the ID is missing or not an integer.
+func rpcResponseID(raw json.RawMessage) (appServerRequestID, bool) {
+	if len(raw) == 0 {
+		return 0, false
+	}
+	var id appServerRequestID
+	if err := json.Unmarshal(raw, &id); err != nil {
+		return 0, false
+	}
+	return id, true
+}
+
+// isMissingThread reports whether an error message says the thread or its
+// rollout was not found.
+func isMissingThread(message string) bool {
+	lower := strings.ToLower(message)
+	return strings.Contains(lower, "not found") || strings.Contains(lower, "no rollout")
 }

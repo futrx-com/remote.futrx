@@ -17,8 +17,10 @@ import (
 
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/minimax"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/runner"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/auth"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/compaction"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/module"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/provisioning"
 )
@@ -100,9 +102,10 @@ func TestMinimaxProviderRequiresConfiguredMiniMaxAPIKey(t *testing.T) {
 		ActiveAccountID: "empty",
 		Accounts:        []auth.AccountRecord{{ID: "empty", Label: "Empty", Credential: json.RawMessage(`""`)}},
 	}}
-	usage := env.provider().ReadPlanUsage(context.Background())
-	if len(usage) != 1 || usage[0].AccountID != "empty" || !errors.Is(usage[0].Err, minimax.ErrMiniMaxAPIKeyMissing) {
-		t.Fatalf("usage = %#v, want ErrMiniMaxAPIKeyMissing", usage)
+	usage := env.provider().(service.PlanUsageReader).ReadPlanUsage(context.Background())
+	if len(usage) != 1 || usage[0].AccountID != "empty" || !errors.Is(usage[0].Err, runner.ErrNoAPIKey) ||
+		!strings.Contains(usage[0].Err.Error(), "MiniMax Token Plan subscription key is not configured") {
+		t.Fatalf("usage = %#v, want ErrNoAPIKey", usage)
 	}
 	if calls := env.api.calls(); len(calls) != 0 {
 		t.Fatalf("a missing key reached MiniMax: %q", calls)
@@ -115,8 +118,8 @@ func TestMinimaxRunRefusesWithoutKeyOrWithAccountHome(t *testing.T) {
 		req  service.RunRequest
 		want error
 	}{
-		"no key store": {nil, service.RunRequest{ProjectID: "project"}, minimax.ErrMiniMaxAPIKeyMissing},
-		"no key":       {&minimaxKeyStore{}, service.RunRequest{ProjectID: "project"}, minimax.ErrMiniMaxAPIKeyMissing},
+		"no key store": {nil, service.RunRequest{ProjectID: "project"}, runner.ErrNoAPIKey},
+		"no key":       {&minimaxKeyStore{}, service.RunRequest{ProjectID: "project"}, runner.ErrNoAPIKey},
 		"account home": {&minimaxKeyStore{key: "sk-cp-managed-key"}, service.RunRequest{ProjectID: "project", RequireAccountHome: true}, harness.ErrUnverifiedSession},
 	} {
 		env := minimaxNewEnv(t)
@@ -160,7 +163,6 @@ func TestMinimaxPrepareTargetPublishesLiveCatalogAndPreservesManagedSecret(t *te
 	for _, want := range []string{
 		"HOME=/root",
 		"CODEX_HOME=/root/.minimax",
-		"OPENAI_API_KEY=",
 		"MINIMAX_API_KEY=sk-cp-managed-key",
 		`model="MiniMax-M2.7"`,
 	} {
@@ -168,7 +170,9 @@ func TestMinimaxPrepareTargetPublishesLiveCatalogAndPreservesManagedSecret(t *te
 			t.Fatalf("command is missing %q: %#v", want, env.lxcArgs())
 		}
 	}
-	if strings.Contains(joined, "OPENAI_API_KEY=must-not-pass") ||
+	// The command gets only the variables Remote passes, so OPENAI_API_KEY
+	// is not set at all.
+	if strings.Contains(joined, "OPENAI_API_KEY") ||
 		strings.Contains(joined, "MINIMAX_API_KEY=project-key-must-not-pass") ||
 		strings.Contains(joined, "MINIMAX_API_KEY=request-key-must-not-pass") ||
 		strings.Contains(joined, "/workspace/attacker-home") ||
@@ -204,8 +208,8 @@ func TestMinimaxPrepareTargetRequiresRuntimeCatalogProvisioner(t *testing.T) {
 	env.api.serveModels(minimaxJSON(`{"data":[{"id":"MiniMax-M3"}]}`))
 	env.containers = false
 	_, err := env.run(context.Background(), service.RunRequest{ProjectID: "project", Model: "MiniMax-M3"}, nil)
-	if !errors.Is(err, minimax.ErrMiniMaxRuntimeUnavailable) {
-		t.Fatalf("error = %v, want ErrMiniMaxRuntimeUnavailable", err)
+	if !errors.Is(err, runner.ErrAssetsUnavailable) {
+		t.Fatalf("error = %v, want ErrAssetsUnavailable", err)
 	}
 }
 
@@ -403,10 +407,10 @@ func (env *minimaxEnv) runtime() *module.Runtime {
 }
 
 // provider builds the runtime and returns its MiniMax provider.
-func (env *minimaxEnv) provider() *minimax.Provider {
+func (env *minimaxEnv) provider() service.Provider {
 	env.t.Helper()
-	provider, ok := env.runtime().Lookup(service.ProviderMiniMax).(*minimax.Provider)
-	if !ok {
+	provider := env.runtime().Lookup(service.ProviderMiniMax)
+	if provider == nil {
 		env.t.Fatal("the runtime has no MiniMax provider")
 	}
 	return provider
@@ -689,7 +693,7 @@ func minimaxDecodeCatalog(t *testing.T, content []byte) minimaxRuntimeCatalog {
 // MiniMax-M3 and later do, the text-only M2 and older do not, and a model
 // whose generation cannot be read is assumed to.
 func TestMinimaxHandoffsKnowWhichModelsViewImages(t *testing.T) {
-	views := minimaxNewEnv(t).provider().CompactionConfig().ViewsImages
+	views := minimaxNewEnv(t).provider().(interface{ CompactionConfig() compaction.Config }).CompactionConfig().ViewsImages
 	if views == nil {
 		t.Fatal("MiniMax declares no image support")
 	}

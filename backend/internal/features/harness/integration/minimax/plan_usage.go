@@ -1,7 +1,6 @@
 package minimax
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"math"
@@ -10,14 +9,6 @@ import (
 
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
-
-var _ service.PlanUsageReader = (*Provider)(nil)
-
-// tokenPlanReader is the provider's narrow dependency on MiniMax's Token Plan
-// API. The module factory shares one concrete client with API-key validation.
-type tokenPlanReader interface {
-	tokenPlan(context.Context, string) ([]json.RawMessage, error)
-}
 
 // MiniMax's model_remains list can also contain image, speech, and video
 // buckets. Only the general or MiniMax-M coding bucket describes this harness.

@@ -22,6 +22,10 @@ var ErrPlanModeUnsupported = errors.New("this harness has no plan mode")
 // only a project container takes.
 var ErrAssetsNeedProject = errors.New("launch assets need a project container")
 
+// ErrAssetsUnavailable means a project run's launch spec placed assets, but
+// the platform was built without a way to place them.
+var ErrAssetsUnavailable = errors.New("launch assets cannot be placed in project containers")
+
 // ErrNoLauncher means the bridge was built without a way to start login
 // commands.
 var ErrNoLauncher = errors.New("no launcher for login commands")

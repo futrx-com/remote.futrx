@@ -13,8 +13,8 @@ harness adapter contract
 ([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md)),
 run through the `runner` bridge: the bridge owns processes, logins, saved
 accounts, and containers, and the adapter only describes Codex and translates
-its protocol. MiniMax still runs the same protocol through the hand-written
-`codexharness.Run` loop until it moves onto the adapter too.
+its protocol. MiniMax's adapter runs the same protocol with MiniMax's
+endpoint and keys.
 
 ## Components and ownership
 

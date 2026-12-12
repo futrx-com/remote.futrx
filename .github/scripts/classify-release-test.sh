@@ -151,6 +151,24 @@ fi
 grep -Fq "backend/internal/features/harness/integration/future/constants.go" <<<"$error" || \
     fail "future agent constants rejection did not identify the protected path"
 
+# An adapter declares its install and persistent paths in its manifest,
+# which the bridge turns into the provisioning profile.
+commit_file backend/internal/features/harness/integration/future/manifest.go future-manifest protected-future-manifest
+git -C "$TEST_REPO" tag 0.16.4
+if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.16.4 2>&1)"; then
+    fail "future agent manifest was accepted as an application release"
+fi
+grep -Fq "backend/internal/features/harness/integration/future/manifest.go" <<<"$error" || \
+    fail "future agent manifest rejection did not identify the protected path"
+
+commit_file backend/internal/features/harness/integration/runner/bridge.go bridge-profile protected-bridge-profile
+git -C "$TEST_REPO" tag 0.16.5
+if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.16.5 2>&1)"; then
+    fail "adapter bridge change was accepted as an application release"
+fi
+grep -Fq "backend/internal/features/harness/integration/runner/bridge.go" <<<"$error" || \
+    fail "adapter bridge rejection did not identify the protected path"
+
 if error="$(cd "$TEST_REPO" && "$CLASSIFIER" 0.4 2>&1)"; then
     fail "malformed release tag was accepted"
 fi

@@ -45,6 +45,10 @@ const loginErrorBytes = 300
 // so the platform can tell it from other failures.
 const contextLimitSubtype = "context_limit"
 
+// quotaLimitSubtype marks a run that failed because the login's plan limit
+// was reached.
+const quotaLimitSubtype = "quota_limit"
+
 // accountHomesDir is the folder, inside the default CLI home, that holds
 // the isolated homes of runs on saved accounts.
 const accountHomesDir = "run-accounts"

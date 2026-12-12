@@ -197,11 +197,11 @@ That includes `interrupted` and any future non-success terminal state.
 Cancel flows through the generic run hub in
 [`hub.go`](../../../../backend/internal/features/run/service/hub.go) and cancels the
 process context. Because Codex is launched with `exec.CommandContext` in
-[`command.go`](../../../../backend/internal/features/harness/integration/codex/command.go),
+`command.go` (since replaced by the adapter bridge, which now interrupts the turn),
 Remote kills the App Server rather than sending native `turn/interrupt` and
 waiting for its terminal notification. Cancellation is then treated as a clean
 return by
-[`app_server_run.go`](../../../../backend/internal/features/harness/integration/codexharness/app_server_run.go).
+[`protocol.go`](../../../../backend/internal/features/harness/integration/codexharness/protocol.go).
 
 Codex states such as `waitingOnApproval` and `waitingOnUserInput` are ignored.
 The visible running state is Remote's process-local run lock rather than the
@@ -366,11 +366,12 @@ Required UI-only behavior:
 
 ## CUI-011: authentication exposes a Remote-owned subset
 
-Remote provides a functional host-managed `codex login --device-auth` flow in
-[`auth.go`](../../../../backend/internal/features/harness/integration/codex/auth.go) and
-intentionally rejects host API-key authentication so runs use ChatGPT
-subscription limits. It strips `OPENAI_API_KEY` from the run environment in
-[`command.go`](../../../../backend/internal/features/harness/integration/codex/command.go).
+Remote provides a functional host-managed `codex login --device-auth` flow,
+declared in Codex's
+[`manifest.go`](../../../../backend/internal/features/harness/integration/codex/manifest.go)
+and run by the adapter bridge, and intentionally rejects host API-key
+authentication so runs use ChatGPT subscription limits. The manifest strips
+`OPENAI_API_KEY` from every run.
 
 This is narrower than the complete App Server account surface. Account/login
 state and related provider notifications are not carried through the live
@@ -395,7 +396,7 @@ modify the Codex harness.
 ## CUI-012: protocol lifecycle and schema assumptions are brittle
 
 Normal runs correctly send `initialized`, but thread response handling in
-[`app_server_run.go`](../../../../backend/internal/features/harness/integration/codexharness/app_server_run.go)
+[`protocol.go`](../../../../backend/internal/features/harness/integration/codexharness/protocol.go)
 requires both `thread.id` and a top-level `model`. The documented thread
 response contract is thread-centric; treating the extra top-level model as
 mandatory can reject a valid response. Resolved model data should be read from

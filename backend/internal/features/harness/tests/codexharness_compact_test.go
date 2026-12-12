@@ -1,133 +1,22 @@
 package tests
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
-	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
-
-func TestCodexharnessNativeCompactExportsOnlyFreshForkCheckpoint(t *testing.T) {
-	for _, tc := range []struct {
-		name, message string
-		provider      service.ProviderID
-		receiver      bool
-		// forkProvider is the model provider the compaction fork must select.
-		forkProvider string
-	}{
-		{"Codex", "current native state", service.ProviderCodex, false, "openai_local_compact"},
-		{"MiniMax", "current native state", service.ProviderMiniMax, false, "minimax"},
-		{"opaque checkpoint", "", service.ProviderCodex, false, "openai_local_compact"},
-		{"receiver keeps its native provider", "incoming receiver history", service.ProviderCodex, true, ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-			defer cancel()
-			home := t.TempDir()
-			fork := "00000000-0000-4000-8000-000000000001"
-			dir := filepath.Join(home, "sessions")
-			if err := os.Mkdir(dir, 0700); err != nil {
-				t.Fatal(err)
-			}
-			path := filepath.Join(dir, "rollout-test-"+fork+".jsonl")
-			if err := os.WriteFile(path, []byte("{\"type\":\"compacted\",\"payload\":{\"message\":\"stale inherited checkpoint\"}}\n"), 0600); err != nil {
-				t.Fatal(err)
-			}
-			exe, err := os.Executable()
-			if err != nil {
-				t.Fatal(err)
-			}
-			cmd := exec.CommandContext(ctx, exe, "-test.run=^TestCodexharnessHandoffAppServer$", "--", codexharnessHandoffArg, path, fork, tc.forkProvider, tc.message)
-			cmd.Env = codexharnessAppServerEnv()
-			req := service.RunRequest{Provider: tc.provider, ResumeID: "source", NativeCheckpoint: "source-turn", Fork: true, ContextOperation: service.CompactContext}
-			if tc.receiver {
-				req.ContextOperation = service.CompactIncomingContext
-				req.HistoryPrefix = "staged history"
-			}
-			var items json.RawMessage
-			err = codexharness.ExportContext(ctx, cmd, req, string(tc.provider), func(e service.Event) {
-				if e.Type == service.EventNativeContext {
-					items = e.Data
-					if tc.receiver && e.SessionID != fork {
-						t.Fatal("receipt identified wrong session")
-					}
-				}
-			}, "", home)
-			if tc.message == "" {
-				if err == nil || items != nil {
-					t.Fatalf("accepted an opaque checkpoint: %q, %v", items, err)
-				}
-				return
-			}
-			var entries []map[string]any
-			if err != nil || json.Unmarshal(items, &entries) != nil || len(entries) != 3 || entries[0]["type"] != "additional_tools" || entries[1]["role"] != "developer" || entries[2]["role"] != "user" || !strings.Contains(string(items), tc.message) || strings.Contains(string(items), "receipt only") {
-				t.Fatalf("context=%q err=%v", items, err)
-			}
-		})
-	}
-}
-
-func TestCodexharnessReadPaginatedForkStopsAtImmutableParentBoundary(t *testing.T) {
-	home := t.TempDir()
-	dir := filepath.Join(home, "sessions", "2026", "12", "02")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	parent := "18180a0a-d025-4d4d-b5d0-a4b6b9bc7124"
-	fork := "51d4fb2f-cc9d-4c2b-aae5-73182d0b8a21"
-	filename := func(id string) string { return filepath.Join(dir, "rollout-sample-"+id+".jsonl") }
-	prefix := `{"type":"session_meta","payload":{"id":"` + parent + `"}}
-{"type":"response_item","payload":{"type":"message","role":"user","text":"retained"}}
-{"type":"event_msg","payload":{"type":"task_complete","turn_id":"kept-turn"}}
-`
-	future := `{"type":"response_item","payload":{"type":"message","text":"discarded"}}
-`
-	if err := os.WriteFile(filename(parent), []byte(prefix+future), 0600); err != nil {
-		t.Fatal(err)
-	}
-	header := map[string]any{"type": "session_meta", "payload": map[string]any{"id": fork, "history_base": map[string]any{"thread_id": parent, "end_byte_offset": len(prefix)}}}
-	data, err := json.Marshal(header)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = os.WriteFile(filename(fork), append(data, '\n'), 0600); err != nil {
-		t.Fatal(err)
-	}
-	thread, err := json.Marshal(map[string]any{"id": 2, "result": map[string]any{"thread": map[string]string{"id": fork, "path": filename(fork)}, "model": "gpt-test"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := codexharnessNewAppServer(t).reply("thread/fork", string(thread)).reply("thread/archive", `{"id":7,"result":{}}`)
-	var result []byte
-	err = codexharness.ExportContext(t.Context(), server.command(t),
-		service.RunRequest{Provider: service.ProviderCodex, ContextOperation: service.ReadContext, ResumeID: parent, Fork: true},
-		"Codex", func(event service.Event) {
-			if event.Type == service.EventNativeContext {
-				result = event.Data
-			}
-		}, "", home)
-	if err != nil || !strings.Contains(string(result), "retained") || strings.Contains(string(result), "discarded") {
-		t.Fatalf("read fork: %s, %v", result, err)
-	}
-}
 
 // codexharnessHandoffArg follows "--" on the command line of a test binary
 // re-run as the app server of TestCodexharnessHandoffAppServer.
 const codexharnessHandoffArg = "codexharness-handoff-app-server"
 
 // TestCodexharnessHandoffAppServer is not a test of its own: it is the app
-// server TestCodexharnessNativeCompactExportsOnlyFreshForkCheckpoint re-runs
-// the test binary as, and it only acts when the binary is re-run with
-// codexharnessHandoffArg.
+// server TestCodexAdapterCompactsForAHandoff re-runs the test binary as, and
+// it only acts when the binary is re-run with codexharnessHandoffArg.
 func TestCodexharnessHandoffAppServer(t *testing.T) {
 	i := slices.Index(os.Args, "--")
 	if i < 0 || i+1 >= len(os.Args) || os.Args[i+1] != codexharnessHandoffArg {

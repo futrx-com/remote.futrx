@@ -25,6 +25,15 @@ type Protocol interface {
 	Send(input Input) (Output, error)
 }
 
+// Finisher is a Protocol that holds events until the CLI's output ends,
+// such as items the CLI may still complete after its turn did. The platform
+// calls Finish once, after the last stdout line and before it records how
+// the process ended; its writes are dropped, as the CLI no longer reads.
+type Finisher interface {
+	Protocol
+	Finish() Output
+}
+
 // Pusher is a Protocol, used with Machine.Converse, that also writes
 // between stdout lines: a JSON-RPC client whose caller sends its next
 // request after work of its own, such as reading a file the CLI wrote, or

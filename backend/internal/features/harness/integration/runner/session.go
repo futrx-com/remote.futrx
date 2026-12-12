@@ -233,8 +233,9 @@ func (s *Session) Failure() (adapter.Failure, bool) {
 	return *s.failed, true
 }
 
-// read feeds every stdout line to the Protocol until the output ends, then
-// reaps the process and records the outcome.
+// read feeds every stdout line to the Protocol until the output ends, lets
+// a Finisher report what it held, then reaps the process and records the
+// outcome.
 func (s *Session) read(stdout io.Reader) {
 	reader := bufio.NewReaderSize(stdout, 64<<10)
 	for {
@@ -248,6 +249,13 @@ func (s *Session) read(stdout io.Reader) {
 		if err != nil {
 			break
 		}
+	}
+	if finisher, ok := s.protocol.(adapter.Finisher); ok {
+		s.mu.Lock()
+		output := finisher.Finish()
+		output.Writes, output.CloseInput = nil, false
+		s.apply(output)
+		s.mu.Unlock()
 	}
 	s.finish(s.cmd.Wait())
 }

@@ -61,3 +61,13 @@ func AppServerArgs(providerConfig []string, req service.RunRequest) []string {
 	}
 	return args
 }
+
+// compactModelProvider returns the model provider a compaction fork uses:
+// MiniMax keeps its own, and every other provider uses the local OpenAI
+// provider that AppServerArgs configures for compaction.
+func compactModelProvider(id service.ProviderID) string {
+	if id == service.ProviderMiniMax {
+		return string(id)
+	}
+	return localOpenAIProvider
+}

@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
+	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 )
 
@@ -48,11 +48,11 @@ while IFS= read -r line; do
 done`
 
 	var events []service.Event
-	err := codexharness.Run(
+	err := codexharnessRun(t,
 		context.Background(),
 		exec.Command("sh", "-c", script),
 		service.RunRequest{
-			Provider:       service.ProviderMiniMax,
+			Provider:       service.ProviderCodex,
 			ConversationID: "chat-1",
 			Mode:           service.RunModePlan,
 			Prompt:         "plan it",
@@ -71,8 +71,8 @@ done`
 		t.Fatalf("events = %#v", events)
 	}
 	for _, event := range events {
-		if event.Provider != service.ProviderMiniMax {
-			t.Fatalf("event provider = %q, want minimax: %#v", event.Provider, event)
+		if event.Provider != service.ProviderCodex {
+			t.Fatalf("event provider = %q, want codex: %#v", event.Provider, event)
 		}
 	}
 	if events[0].Type != service.EventSessionUpdated || events[0].SessionID != "thread-new" {
@@ -118,7 +118,7 @@ while IFS= read -r line; do
 done`
 
 	var events []service.Event
-	err := codexharness.Run(
+	err := codexharnessRun(t,
 		context.Background(),
 		exec.Command("sh", "-c", script),
 		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "delegate"},
@@ -142,7 +142,7 @@ done`
 	if assistantText.String() != "parent synthesis" {
 		t.Fatalf("main assistant text = %q, want only parent synthesis", assistantText.String())
 	}
-	if len(completions) != 1 || completions[0].Native == nil || completions[0].Native.ThreadID != "parent-thread" {
+	if len(completions) != 1 {
 		t.Fatalf("run completions = %#v", completions)
 	}
 	usage, ok := service.ParseUsage(completions[0].Usage)
@@ -203,7 +203,7 @@ while IFS= read -r line; do
 done`
 
 	var events []service.Event
-	err := codexharness.Run(
+	err := codexharnessRun(t,
 		context.Background(),
 		exec.Command("sh", "-c", script),
 		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "wait"},
@@ -245,7 +245,7 @@ while IFS= read -r line; do
 done`
 
 	var events []service.Event
-	err := codexharness.Run(
+	err := codexharnessRun(t,
 		context.Background(),
 		exec.Command("sh", "-c", script),
 		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "wait"},
@@ -296,7 +296,7 @@ while IFS= read -r line; do
   esac
 done`
 
-	err := codexharness.Run(
+	err := codexharnessRun(t,
 		context.Background(),
 		exec.Command("sh", "-c", script),
 		service.RunRequest{Provider: service.ProviderCodex, ResumeID: "missing", Prompt: "continue"},
@@ -404,7 +404,7 @@ done`
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var events []service.Event
-	err := codexharness.Run(
+	err := codexharnessRun(t,
 		ctx,
 		exec.Command("sh", "-c", script),
 		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "work"},
@@ -421,58 +421,6 @@ done`
 	}
 	if len(events) == 0 || events[len(events)-1].Type != service.EventRunInterrupted {
 		t.Fatalf("events = %#v", events)
-	}
-}
-
-// A run cancelled before its turn exists has nothing to interrupt. When the
-// app-server never starts the turn, the run stops shortly after the cancel
-// instead of waiting for the CLI to exit on its own.
-func TestCodexharnessRunAppServerStopsWhenCancelledBeforeTheTurnStarts(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(100*time.Millisecond, cancel)
-	started := time.Now()
-	err := codexharness.Run(
-		ctx,
-		exec.Command("sh", "-c", "exec sleep 60"),
-		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "work"},
-		"Codex",
-		func(service.Event) {},
-	)
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("err = %v, want the cancellation", err)
-	}
-	if elapsed := time.Since(started); elapsed > codexharness.CodexHarnessStartCancelTimeout+3*time.Second {
-		t.Fatalf("Run returned after %v", elapsed)
-	}
-}
-
-// A cancel during the handshake of an app-server that answers ends the run as
-// soon as the handshake moves on: no turn is started, and the run does not
-// wait out the start-cancel timeout.
-func TestCodexharnessRunAppServerStartsNoTurnAfterACancelDuringTheHandshake(t *testing.T) {
-	script := `
-while IFS= read -r line; do
-  case "$line" in
-    *'"method":"turn/start"'*) exit 7 ;;
-    *'"id":1'*) sleep 0.3; printf '%s\n' '{"id":1,"result":{}}' ;;
-    *'"id":2'*) printf '%s\n' '{"id":2,"result":{"thread":{"id":"thread-1"},"model":"gpt-test"}}' ;;
-  esac
-done`
-	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(50*time.Millisecond, cancel)
-	started := time.Now()
-	err := codexharness.Run(
-		ctx,
-		exec.Command("sh", "-c", script),
-		service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "work"},
-		"Codex",
-		func(service.Event) {},
-	)
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("err = %v, want the cancellation", err)
-	}
-	if elapsed := time.Since(started); elapsed >= codexharness.CodexHarnessStartCancelTimeout {
-		t.Fatalf("Run waited %v for a responsive app-server", elapsed)
 	}
 }
 
@@ -497,7 +445,7 @@ while IFS= read -r line; do
 done`
 	cmd := exec.CommandContext(t.Context(), "sh", "-c", script)
 	var completed bool
-	err := codexharness.Run(t.Context(), cmd, service.RunRequest{Provider: service.ProviderCodex, ResumeID: "existing", Prompt: "continue"}, "Codex", func(e service.Event) {
+	err := codexharnessRun(t, t.Context(), cmd, service.RunRequest{Provider: service.ProviderCodex, ResumeID: "existing", Prompt: "continue"}, "Codex", func(e service.Event) {
 		if e.Type == service.EventRunCompleted && e.NativeCheckpoint == "next" {
 			completed = true
 		}
@@ -615,7 +563,7 @@ func (s *codexharnessAppServer) run(t *testing.T, req service.RunRequest, label 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	var events []service.Event
-	err := codexharness.Run(ctx, s.command(t), req, label, func(event service.Event) {
+	err := codexharnessRun(t, ctx, s.command(t), req, label, func(event service.Event) {
 		events = append(events, event)
 		if observe != nil {
 			observe(event)
@@ -722,11 +670,13 @@ func codexharnessEventsOfType(events []service.Event, eventType service.EventTyp
 }
 
 // codexharnessNativeEvents returns the events translated from notifications
-// of method, in order.
+// of method, in order. The bridge reports the turn's end, turn/completed,
+// as the run's terminal event, without its native envelope.
 func codexharnessNativeEvents(events []service.Event, method string) []service.Event {
 	var matched []service.Event
 	for _, event := range events {
-		if event.Native != nil && event.Native.Method == method {
+		terminal := event.Type == service.EventRunCompleted || event.Type == service.EventRunInterrupted || event.Type == service.EventRunFailed
+		if (event.Native != nil && event.Native.Method == method) || (method == "turn/completed" && terminal) {
 			matched = append(matched, event)
 		}
 	}
@@ -743,4 +693,36 @@ func codexharnessAnswers(messages []codexharnessWireMessage) []codexharnessWireM
 		}
 	}
 	return answers
+}
+
+// codexharnessRun runs req through the Codex adapter on the bridge with cmd
+// as its app server, as the platform runs a turn, and reports its events to
+// emit. label names the CLI the test has in mind; the adapter is Codex's.
+func codexharnessRun(t *testing.T, ctx context.Context, cmd *exec.Cmd, req service.RunRequest, _ string, emit func(service.Event)) error {
+	t.Helper()
+	quoted := make([]string, len(cmd.Args))
+	for i, arg := range cmd.Args {
+		quoted[i] = "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
+	}
+	var exports []string
+	for _, entry := range cmd.Env {
+		name, value, _ := strings.Cut(entry, "=")
+		if name == "PATH" || name == "HOME" || name == "CODEX_HOME" {
+			continue
+		}
+		exports = append(exports, "export "+name+"='"+strings.ReplaceAll(value, "'", `'\''`)+"'")
+	}
+	codexInstallFakeCLI(t, strings.Join(append(exports, "exec "+strings.Join(quoted, " ")), "\n"))
+	b := codexNewBridge(t)
+	req.Provider = service.ProviderCodex
+	if req.ConversationID == "" {
+		req.ConversationID = "chat-1"
+	}
+	if req.Cwd == "" {
+		req.Cwd = t.TempDir()
+	}
+	if emit == nil {
+		emit = func(service.Event) {}
+	}
+	return b.provider.Run(rbac.ContextWithActor(ctx, rbac.UserActor("ana@example.com")), req, emit)
 }

@@ -37,23 +37,13 @@ const localOpenAIProvider = "openai_local_compact"
 const maxTurnInputChars = 1 << 20
 
 const (
-	CodexHarnessBinary           = "codex"
-	CodexHarnessPackage          = "@openai/codex"
-	CodexHarnessVersionPin       = "CODEX_CLI_VERSION"
-	CodexHarnessVersionFlag      = "--version"
-	CodexHarnessInstallTimeout   = 5 * time.Minute
-	CodexHarnessWaitTimeout      = 2 * time.Minute
-	CodexHarnessInterruptTimeout = 10 * time.Second
-	// CodexHarnessStartCancelTimeout is how long a run cancelled before its
-	// turn starts waits for the turn, so it can be interrupted cleanly, before
-	// the app-server is stopped.
-	CodexHarnessStartCancelTimeout   = 2 * time.Second
-	CodexHarnessTerminalDrainTimeout = 2 * time.Second
-	CodexHarnessAppServer            = "app-server"
-
-	CodexHarnessStderrInitialBufferSize = 8 * 1024
-	CodexHarnessStderrMaxBufferSize     = 1 * 1024 * 1024
-	CodexHarnessStderrCaptureLimit      = 64 * 1024
+	CodexHarnessBinary         = "codex"
+	CodexHarnessPackage        = "@openai/codex"
+	CodexHarnessVersionPin     = "CODEX_CLI_VERSION"
+	CodexHarnessVersionFlag    = "--version"
+	CodexHarnessInstallTimeout = 5 * time.Minute
+	CodexHarnessWaitTimeout    = 2 * time.Minute
+	CodexHarnessAppServer      = "app-server"
 )
 
 // useSkills introduces the skills a turn invokes, each as a $<name> mention,

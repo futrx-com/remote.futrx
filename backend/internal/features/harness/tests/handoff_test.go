@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/minimax"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
@@ -33,7 +32,11 @@ func TestAllReceiversPreserveNativeContext(t *testing.T) {
 	if !ok {
 		t.Fatal("codex takes no history")
 	}
-	receivers := map[string]service.HistoryInputAdapter{"codex": codexReceiver, "claude": claudeReceiver, "kimi": kimi, "minimax": &minimax.Provider{}, "antigravity": antigravity}
+	minimaxReceiver, ok := runtime.Lookup(service.ProviderMiniMax).(service.HistoryInputAdapter)
+	if !ok {
+		t.Fatal("minimax takes no history")
+	}
+	receivers := map[string]service.HistoryInputAdapter{"codex": codexReceiver, "claude": claudeReceiver, "kimi": kimi, "minimax": minimaxReceiver, "antigravity": antigravity}
 	for name, receiver := range receivers {
 		t.Run(name, func(t *testing.T) {
 			input, _, err := receiver.HistoryInput(history, "new question")

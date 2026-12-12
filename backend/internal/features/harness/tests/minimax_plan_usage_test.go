@@ -45,7 +45,7 @@ func TestMinimaxMiniMaxReadsEachSavedKeyAndOnlyTheCodingBucket(t *testing.T) {
 			},
 		})
 	})
-	got := env.provider().ReadPlanUsage(context.Background())
+	got := env.provider().(service.PlanUsageReader).ReadPlanUsage(context.Background())
 	if len(got) != 2 || got[0].AccountID != "one" || got[1].AccountID != "two" {
 		t.Fatalf("account readings = %#v", got)
 	}
@@ -67,7 +67,7 @@ func TestMinimaxMiniMaxUsesExplicitPercentagesAndOnlyReportedWindows(t *testing.
 		`{"model_name":"general","current_interval_total_count":1500,"current_interval_usage_count":1497,"current_interval_remaining_percent":0,"remains_time":60000}]}`))
 	provider := env.provider()
 	before := time.Now().Unix()
-	usage := provider.ReadPlanUsage(context.Background())
+	usage := provider.(service.PlanUsageReader).ReadPlanUsage(context.Background())
 	after := time.Now().Unix()
 	if len(usage) != 1 || usage[0].Err != nil {
 		t.Fatalf("usage = %#v", usage)
@@ -82,7 +82,7 @@ func TestMinimaxMiniMaxUsesExplicitPercentagesAndOnlyReportedWindows(t *testing.
 	}
 
 	env.api.serveTokenPlan(minimaxJSON(`{"base_resp":{"status_code":0},"model_remains":[{"model_name":"general","current_interval_total_count":1500}]}`))
-	if usage := provider.ReadPlanUsage(context.Background()); len(usage) != 1 || usage[0].Err == nil || len(usage[0].Windows) != 0 {
+	if usage := provider.(service.PlanUsageReader).ReadPlanUsage(context.Background()); len(usage) != 1 || usage[0].Err == nil || len(usage[0].Windows) != 0 {
 		t.Fatalf("count-only response was presented as a percentage: %#v", usage)
 	}
 }
@@ -91,7 +91,7 @@ func TestMinimaxMiniMaxLegacyKeyAndAPIError(t *testing.T) {
 	env := minimaxNewEnv(t)
 	env.keys.key = "sk-cp-old"
 	env.api.serveTokenPlan(minimaxRespond(http.StatusUnauthorized, `{"secret":"do not expose"}`))
-	got := env.provider().ReadPlanUsage(context.Background())
+	got := env.provider().(service.PlanUsageReader).ReadPlanUsage(context.Background())
 	if len(got) != 1 || got[0].AccountID != "" || !errors.Is(got[0].Err, auth.ErrAPIKeyRejected) {
 		t.Fatalf("legacy reading = %#v", got)
 	}

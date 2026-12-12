@@ -24,7 +24,6 @@ const (
 	MiniMaxReasoningAdaptiveDescription = "Enable Adaptive Thinking"
 	MiniMaxCLIName                      = "MiniMax (Codex harness)"
 	MiniMaxImageLabel                   = "minimax"
-	MiniMaxCredentialName               = "minimax"
 	MiniMaxPersistentDevice             = "minimax-home"
 	MiniMaxHostDirectory                = "minimax"
 	MiniMaxAuthInstructions             = "MiniMax is available only with a Token Plan subscription. Add a Token Plan subscription key to use it in project chats; pay-as-you-go API keys are not supported."
@@ -37,8 +36,6 @@ const (
 	MiniMaxContainerHome        = "/root/.minimax"
 	MiniMaxContainerCatalog     = MiniMaxContainerHome + "/model-catalog.json"
 	MiniMaxContainerCatalogHash = MiniMaxContainerHome + "/.model-catalog.sha256"
-	MiniMaxContainerSkills      = MiniMaxContainerHome + "/skills"
-	MiniMaxWorkspaceHome        = "/workspace/.minimax"
 )
 
 // miniMaxModelPrefix starts every MiniMax-M model ID, lowercased, and
@@ -47,4 +44,17 @@ const (
 const (
 	miniMaxModelPrefix          = "minimax-m"
 	miniMaxFirstImageGeneration = 3
+)
+
+// MiniMax's sign-in and home, as the manifest declares them.
+const (
+	signInMethod = "token-plan"
+	signInLabel  = "MiniMax Token Plan"
+	// openAIKeyVariable would point the Codex CLI at OpenAI instead.
+	openAIKeyVariable = "OPENAI_API_KEY"
+	// homeDir is the CLI home in the user's home, homeVariable the variable
+	// that moves it, and skillsDir the skills folder in it.
+	homeDir      = ".minimax"
+	homeVariable = "CODEX_HOME"
+	skillsDir    = "skills"
 )

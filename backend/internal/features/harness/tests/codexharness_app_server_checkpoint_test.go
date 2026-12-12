@@ -12,13 +12,15 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codex"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/integration/codexharness"
 	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/features/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/model/conversation"
 )
 
 func TestCodexharnessRunAppServerForksAtVerifiedNativeCheckpoint(t *testing.T) {
-	for _, provider := range []service.ProviderID{service.ProviderCodex, service.ProviderMiniMax} {
+	for _, provider := range []service.ProviderID{service.ProviderCodex} {
 		t.Run(string(provider), func(t *testing.T) {
 			prefix := ""
 			if provider == service.ProviderCodex {
@@ -110,7 +112,8 @@ func TestCodexharnessRunAppServerRejectsUnsafeCheckpointBeforeSendingPrompt(t *t
 					t.Fatalf("unsafe native request: %#v", request)
 				}
 			}
-			if len(events) != 0 {
+			// The run fails without naming the unverified fork as a session.
+			if len(events) != 1 || events[0].Type != service.EventRunFailed {
 				t.Fatalf("unverified fork emitted events: %#v", events)
 			}
 		})
@@ -124,7 +127,7 @@ func TestCodexharnessRunAppServerCheckpointRequiresForkAndSource(t *testing.T) {
 		{NativeCheckpoint: "turn", Fork: true},
 	} {
 		command := exec.Command("false")
-		err := codexharness.Run(context.Background(), command, request, "Codex", nil)
+		err := codexharnessRun(t, context.Background(), command, request, "Codex", nil)
 		if !errors.Is(err, service.ErrNativeCheckpointUnavailable) || command.Process != nil {
 			t.Fatalf("invalid request launched provider: request=%#v, error=%v", request, err)
 		}
@@ -179,7 +182,7 @@ done`
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var events []service.Event
-	err := codexharness.Run(ctx, exec.Command("sh", "-c", script, "checkpoint-server", requestPath, threadResponse, checkpointResponse), service.RunRequest{
+	err := codexharnessRun(t, ctx, exec.Command("sh", "-c", script, "checkpoint-server", requestPath, threadResponse, checkpointResponse), service.RunRequest{
 		Provider: provider, ConversationID: "chat", ResumeID: "source-thread", Fork: true,
 		HistoryPrefix: prefix, NativeCheckpoint: "retained-turn", Prompt: "new prompt", TrackInputAcceptance: true,
 	}, "Codex", func(event service.Event) { events = append(events, event) })
@@ -328,8 +331,9 @@ func TestCodexharnessGiverForkCanRecoverOnlyFromMissingThread(t *testing.T) {
 			t.Fatal(err)
 		}
 		server := codexharnessNewAppServer(t).reply("thread/fork", string(failure))
+		codexServe(t, server)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		err = codexharness.ExportContext(ctx, server.command(t), req, "Codex", func(service.Event) {}, "", t.TempDir())
+		_, err = codex.Adapter{}.ExportContext(ctx, req, adapter.Login{Machine: codexMachine(t, t.TempDir())})
 		cancel()
 		if errors.Is(err, service.ErrCompactionUnavailable) != tc.missing || errors.Is(err, service.ErrSessionNotFound) {
 			t.Fatalf("source fork %q: %v", tc.message, err)

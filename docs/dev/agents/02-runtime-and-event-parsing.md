@@ -181,8 +181,8 @@ for the current readiness-check limitation.
 The provider-specific implementations are in:
 
 - [`claude/adapter.go`](../../../backend/internal/features/harness/integration/claude/adapter.go) (`Launch`) and [`claude/command.go`](../../../backend/internal/features/harness/integration/claude/command.go)
-- [`codex/command.go`](../../../backend/internal/features/harness/integration/codex/command.go)
-- [`minimax/command.go`](../../../backend/internal/features/harness/integration/minimax/command.go)
+- [`codex/adapter.go`](../../../backend/internal/features/harness/integration/codex/adapter.go) (`Launch`) and [`codexharness/configuration.go`](../../../backend/internal/features/harness/integration/codexharness/configuration.go)
+- [`minimax/adapter.go`](../../../backend/internal/features/harness/integration/minimax/adapter.go) (`Launch`) and [`minimax/command.go`](../../../backend/internal/features/harness/integration/minimax/command.go)
 - [`kimi/adapter.go`](../../../backend/internal/features/harness/integration/kimi/adapter.go) (`Launch`)
 - [`antigravity/adapter.go`](../../../backend/internal/features/harness/integration/antigravity/adapter.go) (`Launch`)
 
@@ -310,15 +310,13 @@ are ignored after any session event already derived from that line.
 
 ### Codex and MiniMax: production app-server path
 
-Codex runs through its adapter on the `runner` bridge: the bridge starts one
-fresh `codex app-server` process per turn and drives it with
+Codex and MiniMax run through their adapters on the `runner` bridge: the
+bridge starts one fresh `codex app-server` process per turn and drives it
+with
 [`codexharness.NewProtocol`](../../../backend/internal/features/harness/integration/codexharness/protocol.go),
-which does no I/O.
-[`minimax.Provider.Run`](../../../backend/internal/features/harness/integration/minimax/provider.go)
-still runs the same protocol through the hand-written
-[`codexharness.Run`](../../../backend/internal/features/harness/integration/codexharness/app_server_run.go)
-with MiniMax's provider ID and label, while its own code retains the
-endpoint, key environment variable, model catalog, and isolated `CODEX_HOME`.
+which does no I/O. MiniMax's adapter adds its endpoint, key variable, model
+catalog, and isolated `CODEX_HOME`, and resolves the model against the run's
+key before the launch.
 The process is ephemeral, while a persisted thread can still be resumed or
 forked.
 

@@ -128,14 +128,14 @@ func TestCodexharnessAppServerInterruptedTurnIsNotCompleted(t *testing.T) {
 }
 
 func TestCodexharnessAppServerUsesSelectedProviderInFallbackMessages(t *testing.T) {
-	events, err := codexharnessTurnEvents(t, service.RunRequest{Provider: service.ProviderMiniMax}, "MiniMax", "thread-1",
+	events, err := codexharnessTurnEvents(t, service.RunRequest{Provider: service.ProviderCodex}, "Codex", "thread-1",
 		`{"method":"turn/completed","params":{"turn":{"status":"failed"}}}`)
 	if !errors.Is(err, service.ErrRunFailed) {
 		t.Fatalf("error = %v, want ErrRunFailed", err)
 	}
 	failed := codexharnessNativeEvents(events, "turn/completed")
-	if len(failed) != 1 || failed[0].Provider != service.ProviderMiniMax ||
-		failed[0].Message != "MiniMax turn failed" {
+	if len(failed) != 1 || failed[0].Provider != service.ProviderCodex ||
+		failed[0].Message != "Codex turn failed" {
 		t.Fatalf("events = %#v", events)
 	}
 }

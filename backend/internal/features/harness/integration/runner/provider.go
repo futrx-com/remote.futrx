@@ -430,8 +430,11 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 		assets = append(assets, settings...)
 	}
 	if len(assets) > 0 {
-		if t.target.Container == nil || p.assets == nil {
+		switch {
+		case t.target.Container == nil:
 			return ErrAssetsNeedProject
+		case p.assets == nil:
+			return ErrAssetsUnavailable
 		}
 		if err := p.assets.Ensure(ctx, t.target.Container.ContainerName, assets); err != nil {
 			return err
@@ -576,6 +579,11 @@ func (p *provider) execute(ctx context.Context, t *turn) error {
 	}
 	outcome, runErr := session.Wait()
 	if ctx.Err() != nil {
+		if outcome.Result == adapter.ResultInterrupted {
+			// The CLI ended the stopped turn itself: report it, with what
+			// it spent.
+			_ = events.finish(outcome, nil)
+		}
 		return nil
 	}
 	if failure, failed := session.Failure(); failed {

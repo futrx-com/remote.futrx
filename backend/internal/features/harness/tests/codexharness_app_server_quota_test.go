@@ -104,7 +104,9 @@ func TestCodexharnessAppServerQuotaNotificationPreservesNativeEventAndUsage(t *t
 		t.Fatalf("quota replaced token usage: %#v", usage)
 	}
 
-	for _, provider := range []service.ProviderID{service.ProviderCodex, service.ProviderMiniMax} {
+	// The run goes through Codex's adapter: MiniMax's own adapter keeps the
+	// rate-limit notifications native through its provider ID.
+	for _, provider := range []service.ProviderID{service.ProviderCodex} {
 		payload := raw
 		if provider == service.ProviderCodex {
 			payload = `{"rateLimits":"malformed"}`
@@ -142,7 +144,7 @@ done`, marker)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	var events []service.Event
-	err := codexharness.Run(ctx, exec.CommandContext(ctx, "sh", "-c", script), service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "work"}, "Codex", func(event service.Event) { events = append(events, event) })
+	err := codexharnessRun(t, ctx, exec.CommandContext(ctx, "sh", "-c", script), service.RunRequest{Provider: service.ProviderCodex, ConversationID: "chat-1", Prompt: "work"}, "Codex", func(event service.Event) { events = append(events, event) })
 	if err != nil {
 		t.Fatal(err)
 	}

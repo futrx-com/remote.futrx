@@ -34,14 +34,15 @@ constant—registers it.
 A new harness should implement the harness adapter
 ([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md))
 and register `runner.NewFactory(Adapter{}, host)` as its `NewFactory`, as
-Antigravity, Claude, and Kimi do. The bridge in
+every built-in harness does. The bridge in
 [`integration/runner`](../../../backend/internal/features/harness/integration/runner/bridge.go)
 then derives the descriptor and profile from the manifest and supplies the
 provider, its `Run`, and the sign-in binding. It runs external, pasted-code,
-and device-code sign-in, or none, with the login in files or a folder,
-copied into projects before each run and, when runs refresh it, back after
-each one. A pasted-code login kept in files may keep saved accounts: the
-adapter implements `AccountKeeper`, and the bridge runs each account in its
+device-code, and api-key sign-in, or none, with a file-based login in files
+or a folder, copied into projects before each run and, when runs refresh it,
+back after each one; an api-key method's keys, one or several named, reach
+each run in their variables. A pasted-code or device-code login kept in files
+may keep saved accounts: the adapter implements `AccountKeeper`, and the bridge runs each account in its
 own isolated home, checks permissions before and after preparation, leases
 the login, and offers a refreshed login back to its account. With
 `Platform.Quota`, the adapter's `QuotaReader` reads each login's plan
@@ -51,9 +52,10 @@ takes in one message, and what the CLI lets Remote set about its own
 compaction; `Launch` passes `Run.Compaction`'s auto rules to the CLI. Its
 `Skills` section lists the folders the CLI reads skills from, as the CLI's
 documentation gives them, and the adapter writes the selected skills
-(`Run.Message.Skills`) into the message the way the CLI invokes them. API keys, and saved accounts of a device-code login or a login
-kept in a folder, still need a hand-written provider, described in the rest
-of this page.
+(`Run.Message.Skills`) into the message the way the CLI invokes them. Saved
+accounts of a login kept in a folder, and a key form other than one secret
+field, are not run yet. The rest of this page covers the decisions every
+harness makes.
 
 [`kimi/`](../../../backend/internal/features/harness/integration/kimi/) shows
 the adapter's harder parts: a device-code login kept in a folder that runs
@@ -105,25 +107,16 @@ Implement `harness.Provider`:
 3. `Run` translates `harness.RunRequest` into the native CLI/protocol, honors
    context cancellation, and emits normalized `harness.Event` values.
 
-`Run` is a call to the shared turn runner,
-[`runtime.RunTurn`](../../../backend/internal/features/harness/integration/runtime/turn.go),
-with a `runtime.TurnSpec`. The runner does what every CLI shares: it grants
-access and reserves the account, calls your `Prepare`, checks access again
-(preparation can take long), verifies a resume that must stay in the account's
-isolated home, calls your `Execute`, and copies a refreshed login back. You
-supply only what is native to the CLI:
-
-| `TurnSpec` field | What you supply |
-| --- | --- |
-| `Access` | One of the three strategies in [`access.go`](../../../backend/internal/features/harness/integration/runtime/access.go): `DefaultLoginAccess` (the host login only), `SavedAccountAccess` (saved accounts, each in its own isolated home), or `APIKeyAccess` (API keys). A new strategy is a shared-contract change |
-| `Prepare` | Request rules the CLI needs (such as refusing a mode it lacks), the isolated account home when `Turn.Account` is set, and the host or project `runtime.Target` with the binary |
-| `Execute` | The native run: build the command with `turn.Target.Command`, run it with your parser or protocol, and map native failures to shared errors such as `ErrSessionNotFound` or `ErrContextLimit` |
-| `WriteBack` | A `runtime.CredentialWriteBack` when runs refresh a login that must be copied back; nil otherwise |
-
-See the Codex integration for a complete example. A CLI the adapter bridge
-can run implements the harness adapter instead (see
-[Prefer the adapter contract](#prefer-the-adapter-contract)); the bridge then
-supplies `Run` and the rest of the provider.
+The bridge supplies `Run`: it grants access and reserves the account,
+prepares the host or project target in the account's isolated home when the
+run uses one, calls the adapter's `Preparer` and `Launch`, checks access
+again (preparation can take long), verifies a resume that must stay in the
+account's isolated home against the adapter's `SessionFiles`, runs the CLI
+through a `Session` driven by the adapter's `Protocol`, and copies a
+refreshed login back. The adapter supplies only what is native to the CLI:
+its arguments, how its output becomes events, and how its failures map to
+shared errors such as `ErrSessionNotFound` or `ErrContextLimit`. See the
+Codex adapter for a two-way protocol, and Claude's for a one-way stream.
 
 Use the injected `harness.ProjectPreparer` rather than importing project-service
 models or copying the start/provision/secret sequence. The generic module
