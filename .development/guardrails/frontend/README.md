@@ -21,6 +21,16 @@ CI runs the same check on every pull request and comments on the line of each pr
 
 The entry flow is `main.tsx → App.tsx → router.tsx → pages/`. These entry files live directly under `src/`. `App.tsx` composes app providers and mounts the router behind `AuthGate`, which belongs to `modules/auth/ui/`.
 
+```mermaid
+flowchart TB
+  main["main.tsx"] --> app["App.tsx<br/>app providers"]
+  app --> gate["AuthGate<br/>modules/auth/ui"]
+  gate --> router["router.tsx<br/>routes, lazy imports"]
+  router --> pages["src/pages/<br/>one folder per area"]
+  pages --> moduleUi["Module UI"]
+  pages --> moduleHooks["Module hooks<br/>read state, run operations"]
+```
+
 - Give every top-level page area a folder under `src/pages/`. Use `page.tsx` for a parent screen, as in `pages/chat/page.tsx`. Group related route screens under their area, as in `pages/settings/`.
 - Keep pages focused on route parameters, layout, and choosing which module UI to render. Use module hooks to read state and invoke feature operations.
 - Add or update the route and its lazy import in `src/router.tsx` when you add or move a page. Keep feature UI and business logic in the owning module.
@@ -28,6 +38,23 @@ The entry flow is `main.tsx → App.tsx → router.tsx → pages/`. These entry 
 ## Modules
 
 `src/modules/<feature>/` owns the feature's UI, logic, and state. The usual flow is `UI → hooks → services or state`. Services and state can use transport, and hooks reach transport through a service.
+
+```mermaid
+flowchart TB
+  ui["ui/ and pages<br/>components"] --> hooks["hooks/<br/>use* interfaces"]
+  hooks --> services["services/<br/>stateless rules"]
+  hooks --> state["state/<br/>stores, contexts, storage"]
+  services --> transport["transport/<br/>HTTP and WebSocket clients"]
+  state --> transport
+  transport --> backend[("Backend")]
+  ui -.-x services
+  ui -.-x state
+  hooks -.-x transport
+  services -.-x state
+  linkStyle 6,7,8,9 stroke:#d73a4a,stroke-width:2px
+```
+
+Solid arrows are the direction imports may go. Red dashed arrows ending in ✗ are shortcuts the check rejects. `models/` and `constants/` can be imported from every layer.
 
 | Layer                   | What belongs there                                                                                                                    |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,5 +77,27 @@ The entry flow is `main.tsx → App.tsx → router.tsx → pages/`. These entry 
 
 - Shared core layers depend on other core layers. Modules can depend on core. Entry points, app-wide providers, and shared layouts can compose feature modules.
 - Apply the same layer rules to core. For example, shared UI reads state and calls services through hooks. Reserve `core/providers/` for app-wide composition and `core/layouts/` for layouts shared across features.
+
+```mermaid
+flowchart TB
+  entry["Entry points, app-wide providers, shared layouts"]
+  subgraph modules["src/modules/"]
+    chat["chat/"]
+    subgraph projects["projects/"]
+      projectHooks["hooks/"]
+      projectState["state/"]
+    end
+  end
+  core["src/core/<br/>shared UI, logic, infrastructure"]
+  entry --> modules
+  entry --> core
+  modules --> core
+  chat --> projectHooks
+  chat -.-x projectState
+  core -.-x modules
+  linkStyle 4,5 stroke:#d73a4a,stroke-width:2px
+```
+
+`core/` never imports a module, and one module reaches another through its hooks, never its `state/`.
 
 See the [frontend source guide](../../../frontend/src/README.md) for local setup and links to feature documentation.
