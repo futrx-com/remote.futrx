@@ -27,7 +27,7 @@ We ask that you give us a reasonable window to remediate before any public discl
 
 ## Supported versions
 
-remote.futrx is distributed as source and deployed from the tip of `main`; the installer and updater track `origin/main` (see [ARCHITECTURE.md](ARCHITECTURE.md) and [README.md](README.md)). There are no long-term support branches. **Security fixes land on `main`**, so the supported version is always the latest `main`. Keep your deployment current with:
+remote.futrx is distributed as source and deployed from the tip of `main`; the installer and updater track `origin/main` (see [README.md](README.md)). There are no long-term support branches. **Security fixes land on `main`**, so the supported version is always the latest `main`. Keep your deployment current with:
 
 ```bash
 sudo bash /opt/remote.futrx/infra/update.sh

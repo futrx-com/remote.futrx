@@ -7,6 +7,8 @@ export const PROJECT_SETTINGS_TABS: Array<{
   id: ProjectSettingsTab;
   label: string;
   description: string;
+  /** Titles and controls on the page, so search finds them. */
+  features: string[];
   Icon: ComponentType<{ class?: string }>;
 }> = [
   {
@@ -14,6 +16,18 @@ export const PROJECT_SETTINGS_TABS: Array<{
     label: "Info",
     description:
       "Inspect the container, operating system, resources, network, and agent tooling.",
+    features: [
+      "Container state",
+      "Operating system",
+      "Resources",
+      "Memory and CPU",
+      "Disk usage",
+      "Network",
+      "Workspace mount",
+      "Resource limits",
+      "Agent CLI",
+      "Usage this month",
+    ],
     Icon: Info,
   },
   {
@@ -21,6 +35,13 @@ export const PROJECT_SETTINGS_TABS: Array<{
     label: "Settings",
     description:
       "Manage this project's container lifecycle and destructive actions.",
+    features: [
+      "Project name",
+      "Rename project",
+      "Project lifecycle",
+      "Start, stop and restart",
+      "Delete project",
+    ],
     Icon: Settings,
   },
   {
@@ -28,6 +49,7 @@ export const PROJECT_SETTINGS_TABS: Array<{
     label: "Secrets",
     description:
       "Configure environment secrets passed to agents in this project.",
+    features: ["Project secrets", "Environment variables", "API keys"],
     Icon: Key,
   },
   {
@@ -35,6 +57,11 @@ export const PROJECT_SETTINGS_TABS: Array<{
     label: "Applications",
     description:
       "Install databases and other services into this project's container.",
+    features: [
+      "Installed applications",
+      "Application catalog",
+      "Databases and services",
+    ],
     Icon: Server,
   },
   {
@@ -42,6 +69,7 @@ export const PROJECT_SETTINGS_TABS: Array<{
     label: "Sharing",
     description:
       "Control which registered users can access this project, and hand out public preview links.",
+    features: ["Project access", "Public preview links"],
     Icon: Users,
   },
 ];

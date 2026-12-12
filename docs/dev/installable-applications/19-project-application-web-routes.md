@@ -77,7 +77,9 @@ for the browser requirements and remaining OS/network trust boundaries.
 All catalog-declared `web.port` values are excluded from public preview
 sharing, even where the app is not installed. Changes to the current catalog
 affect new and existing grants. This is a catalog-wide port reservation, not a
-firewall or a restriction on authenticated previews or the shared LXD bridge.
+firewall or a restriction on authenticated previews. Other project containers
+cannot reach the port directly: project containers' ports on the shared LXD
+bridge are isolated from one another.
 
 ## Source and verification
 

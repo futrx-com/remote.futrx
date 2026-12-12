@@ -2,9 +2,9 @@ import { useId } from "preact/hooks";
 import { usePermissionAccountTargets } from "@/modules/permissions/hooks/usePermissionAccountTargets.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import type { RbacScopeKind } from "@/modules/permissions/models/rbac.ts";
+import { Select } from "@/core/ui/Select.tsx";
 
-const SELECT_CLASS =
-  "h-9 px-2 rounded border border-line bg-inset text-[13px] text-ink-50 focus:outline-none focus:border-accent-blue/50";
+const SELECT_CLASS = "h-9 text-[13px]";
 
 export const INPUT_CLASS =
   "h-9 px-2.5 rounded border border-line bg-inset text-[13px] text-ink-50 placeholder-ink-400 focus:outline-none focus:border-accent-blue/50";
@@ -28,21 +28,17 @@ export function ScopeFields({
   const accounts = usePermissionAccountTargets(kind);
   return (
     <>
-      <select
+      <Select
         value={kind}
-        onChange={(e) =>
-          onKindChange((e.target as HTMLSelectElement).value as RbacScopeKind)
-        }
+        onChange={(value) => onKindChange(value as RbacScopeKind)}
         disabled={offered.length === 0}
         class={SELECT_CLASS}
-        aria-label="Scope"
-      >
-        {offered.map((offeredKind) => (
-          <option key={offeredKind} value={offeredKind}>
-            {offeredKind}
-          </option>
-        ))}
-      </select>
+        ariaLabel="Scope"
+        options={offered.map((offeredKind) => ({
+          value: offeredKind,
+          label: offeredKind,
+        }))}
+      />
       {kind === "provider-account" && (
         <>
           <input
@@ -66,21 +62,19 @@ export function ScopeFields({
         </>
       )}
       {kind === "project" && (
-        <select
+        <Select
           value={projectId}
-          onChange={(e) =>
-            onProjectChange((e.target as HTMLSelectElement).value)
-          }
+          onChange={onProjectChange}
           class={SELECT_CLASS}
-          aria-label="Project"
-        >
-          <option value="">Choose project…</option>
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </select>
+          ariaLabel="Project"
+          options={[
+            { value: "", label: "Choose project…" },
+            ...projects.map((project) => ({
+              value: project.id,
+              label: project.name,
+            })),
+          ]}
+        />
       )}
     </>
   );

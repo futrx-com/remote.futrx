@@ -49,143 +49,157 @@ export function UsageSettings({
   }
 
   return (
-    <div class="space-y-4">
+    <div class="space-y-5">
       <PlanQuotaSection />
-      <section class="rounded-card border border-line bg-surface px-4 py-3 space-y-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="inline-flex rounded-md border border-line overflow-hidden">
-            {USAGE_RANGE_PRESETS.map(({ id, label }) => (
+      <section class="rounded-card border border-line bg-surface overflow-hidden">
+        <header class="flex flex-wrap items-start gap-3 border-b border-line px-5 py-4">
+          <div class="min-w-0 flex-1">
+            <h2 class="text-[15px] font-semibold text-ink-50">Usage history</h2>
+            <p class="mt-1 text-[12.5px] text-ink-300">
+              Explore recorded activity from {labels.fromDate} to{" "}
+              {labels.toDate} (UTC)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void dashboard.refresh()}
+            disabled={dashboard.refreshing}
+            class="h-10 px-3 rounded-md inline-flex items-center gap-2 text-[12.5px] text-ink-200
+                   hover:text-ink-50 hover:bg-tint-strong disabled:opacity-60"
+          >
+            <RotateCcw
+              class={`w-3.5 h-3.5 ${dashboard.refreshing ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </button>
+        </header>
+
+        <div class="space-y-3 px-5 py-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="mr-1 text-[11px] font-semibold uppercase tracking-wide text-ink-400">
+              Period
+            </span>
+            <div class="inline-flex flex-wrap rounded-lg border border-line bg-inset p-1">
+              {USAGE_RANGE_PRESETS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => dashboard.setPreset(id)}
+                  aria-pressed={range.preset === id}
+                  class={`h-10 px-3 rounded-md text-[12.5px] font-medium transition-colors ${
+                    range.preset === id
+                      ? "bg-surface text-ink-50 shadow-sm"
+                      : "text-ink-300 hover:text-ink-100"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {range.preset === "custom" && (
+              <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-300">
+                <input
+                  type="date"
+                  value={labels.fromDate}
+                  onChange={(event) =>
+                    dashboard.setCustomRange(
+                      (event.currentTarget as HTMLInputElement).value,
+                      labels.toDate,
+                    )
+                  }
+                  aria-label="Usage range start"
+                  class="h-10 px-2 rounded-md bg-inset border border-line text-ink-100 outline-none focus:border-accent-blue/60"
+                />
+                <span>to</span>
+                <input
+                  type="date"
+                  value={labels.toDate}
+                  onChange={(event) =>
+                    dashboard.setCustomRange(
+                      labels.fromDate,
+                      (event.currentTarget as HTMLInputElement).value,
+                    )
+                  }
+                  aria-label="Usage range end"
+                  class="h-10 px-2 rounded-md bg-inset border border-line text-ink-100 outline-none focus:border-accent-blue/60"
+                />
+              </div>
+            )}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="mr-1 text-[11px] font-semibold uppercase tracking-wide text-ink-400">
+              Group by
+            </span>
+            {GROUP_OPTIONS.map(({ id, label }) => (
               <button
                 key={id}
                 type="button"
-                onClick={() => dashboard.setPreset(id)}
-                aria-pressed={range.preset === id}
-                class={`h-9 px-3 text-[12.5px] font-medium transition-colors ${
-                  range.preset === id
-                    ? "bg-tint-active text-ink-50"
-                    : "text-ink-300 hover:text-ink-100 hover:bg-tint"
+                onClick={() => dashboard.setGroupBy(id)}
+                aria-pressed={groupBy === id}
+                class={`h-9 px-3 rounded-full border text-[12.5px] transition-colors ${
+                  groupBy === id
+                    ? "border-accent-blue/35 bg-accent-blue/[0.1] text-ink-50"
+                    : "border-line text-ink-300 hover:text-ink-100 hover:bg-tint"
                 }`}
               >
                 {label}
               </button>
             ))}
           </div>
-
-          {range.preset === "custom" && (
-            <div class="flex items-center gap-2 text-[12.5px] text-ink-300">
-              <input
-                type="date"
-                value={labels.fromDate}
-                onChange={(event) =>
-                  dashboard.setCustomRange(
-                    (event.currentTarget as HTMLInputElement).value,
-                    labels.toDate,
-                  )
-                }
-                aria-label="Usage range start"
-                class="h-9 px-2 rounded-md bg-inset border border-line text-ink-100 outline-none focus:border-accent-blue/60"
-              />
-              <span>to</span>
-              <input
-                type="date"
-                value={labels.toDate}
-                onChange={(event) =>
-                  dashboard.setCustomRange(
-                    labels.fromDate,
-                    (event.currentTarget as HTMLInputElement).value,
-                  )
-                }
-                aria-label="Usage range end"
-                class="h-9 px-2 rounded-md bg-inset border border-line text-ink-100 outline-none focus:border-accent-blue/60"
-              />
-            </div>
-          )}
-
-          <div class="flex-1" />
-
-          <button
-            type="button"
-            onClick={() => void dashboard.refresh()}
-            disabled={dashboard.refreshing}
-            class="h-9 px-2.5 rounded-md inline-flex items-center gap-2 text-[12px] text-ink-200
-                   hover:text-ink-50 hover:bg-tint-strong disabled:opacity-60"
+        </div>
+        {dashboard.error && (
+          <div
+            class="mx-5 rounded-lg border border-accent-red/25 bg-accent-red/[0.06] p-3
+                      flex items-start gap-2.5 text-[13px] text-accent-red"
           >
-            <RotateCcw
-              class={`w-3.5 h-3.5 ${dashboard.refreshing ? "animate-spin" : ""}`}
-            />
-            <span class="hidden sm:inline">Refresh</span>
-          </button>
+            <AlertCircle class="w-4 h-4 mt-0.5 flex-none" />
+            <span>Could not load usage: {dashboard.error}</span>
+          </div>
+        )}
+
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-px border-y border-line bg-line">
+          <KpiTile
+            label="Total tokens"
+            value={usageFormatService.tokens(totals?.totalTokens ?? 0)}
+            detail="Across the selected period"
+            featured
+          />
+          <KpiTile
+            label="Runs"
+            value={String(totals?.runs ?? 0)}
+            detail="Recorded completions"
+          />
+          <KpiTile
+            label="Active projects"
+            value={String(summary?.projects ?? 0)}
+            detail="With recorded usage"
+          />
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-[11.5px] uppercase tracking-wide text-ink-400">
-            Group by
-          </span>
-          {GROUP_OPTIONS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => dashboard.setGroupBy(id)}
-              aria-pressed={groupBy === id}
-              class={`h-8 px-2.5 rounded-md border text-[12.5px] transition-colors ${
-                groupBy === id
-                  ? "border-line bg-tint-strong text-ink-50"
-                  : "border-transparent text-ink-300 hover:text-ink-100 hover:bg-tint"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <UsageBarChart daily={summary?.daily ?? []} />
 
-        <div class="text-[11.5px] text-ink-400 font-mono">
-          {labels.fromDate} → {labels.toDate} (UTC)
-        </div>
+        <UsageGroupTable
+          groups={summary?.groups ?? []}
+          groupBy={groupBy}
+          onDrillDown={(group) =>
+            void dashboard.openDrillDown(group.key, group.label)
+          }
+        />
+
+        {drillDown && (
+          <UsageRecordsTable
+            label={drillDown.label}
+            records={drillDown.records}
+            loading={drillDown.loading}
+            error={drillDown.error}
+            hasMore={drillDown.hasMore}
+            onClose={dashboard.closeDrillDown}
+            onLoadMore={() => void dashboard.loadMoreDrillDown()}
+          />
+        )}
       </section>
-
-      {dashboard.error && (
-        <div
-          class="rounded-lg border border-accent-red/25 bg-accent-red/[0.06] p-3
-                    flex items-start gap-2.5 text-[13px] text-accent-red"
-        >
-          <AlertCircle class="w-4 h-4 mt-0.5 flex-none" />
-          <span>Could not load usage: {dashboard.error}</span>
-        </div>
-      )}
-
-      <div class="grid gap-3 sm:grid-cols-3">
-        <KpiTile
-          label="Total tokens"
-          value={usageFormatService.tokens(totals?.totalTokens ?? 0)}
-        />
-        <KpiTile label="Runs" value={String(totals?.runs ?? 0)} />
-        <KpiTile
-          label="Active projects"
-          value={String(summary?.projects ?? 0)}
-        />
-      </div>
-
-      <UsageBarChart daily={summary?.daily ?? []} />
-
-      <UsageGroupTable
-        groups={summary?.groups ?? []}
-        groupBy={groupBy}
-        onDrillDown={(group) =>
-          void dashboard.openDrillDown(group.key, group.label)
-        }
-      />
-
-      {drillDown && (
-        <UsageRecordsTable
-          label={drillDown.label}
-          records={drillDown.records}
-          loading={drillDown.loading}
-          error={drillDown.error}
-          hasMore={drillDown.hasMore}
-          onClose={dashboard.closeDrillDown}
-          onLoadMore={() => void dashboard.loadMoreDrillDown()}
-        />
-      )}
 
       {isAdmin && (
         <section class="rounded-card border border-line bg-surface px-4 py-3">
@@ -217,15 +231,26 @@ export function UsageSettings({
   );
 }
 
-function KpiTile({ label, value }: { label: string; value: string }) {
+function KpiTile({
+  label,
+  value,
+  detail,
+  featured = false,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  featured?: boolean;
+}) {
   return (
-    <div class="rounded-card border border-line bg-surface px-4 py-3">
-      <div class="text-[11.5px] uppercase tracking-wide text-ink-400">
+    <div class={`min-w-0 px-5 py-4 ${featured ? "bg-app" : "bg-surface"}`}>
+      <div class="text-[11.5px] font-medium uppercase tracking-wide text-ink-400">
         {label}
       </div>
-      <div class="mt-1 text-[22px] font-semibold text-ink-50 tabular-nums">
+      <div class="mt-2 text-[28px] font-semibold leading-none tracking-tight text-ink-50 tabular-nums">
         {value}
       </div>
+      <div class="mt-2 text-[12px] text-ink-400">{detail}</div>
     </div>
   );
 }

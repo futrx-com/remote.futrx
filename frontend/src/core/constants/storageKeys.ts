@@ -11,11 +11,13 @@
 export const STORAGE_KEYS = {
   themeChoice: "remote.futrx.theme",
   sidebarCollapsed: "remote.futrx.sidebarCollapsed",
-  collapsedProjects: "remote.futrx.collapsedProjects",
+  collapsedProjects: "remote.futrx.collapsedProjects.v2",
+  dismissedUpdateNotice: "remote.futrx.dismissedUpdateNotice",
   workspaceBoot: "remote.futrx.workspaceBoot",
   pushOptIn: "remote.futrx.pushOptIn",
   searchFilters: "remote.futrx.searchFilters",
   searchSort: "remote.futrx.searchSort",
+  favoriteModels: "remote.futrx.favoriteModels",
 } as const;
 
 /**

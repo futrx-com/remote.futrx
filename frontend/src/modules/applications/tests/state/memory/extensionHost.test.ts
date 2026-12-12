@@ -359,3 +359,27 @@ test("loaded extensions see replaced and removed installations without reactivat
   assert.equal(remote.backend.available, false);
   assert.equal(fileUrl(), null);
 });
+
+test("apps can register a launcher-only surface and dispose it", async () => {
+  installDocument();
+  serveExtensions([[helloExtension()]]);
+  const { registry, drawers } = createRegistry();
+  let dispose!: () => void;
+  const host = new ExtensionHost(registry, async () => ({
+    default(remote) {
+      dispose = remote.ui.registerSurface({
+        id: "notes",
+        title: "Notes",
+        icon: "",
+        mount() {},
+        when: ({ projectId }) => !!projectId,
+      });
+    },
+  }));
+  await host.sync();
+  assert.equal(drawers().length, 1);
+  assert.equal(drawers()[0].surfaceOnly, true);
+  assert.equal(drawers()[0].label, "Notes");
+  dispose();
+  assert.equal(drawers().length, 0);
+});

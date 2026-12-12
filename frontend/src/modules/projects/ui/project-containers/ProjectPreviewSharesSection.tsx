@@ -9,6 +9,7 @@ import {
   PROJECT_SHARE_DEFAULT_TTL_HOURS,
   PROJECT_SHARE_TTL_OPTIONS,
 } from "@/modules/projects/constants/project.ts";
+import { Select } from "@/core/ui/Select.tsx";
 import {
   useActiveShares,
   useSharePortRows,
@@ -141,7 +142,7 @@ function IssuedLink({
         <button
           type="button"
           onClick={copy}
-          class="h-8 px-2.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[12px] font-medium inline-flex items-center gap-1.5 flex-none"
+          class="h-8 px-2.5 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium inline-flex items-center gap-1.5 flex-none"
         >
           {copied ? <Check class="w-3.5 h-3.5" /> : null}
           {copied ? "Copied" : "Copy"}
@@ -197,25 +198,22 @@ function SharePortRow({
           </span>
         )}
         <div class="ml-auto flex items-center gap-2">
-          <select
+          <Select
             value={String(ttlHours)}
-            onChange={(event) =>
-              setTtlHours(Number((event.target as HTMLSelectElement).value))
-            }
-            aria-label={`Link lifetime for port ${port}`}
-            class="h-8 px-2 rounded border border-white/10 bg-black/30 text-[12px] text-ink-100 focus:outline-none focus:border-accent-blue/50"
-          >
-            {PROJECT_SHARE_TTL_OPTIONS.map((option) => (
-              <option key={option.hours} value={String(option.hours)}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setTtlHours(Number(value))}
+            ariaLabel={`Link lifetime for port ${port}`}
+            wrapperClass="w-auto"
+            class="w-auto h-8 px-2 rounded text-[12px]"
+            options={PROJECT_SHARE_TTL_OPTIONS.map((option) => ({
+              value: String(option.hours),
+              label: option.label,
+            }))}
+          />
           <button
             type="button"
             onClick={share}
             disabled={busy}
-            class="h-8 px-3 rounded bg-accent-blue/80 hover:bg-accent-blue text-white text-[12px] font-medium disabled:opacity-50"
+            class="h-8 px-3 rounded bg-accent-blue/80 hover:bg-accent-blue text-on-accent text-[12px] font-medium disabled:opacity-50"
           >
             {busy ? "Creating…" : "Share"}
           </button>

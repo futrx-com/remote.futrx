@@ -12,4 +12,4 @@ Read the session and gate through [`useAuthContext`](hooks/useAuthContext.ts), w
 
 [User documentation](../../../../docs/02-user-guide/01-first-run-and-sign-in.md).
 
-See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.
+See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

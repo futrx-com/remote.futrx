@@ -81,6 +81,12 @@ export function useThreadScroll(resetKey: string, scrollKey: unknown) {
     setShowJump(true);
   }
 
+  /** Let the work log resize before checking whether the end is still visible. */
+  function preservePositionOnToggle() {
+    userScrolledRef.current = true;
+    requestAnimationFrame(onScroll);
+  }
+
   function jumpToBottom() {
     unlockAutoScroll();
     setShowJump(false);
@@ -96,5 +102,6 @@ export function useThreadScroll(resetKey: string, scrollKey: unknown) {
     jumpToBottom,
     unlockAutoScroll,
     holdPosition,
+    preservePositionOnToggle,
   };
 }

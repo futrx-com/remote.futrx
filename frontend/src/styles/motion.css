@@ -1,0 +1,181 @@
+@keyframes skeleton-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.marketplace-update-progress {
+  animation: marketplace-update-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes marketplace-update-sweep {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marketplace-update-progress {
+    animation: none;
+    opacity: 0.75;
+    transform: translateX(75%);
+  }
+}
+
+@keyframes modal-card-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes modal-backdrop-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: translateY(var(--menu-offset, -4px)) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.modal-card-pop {
+  animation: modal-card-pop 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.modal-backdrop-fade {
+  animation: modal-backdrop-fade 0.18s ease both;
+}
+
+/* Popovers rise from their trigger; menus that open upward flip the origin. */
+.menu-pop {
+  animation: menu-pop 0.13s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  transform-origin: top;
+}
+
+.menu-pop-up {
+  --menu-offset: 4px;
+  animation: menu-pop 0.13s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  transform-origin: bottom;
+}
+
+@keyframes branch-card-flip {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateY(-70deg) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.branch-card-flip {
+  animation: branch-card-flip 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  transform-origin: left center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .branch-card-flip,
+  .modal-card-pop,
+  .modal-backdrop-fade,
+  .menu-pop,
+  .menu-pop-up,
+  .skeleton::after {
+    animation: none;
+  }
+}
+
+@keyframes shimmer-text {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes signal-sweep {
+  from {
+    background-position: -80% 0;
+  }
+  to {
+    background-position: 180% 0;
+  }
+}
+
+@keyframes turn-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* `backwards`, not `both`: a held transform would become the containing block
+   for fixed descendants, such as a table opened to full view. */
+.turn-enter {
+  animation: turn-enter 320ms var(--ease-spring) backwards;
+}
+
+/* Reduced motion keeps every state change, without the travel. */
+@media (prefers-reduced-motion: reduce) {
+  .turn-enter {
+    animation: none;
+  }
+  .shimmer-text {
+    animation: none;
+    color: rgb(var(--fg-muted));
+    background: none;
+  }
+  .codex-composer-card[data-working="true"]::after {
+    animation: none;
+  }
+  .run-chevron {
+    transition: none;
+  }
+  .pressable {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .material-chrome {
+    background: var(--material-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --line: rgba(128, 128, 128, 0.55);
+    --line-strong: rgba(128, 128, 128, 0.75);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

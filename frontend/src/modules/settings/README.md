@@ -12,4 +12,4 @@ Use [`useUserSettingsContext`](hooks/useUserSettingsContext.ts) to read and upda
 
 [User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
 
-See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.
+See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.
