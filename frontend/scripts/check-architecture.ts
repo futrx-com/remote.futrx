@@ -12,9 +12,10 @@
 // --prune only ever removes entries. New violations cannot be added to the
 // baseline from here; fix them instead.
 //
-// In GitHub Actions every failure is also printed as an error annotation, so it
-// shows on the file in the pull request. CI posts the --report file as a PR
-// comment (.github/scripts/ci-report.cjs).
+// In GitHub Actions every failure is also printed as an error annotation on
+// the run's summary page. CI posts the --report file on the pull request as a
+// comment and as review comments on the problem lines
+// (.github/scripts/ci-report.cjs).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -393,17 +394,19 @@ for (const check of [checkModuleNames, checkStoreArchitecture]) {
 }
 
 if (process.env.GITHUB_ACTIONS === "true") {
-  // Annotations are plain text, so the explanation drops its Markdown
-  // backticks. A whole-file problem is marked on line 1.
+  // Listed on the run's summary page. They name the file and line in their
+  // text instead of attaching to it: on pull requests each problem gets a
+  // review comment on its line (.github/scripts/ci-report.cjs), and an
+  // annotation there too would mark the line twice. Annotations are plain
+  // text, so the explanation drops its Markdown backticks.
   const plain = (text: string) => text.replaceAll("`", "");
   for (const { file, line, title, why, fix } of problems) {
-    const where = [
-      file && `file=${escapeCommand(file, true)}`,
-      file && `line=${line ?? 1}`,
-      `title=${escapeCommand(`Architecture: ${plain(title)}`, true)}`,
-    ].filter(Boolean);
-    const message = why ? `${why}\n\nHow to fix: ${fix}` : title;
-    console.log(`::error ${where.join(",")}::${escapeCommand(plain(message))}`);
+    const where = file ? `${file}${line ? `:${line}` : ""}: ` : "";
+    const message = `${where}${why ? `${why}\n\nHow to fix: ${fix}` : title}`;
+    const titleProperty = escapeCommand(`Architecture: ${plain(title)}`, true);
+    console.log(
+      `::error title=${titleProperty}::${escapeCommand(plain(message))}`,
+    );
   }
 }
 if (reportPath) {

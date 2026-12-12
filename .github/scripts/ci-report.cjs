@@ -4,6 +4,9 @@
 //     problems
 //   - one comment listing those problems. Later runs edit it, and once the
 //     problems are gone it says so instead of disappearing.
+//   - a review comment on the line of each problem this pull request's diff
+//     shows. Later runs add comments only for new problems, and mark the
+//     comments of fixed problems as fixed and resolve their threads.
 // Labels come off by themselves once the checks pass.
 //
 // Called from actions/github-script by:
@@ -14,10 +17,14 @@
 // The architecture report comes from the pull request's own code, which may be
 // a fork's. Treat it as untrusted text: it is only parsed as JSON and escaped
 // into Markdown, never executed.
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const MARKER = "<!-- frontend-architecture-check -->";
+// Starts every line comment, followed by the problem's key and " -->", or
+// " done -->" once the problem is fixed or the comment was replaced.
+const LINE_MARKER = "<!-- architecture-problem:";
 const MAX_ROWS = 50;
 // Put after @ and # in report text so they cannot mention or autolink.
 const ZERO_WIDTH_SPACE = String.fromCodePoint(0x200b);
@@ -74,6 +81,195 @@ async function reportCiResult({
       headSha,
       problems,
     });
+    // Line comments come last and only warn on failure (for example when a
+    // newer push changed the diff mid-run): labels and the overview comment
+    // above are already up to date.
+    try {
+      await syncLineComments(github, core, {
+        owner,
+        repo,
+        number,
+        headSha,
+        problems,
+      });
+    } catch (error) {
+      core.warning(`Could not update the line comments: ${error.message}`);
+    }
+  }
+}
+
+/**
+ * Keeps one review comment on the line of each problem the diff shows:
+ * posts comments for new problems in one review, and closes the comments of
+ * problems that are gone (or that GitHub marked outdated, which get a fresh
+ * comment on the new line).
+ */
+async function syncLineComments(
+  github,
+  core,
+  { owner, repo, number, headSha, problems },
+) {
+  const shortSha = String(headSha).slice(0, 7);
+  const diff = await commentableLines(github, owner, repo, number);
+  const ours = (
+    await github.paginate(github.rest.pulls.listReviewComments, {
+      owner,
+      repo,
+      pull_number: number,
+      per_page: 100,
+    })
+  ).filter(
+    (comment) =>
+      comment.user?.type === "Bot" && comment.body?.startsWith(LINE_MARKER),
+  );
+  const open = ours.filter((comment) => !comment.body.includes(" done -->"));
+  const current = new Map(
+    problems.map((problem) => [problemKey(problem), problem]),
+  );
+  const outdated = (comment) => comment.line == null;
+  const covered = new Set(
+    open.filter((comment) => !outdated(comment)).map(keyOf),
+  );
+
+  const comments = [];
+  for (const [key, problem] of current) {
+    if (covered.has(key) || typeof problem.file !== "string") continue;
+    const line = problem.line ?? 1;
+    if (!diff.get(problem.file)?.has(line)) continue;
+    comments.push({
+      path: problem.file,
+      line,
+      side: "RIGHT",
+      body: lineCommentBody(key, problem),
+    });
+  }
+  if (comments.length > 0) {
+    const count =
+      comments.length === 1 ? "1 problem" : `${comments.length} problems`;
+    await github.rest.pulls.createReview({
+      owner,
+      repo,
+      pull_number: number,
+      commit_id: headSha,
+      event: "COMMENT",
+      body: `Frontend architecture: ${count} marked on the lines below. Each comment says why and how to fix it.`,
+      comments,
+    });
+    core.info(`Commented on ${comments.length} line(s) of #${number}`);
+  }
+
+  const closing = open.filter(
+    (comment) => !current.has(keyOf(comment)) || outdated(comment),
+  );
+  for (const comment of closing) {
+    const key = keyOf(comment);
+    const note = current.has(key)
+      ? "↪️ **Moved.** The code changed here; a newer comment marks this problem's current line."
+      : `✅ **Fixed as of ${shortSha}.**`;
+    await github.rest.pulls.updateReviewComment({
+      owner,
+      repo,
+      comment_id: comment.id,
+      body: comment.body.replace(
+        `${LINE_MARKER}${key} -->`,
+        `${LINE_MARKER}${key} done -->\n${note}\n`,
+      ),
+    });
+  }
+  if (closing.length > 0) {
+    core.info(`Closed ${closing.length} line comment(s) on #${number}`);
+    await resolveThreads(
+      github,
+      core,
+      owner,
+      repo,
+      number,
+      new Set(closing.map((comment) => comment.node_id)),
+    );
+  }
+}
+
+/** Identifies a problem across pushes: its file, rule and code, not its line. */
+function problemKey(problem) {
+  return crypto
+    .createHash("sha1")
+    .update([problem.file, problem.rule, problem.code ?? ""].join("\n"))
+    .digest("hex")
+    .slice(0, 12);
+}
+
+function keyOf(comment) {
+  return /^<!-- architecture-problem:(\w+)/.exec(comment.body)?.[1];
+}
+
+/** The new-side lines of each file that the diff shows (review comments must be on one). */
+async function commentableLines(github, owner, repo, number) {
+  const files = await github.paginate(github.rest.pulls.listFiles, {
+    owner,
+    repo,
+    pull_number: number,
+    per_page: 100,
+  });
+  const lines = new Map();
+  for (const file of files) {
+    if (!file.patch) continue;
+    const shown = new Set();
+    let line = 0;
+    for (const row of file.patch.split("\n")) {
+      const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(row);
+      if (hunk) {
+        line = Number(hunk[1]);
+        continue;
+      }
+      // Removed lines and "\ No newline at end of file" have no new-side line.
+      if (row.startsWith("-") || row.startsWith("\\")) continue;
+      shown.add(line);
+      line += 1;
+    }
+    lines.set(file.filename, shown);
+  }
+  return lines;
+}
+
+function lineCommentBody(key, problem) {
+  const lines = [
+    `${LINE_MARKER}${key} -->`,
+    `**❌ ${text(problem.title || problem.rule)}**`,
+    "",
+  ];
+  if (problem.why) lines.push(text(problem.why), "");
+  if (problem.fix) lines.push(`**How to fix:** ${text(problem.fix)}`, "");
+  lines.push(
+    "<sub>Frontend architecture check. This comment is marked fixed and resolved automatically once the problem is gone.</sub>",
+  );
+  return lines.join("\n");
+}
+
+/** Best effort: a failure here leaves the threads open but changes nothing else. */
+async function resolveThreads(github, core, owner, repo, number, commentIds) {
+  try {
+    const { repository } = await github.graphql(
+      `query($owner: String!, $repo: String!, $number: Int!) {
+        repository(owner: $owner, name: $repo) {
+          pullRequest(number: $number) {
+            reviewThreads(first: 100) {
+              nodes { id isResolved comments(first: 1) { nodes { id } } }
+            }
+          }
+        }
+      }`,
+      { owner, repo, number },
+    );
+    for (const thread of repository.pullRequest.reviewThreads.nodes) {
+      if (thread.isResolved) continue;
+      if (!commentIds.has(thread.comments.nodes[0]?.id)) continue;
+      await github.graphql(
+        `mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { id } } }`,
+        { id: thread.id },
+      );
+    }
+  } catch (error) {
+    core.warning(`Could not resolve fixed comment threads: ${error.message}`);
   }
 }
 
@@ -230,7 +426,7 @@ function render(problems, { owner, repo, headSha, shortSha }) {
     `This pull request breaks the frontend's layer rules in ${places}` +
       (files.size > 1 ? ` across ${files.size} files` : "") +
       ". The rule of thumb: UI components use hooks, hooks use services and state, and services use transport. " +
-      "Each problem links to its line. Lines this pull request changes are also marked in **Files changed**.",
+      "Each problem links to its line, and problems on lines this pull request changes also have a comment on that line in **Files changed**.",
     "",
     ...sections,
     ...more,
