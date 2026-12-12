@@ -559,7 +559,7 @@ The server-info settings page reports host, CPU, memory, storage, network, and G
 - SSH password and keyboard-interactive authentication are disabled after install.
 - On-demand TLS issuance is restricted to valid, existing project hosts.
 - Project containers are unprivileged and receive host workspaces through mapped ownership.
-- Project containers currently share the LXD bridge without lateral ACLs; application web services rely on Remote for public authentication and do not independently authenticate direct bridge traffic.
+- Project containers share the LXD bridge with port isolation from the managed `futrx-workspace` profile: they reach the host (Remote's proxy, DNS, the internet) but not one another. Application web services rely on Remote for public authentication.
 
 ## Operational commands
 

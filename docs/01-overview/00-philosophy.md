@@ -374,13 +374,13 @@ The intended boundary has four dimensions:
 | Filesystem and process | One project cannot read or control another project's files and processes | One unprivileged LXD namespace and project-specific mounts per project; this does not prevent access through reachable network services |
 | Host privilege | Container root is not host root | LXD user-namespace mapping to a low-privilege host UID |
 | Resource | CPU, memory, and process count remain within a project envelope; durable storage also needs an enforceable ceiling | LXD/cgroup CPU, memory, and process limits plus an optional root-filesystem disk limit; host-backed workspace and provider homes are not currently quota-bound |
-| Access | Only authorized people and projects can reach project surfaces | Platform sessions, project membership checks, forward authentication, constrained TLS, and platform-cookie stripping protect routed ingress; the shared bridge has no lateral project ACL |
+| Access | Only authorized people and projects can reach project surfaces | Platform sessions, project membership checks, forward authentication, constrained TLS, and platform-cookie stripping protect routed ingress; project containers' bridge ports are isolated from one another |
 
 The practical security claim is therefore:
 
 > Remote is designed to contain direct namespace and mount effects—and CPU, memory, and process exhaustion covered by successfully applied ceilings—from ordinary agent mistakes, destructive commands, broken dependencies, and runaway processes to one project computer, while preserving a host-side stop and repair path.
 
-That is a namespace-and-mount claim, not complete lateral isolation. It does not contain effects exercised through open network access or explicitly granted external credentials: a project can reach sibling services on the shared bridge, a compromised project application can attack reachable services, and an agent can act on provider, secret, or browser authority assigned to it. It is not accurate to equate the boundary with an air gap, a separate physical machine, or a hardened hostile multi-tenant VM. LXD containers share the host kernel. Mounted state and synchronized credentials intentionally cross the container boundary. The administrator and the host control plane remain trusted.
+That is a namespace-and-mount claim, not complete lateral isolation. It does not contain effects exercised through open network access or explicitly granted external credentials: a compromised project application can attack services it can reach, such as the host's own listeners and the internet, and an agent can act on provider, secret, or browser authority assigned to it. It is not accurate to equate the boundary with an air gap, a separate physical machine, or a hardened hostile multi-tenant VM. LXD containers share the host kernel. Mounted state and synchronized credentials intentionally cross the container boundary. The administrator and the host control plane remain trusted.
 
 ## Credentials are authority
 
@@ -483,7 +483,7 @@ These are not reasons to weaken the philosophy. They are the roadmap it creates.
 The next hardening steps follow directly from the doctrine:
 
 1. Require a project container for every approval-free, full-tool agent run; remove unrestricted host execution from loose chats.
-2. Add per-project network policy that blocks lateral container access and protects host control-plane services while preserving intentional internet egress.
+2. Protect host control-plane services from project containers while preserving intentional internet egress. Lateral container access is already blocked by bridge port isolation.
 3. Enforce project membership consistently on IDE hosts and every realtime project event, and revoke active long-lived connections when access is removed.
 4. Choose an explicit secret contract: agent-readable project environment, or brokered capabilities the agent can invoke without reading. Document and implement one truth.
 5. Replace fleet-wide provider credential copying with project-scoped identities or a host-side credential broker where provider support allows it.
