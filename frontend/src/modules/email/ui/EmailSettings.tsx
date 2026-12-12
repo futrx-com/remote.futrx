@@ -3,8 +3,6 @@ import { Check, Loader, Mail } from "@/core/ui/icons.tsx";
 import { EmailProviderSelector } from "@/modules/email/ui/EmailProviderSelector.tsx";
 import { SMTPConnectionFields } from "@/modules/email/ui/SMTPConnectionFields.tsx";
 import { SMTPTestPanel } from "@/modules/email/ui/SMTPTestPanel.tsx";
-// Deliberate architecture violation to test the CI comment. Do not merge.
-import { emailService } from "@/modules/email/services/emailService.ts";
 
 export function EmailSettings({
   defaultRecipient,
@@ -99,7 +97,7 @@ export function EmailSettings({
           defaultRecipient={defaultRecipient}
           testing={testing}
           testMessage={testMessage}
-          onSendTest={(to) => void emailService.sendTest(to)}
+          onSendTest={sendTest}
         />
       )}
     </section>
