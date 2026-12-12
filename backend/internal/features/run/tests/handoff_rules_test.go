@@ -1,7 +1,11 @@
 package tests
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -245,5 +249,59 @@ func TestHandoffReportsAReceiverThatKeptRejectingIt(t *testing.T) {
 	tight := rulesWith(func(h *harnesscompaction.HandoffRules) { h.ExcerptNewest = false })
 	if _, _, err := rulesHandoff(t, giver, harnesscompaction.Config{Rules: tight, MaxMessageBytes: 1}); errors.Is(err, run.ErrHandoffKeptOverflowing) {
 		t.Fatalf("a locally measured overflow blamed the receiver: %v", err)
+	}
+}
+
+// recordedMedia keeps the files a handoff saves for a chat, failing when
+// broken.
+type recordedMedia struct {
+	saved  map[string][]byte
+	broken bool
+}
+
+// SaveChatFile records data under name and returns where the agent opens it.
+func (m *recordedMedia) SaveChatFile(_ context.Context, chatID, name string, data []byte) (string, error) {
+	if m.broken {
+		return "", errors.New("disk full")
+	}
+	m.saved[chatID+"/"+name] = data
+	return "/workspace/.uploads/" + name, nil
+}
+
+// An image taken out of handed-over history is saved in the chat's uploads
+// folder, decoded and named after its content, and the note says where, so
+// the receiver opens it with its own tool; the same image twice is saved
+// once. When it cannot be saved, the note only says what was left out.
+func TestHandoffSavesInlineMediaWhereTheReceiverOpensIt(t *testing.T) {
+	png := bytes.Repeat([]byte{0x89, 'P', 'N', 'G', 1, 2, 3}, 500)
+	encoded := base64.StdEncoding.EncodeToString(png)
+	rows, err := json.Marshal([]any{
+		map[string]any{"role": "user", "content": []any{map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": encoded}}}},
+		map[string]any{"type": "function_call_output", "call_id": "c1", "output": []any{map[string]any{"type": "input_image", "image_url": "data:image/png;base64," + encoded}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(png)
+	name := "handoff-" + hex.EncodeToString(sum[:8]) + ".png"
+	for _, broken := range []bool{false, true} {
+		media := &recordedMedia{saved: map[string][]byte{}, broken: broken}
+		giver := &giverAgent{id: harnessservice.ProviderClaude, rows: rows}
+		handoff := newGiverCompaction(t, giver, service.CompactionDependencies{Media: media}).NewHandoff(nil)
+		dst := toReceiver()
+		input, _, err := handoff.Prepare(context.Background(), fromGiver(giver), &dst, &receiverAgent{})
+		if err != nil || strings.Contains(input, encoded[:64]) {
+			t.Fatalf("broken=%v: %v, or encoded media reached the receiver", broken, err)
+		}
+		if broken {
+			if !strings.Contains(input, "[image/png omitted from the handoff: 3 KB]") || len(media.saved) != 0 {
+				t.Fatalf("an unsaved image: %q", input)
+			}
+			continue
+		}
+		note := "[image/png, 3 KB, moved out of the handoff to /workspace/.uploads/" + name + "; open that file to see it]"
+		if strings.Count(input, note) != 2 || len(media.saved) != 1 || !bytes.Equal(media.saved["abcd/"+name], png) {
+			t.Fatalf("saved %d files; input %q", len(media.saved), input)
+		}
 	}
 }

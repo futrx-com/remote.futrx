@@ -50,6 +50,7 @@ import (
 	userservice "github.com/futrx-com/remote.futrx.com/internal/features/user/service"
 	serviceusersettings "github.com/futrx-com/remote.futrx.com/internal/features/usersettings/service"
 	workspaceaccessservice "github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess/service"
+	workspacefilesservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles/service"
 	workspacehubservice "github.com/futrx-com/remote.futrx.com/internal/features/workspacehub/service"
 )
 
@@ -363,7 +364,13 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
 	)
-	promptOptions = append(promptOptions, runservice.WithCompaction(runservice.NewCompaction(runservice.CompactionDependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs})))
+	// Handoffs save the images they take out of history in the chat's
+	// uploads folder, the way the workspace files feature saves uploads.
+	handoffMedia, err := workspacefilesservice.Open(deps.DataDir, workspacefilesservice.Config{}, workspacefilesservice.Dependencies{Chats: chatService})
+	if err != nil {
+		return Services{}, fmt.Errorf("init handoff media: %w", err)
+	}
+	promptOptions = append(promptOptions, runservice.WithCompaction(runservice.NewCompaction(runservice.CompactionDependencies{Providers: harnessRuntime, Windows: harnessCapabilities, Projects: projectService, Accounts: accountAccess, Progress: runs, Media: handoffMedia})))
 	promptService := runservice.New(
 		chats,
 		projectService,

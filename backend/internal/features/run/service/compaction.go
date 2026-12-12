@@ -21,14 +21,26 @@ type Compaction struct {
 
 // CompactionDependencies are what Compaction reads. Only Providers is
 // required: without Windows and Projects the receiver's window is
-// unmeasured, without Accounts the giver's account is not rechecked, and
-// without Progress clients see no compaction status.
+// unmeasured, without Accounts the giver's account is not rechecked,
+// without Progress clients see no compaction status, and without Media
+// images in history are only noted.
 type CompactionDependencies struct {
 	Providers HarnessRegistry
 	Windows   ModelWindows
 	Projects  ProjectReader
 	Accounts  AccountAccess
 	Progress  HandoffProgress
+	// Media keeps the images a handoff takes out of history in the chat's
+	// workspace, where the receiver opens them; without it they are only
+	// noted.
+	Media HandoffMedia
+}
+
+// HandoffMedia saves a file in a chat's uploads folder and returns the path
+// the chat's agent opens it at. *workspacefilesservice.Service implements
+// it.
+type HandoffMedia interface {
+	SaveChatFile(ctx context.Context, chatID, name string, data []byte) (string, error)
 }
 
 // ModelWindows reports a model's context window in tokens.

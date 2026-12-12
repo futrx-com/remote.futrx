@@ -58,3 +58,7 @@ const CompactedExportsKept = 32
 // InlineMediaMinBytes is the shortest base64 data a handoff replaces with a
 // note of its type and size; shorter data is left as it is.
 const InlineMediaMinBytes = 1024
+
+// HandoffMediaPrefix starts the name of each file a handoff saves for media
+// it takes out of history.
+const HandoffMediaPrefix = "handoff-"

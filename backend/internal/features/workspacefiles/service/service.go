@@ -22,6 +22,7 @@ import (
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/features/chat"
+	harnessservice "github.com/futrx-com/remote.futrx.com/internal/features/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/features/project"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspaceaccess"
 	"github.com/futrx-com/remote.futrx.com/internal/features/workspacefiles"
@@ -65,6 +66,7 @@ type FileStore interface {
 type UploadStore interface {
 	Dir() string
 	Move(id, dir, name string) (string, error)
+	Write(dir, name string, data []byte) (string, error)
 	Discard(id string)
 }
 
@@ -275,6 +277,29 @@ func (s *Service) CompleteUpload(ctx context.Context, upload Upload) {
 		return
 	}
 	log.Printf("upload[%s] %d B -> %s", upload.ID, upload.Size, dest)
+}
+
+// SaveChatFile puts data into the chat id's uploads folder as name, keeping
+// a file already there, and returns the path the chat's agent opens it at:
+// under the project workspace as the container mounts it, or the host path
+// for a chat outside a project.
+func (s *Service) SaveChatFile(ctx context.Context, id, name string, data []byte) (string, error) {
+	meta, err := s.chats.Get(ctx, chat.ID(id))
+	if err != nil {
+		return "", err
+	}
+	dir, err := s.chats.UploadTarget(ctx, chat.ID(id))
+	if err != nil {
+		return "", err
+	}
+	saved, err := s.uploads.Write(dir, name, data)
+	if err != nil {
+		return "", err
+	}
+	if meta.ProjectID != "" {
+		return path.Join(harnessservice.ProjectWorkspacePath, filepath.Base(dir), name), nil
+	}
+	return saved, nil
 }
 
 // UploadDir is the folder unfinished uploads are kept in.
