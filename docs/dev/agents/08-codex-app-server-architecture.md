@@ -8,10 +8,13 @@ transports protocol messages, retains native identity and payloads, projects
 known activity into chat concepts, and sends explicit user decisions back to
 the original server request.
 
-This chapter describes the production path. The older
-[`codex/parser.go`](../../../backend/internal/features/harness/integration/codex/parser.go)
-parses `codex exec --json` fixtures but is not used for production App Server
-turns.
+This chapter describes the production path. Codex is an adapter on the
+harness adapter contract
+([`service/adapter`](../../../backend/internal/features/harness/service/adapter/README.md)),
+run through the `runner` bridge: the bridge owns processes, logins, saved
+accounts, and containers, and the adapter only describes Codex and translates
+its protocol. MiniMax still runs the same protocol through the hand-written
+`codexharness.Run` loop until it moves onto the adapter too.
 
 ## Components and ownership
 
@@ -21,8 +24,8 @@ flowchart LR
     Socket["ChatSocket<br/>WebSocket boundary"]
     Prompt["runservice.Service<br/>run and interaction routing"]
     Hub["runservice.Hub<br/>persist, sequence, broadcast"]
-    Provider["codex.Provider<br/>auth, preparation, command"]
-    Harness["codexharness.Run<br/>JSON-RPC state machine"]
+    Provider["runner bridge + codex.Adapter<br/>login, preparation, Session"]
+    Harness["codexharness.NewProtocol<br/>JSON-RPC state machine, no I/O"]
     AppServer["codex app-server<br/>authoritative agent harness"]
     Store["Chat repository<br/>event log"]
 
@@ -46,8 +49,9 @@ flowchart LR
 | Component | Owns | Must not own |
 | --- | --- | --- |
 | Codex App Server | Native threads, turns, tools, approvals, questions, subagents, and terminal status | Remote chat persistence or UI rendering |
-| [`codex.Provider`](../../../backend/internal/features/harness/integration/codex/provider.go) | Codex identity, authentication rules, host/project preparation, command environment, and credential sync | JSON-RPC lifecycle or frontend state |
-| [`codexharness`](../../../backend/internal/features/harness/integration/codexharness) | JSON-RPC framing, run state, pending requests, native interruption, event parsing, and stderr/process cleanup | User policy decisions or chat storage |
+| [`codex.Adapter`](../../../backend/internal/features/harness/integration/codex/adapter.go) | Codex's manifest (identity, device-code sign-in, saved accounts, home, skills, features), launch arguments, login check that refuses API keys, capabilities, plan limits, account descriptions, and handoff exports | Processes, files outside a `Machine`, or frontend state |
+| [`runner` bridge](../../../backend/internal/features/harness/integration/runner) | The login a turn runs on, host or project preparation, the process and its `Session`, the `Lifecycle`, interaction answers, interrupting a stopped turn, and credential copy-back | Codex's JSON-RPC rules |
+| [`codexharness`](../../../backend/internal/features/harness/integration/codexharness) | JSON-RPC framing, run state, pending requests, native interruption, event parsing (`NewProtocol`), the app server's queries (`Exchange`), and handoff exports (`Export`) | User policy decisions, processes, or chat storage |
 | [`runservice.Service`](../../../backend/internal/features/run/service/service.go) | One active run per chat, `RunRequest` construction, run-scoped interaction routing, and agent-to-chat projection | Provider-native JSON-RPC rules |
 | [`runservice.Hub`](../../../backend/internal/features/run/service/hub.go) | Append-before-broadcast ordering, event sequence numbers, subscriptions, and cancellation handle | Provider protocol state |
 | Browser chat state | Rendering known parts, generic fallbacks, and collecting explicit user decisions | Inventing provider responses or native IDs |
@@ -67,8 +71,8 @@ sequenceDiagram
     participant Socket as ChatSocket
     participant Prompt as runservice.Service
     participant Hub as runservice.Hub
-    participant Provider as codex.Provider
-    participant Harness as codexharness.Run
+    participant Provider as runner bridge
+    participant Harness as codexharness protocol
     participant Server as codex app-server
 
     User->>Browser: Send prompt
@@ -78,9 +82,9 @@ sequenceDiagram
     Hub-->>Prompt: run ID and exclusive run lock
     Prompt->>Prompt: create and register response channel
     Prompt->>Provider: Run(ctx, RunRequest, emit)
-    Provider->>Provider: validate auth and prepare host/project command
-    Provider->>Harness: Run(ctx, cmd, request, label, emit)
-    Harness->>Server: spawn process
+    Provider->>Provider: grant a login, prepare host/project, refuse an API-key login
+    Provider->>Server: spawn codex app-server (runner.Session)
+    Provider->>Harness: NewProtocol(run)
     Harness->>Server: initialize
     Server-->>Harness: initialize result
     Harness->>Server: initialized
@@ -109,12 +113,12 @@ the prompt, model, mode, session, project, and feature flags, it carries the
 selected reasoning effort, service tier, approval policy, sandbox policy, and
 a receive-only channel for interaction responses.
 
-[`codex.Provider.command`](../../../backend/internal/features/harness/integration/codex/provider.go)
-uses `context.WithoutCancel` for the process command. This is deliberate: a
-user cancellation must reach the App Server as `turn/interrupt`; cancelling
-the Remote request context must not kill the process before that exchange can
-complete. Process termination remains the cleanup path for protocol or
-transport failure.
+The bridge builds the process command with `context.WithoutCancel`. This is
+deliberate: a user cancellation must reach the App Server as
+`turn/interrupt`; cancelling the Remote request context must not kill the
+process before that exchange can complete. The `Session` kills the process
+group as cleanup when the protocol cannot interrupt, or when the turn does not
+end within ten seconds.
 
 The harness creates a fresh App Server process for each Remote run. Native
 continuity survives because the returned Codex thread ID is stored in chat
@@ -282,7 +286,7 @@ sequenceDiagram
     participant Socket as ChatSocket
     participant Hub as runservice.Hub
     participant Prompt as runservice.Service
-    participant Harness as codexharness.Run
+    participant Harness as runner.Session + protocol
     participant Server as Codex App Server
 
     User->>Socket: cancel
@@ -301,13 +305,14 @@ sequenceDiagram
     Harness->>Harness: close stdin and wait for process
 ```
 
-The harness sends `turn/interrupt` once and starts a ten-second deadline after
-the interrupt is sent. It continues reading notifications because only
-`turn/completed` is authoritative. `completed`, `failed`, and `interrupted`
-map to distinct events; an unknown terminal status is treated as failure, not
-success. If the deadline expires or the process closes without a terminal
-notification, the harness returns a `runtime.ProcessError` and kills the
-process as cleanup.
+The `Session` hands the protocol an interrupt when the run's context ends.
+The protocol sends `turn/interrupt` once the turn is known, and the process
+has ten seconds to end the turn and exit before its group is killed. A run
+stopped before its turn was asked for has nothing to end cleanly: the
+protocol refuses the interrupt and the process is stopped at once. Reading
+continues because only `turn/completed` is authoritative. `completed`,
+`failed`, and `interrupted` map to distinct events; an unknown terminal status
+is treated as failure, not success.
 
 Error notifications decode the nested App Server error and retain whether the
 server will retry. Retryable errors produce `status=retrying`; non-retryable
@@ -354,9 +359,10 @@ projection.
 
 ## Capability discovery is a separate App Server session
 
-Capability discovery does not reuse a chat turn or its harness state. Codex
-starts a separate App Server probe in
-[`capability_app_server.go`](../../../backend/internal/features/harness/integration/codex/capability_app_server.go):
+Capability discovery does not reuse a chat turn or its harness state. The
+adapter runs a separate App Server conversation through the bridge's
+`Machine` with a `codexharness.Exchange`
+([`app_server_queries.go`](../../../backend/internal/features/harness/integration/codex/app_server_queries.go)):
 
 1. send `initialize` and wait for success;
 2. send `initialized`;
@@ -390,8 +396,9 @@ for cache keys, timeouts, fallback TTLs, and UI refresh behavior.
 - Keep process cancellation distinct from native turn interruption.
 - Keep `codexharness` provider-neutral because MiniMax also uses it.
 - Never persist secret interaction response values.
-- Add production App Server tests when changing JSON-RPC framing or lifecycle;
-  legacy `codex exec --json` parser tests are not a substitute.
+- Add production App Server tests when changing JSON-RPC framing or lifecycle:
+  the adapter tests run the protocol through the bridge against a scripted app
+  server (`codex_adapter_test.go`, `codex_export_test.go`).
 
 The compatibility audit and remaining structured-output work are tracked in
 [Codex App Server compatibility gaps](issues/codex-app-server-compatibility.md).

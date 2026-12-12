@@ -310,15 +310,15 @@ are ignored after any session event already derived from that line.
 
 ### Codex and MiniMax: production app-server path
 
-Production Codex or MiniMax runs do **not** use
-[`codex/parser.go`](../../../backend/internal/features/harness/integration/codex/parser.go).
-[`codex.Provider.Run`](../../../backend/internal/features/harness/integration/codex/provider.go) starts
-one fresh `codex app-server` process per turn and delegates to
-[`codexharness.Run`](../../../backend/internal/features/harness/integration/codexharness/app_server_run.go).
+Codex runs through its adapter on the `runner` bridge: the bridge starts one
+fresh `codex app-server` process per turn and drives it with
+[`codexharness.NewProtocol`](../../../backend/internal/features/harness/integration/codexharness/protocol.go),
+which does no I/O.
 [`minimax.Provider.Run`](../../../backend/internal/features/harness/integration/minimax/provider.go)
-uses the same neutral harness with MiniMax's provider ID and label, while its
-own adapter retains the endpoint, key environment variable, model catalog,
-and isolated `CODEX_HOME`.
+still runs the same protocol through the hand-written
+[`codexharness.Run`](../../../backend/internal/features/harness/integration/codexharness/app_server_run.go)
+with MiniMax's provider ID and label, while its own code retains the
+endpoint, key environment variable, model catalog, and isolated `CODEX_HOME`.
 The process is ephemeral, while a persisted thread can still be resumed or
 forked.
 
@@ -367,11 +367,6 @@ wrapped in `runtime.ProcessError` with captured stderr.
 See [Codex App Server architecture](08-codex-app-server-architecture.md) for
 the complete component, interaction, persistence, cancellation, subagent, and
 capability-discovery flows.
-
-[`codex/parser.go`](../../../backend/internal/features/harness/integration/codex/parser.go) parses the
-older `codex exec --json` JSONL shape and remains covered by focused tests, but
-it is currently a compatibility parser rather than the production run path.
-Do not use it as the reference when changing app-server event handling.
 
 ### Kimi
 
