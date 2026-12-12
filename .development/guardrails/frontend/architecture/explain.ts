@@ -1,22 +1,20 @@
 // Plain-language explanations of the architecture checker's messages, for the
-// annotations and review comments CI posts (scripts/check-architecture.ts
-// --report). Each one says what is wrong, why the rule exists, how to fix it,
-// and which guideline in GUARDRAILS.md it breaks. A message without an entry
+// annotations and review comments CI posts (check-architecture.ts --report).
+// Each one says what is wrong, why the rule exists, how to fix it, and which
+// guideline in the frontend guardrails (../README.md) it breaks. A message without an entry
 // here is shown as it is.
 //
-// The guideline quotes are checked against GUARDRAILS.md on every run
+// The guideline quotes are checked against ../README.md on every run
 // (checkGuardrailQuotes), so editing a quoted sentence there fails the check
 // until the quote here is updated too.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const GUARDRAILS_PATH = fileURLToPath(
-  new URL("../../GUARDRAILS.md", import.meta.url),
-);
+const GUARDRAILS_PATH = fileURLToPath(new URL("../README.md", import.meta.url));
 
 export interface Guardrail {
-  /** A `##` heading in GUARDRAILS.md. */
+  /** A `##` heading in the guardrails README. */
   section: string;
   /** Its anchor, as GitHub builds it from the heading. */
   anchor: string;
@@ -292,6 +290,6 @@ export function checkGuardrailQuotes(): void {
   ).map(({ section, quote }) => `"${quote}" (## ${section})`);
   assert.ok(
     missing.length === 0,
-    `GUARDRAILS.md no longer contains these sentences quoted in guardrails/architecture/explain.ts; update the quotes there: ${missing.join("; ")}`,
+    `.development/guardrails/frontend/README.md no longer contains these sentences quoted in .development/guardrails/frontend/architecture/explain.ts; update the quotes there: ${missing.join("; ")}`,
   );
 }

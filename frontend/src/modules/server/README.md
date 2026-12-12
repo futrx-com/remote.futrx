@@ -12,4 +12,4 @@ Use [`useSelfUpdateContext`](hooks/useSelfUpdateContext.ts) for update controls 
 
 [User documentation](../../../../docs/02-user-guide/10-global-settings-users-providers.md).
 
-See [Frontend guardrails](../../../GUARDRAILS.md) for layer rules.
+See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

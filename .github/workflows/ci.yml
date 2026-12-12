@@ -1,6 +1,6 @@
 # Validates pull requests and pushes to main/qa. Frontend only: the backend and
 # infra are not checked here. Every step runs from frontend/ the same way
-# locally (see CONTRIBUTING.md and frontend/GUARDRAILS.md).
+# locally (see CONTRIBUTING.md and .development/guardrails/frontend/README.md).
 name: CI
 
 on:

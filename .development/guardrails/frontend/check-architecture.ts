@@ -1,7 +1,10 @@
 // Reports layer-rule violations in one place:
-//   - import rules (which layer may import which) from ESLint, eslint.config.js
+//   - import rules (which layer may import which) from ESLint,
+//     frontend/eslint.config.js
 //   - the rest (folders, .tsx-only ui/, use* hooks, stateless services, where
-//     browser storage and contexts live) from guardrails/architecture/layerRules.ts
+//     browser storage and contexts live) from architecture/layerRules.ts
+//
+// Run it from frontend/ (it works from any folder, but npm scripts live there):
 //
 //   npm run check:architecture                      summary; fails on new violations
 //   npm run check:architecture -- --all             also list every remaining violation
@@ -18,20 +21,18 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
-import {
-  checkGuardrailQuotes,
-  explain,
-} from "../guardrails/architecture/explain.ts";
+import { join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { checkGuardrailQuotes, explain } from "./architecture/explain.ts";
 import {
   BASELINE_PATH,
   compareWithBaseline,
   layoutProblems,
   locatedViolations,
   readBaseline,
-} from "../guardrails/architecture/layerRules.ts";
-import { checkModuleNames } from "../guardrails/architecture/moduleNames.ts";
-import { checkStoreArchitecture } from "../guardrails/architecture/storeArchitecture.ts";
+} from "./architecture/layerRules.ts";
+import { checkModuleNames } from "./architecture/moduleNames.ts";
+import { checkStoreArchitecture } from "./architecture/storeArchitecture.ts";
 
 const args = process.argv.slice(2);
 const listAll = args.includes("--all");
@@ -39,7 +40,12 @@ const prune = args.includes("--prune");
 const moduleIndex = args.indexOf("--module");
 const onlyModule = moduleIndex >= 0 ? args[moduleIndex + 1] : null;
 const reportIndex = args.indexOf("--report");
-const reportPath = reportIndex >= 0 ? args[reportIndex + 1] : null;
+// Resolved before the chdir below, so a relative path means the caller's folder.
+const reportPath = reportIndex >= 0 ? resolve(args[reportIndex + 1]) : null;
+
+// ESLint, its suppressions and the paths in messages are all relative to
+// frontend/, so work from there wherever this was started.
+process.chdir(fileURLToPath(new URL("../../../frontend/", import.meta.url)));
 
 /**
  * One failure: where it is (repository-relative file, line, and the code on
@@ -123,7 +129,7 @@ interface EslintResult {
   filePath: string;
   messages: { ruleId: string | null; message: string; line: number }[];
 }
-// ESLint's architecture rules (eslint.config.js). A null rule is a file
+// ESLint's architecture rules (frontend/eslint.config.js). A null rule is a file
 // ESLint could not parse, so none of its rules could be checked.
 const ESLINT_RULES = new Set([
   "boundaries/dependencies",
@@ -351,7 +357,7 @@ if (listAll && suppressed > 0) {
   printByFile(known, "·");
 }
 console.log(
-  `\n${remaining.length} other known violation(s)${scope} still to fix (guardrails/architecture/architecture-baseline.json)`,
+  `\n${remaining.length} other known violation(s)${scope} still to fix (${relative("..", BASELINE_PATH)})`,
 );
 for (const [rule, count] of [...byRule].sort((a, b) => b[1] - a[1])) {
   console.log(`  ${String(count).padStart(4)}  ${rule}`);

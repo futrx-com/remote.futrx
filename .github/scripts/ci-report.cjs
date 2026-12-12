@@ -6,7 +6,7 @@
 //     report lists no problems. clearReadyLabel takes it off when a new run
 //     starts, so it never stays on a commit that has not been checked.
 //   - one review comment per problem, on its line: what is wrong, why, how to
-//     fix it, and the GUARDRAILS.md guideline it breaks. Later runs comment
+//     fix it, and the frontend guardrails guideline it breaks. Later runs comment
 //     only on new problems, and mark the comments of fixed problems as fixed
 //     and resolve their threads.
 //   - only for problems no line comment can hold (outside the diff, or with no
@@ -515,7 +515,7 @@ function render(problems, { owner, repo, headSha, shortSha }) {
     ...sections,
     ...more,
     "---",
-    `<sub>Rules: [\`frontend/GUARDRAILS.md\`](${blob}/frontend/GUARDRAILS.md) · ` +
+    `<sub>Rules: [Frontend guardrails](${blob}/.development/guardrails/frontend/README.md) · ` +
       "Reproduce: `npm run check:architecture` in `frontend/` · " +
       `Checked ${shortSha}, updated on every push.</sub>`,
   ].join("\n");
@@ -547,7 +547,7 @@ function explanation(problem, blob) {
     lines.push(
       `> ${text(guardrail.quote)}`,
       ">",
-      `> — [Frontend guardrails › ${text(guardrail.section)}](${blob}/frontend/GUARDRAILS.md#${guardrail.anchor})`,
+      `> — [Frontend guardrails › ${text(guardrail.section)}](${blob}/.development/guardrails/frontend/README.md#${guardrail.anchor})`,
       "",
     );
   }

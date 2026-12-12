@@ -12,10 +12,10 @@
     "test:coverage": "vitest run --coverage",
     "knip": "knip --production",
     "lint": "eslint src",
-    "check:architecture": "node scripts/check-architecture.ts",
+    "check:architecture": "node ../.development/guardrails/frontend/check-architecture.ts",
     "new-module": "node scripts/new-module.ts",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format": "prettier --write . ../.development",
+    "format:check": "prettier --check . ../.development"
   },
   "dependencies": {
     "mermaid": "^12.2.0",

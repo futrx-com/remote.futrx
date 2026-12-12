@@ -13,9 +13,9 @@
 
 The UI and hook import rules apply to type imports as well.
 
-The [checker](scripts/check-architecture.ts) combines [ESLint import rules](eslint.config.js) with [architecture guardrails](guardrails/architecture/) for module layout, state placement, store structure, and case-insensitive file names.
+The check covers the import rules between layers, and checks for module layout, state placement, store structure, and case-insensitive file names.
 
-CI runs the same check on every pull request and comments on the line of each problem: what is wrong, why, how to fix it, and the guideline on this page that it breaks. The bot resolves its own comments once their problem is gone, and reopens any it finds resolved while the problem is still there. Problems on lines the pull request does not change are listed in one comment instead, which goes away once none are left. The quoted guidelines live in [explain.ts](guardrails/architecture/explain.ts); the check fails if a quoted sentence here changes, so update the quote with it. While problems remain, the pull request carries the `architecture violation` label, and `rejected` while any CI check fails. Both come off once the checks pass, and the pull request gets `ready to merge` instead. That label comes off whenever a new push starts CI, and returns only if the new commit passes too. It reflects CI only, not reviews or merge conflicts.
+CI runs the same check on every pull request and comments on the line of each problem: what is wrong, why, how to fix it, and the guideline on this page that it breaks. The bot resolves its own comments once their problem is gone, and reopens any it finds resolved while the problem is still there. Problems on lines the pull request does not change are listed in one comment instead, which goes away once none are left. Some sentences on this page are quoted in those comments. If you reword one, the check fails and names the quote to update. While problems remain, the pull request carries the `architecture violation` label, and `rejected` while any CI check fails. Both come off once the checks pass, and the pull request gets `ready to merge` instead. That label comes off whenever a new push starts CI, and returns only if the new commit passes too. It reflects CI only, not reviews or merge conflicts.
 
 ## Entry points and pages
 
@@ -51,4 +51,4 @@ The entry flow is `main.tsx → App.tsx → router.tsx → pages/`. These entry 
 - Shared core layers depend on other core layers. Modules can depend on core. Entry points, app-wide providers, and shared layouts can compose feature modules.
 - Apply the same layer rules to core. For example, shared UI reads state and calls services through hooks. Reserve `core/providers/` for app-wide composition and `core/layouts/` for layouts shared across features.
 
-See the [frontend source guide](src/README.md) for local setup and links to feature documentation.
+See the [frontend source guide](../../../frontend/src/README.md) for local setup and links to feature documentation.

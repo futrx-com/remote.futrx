@@ -18,10 +18,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import ts from "./typescript.ts";
 
 export const SOURCE_ROOT = fileURLToPath(
-  new URL("../../src/", import.meta.url),
+  new URL("../../../../frontend/src/", import.meta.url),
 );
 export const BASELINE_PATH = fileURLToPath(
   new URL("./architecture-baseline.json", import.meta.url),
