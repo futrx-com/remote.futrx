@@ -1,11 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import {
-  AlertCircle,
-  ChevronDown,
-  ChevronRight,
-  Loader,
-} from "@/core/ui/icons.tsx";
+import { AlertCircle, ChevronRight, Loader } from "@/core/ui/icons.tsx";
 
 export function ToolShell({
   icon,
@@ -41,10 +36,11 @@ export function ToolShell({
   useEffect(() => {
     if (revealSignal) setOpen(true);
   }, [revealSignal]);
+  const running = status === "running";
   return (
     <div
-      class={`codex-tool-shell my-2 overflow-hidden rounded-card border text-sm
-                ${isError ? "border-accent-red/30 bg-accent-red/[0.05]" : "border-line bg-surface"}`}
+      class="codex-tool-shell min-w-0 text-sm"
+      data-open={open && children ? "true" : "false"}
     >
       <button
         type="button"
@@ -54,39 +50,45 @@ export function ToolShell({
           if (!open) onOpen?.();
           setOpen((current) => !current);
         }}
-        class={`codex-tool-trigger w-full min-h-10 flex items-center gap-2 px-3 py-2 text-left
-                ${isError ? "bg-accent-red/10" : "bg-tint hover:bg-tint"}`}
+        class="codex-tool-trigger turn-step group -mx-1.5 w-[calc(100%+0.75rem)] px-1.5 text-left"
       >
-        {expandable ? (
-          open ? (
-            <ChevronDown class="w-3.5 h-3.5 text-ink-300 flex-none" />
-          ) : (
-            <ChevronRight class="w-3.5 h-3.5 text-ink-300 flex-none" />
-          )
-        ) : (
-          <span class="w-3.5 flex-none" />
-        )}
         <span
-          class={`flex-none ${isError ? "text-accent-red" : "text-ink-300"}`}
+          class={`step-icon ${isError ? "text-accent-red" : "text-ink-400"}`}
+          data-error={isError ? "true" : undefined}
         >
           {icon}
         </span>
-        <span class="flex-1 min-w-0 truncate text-[13px] text-ink-200">
+        <span
+          class={`min-w-0 truncate text-[13px] ${isError ? "text-accent-red" : "text-ink-200"} ${running ? "shimmer-text" : ""}`}
+        >
           {label}
         </span>
         {badge && (
-          <span class="flex-none font-mono text-[11px] text-ink-400">
+          <span class="hidden min-w-0 flex-none truncate font-mono text-[11px] text-ink-400 sm:block">
             {badge}
           </span>
         )}
-        {status === "running" || loadingResponse ? (
-          <Loader class="w-3.5 h-3.5 text-ink-300 animate-spin flex-none" />
+        {expandable && (
+          <ChevronRight
+            class={`h-3.5 w-3.5 flex-none text-ink-400 transition-[transform,opacity] duration-200
+                    ${open ? "rotate-90" : "md:opacity-0 md:group-hover:opacity-100 md:group-focus-visible:opacity-100"}`}
+            aria-hidden="true"
+          />
+        )}
+        <span class="flex-1" />
+        {running || loadingResponse ? (
+          <Loader class="h-3.5 w-3.5 flex-none animate-spin text-ink-400" />
         ) : isError ? (
-          <AlertCircle class="w-3.5 h-3.5 text-accent-red flex-none" />
+          <AlertCircle class="h-3.5 w-3.5 flex-none text-accent-red" />
         ) : null}
       </button>
       {open && children && (
-        <div class="border-t border-line bg-inset">{children}</div>
+        <div
+          class={`turn-enter mb-2 mt-1 max-h-[28rem] overflow-auto rounded-xl border bg-inset scrollbar-thin
+                     ${isError ? "border-accent-red/30" : "border-line"}`}
+        >
+          {children}
+        </div>
       )}
     </div>
   );

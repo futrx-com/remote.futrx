@@ -1,8 +1,10 @@
+import type { RefObject } from "preact";
 import { foldCachedText } from "@/core/state/memory/textFoldCache.ts";
 import {
   useCallback,
   useEffect,
   useMemo,
+  useLayoutEffect,
   useRef,
   useState,
 } from "preact/hooks";
@@ -35,15 +37,7 @@ export function useCommandPalette({
 
   useEffect(() => {
     setHighlighted(0);
-  }, [items.length]);
-
-  const choose = useCallback(
-    (skill: RegisteredSkill) => {
-      onSelect(skill);
-      onDismiss();
-    },
-    [onSelect, onDismiss],
-  );
+  }, [items.length, query]);
 
   const highlight = useCallback((index: number) => {
     setHighlighted(index);
@@ -51,6 +45,14 @@ export function useCommandPalette({
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent): boolean => {
+      if (
+        event.isComposing ||
+        event.shiftKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      )
+        return false;
       const currentItems = itemsRef.current;
       switch (
         commandPaletteState.actionForKey(event.key, currentItems.length)
@@ -78,14 +80,14 @@ export function useCommandPalette({
           );
           if (!selected) return false;
           event.preventDefault();
-          choose(selected);
+          onSelect(selected);
           return true;
         }
         case "ignore":
           return false;
       }
     },
-    [choose, highlighted, onDismiss],
+    [onSelect, highlighted, onDismiss],
   );
 
   return {
@@ -95,11 +97,61 @@ export function useCommandPalette({
     error,
     highlighted,
     onHighlight: highlight,
-    onChoose: choose,
+    onChoose: onSelect,
     handleKeyDown,
   };
 }
 
-export function useCommandQuery(text: string): string | null {
-  return useMemo(() => commandPaletteState.query(text), [text]);
+export function useCommandQuery(
+  text: string,
+  textareaRef: RefObject<HTMLTextAreaElement>,
+  onTextChange: (value: string) => void,
+  onSelectSkill: (skill: RegisteredSkill) => void,
+) {
+  const [caret, setCaret] = useState<number | null>(null);
+  const pendingCaret = useRef<number | null>(null);
+  const query = caret === null ? null : commandPaletteState.query(text, caret);
+
+  useLayoutEffect(() => {
+    const input = textareaRef.current;
+    const position = pendingCaret.current;
+    if (!input || position === null) return;
+    pendingCaret.current = null;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(position, position);
+  }, [text, caret]);
+
+  function dismiss() {
+    setCaret(null);
+  }
+
+  function edit(value: string) {
+    const input = textareaRef.current;
+    setCaret(
+      input && input.selectionStart === input.selectionEnd
+        ? input.selectionStart
+        : null,
+    );
+    onTextChange(value);
+  }
+
+  function choose(skill: RegisteredSkill) {
+    const input = textareaRef.current;
+    if (
+      !input ||
+      caret === null ||
+      input.value !== text ||
+      input.selectionStart !== caret ||
+      input.selectionEnd !== caret
+    )
+      return;
+    const insertion = commandPaletteState.insert(text, caret, skill);
+    if (!insertion) return;
+    pendingCaret.current = insertion.caret;
+    dismiss();
+    onTextChange(insertion.text);
+    onSelectSkill(skill);
+  }
+
+  return { query, edit, choose, dismiss };
 }

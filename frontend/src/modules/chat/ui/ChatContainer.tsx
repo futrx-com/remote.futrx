@@ -24,6 +24,7 @@ import { useAgentCapabilities } from "@/modules/chat/hooks/useAgentCapabilities.
 import { useChatReadMarker } from "@/modules/chat/hooks/useChatReadMarker.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import { useChatRunFinishedEvent } from "@/modules/chat/hooks/useChatRunFinishedEvent.ts";
+import { SurfaceLauncher } from "@/modules/chat/ui/surfaces/SurfaceLauncher.tsx";
 
 export function ChatContainer({
   chat,
@@ -168,7 +169,37 @@ export function ChatContainer({
     cwd: displayMeta.cwd,
     status,
   });
+  const [launcherRequested, setLauncherRequested] = useState(false);
+  const hasSurfaces = extensionDrawers.length > 0;
+  const surfacesOpen = launcherRequested && hasSurfaces && !openExtensionDrawer;
+  const docked = !!openExtensionDrawer;
+  // The launcher gives way to whatever it, or a header button, opened.
+  useEffect(() => {
+    if (docked || !hasSurfaces) setLauncherRequested(false);
+  }, [docked, hasSurfaces]);
+  function closeDocked() {
+    if (openExtensionDrawer) drawers.closeExtensionDrawer();
+  }
+  const surfaces = extensionDrawers.map((drawer) => ({
+    id: `extension-${drawer.id}`,
+    label: drawer.label,
+    icon: (
+      <span
+        class="grid h-full w-full [&>svg]:h-full [&>svg]:w-full"
+        dangerouslySetInnerHTML={{ __html: drawer.icon }}
+      />
+    ),
+    onOpen: () => {
+      setLauncherRequested(false);
+      drawers.openExtensionDrawer(drawer.id);
+    },
+  }));
   const workspaceActions = {
+    surfacesOpen,
+    onToggleSurfaces: () => {
+      if (!surfacesOpen) closeDocked();
+      setLauncherRequested(!surfacesOpen);
+    },
     cwd: displayMeta.cwd || "~",
     chatId: chat.id,
     projectId: displayMeta.projectId,
@@ -176,6 +207,7 @@ export function ChatContainer({
       id: drawer.id,
       label: drawer.label,
       icon: drawer.icon,
+      surfaceOnly: drawer.surfaceOnly,
       open: drawer === openExtensionDrawer,
       onToggle:
         drawer === openExtensionDrawer
@@ -185,19 +217,23 @@ export function ChatContainer({
   };
   const activePane = openExtensionDrawer
     ? extensionDrawerState.paneName(openExtensionDrawer.id)
-    : null;
+    : surfacesOpen
+      ? "surfaces"
+      : null;
   const previousMobilePane = useRef<typeof activePane>(null);
 
   useEffect(() => {
     if (!window.matchMedia("(max-width: 767px)").matches) return;
 
     if (activePane) {
-      previousMobilePane.current = activePane;
+      previousMobilePane.current = openExtensionDrawer?.surfaceOnly
+        ? "surfaces"
+        : activePane;
       requestAnimationFrame(() => {
         document
           .getElementById(`workspace-${activePane}-pane`)
           ?.querySelector<HTMLElement>("[data-workspace-pane-close]")
-          ?.focus();
+          ?.focus({ preventScroll: true });
       });
       return;
     }
@@ -211,7 +247,7 @@ export function ChatContainer({
       );
       Array.from(triggers)
         .find((trigger) => trigger.offsetParent !== null)
-        ?.focus();
+        ?.focus({ preventScroll: true });
     });
   }, [activePane]);
 
@@ -258,9 +294,13 @@ export function ChatContainer({
 
   return (
     <div class="relative flex-1 h-full min-h-0 overflow-hidden">
-      <div class="flex h-full min-h-0 w-full overflow-hidden">
+      <div
+        class="flex h-full min-h-0 w-full overflow-hidden"
+        data-extension-open={docked}
+      >
         <div
-          class={`min-w-0 flex-1 h-full ${activePane ? "hidden md:block" : ""}`}
+          class="workspace-chat min-w-0 flex-1 h-full"
+          data-pane-open={!!activePane}
         >
           <ChatThread
             find={find}
@@ -291,14 +331,32 @@ export function ChatContainer({
             revealT={revealT}
             onRewind={composer.handleRewind}
             projectName={project?.name}
+            projectStatus={project?.status}
             actions={
               <WorkspaceActions
+                find={find}
                 {...workspaceActions}
                 orientation="horizontal"
               />
             }
+            onToggleWork={composer.scroll.preservePositionOnToggle}
+            onPickStarter={(prompt) => {
+              composer.setText(prompt);
+              requestAnimationFrame(() => {
+                const textarea = composer.textareaRef.current;
+                textarea?.focus();
+                textarea?.setSelectionRange(prompt.length, prompt.length);
+              });
+            }}
           />
         </div>
+        {hasSurfaces && (
+          <SurfaceLauncher
+            open={surfacesOpen}
+            surfaces={surfaces}
+            onClose={() => setLauncherRequested(false)}
+          />
+        )}
         {extensionDrawers.map((drawer) => (
           <ExtensionDrawer
             key={drawer.id}

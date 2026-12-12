@@ -26,7 +26,11 @@ export function WriteCall({
           <span class="font-mono">{shortPath(path)}</span>
         </>
       }
-      badge={`${content.split("\n").length} lines`}
+      badge={
+        content.split("\n").length === 1
+          ? "1 line"
+          : `${content.split("\n").length} lines`
+      }
       status={status}
       isError={isError}
       revealSignal={outputExpanded}

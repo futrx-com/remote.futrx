@@ -1,0 +1,332 @@
+.settings-page {
+  container: settings / inline-size;
+  background: rgb(var(--bg-canvas-rgb));
+}
+
+/* Without the chat sidebar beside it, the pane is no longer a window card. */
+.codex-main:has(> .settings-page) {
+  border-radius: 0;
+  border-inline-start: 0;
+}
+
+.settings-picker {
+  display: none;
+}
+
+.settings-sidebar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 292px;
+  min-height: 0;
+  background: rgb(var(--bg-sidebar-rgb));
+}
+
+.settings-sidebar-header {
+  flex: none;
+  padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 0.75rem 0.25rem;
+}
+
+.settings-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem 0.75rem 1rem;
+}
+
+.settings-search {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  margin-bottom: 1.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.75rem;
+  color: rgb(var(--fg-subtle));
+  background: rgb(var(--bg-canvas-rgb) / 0.55);
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.settings-search:focus-within {
+  border-color: rgb(var(--brand-text) / 0.65);
+  background: rgb(var(--bg-canvas-rgb));
+}
+
+.settings-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: rgb(var(--fg-bright));
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.settings-search input::placeholder {
+  color: rgb(var(--fg-subtle));
+}
+
+.settings-search-empty {
+  padding: 0.5rem 0.625rem;
+  color: rgb(var(--fg-muted));
+  font-size: 0.8125rem;
+}
+
+.settings-nav-group + .settings-nav-group {
+  margin-top: 1.625rem;
+}
+
+.settings-nav-group h2 {
+  padding: 0 0.625rem 0.625rem;
+  color: rgb(var(--fg-subtle));
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2.625rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  color: rgb(var(--fg-muted));
+  text-align: start;
+  font-size: 0.875rem;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.settings-nav-item:hover {
+  background: var(--tint);
+  color: rgb(var(--fg-bright));
+}
+
+.settings-nav-item[aria-current] {
+  border-color: var(--line-strong);
+  background: var(--tint-strong);
+  color: rgb(var(--fg-bright));
+  font-weight: 600;
+}
+
+.settings-content {
+  width: min(100%, 90rem);
+  margin-inline: auto;
+  padding: clamp(1.5rem, 4cqi, 3.75rem);
+  padding-bottom: max(3rem, env(safe-area-inset-bottom));
+}
+
+.settings-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.5rem 1.75rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.settings-section-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.875rem;
+  color: rgb(var(--fg-bright));
+  background: var(--tint);
+}
+
+.settings-section-heading h1 {
+  font-size: clamp(1.75rem, 3.5cqi, 2.25rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  color: rgb(var(--fg-bright));
+}
+
+.settings-section-heading p {
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  color: rgb(var(--fg-muted));
+}
+
+.settings-content .settings-panel,
+.settings-content :is(section, article).bg-surface.border {
+  border: 1px solid var(--line-strong);
+  border-radius: 0.875rem;
+  background: rgb(var(--bg-surface-rgb));
+  box-shadow: var(--shadow-card);
+}
+
+.settings-content :is(.settings-panel, section.bg-surface) > header {
+  padding: 0.875rem 1rem;
+  background: var(--tint);
+}
+
+.settings-content .settings-section-heading + .settings-panel {
+  margin-top: 0;
+}
+
+.settings-content
+  :is(input, select, textarea):not([type="checkbox"], [type="radio"]) {
+  max-width: 100%;
+}
+
+.settings-page :is(button, a, select):focus-visible {
+  outline: 2px solid rgb(var(--brand-text));
+  outline-offset: -2px;
+}
+
+.settings-theme-option {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.625rem;
+  text-align: start;
+  color: rgb(var(--fg-dim));
+}
+
+.settings-theme-option:hover {
+  background: var(--tint);
+}
+
+.settings-theme-option[aria-pressed="true"] {
+  border-color: rgb(var(--brand-text));
+  background: rgb(var(--accent-blue) / 0.08);
+  color: rgb(var(--fg-bright));
+}
+
+.settings-theme-preview {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.25rem;
+  min-height: 3.25rem;
+  padding: 0.375rem;
+  border: 1px solid #939399;
+  border-radius: 0.375rem;
+  background: #101114;
+  color: #414149;
+}
+
+.settings-theme-preview[data-theme-choice="light"] {
+  background: #e9ebed;
+  color: #d9d9df;
+}
+
+.settings-theme-preview[data-theme-choice="system"] {
+  background: linear-gradient(90deg, #101114 50%, #e9ebed 50%);
+  color: #939399;
+}
+
+.settings-theme-preview > span {
+  border-radius: 0.1875rem;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.settings-theme-preview > span:nth-child(2) {
+  height: 55%;
+  align-self: end;
+}
+
+/* Wide: the sidebar carries the title and the way back, so the top bar goes. */
+@container settings (width >= 44rem) {
+  .settings-page > header {
+    display: none;
+  }
+
+  /* The same window card the chat pane is, set into the sidebar. */
+  .settings-layout {
+    background: rgb(var(--bg-sidebar-rgb));
+  }
+
+  .settings-layout > main {
+    border-inline-start: 1px solid var(--line);
+    border-start-start-radius: 0.875rem;
+    border-end-start-radius: 0.875rem;
+    background: rgb(var(--bg-canvas-rgb));
+  }
+}
+
+/* The app frame already clears the inset on these viewports. */
+@media (min-width: 768px) and (min-height: 500px) {
+  .settings-sidebar-header {
+    padding-top: 0.75rem;
+  }
+}
+
+@container settings (width < 44rem) {
+  .settings-layout {
+    flex-direction: column;
+  }
+
+  .settings-sidebar {
+    width: auto;
+  }
+
+  .settings-sidebar-header {
+    display: none;
+  }
+
+  .settings-nav {
+    flex: none;
+    position: relative;
+    z-index: 20;
+    overflow: visible;
+    border-bottom: 1px solid var(--line);
+    padding: 0.625rem 1rem;
+  }
+
+  .settings-search {
+    display: none;
+  }
+
+  .settings-nav-groups {
+    display: none;
+  }
+
+  .settings-picker {
+    display: block;
+    position: relative;
+  }
+
+  .settings-picker > div {
+    width: 100%;
+  }
+
+  .settings-picker button[role="combobox"] {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+}
+
+.settings-content :is(input, select, textarea).bg-inset {
+  border-color: var(--line-strong);
+}
+
+.settings-content :is(input, select, textarea).bg-inset:focus {
+  border-color: rgb(var(--brand-text));
+}
+
+@container settings (width < 30rem) {
+  .settings-content :is(input, select, textarea).bg-inset {
+    font-size: 1rem;
+  }
+
+  .settings-section-heading {
+    align-items: flex-start;
+  }
+}

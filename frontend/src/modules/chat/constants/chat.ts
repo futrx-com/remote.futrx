@@ -14,21 +14,24 @@ export const READ_TOOL_OUTPUT_PREVIEW_CHARS = 8000;
 export const APPROVAL_POLICY_OPTIONS: readonly {
   value: ApprovalPolicy;
   label: string;
+  shortLabel?: string;
 }[] = [
-  { value: "on-request", label: "Ask when needed" },
-  { value: "untrusted", label: "Untrusted only" },
+  { value: "on-request", label: "Ask when needed", shortLabel: "Ask" },
+  { value: "untrusted", label: "Untrusted only", shortLabel: "Untrusted" },
   { value: "never", label: "Never ask" },
 ];
 
 export const SANDBOX_POLICY_OPTIONS: readonly {
   value: SandboxPolicy;
   label: string;
+  shortLabel?: string;
   description: string;
   details: readonly string[];
 }[] = [
   {
     value: "workspaceWrite",
     label: "Workspace write",
+    shortLabel: "Workspace",
     description: "Edit project files and run commands without internet access.",
     details: [
       "Read files throughout the container",
@@ -138,6 +141,100 @@ export const CHAT_BLOCK_TIME_ATTRIBUTE = "data-chat-block-t";
  * text the find bar should match.
  */
 export const CHAT_FIND_SKIP_SELECTOR = `script, style, [hidden], [${CHAT_FIND_SKIP_ATTRIBUTE}]`;
+
+/** Groups of four examples offered in an empty thread. */
+export const THREAD_STARTER_SETS = [
+  [
+    {
+      label: "Write a tricky email",
+      icon: "draft",
+      hint: "Find the right words and tone",
+      prompt:
+        "Help me write a clear, thoughtful email. Ask me who it’s for, what I need to say, and the tone I want.",
+    },
+    {
+      label: "Understand a document",
+      icon: "review",
+      hint: "Pull out key points and deadlines",
+      prompt:
+        "Read the document I share and explain it in plain language. Highlight important dates and anything I need to do. ",
+    },
+    {
+      label: "Explore a topic",
+      icon: "research",
+      hint: "Get a simple explanation with examples",
+      prompt:
+        "Teach me about this topic using everyday examples. Start with the basics and check my understanding as we go. The topic is ",
+    },
+    {
+      label: "Plan a trip",
+      icon: "plan",
+      hint: "Build a day-by-day itinerary",
+      prompt:
+        "Help me plan a trip. Ask about my destination, dates, interests and budget before suggesting an itinerary.",
+    },
+  ],
+  [
+    {
+      label: "Turn notes into a brief",
+      icon: "draft",
+      hint: "Give a project a clear goal and scope",
+      prompt:
+        "Turn my notes into a brief with a goal, audience, scope, and open questions. Here are my notes: ",
+    },
+    {
+      label: "Review a design",
+      icon: "review",
+      hint: "Find where a layout or flow could be clearer",
+      prompt:
+        "Review this design for clarity and usability. Suggest the three improvements that would make the biggest difference. Here’s the design and what it needs to do: ",
+    },
+    {
+      label: "Compare options",
+      icon: "research",
+      hint: "See the trade-offs before choosing",
+      prompt:
+        "Compare these options against my criteria, cite sources for factual claims, and call out any gaps. Here are the options and criteria: ",
+    },
+    {
+      label: "Plan the next milestone",
+      icon: "plan",
+      hint: "Identify the steps and what comes first",
+      prompt:
+        "Help me plan the next milestone. Break it into steps, flag dependencies, and suggest what to do first. Here’s the goal and timeline: ",
+    },
+  ],
+  [
+    {
+      label: "Draft a project update",
+      icon: "draft",
+      hint: "Summarize progress, decisions, and next steps",
+      prompt:
+        "Draft a short project update from my notes. Summarize progress, decisions, and next steps. Here are the notes and who it’s for: ",
+    },
+    {
+      label: "Review a code change",
+      icon: "review",
+      hint: "Check behavior, edge cases, and tests",
+      prompt:
+        "Review the code change I share. Check behavior, edge cases, and test coverage. List the most important findings first. Here’s the change and what it should do: ",
+    },
+    {
+      label: "Summarize my research",
+      icon: "research",
+      hint: "Find themes and questions in your sources",
+      prompt:
+        "Summarize the sources I share, group recurring themes, and call out open questions. Here’s what I’m researching and the material I’ve collected: ",
+    },
+    {
+      label: "Prepare a handoff",
+      icon: "plan",
+      hint: "Make the work easy for someone to pick up",
+      prompt:
+        "Turn my notes into a handoff with key files, decisions, work in progress, and next steps. Here’s what the next person needs to know: ",
+    },
+  ],
+] as const;
 
 export const INITIAL_VISIBLE_BLOCKS = 80;
 export const LOAD_MORE_BLOCKS = 80;

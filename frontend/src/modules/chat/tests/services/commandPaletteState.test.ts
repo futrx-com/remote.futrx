@@ -24,7 +24,7 @@ const skills: RegisteredSkill[] = [
   },
 ];
 
-test("query returns null for empty or non-leading slash text", () => {
+test("query returns null for empty or completed tokens", () => {
   assert.equal(commandPaletteState.query(""), null);
   assert.equal(commandPaletteState.query("hello"), null);
   assert.equal(commandPaletteState.query("say /help please"), null);
@@ -33,7 +33,7 @@ test("query returns null for empty or non-leading slash text", () => {
 test("query captures the term right after a leading slash", () => {
   assert.equal(commandPaletteState.query("/"), "");
   assert.equal(commandPaletteState.query("/build"), "build");
-  assert.equal(commandPaletteState.query("/analyze now"), "analyze now");
+  assert.equal(commandPaletteState.query("/analyze now"), null);
 });
 
 test("filter returns the full list for an empty query", () => {
@@ -91,4 +91,37 @@ test("highlight movement wraps and selection clamps to the last item", () => {
   assert.equal(commandPaletteState.moveHighlight(2, 1, 0), 0);
   assert.equal(commandPaletteState.selectedItem(skills, 9), skills[2]);
   assert.equal(commandPaletteState.selectedItem([], 0), undefined);
+});
+
+test("slash completion is local to the caret, never a path or URL", () => {
+  for (const text of [
+    "/user/",
+    "/user/folder",
+    "open /tmp/doc",
+    "https://example",
+    "a/b",
+    "//",
+    "/build ",
+  ]) {
+    assert.equal(commandPaletteState.query(text), null);
+  }
+  assert.equal(commandPaletteState.query("try /build"), "build");
+  assert.equal(commandPaletteState.query("try /bu now", 7), "bu");
+  assert.equal(commandPaletteState.query("try /bu/dir", 7), null);
+  assert.equal(commandPaletteState.query("line\n/ui-ux"), "ui-ux");
+});
+
+test("insertion retains surrounding text and positions the caret after the mention", () => {
+  assert.deepEqual(commandPaletteState.insert("try /bu now", 7, skills[1]), {
+    text: "try /build now",
+    caret: 11,
+  });
+  assert.deepEqual(
+    commandPaletteState.insert("/analyze then /", 15, {
+      ...skills[1],
+      command: "build",
+    }),
+    { text: "/analyze then /build ", caret: 21 },
+  );
+  assert.equal(commandPaletteState.insert("/user/", 6, skills[1]), null);
 });

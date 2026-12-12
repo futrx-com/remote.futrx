@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -24,15 +25,24 @@ import (
 // and launch none afterwards, and StopLeftovers must clear the backends a
 // server that died without Shutdown left behind, and nothing else.
 
-// hostCopySleep copies the sleep program to path, standing in for a compiled
-// backend binary, or skips the test when there is no sleep to copy.
-func hostCopySleep(t *testing.T, path string) {
-	t.Helper()
-	sleep, err := exec.LookPath("sleep")
-	if err != nil {
-		t.Skipf("no sleep program: %v", err)
+const backendProcessFixtureEnv = "REMOTE_TEST_BACKEND_PROCESS"
+
+// TestBackendProcessFixture is the child process used by the cleanup tests.
+func TestBackendProcessFixture(t *testing.T) {
+	if os.Getenv(backendProcessFixtureEnv) != "1" {
+		t.Skip("only used as a subprocess")
 	}
-	data, err := os.ReadFile(sleep)
+	time.Sleep(5 * time.Minute)
+}
+
+// hostCopyProcessFixture installs the test binary at a backend path.
+func hostCopyProcessFixture(t *testing.T, path string) {
+	t.Helper()
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(executable)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,16 +54,29 @@ func hostCopySleep(t *testing.T, path string) {
 	}
 }
 
-// hostStartDetached runs path as a process this test does not parent: a shell
-// starts it in the background and exits, so it is re-parented the way a dead
-// server's backends are. It returns the pid once the process runs path.
-func hostStartDetached(t *testing.T, path string) int {
+// hostStartGrandchild runs path under a separate parent. Keep the shell alive
+// so the process stays in the test's process tree on runners that restrict
+// access to /proc entries for orphaned processes.
+func hostStartGrandchild(t *testing.T, path string) int {
 	t.Helper()
-	out, err := exec.Command("sh", "-c", `"$0" 300 >/dev/null 2>&1 & echo $!`, path).Output()
+	parent := exec.Command("sh", "-c", `"$0" -test.run '^TestBackendProcessFixture$' >/dev/null 2>&1 & child=$!; echo "$child"; wait "$child"`, path)
+	parent.Env = append(os.Environ(), backendProcessFixtureEnv+"=1")
+	stdout, err := parent.StdoutPipe()
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parent.Start(); err != nil {
 		t.Fatalf("start %s: %v", path, err)
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	t.Cleanup(func() {
+		_ = parent.Process.Kill()
+		_ = parent.Wait()
+	})
+	out, err := bufio.NewReader(stdout).ReadString('\n')
+	if err != nil {
+		t.Fatalf("read pid of %s: %v", path, err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(out))
 	if err != nil {
 		t.Fatalf("read pid of %s from %q: %v", path, out, err)
 	}
@@ -114,16 +137,17 @@ func TestStopLeftoversStopsOnlyBackendsAPreviousServerLeft(t *testing.T) {
 	// A previous server's backend: its binary is in the host's bin folder and
 	// this process is not its parent.
 	leftoverPath := filepath.Join(root, "bin", "leftover-0123456789ab")
-	hostCopySleep(t, leftoverPath)
-	leftover := hostStartDetached(t, leftoverPath)
+	hostCopyProcessFixture(t, leftoverPath)
+	leftover := hostStartGrandchild(t, leftoverPath)
 
 	// The same kind of process outside the bin folder is not a backend.
 	outsiderPath := filepath.Join(t.TempDir(), "outsider")
-	hostCopySleep(t, outsiderPath)
-	outsider := hostStartDetached(t, outsiderPath)
+	hostCopyProcessFixture(t, outsiderPath)
+	outsider := hostStartGrandchild(t, outsiderPath)
 
 	// A backend this process started itself is its own, not a leftover.
-	own := exec.Command(leftoverPath, "300")
+	own := exec.Command(leftoverPath, "-test.run", "^TestBackendProcessFixture$")
+	own.Env = append(os.Environ(), backendProcessFixtureEnv+"=1")
 	if err := own.Start(); err != nil {
 		t.Fatalf("start own child: %v", err)
 	}
@@ -157,8 +181,8 @@ func TestStopLeftoversStopsBackendsWhoseBinaryWasDeleted(t *testing.T) {
 	root := t.TempDir()
 	host := backendhost.New(root, hostCatalogOf(nil), backendhost.Options{})
 	path := filepath.Join(root, "bin", "replaced-0123456789ab")
-	hostCopySleep(t, path)
-	leftover := hostStartDetached(t, path)
+	hostCopyProcessFixture(t, path)
+	leftover := hostStartGrandchild(t, path)
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}

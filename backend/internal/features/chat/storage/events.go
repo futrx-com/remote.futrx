@@ -255,7 +255,11 @@ func (s eventStore) append(ctx context.Context, id chat.ID, events []chat.Event,
 		if err != nil {
 			return err
 		}
-		if !touch || (ev.Type != "user" && ev.Type != "complete" && ev.Type != "error") {
+		if !touch {
+			continue
+		}
+		outcome := ev.SummaryRunOutcome()
+		if outcome == "" {
 			continue
 		}
 		meta, raw, err := readMeta(ctx, tx, id)
@@ -263,6 +267,7 @@ func (s eventStore) append(ctx context.Context, id chat.ID, events []chat.Event,
 			return err
 		}
 		meta.LastMessageAt = ev.T
+		meta.LastRunOutcome = outcome
 		if err = writeMetaTx(ctx, tx, meta, raw); err != nil {
 			return err
 		}

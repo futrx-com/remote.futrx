@@ -364,6 +364,7 @@ function UserRow({
             onSelect={changeRole}
             ariaLabel={`Role for ${user.email}`}
             title="Change role"
+            wrapperClass="w-auto"
             class="h-7 px-1.5 rounded border border-line bg-inset text-[11.5px] text-ink-50 focus:outline-none focus:border-accent-blue/50 disabled:opacity-50"
           />
           <RemoveButton

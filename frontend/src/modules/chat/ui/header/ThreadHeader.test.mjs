@@ -6,52 +6,52 @@ import { createServer } from "vite";
 const server = await createServer({
   server: { middlewareMode: true, hmr: false },
   logLevel: "error",
+  ssr: { noExternal: ["zustand", "preact", "preact-render-to-string"] },
 });
 afterAll(() => server.close());
 const { ThreadHeader } = await server.ssrLoadModule(
   "/src/modules/chat/ui/header/ThreadHeader.tsx",
 );
 
-function renderToggle(find) {
-  const header = ThreadHeader({
-    chat: { title: "Test chat" },
-    streaming: false,
-    find,
-    onHamburger() {},
-  });
-  return header.props.children.find(
-    (child) =>
-      child?.type === "button" && child.props["aria-label"] === "Find in chat",
+const { h } = await server.ssrLoadModule("preact");
+const { WorkspaceActions } = await server.ssrLoadModule(
+  "/src/modules/chat/ui/header/WorkspaceActions.tsx",
+);
+const { renderToString } = await server.ssrLoadModule(
+  "preact-render-to-string",
+);
+
+test("chat header exposes shortcuts and keeps search accessible without a keyboard", () => {
+  const html = renderToString(
+    ThreadHeader({
+      chat: { title: "Test chat" },
+      actions: h(WorkspaceActions, {
+        find: { open: false },
+        cwd: "~",
+        orientation: "horizontal",
+        extensionDrawers: [{ id: "files", label: "Files", icon: "" }],
+      }),
+      find: { open: false },
+      onHamburger() {},
+    }),
   );
-}
-
-test("the active chat header can open find without a keyboard and identifies its trigger", () => {
-  const trigger = {};
-  let opener;
-  const button = renderToggle({
-    open: false,
-    show(node) {
-      opener = node;
-    },
-    close: assert.fail,
-  });
-  assert.ok(button);
-  assert.equal(button.props.type, "button");
-  assert.equal(button.props["aria-expanded"], false);
-  button.props.onClick({ currentTarget: trigger });
-  assert.equal(opener, trigger);
-});
-
-test("the same control closes find when expanded", () => {
-  let closed = false;
-  const button = renderToggle({
-    open: true,
-    show: assert.fail,
-    close() {
-      closed = true;
-    },
-  });
-  assert.equal(button.props["aria-expanded"], true);
-  button.props.onClick({ currentTarget: {} });
-  assert.equal(closed, true);
+  assert.match(
+    html,
+    /aria-label="Keyboard shortcuts"[^>]*aria-haspopup="dialog"/,
+  );
+  assert.match(html, /aria-label="Find in chat"[^>]*md:hidden/);
+  assert.match(
+    html,
+    /aria-label="Keyboard shortcuts"[^>]*class="hidden [^"]*md:grid/,
+  );
+  assert.match(html, /<dialog[^>]*aria-label="Keyboard shortcuts"/);
+  for (const action of ["Find in chat", "Search chats and projects"]) {
+    assert.match(html, new RegExp("<button[^>]*><span>" + action));
+  }
+  assert.match(
+    html,
+    /aria-label="Files".*?bg-line-strong.*?aria-label="Keyboard shortcuts".*?aria-label="Open a surface"/s,
+  );
+  assert.match(html, /Shift Enter/);
+  assert.match(html, /Choose model by position/);
 });
