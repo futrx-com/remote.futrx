@@ -447,10 +447,10 @@ func TestCapabilityCatalogOfAStoppedContainerIsKeptOnlyBriefly(t *testing.T) {
 				capabilityCatalogTestProjects{project: project.Meta{ID: "p1", ContainerName: "remote-p1"}},
 				nil,
 				capability.Settings{
-					CapabilityTimeout:            30 * time.Second,
-					CapabilityCacheTTL:           24 * time.Hour,
-					DegradedCapabilityCacheTTL:   2 * time.Hour,
-					UnavailableContainerCacheTTL: time.Millisecond,
+					CapabilityTimeout:          30 * time.Second,
+					CapabilityCacheTTL:         24 * time.Hour,
+					DegradedCapabilityCacheTTL: 2 * time.Hour,
+					TransientCacheTTL:          time.Millisecond,
 				},
 				capability.WithContainerStates(&capabilityTestContainerStates{states: testCase.states}),
 			)
@@ -464,5 +464,31 @@ func TestCapabilityCatalogOfAStoppedContainerIsKeptOnlyBriefly(t *testing.T) {
 				t.Fatalf("probes = %d, want %d", calls, testCase.wantCalls)
 			}
 		})
+	}
+}
+
+func TestCapabilityCatalogOfATimedOutProbeIsKeptOnlyBriefly(t *testing.T) {
+	// The provider answers only when its probe runs out of time, as a CLI on
+	// a busy host does.
+	provider := &capabilityCatalogTestProvider{id: service.ProviderClaude, label: "Claude", release: make(chan struct{})}
+	catalog := capability.New(
+		capabilityCatalogTestRegistry{providers: []service.CapabilityProvider{provider}},
+		nil,
+		nil,
+		capability.Settings{
+			CapabilityTimeout:          10 * time.Millisecond,
+			CapabilityCacheTTL:         24 * time.Hour,
+			DegradedCapabilityCacheTTL: 2 * time.Hour,
+			TransientCacheTTL:          time.Millisecond,
+		},
+	)
+	for range 2 {
+		if _, err := catalog.List(context.Background(), capability.ListQuery{}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if calls := provider.callCount(); calls != 2 {
+		t.Fatalf("probes = %d, want 2", calls)
 	}
 }

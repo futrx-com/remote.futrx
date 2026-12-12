@@ -159,14 +159,15 @@ in the database, on disk, or in Redis.
 | --- | ---: |
 | Every provider is `live` and warning-free | 24 hours |
 | Any provider is fallback or has a warning | 2 hours |
-| A project whose container was not running before or after the probes | 30 seconds |
+| A project whose container was not running before or after the probes, or a probe that ran out of time | 30 seconds |
 
 The last row keeps an update from leaving fallback catalogs: while an update
 replaces project containers, a request for a project whose container is down
 reads nothing from its CLIs, and without it that fallback would be served for
 the 2-hour degraded TTL. The capability service asks the container lifecycle
 (LXD) for the state, not the saved project status, which another process may
-be changing.
+be changing. A probe that runs out of time, as on a host still busy after a
+deploy, is just as likely to succeed on the next read.
 
 These TTL defaults live in `config.HarnessOptions` and are injected into the
 capability service at startup. The shorter TTL applies to the **whole scope

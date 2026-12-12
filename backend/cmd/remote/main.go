@@ -214,8 +214,8 @@ func main() {
 			DegradedCapabilityCacheTTL: cfg.Harness.DegradedCapabilityCacheTTL,
 			CredentialSyncTimeout:      cfg.Harness.CredentialSyncTimeout,
 
-			UnavailableContainerCapabilityCacheTTL: cfg.Harness.UnavailableContainerCapabilityCacheTTL,
-			Environ:                                host.Environ,
+			TransientCapabilityCacheTTL: cfg.Harness.TransientCapabilityCacheTTL,
+			Environ:                     host.Environ,
 		},
 		AppRegistry:          appRegistry,
 		AppInstaller:         appContainers.Installer,

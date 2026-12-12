@@ -13,6 +13,7 @@ package capability
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -58,9 +59,8 @@ type DescriptorPolicy interface {
 
 // ContainerStates reports a project container's runtime state. With it, a
 // project's catalogs discovered while its container was not running, such
-// as while an update replaces it, are kept only for the unavailable
-// container TTL, not the degraded one, so the next look reads the CLIs
-// again.
+// as while an update replaces it, are kept only for the transient TTL,
+// not the degraded one, so the next look reads the CLIs again.
 type ContainerStates interface {
 	State(ctx context.Context, containerName string) (projectservice.ContainerState, error)
 }
@@ -85,7 +85,7 @@ type Service struct {
 	scopes            ScopePolicy
 	descriptors       DescriptorPolicy
 	states            ContainerStates
-	unavailableTTL    time.Duration
+	transientTTL      time.Duration
 	cache             *catalogCache
 	flights           *catalogFlights
 }
@@ -96,9 +96,11 @@ type Settings struct {
 	CapabilityTimeout          time.Duration
 	CapabilityCacheTTL         time.Duration
 	DegradedCapabilityCacheTTL time.Duration
-	// UnavailableContainerCacheTTL keeps a project's catalogs discovered
-	// while its container was not running; see ContainerStates.
-	UnavailableContainerCacheTTL time.Duration
+	// TransientCacheTTL keeps catalogs read while a project's container was
+	// not running (see ContainerStates) or by a probe that ran out of time,
+	// such as on a host busy after a deploy: failures that the next read
+	// is likely not to repeat.
+	TransientCacheTTL time.Duration
 }
 
 // ModulePolicy provides both scope filtering and provider descriptors from one
@@ -129,8 +131,8 @@ func WithModulePolicy(policy ModulePolicy) Option {
 }
 
 // WithContainerStates keeps a project's catalogs discovered while its
-// container was not running, as states reports it, only for the
-// unavailable container TTL.
+// container was not running, as states reports it, only for the transient
+// TTL.
 func WithContainerStates(states ContainerStates) Option {
 	return func(target *Service) {
 		target.states = states
@@ -153,7 +155,7 @@ func New(
 		projects:          projects,
 		auth:              auth,
 		capabilityTimeout: settings.CapabilityTimeout,
-		unavailableTTL:    settings.UnavailableContainerCacheTTL,
+		transientTTL:      settings.TransientCacheTTL,
 		cache: newCatalogCache(
 			settings.CapabilityCacheTTL,
 			settings.DegradedCapabilityCacheTTL,
@@ -230,9 +232,9 @@ func (c *Service) ContextWindow(ctx context.Context, projectID, container string
 // listScope returns the catalogs cached under flightKey, or (always when
 // refresh is set) probes every provider allowed in scope in parallel, each
 // bounded by the capability timeout, normalizes and caches the results:
-// for the unavailable container TTL when the project's container was not
-// running before or after the probes. Concurrent calls for one key share a
-// discovery. Provider failures become warnings; only an ended ctx makes it
+// for the transient TTL when the project's container was not running
+// before or after the probes, or a probe ran out of time. Concurrent calls
+// for one key share a discovery. Provider failures become warnings; only an ended ctx makes it
 // return an error.
 func (c *Service) listScope(ctx context.Context, containerName, flightKey string, scope module.ExecutionScope, refresh bool) ([]service.Capabilities, error) {
 	if !refresh {
@@ -252,6 +254,7 @@ func (c *Service) listScope(ctx context.Context, containerName, flightKey string
 		running := c.containerRunning(discoveryCtx, scope, containerName)
 		providers := c.capabilityProviders(scope)
 		result := make([]service.Capabilities, len(providers))
+		timedOut := make([]bool, len(providers))
 		var wait sync.WaitGroup
 		for index, provider := range providers {
 			wait.Add(1)
@@ -267,6 +270,7 @@ func (c *Service) listScope(ctx context.Context, containerName, flightKey string
 					probeCtx,
 					service.CapabilityRequest{ContainerName: containerName},
 				)
+				timedOut[index] = probeCtx.Err() != nil
 				caps.Provider = provider.ID()
 				c.decorate(&caps)
 				if caps.Source == "" {
@@ -285,10 +289,10 @@ func (c *Service) listScope(ctx context.Context, containerName, flightKey string
 			}()
 		}
 		wait.Wait()
-		if running && c.containerRunning(discoveryCtx, scope, containerName) {
+		if running && !slices.Contains(timedOut, true) && c.containerRunning(discoveryCtx, scope, containerName) {
 			c.cache.store(flightKey, result)
 		} else {
-			c.cache.storeFor(flightKey, result, c.unavailableTTL)
+			c.cache.storeFor(flightKey, result, c.transientTTL)
 		}
 		return result, nil
 	})

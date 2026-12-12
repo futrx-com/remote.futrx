@@ -128,9 +128,10 @@ type HarnessOptions struct {
 	CapabilityCacheTTL         time.Duration
 	DegradedCapabilityCacheTTL time.Duration
 	CredentialSyncTimeout      time.Duration
-	// UnavailableContainerCapabilityCacheTTL keeps a project's catalogs read
-	// while its container was not running; see ContainerStates.
-	UnavailableContainerCapabilityCacheTTL time.Duration
+	// TransientCapabilityCacheTTL keeps catalogs read while a project's
+	// container was not running, or by a probe that ran out of time, for
+	// only a moment.
+	TransientCapabilityCacheTTL time.Duration
 	// Environ is the server's environment, which login commands start from.
 	Environ []string
 }
@@ -368,7 +369,7 @@ func New(ctx context.Context, deps Dependencies) (Services, error) {
 			CapabilityCacheTTL:         deps.HarnessOptions.CapabilityCacheTTL,
 			DegradedCapabilityCacheTTL: deps.HarnessOptions.DegradedCapabilityCacheTTL,
 
-			UnavailableContainerCacheTTL: deps.HarnessOptions.UnavailableContainerCapabilityCacheTTL,
+			TransientCacheTTL: deps.HarnessOptions.TransientCapabilityCacheTTL,
 		},
 		harnesscapability.WithModulePolicy(harnessRuntime),
 		harnesscapability.WithContainerStates(deps.ContainerStates),
