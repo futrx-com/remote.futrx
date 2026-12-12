@@ -33,7 +33,8 @@ end-to-end flow is in the
   compact a staged copy itself, and otherwise the newest whole tool groups,
   then an excerpt of the newest message, are kept, with tool output replaced
   by a placeholder. A handoff that keeps nothing stops with
-  `ErrNoHistoryFits`.
+  `ErrNoHistoryFits`. The supported cases are listed in
+  [Handoff scenarios](../../../../docs/dev/handoffs/README.md).
 - Run tracking: with a conversation runtime (the SQLite chat store), each
   attempt records how its history was delivered, whether the provider
   accepted the input, and how it ended, so only an accepted, completed run
