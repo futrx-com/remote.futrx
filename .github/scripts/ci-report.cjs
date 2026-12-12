@@ -19,6 +19,8 @@ const path = require("node:path");
 
 const MARKER = "<!-- frontend-architecture-check -->";
 const MAX_ROWS = 50;
+// Put after @ and # in report text so they cannot mention or autolink.
+const ZERO_WIDTH_SPACE = String.fromCodePoint(0x200b);
 const LABELS = {
   rejected: {
     name: "rejected",
@@ -203,49 +205,96 @@ async function findComment(github, owner, repo, number) {
 }
 
 function render(problems, { owner, repo, headSha, shortSha }) {
-  const rows = problems.slice(0, MAX_ROWS).map((problem) => {
-    return `| ${where(problem, { owner, repo, headSha })} | ${cell(problem.rule)} |`;
-  });
+  const blob = `https://github.com/${owner}/${repo}/blob/${headSha}`;
+  const count =
+    problems.length === 1 ? "1 problem" : `${problems.length} problems`;
+  const places =
+    problems.length === 1 ? "1 place" : `${problems.length} places`;
+  const files = new Set(
+    problems.map((problem) => problem.file).filter(Boolean),
+  );
+  const sections = problems
+    .slice(0, MAX_ROWS)
+    .map((problem, index) => section(problem, index + 1, blob));
   const more =
     problems.length > MAX_ROWS
-      ? `\n…and ${problems.length - MAX_ROWS} more. The job log lists them all.\n`
-      : "";
-  const count = `${problems.length} problem${problems.length === 1 ? "" : "s"}`;
+      ? [
+          `…and ${problems.length - MAX_ROWS} more. The job log lists them all.`,
+          "",
+        ]
+      : [];
   return [
     MARKER,
-    `### ❌ Frontend architecture check: ${count}`,
+    `## ❌ Frontend architecture: ${count} to fix`,
     "",
-    "| Where | Problem |",
-    "| --- | --- |",
-    ...rows,
-    more,
-    "UI reaches services and state through `hooks/`, and hooks reach transport through `services/`. " +
-      `The rules are in [\`frontend/GUARDRAILS.md\`](https://github.com/${owner}/${repo}/blob/${headSha}/frontend/GUARDRAILS.md). ` +
-      "Run `npm run check:architecture` in `frontend/` to reproduce.",
+    `This pull request breaks the frontend's layer rules in ${places}` +
+      (files.size > 1 ? ` across ${files.size} files` : "") +
+      ". The rule of thumb: UI components use hooks, hooks use services and state, and services use transport. " +
+      "Each problem links to its line. Lines this pull request changes are also marked in **Files changed**.",
     "",
-    `<sub>Checked ${shortSha}. This comment is updated on every push.</sub>`,
+    ...sections,
+    ...more,
+    "---",
+    `<sub>Rules: [\`frontend/GUARDRAILS.md\`](${blob}/frontend/GUARDRAILS.md) · ` +
+      "Reproduce: `npm run check:architecture` in `frontend/` · " +
+      `Checked ${shortSha}, updated on every push.</sub>`,
   ].join("\n");
 }
 
-/** A link to the file (and line) at the checked commit, or plain text. */
-function where({ file, line }, { owner, repo, headSha }) {
-  if (typeof file !== "string" || !/^[\w@+./-]+$/.test(file)) return "—";
-  const label = Number.isInteger(line) ? `${file}:${line}` : file;
-  const anchor = Number.isInteger(line) ? `#L${line}` : "";
-  const url = `https://github.com/${owner}/${repo}/blob/${headSha}/${file}${anchor}`;
-  return `[\`${label}\`](${url})`;
+/** One problem: what is wrong, where (with the code), why, and the fix. */
+function section(problem, number, blob) {
+  const lines = [`### ${number}. ${text(problem.title || problem.rule)}`, ""];
+  const location = where(problem, blob);
+  if (location) lines.push(location, "");
+  if (typeof problem.code === "string" && problem.code) {
+    lines.push(...codeBlock(problem.code, problem.file), "");
+  }
+  if (problem.why) lines.push(text(problem.why), "");
+  if (problem.fix) lines.push(`**How to fix:** ${text(problem.fix)}`, "");
+  return lines.join("\n");
+}
+
+/** "[`path/File.tsx`, line 7](link)", or the path when it is a whole file. */
+function where({ file, line }, blob) {
+  if (typeof file !== "string" || !/^[\w@+./-]+$/.test(file)) return "";
+  if (Number.isInteger(line)) {
+    return `[\`${file}\`, line ${line}](${blob}/${file}#L${line})`;
+  }
+  return `[\`${file}\`](${blob}/${file}) (whole file)`;
+}
+
+/** A fenced code block that the code cannot close early. */
+function codeBlock(code, file) {
+  const clean = String(code)
+    .slice(0, 200)
+    .replace(/[\r\n]+/g, " ");
+  const longestRun = Math.max(
+    0,
+    ...(clean.match(/`+/g) ?? []).map((run) => run.length),
+  );
+  const fence = "`".repeat(Math.max(3, longestRun + 1));
+  const language = /\.tsx$/.test(file ?? "") ? "tsx" : "ts";
+  return [`${fence}${language}`, clean, fence];
 }
 
 /**
- * Text that cannot break out of a table cell, render as markup, or mention
- * people and issues (a zero-width space after @ and # stops the autolink).
+ * Report text as Markdown that keeps `code spans` but cannot add links,
+ * images, HTML or headings, or mention people and issues (a zero-width space
+ * after @ and # stops the autolink).
  */
-function cell(text) {
-  return String(text ?? "")
+function text(value) {
+  return String(value ?? "")
     .slice(0, 500)
     .replace(/[\r\n]+/g, " ")
-    .replace(/[\\`*_{}[\]()+!|<>~]/g, (char) => `\\${char}`)
-    .replace(/[@#]/g, (char) => `${char}\u200b`);
+    .split(/(`[^`]+`)/)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part
+            .replace(/[\\*_[\]|<>~]/g, (char) => `\\${char}`)
+            .replace(/[@#]/g, (char) => `${char}${ZERO_WIDTH_SPACE}`),
+    )
+    .join("");
 }
 
 module.exports = { reportCiResult };

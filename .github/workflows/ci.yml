@@ -39,7 +39,13 @@ jobs:
       - name: Run frontend tests
         run: npm test
       - name: Lint frontend
-        run: npm run lint
+        # ESLint's rules are all architecture rules, which the architecture job
+        # marks on the files with an explanation. Drop setup-node's ESLint
+        # matchers so the same problem is not marked twice.
+        run: |
+          echo "::remove-matcher owner=eslint-stylish::"
+          echo "::remove-matcher owner=eslint-compact::"
+          npm run lint
       - name: Check unused frontend code with Knip
         run: npm run knip
       - name: Build frontend

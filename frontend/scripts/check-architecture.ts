@@ -19,10 +19,12 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { explain } from "../guardrails/architecture/explain.ts";
 import {
   BASELINE_PATH,
   compareWithBaseline,
   layoutProblems,
+  locatedViolations,
   readBaseline,
 } from "../guardrails/architecture/layerRules.ts";
 import { checkModuleNames } from "../guardrails/architecture/moduleNames.ts";
@@ -36,14 +38,34 @@ const onlyModule = moduleIndex >= 0 ? args[moduleIndex + 1] : null;
 const reportIndex = args.indexOf("--report");
 const reportPath = reportIndex >= 0 ? args[reportIndex + 1] : null;
 
-/** One failure: where it is (repository-relative) and what is wrong. */
+/**
+ * One failure: where it is (repository-relative file, line, and the code on
+ * that line), the checker's message, and its plain-language explanation.
+ */
 interface Problem {
   file: string | null;
   line: number | null;
+  code: string | null;
   rule: string;
+  title: string;
+  why: string;
+  fix: string;
 }
 const problems: Problem[] = [];
 const inSource = (path: string) => `frontend/src/${path}`;
+
+function addProblem(file: string | null, line: number | null, rule: string) {
+  let code: string | null = null;
+  if (file && line) {
+    try {
+      const text = readFileSync(join("..", file), "utf8").split("\n")[line - 1];
+      code = text?.trim().slice(0, 200) || null;
+    } catch {
+      // A missing file has no code to show.
+    }
+  }
+  problems.push({ file, line, code, rule, ...explain(rule) });
+}
 
 /** Escapes a value for a GitHub workflow command (property or message). */
 function escapeCommand(value: string, property = false): string {
@@ -98,6 +120,13 @@ interface EslintResult {
   filePath: string;
   messages: { ruleId: string | null; message: string; line: number }[];
 }
+// ESLint's architecture rules (eslint.config.js). A null rule is a file
+// ESLint could not parse, so none of its rules could be checked.
+const ESLINT_RULES = new Set([
+  "boundaries/dependencies",
+  "no-restricted-globals",
+  null,
+]);
 const eslintArgs = [
   "src",
   "--format",
@@ -126,11 +155,11 @@ try {
     );
     eslintOutput = "[]";
     process.exitCode = 1;
-    problems.push({
-      file: "frontend/eslint-suppressions.json",
-      line: null,
-      rule: "ESLint refused to run, usually because suppressions list violations that are gone. Run `npm run check:architecture -- --prune`.",
-    });
+    addProblem(
+      "frontend/eslint-suppressions.json",
+      null,
+      "ESLint refused to run, usually because suppressions list violations that are gone. Run `npm run check:architecture -- --prune`.",
+    );
   }
 }
 const eslintNew = (JSON.parse(eslintOutput) as EslintResult[])
@@ -140,7 +169,7 @@ const eslintNew = (JSON.parse(eslintOutput) as EslintResult[])
       file: relative("src", result.filePath),
     })),
   )
-  .filter((message) => message.ruleId === "boundaries/dependencies");
+  .filter((message) => ESLINT_RULES.has(message.ruleId));
 const suppressions = JSON.parse(
   readFileSync("eslint-suppressions.json", "utf8"),
 ) as Record<string, Record<string, { count: number }>>;
@@ -159,35 +188,37 @@ let { added, fixed, remaining } = await compareWithBaseline();
 let failed = false;
 
 for (const message of eslintNew)
-  problems.push({
-    file: inSource(message.file),
-    line: message.line,
-    rule: message.message,
-  });
+  addProblem(inSource(message.file), message.line, message.message);
 for (const problem of layout) {
-  // "modules/chat/ui is missing" → the path, then what is wrong with it.
+  // "modules/chat/ui is missing": the path may not exist, so it goes in the
+  // message rather than pointing at a file.
   const at = problem.indexOf(" ");
-  problems.push({
-    file: inSource(problem.slice(0, at)),
-    line: null,
-    rule: `module layout: ${problem.slice(at + 1)}`,
-  });
+  addProblem(
+    null,
+    null,
+    `module layout: ${inSource(problem.slice(0, at))} ${problem.slice(at + 1)}`,
+  );
 }
+const lines = new Map<string, number | null>();
+for (const { entry, line } of await locatedViolations())
+  if (!lines.has(entry)) lines.set(entry, line);
 for (const entry of added) {
   const { file, rule } = split(entry);
-  problems.push({ file: inSource(file), line: null, rule });
+  addProblem(inSource(file), lines.get(entry) ?? null, rule);
 }
 if (!prune)
   for (const entry of fixed)
-    problems.push({
-      file: relative("..", BASELINE_PATH),
-      line: null,
-      rule: `lists a violation that is fixed (${entry}). Run \`npm run check:architecture -- --prune\`.`,
-    });
+    addProblem(
+      relative("..", BASELINE_PATH),
+      null,
+      `lists a violation that is fixed (${entry}). Run \`npm run check:architecture -- --prune\`.`,
+    );
 
 if (eslintNew.length > 0) {
   failed = true;
-  console.log(color.red(`\n✗ ${eslintNew.length} new import violation(s)`));
+  console.log(
+    color.red(`\n✗ ${eslintNew.length} new import or fetch violation(s)`),
+  );
   printByFile(
     eslintNew.map(
       (message) => `${message.file}: line ${message.line}: ${message.message}`,
@@ -351,26 +382,28 @@ for (const check of [checkModuleNames, checkStoreArchitecture]) {
     console.log(color.red(`\n✗ ${message}`));
     // "modules/chat/state/chatStore.ts:12 must …" names the file it is about.
     const located = /^(\S+\.[cm]?[jt]sx?)(?::(\d+))? (.+)$/s.exec(message);
-    problems.push(
-      located
-        ? {
-            file: inSource(located[1]),
-            line: located[2] ? Number(located[2]) : null,
-            rule: located[3],
-          }
-        : { file: null, line: null, rule: message },
-    );
+    if (located)
+      addProblem(
+        inSource(located[1]),
+        located[2] ? Number(located[2]) : null,
+        located[3],
+      );
+    else addProblem(null, null, message);
   }
 }
 
 if (process.env.GITHUB_ACTIONS === "true") {
-  for (const { file, line, rule } of problems) {
+  // Annotations are plain text, so the explanation drops its Markdown
+  // backticks. A whole-file problem is marked on line 1.
+  const plain = (text: string) => text.replaceAll("`", "");
+  for (const { file, line, title, why, fix } of problems) {
     const where = [
       file && `file=${escapeCommand(file, true)}`,
-      line && `line=${line}`,
-      "title=Frontend architecture",
+      file && `line=${line ?? 1}`,
+      `title=${escapeCommand(`Architecture: ${plain(title)}`, true)}`,
     ].filter(Boolean);
-    console.log(`::error ${where.join(",")}::${escapeCommand(rule)}`);
+    const message = why ? `${why}\n\nHow to fix: ${fix}` : title;
+    console.log(`::error ${where.join(",")}::${escapeCommand(plain(message))}`);
   }
 }
 if (reportPath) {
